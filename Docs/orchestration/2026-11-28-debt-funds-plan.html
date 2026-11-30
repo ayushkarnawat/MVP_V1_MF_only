@@ -1,0 +1,901 @@
+<title>Debt Funds Accuracy Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=DM+Sans:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one 1000px reading column of white sections; findings use label/value rows; mockups use the app's own look (fixed app colours on purpose) */
+:root{--bg:#f6f7f5;--surface:#fff;--ink:#16201a;--muted:#5d6a62;--line:#dfe4e0;--green:#16a34a;--greenbg:#e6f5ec;--warn:#b45309;--warnbg:#fdf1de;--neg:#b42318;--negbg:#fdecec;--blue:#1d4ed8;--bluebg:#e8eefc;--code:#eef1ee}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1511;--surface:#171f19;--ink:#e8eee9;--muted:#9aa99f;--line:#2a352d;--green:#4ade80;--greenbg:#173424;--warn:#f0b35a;--warnbg:#3a2a12;--neg:#f58a80;--negbg:#3a1a18;--blue:#8fb0ff;--bluebg:#1b2a52;--code:#202a23;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1511;--surface:#171f19;--ink:#e8eee9;--muted:#9aa99f;--line:#2a352d;--green:#4ade80;--greenbg:#173424;--warn:#f0b35a;--warnbg:#3a2a12;--neg:#f58a80;--negbg:#3a1a18;--blue:#8fb0ff;--bluebg:#1b2a52;--code:#202a23;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.55;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:26px}
+h1{font-family:'DM Sans',Inter,sans-serif;font-size:30px;margin:0;line-height:1.2;text-wrap:balance}
+h2{font-family:'DM Sans',Inter,sans-serif;font-size:21px;margin:0 0 10px;text-wrap:balance}
+h3{font-size:15px;margin:18px 0 6px}
+p{margin:0 0 10px;max-width:78ch}
+ul,ol{margin:0 0 10px;padding-left:22px}li{margin-bottom:4px}
+.sub{color:var(--muted)}
+section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px;min-width:0}
+code,.mono{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre.code{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);padding:12px;border-radius:10px;overflow-x:auto;margin:0 0 10px;line-height:1.5}
+.pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--code);color:var(--muted);white-space:nowrap}
+.pill.g{background:var(--greenbg);color:var(--green)}.pill.w{background:var(--warnbg);color:var(--warn)}.pill.b{background:var(--bluebg);color:var(--blue)}.pill.r{background:var(--negbg);color:var(--neg)}
+.callout{border-left:4px solid var(--warn);background:var(--warnbg);padding:12px 16px;border-radius:0 10px 10px 0;margin-bottom:10px}
+.callout.ok{border-color:var(--green);background:var(--greenbg)}.callout.info{border-color:var(--blue);background:var(--bluebg)}.callout.bad{border-color:var(--neg);background:var(--negbg)}
+.callout p:last-child,.callout ul:last-child{margin-bottom:0}
+.tablewrap{overflow-x:auto;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.small{font-size:12.5px;color:var(--muted)}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}.toc a{color:var(--blue)}
+h2.part{font-size:23px;border-top:3px solid var(--green);padding-top:18px;margin:18px 0 0}
+.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 16px;border-top:1px solid var(--line);padding:12px 0}
+.kv>b{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.kv>div{min-width:0}
+@media(max-width:700px){.kv{grid-template-columns:1fr}}
+.ihead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.ihead .id{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--green);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:14px 0 4px}
+.stat{border-top:3px solid var(--green);background:var(--bg);padding:12px 14px;border-radius:0 0 10px 10px}
+.stat b{display:block;font-family:'DM Sans',Inter,sans-serif;font-size:26px;font-variant-numeric:tabular-nums;line-height:1.15}
+.stat span{font-size:12.5px;color:var(--muted)}
+.stat.w{border-color:var(--warn)}.stat.r{border-color:var(--neg)}
+.mermaidwrap{overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0 12px}
+.find{border-top:1px solid var(--line);padding:14px 0}
+.find h3{margin:0 0 4px;font-size:15.5px}
+.sev{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:1px 8px;border-radius:99px;margin-left:6px;vertical-align:2px}
+.sev.hi{background:var(--negbg);color:var(--neg)}.sev.md{background:var(--warnbg);color:var(--warn)}.sev.lo{background:var(--code);color:var(--muted)}
+/* questions */
+.q{border-top:1px solid var(--line);padding:16px 0}
+.q h3{font-size:15.5px;margin:0 0 4px}
+.why{font-size:13px;color:var(--muted);margin:0 0 10px;max-width:80ch}
+.o{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:var(--surface)}
+.o:has(input:checked){border-color:var(--green);background:var(--greenbg)}
+.o input{margin-top:4px;flex:none}
+.o b{display:block;font-size:14px}
+.o span.d{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.rec{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--surface);background:var(--green);padding:1px 8px;border-radius:99px;margin-left:6px}
+.q input[type=text]{width:100%;box-sizing:border-box;margin-top:4px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.q input:focus-visible,#copy:focus-visible,#clear:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.qgroup{font-family:'DM Sans',Inter,sans-serif;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--green);margin:22px 0 0}
+#out{width:100%;box-sizing:border-box;font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}
+.btnrow{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#copy,#clear{background:var(--green);color:#fff;border:0;border-radius:9px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+#clear{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.phase{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
+.phase h3{margin:0 0 6px}
+</style>
+<style>
+/* ---------- Desktop preview frame ---------- */
+.desk{margin:20px 0 6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:16px;min-width:0}
+.desk-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.desk-h .t{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:16px}
+.desk-h .t small{display:block;font-family:Inter,sans-serif;font-weight:400;font-size:12.5px;color:var(--muted)}
+.desk-ctl{display:flex;gap:8px;flex-wrap:wrap}
+.desk-ctl button,.desk-tabs button{font:inherit;font-size:12.5px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;min-height:32px}
+.desk-ctl button:hover,.desk-tabs button:hover{border-color:var(--green)}
+.desk-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.desk-tabs button[aria-selected="true"]{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+.desk-tabs button:focus-visible,.desk-ctl button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.desk-cap{font-size:13.5px;color:var(--ink);margin:0 0 12px;padding:10px 12px;border-left:3px solid var(--green);background:var(--greenbg);border-radius:0 8px 8px 0}
+.desk-vp{position:relative;overflow:hidden;border-radius:10px;border:1px solid var(--line);background:#E9E9E9}
+.desk-sc{position:absolute;top:0;left:0;width:1440px;transform-origin:0 0}
+.desk-full{position:fixed;inset:0;z-index:1000;background:rgba(10,10,10,.82);overflow:auto;padding:56px 24px 24px}
+.desk-full .desk-sc{position:relative;margin:0 auto;transform:none}
+.desk-full-bar{position:fixed;top:0;left:0;right:0;z-index:1001;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px;background:#111;color:#fff;font-size:13px}
+.desk-full-bar button{font:inherit;font-size:13px;padding:6px 14px;border-radius:99px;border:1px solid #444;background:#222;color:#fff;cursor:pointer}
+.chrome{height:38px;background:#E4E4E4;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid #D4D4D4}
+.chrome i{width:11px;height:11px;border-radius:50%;background:#C9C9C9;display:inline-block}
+.chrome i:nth-child(1){background:#FF5F57}.chrome i:nth-child(2){background:#FEBC2E}.chrome i:nth-child(3){background:#28C840}
+.chrome span{margin-left:18px;flex:0 1 520px;height:24px;border-radius:7px;background:#F7F7F7;color:#6B6B6B;font:12px Inter,sans-serif;display:flex;align-items:center;padding:0 12px}
+
+/* ---------- The app (Unifolio desktop, 1440 wide) ---------- */
+.app{--p:#FCFCFC;--cd:#F5F5F5;--el:#FFFFFF;--dv:#ECECEC;--ln:#F3F3F3;--tx:#111111;--tb:#4B4B4B;--tm:#717171;--bi:#DFDFDF;--dis:#C4C4C4;--ac:#22C55E;
+ --pos:#15803D;--posbg:#EAFBF0;--wt:#B45309;--wbg:#FEF3E2;--wbd:#FCE0B0;--nt:#C1272D;--nbg:#FDECEC;--it:#3730A3;--ibg:#EEEDFC;--ibd:#D2CFF6;--hov:#ECECEC;--sk:#EFEFEF;
+ --c1:#22C55E;--c2:#0D9488;--c3:#2563EB;--c4:#6366F1;--c5:#8B5CF6;--c6:#D97706;--c7:#EC4899;
+ width:1440px;min-height:900px;display:flex;position:relative;background:var(--p);color:var(--tx);font-family:Manrope,Inter,system-ui,sans-serif;font-size:14px;line-height:1.45;text-align:left;overflow:hidden}
+.app.dk{--p:#111111;--cd:#1A1A1A;--el:#1C1C1C;--dv:#2E2E2E;--ln:#262626;--tx:#FCFCFC;--tb:#A3A3A3;--tm:#A3A3A3;--bi:#2E2E2E;--dis:#5A5A5A;
+ --pos:#34D399;--posbg:rgba(34,197,94,.14);--wt:#FBBF24;--wbg:rgba(251,191,36,.12);--wbd:rgba(251,191,36,.35);--nt:#F87171;--nbg:rgba(248,113,113,.13);--it:#A5B4FC;--ibg:rgba(99,102,241,.16);--ibd:rgba(129,140,248,.35);--hov:#262626;--sk:#262626;
+ --c2:#2DD4BF;--c3:#60A5FA;--c4:#818CF8;--c5:#A78BFA;--c6:#FBBF24;--c7:#F472B6}
+.app *{box-sizing:border-box}
+.app svg{flex:none}
+.app .sb{width:224px;flex:none;background:var(--cd);border-right:1px solid var(--dv);padding:16px 12px;display:flex;flex-direction:column}
+.app .logo{display:flex;align-items:center;gap:9px;padding:2px 10px;margin-bottom:16px;font-family:'DM Sans',sans-serif;font-weight:700;font-size:19px;letter-spacing:-.01em}
+.app .logo b{width:28px;height:28px;border-radius:8px;background:var(--ac);display:inline-grid;place-items:center;color:#fff;font-size:15px}
+.app .ni{position:relative;display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 10px;font-size:14px;font-weight:500;color:var(--tm);border-radius:8px}
+.app .ni.on{color:var(--tx);font-weight:600;border-radius:0}
+.app .ni.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ac)}
+.app .ni.dis{color:var(--dis)}
+.app .ni.ch{padding-left:34px}
+.app .ni .new{margin-left:auto}
+.app .sbf{margin-top:auto;border-top:1px solid var(--dv);padding-top:12px}
+.app .mc{flex:1;min-width:0;display:flex;flex-direction:column}
+.app .tb{display:flex;align-items:center;gap:12px;background:var(--cd);border-bottom:1px solid var(--dv);padding:20px 24px}
+.app .mira{flex:1;min-width:256px;height:44px;display:flex;align-items:center;gap:12px;border-radius:12px;padding:0 16px;font-size:14px;border:1px solid color-mix(in srgb,var(--ac) 28%,var(--cd));background:color-mix(in srgb,var(--ac) 10%,var(--cd))}
+.app .tbr{margin-left:auto;display:flex;align-items:center;gap:12px}
+.app .ob{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 14px;border:1px solid var(--bi);border-radius:12px;background:var(--cd);font-weight:600;font-size:14px;color:var(--tx);white-space:nowrap}
+.app .sel{width:192px;justify-content:space-between;font-weight:500}
+.app .vsep{width:1px;height:24px;background:var(--bi)}
+.app .pg{padding:24px;position:relative;flex:1}
+.app .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}
+.app h1{font-family:'DM Sans',sans-serif;font-size:24px;font-weight:600;margin:0;line-height:1.25;color:var(--tx)}
+.app .sub{margin-top:8px;font-size:14px;color:var(--tb)}
+.app .cd{background:var(--el);border:1px solid var(--dv);border-radius:14px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04);min-width:0}
+.app .cd.dash{border-style:dashed;border-width:1.5px;border-color:color-mix(in srgb,var(--ac) 45%,var(--dv));background:color-mix(in srgb,var(--ac) 4%,var(--el))}
+.app .ghost{border:1.5px dashed var(--dv);border-radius:14px;padding:18px;text-align:center;color:var(--tm);font-size:13px}
+.app .h2{font-family:'DM Sans',sans-serif;font-size:18px;font-weight:600;line-height:1.3}
+.app .h3{font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;line-height:1.3}
+.app .mu{color:var(--tm)}.app .bd{color:var(--tb)}.app .sm{font-size:12.5px}.app .xs{font-size:11.5px}.app .b6{font-weight:600}.app .b7{font-weight:700}
+.app .num{font-variant-numeric:tabular-nums}
+.app .mono{background:none;padding:0;border:0;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px}
+.app .big{font-family:'DM Sans',sans-serif;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1.15}
+.app .mid{font-family:'DM Sans',sans-serif;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.app .pos{color:var(--pos)}.app .neg{color:var(--nt)}.app .wrn{color:var(--wt)}
+.app .eyebrow{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--tm)}
+.app .chip{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.app .k-pos{background:var(--posbg);color:var(--pos)}.app .k-w{background:var(--wbg);color:var(--wt)}.app .k-n{background:var(--nbg);color:var(--nt)}.app .k-i{background:var(--ibg);color:var(--it)}.app .k-m{background:var(--hov);color:var(--tb)}
+.app .new{background:var(--ac);color:#fff;border-radius:99px;font-size:10px;font-weight:700;padding:1px 7px;letter-spacing:.04em;text-transform:uppercase}
+.app .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 16px;border-radius:10px;font-weight:600;font-size:14px;background:var(--ac);color:#fff;white-space:nowrap;border:1px solid var(--ac)}
+.app .btn.o{background:var(--el);color:var(--tx);border-color:var(--bi)}
+.app .btn.q{background:transparent;color:var(--tb);border-color:transparent}
+.app .btn.s{height:32px;padding:0 12px;font-size:13px;border-radius:9px}
+.app .btn.rd{border-radius:99px}
+.app .btn.off{background:var(--dv);border-color:var(--dv);color:var(--dis)}
+.app .lnk{color:var(--pos);font-weight:600}
+.app .tabs{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--dv);background:var(--el);border-radius:16px;padding:8px;margin-bottom:16px}
+.app .tabs>div{display:flex;gap:4px;flex-wrap:wrap}
+.app .tab{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:12px;font-size:12.5px;font-weight:500;color:var(--tm)}
+.app .tabs>div{flex-wrap:nowrap;gap:2px}.app .tabs .tab{padding:6px 10px;white-space:nowrap}
+.app .tab.on{background:var(--posbg);color:var(--pos);font-weight:600}
+.app .seg{display:inline-flex;border:1px solid var(--dv);border-radius:10px;padding:3px;background:var(--cd);gap:2px}
+.app .seg>span{padding:5px 12px;border-radius:8px;font-size:13px;font-weight:500;color:var(--tm)}
+.app .seg>span.on{background:var(--el);color:var(--tx);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.app .ds{display:flex;align-items:center;gap:12px;border:1px solid var(--dv);background:var(--el);border-radius:12px;padding:8px 16px;font-size:12px;margin-bottom:16px}
+.app .g{display:grid;gap:16px}
+.app .f{display:flex;align-items:center;gap:10px}
+.app .fb{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app .rw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--ln);font-size:13.5px}
+.app .rw:last-child{border-bottom:0}
+.app table{width:100%;border-collapse:collapse;font-size:13px}
+.app th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--tm);padding:8px 10px;border-bottom:1px solid var(--dv);white-space:nowrap}
+.app td{padding:11px 10px;border-bottom:1px solid var(--ln);font-variant-numeric:tabular-nums;vertical-align:middle}
+.app td,.app td b,.app b,.app strong{color:inherit}.app td{color:var(--tx)}
+.app tr:last-child td{border-bottom:0}
+.app .r{text-align:right}
+.app .bar{height:8px;background:var(--hov);border-radius:99px;overflow:hidden;display:flex}.app .bar i{display:block;height:100%}
+.app .inp{height:40px;border:1px solid var(--bi);border-radius:10px;padding:0 12px;display:flex;align-items:center;gap:8px;color:var(--tx);background:var(--el);font-size:14px}
+.app .inp.ph{color:var(--tm)}.app .inp.err{border-color:var(--nt);box-shadow:0 0 0 3px var(--nbg)}.app .inp.wn{border-color:var(--wt)}.app .inp.fo{border-color:var(--ac);box-shadow:0 0 0 3px var(--posbg)}
+.app .ta{height:96px;align-items:flex-start;padding:10px 12px}
+.app .lbl{font-size:13px;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.app .hint{font-size:12px;margin-top:5px;color:var(--tm)}.app .hint.e{color:var(--nt)}.app .hint.w{color:var(--wt)}
+.app .ov{position:absolute;inset:0;background:rgba(17,17,17,.45);z-index:5}
+.app .dlg{position:absolute;z-index:6;left:50%;top:150px;transform:translateX(-50%);width:500px;background:var(--el);border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,.28);padding:24px;display:flex;flex-direction:column;gap:16px}
+.app .drw{position:absolute;z-index:6;right:0;top:0;bottom:0;width:480px;background:var(--el);box-shadow:-16px 0 48px rgba(0,0,0,.2);padding:24px;display:flex;flex-direction:column;gap:16px;border-left:1px solid var(--dv)}
+.app .x{width:32px;height:32px;border-radius:8px;display:inline-grid;place-items:center;color:var(--tm)}
+.app .ban{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.45}
+.app .b-w{background:var(--wbg);border:1px solid var(--wbd);color:var(--tx)}.app .b-w svg{color:var(--wt)}
+.app .b-i{background:var(--ibg);border:1px solid var(--ibd);color:var(--tx)}.app .b-i svg{color:var(--it)}
+.app .b-p{background:var(--posbg);border:1px solid color-mix(in srgb,var(--ac) 30%,transparent);color:var(--tx)}.app .b-p svg{color:var(--pos)}
+.app .toast{position:absolute;z-index:7;bottom:28px;left:50%;transform:translateX(-50%);background:#2A2A2A;color:#fff;border-radius:12px;padding:12px 16px;font-size:13.5px;display:flex;gap:14px;align-items:center;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+.app .toast .lnk{color:#4ADE80}
+.app .sk{background:var(--sk);border-radius:8px;position:relative;overflow:hidden}
+.app .sk:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent)}
+.app.dk .sk:after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent)}
+.app .av{width:52px;height:52px;border-radius:50%;display:inline-grid;place-items:center;font-weight:700;color:#fff;font-family:'DM Sans',sans-serif;font-size:17px;flex:none}
+.app .av.s{width:32px;height:32px;font-size:12px}
+.app .av.dashv{background:transparent;border:2px dashed var(--bi);color:var(--tm)}
+.app .pn{position:sticky;top:8px;border:1px solid var(--dv);background:var(--el);border-radius:14px;padding:10px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.app .pi{display:flex;align-items:center;gap:12px;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:500;color:var(--tb)}
+.app .pi svg{color:var(--tm)}
+.app .pi.on{background:var(--posbg);color:var(--tx);font-weight:600}.app .pi.on svg{color:var(--pos)}
+.app .pi.sub{padding-left:42px;font-size:13.5px}
+.app .sw{width:38px;height:22px;border-radius:99px;background:var(--ac);position:relative;flex:none}
+.app .sw:after{content:"";position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.app .sw.off{background:var(--bi)}.app .sw.off:after{right:auto;left:3px}
+.app .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.app .donut{width:132px;height:132px;border-radius:50%;position:relative;flex:none}
+.app .donut:after{content:"";position:absolute;inset:22px;border-radius:50%;background:var(--el)}
+.app .donut b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1;font-family:'DM Sans',sans-serif;font-size:13px;text-align:center;line-height:1.2}
+.app .note{border:1px solid var(--dv);border-left:3px solid var(--c1);background:var(--el);border-radius:0 12px 12px 0;padding:14px 16px}
+.app .step{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--tm)}
+.app .step i{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;font-style:normal;font-size:12px;border:1.5px solid var(--bi);background:var(--el)}
+.app .step.on{color:var(--tx)}.app .step.on i{background:var(--ac);border-color:var(--ac);color:#fff}
+.app .step.dn i{background:var(--posbg);border-color:var(--posbg);color:var(--pos)}
+.app .stepline{flex:1;height:1.5px;background:var(--dv);min-width:24px}
+.app .heat td.h{text-align:center;font-weight:600;border-radius:6px}
+.app .disc{font-size:11.5px;color:var(--tm);margin-top:18px;padding-top:12px;border-top:1px solid var(--dv)}
+.app .ic{width:34px;height:34px;border-radius:9px;display:inline-grid;place-items:center;border:1px solid var(--bi);color:var(--tb);background:var(--el)}
+.app .tile-ic{width:36px;height:36px;border-radius:10px;display:inline-grid;place-items:center;flex:none}
+
+</style>
+<main>
+
+<section>
+<div class="small" style="margin-bottom:6px">Planning workbook · 28 Nov 2026 · plan only, nothing built · live code read from <code>leapswitch-redesign</code> at <code>9ccb1369</code> (Alembic 0054)</div>
+<h1>Debt funds: making them as accurate as equity</h1>
+<p class="sub" style="margin-top:8px">A full review of how Unifolio handles debt and debt-like funds today (debt, arbitrage, equity savings, children's, retirement, life cycle, FMPs, target-maturity index funds, debt ETFs and FoFs), what is wrong, what we can fix with data we already download, and what each fix changes in the backend, database and screens. Built on the 19 Nov list (<code>DEBT FUNDS OPEN ITEMS.pdf</code>) and checked against the code and live data.</p>
+<div class="stats">
+<div class="stat r"><b>14</b><span>new problems found that the 19 Nov list did not have (section 2)</span></div>
+<div class="stat w"><b>197</b><span>arbitrage series where the "treat as cash" switch never turns on</span></div>
+<div class="stat w"><b>530</b><span>debt index fund, debt ETF and debt FoF series labelled "Other" on the dashboard</span></div>
+<div class="stat"><b>15 / 15</b><span>debt portfolio files we opened that already carry rating and yield per bond</span></div>
+</div>
+<p class="small">Series = one AMFI row (plan × option). Counts are from AMFI's NAVAll file downloaded today (14,486 rows), run through our own classification code.</p>
+<div class="callout info"><p><b>The short version.</b> Most of the debt gap is not missing data. The monthly portfolio files we already download carry each bond's credit rating and yield, and many carry the fund's duration and average maturity at the bottom. We read those files and then throw the debt columns away. Alongside that, three different pieces of code decide "is this fund debt?" and they disagree, so the same fund lands in different buckets on different screens. Fix the classifier first (small, high value), then read the debt columns, then build the debt screens on top.</p></div>
+<div class="toc"><a href="#how">1. How we checked</a><a href="#new">2. New problems found</a><a href="#pdf">3. The 19 Nov list, re-checked</a><a href="#map">4. Category map</a><a href="#target">5. What "as accurate as equity" means</a><a href="#ws">6. The work, item by item</a><a href="#flows">7. Before and after flows</a><a href="#changes">8. Change map</a><a href="#mock">9. Desktop mockups</a><a href="#tax">10. Tax rules to confirm</a><a href="#exec">11. Phases and lanes</a><a href="#qs">12. Open questions</a><a href="#src">13. Sources</a></div>
+</section>
+
+<section id="how">
+<h2>1. How we checked</h2>
+<ul>
+<li><b>The 19 Nov list.</b> Read the PDF and the longer markdown it came from (<code>Docs/orchestration/2026-11-19-debt-funds-open-items-for-ca.md</code>), which also covers tax, scoring and the missing bond data.</li>
+<li><b>The code.</b> Read every place that decides a fund's asset class or debt type: <code>dashboard/allocation_labels.py</code>, <code>analytics/scenario_asset_class.py</code>, <code>analytics/asset_allocation_lookthrough.py</code>, <code>portfolio_disclosure_parsing.py</code>, <code>fund_page/composition.py</code>, <code>fund_page/risk.py</code> and <code>risk_bands.py</code>, <code>lot_rules.py</code>, <code>import_/parser.py</code>, <code>benchmark_registry.py</code>, <code>scheme_universe.py</code>, <code>config.py</code>, and the matching frontend pages.</li>
+<li><b>Live data.</b> Downloaded today's AMFI NAVAll file (14,486 series, 113 category headings) and ran it through our own <code>asset_class_bucket()</code> and <code>underlying_asset_class()</code> to see where every real fund lands.</li>
+<li><b>Real portfolio files.</b> Opened 15 debt and arbitrage portfolio files in our test fixtures (Bandhan, Canara Robeco, Mirae, LIC, Franklin, ICICI, Helios, Capitalmind, Union, Sundaram, PGIM, WhiteOak, Unifi, Tata) to see which bond columns fund houses publish.</li>
+<li><b>Web research.</b> SEBI's 26 Feb 2026 recategorisation, AMFI's 2020 factsheet disclosure rule (YTM, Macaulay and modified duration, average maturity), the PRC matrix, the "specified mutual fund" tax rule, AMFI's benchmark list and terms of use.</li>
+</ul>
+<p class="small">Not done: no access to the staging database from here, so the counts of our own users' funds are not known. Where a finding needs a database check, it says so.</p>
+</section>
+
+<h2 class="part" id="new">2. New problems found</h2>
+<section>
+<p>These are not in the 19 Nov list. Each one is something users can see today. Severity: <span class="sev hi">high</span> wrong number or wrong bucket on a main screen; <span class="sev md">medium</span> wrong in one place or for a smaller group; <span class="sev lo">low</span> cosmetic or rare.</p>
+
+<div class="find"><div class="ihead"><span class="id">N1</span><h3>The "treat arbitrage as cash" switch never turns on <span class="sev hi">high</span></h3></div>
+<p>The Allocation tab's look-through has a second view that moves arbitrage funds out of equity. It picks arbitrage funds with an exact match: <code>sebi_category == "Arbitrage Fund"</code> (<code>asset_allocation_lookthrough.py:33</code>). Our stored category is the AMFI heading, which reads <code>Hybrid Scheme - Arbitrage Fund</code> or <code>Hybrid Schemes - Arbitrage Fund</code>. No real fund matches, so the switch is hidden and arbitrage funds always show as about 65% equity. The test file even asserts that the real spelling is not matched (<code>test_asset_arbitrage_whole_value_toggle_only_exact_category</code>), so the bug is locked in by a test.</p>
+<p class="small">Affects 197 series today. Confirm on staging: CAS-only funds take their category from the statement, which might use the short name.</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N2</span><h3>Equity Savings funds are labelled "Equity" <span class="sev hi">high</span></h3></div>
+<p><code>asset_class_bucket()</code> checks for the word "equity" before "hybrid", so <code>Hybrid Scheme - Equity Savings</code> becomes Equity on the dashboard donut, Home allocation, search, the fund page's risk bands and the benchmark picker. The scenario code makes the same call. An equity savings fund typically holds about a third unhedged equity, a third arbitrage and a third debt, so a family with large equity savings holdings sees a much higher equity share than it has.</p>
+<p class="small">175 series. Tax treats them as equity, which is correct and separate (section 10).</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N3</span><h3>Debt index funds, debt ETFs and debt FoFs show as "Other" <span class="sev hi">high</span></h3></div>
+<p>The dashboard label reads only the category. AMFI files many debt wrappers under generic headings: <code>Other Scheme - Index Funds</code> (all the CRISIL-IBX and target-maturity index funds), <code>Other Scheme - Other ETFs</code> (gilt and 1D-rate ETFs), <code>Other Scheme - FoF Domestic</code> (BHARAT Bond FoFs, liquid and income FoFs). Those all land in "Other". The scenario code reads the name too and gets most of them right, so the two screens disagree about the same fund.</p>
+<p class="small">530 series. The same fund is "Debt" if its AMC uses the newer heading <code>Index Funds - Debt Funds</code> (71 series) and "Other" if it uses the older one.</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N4</span><h3>SEBI's 2026 renames split one category into two buckets <span class="sev hi">high</span></h3></div>
+<p>SEBI's 26 Feb 2026 circular renamed Low Duration to <b>Ultra Short to Short Term Fund</b> (Macaulay duration 6 to 12 months). 256 series now carry the new name and the scenario code files them as "Debt-short" because the name contains "ultra short". Franklin still uses the old heading <code>Low Duration Fund</code> (18 series), which files as "Debt-long". Same SEBI category, two buckets.</p>
+<p>The peer-group code (<code>canonical_category()</code>) also has no alias for Low Duration ↔ Ultra Short to Short Term, Floater ↔ Floating Interest Rates, or the new Sectoral Debt Fund, so category ranking and the scorer compare these funds against a split, smaller peer group.</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N5</span><h3>The fund page for a debt fund is mostly blank <span class="sev hi">high</span></h3></div>
+<p><code>fund_page/composition.py</code> builds Top Holdings from equity rows only and the Market Cap and Sector tabs from equity rows only. For a corporate bond or liquid fund, Top Holdings is empty, Market Cap is empty, Sector is empty. Only the Asset Type tab says anything ("Debt 96%, Cash 4%"). Nothing shows credit quality, yield, duration or maturity, which are the four things a debt investor looks for first.</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N6</span><h3>We read rating and yield, then throw them away <span class="sev hi">high</span></h3></div>
+<p>All 15 debt files we opened have a <b>Rating</b> column and a <b>YTM / Yield</b> column per bond. Canara Robeco and Unifi also print the fund's <b>Modified Duration, Macaulay Duration, Average Maturity and Portfolio YTM</b> at the bottom, and Canara prints the <b>PRC matrix</b> cell (for example A-I). Our parser maps "Industry / Rating" into one field, <code>sector_raw</code>, so a bond's rating is stored as if it were a sector, and the YTM column is not read at all. Maturity dates sit inside instrument names ("7.68% IRFC (24/11/2026)", "GOI 2033") and are not parsed.</p>
+<p class="small">AMFI's best-practice circular of 30 Jul 2020 asks every fund house to show Macaulay Duration, Modified Duration, Average Maturity and YTM separately in the monthly factsheet, so the factsheet is a second source when the portfolio file lacks the footer.</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N7</span><h3>Close-ended debt plans and plain "Gilt" headings fall into "Other" <span class="sev md">medium</span></h3></div>
+<p>AMFI lists close-ended plans under bare headings: <code>Income</code> (4,564 series, mostly FMPs), <code>Gilt</code> (13), <code>Growth</code> (245). The dashboard label maps "Income" to Debt but bare "Gilt" to Other. Most of these FMP rows are long matured but still in the AMFI file with old NAV dates (2015 to 2023), so the 19 Nov note that matured plans "drop out of the feed" is only partly true: many stay in with a stale price.</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N8</span><h3>Children's, retirement and life cycle funds have no real class <span class="sev md">medium</span></h3></div>
+<p>Children's and retirement funds (145 series) show as "Other" on the dashboard and "Hybrid" in scenarios, whatever they hold. Some are pure equity plans ("Retirement Fund - The 30s Plan"), others are mostly debt ("Income Plan"). The new SEBI Life Cycle funds (13 series so far) show as "Other" everywhere, though their asset mix moves from equity to debt by a set glide path. SEBI closed the solution-oriented category to new money in Feb 2026; existing units stay with families for years.</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N9</span><h3>Side-pocket units get zero cost; the main fund keeps all of it <span class="sev md">medium</span></h3></div>
+<p><code>lot_rules.py</code> adds segregated units at zero cost and leaves the full cost on the main fund. The family total is right, but per fund it is wrong: the main fund's gain looks smaller than it is, and every rupee recovered from the side pocket shows as 100% gain. Income-tax rules split the original cost between the two in proportion to their NAVs on the segregation day, with the holding period running from the original purchase (please confirm, section 10). Tax & Gains (item 07 of the new-features plan) will inherit this error unless it is fixed first.</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N10</span><h3>Tax deducted on dividends is dropped silently <span class="sev md">medium</span></h3></div>
+<p>The CAS parser maps <code>TDS_TAX</code> rows to <code>MISC</code> and keeps them out of every calculation (<code>parser.py:57, 62</code>). There is no record of TDS per payout, so a tax report cannot show it as a credit, and a reader cannot tell whether the payout amount shown is gross or net.</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N11</span><h3>Risk bands exist only for equity; Sharpe uses a flat 6.5% <span class="sev md">medium</span></h3></div>
+<p><code>risk_bands.py</code> returns no band unless the fund is Equity, so a debt fund's volatility, drawdown and Sharpe show as bare numbers. Beta needs a benchmark and debt funds have none, so it shows "no benchmark". Sharpe for a liquid fund divides a tiny excess return by a tiny volatility; with a fixed 6.5% risk-free rate the result swings wildly and means little.</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N12</span><h3>Money-market paper is filed as cash <span class="sev lo">low</span></h3></div>
+<p>The parser files commercial paper, certificates of deposit and T-bills under <code>cash_equivalent</code> together with TREPS and net receivables. Allocation counts both as debt, so totals are right, but we cannot show "how much is short-term paper and how much is actual cash", and a liquid fund's holdings list shows its main investments as "cash".</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N13</span><h3>Home leaves out funds with no price, quietly <span class="sev lo">low</span></h3></div>
+<p>The holdings table shows "—" for a fund with no price, which is clear. Home's net worth and allocation (<code>home/worth.py:420</code>, <code>home/allocation.py:330</code>) skip those funds; <code>home/context.py:217</code> collects them, but we did not find a visible "1 fund not counted" note on Home. Matured FMPs and wound-up schemes are the usual cause.</p></div>
+
+<div class="find"><div class="ihead"><span class="id">N14</span><h3>The "Income Plus Arbitrage" FoFs are filed as short debt by keyword <span class="sev lo">low</span></h3></div>
+<p>FoFs built from a debt fund plus an arbitrage fund (a structure some fund houses launched after the 2023 tax change) match the word "arbitrage" and land in "Debt-short", whatever their real duration. 70 series sit in the "Debt-short" FoF group today, many of them this type.</p></div>
+</section>
+
+<h2 class="part" id="pdf">3. The 19 Nov list, re-checked</h2>
+<section>
+<p>Each item from the PDF, what the code and data show today, and where this plan deals with it.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>PDF item</th><th>What we found</th><th>Verdict</th><th>Plan item</th></tr></thead>
+<tbody>
+<tr><td>1.1 Official debt benchmarks not free</td><td>Still true for CRISIL. AMFI's own benchmark list confirms each debt category's official index (for example Gilt: NIFTY All Duration G-Sec or CRISIL Dynamic Gilt). We hold all fund NAVs, so a peer-median line per category costs nothing and needs no licence.</td><td><span class="pill w">Confirmed</span></td><td>W5</td></tr>
+<tr><td>1.2 Nifty 1D Rate not checked</td><td>Index is in the registry but <code>active=False</code>. Needs the same check arbitrage had.</td><td><span class="pill w">Confirmed</span></td><td>W5</td></tr>
+<tr><td>1.3 Portfolio files partly in hand</td><td>Coverage is the AMC pipelines plan's job (FX items). New here: the files we hold already have rating and yield (N6), so coverage matters more once we read them.</td><td><span class="pill b">Linked plan</span></td><td>W2, AMC plan</td></tr>
+<tr><td>1.4 Fund-manager data</td><td>Not debt-specific; tracked in the factsheet-gaps work. The Motilal Oswal debt-sleeve manager question is still open.</td><td><span class="pill b">Linked plan</span></td><td>Q30</td></tr>
+<tr><td>2.1 Stress-test percentages</td><td>Flag <code>scenario_hypotheticals_enabled=False</code>. A duration-based method can replace most debt guesses once we have duration (N6).</td><td><span class="pill w">Confirmed</span></td><td>W7</td></tr>
+<tr><td>2.2 Short/long word match</td><td>Worse than listed: renamed Low Duration funds now go short and old-named ones go long (N4); Equity Savings is Equity (N2); debt wrappers are Other on the dashboard (N3).</td><td><span class="pill r">Worse</span></td><td>W1</td></tr>
+<tr><td>2.3 Crisis stand-ins</td><td>Category average used for every debt fund. We have each fund's own NAV history for most of these windows; the average is only needed when the fund did not exist yet.</td><td><span class="pill w">Confirmed</span></td><td>W7</td></tr>
+<tr><td>2.4 Flat 6.5% risk-free rate</td><td><code>config.py:9</code>. Used for every fund and period.</td><td><span class="pill w">Confirmed</span></td><td>W6</td></tr>
+<tr><td>3.1 Debt fund with no price</td><td>Holdings shows "—". Home leaves the fund out without a note (N13).</td><td><span class="pill w">Partly fixed</span></td><td>W8</td></tr>
+<tr><td>3.2 Side pockets</td><td>Zero-cost lot for side pocket, full cost on main fund (N9). A 0 NAV is handled in snapshots and charts.</td><td><span class="pill r">Wrong per fund</span></td><td>W8</td></tr>
+<tr><td>3.3 FMPs and matured funds</td><td>No special handling. Many matured FMPs stay in the AMFI file with stale NAVs (N7).</td><td><span class="pill w">Confirmed</span></td><td>W8</td></tr>
+<tr><td>3.4 Opening-balance cost</td><td>Approximate label shown in some places only.</td><td><span class="pill w">Confirmed</span></td><td>W8</td></tr>
+<tr><td>3.5 IDCW and TDS</td><td>TDS rows dropped (N10).</td><td><span class="pill w">Confirmed</span></td><td>W8</td></tr>
+<tr><td>3.6 "Debt" label by word</td><td>Confirmed and wider (N2, N3, N7, N8).</td><td><span class="pill r">Worse</span></td><td>W1</td></tr>
+<tr><td>3.7 Dashboard price refresh speed</td><td>Not debt-specific. Not re-measured here.</td><td><span class="pill">Out of scope</span></td><td>Q31</td></tr>
+<tr><td>Markdown 1.1 Capital gains not built</td><td>Still not built; Tax & Gains is item 07 of the MF new-features plan. Debt rules must be settled before it is built.</td><td><span class="pill b">Linked plan</span></td><td>W9</td></tr>
+<tr><td>Markdown 4 Scorer built around equity</td><td>Scorer V2 still paused. Valuation (P/E, P/B) has no meaning for bonds.</td><td><span class="pill w">Confirmed</span></td><td>W10</td></tr>
+</tbody></table></div>
+</section>
+
+<h2 class="part" id="map">4. Category map: where every debt-like fund lands</h2>
+<section>
+<p>Every debt or debt-like heading in today's AMFI file, what our code does with it, and what this plan proposes. "Dashboard" is <code>asset_class_bucket()</code> (donut, Home, search, risk bands). "Scenario" is <code>underlying_asset_class()</code>. The proposed debt type is explained in section 5.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>AMFI heading (today)</th><th class="n">Series</th><th>Dashboard</th><th>Scenario</th><th>Proposed class · debt type</th></tr></thead>
+<tbody>
+<tr><td>Overnight Fund</td><td class="n">309</td><td>Debt</td><td>Debt-short</td><td>Debt · Overnight &amp; liquid</td></tr>
+<tr><td>Liquid Fund</td><td class="n">501</td><td>Debt</td><td>Debt-short</td><td>Debt · Overnight &amp; liquid</td></tr>
+<tr><td>Money Market Fund</td><td class="n">245</td><td>Debt</td><td>Debt-short</td><td>Debt · Money market</td></tr>
+<tr><td>Ultra Short Duration / Ultra Short Term</td><td class="n">304</td><td>Debt</td><td>Debt-short</td><td>Debt · Money market</td></tr>
+<tr><td>Ultra Short to Short Term (ex Low Duration)</td><td class="n">256</td><td>Debt</td><td><b>Debt-short</b></td><td>Debt · Short term</td></tr>
+<tr><td>Low Duration Fund (old name)</td><td class="n">18</td><td>Debt</td><td><b>Debt-long</b></td><td>Debt · Short term</td></tr>
+<tr><td>Short Duration / Short Term</td><td class="n">273</td><td>Debt</td><td>Debt-long</td><td>Debt · Short term</td></tr>
+<tr><td>Floater / Floating Interest Rates</td><td class="n">119</td><td>Debt</td><td>Debt-long</td><td>Debt · Short term (resets)</td></tr>
+<tr><td>Banking and PSU (Debt) Fund</td><td class="n">175</td><td>Debt</td><td>Debt-long</td><td>Debt · Short term</td></tr>
+<tr><td>Corporate Bond Fund</td><td class="n">216</td><td>Debt</td><td>Debt-long</td><td>Debt · Medium &amp; long</td></tr>
+<tr><td>Medium / Medium to Long / Long / Dynamic</td><td class="n">558</td><td>Debt</td><td>Debt-long</td><td>Debt · Medium &amp; long</td></tr>
+<tr><td>Gilt / 10-year Constant Maturity Gilt</td><td class="n">199</td><td>Debt (Other for bare "Gilt")</td><td>Debt-long</td><td>Debt · Government</td></tr>
+<tr><td>Credit Risk Fund</td><td class="n">172</td><td>Debt</td><td>Debt-long</td><td>Debt · Credit risk</td></tr>
+<tr><td>Sectoral Debt Fund (new 2026)</td><td class="n">12</td><td>Debt</td><td>Debt-long</td><td>Debt · by look-through</td></tr>
+<tr><td>Fixed Term Plan / close-ended Income (FMPs)</td><td class="n">4,586</td><td>Debt</td><td>Debt-long</td><td>Debt · Fixed maturity</td></tr>
+<tr><td>Index Funds - Debt Funds</td><td class="n">71</td><td>Debt</td><td>Debt-long</td><td>Debt · Target maturity</td></tr>
+<tr><td>Other Scheme - Index Funds (debt by name)</td><td class="n">353</td><td><b>Other</b></td><td>Debt-long</td><td>Debt · Target maturity</td></tr>
+<tr><td>Debt ETFs, gilt and 1D-rate ETFs</td><td class="n">42</td><td>Debt or <b>Other</b></td><td>Debt-short/long</td><td>Debt · by name (liquid, government, target maturity)</td></tr>
+<tr><td>Domestic FoFs holding debt</td><td class="n">148</td><td><b>Other</b></td><td>Debt-short/long</td><td>Debt · from the underlying fund</td></tr>
+<tr><td>Arbitrage Fund</td><td class="n">197</td><td>Hybrid</td><td>Debt-short</td><td>Arbitrage (own class; counts with cash-like)</td></tr>
+<tr><td>Equity Savings</td><td class="n">175</td><td><b>Equity</b></td><td><b>Equity</b></td><td>Hybrid (look-through splits equity / arbitrage / debt)</td></tr>
+<tr><td>Conservative Hybrid</td><td class="n">147</td><td>Hybrid</td><td>Hybrid</td><td>Hybrid (look-through; mostly debt)</td></tr>
+<tr><td>Children's Fund</td><td class="n">39</td><td><b>Other</b></td><td>Hybrid</td><td>By look-through, else by plan name</td></tr>
+<tr><td>Retirement Fund</td><td class="n">106</td><td><b>Other</b></td><td>Hybrid</td><td>By look-through, else by plan name</td></tr>
+<tr><td>Life Cycle Fund (new 2026)</td><td class="n">13</td><td><b>Other</b></td><td><b>Other</b></td><td>Hybrid (look-through; glide path)</td></tr>
+<tr><td>Other Debt Scheme (interval funds)</td><td class="n">5</td><td>Debt</td><td>Debt-long</td><td>Debt · by look-through</td></tr>
+</tbody></table></div>
+<p class="small">Bold = wrong or inconsistent today. Series counts add both heading spellings where AMFI uses two ("Debt Scheme - …" and "Income/Debt Oriented Schemes - …"). Gold, silver and overseas FoFs are not in this table; they matter here only for tax (section 10).</p>
+</section>
+
+<h2 class="part" id="target">5. What "as accurate as equity" means</h2>
+<section>
+<p>For an equity fund we can show what it holds, its market-cap and sector mix, a benchmark line, risk bands, overlap and a score. The debt equivalent of each:</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Equity has</th><th>Debt equivalent</th><th>Source</th><th>Status after this plan</th></tr></thead>
+<tbody>
+<tr><td>Top holdings (stocks)</td><td>Top holdings (bonds, with issuer, rating, yield, maturity)</td><td>Portfolio file, columns we already download</td><td><span class="pill g">Built (W2, W3)</span></td></tr>
+<tr><td>Market-cap mix</td><td>Credit quality mix: Sovereign, AAA &amp; A1+, AA, A and below, Unrated, Cash</td><td>Rating column</td><td><span class="pill g">Built</span></td></tr>
+<tr><td>Sector mix</td><td>Instrument mix: G-Sec, SDL, T-bill, CP, CD, NCD/bond, PTC, TREPS/cash</td><td>Section headers and names</td><td><span class="pill g">Built</span></td></tr>
+<tr><td>Valuation (P/E, P/B)</td><td>Portfolio YTM, modified and Macaulay duration, average maturity</td><td>File footer, else factsheet, else computed from rows</td><td><span class="pill g">Built</span></td></tr>
+<tr><td>Benchmark line (TRI)</td><td>Peer-median line for the category, plus the printed benchmark returns</td><td>Our NAV history; factsheet</td><td><span class="pill g">Built</span> official index needs a licence (Q11)</td></tr>
+<tr><td>Risk bands, Sharpe, beta</td><td>Debt bands by debt type, Sharpe with a real T-bill rate, beta replaced by duration</td><td>Category distribution; RBI/FBIL rate</td><td><span class="pill g">Built</span></td></tr>
+<tr><td>Overlap (shared stocks)</td><td>Shared issuers across your debt funds (concentration in one borrower)</td><td>Issuer from ISIN prefix</td><td><span class="pill w">Later (W4 option)</span></td></tr>
+<tr><td>Scenario: equity fall</td><td>Rate shock by duration, credit spread shock by rating</td><td>Duration and rating</td><td><span class="pill g">Built (W7)</span></td></tr>
+<tr><td>Fund score</td><td>Debt score (credit quality, duration fit, cost, consistency)</td><td>All of the above</td><td><span class="pill">Parked (W10)</span></td></tr>
+</tbody></table></div>
+<h3>Debt types (proposed taxonomy)</h3>
+<p>One set of eight types used by every screen, replacing "short / long". Each maps from the SEBI category, with look-through overriding when the category is too broad (FoFs, index funds, sectoral debt, interval funds).</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Debt type</th><th>SEBI categories</th><th>Main risk</th><th>Typical Macaulay duration</th></tr></thead>
+<tbody>
+<tr><td>Overnight &amp; liquid</td><td>Overnight, Liquid, 1D-rate ETFs</td><td>Almost none</td><td>1 day to 91 days</td></tr>
+<tr><td>Money market</td><td>Money Market, Ultra Short Term</td><td>Low rate risk</td><td>Up to 6 months</td></tr>
+<tr><td>Short term</td><td>Ultra Short to Short Term (ex Low Duration), Short Term, Banking &amp; PSU, Floater</td><td>Some rate risk</td><td>6 months to 3 years</td></tr>
+<tr><td>Medium &amp; long</td><td>Corporate Bond, Medium, Medium to Long, Long, Dynamic</td><td>Rate risk</td><td>3 years and over</td></tr>
+<tr><td>Government</td><td>Gilt, 10-year Constant Maturity Gilt, gilt ETFs</td><td>Rate risk only, no default</td><td>Varies, often long</td></tr>
+<tr><td>Credit risk</td><td>Credit Risk</td><td>Default risk</td><td>Varies</td></tr>
+<tr><td>Target maturity</td><td>Debt index funds, BHARAT Bond and CRISIL-IBX funds, their FoFs</td><td>Rate risk falling to zero at maturity</td><td>Falls each year</td></tr>
+<tr><td>Fixed maturity</td><td>FMPs, interval funds</td><td>Held to a date</td><td>Up to the maturity date</td></tr>
+</tbody></table></div>
+<p class="small">Arbitrage is not a debt type. It gets its own class because tax treats it as equity while its risk is close to a liquid fund (Q2).</p>
+</section>
+
+<h2 class="part" id="ws">6. The work, item by item</h2>
+<section>
+<p>Ten work items. W1 is a set of bug fixes and should go first; everything else builds on W1 and W2.</p>
+
+<div class="kv"><b>W1 · One classifier</b><div>
+<p>Replace the three separate decisions (<code>asset_class_bucket</code>, <code>underlying_asset_class</code>, the arbitrage exact match) with one module, <code>services/fund_classification.py</code>, that returns for each scheme: <b>asset class</b> (Equity, Debt, Hybrid, Arbitrage, Gold, Silver, Overseas, Other), <b>debt type</b> (section 5), <b>tax class</b> (section 10) and <b>how it was decided</b> (category, name, look-through, override). Every caller switches to it. Fixes N1, N2, N3, N4, N7, N8, N14.</p>
+<p><b>Before:</b> the same fund can be Debt on the donut, Other on Home and Debt-short in scenarios. <b>After:</b> one answer everywhere, with a reason the UI can show on hover.</p>
+<p><b>Safety net:</b> a golden test that runs today's 14,486-row AMFI file through the classifier and compares with a checked-in expected table, so any future AMFI heading change shows up as a failing test instead of a silent misfile. Plus <code>canonical_category()</code> gains the 2026 aliases (Low Duration ↔ Ultra Short to Short Term, Floater ↔ Floating Interest Rates, the Duration → Term renames already partly there).</p>
+<p class="small">Storage choice is Q5 (computed each time vs stored on <code>schemes</code>).</p></div></div>
+
+<div class="kv"><b>W2 · Read the debt columns</b><div>
+<p>Teach <code>portfolio_disclosure_parsing.py</code> to keep what the files already have:</p>
+<ul>
+<li>Split "Industry / Rating": for debt and money-market rows the value is a rating (CRISIL AAA, [ICRA]A1+, SOV, IND AA+(CE)); store it in its own field and normalise to a bucket.</li>
+<li>Read the YTM / Yield column (header patterns seen: "YTM", "YTM %", "Yield %", "% Yield", "Yield to Maturity (YTM)", "Yield of the instrument"; some files give 0.0642, others 6.42).</li>
+<li>Parse the maturity date from the name where present ("(24/11/2026)", "GOI 2033", "CD 12-Dec-2026"), else leave empty.</li>
+<li>Give money-market paper its own instrument kind (CP, CD, T-bill) instead of "cash".</li>
+<li>Read the footer block when present: Portfolio YTM, Modified Duration, Macaulay Duration, Average Maturity, PRC cell.</li>
+<li>When the footer is missing, take the four numbers from the factsheet (the A04 factsheet job already downloads it), else compute YTM and average maturity from the rows and mark them "computed".</li>
+</ul>
+<p>Fixes N6, N12. Coverage of files themselves stays with the AMC pipelines plan.</p></div></div>
+
+<div class="kv"><b>W3 · Debt fund page</b><div>
+<p>For a fund whose class is Debt (or Arbitrage, or a debt-heavy Hybrid), the fund page Overview swaps the equity cards for debt cards: a <b>Debt profile</b> band (YTM, modified duration, average maturity, PRC, riskometer), a <b>credit quality</b> bar, a <b>maturity ladder</b>, <b>top holdings as bonds</b> (issuer, rating, yield, maturity, % of fund), and Fund Allocation tabs <b>Rating · Instrument · Maturity</b> in place of Market Cap · Sector. Equity funds do not change. Hybrid funds get both (equity tabs plus a debt card for their debt part). Fixes N5.</p></div></div>
+
+<div class="kv"><b>W4 · Your debt, across the family</b><div>
+<p>A new card on the Allocation tab under the asset-class card: the family's debt money split by debt type, credit quality across all debt funds (look-through), weighted YTM, weighted modified duration, and an estimate line "If rates rise 1%, your debt funds may fall about ₹X". Each row drills to the funds behind it, like the existing asset-class drill. The arbitrage switch (fixed in W1) sits on the asset-class card. Optional later: concentration by issuer across debt funds (the debt version of Overlap).</p></div></div>
+
+<div class="kv"><b>W5 · Yardsticks for debt funds</b><div>
+<p>Today a debt fund shows "As printed in the fund house's factsheet" or "No benchmark". Proposed, in this order:</p>
+<ol>
+<li><b>Peer median line</b>: the median daily-NAV return of the fund's category (same plan type), from our own NAV history. Labelled "Peer median, not an index". No licence needed.</li>
+<li><b>Printed benchmark returns</b> as a table (1Y, 3Y, 5Y with their as-of date), as today.</li>
+<li><b>Official index line</b> only where we have a verified total-return series: Nifty 50 Arbitrage (done), Nifty 1D Rate (verify, then switch on), NSE G-Sec indices only if a total-return series is confirmed.</li>
+<li>Two spikes to run: AMFI's Fund Performance page (scheme and benchmark returns; the page is rendered in the browser, so the data call has to be captured in DevTools as we did for the ARN lookup, and AMFI's terms of use limit reuse to personal, non-commercial use, Q10) and a licence quote from CRISIL and NSE Indices (Q11).</li>
+</ol></div></div>
+
+<div class="kv"><b>W6 · Risk numbers for debt</b><div>
+<p>Replace the flat 6.5% with a dated 91-day T-bill series (Q12). Add debt risk bands per debt type, set from the spread of each category's own funds (for example "Low" volatility for Short term means below the category's 33rd percentile). Hide Sharpe and beta for Overnight, Liquid and Money market funds with a one-line reason; show modified duration in beta's place for the rest. Fixes N11.</p></div></div>
+
+<div class="kv"><b>W7 · Scenarios for debt</b><div>
+<p>Replace the debt half of the 45 hypothetical numbers with formulas: <b>rate shock</b> ≈ −modified duration × rate change (ignoring convexity; labelled an estimate), <b>credit shock</b> = an assumed spread widening per rating bucket × duration, both shown per fund. Crisis windows (IL&amp;FS 2018, Franklin 2020, taper tantrum 2013, rate hikes 2022) use the fund's own NAV where it existed and the category median only where it did not, with the stand-in labelled. Equity and gold assumptions are untouched; the release flag stays until the remaining numbers are reviewed.</p></div></div>
+
+<div class="kv"><b>W8 · Special cases</b><div>
+<ul>
+<li><b>Side pockets:</b> split cost between main and segregated units by their NAV ratio on the segregation date, holding period from the original purchase (pending CA confirmation, Q18). Show both rows with a "Side pocket" chip and a short note. Fixes N9.</li>
+<li><b>FMPs:</b> read the maturity date from the scheme name, show "Matures 12 Mar 2027" while held and move to "Closed holdings" with "Matured, paid out ₹X" once units are zero. Flag a held close-ended fund whose last NAV is more than 30 days old.</li>
+<li><b>Wound-up schemes</b> (six Franklin schemes): "Wound up" chip, value at the last NAV (often 0), recoveries shown as redemptions.</li>
+<li><b>TDS:</b> new transaction type for TDS, linked to its payout; returns use the gross payout; TDS listed as a tax credit (Q21). Fixes N10.</li>
+<li><b>No price:</b> Home shows "1 fund not counted (no price)" with a link (N13).</li>
+<li><b>Opening balances:</b> the "approximate" label appears wherever that fund's cost or return is shown, not only in some places.</li>
+</ul></div></div>
+
+<div class="kv"><b>W9 · Tax class for Tax &amp; Gains</b><div>
+<p>The classifier's <b>tax class</b> feeds item 07 (Tax &amp; Gains) of the new-features plan: equity-oriented, specified (debt) fund, or other non-equity, with the effective dates in section 10. This plan only defines and tests the class per scheme and date; the gains screens stay in item 07.</p></div></div>
+
+<div class="kv"><b>W10 · Debt score (parked)</b><div>
+<p>Scorer V2 is paused. Until it restarts, debt funds show "Not scored yet: our score is built for equity funds" instead of an equity-style score. When it restarts, the debt score uses credit quality, duration fit to category, cost, rolling-return consistency and drawdown, and drops P/E, P/B and capture ratios (Q25).</p></div></div>
+</section>
+
+<h2 class="part" id="flows">7. Before and after flows</h2>
+<section>
+<h3>Data: portfolio file to screen</h3>
+<p class="small">Before: debt columns are lost at the parser, so every screen after it has nothing debt-specific to show.</p>
+<div class="mermaidwrap"><pre class="mermaid">
+flowchart LR
+  A[AMC monthly portfolio file] --> B[portfolio_disclosure_parsing]
+  B -->|name, ISIN, value, pct| C[(scheme_holdings)]
+  B -.->|Rating copied into sector_raw| C
+  B -.->|YTM column ignored| X[dropped]
+  B -.->|footer: duration, avg maturity, YTM| X
+  C --> D[composition.py equity rows only]
+  D --> E[Fund page: empty Top Holdings, Market Cap, Sector]
+  C --> F[asset_allocation_lookthrough]
+  F --> G[Allocation: debt total only]
+</pre></div>
+<p class="small">After: the same file feeds debt fields per bond and four fund-level numbers; the classifier decides which cards each fund gets.</p>
+<div class="mermaidwrap"><pre class="mermaid">
+flowchart LR
+  A[AMC monthly portfolio file] --> B[parser: debt-aware]
+  F2[AMC factsheet, A04 job] --> M
+  B -->|rating, YTM, maturity, instrument kind| C[(scheme_holdings + 5 columns)]
+  B -->|footer YTM, durations, avg maturity, PRC| M[(scheme_reported_valuation rows)]
+  K[fund_classification] --> P[Fund page]
+  C --> P
+  M --> P
+  P --> P1[Debt profile, credit quality, maturity ladder, bond holdings]
+  C --> L[look-through]
+  M --> L
+  K --> L
+  L --> W4[Allocation: Your debt card]
+  M --> S[Scenarios: duration x rate change]
+  K --> T[Tax class for Tax and Gains]
+</pre></div>
+
+<h3>Classification: one answer for every screen</h3>
+<div class="mermaidwrap"><pre class="mermaid">
+flowchart TD
+  S[scheme: AMFI heading, name, plan] --> C1{canonical category known?}
+  C1 -->|yes, specific| T1[class and debt type from the category table]
+  C1 -->|generic: index fund, ETF, FoF, solution, life cycle, sectoral debt| C2{look-through file in hand?}
+  C2 -->|yes| T2[class from the asset mix; debt type from duration]
+  C2 -->|no| C3{name keywords}
+  C3 --> T3[class from name, marked low confidence]
+  O[(code overrides list)] --> R
+  T1 --> R[result: class, debt type, tax class, source]
+  T2 --> R
+  T3 --> R
+  R --> U1[Donut, Home, search]
+  R --> U2[Fund page cards]
+  R --> U3[Scenarios]
+  R --> U4[Tax and Gains]
+</pre></div>
+
+<h3>User flow: opening a debt fund</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Step</th><th>Today</th><th>After</th></tr></thead>
+<tbody>
+<tr><td>Holdings table</td><td>Category chip "Corporate Bond Fund"; class "Debt" or "Other" depending on heading</td><td>Chip "Debt · Medium &amp; long"; FMPs show maturity; side pockets marked</td></tr>
+<tr><td>Fund page header</td><td>Value, gain, XIRR</td><td>Same, plus YTM and duration chips</td></tr>
+<tr><td>Performance chart</td><td>Fund line only, "As printed" note</td><td>Fund line and peer median line; printed benchmark table below</td></tr>
+<tr><td>Top holdings</td><td>Empty</td><td>Top 10 bonds with rating, yield, maturity</td></tr>
+<tr><td>Fund allocation</td><td>Market Cap and Sector empty; Asset Type only</td><td>Rating · Instrument · Maturity tabs</td></tr>
+<tr><td>Risk metrics</td><td>Bare numbers, beta "no benchmark"</td><td>Debt bands; modified duration; Sharpe hidden for liquid funds</td></tr>
+<tr><td>Score</td><td>Equity-style score or none</td><td>"Not scored yet" with the reason</td></tr>
+</tbody></table></div>
+</section>
+
+<h2 class="part" id="changes">8. Change map</h2>
+<section>
+<h3>Database (one migration, 0055; no new tables if Q6 and Q12 go with the recommendation)</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Table</th><th>Change</th><th>Why not reuse</th></tr></thead>
+<tbody>
+<tr><td><code>scheme_holdings</code></td><td>Add <code>rating_raw</code> text, <code>rating_bucket</code> text, <code>ytm</code> numeric(8,4), <code>maturity_date</code> date, <code>instrument_kind</code> text. All nullable; equity rows leave them empty.</td><td>These are per-bond facts on the row we already store; no other table holds per-row data.</td></tr>
+<tr><td><code>scheme_reported_valuation</code></td><td>No schema change. New <code>metric</code> values: <code>portfolio_ytm</code>, <code>modified_duration</code>, <code>macaulay_duration</code>, <code>average_maturity</code>; <code>basis</code> = file footer / factsheet / computed. It already has scheme, period, value, source file and page.</td><td>Reused (Q6). Alternative: a new <code>scheme_debt_metrics</code> table with typed columns.</td></tr>
+<tr><td><code>scheme_reported_valuation</code> or a text column</td><td>PRC cell (A-I … C-III) and riskometer level are text, not numbers. Option: encode PRC as two numbers (rate class 1-3, credit class 1-3) in the same table.</td><td>Q7</td></tr>
+<tr><td><code>benchmark_index_history</code></td><td>91-day T-bill yield stored as an index row (<code>index_name='tbill_91d'</code>, value = yield). Plus the peer-median series if we cache it.</td><td>Reused (Q12). Alternative: a small <code>reference_rates</code> table, cleaner because a yield is not an index level.</td></tr>
+<tr><td><code>transactions</code> enum</td><td>Add <code>tds</code> to <code>TransactionType</code>; keep the row linked to its payout by folio, scheme and date.</td><td>Today it is <code>misc</code> and dropped.</td></tr>
+<tr><td><code>schemes</code></td><td>Only if Q5 picks stored classification: <code>asset_class</code>, <code>debt_type</code>, <code>tax_class</code>, <code>class_source</code>.</td><td>Recommended: computed, no columns.</td></tr>
+</tbody></table></div>
+
+<h3>Backend (Codex lane)</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>File</th><th>Change</th><th>Item</th></tr></thead>
+<tbody>
+<tr><td><code>services/fund_classification.py</code> (new)</td><td>Classifier, debt-type table, tax-class rules, overrides; golden test on the AMFI snapshot</td><td>W1, W9</td></tr>
+<tr><td><code>dashboard/allocation_labels.py</code>, <code>analytics/scenario_asset_class.py</code></td><td>Become thin wrappers over the classifier, then removed</td><td>W1</td></tr>
+<tr><td><code>analytics/asset_allocation_lookthrough.py</code></td><td>Arbitrage chosen by class, not exact string; fix the test that locks in the bug; debt look-through block</td><td>W1, W4</td></tr>
+<tr><td><code>analytics/scheme_universe.py</code></td><td>2026 category aliases in <code>canonical_category()</code></td><td>W1</td></tr>
+<tr><td><code>analytics/portfolio_disclosure_parsing.py</code>, <code>_writer.py</code></td><td>Rating/YTM/maturity/instrument kind; footer block; fixtures for all 15 files</td><td>W2</td></tr>
+<tr><td><code>analytics/fund_manager_layouts.py</code> (factsheet reader)</td><td>Read the four debt numbers when the file footer lacks them</td><td>W2</td></tr>
+<tr><td><code>fund_page/composition.py</code>, <code>schemas.py</code></td><td>Debt holdings, rating / instrument / maturity allocation, debt profile block</td><td>W3</td></tr>
+<tr><td><code>fund_page/risk.py</code>, <code>risk_bands.py</code></td><td>T-bill series, debt bands, hide Sharpe/beta for money-market types, duration</td><td>W6</td></tr>
+<tr><td><code>fund_page/performance.py</code>, <code>analytics/benchmark_selection.py</code></td><td>Peer-median series and label; 1D Rate verification</td><td>W5</td></tr>
+<tr><td><code>analytics/scenario_engine.py</code></td><td>Duration and spread formulas for debt; own-NAV crisis windows</td><td>W7</td></tr>
+<tr><td><code>lot_rules.py</code>, <code>import_/parser.py</code>, <code>dashboard/holdings.py</code></td><td>Side-pocket cost split; TDS type; FMP maturity and stale-NAV flag</td><td>W8</td></tr>
+<tr><td><code>home/worth.py</code>, <code>home/context.py</code></td><td>"Not counted" note data</td><td>W8</td></tr>
+</tbody></table></div>
+
+<h3>API</h3>
+<ul>
+<li><code>GET /fund/{id}/composition</code>: adds <code>kind</code> ("equity" | "debt" | "hybrid"), <code>debt_profile</code> {ytm, modified_duration, macaulay_duration, average_maturity, prc, riskometer, basis, as_of}, <code>allocation.rating[]</code>, <code>allocation.instrument[]</code>, <code>allocation.maturity[]</code>, and bond fields on <code>top10</code> rows. Old fields stay.</li>
+<li><code>GET /fund/{id}/risk</code>: adds <code>risk_free_source</code>, <code>debt_type</code>, <code>hidden_reason</code> per metric, <code>modified_duration</code>.</li>
+<li><code>GET /fund/{id}/performance</code>: adds <code>peer_median</code> series with its label and fund count.</li>
+<li>Allocation look-through response: adds <code>debt</code> block {by_type[], by_rating[], weighted_ytm, weighted_modified_duration, rate_shock_1pct, coverage}.</li>
+<li>Holdings rows: add <code>asset_class</code> from the classifier, <code>debt_type</code>, <code>class_source</code>, <code>maturity_date</code>, <code>status</code> ("held" | "matured" | "wound_up" | "side_pocket").</li>
+</ul>
+
+<h3>Frontend (Antigravity lane)</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Component</th><th>Change</th><th>Item</th></tr></thead>
+<tbody>
+<tr><td><code>individual-fund/OverviewPage.tsx</code></td><td>Choose equity or debt cards by <code>kind</code></td><td>W3</td></tr>
+<tr><td><code>DebtProfileBand.tsx</code>, <code>CreditQualityBar.tsx</code>, <code>MaturityLadder.tsx</code> (new)</td><td>Debt cards</td><td>W3</td></tr>
+<tr><td><code>overview/TopHoldings.tsx</code>, <code>FundAllocation.tsx</code></td><td>Bond columns; Rating · Instrument · Maturity tabs</td><td>W3</td></tr>
+<tr><td><code>overview/RiskMetrics.tsx</code></td><td>Debt bands, hidden reasons, duration in place of beta</td><td>W6</td></tr>
+<tr><td><code>overview/PerformanceChart.tsx</code></td><td>Peer-median line and legend</td><td>W5</td></tr>
+<tr><td><code>mutual-funds/allocation/AssetClassCard.tsx</code>, new <code>DebtCard.tsx</code></td><td>Arbitrage switch visible; Your debt card with drill</td><td>W4</td></tr>
+<tr><td><code>mutual-funds/overview/HoldingsTable.tsx</code></td><td>Class · type chip, FMP maturity, side pocket, closed holdings</td><td>W1, W8</td></tr>
+<tr><td>Home allocation and worth cards</td><td>"Not counted" note</td><td>W8</td></tr>
+<tr><td><code>other/</code> Scenarios</td><td>Rate-shock and credit-shock rows</td><td>W7</td></tr>
+</tbody></table></div>
+<p class="small">Phone UI is out of scope, as with every batch this year. Print (PDF export) picks up the new cards through the existing print groups.</p>
+</section>
+
+<h2 class="part" id="mock">9. Desktop mockups</h2>
+<section>
+<p>1440 × 900, the real app shell, illustrative data. Each set has a "Today" state taken from the live code and the proposed states after it. Use "Dark app" to check the dark theme and "Full size" for actual pixels.</p>
+<div class="desk" data-k="FP"></div>
+<div class="desk" data-k="AL"></div>
+<div class="desk" data-k="HT"></div>
+<div class="desk" data-k="SC"></div>
+</section>
+
+<h2 class="part" id="tax">10. Tax rules to confirm</h2>
+<section>
+<div class="callout"><p>General reading of the rules, for the CA to confirm. Nothing here is built until confirmed (Q22, Q23). Dates are transfer dates unless marked.</p></div>
+<div class="tablewrap"><table>
+<thead><tr><th>Tax class</th><th>Which funds</th><th>Rule as we read it</th></tr></thead>
+<tbody>
+<tr><td>Equity-oriented</td><td>At least 65% in domestic listed equity: equity funds, arbitrage, equity savings, aggressive hybrid, most balanced advantage</td><td>Held 12 months or less: short-term at 20% (15% before 23 Jul 2024). Longer: long-term at 12.5% above ₹1.25 lakh a year (10% above ₹1 lakh before 23 Jul 2024).</td></tr>
+<tr><td>Specified fund, units bought from 1 Apr 2023</td><td>Section 50AA. Up to 31 Mar 2025: funds with 35% or less in domestic equity. From 1 Apr 2025 (AY 2026-27): funds with more than 65% in debt and money-market instruments, and FoFs with 65% or more in such funds.</td><td>Gain is short-term whatever the holding period; taxed at the slab rate.</td></tr>
+<tr><td>Debt units bought before 1 Apr 2023</td><td>Any debt fund</td><td>Transfers from 23 Jul 2024: long-term if held over 24 months, 12.5% without indexation. Earlier transfers: over 36 months, 20% with indexation.</td></tr>
+<tr><td>Other non-equity</td><td>Gold and silver funds, international FoFs, conservative hybrids between the two tests, after the 2025 change</td><td>Long-term after 24 months (12 months for listed units such as ETFs), 12.5%; else slab.</td></tr>
+</tbody></table></div>
+<p><b>Hard cases for the CA:</b> the 65% test is on the annual average of daily holdings, which we cannot see (we have month-end files), so we would rely on the fund's own declared tax treatment plus category rules (Q23). Children's, retirement and life cycle funds change class as their mix changes. Side-pocket cost split (Q18). Switches between plans count as a sale.</p>
+</section>
+
+<h2 class="part" id="exec">11. Phases and lanes</h2>
+<section>
+<p>Same model as the other plans: Claude orchestrates and reviews, Codex builds backend tasks, Antigravity builds frontend tasks, each on a task branch off <code>leapswitch-redesign</code>, test first. Estimates are working days of one builder and are rough until the writing plan exists.</p>
+<div class="grid2">
+<div class="phase"><h3>P0 · Classifier fixes <span class="pill r">bugs</span></h3><p class="small">W1 · Codex 3-4 d · Antigravity 1 d (chips, arbitrage switch shows)</p><p>One classifier, 2026 aliases, arbitrage match, Equity Savings, debt wrappers, golden AMFI test. Can ship on its own; changes numbers users see today, so a before/after report per test family goes with it.</p></div>
+<div class="phase"><h3>P1 · Debt data capture</h3><p class="small">W2 · Codex 5-7 d · migration 0055</p><p>Parser reads rating, YTM, maturity, instrument kind, footer block; factsheet fallback; fixtures for all 15 files plus every AMC that has a debt file. Data starts filling from the next monthly run (Q8).</p></div>
+<div class="phase"><h3>P2 · Debt screens</h3><p class="small">W3, W4 · Codex 3 d (API) · Antigravity 6-8 d</p><p>Debt fund page and the Your debt card. Needs P1 data for at least one month.</p></div>
+<div class="phase"><h3>P3 · Yardsticks and risk</h3><p class="small">W5, W6 · Codex 5-7 d · Antigravity 2-3 d</p><p>Peer median, 1D Rate check, T-bill series, debt bands. AMFI spike and licence quote run alongside (owner tasks).</p></div>
+<div class="phase"><h3>P4 · Scenarios</h3><p class="small">W7 · Codex 4-5 d · Antigravity 2 d</p><p>Duration and spread formulas, own-NAV crisis windows. Release flag stays off until the remaining assumptions are reviewed.</p></div>
+<div class="phase"><h3>P5 · Special cases and tax class</h3><p class="small">W8, W9 · Codex 6-8 d · Antigravity 3 d</p><p>Side pockets, FMPs, wound-up, TDS, no-price note, approximate labels; tax class handed to item 07. Needs CA answers first.</p></div>
+</div>
+<p style="margin-top:12px"><b>Total:</b> roughly 26-34 Codex days and 14-17 Antigravity days, plus review. W10 (debt score) not counted.</p>
+<h3>Order with the other plans</h3>
+<ul>
+<li><b>MF new-features plan:</b> Tax &amp; Gains (item 07) needs W9 and the side-pocket fix from W8 first. X-Ray (item 08) is equity-only; with W2 it could later show debt changes (rating moves, new issuers).</li>
+<li><b>AMC pipelines plan:</b> W2 is only as good as file coverage (66% ordinary, 9% FMP/ETF/FoF). FX items there come first or alongside.</li>
+<li><b>Factsheet job (A04):</b> the debt-number fallback adds to that job, so it inherits the 15 fund houses that need hand imports.</li>
+</ul>
+<h3>How each phase is tested</h3>
+<ul>
+<li>Golden AMFI snapshot (all 14,486 rows) for the classifier; known-answer fixtures for every parsed debt file (rating, YTM, footer values checked by hand).</li>
+<li>Known-answer cases for side-pocket cost split, FMP maturity, TDS rows, built as synthetic CAS PDFs in <code>Docs/CAS Files/synthetic/</code> and run through the deep harness, as with every Sub-project 1 attribute.</li>
+<li>Only affected test files per step; Decimal everywhere in the money path.</li>
+</ul>
+</section>
+
+<h2 class="part" id="qs">12. Open questions</h2>
+<section>
+<p>Pick an option or write your own. Your choices stay in this browser only; when done, press "Copy my answers" and paste the text back to me. The PDF's nine questions are folded in (marked "PDF Q").</p>
+<div id="qlist"></div>
+<h3 style="margin-top:22px">Your answers</h3>
+<textarea id="out" rows="10" readonly aria-label="Your answers as text"></textarea>
+<div class="btnrow"><button type="button" id="copy">Copy my answers</button><button type="button" id="clear">Clear all</button><span class="small" id="copymsg" role="status"></span></div>
+</section>
+
+<h2 class="part" id="src">13. Sources</h2>
+<section>
+<ul class="small">
+<li>19 Nov list: <code>Downloads/DEBT FUNDS OPEN ITEMS.pdf</code> and <code>Docs/orchestration/2026-11-19-debt-funds-open-items-for-ca.md</code>.</li>
+<li>AMFI NAVAll file, downloaded 28 Nov 2026 from <code>portal.amfiindia.com/spages/NAVAll.txt</code> (the address our scheme client already uses).</li>
+<li>Test fixtures in <code>backend/tests/fixtures/portfolio_disclosures/</code> (15 debt and arbitrage files opened).</li>
+<li><a href="https://www.sebi.gov.in/sebi_data/attachdocs/feb-2026/1772079826878.pdf">SEBI circular, 26 Feb 2026, categorisation and rationalisation</a>; <a href="https://upstox.com/news/personal-finance/mutual-funds/new-debt-mutual-fund-classification-rules-2026-what-changes-for-investors/article-190012/">Upstox summary of the debt renames</a>; <a href="https://cafemutual.com/news/industry/37090-sebi-reclassifies-fund-categories-discontinues-solution-oriented-funds-introduces-new-life-cycle-funds">Cafemutual on solution-oriented and life cycle funds</a>; <a href="https://www.valueresearchonline.com/learn/mutual-funds/sebi-mutual-fund-categorization-2026-changes/">Value Research on the 2026 changes</a>.</li>
+<li><a href="https://www.amfiindia.com/\Themes\Theme1\downloads\circulars\SEBI\CU115-AMFI BP Cir No. 88 dt. 30-Jul-2020-Additional disclosures in monthly Fact Sheets.pdf">AMFI best-practice circular 88, 30 Jul 2020: YTM, Macaulay and modified duration, average maturity in factsheets</a>; <a href="https://www.business-standard.com/article/markets/debt-mutual-funds-sebi-asks-for-disclosure-based-on-interest-credit-risk-121060701140_1.html">Business Standard on the PRC matrix</a>.</li>
+<li><a href="https://www.amfiindia.com/otherdata/listofbenchmarkindices?tab=debtSchemes">AMFI list of benchmark indices, debt schemes</a>; <a href="https://www.amfiindia.com/otherdata/fund-performance">AMFI Fund Performance page</a> (rendered in the browser; data call not captured); <a href="https://www.amfiindia.com/terms-of-use">AMFI terms of use</a>.</li>
+<li><a href="https://www.incometaxindia.gov.in/w/section-50aa-2">Income Tax Department, section 50AA</a>; <a href="https://taxguru.in/?p=925010">TaxGuru on the amended definition</a>; <a href="https://freefincal.com/what-is-a-specified-mutual-fund-according-to-finance-bill-2024/">freefincal on the 65% test</a>.</li>
+</ul>
+</section>
+
+</main>
+<script>
+(function(){
+/* ===== icons (lucide-style strokes) ===== */
+var I={
+home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+receipt:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/>',
+pie:'<path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
+trend:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+land:'<path d="M3 21h18M5 21V10M19 21V10M9.5 21V10M14.5 21V10M3 10l9-6 9 6z"/>',
+coins:'<circle cx="9" cy="9" r="6"/><path d="M15.5 9.5a6 6 0 1 1-6 6"/>',
+bld:'<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/>',
+shapes:'<rect x="3" y="13" width="8" height="8" rx="1"/><circle cx="17" cy="17" r="4"/><path d="m12 3 5 8H7z"/>',
+candle:'<path d="M7 4v16M17 4v16"/><rect x="5" y="8" width="4" height="7"/><rect x="15" y="6" width="4" height="9"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+piggy:'<path d="M5 11a7 6 0 0 1 13-2h2v4h-2a7 6 0 0 1-3 4v3h-3v-2H9v2H6v-3a6 6 0 0 1-1-6z"/><path d="M15 10h.01"/>',
+cd:'<path d="m6 9 6 6 6-6"/>',cu:'<path d="m6 15 6-6 6 6"/>',cl:'<path d="m15 18-6-6 6-6"/>',cr:'<path d="m9 18 6-6-6-6"/>',
+moon:'<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
+dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',up:'<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+chat:'<path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.2-4.6A8 8 0 1 1 21 12z"/>',
+info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+check:'<path d="m5 12 5 5 9-10"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',
+file:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
+shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+card:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
+link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+book:'<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11"/>',
+edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',pin:'<path d="M12 17v5M8 3h8l-1 6 3 4H6l3-4z"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',spark:'<path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',
+bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+scan:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8"/>',
+logout:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
+refresh:'<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>'
+};
+function ic(n,s){s=s||18;return '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>';}
+
+function ni(icon,label,cls,extra){return '<div class="ni '+(cls||'')+'">'+ic(icon)+'<span>'+label+'</span>'+(extra||'')+'</div>';}
+function sidebar(){
+ var h='<aside class="sb"><div class="logo"><b>U</b>Unifolio</div><div style="display:flex;flex-direction:column;gap:2px">';
+ h+=ni('cl','Back','')+ni('brief','Investments','')+'<div class="ni" style="color:var(--tx)">'+ic('trend')+'<span>Equity</span><span style="margin-left:auto">'+ic('cu',14)+'</span></div>'
+  +ni('candle','Direct Stocks','ch dis')+ni('pie','Mutual Fund','ch on')+ni('globe','US Stock','ch dis')+ni('piggy','FDs & bonds','ch dis')
+  +ni('land','Debt','dis')+ni('coins','Gold','dis')+ni('bld','Real Estate','dis')+ni('shapes','Others','dis');
+ h+='</div><div class="sbf">'+ni('user','Profile','')+ni('help','Help & Support','dis')+'</div></aside>';
+ return h;
+}
+function topbar(){return '<header class="tb"><div class="mira"><span style="color:var(--ac)">✦</span><b>Ask Mira</b><span class="mu">Ask anything about your funds…</span></div><div class="tbr"><span class="ob">'+ic('dl',16)+'Export</span><span class="ob sel">Sharma family'+ic('cd',16)+'</span><span class="ob">+ Add data</span><span class="vsep"></span><span class="ob" style="width:40px;padding:0;justify-content:center">'+ic('moon',17)+'</span></div></header>';}
+function shell(body,over){return '<div class="app">'+sidebar()+'<div class="mc">'+topbar()+'<div class="pg">'+body+'</div></div>'+(over||'')+'</div>';}
+function page(t,s,body){return '<div class="ph"><div><h1>'+t+'</h1>'+(s?'<div class="sub">'+s+'</div>':'')+'</div></div>'+body;}
+var MFT=['Overview','Performance','Allocation','Holdings','Transactions','Overlap','Other Analytics'];
+var MFS={Overview:["All Investments","Your family's mutual fund portfolio — holdings, allocation, and performance in one place."],Allocation:["Allocation","Where your money sits: asset class, market cap, category and fund house."],'Other Analytics':["Other Analytics","Insights and scenarios for your mutual funds."]};
+function mf(tab,body){var t=MFS[tab]||[tab,''];
+ var bar='<div class="tabs"><div>'+MFT.map(function(x){return '<span class="tab'+(x===tab?' on':'')+'">'+x+'</span>';}).join('')+'</div><span class="btn rd s" style="height:36px">Add Investment</span></div>';
+ var ds='<div class="ds"><span class="mu b6">Data as on</span><span>NAV 27 Nov 2026</span><span class="mu">·</span><span>Statements up to 31 Oct 2026</span><span class="mu">·</span><span>Fund holdings 31 Oct 2026</span></div>';
+ return page(t[0],t[1],bar+ds+body);}
+function ov(inner,kind,style){return '<div class="ov"></div><div class="'+(kind||'dlg')+'"'+(style?' style="'+style+'"':'')+'>'+inner+'</div>';}
+function dot(c){return '<span class="dot" style="background:'+c+'"></span>';}
+function chip(t,k){return '<span class="chip '+(k||'k-m')+'">'+t+'</span>';}
+function hbars(rows){return rows.map(function(r){return '<div style="margin-bottom:11px"><div class="fb sm" style="margin-bottom:5px"><span class="f" style="gap:8px">'+(r[3]?dot(r[3]):'')+'<span class="b6">'+r[0]+'</span>'+(r[4]?'<span class="xs mu">'+r[4]+'</span>':'')+'</span><span class="num bd">'+r[1]+'</span></div><div class="bar"><i style="width:'+r[2]+'%;background:'+(r[3]||'var(--c1)')+'"></i></div></div>';}).join('');}
+function stack(parts){return '<div class="bar" style="height:14px;border-radius:7px">'+parts.map(function(p){return '<i style="width:'+p[1]+'%;background:'+p[2]+'" title="'+p[0]+'"></i>';}).join('')+'</div><div class="f xs" style="flex-wrap:wrap;gap:6px 16px;margin-top:10px">'+parts.map(function(p){return '<span class="f" style="gap:6px">'+dot(p[2])+p[0]+' <b class="num">'+p[1]+'%</b></span>';}).join('')+'</div>';}
+function seg(items,on){return '<span class="seg">'+items.map(function(x){return '<span class="'+(x===on?'on':'')+'">'+x+'</span>';}).join('')+'</span>';}
+
+/* ---------- fund page ---------- */
+var CB={name:'Alpha Corporate Bond Fund',plan:'Direct · Growth',amc:'Alpha Mutual Fund',cat:'Corporate Bond Fund'};
+var LQ={name:'Beacon Liquid Fund',plan:'Direct · Growth',amc:'Beacon Mutual Fund',cat:'Liquid Fund'};
+function fundHead(f,o){o=o||{};
+ var chips=chip(f.cat)+(o.type?chip(o.type,'k-i'):'')+(o.extra||'');
+ var stats=[['Current value',o.v||'₹8,42,610'],['Invested','₹7,50,000'],['Gain',(o.g||'+₹92,610'),'pos'],['XIRR',o.x||'7.9%'],['NAV · 27 Nov','₹'+(o.nav||'38.4127')]].concat(o.debt?[['YTM',o.ytm||'7.38%'],['Mod. duration',o.md||'3.1 yrs']]:[]);
+ return '<div class="xs mu" style="margin-bottom:10px">Mutual Funds › Holdings › '+f.name+'</div>'
+ +'<div class="fb" style="align-items:flex-start;margin-bottom:16px"><div><h1>'+f.name+'</h1><div class="f sm mu" style="margin-top:6px;gap:8px;flex-wrap:wrap">'+f.plan+' · '+f.amc+' '+chips+'</div></div><div class="f"><span class="btn o s">Compare</span><span class="btn o s">'+ic('more',16)+'</span></div></div>'
+ +'<div class="cd" style="padding:14px 20px;margin-bottom:16px"><div class="g" style="grid-template-columns:repeat('+stats.length+',1fr)">'+stats.map(function(s,i){return '<div style="'+(i?'border-left:1px solid var(--dv);padding-left:16px':'')+'"><div class="eyebrow">'+s[0]+'</div><div class="mid '+(s[2]||'')+'" style="margin-top:4px;'+(i>=5?'color:var(--it)':'')+'">'+s[1]+'</div></div>';}).join('')+'</div></div>'
+ +'<div class="f" style="gap:24px;border-bottom:1px solid var(--dv);margin-bottom:16px">'+['Overview','Insights','Overlap'].map(function(t,i){return '<span class="sm '+(i?'mu':'b6')+'" style="padding:8px 0;'+(i?'':'border-bottom:2px solid var(--ac)')+'">'+t+'</span>';}).join('')+'</div>';}
+function line(pts,col,dash){return '<polyline fill="none" stroke="'+col+'" stroke-width="2.2" '+(dash?'stroke-dasharray="6 5"':'')+' points="'+pts+'"/>';}
+function perfCard(o){o=o||{};
+ var fund='0,150 60,146 120,140 180,137 240,128 300,124 360,117 420,110 480,104 540,96 600,88 660,80 720,72';
+ var peer='0,150 60,147 120,143 180,140 240,133 300,129 360,123 420,117 480,112 540,105 600,98 660,92 720,85';
+ var svg='<svg viewBox="0 0 720 170" width="100%" height="170" preserveAspectRatio="none" style="display:block">'+[40,80,120,160].map(function(y){return '<line x1="0" x2="720" y1="'+y+'" y2="'+y+'" stroke="var(--ln)"/>';}).join('')+(o.peer?line(peer,'var(--c3)',1):'')+line(fund,'var(--ac)')+'<circle cx="720" cy="72" r="4" fill="var(--ac)"/></svg>';
+ var leg='<div class="f xs mu" style="margin-top:8px;gap:16px">'+'<span class="f" style="gap:6px">'+dot('var(--ac)')+'This fund</span>'+(o.peer?'<span class="f" style="gap:6px">'+dot('var(--c3)')+'Peer median · Corporate Bond, Direct, 21 funds <span class="chip k-m" style="font-size:10.5px">not an index</span></span>':'')+'</div>';
+ var note=o.peer?'<div class="ban b-i" style="margin-top:12px">'+ic('info',16)+'<span>The fund\'s official benchmark (CRISIL Corporate Debt A-II) is not available to us as a daily series. Its returns as printed by the fund house are below.</span></div>'
+ +'<table style="margin-top:8px"><thead><tr><th></th><th class="r">1Y</th><th class="r">3Y</th><th class="r">5Y</th></tr></thead><tbody><tr><td>This fund</td><td class="r">8.1%</td><td class="r">7.6%</td><td class="r">6.9%</td></tr><tr><td>Peer median</td><td class="r">7.8%</td><td class="r">7.3%</td><td class="r">6.7%</td></tr><tr><td>CRISIL Corporate Debt A-II <span class="xs mu">as printed, 31 Oct 2026</span></td><td class="r">7.9%</td><td class="r">7.4%</td><td class="r">6.8%</td></tr></tbody></table>'
+ :'<div class="ban b-w" style="margin-top:12px">'+ic('info',16)+'<span><b>Benchmark:</b> as printed in the fund house\'s factsheet. No daily line available.</span></div>';
+ return '<div class="cd"><div class="fb" style="margin-bottom:10px"><span class="h3">Performance</span>'+seg(['1Y','3Y','5Y','All'],'3Y')+'</div>'+svg+leg+note+'</div>';}
+function emptyCard(t,msg){return '<div class="cd"><div class="h3" style="margin-bottom:10px">'+t+'</div><div class="ghost" style="padding:26px">'+msg+'</div></div>';}
+function riskToday(){return '<div class="cd"><div class="h3" style="margin-bottom:8px">Risk metrics <span class="xs mu">3Y</span></div>'+[['Volatility','1.42%'],['Max drawdown','−1.9%'],['Sharpe ratio','0.71'],['Beta','No benchmark']].map(function(r){return '<div class="rw"><span class="bd">'+r[0]+'</span><b class="num">'+r[1]+'</b></div>';}).join('')+'<div class="xs mu" style="margin-top:6px">Risk-free rate 6.5%</div></div>';}
+function riskNew(liquid){var rows=liquid?[['Volatility','0.18%','Low','k-pos'],['Max drawdown','−0.0%','Low','k-pos'],['Sharpe ratio','Not shown','','',1],['Mod. duration','0.11 yrs','','k-i']]:[['Volatility','1.42%','Typical','k-w'],['Max drawdown','−1.9%','Low','k-pos'],['Sharpe ratio','0.94','Fair','k-w'],['Mod. duration','3.1 yrs','Typical for Medium & long','k-i']];
+ return '<div class="cd"><div class="h3" style="margin-bottom:8px">Risk metrics <span class="xs mu">3Y · bands vs '+(liquid?'Overnight & liquid':'Medium & long')+' funds</span></div>'+rows.map(function(r){return '<div class="rw"><span class="bd">'+r[0]+'</span><span class="f">'+(r[4]?'<span class="xs mu">Not meaningful for a liquid fund</span>':'<b class="num">'+r[1]+'</b>'+(r[2]?chip(r[2],r[3]):''))+'</span></div>';}).join('')+'<div class="xs mu" style="margin-top:6px">Risk-free rate: 91-day T-bill, 5.62% average over the period</div></div>';}
+function debtProfile(o){o=o||{};var it=o.liquid?[['Portfolio YTM','6.42%'],['Mod. duration','0.16 yrs'],['Macaulay duration','0.17 yrs'],['Avg maturity','0.16 yrs'],['Risk class (PRC)','A-I'],['Riskometer','Low to moderate']]:[['Portfolio YTM','7.38%'],['Mod. duration','3.10 yrs'],['Macaulay duration','3.31 yrs'],['Avg maturity','4.20 yrs'],['Risk class (PRC)','B-III'],['Riskometer','Moderate']];
+ return '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Debt profile</span><span class="xs mu">'+(o.basis||'From the fund house\'s portfolio file, 31 Oct 2026')+'</span></div><div class="g" style="grid-template-columns:repeat(3,1fr);gap:14px 18px">'+it.map(function(r){return '<div><div class="eyebrow">'+r[0]+'</div><div class="mid" style="margin-top:3px;font-size:18px">'+r[1]+'</div></div>';}).join('')+'</div>'+(o.liquid?'':'<div class="xs mu" style="margin-top:12px">PRC B-III: moderate interest-rate risk, relatively high credit risk allowed by the scheme rules (the limit, not what it holds now).</div>')+'</div>';}
+function creditCard(o){o=o||{};var parts=o.liquid?[['Sovereign',18,'var(--c2)'],['A1+ / AAA',74,'var(--c1)'],['Cash & TREPS',8,'var(--c6)']]:[['Sovereign',22,'var(--c2)'],['AAA & A1+',63,'var(--c1)'],['AA',9,'var(--c3)'],['A & below',2,'var(--nt)'],['Cash & TREPS',4,'var(--c6)']];
+ return '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Credit quality</span><span class="xs mu">Share of the fund</span></div>'+stack(parts)+'</div>';}
+function ladder(liquid){var rows=liquid?[['Under 30 days','46%',92],['30 to 91 days','49%',98],['Over 91 days','0%',0],['Cash & TREPS','5%',10]]:[['Under 1 year','14%',28],['1 to 3 years','38%',76],['3 to 5 years','27%',54],['5 to 10 years','15%',30],['Over 10 years','2%',4],['Cash & TREPS','4%',8]];
+ return '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Maturity ladder</span><span class="xs mu">When the fund\'s bonds pay back</span></div>'+hbars(rows.map(function(r){return [r[0],r[1],r[2],'var(--c3)'];}))+'</div>';}
+function bondHoldings(liquid){var rows=liquid?[['91 Day T-Bill','SOV','T-bill','5.58%','12 Dec 2026','7.9%'],['Punjab National Bank CD','A1+','CD','6.41%','04 Jan 2027','5.1%'],['Reliance Retail Ventures CP','A1+','CP','6.55%','19 Jan 2027','4.6%'],['NABARD CP','A1+','CP','6.38%','29 Dec 2026','4.2%'],['HDFC Bank CD','A1+','CD','6.36%','08 Feb 2027','3.9%']]:[['7.18% GOI 2033','SOV','G-Sec','6.52%','14 Aug 2033','9.4%'],['7.55% REC Ltd','AAA','Bond','7.21%','10 May 2030','6.8%'],['7.49% NABARD','AAA','Bond','7.12%','16 Oct 2028','5.9%'],['8.04% Sundaram Finance','AAA','NCD','7.66%','20 Jul 2029','4.4%'],['8.65% Aadhar Housing Finance','AA','NCD','8.42%','15 Mar 2029','3.1%']];
+ return '<div class="cd" style="padding:8px 20px"><div class="fb" style="padding:10px 0"><span class="h3">Top holdings</span><span class="sm lnk">All 64 holdings</span></div><table><thead><tr><th>Instrument</th><th>Rating</th><th>Type</th><th class="r">Yield</th><th>Matures</th><th class="r">% of fund</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td><b>'+r[0]+'</b></td><td>'+chip(r[1],r[1]==='AA'?'k-w':(r[1]==='SOV'?'k-i':'k-pos'))+'</td><td class="mu">'+r[2]+'</td><td class="r">'+r[3]+'</td><td>'+r[4]+'</td><td class="r b6">'+r[5]+'</td></tr>';}).join('')+'</tbody></table></div>';}
+function allocTabsCard(today,liquid){if(today){return '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Fund allocation</span>'+seg(['Market Cap','Sector','Asset Type'],'Market Cap')+'</div><div class="ghost" style="padding:30px">No equity holdings to classify.<br><span class="xs">Not shown: 100% of the fund (cash, debt, unlisted). Disclosure 31 Oct 2026.</span></div></div>';}
+ var rows=liquid?[['Commercial paper','41%',82,'var(--c1)'],['Certificates of deposit','33%',66,'var(--c2)'],['T-bills','18%',36,'var(--c3)'],['TREPS & cash','8%',16,'var(--c6)']]:[['Corporate bonds & NCDs','61%',100,'var(--c1)'],['Government securities','18%',36,'var(--c2)'],['State loans (SDL)','4%',8,'var(--c4)'],['Securitised debt (PTC)','9%',18,'var(--c5)'],['CDs & CP','4%',8,'var(--c3)'],['TREPS & cash','4%',8,'var(--c6)']];
+ return '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Fund allocation</span>'+seg(['Rating','Instrument','Maturity'],'Instrument')+'</div>'+hbars(rows)+'</div>';}
+function fundToday(){return shell(fundHead(CB)+'<div class="g" style="grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start"><div class="g">'+perfCard()+emptyCard('Top holdings','No equity holdings in this fund\'s latest disclosure.')+'</div><div class="g">'+allocTabsCard(1)+riskToday()+'<div class="cd"><div class="h3">Unifolio score</div><div class="mid" style="margin-top:6px">62 <span class="sm mu">/ 100</span></div><div class="xs mu">Includes valuation (P/E, P/B) and benchmark-based parts</div></div></div></div>');}
+function fundNew(){return shell(fundHead(CB,{debt:1,type:'Debt · Medium & long'})+'<div class="g" style="grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start"><div class="g">'+perfCard({peer:1})+bondHoldings()+'</div><div class="g">'+debtProfile()+creditCard()+ladder()+'</div></div>');}
+function fundNew2(){return shell(fundHead(CB,{debt:1,type:'Debt · Medium & long'})+'<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div class="g">'+allocTabsCard(0)+riskNew()+'</div><div class="g"><div class="cd"><div class="h3">Unifolio score</div><div class="ban b-i" style="margin-top:10px">'+ic('info',16)+'<span><b>Not scored yet.</b> Our score is built for equity funds; parts like P/E and benchmark capture do not apply to bonds. A debt score is planned.</span></div></div><div class="cd"><div class="h3" style="margin-bottom:8px">Investment details</div>'+[['Category','Corporate Bond Fund'],['Debt type','Medium & long'],['Expense ratio','0.32%'],['Exit load','Nil'],['Fund size','₹24,180 Cr']].map(function(r){return '<div class="rw"><span class="bd">'+r[0]+'</span><b>'+r[1]+'</b></div>';}).join('')+'</div></div></div>');}
+function fundLiquid(){return shell(fundHead(LQ,{debt:1,type:'Debt · Overnight & liquid',v:'₹12,40,215',g:'+₹40,215',x:'6.6%',nav:'4,812.3310',ytm:'6.42%',md:'0.16 yrs'})+'<div class="g" style="grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start"><div class="g">'+bondHoldings(1)+allocTabsCard(0,1)+'</div><div class="g">'+debtProfile({liquid:1})+creditCard({liquid:1})+riskNew(1)+'</div></div>');}
+function fundMissing(){return shell(fundHead(CB,{debt:1,type:'Debt · Medium & long',ytm:'7.41%',md:'3.0 yrs'})+'<div class="ban b-w" style="margin-bottom:16px">'+ic('alert',16)+'<span>The October portfolio file from Alpha Mutual Fund is not in yet. Holdings and credit quality below are from <b>30 Sep 2026</b>.</span></div><div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div class="g">'+debtProfile({basis:'From the fund house\'s factsheet, 31 Oct 2026 (portfolio file had no summary)'})+'</div><div class="g">'+creditCard()+'</div></div><div class="g" style="margin-top:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div class="cd"><div class="h3">Where each number comes from</div>'+[['Portfolio YTM, durations, avg maturity','Factsheet, 31 Oct'],['Credit quality, instruments, maturity ladder','Portfolio file, 30 Sep'],['Rating of 3 bonds','Not in file, shown as Unrated']].map(function(r){return '<div class="rw sm"><span class="bd">'+r[0]+'</span><span>'+r[1]+'</span></div>';}).join('')+'</div>'+emptyCard('Top holdings (30 Sep)','Same table as the normal state, dated 30 Sep 2026')+'</div>');}
+
+/* ---------- allocation ---------- */
+function donut(parts,label){var a=0,g=parts.map(function(p){var s=a;a+=p[1];return p[2]+' '+s+'% '+a+'%';}).join(',');return '<div class="donut" style="background:conic-gradient('+g+')"><b>'+label+'</b></div>';}
+function legend(rows){return '<div style="flex:1;min-width:0">'+rows.map(function(r){return '<div class="rw sm" style="padding:7px 0"><span class="f" style="gap:8px">'+dot(r[2])+r[0]+(r[3]?' <span class="xs mu">'+r[3]+'</span>':'')+'</span><span class="num b6">'+r[1]+'%</span></div>';}).join('')+'</div>';}
+function assetCard(today,cash){var p=today?[['Equity',64,'var(--c1)'],['Debt',31,'var(--c3)'],['Gold',3,'var(--c6)'],['Others',2,'var(--c5)']]:(cash?[['Equity',55,'var(--c1)'],['Debt',35,'var(--c3)'],['Arbitrage (cash-like)',5,'var(--c2)'],['Gold',3,'var(--c6)'],['Others',2,'var(--c5)']]:[['Equity',58,'var(--c1)'],['Debt',35,'var(--c3)'],['Gold',3,'var(--c6)'],['Others',4,'var(--c5)']]);
+ var sw=today?'':'<span class="f sm" style="gap:8px">Count arbitrage as cash-like <span class="sw'+(cash?'':' off')+'"></span></span>';
+ return '<div class="cd"><div class="fb" style="margin-bottom:14px"><span class="h3">Look-Through Asset Allocation</span>'+sw+'</div><div class="f" style="gap:28px;align-items:center">'+donut(p,'₹1.24 Cr')+legend(p.map(function(x){return [x[0],x[1],x[2],x[0]==='Equity'&&today?'includes ₹6.2 L arbitrage, ₹9.8 L equity savings':''];}))+'</div>'+(today?'<div class="xs mu" style="margin-top:10px">Arbitrage switch is hidden: no fund matched "Arbitrage Fund".</div>':'')+'</div>';}
+function debtCard(){var t=[['Overnight & liquid','₹14.2 L',33,'var(--c2)'],['Money market','₹5.1 L',12,'var(--c4)'],['Short term','₹8.6 L',20,'var(--c3)'],['Medium & long','₹8.4 L',19,'var(--c5)'],['Target maturity','₹5.0 L',12,'var(--c6)'],['Government','₹1.7 L',4,'var(--c1)']];
+ return '<div class="cd"><div class="fb" style="margin-bottom:14px"><div><span class="h3">Your debt</span><div class="xs mu" style="margin-top:2px">₹43.0 L across 9 funds · look-through of 8 (1 FMP file missing)</div></div>'+seg(['Debt type','Credit quality','Maturity'],'Debt type')+'</div>'
+ +'<div class="g" style="grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">'+[['Weighted YTM','7.02%'],['Weighted mod. duration','1.9 yrs'],['AAA & sovereign','88%'],['If rates rise 1%','≈ −₹81,700','neg']].map(function(s){return '<div style="border:1px solid var(--dv);border-radius:12px;padding:12px 14px"><div class="eyebrow">'+s[0]+'</div><div class="mid '+(s[2]||'')+'" style="margin-top:4px;font-size:19px">'+s[1]+'</div></div>';}).join('')+'</div>'
+ +hbars(t.map(function(r){return [r[0],r[1]+' · '+r[2]+'%',r[2]*3,r[3]];}))+'<div class="xs mu">The rate estimate uses each fund\'s modified duration; it ignores convexity and credit moves and is not a forecast.</div></div>';}
+function debtDrill(){return '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Your debt · Credit quality</span>'+seg(['Debt type','Credit quality','Maturity'],'Credit quality')+'</div>'+stack([['Sovereign',31,'var(--c2)'],['AAA & A1+',57,'var(--c1)'],['AA',7,'var(--c3)'],['A & below',1,'var(--nt)'],['Cash & TREPS',4,'var(--c6)']])+'<table style="margin-top:16px"><thead><tr><th>AA and below, by fund</th><th>Debt type</th><th class="r">Your money in AA or lower</th><th class="r">Share of fund</th></tr></thead><tbody>'+[['Alpha Corporate Bond','Medium & long','₹84,300','11%'],['Crest Credit Risk','Credit risk','₹1,62,900','58%'],['Delta Short Term','Short term','₹41,200','6%']].map(function(r){return '<tr><td><b>'+r[0]+'</b></td><td>'+chip(r[1])+'</td><td class="r">'+r[2]+'</td><td class="r">'+r[3]+'</td></tr>';}).join('')+'</tbody></table></div>';}
+function allocToday(){return shell(mf('Allocation','<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start">'+assetCard(1)+'<div class="cd"><div class="h3" style="margin-bottom:12px">By category</div>'+hbars([['Flexi Cap','22%',44,'var(--c1)'],['Liquid','11%',22,'var(--c2)'],['Large Cap','10%',20,'var(--c1)'],['Equity Savings','8%',16,'var(--c4)'],['Other Scheme - Index Funds','4%',8,'var(--c5)'],['Arbitrage','5%',10,'var(--c3)']])+'<div class="xs mu">Target-maturity index funds sit under "Other Scheme - Index Funds" and count as Other on the donut.</div></div></div>'));}
+function allocNew(cash){return shell(mf('Allocation','<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start">'+assetCard(0,cash)+debtCard()+'</div>'));}
+function allocDrill(){return shell(mf('Allocation','<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start">'+assetCard(0,0)+debtDrill()+'</div>'));}
+
+/* ---------- holdings table ---------- */
+var HR_TODAY=[['Beacon Liquid Fund','Liquid Fund','₹12,40,215','+₹40,215','6.6%'],['Alpha Corporate Bond Fund','Corporate Bond Fund','₹8,42,610','+₹92,610','7.9%'],['Echo Equity Savings Fund','Equity Savings','₹9,81,400','+₹1,31,400','9.2%'],['Delta CRISIL-IBX Gilt Apr 2029 Index Fund','Other Scheme - Index Funds','₹5,02,300','+₹52,300','7.4%'],['Gamma FMP Series 312 (1,100 days)','Income','₹4,61,880','+₹61,880','7.1%'],['Franklin India Short Term Income Plan (Segregated - 1)','Credit Risk Fund','₹38,200','+₹38,200','—'],['Franklin India Short Term Income Plan','Credit Risk Fund','₹1,18,450','−₹1,31,550','−4.2%']];
+var HR_NEW=[['Beacon Liquid Fund',['Debt','Overnight & liquid'],'₹12,40,215','+₹40,215','6.6%',''],['Alpha Corporate Bond Fund',['Debt','Medium & long'],'₹8,42,610','+₹92,610','7.9%',''],['Echo Equity Savings Fund',['Hybrid','Equity savings'],'₹9,81,400','+₹1,31,400','9.2%',''],['Delta CRISIL-IBX Gilt Apr 2029 Index Fund',['Debt','Target maturity'],'₹5,02,300','+₹52,300','7.4%','Matures Apr 2029'],['Gamma FMP Series 312 (1,100 days)',['Debt','Fixed maturity'],'₹4,61,880','+₹61,880','7.1%','Matures 12 Mar 2027'],['Franklin India Short Term Income Plan',['Debt','Credit risk'],'₹1,18,450','−₹94,050','−4.2%','Wound up'],['  └ Side pocket (Segregated - 1)',['Debt','Credit risk'],'₹38,200','+₹700','—','Side pocket']];
+function htable(n){var rows=n?HR_NEW:HR_TODAY;return '<div class="cd" style="padding:8px 20px"><div class="fb" style="padding:10px 0"><span class="h3">Mutual Funds</span><span class="sm mu">7 funds</span></div><table><thead><tr><th>Fund</th><th>'+(n?'Class · type':'Category')+'</th><th class="r">Current value</th><th class="r">Gain/Loss</th><th class="r">XIRR</th>'+(n?'<th>Status</th>':'')+'</tr></thead><tbody>'+rows.map(function(r){var cat=n?'<span class="f" style="gap:6px">'+chip(r[1][0],r[1][0]==='Hybrid'?'k-w':'k-i')+'<span class="xs bd">'+r[1][1]+'</span></span>':chip(r[1]);var st=n?'<td>'+(r[5]?chip(r[5],r[5]==='Wound up'||r[5]==='Side pocket'?'k-n':'k-m'):'')+'</td>':'';return '<tr><td><b'+(r[0].indexOf('└')>0?' style="font-weight:500;color:var(--tb)"':'')+'>'+r[0].replace('  └','&nbsp;&nbsp;└')+'</b></td><td>'+cat+'</td><td class="r">'+r[2]+'</td><td class="r '+(r[3][0]==='−'?'neg':'pos')+'">'+r[3]+'</td><td class="r">'+r[4]+'</td>'+st+'</tr>';}).join('')+'</tbody></table></div>';}
+function htToday(){return shell(mf('Overview',htable(0)+'<div class="ban b-w">'+ic('info',16)+'<span>Today: Equity Savings counts as Equity on the donut, the index fund and FMP count as Other and Debt by heading, and the side pocket shows a gain of 100% of its value because it carries no cost.</span></div>'));}
+function htNew(){return shell(mf('Overview',htable(1)+'<div class="cd" style="padding:12px 20px"><div class="fb"><span class="h3">Closed holdings <span class="sm mu">2</span></span><span class="mu">'+ic('cd',16)+'</span></div><div class="rw sm"><span><b>Gamma FMP Series 288</b> <span class="mu">Matured 18 Jun 2026</span></span><span>Paid out ₹5,61,240 · gain +₹61,240 · XIRR 7.3%</span></div></div>'));}
+function htSide(){var dr='<div class="fb" style="align-items:flex-start"><div><div class="h2">Side pocket: how the cost was split</div><div class="sm mu" style="margin-top:4px">Franklin India Short Term Income Plan · segregated 24 Apr 2020</div></div><span class="x">'+ic('x')+'</span></div>'
+ +'<div class="sm bd">When a fund moves a bad bond into a side pocket, your units are split in two. Your original cost is split between them by their prices on that day.</div>'
+ +'<table><tbody>'+[['Original cost','₹2,50,000'],['Main fund NAV on 24 Apr 2020','₹38.12'],['Side pocket NAV on 24 Apr 2020','₹6.73'],['Cost kept by main fund (85%)','₹2,12,500'],['Cost moved to side pocket (15%)','₹37,500']].map(function(r){return '<tr><td>'+r[0]+'</td><td class="r b6">'+r[1]+'</td></tr>';}).join('')+'</tbody></table>'
+ +'<div class="sm bd">Holding period for both starts on your original purchase date. Recoveries paid from the side pocket are shown as redemptions.</div><div class="ban b-i">'+ic('info',16)+'<span>Method to be confirmed by our CA (section 49(2AG) of the Income-tax Act).</span></div>';
+ return shell(mf('Overview',htable(1)),ov(dr,'drw'));}
+
+/* ---------- scenarios ---------- */
+function scToday(){return shell(mf('Other Analytics','<div class="seg" style="margin-bottom:16px"><span>Insights</span><span class="on">Scenarios</span></div><div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div class="cd"><div class="h3" style="margin-bottom:10px">Hypothetical: Rate shock</div><div class="ban b-w">'+ic('alert',16)+'<span>Hypothetical scenarios are switched off until the 45 assumptions are reviewed.</span></div><table style="margin-top:12px"><thead><tr><th>Bucket</th><th class="r">Assumed move</th></tr></thead><tbody><tr><td>Debt-short</td><td class="r">−1%</td></tr><tr><td>Debt-long</td><td class="r">−4%</td></tr></tbody></table><div class="xs mu" style="margin-top:8px">A Low Duration fund and a 10-year gilt fund both get −4%.</div></div><div class="cd"><div class="h3" style="margin-bottom:10px">Crisis: IL&amp;FS, Aug–Nov 2018</div>'+[['Alpha Corporate Bond','Category average stand-in','+1.1%'],['Crest Credit Risk','Category average stand-in','−0.4%']].map(function(r){return '<div class="rw"><span><b>'+r[0]+'</b><div class="xs mu">'+r[1]+'</div></span><b>'+r[2]+'</b></div>';}).join('')+'</div></div>'));}
+function scNew(){var rows=[['Beacon Liquid Fund','Overnight & liquid','0.16','₹12.40 L','−0.2%','−₹1,980'],['Alpha Corporate Bond','Medium & long','3.10','₹8.43 L','−3.1%','−₹26,120'],['Delta IBX Gilt Apr 2029','Target maturity','2.05','₹5.02 L','−2.1%','−₹10,300'],['Gamma FMP 312','Fixed maturity','0.29','₹4.62 L','−0.3%','−₹1,340'],['Crest Credit Risk','Credit risk','2.40','₹2.81 L','−2.4%','−₹6,740'],['Echo Equity Savings (debt part)','Hybrid','1.80','₹3.27 L','−1.8%','−₹5,890'],['Zeta Gilt Fund and 2 others','Government','4.55','₹6.45 L','−4.5%','−₹29,320']];
+ return shell(mf('Other Analytics','<div class="seg" style="margin-bottom:16px"><span>Insights</span><span class="on">Scenarios</span></div><div class="cd"><div class="fb" style="margin-bottom:12px"><div><span class="h3">If interest rates rise</span><div class="xs mu" style="margin-top:2px">Estimate per fund: modified duration × rate change. Ignores convexity and credit moves.</div></div>'+seg(['+0.5%','+1%','+2%','−1%'],'+1%')+'</div><table><thead><tr><th>Fund</th><th>Debt type</th><th class="r">Mod. duration</th><th class="r">Your value</th><th class="r">Estimated move</th><th class="r">In rupees</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td><b>'+r[0]+'</b></td><td>'+chip(r[1])+'</td><td class="r">'+r[2]+' yrs</td><td class="r">'+r[3]+'</td><td class="r neg">'+r[4]+'</td><td class="r neg b6">'+r[5]+'</td></tr>';}).join('')+'<tr><td><b>Your debt, total</b></td><td></td><td class="r">1.9 yrs</td><td class="r">₹43.0 L</td><td class="r neg">−1.9%</td><td class="r neg b7">−₹81,700</td></tr></tbody></table></div>'
+ +'<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:16px;align-items:start"><div class="cd"><div class="h3" style="margin-bottom:8px">If credit spreads widen</div>'+[['AAA & sovereign','+0.25%','−₹13,900'],['AA','+1.0%','−₹6,200'],['A & below','+3.0%','−₹2,100']].map(function(r){return '<div class="rw"><span>'+r[0]+' <span class="xs mu">spread '+r[1]+'</span></span><b class="neg">'+r[2]+'</b></div>';}).join('')+'<div class="xs mu" style="margin-top:6px">Spread assumptions per rating need sign-off (Q15).</div></div><div class="cd"><div class="h3" style="margin-bottom:8px">Crisis: IL&amp;FS, Aug–Nov 2018</div>'+[['Alpha Corporate Bond','This fund\'s own NAV','+1.4%'],['Crest Credit Risk','This fund\'s own NAV','−3.8%'],['Delta IBX Gilt Apr 2029','Fund launched 2023 · Gilt peer median stand-in','+2.2%']].map(function(r){return '<div class="rw"><span><b>'+r[0]+'</b><div class="xs mu">'+r[1]+'</div></span><b class="'+(r[2][0]==='−'?'neg':'pos')+'">'+r[2]+'</b></div>';}).join('')+'</div></div>'));}
+
+var SETS={
+ FP:['Fund page: a debt fund',[
+  {s:'Today',c:'A corporate bond fund as the live code draws it: no daily benchmark line, Top Holdings empty (equity rows only), Market Cap and Sector tabs empty, risk numbers without bands, an equity-style score.',h:fundToday()},
+  {s:'Proposed: top of page',c:'YTM and duration join the stat band. The chart adds a peer-median line (our own NAV data, labelled "not an index") with the printed benchmark returns below. Top holdings become bonds with rating, yield and maturity. Debt profile, credit quality and maturity ladder fill the right column.',h:fundNew()},
+  {s:'Proposed: lower half',c:'Fund allocation tabs become Rating · Instrument · Maturity. Risk metrics get debt bands, a dated T-bill rate and modified duration in place of beta. The score card says plainly why the fund is not scored yet.',h:fundNew2()},
+  {s:'Proposed: liquid fund',c:'A liquid fund uses the same cards with money-market content: CP, CD and T-bills by name, maturity in days, Sharpe hidden with a reason.',h:fundLiquid()},
+  {s:'Proposed: late or partial data',c:'When the month\'s file is late, the page says which date each card uses and where each number came from (file footer, factsheet, or computed).',h:fundMissing()}]],
+ AL:['Allocation tab',[
+  {s:'Today',c:'Look-through with the arbitrage switch hidden (no category matches "Arbitrage Fund"). Equity includes arbitrage and all of Equity Savings; target-maturity index funds count as Other.',h:allocToday()},
+  {s:'Proposed',c:'One classifier: equity savings split by look-through, index funds counted as debt, the arbitrage switch visible. A new "Your debt" card: money by debt type, weighted YTM and duration, credit share, and a labelled rate-rise estimate.',h:allocNew(0)},
+  {s:'Proposed: arbitrage as cash-like',c:'With the switch on, arbitrage funds leave Equity and show as their own cash-like slice.',h:allocNew(1)},
+  {s:'Proposed: credit drill',c:'Credit quality across all debt funds, and which funds hold AA or lower, in rupees.',h:allocDrill()}]],
+ HT:['Holdings table and special cases',[
+  {s:'Today',c:'Categories as AMFI headings; equity savings, index funds and the FMP land in different buckets on different screens; the side pocket carries zero cost.',h:htToday()},
+  {s:'Proposed',c:'Class and debt type from one classifier; FMPs and target-maturity funds show their maturity; wound-up funds and side pockets are marked; cost is split between main fund and side pocket. Matured plans move to Closed holdings.',h:htNew()},
+  {s:'Proposed: side-pocket detail',c:'Clicking the side-pocket chip explains the split in plain words, with the numbers.',h:htSide()}]],
+ SC:['Scenarios for debt',[
+  {s:'Today',c:'Two debt buckets with guessed percentages (feature switched off); crisis windows use the category average for every debt fund.',h:scToday()},
+  {s:'Proposed',c:'Rate shock per fund from its own duration, in rupees; spread shock by rating; crisis windows use the fund\'s own NAV and say when a stand-in is used.',h:scNew()}]]
+};
+var URL={FP:'/funds/alpha-corporate-bond-fund-direct-growth',AL:'/portfolio/mutual-funds/allocation',HT:'/portfolio/mutual-funds',SC:'/portfolio/mutual-funds/other-analytics'};
+var DARK=false;try{DARK=localStorage.getItem('debt-desk-dark')==='1';}catch(e){}
+function frame(k,i){var st=SETS[k][1][i];return '<div class="chrome"><i></i><i></i><i></i><span>unifolio · '+(st.u||URL[k])+'</span></div>'+st.h.replace('<div class="app">','<div class="app'+(DARK?' dk':'')+'">');}
+function fit(vp){var sc=vp.firstChild;if(!sc)return;var s=vp.clientWidth/1440;sc.style.transform='scale('+s+')';vp.style.height=Math.ceil(sc.offsetHeight*s)+'px';}
+var desks=[];
+document.querySelectorAll('.desk[data-k]').forEach(function(el){
+ var k=el.getAttribute('data-k'),set=SETS[k];if(!set)return;var cur=0;
+ el.innerHTML='<div class="desk-h"><div class="t">Desktop preview · '+set[0]+'<small>1440 × 900 desktop, real app shell. '+set[1].length+' states. Illustrative data.</small></div><div class="desk-ctl"><button type="button" data-a="theme">'+(DARK?'Light app':'Dark app')+'</button><button type="button" data-a="full">Full size ↗</button></div></div><div class="desk-tabs" role="tablist" aria-label="'+set[0]+' states"></div><p class="desk-cap"></p><div class="desk-vp"><div class="desk-sc"></div></div>';
+ var tabs=el.querySelector('.desk-tabs'),cap=el.querySelector('.desk-cap'),vp=el.querySelector('.desk-vp'),sc=el.querySelector('.desk-sc');
+ set[1].forEach(function(st,i){var b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.textContent=(i+1)+'. '+st.s;b.addEventListener('click',function(){cur=i;draw();});tabs.appendChild(b);});
+ function draw(){[].forEach.call(tabs.children,function(b,i){b.setAttribute('aria-selected',i===cur?'true':'false');});cap.textContent=set[1][cur].c;sc.innerHTML=frame(k,cur);fit(vp);}
+ el.querySelector('[data-a=full]').addEventListener('click',function(){openFull(k,cur);});
+ el.querySelector('[data-a=theme]').addEventListener('click',function(){DARK=!DARK;try{localStorage.setItem('debt-desk-dark',DARK?'1':'0');}catch(e){}desks.forEach(function(d){d();});});
+ desks.push(function(){el.querySelector('[data-a=theme]').textContent=DARK?'Light app':'Dark app';draw();});
+ draw();
+ if(window.ResizeObserver)new ResizeObserver(function(){fit(vp);}).observe(vp);else window.addEventListener('resize',function(){fit(vp);});
+});
+function openFull(k,i){var set=SETS[k],o=document.createElement('div');o.className='desk-full';o.setAttribute('role','dialog');o.setAttribute('aria-label',set[0]+' full size');
+ function render(){o.innerHTML='<div class="desk-full-bar"><span><b>'+set[0]+'</b> · '+(i+1)+'/'+set[1].length+' · '+set[1][i].s+' · actual size (1440 px)</span><span style="display:flex;gap:8px"><button type="button" data-a="p">‹ Prev</button><button type="button" data-a="n">Next ›</button><button type="button" data-a="c">Close ✕</button></span></div><div class="desk-sc" style="border-radius:10px;overflow:hidden">'+frame(k,i)+'</div>';
+  o.querySelector('[data-a=p]').onclick=function(){i=(i-1+set[1].length)%set[1].length;render();};o.querySelector('[data-a=n]').onclick=function(){i=(i+1)%set[1].length;render();};o.querySelector('[data-a=c]').onclick=close;o.querySelector('[data-a=c]').focus();}
+ function close(){document.removeEventListener('keydown',key);o.remove();}
+ function key(e){if(e.key==='Escape')close();if(e.key==='ArrowRight'){i=(i+1)%set[1].length;render();}if(e.key==='ArrowLeft'){i=(i-1+set[1].length)%set[1].length;render();}}
+ document.addEventListener('keydown',key);document.body.appendChild(o);render();}
+})();
+</script>
+<script>
+
+(function(){
+var Q=[
+['Scope and order'],
+['Q1','Which phases go into the first execution plan?','P0 is bug fixes users see today; P5 needs CA answers first.',[['P0 to P5 together, built in that order, released together','Matches how the new-features plan works.',1],['P0 now as its own small release, then P1 to P5','Gets the wrong buckets fixed sooner; numbers on screen change twice.'],['P0 and P1 only for now','Fix and start collecting data; screens later.']]],
+['Q2','Arbitrage funds in asset allocation (PDF Q5)','Tax treats arbitrage as equity; the risk is close to a liquid fund. Today the switch never shows (N1).',[['Own "Arbitrage (cash-like)" slice by default, switch to show as disclosed equity','Most honest about risk; tax label stays "equity-taxed" on the fund.',1],['As disclosed (mostly equity) by default, switch to cash-like','Today\'s intended default, once the bug is fixed.'],['Always count as debt','Simple, but hides the tax difference.']]],
+['Q3','Equity Savings funds','Today labelled Equity everywhere (N2).',[['Hybrid, with look-through splitting equity / arbitrage / debt','Same treatment as other hybrids.',1],['Keep Equity because tax treats them as equity','Allocation would keep overstating equity.']]],
+['Q4','Debt types','Replaces the short/long split (PDF Q4).',[['Eight types (section 5)','Overnight & liquid, Money market, Short term, Medium & long, Government, Credit risk, Target maturity, Fixed maturity.',1],['SEBI category only, no grouping','Most precise, too many groups for a donut.'],['Three types: short, medium-long, credit','Simpler; loses government vs corporate.']]],
+['Data and storage'],
+['Q5','Where the classification lives','',[['Computed by one function, no new columns; golden test on the AMFI file','Nothing to migrate; always matches the latest code.',1],['Stored on schemes (asset_class, debt_type, tax_class), refreshed daily','Faster queries; one more thing to keep in step.']]],
+['Q6','Fund-level YTM, durations, average maturity','',[['Reuse scheme_reported_valuation (metric rows)','It already has scheme, period, value, source file and page.',1],['New table scheme_debt_metrics with typed columns','Cleaner to query; one more table.']]],
+['Q7','PRC cell and riskometer level','They are text (A-I, "Moderate"), not numbers.',[['Encode PRC as two numbers (rate class, credit class) in the same metric rows; riskometer as 1-6','No schema change.',1],['Add a text value column to scheme_reported_valuation','Small migration.'],['Leave PRC and riskometer out for now','']]],
+['Q8','Backfill','Raw portfolio files are not kept after parsing.',[['Fill from the next monthly run only','Debt cards appear after the December run.',1],['Re-fetch October and November files once to fill now','Extra one-off run; some houses need hand downloads.']]],
+['Yardsticks and risk'],
+['Q9','Yardstick for Corporate Bond, Banking & PSU, Gilt funds (PDF Q1)','',[['Peer-median line from our NAV data plus printed benchmark returns table','No licence; clearly labelled "not an index".',1],['Printed returns only (today)',''],['A labelled proxy index (for example a G-Sec index for gilt funds)','Price-only series understate the benchmark.'],['No benchmark','']]],
+['Q10','AMFI Fund Performance page spike','It shows scheme and benchmark returns, but loads data in the browser and AMFI\'s terms limit reuse to personal, non-commercial use.',[['You capture the data call in DevTools; we check the terms before any use','Same way we found the ARN endpoint.',1],['Skip it','']]],
+['Q11','Licence quote for CRISIL and NSE debt indices','',[['Ask both for a quote now, in parallel','Owner task; does not block the build.',1],['Not now','']]],
+['Q12','Risk-free rate (PDF Q2)','',[['91-day T-bill yield, dated series, stored in benchmark_index_history','Matches the term of the ratio; reuses a table.',1],['Same series in a new reference_rates table','Cleaner meaning; one more table.'],['RBI repo rate',''],['Keep 6.5%, reviewed yearly','']]],
+['Q13','Sharpe and beta for overnight, liquid and money-market funds','',[['Hide with a one-line reason','The numbers swing and mislead.',1],['Show them anyway','']]],
+['Q14','Risk bands for debt funds','',[['Bands per debt type from each category\'s own spread (thirds)','Data-driven; no hand-set thresholds.',1],['Hand-set bands reviewed by the CA',''],['No bands for debt','Today.']]],
+['Scenarios'],
+['Q15','Debt stress tests (PDF Q3)','',[['Rate shock from modified duration; credit shock by rating with CA-approved spreads','Published, standard method.',1],['Review the 45 guessed numbers instead',''],['Keep scenarios off','']]],
+['Q16','"If rates rise 1%" estimate on the Allocation card','',[['Show it, labelled as an estimate','',1],['Only in Scenarios','']]],
+['Q17','Crisis stand-ins (PDF Q6)','',[['Fund\'s own NAV where it existed; category median only when it did not, labelled','',1],['Category average for all (today)','']]],
+['Special cases'],
+['Q18','Side pockets (PDF Q7)','',[['Split cost by NAV ratio on the segregation date, holding period from the original purchase','Our reading of section 49(2AG); CA to confirm.',1],['Keep zero cost on the side pocket','Today; per-fund gains and tax are wrong.']]],
+['Q19','Matured FMPs','',[['Move to "Closed holdings" with payout, gain and XIRR','',1],['Hide once units are zero','']]],
+['Q20','Wound-up schemes (six Franklin)','',[['"Wound up" chip, last NAV value, recoveries as redemptions','',1],['Hide them','']]],
+['Q21','TDS on dividends (PDF Q8)','',[['Returns on gross payout; TDS stored and shown as a tax credit','',1],['Returns on net payout','']]],
+['Tax'],
+['Q22','Where the tax class is built','',[['In this plan (W9), handed to Tax & Gains (item 07)','One classifier for everything.',1],['Inside item 07','']]],
+['Q23','How we decide the 65% test','We only see month-end holdings.',[['Category rules plus the fund house\'s declared tax treatment as overrides','',1],['Compute from monthly files','Not the legal test (daily average).']]],
+['Q24','Children\'s, retirement and life cycle funds','',[['By look-through when the file is in hand, else by plan name, marked low confidence','',1],['Always Hybrid','']]],
+['Later items'],
+['Q25','Debt fund score','',[['Park; show "Not scored yet" with the reason','',1],['Design a debt score now','']]],
+['Q26','Where "Your debt" lives','',[['Allocation tab, under asset class','',1],['A new Debt tab in Mutual Funds',''],['MF Overview','']]],
+['Q27','Issuer concentration across debt funds (debt overlap)','',[['Later, after P2','',1],['Include in P2','']]],
+['Sign-off and execution'],
+['Q28','Priorities for large portfolios (PDF Q9)','Free text for the CA: which three items carry the most risk.',[]],
+['Q29','Who signs off the finance items','Q15, Q18, Q21, Q23 and section 10.',[['Our CA stakeholder','',1],['Product owner','']]],
+['Q30','Motilal Oswal debt-sleeve manager shown as main manager of equity index funds','Open from the factsheet work.',[['Show only the equity manager as main; list the debt manager as "Debt portion"','',1],['Leave as is','']]],
+['Q31','Dashboard price refresh speed (19 Nov item 3.7)','',[['Out of this plan; track separately','Not debt-specific.',1],['Include here','']]],
+['Q32','Execution','',[['Claude orchestrates, Codex backend, Antigravity frontend, task branches off leapswitch-redesign','',1],['Another account runs it from a handoff','']]]
+];
+var KEY='debt-plan-answers-v1',A={};try{A=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){A={};}
+function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
+var h='';Q.forEach(function(q){if(q.length===1){h+='<div class="qgroup">'+esc(q[0])+'</div>';return;}
+ var id=q[0];h+='<div class="q"><h3>'+id+'. '+esc(q[1])+'</h3>'+(q[2]?'<p class="why">'+esc(q[2])+'</p>':'');
+ q[3].forEach(function(o,i){var oid=id+'-'+i;h+='<label class="o" for="'+oid+'"><input type="radio" name="'+id+'" id="'+oid+'" value="'+i+'"><span><b>'+esc(o[0])+(o[2]?'<span class="rec">Recommended</span>':'')+'</b>'+(o[1]?'<span class="d">'+esc(o[1])+'</span>':'')+'</span></label>';});
+ h+='<label class="small" for="'+id+'-n">'+(q[3].length?'Note or other answer':'Your answer')+'</label><input type="text" id="'+id+'-n" data-q="'+id+'"></div>';});
+document.getElementById('qlist').innerHTML=h;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(A));}catch(e){}render();}
+function render(){var lines=['Debt funds plan: answers'];Q.forEach(function(q){if(q.length===1)return;var a=A[q[0]]||{};if(a.c==null&&!a.n)return;var t=q[0]+': '+(a.c!=null&&q[3][a.c]?q[3][a.c][0]:'(no option)');if(a.n)t+=' | note: '+a.n;lines.push(t);});document.getElementById('out').value=lines.length>1?lines.join('\n'):'No answers yet.';}
+Q.forEach(function(q){if(q.length===1)return;var a=A[q[0]]||{};if(a.c!=null){var r=document.getElementById(q[0]+'-'+a.c);if(r)r.checked=true;}if(a.n)document.getElementById(q[0]+'-n').value=a.n;});
+document.getElementById('qlist').addEventListener('change',function(e){var t=e.target;if(t.type==='radio'){A[t.name]=A[t.name]||{};A[t.name].c=+t.value;save();}});
+document.getElementById('qlist').addEventListener('input',function(e){var t=e.target;if(t.dataset.q){A[t.dataset.q]=A[t.dataset.q]||{};A[t.dataset.q].n=t.value;save();}});
+document.getElementById('copy').addEventListener('click',function(){var v=document.getElementById('out').value,m=document.getElementById('copymsg');
+ var p=navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(v):Promise.reject();p.then(function(){m.textContent='Copied.';},function(){var o=document.getElementById('out');o.focus();o.select();m.textContent='Selected: press Ctrl+C to copy.';});});
+document.getElementById('clear').addEventListener('click',function(){A={};document.querySelectorAll('#qlist input').forEach(function(i){if(i.type==='radio')i.checked=false;else i.value='';});save();});
+render();
+})();
+</script>
+
