@@ -213,7 +213,7 @@ h2.part{font-size:23px;border-top:3px solid var(--green);padding-top:18px;margin
 <main>
 
 <section>
-<div class="small" style="margin-bottom:6px">Planning workbook · 28 Nov 2026 · plan only, nothing built · live code read from <code>leapswitch-redesign</code> at <code>9ccb1369</code> (Alembic 0054)</div>
+<div class="small" style="margin-bottom:6px">Planning workbook · v1 28 Nov 2026, <b>v2 30 Nov 2026</b> · plan only, nothing built · live code read from <code>leapswitch-redesign</code> at <code>5c6d8a7c</code> (Alembic 0054)</div>
 <h1>Debt funds: making them as accurate as equity</h1>
 <p class="sub" style="margin-top:8px">A full review of how Unifolio handles debt and debt-like funds today (debt, arbitrage, equity savings, children's, retirement, life cycle, FMPs, target-maturity index funds, debt ETFs and FoFs), what is wrong, what we can fix with data we already download, and what each fix changes in the backend, database and screens. Built on the 19 Nov list (<code>DEBT FUNDS OPEN ITEMS.pdf</code>) and checked against the code and live data.</p>
 <div class="stats">
@@ -224,7 +224,16 @@ h2.part{font-size:23px;border-top:3px solid var(--green);padding-top:18px;margin
 </div>
 <p class="small">Series = one AMFI row (plan × option). Counts are from AMFI's NAVAll file downloaded today (14,486 rows), run through our own classification code.</p>
 <div class="callout info"><p><b>The short version.</b> Most of the debt gap is not missing data. The monthly portfolio files we already download carry each bond's credit rating and yield, and many carry the fund's duration and average maturity at the bottom. We read those files and then throw the debt columns away. Alongside that, three different pieces of code decide "is this fund debt?" and they disagree, so the same fund lands in different buckets on different screens. Fix the classifier first (small, high value), then read the debt columns, then build the debt screens on top.</p></div>
-<div class="toc"><a href="#how">1. How we checked</a><a href="#new">2. New problems found</a><a href="#pdf">3. The 19 Nov list, re-checked</a><a href="#map">4. Category map</a><a href="#target">5. What "as accurate as equity" means</a><a href="#ws">6. The work, item by item</a><a href="#flows">7. Before and after flows</a><a href="#changes">8. Change map</a><a href="#mock">9. Desktop mockups</a><a href="#tax">10. Tax rules to confirm</a><a href="#exec">11. Phases and lanes</a><a href="#qs">12. Open questions</a><a href="#src">13. Sources</a></div>
+<div class="callout ok"><p><b>What changed in v2 (30 Nov).</b> v2 adds depth and fit. It changes no finding and no recommendation, and it decides no question.</p><ul>
+<li><b>Questions:</b> Q1 to Q32 are exactly as in v1 and still open. v2 only adds Q33 to Q44 (section 16), each a gap the deeper look found. Nothing was answered on your behalf.</li>
+<li><b>Section 6 (the work, item by item)</b> now gives every item what the MF new features plan gives its items: what is there today, how it works for both ways in (CAS and MF Central), database, backend, front end, the tests written first, and size.</li>
+<li><b>New section 11, two ways in:</b> every debt fact checked against what a CAS and MF Central give, with 13 scenarios and a test for each. Two facts were re-checked in the code: where a CAS fund's category comes from (<code>import_/identify.py</code>) and how segregation and TDS rows are read.</li>
+<li><b>New section 12, fit with the MF new features plan:</b> who builds what so nothing is built twice, and six places where the two plans disagree or collide. One migration number, 0055, is claimed by six plans.</li>
+<li><b>New section 13:</b> the Admin panel, alerts and notifications for debt.</li>
+<li><b>New section 15, lanes and programs:</b> how this plan runs in the 9-lane model (4 Antigravity and 5 Codex) next to the MF new features and the Explore tab, with Scorer V2 later.</li>
+<li><b>One correction to v1:</b> the market scenarios live on the Planning page (<code>features/planning/</code>), not under Other Analytics. The change map and the scenario mockups are fixed. The migration number for this plan is no longer fixed at 0055 (Q41).</li>
+<li><b>Two new mockup sets</b> in section 9: "unknown, and why" states, and the debt screens in the Admin panel.</li></ul></div>
+<div class="toc"><a href="#how">1. How we checked</a><a href="#new">2. New problems found</a><a href="#pdf">3. The 19 Nov list, re-checked</a><a href="#map">4. Category map</a><a href="#target">5. What "as accurate as equity" means</a><a href="#ws">6. The work, item by item</a><a href="#flows">7. Before and after flows</a><a href="#changes">8. Change map</a><a href="#mock">9. Desktop mockups</a><a href="#tax">10. Tax rules to confirm</a><a href="#ways">11. Two ways in</a><a href="#fit">12. Fit with the MF plan</a><a href="#adm">13. Admin, alerts, notifications</a><a href="#exec">14. Phases</a><a href="#lanes">15. Lanes and programs</a><a href="#qs">16. Open questions</a><a href="#src">17. Sources</a></div>
 </section>
 
 <section id="how">
@@ -388,13 +397,15 @@ h2.part{font-size:23px;border-top:3px solid var(--green);padding-top:18px;margin
 
 <h2 class="part" id="ws">6. The work, item by item</h2>
 <section>
-<p>Ten work items. W1 is a set of bug fixes and should go first; everything else builds on W1 and W2.</p>
+<p>Ten work items. W1 is a set of bug fixes and should go first; everything else builds on W1 and W2. Under each item, a table (new in v2) gives what is there today, how it works for both ways in, the database, backend and front end changes, the tests written first and the size.</p>
 
 <div class="kv"><b>W1 · One classifier</b><div>
 <p>Replace the three separate decisions (<code>asset_class_bucket</code>, <code>underlying_asset_class</code>, the arbitrage exact match) with one module, <code>services/fund_classification.py</code>, that returns for each scheme: <b>asset class</b> (Equity, Debt, Hybrid, Arbitrage, Gold, Silver, Overseas, Other), <b>debt type</b> (section 5), <b>tax class</b> (section 10) and <b>how it was decided</b> (category, name, look-through, override). Every caller switches to it. Fixes N1, N2, N3, N4, N7, N8, N14.</p>
 <p><b>Before:</b> the same fund can be Debt on the donut, Other on Home and Debt-short in scenarios. <b>After:</b> one answer everywhere, with a reason the UI can show on hover.</p>
 <p><b>Safety net:</b> a golden test that runs today's 14,486-row AMFI file through the classifier and compares with a checked-in expected table, so any future AMFI heading change shows up as a failing test instead of a silent misfile. Plus <code>canonical_category()</code> gains the 2026 aliases (Low Duration ↔ Ultra Short to Short Term, Floater ↔ Floating Interest Rates, the Duration → Term renames already partly there).</p>
 <p class="small">Storage choice is Q5 (computed each time vs stored on <code>schemes</code>).</p></div></div>
+
+<div class="kv"><b>W1 · in depth</b><div><p class="small" style="margin-bottom:6px">One classifier: what is there, both ways in, and how it is tested.</p><div class="tablewrap"><table><thead><tr><th style="width:150px">Aspect</th><th>Detail</th></tr></thead><tbody><tr><td><b>Today</b></td><td>Three separate decisions: <code>dashboard/allocation_labels.py</code> (donut, Home, search, risk bands, benchmark picker), <code>analytics/scenario_asset_class.py</code> (scenarios) and an exact-string match at <code>asset_allocation_lookthrough.py:33</code>. A held fund takes its category from our scheme master, matched by ISIN, then AMFI code, then a NAV check against sibling plans (<code>import_/identify.py</code>). Only a fund that is in no master ("unlisted") or has no units left ("closed") keeps the statement's own coarse type or "Unclassified". That answers the doubt in N1: matched funds carry the full AMFI heading, so the arbitrage mismatch is real for them.</td></tr><tr><td><b>Both ways in</b></td><td>The class does not depend on the route. A CAS and MF Central both end in the same scheme-master lookup (the field list recorded in the MF new features plan has ISIN, scheme name and plan, and no SEBI category). One new case the classifier must name: a fund the master does not know. It is classified by name rules and marked <i>low confidence</i>, never silently Debt.</td></tr><tr><td><b>Database</b></td><td>None if Q5 goes with the computed option. If Q5 stores the class: four columns on <code>schemes</code> (section 8).</td></tr><tr><td><b>Backend</b></td><td><code>services/fund_classification.py</code> returns asset class, debt type, tax class and <code>class_source</code> (category, name, look-through, override, unknown heading). <code>canonical_category()</code> gains the 2026 aliases (additive; Q44 covers how this meets Scorer V2). The two old helpers become thin wrappers, then are removed.</td></tr><tr><td><b>Front end</b></td><td>The Holdings table shows "Class · type" with the reason on hover; the arbitrage switch on the Allocation card shows. No new page.</td></tr><tr><td><b>Tests first</b></td><td>The golden test (today's 14,486-row AMFI file against a checked-in expected table); one test per heading in section 4; the test that today locks in N1 is rewritten first; a guard test that fails if any module outside the classifier still decides "is this debt"; cases for unlisted, closed and "Unclassified" funds.</td></tr><tr><td><b>Size</b></td><td>Codex 3–4 d, Antigravity 1 d.</td></tr><tr><td><b>Feeds</b></td><td>MF items 01 (the Mix), 08 (which funds are top 3, Q36), 07 (tax class, W9) and 03; Explore's category tiles; Scorer V2's peer groups.</td></tr></tbody></table></div></div></div>
 
 <div class="kv"><b>W2 · Read the debt columns</b><div>
 <p>Teach <code>portfolio_disclosure_parsing.py</code> to keep what the files already have:</p>
@@ -408,11 +419,17 @@ h2.part{font-size:23px;border-top:3px solid var(--green);padding-top:18px;margin
 </ul>
 <p>Fixes N6, N12. Coverage of files themselves stays with the AMC pipelines plan.</p></div></div>
 
+<div class="kv"><b>W2 · in depth</b><div><p class="small" style="margin-bottom:6px">Read the debt columns: a data job, so it is the same for every route.</p><div class="tablewrap"><table><thead><tr><th style="width:150px">Aspect</th><th>Detail</th></tr></thead><tbody><tr><td><b>Today</b></td><td>The parser keeps "Industry / Rating" as one text (<code>sector_raw</code>), ignores the yield column, does not parse maturity from names, and files commercial paper, CDs and T-bills with TREPS under <code>cash_equivalent</code>. All 15 debt files opened carry rating and yield; Canara Robeco and Unifi also print duration, average maturity and portfolio YTM at the bottom.</td></tr><tr><td><b>Both ways in</b></td><td>Not involved: these are public fund-house files and factsheets. Which funds are yours comes from our tables, so a CAS-only, MF Central-only or mixed member sees the same numbers for the same fund.</td></tr><tr><td><b>Database</b></td><td>One migration (number from the ledger, Q41): five nullable columns on <code>scheme_holdings</code>; four metric names in <code>scheme_reported_valuation</code> (Q6, Q7). No user data, no PAN.</td></tr><tr><td><b>Backend</b></td><td>Header patterns for the yield column; a value column whose entries are all below 1 is read as a fraction (0.0642) and otherwise as a percent (6.42) (my call, decided by the column's own values); maturity parsed from names ("(24/11/2026)", "GOI 2033", "CD 12-Dec-2026"); instrument kind for CP, CD, T-bill; the footer block; the factsheet fallback through the A04 job; computed values marked "computed". Rows without an ISIN (swaps, TREPS, receivables, about 10% of one fund) are kept as "Other instruments" so a fund's lines still add to 100%.</td></tr><tr><td><b>Alerts</b></td><td>When a house that had a rating column last month has none this month, the run logs <code>DEBT_FILE_NO_RATING_COLUMN house=…</code>. With N2 layer 2 that line is emailed even though the run succeeds, and it shows in Admin › Data pipelines (section 13).</td></tr><tr><td><b>Tests first</b></td><td>Known-answer fixtures for all 15 files; every header variant; fraction versus percent; each maturity string; the footer; PRC; a file with no rating column gives "unknown, with a reason" and never zero; two batches in one month (fortnightly houses) use the newest, as 08 does.</td></tr><tr><td><b>Size</b></td><td>Codex 5–7 d.</td></tr><tr><td><b>Feeds</b></td><td>W3, W4, W6 (duration), W7 (duration and rating), and the debt score when Scorer V2 restarts.</td></tr></tbody></table></div></div></div>
+
 <div class="kv"><b>W3 · Debt fund page</b><div>
 <p>For a fund whose class is Debt (or Arbitrage, or a debt-heavy Hybrid), the fund page Overview swaps the equity cards for debt cards: a <b>Debt profile</b> band (YTM, modified duration, average maturity, PRC, riskometer), a <b>credit quality</b> bar, a <b>maturity ladder</b>, <b>top holdings as bonds</b> (issuer, rating, yield, maturity, % of fund), and Fund Allocation tabs <b>Rating · Instrument · Maturity</b> in place of Market Cap · Sector. Equity funds do not change. Hybrid funds get both (equity tabs plus a debt card for their debt part). Fixes N5.</p></div></div>
 
+<div class="kv"><b>W3 · in depth</b><div><p class="small" style="margin-bottom:6px">The debt fund page.</p><div class="tablewrap"><table><thead><tr><th style="width:150px">Aspect</th><th>Detail</th></tr></thead><tbody><tr><td><b>Today</b></td><td>N5: Top Holdings, Market Cap and Sector are built from equity rows only, so a bond fund shows three empty cards and an equity-style score.</td></tr><tr><td><b>Both ways in</b></td><td>Route-neutral, as W2. The member and family switch only decides whether the fund is held. Export prints the new cards through the existing print groups.</td></tr><tr><td><b>Database</b></td><td>None beyond W2.</td></tr><tr><td><b>Backend</b></td><td>The composition route adds <code>kind</code>, <code>debt_profile</code> and the rating, instrument and maturity allocations; old fields stay. Every figure carries <code>basis</code> (file footer, factsheet or computed) and <code>as_of</code>, the same rule item 01 of the MF plan uses ("method, source, as_of").</td></tr><tr><td><b>Front end</b></td><td>Five states per card, each using the "unknown, and why" sentences of section 11: full data; partial (factsheet or computed numbers); the month's file is late; no file held for this fund type (FMPs, ETFs and FoFs, about 9% covered); matured or wound up. Mockups: section 9, sets 1 and 5.</td></tr><tr><td><b>Tests first</b></td><td>The equity fund's response is unchanged (a contract test); debt, liquid and hybrid fixtures; each state; the print group; the visual gate at 1280×600, 1440×810 and 1536×730, light and dark, as for M1 to M4.</td></tr><tr><td><b>Size</b></td><td>Codex 3 d for the API (shared with W4); Antigravity 6–8 d (W3 and W4 together).</td></tr><tr><td><b>Feeds</b></td><td>Explore's page for a fund you do not hold reuses this page (Q43).</td></tr></tbody></table></div></div></div>
+
 <div class="kv"><b>W4 · Your debt, across the family</b><div>
 <p>A new card on the Allocation tab under the asset-class card: the family's debt money split by debt type, credit quality across all debt funds (look-through), weighted YTM, weighted modified duration, and an estimate line "If rates rise 1%, your debt funds may fall about ₹X". Each row drills to the funds behind it, like the existing asset-class drill. The arbitrage switch (fixed in W1) sits on the asset-class card. Optional later: concentration by issuer across debt funds (the debt version of Overlap).</p></div></div>
+
+<div class="kv"><b>W4 · in depth</b><div><p class="small" style="margin-bottom:6px">Your debt, across the family.</p><div class="tablewrap"><table><thead><tr><th style="width:150px">Aspect</th><th>Detail</th></tr></thead><tbody><tr><td><b>Today</b></td><td>The Allocation tab has the asset-class card and an equity-only outer ring. Debt by credit rating was decided as "later" on 2 Nov (<code>decisions.md</code>, A13 Q27) and kept as cheap future work in <code>DEFERRED_FEATURES.md</code>.</td></tr><tr><td><b>Both ways in</b></td><td>Reads our tables, so every route and mix works. A line says how many of the member's debt funds were looked through ("8 of 9"), because the files are not all in hand.</td></tr><tr><td><b>Database</b></td><td>None.</td></tr><tr><td><b>Backend</b></td><td>A <code>debt</code> block on the look-through response: by type, by rating, weighted YTM and duration (weighted only over funds that have the number, with the coverage shown), and the 1% rate estimate (Q16).</td></tr><tr><td><b>Front end</b></td><td>The "Your debt" card with its three views and drill; hidden, not zero, for a member with no debt. The arbitrage switch is the one fixed in W1.</td></tr><tr><td><b>Tests first</b></td><td>Family total equals the sum of members (MF 01's test); coverage line with a missing file; both arbitrage settings; a 100%-debt family; weights ignore funds with unknown duration.</td></tr><tr><td><b>Size</b></td><td>Counted with W3.</td></tr><tr><td><b>Feeds</b></td><td>MF item 01's Mix reads the same asset mix.</td></tr></tbody></table></div></div></div>
 
 <div class="kv"><b>W5 · Yardsticks for debt funds</b><div>
 <p>Today a debt fund shows "As printed in the fund house's factsheet" or "No benchmark". Proposed, in this order:</p>
@@ -423,11 +440,17 @@ h2.part{font-size:23px;border-top:3px solid var(--green);padding-top:18px;margin
 <li>Two spikes to run: AMFI's Fund Performance page (scheme and benchmark returns; the page is rendered in the browser, so the data call has to be captured in DevTools as we did for the ARN lookup, and AMFI's terms of use limit reuse to personal, non-commercial use, Q10) and a licence quote from CRISIL and NSE Indices (Q11).</li>
 </ol></div></div>
 
+<div class="kv"><b>W5 · in depth</b><div><p class="small" style="margin-bottom:6px">Yardsticks for debt funds.</p><div class="tablewrap"><table><thead><tr><th style="width:150px">Aspect</th><th>Detail</th></tr></thead><tbody><tr><td><b>Today</b></td><td>A debt fund shows "As printed in the fund house's factsheet" or "No benchmark". The Nifty 1D Rate index exists in the registry but is switched off, because its figures were never compared with printed returns.</td></tr><tr><td><b>Both ways in</b></td><td>Not involved.</td></tr><tr><td><b>Database</b></td><td>The peer-median series is derived from <code>nav_history</code>, which we already hold in full (2006 to today). Storing the result is a choice (section 8).</td></tr><tr><td><b>Backend</b></td><td>The median of the daily NAV returns of the fund's category and plan type, labelled "Peer median, not an index" with its fund count. Which funds count and the minimum are Q38. A scheduled job, registered in Admin › Jobs (section 13), builds it after the nightly NAV runs. No outside call, so the mfapi.in rate limit that slowed peer histories before does not apply.</td></tr><tr><td><b>Front end</b></td><td>The legend and the printed-returns table below the chart (mockup set 1, state 2).</td></tr><tr><td><b>Tests first</b></td><td>A known-answer median on a 5-fund fixture; a fund with a short history; plan types never mixed; below the minimum, the line is hidden with its reason.</td></tr><tr><td><b>Size</b></td><td>Codex 5–7 d and Antigravity 2–3 d, with W6.</td></tr><tr><td><b>Owner tasks</b></td><td>The AMFI Fund Performance spike (Q10) and the licence quote (Q11) run alongside and do not block the build.</td></tr></tbody></table></div></div></div>
+
 <div class="kv"><b>W6 · Risk numbers for debt</b><div>
 <p>Replace the flat 6.5% with a dated 91-day T-bill series (Q12). Add debt risk bands per debt type, set from the spread of each category's own funds (for example "Low" volatility for Short term means below the category's 33rd percentile). Hide Sharpe and beta for Overnight, Liquid and Money market funds with a one-line reason; show modified duration in beta's place for the rest. Fixes N11.</p></div></div>
 
+<div class="kv"><b>W6 · in depth</b><div><p class="small" style="margin-bottom:6px">Risk numbers for debt.</p><div class="tablewrap"><table><thead><tr><th style="width:150px">Aspect</th><th>Detail</th></tr></thead><tbody><tr><td><b>Today</b></td><td><code>config.py:9</code> sets one 6.5% risk-free rate for every fund and period; <code>risk_bands.py</code> gives a band only to equity funds.</td></tr><tr><td><b>Both ways in</b></td><td>Not involved.</td></tr><tr><td><b>Database</b></td><td>The T-bill yield is data, not a number in code: a daily series, stored either as an index row or in a small reference table (Q12, section 8). Which series is a setting in Admin › Rules &amp; settings (MF plan AD), with effective dates.</td></tr><tr><td><b>Backend</b></td><td>A job loads the series (source and access: Q37), registered in Admin › Jobs and checked daily by N2's source registry. Bands per debt type are the thirds of each category's own spread (Q14). Sharpe and beta are hidden for overnight, liquid and money-market funds with a one-line reason (Q13); modified duration takes beta's place.</td></tr><tr><td><b>Front end</b></td><td>Risk card with bands, the reason lines and the "Risk-free rate: 91-day T-bill, 5.62% average over the period" line (mockup set 1, state 3).</td></tr><tr><td><b>Tests first</b></td><td>A known-answer Sharpe against a stored series; the hidden cases; a missing day in the series; the thirds on a fixture category; the series being stale raises the alert.</td></tr><tr><td><b>Alerts</b></td><td><code>TBILL_SERIES_STALE days=…</code> when the latest value is older than the setting allows.</td></tr><tr><td><b>Size</b></td><td>Counted with W5.</td></tr></tbody></table></div></div></div>
+
 <div class="kv"><b>W7 · Scenarios for debt</b><div>
 <p>Replace the debt half of the 45 hypothetical numbers with formulas: <b>rate shock</b> ≈ −modified duration × rate change (ignoring convexity; labelled an estimate), <b>credit shock</b> = an assumed spread widening per rating bucket × duration, both shown per fund. Crisis windows (IL&amp;FS 2018, Franklin 2020, taper tantrum 2013, rate hikes 2022) use the fund's own NAV where it existed and the category median only where it did not, with the stand-in labelled. Equity and gold assumptions are untouched; the release flag stays until the remaining numbers are reviewed.</p></div></div>
+
+<div class="kv"><b>W7 · in depth</b><div><p class="small" style="margin-bottom:6px">Scenarios for debt. They live on the Planning page, not under Other Analytics.</p><div class="tablewrap"><table><thead><tr><th style="width:150px">Aspect</th><th>Detail</th></tr></thead><tbody><tr><td><b>Today</b></td><td>The hypothetical scenarios are behind <code>scenario_hypotheticals_enabled=False</code> and show only if someone changes the setting. The page is <code>features/planning/</code> (Planning › Explore market scenarios). v1 of this plan wrongly placed it under Other Analytics; fixed in v2.</td></tr><tr><td><b>Both ways in</b></td><td>Not involved.</td></tr><tr><td><b>Database</b></td><td>None. The credit-spread table per rating is a setting with dates, approved the way the tax rules are (the CA as reviewer), so it is not a number in code (section 13, Q40).</td></tr><tr><td><b>Backend</b></td><td>Rate shock = −modified duration × rate change, per fund, ignoring convexity (labelled an estimate); credit shock per rating bucket; the crisis windows use the fund's own NAV where it existed and the category median only where it did not, with the stand-in labelled. Equity and gold assumptions are untouched. The switch moves into the Admin panel's feature flags (the MF plan lists it there).</td></tr><tr><td><b>Front end</b></td><td>Rate-shock and credit-shock rows in <code>PlanningScenarios.tsx</code> and <code>ScenarioDetail.tsx</code> (mockup set 4).</td></tr><tr><td><b>Tests first</b></td><td>Known-answer rate shock for a 3.1-year fund; a fund launched after the crisis window gets the stand-in label; funds with unknown duration are listed, not guessed; the flag off hides everything.</td></tr><tr><td><b>Size</b></td><td>Codex 4–5 d, Antigravity 2 d.</td></tr></tbody></table></div></div></div>
 
 <div class="kv"><b>W8 · Special cases</b><div>
 <ul>
@@ -439,11 +462,17 @@ h2.part{font-size:23px;border-top:3px solid var(--green);padding-top:18px;margin
 <li><b>Opening balances:</b> the "approximate" label appears wherever that fund's cost or return is shown, not only in some places.</li>
 </ul></div></div>
 
+<div class="kv"><b>W8 · in depth</b><div><p class="small" style="margin-bottom:6px">Special cases. Facts checked in the code on 30 Nov.</p><div class="tablewrap"><table><thead><tr><th style="width:150px">Aspect</th><th>Detail</th></tr></thead><tbody><tr><td><b>Today</b></td><td>A CAS <code>SEGREGATION</code> row is mapped to its own type and its units arrive at zero cost (<code>lot_rules.py</code>); a <code>TDS_TAX</code> line is mapped to MISC and skipped when it carries no units (<code>parser.py:57, 62</code>); dividends arrive as payout or reinvest types; a fund with no units left and in no master becomes "closed" at identification.</td></tr><tr><td><b>Both ways in</b></td><td>Both routes must produce the same rows for the same event. MF Central gives a <code>tax</code> field on the row for TDS; whether it flags segregated units and separates IDCW payout from reinvest is on the section 5 list of the MF plan (M16). Scenarios D3 to D5 in section 11 test the mix.</td></tr><tr><td><b>Database</b></td><td>One enum value, <code>tds</code>, on the transaction type. The MF plan item 07 plans the same value, so who adds it is Q34 (conflict C2).</td></tr><tr><td><b>Backend</b></td><td>Side-pocket cost split by NAV ratio on the segregation date, holding period from the original purchase (CA to confirm, Q18); FMP maturity from the name and the stale-NAV flag; wound-up marker; TDS linked to its payout with returns on the gross amount (Q21); Home's "not counted" note data; the approximate label wherever an opening-balance fund's cost or return shows.</td></tr><tr><td><b>Front end</b></td><td>Chips and the Closed holdings list (mockup set 3), the side-pocket explanation drawer, the Home note, and the unknown-and-why states (set 5).</td></tr><tr><td><b>Tests first</b></td><td>Synthetic CAS PDFs in <code>Docs/CAS Files/synthetic/</code> run through the deep harness, as for every Sub-project 1 attribute: a side pocket, a matured FMP, a TDS payout, a wound-up fund; plus the same events as MF Central fixtures.</td></tr><tr><td><b>Alerts and settings</b></td><td>The 30-day stale-NAV line for close-ended funds becomes a setting (Q40).</td></tr><tr><td><b>Size</b></td><td>Codex 6–8 d, Antigravity 3 d. Needs the CA's answers first.</td></tr></tbody></table></div></div></div>
+
 <div class="kv"><b>W9 · Tax class for Tax &amp; Gains</b><div>
 <p>The classifier's <b>tax class</b> feeds item 07 (Tax &amp; Gains) of the new-features plan: equity-oriented, specified (debt) fund, or other non-equity, with the effective dates in section 10. This plan only defines and tests the class per scheme and date; the gains screens stay in item 07.</p></div></div>
 
+<div class="kv"><b>W9 · in depth</b><div><p class="small" style="margin-bottom:6px">Tax class for Tax &amp; Gains.</p><div class="tablewrap"><table><thead><tr><th style="width:150px">Aspect</th><th>Detail</th></tr></thead><tbody><tr><td><b>Today</b></td><td>No tax class exists anywhere in the code. The MF plan loads the CA's 2026-27 table as the first approved version and plans a class per scheme.</td></tr><tr><td><b>Both ways in</b></td><td>Route-neutral (it is a property of the scheme and the date).</td></tr><tr><td><b>Database</b></td><td>Depends on Q33: stored on <code>schemes</code> with an override, or computed with overrides in the Admin panel.</td></tr><tr><td><b>Backend</b></td><td>The classifier returns the tax class per scheme and date, using section 10. The 65% test is on the annual average of daily holdings, which we cannot see, so it rests on the fund's own declared treatment plus category rules (Q23). Switches between plans stay a sale.</td></tr><tr><td><b>Front end</b></td><td>None here; Tax &amp; Gains (MF 07) shows the class and the rule version.</td></tr><tr><td><b>Tests first</b></td><td>Every row of section 10 as a case, including the dated ones (before and after 1 Apr 2023, 1 Apr 2025, 23 Jul 2024); the CA signs the table and the cases.</td></tr><tr><td><b>Size</b></td><td>Counted in W1; the CA review is the gate.</td></tr></tbody></table></div></div></div>
+
 <div class="kv"><b>W10 · Debt score (parked)</b><div>
 <p>Scorer V2 is paused. Until it restarts, debt funds show "Not scored yet: our score is built for equity funds" instead of an equity-style score. When it restarts, the debt score uses credit quality, duration fit to category, cost, rolling-return consistency and drawdown, and drops P/E, P/B and capture ratios (Q25).</p></div></div>
+
+<div class="kv"><b>W10 · in depth</b><div><p class="small" style="margin-bottom:6px">Debt score (parked).</p><div class="tablewrap"><table><thead><tr><th style="width:150px">Aspect</th><th>Detail</th></tr></thead><tbody><tr><td><b>Today</b></td><td>Scorer V2 is on hold since 22 Oct 2026 and no code is written. The live scorer has the 11 equity-style parts.</td></tr><tr><td><b>Both ways in</b></td><td>Not involved.</td></tr><tr><td><b>What this plan does now</b></td><td>Debt funds show "Not scored yet: our score is built for equity funds" (mockup set 1, state 3). Nothing else.</td></tr><tr><td><b>What the score will need</b></td><td>Credit quality, duration fit, cost, rolling-return consistency and drawdown, from W2 and W5 (Q25). The peer-group merges and the Corporate Bond reweighting already in the Scorer V2 annex stay with Scorer V2.</td></tr><tr><td><b>Size</b></td><td>Not counted.</td></tr></tbody></table></div></div></div>
 </section>
 
 <h2 class="part" id="flows">7. Before and after flows</h2>
@@ -516,7 +545,7 @@ flowchart TD
 
 <h2 class="part" id="changes">8. Change map</h2>
 <section>
-<h3>Database (one migration, 0055; no new tables if Q6 and Q12 go with the recommendation)</h3>
+<h3>Database (one migration, number from the ledger in section 15 and Q41, v1 said 0055; no new tables if Q6 and Q12 go with the recommendation)</h3>
 <div class="tablewrap"><table>
 <thead><tr><th>Table</th><th>Change</th><th>Why not reuse</th></tr></thead>
 <tbody>
@@ -567,7 +596,7 @@ flowchart TD
 <tr><td><code>mutual-funds/allocation/AssetClassCard.tsx</code>, new <code>DebtCard.tsx</code></td><td>Arbitrage switch visible; Your debt card with drill</td><td>W4</td></tr>
 <tr><td><code>mutual-funds/overview/HoldingsTable.tsx</code></td><td>Class · type chip, FMP maturity, side pocket, closed holdings</td><td>W1, W8</td></tr>
 <tr><td>Home allocation and worth cards</td><td>"Not counted" note</td><td>W8</td></tr>
-<tr><td><code>other/</code> Scenarios</td><td>Rate-shock and credit-shock rows</td><td>W7</td></tr>
+<tr><td><code>features/planning/</code> (<code>PlanningScenarios.tsx</code>, <code>ScenarioDetail.tsx</code>)</td><td>Rate-shock and credit-shock rows. v1 listed this under <code>other/</code>, which is wrong: scenarios live on the Planning page</td><td>W7</td></tr>
 </tbody></table></div>
 <p class="small">Phone UI is out of scope, as with every batch this year. Print (PDF export) picks up the new cards through the existing print groups.</p>
 </section>
@@ -579,6 +608,8 @@ flowchart TD
 <div class="desk" data-k="AL"></div>
 <div class="desk" data-k="HT"></div>
 <div class="desk" data-k="SC"></div>
+<div class="desk" data-k="UK"></div>
+<div class="desk" data-k="DA"></div>
 </section>
 
 <h2 class="part" id="tax">10. Tax rules to confirm</h2>
@@ -595,18 +626,159 @@ flowchart TD
 <p><b>Hard cases for the CA:</b> the 65% test is on the annual average of daily holdings, which we cannot see (we have month-end files), so we would rely on the fund's own declared tax treatment plus category rules (Q23). Children's, retirement and life cycle funds change class as their mix changes. Side-pocket cost split (Q18). Switches between plans count as a sale.</p>
 </section>
 
-<h2 class="part" id="exec">11. Phases and lanes</h2>
+
+<h2 class="part" id="ways">11. Two ways in: CAS and MF Central</h2>
+<section>
+<div class="callout ok"><p><b>The rule, taken from section 3 of the MF new features plan.</b> No debt feature reads "the CAS" or "MF Central" directly. Both routes write into the same tables and every debt screen reads those tables, so a user can use either route, or both, member by member and in any order. The debt facts that come from <i>outside</i> the statement (bond ratings, yields, durations, maturities) come from the fund houses' public files and factsheets, so they are the same for every route.</p></div>
+<h3>What each way in gives us, for debt</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Fact</th><th>Detailed CAS (live)</th><th>MF Central Detailed (coming)</th><th>MF Central Summary</th><th>Used by</th></tr></thead>
+<tbody>
+<tr><td>Fund identity</td><td>ISIN where printed, else the name</td><td>ISIN</td><td>ISIN</td><td>W1</td></tr>
+<tr><td>SEBI category and plan</td><td>Not taken from the statement: our scheme master (ISIN, then AMFI code, then a NAV check). Only a fund in no master gets the statement's coarse type or "Unclassified"</td><td>Same lookup; no category in the field list we have</td><td>Same</td><td>W1, W9</td></tr>
+<tr><td>Units, NAV, value</td><td>Closing balance per scheme</td><td>Closing balance, NAV, value</td><td>Yes</td><td>Everything</td></tr>
+<tr><td>Purchases, redemptions, switches, mergers</td><td>Yes (merger types map to switches)</td><td>Yes; the type map is MF Central's own (M16)</td><td>No</td><td>W8, 07</td></tr>
+<tr><td>Dividends (IDCW), paid out or reinvested</td><td>Two types: payout, reinvest</td><td>To confirm (M16); zero-amount IDCW option-change rows are dropped</td><td>No</td><td>W8, 07</td></tr>
+<tr><td>TDS on a payout</td><td>A separate line; today stored as MISC and skipped when it has no units</td><td>A <code>tax</code> field on the row</td><td>No</td><td>W8 (N10)</td></tr>
+<tr><td>Side-pocket (segregated) units</td><td>A <code>SEGREGATION</code> row; units arrive at zero cost today</td><td>To confirm (M16)</td><td>No</td><td>W8 (N9)</td></tr>
+<tr><td>FMP maturity payout</td><td>An ordinary redemption; units go to zero; a fund with no units and no master becomes "closed"</td><td>The same, while listed; a matured plan drops out of the holdings pull</td><td>No</td><td>W8</td></tr>
+<tr><td>Long-held units with no dates</td><td>An opening-balance row with no purchase dates</td><td>A since-inception pull removes it (M14)</td><td>No</td><td>W8, 07 (Q17)</td></tr>
+<tr><td>Bond-level facts: rating, yield, maturity, duration</td><td colspan="3">In neither. Public portfolio files and factsheets only (W2)</td><td>W2 to W7</td></tr>
+<tr><td>Tax status (resident or NRI)</td><td>Not printed</td><td>Yes</td><td>Yes</td><td>07, not debt</td></tr>
+</tbody></table></div>
+
+<h3>"Unknown" always says why (the MF plan's rule, applied to debt)</h3>
+<p>No debt screen shows a bare dash or "N/A". Each unknown carries a reason, one fixed sentence and, where there is one, an action. The sentences live in one copy file, shared with the MF plan's reasons.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Reason</th><th>When</th><th>What the user sees</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td><code>file_late</code></td><td>The house's file for the latest month is not in yet</td><td>"October's file from Alpha Mutual Fund is not in yet. Holdings and credit quality are from 30 Sep 2026."</td><td>None (it fills itself)</td></tr>
+<tr><td><code>no_footer</code></td><td>The file has no duration or yield summary</td><td>"Duration and yield are from the factsheet" or "computed from the rows"</td><td>None</td></tr>
+<tr><td><code>no_file_for_type</code></td><td>No portfolio file held for this fund type (FMPs, ETFs, FoFs: about 9% covered on 19 Nov)</td><td>"We don't hold a portfolio file for this kind of fund yet."</td><td>None; listed in Admin › Data pipelines</td></tr>
+<tr><td><code>no_rating_in_file</code></td><td>Bond rows with no rating</td><td>They are counted as "Unrated", with their share stated</td><td>None</td></tr>
+<tr><td><code>price_unavailable</code></td><td>No NAV (a matured or wound-up plan)</td><td>"No price available. Last NAV 14 Mar 2023. Not counted in your totals."</td><td>"Why?" opens the explanation</td></tr>
+<tr><td><code>low_confidence_class</code></td><td>The class was decided by the fund's name, not its category</td><td>The chip reads "Debt · from the name"</td><td>None</td></tr>
+</tbody></table></div>
+<p class="small">Mockups: section 9, set 5.</p>
+
+<h3>Every scenario</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>#</th><th>Scenario</th><th>What happens</th><th>Test</th></tr></thead>
+<tbody>
+<tr><td>D1</td><td><b>CAS only</b> (today's users)</td><td>Every debt screen works; facts only MF Central gives show their reason</td><td>All item tests run with CAS fixtures</td></tr>
+<tr><td>D2</td><td><b>MF Central only</b></td><td>Same screens; TDS from the <code>tax</code> field; opening lots exact if the pull is since inception</td><td>All item tests run with MF Central fixtures</td></tr>
+<tr><td>D3</td><td><b>CAS first, MF Central later, same period</b>, with an IDCW payout and its TDS line</td><td>0 rows added; the TDS is attached once (rule T7); gains do not change</td><td>CAS then pull: 0 rows, TDS once</td></tr>
+<tr><td>D4</td><td><b>A side pocket created inside the period</b>, seen by both routes</td><td>The segregation row matches, never doubles; the cost is split once from the original lot. Rule T4's label families list only switch-in/purchase and SIP/purchase today; the debt cases are added (section 12)</td><td>Fixture for both routes</td></tr>
+<tr><td>D5</td><td><b>An FMP matures and is paid out</b></td><td>The fund moves to Closed holdings; a later MF Central pull does not bring it back</td><td>Fixture</td></tr>
+<tr><td>D6</td><td><b>One fund under two AMFI headings</b> (Franklin's old Low Duration and the new Ultra Short to Short Term)</td><td>One class, one peer group</td><td>The golden file</td></tr>
+<tr><td>D7</td><td><b>A heading nobody has seen</b></td><td>The fund is class Other with source "unknown heading", and Admin › Reference data lists it (Q40)</td><td>A heading not in the table</td></tr>
+<tr><td>D8</td><td><b>A held fund with no price</b></td><td>Holdings shows "—" with the reason; Home says "1 fund not counted"</td><td>Fixture</td></tr>
+<tr><td>D9</td><td><b>A family with only debt funds</b></td><td>The cards work; Mix reads 100% debt; X-Ray shows its calm "no equity funds" state (MF 08)</td><td>Fixture</td></tr>
+<tr><td>D10</td><td><b>Member view and family view</b></td><td>Family total equals the sum of members</td><td>MF 01's test, on the debt card</td></tr>
+<tr><td>D11</td><td><b>A late or hand-imported debt file</b></td><td>The fund page says which date each card uses; Admin's due list names the house</td><td>Fixture</td></tr>
+<tr><td>D12</td><td><b>MF Central off or down</b></td><td>No debt screen changes: they read our tables</td><td>The flag off and an error</td></tr>
+<tr><td>D13</td><td><b>Units held before the statement starts</b></td><td>"Approximate" shows wherever cost or return shows; a full-history CAS or a since-inception pull fixes it (rules T8, S10)</td><td>10-year CAS fixture</td></tr>
+</tbody></table></div>
+</section>
+
+<h2 class="part" id="fit">12. Fit with the MF new features plan</h2>
+<section>
+<p>The MF new features plan (v12, 1 Dec) and this plan touch in many places. They were read side by side on 30 Nov. Nothing below picks an answer for the open questions; where the two disagree, a new question (Q33 onwards) asks.</p>
+<h3>Who builds what, so nothing is built twice</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Piece</th><th>Built by</th><th>Read by</th></tr></thead>
+<tbody>
+<tr><td>Fund classifier: asset class, debt type, tax class</td><td>This plan (W1, W9)</td><td>MF 01 (Mix), 08 (top 3), 07, 03, Export; Explore tiles; Scorer V2 peer groups</td></tr>
+<tr><td>Tax rule table, tax lots, the report</td><td>MF 07</td><td>W9 supplies the class per scheme</td></tr>
+<tr><td>TDS transaction type; side-pocket cost split</td><td>One of the two plans (Q34)</td><td>MF 07, 03; W8 for screens</td></tr>
+<tr><td>Bond ratings, yields, durations from public files</td><td>This plan (W2)</td><td>W3 to W7; Scorer V2 debt score</td></tr>
+<tr><td>Job recording, run now, flags, dated settings, alert emails</td><td>MF AD and N2</td><td>The debt jobs and settings register there (section 13)</td></tr>
+<tr><td>Notifications and reminders</td><td>MF NT</td><td>The maturity reminder, if Q39 says yes</td></tr>
+<tr><td>File coverage, hand imports, the Ops console</td><td>The AMC pipelines plan; its screens are MF AD module 4</td><td>W2's quality</td></tr>
+<tr><td>Peer-median and T-bill jobs</td><td>This plan (W5, W6)</td><td>Registered in Admin › Jobs</td></tr>
+</tbody></table></div>
+
+<h3>Six places where the plans disagree or collide</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>#</th><th>Where they meet</th><th>MF plan says</th><th>This plan says</th><th>If left alone</th><th>Asked in</th></tr></thead>
+<tbody>
+<tr><td>C1</td><td>Fund tax class: where it lives, who may override</td><td>Stored on <code>schemes</code> with <code>tax_class_override</code>, edited in the Admin panel, the CA as reviewer</td><td>One function computes it, overrides in code (Q5, the recommended option); the class is W9</td><td>Two sources of truth for a figure the CA signs</td><td>Q33</td></tr>
+<tr><td>C2</td><td>TDS type and side-pocket cost</td><td>07 lists "TDS as its own transaction type (a small migration)" and "cost split as the debt plan decides"</td><td>W8 adds <code>tds</code> to the enum and splits the cost in <code>lot_rules.py</code></td><td>Both plans edit <code>import_/parser.py</code>, <code>lot_rules.py</code> and <code>models/enums.py</code> and add the same enum value</td><td>Q34</td></tr>
+<tr><td>C3</td><td>Arbitrage and Equity Savings in the Mix</td><td>01 counts arbitrage and cash as debt "until the debt plan says otherwise"</td><td>N1 and N2 are live bugs; Q2 and Q3 are open</td><td>01 is built on buckets that W1 replaces, so the numbers change twice</td><td>Q35 (order); Q2 and Q3 as they stand</td></tr>
+<tr><td>C4</td><td>"Equity-oriented" in X-Ray's top 3</td><td>08 takes the 3 largest equity-oriented funds (its Q20)</td><td>Section 10's equity-oriented tax class includes arbitrage and equity savings</td><td>X-Ray may pick an arbitrage fund, where sector moves mean nothing</td><td>Q36</td></tr>
+<tr><td>C5</td><td>Migration numbers</td><td>N2's <code>source_checks</code> takes 0055</td><td>v1 took 0055 for the debt columns and the enum</td><td><b>Six plans claim 0055</b>: MF N2, the MF Central plan (<code>mfc_requests</code>), the AMC plan (0055 to 0057), Explore Phase 2 (its Phase 1 still names 0054, which Batch B holds), the gold and real estate plan (0055 and up), and this plan. The Alembic chain breaks at the first merge</td><td>Q41</td></tr>
+<tr><td>C6</td><td>The risk-free rate</td><td>AD lists "the risk-free rate" as a dated setting</td><td>W6 and Q12 make it a daily series stored as data</td><td>It is data (the series) and a setting (which one) at once, built twice</td><td>Q37</td></tr>
+</tbody></table></div>
+
+<h3>Debt cases the MF plan's transaction rules do not list yet</h3>
+<ul>
+<li><b>T4's near-match label families</b> name "switch-in vs purchase" and "SIP vs purchase". Debt adds dividend payout versus reinvest and the segregation row (amount 0, units only). The MF plan's section 3 is not changed here; the writing plan for IN adds both.</li>
+<li><b>T7</b> already attaches TDS to its payout "from either route"; W8's test D3 is its debt case.</li>
+<li><b>S10 and T8</b> (earlier history replaces an opening lot) are the fix for long-held debt units; D13 reuses them.</li>
+</ul>
+
+<h3>Order across the plans (the gates)</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Gate: what lands first</th><th>What waits for it</th></tr></thead>
+<tbody>
+<tr><td>W1, the classifier (P0)</td><td>MF 01's Mix, 07's tax class, 08's top 3 (Q35); Explore's category tiles</td></tr>
+<tr><td>MF IN: the shared importer rules and T10</td><td>W8's TDS and side-pocket rows on both routes (Q34)</td></tr>
+<tr><td>MF AD: job recording, flags and settings</td><td>W5 and W6 jobs, the debt settings and flag (section 13)</td></tr>
+<tr><td>W2 data for one monthly run</td><td>W3, W4 screens; W6 durations; W7 rate shock; the debt score later</td></tr>
+<tr><td>The CA's answers (Q18, Q21, Q23, Q29, section 10)</td><td>W8's tax-facing parts, W9, W7's spread table</td></tr>
+<tr><td>W3, the debt fund page</td><td>Explore's page for a debt fund you do not hold (Q43)</td></tr>
+<tr><td>The AMC plan's file fixes (R1, before 1 Jan)</td><td>W2's coverage of what it can read</td></tr>
+</tbody></table></div>
+
+<h3>Checked against each other (tax)</h3>
+<p>The MF plan's rule table and section 10 here carry the same rates and holding periods (equity-oriented 20% and 12.5%, slab for debt bought from 1 Apr 2023, 24 months and 12.5% for debt bought before). This plan adds the definition test (the 65% rule, section 10) and the hard cases (children's, retirement and life cycle funds, side pockets) that the MF table does not mention. The CA's table stays the one that is loaded.</p>
+</section>
+
+<h2 class="part" id="adm">13. The Admin panel, alerts and notifications for debt</h2>
+<section>
+<p>The MF new features plan builds an Admin panel (AD), outside-source alerts (N2) and a notification system (NT). Debt jobs and data use them instead of building anything of their own. Names of alert lines and jobs are provisional.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Admin module (MF plan AD)</th><th>What debt adds</th></tr></thead>
+<tbody>
+<tr><td><b>1 Today</b></td><td>Three lines: debt files read without a rating column (by house); the T-bill series older than its limit; funds whose class changed since the last run</td></tr>
+<tr><td><b>2 Jobs &amp; schedules</b></td><td>Two registry rows with schedule, expected duration and what "late" means: <code>tbill-series-daily</code> and <code>peer-median-daily</code>. Both are recorded by <code>run-job.sh</code> like every job</td></tr>
+<tr><td><b>4 Data pipelines</b></td><td>A "Debt files" view per house: file read, rating column found, yield found, footer found, status. It uses the AMC plan's per-house outcomes (H1) with one more outcome, "debt columns missing"; hand-import houses' debt files appear in the monthly due list</td></tr>
+<tr><td><b>6 Source checks</b></td><td>The T-bill source address joins N2's registry (a test there requires every outside address to be listed)</td></tr>
+<tr><td><b>7 Rules &amp; settings</b></td><td>Dated debt settings (Q40): days before a close-ended fund's NAV counts as stale, the minimum funds for the peer median, and the credit-spread table per rating with maker and checker, the CA as reviewer</td></tr>
+<tr><td><b>8 Reference data</b></td><td>The classifier's overrides list (Q33) and "Classes changed" (Q40); headings the classifier has not seen</td></tr>
+<tr><td><b>9 Feature flags</b></td><td>The scenario hypotheticals switch moves here from <code>config.py</code> (the MF plan lists it as "What-If hypotheticals")</td></tr>
+<tr><td><b>12 Email &amp; messages</b></td><td>One template if Q39 says yes (a fund matures in 30 days)</td></tr>
+</tbody></table></div>
+<h3>Alert lines (emailed by N2 layer 2 even when the run succeeds)</h3>
+<ul>
+<li><code>DEBT_FILE_NO_RATING_COLUMN house=…</code> (W2), <code>DEBT_FOOTER_MISSING_MANY house=… share=…</code> (W2), <code>TBILL_SERIES_STALE days=…</code> (W6), <code>CLASS_UNKNOWN_HEADING heading=…</code> (W1, D7).</li>
+<li>No new mail code is needed: N2's second layer emails any <code>*_ALERT</code> line from a run that exits cleanly.</li>
+</ul>
+<h3>Notifications (NT) and the Journal (02)</h3>
+<ul>
+<li>Only if Q39 says yes: one new row in <code>notification_kinds</code> ("A fund you hold matures in 30 days": in app yes, email in the monthly mail, can be turned off) and one Journal event kind (the FMP matures; a side pocket or wind-up appears). Both are facts from our tables, never advice.</li>
+<li>Nothing debt-related is a required (never-off) notice.</li>
+</ul>
+<h3>Privacy and security</h3>
+<ul>
+<li>This plan adds reference data and derived series only: no PAN, no CAS content, no personal data. A TDS amount is a transaction the user already owns, so the account-deletion cascade and the DPDP export already cover it.</li>
+<li>No new write route; W5 and W6 jobs are read-only on user data. The Admin screens above need no permission beyond the roles the MF plan defines.</li>
+</ul>
+<p class="small">Mockups: section 9, set 6 (the Admin screens for debt).</p>
+</section>
+
+<h2 class="part" id="exec">14. Phases</h2>
 <section>
 <p>Same model as the other plans: Claude orchestrates and reviews, Codex builds backend tasks, Antigravity builds frontend tasks, each on a task branch off <code>leapswitch-redesign</code>, test first. Estimates are working days of one builder and are rough until the writing plan exists.</p>
 <div class="grid2">
 <div class="phase"><h3>P0 · Classifier fixes <span class="pill r">bugs</span></h3><p class="small">W1 · Codex 3-4 d · Antigravity 1 d (chips, arbitrage switch shows)</p><p>One classifier, 2026 aliases, arbitrage match, Equity Savings, debt wrappers, golden AMFI test. Can ship on its own; changes numbers users see today, so a before/after report per test family goes with it.</p></div>
-<div class="phase"><h3>P1 · Debt data capture</h3><p class="small">W2 · Codex 5-7 d · migration 0055</p><p>Parser reads rating, YTM, maturity, instrument kind, footer block; factsheet fallback; fixtures for all 15 files plus every AMC that has a debt file. Data starts filling from the next monthly run (Q8).</p></div>
+<div class="phase"><h3>P1 · Debt data capture</h3><p class="small">W2 · Codex 5-7 d · one migration (number: Q41)</p><p>Parser reads rating, YTM, maturity, instrument kind, footer block; factsheet fallback; fixtures for all 15 files plus every AMC that has a debt file. Data starts filling from the next monthly run (Q8).</p></div>
 <div class="phase"><h3>P2 · Debt screens</h3><p class="small">W3, W4 · Codex 3 d (API) · Antigravity 6-8 d</p><p>Debt fund page and the Your debt card. Needs P1 data for at least one month.</p></div>
 <div class="phase"><h3>P3 · Yardsticks and risk</h3><p class="small">W5, W6 · Codex 5-7 d · Antigravity 2-3 d</p><p>Peer median, 1D Rate check, T-bill series, debt bands. AMFI spike and licence quote run alongside (owner tasks).</p></div>
 <div class="phase"><h3>P4 · Scenarios</h3><p class="small">W7 · Codex 4-5 d · Antigravity 2 d</p><p>Duration and spread formulas, own-NAV crisis windows. Release flag stays off until the remaining assumptions are reviewed.</p></div>
 <div class="phase"><h3>P5 · Special cases and tax class</h3><p class="small">W8, W9 · Codex 6-8 d · Antigravity 3 d</p><p>Side pockets, FMPs, wound-up, TDS, no-price note, approximate labels; tax class handed to item 07. Needs CA answers first.</p></div>
 </div>
-<p style="margin-top:12px"><b>Total:</b> roughly 26-34 Codex days and 14-17 Antigravity days, plus review. W10 (debt score) not counted.</p>
+<p class="small" style="margin-top:12px">v2: these phases are the plan's own order. How they share lanes with the MF new features and the Explore tab is section 15; the order against the MF plan is section 12.</p><p style="margin-top:12px"><b>Total:</b> roughly 26-34 Codex days and 14-17 Antigravity days, plus review. W10 (debt score) not counted.</p>
 <h3>Order with the other plans</h3>
 <ul>
 <li><b>MF new-features plan:</b> Tax &amp; Gains (item 07) needs W9 and the side-pocket fix from W8 first. X-Ray (item 08) is equity-only; with W2 it could later show debt changes (rating moves, new issuers).</li>
@@ -621,16 +793,74 @@ flowchart TD
 </ul>
 </section>
 
-<h2 class="part" id="qs">12. Open questions</h2>
+
+<h2 class="part" id="lanes">15. Lanes and programs: how this plan runs</h2>
 <section>
-<p>Pick an option or write your own. Your choices stay in this browser only; when done, press "Copy my answers" and paste the text back to me. The PDF's nine questions are folded in (marked "PDF Q").</p>
+<div class="callout ok"><p><b>The decision behind this section (owner, 30 Nov).</b> M1 to M4 ran 6 lanes at once (4 in Antigravity, 2 in Codex). To go faster, the next programs run <b>9 lanes: 4 in Antigravity and 5 in Codex</b>. Three programs go first and share those lanes: the MF new features plan, this debt plan and the Explore tab. Scorer V2 comes later. The lane model below is built from how M1 to M4 actually ran; what is new for 9 lanes is marked as a proposal and asked in Q42.</p></div>
+<h3>The programs</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Program</th><th>Plan</th><th>Size</th><th>State on 30 Nov</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><b>MF new features</b></td><td><code>2026-11-26-mf-new-features-plan.html</code> (v12)</td><td>About 175–200 working days of build, 9 batches (P1-0 to P3-x)</td><td>Planning finished, every question decided, lanes not set up</td><td><span class="pill g">Now</span></td></tr>
+<tr><td><b>Debt funds</b> (this plan)</td><td><code>2026-11-28-debt-funds-plan.html</code> (v2)</td><td>26–34 Codex days and 14–17 Antigravity days, plus review</td><td>Q1 to Q44 open; the CA's answers gate the finance items</td><td><span class="pill g">Now</span>, P0 first</td></tr>
+<tr><td><b>Explore tab</b></td><td><code>2026-11-09-explore-feature-decisions-v2.html</code> (v2.4, 21 Nov)</td><td>Six phases counted in tasks, not days: about 20, 24, 24, 26, 20 and 16 (about 130)</td><td>13 questions open (Q9 and Q14 to Q25); a legal review of scores and ranks; an Explore PRD; its migration numbers are stale</td><td><span class="pill g">Now</span>, from Phase 1, once its questions are answered</td></tr>
+<tr><td><b>Scorer V2</b></td><td><code>Docs/Scorer-V2/</code></td><td>Not sized here</td><td>On hold since 22 Oct; no code</td><td><span class="pill w">Later</span></td></tr>
+</tbody></table></div>
+<p class="small"><b>Scorer V2 restarts when</b> all 11 of its components have real data (<code>decisions.md</code>), the annex's open item 8 (the sectoral reclassifier's scope) and section B (weighted sum, tier bands, the 50% minimum-weight rule) are decided, and, for a debt score, W2's data has run for a while.</p>
+
+<h3>How M1 to M4 ran (what we keep)</h3>
+<ul>
+<li><b>Roles.</b> Claude orchestrates: writes every plan, interface, handoff and packet, runs every check, commits and merges, runs the reviews and deploys. Codex does backend work and the front end's foundation and red tests. Antigravity builds the UI from very detailed packets. Workers never commit. The owner relays each prompt and pastes each report back.</li>
+<li><b>Capacity grew.</b> 1 Codex and 3 Antigravity at the start (17 Nov); Antigravity 4 from 18 Nov; Codex 2 from 19–20 Nov. The M4 lane board states it: "two Codex lanes and four Antigravity lanes, each lane is one project that does one task after another".</li>
+<li><b>One lane is one project folder, one branch, one task at a time.</b> A batch has an integration branch <code>batch/&lt;id&gt;</code>; Codex backend lanes are <code>batch/&lt;id&gt;-be</code>; Codex red-test lanes <code>-rt</code>; spikes <code>-sp</code>; Antigravity works in clones on <code>ag/&lt;name&gt;</code> merged into the batch branch. Worktrees live at <code>C:\Users\Dell\lanes\unifolio-&lt;id&gt;</code>. Every prompt names the worker, the folder to open, the branch, and whether the folder is new or reused (owner rule, 23 Nov).</li>
+<li><b>A handoff</b> holds: status and approval, parent plan, worker limits, folder and branch, a read-first list, interfaces decided by Claude, the tests that must fail first, the only commands to run, files allowed and forbidden, a fixed report block and a paste-ready prompt. Antigravity packets add every string, test id, a states table, tokens and accessibility.</li>
+<li><b>Reviews.</b> G1 adversarial review of backend work; G2 Sonnet review of the front end; a Sonnet whole-branch review; Opus only for named whole-batch gates, after telling the owner. A finding closes only when it is fixed test-first or the owner accepts it.</li>
+<li><b>Who runs tests.</b> Codex cannot run FastAPI <code>TestClient</code>, async or Postgres tests and cannot use WSL, so it reports BLOCKED and Claude runs them. From M3 on, Antigravity's WSL was usually blocked too, so Claude ran <code>wave-fe-check.sh &lt;lane&gt;</code> (one mirror per lane).</li>
+<li><b>Merging.</b> Lane branches into <code>batch/&lt;id&gt;</code>, batches into a candidate (<code>m3-candidate</code>, <code>m4-candidate</code>) with <code>--no-ff</code>, the full suites on that exact tree, then into <code>leapswitch-redesign</code> with an annotated tag (<code>m3-rc</code>, <code>m4-rc</code>). One deploy guide per milestone, run by the manager's Claude, then a record.</li>
+<li><b>Lessons recorded.</b> Codex stalls on API tests; workers cannot see a packet that was not merged into their branch; handoff counts were wrong twice; Codex test fixtures leaked into later tests; never pass shell variables inline through <code>wsl.exe</code>; a <code>rsync --delete</code> once hit <code>/</code>. When a worker hits its limit: Antigravity with Sonnet 5.5, then Gemini, then everything inline in Claude.</li>
+</ul>
+
+<h3>What breaks at 9 lanes, and the proposed fix</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Pressure</th><th>Why</th><th>Proposed fix</th></tr></thead>
+<tbody>
+<tr><td><b>The owner's relay</b></td><td>Every prompt and report is pasted by hand. 9 lanes is half as many again as 6</td><td>One lane board (the M4 board's format) is the single page to follow. Each lane always has its next handoff written before it finishes, so no lane idles. Lanes waiting on a gate are not started (the waves below)</td></tr>
+<tr><td><b>Tests only Claude can run</b></td><td>Five Codex lanes mean five streams of API and Postgres tests for one runner</td><td>Handoffs name the exact test files; Claude runs those per lane and the full suites only at a batch merge; one WSL mirror per lane</td></tr>
+<tr><td><b>Same files, different programs</b></td><td>The hot files: <code>import_/parser.py</code>, <code>models/enums.py</code>, <code>lot_rules.py</code> (MF IN and 07, debt W8); <code>asset_allocation_lookthrough.py</code> (MF 01, debt W1 and W4); <code>canonical_category()</code> in <code>scheme_universe.py</code> (debt W1, Scorer V2); <code>fund_page/composition.py</code> and <code>risk.py</code> (debt W3 and W6, Explore); <code>pageSections.ts</code> and the print groups (MF 01, 08, debt W3 and W4); <code>config.py</code></td><td>One owner per hot file at a time, written on the lane board, with a fixed merge order; a worker stops if it needs a file outside its list (as in M1 to M4)</td></tr>
+<tr><td><b>Migration numbers</b></td><td>M1 to M4 allowed one migration, so "take the next free number" worked. Now six plans claim 0055 (section 12, C5)</td><td>One ledger page kept by Claude; numbers assigned at merge, in merge order; a lane writes its migration without a final number (Q41)</td></tr>
+<tr><td><b>Review capacity</b></td><td>The adversarial review of Codex work is also relayed by the owner</td><td>One review per batch rather than per task; Opus only for named gates (for example the Admin sign-in and audit chain)</td></tr>
+<tr><td><b>A worker's limit</b></td><td>More lanes reach a limit sooner</td><td>The fallback order above, and a pause list: Explore lanes pause first, then the latest wave</td></tr>
+<tr><td><b>Integration and release</b></td><td>Three programs, and the MF plan already decided one release (its Q1) while this plan's Q1 is open</td><td>One candidate branch per program, merged into one release candidate only when the owner decides to release together</td></tr>
+</tbody></table></div>
+
+<h3>Proposed lane board (Q42)</h3>
+<p>Antigravity needs a contract and red tests from a Codex lane before it builds a screen, so its lanes start on batches whose contracts exist. Every cell names a batch from its own plan; nothing here changes a plan's scope.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Lane</th><th>Wave 1: start now, no gate</th><th>Wave 2: after the gate named</th><th>Wave 3</th></tr></thead>
+<tbody>
+<tr><td><b>Codex-1</b></td><td>MF N1, N2, then the notify service (NT core) and the encrypted store (P1-0)</td><td>MF 04 and 06 backend (after IN)</td><td>MF 07 tax lot engine (after W9, Q33, Q34)</td></tr>
+<tr><td><b>Codex-2</b></td><td>MF IN: rule T10 first, then T1 to T15 and the quota policy (P1-0)</td><td>MF 02 Journal events (after IN's coverage)</td><td>MF 03 What-If (after 07)</td></tr>
+<tr><td><b>Codex-3</b></td><td><b>Debt W1, then W2 (P0, P1)</b></td><td>Debt W5 and W6 (P3)</td><td>Debt W7, W8, W9 (P4, P5; after the CA's answers)</td></tr>
+<tr><td><b>Codex-4</b></td><td>MF AD: sign-in, roles, audit chain, job recording (P1-ad)</td><td>MF AD modules: pipelines, settings, users, privacy</td><td>MF 05 Vault storage and Reports (P2-b, P3-x)</td></tr>
+<tr><td><b>Codex-5</b></td><td>MF 08 diff engine, then C (contacts); the AMC plan's R1 if Q42 says so</td><td>MF 01 insight fields (after W1)</td><td>Explore Phase 1 backend (after its questions and the legal gate)</td></tr>
+<tr><td><b>AG-1</b></td><td>MF A, Add family member (P1-a)</td><td>MF 01 band (after W1)</td><td>MF Tax &amp; Gains tab</td></tr>
+<tr><td><b>AG-2</b></td><td>MF 08 X-Ray in Holdings (P1-c)</td><td>MF 02 Journal editor</td><td>MF Vault screens</td></tr>
+<tr><td><b>AG-3</b></td><td>MF AD shell and Today (P1-ad)</td><td>MF AD module screens</td><td>Explore Phase 1 screens</td></tr>
+<tr><td><b>AG-4</b></td><td>Debt P0: chips and the arbitrage switch (when W1 merges); until then the MF bell and notifications page</td><td>Debt W3 and W4 screens (after one month of W2 data)</td><td>Debt W5 to W8 screens</td></tr>
+</tbody></table></div>
+<p class="small">The AMC pipelines plan wants a Codex lane for R1 before 1 January and builds its Ops console inside MF AD module 4 (Codex-4 and AG-3). Explore sits in wave 3 only because its questions are open; if they are answered early it can take a freed lane sooner. Wave boundaries move with the gates, not the calendar.</p>
+</section>
+
+<h2 class="part" id="qs">16. Open questions</h2>
+<section>
+<p>Pick an option or write your own. Your choices stay in this browser only; when done, press "Copy my answers" and paste the text back to me. The PDF's nine questions are folded in (marked "PDF Q"). <b>Q1 to Q32 are unchanged from v1; Q33 to Q44 were added in v2.</b> Answers saved in your browser for Q1 to Q32 stay valid.</p>
 <div id="qlist"></div>
 <h3 style="margin-top:22px">Your answers</h3>
 <textarea id="out" rows="10" readonly aria-label="Your answers as text"></textarea>
 <div class="btnrow"><button type="button" id="copy">Copy my answers</button><button type="button" id="clear">Clear all</button><span class="small" id="copymsg" role="status"></span></div>
 </section>
 
-<h2 class="part" id="src">13. Sources</h2>
+<h2 class="part" id="src">17. Sources</h2>
 <section>
 <ul class="small">
 <li>19 Nov list: <code>Downloads/DEBT FUNDS OPEN ITEMS.pdf</code> and <code>Docs/orchestration/2026-11-19-debt-funds-open-items-for-ca.md</code>.</li>
@@ -640,6 +870,8 @@ flowchart TD
 <li><a href="https://www.amfiindia.com/\Themes\Theme1\downloads\circulars\SEBI\CU115-AMFI BP Cir No. 88 dt. 30-Jul-2020-Additional disclosures in monthly Fact Sheets.pdf">AMFI best-practice circular 88, 30 Jul 2020: YTM, Macaulay and modified duration, average maturity in factsheets</a>; <a href="https://www.business-standard.com/article/markets/debt-mutual-funds-sebi-asks-for-disclosure-based-on-interest-credit-risk-121060701140_1.html">Business Standard on the PRC matrix</a>.</li>
 <li><a href="https://www.amfiindia.com/otherdata/listofbenchmarkindices?tab=debtSchemes">AMFI list of benchmark indices, debt schemes</a>; <a href="https://www.amfiindia.com/otherdata/fund-performance">AMFI Fund Performance page</a> (rendered in the browser; data call not captured); <a href="https://www.amfiindia.com/terms-of-use">AMFI terms of use</a>.</li>
 <li><a href="https://www.incometaxindia.gov.in/w/section-50aa-2">Income Tax Department, section 50AA</a>; <a href="https://taxguru.in/?p=925010">TaxGuru on the amended definition</a>; <a href="https://freefincal.com/what-is-a-specified-mutual-fund-according-to-finance-bill-2024/">freefincal on the 65% test</a>.</li>
+<li class="small">Added in v2: the MF new features plan (<code>2026-11-26-mf-new-features-plan.html</code>, v12), the MF Central plan (<code>2026-11-23-mfcentral-integration-plan.updated.html</code>), the AMC data pipelines plan (<code>2026-11-27-amc-data-pipelines-plan.html</code>), the Explore workbook (<code>2026-11-09-explore-feature-decisions-v2.html</code>, v2.4), <code>Docs/Scorer-V2/</code>, and how M1 to M4 ran (<code>2026-11-17-wave-0-handoff-for-managers-claude.md</code>, <code>2026-11-18-wave-1-lane-plan.md</code>, <code>2026-11-23-orchestrator-handoff-new-claude-account.md</code>, <code>2026-11-24-m4-lane-board.md</code>, <code>Docs/orchestration/delegation-log.md</code>).</li>
+<li class="small">Code re-read in v2: <code>import_/identify.py</code>, <code>import_/parser.py</code>, <code>models/enums.py</code>, <code>lot_rules.py</code>, <code>features/planning/</code>, <code>config.py</code>.</li>
 </ul>
 </section>
 
@@ -785,10 +1017,36 @@ function htSide(){var dr='<div class="fb" style="align-items:flex-start"><div><d
  return shell(mf('Overview',htable(1)),ov(dr,'drw'));}
 
 /* ---------- scenarios ---------- */
-function scToday(){return shell(mf('Other Analytics','<div class="seg" style="margin-bottom:16px"><span>Insights</span><span class="on">Scenarios</span></div><div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div class="cd"><div class="h3" style="margin-bottom:10px">Hypothetical: Rate shock</div><div class="ban b-w">'+ic('alert',16)+'<span>Hypothetical scenarios are switched off until the 45 assumptions are reviewed.</span></div><table style="margin-top:12px"><thead><tr><th>Bucket</th><th class="r">Assumed move</th></tr></thead><tbody><tr><td>Debt-short</td><td class="r">−1%</td></tr><tr><td>Debt-long</td><td class="r">−4%</td></tr></tbody></table><div class="xs mu" style="margin-top:8px">A Low Duration fund and a 10-year gilt fund both get −4%.</div></div><div class="cd"><div class="h3" style="margin-bottom:10px">Crisis: IL&amp;FS, Aug–Nov 2018</div>'+[['Alpha Corporate Bond','Category average stand-in','+1.1%'],['Crest Credit Risk','Category average stand-in','−0.4%']].map(function(r){return '<div class="rw"><span><b>'+r[0]+'</b><div class="xs mu">'+r[1]+'</div></span><b>'+r[2]+'</b></div>';}).join('')+'</div></div>'));}
+function plan(body){return page('Planning','Explore different financial scenarios to plan better and make more informed decisions.','<div class="xs mu" style="margin-bottom:12px">Planning › Explore market scenarios</div>'+body);}
+function scToday(){return shell(plan('<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div class="cd"><div class="h3" style="margin-bottom:10px">Hypothetical: Rate shock</div><div class="ban b-w">'+ic('alert',16)+'<span>Hypothetical scenarios are switched off until the 45 assumptions are reviewed.</span></div><table style="margin-top:12px"><thead><tr><th>Bucket</th><th class="r">Assumed move</th></tr></thead><tbody><tr><td>Debt-short</td><td class="r">−1%</td></tr><tr><td>Debt-long</td><td class="r">−4%</td></tr></tbody></table><div class="xs mu" style="margin-top:8px">A Low Duration fund and a 10-year gilt fund both get −4%.</div></div><div class="cd"><div class="h3" style="margin-bottom:10px">Crisis: IL&amp;FS, Aug–Nov 2018</div>'+[['Alpha Corporate Bond','Category average stand-in','+1.1%'],['Crest Credit Risk','Category average stand-in','−0.4%']].map(function(r){return '<div class="rw"><span><b>'+r[0]+'</b><div class="xs mu">'+r[1]+'</div></span><b>'+r[2]+'</b></div>';}).join('')+'</div></div>'));}
 function scNew(){var rows=[['Beacon Liquid Fund','Overnight & liquid','0.16','₹12.40 L','−0.2%','−₹1,980'],['Alpha Corporate Bond','Medium & long','3.10','₹8.43 L','−3.1%','−₹26,120'],['Delta IBX Gilt Apr 2029','Target maturity','2.05','₹5.02 L','−2.1%','−₹10,300'],['Gamma FMP 312','Fixed maturity','0.29','₹4.62 L','−0.3%','−₹1,340'],['Crest Credit Risk','Credit risk','2.40','₹2.81 L','−2.4%','−₹6,740'],['Echo Equity Savings (debt part)','Hybrid','1.80','₹3.27 L','−1.8%','−₹5,890'],['Zeta Gilt Fund and 2 others','Government','4.55','₹6.45 L','−4.5%','−₹29,320']];
- return shell(mf('Other Analytics','<div class="seg" style="margin-bottom:16px"><span>Insights</span><span class="on">Scenarios</span></div><div class="cd"><div class="fb" style="margin-bottom:12px"><div><span class="h3">If interest rates rise</span><div class="xs mu" style="margin-top:2px">Estimate per fund: modified duration × rate change. Ignores convexity and credit moves.</div></div>'+seg(['+0.5%','+1%','+2%','−1%'],'+1%')+'</div><table><thead><tr><th>Fund</th><th>Debt type</th><th class="r">Mod. duration</th><th class="r">Your value</th><th class="r">Estimated move</th><th class="r">In rupees</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td><b>'+r[0]+'</b></td><td>'+chip(r[1])+'</td><td class="r">'+r[2]+' yrs</td><td class="r">'+r[3]+'</td><td class="r neg">'+r[4]+'</td><td class="r neg b6">'+r[5]+'</td></tr>';}).join('')+'<tr><td><b>Your debt, total</b></td><td></td><td class="r">1.9 yrs</td><td class="r">₹43.0 L</td><td class="r neg">−1.9%</td><td class="r neg b7">−₹81,700</td></tr></tbody></table></div>'
+ return shell(plan('<div class="cd"><div class="fb" style="margin-bottom:12px"><div><span class="h3">If interest rates rise</span><div class="xs mu" style="margin-top:2px">Estimate per fund: modified duration × rate change. Ignores convexity and credit moves.</div></div>'+seg(['+0.5%','+1%','+2%','−1%'],'+1%')+'</div><table><thead><tr><th>Fund</th><th>Debt type</th><th class="r">Mod. duration</th><th class="r">Your value</th><th class="r">Estimated move</th><th class="r">In rupees</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td><b>'+r[0]+'</b></td><td>'+chip(r[1])+'</td><td class="r">'+r[2]+' yrs</td><td class="r">'+r[3]+'</td><td class="r neg">'+r[4]+'</td><td class="r neg b6">'+r[5]+'</td></tr>';}).join('')+'<tr><td><b>Your debt, total</b></td><td></td><td class="r">1.9 yrs</td><td class="r">₹43.0 L</td><td class="r neg">−1.9%</td><td class="r neg b7">−₹81,700</td></tr></tbody></table></div>'
  +'<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:16px;align-items:start"><div class="cd"><div class="h3" style="margin-bottom:8px">If credit spreads widen</div>'+[['AAA & sovereign','+0.25%','−₹13,900'],['AA','+1.0%','−₹6,200'],['A & below','+3.0%','−₹2,100']].map(function(r){return '<div class="rw"><span>'+r[0]+' <span class="xs mu">spread '+r[1]+'</span></span><b class="neg">'+r[2]+'</b></div>';}).join('')+'<div class="xs mu" style="margin-top:6px">Spread assumptions per rating need sign-off (Q15).</div></div><div class="cd"><div class="h3" style="margin-bottom:8px">Crisis: IL&amp;FS, Aug–Nov 2018</div>'+[['Alpha Corporate Bond','This fund\'s own NAV','+1.4%'],['Crest Credit Risk','This fund\'s own NAV','−3.8%'],['Delta IBX Gilt Apr 2029','Fund launched 2023 · Gilt peer median stand-in','+2.2%']].map(function(r){return '<div class="rw"><span><b>'+r[0]+'</b><div class="xs mu">'+r[1]+'</div></span><b class="'+(r[2][0]==='−'?'neg':'pos')+'">'+r[2]+'</b></div>';}).join('')+'</div></div>'));}
+
+/* ---------- v2: unknown, and why ---------- */
+function why(label,val,reason,act,k){return '<div class="rw" style="align-items:flex-start"><span class="bd" style="min-width:170px">'+label+'</span><span style="flex:1"><b>'+val+'</b>'+(k?' '+chip(k[0],k[1]):'')+'<div class="xs mu" style="margin-top:3px">'+reason+'</div></span>'+(act?'<span class="sm lnk">'+act+'</span>':'')+'</div>';}
+function unknownFund(){return shell(fundHead(CB,{debt:1,type:'Debt · Medium & long',ytm:'7.41%',md:'—'})+'<div class="ban b-w" style="margin-bottom:16px">'+ic('alert',16)+'<span>The October portfolio file from Alpha Mutual Fund is not in yet. Holdings and credit quality are from <b>30 Sep 2026</b>.</span></div><div class="g" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start"><div class="cd"><div class="fb" style="margin-bottom:6px"><span class="h3">Debt profile</span><span class="xs mu">Each number says where it comes from</span></div>'
+ +why('Portfolio YTM','7.41%','Computed from the rows of the 30 Sep file.','',['Computed','k-m'])
+ +why('Modified duration','Unknown','The file has no duration summary and the October factsheet is not in yet. Shown when either arrives.','')
+ +why('Average maturity','4.2 yrs','From the factsheet, 31 Oct 2026.','',['Factsheet','k-i'])
+ +why('Risk class (PRC)','Unknown','Alpha\'s files do not print the risk-class cell.','')
+ +why('Unrated bonds','6% of the fund','These rows have no rating in the file. They are counted as "Unrated".','')
+ +'</div><div class="g">'+creditCard()+'<div class="cd"><div class="h3" style="margin-bottom:8px">Class</div><div class="f" style="gap:8px">'+chip('Debt · from the name','k-w')+'</div><div class="xs mu" style="margin-top:8px">This fund is in no scheme master, so its class comes from its name, not its category.</div></div></div></div>');}
+function closedNoPrice(){var rows=HR_NEW.slice(0,2).concat([['Gamma FMP Series 144',['Debt','Fixed maturity'],'—','—','—','No price']]);
+ var tb='<div class="cd" style="padding:8px 20px"><div class="fb" style="padding:10px 0"><span class="h3">Mutual Funds</span><span class="sm mu">3 funds</span></div><table><thead><tr><th>Fund</th><th>Class · type</th><th class="r">Current value</th><th class="r">Gain/Loss</th><th class="r">XIRR</th><th>Status</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td><b>'+r[0]+'</b></td><td><span class="f" style="gap:6px">'+chip(r[1][0],'k-i')+'<span class="xs bd">'+r[1][1]+'</span></span></td><td class="r">'+r[2]+'</td><td class="r '+(r[3][0]==='−'?'neg':'pos')+'">'+r[3]+'</td><td class="r">'+r[4]+'</td><td>'+(r[5]?chip(r[5],'k-w'):'')+'</td></tr>';}).join('')+'</tbody></table></div>';
+ return shell(mf('Overview','<div class="ban b-w" style="margin-bottom:16px">'+ic('alert',16)+'<span><b>1 fund is not counted in your totals.</b> Gamma FMP Series 144 matured in 2023 and has no price. Last NAV 14 Mar 2023. <span class="lnk">Why?</span></span></div>'+tb));}
+
+/* ---------- v2: the Admin panel, debt screens ---------- */
+function admShell(active,title,body){var nav=[['home','Today'],['clock','Jobs & schedules'],['file','Data pipelines'],['link','Source checks'],['gear','Rules & settings'],['book','Reference data'],['shield','Feature flags']];
+ return '<div class="app"><aside class="sb"><div class="logo"><b>A</b>Admin</div><div style="display:flex;flex-direction:column;gap:2px">'+nav.map(function(n){return ni(n[0],n[1],n[1]===active?'on':'');}).join('')+'</div><div class="sbf">'+ni('user','Admins & audit','')+'</div></aside><div class="mc"><header class="tb"><span class="chip k-w">Staging</span><div class="tbr"><span class="ob">Reviewer · Ops</span></div></header><div class="pg">'+page(title,'',body)+'</div></div></div>';}
+function admToday(){var L=[['Debt files read without a rating column','2 houses','Data pipelines','k-w'],['91-day T-bill series is older than its limit','6 days','Jobs & schedules','k-n'],['Funds whose class changed since the last run','14 funds','Reference data','k-i'],['Source checks','All 85 unchanged','','k-pos']];
+ return admShell('Today','Today',L.map(function(r){return '<div class="cd" style="margin-bottom:10px;padding:14px 18px"><div class="fb"><span><b>'+r[0]+'</b><div class="xs mu">'+(r[2]?'Opens '+r[2]:'')+'</div></span><span class="f">'+chip(r[1],r[3])+(r[2]?'<span class="btn o s">Open</span>':'')+'</span></div></div>';}).join(''));}
+function admPipes(){var R=[['Alpha Mutual Fund','Read','Found','Found','Missing','Computed from rows'],['Beacon Mutual Fund','Read','Found','Found','Found','Footer'],['Canara Robeco','Read','Found','Found','Found','Footer'],['Delta Mutual Fund','Read','<b>Missing</b>','Found','Missing','No rating this month (had one in September)'],['Echo Mutual Fund','Not in yet','','','','Usual day: 10th']];
+ return admShell('Data pipelines','Data pipelines › Debt files',
+  '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">October 2026 portfolio files</span>'+seg(['Equity files','Debt files'],'Debt files')+'</div><table><thead><tr><th>House</th><th>File</th><th>Rating column</th><th>Yield column</th><th>Footer</th><th>Note</th></tr></thead><tbody>'+R.map(function(r){return '<tr><td><b>'+r[0]+'</b></td><td>'+chip(r[1],r[1]==='Read'?'k-pos':'k-w')+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td><td>'+r[4]+'</td><td class="xs mu">'+r[5]+'</td></tr>';}).join('')+'</tbody></table><div class="xs mu" style="margin-top:10px">Delta also sent <code>DEBT_FILE_NO_RATING_COLUMN house=Delta</code>, emailed to the alert list at 05:15.</div></div>');}
+function admClasses(){var R=[['Franklin India Low Duration (old heading)','Low Duration Fund','Debt · Short term','Debt · Short term','Same (alias added)'],['Zeta Retirement Fund - 30s Plan','Retirement Fund','Hybrid · low confidence','Equity · from the file','Review'],['Kappa New Sectoral Debt Fund','Sectoral Debt Fund','Other (unknown heading)','Debt · by look-through','Review'],['Theta Life Cycle Fund 2040','Life Cycle Fund','Other','Hybrid · from the file','Confirm']];
+ return admShell('Reference data','Reference data › Classes changed',
+  '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Funds whose class changed since the last run</span>'+seg(['Overrides','Classes changed','Unknown headings'],'Classes changed')+'</div><table><thead><tr><th>Fund</th><th>AMFI heading</th><th>Before</th><th>Now</th><th>Action</th></tr></thead><tbody>'+R.map(function(r){return '<tr><td><b>'+r[0]+'</b></td><td class="xs mu">'+r[1]+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td><td><span class="btn o s">'+r[4]+'</span></td></tr>';}).join('')+'</tbody></table><div class="xs mu" style="margin-top:10px">An override is recorded with a reason and the approver; the CA reviews tax-class overrides.</div></div>');}
 
 var SETS={
  FP:['Fund page: a debt fund',[
@@ -808,9 +1066,17 @@ var SETS={
   {s:'Proposed: side-pocket detail',c:'Clicking the side-pocket chip explains the split in plain words, with the numbers.',h:htSide()}]],
  SC:['Scenarios for debt',[
   {s:'Today',c:'Two debt buckets with guessed percentages (feature switched off); crisis windows use the category average for every debt fund.',h:scToday()},
-  {s:'Proposed',c:'Rate shock per fund from its own duration, in rupees; spread shock by rating; crisis windows use the fund\'s own NAV and say when a stand-in is used.',h:scNew()}]]
+  {s:'Proposed',c:'Rate shock per fund from its own duration, in rupees; spread shock by rating; crisis windows use the fund\'s own NAV and say when a stand-in is used.',h:scNew()}]] ,
+ UK:['Fund page: unknown, and why',[
+  {s:'A fund with partial data',c:'Every number says where it comes from (the file, the factsheet, or computed) and every unknown says why. Nothing is a bare dash.',h:unknownFund()},
+  {s:'A matured plan with no price',c:'Holdings shows the fund with the reason; Home and the totals say how many funds are not counted.',h:closedNoPrice()}]],
+ DA:['Admin panel: debt screens',[
+  {s:'Today',c:'Three debt lines join the Admin home: files without a rating column, a stale T-bill series, and classes that changed.',h:admToday()},
+  {s:'Data pipelines › Debt files',c:'Per house: file read, rating column, yield column and footer, with the alert line that was emailed.',h:admPipes()},
+  {s:'Reference data › Classes changed',c:'Funds whose class changed after an AMFI rename or a new heading, with before and now and an action. Overrides carry a reason.',h:admClasses()}]]
+
 };
-var URL={FP:'/funds/alpha-corporate-bond-fund-direct-growth',AL:'/portfolio/mutual-funds/allocation',HT:'/portfolio/mutual-funds',SC:'/portfolio/mutual-funds/other-analytics'};
+var URL={FP:'/funds/alpha-corporate-bond-fund-direct-growth',AL:'/portfolio/mutual-funds/allocation',HT:'/portfolio/mutual-funds',SC:'/planning',UK:'/funds/alpha-corporate-bond-fund-direct-growth',DA:'admin.unifolio.in'};
 var DARK=false;try{DARK=localStorage.getItem('debt-desk-dark')==='1';}catch(e){}
 function frame(k,i){var st=SETS[k][1][i];return '<div class="chrome"><i></i><i></i><i></i><span>unifolio · '+(st.u||URL[k])+'</span></div>'+st.h.replace('<div class="app">','<div class="app'+(DARK?' dk':'')+'">');}
 function fit(vp){var sc=vp.firstChild;if(!sc)return;var s=vp.clientWidth/1440;sc.style.transform='scale('+s+')';vp.style.height=Math.ceil(sc.offsetHeight*s)+'px';}
@@ -879,6 +1145,19 @@ var Q=[
 ['Q30','Motilal Oswal debt-sleeve manager shown as main manager of equity index funds','Open from the factsheet work.',[['Show only the equity manager as main; list the debt manager as "Debt portion"','',1],['Leave as is','']]],
 ['Q31','Dashboard price refresh speed (19 Nov item 3.7)','',[['Out of this plan; track separately','Not debt-specific.',1],['Include here','']]],
 ['Q32','Execution','',[['Claude orchestrates, Codex backend, Antigravity frontend, task branches off leapswitch-redesign','',1],['Another account runs it from a handoff','']]]
+,["Added in v2 (Q33 to Q44). Q1 to Q32 above are unchanged and still open."],
+["Q33", "Fund tax class: where it is stored and who may override it", "The MF plan (item 07) stores a class on schemes with an override edited in the Admin panel, the CA as reviewer. This plan (W9, Q5) computes it. Both cannot be the source of truth (section 12, C1).", [["Computed by the classifier; overrides listed in Admin › Reference data with the CA approving", "Keeps Q5's computed answer and gives the CA a screen; one small table for overrides.", 1], ["Stored on schemes, refreshed daily from the classifier, as the MF plan describes", "Matches the MF text; one more thing to keep in step."], ["Computed; overrides in code only", "Simplest; every override needs a deploy and has no CA review screen."]]],
+["Q34", "TDS type and side-pocket cost split: which plan builds them", "Both plans plan the same enum value and both edit parser.py and lot_rules.py (section 12, C2).", [["One lane builds both inside the tax lot engine batch (MF P2-a), before item 07; W8 then adds only screens and chips", "07 does not wait for debt's last phase; one change to the shared files.", 1], ["Debt W8 builds both first (P5); MF 07 waits", "Debt owns the finance rules; 07 starts later."], ["Each plan builds its own; merge when both exist", "Fastest start; risks two enum values and two cost rules."]]],
+["Q35", "Build order of the classifier against MF items 01, 07 and 08", "Item 01's Mix, 07's tax class and 08's top 3 all read the class (C3).", [["W1 (P0) merges first; 01, 07 and 08 are built on it", "Numbers change once.", 1], ["Build 01, 07 and 08 on today's rules and switch when W1 lands", "Starts sooner; the family sees different numbers twice."]]],
+["Q36", "What counts as equity-oriented for X-Ray's top 3", "The MF plan's Q20 takes the 3 largest equity-oriented funds. Section 10 here includes arbitrage and equity savings in the equity-oriented tax class (C4).", [["Asset class Equity only; arbitrage, equity savings and other hybrids are left out", "Sector moves mean nothing for arbitrage; the quiet line names a skipped fund.", 1], ["Everything taxed as equity-oriented (section 10)", "Adds arbitrage, equity savings and aggressive hybrids."], ["Any fund whose latest file lists equity stocks", "Needs the file; follows holdings, not class."]]],
+["Q37", "Where the 91-day T-bill rate comes from (extends Q12)", "The series needs a source and a daily job (W6, C6). Whether the source can be read automatically, and its terms, are not checked yet.", [["A published daily T-bill yield, read by a job registered in Admin; a spike first to confirm access and terms", "No hand work once running; N2 watches the address.", 1], ["RBI auction results, read weekly (spike first)", "Official, coarser."], ["A dated value typed in the Admin panel and reviewed monthly", "No outside dependency; manual and approximate."]]],
+["Q38", "Peer-median line: which funds count and the minimum", "W5's line needs rules before it can be shown (Scorer V2's annex uses merged peer pools of at least 15).", [["Same category and plan type, shown with its fund count; hidden below a minimum set in the Admin panel (my suggestion: 5)", "Simple and honest; the number is a setting (Q40).", 1], ["The merged peer groups from the 19 Nov list (adjacent duration bands), minimum 15", "Consistent with Scorer V2; some categories get no line."], ["Always show it with a low-confidence tag below the minimum", "Never blank; may mislead on tiny groups."]]],
+["Q39", "Debt facts in the Journal and the reminders", "MF items 02 and NT can carry debt events (section 13). All are facts from our tables.", [["Two events only: a fund you hold matures in 30 days (in-app reminder), and a side pocket or wind-up appears in a statement", "Useful, certain, cheap.", 1], ["Those two, and later credit events from the monthly files (a held bond is downgraded)", "Needs W2 data first."], ["None for now", ""]]],
+["Q40", "Debt settings and a \"classes changed\" list in the Admin panel", "Numbers in W5, W7 and W8 (stale-NAV days, peer minimum, the credit-spread table) and class changes after an AMFI rename should not need a deploy.", [["Yes: dated Admin settings (the spread table approved with the CA as reviewer) and a Reference data list of funds whose class changed", "Matches how the MF plan treats every other rule.", 1], ["Numbers in code, the list only", ""], ["Neither for now", ""]]],
+["Q41", "Migration numbers across the plans", "Six plans claim 0055 (section 12, C5).", [["One ledger page kept by Claude; numbers assigned at merge in merge order", "Lanes write migrations without a final number; no collisions.", 1], ["Reserve a block per plan now", "Predictable; wastes numbers and still needs merge checks."], ["Next free number at build time, as in M1 to M4", "Worked for one migration; breaks with many lanes."]]],
+["Q42", "How the 9 lanes are shared", "Section 15's board puts MF and debt first, Explore in wave 3, and the AMC plan's R1 (before 1 Jan) against Codex-5.", [["The board as proposed; the AMC plan's R1 takes Codex-5 first and MF 08 and C move to wave 2", "Meets the 1 Jan target; 08 and C wait.", 1], ["The board as proposed; the AMC plan's R1 waits", "MF starts at full speed; R1 may miss 1 Jan."], ["Owner decides lane by lane each week", "Flexible; more relay decisions."]]],
+["Q43", "Explore and the debt fund page", "Explore's page for a fund you do not hold reuses the fund page, which is nearly blank for debt funds today (N5). Explore decided all live funds are in scope.", [["W3 (debt fund page) merges before Explore Phase 1 ships; the two can be built in parallel", "Debt funds look right on day one.", 1], ["Explore Phase 1 ships first; debt funds show the equity layout until W3", "Explore is not held back; debt funds look empty for a while."]]],
+["Q44", "Debt aliases in canonical_category() and Scorer V2's sectoral reclassifier", "Both change the same function. The Scorer annex's open item 8 would change it for five live features (A) or only for the scorer (B).", [["W1 adds the debt aliases first (additive); Scorer V2's item 8 builds on that when it restarts", "No waiting; the scorer decides later.", 1], ["Do both in one change when Scorer V2 restarts", "One change to review; debt screens keep the split peer groups until then (N4)."]]]
 ];
 var KEY='debt-plan-answers-v1',A={};try{A=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){A={};}
 function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
