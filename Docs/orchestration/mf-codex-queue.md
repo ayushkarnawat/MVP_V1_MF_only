@@ -17,3 +17,18 @@
 - AG-2: swap the "didn't start" literal in JobsSummary.tsx and "entries" in AuditFilters.tsx for the new keys.
 - AG-3: swap "Unifolio" / "Admin" in AdminSidebar.tsx for the new keys.
 - AG-1: ContactMenu delete-confirm dismiss label -> the new Cancel key.
+
+## Codex-3 (after its P1-b Task 20 report), lane unifolio-p1-b-rt
+1. `lib/freshness/freshnessCopy.ts`: a key for the age suffix ("{n} days old" / "1 day old") that LastStatementCell.test.tsx expects, so the component stops typing " old"; then AG-4 swaps it in.
+
+## Standing rule for every Codex prompt (1 Dec)
+- Async tests: this repo has no pytest-asyncio. Never `@pytest.mark.asyncio`; write a plain test that calls `asyncio.run(...)` (401 existing tests do).
+
+## Codex-4 (next prompt)
+1. Resolve the merge conflict in `deploy/leapswitch/scripts/run-job.sh` (merge of P1-0a into P1-ad-1 in progress): keep P1-0a's ATTENTION/_ALERT warning layer and wrap it with AD1-8's recording.
+2. Rewrite `tests/api/test_home_news_job_seam.py` without `@pytest.mark.asyncio`.
+3. Then AD1-7 (readers fixed in P1-0a, merged).
+
+## Codex-6 (next prompt)
+1. Rewrite the 8 async tests in `test_register_copy.py` and `test_lookup.py` without `@pytest.mark.asyncio`.
+2. The emit_summary TODO in `sebi_register_weekly.py` is wired at the P1-c3 merge (P1-ad-1 merges first).
