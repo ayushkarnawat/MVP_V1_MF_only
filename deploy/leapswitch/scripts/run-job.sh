@@ -13,9 +13,15 @@ cd "$(dirname "$0")/.." || exit 1
 job_name="$1"
 shift
 
+. "./scripts/lib-record.sh"
+exec_id=$(record_start "$job_name") || exec_id=""
 output=$(docker compose run --rm -T backend python "$@" 2>&1)
 status=$?
 printf '%s\n' "$output"
+
+if [ -n "$exec_id" ]; then
+	printf '%s' "$output" | record_end "$exec_id" "$status"
+fi
 
 if [ "$status" -ne 0 ]; then
 	printf '%s' "$output" | docker compose run --rm -T backend python scripts/send_job_failure_alert.py "$job_name" "$status"
