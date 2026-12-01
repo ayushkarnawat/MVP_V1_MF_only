@@ -41,6 +41,7 @@ export const contactsCopy = {
   noteMeeting: "Note a meeting",
   delete: "Delete",
   deleteConfirm: "Delete this contact?",
+  deleteCancel: "Cancel",
   callLabel: (name: string) => `Call ${name}`,
   whatsappLabel: (name: string) => `WhatsApp ${name}`,
   emailLabel: (name: string) => `Email ${name}`,
