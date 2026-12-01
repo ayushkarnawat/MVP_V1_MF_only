@@ -209,6 +209,7 @@ class NewFundOut(BaseModel):
 
 
 class PersonConfirmResult(BaseModel):
+    held: int = 0
     person_key: str
     member_id: str
     name: str
