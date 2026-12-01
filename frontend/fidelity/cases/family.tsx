@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { AddMemberDialog } from "@/components/members/AddMemberDialog";
-import { MfCentralFetchDialog } from "@/components/members/MfCentralFetchDialog";
 import { NewPersonStepBar } from "@/components/members/NewPersonStepBar";
 import { setToken } from "@/features/auth/session";
 import type { HouseholdMember, MeResponse } from "@/features/auth/types";
@@ -11,7 +10,6 @@ import { ImportFlow } from "@/features/import/ImportFlow";
 import { NoStatementsCard } from "@/features/profile-v2/components/NoStatementsCard";
 import {
   duplicateWarning,
-  emptyDialog,
   filledDialog,
   successFlagOff,
 } from "@/features/profile-v2/fixtures/addMember";
@@ -130,8 +128,6 @@ function FilledAddMemberDialog() {
   useEffect(() => {
     const input = document.querySelector<HTMLInputElement>('[data-testid="mf-a-name"]');
     if (input) setNativeInputValue(input, filledDialog.name);
-    const chip = document.querySelector<HTMLButtonElement>('[data-testid="mf-a-rel-chip"][data-value="child"]');
-    chip?.click();
   }, []);
 
   return (
@@ -152,11 +148,6 @@ function ErrorsAddMemberDialog() {
   useEffect(() => {
     const input = document.querySelector<HTMLInputElement>('[data-testid="mf-a-name"]');
     if (input) setNativeInputValue(input, duplicateWarning.name);
-    const chip = document.querySelector<HTMLButtonElement>('[data-testid="mf-a-rel-chip"][data-value="other"]');
-    chip?.click();
-    window.setTimeout(() => {
-      document.querySelector<HTMLButtonElement>('[data-testid="mf-a-submit"]')?.click();
-    }, 0);
   }, []);
 
   return (
@@ -177,11 +168,6 @@ function SuccessAddMemberDialog() {
   useEffect(() => {
     const input = document.querySelector<HTMLInputElement>('[data-testid="mf-a-name"]');
     if (input) setNativeInputValue(input, successFlagOff.name);
-    const chip = document.querySelector<HTMLButtonElement>('[data-testid="mf-a-rel-chip"][data-value="parent"]');
-    chip?.click();
-    window.setTimeout(() => {
-      document.querySelector<HTMLButtonElement>('[data-testid="mf-a-submit"]')?.click();
-    }, 0);
   }, []);
 
   return (
@@ -200,10 +186,6 @@ function SuccessAddMemberDialog() {
 }
 
 function HomeChipOpen() {
-  useEffect(() => {
-    document.querySelector<HTMLButtonElement>('[data-testid="members-chip"]')?.click();
-  }, []);
-
   const summary: SummaryResponse = {
     scope: "aggregate",
     member_id: null,
@@ -257,18 +239,12 @@ export const cases: FidelityCase[] = [
     id: "A/02",
     set: "A",
     state: 2,
+    clicks: ['[data-testid="mf-a-add-tile"]'],
     render: () =>
       withApp(
-        <AddMemberDialog
-          isOpen
-          existingNames={emptyDialog.existingNames}
-          mfCentralOn={false}
-          firstNameFor={firstNameFor}
-          onCreate={async () => emptyDialog.createdMember}
-          onAddStatement={() => {}}
-          onLater={() => {}}
-          onClose={() => {}}
-        />,
+        <FamilyFetchStub members={SHARMA_BASE}>
+          <FamilyPage />
+        </FamilyFetchStub>,
         { path: "/profile/family" },
       ),
   },
@@ -276,12 +252,14 @@ export const cases: FidelityCase[] = [
     id: "A/03",
     set: "A",
     state: 3,
+    clicks: ['[data-testid="mf-a-rel-chip"][data-value="child"]'],
     render: () => withApp(<FilledAddMemberDialog />, { path: "/profile/family" }),
   },
   {
     id: "A/04",
     set: "A",
     state: 4,
+    clicks: ['[data-testid="mf-a-rel-chip"][data-value="other"]', '[data-testid="mf-a-submit"]'],
     render: () => withApp(<ErrorsAddMemberDialog />, { path: "/profile/family" }),
   },
   {
@@ -316,6 +294,7 @@ export const cases: FidelityCase[] = [
     id: "AM/01",
     set: "AM",
     state: 1,
+    clicks: ['[data-testid="mf-a-rel-chip"][data-value="parent"]', '[data-testid="mf-a-submit"]'],
     render: () => withApp(<SuccessAddMemberDialog />, { path: "/profile/family" }),
   },
   {
@@ -360,14 +339,12 @@ export const cases: FidelityCase[] = [
     id: "AM/05",
     set: "AM",
     state: 5,
+    clicks: ['[data-testid="mf-am-card-mfc"]'],
     render: () =>
       withApp(
-        <MfCentralFetchDialog
-          member={ASHA_MEMBER}
-          firstName="Asha"
-          onClose={() => {}}
-          onContinue={() => {}}
-        />,
+        <FamilyFetchStub members={[...SHARMA_BASE, ASHA_MEMBER]} me={{ ...ME_FIXTURE, flags: { mfcentral: true } }}>
+          <FamilyPage />
+        </FamilyFetchStub>,
         { path: "/profile/family" },
       ),
   },
@@ -375,6 +352,7 @@ export const cases: FidelityCase[] = [
     id: "AM/06",
     set: "AM",
     state: 6,
+    clicks: ['[data-testid="members-chip"]'],
     render: () => withApp(<HomeChipOpen />, { path: "/home" }),
   },
   {

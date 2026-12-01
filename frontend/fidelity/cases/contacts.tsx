@@ -101,16 +101,11 @@ export const cases: FidelityCase[] = [
     id: "C/03",
     set: "C",
     state: 3,
+    clicks: ['[data-testid="mf-c-suggestion-add"]'],
     render: () =>
       withApp(
         <FetchStub routes={defaultRoutes}>
           <ContactsPage />
-          <AddContactDrawer
-            initialRole="mf_distributor"
-            suggestion={fxDrawerDistributor.suggestion}
-            onClose={() => {}}
-            onSaved={() => {}}
-          />
         </FetchStub>,
         { path: "/contacts" },
       ),
@@ -150,16 +145,17 @@ export const cases: FidelityCase[] = [
     id: "C/06",
     set: "C",
     state: 6,
+    clicks: ['[data-testid="mf-c-suggestion-add"]'],
     render: () =>
       withApp(
-        <FetchStub routes={defaultRoutes}>
+        <FetchStub
+          routes={[
+            { match: (u, m) => m === "GET" && u.includes("/contacts/suggestions"), body: [fxDrawerAmfiDown.suggestion] },
+            { match: (u, m) => m === "GET" && /\/contacts(\?|$)/.test(u), body: fxEmpty.contacts },
+            { match: (u, m) => m === "POST" && u.includes("/contacts/from-arn/ARN-445566"), body: fxDrawerAmfiDown.draft },
+          ]}
+        >
           <ContactsPage />
-          <AddContactDrawer
-            initialRole="mf_distributor"
-            suggestion={fxDrawerAmfiDown.suggestion}
-            onClose={() => {}}
-            onSaved={() => {}}
-          />
         </FetchStub>,
         { path: "/contacts" },
       ),
