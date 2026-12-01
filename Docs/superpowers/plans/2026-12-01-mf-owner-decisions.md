@@ -7,7 +7,7 @@
 | # | Decision | Default in the plan | Plan |
 |---|---|---|---|
 | A1 | How the Admin panel is served, and its DNS name | One Caddy block on its own address serving the admin build and proxying only `/admin/api/*`; name to be given by you | P1-ad-1 C1 |
-| A2 | A small library to draw the authenticator QR code (only `pyotp` is approved) | `segno` (BSD, no dependencies); without it the screen shows the key only | P1-ad-1 C4 |
+| A2 | (Asked again 1 Dec with options a/b/c) A small library to draw the authenticator QR code (only `pyotp` is approved) | `segno` (BSD, no dependencies); without it the screen shows the key only | P1-ad-1 C4 |
 | A3 | **Answered 1 Dec: stays a table.** `job_runs` "becomes a view" (spec) | Stays a table (a view breaks the additive-migration rule for the old staging link); readers move to `last_success_at` | P1-ad-1 C2 |
 | A4 | Crypto-shredding versus 7-day database backups: the wrapped key sits on the row, so a restored backup can open a deleted document | Reword the promise to "unreadable once backups older than 7 days expire"; or keep keys outside the database (more work) | P1-0a 2 |
 | A5 | Who builds the monthly reminder job (10th) and the digest | P1-b (job runs daily at 10:00 and acts only on `reminders.day_of_month`); P1-0a gives the kind, digest hold and `register_relevance_check` | P1-0a 3, P1-b 10 |
@@ -83,6 +83,20 @@
 | D24 | Directory verify queue has no "keep old value" action | Add one to P1-c3 | P1-ad-2 C3 |
 | D25 | Quota answer `off` (spec: "paused for now" text; contract: flag off means no MF Central word) | No MF Central text when the flag is off | P1-b 15 |
 | D26 | T15 folio check digit (open question to MF Central) | Only whitespace normalised | P1-0b 8 |
+
+## E. Tax tab, report and Export (P2-b1, added after the first commit)
+
+| # | Decision | Default | Plan |
+|---|---|---|---|
+| E1 | 07 state 2 "enter the date and cost" for unknown purchase dates: no table holds what the user enters | Link to the fund page only in v1; entry deferred | P2-b1 |
+| E2 | 07 state 4 "See FY 2025-26": no rules exist before 2026-27 | Hide the link until an earlier rule year is loaded | P2-b1 |
+| E3 | 07 states say "Download PDF", RX 3 says "Create report" | RX 3 (the newer, decided flow) | P2-b1 |
+| E4 | Export "This tab" on Journal, What-If and Vault: RX 1 gives them no sections; no plan builds the Folio health Export section or the Contacts CSV | Those tabs export nothing in v1 | P2-b1 |
+| E5 | Report layout ("ITR order" schedule under the 2025 Act) | CA reviews the printed report (gate) | P2-b1 |
+| E6 | RX 3 hint banner on every visit or only the first | First visit only | P2-b1 |
+| E7 | "—" for an unknown gain against the "no bare dash" rule | Show the reason sentence instead | P2-b1 |
+| E8 | Journal Note button on Tax & Gains (P1-c2 hook 9) not drawn in 07 | Leave it out of v1 | P2-b1, P1-c2 |
+| E9 | New strings: Vault-full line, report row menu, "Export notes" button | Marked new; you approve per packet | P2-b1 |
 
 ## Already settled by Claude (wiring only, no owner choice)
 

@@ -117,7 +117,7 @@ Each name below is defined in the plan named; that plan's task is the source of 
 - Routes `GET /household/aggregate/fund-xray`, `GET /household-members/{member_id}/fund-xray`; settings `xray.exposure_pct` (0.1), `xray.corporate_actions` (`[]`); print block ids `mf-xr-print-fund-1` to `-3`.
 
 **P3 (What-If)**
-- Routes `POST /what-if`, `GET /what-if/funds?q=&limit=20` (ordered by name only), `POST /what-if/save` (makes a Journal note through P1-c2's `create_note`), `POST /what-if/report` (P2-b1 (X) produces); `paths.mutualFunds.whatIf`; settings key pattern `exit_load.<scheme_id>`.
+- Routes `POST /what-if`, `GET /what-if/funds?q=&limit=20` (ordered by name only), `POST /what-if/save` (makes a Journal note through P1-c2's `create_note`), `POST /what-if/report` (P2-b1 produces; front end `createWhatIfReport`); `paths.mutualFunds.whatIf`; settings key pattern `exit_load.<scheme_id>`.
 
 **P1-c2 (Journal)**
 - `services/journal/notes.py`: `create_note(db, *, user_id: uuid.UUID, member_id: uuid.UUID, type_key: str, title: str, body_doc: dict, links: Sequence[NoteLinkIn], snapshot: dict | None = None, **optional) -> JournalNote` (P3's `POST /what-if/save` calls it; type key `fund_note`); `NoteLinkIn`; `doc.ALLOWED_NODES` (editor JSON schema; never HTML).
@@ -149,3 +149,8 @@ Each name below is defined in the plan named; that plan's task is the source of 
 **P2-b2 (Vault)**
 - `services/vault/`: `VaultFull`, `DuplicateDocument`, `file_document`, `delete_documents`, `stream_document`, `check_room`, `storage_summary`, `close_on_match`, vault `delete_for_user` / `export_for_user` / `on_member_merged`; `lib/pendingImportFile.ts`; `ConsentDocumentType.VAULT_STORING`, `VAULT_FORWARDING`.
 - Settings `vault.request_overdue_hours`, `vault.request_expire_hours`, `vault.held_cas_hours`, `vault.sender_allow_list`, `vault.inbox_per_hour`, `vault.registrar_by_amc`; config `vault_inbox_domain`, `vault_inbound_bucket`, `vault_inbound_queue_url`; REGISTRY `cams_soa_request_page`, `kfintech_soa_request_page`.
+
+**P2-b1 (Tax & Gains, Tax Report, Export and Reports; absorbed P3-x)**
+- `services/tax/`: `estimate_member`, `MemberEstimate`, `EstimateLine`; `TaxReport`, `MemberTaxPart`, `LotLine`, `AmcGain`; `tax_year_bounds`, `available_tax_years`; routes `GET /household/aggregate/tax-gains`, `GET /household-members/{member_id}/tax-gains`, `GET /tax-gains/years`.
+- Reports: `PrintDocument`, `ReportBuilder`, `register_report_kind` (Journal and What-If register their kinds), `run_document`, `rename_report`, `again_params`; routes `POST /reports`, `GET|DELETE /reports/jobs/{id}`, `/reports/jobs/{id}/file`, `/reports/jobs/{id}/document`, `PATCH /reports/{document_id}`, `POST /reports/{document_id}/again`, `POST /what-if/report {request, title}` (503 until P3 merges); print page `/print/document`.
+- Front end: `lib/reports/*` (`createReport`, `createWhatIfReport`, `useReportJob`), `components/reports/*`, `GROUP_BADGES`, `paths.mutualFunds.taxAndGains`, `MfTabId "tax-and-gains"`; section ids `tax-and-gains-summary`, `holdings-xray`.
