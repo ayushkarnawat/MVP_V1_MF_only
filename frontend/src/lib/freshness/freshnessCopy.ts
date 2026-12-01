@@ -20,6 +20,7 @@ export const FR = {
   pillOne: (name: string, days: number) => `${name} · ${days} days old`,
   dataAsOn: "Data as on", noData: "No data yet", importStatement: "Import statement",
   today: "today", days: (days: number) => `${days} days`,
+  daysOld: (days: number) => `${days} ${days === 1 ? "day" : "days"} old`,
   summaryTitle: (name: string) => `${name}'s statement is in`,
   summarySubtitle: (to: string, previous: string) => `Up to ${to} · replaces the one up to ${previous}`,
   sinceLast: "Since the last statement", newTransactions: "New transactions", newFund: "New fund", valueChange: "Value change",
