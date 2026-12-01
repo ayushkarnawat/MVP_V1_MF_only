@@ -4,7 +4,7 @@ export type FieldSource = "amfi" | "sebi" | "irdai" | "directory" | "auto" | "yo
 export type RegKind = "arn" | "euin" | "ria" | "broker" | "pms" | "aif" | "rta";
 export interface FormatCheck { kind: RegKind | null; ok: boolean; normalised: string }
 export interface EscalationStep {
-  kind: "amc" | "compliance" | "bank" | "insurer" | "regulator" | "override";
+  kind: "amc" | "rta" | "compliance" | "bank" | "insurer" | "regulator" | "override";
   name: string;
   email?: string | null;
   phone?: string | null;
@@ -61,3 +61,5 @@ export interface LookupResult {
 export interface EmailDraft { to: string; contact_name: string; folios: [string, string][] }
 export interface ContactLinkTarget { id: string; name: string; role: ContactRole; firm: string | null; removed: boolean }
 export interface ContactsFixture { contacts: ContactOut[]; suggestions: ArnSuggestion[] }
+export type ContactsView = "people" | "fund-houses";
+export interface FundHouseEntry extends EscalationStep { kind: "amc" | "rta" }
