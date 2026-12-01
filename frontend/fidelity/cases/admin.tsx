@@ -78,6 +78,7 @@ export const cases: FidelityCase[] = [
     id: "AD/03",
     set: "AD",
     state: 3,
+    clicks: ['[data-job="nav-daily"] [data-testid="mf-ad-jobs-run-now"]'],
     render: () =>
       withApp(
         <AdminFetchStub me={jobsOwner}>
