@@ -108,9 +108,9 @@ export function AdminSidebar({ me, onSignOut }: AdminSidebarProps) {
         <span className="ad-sidebar-logo-mark" aria-hidden="true">
           U
         </span>
-        <span>Unifolio</span>
+        <span>{copy.sidebarBrand}</span>
         <Chip tone="muted" className="ad-sidebar-badge">
-          Admin
+          {copy.adminBadge}
         </Chip>
       </div>
 
