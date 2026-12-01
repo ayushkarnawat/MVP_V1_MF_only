@@ -105,6 +105,7 @@ def test_a_leaked_ciphertext_copy_is_unreadable_after_delete(db_session, storage
 def test_double_delete_is_a_noop(db_session, storage, accounts):
     obj = put(db_session, storage, accounts[0])
     s.delete(db_session, obj.id, user_id=accounts[0].id, storage=storage)
+    db_session.refresh(obj)  # Compare both timestamps in SQLite's stored form.
     deleted_at = obj.deleted_at
     s.delete(db_session, obj.id, user_id=accounts[0].id, storage=storage)
     assert obj.deleted_at == deleted_at
