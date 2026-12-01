@@ -113,13 +113,23 @@ def test_s5_alternating_cas_pull_cas_equals_one_full_import(db_session, member, 
 
 
 def test_s6_mixed_by_member(db_session, member, mode):
+    from app.services.import_.parser import mask_pan
+
     asha = HouseholdMember(id=uuid.uuid4(), user_id=member.user_id, name="Asha", created_at=NOW)
     db_session.add(asha)
     db_session.commit()
     route_a = "cas" if mode == "cas" else "mfcentral"
     route_b = "mfcentral" if mode == "mfcentral" else "cas"
     for person, route in ((member, route_a), (asha, route_b)):
-        upload(db_session, person, as_route(mfc_pull("detailed_alpha_oct.json"), route))
+        statement = mfc_pull("detailed_alpha_oct.json", investor={
+            "name": person.name, "email": f"{person.name.casefold()}@example.com",
+        })
+        if person.id == member.id:
+            # Complete Self's identity before importing another household member.
+            synthetic_pan = f"ZZZPR{member.id.int % 10000:04d}Z"
+            statement.investor.pan = statement.people[0].pan = synthetic_pan
+            statement.investor.pan_masked = statement.people[0].pan_masked = mask_pan(synthetic_pan)
+        upload(db_session, person, as_route(statement, route))
         assert last_route(db_session, person.id) == route
         own_rows = db_session.query(Transaction).join(Folio).filter(Folio.household_member_id == person.id).all()
         assert sum((row.units for row in own_rows), Decimal("0")) == Decimal("10")
