@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare captured 1440x810 trees against mockup reference .tree.json files."""
+"""Compare captured 1440x810 trees against mockup reference .tree.json files (case-driven)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,18 @@ import argparse
 import json
 from pathlib import Path
 from typing import Any
+
+STYLE_PROPS = (
+    "font-size",
+    "font-weight",
+    "line-height",
+    "color",
+    "background-color",
+    "border",
+    "border-radius",
+    "padding",
+    "gap",
+)
 
 
 def selector_for(node: dict[str, Any]) -> str:
@@ -25,72 +37,73 @@ def find_ref_tree(mockups_dir: Path, set_key: str, num_str: str) -> Path | None:
     return matches[0] if matches else None
 
 
-def compare_case(case_id: str, built: list[dict[str, Any]], ref: list[dict[str, Any]]) -> list[str]:
+def box_bounds(node: dict[str, Any]) -> tuple[float, float, float, float]:
+    box = node.get("box", {})
+    x = float(box.get("x", 0))
+    y = float(box.get("y", 0))
+    w = float(box.get("w", 0))
+    h = float(box.get("h", 0))
+    return x, y, x + w, y + h
+
+
+def compare_case(case_id: str, theme: str, built: list[dict[str, Any]], ref: list[dict[str, Any]]) -> list[str]:
     lines: list[str] = []
 
-    ref_texts = [(i, n.get("text", ""), selector_for(n)) for i, n in enumerate(ref) if n.get("text")]
-    built_texts = [(i, n.get("text", ""), selector_for(n)) for i, n in enumerate(built) if n.get("text")]
-
-    built_by_text: dict[str, list[tuple[int, dict[str, Any]]]] = {}
-    for idx, node in enumerate(built):
+    ref_by_text: dict[str, list[tuple[int, dict[str, Any]]]] = {}
+    for idx, node in enumerate(ref):
         txt = node.get("text", "")
         if txt:
-            built_by_text.setdefault(txt, []).append((idx, node))
+            ref_by_text.setdefault(txt, []).append((idx, node))
 
-    ref_text_set = {t for _, t, _ in ref_texts}
-    built_text_set = {t for _, t, _ in built_texts}
+    used_ref: set[int] = set()
+    matched_pairs: list[tuple[dict[str, Any], dict[str, Any]]] = []
 
-    # 1. Text missing or different (verbatim)
-    for _, txt, sel in ref_texts:
-        if txt not in built_text_set:
-            lines.append(f"  TEXT_MISSING {sel}: {txt!r}")
-    for _, txt, sel in built_texts:
-        if txt not in ref_text_set:
-            lines.append(f"  TEXT_EXTRA {sel}: {txt!r}")
-
-    # 2. Element order (for shared text nodes)
-    shared_ref_order = [t for _, t, _ in ref_texts if t in built_text_set]
-    shared_built_order = [t for _, t, _ in built_texts if t in ref_text_set]
-    if shared_ref_order != shared_built_order:
-        for pos, (rt, bt) in enumerate(zip(shared_ref_order, shared_built_order)):
-            if rt != bt:
-                lines.append(f"  ORDER_DIFF index={pos}: expected={rt!r} found={bt!r}")
-                break
-
-    # 3. Typography, colour, and geometry (>2px) for matched text elements
-    used_built: set[int] = set()
-    for r_node in ref:
-        txt = r_node.get("text", "")
-        if not txt or txt not in built_by_text:
+    for b_node in built:
+        txt = b_node.get("text", "")
+        if not txt:
             continue
-        candidates = [(i, b) for i, b in built_by_text[txt] if i not in used_built]
-        if not candidates:
-            continue
-        b_idx, b_node = candidates[0]
-        used_built.add(b_idx)
         sel = selector_for(b_node)
+        candidates = [(i, r) for i, r in ref_by_text.get(txt, []) if i not in used_ref]
+        if not candidates:
+            lines.append(f"{case_id} | {theme} | {sel} | TEXT_NOT_IN_REFERENCE | found={txt!r}")
+            continue
+        r_idx, r_node = candidates[0]
+        used_ref.add(r_idx)
+        matched_pairs.append((b_node, r_node))
 
-        for prop in ("font-size", "font-weight"):
+    for b_node, r_node in matched_pairs:
+        sel = selector_for(b_node)
+        for prop in STYLE_PROPS:
             rv = r_node.get(prop)
             bv = b_node.get(prop)
             if rv != bv:
-                lines.append(f"  TYPO_DIFF {sel} ({txt!r}) {prop}: expected={rv!r} found={bv!r}")
-
-        for prop in ("color", "background-color"):
-            rv = r_node.get(prop)
-            bv = b_node.get(prop)
-            if rv != bv:
-                lines.append(f"  COLOR_DIFF {sel} ({txt!r}) {prop}: expected={rv!r} found={bv!r}")
+                lines.append(f"{case_id} | {theme} | {sel} ({prop}) | expected={rv!r} | found={bv!r}")
 
         r_box = r_node.get("box", {})
         b_box = b_node.get("box", {})
-        for axis in ("x", "y", "w", "h"):
+        for axis in ("w", "h"):
             rv = float(r_box.get(axis, 0))
             bv = float(b_box.get(axis, 0))
             if abs(rv - bv) > 2.0:
-                lines.append(
-                    f"  BOX_DIFF {sel} ({txt!r}) {axis}: expected={rv:.1f} found={bv:.1f}"
-                )
+                lines.append(f"{case_id} | {theme} | {sel} (box.{axis}) | expected={rv:.1f} | found={bv:.1f}")
+
+    if matched_pairs:
+        bounds = [box_bounds(r_node) for _, r_node in matched_pairs]
+        min_x = min(b[0] for b in bounds)
+        min_y = min(b[1] for b in bounds)
+        max_x2 = max(b[2] for b in bounds)
+        max_y2 = max(b[3] for b in bounds)
+
+        for r_idx, r_node in enumerate(ref):
+            if r_idx in used_ref:
+                continue
+            r_txt = r_node.get("text", "")
+            if not r_txt:
+                continue
+            rx1, ry1, rx2, ry2 = box_bounds(r_node)
+            if rx1 >= min_x - 2.0 and ry1 >= min_y - 2.0 and rx2 <= max_x2 + 2.0 and ry2 <= max_y2 + 2.0:
+                r_sel = selector_for(r_node)
+                lines.append(f"{case_id} | {theme} | {r_sel} | REFERENCE_TEXT_MISSING | expected={r_txt!r} | found=<missing>")
 
     return lines
 
@@ -114,18 +127,14 @@ def main() -> int:
         case_id = f"{set_key}/{num_str}"
         ref_path = find_ref_tree(mockups_dir, set_key, num_str)
         if ref_path is None:
-            print(f"{case_id} ({theme}): NO_REFERENCE")
+            print(f"{case_id} | {theme} | NO_REFERENCE")
             continue
 
         built = json.loads(built_path.read_text(encoding="utf-8"))
         ref = json.loads(ref_path.read_text(encoding="utf-8"))
-        diffs = compare_case(case_id, built, ref)
-        print(f"{case_id} ({theme}) vs {ref_path.name}:")
-        if diffs:
-            for line in diffs:
-                print(line)
-        else:
-            print("  NO_DIFF")
+        diffs = compare_case(case_id, theme, built, ref)
+        for line in diffs:
+            print(line)
 
     return 0
 

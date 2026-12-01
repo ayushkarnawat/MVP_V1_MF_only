@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { FixDrawer } from "@/features/folio-health/FixDrawer";
 import { FolioHealthPage } from "@/features/folio-health/FolioHealthPage";
 import {
@@ -35,36 +34,6 @@ function installFolioHealthFetchStub(data: FolioHealthOut): void {
       headers: { "Content-Type": "application/json" },
     });
   };
-}
-
-function AllFoliosHarness() {
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const seg = wrapRef.current?.querySelector<HTMLButtonElement>('[data-testid="mf-fh-seg-all"]');
-    seg?.click();
-  }, []);
-
-  return (
-    <div ref={wrapRef}>
-      <FolioHealthPage mfcLive />
-    </div>
-  );
-}
-
-function WhatWeCheckHarness() {
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const btn = wrapRef.current?.querySelector<HTMLButtonElement>('[data-testid="mf-fh-what-we-check"]');
-    btn?.click();
-  }, []);
-
-  return (
-    <div ref={wrapRef}>
-      <FolioHealthPage mfcLive />
-    </div>
-  );
 }
 
 const noop = () => {};
@@ -138,9 +107,10 @@ export const cases: FidelityCase[] = [
     id: "FH/02",
     set: "FH",
     state: 2,
+    clicks: ['[data-testid="mf-fh-seg-all"]'],
     render: () => {
       installFolioHealthFetchStub(fxAllFolios);
-      return withApp(<AllFoliosHarness />, { path: "/profile/folio-health" });
+      return withApp(<FolioHealthPage mfcLive />, { path: "/profile/folio-health" });
     },
   },
   {
@@ -232,9 +202,10 @@ export const cases: FidelityCase[] = [
     id: "FH/08",
     set: "FH",
     state: 8,
+    clicks: ['[data-testid="mf-fh-what-we-check"]'],
     render: () => {
       installFolioHealthFetchStub(fxUnknown);
-      return withApp(<WhatWeCheckHarness />, { path: "/profile/folio-health" });
+      return withApp(<FolioHealthPage mfcLive />, { path: "/profile/folio-health" });
     },
   },
 ];

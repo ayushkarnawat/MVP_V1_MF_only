@@ -1,4 +1,4 @@
-import { StrictMode } from "react";
+import { StrictMode, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/index.css";
 import "../src/shell/theme/shell-tokens.css";
@@ -22,6 +22,62 @@ try {
 }
 document.documentElement.setAttribute("data-theme", theme);
 
+const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+async function waitForSelector(root: HTMLElement, selector: string, timeoutMs = 2000): Promise<HTMLElement | null> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const el = root.querySelector<HTMLElement>(selector) ?? document.querySelector<HTMLElement>(selector);
+    if (el) return el;
+    await sleep(30);
+  }
+  return null;
+}
+
+function CaseStage({ match, missingId }: { match?: FidelityCase; missingId: string | null }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const root = rootRef.current;
+    if (!root) return;
+    root.removeAttribute("data-ready");
+
+    async function runClicks() {
+      await sleep(50);
+      if (match?.clicks && match.clicks.length > 0 && root) {
+        for (const selector of match.clicks) {
+          if (cancelled) return;
+          const target = await waitForSelector(root, selector);
+          if (cancelled) return;
+          target?.click();
+          await sleep(300);
+        }
+      }
+      if (!cancelled && root) {
+        root.setAttribute("data-ready", "true");
+      }
+    }
+
+    void runClicks();
+    return () => {
+      cancelled = true;
+    };
+  }, [match]);
+
+  return (
+    <div id="fidelity-root" ref={rootRef} style={{ width: "1440px" }}>
+      {match ? (
+        match.render()
+      ) : (
+        <div data-testid="fidelity-missing">
+          {missingId ? `Unknown case: ${missingId}` : "Pass ?case=<set>/<NN> or ?list=1"}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const rootEl = document.getElementById("root")!;
 
 if (listMode) {
@@ -32,15 +88,7 @@ if (listMode) {
   const match = allCases.find((c) => c.id === caseId);
   createRoot(rootEl).render(
     <StrictMode>
-      <div id="fidelity-root" style={{ width: "1440px" }}>
-        {match ? (
-          match.render()
-        ) : (
-          <div data-testid="fidelity-missing">
-            {caseId ? `Unknown case: ${caseId}` : "Pass ?case=<set>/<NN> or ?list=1"}
-          </div>
-        )}
-      </div>
+      <CaseStage match={match} missingId={caseId} />
     </StrictMode>,
   );
 }
