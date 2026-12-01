@@ -361,11 +361,11 @@ footer.src{margin-top:56px;border-top:1px solid var(--line);padding-top:16px}
 <h2>In-house first. Licences are upgrades, not dependencies.</h2>
 <p>Almost all of Gold can now run itself, priced by a gold rate we compute from data we already hold. Real Estate stays partly manual, but an index estimate keeps every value moving and the add flow drops from 8 mandatory fields to 4.</p>
 <div class="vcols">
-<div><b>Automatic, in-house</b><span>Gold Fund and ETF prices (AMFI NAV). SGB and physical gold priced by the <b>Unifolio gold rate</b>, derived daily from gold ETF NAVs and their monthly gold disclosures, checked against every RBI SGB price. 10-year gold history from our own NAV history. All 67 SGB tranches seeded from RBI. Property index estimates from RBI HPI (18 cities) and NHB RESIDEX (50 cities). City, district, state from our India Post PIN directory. Stamp duty pre-filled from our state rule table. Loan terms solved, rent ledger self-filling.</span></div>
+<div><b>Automatic, in-house</b><span>Gold Fund and ETF prices (AMFI NAV). SGB and physical gold priced by the <b>Unifolio gold rate</b>, derived daily from gold ETF NAVs and calibrated on every RBI SGB price (<b>tested 1 Dec: median error 0.14%</b>). 10-year gold history from our own NAV history. All 67 SGB tranches seeded from RBI. Property index estimates from <b>NHB RESIDEX (50 cities, loadable by script)</b>, with the RBI index as a manual cross-check. City, district, state from our India Post PIN directory. Stamp duty pre-filled from our state rule table. Loan terms solved, rent ledger self-filling.</span></div>
 <div><b>Optional upgrades (emails drafted)</b><span>IBJA licence (would relabel the rate &ldquo;IBJA 999&rdquo;), NSE or BSE end-of-day prices (&#8377;1,00,000 a year per medium), Maharashtra Ready Reckoner in bulk, NHB and RBI index files in CSV. None blocks the build.</span></div>
 <div><b>Still typed by the user</b><span>Gold: what it is, whose, how much (2 to 3 fields). Property: type, PIN, price, month (4 fields). Rent amount and loan terms once. Everything else is filled, defaulted or estimated, and always labelled.</span></div>
 </div>
-<div class="vnext"><b>Next:</b> owner reads the PDF study and answers N1 to N5, sends the outreach emails, then Phase 0 spikes (0a demat statements, 0b index loading, 0c gold-rate accuracy, 0d Ready Reckoner PDFs).</div></div>
+<div class="vnext"><b>Status 1 Dec:</b> all questions decided; Phase 0 ran (see <a href="#spikes">Phase 0 results</a>): gold rate PASS, NHB loadable, Ready Reckoner PDFs are scans. <b>Next:</b> owner sends the outreach emails this week and supplies one NSDL or CDSL statement for spike 0a; building waits for the Mutual Funds release program to finish.</div></div>
 <h2>The short version</h2>
 <div class="callout good"><b class="t">It fits the codebase well, and the shell is already waiting for it.</b>
 The live branch has <code>Gold</code> and <code>Real Estate</code> rows in the sidebar as placeholders (<code>status: "placeholder"</code>), "coming soon" slots in the Investments page and Home allocation, and a Liabilities placeholder. Both modules plug in through the existing route registry, member scope switcher, Decimal rules and daily-job pattern. No existing mutual fund screen has to be rebuilt.</div>
@@ -430,8 +430,8 @@ Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap
 
 <h3>3. The two in-house engines that change everything</h3>
 <div class="grid g2">
-<div class="card"><h4>The Unifolio gold rate</h4><p>Gold ETFs hold physical gold, and since <b>1 April 2026</b> SEBI makes them value it at the domestic exchange spot price (circular of 26 Feb 2026). Every month each ETF discloses how much gold it holds and its value (real example: HSBC Gold ETF, 31 Oct 2026, 485,000 at &#8377;67,817.55 lakh, about &#8377;13,983 per gram at 995). We already ingest those disclosures and every NAV. So: calibrate each ETF monthly, multiply by its daily NAV, take the median across about 14 ETFs, scale purities by the PDF&rsquo;s factors. Checked against every RBI SGB issue and redemption price (each an official IBJA 3-day average). History back to 2007 from our NAV history, so the 1Y/3Y/5Y/10Y card ships in Phase 1, not Phase 3. Labelled &ldquo;Unifolio gold rate (indicative)&rdquo;, never &ldquo;IBJA&rdquo;.</p></div>
-<div class="card"><h4>The property index estimate</h4><p>value(t) = your last value &times; index(t) &divide; index(then), with the city&rsquo;s RBI House Price Index (18 cities, built from registered sales) or NHB RESIDEX (50 cities), held flat after the latest quarter (no forecasting). It fills the growth chart back to the purchase date with no typing, keeps net worth honest when the user forgets to update, and asks one question when it moves: &ldquo;Still about &#8377;1.35 Cr?&rdquo; Computed, never stored, until the user accepts it.</p></div>
+<div class="card"><h4>The Unifolio gold rate</h4><p>Gold ETFs hold physical gold, and since <b>1 April 2026</b> SEBI makes them value it at the domestic exchange spot price (circular of 26 Feb 2026). Every month each ETF discloses how much gold it holds and its value (real example: HSBC Gold ETF, 31 Oct 2026, 485,000 grams at &#8377;67,817.55 lakh, about &#8377;13,983 per gram at 995). We already ingest those disclosures and every NAV. So: calibrate each ETF on every new RBI SGB price (an official IBJA 3-day average, about every 7 weeks), multiply by its daily NAV with a small drift correction, take the <b>median</b> across the clean ETFs, scale purities by the PDF&rsquo;s factors. <b>Tested on 1 Dec: median error 0.14% against RBI&rsquo;s own prices, worst 0.44%.</b> History back to 2007 from our NAV history, so the 1Y/3Y/5Y/10Y card ships in Phase 1, not Phase 3. Labelled &ldquo;Unifolio gold rate (indicative)&rdquo;, never &ldquo;IBJA&rdquo;.</p></div>
+<div class="card"><h4>The property index estimate</h4><p>value(t) = your last value &times; index(t) &divide; index(then), with the city&rsquo;s <b>NHB RESIDEX</b> index (50 cities, quarterly, loaded by script; the RBI House Price Index for 18 cities is a manual cross-check), held flat after the latest quarter (no forecasting). It fills the growth chart back to the purchase date with no typing, keeps net worth honest when the user forgets to update, and asks one question when it moves: &ldquo;Still about &#8377;1.35 Cr?&rdquo; Computed, never stored, until the user accepts it.</p></div>
 </div>
 
 <h3>4. New ideas for making adding effortless</h3>
@@ -451,7 +451,7 @@ Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap
 <tr><td><b>Value by rate per sq ft</b></td><td>RE</td><td>&ldquo;Flats here go for about &#8377;11,000 a sq ft&rdquo;</td><td>value = rate &times; area</td><td>R1</td></tr>
 <tr><td><b>Loan from any three terms</b></td><td>RE</td><td>Whatever is on the sanction letter</td><td>Solve the fourth of amount, EMI, rate, tenure</td><td>R2</td></tr>
 <tr><td><b>Self-filling rent ledger</b></td><td>RE</td><td>Rent once; one yes/no question at each 11-month renewal</td><td>Escalate, project, keep history</td><td>R2</td></tr>
-<tr><td><b>Ready Reckoner, ingested</b></td><td>RE</td><td>Pick the zone</td><td>Our tables from state PDFs (Delhi, Haryana, UP first); Maharashtra by link plus one typed rate until IGR answers</td><td>R3</td></tr>
+<tr><td><b>Ready Reckoner, ingested</b></td><td>RE</td><td>Pick the zone</td><td>Delhi only, keyed by hand from a 5-page scan; everywhere else (Maharashtra included) a deep link to the state portal plus a typed rate; spike 0d found every state PDF is a scan</td><td>R1 (link and typed rate), R3 (Delhi)</td></tr>
 <tr><td><b>Same money in gold</b></td><td>Gold</td><td>Nothing</td><td>&ldquo;If the same rupees had bought 24K gold on the same dates&rdquo;, an XIRR on the family&rsquo;s own flows</td><td>G2</td></tr>
 <tr><td><b>Later, kept on file</b></td><td>Both</td><td colspan="2">Demat statement and broker holdings CSV import; loan-certificate parsing; silver and digital gold on the same engine; crowd-sourced locality rates from users&rsquo; own values (N5, needs consent)</td><td>G3, R3</td></tr>
 </tbody></table></div>
@@ -464,7 +464,7 @@ Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap
 <tr><td>Gold price for SGB and physical</td><td>Needs an IBJA licence; ETF-derived rate as a maybe</td><td>Unifolio gold rate is the primary source; IBJA is an optional upgrade</td></tr>
 <tr><td>Gold benchmark 1Y to 10Y</td><td>Phase G3, needs licensed history</td><td>Phase G1, from our own history</td></tr>
 <tr><td>Property value</td><td>Manual plus an RBI hint in R3</td><td>Index estimate in R1 (if spike 0b passes), with one-tap confirm and net worth that follows the index for stale values (N2)</td></tr>
-<tr><td>Index coverage</td><td>RBI HPI, 18 cities</td><td>RBI HPI plus NHB RESIDEX, 50 cities</td></tr>
+<tr><td>Index coverage</td><td>RBI HPI, 18 cities</td><td>NHB RESIDEX, 50 cities, as the scripted primary (spike 0b); RBI HPI typed by hand as a cross-check. Older mockups still say &ldquo;RBI index&rdquo;: read NHB RESIDEX</td></tr>
 <tr><td>Ready Reckoner</td><td>Manual field and links</td><td>Ingested from state PDFs where published; guided field elsewhere</td></tr>
 <tr><td>Locality</td><td>City list and free text</td><td>India Post PIN directory (GODL-India)</td></tr>
 <tr><td>Property add</td><td>8 mandatory fields</td><td>4 typed fields</td></tr>
@@ -482,6 +482,109 @@ Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap
 <li>ADR-008 in <code>Docs/PRDs/ADR-Technical-Stack-Decisions.md</code> (Proposed).</li>
 <li><code>Docs/gold-real-estate/outreach/2026-11-23-gold-real-estate-data-outreach.md</code>: who to email, why, and draft emails.</li>
 <li><code>Docs/gold-real-estate/research/</code>: the gold and real-estate source research with confidence levels.</li>
+</ul>
+</section>
+
+<section class="tab" id="t-spikes" data-tab="spikes" data-label="Phase 0 results">
+<h2>Phase 0 results (1 Dec 2026)</h2>
+<p class="lede">The four checks the plan said to run first were run on 1 Dec. Full reports with tables and caveats are in <code>Docs/gold-real-estate/research/2026-12-01-spike-*.md</code>. One passed, one passed for one source and failed for the other, one is unfinished until we have a real statement, and one failed as written and changed the Ready Reckoner plan.</p>
+<div class="tw"><table>
+<thead><tr><th>Spike</th><th>Question</th><th>Result</th><th>What it changes</th></tr></thead>
+<tbody>
+<tr><td><b>0c</b> Gold rate accuracy</td><td>Can our own rate, from gold ETF NAVs, match RBI&rsquo;s published SGB prices (each an IBJA 3-day average) within 0.75%?</td><td><span class="chip c-use">PASS</span> Predicting each RBI price from the previous one plus NAVs alone: <b>median error 0.14%, mean 0.17%, worst 0.44%</b> (27 tests, 28 RBI prices from Apr 2023 to 1 Dec 2026, 22 gold ETFs). The HSBC Gold ETF&rsquo;s quantity column is <b>grams</b>, and its value &divide; grams &times; 999/995 matches our estimate within 0.05%.</td><td>The in-house gold rate is confirmed as the primary source. Method tightened: calibrate on every new RBI price (about every 7 weeks), correct for the expense drift (about 1.08% a year; without it the 6-month error rises to 0.9% and fails), take the median not the mean, drop ETFs with NAV unit breaks (four had 10x or 100x changes in 2026), need at least 3 clean ETFs. We can say &ldquo;typically within 0.2% of IBJA&rdquo;, never &ldquo;IBJA&rdquo;.</td></tr>
+<tr><td><b>0b</b> Index loading</td><td>Can RBI HPI and NHB RESIDEX be loaded by a script?</td><td><span class="chip c-use">NHB: yes</span> <span class="chip c-man">RBI: manual</span> NHB&rsquo;s portal serves its 50-city quarterly series as JSON with only a session cookie (no login, no captcha): about 51 quarters for Pune from Jun 2013, in three base years. RBI&rsquo;s press releases carry headline figures only; its city series sits behind an encrypted portal, so we do not build a client for it.</td><td>The property index estimate is built on <b>NHB RESIDEX</b>, loaded by a quarterly job. RBI becomes a manual cross-check. Reuse terms are unclear for both (RBI allows credited, unmodified reproduction; NHB&rsquo;s terms page was missing), so the NHB email now also asks permission to read the portal&rsquo;s data endpoints.</td></tr>
+<tr><td><b>0a</b> Demat statements</td><td>How do SGBs and gold ETFs appear in NSDL and CDSL statements, and does casparser read them?</td><td><span class="chip c-man">Unfinished</span> casparser returns demat <b>holdings only</b> (ISIN, name, units, value; no cost, no transactions). A gold ETF printed under Equities likely parses. The &ldquo;Government Securities&rdquo; section, where an SGB probably sits, is deliberately skipped. No public sample of an SGB line was found.</td><td>Manual entry stays the promised path for both. Phase G3 keeps demat import for gold ETFs only, and only if a real statement passes. <b>Needs one of your own NSDL or CDSL statements with a gold ETF or SGB</b>; the report has a local script that prints only ISIN, units and value.</td></tr>
+<tr><td><b>0d</b> Ready Reckoner PDFs</td><td>Which states publish rate files we can parse?</td><td><span class="chip c-lic">Failed as written</span> Every government rate PDF tried is a <b>scan with no text layer</b>. Delhi is 5 pages (8 locality categories, rates from &#8377;23,280 to &#8377;7,74,000 per sq m, 2014 notification): can be keyed by hand. Haryana and UP are rotated Hindi scans of 50 to 222 pages: need OCR. Karnataka&rsquo;s mirror returned 403. Maharashtra&rsquo;s IGR site failed certificate checks from the test machine, so its page and terms were not read.</td><td>Ready Reckoner ingestion shrinks to <b>Delhi, by hand</b>. Everything else, Maharashtra included, is a deep link to the state portal plus a typed rate. See the next chapter.</td></tr>
+</tbody></table></div>
+
+<h3>What changed in the plan because of these results</h3>
+<ul>
+<li><b>Gold:</b> nothing blocks Phase G1. The accuracy test passed, so the benchmark card, estimated cost and &ldquo;same money in gold&rdquo; keep their place.</li>
+<li><b>Real estate:</b> R1&rsquo;s index estimate is built on NHB RESIDEX (50 cities), not RBI&rsquo;s 18. Estimates reaching back before Jun 2018 are flagged lower confidence (the 2013 and 2018 series share no quarter to link on).</li>
+<li><b>Ready Reckoner:</b> R3 is no longer &ldquo;ingest Delhi, Haryana and UP&rdquo;. It is Delhi by hand; the rest later, only if a file proves usable or a department sends one.</li>
+<li><b>Outreach:</b> the NHB and IGR Maharashtra emails now carry the specific asks the spikes raised.</li>
+</ul>
+
+<h3>Not verified</h3>
+<ul>
+<li>The RBI prices behind the accuracy test were read through a summarising fetch tool, not checked against the raw RBI pages (the build re-verifies them). Raw IBJA daily prices were never seen. The four 2026 NAV unit breaks were not checked against AMC notices.</li>
+<li>The RBI city series: whether it can be downloaded by hand without a captcha, and how far back it goes, were not checked; the DBIE client was not driven.</li>
+<li>Delhi&rsquo;s colony-to-category list (needed to turn a colony into a rate) was not found, and whether the 2014 rates are still current is unconfirmed.</li>
+<li>All Maharashtra specifics below come from news reports and third-party guides, not IGR&rsquo;s own site.</li>
+</ul>
+</section>
+
+<section class="tab" id="t-maha" data-tab="maha" data-label="Maharashtra Ready Reckoner">
+<h2>The Maharashtra Ready Reckoner, explained</h2>
+<p class="lede">Written for a product owner who has not used it. The Ready Reckoner matters to us because the sample family&rsquo;s homes are in Pune, and because it is the number a property buyer in Maharashtra hears about first. Everything here comes from news reports and third-party guides; IGR&rsquo;s own site could not be opened from the test machine, so treat the rates and percentages as <b>to be confirmed with IGR</b> before we build anything on them.</p>
+
+<h3>1. What it is</h3>
+<p>The <b>Annual Statement of Rates (ASR)</b>, known everywhere as the <b>Ready Reckoner</b>, is the Maharashtra government&rsquo;s published table of <b>minimum per-square-metre values for land and buildings</b>. It is issued by the <b>Inspector General of Registration and Controller of Stamps (IGR Maharashtra)</b>. Its main job is to set the minimum value on which <b>stamp duty</b> is charged. It is <b>not a market price</b>: in hot areas the market is above it, in slow areas it can be below.</p>
+
+<h3>2. Why it matters to Unifolio</h3>
+<div class="grid g2">
+<div class="card"><h4>1. A reference value next to the user&rsquo;s own</h4><p>The stakeholder PDF (section 09) wants a government reference shown <b>beside</b> the user&rsquo;s estimate, never replacing it. &ldquo;Your estimate is 26% above the Ready Reckoner&rdquo; helps a family judge whether their number is sensible.</p></div>
+<div class="card"><h4>2. Stamp duty, pre-filled</h4><p>Stamp duty is charged on the <b>higher</b> of the price actually paid and the Ready Reckoner value. If we know the rate we can estimate the duty and registration, so the user does not type the cost items (PRD-08, RR-3).</p></div>
+</div>
+
+<h3>3. How it is organised</h3>
+<ul>
+<li><b>Where:</b> by district, then taluka, then village or city-survey area, inside <b>zones and sub-zones</b>. In a city, a zone is a pocket of similar streets.</li>
+<li><b>What:</b> each location has separate per-sq-m rates for <b>open land, residential, office, shop and industrial</b> use.</li>
+<li><b>Unit:</b> per square metre, so our sq ft field converts (1 sq m = 10.764 sq ft).</li>
+<li><b>Which area:</b> for flats, guides say the area used is the built-up area on the sale papers or <b>1.2 &times; the carpet area, whichever is higher</b>. This matches the 1.2 factor in the stakeholder PDF&rsquo;s worked example.</li>
+<li><b>Adjustments</b> (per guides, to be confirmed): parking at about a quarter of the flat rate when covered; a discount for building age (none under about 2 years, rising to a large reduction past 60 years); extra for higher floors or a reduction when there is no lift. <b>The floor and lift percentages could not be confirmed</b>; check the IGR rules before using them.</li>
+</ul>
+
+<h3>4. How it is revised</h3>
+<p>Once a year, with new rates effective <b>1 April</b> (guides disagree on the exact notification date). Press reports say the state <b>kept the rates unchanged for FY2026-27</b>. We have not seen the notification itself.</p>
+
+<h3>5. Stamp duty, as a June 2026 guide gives it (confirm with IGR)</h3>
+<div class="tw"><table>
+<thead><tr><th>Place</th><th>Man, or joint with a man</th><th>Woman buying alone</th><th>Made up of</th></tr></thead>
+<tbody>
+<tr><td><b>Pune</b> (PMC and PCMC)</td><td>7%</td><td>6%</td><td>5% stamp duty + 1% metro cess + 1% local body tax (the woman&rsquo;s concession is 1 point)</td></tr>
+<tr><td><b>Mumbai</b></td><td>6%</td><td>5%</td><td>5% stamp duty + 1% metro cess</td></tr>
+<tr><td>Registration fee (both)</td><td colspan="2">1%, a flat &#8377;30,000 when the property is above &#8377;30 lakh</td><td>Charged on the same value</td></tr>
+</tbody></table></div>
+
+<h3>6. Worked example (illustrative numbers, not a real Baner rate)</h3>
+<div class="tw"><table>
+<thead><tr><th>Step</th><th>Calculation</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Carpet area in sq m</td><td>1,200 sq ft &divide; 10.764</td><td>111.5 sq m</td></tr>
+<tr><td>Area on the Ready Reckoner basis</td><td>111.5 &times; 1.2</td><td>133.8 sq m</td></tr>
+<tr><td>Ready Reckoner value</td><td>&#8377;1,00,000 per sq m (invented) &times; 133.8</td><td>&#8377;1.34 Cr</td></tr>
+<tr><td>Value the duty is charged on</td><td>higher of agreement value (say &#8377;1.20 Cr) and &#8377;1.34 Cr</td><td>&#8377;1.34 Cr</td></tr>
+<tr><td>Stamp duty, Pune, man or joint</td><td>7% of &#8377;1.34 Cr</td><td>about &#8377;9.36 L (woman alone, 6%: about &#8377;8.03 L)</td></tr>
+<tr><td>Registration</td><td>flat</td><td>&#8377;30,000</td></tr>
+</tbody></table></div>
+<p>Floor, age and lift adjustments are left out of this example.</p>
+
+<h3>7. What can we download, and what can we only look up?</h3>
+<ul>
+<li><b>Lookup only.</b> IGR describes its <b>e-ASR</b> web application as the place to find the official rate of any property: choose district, taluka, village, then use. We found no district-wise file set on IGR&rsquo;s site and no open-data copy. Third-party sites show rates but are not reliable sources.</li>
+<li><b>Captcha and terms: unknown.</b> The site failed certificate checks from the test machine, and the check was not bypassed, so whether the lookup has a captcha and what IGR&rsquo;s reuse terms say are unverified. We will not automate a lookup form or get round a captcha.</li>
+</ul>
+
+<h3>8. What Unifolio does</h3>
+<div class="tw"><table>
+<thead><tr><th>When</th><th>What</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td><b>R1 (first property release)</b></td><td>A &ldquo;Find my Ready Reckoner rate&rdquo; button opens the e-ASR page. The user types the rate they find, the unit, and the area basis. The card does the arithmetic and shows the reference value and the difference. No scraping, no terms risk, works on day one.</td><td>Matches the PDF (&ldquo;manual in v1&rdquo;) and our rule that a reference never replaces the user&rsquo;s value</td></tr>
+<tr><td><b>Now, in parallel</b></td><td>You send the drafted email to IGR Maharashtra (<code>feedback@igrmaharashtra.gov.in</code>, <code>dig.it@igrmaharashtra.gov.in</code>; both seen only in search results, not confirmed): ask for the annual rates as a file and permission to use them with attribution.</td><td>If IGR agrees, we ingest the file once a year and the user only picks a zone</td></tr>
+<tr><td><b>Later</b></td><td>If a published file arrives and the terms allow it, ingest it like Delhi.</td><td>Removes the typing</td></tr>
+<tr><td><b>Never</b></td><td>Scrape the e-ASR lookup form or any captcha-protected portal.</td><td>Legal and reliability risk</td></tr>
+</tbody></table></div>
+
+<h3>9. What the user sees</h3>
+<p>On the property page, a small card: <b>Ready Reckoner reference</b>, an outlined &ldquo;Reference only&rdquo; badge, the rate, unit, area basis, year, the computed value and &ldquo;your estimate is 26.2% above it&rdquo; (the stakeholder PDF&rsquo;s own example). The mockup is in the Real estate screens chapter. When we have the state&rsquo;s table (Delhi now), the card offers a zone picker instead of a typed rate.</p>
+
+<h3>10. Checks still to do before building</h3>
+<ul>
+<li>Open IGR&rsquo;s site from a normal browser and confirm: captcha or not, terms, contact emails, and whether a downloadable rate file exists.</li>
+<li>Confirm the stamp duty percentages, the female-buyer concession, the registration cap and the floor, age and lift adjustments against IGR&rsquo;s notifications.</li>
+<li>Confirm the FY2027 rates are unchanged and find the notification.</li>
 </ul>
 </section>
 
@@ -577,7 +680,7 @@ Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap
 <tr><td><b>RBI Handbook, gold price tables</b></td><td>Mumbai gold, &#8377; per 10 g, annual from 1984-85, monthly from about 2000-01 (credited to IBJA)</td><td>Anchors before 2015</td><td>Medium</td></tr>
 <tr><td><b>NHB RESIDEX</b></td><td>50 cities, quarterly, assessment and market price indices; PDF releases</td><td>Index estimate beyond RBI&rsquo;s 18 cities</td><td>High (cities); download format low</td></tr>
 <tr><td><b>India Post PIN directory, LGD</b></td><td>Office, PIN, district, state; GODL-India licence</td><td>PIN fills the address</td><td>Medium-High</td></tr>
-<tr><td><b>State rate PDFs</b></td><td>Delhi (colony categories), Haryana and UP district PDFs. Maharashtra e-ASR is lookup-only</td><td>Our own Ready Reckoner tables</td><td>Medium</td></tr>
+<tr><td><b>State rate PDFs</b></td><td>Delhi (8 locality categories, 2014, 5 pages), Haryana and UP district PDFs (50 to 222 pages of rotated Hindi). <b>All are scans with no text</b> (spike 0d). Maharashtra e-ASR is lookup-only</td><td>Delhi by hand; the rest deferred</td><td>Medium</td></tr>
 <tr><td><b>NSE EOD licence</b></td><td>&#8377;1,00,000 a year per medium to display closing prices</td><td>Not needed (NAV instead)</td><td>High</td></tr>
 <tr><td><b>CBIC gold tariff value</b></td><td>USD per 10 g, fortnightly, free</td><td>Fallback only; lags the market</td><td>Medium</td></tr>
 </tbody></table></div>
@@ -944,7 +1047,7 @@ frontend/src/features/networth/  netWorthApi.ts  types.ts   (one place for the s
 
 <section class="tab" id="t-plan" data-tab="plan" data-label="Plan &amp; timeline">
 <h2>Phasing, timeline and feasibility</h2>
-<div class="callout info"><b class="t">v2 phasing (23 Nov)</b>Phase 0 now has four spikes: 0a demat statements, 0b RBI HPI and NHB RESIDEX loading, 0c Unifolio gold rate accuracy (median error within 0.75% of RBI SGB prices since 2020), 0d Ready Reckoner PDFs. G1 gains the gold rate engine and the benchmark card (moved from G3); G2 gains the no-bill paths, locker list, quick capture, old-gold exchange and automatic SGB redemption; R1 gains the PIN directory, stamp-duty estimate and, if 0b passes, the index estimate; R2 gains the loan solver, rent check and quick capture; R3 becomes our own Ready Reckoner tables. Core estimate 78 to 96 dev-days (about 12 to 15 more than below), about 100 to 125 with the third phases. Requirement IDs per phase: PRD-07 &sect;7 and PRD-08 &sect;7. The table and timeline below are the 21 Nov figures.</div>
+<div class="callout info"><b class="t">v2 phasing (23 Nov)</b><b>Phase 0 ran on 1 Dec: results in the Phase 0 results chapter.</b> Phase 0 has four spikes: 0a demat statements, 0b RBI HPI and NHB RESIDEX loading, 0c Unifolio gold rate accuracy (median error within 0.75% of RBI SGB prices since 2020), 0d Ready Reckoner PDFs. G1 gains the gold rate engine and the benchmark card (moved from G3); G2 gains the no-bill paths, locker list, quick capture, old-gold exchange and automatic SGB redemption; R1 gains the PIN directory, stamp-duty estimate and, if 0b passes, the index estimate; R2 gains the loan solver, rent check and quick capture; R3 becomes Delhi's Ready Reckoner table, hand-keyed (spike 0d: state PDFs are scans). Core estimate 78 to 96 dev-days (about 12 to 15 more than below), about 100 to 125 with the third phases. Requirement IDs per phase: PRD-07 &sect;7 and PRD-08 &sect;7. The table and timeline below are the 21 Nov figures.</div>
 <div class="callout warn"><b class="t">How to read the numbers</b>Dev-days are my estimates for one engineer working test-first with Codex doing boilerplate, in the style of your earlier estimates (Home was 19–22 days). They include tests and review gates but not the external waits (IBJA licence, vendor contracts, lawyer review). Treat them as ±25%.</div>
 <h3>Phases</h3>
 <div class="tw"><table><thead><tr><th>Phase</th><th>Scope</th><th class="r">Dev-days</th><th>Depends on</th><th>Feasibility</th></tr></thead><tbody>
@@ -955,7 +1058,7 @@ frontend/src/features/networth/  netWorthApi.ts  types.ts   (one place for the s
 <tr><td><b>G3 · Analytics and import</b></td><td>1Y/3Y/5Y/10Y benchmark card, "same money in gold" XIRR, demat statement import</td><td class="r">10–14</td><td>IBJA history licence, spike 0a</td><td><span class="chip c-lic">Medium</span> needs licensed history and a parser result</td></tr>
 <tr><td><b>R1 · Property core</b></td><td>Add flow (8 fields), cost, valuation history, growth and CAGR, net value, ownership, feed to net worth</td><td class="r">14–17</td><td>F</td><td><span class="chip c-use">High</span></td></tr>
 <tr><td><b>R2 · Income and debt</b></td><td>Rent, expenses, yields, loans with EMI estimate, LTV, dashboard, filters, growth-over-time chart</td><td class="r">13–16</td><td>R1</td><td><span class="chip c-use">High</span></td></tr>
-<tr><td><b>R3 · Reference data</b></td><td>Ready Reckoner arithmetic and helper links, RBI HPI suggestion (admin table and quarterly job). Vendor API integration is a separate item after a contract</td><td class="r">7–10<br><span class="src">+8–12 vendor</span></td><td>Spike 0b, Q8–Q10</td><td><span class="chip c-lic">Medium</span> index part is easy; a vendor is open-ended</td></tr>
+<tr><td><b>R3 · Reference data</b></td><td>Ready Reckoner arithmetic and helper links, Delhi table by hand, NHB RESIDEX quarterly job (RBI cross-check by hand). Vendor API integration is a separate item after a contract</td><td class="r">7–10<br><span class="src">+8–12 vendor</span></td><td>Spike 0b, Q8–Q10</td><td><span class="chip c-lic">Medium</span> index part is easy; a vendor is open-ended</td></tr>
 <tr><td><b>X · Cross-cutting</b></td><td>Investments rows, Home allocation merge with source dialog, Add Data entry, empty states, disclaimers, consent copy, tracking, QA pass, docs (ADR, schema, TDD, flows)</td><td class="r">8–10</td><td>Foundation + both cores</td><td><span class="chip c-use">High</span></td></tr>
 <tr><td colspan="2"><b>Core total</b> (F, G1, G2, R1, R2, X)</td><td class="r"><b>66–81</b></td><td colspan="2"></td></tr>
 <tr><td colspan="2"><b>Everything including G3, R3, spikes</b></td><td class="r"><b>90–117</b></td><td colspan="2"></td></tr>
@@ -983,7 +1086,7 @@ frontend/src/features/networth/  netWorthApi.ts  types.ts   (one place for the s
 
 <section class="tab" id="t-questions" data-tab="questions" data-label="Open questions">
 <h2>Open questions</h2>
-<div class="callout good"><b class="t">v2: Q1 to Q21 are decided; N1 to N5 are new and need the owner.</b>Each decided question shows the decision and why. Four decisions changed from the 21 Nov recommendation to follow the in-house direction: Q2 (gold price), Q8 (index estimate), Q9 (Ready Reckoner), Q10 (locality). You can still pick another option or add a note on any of them.</div>
+<div class="callout good"><b class="t">All 26 questions are decided: Q1 to Q21 on 23 Nov, N1 to N5 on 1 Dec.</b>Each shows the decision and why; Q2, Q6, Q8 and Q9 were updated with the Phase 0 results. Four decisions changed from the 21 Nov recommendation to follow the in-house direction: Q2 (gold price), Q8 (index estimate), Q9 (Ready Reckoner), Q10 (locality). You can still pick another option or add a note on any of them.</div>
 <p>Each has my recommendation marked <span class="rec" style="font-size:12px;font-weight:700;color:var(--accent-ink)">Recommended</span>. Pick an option or add a note and it saves for everyone with the link. Answering does not start any build.</p>
 <div class="callout"><b class="t">Progress</b><div class="progress" aria-hidden="true"><i id="qbar"></i></div><span class="src" id="qcount"></span> <span class="src" id="qwarn"></span></div>
 <div id="qlist"></div>
@@ -1310,12 +1413,12 @@ function buildV2(){
 
  o.push(mock('V7','Add a property in four typed fields','Type, PIN, price, month. The PIN fills district and state from our India Post directory; stamp duty and today\'s value are estimated and labelled.',
   W(`<h5 style="font:700 20px var(--font-head);color:var(--text);margin:0 0 10px">Add a property</h5><div class="tilepick">${opt('Flat','Residential',1)}${opt('House','Residential')}${opt('Plot or land','Residential or agricultural')}${opt('Office or shop','Commercial')}</div>
-  <div class="fgrid" style="margin-top:16px">${field('PIN code','411045',{req:1})}<div class="field"><label>Locality</label>${chips(['Baner','Balewadi','Pashan'],'Baner')}<div class="h">Pune · Maharashtra (from the PIN)</div></div>${field('Purchase price','₹75,00,000',{req:1})}${field('Bought in','June 2021',{req:1,dd:1,h:'Day optional'})}${field('Stamp duty and registration','₹4,80,000 · estimated',{auto:1,h:'Maharashtra urban: 5% duty + 1% metro cess + registration capped at ₹30,000 (illustrative rule)'})}${field('Name','Flat · Baner',{auto:1})}${field('Owner','Mr X · 100%',{auto:1,h:'Joint? Add owners in the next step'})}${field('Value today','₹1,38,00,000 · index estimate',{auto:1,h:'Your price moved with the RBI House Price Index for Pune · Q1 2026-27 · illustrative'})}</div>
+  <div class="fgrid" style="margin-top:16px">${field('PIN code','411045',{req:1})}<div class="field"><label>Locality</label>${chips(['Baner','Balewadi','Pashan'],'Baner')}<div class="h">Pune · Maharashtra (from the PIN)</div></div>${field('Purchase price','₹75,00,000',{req:1})}${field('Bought in','June 2021',{req:1,dd:1,h:'Day optional'})}${field('Stamp duty and registration','₹5,55,000 · estimated',{auto:1,h:'Pune, man or joint: 5% duty + 1% metro cess + 1% local body tax, plus registration 1% capped at ₹30,000 (June 2026 guide; confirm with IGR)'})}${field('Name','Flat · Baner',{auto:1})}${field('Owner','Mr X · 100%',{auto:1,h:'Joint? Add owners in the next step'})}${field('Value today','₹1,38,00,000 · index estimate',{auto:1,h:'Your price moved with the NHB RESIDEX index for Pune · latest quarter · illustrative'})}</div>
   <div class="banner i" style="margin-top:14px">${ic('info')}<span>Know the value yourself, or the rate per sq ft in your area? You can set it now or later. Rent, loan and size are optional: <b>finish later</b> from the property page.</span></div>${nav('Cancel','Save property')}`),
   ['Typed: type tile, PIN, price, month. Everything green is ours: <code>pin_directory</code>, <code>stamp_duty_rules</code>, <code>price_index_series</code>.','The index estimate is shown, not stored, until the user saves; on save the purchase price is the first valuation row and the estimate stays computed.','Under 60 seconds is the target (PRD-08 success measure).'],true));
 
  o.push(mock('V8','When the index moves: one-tap check','A new index quarter moved the estimate more than 2% from the user\'s value. The card asks once; nothing changes without an answer.',
-  shell('re',bar('Real Estate','Family combined',addBtn('Add property'))+`<div class="panel"><h6>Flat · Baner <span class="badge o">Self-estimated · Sep 2026</span></h6><div class="tiles">${T('Current value','₹1.35 Cr','Self-estimated · 30 Sep 2026')}${T('Index estimate','₹1.40 Cr','RBI HPI Pune · Q2 2026-27')}${T('Net value','₹0.90 Cr','after ₹45.0 L loan')}</div>
+  shell('re',bar('Real Estate','Family combined',addBtn('Add property'))+`<div class="panel"><h6>Flat · Baner <span class="badge o">Self-estimated · Sep 2026</span></h6><div class="tiles">${T('Current value','₹1.35 Cr','Self-estimated · 30 Sep 2026')}${T('Index estimate','₹1.40 Cr','NHB RESIDEX Pune · latest quarter')}${T('Net value','₹0.90 Cr','after ₹45.0 L loan')}</div>
   <div class="banner w" style="margin-top:12px">${ic('info')}<span>Prices in Pune moved 3.7% since your last value. <b>Still about ₹1.35 Cr?</b></span></div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><span class="mb">Keep ₹1.35 Cr</span><span class="mb g">Use ₹1.40 Cr</span><span class="mb">Enter a new value</span><span class="mb">I know the rate per sq ft</span></div></div>${DISC_R}`,{flag:'re'}),
   ['"Use ₹1.40 Cr" appends a valuation with source "Index estimate (accepted)". "Keep" records the confirmation date, which resets the staleness nudge.','Owner decision N2: after 12 months with no answer, does net worth follow the index? Recommended yes for residential in covered cities, with a "keep my value fixed" switch.']));
 
@@ -1360,20 +1463,20 @@ const Q=[
 /* ===== v2 DECISIONS (23 Nov 2026) ===== */
 const NEWOPT={
  Q2:['d','In-house Unifolio gold rate as the primary source; IBJA only as an optional upgrade (decided v2)','Derived daily from gold ETF NAVs calibrated on their monthly gold disclosures, checked against every RBI SGB price. Spike 0c proves accuracy. Manual jeweller quote for physical gold stays.'],
- Q8:['d','Index estimate in R1 if spike 0b passes, with NHB RESIDEX added for 50 cities; otherwise R2 (decided v2)','The main lever against stale property values. Labelled "index estimate", never a valuation.'],
- Q9:['c','Ingest the rate PDFs states publish ourselves, guided field elsewhere, and write to IGR Maharashtra (decided v2)','Delhi, Haryana and UP districts publish PDFs; Maharashtra is lookup-only, so link plus one typed rate until IGR answers.'],
+ Q8:['d','Index estimate in R1 on NHB RESIDEX (50 cities, scripted); RBI HPI by hand as a cross-check (decided v2, spike 0b 1 Dec)','Spike 0b: the NHB portal serves its quarterly series as JSON; the RBI city series is behind an encrypted portal. Labelled "index estimate", never a valuation.'],
+ Q9:['c','Delhi table by hand, a deep link and typed rate elsewhere, and write to IGR Maharashtra (decided v2, spike 0d 1 Dec)','Every government rate PDF tried is a scan. Delhi has 5 pages and 8 categories; Haryana and UP need Hindi OCR; Maharashtra is lookup-only.'],
  Q10:['d','Our own India Post PIN directory (data.gov.in, GODL-India) in v1; self-hosted Photon only if a map pin is ever wanted (decided v2)','Free, no vendor, no per-call cost. PIN fills localities, district, state and the index city.']
 };
 const DEC={
  Q1:['a','Shared spine, now 10 user tables (loan balance history split out). ADR-008.'],
- Q2:['d','In-house Unifolio gold rate; IBJA email drafted as an upgrade.'],
+ Q2:['d','In-house Unifolio gold rate; IBJA email drafted as an upgrade. Spike 0c on 1 Dec: median error 0.14% against RBI SGB prices (bar was 0.75%).','1 Dec'],
  Q3:['a','MF screens unchanged; dedupe only in net worth and allocation.'],
  Q4:['a','Merge, with a "By source" tab.'],
  Q5:['a','Dropped. NSE EOD display would cost ₹1,00,000 a year per medium; not needed.'],
- Q6:['a','Spike 0a on the owner\'s real files; import in G3. Broker holdings CSV kept as a later idea.'],
+ Q6:['a','Spike 0a ran: casparser reads demat holdings only; a gold ETF likely parses, SGBs probably sit in a skipped section. Needs one of your own statements to finish. G3: gold ETF only, SGB stays manual.','1 Dec'],
  Q7:['a','"of tracked wealth" with an explainer.'],
- Q8:['d','R1 if spike 0b passes, else R2; RBI HPI plus NHB RESIDEX.'],
- Q9:['c','Our own ingested state tables plus a guided field.'],
+ Q8:['d','R1, built on NHB RESIDEX (50 cities, loadable by script). RBI HPI is a manual cross-check: its city series is not scriptable (spike 0b).','1 Dec'],
+ Q9:['c','Delhi hand-keyed; everywhere else a deep link plus a typed rate; email IGR Maharashtra. Every state PDF tried is a scan (spike 0d).','1 Dec'],
  Q10:['d','India Post PIN directory, no maps vendor.'],
  Q11:['a','Outside co-owners with a label.'],
  Q12:['a','Notes only in v1; Legacy Vault later.'],
@@ -1400,11 +1503,19 @@ Q.push(
  {id:'N5',t:'New: crowd-sourced locality rates from users\' own values',why:'An aggregated, anonymous "rate per sq ft" per PIN from Unifolio users\' own values (only where 10 or more properties exist) would be a truly in-house locality dataset that grows with us. It needs consent wording and a privacy review.',o:[['a','Later, after launch, with explicit consent and a minimum of 10 properties per PIN (recommended)','Valuable, but only with enough users and a privacy review.',1],['b','Never','No privacy question to answer.']]}
 );
 
+const DEC_N={
+ N1:['a','Count them, with a "Rough" chip and a footnote "includes 3 rough entries"; refining replaces the rough row.','1 Dec'],
+ N2:['a','Follow the index for flats and houses in covered cities, labelled "Estimated", with a "keep my value fixed" switch, plus reminders to update (12 months, then every 6): the user\'s own value is always preferred (PRD-08 RR-13a).','1 Dec'],
+ N3:['a','The owner sends the emails this week, one at a time, from a company address.','1 Dec'],
+ N4:['a','After gold is live, as a small follow-up on the same price engine.','1 Dec'],
+ N5:['a','Later, with explicit consent, at least 10 properties per PIN and a privacy review.','1 Dec']
+};
+Q.forEach(q=>{if(DEC_N[q.id])q.dec=DEC_N[q.id]});
 let answers={};let dbDoc=null;let myId=null;let writing=Promise.resolve();let useLocal=false;
 const $=s=>document.querySelector(s);
 function renderQ(){
  const L=$('#qlist');
- L.innerHTML=Q.map(q=>{const a=answers[q.id]||{};return `<div class="q ${a.c?'done':''}" id="q-${q.id}"><div class="qh"><span class="qid">${q.id}</span><h4>${q.t}</h4></div><div class="why">${q.why}</div>${q.dec?`<div class="decided"><b>Decided 23 Nov (v2):</b> option ${q.dec[0]}. ${q.dec[1]}</div>`:`<div class="decided open"><b>New in v2, waiting for the owner.</b> Recommendation marked.</div>`}${q.o.map(o=>`<label class="opt"><input type="radio" name="r-${q.id}" value="${o[0]}" ${a.c===o[0]?'checked':''}><span><b>${o[1].replace(' (recommended)','')}</b>${o[3]||o[1].includes('(recommended)')?'<span class="rec">Recommended</span>':''}<br><span class="src">${o[2]}</span></span></label>`).join('')}<textarea id="n-${q.id}" placeholder="Note or a different answer (optional)" aria-label="Note for ${q.id}">${(a.n||'').replace(/</g,'&lt;')}</textarea><div class="stat" id="s-${q.id}"></div></div>`}).join('');
+ L.innerHTML=Q.map(q=>{const a=answers[q.id]||{};return `<div class="q ${a.c?'done':''}" id="q-${q.id}"><div class="qh"><span class="qid">${q.id}</span><h4>${q.t}</h4></div><div class="why">${q.why}</div>${q.dec?`<div class="decided"><b>Decided ${q.dec[2]||'23 Nov (v2)'}:</b> option ${q.dec[0]}. ${q.dec[1]}</div>`:`<div class="decided open"><b>New in v2, waiting for the owner.</b> Recommendation marked.</div>`}${q.o.map(o=>`<label class="opt"><input type="radio" name="r-${q.id}" value="${o[0]}" ${a.c===o[0]?'checked':''}><span><b>${o[1].replace(' (recommended)','')}</b>${o[3]||o[1].includes('(recommended)')?'<span class="rec">Recommended</span>':''}<br><span class="src">${o[2]}</span></span></label>`).join('')}<textarea id="n-${q.id}" placeholder="Note or a different answer (optional)" aria-label="Note for ${q.id}">${(a.n||'').replace(/</g,'&lt;')}</textarea><div class="stat" id="s-${q.id}"></div></div>`}).join('');
  L.querySelectorAll('input[type=radio]').forEach(el=>el.addEventListener('change',()=>{const id=el.name.slice(2);save(id,{c:el.value,n:$('#n-'+id).value})}));
  L.querySelectorAll('textarea').forEach(el=>{let t;el.addEventListener('input',()=>{clearTimeout(t);const id=el.id.slice(2);t=setTimeout(()=>{const c=(document.querySelector(`input[name="r-${id}"]:checked`)||{}).value||(answers[id]&&answers[id].c)||'';save(id,{c,n:el.value})},700)})});
  progress();
@@ -1449,8 +1560,8 @@ async function initDb(){
 function buildNav(){
  const secs=[...document.querySelectorAll('section.tab')];
  secs.forEach(s=>{const e=document.createElement('div');e.className='chapter';e.textContent=s.dataset.label.replace('&amp;','&');s.insertBefore(e,s.firstChild)});
- const groups=[['Start',['summary','v2','research']],['Build',['backend','frontend','flows']],['Screens',['gold','estate','shared','v2screens']],['Decide',['plan','questions']]];
- const short={v2:'What changed in v2',v2screens:'v2 screens',gold:'Gold screens',estate:'Real estate screens',shared:'Shared screens',backend:'Data and backend'};
+ const groups=[['Start',['summary','v2','spikes','maha','research']],['Build',['backend','frontend','flows']],['Screens',['gold','estate','shared','v2screens']],['Decide',['plan','questions']]];
+ const short={spikes:'Phase 0 results',maha:'Maharashtra Ready Reckoner',v2:'What changed in v2',v2screens:'v2 screens',gold:'Gold screens',estate:'Real estate screens',shared:'Shared screens',backend:'Data and backend'};
  const rail=document.getElementById('rail');
  let h='<div class="brand"><span class="brandmark pg" role="img" aria-label="Unifolio"></span><div class="cap">Gold and Real Estate plan</div></div>';
  groups.forEach(g=>{h+=`<h4>${g[0]}</h4><div class="grp">`+g[1].map(n=>{const s=document.querySelector(`section[data-tab="${n}"]`);return s?`<button type="button" data-go="${n}" aria-selected="false">${short[n]||s.dataset.label.replace('&amp;','&')}</button>`:''}).join('')+'</div>'});

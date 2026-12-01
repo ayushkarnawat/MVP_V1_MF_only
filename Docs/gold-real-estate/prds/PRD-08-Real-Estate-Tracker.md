@@ -57,8 +57,8 @@ v1; Legacy Vault later). Scraping of property portals or captcha-protected state
 | City, district, state, localities | Our PIN directory (India Post, GODL-India) | the PIN, then pick the locality |
 | Total invested cost | Purchase price + capital items; stamp duty and registration **pre-filled** from our state rule table | price (and any extra items) |
 | Current value | Latest typed or accepted valuation; **index estimate** in between (section 5.3) | optional: their own value, or a rate per sq ft |
-| Index estimate | RBI House Price Index (18 cities, quarterly, registered sales) → NHB RESIDEX (50 cities) → RBI all-India | nothing |
-| Ready Reckoner value | Our `rr_rates` for states that publish PDFs (Delhi, Haryana, UP districts first); otherwise the user types the zone rate from the state portal, which we link | the zone (picked) or the rate |
+| Index estimate | **NHB RESIDEX** (50 cities, quarterly, loaded by script) → RBI all-India (typed each quarter) → none. The RBI 18-city series is a manual cross-check only (spike 0b) | nothing |
+| Ready Reckoner value | Our `rr_rates` for **Delhi only** (hand-keyed from a 5-page scan; spike 0d); everywhere else, including Maharashtra, the user taps a deep link to the state portal, finds the rate and types it | the rate (or the zone for Delhi) |
 | Rent, expenses | User, with escalation and renewal checks | monthly rent once |
 | Loan outstanding | EMI estimator (RE PDF §07) or a typed balance | any three of amount, EMI, rate, tenure |
 
@@ -171,8 +171,17 @@ rate). Plus edge cases: held under a year, no value newer than purchase, negativ
 under construction, outside co-owner, loan solver round trips, index estimate held flat after the
 last quarter, rent escalation across two renewals.
 
-## 9. Owner decisions still open
+## 9. Owner decisions (answered 1 Dec 2026)
 
-N1 rough entries counted in net worth; N2 net worth follows the index for stale values (RR-12);
-N3 sending the outreach emails; N5 crowd-sourced locality rates (aggregated, anonymous rate per sq ft
-from users' own values, k ≥ 10 properties per PIN, needs consent copy). Details in the workbook.
+- **N1 Rough entries in net worth: yes**, flagged (see PRD-07 section 9).
+- **N2 Stale values: net worth follows the index** for flats and houses in covered cities, labelled "Estimated", with a "keep my value fixed" switch, **plus reminders** (RR-13a below): the user's own value is always preferred, so we keep asking.
+- **N3 Outreach emails:** the owner sends them this week. NHB and RBI matter most for this module: both spikes found reuse terms unclear.
+- **N5 Area rates from users' own values:** later, with explicit consent, at least 10 properties per PIN, after a privacy review. Not in R1 to R3.
+
+**RR-13a (added from N2): update reminders.** While net worth is using an index estimate instead of a typed value, the property card and the Real Estate page show "We are estimating this value from the NHB city index. Update it for a more accurate net worth." The reminder appears at 12 months after the last typed value, again every 6 months, and clears the moment the user enters a value or taps "Keep this value". Reminders also go through the existing notification path once that exists; until then they are in-app only.
+
+## 10. Phase 0 results that affect this PRD
+
+- **0b:** NHB RESIDEX loads by script (50 cities; about 51 quarters for Pune from Jun 2013, three base years to link). RBI city series is manual. R1's index estimate therefore ships on NHB; reuse needs NHB's written reply. Ask NHB before launch; fall back to a hand-typed quarterly file if they decline the portal endpoints.
+- **0d:** every state rate file tried is a scan. Delhi can be hand-keyed; Haryana and UP need Hindi OCR; Karnataka untested; **Maharashtra, the sample family's state, is lookup-only**, so RR-27 ships in R1 as "find it on the state portal and type it" with a deep link. Detail: plan, "Maharashtra Ready Reckoner" chapter.
+- **Stamp duty rule for the Pune example** (RR-3), per a June 2026 third-party guide, to confirm with IGR: 5% duty + 1% metro cess + 1% local body tax = 7% for a male or joint buyer (6% for a woman buying alone), plus 1% registration capped at ₹30,000. On ₹75 L that is ₹5,55,000, charged on the higher of price and Ready Reckoner value.

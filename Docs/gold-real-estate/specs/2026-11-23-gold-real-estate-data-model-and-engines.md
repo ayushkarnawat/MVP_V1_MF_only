@@ -136,7 +136,7 @@ their zone: `id, asset_id, rate, unit, area_basis, year, zone_label, source_labe
 | `sgb_series` | `id, name, tranche_code, isin, subscription_from/to, issue_date, issue_price, online_price, rate_pct, maturity_date, first_premature_date, interest_dates (derived), source_url, is_active` | `load_sgb_series.py`, once, then on each RBI notice | RBI press releases |
 | `price_index_series` | `index_code (rbi_hpi, nhb_residex_assessment, nhb_residex_market), geo_code, geo_name, geo_level (city, all_india), period_end, value, base_period, is_provisional, source_url, loaded_at`. PK `(index_code, geo_code, period_end)` | `load_price_index.py` (quarterly; RBI from DBIE export, NHB from its press-release PDF) | RBI and NHB public releases |
 | `pin_directory` | `pin, office_name, office_type, district, state_code, lat, lng, lgd_district_code, lgd_subdistrict_code`, `index_geo_code` (nearest index city) | `refresh_pin_directory_monthly.py` | India Post via data.gov.in, GODL-India (attribution required) |
-| `rr_rates` | `state_code, fy, district, zone_code, zone_label, property_kind, rate, unit, area_basis, adjustments_json, source_url` | `load_rr_<state>.py` per state, yearly | State-published PDFs (Delhi, Haryana, UP districts first) |
+| `rr_rates` | `state_code, fy, district, zone_code, zone_label, property_kind, rate, unit, area_basis, adjustments_json, source_url` | `load_rr_<state>.py` per state, yearly | Delhi keyed by hand; other states only if a file proves usable (spike 0d) |
 | `stamp_duty_rules` | `state_code, effective_from, area_kind (urban, rural, metro_cess), buyer_kind (male, female, joint), duty_pct, cess_pct, registration_pct, registration_cap, source_url` | hand-maintained seed file reviewed yearly | State notifications |
 | `app_config` | `key, value_json, updated_at` | scripts | Staleness limits, purity factors, default making %, reminder timing (intern's Q14: no admin screen) |
 
@@ -151,6 +151,12 @@ AMC also discloses, every month, how much gold it holds and at what value. We al
 So we can recover the rupee price of one gram of 999 gold ourselves.
 
 ### 4.2 Method
+
+> **Spike 0c (1 Dec 2026): PASS.** Calibrated on the previous RBI anchor and corrected for expense drift,
+> the median-of-ETFs estimate predicted the next RBI SGB price with a **median absolute error of 0.14%**
+> (max 0.44%, 27 tests; bar was 0.75%). Where steps 1 to 3 below differ from section 4.2a, **4.2a wins**.
+> Report: `research/2026-12-01-spike-0c-gold-rate-accuracy.md`.
+
 
 1. **Monthly calibration, per ETF k.** From the month-end disclosure: `price_per_g_k = gold market value
    ÷ grams held × (999 ÷ disclosed fineness)` (the AMC's own valuation, scaled to 999; most ETFs hold
@@ -175,6 +181,37 @@ So we can recover the rupee price of one gram of 999 gold ourselves.
 7. **Timing.** AMFI publishes NAV for day t in the evening; `nav-daily` runs 06:00 IST on t+1;
    `refresh_metal_rates_daily` runs at 06:30. The rate shown on any morning is yesterday's, labelled
    with its date. The PDF's 3-business-day staleness rule applies unchanged.
+
+### 4.2a Calibrated method (validated by spike 0c)
+
+1. **Calibrate on RBI anchors, not only on monthly disclosures.** Each RBI SGB redemption or issue price
+   (the average of IBJA 999 closing over 3 business days; one about every 49 days on average) is an anchor.
+   For each gold ETF k: `ratio_k = anchor price ÷ mean NAV_k over the same 3 dates`. Store in
+   `gold_etf_backing` with `kind = rbi_anchor`. The monthly AMC disclosure stays as a cross-check on grams
+   and fineness (spike 0c confirmed that the disclosure "Quantity" is **grams** and that value ÷ quantity
+   × 999/995 matches our estimate within 0.05%), not as the primary calibration.
+2. **Drift correction.** The price-to-NAV ratio rises about **1.08% a year** (median across ETFs, range 0.84
+   to 1.34%) because the expense ratio shaves grams off each unit. Estimate it from all anchors, store it
+   in `app_config`, and apply `exp(drift × years since calibration)`. Without it a 6-anchor-old
+   calibration fails the bar (0.92% median error); with it, 0.24%.
+3. **Daily rate** = **median** across clean ETFs of `NAV_k(t) × ratio_k × drift`. Never the mean: four ETFs
+   changed NAV units by 10x or 100x in 2026 (Groww, LIC, Invesco, DSP) and a plain mean was wrecked
+   (6% error at 1 anchor back, 15% at 6).
+4. **Quality gates.** Drop an ETF for the day if its NAV jumped by more than about 3x since the last NAV, or
+   its implied price is more than 3% from the cross-ETF median. Require at least 3 clean ETFs (aim for 5);
+   fewer, or a spread above 0.75%, marks the day `low_confidence` ("indicative"). Alert by email on every
+   low-confidence day.
+5. **Timing is strict.** NAV of day t reflects gold on day t. Shifting the NAV window by one trading day
+   raises the median error from 0.14% to about 0.55%, so match NAV dates to the anchor window exactly.
+6. **Anchor hygiene.** Convert a 5-day-window anchor to the 3-day basis; treat issue prices as nominal (the
+   ₹50 online discount is not part of the 3-day average). If no anchor is newer than 120 days, keep the
+   last calibration, apply drift, and flag `low_confidence`.
+7. **How we state accuracy.** The label is "Unifolio gold rate (indicative)", typically within about 0.2% of
+   IBJA 999 and within about 0.45% at worst in the test. Never "IBJA".
+
+Caveats from the spike: anchor prices were read through a summarising fetch tool, not checked against the raw
+RBI HTML (the build re-verifies them); raw IBJA daily prices were not seen; the four 2026 NAV unit breaks were
+not checked against AMC notices. The error floor of 0.1 to 0.4% looks like IBJA-close versus NAV timing noise.
 
 ### 4.3 Provider interface
 
@@ -238,9 +275,15 @@ All PDF formulas unchanged (sections 02 to 11). Additions:
 `asset_valuations` row (purchase price on day one), and `I` is linearly interpolated between quarter
 ends and **held flat after the latest published quarter** (no forecasting).
 
-Geography `g`, best first: RBI HPI city (18 cities, built from registered sales) → NHB RESIDEX
-assessment-price city (50 cities) → RBI HPI all-India. The PIN directory maps each PIN to its index
-city. The RBI series rebased in 2022-23; older quarters are chain-linked at the overlap quarter.
+Geography `g`, best first (**changed after spike 0b, 1 Dec 2026**): NHB RESIDEX assessment-price city index
+(50 cities, quarterly, loadable by script from the RESIDEX portal's own data endpoints; Pune, Mumbai, Delhi,
+Bengaluru and Hyderabad each have about 51 distinct quarters from Jun 2013) → RBI HPI all-India (hand-loaded
+each quarter) → none. The RBI city series (18 cities) is on the RBI database portal only through an encrypted
+client, so it is a **manual quarterly cross-check**, not the primary source. The PIN directory maps each PIN
+to its index city. NHB publishes three series (base 2013, base 2018, base 2024); store each as its own
+`index_code`, chain-link BY2018 to BY2024 on their overlapping quarters (Jun, Sep, Dec 2025); the BY2013 to
+BY2018 splice has no shared quarter and needs an assumption, so estimates that reach back before Jun 2018 are
+flagged lower confidence. NHB reuse terms are unclear: the build waits for NHB's written reply (outreach 2).
 
 Applies to residential flats and houses. Commercial and non-agricultural plots get the estimate only
 with the label "Residential index used as a guide". Agricultural land gets none.
@@ -249,8 +292,8 @@ with the label "Residential index used as a guide". Agricultural land gets none.
 
 - **Value by rate per sq ft**: the user types the rate they know for their area; value = rate × area.
   Stored as a `rate_per_sqft` valuation with the rate in the note.
-- **Ready Reckoner value**: `rr_rates` where we have ingested the state (Delhi, Haryana, UP districts
-  first); otherwise the user types the zone rate from the state portal (we deep-link it) into
+- **Ready Reckoner value**: `rr_rates` where we have ingested the state (Delhi only after spike 0d);
+  otherwise the user types the zone rate from the state portal (we deep-link it) into
   `property_reference_values`. Arithmetic is the PDF's section 09.
 - **Stamp duty estimate**: `stamp_duty_rules` × max(price, RR value if known) + registration (capped),
   written as an estimated `capital_cost` flow the user can edit.
@@ -259,7 +302,7 @@ with the label "Residential index used as a guide". Agricultural land gets none.
 
 - A typed or accepted value newer than 12 months: that value (PDF behaviour).
 - Older than 12 months and `value_mode = follow_index`: the index estimate rolled forward from that
-  value, labelled "Estimated: your Sep 2026 value moved with the RBI Pune index". The card still shows
+  value, labelled "Estimated: your Sep 2026 value moved with the NHB RESIDEX Pune index". The card still shows
   the 12-month nudge.
 - `value_mode = fixed`: the user's value, however old, with the nudge.
 - Default `follow_index` for residential flats and houses in covered cities, `fixed` otherwise.
@@ -317,9 +360,9 @@ behind `get_current_user` and the consent gate). Additions **(v2)**:
 | `refresh_metal_rates_daily.py` | 06:30 daily, after `nav-daily` | Calibrates new disclosures into `gold_etf_backing`, computes `metal_rates`, checks quality gates, emails on failure |
 | `load_sgb_notices.py` | weekly, Monday 07:00 | Reads RBI press releases for SGB redemption prices; writes anchors; closes matured holdings |
 | `load_sgb_series.py` | once, then by hand | Seeds every tranche from RBI press releases |
-| `load_price_index.py` | by hand each quarter (alert if the quarter is 120 days old) | RBI HPI from the DBIE export, NHB RESIDEX from its press-release PDF |
+| `load_price_index.py` | quarterly, automatic for NHB; RBI by hand as a cross-check (alert if the newest quarter is 120 days old) | NHB RESIDEX from the portal's JSON endpoints (`GetAllCity`, price-trend endpoints; session cookie only, no login or captcha; raw JSON kept for audit; alert on failed call, schema change or missing quarter). RBI HPI: all-India figure typed from the press release |
 | `refresh_pin_directory_monthly.py` | 1st of month | India Post CSV from data.gov.in |
-| `load_rr_<state>.py` | by hand each 1 April | One script per state that publishes PDFs |
+| `load_rr_<state>.py` | by hand each 1 April | **Delhi only for now**: its rate notification is a 5-page scan keyed by hand (8 locality categories). Haryana and UP are scanned Hindi PDFs needing OCR (deferred); Karnataka untested; Maharashtra is lookup-only (user-assisted deep link). See the plan's Ready Reckoner chapter |
 | `asset_reminders_daily.py` | 08:00 daily | SGB maturity and early-exit reminders, valuation and loan staleness, rent renewal checks |
 
 All through `run-job.sh` (failure email), added to `deploy/leapswitch/crontab.leapswitch`.
@@ -332,11 +375,11 @@ merge), Head of Family transfer, consent gate, dual-dialect migrations, price-jo
 NAV day must drop that ETF, not reuse yesterday). **(v2)** GODL-India attribution for the PIN data
 must appear in the app's data-sources page.
 
-## 11. Spikes before build (Phase 0)
+## 11. Spikes before build (Phase 0): results of 1 Dec 2026
 
-| Spike | Question | Pass condition |
-|---|---|---|
-| 0a | Do NSDL and CDSL consolidated statements parse (casparser 1.3.0) and how are SGB and gold ETF lines labelled? | Lines found with ISIN and units on the owner's real files |
-| 0b | Can the RBI HPI be exported from DBIE, and does NHB's PDF table parse? | One quarter of each loaded by script |
-| 0c | Is the derived gold rate accurate? Are gold ETF disclosures in `scheme_holdings` with grams? Which RBI table gives pre-2015 domestic gold prices? | Median absolute error ≤ 0.75% against RBI SGB anchors since 2020 |
-| 0d | Which states' Ready Reckoner PDFs parse cleanly? | Delhi plus one more state loaded |
+| Spike | Question | Pass condition | Result |
+|---|---|---|---|
+| 0a | Do NSDL and CDSL statements parse and how are SGB and gold ETF lines labelled? | Lines found with ISIN and units on the owner's real files | **Not finished: needs one of the owner's statements.** casparser returns demat holdings only (no cost, no transactions). A gold ETF printed under Equities likely parses; the "Government Securities" section, where an SGB probably sits, is deliberately skipped. Public samples of an SGB line were not found. Report: `research/2026-12-01-spike-0a-demat-statements-gold-lines.md` |
+| 0b | Can RBI HPI and NHB RESIDEX be loaded by script? | One quarter of each loaded | **NHB: yes** (portal JSON, 50 cities, about 51 quarters for Pune). **RBI city series: no, manual** (press releases have headline figures only; city data sits behind an encrypted portal). Reuse terms unclear for both. Report: `research/2026-12-01-spike-0b-rbi-hpi-and-nhb-residex.md` |
+| 0c | Is the derived gold rate accurate? | Median abs error ≤ 0.75% vs RBI SGB anchors | **PASS: 0.14% median, 0.44% max (27 tests)**; disclosure quantity is grams. Report: `research/2026-12-01-spike-0c-gold-rate-accuracy.md` |
+| 0d | Which states' Ready Reckoner PDFs parse cleanly? | Delhi plus one more state loaded | **FAIL as written:** every government PDF tried is a scan with no text layer. Delhi (5 pages) can be keyed by hand; Haryana and UP are Hindi scans needing OCR; Karnataka's mirror returned 403; Maharashtra's IGR site failed certificate checks from the test machine, so its page and terms were not read. Report: `research/2026-12-01-spike-0d-ready-reckoner-pdfs-and-maharashtra.md` |

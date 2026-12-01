@@ -1,7 +1,9 @@
 # Gold and Real Estate: everything in one place
 
-*Created 1 Dec 2026. Status: planning only. Nothing is built; no emails have been sent. The module work
-starts after the Mutual Funds release program (M4, QA round) is finished.*
+*Created 1 Dec 2026. Status: planning only. Nothing is built; no emails have been sent (the owner sends
+them). The module work starts after the Mutual Funds release program (M4, QA round) is finished.
+All five new owner questions (N1 to N5) were answered on 1 Dec 2026; Phase 0 spikes ran the same day
+(results in `research/` and in the plan's "Phase 0 results" chapter).*
 
 **Direction (owner, 23 Nov 2026):** build in-house; free and legal sources only (a free API is fine, a
 paid vendor is never a dependency); make adding gold and property effortless. The two stakeholder PDFs
@@ -28,7 +30,7 @@ for **scope, data sources, add flows and phasing**.
 | `plan/` | The planning workbook (HTML). Owner answers saved inside the page are stored with the artifact, not in the file |
 | `prds/` | PRD-07 Gold, PRD-08 Real Estate (PRD-05 and PRD-06 were already taken by Auth Flow and Mutual Funds page redesigns) |
 | `specs/` | Data model, engines, APIs, jobs |
-| `research/` | Source research with confidence levels (gold prices, real estate data) and the four Phase 0 spike reports (dated 2026-12-01) |
+| `research/` | Source research with confidence levels (gold prices, real estate data) and the four Phase 0 spike reports of 1 Dec 2026: 0a demat statements (unfinished, needs the owner's statement), 0b RBI HPI and NHB RESIDEX, 0c gold rate accuracy (PASS), 0d Ready Reckoner PDFs and Maharashtra |
 | `outreach/` | Who to email and the draft emails |
 
 There is no Excel file for this work. (`Docs/2026-11-13-live-feature-inventory.xlsx` is the live feature

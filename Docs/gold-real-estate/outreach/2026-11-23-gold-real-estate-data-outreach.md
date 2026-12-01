@@ -59,7 +59,9 @@ Placeholders in angle brackets. Keep each email short; send one at a time, not a
 >
 > Could you tell us: (1) whether the city-level series (assessment price and market price) are
 > available as CSV or Excel, including history; (2) whether displaying derived estimates to our users
-> with attribution is permitted; (3) whether NHB plans to publish a rental index.
+> with attribution is permitted; (3) whether NHB plans to publish a rental index. We have noticed that
+> the RESIDEX portal serves its quarterly city series through its own data endpoints; may we read them
+> once a quarter for this purpose, or would you prefer to send us the files?
 >
 > Regards, <name>, Unifolio
 
@@ -111,8 +113,9 @@ Placeholders in angle brackets. Keep each email short; send one at a time, not a
 >
 > Unifolio helps families keep track of the property they own. We would like to show each user the
 > Ready Reckoner value of their property next to their own estimate, as a reference. Are the annual
-> ASR rates available as a downloadable file (Excel or PDF) for all districts, and may we use them in
-> our app with attribution to IGR Maharashtra?
+> ASR rates available as a downloadable file (Excel or CSV) for all districts, and may we use them in
+> our app with attribution to IGR Maharashtra? Until then we will only link users to the e-ASR page and
+> let them type the rate they find.
 >
 > Regards, <name>, Unifolio
 

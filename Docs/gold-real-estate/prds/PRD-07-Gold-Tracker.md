@@ -67,10 +67,11 @@ in the other batches.
 | Physical | manual (single or locker list) | **Unifolio gold rate × purity** | what, weight, purity |
 
 **The Unifolio gold rate** is our own daily 999 rate, derived from the NAVs of India's gold ETFs
-(public, free, already in our database) calibrated each month on what each ETF discloses it holds.
+(public, free, already in our database) and calibrated on every new RBI Sovereign Gold Bond price (an
+official IBJA 3-day average, about every 7 weeks), cross-checked against what each ETF discloses it holds.
+**Spike 0c (1 Dec 2026) passed: median error 0.14% against RBI's own prices, 0.44% at worst.**
 Since 1 April 2026 SEBI requires ETFs to value their gold at the domestic exchange spot price, so these
-NAVs track the Indian price. We check it against every RBI SGB issue and redemption price (each an
-official IBJA three-day average). Method, quality gates and history: spec section 4.
+NAVs track the Indian price. Method, quality gates (median across ETFs, drop ETFs with unit breaks, at least 3 clean ETFs) and history: spec sections 4.2 and 4.2a.
 
 It is labelled **"Unifolio gold rate · 999 · derived from 14 gold ETF NAVs · 30 Sep 2026"**, never
 "IBJA". If an IBJA licence is signed later, the label and source switch with no other change.
@@ -165,7 +166,7 @@ error with retry. Never 0 for unknown (PDF p.17).
 | 0 Spikes | 0a demat statements; 0c derived-rate accuracy and gold disclosure units |
 | G1 Core | Unifolio gold rate and history, four-type add flow (GR-1 to GR-9, GR-12), valuation and returns (GR-13 to GR-18), dashboard (GR-26 to GR-28, GR-31 to GR-34), net worth (GR-35, GR-36), SGB master and schedule (GR-19, GR-20) |
 | G2 Depth | No-bill paths (GR-7 b, c), locker list (GR-10), quick capture (GR-11), automatic redemption and reminders (GR-21, GR-22), sale, exchange, pledge, Past holdings (GR-23 to GR-25), same money in gold and this month (GR-29, GR-30), second allocation lens |
-| G3 Bulk | Demat statement import for ETFs and SGBs (after spike 0a); IBJA as an alternative source if licensed |
+| G3 Bulk | Demat statement import for **gold ETFs only, and only if the owner's real-statement test passes** (spike 0a: casparser reads demat holdings, no cost; SGBs probably sit in a section it skips, so SGB stays manual). IBJA as an alternative source if licensed |
 
 ## 8. Acceptance (golden tests)
 
@@ -177,8 +178,15 @@ allocation 19.4 / 20.5 / 23.4 / 36.8; share 3.32% of ₹12.05 Cr. Plus edge case
 price 4 business days old, low-confidence day, gift path, estimated-cost path, rough entry, SGB final
 redemption, old-gold exchange, pledged holding, fully sold holding.
 
-## 9. Owner decisions still open
+## 9. Owner decisions (answered 1 Dec 2026)
 
-Listed in the planning workbook (Open questions, "New" group): N1 rough entries counted in net worth,
-N2 net worth follows the index for stale property values (PRD-08), N3 sending the outreach emails,
-N4 timing of silver and digital gold, N5 crowd-sourced locality rates (PRD-08).
+- **N1 Rough entries in net worth: yes**, with a "Rough" chip and a footnote ("includes 3 rough entries"); refining replaces the rough row.
+- **N3 Outreach emails:** the owner sends them this week, one at a time, from a company address.
+- **N4 Silver and digital gold:** after gold is live, as a small follow-up on the same price engine.
+- N2 and N5 are Real Estate decisions: see PRD-08 section 9.
+
+## 10. Phase 0 results that affect this PRD
+
+- **0c gold rate accuracy: PASS** (0.14% median error). The benchmark card, estimated cost and same-money-in-gold all rely on it.
+- **0a demat:** not finished; needs one of the owner's own NSDL or CDSL statements (command in the 0a report). Until then manual entry is the only promised path for SGB and gold ETF.
+- Open: the four 2026 NAV unit breaks (Groww, LIC, Invesco, DSP) are handled by the quality gate; confirm them against AMC notices during the build.
