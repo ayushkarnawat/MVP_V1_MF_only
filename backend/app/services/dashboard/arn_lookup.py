@@ -40,6 +40,11 @@ def _bare_arn_digits(arn_code: str) -> str:
     return re.sub(r"(?i)^ARN-", "", arn_code)
 
 
+def _matches_arn(record: dict, arn_code: str) -> bool:
+    actual = _bare_arn_digits(str(record.get("ARN", "")))
+    return re.fullmatch(r"[0-9]+", actual) is not None and actual == _bare_arn_digits(arn_code)
+
+
 async def _fetch_arn_record(arn_code: str) -> dict | None:
     """Single-item lookup — never bulk/paginated (pageSize=1, one specific
     ARN per call). Returns AMFI's matched record dict, or None if AMFI has
@@ -54,7 +59,9 @@ async def _fetch_arn_record(arn_code: str) -> dict | None:
         payload = resp.json()
 
     records = payload.get("data", [])
-    return records[0] if records else None
+    if records and _matches_arn(records[0], arn_code):
+        return records[0]
+    return None
 
 
 def _parse_amfi_valid_till(raw: str) -> date:
@@ -80,6 +87,8 @@ async def resolve_arn(db: Session, arn_code: str) -> ArnDirectory | None:
 
     try:
         record = await _fetch_arn_record(arn_code)
+        if record is not None and not _matches_arn(record, arn_code):
+            record = None
         if record is None:
             status = ArnStatus.INVALID
             distributor_name = None
@@ -115,6 +124,8 @@ async def resolve_arn_details(
 
     try:
         record = await _fetch_arn_record(arn_code)
+        if record is not None and not _matches_arn(record, arn_code):
+            record = None
         if record is None:
             distributor_name = None
             valid_till = None

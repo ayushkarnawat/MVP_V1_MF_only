@@ -11,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 from app.db.base import Base
 from app.models.enums import ArnStatus
 from app.models.reference import ArnDirectory
-from app.services.dashboard.arn_lookup import _bare_arn_digits, resolve_arn, resolve_arn_details
+from app.services.dashboard.arn_lookup import _bare_arn_digits, _fetch_arn_record, resolve_arn, resolve_arn_details
 
 
 def _session():
@@ -210,7 +210,7 @@ def test_details_failure_caches_nothing(cached, failure):
                 phone="9000000003", email="keep@alpha.example",
             ))
             db.commit()
-        record = {**_DETAILS_RECORD}
+        record = {**_DETAILS_RECORD, "ARN": "445566"}
         if failure == "missing_key":
             del record["ARNHolderName"]
         elif failure == "bad_date":
@@ -276,3 +276,37 @@ def test_resolve_arn_unchanged_for_cached_rows(checked_at):
             fetch.assert_not_awaited()
         assert row.distributor_name == "Cached Name" and row.phone == "9000000001"
         assert (row.details_checked_at is None) == (checked_at is None)
+
+
+@pytest.mark.parametrize(("returned_arn", "matches"), [
+    ("99112233", False), ("arn-112233", True), ("112233", True),
+])
+def test_fetch_arn_record_rejects_a_different_arn_first(returned_arn, matches):
+    first = {**_DETAILS_RECORD, "ARN": returned_arn}
+    response = httpx.Response(200, request=httpx.Request("GET", "https://www.amfiindia.com/api/distributor-agent"),
+                              json={"data": [first, _DETAILS_RECORD], "meta": {"total": 2}})
+    with patch("app.services.dashboard.arn_lookup.httpx.AsyncClient") as client_class:
+        client = client_class.return_value.__aenter__.return_value
+        client.get = AsyncMock(return_value=response)
+        coroutine = _fetch_arn_record("ARN-112233")
+        with pytest.raises(StopIteration) as result:
+            coroutine.send(None)
+        assert result.value.value == (first if matches else None)
+
+
+@pytest.mark.parametrize("details", [False, True])
+def test_resolvers_do_not_cache_another_distributors_details(details):
+    import asyncio
+
+    with _session() as db:
+        with patch("app.services.dashboard.arn_lookup._fetch_arn_record", new=AsyncMock(
+            return_value={**_DETAILS_RECORD, "ARN": "99112233"},
+        )):
+            if details:
+                row, outcome = asyncio.run(resolve_arn_details(db, "ARN-112233"))
+                assert outcome == "not_found"
+            else:
+                row = asyncio.run(resolve_arn(db, "ARN-112233"))
+        assert row.status == ArnStatus.INVALID and row.distributor_name is None
+        assert row.phone is None and row.email is None
+        assert db.get(ArnDirectory, "ARN-99112233") is None
