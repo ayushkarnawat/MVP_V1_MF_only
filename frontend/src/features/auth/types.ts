@@ -160,8 +160,8 @@ export interface UpdateMeBody {
 export type ProfileField = "pan" | "relationship" | "phone_number" | "email";
 
 export interface HouseholdMember {
-  created_at: string | null;
-  has_statements: boolean;
+  created_at?: string | null;
+  has_statements?: boolean;
   id: string;
   name: string;
   // null until chosen in the Complete profile popup (optional).
