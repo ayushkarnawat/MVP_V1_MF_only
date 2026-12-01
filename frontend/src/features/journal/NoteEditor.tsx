@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Node, mergeAttributes } from "@tiptap/core";
-import Link from "@tiptap/extension-link";
 import Mention from "@tiptap/extension-mention";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import TaskItem from "@tiptap/extension-task-item";
 import TaskList from "@tiptap/extension-task-list";
-import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type NodeViewProps } from "@tiptap/react";
+import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Bell, Camera, Check, ChevronDown, Download, History, MoreHorizontal, Pin } from "lucide-react";
 import { EditorToolbar } from "./EditorToolbar";
@@ -107,14 +106,6 @@ function SnapshotCard({ attrs }: { attrs: Record<string, unknown> }) {
   );
 }
 
-function FundBlockView({ node }: NodeViewProps) {
-  return (
-    <NodeViewWrapper>
-      <SnapshotCard attrs={node.attrs} />
-    </NodeViewWrapper>
-  );
-}
-
 const FundBlockNode = Node.create({
   name: "fundBlock",
   group: "block",
@@ -134,9 +125,6 @@ const FundBlockNode = Node.create({
   },
   renderHTML({ HTMLAttributes }) {
     return ["div", mergeAttributes(HTMLAttributes, { "data-fund-block": "" })];
-  },
-  addNodeView() {
-    return ReactNodeViewRenderer(FundBlockView);
   },
 });
 
@@ -207,10 +195,15 @@ function resolveTypeMeta(note: JournalNote, types?: JournalType[]): { label: str
   return { label, color: BUILTIN_VAR[note.type_key] ?? "var(--ui-text-muted)" };
 }
 
-function hasFundBlock(doc: EditorNode | undefined): boolean {
-  if (!doc) return false;
-  if (doc.type === "fundBlock") return true;
-  return Boolean(doc.content?.some(hasFundBlock));
+function findFundBlockAttrs(doc: EditorNode | undefined): Record<string, unknown> | null {
+  if (!doc) return null;
+  if (doc.type === "fundBlock" && doc.attrs) return doc.attrs;
+  if (!doc.content) return null;
+  for (const child of doc.content) {
+    const found = findFundBlockAttrs(child);
+    if (found) return found;
+  }
+  return null;
 }
 
 function countWords(doc: EditorNode | undefined): number {
@@ -247,9 +240,9 @@ export function NoteEditor({
   }, [note.id, note.title, note.word_count]);
 
   const editor = useEditor({
+    immediatelyRender: true,
     extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
-      Link.configure({ openOnClick: false }),
+      StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false } }),
       TaskList,
       TaskItem.configure({ nested: true }),
       Table.configure({ resizable: false }),
@@ -304,18 +297,14 @@ export function NoteEditor({
 
   const typeMeta = useMemo(() => resolveTypeMeta(note, types), [note, types]);
   const isReviewDue = Boolean(note.review_on && today && note.review_on <= today.slice(0, 10));
-  const showFallbackSnapshot = Boolean(note.snapshots && !hasFundBlock(note.body_json));
+  const snapshotAttrs = note.snapshots ?? findFundBlockAttrs(note.body_json);
 
   const saveLabel =
     saveState === "saving" || saveState === "pending"
       ? copy.NEW_saving
-      : saveState === "offline"
-        ? copy.NEW_offline
-        : saveState === "conflict"
-          ? copy.NEW_conflict
-          : saveState === "error"
-            ? copy.NEW_saveError
-            : copy.saved;
+      : saveState === "saved"
+        ? copy.saved
+        : "";
 
   const handleInsertSelect = (key: string) => {
     setInsertOpen(false);
@@ -454,7 +443,7 @@ export function NoteEditor({
 
       <div className={styles.editorBodyWrap}>
         <EditorContent editor={editor} className={styles.editorContent} />
-        {showFallbackSnapshot && note.snapshots && <SnapshotCard attrs={note.snapshots} />}
+        {snapshotAttrs && <SnapshotCard attrs={snapshotAttrs} />}
         {insertOpen && (
           <InsertMenu
             onSelect={handleInsertSelect}

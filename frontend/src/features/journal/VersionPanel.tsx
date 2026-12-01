@@ -130,11 +130,11 @@ export function VersionPanel({ note, versions, onRestore, onClose }: VersionPane
         );
       })}
       {selected && (
-        <>
+        <div data-testid="mf-02-version-diff">
           <div className={styles.navSectionLabel} style={{ margin: "4px 0 0" }}>
             {copy.versionChanges(formatDayMonthUpper(selected.saved_at))}
           </div>
-          <div className={styles.diffBox} data-testid="mf-02-version-diff">
+          <div className={styles.diffBox}>
             {segments.map((seg, idx) => {
               const spacer = idx > 0 ? " " : "";
               if (seg.kind === "del") {
@@ -156,19 +156,21 @@ export function VersionPanel({ note, versions, onRestore, onClose }: VersionPane
               return <span key={idx}>{spacer}{seg.text}</span>;
             })}
           </div>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "auto" }}>
-            <button
-              type="button"
-              className={styles.secondaryBtn}
-              data-testid="mf-02-version-restore"
-              data-clickable=""
-              data-effect="restore"
-              onClick={() => onRestore(selected.version, note.version)}
-            >
-              {copy.restoreVersion}
-            </button>
-          </div>
-        </>
+        </div>
+      )}
+      {selected && (
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "auto" }}>
+          <button
+            type="button"
+            className={styles.secondaryBtn}
+            data-testid="mf-02-version-restore"
+            data-clickable=""
+            data-effect="restore"
+            onClick={() => onRestore(selected.version, note.version)}
+          >
+            {copy.restoreVersion}
+          </button>
+        </div>
       )}
     </aside>
   );
