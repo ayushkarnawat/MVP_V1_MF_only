@@ -66,7 +66,8 @@ it("state 4: Your exposure replaces the panel and keeps the hero and cards", () 
 it("state 5: member wording and funds come from the member fixture", () => {
   render(<Harness xray={fxMemberPriya} />);
   expect(screen.getByTestId("mf-xr-hero-eyebrow")).toHaveTextContent("What moved in Priya’s top funds · October → November 2026 disclosures");
-  expect(screen.getByTestId("mf-xr-hero-sentence")).toHaveTextContent("Priya’s top 3 funds made 12 changes. For her, Healthcare rose 0.4%.");
+  expect(screen.getByTestId("mf-xr-hero-sentence")).toHaveTextContent("Priya’s top 3 funds made 12 changes. For Priya, Healthcare rose 0.4%.");
+  expect(screen.getByTestId("mf-xr-card-1")).toHaveTextContent("₹4.10 L · 38% of Priya’s MFs");
   expect(screen.getByText("of Priya’s portfolio")).toBeInTheDocument();
   expect(screen.getByTestId("mf-xr-card-1")).toHaveTextContent("Echo ELSS Tax Saver");
   expect(screen.getByTestId("mf-xr-card-3")).toHaveTextContent("Gamma Small Cap");

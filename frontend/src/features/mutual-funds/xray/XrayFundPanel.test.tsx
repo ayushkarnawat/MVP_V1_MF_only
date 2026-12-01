@@ -24,7 +24,7 @@ it("shows summary, month ribbon, response-order rows and only highlighted sparks
   }
   expect(screen.getByTestId("mf-xr-more-link")).toHaveTextContent("See all 64 holdings");
   expect(screen.getByText(/22 holdings moved less than 0.25%/)).toBeInTheDocument();
-  expect(screen.getByTestId("mf-xr-banner")).toHaveTextContent("Your Bharti Airtel exposure across all funds rose from 0.8% to 1.0% of your portfolio because of this change (your ₹11.25 L in Alpha × its 1.8% weight).");
+  expect(screen.getByTestId("mf-xr-banner")).toHaveTextContent("Your Bharti Airtel exposure across your top 3 funds rose from 0.8% to 1.0% of your portfolio because of this change (your ₹11.25 L in Alpha × its 1.8% weight).");
 });
 
 it("bars use response order, direction, exact widths and a centre line", () => {

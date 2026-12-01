@@ -17,7 +17,7 @@ describe("X-Ray display logic", () => {
   });
   it("builds the family and member hero sentences", () => {
     expect(heroSentence(fxEquityDefault.hero, null)).toBe("Your top 3 funds made 14 changes. For you, Telecom rose 0.3% and IT fell 0.4%.");
-    expect(heroSentence(fxMemberPriya.hero, "Priya")).toBe("Priya’s top 3 funds made 12 changes. For her, Healthcare rose 0.4%.");
+    expect(heroSentence(fxMemberPriya.hero, "Priya")).toBe("Priya’s top 3 funds made 12 changes. For Priya, Healthcare rose 0.4%.");
     expect(heroSentence({ ...fxEquityDefault.hero, changes_total: 0 }, null)).toBe("No changes in your top funds this month.");
     expect(heroSentence({ ...fxEquityDefault.hero, sector_up: { sector: "Telecom", delta: "0.3000" }, sector_down: null }, null)).toBe("Your top 3 funds made 14 changes. For you, Telecom rose 0.3%.");
     expect(heroSentence({ ...fxEquityDefault.hero, sector_up: null, sector_down: null }, null)).toBe("Your top 3 funds made 14 changes.");
