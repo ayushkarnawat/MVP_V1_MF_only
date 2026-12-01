@@ -1002,6 +1002,16 @@ def _write_person_rows(
     pending: dict[tuple, list[tuple[Decimal | None, int]]] = {}
     for folio_id, rows in rows_by_folio.items():
         match = _match_rows(db, folio_id, rows, pending, warnings=match_warnings)
+        held_ids = {id(row) for row in match.held}
+        tds_refs: set[str] = set()
+        for norm in rows:
+            if norm.tds is None or id(norm) in held_ids:
+                continue
+            if norm.external_ref is not None:
+                if norm.external_ref in tds_refs:
+                    continue
+                tds_refs.add(norm.external_ref)
+            _write_tds(db, db.get(Folio, folio_id), norm, import_rec)
         skipped += len(rows) - len(match.inserts) - len(match.held)
         if match.held:
             for kind, held_rows in (
@@ -1029,6 +1039,10 @@ def _write_person_rows(
             added += 1
 
     return added, skipped, held
+
+
+def _write_tds(db: Session, folio: Folio, norm: NormalizedTransaction, import_rec: Import) -> None:
+    """TDS remains on the normalised row until P2-a adds its transaction type."""
 
 
 def _store_statement_prices(db: Session, scheme_id: uuid.UUID, parsed: ParsedScheme,

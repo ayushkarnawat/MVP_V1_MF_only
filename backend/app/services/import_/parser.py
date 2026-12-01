@@ -28,6 +28,8 @@ from casparser.types import CASData, NSDLCASData
 from app.core.decimal_utils import quantize_amount, quantize_nav, quantize_units, to_decimal
 from app.models.enums import TransactionType
 from app.services.lot_rules import apply_lot_rules, cost_per_unit, is_conversion_description
+from app.services.import_.cas_facts import extract_cas_facts
+from app.services.import_.facts import FactDraft
 from app.services.import_.people import (
     ParsedPerson,
     extract_folio_holders,
@@ -218,6 +220,7 @@ class ParsedInvestor:
     email: str | None
     pan_masked: str | None
     pan: str | None = None
+    mobile: str | None = None
 
 
 @dataclass
@@ -238,6 +241,7 @@ class ParsedScheme:
     valuation_cost: Decimal | None = None
     valuation_nav: Decimal | None = None
     valuation_date: date | None = None
+    facts: dict[str, FactDraft] = field(default_factory=dict)
 
     @property
     def key(self) -> SchemeKey:
@@ -408,6 +412,12 @@ def _retain(
     return None
 
 
+def _fact_fields(value: object, names: tuple[str, ...]) -> dict:
+    absent = object()
+    return {name: item for name in names
+            if (item := getattr(value, name, absent)) is None or isinstance(item, (str, list))}
+
+
 def _normalize_cas_data(data: CASData, lines: list[str] | None = None) -> ParseResult:
     if data.cas_type == CASFileType.SUMMARY or str(data.cas_type).upper() == "SUMMARY":
         raise ParseError(
@@ -422,6 +432,7 @@ def _normalize_cas_data(data: CASData, lines: list[str] | None = None) -> ParseR
         email=investor_info.email if investor_info else None,
         pan_masked=mask_pan(pan),
         pan=pan,
+        mobile=getattr(investor_info, "mobile", None) if isinstance(getattr(investor_info, "mobile", None), str) else None,
     )
 
     # People: folios keyed by (amc, folio_key) like casparser itself. casparser
@@ -471,6 +482,12 @@ def _normalize_cas_data(data: CASData, lines: list[str] | None = None) -> ParseR
                     valuation_cost=_optional_decimal(getattr(scheme.valuation, "cost", None)),
                     valuation_nav=_optional_decimal(getattr(scheme.valuation, "nav", None)),
                     valuation_date=parse_statement_date(getattr(scheme.valuation, "date", None)),
+                    facts={draft.fact: draft for draft in extract_cas_facts(
+                        _fact_fields(folio, ("KYC", "PANKYC")),
+                        _fact_fields(scheme, ("nominees", "rta", "advisor")),
+                        _fact_fields(investor_info, ("email", "mobile")),
+                        statement_to=parse_statement_date(getattr(data.statement_period, "to", None)),
+                    )},
                 )
             first_row = len(transactions)
             stamps: list[tuple[date, Decimal]] = []
