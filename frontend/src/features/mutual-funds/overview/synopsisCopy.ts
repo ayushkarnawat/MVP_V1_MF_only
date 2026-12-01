@@ -47,6 +47,7 @@ export const synopsisCopy = {
   informationOnly: "For information only",
   more: "+{k} more",
   panelTitle: "Funds under {line}% of your portfolio",
+  panelClose: "Close",
   panelFund: "Fund",
   panelMember: "Member",
   panelValue: "Value",
