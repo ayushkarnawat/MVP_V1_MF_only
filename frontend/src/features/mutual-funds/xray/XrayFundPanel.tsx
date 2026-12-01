@@ -199,13 +199,11 @@ export function XrayFundPanel({
         </div>
       )}
 
-      {!printMode && (
-        <XraySectorHeat
-          fund={fund}
-          sectorFocus={sectorFocus}
-          onSectorFocusChange={onSectorFocusChange}
-        />
-      )}
+      <XraySectorHeat
+        fund={fund}
+        sectorFocus={sectorFocus}
+        onSectorFocusChange={onSectorFocusChange}
+      />
 
       {!sectorFocus && fund.exposure_banner && (
         <div data-testid="mf-xr-banner" className={`${styles.ban} ${styles.banP}`} style={{ marginTop: 16 }}>

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { formatPercent } from "../../../lib/format";
+import { usePrintMode } from "../../../lib/printMode";
 import styles from "./Xray.module.css";
 import * as copy from "./xrayCopy";
 import { heatAlpha, monthLong, monthShort } from "./xrayLogic";
@@ -49,14 +50,16 @@ function steadyStartMonth(endIso: string, months: number): string {
 }
 
 export function XraySectorHeat({ fund, sectorFocus, onSectorFocusChange }: XraySectorHeatProps) {
+  const printMode = usePrintMode();
+
   useEffect(() => {
-    if (!sectorFocus) return;
+    if (printMode || !sectorFocus) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onSectorFocusChange(false);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [sectorFocus, onSectorFocusChange]);
+  }, [printMode, sectorFocus, onSectorFocusChange]);
 
   const { months, rows } = fund.sector_table;
   if (rows.length === 0) return null;
@@ -102,18 +105,28 @@ export function XraySectorHeat({ fund, sectorFocus, onSectorFocusChange }: XrayS
                 <td className={styles.r}>{formatPercent(row.weight_now)}</td>
                 {row.cells.map((cell, idx) => (
                   <td key={months[idx]} className={styles.heatCell}>
-                    <button
-                      type="button"
-                      data-testid="mf-xr-heat-cell"
-                      data-clickable
-                      data-effect="expand"
-                      aria-expanded={sectorFocus}
-                      className={styles.heatBtn}
-                      style={{ background: cellBackground(cell) }}
-                      onClick={() => onSectorFocusChange(!sectorFocus)}
-                    >
-                      {formatCellValue(cell)}
-                    </button>
+                    {printMode ? (
+                      <span
+                        data-testid="mf-xr-heat-cell"
+                        className={styles.heatBtn}
+                        style={{ background: cellBackground(cell), cursor: "default" }}
+                      >
+                        {formatCellValue(cell)}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="mf-xr-heat-cell"
+                        data-clickable
+                        data-effect="expand"
+                        aria-expanded={sectorFocus}
+                        className={styles.heatBtn}
+                        style={{ background: cellBackground(cell) }}
+                        onClick={() => onSectorFocusChange(!sectorFocus)}
+                      >
+                        {formatCellValue(cell)}
+                      </button>
+                    )}
                   </td>
                 ))}
                 {sectorFocus && (
