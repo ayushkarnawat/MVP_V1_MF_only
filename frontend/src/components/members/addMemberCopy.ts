@@ -2,6 +2,7 @@ export type AddMemberRelationship = "spouse" | "child" | "parent" | "sibling" | 
 
 export const addMemberCopy = {
   title: "Add family member",
+  tileCaption: "Name and relation",
   subtitle: "Track their investments alongside yours. You can add their statement now or later.",
   fullName: "Full name",
   namePlaceholder: "e.g. Arjun Sharma",
