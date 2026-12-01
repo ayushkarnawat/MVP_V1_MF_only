@@ -1,6 +1,6 @@
 #!/bin/sh
-# Runs one scheduled job via `docker compose run`, and on a nonzero exit,
-# emails the failure through the existing SES provider instead of a new
+# Runs one scheduled job via `docker compose run`, emailing failures and
+# successful runs with warning lines through the existing SES provider instead of a new
 # notification channel (backend/scripts/send_job_failure_alert.py) -- the
 # cron equivalent of AWS's CloudWatch-alarm-on-log-pattern alerts, since
 # CloudPe has no managed alarm/alert service.
@@ -25,6 +25,11 @@ fi
 
 if [ "$status" -ne 0 ]; then
 	printf '%s' "$output" | docker compose run --rm -T backend python scripts/send_job_failure_alert.py "$job_name" "$status"
+else
+	warnings=$(printf '%s\n' "$output" | grep -E '[A-Z_]+_ALERT( |$)|SOURCE_MOVED' | head -n 50 | cut -c1-400)
+	if [ -n "$warnings" ]; then
+		printf '%s\n' "$warnings" | docker compose run --rm -T backend python scripts/send_job_failure_alert.py "$job_name" ATTENTION
+	fi
 fi
 
 exit "$status"

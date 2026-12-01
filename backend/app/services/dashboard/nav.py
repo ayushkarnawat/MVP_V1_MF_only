@@ -21,6 +21,8 @@ from decimal import Decimal
 from email.utils import parsedate_to_datetime
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -65,7 +67,7 @@ def _get_nav_http_client() -> httpx.AsyncClient:
     if _nav_http_client is None:
         with _nav_http_client_lock:
             if _nav_http_client is None:
-                _nav_http_client = httpx.AsyncClient(
+                _nav_http_client = httpx.AsyncClient(event_hooks=client_hooks("mfapi"),
                     timeout=30,
                     limits=httpx.Limits(max_connections=100, max_keepalive_connections=100),
                 )
