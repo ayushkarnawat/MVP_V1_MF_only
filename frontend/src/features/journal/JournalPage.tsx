@@ -75,7 +75,6 @@ export function JournalPage() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
-  const isDraft = selectedNote?.id === DRAFT_ID;
   const autosave = useAutosave({
     noteId: selectedNote ? selectedNote.id : DRAFT_ID,
     changes: selectedNote ? changes : {},
