@@ -24,6 +24,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 from sqlalchemy.orm import Session
 
 from app.db.session import commit_off_loop
@@ -238,7 +240,7 @@ class SchemeUniverseClient:
         self._rows: list[UniverseRow] | None = None
 
     async def _fetch_nav_all_text(self) -> str:
-        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(event_hooks=client_hooks("amfi_nav_all"), timeout=30.0, follow_redirects=True) as client:
             resp = await client.get(NAV_ALL_URL)
             resp.raise_for_status()
             return resp.text

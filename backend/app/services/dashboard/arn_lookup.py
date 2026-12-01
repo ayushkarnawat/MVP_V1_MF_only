@@ -20,6 +20,8 @@ from datetime import date, datetime, timezone
 from typing import Literal
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 from sqlalchemy.orm import Session
 
 from app.db.session import commit_off_loop
@@ -42,7 +44,7 @@ async def _fetch_arn_record(arn_code: str) -> dict | None:
     """Single-item lookup — never bulk/paginated (pageSize=1, one specific
     ARN per call). Returns AMFI's matched record dict, or None if AMFI has
     no record of this ARN at all (meta.total == 0)."""
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("amfi_arn"), timeout=30.0) as client:
         resp = await client.get(
             AMFI_DISTRIBUTOR_SEARCH_URL,
             params={"strOpt": "ALL", "search": _bare_arn_digits(arn_code), "page": 1, "pageSize": 1},

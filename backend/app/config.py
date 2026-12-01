@@ -39,6 +39,16 @@ class Settings(BaseSettings):
     pan_lookup_pepper: str = ""
     cas_file_storage_dir: str = "var/cas_files"
 
+    nse_filings_base_url: str = "https://www.nseindia.in"
+    vault_master_key: str = ""
+    vault_master_key_version: int = 1
+    vault_master_key_previous: str = ""
+    vault_master_key_previous_version: int = 0
+    vault_hmac_pepper: str = ""
+    unsubscribe_secret: str = ""
+    ses_feedback_topic_arn: str = ""
+    source_check_enabled: bool = True
+
     # /auth/otp/verify with no `flow` and no pending_token used to create a
     # phone-only account on the spot, with no consent and no email step. Every
     # deployed client sends `flow`, so this stays False everywhere real; the
