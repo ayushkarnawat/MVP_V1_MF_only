@@ -89,7 +89,7 @@ export function WhatWeCheckDialog({ onClose }: WhatWeCheckDialogProps) {
               <tr key={label}>
                 <td className={styles.b6}>{label}</td>
                 {cells.map((cell, idx) => (
-                  <td key={idx} className={cell === copy.none || cell === "No" ? styles.mu : undefined}>
+                  <td key={idx} className={cell === "No" ? styles.mu : undefined}>
                     {cell}
                   </td>
                 ))}
