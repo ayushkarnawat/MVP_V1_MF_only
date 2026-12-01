@@ -15,6 +15,7 @@ export interface FidelityCase {
   set: string;       // mockup set key, e.g. "NT"
   state: number;     // state number in that set
   render: () => ReactNode;   // the built component(s) with fixture data, wrapped with withApp(...)
+  clicks?: string[];         // CSS selectors clicked in order after render (e.g. to open a popover, dialog or menu); the page waits ~300 ms after each click, then the screenshot is taken
 }
 ```
 `frontend/fidelity/withApp.tsx` exports `withApp(node: ReactNode, opts?: { path?: string; scope?: Partial<ScopeValue>; openImport?: () => void }): ReactNode`. It wraps `node` in a `MemoryRouter` (initial entry `opts.path ?? "/home"`), `RegistryContext.Provider` with `buildRegistry()`, and `TestScopeProvider` (all exported by `src/shell/testing.tsx`, `src/shell/registry/*`), plus any provider a component needs to render (auth context, notifications store: read the component's own test for what it mocks and provide a plain value instead of a mock). No network: every data call a component makes must be answered by the fixture (lane writes a tiny in-file stub of the `api` module's functions as that component's own test does with `vi.mock`, using plain functions that return the fixture).
@@ -49,3 +50,8 @@ States skipped (no built component): <ids and why>
 Things the app lacked that a case needed (not edited): <list>
 Open questions: <none, or list>
 ```
+
+
+## 8. Corrections after the first real capture (1 Dec)
+- A case whose state is an OPEN popover, dialog, menu, drawer or expanded panel must set `clicks` so that state is on screen (e.g. NT/01: `["[data-testid=\"mf-nt-bell\"]"]`). The screenshot must show what the mockup shows.
+- `compare.py` is CASE-driven, not reference-driven (the mockup is a whole page; a case renders only the component): for every text element in the case's tree find the same text in the reference tree; report `TEXT_NOT_IN_REFERENCE` (text differs or is extra), then for matched pairs the style differences (font-size, font-weight, line-height, color, background-color, border, border-radius, padding, gap; the same box width and height within 2px). Region: the union of the matched reference elements' boxes; report `REFERENCE_TEXT_MISSING` for reference elements with own text inside that region that no case element matched. Never report reference elements outside the region.
