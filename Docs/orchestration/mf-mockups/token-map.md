@@ -32,7 +32,7 @@ The mockups in `2026-11-26-mf-new-features-plan.html` draw with the `.app` varia
 |---|---|---|
 | `--ln` | #F3F3F3 | a lighter row rule; proposed: use `--ui-divider` (one step darker) |
 | `--sk` | #EFEFEF | skeleton fill; proposed: use the existing skeleton component's colour |
-| `--wbd` | #FCE0B0 | warning border; proposed: new token `--warn-border` (light #FCE0B0, dark to be chosen) added by Claude in `palette-tokens.css` if the owner agrees |
+| `--wbd` | #FCE0B0 | **Owner, 1 Dec: no new token; use `--warn`** (warning cards read a shade stronger than the mockup; accepted difference at M3) |
 
 ## Type, size and shape
 
