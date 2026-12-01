@@ -154,3 +154,8 @@ Each name below is defined in the plan named; that plan's task is the source of 
 - `services/tax/`: `estimate_member`, `MemberEstimate`, `EstimateLine`; `TaxReport`, `MemberTaxPart`, `LotLine`, `AmcGain`; `tax_year_bounds`, `available_tax_years`; routes `GET /household/aggregate/tax-gains`, `GET /household-members/{member_id}/tax-gains`, `GET /tax-gains/years`.
 - Reports: `PrintDocument`, `ReportBuilder`, `register_report_kind` (Journal and What-If register their kinds), `run_document`, `rename_report`, `again_params`; routes `POST /reports`, `GET|DELETE /reports/jobs/{id}`, `/reports/jobs/{id}/file`, `/reports/jobs/{id}/document`, `PATCH /reports/{document_id}`, `POST /reports/{document_id}/again`, `POST /what-if/report {request, title}` (503 until P3 merges); print page `/print/document`.
 - Front end: `lib/reports/*` (`createReport`, `createWhatIfReport`, `useReportJob`), `components/reports/*`, `GROUP_BADGES`, `paths.mutualFunds.taxAndGains`, `MfTabId "tax-and-gains"`; section ids `tax-and-gains-summary`, `holdings-xray`.
+
+**Additions during wave 1 (owner-approved answers to worker questions, 1 Dec)**
+- P1-a: `FundWeightOut.member_names: list[str]` (members holding the fund in the scope, household order; PA-10). `SynopsisOut` gains `plan_split` and `sips`, reusing the existing insights shapes (PA-11), so `SynopsisBand` takes one payload.
+- P1-c1: `FundXrayResponse.thresholds: {change_pct, highlight_pct, highlight_sector_pct, exposure_pct}` (Decimal strings from settings).
+- P1-0b: the normaliser module is `services/import_/source_rows.py`; `PersonConfirmResult.held: int = 0` (IN-5).
