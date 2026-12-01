@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ShellRoutes } from "@/shell/ShellRoot";
 import { buildRegistry } from "@/shell/registry/buildRegistry";
 import { renderInShell } from "@/shell/testing";
-import { listHouseholdMembers } from "@/features/auth/api";
+import { createHouseholdMember, listHouseholdMembers } from "@/features/auth/api";
 import type { MeResponse } from "@/features/auth/types";
 import { deleteMemberPortfolio, getHouseholdImportHistory } from "@/features/import/api";
 import { getLegalDocuments, getMyConsents } from "@/features/legal/api";
@@ -12,13 +12,15 @@ import { DOCS } from "@/features/legal/testFixtures";
 import { CONSENTS_FIXTURE } from "./fixtures/consents";
 import { ME_FIXTURE } from "./fixtures/me";
 import { HOUSEHOLD_FIXTURE } from "./fixtures/members";
+import { noStatementsFresh } from "./fixtures/noStatements";
+import { filledDialog } from "./fixtures/addMember";
 
 const auth = vi.hoisted(() => ({
   me: null as MeResponse | null,
   logout: vi.fn(), updateMe: vi.fn(), refreshMe: vi.fn(), requestAccountDeletion: vi.fn(), requestContactChange: vi.fn(), verifyContactChange: vi.fn(),
 }));
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
-vi.mock("@/features/auth/api", () => ({ listHouseholdMembers: vi.fn() }));
+vi.mock("@/features/auth/api", () => ({ listHouseholdMembers: vi.fn(), createHouseholdMember: vi.fn() }));
 vi.mock("@/features/import/api", () => ({ getHouseholdImportHistory: vi.fn(), deleteHouseholdImport: vi.fn(), deleteMemberPortfolio: vi.fn() }));
 vi.mock("@/features/legal/api", async importOriginal => ({
   ...(await importOriginal<typeof import("@/features/legal/api")>()),
@@ -230,13 +232,25 @@ describe("Family Members and Data & Privacy are real pages in the frame (deep li
     expect(screen.getAllByRole("navigation", { name: "Profile sections" })).toHaveLength(1);
   });
 
-  it("Add statement on the Family page reaches the shell's import hook with the chosen person", async () => {
+  it("Add statement on the Family page reaches the shell's import hook through the new member's success step", async () => {
     const openImport = vi.fn();
+    const newMember = { ...noStatementsFresh.member, ...filledDialog.createdMember, relationship: "child" as const, relationship_other_label: null };
+    vi.mocked(createHouseholdMember).mockResolvedValue(newMember);
     mount("/profile/family", openImport);
     await screen.findAllByTestId("member-card");
-    fireEvent.click(screen.getByRole("button", { name: "Add statement" }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Add statement for whom?" })).getByRole("button", { name: "Aditi Surve" }));
-    expect(openImport).toHaveBeenCalledWith("m-spouse");
+    vi.mocked(listHouseholdMembers).mockResolvedValue([...HOUSEHOLD_FIXTURE, newMember]);
+    fireEvent.click(screen.getByTestId("mf-a-add-tile"));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add family member" }));
+    fireEvent.change(dialog.getByTestId("mf-a-name"), { target: { value: newMember.name } });
+    const child = dialog.getAllByTestId("mf-a-rel-chip").find(chip => chip.dataset.value === "child");
+    if (!child) throw new Error("Missing Child chip");
+    fireEvent.click(child);
+    fireEvent.click(dialog.getByTestId("mf-a-submit"));
+    const success = within(await screen.findByTestId("mf-a-success"));
+    expect(openImport).not.toHaveBeenCalled();
+    fireEvent.click(success.getByRole("button", { name: /Add Arjun's statement/ }));
+    expect(openImport).toHaveBeenCalledWith(newMember.id);
+    expect(openImport).toHaveBeenCalledOnce();
   });
 
   it("'Change in Account Info' on the Family page opens the Personal Information page", async () => {

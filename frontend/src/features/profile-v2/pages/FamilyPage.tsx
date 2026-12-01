@@ -1,23 +1,39 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TriangleAlert } from "lucide-react";
+import { Check, TriangleAlert } from "lucide-react";
+import { AddMemberDialog } from "@/components/members/AddMemberDialog";
+import { MfCentralFetchDialog } from "@/components/members/MfCentralFetchDialog";
+import { addMemberCopy, type AddMemberRelationship } from "@/components/members/addMemberCopy";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/AuthContext";
-import { cancelHeadChange, listHouseholdMembers } from "@/features/auth/api";
+import { cancelHeadChange, createHouseholdMember, listHouseholdMembers } from "@/features/auth/api";
 import type { HeadChangeStatus, HouseholdMember } from "@/features/auth/types";
 import { CompleteProfileDialog } from "@/features/dashboard/members/CompleteProfileDialog";
 import { deleteMemberPortfolio, getHouseholdImportHistory } from "@/features/import/api";
 import { DeletePortfolioDialog } from "@/features/profile/DeletePortfolioDialog";
 import { invalidateApiCache } from "@/lib/apiClient";
+import { flagEnabled } from "@/lib/featureFlags";
 import { paths } from "@/shell/nav/paths";
 import { useAppNavigate } from "@/shell/nav/useAppNavigate";
 import { useImport, useScope } from "@/shell/scope/ScopeContext";
 import { ProfileFrame } from "../ProfileFrame";
-import { AddStatementDialog } from "../components/AddStatementDialog";
 import { ChangeHeadDialog } from "../components/ChangeHeadDialog";
 import { DeleteMemberDialog } from "../components/DeleteMemberDialog";
 import { FamilyStrip } from "../components/FamilyStrip";
 import { MemberCard } from "../components/MemberCard";
+import { NoStatementsCard } from "../components/NoStatementsCard";
+import { firstName } from "../lib/memberLabels";
+import { isSnoozed, snooze } from "../lib/noStatementsNudge";
 import { statementCount } from "../lib/statementCount";
+
+function daysSinceAdded(createdAt: string | null | undefined, now: Date): number {
+  if (!createdAt) return 0;
+  const hasTime = /T\d{2}:\d{2}/.test(createdAt);
+  const hasZone = /(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(createdAt);
+  const created = new Date(hasTime && !hasZone ? `${createdAt}Z` : createdAt).getTime();
+  if (!Number.isFinite(created)) return 0;
+  const istDay = (time: number) => Math.floor((time + 330 * 60000) / 86400000);
+  return Math.max(0, istDay(now.getTime()) - istDay(created));
+}
 
 function formatCountdown(seconds: number): string {
   const clamped = Math.max(0, Math.floor(seconds));
@@ -39,7 +55,10 @@ export default function FamilyPage() {
   // If the statements cannot load, the count is unknown, so never show 0: disable Delete all funds
   const [history, setHistory] = useState<{ rows: HistoryRows; failed: boolean }>({ rows: [], failed: false });
   const [highlightId, setHighlightId] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
+  const [addingMember, setAddingMember] = useState(false);
+  const [mfCentralMember, setMfCentralMember] = useState<HouseholdMember | null>(null);
+  const [nudgeVersion, setNudgeVersion] = useState(0);
+  const [toastMember, setToastMember] = useState<{ id: string; name: string } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [memberToDelete, setMemberToDelete] = useState<HouseholdMember | null>(null);
   const [fundsFor, setFundsFor] = useState<HouseholdMember | null>(null);
@@ -176,9 +195,22 @@ export default function FamilyPage() {
     card?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
   };
 
-  const addStatement = () => {
-    if (members.length > 0) setPicking(true);
-    else openImport();
+  useEffect(() => {
+    if (!toastMember) return;
+    const timer = window.setTimeout(() => setToastMember(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [toastMember]);
+
+  const handleCreateMember = async (
+    name: string,
+    relationship: AddMemberRelationship,
+    otherLabel?: string,
+  ) => {
+    const created = await createHouseholdMember(name, relationship, otherLabel);
+    setHighlightId(created.id);
+    setToastMember({ id: created.id, name: created.name });
+    afterChange();
+    return { id: created.id, name: created.name };
   };
 
   const openAccountInfo = () => {
@@ -242,7 +274,7 @@ export default function FamilyPage() {
             <FamilyStrip
               members={members}
               onManage={() => listRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" })}
-              onAddStatement={addStatement}
+              onAddStatement={() => setAddingMember(true)}
               onSelect={selectMember}
             />
             {showPendingBanner && pendingHeadChange ? (
@@ -279,6 +311,27 @@ export default function FamilyPage() {
                 </div>
               </div>
             ) : null}
+            {(() => {
+              const now = new Date();
+              const mfCentralOn = flagEnabled(me, "mfcentral");
+              return members
+                .filter(member => member.has_statements === false && !isSnoozed(member.id, now))
+                .map(member => (
+                  <NoStatementsCard
+                    key={`${member.id}-${nudgeVersion}`}
+                    member={member}
+                    firstName={firstName(member.name) || member.name}
+                    days={daysSinceAdded(member.created_at, now)}
+                    flagOn={mfCentralOn}
+                    onAdd={() => openImport(member.id)}
+                    onFetch={() => setMfCentralMember(member)}
+                    onRemind={() => {
+                      snooze(member.id, new Date());
+                      setNudgeVersion(version => version + 1);
+                    }}
+                  />
+                ));
+            })()}
             <section
               ref={listRef}
               data-testid="family-list"
@@ -316,6 +369,7 @@ export default function FamilyPage() {
                       accountPhone={me.phone_number}
                       accountEmail={me.email}
                       highlighted={highlightId === member.id}
+                      flagOn={flagEnabled(me, "mfcentral")}
                       deleteFundsDisabled={history.failed}
                       onEdit={() => setEditingId(member.id)}
                       onChangeInAccountInfo={openAccountInfo}
@@ -323,6 +377,11 @@ export default function FamilyPage() {
                       onDeleteFunds={() => {
                         setFundsError(null);
                         setFundsFor(member);
+                      }}
+                      onAddStatement={openImport}
+                      onFetchMfCentral={id => {
+                        const target = members.find(candidate => candidate.id === id);
+                        if (target) setMfCentralMember(target);
                       }}
                     />
                   ))}
@@ -333,15 +392,60 @@ export default function FamilyPage() {
         )}
       </ProfileFrame>
 
-      {picking ? (
-        <AddStatementDialog
-          members={members}
-          onPick={member => {
-            setPicking(false);
-            openImport(member.id);
+      <AddMemberDialog
+        isOpen={addingMember}
+        existingNames={members.map(member => member.name)}
+        mfCentralOn={flagEnabled(me, "mfcentral")}
+        firstNameFor={firstName}
+        onCreate={handleCreateMember}
+        onAddStatement={id => {
+          setAddingMember(false);
+          openImport(id);
+        }}
+        onFetchMfCentral={id => {
+          setAddingMember(false);
+          openImport(id);
+        }}
+        onLater={() => setAddingMember(false)}
+        onClose={() => setAddingMember(false)}
+      />
+
+      {mfCentralMember ? (
+        <MfCentralFetchDialog
+          member={mfCentralMember}
+          firstName={firstName(mfCentralMember.name) || mfCentralMember.name}
+          onClose={() => setMfCentralMember(null)}
+          onContinue={() => {
+            const id = mfCentralMember.id;
+            setMfCentralMember(null);
+            openImport(id);
           }}
-          onClose={() => setPicking(false)}
         />
+      ) : null}
+
+      {toastMember ? (
+        <div
+          data-testid="mf-a-toast"
+          role="status"
+          className="fixed bottom-7 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3.5 rounded-xl bg-[var(--ui-tooltip-bg)] px-4 py-3 text-[13.5px] text-[var(--ui-tooltip-text)] shadow-lg"
+        >
+          <Check size={16} aria-hidden="true" />
+          <span>{addMemberCopy.toast(firstName(toastMember.name))}</span>
+          <button
+            type="button"
+            data-testid="mf-a-toast-action"
+            data-clickable=""
+            data-effect="navigate"
+            onClick={() => {
+              const id = toastMember.id;
+              setToastMember(null);
+              openImport(id);
+            }}
+            className="font-semibold text-[var(--pos)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+          >
+            {addMemberCopy.toastAction}
+          </button>
+        </div>
       ) : null}
 
       {me && editing ? (

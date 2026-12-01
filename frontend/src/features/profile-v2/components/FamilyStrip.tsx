@@ -1,4 +1,5 @@
-import { FileUp, Users } from "lucide-react";
+import { UserPlus, Users } from "lucide-react";
+import { addMemberCopy } from "@/components/members/addMemberCopy";
 import type { HouseholdMember } from "@/features/auth/types";
 import { accessLevel } from "../lib/accessLevel";
 import { cleanName, firstName } from "../lib/memberLabels";
@@ -65,19 +66,21 @@ export function FamilyStrip({ members, onManage, onAddStatement, onSelect }: Fam
         <li>
           <button
             type="button"
-            data-testid="add-statement-tile"
-            aria-label="Add statement"
+            data-testid="mf-a-add-tile"
+            data-clickable=""
+            data-effect="open"
+            aria-label={addMemberCopy.title}
             onClick={onAddStatement}
-            className="flex w-24 flex-col items-center gap-1.5 rounded-xl p-2 text-center hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+            className="flex w-[110px] flex-col items-center gap-[6px] rounded-[12px] p-2 text-center hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
           >
-            <span className="inline-grid h-[52px] w-[52px] place-items-center rounded-full border-2 border-dashed border-[var(--ui-disabled-border)] text-[var(--ui-text-muted)]">
-              <FileUp size={20} aria-hidden="true" />
+            <span className="inline-grid h-[52px] w-[52px] place-items-center rounded-full border-2 border-dashed border-[var(--shell-border-input,var(--ui-disabled-border))] text-[var(--ui-text-muted)]">
+              <UserPlus size={22} aria-hidden="true" />
             </span>
-            <span className="w-full truncate text-sm font-semibold text-[var(--ui-text)]">
-              Add statement
+            <span className="w-full text-[12.5px] font-semibold text-[var(--ui-text)]">
+              {addMemberCopy.title}
             </span>
-            <span className="text-xs text-[var(--ui-text-muted)]">
-              For a family member
+            <span className="text-[11.5px] text-[var(--ui-text-muted)]">
+              Name and relation
             </span>
           </button>
         </li>
