@@ -1,0 +1,287 @@
+.ad-signin-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background: var(--ui-card);
+  color: var(--ui-text);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.ad-signin-page * {
+  box-sizing: border-box;
+}
+
+.ad-signin-card {
+  width: 440px;
+  max-width: 100%;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  border-radius: 14px;
+}
+
+.ad-signin-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ad-signin-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  color: var(--ui-text);
+}
+
+.ad-signin-logo-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--shell-accent);
+  display: inline-grid;
+  place-items: center;
+  color: var(--ui-tooltip-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ad-signin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 99px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ad-signin-chip-muted {
+  background: var(--ui-row-hover);
+  color: var(--shell-text-body);
+}
+
+.ad-signin-chip-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  margin-left: auto;
+}
+
+.ad-signin-title {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0;
+  color: var(--ui-text);
+}
+
+.ad-signin-sub {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--ui-text-muted);
+}
+
+.ad-signin-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ad-signin-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-text-muted);
+}
+
+.ad-signin-step-circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 12px;
+  border: 1.5px solid var(--shell-border-input);
+  background: var(--ui-elevated);
+  flex: none;
+}
+
+.ad-signin-step[data-state="on"] {
+  color: var(--ui-text);
+}
+
+.ad-signin-step[data-state="on"] .ad-signin-step-circle {
+  background: var(--shell-accent);
+  border-color: var(--shell-accent);
+  color: var(--ui-tooltip-text);
+}
+
+.ad-signin-step[data-state="done"] .ad-signin-step-circle {
+  background: var(--pos-bg);
+  border-color: var(--pos-bg);
+  color: var(--pos-text);
+}
+
+.ad-signin-stepline {
+  flex: 1;
+  height: 1.5px;
+  background: var(--ui-divider);
+  min-width: 24px;
+}
+
+.ad-signin-banner {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  background: var(--pos-bg);
+  border: 1px solid var(--pos-bg);
+  color: var(--ui-text);
+}
+
+.ad-signin-banner-icon {
+  color: var(--pos-text);
+  flex: none;
+  margin-top: 2px;
+}
+
+.ad-signin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ad-signin-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: var(--ui-text);
+}
+
+.ad-signin-input {
+  width: 100%;
+  height: 40px;
+  border: 1px solid var(--shell-border-input);
+  border-radius: 10px;
+  padding: 0 12px;
+  color: var(--ui-text);
+  background: var(--ui-elevated);
+  font-size: 14px;
+}
+
+.ad-signin-input:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+  border-color: var(--shell-accent);
+}
+
+.ad-signin-boxes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ad-signin-box {
+  width: 52px;
+  height: 40px;
+  border: 1px solid var(--shell-border-input);
+  border-radius: 10px;
+  padding: 0;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text);
+  background: var(--ui-elevated);
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ad-signin-box:focus,
+.ad-signin-box:focus-visible {
+  outline: none;
+  border-color: var(--shell-accent);
+  box-shadow: 0 0 0 3px var(--pos-bg);
+}
+
+.ad-signin-box[data-error="true"] {
+  border-color: var(--neg-text);
+  box-shadow: 0 0 0 3px var(--neg-bg);
+}
+
+.ad-signin-box:disabled {
+  background: var(--ui-card);
+  color: var(--ui-disabled-text);
+  cursor: not-allowed;
+}
+
+.ad-signin-hint {
+  font-size: 12px;
+  margin-top: 5px;
+  color: var(--ui-text-muted);
+}
+
+.ad-signin-hint-error {
+  color: var(--neg-text);
+  font-weight: 600;
+}
+
+.ad-signin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  background: var(--shell-accent);
+  color: var(--ui-tooltip-text);
+  border: 1px solid var(--shell-accent);
+  cursor: pointer;
+}
+
+.ad-signin-btn:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.ad-signin-btn[aria-disabled="true"] {
+  background: var(--ui-divider);
+  border-color: var(--ui-divider);
+  color: var(--ui-disabled-text);
+  cursor: not-allowed;
+}
+
+.ad-signin-footnote {
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-signin-page * {
+    transition: none;
+    animation: none;
+  }
+}

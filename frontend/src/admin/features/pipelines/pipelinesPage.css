@@ -1,0 +1,250 @@
+.ad-pl-ph {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.ad-pl-h1 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.25;
+  color: var(--ui-text);
+}
+
+.ad-pl-sub {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--shell-text-body, var(--ui-text-muted));
+}
+
+.ad-pl-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ad-pl-ban-wrap {
+  margin-bottom: 16px;
+}
+
+.ad-pl-ban-bottom {
+  margin-top: 14px;
+}
+
+.ad-pl-footer {
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+  margin-top: 10px;
+}
+
+.ad-pl-lnk {
+  color: var(--pos-text);
+  font-weight: 600;
+  font-size: 12.5px;
+  text-decoration: none;
+}
+
+.ad-pl-lnk:focus-visible,
+.ad-pl-lnk-btn:focus-visible,
+.ad-pl-file-btn:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.ad-pl-lnk-btn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--pos-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ad-pl-note {
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+  margin-left: 10px;
+}
+
+.ad-chip-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.ad-chip-muted {
+  background: var(--ui-row-hover);
+  color: var(--shell-text-body, var(--ui-text-muted));
+}
+
+.ad-chip-pos {
+  background: var(--pos-bg);
+  color: var(--pos-text);
+}
+
+.ad-chip-info {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.ad-pl-grid {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ad-pl-left {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.ad-pl-drop {
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: color-mix(in srgb, var(--shell-accent, var(--pos)) 45%, var(--ui-divider));
+  background: color-mix(in srgb, var(--shell-accent, var(--pos)) 4%, var(--ui-elevated));
+  text-align: center;
+  padding: 22px;
+  cursor: pointer;
+}
+
+.ad-pl-drop-title {
+  font-weight: 600;
+  margin-top: 6px;
+  color: var(--ui-text);
+}
+
+.ad-pl-drop-hint {
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+  margin-top: 4px;
+}
+
+.ad-pl-file {
+  padding: 12px 14px;
+}
+
+.ad-pl-file.is-selected {
+  border-color: var(--shell-accent, var(--pos));
+  box-shadow: 0 0 0 3px var(--pos-bg);
+}
+
+.ad-pl-file-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ad-pl-file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ad-pl-file-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ad-pl-file-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.ad-pl-file-sub {
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+}
+
+.ad-pl-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.ad-pl-h3 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+  color: var(--ui-text);
+}
+
+.ad-pl-tiles-wrap {
+  margin: 10px 0 14px;
+}
+
+.ad-btn-off {
+  background: var(--ui-divider);
+  border-color: var(--ui-divider);
+  color: var(--ui-disabled-text);
+  cursor: not-allowed;
+}
+
+.ad-pl-hidden-input {
+  display: none;
+}
+
+.ad-pl-ov {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
+  z-index: 40;
+}
+
+.ad-pl-dlg {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  top: 120px;
+  transform: translateX(-50%);
+  width: min(500px, calc(100vw - 32px));
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--ui-text);
+}
+
+.ad-pl-dlg-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ad-pl-field-inp {
+  height: 40px;
+}
+
+@media (max-width: 1100px) {
+  .ad-pl-grid {
+    grid-template-columns: 320px minmax(0, 1fr);
+    overflow-x: auto;
+  }
+}
