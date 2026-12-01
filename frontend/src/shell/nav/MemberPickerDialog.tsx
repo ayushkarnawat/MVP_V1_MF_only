@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { UserPlus } from "lucide-react";
+import { addMemberCopy } from "@/components/members/addMemberCopy";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { ScopeMember } from "../scope/scopeTypes";
 
@@ -7,6 +9,7 @@ export interface MemberPickerDialogProps {
   open: boolean;
   onCancel: () => void;
   onContinue: (memberId: string) => void;
+  onAddNewPerson?: () => void;
 }
 
 const RELATIONSHIPS = { self: "Self", spouse: "Spouse", parent: "Parent", child: "Child", sibling: "Sibling" } as const;
@@ -20,7 +23,7 @@ function relationshipOf(member: ScopeMember): string | null {
 
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("");
 
-export function MemberPickerDialog({ members, open, onCancel, onContinue }: MemberPickerDialogProps) {
+export function MemberPickerDialog({ members, open, onCancel, onContinue, onAddNewPerson }: MemberPickerDialogProps) {
   const [chosen, setChosen] = useState<string | null>(null);
   useEffect(() => { if (!open) setChosen(null); }, [open]);
   return (
@@ -37,11 +40,30 @@ export function MemberPickerDialog({ members, open, onCancel, onContinue }: Memb
                 className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-left ${selected ? "border-[var(--pos)]" : "border-[var(--ui-divider)]"}`}>
                 <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-[var(--ui-card)] text-xs font-semibold">{initials(member.name)}</span>
                 <span className="text-sm font-medium text-[var(--ui-text)]">{member.name}</span>
-                {relationship && <span className="text-xs text-[var(--ui-text-muted)]">{relationship}</span>}
+                {relationship && (
+                  <span className="text-xs text-[var(--ui-text-muted)]">
+                    {member.profile?.has_statements === false ? addMemberCopy.pickerNoStatements(relationship) : relationship}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
+        <button
+          type="button"
+          data-clickable=""
+          data-effect="open"
+          onClick={() => onAddNewPerson?.()}
+          className="flex items-center gap-3 rounded-xl border border-dashed border-[var(--shell-border-input)] px-3 py-2 text-left hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none"
+        >
+          <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-[var(--ui-card)] text-[var(--ui-text-muted)]">
+            <UserPlus size={16} />
+          </span>
+          <span className="flex flex-col">
+            <span className="text-sm font-medium text-[var(--ui-text)]">{addMemberCopy.newPerson}</span>
+            <span className="text-xs text-[var(--ui-text-muted)]">{addMemberCopy.newPersonDetail}</span>
+          </span>
+        </button>
         <DialogFooter>
           <button type="button" data-clickable="" data-effect="close" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm">Cancel</button>
           <button type="button" data-clickable="" data-effect="navigate" disabled={chosen === null} onClick={() => { if (chosen) onContinue(chosen); }}
