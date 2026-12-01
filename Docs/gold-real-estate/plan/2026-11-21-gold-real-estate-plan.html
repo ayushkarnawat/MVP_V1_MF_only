@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>Gold and Real Estate Plan</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -144,6 +145,8 @@ pre.mermaid{background:var(--surface);border:1px solid var(--line);border-radius
 .q label.opt span{min-width:0}.q label.opt b{color:var(--text)}
 .q .rec{font:500 11px var(--font-mono);color:var(--accent-ink);background:var(--accent-soft);border-radius:99px;padding:1px 8px;margin-left:6px}
 .q textarea{width:100%;min-height:58px;resize:vertical;font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+.q .decided{font-size:13.5px;color:var(--text);background:var(--accent-soft);border-radius:10px;padding:8px 12px;margin:0 0 8px}
+.q .decided.open{background:var(--warn-soft)}
 .q .stat{font-size:12.5px;color:var(--muted);margin-top:4px;min-height:18px}
 .progress{height:9px;background:var(--card);border-radius:99px;overflow:hidden}
 .progress i{display:block;height:100%;background:#22C55E;width:0;border-radius:99px}
@@ -348,25 +351,26 @@ footer.src{margin-top:56px;border-top:1px solid var(--line);padding-top:16px}
 <nav class="rail" id="rail" aria-label="Chapters"></nav>
 <div class="wrap">
 <header class="top">
-  <span class="eyebrow">Unifolio &middot; Planning workbook &middot; 21 Nov 2026</span>
+  <span class="eyebrow">Unifolio &middot; Planning workbook &middot; 21 Nov 2026 &middot; v2 updated 23 Nov 2026</span>
   <h1><span class="g">Gold</span> and <span class="r">Real Estate</span></h1>
-  <p class="lede">How the two requirement PDFs meet the code that exists today, what can be automated and what cannot, what to build in which order, and every screen as a mockup in the live app&rsquo;s look. Open questions are at the end, each with a recommendation. Your answers save inside this page.</p>
+  <p class="lede">How the two requirement PDFs meet the code that exists today, what can be automated and what cannot, what to build in which order, and every screen as a mockup in the live app&rsquo;s look. Open questions are at the end. <b>v2 (23 Nov):</b> rebuilt on the owner&rsquo;s direction &ldquo;in-house first, free and legal sources only, adding must feel effortless&rdquo;. The 21 questions are now decided; five new ones wait for the owner. Start with <a href="#v2">What changed in v2</a>.</p>
   <div class="meta"><span>Plan only. Nothing is built.</span><span>Reads both PDFs and the <b>leapswitch-redesign</b> branch</span><span>Web app only</span><span id="saveState" class="src"></span></div>
 </header>
 <section class="tab" id="t-summary" data-tab="summary" data-label="Summary">
-<div class="verdict"><span class="k">The verdict</span>
-<h2>Manual first. Automatic wherever it is free and legal.</h2>
-<p>About half of Gold can run itself. Real Estate is almost all manual. We keep the manual part under a minute by filling in everything we already know.</p>
+<div class="verdict"><span class="k">The verdict (v2, 23 Nov)</span>
+<h2>In-house first. Licences are upgrades, not dependencies.</h2>
+<p>Almost all of Gold can now run itself, priced by a gold rate we compute from data we already hold. Real Estate stays partly manual, but an index estimate keeps every value moving and the add flow drops from 8 mandatory fields to 4.</p>
 <div class="vcols">
-<div><b>Automate now</b><span>Gold Fund and Gold ETF prices (AMFI NAV, free). Gold Fund holdings already arrive with the statement import. SGB series details are loaded once by us. Rent entries and loan balance estimates calculate themselves.</span></div>
-<div><b>Needs a licence</b><span>The daily 999 gold rate for SGBs and physical gold. IBJA licenses it: paid, one-year minimum, and we cannot yet confirm we may show it to users. A manual rate or an ETF-derived rate covers the gap until it is settled.</span></div>
-<div><b>Stays manual</b><span>Physical and digital gold, property value, Ready Reckoner, loans and rent amounts. No free, legal automatic source exists. The RBI house price index gives a free hint for 18 cities.</span></div>
+<div><b>Automatic, in-house</b><span>Gold Fund and ETF prices (AMFI NAV). SGB and physical gold priced by the <b>Unifolio gold rate</b>, derived daily from gold ETF NAVs and their monthly gold disclosures, checked against every RBI SGB price. 10-year gold history from our own NAV history. All 67 SGB tranches seeded from RBI. Property index estimates from RBI HPI (18 cities) and NHB RESIDEX (50 cities). City, district, state from our India Post PIN directory. Stamp duty pre-filled from our state rule table. Loan terms solved, rent ledger self-filling.</span></div>
+<div><b>Optional upgrades (emails drafted)</b><span>IBJA licence (would relabel the rate &ldquo;IBJA 999&rdquo;), NSE or BSE end-of-day prices (&#8377;1,00,000 a year per medium), Maharashtra Ready Reckoner in bulk, NHB and RBI index files in CSV. None blocks the build.</span></div>
+<div><b>Still typed by the user</b><span>Gold: what it is, whose, how much (2 to 3 fields). Property: type, PIN, price, month (4 fields). Rent amount and loan terms once. Everything else is filled, defaulted or estimated, and always labelled.</span></div>
 </div>
-<div class="vnext"><b>Next:</b> send the IBJA enquiry, run the demat statement spike on your real files, then answer Q2 (gold price source).</div></div>
+<div class="vnext"><b>Next:</b> owner reads the PDF study and answers N1 to N5, sends the outreach emails, then Phase 0 spikes (0a demat statements, 0b index loading, 0c gold-rate accuracy, 0d Ready Reckoner PDFs).</div></div>
 <h2>The short version</h2>
 <div class="callout good"><b class="t">It fits the codebase well, and the shell is already waiting for it.</b>
 The live branch has <code>Gold</code> and <code>Real Estate</code> rows in the sidebar as placeholders (<code>status: "placeholder"</code>), "coming soon" slots in the Investments page and Home allocation, and a Liabilities placeholder. Both modules plug in through the existing route registry, member scope switcher, Decimal rules and daily-job pattern. No existing mutual fund screen has to be rebuilt.</div>
-<div class="callout warn"><b class="t">Automation is real for part of Gold and almost none for Real Estate.</b>
+<div class="callout info"><b class="t">v2 note: the warning below is the 21 Nov view.</b>It is kept for the record. The in-house gold rate and the property index estimate (see <a href="#v2">What changed in v2</a>) remove the licence dependency for Gold and most of the "stays manual" problem for Real Estate.</div>
+<div class="callout warn"><b class="t">21 Nov view: automation is real for part of Gold and almost none for Real Estate.</b>
 Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap is a <b>legally clean daily IBJA gold rate</b>, which is a paid, enquiry-only licence with a one-year minimum. Real Estate has no free, legal, automatic value feed in India. The best free help is an RBI index-based estimate and a guided manual flow. The PDFs already assume this ("manual entry always works; external data only pre-fills").</div>
 
 <div class="kpis">
@@ -408,6 +412,77 @@ Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap
 
 <h3>What this plan does not do</h3>
 <p>No code, no migrations, no commits. Nothing here is a go. The list of out-of-scope items in each PDF stays out (forecasts, tax calculations, digital gold, silver, property-management features, document OCR).</p>
+</section>
+
+<section class="tab" id="t-v2" data-tab="v2" data-label="What changed in v2">
+<h2>What changed in v2 (23 Nov 2026)</h2>
+<p class="lede">The owner&rsquo;s direction: <b>build everything in-house, rely only on free and legal sources</b> (a free API is fine, a paid vendor is never a dependency), and make adding gold and property so simple that families are happy doing it. The PDFs stay the authority for formulas, worked examples and screen content. Data sourcing and input design are ours.</p>
+
+<h3>1. The two PDFs, in one paragraph each</h3>
+<div class="grid g2">
+<div class="card"><h4>Gold PDF (17 pages, Oct 2026)</h4><p>Very good on maths and honesty: fine grams as the one unit, making charges never added back, XIRR next to every return, SGB interest on the issue price. Weak on sourcing (it assumes a licensed IBJA feed and exchange prices) and on typing (seven fields per holding, and it assumes everyone has the bill). Read page 3, the grey &ldquo;Clarification&rdquo; boxes, and section 08.</p></div>
+<div class="card"><h4>Real Estate PDF (18 pages, Sep 2026)</h4><p>The five questions and the balance-sheet framing are exactly right; &ldquo;count each loan once&rdquo;, weighted yields and the CAGR correction are important. It accepts that property is manual: value typed by the user, Ready Reckoner manual, a paid provider &ldquo;later&rdquo;. Values will go stale within two years without something that keeps them moving. Read page 3, the corrections, and section 10.</p></div>
+</div>
+<p>Full reading, section by section, with what both PDFs miss: <code>Docs/gold-real-estate/study/2026-11-23-gold-real-estate-pdf-study.md</code>.</p>
+
+<h3>2. XIRR: the PDF formula, and only that</h3>
+<div class="callout good"><b class="t">&Sigma; CashFlow<sub>i</sub> &divide; (1 + r)^((date<sub>i</sub> &minus; first date) &divide; 365) = 0, Newton-Raphson with bisection fallback.</b>This is the Gold PDF&rsquo;s section 05, and it is exactly what <code>services/analytics/xirr.py</code> already does (pure Decimal, actual days &divide; 365, Newton from 0.1, bracketed bisection). Both modules call it and nothing else. Family XIRR is one call over every flow; hidden under one year; SGB shown with and without interest. Property keeps the PDF&rsquo;s CAGR as the headline and adds &ldquo;total return with rent&rdquo;, the same call over dated cost, rent and today&rsquo;s value.</div>
+
+<h3>3. The two in-house engines that change everything</h3>
+<div class="grid g2">
+<div class="card"><h4>The Unifolio gold rate</h4><p>Gold ETFs hold physical gold, and since <b>1 April 2026</b> SEBI makes them value it at the domestic exchange spot price (circular of 26 Feb 2026). Every month each ETF discloses how much gold it holds and its value (real example: HSBC Gold ETF, 31 Oct 2026, 485,000 at &#8377;67,817.55 lakh, about &#8377;13,983 per gram at 995). We already ingest those disclosures and every NAV. So: calibrate each ETF monthly, multiply by its daily NAV, take the median across about 14 ETFs, scale purities by the PDF&rsquo;s factors. Checked against every RBI SGB issue and redemption price (each an official IBJA 3-day average). History back to 2007 from our NAV history, so the 1Y/3Y/5Y/10Y card ships in Phase 1, not Phase 3. Labelled &ldquo;Unifolio gold rate (indicative)&rdquo;, never &ldquo;IBJA&rdquo;.</p></div>
+<div class="card"><h4>The property index estimate</h4><p>value(t) = your last value &times; index(t) &divide; index(then), with the city&rsquo;s RBI House Price Index (18 cities, built from registered sales) or NHB RESIDEX (50 cities), held flat after the latest quarter (no forecasting). It fills the growth chart back to the purchase date with no typing, keeps net worth honest when the user forgets to update, and asks one question when it moves: &ldquo;Still about &#8377;1.35 Cr?&rdquo; Computed, never stored, until the user accepts it.</p></div>
+</div>
+
+<h3>4. New ideas for making adding effortless</h3>
+<div class="tw"><table>
+<thead><tr><th>Idea</th><th>Module</th><th>What the user does</th><th>What we do</th><th>Phase</th></tr></thead>
+<tbody>
+<tr><td><b>SGB in two fields</b></td><td>Gold</td><td>Search &ldquo;2020 series 1&rdquo; or &ldquo;April 2020&rdquo;, type grams</td><td>Fill issue date, price, online discount, rate, maturity, early exit, all interest payments</td><td>G1</td></tr>
+<tr><td><b>Automatic SGB redemption</b></td><td>Gold</td><td>Nothing</td><td>Read RBI&rsquo;s redemption price notice, close the holding at that price, move it to Past</td><td>G2</td></tr>
+<tr><td><b>&ldquo;I don&rsquo;t remember what I paid&rdquo;</b></td><td>Gold</td><td>Pick the year</td><td>Estimate cost from our gold rate that year plus typical making charges; label it &ldquo;Estimated cost&rdquo;</td><td>G2</td></tr>
+<tr><td><b>Gift or inheritance</b></td><td>Both</td><td>Pick &ldquo;received&rdquo; and the year</td><td>Start returns from the value when received; no fake purchase price</td><td>G2, R1</td></tr>
+<tr><td><b>Weight chips and presets</b></td><td>Gold</td><td>Tap &ldquo;10 g coin&rdquo; or &ldquo;Bangles&rdquo;</td><td>Name, form and default purity filled</td><td>G1</td></tr>
+<tr><td><b>Locker list</b></td><td>Gold</td><td>Type a list, one row per piece</td><td>Save all pieces at once with defaults copied down</td><td>G2</td></tr>
+<tr><td><b>Old-gold exchange</b></td><td>Gold</td><td>&ldquo;Exchanged at a jeweller&rdquo;</td><td>Close the old piece and open the new one in one step</td><td>G2</td></tr>
+<tr><td><b>Quick capture</b></td><td>Both</td><td>Right after the CAS import: &ldquo;about 200 g&rdquo;, &ldquo;flat in Pune, about 1.3 Cr&rdquo;</td><td>Rough entries in net worth at once, flagged &ldquo;Rough&rdquo; until refined</td><td>G2, R2</td></tr>
+<tr><td><b>PIN fills the address</b></td><td>RE</td><td>Type 6 digits, pick the locality</td><td>District, state and index city from our India Post directory</td><td>R1</td></tr>
+<tr><td><b>Stamp duty pre-filled</b></td><td>RE</td><td>Nothing (or edit)</td><td>State rule table &times; price; labelled estimate</td><td>R1</td></tr>
+<tr><td><b>Value by rate per sq ft</b></td><td>RE</td><td>&ldquo;Flats here go for about &#8377;11,000 a sq ft&rdquo;</td><td>value = rate &times; area</td><td>R1</td></tr>
+<tr><td><b>Loan from any three terms</b></td><td>RE</td><td>Whatever is on the sanction letter</td><td>Solve the fourth of amount, EMI, rate, tenure</td><td>R2</td></tr>
+<tr><td><b>Self-filling rent ledger</b></td><td>RE</td><td>Rent once; one yes/no question at each 11-month renewal</td><td>Escalate, project, keep history</td><td>R2</td></tr>
+<tr><td><b>Ready Reckoner, ingested</b></td><td>RE</td><td>Pick the zone</td><td>Our tables from state PDFs (Delhi, Haryana, UP first); Maharashtra by link plus one typed rate until IGR answers</td><td>R3</td></tr>
+<tr><td><b>Same money in gold</b></td><td>Gold</td><td>Nothing</td><td>&ldquo;If the same rupees had bought 24K gold on the same dates&rdquo;, an XIRR on the family&rsquo;s own flows</td><td>G2</td></tr>
+<tr><td><b>Later, kept on file</b></td><td>Both</td><td colspan="2">Demat statement and broker holdings CSV import; loan-certificate parsing; silver and digital gold on the same engine; crowd-sourced locality rates from users&rsquo; own values (N5, needs consent)</td><td>G3, R3</td></tr>
+</tbody></table></div>
+<p>The new screens are drawn in <a href="#v2screens">v2 screens</a>.</p>
+
+<h3>5. What changed against the 21 Nov plan</h3>
+<div class="tw"><table>
+<thead><tr><th>Topic</th><th>21 Nov</th><th>23 Nov (v2)</th></tr></thead>
+<tbody>
+<tr><td>Gold price for SGB and physical</td><td>Needs an IBJA licence; ETF-derived rate as a maybe</td><td>Unifolio gold rate is the primary source; IBJA is an optional upgrade</td></tr>
+<tr><td>Gold benchmark 1Y to 10Y</td><td>Phase G3, needs licensed history</td><td>Phase G1, from our own history</td></tr>
+<tr><td>Property value</td><td>Manual plus an RBI hint in R3</td><td>Index estimate in R1 (if spike 0b passes), with one-tap confirm and net worth that follows the index for stale values (N2)</td></tr>
+<tr><td>Index coverage</td><td>RBI HPI, 18 cities</td><td>RBI HPI plus NHB RESIDEX, 50 cities</td></tr>
+<tr><td>Ready Reckoner</td><td>Manual field and links</td><td>Ingested from state PDFs where published; guided field elsewhere</td></tr>
+<tr><td>Locality</td><td>City list and free text</td><td>India Post PIN directory (GODL-India)</td></tr>
+<tr><td>Property add</td><td>8 mandatory fields</td><td>4 typed fields</td></tr>
+<tr><td>Gold add</td><td>Four fields plus three purchase fields</td><td>SGB 2, physical 3, funds and folio ETFs 0; three purchase paths</td></tr>
+<tr><td>Tables</td><td>13 (9 user, 4 reference)</td><td>19 (10 user, 9 reference): the free sources are ingested and kept by us; loan balance history split out</td></tr>
+<tr><td>PRD numbers</td><td>PRD-05 and PRD-06</td><td>PRD-07 (Gold) and PRD-08 (Real Estate): 05 and 06 are already used</td></tr>
+<tr><td>Core estimate</td><td>66 to 81 dev-days</td><td>78 to 96 dev-days (the engines and new paths add about 12 to 15); about 100 to 125 with Phase 3</td></tr>
+</tbody></table></div>
+
+<h3>6. Documents written for v2</h3>
+<ul>
+<li><code>Docs/gold-real-estate/study/2026-11-23-gold-real-estate-pdf-study.md</code>: the reading of both PDFs.</li>
+<li><code>Docs/gold-real-estate/prds/PRD-07-Gold-Tracker.md</code> and <code>Docs/gold-real-estate/prds/PRD-08-Real-Estate-Tracker.md</code>: requirements with IDs (GR-1 to GR-36, RR-1 to RR-36), phasing and golden tests.</li>
+<li><code>Docs/gold-real-estate/specs/2026-11-23-gold-real-estate-data-model-and-engines.md</code>: tables, both engines, APIs, jobs, spikes.</li>
+<li>ADR-008 in <code>Docs/PRDs/ADR-Technical-Stack-Decisions.md</code> (Proposed).</li>
+<li><code>Docs/gold-real-estate/outreach/2026-11-23-gold-real-estate-data-outreach.md</code>: who to email, why, and draft emails.</li>
+<li><code>Docs/gold-real-estate/research/</code>: the gold and real-estate source research with confidence levels.</li>
+</ul>
 </section>
 
 <section class="tab" id="t-research" data-tab="research" data-label="Research">
@@ -492,6 +567,21 @@ Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap
 </ul>
 <div class="callout info"><b class="t">Legal note</b>Several rows turn on licence wording. This plan is not legal advice. Your plan already keeps "a lawyer's review before launch" as a go-live step; I would add IBJA, NSE and the property-data vendors to that review.</div>
 
+<h3>H. v2 research (23 Nov): free sources we can use ourselves</h3>
+<div class="tw"><table>
+<thead><tr><th>Source</th><th>What it gives</th><th>Use</th><th>Confidence</th></tr></thead>
+<tbody>
+<tr><td><b>Gold ETF monthly disclosures</b> (already in <code>scheme_holdings</code>)</td><td>Grams of gold held and its value per ETF. Example: HSBC Gold ETF, 31 Oct 2026, 485,000 at &#8377;67,817.55 lakh (&#8377;13,983 per g at 995). Quantity column has no unit label</td><td>Calibration of the Unifolio gold rate</td><td>High for figures; grams is an inference (spike 0c)</td></tr>
+<tr><td><b>SEBI circular, 26 Feb 2026</b></td><td>From 1 Apr 2026 MF gold valued at exchange-polled domestic spot prices</td><td>Why gold ETF NAVs now track the Indian price</td><td>High</td></tr>
+<tr><td><b>RBI SGB press releases</b></td><td>Issue and redemption prices, each the average of IBJA 999 closing over 3 business days (e.g. 2020-21 Series XII, &#8377;15,355 on 9 Sep 2026). 67 tranches; 2.75% for the first 5, 2.50% after</td><td>SGB master; accuracy anchors for our rate</td><td>High</td></tr>
+<tr><td><b>RBI Handbook, gold price tables</b></td><td>Mumbai gold, &#8377; per 10 g, annual from 1984-85, monthly from about 2000-01 (credited to IBJA)</td><td>Anchors before 2015</td><td>Medium</td></tr>
+<tr><td><b>NHB RESIDEX</b></td><td>50 cities, quarterly, assessment and market price indices; PDF releases</td><td>Index estimate beyond RBI&rsquo;s 18 cities</td><td>High (cities); download format low</td></tr>
+<tr><td><b>India Post PIN directory, LGD</b></td><td>Office, PIN, district, state; GODL-India licence</td><td>PIN fills the address</td><td>Medium-High</td></tr>
+<tr><td><b>State rate PDFs</b></td><td>Delhi (colony categories), Haryana and UP district PDFs. Maharashtra e-ASR is lookup-only</td><td>Our own Ready Reckoner tables</td><td>Medium</td></tr>
+<tr><td><b>NSE EOD licence</b></td><td>&#8377;1,00,000 a year per medium to display closing prices</td><td>Not needed (NAV instead)</td><td>High</td></tr>
+<tr><td><b>CBIC gold tariff value</b></td><td>USD per 10 g, fortnightly, free</td><td>Fallback only; lags the market</td><td>Medium</td></tr>
+</tbody></table></div>
+<p>Full tables with links and confidence: <code>Docs/gold-real-estate/research/</code>. Contacts and draft emails: <code>Docs/gold-real-estate/outreach/2026-11-23-gold-real-estate-data-outreach.md</code>. This research also answers several items in G above (NSE tariff, NHB, RBI SGB tranche count); the HPI download path, the RBI outstanding-SGB Excel and demat statement labels are still open and covered by spikes 0a to 0c.</p>
 <h3>Sources</h3>
 <ul class="src" style="font-size:13px">
 <li><a href="https://www.ibjarates.com/">IBJA rates</a> · <a href="https://www.indiagoldratesapi.com/Faqs.aspx">IBJA API FAQ</a> · <a href="https://github.com/0xSaurabhx/IBJA-API">unofficial scraper</a></li>
@@ -507,6 +597,7 @@ Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap
 </section>
 <section class="tab" id="t-backend" data-tab="backend" data-label="Data &amp; backend">
 <h2>Data model and backend</h2>
+<div class="callout info"><b class="t">v2: the current data model lives in the spec.</b>This tab is the 21 Nov reasoning and stays valid for the spine. The v2 tables (19), the two in-house engines, extra APIs and jobs are in <code>Docs/gold-real-estate/specs/2026-11-23-gold-real-estate-data-model-and-engines.md</code> and ADR-008.</div>
 <h3>1. What exists today that we build on</h3>
 <div class="tw"><table><thead><tr><th>Area</th><th>Today (leapswitch-redesign)</th><th>How Gold and Real Estate use it</th></tr></thead><tbody>
 <tr><td>Scope and auth</td><td><code>users</code> → <code>household_members</code>. Routes use <code>get_current_user</code> and <code>get_household_member_for_user</code>. Per-member routes plus <code>/household/aggregate/*</code> routes over one <code>compute_*(db, [member_ids])</code> function</td><td>Same pattern. One service function takes a list of member ids; a member route and an aggregate route are thin wrappers</td></tr>
@@ -845,8 +936,15 @@ frontend/src/features/networth/  netWorthApi.ts  types.ts   (one place for the s
 <div id="mk-shared"></div>
 </section>
 
+<section class="tab" id="t-v2screens" data-tab="v2screens" data-label="v2 screens">
+<h2>v2 screens: the new ways in</h2>
+<p>Same shell, tokens and X family figures as the other mockups. Green fields are filled by us; the user types only the white ones.</p>
+<div id="v2mocks"></div>
+</section>
+
 <section class="tab" id="t-plan" data-tab="plan" data-label="Plan &amp; timeline">
 <h2>Phasing, timeline and feasibility</h2>
+<div class="callout info"><b class="t">v2 phasing (23 Nov)</b>Phase 0 now has four spikes: 0a demat statements, 0b RBI HPI and NHB RESIDEX loading, 0c Unifolio gold rate accuracy (median error within 0.75% of RBI SGB prices since 2020), 0d Ready Reckoner PDFs. G1 gains the gold rate engine and the benchmark card (moved from G3); G2 gains the no-bill paths, locker list, quick capture, old-gold exchange and automatic SGB redemption; R1 gains the PIN directory, stamp-duty estimate and, if 0b passes, the index estimate; R2 gains the loan solver, rent check and quick capture; R3 becomes our own Ready Reckoner tables. Core estimate 78 to 96 dev-days (about 12 to 15 more than below), about 100 to 125 with the third phases. Requirement IDs per phase: PRD-07 &sect;7 and PRD-08 &sect;7. The table and timeline below are the 21 Nov figures.</div>
 <div class="callout warn"><b class="t">How to read the numbers</b>Dev-days are my estimates for one engineer working test-first with Codex doing boilerplate, in the style of your earlier estimates (Home was 19–22 days). They include tests and review gates but not the external waits (IBJA licence, vendor contracts, lawyer review). Treat them as ±25%.</div>
 <h3>Phases</h3>
 <div class="tw"><table><thead><tr><th>Phase</th><th>Scope</th><th class="r">Dev-days</th><th>Depends on</th><th>Feasibility</th></tr></thead><tbody>
@@ -885,6 +983,7 @@ frontend/src/features/networth/  netWorthApi.ts  types.ts   (one place for the s
 
 <section class="tab" id="t-questions" data-tab="questions" data-label="Open questions">
 <h2>Open questions</h2>
+<div class="callout good"><b class="t">v2: Q1 to Q21 are decided; N1 to N5 are new and need the owner.</b>Each decided question shows the decision and why. Four decisions changed from the 21 Nov recommendation to follow the in-house direction: Q2 (gold price), Q8 (index estimate), Q9 (Ready Reckoner), Q10 (locality). You can still pick another option or add a note on any of them.</div>
 <p>Each has my recommendation marked <span class="rec" style="font-size:12px;font-weight:700;color:var(--accent-ink)">Recommended</span>. Pick an option or add a note and it saves for everyone with the link. Answering does not start any build.</p>
 <div class="callout"><b class="t">Progress</b><div class="progress" aria-hidden="true"><i id="qbar"></i></div><span class="src" id="qcount"></span> <span class="src" id="qwarn"></span></div>
 <div id="qlist"></div>
@@ -973,14 +1072,14 @@ const goldTiles=`<div class="tiles big">
 ${T('Total gold value','₹40.00 L','30 Sep 2026 · 6 holdings','','hero')}${T('Total invested','₹12.67 L','6 holdings')}${T('Profit / loss','₹27.33 L','215.7% return','pos')}
 ${T('Family gold XIRR','20.74%','all cash flows')}${T('Gold quantity','258.07 g','fine gold equivalent')}${T('SGB interest received','₹25,540','2 SGB holdings')}${T('Share of tracked wealth','4.5%','of ₹8.80 Cr tracked')}${T('Next SGB maturity','Apr 2028','Series I · 20 g')}</div>`;
 const goldAlloc=`<div class="panel"><h6>By gold type <span class="hint">current value</span></h6><div class="donutwrap">${donut([{v:19.4,c:COL[0]},{v:20.5,c:COL[1]},{v:23.4,c:COL[2]},{v:36.8,c:COL[3]}])}<div style="flex:1;min-width:150px">${leg(COL[0],'SGB','₹7.75 L','19.4%')}${leg(COL[1],'Gold ETF','₹8.18 L','20.5%')}${leg(COL[2],'Gold Fund','₹9.35 L','23.4%')}${leg(COL[3],'Physical','₹14.72 L','36.8%')}</div></div><div class="insight">63% of your gold is in paper form (SGB, ETF, fund); 37% is physical.</div></div>`;
-const goldBench=`<div class="panel"><h6>Gold itself <span class="badge i">benchmark</span></h6><table class="mt"><tbody><tr><td>1 year</td><td style="text-align:right"><b>34.20%</b></td></tr><tr><td>3 years</td><td style="text-align:right"><b>38.93%</b> p.a.</td></tr><tr><td>5 years</td><td style="text-align:right"><b>27.39%</b> p.a.</td></tr><tr><td>10 years</td><td style="text-align:right"><b>17.46%</b> p.a.</td></tr></tbody></table><div class="hint">IBJA 999 · 30 Sep 2026 · illustrative figures</div></div>`;
+const goldBench=`<div class="panel"><h6>Gold itself <span class="badge i">benchmark</span></h6><table class="mt"><tbody><tr><td>1 year</td><td style="text-align:right"><b>34.20%</b></td></tr><tr><td>3 years</td><td style="text-align:right"><b>38.93%</b> p.a.</td></tr><tr><td>5 years</td><td style="text-align:right"><b>27.39%</b> p.a.</td></tr><tr><td>10 years</td><td style="text-align:right"><b>17.46%</b> p.a.</td></tr></tbody></table><div class="hint">Unifolio gold rate history · 30 Sep 2026 · illustrative figures</div></div>`;
 
 function buildGold(){
  const out=[];
  out.push(mock('G1','Gold dashboard, family combined','Where "Gold" in the sidebar lands. Eight headline numbers, type split, benchmark card and the holding list. Every tile and row opens the next level (family → type → holding → transactions).',
-  shell('gold',bar('Gold','Prices as on 30 Sep 2026 · IBJA 999',scopeCtl()+addBtn('Add gold'))+goldTiles+
+  shell('gold',bar('Gold','Prices as on 30 Sep 2026 · Unifolio gold rate (999)',scopeCtl()+addBtn('Add gold'))+goldTiles+
   `<div class="two eq">${goldAlloc}${goldBench}</div><div class="panel"><h6>Holdings <span style="display:flex;gap:6px;align-items:center"><span class="hint">Type</span>${chips(['All','SGB','ETF','Fund','Physical'],'All')}</span></h6><div style="display:flex;gap:8px;margin:0 0 8px;flex-wrap:wrap"><span class="sel">Held in: Any ▾</span><span class="sel">Sort: Value ▾</span><span class="sel">Owner: All ▾</span></div>${goldTable()}</div>${DISC_G}`,{flag:'gold'}),
-  ['<b>Sidebar:</b> Gold row is live (was "Soon"). Same row style as the rest.','<b>Tiles:</b> the eight numbers from PDF section 08. Numbers use tabular figures and the lakh short form.','<b>Share of tracked wealth</b> replaces "of net worth" until Equity and Fixed Income exist (Q7).','<b>Gold Fund row</b> is read from the MF statement, tagged, and cannot be edited here (G12).','<b>Benchmark card</b> needs licensed IBJA history. Until then it is hidden, not faked (Q2).']));
+  ['<b>Sidebar:</b> Gold row is live (was "Soon"). Same row style as the rest.','<b>Tiles:</b> the eight numbers from PDF section 08. Numbers use tabular figures and the lakh short form.','<b>Share of tracked wealth</b> replaces "of net worth" until Equity and Fixed Income exist (Q7).','<b>Gold Fund row</b> is read from the MF statement, tagged, and cannot be edited here (G12).','<b>Benchmark card</b> (v2): from our own derived gold-rate history back to 2007, so it ships in G1 (Q2 decided).']));
  out.push(mock('G1b','Gold dashboard, one member and one type selected','The filter bar re-scopes every tile. Same screen, Mrs X, type SGB. The scope switcher is the existing family selector; the type chip filters the list and the donut.',
   shell('gold',bar('Gold','Mrs X · SGB only · 30 Sep 2026',addBtn('Add gold'))+
   `<div class="tiles">${T('Gold value','₹4.65 L','1 holding','','hero')}${T('Invested','₹1.86 L')}${T('Profit / loss','₹2.79 L','150.0% return','pos')}${T('XIRR','41.39%','held 2.8 years')}</div><div class="panel"><h6>Holdings ${chips(['All','SGB','ETF','Fund','Physical'],'SGB')}</h6>${goldTable([G_ROWS[1]]).replace(/<tr class="tot">.*?<\/tr>/,'')}</div>`,{flag:'gold',scope:'Mrs X'}),
@@ -989,7 +1088,7 @@ function buildGold(){
   shell('gold',bar('Gold','Nothing added yet',addBtn('Add gold'))+`<div class="empty"><b>Track every gram your family owns</b>SGB, gold ETF, gold fund and jewellery in one place, valued daily.<div class="opts"><div><b>Gold funds appear by themselves</b><span class="hint">If you imported a mutual fund statement, gold funds in it will show here with no typing.</span><div style="margin-top:8px"><span class="mb sm">Import a statement</span></div></div><div><b>Add it by hand</b><span class="hint">Under a minute. Pick the type, we fill in the rest.</span><div style="margin-top:8px"><span class="mb sm g">Add gold</span></div></div><div style="opacity:.6"><b>Upload a demat statement</b><span class="hint">Brings in ETFs and SGBs in one step.</span><div style="margin-top:8px"><span class="badge o">Coming soon</span></div></div></div></div>`,{flag:'gold'}),
   ['Uses the existing <code>EmptyState</code> component with a three-card variant.','Demat card is disabled until the Phase 3 spike passes.']));
  out.push(mock('G3','Add gold · step 1 of 3: what and whose','Focus layout (no sidebar), like the import flow. The type decides which fields appear next, so nobody sees a field that does not apply.',
-  `<div class="inner" style="padding:22px;max-width:760px;margin:0 auto">${steps(1,['Type','Details','Purchase'])}<h5 style="font-family:var(--font-head);font-size:20px;margin:0 0 4px;color:var(--text)">What kind of gold is it?</h5><div class="hint" style="margin-bottom:12px">Pick one. You can add more later.</div><div class="tilepick"><div><b>SGB</b><span>Sovereign Gold Bond. Counted in grams. Priced at the IBJA rate.</span></div><div><b>Gold ETF</b><span>Units in your demat account. Priced at the day's NAV.</span></div><div><b>Gold fund</b><span>Fund of funds. Already imported if it is in your statement.</span></div><div class="on"><b>Physical gold</b><span>Jewellery, coins, bars. Grams and purity.</span></div></div><div class="fgrid" style="margin-top:16px">${field('Owner','Mrs X',{req:1,dd:1,h:'Joint? Choose the first holder and add a note later.'})}${field('Held in','Locker / home',{dd:1,h:'Optional. Helps with filters.'})}</div><div style="display:flex;justify-content:flex-end;margin-top:18px"><span class="mb g">Continue</span></div></div>`,
+  `<div class="inner" style="padding:22px;max-width:760px;margin:0 auto">${steps(1,['Type','Details','Purchase'])}<h5 style="font-family:var(--font-head);font-size:20px;margin:0 0 4px;color:var(--text)">What kind of gold is it?</h5><div class="hint" style="margin-bottom:12px">Pick one. You can add more later.</div><div class="tilepick"><div><b>SGB</b><span>Sovereign Gold Bond. Counted in grams. Priced at the Unifolio gold rate.</span></div><div><b>Gold ETF</b><span>Units in your demat account. Priced at the day's NAV.</span></div><div><b>Gold fund</b><span>Fund of funds. Already imported if it is in your statement.</span></div><div class="on"><b>Physical gold</b><span>Jewellery, coins, bars. Grams and purity.</span></div></div><div class="fgrid" style="margin-top:16px">${field('Owner','Mrs X',{req:1,dd:1,h:'Joint? Choose the first holder and add a note later.'})}${field('Held in','Locker / home',{dd:1,h:'Optional. Helps with filters.'})}</div><div style="display:flex;justify-content:flex-end;margin-top:18px"><span class="mb g">Continue</span></div></div>`,
   ['Selecting Gold Fund shows a note and no form, because that holding is already in the MF tables (G12).','Owner picker is the existing member list. One owner per gold holding.'],true));
  out.push(mock('G4','Add gold · step 2: SGB','The investor types only the series. Issue price, dates and interest come from the series master.',
   `<div class="inner" style="padding:22px;max-width:760px;margin:0 auto">${steps(2,['Type','Details','Purchase'])}<div class="fgrid">${field('SGB series',"SGB 2020-21 Series I",{req:1,dd:1,h:'Search by name or ISIN'})}${field('Investment name','SGB 2020-21 Series I',{auto:1})}${field('Issue date','28 Apr 2020',{auto:1})}${field('Issue price','₹4,639 / g',{auto:1})}${field('Maturity','28 Apr 2028',{auto:1,h:'8 years from issue'})}${field('Interest rate','2.50% p.a., half-yearly',{auto:1})}${field('Early redemption from','28 Apr 2025, on interest dates',{auto:1})}${field('Grams','20',{req:1,h:'1 unit = 1 g'})}</div><div class="banner i" style="margin-top:14px">${ic('info')}<span>Interest received will be calculated from the schedule: 12 payments of ₹1,159.75 = ₹13,917. You can correct any payment later.</span></div><div style="display:flex;justify-content:space-between;margin-top:14px"><span class="mb">Back</span><span class="mb g">Continue</span></div></div>`,
@@ -998,7 +1097,7 @@ function buildGold(){
   `<div class="inner" style="padding:22px;max-width:760px;margin:0 auto">${steps(2,['Type','Details','Purchase'])}<div class="field"><label>Investment name *</label><div class="in"><span>Gold BeES</span><span>⌕</span></div></div><div style="border:1px solid var(--line);border-radius:10px;margin:6px 0 14px;overflow:hidden"><div style="padding:9px 12px;background:var(--card);color:var(--text)"><b>Nippon India ETF Gold BeES</b><div class="hint">Gold ETF · scheme code and ISIN filled on select</div></div><div style="padding:9px 12px;color:var(--muted)">Other gold ETFs matching “Gold BeES”: none</div></div><div class="fgrid">${field('Scheme code','Filled from the scheme master',{auto:1})}${field('Gram factor per unit','0.0088 g (illustrative)',{auto:1,h:'From the AMC disclosure, as on the date shown. Used only for fine-gold totals.'})}${field('Units',"6,000",{req:1})}${field('Price used for value','NAV · AMFI · 30 Sep 2026',{auto:1,h:'Exchange closing price needs a market-data licence'})}</div><div style="display:flex;justify-content:space-between;margin-top:14px"><span class="mb">Back</span><span class="mb g">Continue</span></div></div>`,
   ['Same scheme search that the MF flows use over <code>schemes</code>, filtered to gold categories.','Price label says NAV, not "closing price", so the user knows (Q17).'],true));
  out.push(mock('G6','Add gold · step 2: physical gold','Jewellery, coins, bars. Purity defaults by form. The honest number is the gold content.',
-  `<div class="inner" style="padding:22px;max-width:760px;margin:0 auto">${steps(2,['Type','Details','Purchase'])}<div class="fgrid">${field('Name','22K necklace set',{req:1,h:'Free text, for example “Wedding necklace set”'})}<div class="field"><label>Form *</label>${chips(['Jewellery','Coin','Bar'],'Jewellery')}</div>${field('Gross weight (grams)','60',{req:1,h:'With stones? Enter the gold weight only.'})}<div class="field"><label>Purity *</label>${chips(['24K · 1.000','22K · 0.916','18K · 0.750','14K · 0.585'],'22K · 0.916')}<div class="h">Default 22K for jewellery, 24K for coins and bars</div></div>${field('Making charges','Optional',{ph:1,h:'For information. Never added back to value.'})}${field('Hallmark ID (HUID)','Optional',{ph:1})}</div><div class="banner g" style="margin-top:14px">${ic('check')}<span>Fine gold: 60 g × 0.916 = <b>54.96 g</b>. Valued on gold content at the IBJA rate for 999.</span></div><div style="display:flex;justify-content:space-between;margin-top:14px"><span class="mb">Back</span><span class="mb g">Continue</span></div></div>`,
+  `<div class="inner" style="padding:22px;max-width:760px;margin:0 auto">${steps(2,['Type','Details','Purchase'])}<div class="fgrid">${field('Name','22K necklace set',{req:1,h:'Free text, for example “Wedding necklace set”'})}<div class="field"><label>Form *</label>${chips(['Jewellery','Coin','Bar'],'Jewellery')}</div>${field('Gross weight (grams)','60',{req:1,h:'With stones? Enter the gold weight only.'})}<div class="field"><label>Purity *</label>${chips(['24K · 1.000','22K · 0.916','18K · 0.750','14K · 0.585'],'22K · 0.916')}<div class="h">Default 22K for jewellery, 24K for coins and bars</div></div>${field('Making charges','Optional',{ph:1,h:'For information. Never added back to value.'})}${field('Hallmark ID (HUID)','Optional',{ph:1})}</div><div class="banner g" style="margin-top:14px">${ic('check')}<span>Fine gold: 60 g × 0.916 = <b>54.96 g</b>. Valued on gold content at the Unifolio gold rate for 999.</span></div><div style="display:flex;justify-content:space-between;margin-top:14px"><span class="mb">Back</span><span class="mb g">Continue</span></div></div>`,
   ['Purity list and factors live in <code>app_config</code> (configurable, as the PDF asks).','Always manual. HUID lookup to pre-fill purity is a later idea.'],true));
  out.push(mock('G7','Add gold · step 3: the purchase (and more than one)','Ask for the two numbers on the bill; calculate the third. Several purchases are normal (SIPs, top-ups), so every purchase is a dated row and XIRR works.',
   `<div class="inner" style="padding:22px;max-width:820px;margin:0 auto">${steps(3,['Type','Details','Purchase'])}<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><span class="hint">I know the</span>${chips(['Units and price','Units and amount'],'Units and price')}</div><table class="mt"><thead><tr><th>Date</th><th style="text-align:right">Units</th><th style="text-align:right">Price per unit</th><th style="text-align:right">Amount</th><th></th></tr></thead><tbody><tr><td>12 Mar 2022</td><td style="text-align:right">2,000</td><td style="text-align:right">₹46.20</td><td style="text-align:right"><span class="badge ok">auto</span> ₹92,400</td><td class="m">✕</td></tr><tr><td>10 Jan 2024</td><td style="text-align:right">2,000</td><td style="text-align:right">₹54.80</td><td style="text-align:right"><span class="badge ok">auto</span> ₹1,09,600</td><td class="m">✕</td></tr><tr><td>15 Oct 2025</td><td style="text-align:right">2,000</td><td style="text-align:right">₹104.50</td><td style="text-align:right"><span class="badge ok">auto</span> ₹2,09,000</td><td class="m">✕</td></tr><tr class="tot"><td>Holding total</td><td style="text-align:right">6,000</td><td style="text-align:right">₹68.50 average</td><td style="text-align:right">₹4,11,000</td><td></td></tr></tbody></table><div style="margin:10px 0"><span class="mb sm">+ Add another purchase</span> <span class="hint" style="margin-left:8px">Charges (brokerage, GST) are optional per row</span></div><div style="display:flex;justify-content:space-between;margin-top:8px"><span class="mb">Back</span><span class="mb g">Review</span></div></div>`,
@@ -1009,14 +1108,14 @@ function buildGold(){
  out.push(mock('G9','Holding detail: SGB','All twelve attributes from the brief, adapted to type, with the interest schedule and price history. Status chip shows the one thing worth noticing.',
   shell('gold',`<div class="bar"><div><div class="hint">Gold › SGB</div><h5>SGB 2020-21 Series I</h5><div class="sub">Mr X · Held in RBI Retail Direct / bank</div></div><div style="display:flex;gap:6px;align-items:center"><span class="badge w">Early exit open</span><span class="mb">Add purchase</span><span class="mb">Record sale</span><span class="mb">Edit</span></div></div>
   <div class="tabsm"><span class="on">Overview</span><span>Transactions</span><span>Interest</span><span>Price history</span></div>
-  <div class="two"><div class="panel"><h6>The twelve attributes</h6><div class="fgrid" style="gap:0 24px"><div class="kv">Gold type<b>SGB</b></div><div class="kv">Current price<b>₹15,500 / g · IBJA 999 · 30 Sep 2026</b></div><div class="kv">Investment name<b>SGB 2020-21 Series I</b></div><div class="kv">Current value<b>₹3,10,000</b></div><div class="kv">Owner<b>Mr X</b></div><div class="kv">Profit / loss<b class="pos">₹2,17,220</b></div><div class="kv">Investment date<b>28 Apr 2020</b></div><div class="kv">Return %<b class="pos">234.12%</b></div><div class="kv">Investment amount<b>₹92,780</b></div><div class="kv">With interest<b class="pos">249.12%</b></div><div class="kv">Quantity<b>20 g</b></div><div class="kv">XIRR<b>22.28% · 20.65% price only</b></div><div class="kv">Purchase price<b>₹4,639 / g</b></div><div class="kv">Maturity<b>28 Apr 2028</b></div></div></div>
-  <div style="display:grid;gap:12px;align-content:start"><div class="panel"><h6>Interest</h6><div class="kv">Per payment<b>₹1,159.75</b></div><div class="kv">Payments so far<b>12 · ₹13,917</b></div><div class="kv">Next interest<b>28 Oct 2026</b></div><div class="hint">Estimated from the issue schedule. <u>Correct a payment</u></div></div><div class="panel"><h6>Price, last 12 months</h6>${spark([115,118,121,128,131,135,140,142,146,150,152,155])}<div class="hint">IBJA 999 per 10 g, in thousands · illustrative</div></div></div></div>
+  <div class="two"><div class="panel"><h6>The twelve attributes</h6><div class="fgrid" style="gap:0 24px"><div class="kv">Gold type<b>SGB</b></div><div class="kv">Current price<b>₹15,500 / g · Unifolio gold rate 999 · 30 Sep 2026</b></div><div class="kv">Investment name<b>SGB 2020-21 Series I</b></div><div class="kv">Current value<b>₹3,10,000</b></div><div class="kv">Owner<b>Mr X</b></div><div class="kv">Profit / loss<b class="pos">₹2,17,220</b></div><div class="kv">Investment date<b>28 Apr 2020</b></div><div class="kv">Return %<b class="pos">234.12%</b></div><div class="kv">Investment amount<b>₹92,780</b></div><div class="kv">With interest<b class="pos">249.12%</b></div><div class="kv">Quantity<b>20 g</b></div><div class="kv">XIRR<b>22.28% · 20.65% price only</b></div><div class="kv">Purchase price<b>₹4,639 / g</b></div><div class="kv">Maturity<b>28 Apr 2028</b></div></div></div>
+  <div style="display:grid;gap:12px;align-content:start"><div class="panel"><h6>Interest</h6><div class="kv">Per payment<b>₹1,159.75</b></div><div class="kv">Payments so far<b>12 · ₹13,917</b></div><div class="kv">Next interest<b>28 Oct 2026</b></div><div class="hint">Estimated from the issue schedule. <u>Correct a payment</u></div></div><div class="panel"><h6>Price, last 12 months</h6>${spark([115,118,121,128,131,135,140,142,146,150,152,155])}<div class="hint">Unifolio gold rate 999 per 10 g, in thousands · illustrative</div></div></div></div>
   <table class="mt"><thead><tr><th>Interest dates</th><th style="text-align:right">Amount</th><th>Source</th></tr></thead><tbody><tr><td>28 Oct 2020</td><td style="text-align:right">₹1,159.75</td><td><span class="badge ok">schedule</span></td></tr><tr><td>28 Apr 2021</td><td style="text-align:right">₹1,159.75</td><td><span class="badge ok">schedule</span></td></tr><tr><td>28 Apr 2026</td><td style="text-align:right">₹1,159.75</td><td><span class="badge">you edited</span></td></tr><tr><td class="m" colspan="3">9 more payments · show all</td></tr></tbody></table>${DISC_G}`,{flag:'gold'}),
   ['Card rows adapt to type: SGB shows interest and maturity; physical shows purity and fine grams; ETF and fund show units and price date.','The 12 attributes are a two-column definition list so the page reads like a sheet, not a form.','Interest rows are generated, then overridable one by one (<code>source = schedule</code> or <code>manual</code>).']));
  out.push(mock('G10','Holding detail: physical gold, with the honest number and a pledge','Jewellery bought last month shows a loss because making charges and GST are not gold. The page explains it in one line instead of hiding it.',
   shell('gold',`<div class="bar"><div><div class="hint">Gold › Physical</div><h5>22K necklace set</h5><div class="sub">Mrs X · Locker / home · 60 g · 22K</div></div><div style="display:flex;gap:6px;align-items:center"><span class="badge">Pledged</span><span class="mb">Edit</span></div></div>
   <div class="tiles">${T('Value today','₹8,51,880','54.96 g × ₹15,500','','hero')}${T('Invested','₹1,72,000','bill incl. making and GST')}${T('Profit / loss','₹6,79,880','395.28%','pos')}${T('XIRR','15.72%','since 18 Oct 2015')}</div>
-  <div class="two"><div class="panel"><h6>Why this number</h6><div class="insight" style="margin:0">Valued on gold content only: fine gold × IBJA 999 rate. Making charges and GST are not added back. A piece bought recently often shows roughly 10 to 20 percent below what you paid; that is expected.</div><div class="kv" style="margin-top:8px">Price source<b>IBJA 999 · 30 Sep 2026</b></div><div class="kv">Resale deduction<b>None applied <u>Add a jeweller quote</u></b></div></div>
+  <div class="two"><div class="panel"><h6>Why this number</h6><div class="insight" style="margin:0">Valued on gold content only: fine gold × Unifolio gold rate (999). Making charges and GST are not added back. A piece bought recently often shows roughly 10 to 20 percent below what you paid; that is expected.</div><div class="kv" style="margin-top:8px">Price source<b>Unifolio gold rate 999 · 30 Sep 2026</b></div><div class="kv">Resale deduction<b>None applied <u>Add a jeweller quote</u></b></div></div>
   <div class="panel"><h6>Pledged for a loan</h6><div class="chips" style="margin-bottom:8px"><span class="on">Yes</span><span>No</span></div><div class="fgrid">${field('Lender','Local bank',{})}${field('Outstanding','₹2,00,000',{})}</div><div class="hint" style="margin-top:6px">Reduces net gold value once. Not shown again under Liabilities.</div></div></div>${DISC_G}`,{flag:'gold'}),
   ['Optional pledge toggle follows PDF section 10. Stored as one <code>asset_liabilities</code> row.','Only physical gold allows a manual price; the source then reads "Manual".']));
  out.push(mock('G11','Stale price and manual price override','If the newest rate is older than three business days, say so. For physical gold a jeweller\'s buy-back quote can replace the feed.',
@@ -1156,6 +1255,83 @@ function buildGantt(){
  document.getElementById('gantt').innerHTML=h+'</div>';
 }
 
+
+/* ===== V2 MOCKUPS (23 Nov 2026) ===== */
+function buildV2(){
+ const o=[];
+ const W=(inner)=>`<div class="inner" style="padding:22px;max-width:780px;margin:0 auto">${inner}</div>`;
+ const nav=(l='Back',r='Save')=>`<div style="display:flex;justify-content:space-between;margin-top:16px"><span class="mb">${l}</span><span class="mb g">${r}</span></div>`;
+ const opt=(t,d,on)=>`<div class="${on?'on':''}"><b>${t}</b><span>${d}</span></div>`;
+
+ o.push(mock('V1','SGB in two typed fields','One search box takes a series name, an ISIN or a month. The tranche master (all 67 tranches, seeded from RBI press releases) fills the rest.',
+  W(`${steps(2,['Type','Details','Review'])}<div class="field"><label>Which SGB? *</label><div class="in"><span>april 2020</span><span>⌕</span></div></div>
+  <div style="border:1px solid var(--line);border-radius:12px;margin:6px 0 14px;overflow:hidden"><div style="padding:9px 12px;background:var(--card);color:var(--text)"><b>SGB 2020-21 Series I</b><div class="hint">Subscribed 20 to 24 Apr 2020 · issued 28 Apr 2020 · ₹4,639 / g (₹4,589 online)</div></div><div style="padding:9px 12px;color:var(--muted)">SGB 2019-20 Series XII · issued 3 Mar 2020</div></div>
+  <div class="fgrid">${field('Grams','20',{req:1,h:'1 unit = 1 g'})}<div class="field"><label>How did you buy it?</label>${chips(['At issue','Applied online (₹50 off)','Later, on the exchange'],'At issue')}</div>${field('Purchase date','28 Apr 2020',{auto:1})}${field('Purchase price','₹4,639 / g',{auto:1})}${field('Maturity','28 Apr 2028 · early exit from Apr 2025',{auto:1})}${field('Interest','2.50% a year on ₹4,639, every 28 Apr and 28 Oct',{auto:1})}</div>
+  <div class="banner i" style="margin-top:14px">${ic('info')}<span>12 interest payments so far, ₹1,159.75 each = <b>₹13,917</b>. Value today 20 g × ₹15,500 = <b>₹3,10,000</b> · Unifolio gold rate 999 · 30 Sep 2026.</span></div>${nav()}`),
+  ['Typed: the search and the grams. Everything green comes from <code>sgb_series</code>.','"Later, on the exchange" reveals a date and price field; interest stays on the issue price (PDF §06).','When RBI publishes this series\' final redemption price (Apr 2028), the holding closes itself at that price and moves to Past holdings.'],true));
+
+ o.push(mock('V2','Physical gold: tap, type the weight, pick how you know the cost','Presets and standard weights make the name, form and purity a tap. Three honest ways to record the cost, because most family gold has no bill.',
+  W(`${steps(2,['Type','Details','Review'])}<div class="field"><label>What is it?</label>${chips(['Necklace','Chain','Bangles','Ring','Earrings','Mangalsutra','Coin','Bar','Other'],'Necklace')}</div>
+  <div class="fgrid" style="margin-top:12px">${field('Gold weight (grams)','60',{req:1,h:'With stones? Enter the gold weight only.'})}<div class="field"><label>Purity</label>${chips(['24K','22K','18K','14K'],'22K')}<div class="h">22K is the default for jewellery</div></div>${field('Owner','Mrs X',{dd:1})}${field('Name','22K necklace',{auto:1})}</div>
+  <h5 style="font:700 15px var(--font-head);color:var(--text);margin:18px 0 8px">What did it cost?</h5>
+  <div class="tilepick" style="grid-template-columns:repeat(3,minmax(0,1fr))">${opt('I know what I paid','Date and the bill amount. Price per gram is calculated.')}${opt('Estimate it for me','Just the year. We use our gold rate then, plus typical making charges.',1)}${opt('Gift or inheritance','The year you received it. Returns start from then.')}</div>
+  <div class="fgrid" style="margin-top:12px">${field('Bought around','2015',{dd:1,h:'Month or year is enough'})}${field('Estimated cost','≈ ₹1,63,100',{auto:1,h:'54.96 g fine × ₹2,650 / g (our 999 rate, Oct 2015, illustrative) × 1.12 making'})}</div>
+  <div class="banner g" style="margin-top:14px">${ic('check')}<span>Fine gold <b>54.96 g</b> · value today <b>₹8,51,880</b>. Returns will say "based on estimated cost".</span></div>${nav()}`),
+  ['Three typed values: the preset tap, the weight, and the year. Coins and bars show weight chips (1, 2, 5, 8, 10, 20, 50, 100 g) instead of a weight field.','Default making % per form lives in <code>app_config</code> (jewellery 12, coin 3, bar 1).','The estimate is a cash flow with <code>is_estimate = true</code>; the card shows an "Estimated cost" chip.'],true));
+
+ o.push(mock('V3','Locker list: the whole locker in one go','A table entry for families adding many pieces. Defaults copy down; each row can use any of the three cost paths.',
+  W(`<h5 style="font:700 18px var(--font-head);color:var(--text);margin:0 0 4px">Add several pieces</h5><div class="hint" style="margin-bottom:12px">Type one row per piece. Leave cost blank to estimate it later.</div>
+  <table class="mt"><thead><tr><th>Piece</th><th>Owner</th><th style="text-align:right">Grams</th><th>Purity</th><th>Cost</th><th style="text-align:right">Value today</th></tr></thead><tbody>
+  <tr><td><b>Necklace</b></td><td class="m">Mrs X</td><td style="text-align:right">60</td><td>22K</td><td><span class="badge">Estimated · 2015</span></td><td style="text-align:right">₹8,51,880</td></tr>
+  <tr><td><b>Bangles (pair)</b></td><td class="m">Mrs X</td><td style="text-align:right">32</td><td>22K</td><td><span class="badge">Gift · 1998</span></td><td style="text-align:right">₹4,54,336</td></tr>
+  <tr><td><b>Coins</b></td><td class="m">Mr X</td><td style="text-align:right">40</td><td>24K</td><td><span class="badge ok">₹1,34,000 · 2018</span></td><td style="text-align:right">₹6,20,000</td></tr>
+  <tr><td><b>Chain</b></td><td class="m">Mr X</td><td style="text-align:right">12</td><td>22K</td><td><span class="m">Add later</span></td><td style="text-align:right">₹1,70,376</td></tr>
+  <tr><td class="m">+ Add a row</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr class="tot"><td>4 pieces</td><td></td><td style="text-align:right">144 g</td><td></td><td></td><td style="text-align:right">₹20,96,592</td></tr></tbody></table>${nav('Cancel','Save 4 pieces')}`),
+  ['Calls <code>POST /gold/holdings/bulk</code>. Owner and purity copy down from the row above.','"Add later" rows save with cost basis "unknown": value shows, return and XIRR show "–" until a cost is added.']));
+
+ o.push(mock('V4','Quick capture right after the statement import','The moment the mutual funds land, two questions complete the family picture. Rough entries count in net worth and are flagged until refined.',
+  W(`<div class="banner g">${ic('check')}<span>Your mutual funds are in: <b>₹2.00 Cr</b> across 2 members.</span></div><h5 style="font:700 20px var(--font-head);color:var(--text);margin:16px 0 4px">Two quick questions for a full picture</h5><div class="hint" style="margin-bottom:14px">Rough is fine. You can add the details any time.</div>
+  <div class="panel"><h6>About how much gold does the family have? <span class="hint">jewellery, coins, bars</span></h6>${chips(['None','Under 50 g','50–100 g','100–250 g','250–500 g','500 g+','Type a number'],'100–250 g')}<div class="hint" style="margin-top:8px">Saved as about 175 g of 22K gold ≈ ₹24.8 L · Rough</div></div>
+  <div class="panel" style="margin-top:12px"><h6>Does the family own property?</h6><table class="mt"><tbody><tr><td><b>Flat</b></td><td>Pune · 411045</td><td style="text-align:right">about ₹1.35 Cr</td></tr><tr><td><b>Plot</b></td><td>Lonavala</td><td style="text-align:right">about ₹1.75 Cr</td></tr><tr><td class="m">+ Add another</td><td></td><td></td></tr></tbody></table></div>${nav('Skip for now','Add to my net worth')}`),
+  ['Owner decision N1: do rough entries count in net worth? Recommended yes, with a footnote "includes 3 rough entries".','Each rough row becomes a holding with <code>entry_precision = rough</code>; refining replaces it, never duplicates it.'],true));
+
+ o.push(mock('V5','Where the gold price comes from (tap the price line)','Every price line opens this card. It explains the in-house rate in plain words and shows how close it is to RBI\'s own prices.',
+  sheet(`<h5 style="font:700 18px var(--font-head);color:var(--text);margin:0 0 6px">Unifolio gold rate · 999</h5><div style="font:700 26px var(--font-head);color:var(--text)">₹15,500 / g</div><div class="hint">30 Sep 2026 · indicative</div>
+  <div class="insight">We work this out every morning from the public prices (NAVs) of <b>14 gold ETFs</b>. Each one holds physical gold and, since April 2026, values it at India's exchange spot price. Each month we check how much gold each ETF says it holds.</div>
+  <table class="mt" style="margin-top:10px"><tbody><tr><td>ETFs used today</td><td style="text-align:right"><b>14</b></td></tr><tr><td>Spread between them</td><td style="text-align:right"><b>0.21%</b></td></tr><tr><td>Last RBI check (SGB 2020-21 XII redemption, 9 Sep 2026)</td><td style="text-align:right"><b>within 0.3%</b></td></tr><tr><td>22K (× 0.916)</td><td style="text-align:right">₹14,198 / g</td></tr></tbody></table>
+  <div class="hint" style="margin-top:10px">Values may differ from what a jeweller pays you. This is not the IBJA rate.</div><div style="display:flex;justify-content:flex-end;margin-top:12px"><span class="mb">Close</span></div>`),
+  ['Figures illustrative. The spread and the RBI check come from <code>metal_rates.spread_pct</code> and the tracking-error log against <code>metal_rate_anchors</code>.','If an IBJA licence is signed, this card says "IBJA 999" and the rest of the app is unchanged.'],true));
+
+ o.push(mock('V6','Gold itself, and the same money in gold','The benchmark card ships in G1 because the history is ours. The second line answers "did my gold choices beat plain 24K gold?"',
+  shell('gold',bar('Gold','Prices as on 30 Sep 2026 · Unifolio gold rate (999)',addBtn('Add gold'))+`<div class="two eq"><div class="panel"><h6>Gold itself <span class="badge i">benchmark</span></h6><table class="mt"><tbody><tr><td>1 year</td><td style="text-align:right"><b>34.20%</b></td></tr><tr><td>3 years</td><td style="text-align:right"><b>38.93%</b> a year</td></tr><tr><td>5 years</td><td style="text-align:right"><b>27.39%</b> a year</td></tr><tr><td>10 years</td><td style="text-align:right"><b>17.46%</b> a year</td></tr></tbody></table><div class="hint">Unifolio gold rate history, derived from gold ETF NAVs since 2007 · illustrative</div></div>
+  <div class="panel"><h6>Your gold vs plain 24K gold</h6><div class="tiles">${T('Your family gold XIRR','20.74%','all cash flows')}${T('Same rupees in 24K gold','19.9%','same dates, illustrative')}</div><div class="insight">Your SGB interest added more than your jewellery's making charges cost you.</div></div></div><div class="panel"><h6>This month</h6><div class="insight" style="margin:0">Your gold is up <b>₹62,400</b> this month. The gold rate rose 1.6%.</div></div>${DISC_G}`,{flag:'gold'}),
+  ['"Same rupees in 24K gold": the family\'s own dated outflows re-priced in 999 grams, valued today, through the same <code>xirr()</code>.','The 19.9% is illustrative, not computed from the X family.']));
+
+ o.push(mock('V7','Add a property in four typed fields','Type, PIN, price, month. The PIN fills district and state from our India Post directory; stamp duty and today\'s value are estimated and labelled.',
+  W(`<h5 style="font:700 20px var(--font-head);color:var(--text);margin:0 0 10px">Add a property</h5><div class="tilepick">${opt('Flat','Residential',1)}${opt('House','Residential')}${opt('Plot or land','Residential or agricultural')}${opt('Office or shop','Commercial')}</div>
+  <div class="fgrid" style="margin-top:16px">${field('PIN code','411045',{req:1})}<div class="field"><label>Locality</label>${chips(['Baner','Balewadi','Pashan'],'Baner')}<div class="h">Pune · Maharashtra (from the PIN)</div></div>${field('Purchase price','₹75,00,000',{req:1})}${field('Bought in','June 2021',{req:1,dd:1,h:'Day optional'})}${field('Stamp duty and registration','₹4,80,000 · estimated',{auto:1,h:'Maharashtra urban: 5% duty + 1% metro cess + registration capped at ₹30,000 (illustrative rule)'})}${field('Name','Flat · Baner',{auto:1})}${field('Owner','Mr X · 100%',{auto:1,h:'Joint? Add owners in the next step'})}${field('Value today','₹1,38,00,000 · index estimate',{auto:1,h:'Your price moved with the RBI House Price Index for Pune · Q1 2026-27 · illustrative'})}</div>
+  <div class="banner i" style="margin-top:14px">${ic('info')}<span>Know the value yourself, or the rate per sq ft in your area? You can set it now or later. Rent, loan and size are optional: <b>finish later</b> from the property page.</span></div>${nav('Cancel','Save property')}`),
+  ['Typed: type tile, PIN, price, month. Everything green is ours: <code>pin_directory</code>, <code>stamp_duty_rules</code>, <code>price_index_series</code>.','The index estimate is shown, not stored, until the user saves; on save the purchase price is the first valuation row and the estimate stays computed.','Under 60 seconds is the target (PRD-08 success measure).'],true));
+
+ o.push(mock('V8','When the index moves: one-tap check','A new index quarter moved the estimate more than 2% from the user\'s value. The card asks once; nothing changes without an answer.',
+  shell('re',bar('Real Estate','Family combined',addBtn('Add property'))+`<div class="panel"><h6>Flat · Baner <span class="badge o">Self-estimated · Sep 2026</span></h6><div class="tiles">${T('Current value','₹1.35 Cr','Self-estimated · 30 Sep 2026')}${T('Index estimate','₹1.40 Cr','RBI HPI Pune · Q2 2026-27')}${T('Net value','₹0.90 Cr','after ₹45.0 L loan')}</div>
+  <div class="banner w" style="margin-top:12px">${ic('info')}<span>Prices in Pune moved 3.7% since your last value. <b>Still about ₹1.35 Cr?</b></span></div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><span class="mb">Keep ₹1.35 Cr</span><span class="mb g">Use ₹1.40 Cr</span><span class="mb">Enter a new value</span><span class="mb">I know the rate per sq ft</span></div></div>${DISC_R}`,{flag:'re'}),
+  ['"Use ₹1.40 Cr" appends a valuation with source "Index estimate (accepted)". "Keep" records the confirmation date, which resets the staleness nudge.','Owner decision N2: after 12 months with no answer, does net worth follow the index? Recommended yes for residential in covered cities, with a "keep my value fixed" switch.']));
+
+ o.push(mock('V9','Loan: type what is on the sanction letter','Any three of amount, EMI, rate and tenure give the fourth. The balance is estimated until the user types one.',
+  sheet(`<h5 style="font:700 18px var(--font-head);color:var(--text);margin:0 0 10px">Home loan · Flat · Baner</h5><div class="fgrid">${field('Lender','HDFC Bank',{})}${field('Start','July 2021',{req:1,dd:1})}${field('Loan amount','₹51,50,000',{})}${field('EMI','₹44,693',{})}${field('Rate','8.50% a year',{})}${field('Tenure','20 years',{auto:1,h:'Solved from the other three'})}</div>
+  <div class="insight">After 63 EMIs: outstanding about <b>₹45,00,648</b> · estimated from EMI schedule · ends Jun 2041 · LTV 33.3%</div><div style="display:flex;justify-content:space-between;margin-top:12px"><span class="mb">I know the balance</span><span class="mb g">Save loan</span></div>`),
+  ['Calls <code>POST /loans/solve</code> as the user types. Figures are the RE PDF §07 worked example.','A typed balance with an "as on" date always wins; after 6 months the estimate is offered beside it.'],true));
+
+ o.push(mock('V10','Rent check at renewal','Rent once; one question every 11 months. The rent ledger and yields fill themselves.',
+  sheet(`<h5 style="font:700 18px var(--font-head);color:var(--text);margin:0 0 6px">Flat · Baner: rent renewal</h5><div class="hint" style="margin-bottom:10px">Your agreement from Jul 2025 renews this month.</div><div style="font:700 22px var(--font-head);color:var(--text)">Is the rent still ₹45,000 a month?</div>
+  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><span class="mb g">Yes</span><span class="mb">It changed</span><span class="mb">Vacant now</span></div><div class="insight" style="margin-top:12px">If it changed we suggest ₹47,250 (your usual 5% increase). Gross yield today 4.00% · net 3.41%.</div>`),
+  ['Each answer closes and opens a <code>property_recurring_items</code> row; the history stays (RE PDF p.17).','Escalation % and renewal months are per property, defaulted to 5% and 11.'],true));
+
+ document.getElementById('v2mocks').innerHTML=o.join('');
+}
+
 /* ===== QUESTIONS ===== */
 const Q=[
  {id:'Q1',t:'Data model: shared asset spine or two separate schemas?',why:'Decides about 13 vs 17 tables, one XIRR adapter vs two, and whether Debt, Others, FDs and Bonds later plug in cheaply.',o:[['a','Shared spine plus one detail table per module (recommended)','Assets, owners, cash flows, valuations, liabilities shared; gold_details and property_details typed. Smaller and reusable.',1],['b','Separate gold and property schemas exactly as the PDFs list them','Simpler to read per module, more duplication, loans and owners built twice.']]},
@@ -1180,11 +1356,55 @@ const Q=[
  {id:'Q20',t:'The PDFs\' X family as golden test data',why:'I recomputed every worked example and they hold. They are ready to be fixtures.',o:[['a','Adopt them as golden fixtures for backend and frontend (recommended)','Every figure asserted in tests.',1],['b','Use different invented data','No benefit.']]},
  {id:'Q21',t:'Order of work',why:'Gold and Real Estate are independent after the foundation.',o:[['a','Two parallel lanes after the foundation (recommended)','About 10 to 12 weeks for the core.',1],['b','Gold first, then Real Estate','One lane; about 5 to 6 weeks longer, simpler review.'],['c','Real Estate first','Larger share of wealth for many families, but the data-source story is weaker.']]}
 ];
+
+/* ===== v2 DECISIONS (23 Nov 2026) ===== */
+const NEWOPT={
+ Q2:['d','In-house Unifolio gold rate as the primary source; IBJA only as an optional upgrade (decided v2)','Derived daily from gold ETF NAVs calibrated on their monthly gold disclosures, checked against every RBI SGB price. Spike 0c proves accuracy. Manual jeweller quote for physical gold stays.'],
+ Q8:['d','Index estimate in R1 if spike 0b passes, with NHB RESIDEX added for 50 cities; otherwise R2 (decided v2)','The main lever against stale property values. Labelled "index estimate", never a valuation.'],
+ Q9:['c','Ingest the rate PDFs states publish ourselves, guided field elsewhere, and write to IGR Maharashtra (decided v2)','Delhi, Haryana and UP districts publish PDFs; Maharashtra is lookup-only, so link plus one typed rate until IGR answers.'],
+ Q10:['d','Our own India Post PIN directory (data.gov.in, GODL-India) in v1; self-hosted Photon only if a map pin is ever wanted (decided v2)','Free, no vendor, no per-call cost. PIN fills localities, district, state and the index city.']
+};
+const DEC={
+ Q1:['a','Shared spine, now 10 user tables (loan balance history split out). ADR-008.'],
+ Q2:['d','In-house Unifolio gold rate; IBJA email drafted as an upgrade.'],
+ Q3:['a','MF screens unchanged; dedupe only in net worth and allocation.'],
+ Q4:['a','Merge, with a "By source" tab.'],
+ Q5:['a','Dropped. NSE EOD display would cost ₹1,00,000 a year per medium; not needed.'],
+ Q6:['a','Spike 0a on the owner\'s real files; import in G3. Broker holdings CSV kept as a later idea.'],
+ Q7:['a','"of tracked wealth" with an explainer.'],
+ Q8:['d','R1 if spike 0b passes, else R2; RBI HPI plus NHB RESIDEX.'],
+ Q9:['c','Our own ingested state tables plus a guided field.'],
+ Q10:['d','India Post PIN directory, no maps vendor.'],
+ Q11:['a','Outside co-owners with a label.'],
+ Q12:['a','Notes only in v1; Legacy Vault later.'],
+ Q13:['a','No partitioning.'],
+ Q14:['a','app_config plus scripts; no admin screen.'],
+ Q15:['a','Consent lines, the PDFs\' disclaimers plus our derived-rate and index-estimate lines; add IBJA, NSE, AMFI, RBI, NHB and GODL attribution to the lawyer review.'],
+ Q16:['a','Past holdings in G2, together with automatic SGB redemption.'],
+ Q17:['a','AMFI NAV, labelled "NAV".'],
+ Q18:['a','One "+ Add data" menu: statement, gold, property, quick capture.'],
+ Q19:['a','Pledge toggle in G2.'],
+ Q20:['a','X family as golden fixtures; derived rate injected through the provider interface in tests.'],
+ Q21:['a','Two lanes after the foundation; core now 78 to 96 dev-days.']
+};
+Q.forEach(q=>{
+ const n=NEWOPT[q.id];
+ if(n){q.o.forEach(o=>{o[1]=o[1].replace(' (recommended)','');o[3]=0});q.o.push([n[0],n[1],n[2],1])}
+ q.dec=DEC[q.id];
+});
+Q.push(
+ {id:'N1',t:'New: do rough quick-capture entries count in net worth?',why:'Quick capture lets a family say "about 200 g of gold, a flat worth about 1.3 Cr" right after the statement import. Counting them makes net worth complete at once; leaving them out keeps every number exact.',o:[['a','Count them, with a "Rough" chip and a footnote "includes 3 rough entries" (recommended)','Complete picture on day one; refine later.',1],['b','Show them on the Gold and Real Estate pages but leave them out of net worth','Exact net worth, but it looks incomplete.']]},
+ {id:'N2',t:'New: when a property value is over 12 months old, does net worth follow the index?',why:'Users rarely update property values. The index estimate can roll the last value forward, labelled. The PDF only nudges.',o:[['a','Yes for residential flats and houses in covered cities, with a "keep my value fixed" switch (recommended)','Net worth stays honest without user effort; the user stays in control.',1],['b','No; always use the typed value, however old, and nudge','Matches the PDF literally; values drift.']]},
+ {id:'N3',t:'New: who sends the outreach emails, and when?',why:'Drafts for IBJA, NHB, RBI, AMFI, IGR Maharashtra, data.gov.in, NSE, BSE and property-data firms are in the outreach doc. None blocks the build.',o:[['a','Owner sends this week from a company address, one at a time (recommended)','Replies arrive while Phase 0 runs.',1],['b','Wait until Phase 0 spikes finish','Less noise if a spike changes the plan.']]},
+ {id:'N4',t:'New: silver and digital gold',why:'The PDF puts both out of scope. Our rate engine is metal-agnostic (silver ETFs exist), and digital gold is just grams of 24K.',o:[['a','Keep out of v1; add as a small follow-up once gold is live (recommended)','Cheap later, keeps v1 focused.',1],['b','Include silver in G2','Small extra scope now.']]},
+ {id:'N5',t:'New: crowd-sourced locality rates from users\' own values',why:'An aggregated, anonymous "rate per sq ft" per PIN from Unifolio users\' own values (only where 10 or more properties exist) would be a truly in-house locality dataset that grows with us. It needs consent wording and a privacy review.',o:[['a','Later, after launch, with explicit consent and a minimum of 10 properties per PIN (recommended)','Valuable, but only with enough users and a privacy review.',1],['b','Never','No privacy question to answer.']]}
+);
+
 let answers={};let dbDoc=null;let myId=null;let writing=Promise.resolve();let useLocal=false;
 const $=s=>document.querySelector(s);
 function renderQ(){
  const L=$('#qlist');
- L.innerHTML=Q.map(q=>{const a=answers[q.id]||{};return `<div class="q ${a.c?'done':''}" id="q-${q.id}"><div class="qh"><span class="qid">${q.id}</span><h4>${q.t}</h4></div><div class="why">${q.why}</div>${q.o.map(o=>`<label class="opt"><input type="radio" name="r-${q.id}" value="${o[0]}" ${a.c===o[0]?'checked':''}><span><b>${o[1].replace(' (recommended)','')}</b>${o[3]||o[1].includes('(recommended)')?'<span class="rec">Recommended</span>':''}<br><span class="src">${o[2]}</span></span></label>`).join('')}<textarea id="n-${q.id}" placeholder="Note or a different answer (optional)" aria-label="Note for ${q.id}">${(a.n||'').replace(/</g,'&lt;')}</textarea><div class="stat" id="s-${q.id}"></div></div>`}).join('');
+ L.innerHTML=Q.map(q=>{const a=answers[q.id]||{};return `<div class="q ${a.c?'done':''}" id="q-${q.id}"><div class="qh"><span class="qid">${q.id}</span><h4>${q.t}</h4></div><div class="why">${q.why}</div>${q.dec?`<div class="decided"><b>Decided 23 Nov (v2):</b> option ${q.dec[0]}. ${q.dec[1]}</div>`:`<div class="decided open"><b>New in v2, waiting for the owner.</b> Recommendation marked.</div>`}${q.o.map(o=>`<label class="opt"><input type="radio" name="r-${q.id}" value="${o[0]}" ${a.c===o[0]?'checked':''}><span><b>${o[1].replace(' (recommended)','')}</b>${o[3]||o[1].includes('(recommended)')?'<span class="rec">Recommended</span>':''}<br><span class="src">${o[2]}</span></span></label>`).join('')}<textarea id="n-${q.id}" placeholder="Note or a different answer (optional)" aria-label="Note for ${q.id}">${(a.n||'').replace(/</g,'&lt;')}</textarea><div class="stat" id="s-${q.id}"></div></div>`}).join('');
  L.querySelectorAll('input[type=radio]').forEach(el=>el.addEventListener('change',()=>{const id=el.name.slice(2);save(id,{c:el.value,n:$('#n-'+id).value})}));
  L.querySelectorAll('textarea').forEach(el=>{let t;el.addEventListener('input',()=>{clearTimeout(t);const id=el.id.slice(2);t=setTimeout(()=>{const c=(document.querySelector(`input[name="r-${id}"]:checked`)||{}).value||(answers[id]&&answers[id].c)||'';save(id,{c,n:el.value})},700)})});
  progress();
@@ -1229,8 +1449,8 @@ async function initDb(){
 function buildNav(){
  const secs=[...document.querySelectorAll('section.tab')];
  secs.forEach(s=>{const e=document.createElement('div');e.className='chapter';e.textContent=s.dataset.label.replace('&amp;','&');s.insertBefore(e,s.firstChild)});
- const groups=[['Start',['summary','research']],['Build',['backend','frontend','flows']],['Screens',['gold','estate','shared']],['Decide',['plan','questions']]];
- const short={gold:'Gold screens',estate:'Real estate screens',shared:'Shared screens',backend:'Data and backend'};
+ const groups=[['Start',['summary','v2','research']],['Build',['backend','frontend','flows']],['Screens',['gold','estate','shared','v2screens']],['Decide',['plan','questions']]];
+ const short={v2:'What changed in v2',v2screens:'v2 screens',gold:'Gold screens',estate:'Real estate screens',shared:'Shared screens',backend:'Data and backend'};
  const rail=document.getElementById('rail');
  let h='<div class="brand"><span class="brandmark pg" role="img" aria-label="Unifolio"></span><div class="cap">Gold and Real Estate plan</div></div>';
  groups.forEach(g=>{h+=`<h4>${g[0]}</h4><div class="grp">`+g[1].map(n=>{const s=document.querySelector(`section[data-tab="${n}"]`);return s?`<button type="button" data-go="${n}" aria-selected="false">${short[n]||s.dataset.label.replace('&amp;','&')}</button>`:''}).join('')+'</div>'});
@@ -1250,7 +1470,7 @@ function buildNav(){
  fit();if(window.ResizeObserver)new ResizeObserver(fit).observe(document.querySelector('.wrap'));else addEventListener('resize',fit);
  if(location.hash&&document.querySelector(`section[data-tab="${location.hash.slice(1)}"]`))setTimeout(()=>go(location.hash.slice(1)),150);
 }
-buildGold();buildEstate();buildShared();buildGantt();buildNav();renderQ();initDb();
+buildGold();buildEstate();buildShared();buildV2();buildGantt();buildNav();renderQ();initDb();
 
 
 (function(){
