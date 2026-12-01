@@ -30,6 +30,19 @@ def test_redact_masks_pan_and_tokens(value, expected):
     assert redact(value) == expected
 
 
+@pytest.mark.parametrize("value,expected", [
+    ("?access_token=abc123secret", "?access_token=[token]"),
+    ("?refresh_token=abc123secret&ok=1", "?refresh_token=[token]&ok=1"),
+    ('{"token": "abc123secret"}', '{"token": "[token]"}'),
+])
+def test_redact_masks_access_refresh_and_json_tokens(value, expected):
+    assert redact(value) == expected
+
+
+def test_redact_masks_lowercase_pan():
+    assert redact("PAN abcde1234f ok") == "PAN [pan] ok"
+
+
 def test_mask_email_and_ip():
     assert mask_email("invented@example.test") == "i•••@example.test"
     assert mask_ip("192.0.2.7") == "192.0.•.•"

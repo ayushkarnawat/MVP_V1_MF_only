@@ -25,8 +25,11 @@ def mask_ip(ip: str) -> str:
 
 
 def redact(text: str) -> str:
-    text = re.sub(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b", "[pan]", text)
-    text = re.sub(r"\b(Bearer\s+|token=)[^\s&\"'<>]+", r"\1[token]", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b", "[pan]", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(Bearer\s+|(?:access_token|refresh_token|token)\s*=\s*)[^\s&\"'<>]+",
+                  r"\1[token]", text, flags=re.IGNORECASE)
+    text = re.sub(r'("(?:access_token|refresh_token|token)"\s*:\s*")(?:\\.|[^"\\])*"',
+                  r'\1[token]"', text, flags=re.IGNORECASE)
     text = re.sub(r"[A-Za-z0-9+/=_-]{32,}", "[token]", text)
     return re.sub(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
                   lambda match: mask_email(match.group()), text)
