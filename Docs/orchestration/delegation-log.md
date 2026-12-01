@@ -954,3 +954,4 @@ fix" rule.
 - 2026-12-01 owner: Codex prompts held until reports arrive (usage reset); queued items in mf-codex-queue.md
 - 2026-12-01 round 12 (AG fixes): AD1-17 tokens restored, P1-b T15 15/15, AD1-21 Audit committed (button attrs + split text to fix). Sign-in test failed once in a full run, passes alone (16/16): recheck at merge.
 - 2026-12-01 AD1-21 fix dfe8a475 (36/37; only the colour guard left).
+- 2026-12-01 round 13: committed P1-0a T7 (97 incl async+migration), AD1-6 (154), ARN exact-match G1 fix (27), C3 T11 red, AD1-22 red. Ruling C3 (Claude, contract): settings and flag readers count approved rows only (approved_by not null); feature_flags becomes many rows per key/environment like app_settings, newest approved wins (P1-0a tables unmerged, so safe) -> Codex-1; then AD1-7. Codex-4 does AD1-8 next (job recording, emit_summary, which unblocks C3 Task 6). SEBI structure captured (task0 capture file).
