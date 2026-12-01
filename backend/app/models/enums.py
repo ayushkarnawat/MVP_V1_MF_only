@@ -81,6 +81,7 @@ class ImportStatus(str, enum.Enum):
 class SourceCasType(str, enum.Enum):
     CAMS = "cams"
     KFINTECH = "kfintech"
+    MFCENTRAL = "mfcentral"
 
 
 class ImportErrorType(str, enum.Enum):

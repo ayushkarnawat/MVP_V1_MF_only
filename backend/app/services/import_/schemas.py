@@ -223,6 +223,7 @@ class ImportConfirmResponse(BaseModel):
     # Totals across people; import_id is Me's import (else the first).
     added: int
     skipped: int
+    held: int = 0
     import_id: str
     warnings: list[str] = Field(default_factory=list)
     people: list[PersonConfirmResult] = Field(default_factory=list)
