@@ -37,7 +37,7 @@
 | **Claude (orchestrator)** | Lane setup, every contract (interfaces, shapes, test names and ids), every handoff and packet, the mockup extraction and style sheets, shell edits (routes, registry, TopBar, tab bar, `main.py` router lines, settings), merges, commits, **runs every API, async and Postgres test itself**, real-browser screenshots and the fidelity gate, reviews, docs, the deploy guide | Write product code (a worker does), delegate design or interfaces, deploy (the manager's Claude does, at the owner's go) |
 | **Codex (backend worker)** | Back-end rules, models, migrations (written, not numbered), routes, jobs, scripts; front-end foundation (types, small shared helpers with unit tests, API functions, fixtures, **red tests**) | Run FastAPI `TestClient`, async or Postgres tests in its sandbox (it writes them, tries once, reports BLOCKED, Claude runs them), use WSL, commit, choose a migration number |
 | **Antigravity (frontend worker)** | UI components and CSS from a packet; red tests first (shows them fail), then builds; checks through `wave-fe-check.sh` | Touch `backend/**`, edit a red test, commit, change any string or class a packet does not name |
-Fallback when a worker runs out: Antigravity with Claude Sonnet 5.5 high, then Gemini, then inline in Claude. Capacity (owner, 1 Dec, was 5 + 4 on 30 Nov): **6 Codex lanes and 4 Antigravity lanes at once (10 in parallel)**, on disjoint files.
+Fallback when a worker runs out: Antigravity with Claude Sonnet 5.5 high, then Gemini, then inline in Claude. Capacity (owner, 1 Dec; was 5 + 4, then 6 + 4): **8 Codex lanes and 4 Antigravity lanes at once (12 in parallel)**; Codex-7 and Codex-8 are red-test lanes beside Codex-3, on disjoint files.
 
 ## Global Constraints (every plan inherits these)
 
