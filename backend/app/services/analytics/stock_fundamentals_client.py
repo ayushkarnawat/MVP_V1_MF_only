@@ -15,6 +15,8 @@ from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 from sqlalchemy.orm import Session
 
 from app.db.session import commit_off_loop
@@ -422,7 +424,7 @@ async def refresh_stock_fundamentals(db: Session, *, today: date | None = None,
                                      client: httpx.AsyncClient | None = None, pace_seconds: float = 0.3,
                                      filing_values: dict[str, StoredBookValue] | None = None) -> StockFundamentalsRefreshResult:
     if client is None:
-        async with httpx.AsyncClient(timeout=30, follow_redirects=True, headers={"User-Agent": _USER_AGENT}) as owned:
+        async with httpx.AsyncClient(event_hooks=client_hooks("stock_fundamentals"), timeout=30, follow_redirects=True, headers={"User-Agent": _USER_AGENT}) as owned:
             return await refresh_stock_fundamentals(db, today=today, client=owned, pace_seconds=pace_seconds, filing_values=filing_values)
     started, today = time.monotonic(), today or date.today()
     # Book values read from the companies' own filings by the separate filings job (empty until it has run).
@@ -549,7 +551,7 @@ def parse_index_ratios(text, index, start_date, end_date):
 async def refresh_index_valuations(db: Session, *, today: date | None = None,
                                   client: httpx.AsyncClient | None = None, pace_seconds: float = 0.3) -> bool:
     if client is None:
-        async with httpx.AsyncClient(timeout=30, headers={"User-Agent": _USER_AGENT}) as owned:
+        async with httpx.AsyncClient(event_hooks=client_hooks("index_valuations"), timeout=30, headers={"User-Agent": _USER_AGENT}) as owned:
             return await refresh_index_valuations(db, today=today, client=owned, pace_seconds=pace_seconds)
     today = today or date.today(); start = today - timedelta(days=9)
     succeeded = 0

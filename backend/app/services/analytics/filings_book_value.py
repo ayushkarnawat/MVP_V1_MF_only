@@ -30,6 +30,8 @@ from urllib.parse import urlencode, urljoin, urlsplit
 
 import httpx
 
+from app.services.source_watch.hooks import client_hooks
+
 from app.config import settings
 from app.db.session import commit_off_loop
 from app.services.analytics.nse_indices_client import _USER_AGENT
@@ -389,7 +391,7 @@ class NseFilingsClient:
                  min_interval: float = MIN_SECONDS_BETWEEN_REQUESTS):
         self._handshake_url, self._list_url = filings_urls()
         self.last_raw_row_count: int = 0
-        self._http = http or httpx.AsyncClient(
+        self._http = http or httpx.AsyncClient(event_hooks=client_hooks("nse_filings_list"),
             timeout=60, follow_redirects=False,
             headers={"User-Agent": _USER_AGENT, "Accept": "application/json,text/html,*/*",
                      "Accept-Language": "en-US,en;q=0.9", "Referer": self._handshake_url})

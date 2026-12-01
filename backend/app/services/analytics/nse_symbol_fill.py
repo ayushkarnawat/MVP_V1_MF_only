@@ -11,6 +11,8 @@ import logging
 from dataclasses import dataclass
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -52,7 +54,7 @@ def parse_equity_list(data: bytes) -> dict[str, str]:
 async def fill_nse_symbols(db: Session, *, url: str, client: httpx.AsyncClient | None = None) -> NseSymbolFillResult:
     try:
         if client is None:
-            async with httpx.AsyncClient(timeout=30, follow_redirects=True, headers={"User-Agent": _USER_AGENT}) as owned:
+            async with httpx.AsyncClient(event_hooks=client_hooks("nse_symbols"), timeout=30, follow_redirects=True, headers={"User-Agent": _USER_AGENT}) as owned:
                 return await fill_nse_symbols(db, url=url, client=owned)
         async with client.stream("GET", url) as response:
             response.raise_for_status()
