@@ -52,6 +52,7 @@ from app.services.dashboard.snapshots import invalidate_member_snapshots
 from app.services.import_ import preview_store
 from app.services.import_.cams_portal import close_member_requests
 from app.services.import_.coverage import latest_statement_end
+from app.services.import_.matching import match_by_ref
 from app.services.import_.lifecycle_service import SessionExpiredError
 from app.services.import_.new_funds import find_new_funds
 from app.services.import_.crypto import hash_pan
@@ -999,6 +1000,8 @@ def _write_person_rows(
     for folio_id, rows in rows_by_folio.items():
         match = _match_rows(db, folio_id, rows, pending, warnings=match_warnings)
         skipped += len(rows) - len(match.inserts)
+        for saved, external_ref in match.ref_stamps:
+            saved.external_ref = external_ref
         for saved in match.matched:
             _link(db, saved, import_rec.id)
         for norm, occurrence in match.inserts:
@@ -1007,6 +1010,7 @@ def _write_person_rows(
                 date=norm.txn_date, amount=norm.amount, units=norm.units, nav=norm.nav,
                 raw_description=norm.description, origin=TransactionOrigin.CAS_ROW,
                 balance_units=norm.balance, stamp_duty=norm.stamp_duty, occurrence=occurrence,
+                external_ref=norm.external_ref,
             )
             db.add(txn)
             db.add(TransactionImport(transaction_id=txn.id, transaction_date=txn.date, import_id=import_rec.id))
@@ -1050,6 +1054,7 @@ class MatchResult:
     the saved rows the file also contains (they get a link to this import, #5)."""
     inserts: list[tuple[NormalizedTransaction, int]] = field(default_factory=list)
     matched: list[Transaction] = field(default_factory=list)
+    ref_stamps: list[tuple[Transaction, str]] = field(default_factory=list)
 
 
 def _link(db: Session, txn: Transaction, import_id: uuid.UUID) -> None:
@@ -1077,12 +1082,37 @@ def _match_rows(
     `pending` carries rows inserted earlier in the same confirm (autoflush is
     off, so the query below can't see them)."""
     pending = {} if pending is None else pending
-    groups: dict[tuple, list[NormalizedTransaction]] = {}
-    for r in rows:
-        groups.setdefault((r.txn_date, r.amount, r.units, r.txn_type), []).append(r)
     result = MatchResult()
+    unique_rows: list[NormalizedTransaction] = []
+    seen_refs: set[str] = set()
+    for row in rows:
+        if row.external_ref is not None:
+            if row.external_ref in seen_refs:
+                continue
+            seen_refs.add(row.external_ref)
+        unique_rows.append(row)
+    ref_matches, remaining = match_by_ref(db, folio_id, unique_rows)
+    consumed = {(saved.id, saved.date) for _, saved in ref_matches}
+    for row, saved in ref_matches:
+        result.matched.append(saved)
+        if not dry_run and saved.stamp_duty is None and row.stamp_duty is not None:
+            saved.stamp_duty = row.stamp_duty
+    groups: dict[tuple, list[NormalizedTransaction]] = {}
+    for row in remaining:
+        groups.setdefault((row.txn_date, row.amount, row.units, row.txn_type), []).append(row)
+
+    def compatible(saved: Transaction, row: NormalizedTransaction) -> bool:
+        return saved.external_ref is None or row.external_ref is None or saved.external_ref == row.external_ref
+
+    def record_match(saved: Transaction, row: NormalizedTransaction) -> None:
+        if not dry_run and saved.stamp_duty is None and row.stamp_duty is not None:
+            saved.stamp_duty = row.stamp_duty
+        if saved.external_ref is None and row.external_ref is not None:
+            result.ref_stamps.append((saved, row.external_ref))
+        result.matched.append(saved)
+
     for (on, amount, units, ttype), incoming in groups.items():
-        saved = (
+        all_saved = (
             db.query(Transaction)
             .filter(
                 Transaction.folio_id == folio_id, Transaction.date == on, Transaction.amount == amount,
@@ -1091,25 +1121,31 @@ def _match_rows(
             )
             .all()
         )
+        all_saved.extend(txn for txn in db.new if isinstance(txn, Transaction)
+                         and txn.folio_id == folio_id and txn.date == on and txn.amount == amount
+                         and txn.units == units and txn.type == ttype and txn.origin != TransactionOrigin.CAS_OPENING)
+        saved = [txn for txn in all_saved if (txn.id, txn.date) not in consumed]
         pkey = (folio_id, on, amount, units, ttype)
         already = pending.setdefault(pkey, [])
-        top = max([t.occurrence for t in saved] + [occ for _, occ in already], default=0)
+        top = max([t.occurrence for t in all_saved] + [occ for _, occ in already], default=0)
+        saved_occurrences = {txn.occurrence for txn in all_saved}
+        pending_rows = [(bal, occ) for bal, occ in already if occ not in saved_occurrences]
         to_insert: list[NormalizedTransaction] = []
         if all(r.balance is not None for r in incoming):
             used: set[int] = set()
-            pending_balances = [bal for bal, _ in already]
+            pending_balances = [bal for bal, _ in pending_rows]
             for r in incoming:
-                exact = next((i for i, t in enumerate(saved) if i not in used and t.balance_units == r.balance), None)
+                exact = next((i for i, t in enumerate(saved)
+                              if i not in used and t.balance_units == r.balance and compatible(t, r)), None)
                 if exact is None:
-                    exact = next((i for i, t in enumerate(saved) if i not in used and t.balance_units is None), None)
+                    exact = next((i for i, t in enumerate(saved)
+                                  if i not in used and t.balance_units is None and compatible(t, r)), None)
                     if exact is not None and not dry_run:
                         saved[exact].balance_units = r.balance
                 if exact is not None:
                     used.add(exact)
-                    if not dry_run and saved[exact].stamp_duty is None and r.stamp_duty is not None:
-                        saved[exact].stamp_duty = r.stamp_duty  # a pre-0032 row gets it from the newer statement
-                    result.matched.append(saved[exact])
-                elif r.balance in pending_balances:
+                    record_match(saved[exact], r)
+                elif r.external_ref is None and r.balance in pending_balances:
                     pending_balances.remove(r.balance)
                 else:
                     to_insert.append(r)
@@ -1126,12 +1162,16 @@ def _match_rows(
                     "balance and were added as new; check Import health for this fund."
                 )
         else:
-            known = len(saved) + len(already)
-            to_insert = incoming[known:] if len(incoming) > known else []
-            for row, r in zip(saved[: len(incoming)], incoming):
-                if not dry_run and row.stamp_duty is None and r.stamp_duty is not None:
-                    row.stamp_duty = r.stamp_duty
-                result.matched.append(row)
+            used: set[int] = set()
+            for row in incoming:
+                exact = next((i for i, txn in enumerate(saved) if i not in used and compatible(txn, row)), None)
+                if exact is not None:
+                    used.add(exact)
+                    record_match(saved[exact], row)
+                elif row.external_ref is None and pending_rows:
+                    pending_rows.pop(0)
+                else:
+                    to_insert.append(row)
         for r in to_insert:
             top += 1
             result.inserts.append((r, top))

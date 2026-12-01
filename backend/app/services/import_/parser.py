@@ -61,7 +61,7 @@ CAS_TO_CANONICAL: dict[str, TransactionType] = {
 # Informational tax rows: skipped silently when they carry no units.
 _SILENT_TAX_TYPES = {"STAMP_DUTY_TAX", "STT_TAX", "TDS_TAX"}
 
-SOURCE_CAS_TYPE_MAP = {"CAMS": "cams", "KFINTECH": "kfintech"}
+SOURCE_CAS_TYPE_MAP = {"CAMS": "cams", "KFINTECH": "kfintech", "MFCENTRAL": "mfcentral"}
 
 SchemeKey = tuple[str, str, str]
 
@@ -184,6 +184,12 @@ class NormalizedTransaction:
     # prints it as a separate unit-less row; it is attached here so cost can
     # include it, as the CAS cost column does (decided 7 Oct).
     stamp_duty: Decimal | None = None
+    external_ref: str | None = None
+    route: str = "cas"
+    stt: Decimal | None = None
+    tds: Decimal | None = None
+    is_reversal: bool = False
+    reverses_ref: str | None = None
 
     @property
     def key(self) -> SchemeKey:
