@@ -42,6 +42,8 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_
 
@@ -121,7 +123,7 @@ _TER_HTTP_TIMEOUT = 90.0
 
 
 async def _fetch_latest_ter_month(financial_year: str) -> str | None:
-    async with httpx.AsyncClient(timeout=_TER_HTTP_TIMEOUT) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("amfi_ter"), timeout=_TER_HTTP_TIMEOUT) as client:
         resp = await client.get(
             AMFI_TER_MONTH_URL, params={"year": financial_year}, headers={"Referer": AMFI_TER_REFERER}
         )
@@ -143,7 +145,7 @@ async def _fetch_ter_rows(month: str) -> list[dict]:
     # silently iterated over its two string dict keys instead of any real
     # row (the true root cause behind the "stray non-dict row" symptom
     # `_rows_by_code`'s isinstance guard was added for).
-    async with httpx.AsyncClient(timeout=_TER_HTTP_TIMEOUT) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("amfi_ter"), timeout=_TER_HTTP_TIMEOUT) as client:
 
         async def get_page(page: int) -> dict:
             resp = await client.get(

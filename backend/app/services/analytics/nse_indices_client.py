@@ -21,6 +21,8 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -97,7 +99,7 @@ async def _fetch_index_history(index: str, start_date: date, end_date: date, *, 
     # could silently cache the wrong index's data under the requested
     # `BenchmarkIndex` key, which is worse than the current graceful
     # degrade-to-stale-cache behavior on any unexpected response shape.
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("nse_indices"), timeout=30.0) as client:
         resp = await client.post(NSE_INDICES_URL, json={"cinfo": cinfo}, headers={"User-Agent": _USER_AGENT})
         resp.raise_for_status()
         payload = resp.json()
@@ -136,7 +138,7 @@ async def _fetch_tri_history(index: str, start_date: date, end_date: date, *, ns
             "indexName": trading_name,
         }
     )
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("nse_indices"), timeout=30.0) as client:
         resp = await client.post(NSE_TRI_URL, json={"cinfo": cinfo}, headers={"User-Agent": _USER_AGENT})
         resp.raise_for_status()
         payload = resp.json()
