@@ -5,6 +5,7 @@ export const jobsCopy = {
   summaryLabels: ["Runs today", "Failed", "Warnings", "Missed"],
   sinceMidnight: "since 00:00 IST",
   warningsNote: "in runs that finished",
+  missedNote: (name: string) => `${name} didn't start`,
   headers: ["Job", "Schedule", "Last run", "Took", "Result", "Warnings", "Next"],
   runNow: "Run now", log: "Log", seeWarnings: "See warnings", summary: "Summary",
   outcomes: { ok: "OK", failed: "Failed", missed: "Missed", attention: "Attention" },

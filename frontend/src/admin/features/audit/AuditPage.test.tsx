@@ -35,7 +35,14 @@ it("shows every state 14 string and cell verbatim with the amended xray key", ()
     ["28 Nov 16:02", "Ayush K.", "Owner", "Flags", "Tutorial links on (staging)", "off → on", '"Videos ready for QA"'],
     ["28 Nov 08:55", "— system", "Sign-in", "Locked after 5 wrong codes", "—", "IP 49.36.•.•"],
   ];
-  expected.forEach((cells, index) => cells.forEach(text => expect(within(rows[index]).getByText(text, { exact: true })).toBeVisible()));
+  expected.forEach((cells, index) => cells.forEach(text => {
+    if (text === "Scheduled xray.change_pct") {
+      expect(within(rows[index]).getByText((_content, element) => {
+        if (!element || element.textContent?.replace(/\s+/g, " ").trim() !== text) return false;
+        return Array.from(element.children).every(child => child.textContent?.replace(/\s+/g, " ").trim() !== text);
+      })).toBeVisible();
+    } else expect(within(rows[index]).getByText(text, { exact: true })).toBeVisible();
+  }));
 });
 it("has no edit or delete control anywhere", () => {
   show();
