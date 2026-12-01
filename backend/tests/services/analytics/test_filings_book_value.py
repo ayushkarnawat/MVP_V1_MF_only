@@ -276,7 +276,7 @@ def test_client_handshake_then_list_with_cookie_and_the_exact_query():
     asyncio.run(client.handshake())
     rows = asyncio.run(client.list_filings("TCS"))
     assert len(rows) == 1 and rows[0].qe_date == SEP_30
-    assert str(seen[0].url) == "https://www.nseindia.com/companies-listing/corporate-integrated-filing"
+    assert str(seen[0].url) == "https://www.nseindia.in/companies-listing/corporate-integrated-filing"
     assert seen[1].url.path == "/api/integrated-filing-results"
     assert dict(seen[1].url.params) == {"index": "equities", "symbol": "TCS", "type": "Integrated Filing- Financials"}
     assert "nsit=abc" in seen[1].headers.get("cookie", "")
@@ -788,3 +788,149 @@ def test_a_utf16_file_cannot_hide_a_dtd_from_the_guard():
         with pytest.raises(FilingDataError) as raised:
             parse_book_value(data, balance_sheet_date=SEP_30)
         assert raised.value.reason in ("dtd_not_allowed", "encoding_not_allowed")
+
+
+@pytest.mark.parametrize("location,host", [
+    ("https://www.NSEINDIA.in/x?private=value", "www.nseindia.in"),
+    ("/new-path?private=value", "www.nseindia.in"),
+    ("//archives.nseindia.in/x", "archives.nseindia.in"),
+])
+def test_301_gives_the_moved_to_reason(location, host):
+    calls = []
+    client, _ = _client(lambda request: calls.append(request) or httpx.Response(301, headers={"Location": location}))
+    with pytest.raises(FilingSourceError) as exc:
+        asyncio.run(client.handshake())
+    assert exc.value.reason == f"moved_to:{host}"
+    assert len(calls) == 1
+
+
+def test_a_3xx_without_a_location_is_status_reason():
+    client, _ = _client(lambda request: httpx.Response(302))
+    with pytest.raises(FilingSourceError) as exc:
+        asyncio.run(client.handshake())
+    assert exc.value.reason == "status_302"
+
+
+def test_base_url_comes_from_settings(monkeypatch):
+    monkeypatch.setattr(fbv.settings, "nse_filings_base_url", "https://www.nseindia.example/")
+    assert fbv.filings_urls() == (
+        "https://www.nseindia.example/companies-listing/corporate-integrated-filing",
+        "https://www.nseindia.example/api/integrated-filing-results",
+    )
+    assert fbv.filings_urls("https://other.example")[0] == "https://other.example/companies-listing/corporate-integrated-filing"
+
+
+def test_client_reads_base_url_at_construction(monkeypatch):
+    monkeypatch.setattr(fbv.settings, "nse_filings_base_url", "https://www.nseindia.example/")
+    calls = []
+    client, _ = _client(lambda request: calls.append(request) or httpx.Response(200, json=[]))
+    monkeypatch.setattr(fbv.settings, "nse_filings_base_url", "https://changed.example")
+
+    async def go():
+        await client.handshake()
+        await client.list_filings("TEST")
+
+    asyncio.run(go())
+    assert [str(request.url).split("?", 1)[0] for request in calls] == list(fbv.filings_urls("https://www.nseindia.example"))
+
+
+@pytest.mark.parametrize("url", [
+    "https://nsearchives.nseindia.in/corporate/xbrl/a.xml",
+    "https://nseindia.in/a.xml", "https://nseindia.com/a.xml",
+    "https://nsearchives.nseindia.com/a.xml",
+])
+def test_in_xbrl_link_accepted_and_com_xbrl_link_still_accepted(url):
+    assert fbv._safe_xbrl_url(url) == url
+
+
+@pytest.mark.parametrize("url", [
+    "https://evilnseindia.in/a.xml", "https://nseindia.in.evil.com/a.xml",
+    "http://nsearchives.nseindia.in/a.xml", "https://user:pw@nsearchives.nseindia.in/a.xml",
+    "https://@nsearchives.nseindia.in/a.xml", "https://example.org/a.xml",
+])
+def test_foreign_or_unsafe_xbrl_host_still_rejected(url):
+    assert fbv._safe_xbrl_url(url) is None
+
+
+@pytest.mark.parametrize("stage", ["handshake", "list", "download"])
+def test_moved_to_stops_the_run_once_and_keeps_values(stage, caplog):
+    filing = _filing("AAA")
+    moved = FilingSourceError("moved_to:www.nseindia.in")
+    source = FakeSource(
+        {"AAA": moved if stage == "list" else [filing], "BBB": []},
+        {filing.xbrl_url: moved if stage == "download" else TCS},
+        handshake_error=moved if stage == "handshake" else None,
+    )
+    store = FakeStore({"OLD": _stored()})
+    result = _run(store, [("IA", "AAA"), ("IB", "BBB")], source)
+    assert not result.success and result.stopped == "moved"
+    assert source.list_calls == ([] if stage == "handshake" else ["AAA"])
+    assert store.values == {"OLD": _stored()} and store.commits == 0
+    assert caplog.text.count("FILINGS_BOOK_VALUE_ALERT moved_to host=www.nseindia.in") == 1
+
+
+def _raw_list_client(payloads):
+    def handler(request):
+        if request.url.path.startswith("/companies-listing/"):
+            return httpx.Response(200, text="ok")
+        if request.url.path == "/api/integrated-filing-results":
+            return httpx.Response(200, json=payloads[request.url.params["symbol"]])
+        return httpx.Response(200, content=TCS)
+
+    return _client(handler)[0]
+
+
+def test_run_where_every_row_is_dropped_raises_no_readable_filings(caplog):
+    client = _raw_list_client({"AAA": {"data": ["junk", None]}, "BBB": [_list_row("bad date")]})
+    result = _run(FakeStore(), [("IA", "AAA"), ("IB", "BBB")], client)
+    assert not result.success and result.stopped == "no_readable_filings"
+    assert result.considered == 2 and result.skipped == 2
+    assert client.last_raw_row_count == 1
+    assert caplog.text.count("FILINGS_BOOK_VALUE_ALERT no_readable_filings") == 1
+
+
+def test_some_symbols_with_readable_rows_never_raise_no_readable_filings(caplog):
+    client = _raw_list_client({"AAA": [_list_row("30-SEP-2026")], "BBB": [_list_row("bad date")]})
+    result = _run(FakeStore(), [("IA", "AAA"), ("IB", "BBB")], client)
+    assert result.success and result.updated == 1
+    assert "no_readable_filings" not in caplog.text
+
+
+@pytest.mark.parametrize("empty_first", [False, True])
+def test_symbol_with_genuinely_no_filings_does_not_count_as_dropped_no_readable(empty_first, caplog):
+    payloads = {"AAA": [], "BBB": [_list_row("bad date")]}
+    if not empty_first:
+        payloads = {"AAA": [_list_row("bad date")], "BBB": []}
+    client = _raw_list_client(payloads)
+    result = _run(FakeStore(), [("IA", "AAA"), ("IB", "BBB")], client)
+    assert result.success and result.updated == 0
+    assert "no_readable_filings" not in caplog.text
+
+
+def test_raw_row_count_includes_unreadable_records_no_readable():
+    client = _raw_list_client({"AAA": {"results": [None, "junk", _list_row("bad date")]}, "BBB": []})
+
+    async def go():
+        assert await client.list_filings("AAA") == []
+        assert client.last_raw_row_count == 3
+        assert await client.list_filings("BBB") == []
+        assert client.last_raw_row_count == 0
+
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("stopped", ["moved", "no_readable_filings"])
+def test_job_propagates_no_readable_and_moved_to_without_success_marker(monkeypatch, caplog, stopped):
+    from scripts.jobs import refresh_filings_book_value as job
+
+    store = FakeStore()
+    db = SimpleNamespace(get=lambda *args: pytest.fail("failed run must not write a success marker"))
+    monkeypatch.setattr(job, "StockMasterBookValueStore", lambda db: store)
+    monkeypatch.setattr(job, "held_equity_targets", lambda db, today: ([("IA", "AAA")], 0))
+
+    async def refresh(*args, **kwargs):
+        return fbv.FilingsRunResult(False, stopped=stopped)
+
+    monkeypatch.setattr(job, "refresh_filings_book_values", refresh)
+    assert asyncio.run(job.main_async(db, source=FakeSource({}, {}), today=TODAY)) == 1
+    assert f"FILINGS_BOOK_VALUE_ALERT stopped={stopped}" in caplog.text
