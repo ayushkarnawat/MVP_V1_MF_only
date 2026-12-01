@@ -304,7 +304,7 @@
   font-size: 13px;
   line-height: 1.45;
   background: var(--warn-bg);
-  border: 1px solid var(--warn-border, var(--warn-bg));
+  border: 1px solid var(--warn);
   color: var(--ui-text);
 }
 

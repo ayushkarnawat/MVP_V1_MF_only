@@ -36,16 +36,20 @@ function isTomorrow(isoDate: string): boolean {
   return targetUtc - todayUtc === 86400000;
 }
 
-function rowSubtitle(row: FreshnessRow): string {
+function rowSubtitle(row: FreshnessRow, mfcLive: boolean): string {
   if (row.status === "no_statements" || !row.last_date) {
     return FR.noData;
   }
-  if (row.sources.length > 1) {
-    const newest = row.sources[0];
+  const visibleSources = mfcLive ? row.sources : row.sources.filter((s) => s.source !== "mfcentral");
+  if (visibleSources.length > 1) {
+    const newest = visibleSources[0];
     const srcLabel = newest.source === "mfcentral" ? FR.mfc : "CAS";
     return FR.newest(srcLabel, formatDayMonth(newest.covered_to), ageText(row.days));
   }
   if (row.source === "mfcentral") {
+    if (!mfcLive) {
+      return row.days === 0 ? FR.today : `${formatDayMonth(row.last_date)} · ${ageText(row.days)}`;
+    }
     if (row.days === 0 && row.fetched_at) {
       const time = row.fetched_at.slice(11, 16);
       return FR.rowMfcToday(time);
@@ -58,8 +62,17 @@ function rowSubtitle(row: FreshnessRow): string {
   return FR.rowCas(formatDayMonth(row.last_date), ageText(row.days));
 }
 
-function SourceChip({ source, detail }: { source: "cas" | "mfcentral"; detail: "detailed" | "summary" | null }) {
+function SourceChip({
+  source,
+  detail,
+  mfcLive,
+}: {
+  source: "cas" | "mfcentral";
+  detail: "detailed" | "summary" | null;
+  mfcLive: boolean;
+}) {
   if (source === "mfcentral") {
+    if (!mfcLive) return null;
     return (
       <span className={`${styles.chip} ${styles.kInfo}`}>
         <Link2 size={11} aria-hidden="true" />
@@ -128,32 +141,37 @@ export function FamilyDataPopover({ rows, mfcLive, onUpload, onFetch, onManage }
               </span>
               <div>
                 <b className={styles.sm}>{row.name}</b>
-                <div className={`${styles.xs} ${styles.mu} ${styles.subtitle}`}>{rowSubtitle(row)}</div>
+                <div className={`${styles.xs} ${styles.mu} ${styles.subtitle}`}>{rowSubtitle(row, mfcLive)}</div>
 
-                {row.status !== "no_statements" && row.sources.length > 1 && (
-                  <div className={`${styles.chipsWrap} ${styles.sourcesList} ${styles.xs}`}>
-                    {row.sources.map((src, srcIdx) => (
-                      <div key={`${src.source}-${src.covered_to}`}>
-                        <SourceChip source={src.source} detail={src.detail} />{" "}
-                        {src.source === "mfcentral"
-                          ? `fetched ${formatDayMonth(src.covered_to)}`
-                          : `statement up to ${formatDayMonth(src.covered_to)}`}
-                        {srcIdx === 0 && (
-                          <>
-                            {" "}
-                            <span className={styles.b6}>{FR.used}</span>
-                          </>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {row.status !== "no_statements" &&
+                  (mfcLive ? row.sources : row.sources.filter((s) => s.source !== "mfcentral")).length > 1 && (
+                    <div className={`${styles.chipsWrap} ${styles.sourcesList} ${styles.xs}`}>
+                      {(mfcLive ? row.sources : row.sources.filter((s) => s.source !== "mfcentral")).map(
+                        (src, srcIdx) => (
+                          <div key={`${src.source}-${src.covered_to}`}>
+                            <SourceChip source={src.source} detail={src.detail} mfcLive={mfcLive} />{" "}
+                            {src.source === "mfcentral"
+                              ? `fetched ${formatDayMonth(src.covered_to)}`
+                              : `statement up to ${formatDayMonth(src.covered_to)}`}
+                            {srcIdx === 0 && (
+                              <>
+                                {" "}
+                                <span className={styles.b6}>{FR.used}</span>
+                              </>
+                            )}
+                          </div>
+                        ),
+                      )}
+                    </div>
+                  )}
 
-                {row.status !== "no_statements" && row.sources.length <= 1 && row.source && (
-                  <div className={styles.chipsWrap}>
-                    <SourceChip source={row.source} detail={row.detail} />
-                  </div>
-                )}
+                {row.status !== "no_statements" &&
+                  (mfcLive ? row.sources : row.sources.filter((s) => s.source !== "mfcentral")).length <= 1 &&
+                  row.source && (
+                    <div className={styles.chipsWrap}>
+                      <SourceChip source={row.source} detail={row.detail} mfcLive={mfcLive} />
+                    </div>
+                  )}
               </div>
             </div>
 
