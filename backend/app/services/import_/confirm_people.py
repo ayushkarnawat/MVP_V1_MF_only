@@ -54,6 +54,7 @@ from app.services.import_.cams_portal import close_member_requests
 from app.services.import_.coverage import latest_statement_end
 from app.services.import_.matching import match_by_ref, near_candidates, pair_reversals
 from app.services.import_ import differences
+from app.services.import_ import post_import
 from app.services.import_.lifecycle_service import SessionExpiredError
 from app.services.import_.new_funds import find_new_funds
 from app.services.import_.crypto import hash_pan
@@ -342,15 +343,22 @@ def _confirm_claimed(
             _apply_name_choice(db, member, work, import_rec, now)
         schemes = [parsed_scheme_by_key[k] for k in work.scheme_keys]
         txns = [t for k in work.scheme_keys for t in txns_of.get(k, [])]
+        folios_by_key: dict[SchemeKey, Folio] = {}
         added, skipped, held = _write_person_rows(
             db, member, import_rec, schemes, txns, overrides, previews=previews, key_to_temp=key_to_temp,
             opening_lots=session.get("opening_lots", {}), statement_from=parse_result.statement_from,
             match_warnings=match_warnings, identifications=session.get("identifications", {}),
+            folios_out=folios_by_key,
         )
         import_rec.new_transactions_count = added
         import_rec.duplicate_transactions_count = skipped
         imports.append(import_rec)
         db.flush()
+        fact_source = {SourceCasType.CAMS: "cas_cams", SourceCasType.KFINTECH: "cas_kfintech",
+                       SourceCasType.MFCENTRAL: "mfcentral_detailed"}.get(source_cas_type, "")
+        match_warnings.extend(post_import.run(db, member=member, import_rec=import_rec,
+            parsed_schemes=schemes, folios_by_key=folios_by_key, statement_to=parse_result.statement_to,
+            source=fact_source))
         new_funds = [] if session.get("surface") == "onboarding_upload" else [
             NewFundOut.model_validate(fund)
             for fund in find_new_funds(db, import_rec.id, member.id)
@@ -974,6 +982,7 @@ def _write_person_rows(
     statement_from: date | None = None,
     match_warnings: list[str] | None = None,
     identifications: dict[str, Identification] | None = None,
+    folios_out: dict[SchemeKey, Folio] | None = None,
 ) -> tuple[int, int, int]:
     """Get-or-create schemes and this member's folios, then add this person's
     transactions, de-duplicated. Returns (added, skipped, held). Validation already
@@ -984,7 +993,7 @@ def _write_person_rows(
     skipped = 0
     held = 0
 
-    folios_by_key = {}
+    folios_by_key = folios_out if folios_out is not None else {}
     prices_written: set[tuple[uuid.UUID, date]] = set()
     for parsed_scheme in schemes:
         temp_id = key_to_temp[parsed_scheme.key]
