@@ -1,0 +1,166 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Plus, Search } from "lucide-react";
+import { useScope } from "@/shell";
+import { ContactCard } from "./ContactCard";
+import { ContactsEmpty } from "./ContactsEmpty";
+import { RoleFilter } from "./RoleFilter";
+import { SuggestionStrip } from "./SuggestionStrip";
+import { deleteContact, dismissSuggestions, getSuggestions, listContacts } from "./contactsApi";
+import { contactsCopy } from "./contactsCopy";
+import { roleCounts } from "./contactsLogic";
+import type { ArnSuggestion, ContactOut, ContactRole } from "./contactsTypes";
+import styles from "./contacts.module.css";
+
+export function ContactsPage() {
+  const { viewMode, memberId } = useScope();
+  const scopedMemberId = viewMode === "member" ? memberId : null;
+
+  const [contacts, setContacts] = useState<ContactOut[]>([]);
+  const [suggestions, setSuggestions] = useState<ArnSuggestion[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [dismissing, setDismissing] = useState(false);
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<ContactRole | "all">("all");
+  const [, setPendingAction] = useState<
+    | { kind: "new"; role?: ContactRole }
+    | { kind: "arn"; arn: string }
+    | { kind: "edit"; contact: ContactOut }
+    | null
+  >(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const [nextContacts, nextSuggestions] = await Promise.all([
+        listContacts(scopedMemberId),
+        getSuggestions(scopedMemberId),
+      ]);
+      setContacts(nextContacts);
+      setSuggestions(nextSuggestions);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [scopedMemberId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleDismiss = async () => {
+    if (suggestions.length === 0) return;
+    setDismissing(true);
+    try {
+      await dismissSuggestions(suggestions.map((item) => item.arn));
+      setSuggestions([]);
+    } finally {
+      setDismissing(false);
+    }
+  };
+
+  const handleDelete = async (contactId: string) => {
+    await deleteContact(contactId);
+    setContacts((prev) => prev.filter((item) => item.id !== contactId));
+  };
+
+  const counts = useMemo(() => roleCounts(contacts), [contacts]);
+
+  const filteredContacts = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return contacts.filter((contact) => {
+      if (roleFilter !== "all" && contact.role !== roleFilter) return false;
+      if (!query) return true;
+      return (
+        contact.name.toLowerCase().includes(query) ||
+        (contact.firm?.toLowerCase().includes(query) ?? false) ||
+        (contact.registration_id?.toLowerCase().includes(query) ?? false)
+      );
+    });
+  }, [contacts, roleFilter, search]);
+
+  return (
+    <div data-testid="mf-c-page" className={styles.page}>
+      <header className={styles.header}>
+        <div>
+          <h1 className={styles.title}>{contactsCopy.title}</h1>
+          <div className={styles.subtitle}>{contactsCopy.subtitle}</div>
+        </div>
+      </header>
+
+      <div className={styles.toolbar}>
+        <label className={styles.searchWrap}>
+          <Search size={16} aria-hidden="true" className={styles.searchIcon} />
+          <input
+            type="search"
+            data-testid="mf-c-search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={contactsCopy.search}
+            aria-label={contactsCopy.search}
+            className={styles.searchInput}
+          />
+        </label>
+        <button
+          type="button"
+          data-testid="mf-c-add"
+          data-clickable=""
+          data-effect="open"
+          onClick={() => setPendingAction({ kind: "new" })}
+          className={styles.primaryBtn}
+        >
+          <Plus size={16} aria-hidden="true" />
+          {contactsCopy.addContact}
+        </button>
+      </div>
+
+      {loading ? (
+        <div role="status" className={styles.stateCard}>
+          {contactsCopy.loading}
+        </div>
+      ) : error ? (
+        <div role="alert" className={styles.errorCard}>
+          <span>{contactsCopy.error}</span>
+          <button
+            type="button"
+            data-clickable=""
+            data-effect="retry"
+            onClick={() => void load()}
+            className={styles.secondaryBtnSm}
+          >
+            {contactsCopy.retry}
+          </button>
+        </div>
+      ) : (
+        <>
+          <SuggestionStrip
+            suggestions={suggestions}
+            onAdd={(arn) => setPendingAction({ kind: "arn", arn })}
+            onDismiss={() => void handleDismiss()}
+            dismissing={dismissing}
+          />
+
+          {contacts.length === 0 ? (
+            <ContactsEmpty onAdd={(role) => setPendingAction({ kind: "new", role })} />
+          ) : (
+            <>
+              <RoleFilter counts={counts} selected={roleFilter} onSelect={setRoleFilter} />
+              <div data-testid="mf-c-grid" className={styles.grid}>
+                {filteredContacts.map((contact) => (
+                  <ContactCard
+                    key={contact.id}
+                    contact={contact}
+                    onEdit={(selected) => setPendingAction({ kind: "edit", contact: selected })}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
