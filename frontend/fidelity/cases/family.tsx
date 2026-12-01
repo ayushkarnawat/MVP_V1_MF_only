@@ -71,13 +71,12 @@ const SHARMA_BASE: HouseholdMember[] = [
 const PICKER_MEMBERS_BASE: ScopeMember[] = SHARMA_BASE.map((m) => ({
   id: m.id,
   name: m.name,
-  isSelf: m.relationship === "self",
   profile: m,
 }));
 
 const PICKER_MEMBERS_WITH_ASHA: ScopeMember[] = [
   ...PICKER_MEMBERS_BASE,
-  { id: ASHA_MEMBER.id, name: ASHA_MEMBER.name, isSelf: false, profile: ASHA_MEMBER },
+  { id: ASHA_MEMBER.id, name: ASHA_MEMBER.name, profile: ASHA_MEMBER },
 ];
 
 type StubRoute = { match: (url: string, method: string) => boolean; body: unknown };
