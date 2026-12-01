@@ -67,6 +67,7 @@ export function ChangeSummaryDialog({ summaries, onDone }: ChangeSummaryDialogPr
       <DialogContent
         ref={dialogRef}
         hideClose
+        aria-modal="true"
         tabIndex={-1}
         data-testid="mf-fr-cs-dialog"
         {...(!(formattedTo && formattedReplaces) ? { "aria-describedby": undefined } : {})}
