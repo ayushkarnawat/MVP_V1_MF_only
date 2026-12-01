@@ -145,6 +145,8 @@ def _field_sources(
 
 
 def _out(db: Session, row: Contact) -> ContactOut:
+    from app.services.contacts.escalation import escalation_route
+
     data = _input(row)
     member = _require_member(db, row.user_id, row.household_member_id)
     arn = db.get(ArnDirectory, data.registration_id) if data.registration_id else None
@@ -161,6 +163,7 @@ def _out(db: Session, row: Contact) -> ContactOut:
         **data.model_dump(), id=row.id, member_name=member.name if member else None,
         from_statement=from_statement, format_warning=warning,
         field_sources=_field_sources(db, row, data, arn, registered),
+        escalation=escalation_route(db, row),
         created_at=row.created_at, updated_at=row.updated_at,
     )
 

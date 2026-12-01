@@ -107,3 +107,25 @@ def test_fund_houses_for_cas_only_and_mfc_only_members(db_session, context):
     assert [row.name for row in fund_houses(db_session, user_id=user.id, member_id=rahul.id)] == ["Alpha MF", "Other MF", "Example Registrar"]
     with pytest.raises(MemberNotYours):
         fund_houses(db_session, user_id=user.id, member_id=foreign.id)
+
+
+def test_contact_outputs_include_escalation_for_create_list_and_update(db_session, context):
+    from app.services.contacts.service import list_contacts, update_contact
+
+    user, *_ = context
+    for amc in ("Alpha MF", "Beacon MF", "Private MF"):
+        _entry(db_session, "amc", amc)
+    _entry(db_session, "regulator", "amfi", "AMFI")
+    created = create_contact(db_session, user_id=user.id, data=ContactIn(
+        role="mf_distributor", name="Distributor", registration_id="ARN-112233",
+    ), now=NOW)
+    assert [step.name for step in created.escalation] == ["Alpha MF", "Beacon MF", "AMFI"]
+    assert all(step.verified_on == NOW.date() for step in created.escalation)
+    listed = list_contacts(db_session, user_id=user.id)
+    assert len(listed) == 1 and listed[0].escalation == created.escalation
+    updated = update_contact(db_session, user_id=user.id, contact_id=created.id, data=ContactIn(
+        role="mf_distributor", name="Distributor", grievance_email="override@advisor.example",
+    ), now=NOW)
+    assert [step.kind for step in updated.escalation] == ["override", "amc", "amc", "regulator"]
+    assert updated.escalation[0].email == "override@advisor.example"
+    assert list_contacts(db_session, user_id=user.id)[0].escalation == updated.escalation
