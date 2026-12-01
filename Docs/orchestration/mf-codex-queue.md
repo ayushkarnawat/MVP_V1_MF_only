@@ -91,3 +91,13 @@ Then Tasks 11 and 12 as before.
 
 ## Codex-1 nit (with its next prompt)
 - `notifications/rules.py` weekly-cap count and insert are not serialised: two concurrent notify calls can both see count 0. Serialise per account (row lock or a unique per-week slot), with a test.
+
+## Codex-6: G1 fix batch (with its next prompt), lanes unifolio-p1-c3-be and unifolio-p1-a-be
+- c3 `contacts/service.py` create_contact / update_contact: a user-supplied `escalation_id` that does not exist hits the foreign key and returns 500. Validate it and return 422 (test).
+- c3 `contacts/suggestions.py` dismiss_suggestions and `api/contacts.py` DismissSuggestions: the `arns` list has no length limit: cap it (e.g. 500 entries) with a 422 above the cap (test).
+- a `api/auth.py` _me_response: `except Exception` around flag_enabled hides database errors (on Postgres it can leave the session aborted): catch only the reader's own failure type, let database errors propagate (test).
+- PA-8 depends on owner decision D1 (pending: ask or match silently); do not touch PA-8 until the owner answers.
+
+## Accepted nits (no action): admin sign-in timing difference; startup ENVIRONMENT default (a staging-guide check: confirm ENVIRONMENT is set to staging or production); emit_summary TODO in the contacts jobs is wired at the P1-c3 merge.
+
+## Staging-guide inputs (running list, 1 Dec): admin.unifolio.in DNS and Caddy block; ADMIN_ORIGIN, ADMIN_HASH_PEPPER, ADMIN_WORKER_TOKEN, ADMIN_IP_ALLOWLIST (recommended on for production); VAULT_MASTER_KEY(+VERSION), VAULT_HMAC_PEPPER, UNSUBSCRIBE_SECRET, SES_FEEDBACK_TOPIC_ARN, NSE_FILINGS_BASE_URL, SOURCE_CHECK_ENABLED, OPS_ALERT_EMAIL; confirm ENVIRONMENT is set; Postgres-only tests (admin audit trigger and chain, MF Central quota races); new cron lines and registry rows; stored-results rebuild; migration numbers from the ledger; TipTap packages in the frontend build.
