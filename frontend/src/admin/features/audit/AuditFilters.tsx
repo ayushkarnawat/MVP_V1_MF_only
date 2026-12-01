@@ -38,7 +38,7 @@ function istDayOffset(nowIso: string, daysBack: number): string {
 }
 
 function formatTotal(total: number): string {
-  return `${String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} entries`;
+  return `${String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} ${auditCopy.entries}`;
 }
 
 export function AuditFilters({ filter, rows, total, nowIso, onChange }: AuditFiltersProps) {

@@ -63,7 +63,9 @@ export function AuditTable({ rows, loading }: AuditTableProps) {
                 </span>
               </td>
               <td>{row.module}</td>
-              <td>{row.action_text}</td>
+              <td>
+                <span className="mf-ad-audit-mono">{row.action_text}</span>
+              </td>
               <td>{row.before_after}</td>
               <td className="mf-ad-audit-reason">{row.reason}</td>
             </tr>

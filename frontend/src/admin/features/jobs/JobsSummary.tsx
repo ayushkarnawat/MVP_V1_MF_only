@@ -16,7 +16,7 @@ function failedNote(rows: JobRow[]): string {
 
 function missedNote(rows: JobRow[]): string {
   const row = rows.find(item => item.status === "missed");
-  return row ? `${row.display_name} didn't start` : "—";
+  return row ? jobsCopy.missedNote(row.display_name) : "—";
 }
 
 export function JobsSummary({ summary, rows }: JobsSummaryProps) {
