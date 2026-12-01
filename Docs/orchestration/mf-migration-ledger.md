@@ -16,3 +16,4 @@ Note: each lane edits `backend/tests/test_migrations.py`'s head literal to its o
 No local Postgres. Every test marked for Postgres (`TEST_DATABASE_URL`) is listed here when a lane commits it, and run on staging before the release QA round; the Admin Opus gate (P1-ad-1) waits for item 1.
 1. P1-ad-1 `backend/tests/models/test_admin_models.py::test_postgres_update_and_delete_blocked_by_trigger` (762affbc)
 2. P1-ad-1 `backend/tests/functional_postgres/test_audit_chain_pg.py` (2 tests: concurrent writers, UPDATE/DELETE rejection) (d2eabe33)
+3. P1-0b `backend/tests/functional_postgres/test_mfc_quota_concurrency.py` (3 race cases) (0312729d)
