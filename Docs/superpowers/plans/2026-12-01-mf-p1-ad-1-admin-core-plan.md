@@ -77,6 +77,16 @@ Integration branch `batch/p1-ad-1` cut from `mf-candidate`; Codex back-end lane 
 | `frontend/src/admin/shell/{AdminShell,AdminSidebar,AdminTopBar,SessionBanner}.tsx`, `adminShell.css` | Create | The frame common to states 2 to 18 (Antigravity). |
 | `frontend/src/admin/features/{sign-in,today,jobs,audit,admins}/*` | Create | Per screen: page, copy file, api file, fixtures, test. |
 
+## Owner amendments, 1 Dec (win over every task below)
+
+- **Admin address (C1, decided A):** `ADMIN_ORIGIN=https://admin.unifolio.in`, one Caddy block serving the admin build and proxying only `/admin/api/*`. The deploy guide adds the DNS record.
+- **Sign-in is the email code only for now (C4, owner chose "email code only, authenticator later"; this defers Q62's second factor).** Changes:
+  - AD1-1: four config fields; `admin_totp_key` is not added now.
+  - AD1-2: `AdminUser` has no `totp_*`, `last_totp_step` or `recovery_code_hashes` columns now (added later by an additive migration); `AdminSession.stage` is `Literal["email","active"]`.
+  - AD1-5: routes `POST /email/request`, `POST /email/verify` (a right code returns `204` and the active-session cookie directly), `POST /sign-out`. No `/totp/*` or recovery-code routes; no `pyotp`, no QR library. Lock rule, audit lines (`signin.ok`, `signin.failed`, `signin.locked`), the per-address limit and `admin_bootstrap.py` stay. Tests for TOTP, enrolment and recovery codes are not written.
+  - AD1-14/15: stages `email` and `code` only; components `SignInPage`, `EmailStep`, `CodeStep` (the six `CodeBoxes`); no `TotpStep`, `EnrollStep`, `RecoveryCodesStep`. The card, boxes and button follow AD state 1; its authenticator wording is replaced by email-code wording, flagged new for the owner. States: `stateEmailStep`, `stateCodeStep`, `stateWrongCode`, `stateLocked`.
+  - Because email is the only factor: the 30-minute idle limit, 8-hour cap, lock after 5 wrong codes and audit of every sign-in stay; the optional IP allow-list (`ADMIN_IP_ALLOWLIST`) is recommended on for production. The Opus security gate reviews this reduced sign-in.
+
 ## Task list
 
 Sizes are working days of effort; lanes run in parallel, so the elapsed time is shorter. The spec sizes the shell, sign-in, roles and audit at 6 to 7 d and jobs, recording, missed-run alerts and run now at 5 to 6 d (11 to 13 d); the Today page and the Admins screen are not itemised there and sit inside those numbers.

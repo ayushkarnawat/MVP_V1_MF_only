@@ -6,8 +6,8 @@
 
 | # | Decision | Default in the plan | Plan |
 |---|---|---|---|
-| A1 | How the Admin panel is served, and its DNS name | One Caddy block on its own address serving the admin build and proxying only `/admin/api/*`; name to be given by you | P1-ad-1 C1 |
-| A2 | (Asked again 1 Dec with options a/b/c) A small library to draw the authenticator QR code (only `pyotp` is approved) | `segno` (BSD, no dependencies); without it the screen shows the key only | P1-ad-1 C4 |
+| A1 | **Answered 1 Dec: option A, `admin.unifolio.in`.** How the Admin panel is served, and its DNS name | One Caddy block on its own address serving the admin build and proxying only `/admin/api/*`; name to be given by you | P1-ad-1 C1 |
+| A2 | **Answered 1 Dec: email code only for now, authenticator later (defers Q62's second factor; P1-ad-1 amended).** A small library to draw the authenticator QR code (only `pyotp` is approved) | `segno` (BSD, no dependencies); without it the screen shows the key only | P1-ad-1 C4 |
 | A3 | **Answered 1 Dec: stays a table.** `job_runs` "becomes a view" (spec) | Stays a table (a view breaks the additive-migration rule for the old staging link); readers move to `last_success_at` | P1-ad-1 C2 |
 | A4 | Crypto-shredding versus 7-day database backups: the wrapped key sits on the row, so a restored backup can open a deleted document | Reword the promise to "unreadable once backups older than 7 days expire"; or keep keys outside the database (more work) | P1-0a 2 |
 | A5 | Who builds the monthly reminder job (10th) and the digest | P1-b (job runs daily at 10:00 and acts only on `reminders.day_of_month`); P1-0a gives the kind, digest hold and `register_relevance_check` | P1-0a 3, P1-b 10 |
@@ -104,4 +104,5 @@
 - Live paths win over the master plan's guesses: `deploy/leapswitch/scripts/run-job.sh`, `services/dashboard/portfolio_insights.py`, `features/mutual-funds/holdings/` and `.../xray/`; tab id `analytics`, not `other-analytics`.
 - P3-x folded into P2-b1 (your call, 1 Dec); merge order P2-a, P2-b2, P2-b1, P3.
 - Admin verify-queue names follow P1-c3; P2-a implements P1-ad-2's tax adapters; P1-c2's `create_note` matches P3's call; the one data-export registry is P1-ad-2's `USER_DATA`.
+- Who builds: Claude orchestrates in this account (owner, 1 Dec), not the manager's Claude.
 - 6 Codex and 4 Antigravity lanes (your call, 1 Dec); Contacts moved to Codex-6.
