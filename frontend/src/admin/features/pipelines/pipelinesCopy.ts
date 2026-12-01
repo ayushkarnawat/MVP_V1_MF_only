@@ -1,0 +1,21 @@
+export const pipelinesCopy = {
+  title: "Data pipelines", subtitle: "The monthly by-hand routine in one place. Open each house's page, download, drop the file here.",
+  dropFiles: "Drop files", collector: "Open the Collector", segments: ["Due list · 9", "Intake · 3", "Job runs", "Coverage board"],
+  lateTitle: "Kotak is late.", lateBody: "It published by the 7th each of the last 4 months; nothing for November yet (usual day + 3). Emailed in the 09:00 digest.",
+  headers: ["Fund house", "What", "Usual day", "Status", "Last done", ""], openPage: "Open page ↗",
+  footer: "A person always clicks the site's own Download button, so we never get around a site's block. The list empties as files are committed.",
+  intakeSubtitle: "Intake › ICICI Prudential factsheet, November 2026", rejectFile: "Reject file", commit: "Commit 61 schemes",
+  intakeSegments: ["Due list · 8", "Intake · 3", "Job runs", "Coverage board"], dropMore: "Drop more files",
+  fileHint: "PDF, XLSX or ZIP · house and month read from the file", dryRunOk: "Dry run OK", needsChoice: "Same as last month?", reading: "Reading…",
+  previewTitle: "Dry run: nothing written yet", detected: "Detected:", change: "change",
+  tileLabels: ["Schemes found", "Manager changes", "New schemes", "Could not match"],
+  tileNotes: ["last month 60", "shown below", "ICICI Pru Nifty 500 Momentum", "to our scheme list"],
+  previewHeaders: ["Scheme", "Last month", "This file", "Change"],
+  commitNote: "Commit writes these rows, tagged with this intake, and marks ICICI done on the due list.",
+  undo: "Undo", undoNote: "stays available for 30 days and removes exactly the rows this file wrote.",
+  // NEW: these dialogs, validation and unavailable states are undrawn (C7).
+  NEW_reason: "Reason", NEW_confirm: "Confirm", NEW_cancel: "Cancel", NEW_undoTitle: "Undo this intake",
+  NEW_chooseTitle: "Choose the fund house and month", NEW_house: "Fund house", NEW_period: "Month",
+  NEW_uploadError: "Use a PDF, XLS, XLSX or ZIP file up to 25 MB.",
+  NEW_notAvailable: "Data pipelines are not available yet.", NEW_undoClosed: "The 30-day undo window has closed.",
+} as const;
