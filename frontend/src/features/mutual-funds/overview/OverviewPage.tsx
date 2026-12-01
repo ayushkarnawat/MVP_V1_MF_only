@@ -40,7 +40,7 @@ import { SummaryStrip } from "./SummaryStrip";
 import { SynopsisBand } from "./SynopsisBand";
 
 function OverviewWealthGraph({ holdingsReady }: { holdingsReady: boolean }) {
-  const { viewMode, memberId, scopeKey, selectedMember } = useScope();
+  const { viewMode, memberId, scopeKey, selectedMember, flags } = useScope();
   const scope = { viewMode, memberId };
   const enabled = holdingsReady && (viewMode === "aggregate" || memberId !== null);
 
@@ -115,7 +115,7 @@ function OverviewBody({
   chips: SearchChip[];
   onCounts: (total: number, matched: number) => void;
 }) {
-  const { viewMode, memberId, scopeKey, selectedMember } = useScope();
+  const { viewMode, memberId, scopeKey, selectedMember, flags } = useScope();
   const { openImport } = useImport();
   const { openMira } = useMfFrame();
   const [params, setParams] = useSearchParams();
@@ -204,11 +204,13 @@ function OverviewBody({
     bench.retry();
   };
 
+  const flagOn = Boolean(flags?.mfcentral);
+
   if (noStatements && selectedMember) {
     return (
       <NoStatementsPrompt
         member={selectedMember}
-        flagOn={false}
+        flagOn={flagOn}
         openImport={id => openImport(id)}
       />
     );
@@ -298,7 +300,7 @@ function OverviewBody({
         status={synopsisLoad.status}
         scopeName={viewMode === "aggregate" ? "Family Combined" : (selectedMember?.name ?? "")}
         isMemberScope={viewMode === "member"}
-        flagOn={false}
+        flagOn={flagOn}
         onRetry={synopsisLoad.retry}
         onUpdateMember={id => openImport(id)}
       />

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { compareDecimalStrings } from "../../../lib/decimal";
 import { formatCompactRupees, formatPercent, formatRupees } from "../../../lib/format";
 import type { SynopsisMixItem, SynopsisOut } from "../types";
