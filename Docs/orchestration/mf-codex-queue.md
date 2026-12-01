@@ -48,3 +48,6 @@
 
 ## Codex lanes reduced to 5 (owner, 1 Dec): Codex-1 notifications/store, Codex-2 P1-0b, Codex-4 admin core, Codex-6 contacts then P1-a back end, Codex-3 every red-test task (absorbs the old Codex-5, 7, 8 work).
 ## Codex-3 next: Journal type fix (JournalPage.test.tsx line 22: remove the {exact} option from getByRole), Journal Tasks 14 and 16 red tests, AD2-12 Ops red tests.
+
+## Codex-3 (next prompt) additions
+- `frontend/src/admin/guards.test.ts` (colour-token check, ~line 21): it scans every var(--x) as a colour token and rejects real non-colour tokens `--font-display` and `--motion-fast`. Restrict the check to colour tokens (names not starting --font-, --motion-, --radius-, --space-, --z-, --shadow- are colours; the shadow tokens stay allowed) or add those families to the allowed list. Raw hex/rgb/rgba stay banned.
