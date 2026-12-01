@@ -74,6 +74,13 @@ case "$lane" in
   hbcd-rt) SRC="$WT/unifolio-hbcd-rt/frontend" ;;   # Head of Family B, C, D: Codex foundation (batch/hbcd-rt)
   es) SRC="$WT/unifolio-es/frontend" ;;   # PDF export speed: integration (batch/es)
   es-pr) SRC="$WT/unifolio-es-pr/frontend" ;;   # PDF export speed: print page refactors (batch/es-pr)
+  # MF new features (1 Dec 2026): red-test lanes (Codex-3) and integration lanes; WT=/mnt/c/Users/Dell/lanes
+  p1a-rt) SRC="$WT/unifolio-p1-a-rt/frontend" ;;
+  p1ad1-rt) SRC="$WT/unifolio-p1-ad-1-rt/frontend" ;;
+  p1c1-rt) SRC="$WT/unifolio-p1-c1-rt/frontend" ;;
+  p1b-rt) SRC="$WT/unifolio-p1-b-rt/frontend" ;;
+  p1c3-rt) SRC="$WT/unifolio-p1-c3-rt/frontend" ;;
+  p10b-rt) SRC="$WT/unifolio-p1-0b-rt/frontend" ;;
   ag-*) SRC="$AG/${lane}/frontend" ;;
   *) echo "unknown lane $lane" >&2; exit 2 ;;
 esac
