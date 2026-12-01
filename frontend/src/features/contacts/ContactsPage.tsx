@@ -1,20 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
+import { useSearchParams } from "react-router";
 import { useScope } from "@/shell";
 import { AddContactDrawer } from "./AddContactDrawer";
 import { ContactCard } from "./ContactCard";
 import { ContactsEmpty } from "./ContactsEmpty";
+import { FundHousesView } from "./FundHousesView";
 import { RoleFilter } from "./RoleFilter";
 import { SuggestionStrip } from "./SuggestionStrip";
 import { deleteContact, dismissSuggestions, getSuggestions, listContacts } from "./contactsApi";
 import { contactsCopy } from "./contactsCopy";
 import { roleCounts } from "./contactsLogic";
-import type { ArnSuggestion, ContactOut, ContactRole } from "./contactsTypes";
+import type { ArnSuggestion, ContactOut, ContactRole, ContactsView } from "./contactsTypes";
 import styles from "./contacts.module.css";
+import fundHousesStyles from "./fundHouses.module.css";
 
 export function ContactsPage() {
   const { viewMode, memberId } = useScope();
   const scopedMemberId = viewMode === "member" ? memberId : null;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeView: ContactsView = searchParams.get("view") === "fund-houses" ? "fund-houses" : "people";
+  const highlightedAmc = searchParams.get("amc");
 
   const [contacts, setContacts] = useState<ContactOut[]>([]);
   const [suggestions, setSuggestions] = useState<ArnSuggestion[]>([]);
@@ -48,8 +54,23 @@ export function ContactsPage() {
   }, [scopedMemberId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (activeView === "people") {
+      void load();
+    }
+  }, [activeView, load]);
+
+  const selectView = (nextView: ContactsView) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (nextView === "fund-houses") {
+        next.set("view", "fund-houses");
+      } else {
+        next.delete("view");
+        next.delete("amc");
+      }
+      return next;
+    });
+  };
 
   const handleDismiss = async () => {
     if (suggestions.length === 0) return;
@@ -89,9 +110,40 @@ export function ContactsPage() {
           <h1 className={styles.title}>{contactsCopy.title}</h1>
           <div className={styles.subtitle}>{contactsCopy.subtitle}</div>
         </div>
+        <div
+          data-testid="mf-c-view-switch"
+          role="group"
+          aria-label={contactsCopy.title}
+          className={fundHousesStyles.seg}
+        >
+          <button
+            type="button"
+            data-clickable=""
+            data-effect="tab"
+            aria-pressed={activeView === "people"}
+            onClick={() => selectView("people")}
+            className={`${fundHousesStyles.segBtn} ${activeView === "people" ? fundHousesStyles.segBtnOn : ""}`}
+          >
+            {contactsCopy.NEW_peopleView}
+          </button>
+          <button
+            type="button"
+            data-clickable=""
+            data-effect="tab"
+            aria-pressed={activeView === "fund-houses"}
+            onClick={() => selectView("fund-houses")}
+            className={`${fundHousesStyles.segBtn} ${activeView === "fund-houses" ? fundHousesStyles.segBtnOn : ""}`}
+          >
+            {contactsCopy.NEW_fundHousesView}
+          </button>
+        </div>
       </header>
 
-      <div className={styles.toolbar}>
+      {activeView === "fund-houses" ? (
+        <FundHousesView memberId={scopedMemberId} highlightedAmc={highlightedAmc} />
+      ) : (
+        <>
+          <div className={styles.toolbar}>
         <label className={styles.searchWrap}>
           <Search size={16} aria-hidden="true" className={styles.searchIcon} />
           <input
@@ -190,6 +242,8 @@ export function ContactsPage() {
           }}
         />
       ) : null}
+        </>
+      )}
     </div>
   );
 }
