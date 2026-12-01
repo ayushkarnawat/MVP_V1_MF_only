@@ -1,0 +1,21 @@
+export const switchByFund = "By fund";
+export const switchAcross = "Across your portfolio";
+export const switchXray = "X-Ray";
+export const newTag = "New";
+export const stripTitle = "{month} disclosures are in.";
+export const stripSentence = "Your top 3 funds made {n} changes; your {stock} exposure {direction} from {a}% to {b}%.";
+export const openXray = "Open X-Ray";
+export const tableTitle = "Top Holdings by Fund";
+export const tableSubtitle = "From each fund’s latest monthly disclosure";
+export const fundHead = "Fund";
+export const valueHead = "Your value";
+export const topHoldingsHead = "Top 3 holdings";
+export const holdingsHead = "Holdings";
+export const thisMonthHead = "This month";
+export const changes = "{n} changes";
+// NEW: singular form is not shown in XR state 12.
+export const oneChange = "1 change";
+export const noChanges = "No changes";
+export const debtFund = "Debt fund";
+export const notInTopThree = "Not in your top 3";
+export const pageSubtitle = "The stocks behind your funds: by fund, across your portfolio, and what changed.";

@@ -34,7 +34,7 @@ export function heroSentence(hero: XrayHeroData, scopeName: string | null): stri
     hero.sector_down ? copy.heroFall.replace("{sector}", hero.sector_down.sector).replace("{delta}%", formatPercent(magnitude(hero.sector_down.delta))) : null,
   ].filter((part): part is string => part !== null).join(" and ");
   const template = moves ? (scopeName ? copy.heroMember : copy.heroFamily) : (scopeName ? copy.heroMemberChanges : copy.heroFamilyChanges);
-  return template.replace("{name}", scopeName ?? "").replace("{n}", String(hero.changes_total)).replace("{moves}", moves);
+  return template.replaceAll("{name}", scopeName ?? "").replace("{n}", String(hero.changes_total)).replace("{moves}", moves);
 }
 
 export function isUnavailable(fund: XrayFund): boolean { return fund.state === "holdings_not_available"; }

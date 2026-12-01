@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fb from "../fixtures/mfB";
 import { renderInShell } from "../../../shell/testing";
 import { expectInteractivity } from "../testing";
+import { PrintModeProvider } from "../../../lib/printMode";
+import { fxByFund } from "./fixtures/byFundFixtures";
 
 const mocks = vi.hoisted(() => ({
   getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn(), getHoldingsBundle: vi.fn(), getAllocation: vi.fn(), getSips: vi.fn(),
-  getSipsMonthly: vi.fn(), getCoverageGaps: vi.fn(), getHistoryPoints: vi.fn(), getMonthDetail: vi.fn(),
+  getSipsMonthly: vi.fn(), getCoverageGaps: vi.fn(), getHistoryPoints: vi.fn(), getMonthDetail: vi.fn(), getFundXray: vi.fn(),
 }));
 vi.mock("../../auth/session", () => ({ getToken: () => "t1" }));
 vi.mock("../api", () => mocks);
@@ -24,9 +26,26 @@ beforeEach(() => {
   analyticsStore.invalidate();
   mocks.getAnalyticsScope.mockResolvedValue(fb.analyticsMfB());
   mocks.retryAnalyticsScope.mockResolvedValue({ dispatched: true });
+  mocks.getFundXray.mockResolvedValue(fxByFund);
 });
 
 describe("the page", () => {
+  it("By fund hides page search; Across keeps stocks and search; print keeps the stacked sections", async () => {
+    const { rerender } = mount();
+    expect(await screen.findByTestId("mf-hold-byfund-table")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /stocks/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("card-all-stocks")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("mf-hold-switch-across"));
+    await ready();
+    expect(screen.getByRole("combobox", { name: /stocks/i })).toBeInTheDocument();
+    expect(screen.queryByTestId("mf-hold-byfund-table")).not.toBeInTheDocument();
+    rerender(<PrintModeProvider value={{ folios: "masked", dataDates: true }}><HoldingsPage /></PrintModeProvider>);
+    await ready();
+    expect(screen.getByTestId("card-top-holdings")).toBeInTheDocument();
+    expect(screen.getByTestId("card-all-stocks")).toBeInTheDocument();
+    expect(screen.queryByTestId("mf-hold-switch")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("mf-hold-strip")).not.toBeInTheDocument();
+  });
   it("has the Holdings header, the tab strip with this tab current, and the two cards in order", async () => {
     mount();
     await ready();

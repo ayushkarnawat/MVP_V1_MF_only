@@ -6,7 +6,8 @@ export const chipsFoot = "of your whole portfolio";
 export const chipsFootMember = "of {name}’s portfolio";
 export const cardKicker = "YOUR #{n} EQUITY FUND";
 export const cardShare = "{value} · {pct}% of your MFs";
-export const cardShareMember = "{value} · {pct}% of her MFs";
+// NEW: name replaces the mockup's gendered pronoun, per owner decision.
+export const cardShareMember = "{value} · {pct}% of {name}’s MFs";
 export const cardNew = "+{n} new";
 export const cardExited = "−{n} exited";
 export const cardMoved = "{n} moved";
@@ -39,7 +40,8 @@ export const legendUp = "Added or increased";
 export const legendDown = "Reduced or exited";
 export const legendNote = "Colours show direction only, not good or bad.";
 export const sectorTitle = "Sector weights, last 4 months";
-export const sectorSub = "Each cell is the change from the month before, in percentage points";
+// NEW: changes use % throughout, per owner decision.
+export const sectorSub = "Each cell is the change from the month before, in %";
 export const sectorHover = "Hover a cell for the stocks behind it";
 export const weightNowHead = "Weight now";
 export const behindMoveHead = "Behind the {month} move";
@@ -47,7 +49,8 @@ export const trendSteadyTitle = "Largest steady trend";
 export const trendNewestTitle = "Newest sector";
 export const trendSteady = "{sector} has {direction} {n} months in a row: {from} in {month} to {to} now.";
 export const trendNewest = "{sector} went from {a} to {b} in one month, mostly {stock}.";
-export const banner = "Your {stock} exposure across all funds {direction} from {a} to {b} of your portfolio because of this change (your {value} in {fund} × its {w} weight).";
+// NEW: exposure is limited to the top three funds, per owner decision.
+export const banner = "Your {stock} exposure across your top 3 funds {direction} from {a} to {b} of your portfolio because of this change (your {value} in {fund} × its {w} weight).";
 export const exposureTitle = "Across your 3 largest funds, {n} stocks moved {threshold}% or more in your portfolio.";
 export const exposureBeforeHead = "{month} (of your MFs)";
 export const causedByHead = "Caused by";
@@ -56,7 +59,8 @@ export const causedByExited = "(exited)";
 export const exposureNote = "Only your 3 largest equity funds are X-Rayed, so this is not your full stock exposure. For all funds, see Across your portfolio.";
 export const acrossPortfolio = "Across your portfolio";
 export const heroFamily = "Your top 3 funds made {n} changes. For you, {moves}.";
-export const heroMember = "{name}’s top 3 funds made {n} changes. For her, {moves}.";
+// NEW: name replaces the mockup's gendered pronoun, per owner decision.
+export const heroMember = "{name}’s top 3 funds made {n} changes. For {name}, {moves}.";
 export const heroFamilyChanges = "Your top 3 funds made {n} changes.";
 export const heroMemberChanges = "{name}’s top 3 funds made {n} changes.";
 export const heroRise = "{sector} rose {delta}%";
