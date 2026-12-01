@@ -25,6 +25,7 @@ from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
 from app.services.analytics.recompute import bump_recompute_generation
 from app.services.import_.file_storage import FileStorage, default_file_storage
+from app.services.contacts.privacy import delete_for_user as delete_contacts_for_user
 from app.services.legal.consent import ConsentEvidence, record_consent
 from app.services.legal.registry import current_documents
 
@@ -94,6 +95,7 @@ def hard_delete_expired_accounts(
 
     file_references: set[str] = set()
     for user in expired_users:
+        delete_contacts_for_user(db, user.id)
         # Make an already-running analytics worker stale in the same
         # transaction that removes the household graph.
         bump_recompute_generation(db, user.id)
