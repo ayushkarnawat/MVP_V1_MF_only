@@ -209,6 +209,7 @@ class NewFundOut(BaseModel):
 
 
 class PersonConfirmResult(BaseModel):
+    held: int = 0
     person_key: str
     member_id: str
     name: str
@@ -223,6 +224,7 @@ class ImportConfirmResponse(BaseModel):
     # Totals across people; import_id is Me's import (else the first).
     added: int
     skipped: int
+    held: int = 0
     import_id: str
     warnings: list[str] = Field(default_factory=list)
     people: list[PersonConfirmResult] = Field(default_factory=list)

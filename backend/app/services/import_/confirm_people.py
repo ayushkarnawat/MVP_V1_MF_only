@@ -51,6 +51,9 @@ from app.services.dashboard.holdings import invalidate_holdings_cache
 from app.services.dashboard.snapshots import invalidate_member_snapshots
 from app.services.import_ import preview_store
 from app.services.import_.cams_portal import close_member_requests
+from app.services.import_.coverage import latest_statement_end
+from app.services.import_.matching import match_by_ref, near_candidates, pair_reversals
+from app.services.import_ import differences
 from app.services.import_.lifecycle_service import SessionExpiredError
 from app.services.import_.new_funds import find_new_funds
 from app.services.import_.crypto import hash_pan
@@ -275,9 +278,10 @@ def _confirm_claimed(
 
     _reject_changed_pans(db, works)
 
+    # A quiet month's newer end date must advance coverage, or the member stays outdated forever.
     if all(w.member_id is not None for w in works) and _all_rows_exist(db, works, txns_of, previews, key_to_temp, overrides,
             session.get("opening_lots", {}), parse_result.statement_from,
-            identifications=session.get("identifications", {}), parsed_schemes=parsed_scheme_by_key):
+            identifications=session.get("identifications", {}), parsed_schemes=parsed_scheme_by_key) and not _brings_newer_end(db, works, parse_result.statement_to):
         raise AlreadyImportedError()
 
     # 2. F14: every PAN claim is made permanent before any other write --
@@ -338,7 +342,7 @@ def _confirm_claimed(
             _apply_name_choice(db, member, work, import_rec, now)
         schemes = [parsed_scheme_by_key[k] for k in work.scheme_keys]
         txns = [t for k in work.scheme_keys for t in txns_of.get(k, [])]
-        added, skipped = _write_person_rows(
+        added, skipped, held = _write_person_rows(
             db, member, import_rec, schemes, txns, overrides, previews=previews, key_to_temp=key_to_temp,
             opening_lots=session.get("opening_lots", {}), statement_from=parse_result.statement_from,
             match_warnings=match_warnings, identifications=session.get("identifications", {}),
@@ -353,7 +357,7 @@ def _confirm_claimed(
         ]
         results.append(PersonConfirmResult(
             person_key=work.person_key or "", member_id=str(member.id), name=member.name,
-            import_id=str(import_rec.id), added=added, skipped=skipped,
+            import_id=str(import_rec.id), added=added, skipped=skipped, held=held,
             new_funds=new_funds, created=created,
         ))
         if work.plan is None or work.plan.status == "me":
@@ -373,6 +377,7 @@ def _confirm_claimed(
     stored["committed"] = "1"
 
     response = ImportConfirmResponse(
+        held=sum(r.held for r in results),
         added=sum(r.added for r in results),
         skipped=sum(r.skipped for r in results),
         import_id=me_import_id or results[0].import_id,
@@ -383,6 +388,17 @@ def _confirm_claimed(
     )
     touched = list(dict.fromkeys(uuid.UUID(r.member_id) for r in results))
     return response, touched
+
+
+def _brings_newer_end(db: Session, works: list[_PersonWork], statement_to: date | None) -> bool:
+    if statement_to is None:
+        return False
+    for work in works:
+        if work.member_id is not None:
+            held_end = latest_statement_end(db, work.member_id)
+            if held_end is None or statement_to > held_end:
+                return True
+    return False
 
 
 # ---------------------------------------------------------- request -> works
@@ -958,14 +974,15 @@ def _write_person_rows(
     statement_from: date | None = None,
     match_warnings: list[str] | None = None,
     identifications: dict[str, Identification] | None = None,
-) -> tuple[int, int]:
+) -> tuple[int, int, int]:
     """Get-or-create schemes and this member's folios, then add this person's
-    transactions, de-duplicated. Returns (added, skipped). Validation already
+    transactions, de-duplicated. Returns (added, skipped, held). Validation already
     ran (_validate_schemes)."""
     scheme_cache: dict[str, Scheme] = {}
     folio_cache: dict[tuple[uuid.UUID, uuid.UUID, str], Folio] = {}
     added = 0
     skipped = 0
+    held = 0
 
     folios_by_key = {}
     prices_written: set[tuple[uuid.UUID, date]] = set()
@@ -985,7 +1002,28 @@ def _write_person_rows(
     pending: dict[tuple, list[tuple[Decimal | None, int]]] = {}
     for folio_id, rows in rows_by_folio.items():
         match = _match_rows(db, folio_id, rows, pending, warnings=match_warnings)
-        skipped += len(rows) - len(match.inserts)
+        held_ids = {id(row) for row in match.held}
+        tds_refs: set[str] = set()
+        for norm in rows:
+            if norm.tds is None or id(norm) in held_ids:
+                continue
+            if norm.external_ref is not None:
+                if norm.external_ref in tds_refs:
+                    continue
+                tds_refs.add(norm.external_ref)
+            _write_tds(db, db.get(Folio, folio_id), norm, import_rec)
+        skipped += len(rows) - len(match.inserts) - len(match.held)
+        if match.held:
+            for kind, held_rows in (
+                ("held_ambiguous", [row for row in match.held if not row.is_reversal and row.txn_type != TransactionType.REVERSAL]),
+                ("held_reversal", [row for row in match.held if row.is_reversal or row.txn_type == TransactionType.REVERSAL]),
+            ):
+                differences.hold_rows(db, member.id, folio_id, import_rec.id, held_rows, kind)
+            held += len(match.held)
+        for norm, saved in match.near_linked:
+            differences.log_near_link(db, member.id, folio_id, import_rec.id, norm, saved)
+        for saved, external_ref in match.ref_stamps:
+            saved.external_ref = external_ref
         for saved in match.matched:
             _link(db, saved, import_rec.id)
         for norm, occurrence in match.inserts:
@@ -994,12 +1032,17 @@ def _write_person_rows(
                 date=norm.txn_date, amount=norm.amount, units=norm.units, nav=norm.nav,
                 raw_description=norm.description, origin=TransactionOrigin.CAS_ROW,
                 balance_units=norm.balance, stamp_duty=norm.stamp_duty, occurrence=occurrence,
+                external_ref=norm.external_ref,
             )
             db.add(txn)
             db.add(TransactionImport(transaction_id=txn.id, transaction_date=txn.date, import_id=import_rec.id))
             added += 1
 
-    return added, skipped
+    return added, skipped, held
+
+
+def _write_tds(db: Session, folio: Folio, norm: NormalizedTransaction, import_rec: Import) -> None:
+    """TDS remains on the normalised row until P2-a adds its transaction type."""
 
 
 def _store_statement_prices(db: Session, scheme_id: uuid.UUID, parsed: ParsedScheme,
@@ -1037,6 +1080,9 @@ class MatchResult:
     the saved rows the file also contains (they get a link to this import, #5)."""
     inserts: list[tuple[NormalizedTransaction, int]] = field(default_factory=list)
     matched: list[Transaction] = field(default_factory=list)
+    ref_stamps: list[tuple[Transaction, str]] = field(default_factory=list)
+    near_linked: list[tuple[NormalizedTransaction, Transaction]] = field(default_factory=list)
+    held: list[NormalizedTransaction] = field(default_factory=list)
 
 
 def _link(db: Session, txn: Transaction, import_id: uuid.UUID) -> None:
@@ -1064,12 +1110,45 @@ def _match_rows(
     `pending` carries rows inserted earlier in the same confirm (autoflush is
     off, so the query below can't see them)."""
     pending = {} if pending is None else pending
-    groups: dict[tuple, list[NormalizedTransaction]] = {}
-    for r in rows:
-        groups.setdefault((r.txn_date, r.amount, r.units, r.txn_type), []).append(r)
+    warning_start = len(warnings) if warnings is not None else 0
     result = MatchResult()
+    unique_rows: list[NormalizedTransaction] = []
+    seen_refs: set[str] = set()
+    for row in rows:
+        if row.external_ref is not None:
+            if row.external_ref in seen_refs:
+                continue
+            seen_refs.add(row.external_ref)
+        unique_rows.append(row)
+    saved_rows = db.query(Transaction).filter_by(folio_id=folio_id).all()
+    saved_rows.extend(txn for txn in db.new if isinstance(txn, Transaction) and txn.folio_id == folio_id)
+    before_match = {(txn.id, txn.date): (txn.balance_units, txn.stamp_duty) for txn in saved_rows}
+    complete, result.held = pair_reversals(unique_rows, saved_rows)
+    matched_pairs: list[tuple[NormalizedTransaction, Transaction]] = []
+    ref_matches, remaining = match_by_ref(db, folio_id, complete)
+    consumed = {(saved.id, saved.date) for _, saved in ref_matches}
+    for row, saved in ref_matches:
+        matched_pairs.append((row, saved))
+        result.matched.append(saved)
+        if not dry_run and saved.stamp_duty is None and row.stamp_duty is not None:
+            saved.stamp_duty = row.stamp_duty
+    groups: dict[tuple, list[NormalizedTransaction]] = {}
+    for row in remaining:
+        groups.setdefault((row.txn_date, row.amount, row.units, row.txn_type), []).append(row)
+
+    def compatible(saved: Transaction, row: NormalizedTransaction) -> bool:
+        return saved.external_ref is None or row.external_ref is None or saved.external_ref == row.external_ref
+
+    def record_match(saved: Transaction, row: NormalizedTransaction) -> None:
+        matched_pairs.append((row, saved))
+        if not dry_run and saved.stamp_duty is None and row.stamp_duty is not None:
+            saved.stamp_duty = row.stamp_duty
+        if saved.external_ref is None and row.external_ref is not None:
+            result.ref_stamps.append((saved, row.external_ref))
+        result.matched.append(saved)
+
     for (on, amount, units, ttype), incoming in groups.items():
-        saved = (
+        all_saved = (
             db.query(Transaction)
             .filter(
                 Transaction.folio_id == folio_id, Transaction.date == on, Transaction.amount == amount,
@@ -1078,25 +1157,31 @@ def _match_rows(
             )
             .all()
         )
+        all_saved.extend(txn for txn in db.new if isinstance(txn, Transaction)
+                         and txn.folio_id == folio_id and txn.date == on and txn.amount == amount
+                         and txn.units == units and txn.type == ttype and txn.origin != TransactionOrigin.CAS_OPENING)
+        saved = [txn for txn in all_saved if (txn.id, txn.date) not in consumed]
         pkey = (folio_id, on, amount, units, ttype)
         already = pending.setdefault(pkey, [])
-        top = max([t.occurrence for t in saved] + [occ for _, occ in already], default=0)
+        top = max([t.occurrence for t in all_saved] + [occ for _, occ in already], default=0)
+        saved_occurrences = {txn.occurrence for txn in all_saved}
+        pending_rows = [(bal, occ) for bal, occ in already if occ not in saved_occurrences]
         to_insert: list[NormalizedTransaction] = []
         if all(r.balance is not None for r in incoming):
             used: set[int] = set()
-            pending_balances = [bal for bal, _ in already]
+            pending_balances = [bal for bal, _ in pending_rows]
             for r in incoming:
-                exact = next((i for i, t in enumerate(saved) if i not in used and t.balance_units == r.balance), None)
+                exact = next((i for i, t in enumerate(saved)
+                              if i not in used and t.balance_units == r.balance and compatible(t, r)), None)
                 if exact is None:
-                    exact = next((i for i, t in enumerate(saved) if i not in used and t.balance_units is None), None)
+                    exact = next((i for i, t in enumerate(saved)
+                                  if i not in used and t.balance_units is None and compatible(t, r)), None)
                     if exact is not None and not dry_run:
                         saved[exact].balance_units = r.balance
                 if exact is not None:
                     used.add(exact)
-                    if not dry_run and saved[exact].stamp_duty is None and r.stamp_duty is not None:
-                        saved[exact].stamp_duty = r.stamp_duty  # a pre-0032 row gets it from the newer statement
-                    result.matched.append(saved[exact])
-                elif r.balance in pending_balances:
+                    record_match(saved[exact], r)
+                elif r.external_ref is None and r.balance in pending_balances:
                     pending_balances.remove(r.balance)
                 else:
                     to_insert.append(r)
@@ -1113,17 +1198,53 @@ def _match_rows(
                     "balance and were added as new; check Import health for this fund."
                 )
         else:
-            known = len(saved) + len(already)
-            to_insert = incoming[known:] if len(incoming) > known else []
-            for row, r in zip(saved[: len(incoming)], incoming):
-                if not dry_run and row.stamp_duty is None and r.stamp_duty is not None:
-                    row.stamp_duty = r.stamp_duty
-                result.matched.append(row)
+            used: set[int] = set()
+            for row in incoming:
+                exact = next((i for i, txn in enumerate(saved) if i not in used and compatible(txn, row)), None)
+                if exact is not None:
+                    used.add(exact)
+                    record_match(saved[exact], row)
+                elif row.external_ref is None and pending_rows:
+                    pending_rows.pop(0)
+                else:
+                    to_insert.append(row)
         for r in to_insert:
             top += 1
             result.inserts.append((r, top))
             if not dry_run:
                 already.append((r.balance, top))
+    taken = {txn.id for txn in result.matched}
+    unmatched: list[tuple[NormalizedTransaction, int]] = []
+    ambiguous = False
+    for row, occurrence in result.inserts:
+        candidates = near_candidates(saved_rows, row, taken)
+        if len(candidates) == 1:
+            saved = candidates[0]
+            taken.add(saved.id)
+            record_match(saved, row)
+            result.near_linked.append((row, saved))
+        else:
+            unmatched.append((row, occurrence))
+            ambiguous = ambiguous or len(candidates) > 1
+    if ambiguous:
+        result.held.extend(row for row, _ in unmatched)
+        result.inserts = []
+        if warnings is not None:
+            del warnings[warning_start:]
+    else:
+        result.inserts = unmatched
+    held_originals = [row for row in result.held if not row.is_reversal and row.txn_type != TransactionType.REVERSAL]
+    for row, saved in matched_pairs:
+        if not row.is_reversal and row.txn_type != TransactionType.REVERSAL:
+            continue
+        if any((row.reverses_ref is not None and row.reverses_ref == original.external_ref)
+               or (row.units == original.units and row.amount == original.amount and original.txn_date <= row.txn_date)
+               for original in held_originals):
+            result.held.append(row)
+            result.matched = [txn for txn in result.matched if txn is not saved]
+            result.ref_stamps = [(txn, ref) for txn, ref in result.ref_stamps if txn is not saved]
+            if not dry_run:
+                saved.balance_units, saved.stamp_duty = before_match[(saved.id, saved.date)]
     return result
 
 
@@ -1164,8 +1285,12 @@ def _all_rows_exist(db, works, txns_of, previews, key_to_temp, overrides,
                 return False
             rows = txns_of.get(key, [])
             checked += len(rows)
-            if rows and (folio is None or _match_rows(db, folio.id, rows, dry_run=True).inserts):
-                return False
+            if rows:
+                if folio is None:
+                    return False
+                match = _match_rows(db, folio.id, rows, dry_run=True)
+                if match.inserts or match.held:
+                    return False
     return checked > 0
 
 
