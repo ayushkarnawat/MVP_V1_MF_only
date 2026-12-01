@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     auth_guard_check_limit: int = 30
     auth_guard_window_minutes: int = 10
 
+    admin_origin: str = ""
+    admin_hash_pepper: str = ""
+    admin_worker_token: str = ""
+    admin_ip_allowlist: str = ""
+
     # PAN encryption (ADR-004 reopened 2026-09-18). Dev/demo key source —
     # production maps this to a Secrets Manager secret encrypted by the
     # already-staged KMS key (infra/modules/security), injected the same
