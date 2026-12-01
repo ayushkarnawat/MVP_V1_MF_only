@@ -79,3 +79,15 @@ Interrupted mid-task (resume first): P1-b back end on Codex-6 (Tasks 1-3, lane u
 Then Tasks 11 and 12 as before.
 
 ## Codex-2 (after Journal back end Tasks 1-3 batch): S6 fix verified and committed (ba900f59)
+
+## Codex-2: G1 fix batch (FIRST in its next prompt, before the Journal back end), lane unifolio-p1-0b-be; each with a failing test first
+1. `import_/matching.py` near_candidates (~L19-20): the running-balance veto applies only when `txn.date == row.date`. Two CAS rows with equal amount and units, 1 to 3 days apart and different running balances, are genuine twins; today the later one can be linked as a near match and dropped (units understated). Apply the balance veto across the whole 3-day window.
+2. `import_/differences.py` hold_rows (~L63-66): a held row resolved as "discard" is reopened when the same statement is imported again (same hash). A discard must stay discarded.
+3. `import_/facts.py` rollback_import_facts: a newer import with the SAME value updates import_id, source and as_of in place with no history row, so deleting that newer import deletes the fact although the older import still supports it. Write a history row (or keep the older support) so rollback restores it.
+4. `import_/facts.py` write_fact (~L72-76): at equal as_of the rank check ignores state, so an unknown value from a richer source blocks a known value from a poorer source. A known value must never lose to an unknown on the same date ("not provided never erases"). Same fix in the backfill dry-run's copy of the rule (scripts/backfill_source_layer.py).
+5. `import_/parser.py` (the facts= call) with `cas_facts.py`: the statement's investor email and mobile are written to every folio in the file; a family CAS puts the primary investor's contact onto other people's folios. Check the spec (Docs/orchestration/2026-11-26-mf-new-features-plan.html section 3, "Email: once per statement; every folio in an email-requested CAS is registered to it") and apply the contact facts only to the folios the statement's own investor holds, unless the spec text clearly says every folio in a family CAS; report which you chose and why.
+6. Nits: `post_import.py` units_check (~L28-34) compares an OLDER statement's closing units with the full ledger (including later rows): compare as of the statement's own end date; `mfc_quota.py` (~L108) wait_until uses member_hits[0] when hits exceed the cap: use member_hits[len - cap].
+7. Confirm with me (no code): `_brings_newer_end` takes the max end date across both sources, so a CAS ending before an MF Central pull whose rows all exist is refused and its CAS-only facts (nominee names) are never written. Say in the report whether you think the CAS facts should still be written in that case.
+
+## Codex-1 nit (with its next prompt)
+- `notifications/rules.py` weekly-cap count and insert are not serialised: two concurrent notify calls can both see count 0. Serialise per account (row lock or a unique per-week slot), with a test.
