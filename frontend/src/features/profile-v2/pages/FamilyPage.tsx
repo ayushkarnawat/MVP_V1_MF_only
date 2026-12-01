@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, TriangleAlert } from "lucide-react";
 import { AddMemberDialog } from "@/components/members/AddMemberDialog";
+import { MfCentralFetchDialog } from "@/components/members/MfCentralFetchDialog";
 import { addMemberCopy, type AddMemberRelationship } from "@/components/members/addMemberCopy";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -19,8 +20,20 @@ import { ChangeHeadDialog } from "../components/ChangeHeadDialog";
 import { DeleteMemberDialog } from "../components/DeleteMemberDialog";
 import { FamilyStrip } from "../components/FamilyStrip";
 import { MemberCard } from "../components/MemberCard";
+import { NoStatementsCard } from "../components/NoStatementsCard";
 import { firstName } from "../lib/memberLabels";
+import { isSnoozed, snooze } from "../lib/noStatementsNudge";
 import { statementCount } from "../lib/statementCount";
+
+function daysSinceAdded(createdAt: string | null | undefined, now: Date): number {
+  if (!createdAt) return 0;
+  const hasTime = /T\d{2}:\d{2}/.test(createdAt);
+  const hasZone = /(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(createdAt);
+  const created = new Date(hasTime && !hasZone ? `${createdAt}Z` : createdAt).getTime();
+  if (!Number.isFinite(created)) return 0;
+  const istDay = (time: number) => Math.floor((time + 330 * 60000) / 86400000);
+  return Math.max(0, istDay(now.getTime()) - istDay(created));
+}
 
 function formatCountdown(seconds: number): string {
   const clamped = Math.max(0, Math.floor(seconds));
@@ -43,6 +56,8 @@ export default function FamilyPage() {
   const [history, setHistory] = useState<{ rows: HistoryRows; failed: boolean }>({ rows: [], failed: false });
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [addingMember, setAddingMember] = useState(false);
+  const [mfCentralMember, setMfCentralMember] = useState<HouseholdMember | null>(null);
+  const [nudgeVersion, setNudgeVersion] = useState(0);
   const [toastMember, setToastMember] = useState<{ id: string; name: string } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [memberToDelete, setMemberToDelete] = useState<HouseholdMember | null>(null);
@@ -296,6 +311,27 @@ export default function FamilyPage() {
                 </div>
               </div>
             ) : null}
+            {(() => {
+              const now = new Date();
+              const mfCentralOn = flagEnabled(me, "mfcentral");
+              return members
+                .filter(member => member.has_statements === false && !isSnoozed(member.id, now))
+                .map(member => (
+                  <NoStatementsCard
+                    key={`${member.id}-${nudgeVersion}`}
+                    member={member}
+                    firstName={firstName(member.name) || member.name}
+                    days={daysSinceAdded(member.created_at, now)}
+                    flagOn={mfCentralOn}
+                    onAdd={() => openImport(member.id)}
+                    onFetch={() => setMfCentralMember(member)}
+                    onRemind={() => {
+                      snooze(member.id, new Date());
+                      setNudgeVersion(version => version + 1);
+                    }}
+                  />
+                ));
+            })()}
             <section
               ref={listRef}
               data-testid="family-list"
@@ -333,6 +369,7 @@ export default function FamilyPage() {
                       accountPhone={me.phone_number}
                       accountEmail={me.email}
                       highlighted={highlightId === member.id}
+                      flagOn={flagEnabled(me, "mfcentral")}
                       deleteFundsDisabled={history.failed}
                       onEdit={() => setEditingId(member.id)}
                       onChangeInAccountInfo={openAccountInfo}
@@ -340,6 +377,11 @@ export default function FamilyPage() {
                       onDeleteFunds={() => {
                         setFundsError(null);
                         setFundsFor(member);
+                      }}
+                      onAddStatement={openImport}
+                      onFetchMfCentral={id => {
+                        const target = members.find(candidate => candidate.id === id);
+                        if (target) setMfCentralMember(target);
                       }}
                     />
                   ))}
@@ -367,6 +409,19 @@ export default function FamilyPage() {
         onLater={() => setAddingMember(false)}
         onClose={() => setAddingMember(false)}
       />
+
+      {mfCentralMember ? (
+        <MfCentralFetchDialog
+          member={mfCentralMember}
+          firstName={firstName(mfCentralMember.name) || mfCentralMember.name}
+          onClose={() => setMfCentralMember(null)}
+          onContinue={() => {
+            const id = mfCentralMember.id;
+            setMfCentralMember(null);
+            openImport(id);
+          }}
+        />
+      ) : null}
 
       {toastMember ? (
         <div
