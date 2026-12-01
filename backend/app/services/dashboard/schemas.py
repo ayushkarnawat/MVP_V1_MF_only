@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -19,6 +19,8 @@ class HouseholdMemberCreate(BaseModel):
 
 
 class HouseholdMemberResponse(BaseModel):
+    created_at: datetime | None = None
+    has_statements: bool = True
     id: str
     name: str
     # NULL until chosen in the Complete profile popup (optional).

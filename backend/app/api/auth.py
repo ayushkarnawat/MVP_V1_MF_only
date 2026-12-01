@@ -681,6 +681,14 @@ def _head_change_status_response(status) -> HeadChangeStatusResponse:
         new_phone_verified=status.new_phone_verified,
     )
 
+try:
+    from app.services.settings import flag_enabled
+except ModuleNotFoundError as exc:
+    if exc.name != "app.services.settings":
+        raise
+    flag_enabled = None
+
+
 #current user endpoints
 def _me_response(user: User, db: DbSession) -> MeResponse:
     deletion_scheduled_at = user.deletion_scheduled_at
@@ -702,6 +710,7 @@ def _me_response(user: User, db: DbSession) -> MeResponse:
     )
     pending_status = peek_pending_head_change(db, user)
     return MeResponse(
+        flags={"mfcentral": flag_enabled(db, "mfcentral", account_id=user.id)} if flag_enabled is not None else {},
         user_id=str(user.id),
         phone_number=user.phone_number,
         email=user.email,

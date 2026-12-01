@@ -36,6 +36,7 @@ from app.services.dashboard.household_members import (
     create_household_member,
     list_household_members,
     member_to_response,
+    statement_member_ids,
 )
 from app.services.dashboard.member_details import (
     MemberDetailsError,
@@ -110,13 +111,15 @@ def create_member(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except InvalidPersonNameError as exc:
         raise HTTPException(status_code=422, detail={"code": exc.code, "message": exc.message}) from exc
-    return member_to_response(member, user)
+    return member_to_response(member, user, has_statements=False)
 
 #return household members
 @router.get("/household-members", response_model=list[HouseholdMemberResponse])
 def list_members(user: User = Depends(get_data_user), db: DbSession = Depends(get_db)):
     refresh_pan_conflicts(db, user.id)
-    return [member_to_response(m, user) for m in list_household_members(db, user.id)]
+    with_statements = statement_member_ids(db, user.id)
+    return [member_to_response(m, user, has_statements=m.id in with_statements)
+            for m in list_household_members(db, user.id)]
 
 
 # Plain `def` (threadpool): commits (bb5225f).
@@ -138,7 +141,7 @@ def put_member_profile(
         raise HTTPException(status_code=409, detail={"code": exc.code, "message": exc.message}) from exc
     except InvalidPersonNameError as exc:
         raise HTTPException(status_code=422, detail={"code": exc.code, "message": exc.message}) from exc
-    return member_to_response(member, user)
+    return member_to_response(member, user, has_statements=member.id in statement_member_ids(db, user.id))
 
 
 # Plain `def` (threadpool): commits (F31 / bb5225f).
