@@ -17,9 +17,6 @@ from app.models.user import HouseholdMember, User
 from app.services.auth.session import create_session, get_data_user
 
 NOW = datetime(2026, 12, 1, tzinfo=timezone.utc)
-PENDING_REASON = "Task 5 awaits the P1-0b read_facts merge and contacts suggestions/escalation implementation."
-pending_suggestions = pytest.mark.skipif(importlib.util.find_spec("app.services.contacts.suggestions") is None, reason=PENDING_REASON)
-pending_escalation = pytest.mark.skipif(importlib.util.find_spec("app.services.contacts.escalation") is None, reason=PENDING_REASON)
 PATHS = [
     ("GET", "/contacts"), ("POST", "/contacts"), ("PATCH", "/contacts/{contact_id}"), ("DELETE", "/contacts/{contact_id}"),
     ("GET", "/contacts/suggestions"), ("POST", "/contacts/suggestions/dismiss"), ("POST", "/contacts/from-arn/{arn}"),
@@ -166,7 +163,6 @@ def _held_folio(db, member):
     db.commit()
 
 
-@pending_suggestions
 def test_from_arn_saves_no_contact(api, db_session, family):
     _, _, member, _, headers = family
     _held_folio(db_session, member)
@@ -175,7 +171,6 @@ def test_from_arn_saves_no_contact(api, db_session, family):
     assert response.json()["name"] == "Example Distributor" and db_session.query(Contact).count() == 0
 
 
-@pending_suggestions
 def test_suggestions_route_uses_member_scope(api, db_session, family):
     _, _, member, _, headers = family
     _held_folio(db_session, member)
@@ -183,7 +178,6 @@ def test_suggestions_route_uses_member_scope(api, db_session, family):
     assert response.status_code == 200 and [row["arn"] for row in response.json()] == ["ARN-112233"]
 
 
-@pending_suggestions
 def test_suggestion_dismissal_persists_for_owner(api, db_session, family):
     owner, other, *_ = family
     response = api.post("/contacts/suggestions/dismiss", headers=family[-1], json={"arns": ["ARN-112233"]})
@@ -193,7 +187,6 @@ def test_suggestion_dismissal_persists_for_owner(api, db_session, family):
     assert db_session.get(User, other.id).contact_suggestions_dismissed == []
 
 
-@pending_escalation
 def test_email_draft_route_uses_only_owners_folios(api, db_session, family):
     _, _, member, _, headers = family
     _held_folio(db_session, member)
@@ -203,7 +196,6 @@ def test_email_draft_route_uses_only_owners_folios(api, db_session, family):
     assert response.json() == {"to": "contact@alpha.example", "contact_name": "Example Distributor", "folios": [["Alpha Fund", "SYN-C3-001"]]}
 
 
-@pending_escalation
 def test_fund_houses_route_uses_verified_held_amcs(api, db_session, family):
     _, _, member, _, headers = family
     _held_folio(db_session, member)
