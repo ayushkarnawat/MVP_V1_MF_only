@@ -21,6 +21,7 @@ export interface OtpVerifyResponse {
 }
 
 export interface MeResponse {
+  flags?: Record<string, boolean>;
   user_id: string;
   phone_number: string;
   email: string | null;
@@ -159,6 +160,8 @@ export interface UpdateMeBody {
 export type ProfileField = "pan" | "relationship" | "phone_number" | "email";
 
 export interface HouseholdMember {
+  created_at: string | null;
+  has_statements: boolean;
   id: string;
   name: string;
   // null until chosen in the Complete profile popup (optional).
