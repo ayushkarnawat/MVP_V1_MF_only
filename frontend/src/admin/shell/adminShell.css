@@ -1,0 +1,290 @@
+.ad-shell {
+  height: 100vh;
+  display: flex;
+  position: relative;
+  background: var(--ui-page);
+  color: var(--ui-text);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+  overflow: hidden;
+}
+
+.ad-shell * {
+  box-sizing: border-box;
+}
+
+.ad-shell svg {
+  flex: none;
+}
+
+.ad-sidebar {
+  width: 236px;
+  flex: none;
+  background: var(--ui-card);
+  border-right: 1px solid var(--ui-divider);
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.ad-sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 10px;
+  margin-bottom: 16px;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  color: var(--ui-text);
+}
+
+.ad-sidebar-logo-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--shell-accent);
+  display: inline-grid;
+  place-items: center;
+  color: var(--ui-tooltip-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ad-sidebar-badge {
+  font-size: 10.5px;
+  margin-left: 2px;
+}
+
+.ad-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ad-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ui-text-muted);
+  border-radius: 8px;
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ad-nav-item:hover {
+  background: var(--ui-row-hover);
+  color: var(--ui-text);
+}
+
+.ad-nav-item:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -2px;
+}
+
+.ad-nav-item[aria-current="page"] {
+  background: var(--pos-bg);
+  color: var(--ui-text);
+  font-weight: 600;
+}
+
+.ad-sidebar-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--ui-divider);
+  padding-top: 12px;
+}
+
+.ad-sidebar-note {
+  padding: 0 10px 8px;
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+}
+
+.ad-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ad-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--ui-card);
+  border-bottom: 1px solid var(--ui-divider);
+  padding: 14px 24px;
+  flex: none;
+}
+
+.ad-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ad-topbar-title {
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--ui-text);
+  white-space: nowrap;
+}
+
+.ad-topbar-host {
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+  white-space: nowrap;
+}
+
+.ad-topbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ad-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 300px;
+  height: 36px;
+  border: 1px solid var(--shell-border-input);
+  border-radius: 10px;
+  padding: 0 12px;
+  gap: 8px;
+  background: var(--ui-elevated);
+  color: var(--ui-text-muted);
+}
+
+.ad-search-wrap:focus-within {
+  border-color: var(--shell-accent);
+  box-shadow: 0 0 0 3px var(--pos-bg);
+}
+
+.ad-search-input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ui-text);
+  font-size: 13px;
+  width: 100%;
+  min-width: 0;
+}
+
+.ad-search-input::placeholder {
+  color: var(--ui-text-muted);
+}
+
+.ad-session-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+  white-space: nowrap;
+}
+
+.ad-user-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ad-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-weight: 700;
+  color: var(--ui-tooltip-text);
+  font-size: 12px;
+  flex: none;
+  background: var(--shell-accent);
+}
+
+.ad-user-meta {
+  line-height: 1.2;
+}
+
+.ad-user-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+.ad-user-role {
+  font-size: 10.5px;
+  padding: 0 7px;
+}
+
+.ad-session-banner {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 24px;
+  font-size: 13px;
+  line-height: 1.45;
+  background: var(--warn-bg);
+  border-bottom: 1px solid var(--warn-bg);
+  color: var(--ui-text);
+  flex: none;
+}
+
+.ad-session-banner-icon {
+  color: var(--warn-text);
+  flex: none;
+}
+
+.ad-session-banner-text {
+  flex: 1;
+}
+
+.ad-session-stay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-weight: 600;
+  font-size: 13px;
+  background: var(--shell-accent);
+  color: var(--ui-tooltip-text);
+  border: 1px solid var(--shell-accent);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ad-session-stay:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.ad-content {
+  padding: 24px;
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-shell * {
+    transition: none;
+    animation: none;
+  }
+}
