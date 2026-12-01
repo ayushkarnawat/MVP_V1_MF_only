@@ -17,6 +17,7 @@ import { useImport, useScope } from "../../../shell/scope/ScopeContext";
 import type { MfTabId } from "../types";
 import { useSearchIntent } from "../../../components/search/useSearchIntent";
 import { sectionsForTab } from "../../../lib/pageSections";
+import { pageSubtitle as holdingsSubtitle } from "../holdings/holdingsViewCopy";
 import { SectionRail } from "./SectionRail";
 import { TabDateStrip } from "./TabDateStrip";
 import { useRenderedSections } from "./useRenderedSections";
@@ -58,7 +59,7 @@ export const TAB_DEFS: ReadonlyArray<TabDef> = [
     id: "holdings",
     label: "Holdings",
     title: "Holdings",
-    subtitle: "The stocks behind your funds — by fund, and looked through across your whole portfolio.",
+    subtitle: holdingsSubtitle,
     to: paths.mutualFunds.holdings,
   },
   {

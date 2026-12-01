@@ -30,7 +30,8 @@ export function XrayFundCards({ funds, memberName, selectedFundId, onSelectFund 
         const shareTemplate = memberName ? copy.cardShareMember : copy.cardShare;
         const shareText = shareTemplate
           .replace("{value}", formatCompactRupees(fund.value))
-          .replace("{pct}%", formatPercent(fund.share_pct, { digits: 0 }));
+          .replace("{pct}%", formatPercent(fund.share_pct, { digits: 0 }))
+          .replace("{name}", memberName ?? "");
 
         return (
           <button
