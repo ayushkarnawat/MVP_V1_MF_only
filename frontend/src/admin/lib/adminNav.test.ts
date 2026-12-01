@@ -14,3 +14,12 @@ it("MF Central hidden until the flag is on", () => {
   expect(visibleNav(granted).map(n => n.id)).not.toContain("mf-central");
   expect(visibleNav({ ...granted, features: { mfcentral: true } }).map(n => n.id)).toContain("mf-central");
 });
+it.each([
+  ["owner", ["system.view", "users.support", "settings.draft", "refdata.edit"], ["sources", "email", "mf-central", "content"]],
+  ["ops", ["system.view", "users.support", "settings.draft", "refdata.edit"], ["sources", "email", "mf-central", "content"]],
+  ["support", ["system.view", "users.support"], ["sources", "email"]],
+  ["reviewer", ["taxrules.approve", "refdata.taxclass"], []],
+] as const)("uses the clarified Sources, Email, MF Central and Content permissions for %s", (role, permissions, expected) => {
+  const modules = visibleNav({ ...staff, role, permissions: [...permissions], features: { mfcentral: true } });
+  expect(modules.filter(item => ["sources", "email", "mf-central", "content"].includes(item.id)).map(item => item.id)).toEqual(expected);
+});
