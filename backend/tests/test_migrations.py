@@ -5,13 +5,52 @@ from pathlib import Path
 import pytest
 
 
+def test_admin_migration_adds_only_new_tables(tmp_path, monkeypatch):
+    import sqlite3
+
+    path = tmp_path / "admin-core.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
+    baseline = _alembic("upgrade", "0054")
+    assert baseline.returncode == 0, baseline.stderr
+    with sqlite3.connect(path) as connection:
+        before = connection.execute(
+            "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"
+        ).fetchall()
+        connection.execute("CREATE TABLE admin_migration_sentinel (value TEXT)")
+        connection.execute("INSERT INTO admin_migration_sentinel VALUES ('preserved')")
+    up = _alembic("upgrade", "p1ad1_admin_core")
+    assert up.returncode == 0, up.stderr
+    with sqlite3.connect(path) as connection:
+        after = connection.execute(
+            "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"
+        ).fetchall()
+        assert set(before) <= set(after)
+        assert connection.execute("SELECT value FROM admin_migration_sentinel").fetchone() == ("preserved",)
+        assert {row[1] for row in after if row[0] == "table"} - {row[1] for row in before if row[0] == "table"} == {
+            "admin_users", "admin_sessions", "admin_audit_log", "job_registry", "job_executions", "admin_migration_sentinel"
+        }
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(admin_users)")}
+        assert not any(name.startswith("totp_") or name in {"last_totp_step", "recovery_code_hashes"} for name in columns)
+        connection.execute("INSERT INTO admin_audit_log (actor_label,action,target,reason,at,prev_hash,hash) "
+                           "VALUES ('system','test.created','test','Test','2026-12-01','genesis','test')")
+        for statement in ("UPDATE admin_audit_log SET reason='changed'", "DELETE FROM admin_audit_log"):
+            with pytest.raises(sqlite3.IntegrityError, match="admin_audit_log_append_only"):
+                connection.execute(statement)
+    down = _alembic("downgrade", "0054")
+    assert down.returncode == 0, down.stderr
+    with sqlite3.connect(path) as connection:
+        assert connection.execute("SELECT value FROM admin_migration_sentinel").fetchone() == ("preserved",)
+        assert not connection.execute("SELECT name FROM sqlite_master WHERE type='table' AND name IN "
+                                      "('admin_users','admin_sessions','admin_audit_log','job_registry','job_executions')").fetchall()
+
+
 def test_0045_is_in_the_chain_and_sqlite_upgrade_then_downgrade_to_0043(tmp_path, monkeypatch):
     path = tmp_path / "benchmark-index-0045.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
 
     heads = _alembic("heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.strip() == "0054 (head)"
+    assert heads.stdout.strip() == "p1ad1_admin_core (head)"
 
     up = _alembic("upgrade", "head")
     assert up.returncode == 0, up.stderr
@@ -1777,11 +1816,11 @@ def test_0048_downgrade_recreates_exact_0034_tables_empty(tmp_path, monkeypatch)
         engine.dispose()
 
 
-def test_head_is_the_request_guard_migration(tmp_path, monkeypatch):
+def test_head_is_the_admin_core_migration(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'h.db'}")
     heads = _alembic("heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.strip() == "0054 (head)"
+    assert heads.stdout.strip() == "p1ad1_admin_core (head)"
 
 
 def test_0053_upgrade_downgrade_upgrade_round_trip(tmp_path, monkeypatch):
