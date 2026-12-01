@@ -32,3 +32,7 @@
 ## Codex-6: SENT 1 Dec (round 16)
 1. Rewrite the 8 async tests in `test_register_copy.py` and `test_lookup.py` without `@pytest.mark.asyncio`.
 2. The emit_summary TODO in `sebi_register_weekly.py` is wired at the P1-c3 merge (P1-ad-1 merges first).
+
+## Codex-8 (next prompt), lane unifolio-p1-a-rt
+1. `features/mutual-funds/overview/SynopsisBand.test.tsx` (and any other new test) imports `MemoryRouter` from "react-router-dom", which is not installed; the app uses "react-router" v7. Change the import only.
+2. A copy key for the panel close button's aria-label "Close" in synopsisCopy.ts (AG-2 typed it); then AG-2 swaps it.

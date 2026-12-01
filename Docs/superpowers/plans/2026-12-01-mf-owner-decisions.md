@@ -42,7 +42,7 @@
 | C4 | What-If: no "pick a member" state in set `03` | Plainest member list, new strings | P3 13 |
 | C5 | Journal: state 14 contradicts state 5 (the Q64 rethink) | Build 5 and 6 only | P1-c2 |
 | C6 | Journal: Timeline, Drafts, Collections, context panel, attachments, Note drawer and top-bar button have no mockup state | Built from shell parts, new strings, fidelity gate skipped for them | P1-c2 |
-| C7 | Contacts: no mockup for the fund-houses view, card menu, "Draft an email", "Note a meeting" | As above | P1-c3 |
+| C7 | **Answered 1 Dec: build from parts already drawn; new wording approved later.** Contacts: no mockup for the fund-houses view, card menu, "Draft an email", "Note a meeting" | As above | P1-c3 |
 | C8 | Admins screen (module 16) not drawn | Plain table and dialogs | P1-ad-1 C6 |
 | C9 | Break-glass: roles table needs the Owner's OK; AD state 13 lets Support open it directly | Follow the roles table; grants kept as audit lines | P1-ad-2 C4 |
 | C10 | Family Members page: mockup table versus live member cards | P1-a's table design; P1-b adds only the "Last statement" cell | P1-a C3, P1-b 4 |
@@ -97,6 +97,11 @@
 | E7 | "—" for an unknown gain against the "no bare dash" rule | Show the reason sentence instead | P2-b1 |
 | E8 | Journal Note button on Tax & Gains (P1-c2 hook 9) not drawn in 07 | Leave it out of v1 | P2-b1, P1-c2 |
 | E9 | New strings: Vault-full line, report row menu, "Export notes" button | Marked new; you approve per packet | P2-b1 |
+
+## Program decisions (owner, 1 Dec)
+
+- Wave 2 red tests (P1-c2 Journal, P1-ad-2 Admin modules) start now on idle red-test lanes, before the wave 2 gate.
+- Postgres-only tests run on staging. Warning borders use `--warn` (no new token). Codex prompts carry 2 to 3 low-risk tasks; 8 Codex and 4 Antigravity lanes.
 
 ## Already settled by Claude (wiring only, no owner choice)
 
