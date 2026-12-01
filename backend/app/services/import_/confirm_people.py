@@ -51,6 +51,7 @@ from app.services.dashboard.holdings import invalidate_holdings_cache
 from app.services.dashboard.snapshots import invalidate_member_snapshots
 from app.services.import_ import preview_store
 from app.services.import_.cams_portal import close_member_requests
+from app.services.import_.coverage import latest_statement_end
 from app.services.import_.lifecycle_service import SessionExpiredError
 from app.services.import_.new_funds import find_new_funds
 from app.services.import_.crypto import hash_pan
@@ -275,9 +276,10 @@ def _confirm_claimed(
 
     _reject_changed_pans(db, works)
 
+    # A quiet month's newer end date must advance coverage, or the member stays outdated forever.
     if all(w.member_id is not None for w in works) and _all_rows_exist(db, works, txns_of, previews, key_to_temp, overrides,
             session.get("opening_lots", {}), parse_result.statement_from,
-            identifications=session.get("identifications", {}), parsed_schemes=parsed_scheme_by_key):
+            identifications=session.get("identifications", {}), parsed_schemes=parsed_scheme_by_key) and not _brings_newer_end(db, works, parse_result.statement_to):
         raise AlreadyImportedError()
 
     # 2. F14: every PAN claim is made permanent before any other write --
@@ -383,6 +385,17 @@ def _confirm_claimed(
     )
     touched = list(dict.fromkeys(uuid.UUID(r.member_id) for r in results))
     return response, touched
+
+
+def _brings_newer_end(db: Session, works: list[_PersonWork], statement_to: date | None) -> bool:
+    if statement_to is None:
+        return False
+    for work in works:
+        if work.member_id is not None:
+            held_end = latest_statement_end(db, work.member_id)
+            if held_end is None or statement_to > held_end:
+                return True
+    return False
 
 
 # ---------------------------------------------------------- request -> works
