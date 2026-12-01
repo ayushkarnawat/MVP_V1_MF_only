@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import type { NeedLine } from "../../lib/adminTypes";
-import { Chip } from "./Chip";
+import { Chip } from "../../components/Chip";
 import { todayCopy as copy } from "./todayCopy";
 
 interface NeedsAPersonProps {

@@ -1,6 +1,6 @@
 import type { AdminListRow, AdminRole } from "../../lib/adminTypes";
 import { formatStamp } from "../../lib/istTime";
-import { Chip, type ChipTone } from "../today/Chip";
+import { Chip, type ChipTone } from "../../components/Chip";
 import { adminsCopy as copy } from "./adminsCopy";
 
 export type RowActionKind = "role" | "deactivate" | "reset";

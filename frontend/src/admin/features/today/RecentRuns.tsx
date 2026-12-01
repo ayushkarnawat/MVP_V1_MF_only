@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { formatClock, formatTook } from "../../lib/istTime";
 import type { RunRow } from "../../lib/adminTypes";
-import { Chip, type ChipTone } from "./Chip";
+import { Chip, type ChipTone } from "../../components/Chip";
 import type { TodayRun } from "./fixtures";
 import { todayCopy as copy } from "./todayCopy";
 
