@@ -82,7 +82,7 @@ Each name below is defined in the plan named; that plan's task is the source of 
 - `services/source_watch/registry.py`: `SourceEntry(name, url, expected_host, kind, used_by, users_sent_here=False, cadence="daily", expected_status=200, json_keys=(), url_setting=None)` and `REGISTRY: tuple[SourceEntry, ...]`. Every plan that adds an outside address adds an entry (a test enforces it).
 
 **P1-0b (two ways in)**
-- `services/import_/sources.py`: `SourceRow` (frozen) and `normalise_row(row: SourceRow) -> NormalizedTransaction`.
+- `services/import_/source_rows.py`: `SourceRow` (frozen) and `normalise_row(row: SourceRow) -> NormalizedTransaction`.
 - `services/import_/facts.py`: `FACTS`, `PERSONAL_FACTS`, `SOURCES = ("cas_cams", "cas_kfintech", "mfcentral_detailed", "mfcentral_summary")`, `RICHNESS`, `FactDraft`, `fact_history(db, folio_id: uuid.UUID, fact: str) -> list[FolioFactView]`, `rollback_import_facts(db, import_ids) -> int`; nominee shape `{"registered": bool, "names": list[str] | None}`.
 - `services/import_/coverage.py`: `source_of(import_rec) -> Literal["cas","mfcentral"] | None`, `update_coverage(db, member_id, import_rec) -> None`, `latest_statement_end(db, member_id) -> date | None`.
 - `services/import_/differences.py` (table `source_differences`): `held_counts`, `list_open_differences`, `resolve_difference`.
