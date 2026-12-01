@@ -1,6 +1,6 @@
 # MF New Features: new wording for your approval
 
-> Every string below is **not drawn in any mockup** and is marked `NEW_` in its copy file (a copy file is one place; a change is one edit). Default: **approve all as written** unless you mark one. Rules applied by the workers: plain words, no emojis, no "pp", no gendered words, no advice wording. Gathered by Claude on 1 Dec from the merged front end (`batch/fe-all`); strings flagged other ways (comments in the notifications, folio health, overview and X-Ray copy files) are not in this list yet and will be added when those screens are checked.
+> Every string below is **not drawn in any mockup** and is marked `NEW_` in its copy file (a copy file is one place; a change is one edit). **Owner decision 1 Dec 2026: approved as written (plan default).** A later change to any string is one edit in its copy file. Rules applied by the workers: plain words, no emojis, no "pp", no gendered words, no advice wording. Gathered by Claude on 1 Dec from the merged front end (`batch/fe-all`); strings flagged other ways (comments in the notifications, folio health, overview and X-Ray copy files) are not in this list yet and will be added when those screens are checked.
 
 | Screen | Copy file | Count |
 |---|---|---|

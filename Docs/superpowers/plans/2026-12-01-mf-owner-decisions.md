@@ -105,7 +105,7 @@
 
 ## Status of earlier rows (1 Dec, later)
 
-- B3 (new wording): now collected in `2026-12-01-mf-new-wording-for-approval.md` (198 strings so far); default approve all.
+- B3 (new wording): **approved as written by the owner, 1 Dec** (`2026-12-01-mf-new-wording-for-approval.md`, 198 strings so far; later-flagged strings follow the same rule).
 - C8 (Admins screen): built from drawn parts, all strings NEW_ (in the wording list).
 - C14 (R4 connect email in Vault): hidden; replacements are in the Vault plan (not built yet).
 - A1 to A14: all defaults in force; A4 (store wording), A6 (id uniqueness), A7 (quota placeholders), A12 (unsubscribe POST) are implemented in the lanes as written.
