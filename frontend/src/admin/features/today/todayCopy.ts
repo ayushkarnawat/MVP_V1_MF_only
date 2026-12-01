@@ -1,5 +1,7 @@
 export const todayCopy = {
   shellTitle: "Unifolio Admin",
+  sidebarBrand: "Unifolio",
+  adminBadge: "Admin",
   environment: "staging",
   host: "ls-redesign.unifolio.in · read and write",
   searchPlaceholder: "Search users, fund houses, settings…",

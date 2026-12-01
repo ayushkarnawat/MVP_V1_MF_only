@@ -5,6 +5,7 @@ export const auditCopy = {
   allPeople: "All people",
   allModules: "All modules",
   last30Days: "Last 30 days",
+  entries: "entries",
   headers: ["When", "Who", "Module", "Action", "Before → after", "Reason"],
   roles: { owner: "Owner", ops: "Ops", support: "Support", reviewer: "Reviewer" },
   sessionLead: (minutes: number) => `Your session ends in ${minutes} minutes`,

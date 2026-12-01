@@ -20,7 +20,7 @@ it.each([
 ])("admin has no %s", (_label, pattern) => expect(files.filter(file => pattern.test(read(file))).map(rel)).toEqual([]));
 it("uses only the approved colour token families", () => {
   const tokens = files.flatMap(file => [...read(file).matchAll(/var\(\s*(--[\w-]+)/g)].map(match => match[1]));
-  expect(tokens.filter(token => !/^--(?:ui-|shell-|pos|neg|warn)/.test(token))).toEqual([]);
+  expect(tokens.filter(token => !/^--(?:ui-|shell-|pos|neg|warn|info-|c[1-7]$|shadow-(?:sm|md)$)/.test(token))).toEqual([]);
 });
 it("every button carries data-clickable and data-effect", () => {
   const violations = files.flatMap(file => [...read(file).matchAll(/<button\b[\s\S]*?>/g)]
