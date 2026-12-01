@@ -32,11 +32,12 @@ def upgrade() -> None:
         sa.Column("set_by", sa.String(), nullable=True),
         sa.Column("approved_by", sa.String(), nullable=True),
         sa.Column("at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.UniqueConstraint("key", "environment", name="uq_feature_flags_key_environment"),
     )
+    op.create_index("ix_feature_flags_key_environment_at", "feature_flags", ["key", "environment", "at"])
 
 
 def downgrade() -> None:
+    op.drop_index("ix_feature_flags_key_environment_at", table_name="feature_flags")
     op.drop_table("feature_flags")
     op.drop_index("ix_app_settings_key_effective_from", table_name="app_settings")
     op.drop_table("app_settings")

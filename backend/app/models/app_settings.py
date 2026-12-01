@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import JSON, Boolean, Date, DateTime, Index, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -23,7 +23,7 @@ class AppSetting(Base):
 
 class FeatureFlag(Base):
     __tablename__ = "feature_flags"
-    __table_args__ = (UniqueConstraint("key", "environment", name="uq_feature_flags_key_environment"),)
+    __table_args__ = (Index("ix_feature_flags_key_environment_at", "key", "environment", "at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     key: Mapped[str] = mapped_column(String(100), nullable=False)

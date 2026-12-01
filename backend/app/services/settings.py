@@ -81,7 +81,7 @@ def get_setting(db: Session, key: str, default: T, *, on: date | None = None) ->
     if cached is None or now - cached[0] >= 60:
         row = db.execute(
             select(AppSetting.value)
-            .where(AppSetting.key == key, AppSetting.effective_from <= on)
+            .where(AppSetting.key == key, AppSetting.effective_from <= on, AppSetting.approved_by.is_not(None))
             .order_by(AppSetting.effective_from.desc(), AppSetting.id.desc())
             .limit(1)
         ).first()
@@ -106,7 +106,9 @@ def flag_enabled(db: Session, key: str, *, account_id: uuid.UUID | None = None) 
     if cached is None or now - cached[0] >= 60:
         row = db.execute(
             select(FeatureFlag.on, FeatureFlag.allow_list)
-            .where(FeatureFlag.key == key, FeatureFlag.environment == settings.environment)
+            .where(FeatureFlag.key == key, FeatureFlag.environment == settings.environment, FeatureFlag.approved_by.is_not(None))
+            .order_by(FeatureFlag.at.desc(), FeatureFlag.id.desc())
+            .limit(1)
         ).first()
         value = (row[0], tuple(row[1])) if row is not None else (False, ())
         cache[cache_key] = (now, value)
