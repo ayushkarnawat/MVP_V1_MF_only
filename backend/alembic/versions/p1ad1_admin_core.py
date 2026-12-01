@@ -84,6 +84,7 @@ def upgrade() -> None:
         sa.Column("late_after_minutes", sa.Integer(), nullable=False),
         sa.Column("recorded", sa.Boolean(), nullable=False, server_default=sa.text("false")),
         sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.text("true")),
+        sa.Column("created_at", timestamp, nullable=False, server_default=sa.func.now()),
     )
     op.create_table(
         "job_executions",

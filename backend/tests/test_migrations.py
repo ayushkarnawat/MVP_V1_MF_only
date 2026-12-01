@@ -31,6 +31,9 @@ def test_admin_migration_adds_only_new_tables(tmp_path, monkeypatch):
         }
         columns = {row[1] for row in connection.execute("PRAGMA table_info(admin_users)")}
         assert not any(name.startswith("totp_") or name in {"last_totp_step", "recovery_code_hashes"} for name in columns)
+        registry_columns = {row[1]: row for row in connection.execute("PRAGMA table_info(job_registry)")}
+        assert registry_columns["created_at"][3] == 1
+        assert registry_columns["created_at"][4] is not None
         connection.execute("INSERT INTO admin_audit_log (actor_label,action,target,reason,at,prev_hash,hash) "
                            "VALUES ('system','test.created','test','Test','2026-12-01','genesis','test')")
         for statement in ("UPDATE admin_audit_log SET reason='changed'", "DELETE FROM admin_audit_log"):
@@ -42,6 +45,41 @@ def test_admin_migration_adds_only_new_tables(tmp_path, monkeypatch):
         assert connection.execute("SELECT value FROM admin_migration_sentinel").fetchone() == ("preserved",)
         assert not connection.execute("SELECT name FROM sqlite_master WHERE type='table' AND name IN "
                                       "('admin_users','admin_sessions','admin_audit_log','job_registry','job_executions')").fetchall()
+
+
+def test_admin_registry_creation_timestamp_server_default_and_not_null(monkeypatch):
+    import importlib.util
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.exc import IntegrityError
+
+    path = Path(__file__).resolve().parents[1] / "alembic/versions/p1ad1_admin_core.py"
+    spec = importlib.util.spec_from_file_location("admin_registry_timestamp_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    engine = create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE TABLE timestamp_sentinel (value TEXT)"))
+            connection.execute(text("INSERT INTO timestamp_sentinel VALUES ('preserved')"))
+            monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
+            migration.upgrade()
+            columns = {column["name"]: column for column in inspect(connection).get_columns("job_registry")}
+            assert columns["created_at"]["nullable"] is False
+            assert columns["created_at"]["default"] is not None
+            connection.execute(text('INSERT INTO job_registry(name,"group",display_name,schedule,owner,expected_minutes,late_after_minutes) '
+                                    "VALUES ('test','test','Test','0 6 * * *','ops',5,15)"))
+            assert connection.execute(text("SELECT created_at FROM job_registry WHERE name='test'")).scalar_one() is not None
+            with pytest.raises(IntegrityError):
+                with connection.begin_nested():
+                    connection.execute(text('INSERT INTO job_registry(name,"group",display_name,schedule,owner,expected_minutes,late_after_minutes,created_at) '
+                                            "VALUES ('null-test','test','Test','0 6 * * *','ops',5,15,NULL)"))
+            migration.downgrade()
+            assert connection.execute(text("SELECT value FROM timestamp_sentinel")).scalar_one() == "preserved"
+    finally:
+        engine.dispose()
 
 
 def test_0045_is_in_the_chain_and_sqlite_upgrade_then_downgrade_to_0043(tmp_path, monkeypatch):
