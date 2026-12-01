@@ -1,6 +1,12 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check } from "lucide-react";
 import { Link } from "react-router";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { formatDate, formatRupees } from "@/lib/format";
 import { FR } from "@/lib/freshness/freshnessCopy";
 import type { ChangeSummary } from "@/lib/freshness/types";
@@ -30,18 +36,15 @@ function formatSignedRupees(value: string): { text: string; tone: "pos" | "neg" 
 
 export function ChangeSummaryDialog({ summaries, onDone }: ChangeSummaryDialogProps) {
   const [index, setIndex] = useState(0);
-  const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
   const current = summaries[index];
 
   useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogRef.current?.focus();
-    return () => {
-      previousFocus?.focus();
-    };
-  }, [index]);
+    if (current) {
+      dialogRef.current?.focus();
+    }
+  }, [index, current]);
 
   if (!current) {
     return null;
@@ -59,58 +62,36 @@ export function ChangeSummaryDialog({ summaries, onDone }: ChangeSummaryDialogPr
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      handleDone();
-      return;
-    }
-
-    if (e.key === "Tab" && dialogRef.current) {
-      const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-      if (focusables.length === 0) {
-        e.preventDefault();
-        return;
-      }
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-  };
-
   return (
-    <>
-      <div className={styles.overlay} aria-hidden="true" />
-      <div
+    <Dialog open onOpenChange={(open) => { if (!open) handleDone(); }}>
+      <DialogContent
         ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid="mf-fr-cs-dialog"
+        hideClose
         tabIndex={-1}
+        data-testid="mf-fr-cs-dialog"
+        {...(!(formattedTo && formattedReplaces) ? { "aria-describedby": undefined } : {})}
         className={styles.dialog}
-        onKeyDown={handleKeyDown}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          dialogRef.current?.focus();
+        }}
+        onEscapeKeyDown={(e) => {
+          e.preventDefault();
+          handleDone();
+        }}
       >
         <span className={styles.iconTile}>
           <Check size={24} aria-hidden="true" />
         </span>
 
         <div>
-          <h2 id={titleId} className={styles.title}>
+          <DialogTitle className={styles.title}>
             {FR.summaryTitle(current.member_name)}
-          </h2>
+          </DialogTitle>
           {formattedTo && formattedReplaces && (
-            <div className={styles.subtitle}>
+            <DialogDescription className={styles.subtitle}>
               {FR.summarySubtitle(formattedTo, formattedReplaces)}
-            </div>
+            </DialogDescription>
           )}
         </div>
 
@@ -180,7 +161,7 @@ export function ChangeSummaryDialog({ summaries, onDone }: ChangeSummaryDialogPr
             {FR.done}
           </button>
         </div>
-      </div>
-    </>
+      </DialogContent>
+    </Dialog>
   );
 }

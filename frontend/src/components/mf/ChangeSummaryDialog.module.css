@@ -1,16 +1,4 @@
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: color-mix(in srgb, black 45%, transparent);
-}
-
 .dialog {
-  position: fixed;
-  z-index: 51;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
   width: 500px;
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 32px);
