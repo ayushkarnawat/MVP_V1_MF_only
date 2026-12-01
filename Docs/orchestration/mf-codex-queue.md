@@ -68,3 +68,14 @@ TipTap/ProseMirror need `Range.prototype.getClientRects`, `Range.prototype.getBo
 ## Codex-4 (next prompt)
 - deploy/leapswitch/scripts/deploy.sh (AD1-12's snapshot/registry step) makes deploy/leapswitch/tests/test-deploy.sh fail: first deploy rc=1, 14 of 48 checks fail (was 48/48 before). Find why (a new command the test's fake docker/git does not provide, or a real failure), fix deploy.sh or extend the test's stand-ins for the new step (never weaken an assertion), until test-deploy.sh passes 48/48 and test-run-job.sh still passes.
 - Align /admins session fields with admin/lib/adminTypes.ts (started_at/last_seen_at vs started/last_seen, ip_masked nullable vs string): follow the red-lane type (adminTypes.ts).
+
+## Codex limits reached (owner, 1 Dec): all Codex prompts wait for the reset
+Interrupted mid-task (resume first): P1-b back end on Codex-6 (Tasks 1-3, lane unifolio-p1-b-be) and P1-ad-2 red tests on Codex-3 (AD2-16/18, then queued items). Reports pending: none else. Everything below is sent together when the reset happens.
+
+## Codex-1 rulings (answers to its Task 11 blockers), lane unifolio-p1-0a-be
+1. OTP dedupe key: use a key per code generation, `otp:{request_id}:{last_code_sent_at ISO}` (or the resend counter), never the bare request id, so a legitimate resend after the throttle window is a new notification.
+2. Audit transaction boundary: the audit row is written in the caller's transaction (savepoint inside it); if the outer transaction rolls back, the audit row rolls back with it. No independent audit transaction. State this in the code comment and test the rollback case.
+3. Contact-change notice: you may edit the caller at backend/app/api/auth.py (~line 910) to pass db and account_id into send_contact_change_notice; add a test.
+Then Tasks 11 and 12 as before.
+
+## Codex-2 (after Journal back end Tasks 1-3 batch): S6 fix verified and committed (ba900f59)
