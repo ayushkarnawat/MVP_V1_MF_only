@@ -10,8 +10,9 @@ import type { StockHoldingRow, StockHoldingsSummary } from "../types";
 import { AllStocksTable } from "./AllStocksTable";
 import { TopHoldingsByFund } from "./TopHoldingsByFund";
 import HoldingsPage from "./HoldingsPage";
+import { fxByFund } from "./fixtures/byFundFixtures";
 
-const api = vi.hoisted(() => ({ getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn() }));
+const api = vi.hoisted(() => ({ getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn(), getFundXray: vi.fn() }));
 const searchProps = vi.hoisted(() => vi.fn());
 vi.mock("../api", () => api);
 vi.mock("../../auth/session", () => ({ getToken: () => "example-session" }));
@@ -47,7 +48,9 @@ const scope: ScopeValue = { viewMode: "aggregate", memberId: null, scopeKey: "ag
   setMember: vi.fn(), setAggregate: vi.fn(), refreshMembers: vi.fn(),
 };
 function mount(search = "", children: ReactNode = <HoldingsPage />) {
-  return render(<MemoryRouter initialEntries={[`/portfolio/mutual-funds/holdings${search}`]}>
+  const params = new URLSearchParams(search);
+  params.set("view", "across");
+  return render(<MemoryRouter initialEntries={[`/portfolio/mutual-funds/holdings?${params}`]}>
     <ScopeContext.Provider value={scope}><ImportContext.Provider value={{ openImport: vi.fn() }}>
       {children}
     </ImportContext.Provider></ScopeContext.Provider>
@@ -65,10 +68,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   analyticsStore.invalidate();
   api.getAnalyticsScope.mockResolvedValue(response(summary()));
+  api.getFundXray.mockResolvedValue(fxByFund);
 });
 afterEach(() => { cleanup(); analyticsStore.invalidate(); });
 
-describe("HoldingsPage search", () => {
+describe("HoldingsPage Across search", () => {
   it("the box gets pageKey holdings, noun stocks and no chips", async () => {
     mount();
     await ready();
@@ -107,7 +111,7 @@ describe("HoldingsPage search", () => {
     expect(screen.getByText("Searching the largest 2 of 240 stocks")).toBeInTheDocument();
   });
 
-  it("with no q the page is exactly as before", async () => {
+  it("with no q Across preserves the original stock rows and top holdings", async () => {
     const data = summary();
     const baseline = mount("", <>
       <TopHoldingsByFund state="ready" data={data} onRetry={vi.fn()} />

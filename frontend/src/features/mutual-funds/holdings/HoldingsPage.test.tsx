@@ -18,7 +18,7 @@ import HoldingsPage from "./HoldingsPage";
 
 const members = [{ id: "m1", name: "Siddharth" }, { id: "m2", name: "Aarohi" }, { id: "m3", name: "Parents" }];
 const mount = (opts: Parameters<typeof renderInShell>[1] = {}) =>
-  renderInShell(<HoldingsPage />, { path: "/portfolio/mutual-funds/holdings", scope: { members }, ...opts });
+  renderInShell(<HoldingsPage />, { path: "/portfolio/mutual-funds/holdings?view=across", scope: { members }, ...opts });
 const ready = () => screen.findByRole("table", { name: "All stock holdings" });
 
 beforeEach(() => {
@@ -31,8 +31,9 @@ beforeEach(() => {
 
 describe("the page", () => {
   it("By fund hides page search; Across keeps stocks and search; print keeps the stacked sections", async () => {
-    const { rerender } = mount();
+    const { rerender } = mount({ path: "/portfolio/mutual-funds/holdings" });
     expect(await screen.findByTestId("mf-hold-byfund-table")).toBeInTheDocument();
+    expect(screen.getByTestId("mf-hold-switch-by-fund")).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("combobox", { name: /stocks/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId("card-all-stocks")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("mf-hold-switch-across"));
@@ -46,11 +47,12 @@ describe("the page", () => {
     expect(screen.queryByTestId("mf-hold-switch")).not.toBeInTheDocument();
     expect(screen.queryByTestId("mf-hold-strip")).not.toBeInTheDocument();
   });
-  it("has the Holdings header, the tab strip with this tab current, and the two cards in order", async () => {
+  it("Across has the Holdings header, the current tab and the two cards in order", async () => {
     mount();
     await ready();
     expect(screen.getByRole("heading", { level: 1, name: "Holdings" })).toBeInTheDocument();
-    expect(screen.getByText("The stocks behind your funds — by fund, and looked through across your whole portfolio.")).toBeInTheDocument();
+    expect(screen.getByText("The stocks behind your funds: by fund, across your portfolio, and what changed.")).toBeInTheDocument();
+    expect(screen.getByTestId("mf-hold-switch-across")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("navigation", { name: "Mutual Funds sections" }).querySelector("[data-tab=holdings] [aria-current=page]")).not.toBeNull();
     const cards = [...screen.getByTestId("holdings-cards").querySelectorAll("[data-testid^=card-]")].map(card => card.getAttribute("data-testid"));
     expect(cards).toEqual(["card-top-holdings", "card-all-stocks"]);
@@ -61,7 +63,7 @@ describe("the page", () => {
     await ready();
     expect(screen.getByTestId("card-all-stocks")).toHaveAttribute("id", "all-holdings");
   });
-  it("asks for the analytics once and for nothing else: every chip and sort is client side", async () => {
+  it("loads analytics once in Across: every chip and sort is client side", async () => {
     mount();
     await ready();
     fireEvent.click(screen.getByTestId("chip-S-JM"));

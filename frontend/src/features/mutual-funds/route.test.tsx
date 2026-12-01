@@ -4,10 +4,11 @@ import * as fx from "./fixtures";
 import * as fc from "./fixtures/mfC";
 import { buildRegistry } from "../../shell/registry/buildRegistry";
 import { renderInShell } from "../../shell/testing";
+import { fxByFund } from "./holdings/fixtures/byFundFixtures";
 
 const mocks = vi.hoisted(() => ({
   getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn(), getHoldingsBundle: vi.fn(), getAllocation: vi.fn(), getSips: vi.fn(),
-  getSipsMonthly: vi.fn(), getCoverageGaps: vi.fn(), getHistoryPoints: vi.fn(), getMonthDetail: vi.fn(),
+  getSipsMonthly: vi.fn(), getCoverageGaps: vi.fn(), getHistoryPoints: vi.fn(), getMonthDetail: vi.fn(), getFundXray: vi.fn(),
   // The Overview now loads its wealth graph (D-7); this route test is about the page, so an empty graph is enough.
   getWealthBenchmarks: vi.fn(), getWealthSeries: vi.fn(),
 }));
@@ -34,6 +35,7 @@ beforeEach(() => {
   mocks.getCoverageGaps.mockResolvedValue([]);
   mocks.getHistoryPoints.mockResolvedValue([]);
   mocks.getAnalyticsScope.mockResolvedValue(fc.analyticsMfC());
+  mocks.getFundXray.mockResolvedValue(fxByFund);
   mocks.getWealthBenchmarks.mockResolvedValue({ options: [], recommended_index: "" });
   mocks.getWealthSeries.mockResolvedValue({ empty: true, points: [], benchmark: null });
 });
@@ -57,7 +59,7 @@ describe("Mutual Funds routes", () => {
   });
   it.each([
     ["/portfolio/mutual-funds/allocation", "Allocation", "allocation-cards"],
-    ["/portfolio/mutual-funds/holdings", "Holdings", "holdings-cards"],
+    ["/portfolio/mutual-funds/holdings", "Holdings", "mf-hold-byfund-table"],
     ["/portfolio/mutual-funds/transactions", "Transactions", "transactions-cards"],
     ["/portfolio/mutual-funds/overlap", "Overlap", "overlap-cards"],
     ["/portfolio/mutual-funds/analytics", "Other Analytics", "analytics-groups"],
@@ -65,6 +67,11 @@ describe("Mutual Funds routes", () => {
     mount(path);
     expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
     expect(await screen.findByTestId(testId)).toBeInTheDocument();
+    if (title === "Holdings") {
+      expect(screen.getByTestId("mf-hold-switch-by-fund")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.queryByTestId("card-all-stocks")).not.toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Search stocks" })).not.toBeInTheDocument();
+    }
     expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Mutual Funds sections" })).toBeInTheDocument();
   });
