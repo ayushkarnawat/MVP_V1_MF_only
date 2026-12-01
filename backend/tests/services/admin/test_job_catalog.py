@@ -27,6 +27,14 @@ def test_dangerous_jobs_cannot_run_now_and_nav_retries_share_group():
     assert jobs["news-refresh"].dry_run_argv[-1] == "--dry-run"
 
 
+def test_monitoring_jobs_are_registered_before_their_cron_runs():
+    jobs = {row.name: row for row in CATALOG}
+    assert jobs["watch-missed-runs"].schedule == "*/15 * * * *"
+    assert jobs["watch-missed-runs"].late_after_minutes == 20
+    assert jobs["admin-audit-verify-daily"].schedule == "20 2 * * *"
+    assert jobs["admin-audit-verify-daily"].argv == ("scripts/jobs/verify_admin_audit.py",)
+
+
 def test_sync_registry_is_idempotent_preserves_enabled_and_stores_no_commands():
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine, tables=[JobRegistry.__table__])

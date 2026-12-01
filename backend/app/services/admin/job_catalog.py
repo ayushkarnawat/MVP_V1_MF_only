@@ -32,10 +32,10 @@ class JobSpec:
     run_now: bool
 
 
-def _job(name: str, schedule: str, *argv: str, expected: int = 30) -> JobSpec:
+def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 15, display: str | None = None) -> JobSpec:
     news = name in {"news-refresh", "news-refresh-catchup"}
     return JobSpec(name, "nav-daily" if name.startswith("nav-daily") else name,
-                   name.replace("-", " ").capitalize(), schedule, "ops", expected, 15, tuple(argv),
+                   display or name.replace("-", " ").capitalize(), schedule, "ops", expected, late, tuple(argv),
                    (*argv, "--dry-run") if news else None,
                    MappingProxyType({"hours": ParamSpec("int", min=1, max=168)} if news else {}), True,
                    name not in {"delete-expired-accounts-daily", "cas-file-expiry-daily", "auth-guard-cleanup", "backup"})
@@ -63,6 +63,8 @@ CATALOG: tuple[JobSpec, ...] = (
     _job("nse-symbol-fill", "20 5 * * 0", "scripts/jobs/fill_nse_symbols.py"),
     _job("news-refresh", "15 7,10,13,16,19,22 * * *", "scripts/jobs/refresh_news.py", "--hours", "5"),
     _job("news-refresh-catchup", "30 23 * * *", "scripts/jobs/refresh_news.py", "--hours", "26"),
+    _job("watch-missed-runs", "*/15 * * * *", "scripts/jobs/watch_missed_runs.py", expected=5, late=20, display="Missed-run watcher"),
+    _job("admin-audit-verify-daily", "20 2 * * *", "scripts/jobs/verify_admin_audit.py", expected=5, display="Audit chain verification"),
 )
 
 

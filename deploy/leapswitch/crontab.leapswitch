@@ -16,6 +16,8 @@ CRON_TZ=Asia/Kolkata
 RUN=/opt/unifolio/deploy/leapswitch/scripts/run-job.sh
 CHECK_MEM=/opt/unifolio/deploy/leapswitch/scripts/check-memory.sh
 BACKUP=/opt/unifolio/deploy/leapswitch/scripts/backup.sh
+RECORD_WRAP=/opt/unifolio/deploy/leapswitch/scripts/record-wrap.sh
+SNAPSHOT=/opt/unifolio/deploy/leapswitch/scripts/snapshot-crontab.sh
 CHECK_DISK=/opt/unifolio/deploy/leapswitch/scripts/check-disk.sh
 # nav-digest.sh lives in the redesign worktree until leapswitch-redesign is merged into the main clone
 # (/opt/unifolio is still on feat/leapswitch-staging); then point this at /opt/unifolio/... like the others.
@@ -24,7 +26,12 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 # Nightly pg_dump, before the 05:45 batch-job window starts. This line was
 # planned (see the staging plan doc) but never actually added here -- caught
 # by the Phase 6 restore test finding no dump to restore.
-0  1  *  *  *              $BACKUP >> /var/log/unifolio-backup.log 2>&1
+0  1  *  *  *              $RECORD_WRAP backup $BACKUP >> /var/log/unifolio-backup.log 2>&1
+
+# Registry initialization runs at startup and deploy, before these are enabled.
+*/15 * * * *              $RUN watch-missed-runs scripts/jobs/watch_missed_runs.py
+20 2 * * *                $RUN admin-audit-verify-daily scripts/jobs/verify_admin_audit.py
+0 9 * * *                 sh $SNAPSHOT
 
 # nav-daily (16 Nov 2026 fix): held funds are refreshed EVERY run from AMFI's own dates; peers keep the
 # 3-day rule. Output goes to /var/log/unifolio-nav.log (rotated by /etc/logrotate.d/unifolio-nav) so a run is
