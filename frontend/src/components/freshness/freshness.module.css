@@ -353,3 +353,40 @@
     transition: none;
   }
 }
+
+.pillGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.pillWarn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+.lastStatementCell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lastStatementDate {
+  color: var(--ui-text);
+}
+
+.btnPrimary {
+  background: var(--shell-accent);
+  color: white;
+  border: 1px solid var(--shell-accent);
+}
+
+.btnPrimary:hover {
+  filter: brightness(0.95);
+}
