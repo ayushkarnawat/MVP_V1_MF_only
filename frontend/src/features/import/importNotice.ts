@@ -1,3 +1,4 @@
+import type { ChangeSummary } from "@/lib/freshness/types";
 import type { ImportConfirmResponse, NewFund } from "./types";
 
 export interface ImportOutcome {
@@ -6,6 +7,7 @@ export interface ImportOutcome {
 
 export interface ImportNotice {
   text: string;
+  changeSummaries?: ChangeSummary[];
   details?: string[];
   newFunds?: NewFund[];
   members?: { name: string; added: number; skipped: number }[];
@@ -17,6 +19,7 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 
 /** The notice shown on the page the person returns to. Without new funds the text is exactly what it was before. */
 export function buildImportNotice(result: ImportConfirmResponse): ImportNotice {
+  const changeSummaries = result.people.flatMap(person => person.change_summary ? [person.change_summary] : []);
   const newFunds = result.people.flatMap(person => person.new_funds ?? []);
   const lines = [
     ...(result.people.length > 1 ? result.people.map(p =>
@@ -34,6 +37,7 @@ export function buildImportNotice(result: ImportConfirmResponse): ImportNotice {
       ...(details.length ? { details } : {}),
       ...(members ? { members } : {}),
       ...(warnings ? { warnings } : {}),
+      ...(changeSummaries.length ? { changeSummaries } : {}),
     };
   }
   const names = newFunds.slice(0, 2).map(fund => fund.scheme_name).join(", ");
@@ -46,5 +50,6 @@ export function buildImportNotice(result: ImportConfirmResponse): ImportNotice {
     counts: { newFunds: newFunds.length, added: result.added, skipped: result.skipped },
     ...(members ? { members } : {}),
     ...(warnings ? { warnings } : {}),
+    ...(changeSummaries.length ? { changeSummaries } : {}),
   };
 }

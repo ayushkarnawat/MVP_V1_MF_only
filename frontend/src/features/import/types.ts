@@ -1,3 +1,5 @@
+import type { ChangeSummary } from "@/lib/freshness/types";
+
 export interface SchemeMatchPreview {
   temp_id: string;
   name: string;
@@ -122,6 +124,7 @@ export interface PersonConfirmResult {
   new_funds?: NewFund[];
   /** True when the person became a new household member in this confirm. */
   created?: boolean;
+  change_summary?: ChangeSummary | null;
 }
 
 export interface ImportConfirmResponse {
