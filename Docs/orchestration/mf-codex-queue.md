@@ -61,3 +61,10 @@ Worktree C:\Users\Dell\lanes\unifolio-p1-b-be, branch batch/p1-b-be: mf-candidat
 
 ## Codex-2 (next prompt, after its S6 fix report): Journal back end (owner OK 1 Dec)
 Worktree C:\Users\Dell\lanes\unifolio-p1-c2-be, branch batch/p1-c2-be: mf-candidate + merged P1-0a (notify, settings), P1-0a store, P1-0b (coverage) and P1-c1 (diff_funds, build_fund_xray) lanes, clean (803ca045). Plan 2026-12-01-mf-p1-c2-journal-plan.md. Batch 1: Tasks 1 (models, unnumbered p1c2_journal.py), 2 (editor JSON safety), 3 (notes, versions, trash). Batch 2: 4 (types, templates, search, collections), 5 (events registry; use prior_window, not coverage_for_member, for from_history), 6 stays alone (14 generators). Batch 3: 7, 8 (Opus), 9 (routes). create_note must keep the exact signature P3 calls.
+
+## Codex-3 (next prompt) addition: jsdom polyfills for TipTap
+TipTap/ProseMirror need `Range.prototype.getClientRects`, `Range.prototype.getBoundingClientRect`, `Element.prototype.getClientRects` and `document.elementFromPoint` in jsdom (errors seen: "target.getClientRects is not a function"; NoteEditor content renders empty). Find the repo's vitest setup file (setupFiles in the frontend vite/vitest config) and add guarded stand-ins there (only define when missing), in the journal red lane worktree (unifolio-p1-c2-rt); then these must pass: journal/NoteEditor.test.tsx "edits editor JSON..." and journal/editor/extensions.test.ts paste test.
+
+## Codex-4 (next prompt)
+- deploy/leapswitch/scripts/deploy.sh (AD1-12's snapshot/registry step) makes deploy/leapswitch/tests/test-deploy.sh fail: first deploy rc=1, 14 of 48 checks fail (was 48/48 before). Find why (a new command the test's fake docker/git does not provide, or a real failure), fix deploy.sh or extend the test's stand-ins for the new step (never weaken an assertion), until test-deploy.sh passes 48/48 and test-run-job.sh still passes.
+- Align /admins session fields with admin/lib/adminTypes.ts (started_at/last_seen_at vs started/last_seen, ip_masked nullable vs string): follow the red-lane type (adminTypes.ts).
