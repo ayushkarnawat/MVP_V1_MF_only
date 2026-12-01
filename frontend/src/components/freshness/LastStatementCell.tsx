@@ -15,8 +15,6 @@ export function LastStatementCell({ row, onUpdate }: LastStatementCellProps) {
     ? formatDate(row.last_date).replace(/^0(\d)/, "$1")
     : null;
 
-  const ageLabel = row.days === 1 ? FR.oneDay : FR.days(row.days ?? 0);
-
   return (
     <div className={styles.lastStatementCell}>
       <span
@@ -38,7 +36,7 @@ export function LastStatementCell({ row, onUpdate }: LastStatementCellProps) {
               <>
                 {" "}
                 <span className={`${styles.xs} ${styles.wrn} ${styles.b6}`}>
-                  {`· ${ageLabel} old`}
+                  {`· ${FR.daysOld(row.days ?? 0)}`}
                 </span>
               </>
             )}
