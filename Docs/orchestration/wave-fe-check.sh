@@ -81,6 +81,7 @@ case "$lane" in
   p1b-rt) SRC="$WT/unifolio-p1-b-rt/frontend" ;;
   p1c3-rt) SRC="$WT/unifolio-p1-c3-rt/frontend" ;;
   p1ad2-rt) SRC="$WT/unifolio-p1-ad-2-rt/frontend" ;;
+  p1c2) SRC="$WT/unifolio-p1-c2/frontend" ;;
   p1c2-rt) SRC="$WT/unifolio-p1-c2-rt/frontend" ;;
   p10b-rt) SRC="$WT/unifolio-p1-0b-rt/frontend" ;;
   ag-*) SRC="$AG/${lane}/frontend" ;;

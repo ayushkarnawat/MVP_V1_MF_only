@@ -54,3 +54,7 @@
 
 ## Codex-6 (next prompt, after its PA-11 fixes report): P1-b back end (owner OK 1 Dec)
 Worktree C:\Users\Dell\lanes\unifolio-p1-b-be, branch batch/p1-b-be: mf-candidate + merged P1-0a, P1-0b, P1-a lanes (clean, 89f5ae6d). Plan 2026-12-01-mf-p1-b-freshness-folio-health-plan.md. Batch 1: Tasks 1 (migration and columns, unnumbered p1b_...), 2 (family_freshness, route_offer, GET /freshness, insights field), 3 (parser KYC/PAN-KYC/nominee lines; pin lines from the synthetic PDFs first). Batch 2: Tasks 4, 5, 6. Batch 3: Task 7. Task 8 (reminder job) waits for the notifications outbox (P1-0a Tasks 10-13).
+
+## Codex-3 (next prompt) additions
+- `overview/OverviewPage.test.tsx` and `OverviewPage.search.test.tsx`: the synopsis sentence now lives in the Spread band and the band sits between the strip and the graph. (a) mock `getPortfolioSynopsis` in the `../api` mock (resolving a fixture), (b) the old `getByTestId("synopsis")` assertion (line ~73) moves to the band's test id or is removed, (c) the `graphSlot?.previousElementSibling` assertion (line ~484) now expects the band, then the strip before it. Keep every other assertion.
+- `lib/journal/noteIntent.ts` is imported by `components/journal/NoteThisButton.test.tsx` but absent: create the helper (openNote, useNoteIntent, NotePrefill, EntrySource per the contracts file) so the button card can build.
