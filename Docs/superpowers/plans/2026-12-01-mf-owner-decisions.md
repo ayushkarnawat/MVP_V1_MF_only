@@ -103,6 +103,14 @@
 - Wave 2 red tests (P1-c2 Journal, P1-ad-2 Admin modules) start now on idle red-test lanes, before the wave 2 gate.
 - Postgres-only tests run on staging. Warning borders use `--warn` (no new token). Codex prompts carry 2 to 3 low-risk tasks; 8 Codex and 4 Antigravity lanes.
 
+## Status of earlier rows (1 Dec, later)
+
+- B3 (new wording): now collected in `2026-12-01-mf-new-wording-for-approval.md` (198 strings so far); default approve all.
+- C8 (Admins screen): built from drawn parts, all strings NEW_ (in the wording list).
+- C14 (R4 connect email in Vault): hidden; replacements are in the Vault plan (not built yet).
+- A1 to A14: all defaults in force; A4 (store wording), A6 (id uniqueness), A7 (quota placeholders), A12 (unsubscribe POST) are implemented in the lanes as written.
+- D5 (STT): still dropped; owner call open for the tax plan.
+
 ## Already settled by Claude (wiring only, no owner choice)
 
 - Every id is `uuid.UUID`; the contracts file is corrected.
