@@ -4,6 +4,83 @@ from pathlib import Path
 
 import pytest
 
+BASE_REVISION = "0054"  # Claude updates this when numbering at merge.
+CONTACTS_REVISION = "p1_c3_contacts"
+
+
+def test_p1_c3_migration_is_additive_on_sqlite(tmp_path, monkeypatch):
+    import sqlite3
+    import uuid
+
+    path = tmp_path / "contacts.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
+    up = _alembic("upgrade", BASE_REVISION)
+    assert up.returncode == 0, up.stderr
+    added = {
+        "arn_directory": {"address", "city", "pin", "phone", "email", "valid_till", "euin", "details_checked_at"},
+        "users": {"contact_suggestions_dismissed"},
+    }
+    new_tables = {"contacts", "intermediary_register", "escalation_directory"}
+    with sqlite3.connect(path) as conn:
+        before = {
+            table: {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")}
+            for table in added
+        }
+        old_tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        conn.execute(
+            "INSERT INTO arn_directory(arn_code, distributor_name, status) VALUES(?, ?, ?)",
+            ("ARN-112233", "Alpha Services", "active"),
+        )
+    up = _alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    with sqlite3.connect(path) as conn:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert tables == old_tables | new_tables
+        for table, old_columns in before.items():
+            after = {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")}
+            assert set(after) == set(old_columns) | added[table]
+            for name, old in old_columns.items():
+                assert after[name] == old
+            assert all(after[name][3] == 0 for name in added[table])
+        assert conn.execute("SELECT distributor_name, phone, email FROM arn_directory").fetchone() == (
+            "Alpha Services", None, None,
+        )
+        columns = {r[1]: r for r in conn.execute("PRAGMA table_info(contacts)")}
+        for field in ("phone", "whatsapp", "email", "grievance_email"):
+            assert field not in columns
+            assert columns[f"{field}_encrypted"][3] == 0
+            assert columns[f"{field}_hash"][3] == 0
+        assert columns["household_member_id"][3] == 0
+        assert columns["source"][4] == "'manual'"
+        indexes = {r[1] for r in conn.execute("PRAGMA index_list(contacts)")}
+        assert "ix_contacts_user_id_deleted_at" in indexes
+        assert [r[2] for r in conn.execute("PRAGMA index_info(ix_contacts_user_id_deleted_at)")] == ["user_id", "deleted_at"]
+        fks = {r[3]: (r[2], r[4]) for r in conn.execute("PRAGMA foreign_key_list(contacts)")}
+        assert fks == {
+            "user_id": ("users", "id"), "household_member_id": ("household_members", "id"),
+            "escalation_id": ("escalation_directory", "id"),
+        }
+        pk = [r[1] for r in conn.execute("PRAGMA table_info(intermediary_register)") if r[5]]
+        assert pk == ["reg_no"]
+        values = (uuid.uuid4().hex, "amc", "Alpha Mutual Fund", "Alpha Mutual Fund", "https://alpha.example/grievance")
+        conn.execute("INSERT INTO escalation_directory(id, kind, ref_key, name, source_url) VALUES(?, ?, ?, ?, ?)", values)
+        assert conn.execute("SELECT status FROM escalation_directory").fetchone() == ("draft",)
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO escalation_directory(id, kind, ref_key, name, source_url) VALUES(?, ?, ?, ?, ?)",
+                (uuid.uuid4().hex, *values[1:]),
+            )
+    down = _alembic("downgrade", BASE_REVISION)
+    assert down.returncode == 0, down.stderr
+    with sqlite3.connect(path) as conn:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert tables == old_tables
+        for table, old_columns in before.items():
+            assert {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")} == old_columns
+        assert conn.execute("SELECT distributor_name FROM arn_directory").fetchone() == ("Alpha Services",)
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
 
 def test_0045_is_in_the_chain_and_sqlite_upgrade_then_downgrade_to_0043(tmp_path, monkeypatch):
     path = tmp_path / "benchmark-index-0045.db"
@@ -11,7 +88,7 @@ def test_0045_is_in_the_chain_and_sqlite_upgrade_then_downgrade_to_0043(tmp_path
 
     heads = _alembic("heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.strip() == "0054 (head)"
+    assert heads.stdout.strip() == f"{CONTACTS_REVISION} (head)"
 
     up = _alembic("upgrade", "head")
     assert up.returncode == 0, up.stderr
@@ -1781,7 +1858,7 @@ def test_head_is_the_request_guard_migration(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'h.db'}")
     heads = _alembic("heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.strip() == "0054 (head)"
+    assert heads.stdout.strip() == f"{CONTACTS_REVISION} (head)"
 
 
 def test_0053_upgrade_downgrade_upgrade_round_trip(tmp_path, monkeypatch):

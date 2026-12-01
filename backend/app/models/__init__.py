@@ -5,6 +5,7 @@ from app.models import (  # noqa: F401
     analytics,
     auth,
     consent,
+    contacts,
     folio,
     imports,
     member_history,
