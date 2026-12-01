@@ -82,7 +82,7 @@ def test_schema_preserves_nested_shape_dates_and_decimal_strings():
 def runtime():
     from tests.api.home_fixture import build_home_fixture
 
-    result = build_home_fixture(now=NOW)
+    result = build_home_fixture(variant="earlier", now=NOW)
     try:
         yield result
     finally:
@@ -146,7 +146,8 @@ def test_unauthenticated_is_401(runtime, monkeypatch):
 
 
 def test_route_writes_nothing_and_fetches_nothing(runtime, monkeypatch):
-    stub_builder(monkeypatch, payload())
+    scope = AsyncMock(wraps=service.schemes_in_scope)
+    monkeypatch.setattr(service, "schemes_in_scope", scope)
     fetched, writes = [], []
 
     async def fetch(code):
@@ -163,14 +164,46 @@ def test_route_writes_nothing_and_fetches_nothing(runtime, monkeypatch):
         for root in ("/household/aggregate", f"/household-members/{runtime.household.asha_id}"):
             response = runtime.client.get(f"{root}/fund-xray")
             assert response.status_code == 200, response.text
+            assert response.json()["funds"] and response.json()["by_fund"]
+            assert any(f["state"] == "ready" for f in response.json()["funds"])
         assert fetched == [] and writes == []
+        assert scope.await_count == 2
     finally:
         event.remove(runtime.engine, "before_cursor_execute", listener)
 
 
 def test_account_with_no_holdings_returns_empty_funds_and_no_error(runtime, monkeypatch):
-    stub_builder(monkeypatch, payload(empty=True))
-    response = runtime.client.get("/household/aggregate/fund-xray")
+    from types import SimpleNamespace
+    from tests.api.test_home_review_fixes import _edit
+
+    user_id, member_id = uuid.uuid4(), uuid.uuid4()
+
+    def seed_empty_account(db):
+        db.add(User(id=user_id, phone_number="+919000000093", created_at=NOW))
+        db.flush()
+        db.add(HouseholdMember(id=member_id, user_id=user_id, name="New Member",
+                               relationship=Relationship.CHILD, created_at=NOW))
+
+    _edit(runtime, seed_empty_account)
+    runtime.client.app.dependency_overrides[get_active_user] = lambda: SimpleNamespace(id=user_id)
+    fetched = AsyncMock(side_effect=AssertionError("Fund X-Ray must use stored data"))
+    monkeypatch.setattr(nav_module, "_fetch_nav_history", fetched)
+    writes = []
+
+    def listener(_conn, _cursor, statement, _params, _context, _many):
+        if statement.lstrip().split()[0].upper() not in ("SELECT", "PRAGMA"):
+            writes.append(statement)
+
+    scope = AsyncMock(wraps=service.schemes_in_scope)
+    monkeypatch.setattr(service, "schemes_in_scope", scope)
+    event.listen(runtime.engine, "before_cursor_execute", listener)
+    try:
+        response = runtime.client.get("/household/aggregate/fund-xray")
+    finally:
+        event.remove(runtime.engine, "before_cursor_execute", listener)
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["funds"] == [] and body["by_fund"] == [] and body["hero"]["changes_total"] == 0
+    scope.assert_awaited_once()
+    assert writes == []
+    fetched.assert_not_awaited()
