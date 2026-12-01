@@ -6,7 +6,6 @@ import { NoteDrawer } from "../../src/features/journal/NoteDrawer";
 import { TimelineView } from "../../src/features/journal/TimelineView";
 import { WorthNoting } from "../../src/features/journal/WorthNoting";
 import {
-  FIRST_VISIT,
   IMPORT_FIRST,
   IMPORT_LATER,
   JOURNAL_TYPES,
