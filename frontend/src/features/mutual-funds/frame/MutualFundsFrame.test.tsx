@@ -30,7 +30,7 @@ describe("TAB_DEFS", () => {
     expect(TAB_DEFS[0]).toMatchObject({ title: "All Investments", subtitle: "Your family's mutual fund portfolio — holdings, allocation, and performance in one place." });
     expect(TAB_DEFS[1]).toMatchObject({ title: "Performance", subtitle: "Returns, portfolio value over time, and how you stack up against the market." });
     expect(TAB_DEFS[2].subtitle).toBe("How your money is spread — by asset class, market cap, category, fund house, and manager.");
-    expect(TAB_DEFS[3].subtitle).toBe("The stocks behind your funds — by fund, and looked through across your whole portfolio.");
+    expect(TAB_DEFS[3].subtitle).toBe("The stocks behind your funds: by fund, across your portfolio, and what changed.");
     expect(TAB_DEFS[4].subtitle).toBe("Every rupee in and out of your mutual funds, by period and by fund.");
     expect(TAB_DEFS[5].subtitle).toBe("How much your equity funds duplicate each other's stock picks.");
     expect(TAB_DEFS[6].subtitle).toBe("Cost, quality, and ranking views that go deeper than the headline dashboard.");
