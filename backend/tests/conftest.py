@@ -1,3 +1,4 @@
+import base64
 import sys
 from pathlib import Path
 
@@ -67,6 +68,21 @@ def _default_test_pan_keys(monkeypatch):
 
     monkeypatch.setattr(settings, "pan_encryption_key", _TEST_PAN_ENCRYPTION_KEY)
     monkeypatch.setattr(settings, "pan_lookup_pepper", _TEST_PAN_LOOKUP_PEPPER)
+
+
+@pytest.fixture(autouse=True)
+def _default_test_vault_keys(monkeypatch):
+    """Fixed, distinct test values keep shell secrets out of tests and expose
+    accidental swaps between the master keys, pepper and unsubscribe secret."""
+    from app.config import settings
+
+    for name, value in (
+        ("vault_master_key", b"v" * 32),
+        ("vault_master_key_previous", b"p" * 32),
+        ("vault_hmac_pepper", b"h" * 32),
+        ("unsubscribe_secret", b"u" * 32),
+    ):
+        monkeypatch.setattr(settings, name, base64.b64encode(value).decode("ascii"))
 
 
 @pytest.fixture(autouse=True)
