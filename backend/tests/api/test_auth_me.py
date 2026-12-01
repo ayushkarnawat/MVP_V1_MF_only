@@ -173,14 +173,48 @@ def test_me_flags_schema_defaults_to_empty():
     assert MeResponse.model_fields["flags"].get_default(call_default_factory=True) == {}
 
 
-def test_me_flags_empty_until_settings_reader_is_available(client, monkeypatch):
+def test_me_flags_empty_when_settings_reader_fails(client, monkeypatch):
     from app.api import auth
 
-    monkeypatch.setattr(auth, "flag_enabled", None, raising=False)
     token, _ = _signup(client, "+919000000098")
+
+    def failed_reader(*args, **kwargs):
+        raise RuntimeError("settings unavailable")
+
+    monkeypatch.setattr(auth, "flag_enabled", failed_reader)
     response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 200, response.text
     assert response.json()["flags"] == {}
+
+
+def test_me_flags_reads_the_real_settings_reader_and_account_allow_list(client):
+    from app.config import settings
+    from app.models.app_settings import FeatureFlag
+    from app.services.settings import clear_settings_cache
+
+    allowed_token, allowed_id = _signup(client, "+919000000080")
+    other_token, _ = _signup(client, "+919000000081")
+    headers = {"Authorization": f"Bearer {allowed_token}"}
+    assert client.get("/auth/me", headers=headers).json()["flags"] == {"mfcentral": False}
+    db = _db(client)
+    try:
+        db.add(FeatureFlag(
+            key="mfcentral", environment=settings.environment,
+            on=False, allow_list=[allowed_id],
+        ))
+        db.add(FeatureFlag(
+            key="vault_forwarding", environment=settings.environment,
+            on=True, allow_list=[],
+        ))
+        db.commit()
+        clear_settings_cache()
+        for token, expected in ((allowed_token, True), (other_token, False)):
+            response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+            assert response.status_code == 200, response.text
+            assert response.json()["flags"] == {"mfcentral": expected}
+    finally:
+        db.close()
+        clear_settings_cache()
 
 
 def test_me_flags_has_mfcentral_false_by_default(client, monkeypatch):

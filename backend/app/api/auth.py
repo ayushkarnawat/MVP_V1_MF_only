@@ -15,6 +15,7 @@ from app.models.user import HouseholdMember, User
 from app.services.auth import request_guard
 from app.services.auth.device_info import capture_request_metadata, get_client_ip
 from app.config import settings
+from app.services.settings import flag_enabled
 from app.services.auth.identity import (
     EmailCollisionError,
     PendingVerificationError,
@@ -681,14 +682,6 @@ def _head_change_status_response(status) -> HeadChangeStatusResponse:
         new_phone_verified=status.new_phone_verified,
     )
 
-try:
-    from app.services.settings import flag_enabled
-except ModuleNotFoundError as exc:
-    if exc.name != "app.services.settings":
-        raise
-    flag_enabled = None
-
-
 #current user endpoints
 def _me_response(user: User, db: DbSession) -> MeResponse:
     deletion_scheduled_at = user.deletion_scheduled_at
@@ -709,8 +702,12 @@ def _me_response(user: User, db: DbSession) -> MeResponse:
         .first()
     )
     pending_status = peek_pending_head_change(db, user)
+    try:
+        flags = {"mfcentral": flag_enabled(db, "mfcentral", account_id=user.id)}
+    except Exception:
+        flags = {}
     return MeResponse(
-        flags={"mfcentral": flag_enabled(db, "mfcentral", account_id=user.id)} if flag_enabled is not None else {},
+        flags=flags,
         user_id=str(user.id),
         phone_number=user.phone_number,
         email=user.email,
