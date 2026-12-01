@@ -57,7 +57,7 @@
 
 | # | Decision | Default | Plan |
 |---|---|---|---|
-| D1 | People matching: a later statement that matches a manual member | Ask (today's "asked, never assumed"), not silent fill | P1-a C1 |
+| D1 | **Answered 1 Dec: (b) match silently only when the statement carries a PAN AND the name is an exact match to a manually added member who has no PAN and is not Self; every other case still asks.** People matching: a later statement that matches a manual member | (was: ask) | P1-a C1 |
 | D2 | Vault forwarding: "SPF and DKIM must pass" cannot hold for forwarded mail | Require a DKIM pass from the sender's own domain | P2-b2 |
 | D3 | Forwarded CAS held 24 hours; no OCR; fund-house to registrar map not yet verified | As stated; map is an Admin setting `vault.registrar_by_amc` | P2-b2 |
 | D4 | Vault table names: spec `statement_*` or ledger `vault_requests` | Spec names (ledger updated) | P2-b2 |

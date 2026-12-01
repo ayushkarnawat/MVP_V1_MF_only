@@ -969,3 +969,4 @@ fix" rule.
 - 2026-12-01 owner: new wording approved as written (plan default). Opus gates (Admin core, encrypted store) follow the plan, run after the G1 findings are fixed so they review final code.
 - 2026-12-01 G1 round 3 (reviewer 1: notifications, store, both ways in): no blockers; 6 should-fix on IN-5/6/8 queued for Codex-2 (near-match balance veto, discard reopened, fact rollback, unknown vs known, family contact facts, units_check date), 3 nits.
 - 2026-12-01 G1 round 3 (reviewer 2: admin core, contacts, P1-a): no blockers; contacts escalation_id 500, dismissed-list cap, /auth/me catch-all queued for Codex-6; D1 question to owner (PA-8 test contradicts plan: ask vs match silently).
+- 2026-12-01 owner D1 = (b) match silently only with PAN and exact name; PA-8 rewrite queued for Codex-6.
