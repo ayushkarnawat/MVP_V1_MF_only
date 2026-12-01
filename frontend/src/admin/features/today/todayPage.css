@@ -24,7 +24,11 @@
   color: var(--neg-text);
 }
 
-.ad-chip-info,
+.ad-chip-info {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
 .ad-chip-muted {
   background: var(--ui-row-hover);
   color: var(--shell-text-body);
@@ -83,6 +87,7 @@
   border: 1px solid var(--ui-divider);
   border-radius: 14px;
   padding: 20px;
+  box-shadow: var(--shadow-sm);
   min-width: 0;
 }
 
@@ -235,11 +240,11 @@
 .ad-today-bar-fill {
   display: block;
   height: 100%;
-  background: var(--pos);
+  background: var(--c1);
 }
 
 .ad-today-bar-fill[data-tone="warn"] {
-  background: var(--warn);
+  background: var(--c6);
 }
 
 .ad-today-runs-card {

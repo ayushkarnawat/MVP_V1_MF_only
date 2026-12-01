@@ -214,7 +214,7 @@
   color: var(--ui-tooltip-text);
   font-size: 12px;
   flex: none;
-  background: var(--shell-accent);
+  background: var(--c4);
 }
 
 .ad-user-meta {
@@ -240,7 +240,7 @@
   font-size: 13px;
   line-height: 1.45;
   background: var(--warn-bg);
-  border-bottom: 1px solid var(--warn-bg);
+  border-bottom: 1px solid var(--warn);
   color: var(--ui-text);
   flex: none;
 }
