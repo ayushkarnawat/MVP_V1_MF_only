@@ -7,7 +7,7 @@
 4. `auditCopy.ts`: key for the count suffix "entries" (AuditFilters).
 5. `AuditPage.test.tsx` line ~38: match "Scheduled xray.change_pct" with a function matcher on the row text (so the action can sit in a mono span as AD state 14 draws it); then AG-2 restores the mono span.
 
-## Codex-8 (after its IN-13 fixture + PA-12 report), lane unifolio-p1-c1-rt
+## Codex-8: SENT 1 Dec (round 16)
 1. Rewrite the 19 older Holdings tests that expect the stacked default (HoldingsPage.test.tsx lines ~49-112, HoldingsPage.search.test.tsx, route.test.tsx holdings case, frame/sectionGuard.test.tsx 'holdings') for the new By fund default: keep each test's intent under `?view=across` where it is about the stacked cards and search.
 
 ## Codex-3: SENT 1 Dec (round 13 prompt)
@@ -18,17 +18,17 @@
 - AG-3: swap "Unifolio" / "Admin" in AdminSidebar.tsx for the new keys.
 - AG-1: ContactMenu delete-confirm dismiss label -> the new Cancel key.
 
-## Codex-3 (after its P1-b Task 20 report), lane unifolio-p1-b-rt
+## Codex-3: SENT 1 Dec (round 16)
 1. `lib/freshness/freshnessCopy.ts`: a key for the age suffix ("{n} days old" / "1 day old") that LastStatementCell.test.tsx expects, so the component stops typing " old"; then AG-4 swaps it in.
 
 ## Standing rule for every Codex prompt (1 Dec)
 - Async tests: this repo has no pytest-asyncio. Never `@pytest.mark.asyncio`; write a plain test that calls `asyncio.run(...)` (401 existing tests do).
 
-## Codex-4 (next prompt)
+## Codex-4: SENT 1 Dec (round 16)
 1. Resolve the merge conflict in `deploy/leapswitch/scripts/run-job.sh` (merge of P1-0a into P1-ad-1 in progress): keep P1-0a's ATTENTION/_ALERT warning layer and wrap it with AD1-8's recording.
 2. Rewrite `tests/api/test_home_news_job_seam.py` without `@pytest.mark.asyncio`.
 3. Then AD1-7 (readers fixed in P1-0a, merged).
 
-## Codex-6 (next prompt)
+## Codex-6: SENT 1 Dec (round 16)
 1. Rewrite the 8 async tests in `test_register_copy.py` and `test_lookup.py` without `@pytest.mark.asyncio`.
 2. The emit_summary TODO in `sebi_register_weekly.py` is wired at the P1-c3 merge (P1-ad-1 merges first).
