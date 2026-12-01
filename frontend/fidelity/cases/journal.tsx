@@ -117,6 +117,35 @@ function TemplateInsertCase() {
   );
 }
 
+function InteractiveWorkspace({
+  fixture,
+  overrides = {},
+}: {
+  fixture: JournalFixture;
+  overrides?: Partial<JournalWorkspaceProps>;
+}) {
+  const [typeMenuOpen, setTypeMenuOpen] = useState(false);
+  const [customTypeOpen, setCustomTypeOpen] = useState(false);
+  const [versionPanelOpen, setVersionPanelOpen] = useState(false);
+
+  return (
+    <JournalWorkspace
+      {...workspaceProps(fixture, {
+        typeMenuOpen,
+        customTypeOpen,
+        versionPanelOpen,
+        onToggleTypeMenu: () => setTypeMenuOpen((prev) => !prev),
+        onCloseTypeMenu: () => setTypeMenuOpen(false),
+        onOpenCustomType: () => setCustomTypeOpen(true),
+        onCloseCustomType: () => setCustomTypeOpen(false),
+        onOpenHistory: () => setVersionPanelOpen(true),
+        onCloseHistory: () => setVersionPanelOpen(false),
+        ...overrides,
+      })}
+    />
+  );
+}
+
 const PATH = "/portfolio/mutual-funds/journal";
 
 export const cases: FidelityCase[] = [
@@ -166,21 +195,18 @@ export const cases: FidelityCase[] = [
     id: "02/07",
     set: "02",
     state: 7,
-    render: () =>
-      withApp(
-        <JournalWorkspace {...workspaceProps(WORKSPACE, { typeMenuOpen: true })} />,
-        { path: PATH },
-      ),
+    clicks: ['[data-testid="mf-02-editor-type"]'],
+    render: () => withApp(<InteractiveWorkspace fixture={WORKSPACE} />, { path: PATH }),
   },
   {
     id: "02/08",
     set: "02",
     state: 8,
-    render: () =>
-      withApp(
-        <JournalWorkspace {...workspaceProps(WORKSPACE, { customTypeOpen: true })} />,
-        { path: PATH },
-      ),
+    clicks: [
+      '[data-testid="mf-02-editor-type"]',
+      '[data-testid="mf-02-type-menu"] button:last-of-type',
+    ],
+    render: () => withApp(<InteractiveWorkspace fixture={WORKSPACE} />, { path: PATH }),
   },
   {
     id: "02/09",
@@ -207,13 +233,12 @@ export const cases: FidelityCase[] = [
     id: "02/11",
     set: "02",
     state: 11,
+    clicks: ['[data-testid="mf-02-history"]'],
     render: () =>
       withApp(
-        <JournalWorkspace
-          {...workspaceProps(WORKSPACE, {
-            versionPanelOpen: true,
-            versions: VERSION_HISTORY.versions,
-          })}
+        <InteractiveWorkspace
+          fixture={WORKSPACE}
+          overrides={{ versions: VERSION_HISTORY.versions }}
         />,
         { path: PATH },
       ),
