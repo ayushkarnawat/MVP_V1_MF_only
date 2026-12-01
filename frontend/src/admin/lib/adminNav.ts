@@ -1,0 +1,31 @@
+import type { AdminMe } from "./adminTypes";
+import { can } from "./permissions";
+
+export const ADMIN_NAV: readonly { id: string; label: string; route: string; icon: string; permission: string }[] = [
+  { id: "today", label: "Today", route: "/admin", icon: "LayoutDashboard", permission: "today.view" },
+  { id: "jobs", label: "Jobs & schedules", route: "/admin/jobs", icon: "Clock", permission: "jobs.view" },
+  { id: "results", label: "Stored results", route: "/admin/results", icon: "Archive", permission: "results.rebuild" },
+  { id: "pipelines", label: "Data pipelines", route: "/admin/pipelines", icon: "Workflow", permission: "pipelines.run" },
+  { id: "imports", label: "Imports & data quality", route: "/admin/imports", icon: "FileCheck", permission: "dataquality.run" },
+  { id: "sources", label: "Source checks", route: "/admin/sources", icon: "ScanSearch", permission: "pipelines.run" },
+  { id: "settings", label: "Rules & settings", route: "/admin/settings", icon: "SlidersHorizontal", permission: "settings.draft" },
+  { id: "reference", label: "Reference data", route: "/admin/reference", icon: "Database", permission: "refdata.edit" },
+  { id: "flags", label: "Feature flags", route: "/admin/flags", icon: "Flag", permission: "flags.edit_staging" },
+  { id: "users", label: "Users & support", route: "/admin/users", icon: "Users", permission: "users.support" },
+  { id: "privacy", label: "Privacy requests", route: "/admin/privacy", icon: "Shield", permission: "privacy.manage" },
+  { id: "email", label: "Email & messages", route: "/admin/email", icon: "Mail", permission: "pipelines.run" },
+  { id: "mf-central", label: "MF Central", route: "/admin/mf-central", icon: "Network", permission: "pipelines.run" },
+  { id: "system", label: "System", route: "/admin/system", icon: "Server", permission: "system.view" },
+  { id: "content", label: "Content", route: "/admin/content", icon: "FileText", permission: "settings.draft" },
+  { id: "audit", label: "Admins & audit", route: "/admin/audit", icon: "ScrollText", permission: "audit.view" },
+];
+export function visibleNav(me: AdminMe): typeof ADMIN_NAV[number][] {
+  return ADMIN_NAV.filter(entry => {
+    if (entry.id === "mf-central" && !me.features.mfcentral) return false;
+    return can(me, entry.permission)
+      || (entry.id === "settings" && ["settings.approve", "taxrules.draft", "taxrules.approve", "taxrules.activate"].some(permission => can(me, permission)))
+      || (entry.id === "reference" && can(me, "refdata.taxclass"))
+      || (entry.id === "flags" && can(me, "flags.edit_production"))
+      || (entry.id === "audit" && can(me, "admins.manage"));
+  });
+}
