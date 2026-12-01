@@ -26,6 +26,8 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 import openpyxl
 import xlrd
 from sqlalchemy.orm import Session
@@ -1308,7 +1310,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
     token = _RUN_TODAY.set(today)
     amcs_processed = amcs_failed = amcs_not_onboarded = schemes_written = 0
     try:
-        async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as http_client:
+        async with httpx.AsyncClient(event_hooks=client_hooks("portfolio_disclosures"), timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as http_client:
             for amc_name, entry in AMC_DISCLOSURE_RESOLVERS.items():
                 if entry.kind is DisclosureResolverKind.MANUAL:
                     if _alert_due(effective_today):
