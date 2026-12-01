@@ -49,7 +49,7 @@ export function SmallFundsPanel({
           data-clickable=""
           data-effect="synopsis.panel.close"
           data-testid="mf-01-panel-close"
-          aria-label="Close"
+          aria-label={synopsisCopy.panelClose}
           className={styles.panelClose}
           onClick={onClose}
         >
