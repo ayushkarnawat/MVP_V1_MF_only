@@ -13,12 +13,14 @@ const SAFE_URI_RE = /^(?:https:|mailto:|\/portfolio\/)/i;
 const PASTE_SANITIZER_KEY = new PluginKey("journalPasteSanitizer");
 
 export function sanitizePastedHtml(html: string): string {
-  if (typeof DOMParser === "undefined") return "";
-  const parsed = new DOMParser().parseFromString(html, "text/html");
-  for (const el of Array.from(parsed.body.querySelectorAll("script, style, iframe, object, embed, svg, img"))) {
+  if (typeof document === "undefined") return "";
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const root = template.content;
+  for (const el of Array.from(root.querySelectorAll("script, style, iframe, object, embed, svg, img"))) {
     el.remove();
   }
-  for (const el of Array.from(parsed.body.querySelectorAll("*"))) {
+  for (const el of Array.from(root.querySelectorAll("*"))) {
     for (const attr of Array.from(el.attributes)) {
       const name = attr.name.toLowerCase();
       if (name.startsWith("on") || name === "style") {
@@ -28,7 +30,7 @@ export function sanitizePastedHtml(html: string): string {
       }
     }
   }
-  return parsed.body.innerHTML;
+  return template.innerHTML;
 }
 
 const PasteSanitizer = Extension.create({
