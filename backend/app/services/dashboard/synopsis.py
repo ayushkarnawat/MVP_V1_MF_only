@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Mapping, Sequence
 
@@ -16,6 +17,13 @@ from app.services.dashboard.synopsis_schemas import (
     LargestFundOut, MemberShareOut, RankedOut, SmallHoldingsOut,
 )
 from app.services.settings import get_setting
+from app.models.reference import Scheme
+from app.models.user import HouseholdMember
+from app.services.analytics.asset_allocation_lookthrough import compute_asset_allocation
+from app.services.analytics.lookthrough import compute_stock_holdings
+from app.services.analytics.schemas import StockHoldingsSummary
+from app.services.dashboard.portfolio_insights_schemas import InsightsOut, SourceGroupOut, StaleMemberOut, SynopsisOut, TopStocksOut
+from app.services.freshness import MemberFreshness, member_freshness
 
 ZERO = Decimal("0.00")
 HUNDRED = Decimal("100")
@@ -164,3 +172,76 @@ def mix_for_band(summary: AssetAllocationSummary) -> AssetMixOut:
                  source="disclosures", as_of=summary.holdings_as_of)
     return AssetMixOut(items=[AssetMixItemOut(key=key, value=quantize_amount(value), pct=_pct(value, total), **basis)
                               for key, value in amounts.items() if value != 0], **basis)
+
+
+def top_stocks_for_band(summary: StockHoldingsSummary) -> TopStocksOut | None:
+    if not summary.rows and summary.non_equity_share >= HUNDRED:
+        return None
+    basis = dict(method="Look-through stock value / priced portfolio value; bar relative to the largest stock.",
+                 source="disclosures", as_of=summary.holdings_as_of)
+    first = summary.rows[0].exposure_value if summary.rows else ZERO
+    unpublished = len(summary.coverage.not_published_yet)
+    return TopStocksOut(
+        items=[] if summary.hide_headlines else [RankedOut(
+            name=row.instrument_name, value=quantize_amount(row.exposure_value),
+            pct=row.exposure_pct.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP),
+            bar_pct=_pct(row.exposure_value, first), **basis,
+        ) for row in summary.rows[:3]],
+        coverage_pct=summary.coverage.covered_value_pct,
+        coverage_low=summary.hide_headlines or (summary.coverage.covered_value_pct < HUNDRED and unpublished > 0),
+        unpublished_fund_count=unpublished, **basis,
+    )
+
+
+def source_groups_and_stale(
+    members: Sequence[HouseholdMember], freshness: Mapping[uuid.UUID, MemberFreshness],
+) -> tuple[list[SourceGroupOut], list[StaleMemberOut]]:
+    groups = []
+    for source in ("cas", "mfcentral"):
+        covered = [member for member in members if freshness[member.id].source == source and freshness[member.id].last_date is not None]
+        if covered:
+            groups.append(SourceGroupOut(source=source, member_names=[member.name for member in covered],
+                                          as_of=min(freshness[member.id].last_date for member in covered)))
+    stale = [StaleMemberOut(member_id=str(member.id), name=member.name, days=freshness[member.id].days,
+                            last_date=freshness[member.id].last_date)
+             for member in members if freshness[member.id].status == "outdated"]
+    return groups, stale
+
+
+async def compute_synopsis(
+    db: Session, *, user_id: uuid.UUID, member_id: uuid.UUID | None,
+    holdings: Sequence[HoldingRow], household_holdings: Sequence[HoldingRow], insights: InsightsOut, now: datetime,
+) -> SynopsisOut | None:
+    members = db.query(HouseholdMember).filter_by(user_id=user_id).order_by(HouseholdMember.created_at, HouseholdMember.id).all()
+    selected_members = [member for member in members if member_id is None or member.id == member_id]
+    freshness = {member.id: member_freshness(db, member.id, now) for member in selected_members}
+    if member_id is not None and (member_id not in freshness or freshness[member_id].status == "no_statements"):
+        return None
+    counted = [row for row in holdings if _priced(row)]
+    if not counted:
+        return None
+    amounts = [quantize_amount(Decimal(row.current_value)) for row in counted]
+    total = sum(amounts, ZERO)
+    isins = {str(scheme_id): isin for scheme_id, isin in db.query(Scheme.id, Scheme.isin).filter(
+        Scheme.id.in_({uuid.UUID(row.scheme_id) for row in counted}),
+    ).all()}
+    held_members = {str(member.id): member.name for member in members}
+    funds = build_funds(counted, amounts, isins, held_members=held_members)
+    member_values: dict[str, tuple[str, Decimal]] = {}
+    for member in members:
+        value = sum((quantize_amount(Decimal(row.current_value)) for row in household_holdings
+                     if row.household_member_id == str(member.id) and _priced(row)), ZERO)
+        member_values[str(member.id)] = (member.name, value)
+    member_ids = [member.id for member in selected_members]
+    allocation = await compute_asset_allocation(db, member_ids)
+    stocks = await compute_stock_holdings(db, member_ids)
+    sources, stale = source_groups_and_stale(selected_members, freshness)
+    return SynopsisOut(
+        **count_figures(counted, funds).model_dump(), top_amcs=top_amcs(funds, total), top_stocks=top_stocks_for_band(stocks),
+        largest_fund=largest_fund(funds, total, held_members), asset_mix=mix_for_band(allocation),
+        member_shares=member_shares(member_values, str(member_id) if member_id else None,
+                                    as_of=_oldest([row.current_nav_date for row in household_holdings if _priced(row)])),
+        selected_member_id=str(member_id) if member_id else None,
+        small_holdings=small_holdings(funds, total, small_holding_line(db)), sources=sources, stale=stale,
+        plan_split=insights.plan_split, sips=insights.sips,
+    )

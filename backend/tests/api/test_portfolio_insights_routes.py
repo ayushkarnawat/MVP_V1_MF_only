@@ -1,3 +1,4 @@
+import asyncio
 import re
 import uuid
 from datetime import date
@@ -5,6 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import pytest
+import httpx
 from sqlalchemy import event
 
 from app.db.session import get_db
@@ -266,8 +268,8 @@ def test_openapi_registers_both_paths_and_money_fields_are_strings(client):
     paths = spec["paths"]
     for path in ("/household/aggregate/portfolio-insights", "/household-members/{member_id}/portfolio-insights"):
         assert paths[path]["get"]["tags"] == ["portfolio"]
-        # No query parameters (the auth header and the path id are the only ones).
-        assert all(p["in"] in {"path", "header"} for p in paths[path]["get"].get("parameters", []))
+        parameters = paths[path]["get"].get("parameters", [])
+        assert [p["name"] for p in parameters if p["in"] == "query"] == ["include"]
     money = {"total_value", "value", "pct", "pct_of_portfolio", "monthly_total"}
     checked = 0
     for name, schema in spec["components"]["schemas"].items():
@@ -293,6 +295,38 @@ import json
 from scripts.write_portfolio_insights_fixtures import REQUESTS, write_fixture_set
 
 FIXTURE_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "portfolio"
+
+
+def test_without_include_the_response_is_unchanged(seeded):
+    response = seeded.client.get(_paths(seeded.household)["aggregate"])
+    old = json.loads((FIXTURE_DIR / "insights_family.json").read_text())
+    assert response.status_code == 200 and set(response.json()) == set(old)
+    assert "synopsis" not in response.json()
+
+
+def test_include_synopsis_adds_the_block_for_aggregate_and_member(seeded):
+    from app.models.member_coverage import MemberCoverage
+    sessions = seeded.client.app.dependency_overrides[get_db]()
+    try:
+        db = next(sessions)
+        for member_id in (seeded.household.asha_id, seeded.household.dev_id):
+            db.merge(MemberCoverage(member_id=member_id, source="cas", covered_to=date(2026, 10, 23), folios_seen=1))
+        db.commit()
+    finally:
+        sessions.close()
+
+    async def check_scopes():
+        transport = httpx.ASGITransport(app=seeded.client.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            for path in _paths(seeded.household).values():
+                response = await client.get(path, params={"include": "synopsis"})
+                assert response.status_code == 200, response.text
+                body = response.json()
+                assert body["synopsis"] is not None
+                assert body["synopsis"]["plan_split"] == body["insights"]["plan_split"]
+                assert body["synopsis"]["sips"] == body["insights"]["sips"]
+
+    asyncio.run(check_scopes())
 
 
 def test_generated_insights_golden_fixtures_equal_live_routes():
