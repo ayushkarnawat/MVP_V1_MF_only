@@ -195,21 +195,7 @@ export default function HoldingsPage() {
               )}
             </>
           )}
-          {view === "across" && (
-            stocks.status === "error" ? (
-              <StocksErrorCard onRetry={stocks.retry} />
-            ) : (
-              <div id="all-holdings" data-testid="card-all-stocks">
-                <AllStocksTable
-                  anchor="holdings-all-stocks"
-                  state={stocks.status}
-                  data={stocks.data}
-                  onRetry={stocks.retry}
-                  query={text}
-                />
-              </div>
-            )
-          )}
+          {view === "across" && <HoldingsBody stocks={stocks} query={text} />}
           {view === "x-ray" && (
             <XrayView
               data={xray}
