@@ -24,7 +24,8 @@ The mockups in `2026-11-26-mf-new-features-plan.html` draw with the `.app` varia
 | `--ibg` | #EEEDFC | `--info-bg` | |
 | `--ibd` | #D2CFF6 | `--info-border` | |
 | `--hov` | #ECECEC | `--ui-row-hover` | |
-| `--c1` to `--c7` | chart colours | `--c1` to `--c7` | same names live |
+| `--c1` to `--c7` | chart colours | `--c1` to `--c7` | same names live (guards allow `--c[1-7]` and `--info-*`, 1 Dec) |
+| shadows | rgba in mockup | `--shadow-sm`, `--shadow-md` | never raw rgba |
 
 ## No live token (escalated to the owner; a worker never hard-codes these)
 
