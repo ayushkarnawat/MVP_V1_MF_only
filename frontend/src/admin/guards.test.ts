@@ -19,7 +19,8 @@ it.each([
   ["raw colours", /#[0-9a-fA-F]{3,8}\b|\brgba?\s*\(|\bhsla?\s*\(/],
 ])("admin has no %s", (_label, pattern) => expect(files.filter(file => pattern.test(read(file))).map(rel)).toEqual([]));
 it("uses only the approved colour token families", () => {
-  const tokens = files.flatMap(file => [...read(file).matchAll(/var\(\s*(--[\w-]+)/g)].map(match => match[1]));
+  const tokens = files.flatMap(file => [...read(file).matchAll(/var\(\s*(--[\w-]+)/g)].map(match => match[1]))
+    .filter(token => !/^--(?:font-|motion-|radius-|space-|z-)/.test(token));
   expect(tokens.filter(token => !/^--(?:ui-|shell-|pos|neg|warn|info-|c[1-7]$|shadow-(?:sm|md)$)/.test(token))).toEqual([]);
 });
 it("every button carries data-clickable and data-effect", () => {
