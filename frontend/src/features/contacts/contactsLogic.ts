@@ -40,3 +40,16 @@ export function roleCounts(contacts: readonly ContactOut[]): Record<ContactRole 
   for (const contact of contacts) counts[contact.role]++;
   return counts;
 }
+export function maskPhone(phone: string | null | undefined): string {
+  if (!phone) return "";
+  const digits = phone.replace(/\D/g, "");
+  const local = digits.length === 12 && digits.startsWith("91") ? digits.slice(2)
+    : digits.length === 11 && digits.startsWith("0") ? digits.slice(1) : digits;
+  if (local.length !== 10) return "••••";
+  return `+91 ${local.slice(0, 2)}•• ••• ${local.slice(-3)}`;
+}
+export function drawerTitle(role: ContactRole): string {
+  if (role === "mf_distributor") return contactsCopy.drawerDistributorTitle;
+  if (role === "ria") return contactsCopy.drawerRiaTitle;
+  return contactsCopy.addContact;
+}
