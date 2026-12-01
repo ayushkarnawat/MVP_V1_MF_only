@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.notifications import Notification, NotificationDelivery, NotificationKind
+from app.services.notifications import templates
 from app.services.notifications.kinds import Channel, EmailMode, KindDef
 from app.services.notifications.rules import _utc, plan_delivery
 
@@ -27,20 +28,6 @@ def register_relevance_check(kind: str, fn: Callable[[Session, Notification], bo
 def relevance_ok(db: Session, notification: Notification) -> bool:
     check = _relevance_checks.get(notification.kind)
     return True if check is None else check(db, notification)
-
-
-def render_inapp(kind: KindDef, facts: Mapping[str, Any]) -> tuple[str, str]:
-    parts = []
-    for key, label in (("member_names", "Members"), ("dates", "Dates")):
-        values = facts.get(key)
-        if isinstance(values, (list, tuple)):
-            text = ", ".join(str(value) for value in values if isinstance(value, (str, date)))
-            if text:
-                parts.append(f"{label}: {text}.")
-    count = facts.get("count")
-    if isinstance(count, int) and not isinstance(count, bool):
-        parts.append(f"Count: {count}.")
-    return kind.label, " ".join(parts) or kind.label
 
 
 def _fact_value(value: object) -> object:
@@ -84,7 +71,7 @@ def notify(db: Session, *, account_id: uuid.UUID, kind: str, facts: Mapping[str,
     plan = plan_delivery(db, account_id=account_id, kind=definition, facts=facts, now=now)
     if plan is None:
         return None
-    title, body = render_inapp(definition, facts)
+    title, body = templates.render_inapp(kind, facts)
     notification = Notification(account_id=account_id, kind=kind, title=title, body=body, link=_link(facts.get("link")),
                                 facts={key: _fact_value(value) for key, value in facts.items()}, dedupe_key=dedupe_key,
                                 show_in_app=plan.show_in_app, created_at=now)
