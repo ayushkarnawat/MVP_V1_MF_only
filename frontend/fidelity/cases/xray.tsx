@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { MutualFundsFrame } from "../../src/features/mutual-funds/frame/MutualFundsFrame";
 import { ByFundStrip } from "../../src/features/mutual-funds/holdings/ByFundStrip";
 import { ByFundTable } from "../../src/features/mutual-funds/holdings/ByFundTable";
@@ -48,6 +49,16 @@ function xrayProps(
   };
 }
 
+function SectorFocusCase() {
+  const [sectorFocus, setSectorFocus] = useState(false);
+  return (
+    <XrayView
+      {...xrayProps(loaded(fxSectorFocus), "alpha", "funds", sectorFocus)}
+      onSectorFocusChange={setSectorFocus}
+    />
+  );
+}
+
 export const cases: FidelityCase[] = [
   {
     id: "XR/01",
@@ -65,7 +76,8 @@ export const cases: FidelityCase[] = [
     id: "XR/03",
     set: "XR",
     state: 3,
-    render: () => withApp(<XrayView {...xrayProps(loaded(fxSectorFocus), "alpha", "funds", true)} />, { path: XRAY_PATH }),
+    clicks: ['[data-testid="mf-xr-heat-cell"]'],
+    render: () => withApp(<SectorFocusCase />, { path: XRAY_PATH }),
   },
   {
     id: "XR/04",

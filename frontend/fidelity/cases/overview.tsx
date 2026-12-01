@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import * as fx from "../../src/features/mutual-funds/fixtures/synopsis";
 import { NoStatementsPrompt } from "../../src/features/mutual-funds/overview/NoStatementsPrompt";
 import { SynopsisBand } from "../../src/features/mutual-funds/overview/SynopsisBand";
@@ -7,15 +6,6 @@ import { withApp } from "../withApp";
 
 const noop = () => {};
 const PATH = "/portfolio/mutual-funds";
-
-function FullListCase() {
-  useEffect(() => {
-    const btn = document.querySelector<HTMLButtonElement>('[data-testid="mf-01-small-more"]');
-    btn?.click();
-  }, []);
-
-  return <SynopsisBand {...fx.fullList} onRetry={noop} onUpdateMember={noop} />;
-}
 
 export const cases: FidelityCase[] = [
   {
@@ -29,7 +19,9 @@ export const cases: FidelityCase[] = [
     id: "OV/02",
     set: "OV",
     state: 2,
-    render: () => withApp(<FullListCase />, { path: PATH }),
+    clicks: ['[data-testid="mf-01-small-more"]'],
+    render: () =>
+      withApp(<SynopsisBand {...fx.fullList} onRetry={noop} onUpdateMember={noop} />, { path: PATH }),
   },
   {
     id: "OV/03",
