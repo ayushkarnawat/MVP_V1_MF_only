@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useNavigate } from "react-router";
+import type { AdminMe } from "../../lib/adminTypes";
+import { Banner } from "../../ui/Banner";
+import { Segmented } from "../../ui/Segmented";
+import { DueList } from "./DueList";
+import { fetchDueList, uploadIntake, type DueListData } from "./pipelinesApi";
+import { pipelinesCopy as copy } from "./pipelinesCopy";
+import "./pipelinesPage.css";
+
+export interface PipelinesPageProps {
+  initialData?: DueListData;
+  me?: AdminMe;
+}
+
+const SEG_KEYS = ["due", "intake", "jobs", "coverage"] as const;
+type SegmentKey = (typeof SEG_KEYS)[number];
+
+const ALLOWED_EXTENSIONS = /\.(pdf|xls|xlsx|zip)$/i;
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+export function PipelinesPage({ initialData, me }: PipelinesPageProps) {
+  const navigate = useNavigate();
+  const [data, setData] = useState<DueListData | null>(initialData ?? null);
+  const [segment, setSegment] = useState<SegmentKey>("due");
+  const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const canRun = Boolean(me?.permissions.includes("pipelines.run"));
+
+  useEffect(() => {
+    if (initialData) return;
+    let active = true;
+    fetchDueList("2026-11-30")
+      .then((res) => {
+        if (active) setData(res);
+      })
+      .catch(() => {
+        if (active) setError(copy.NEW_notAvailable);
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialData]);
+
+  function handleSegmentChange(next: SegmentKey) {
+    setSegment(next);
+    if (next === "intake") {
+      navigate("/admin/pipelines/intake");
+    }
+  }
+
+  async function handleFilesSelected(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (files.length === 0) return;
+    const invalid = files.some(
+      (file) => !ALLOWED_EXTENSIONS.test(file.name) || file.size > MAX_UPLOAD_BYTES
+    );
+    if (invalid) {
+      setError(copy.NEW_uploadError);
+      return;
+    }
+    setError(null);
+    try {
+      await uploadIntake(files);
+      navigate("/admin/pipelines/intake");
+    } catch {
+      setError(copy.NEW_uploadError);
+    }
+  }
+
+  const rows = data?.rows ?? [];
+
+  return (
+    <div>
+      <div className="ad-pl-ph">
+        <div>
+          <h1 className="ad-pl-h1">{copy.title}</h1>
+          <div className="ad-pl-sub">{copy.subtitle}</div>
+        </div>
+        <div className="ad-pl-actions">
+          {canRun ? (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".pdf,.xls,.xlsx,.zip"
+                className="ad-pl-hidden-input"
+                onChange={handleFilesSelected}
+              />
+              <button
+                type="button"
+                className="ad-btn ad-btn-s"
+                data-testid="mf-ad-pipelines-drop"
+                data-clickable=""
+                data-effect="open-intake-drop"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {copy.dropFiles}
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            className="ad-btn ad-btn-o ad-btn-s"
+            data-clickable=""
+            data-effect="open-collector"
+            onClick={() => navigate("/admin/pipelines/intake")}
+          >
+            {copy.collector}
+          </button>
+        </div>
+      </div>
+
+      <Segmented
+        testId="mf-ad-pipelines-seg"
+        value={segment}
+        onChange={handleSegmentChange}
+        items={copy.segments.map((label, index) => ({
+          value: SEG_KEYS[index],
+          label,
+        }))}
+      />
+
+      {error ? (
+        <div className="ad-pl-ban-wrap">
+          <Banner tone="neg" role="alert">
+            {error}
+          </Banner>
+        </div>
+      ) : null}
+
+      <div className="ad-pl-ban-wrap">
+        <Banner tone="warn">
+          <b>{copy.lateTitle}</b> <span>{copy.lateBody}</span>
+        </Banner>
+      </div>
+
+      <DueList rows={rows} />
+
+      <div className="ad-pl-footer">{copy.footer}</div>
+    </div>
+  );
+}
