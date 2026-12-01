@@ -103,7 +103,7 @@ def main() -> int:
                         url = f"{base_url}/?case={case_id}&theme={theme}"
                         page.goto(url, wait_until="networkidle")
                         page.wait_for_function(
-                            "() => { const r = document.querySelector('#fidelity-root'); return r && r.children.length > 0; }"
+                            "() => { const r = document.querySelector('#fidelity-root'); return r && r.children.length > 0 && r.getAttribute('data-ready') === 'true'; }"
                         )
                         page.wait_for_load_state("networkidle")
 

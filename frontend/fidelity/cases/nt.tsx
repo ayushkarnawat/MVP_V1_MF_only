@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { BellButton } from "@/features/notifications/BellButton";
 import { NotificationsPage } from "@/features/notifications/NotificationsPage";
 import { fxBellFour, fxPageFive } from "@/features/notifications/fixtures";
@@ -33,31 +32,20 @@ function installNotificationFetchStub(items: NotificationItem[], unreadCount: nu
   };
 }
 
-function OpenBellHarness() {
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const btn = wrapRef.current?.querySelector<HTMLButtonElement>('[data-testid="mf-nt-bell"]');
-    if (btn && btn.getAttribute("aria-expanded") !== "true") {
-      btn.click();
-    }
-  }, []);
-
-  return (
-    <div ref={wrapRef} className="flex justify-end p-6">
-      <BellButton />
-    </div>
-  );
-}
-
 export const cases: FidelityCase[] = [
   {
     id: "NT/01",
     set: "NT",
     state: 1,
+    clicks: ['[data-testid="mf-nt-bell"]'],
     render: () => {
       installNotificationFetchStub(fxBellFour, 2);
-      return withApp(<OpenBellHarness />, { path: "/home" });
+      return withApp(
+        <div className="flex justify-end p-6">
+          <BellButton />
+        </div>,
+        { path: "/home" },
+      );
     },
   },
   {
