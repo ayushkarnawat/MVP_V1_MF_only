@@ -107,8 +107,8 @@ def test_absolute_limit_applies_even_while_busy(db, owner):
 
 
 def test_limits_come_from_settings(db, owner):
-    db.add_all([AppSetting(key="admin.session_idle_minutes", value=5, effective_from=date(2026, 1, 1)),
-                AppSetting(key="admin.session_max_hours", value=2, effective_from=date(2026, 1, 1))])
+    db.add_all([AppSetting(key="admin.session_idle_minutes", value=5, effective_from=date(2026, 1, 1), approved_by=str(owner.id)),
+                AppSetting(key="admin.session_max_hours", value=2, effective_from=date(2026, 1, 1), approved_by=str(owner.id))])
     db.flush()
     row, token = start(db, owner)
     assert utc(row.expires_at) == NOW + timedelta(hours=2)

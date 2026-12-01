@@ -11,13 +11,22 @@ Run with: uvicorn app.worker_server:app --host 0.0.0.0 --port 8008
 """
 from __future__ import annotations
 
+import hmac
 import logging
 import subprocess
 import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+
+from app.config import settings
+from app.db.session import SessionLocal
+from app.models.admin import JobExecution
+from app.services.admin import run_now
+from app.services.admin.job_recording import end_execution
 
 logger = logging.getLogger(__name__)
 
@@ -77,3 +86,85 @@ def recompute(user_id: uuid.UUID) -> dict[str, str]:
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
+
+
+class WorkerJobRequest(BaseModel):
+    job: str
+    execution_id: int = Field(gt=0)
+    params: list[str] = Field(default_factory=list)
+    dry_run: bool = Field(default=False, strict=True)
+
+
+_job_submission_lock = Lock()
+_job_submissions: set[int] = set()
+
+
+def _catalogue_command(body: WorkerJobRequest) -> list[str]:
+    spec = run_now.catalogue_job(body.job)
+    values = run_now.decode_params(spec, body.params)
+    argv = run_now.command(spec, values, body.dry_run)
+    with SessionLocal() as db:
+        row = db.get(JobExecution, body.execution_id)
+        if row is None or row.job != body.job or row.dry_run != body.dry_run or not row.triggered_by.startswith("admin:"):
+            raise ValueError("Execution does not match job request")
+        if row.status != "running" or row.ended_at is not None:
+            raise run_now.RunConflict("Execution has already ended")
+        if run_now.validate_params(spec, row.params) != body.params:
+            raise ValueError("Execution parameters do not match job request")
+    return [sys.executable, *argv]
+
+
+def _output(value: str | bytes | None) -> str:
+    return value.decode("utf-8", errors="replace") if isinstance(value, bytes) else value or ""
+
+
+def _run_catalogue_job(body: WorkerJobRequest) -> None:
+    try:
+        try:
+            argv = _catalogue_command(body)
+        except (ValueError, run_now.RunDenied, run_now.RunConflict):
+            return
+        spec = run_now.catalogue_job(body.job)
+        try:
+            result = subprocess.run(argv, capture_output=True, text=True, timeout=spec.expected_minutes * 3 * 60)
+            exit_code = result.returncode
+            output = _output(result.stdout) + "\n" + _output(result.stderr)
+        except subprocess.TimeoutExpired as error:
+            exit_code = 124
+            output = _output(error.stdout) + "\n" + _output(error.stderr) + "\nJob timed out."
+        except Exception:
+            exit_code, output = 127, "Worker job could not be executed."
+        with SessionLocal() as db:
+            end_execution(db, body.execution_id, exit_code=exit_code, output=output)
+            db.commit()
+    except Exception:
+        logger.error("worker_server: job result could not be recorded")
+    finally:
+        with _job_submission_lock:
+            _job_submissions.discard(body.execution_id)
+
+
+@app.post("/jobs/run", status_code=202)
+def run_job(body: WorkerJobRequest, x_worker_token: str | None = Header(default=None)) -> dict[str, int]:
+    expected = settings.admin_worker_token
+    if not expected or not x_worker_token or not hmac.compare_digest(x_worker_token.encode(), expected.encode()):
+        raise HTTPException(401, "unauthorized")
+    try:
+        _catalogue_command(body)
+    except run_now.RunDenied:
+        raise HTTPException(403, "job_not_allowed") from None
+    except run_now.RunConflict:
+        raise HTTPException(409, "execution_already_ended") from None
+    except ValueError:
+        raise HTTPException(422, "invalid_job_request") from None
+    with _job_submission_lock:
+        if body.execution_id in _job_submissions:
+            raise HTTPException(409, "execution_already_submitted")
+        _job_submissions.add(body.execution_id)
+    try:
+        _pool.submit(_run_catalogue_job, body)
+    except Exception:
+        with _job_submission_lock:
+            _job_submissions.discard(body.execution_id)
+        raise HTTPException(503, "worker_unavailable") from None
+    return {"execution_id": body.execution_id}

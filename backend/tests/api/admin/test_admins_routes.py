@@ -70,7 +70,7 @@ def test_me_lists_permissions_without_sliding_idle_and_reads_feature_flag(api):
     assert 0 < body["idle_seconds_left"] <= 1500 and body["session_seconds_left"] > 0
     with Session(engine) as db:
         assert db.scalar(select(AdminSession).where(AdminSession.stage == "active")).last_seen_at == before
-        db.add(FeatureFlag(key="mfcentral", environment="staging", on=True, allow_list=[]))
+        db.add(FeatureFlag(key="mfcentral", environment="staging", on=True, allow_list=[], approved_by=str(db.scalar(select(AdminUser.id)))))
         db.commit()
     clear_settings_cache()
     assert client.get("/admin/api/me").json()["features"] == {"mfcentral": True}
