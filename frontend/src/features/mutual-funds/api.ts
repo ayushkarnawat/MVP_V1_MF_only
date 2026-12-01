@@ -17,6 +17,7 @@ import type {
   SipMonthlyRow,
   SipRow,
   SnapshotRow,
+  SynopsisResponse,
   XirrBundle,
 } from "./types";
 
@@ -200,4 +201,9 @@ export async function getWealthSeries<T extends WealthSeriesData = WealthSeriesD
 ): Promise<T> {
   const res = await authFetch(wealthSeriesPath(scope, query), { signal });
   return res.json() as Promise<T>;
+}
+
+export async function getPortfolioSynopsis(scope: MfScopeArg, signal?: AbortSignal): Promise<SynopsisResponse> {
+  const res = await authFetch(mfPath(scope, "portfolio-insights?include=synopsis"), { signal });
+  return res.json();
 }
