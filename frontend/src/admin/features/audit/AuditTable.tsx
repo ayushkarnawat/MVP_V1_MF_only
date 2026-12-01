@@ -21,19 +21,6 @@ function roleChipClass(role: AdminRole): string {
   }
 }
 
-function renderActionText(text: string) {
-  const match = text.match(/^(.*?)(\b[a-z][a-z0-9_]*\.[a-z0-9_.]+\b)(.*)$/);
-  if (!match) return text;
-  const [, prefix, key, suffix] = match;
-  return (
-    <>
-      {prefix}
-      <span className="mf-ad-audit-mono">{key}</span>
-      {suffix}
-    </>
-  );
-}
-
 export function AuditTable({ rows, loading }: AuditTableProps) {
   if (loading || rows === null) {
     return (
@@ -76,7 +63,7 @@ export function AuditTable({ rows, loading }: AuditTableProps) {
                 </span>
               </td>
               <td>{row.module}</td>
-              <td>{renderActionText(row.action_text)}</td>
+              <td>{row.action_text}</td>
               <td>{row.before_after}</td>
               <td className="mf-ad-audit-reason">{row.reason}</td>
             </tr>

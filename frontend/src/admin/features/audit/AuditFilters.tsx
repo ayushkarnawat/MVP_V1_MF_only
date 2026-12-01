@@ -114,9 +114,6 @@ export function AuditFilters({ filter, rows, total, nowIso, onChange }: AuditFil
     return (
       <div className="mf-ad-audit-filter-wrap">
         <button
-          ref={el => {
-            triggerRefs.current[key] = el;
-          }}
           type="button"
           data-clickable
           data-effect={`audit.filter.${key}`}
@@ -125,6 +122,9 @@ export function AuditFilters({ filter, rows, total, nowIso, onChange }: AuditFil
           aria-haspopup="listbox"
           aria-expanded={isOpen}
           className="mf-ad-audit-filter-btn"
+          ref={el => {
+            triggerRefs.current[key] = el;
+          }}
           onClick={() => setOpenPicker(isOpen ? null : key)}
         >
           {label}
