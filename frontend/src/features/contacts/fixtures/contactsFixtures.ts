@@ -1,4 +1,4 @@
-import type { ArnSuggestion, ContactDraft, ContactOut, ContactsFixture, EscalationStep, LookupResult } from "../contactsTypes";
+import type { ArnSuggestion, ContactDraft, ContactOut, ContactsFixture, EscalationStep, FundHouseEntry, LookupResult } from "../contactsTypes";
 
 const step = (kind: EscalationStep["kind"], name: string): EscalationStep => ({ kind, name, entry_id: null, verified_on: "2026-11-20", email: null, phone: null, url: null });
 const contact = (id: string, values: Partial<ContactOut>): ContactOut => ({
@@ -71,3 +71,11 @@ export const fxDrawerAmfiDown: { draft: ContactDraft; suggestion: ArnSuggestion 
   },
   suggestion: { arn: "ARN-445566", name: null, fund_count: 1, member_names: ["Asha"], amfi: "unavailable" },
 };
+export const fxFundHouses: FundHouseEntry[] = [
+  { kind: "amc", name: "Alpha MF", entry_id: "alpha-mf", verified_on: "2026-11-20", phone: "+919876543210", email: "service@alpha.example", url: null },
+  { kind: "amc", name: "Beacon MF", entry_id: "beacon-mf", verified_on: "2026-11-20", phone: "+919876543211", email: "service@beacon.example", url: null },
+  { kind: "rta", name: "CAMS", entry_id: "cams", verified_on: "2026-11-20", phone: "+919876543212", email: "service@cams.example", url: null },
+  { kind: "rta", name: "KFintech", entry_id: "kfintech", verified_on: "2026-11-20", phone: "+919876543213", email: "service@kfintech.example", url: null },
+];
+export const fxFundHousesPriya: FundHouseEntry[] = [fxFundHouses[1], fxFundHouses[2]];
+export const fxFundHousesUnverified: FundHouseEntry = { kind: "amc", name: "Unverified MF", entry_id: "unverified-mf", verified_on: null, phone: null, email: null, url: null };

@@ -93,4 +93,17 @@ export const contactsCopy = {
   formatWarning: "This registration number doesn't match the expected format. You can still save this contact.",
   sebiNotFound: "Not found in SEBI's register",
   differentWhatsappNumber: "Use a different WhatsApp number",
+  // C7: proposed fund-houses copy for owner approval. Reuse C01 card/grid and C02 empty-card parts.
+  NEW_peopleView: "People",
+  NEW_fundHousesView: "Fund houses & registrars",
+  NEW_fundHouseRole: "Fund house",
+  NEW_registrarRole: "Registrar",
+  NEW_verifiedOn: (date: string) => `verified on ${date}`,
+  NEW_fundHouseCallLabel: (name: string) => `Call ${name}`,
+  NEW_fundHouseEmailLabel: (name: string) => `Email ${name}`,
+  NEW_fundHousesEmptyTitle: "No verified fund house contacts yet",
+  NEW_fundHousesEmptyBody: "Verified contacts for the fund houses and registrars in your holdings will appear here.",
+  NEW_fundHousesLoading: "Loading fund houses & registrars…",
+  NEW_fundHousesError: "We couldn't load fund houses & registrars. Please try again.",
+  NEW_fundHousesRetry: "Try again",
 } as const;
