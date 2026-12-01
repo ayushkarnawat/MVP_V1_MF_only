@@ -5,6 +5,50 @@ from pathlib import Path
 import pytest
 
 
+BASE_REVISION = "0054"  # Claude updates the previous head when numbering at merge.
+
+
+def test_p1_0b_migration_is_additive_on_sqlite(tmp_path, monkeypatch):
+    import sqlite3
+
+    path = tmp_path / "source-layer.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
+    tables = ("imports", "folios", "transactions", "transaction_imports")
+    new_tables = {"folio_facts", "folio_fact_history", "member_coverage", "folio_sightings",
+                  "source_differences", "mfc_hits"}
+    base = _alembic("upgrade", BASE_REVISION)
+    assert base.returncode == 0, base.stderr
+    with sqlite3.connect(path) as conn:
+        before = {table: {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")} for table in tables}
+    upgraded = _alembic("upgrade", "head")
+    assert upgraded.returncode == 0, upgraded.stderr
+    with sqlite3.connect(path) as conn:
+        after = {table: {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")} for table in tables}
+        for table, columns in before.items():
+            for name, column in columns.items():
+                assert name in after[table]
+                assert after[table][name][2:4] == column[2:4]
+            for name in after[table].keys() - columns.keys():
+                column = after[table][name]
+                assert column[3] == 0 or column[4] is not None
+        assert set(after["folios"]) - set(before["folios"]) == {
+            "last_seen_as_of", "last_seen_source", "units_check", "units_check_diff", "units_check_on",
+        }
+        assert set(after["transactions"]) - set(before["transactions"]) == {"external_ref"}
+        found = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert new_tables <= found
+        index = conn.execute("SELECT sql FROM sqlite_master WHERE name='uq_transactions_folio_external_ref'").fetchone()
+        assert index and "UNIQUE" in index[0] and "external_ref IS NOT NULL" in index[0]
+        assert "date" in index[0]
+    down = _alembic("downgrade", BASE_REVISION)
+    assert down.returncode == 0, down.stderr
+    with sqlite3.connect(path) as conn:
+        found = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert new_tables.isdisjoint(found)
+        for table, columns in before.items():
+            assert {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")} == columns
+
+
 def test_0045_is_in_the_chain_and_sqlite_upgrade_then_downgrade_to_0043(tmp_path, monkeypatch):
     path = tmp_path / "benchmark-index-0045.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")

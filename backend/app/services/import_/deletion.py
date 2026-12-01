@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timezone
 from typing import Literal
 
 from sqlalchemy.orm import Session
@@ -16,8 +16,12 @@ from fastapi import BackgroundTasks
 
 from app.core.time_format import format_ist_date
 from app.models.analytics import AnalyticsSection
-from app.models.enums import Relationship
-from app.models.folio import Folio
+from app.models.enums import ImportStatus, Relationship
+from app.models.folio import Folio, normalise_folio_key
+from app.models.folio_fact import FolioFact, FolioFactHistory
+from app.models.member_coverage import MemberCoverage, FolioSighting
+from app.models.reference import Scheme
+from app.models.source_difference import SourceDifference
 from app.models.imports import Import
 from app.models.member_history import HouseholdMemberNameChange
 from app.models.transaction import Transaction
@@ -31,6 +35,8 @@ from app.services.import_.preview_store import PREVIEW_STATUSES, discard_member_
 from app.services.import_.state_machine import CAMS_PLACEHOLDER_STATUSES
 from app.services.import_.coverage_gap import evaluate_folio_coverage_gaps
 from app.services.import_.opening_restore import restore_openings
+from app.services.import_ import coverage, facts, post_import
+from app.services.import_.reconciliation import cas_closings, _same_scheme
 from app.services.import_.file_storage import FileStorage, default_file_storage, release_file_if_unreferenced
 
 logger = logging.getLogger(__name__)
@@ -70,6 +76,11 @@ class DeleteResult:
     deleted_file: bool = False
 
 
+def _clear_folio_source_data(db: Session, folio_ids: list[uuid.UUID]) -> None:
+    for model in (FolioFact, FolioFactHistory, FolioSighting, SourceDifference):
+        db.query(model).filter(model.folio_id.in_(folio_ids)).delete(synchronize_session="fetch")
+
+
 def _remove_member(db: Session, member: HouseholdMember) -> None:
     member_id = member.id
     discard_member_reviews(db, [member_id])
@@ -78,6 +89,9 @@ def _remove_member(db: Session, member: HouseholdMember) -> None:
         Import.household_member_id == member_id,
         Import.status.in_(CAMS_PLACEHOLDER_STATUSES),
     ).delete(synchronize_session=False)
+    _clear_folio_source_data(db, [folio_id for (folio_id,) in db.query(Folio.id).filter_by(household_member_id=member_id).all()])
+    db.query(MemberCoverage).filter_by(member_id=member_id).delete(synchronize_session="fetch")
+    db.query(SourceDifference).filter_by(member_id=member_id).delete(synchronize_session="fetch")
     db.query(Folio).filter(Folio.household_member_id == member_id).delete(synchronize_session=False)
     db.query(HouseholdMemberNameChange).filter(
         HouseholdMemberNameChange.household_member_id == member_id
@@ -145,18 +159,41 @@ def _delete_imports(
     # The remaining statements may need their opening balance back (#5).
     restore_openings(db, folio_ids, exclude_import_ids=import_ids)
     db.flush()
+    facts.rollback_import_facts(db, import_ids)
+    # Detach source-layer references before deleting their imports or folios.
+    db.query(MemberCoverage).filter(MemberCoverage.last_import_id.in_(import_ids)).update(
+        {MemberCoverage.last_import_id: None}, synchronize_session="fetch")
+    db.query(FolioSighting).filter(FolioSighting.import_id.in_(import_ids)).delete(synchronize_session="fetch")
+    db.query(SourceDifference).filter(SourceDifference.import_id.in_(import_ids),
+        SourceDifference.kind.in_(("held_ambiguous", "held_reversal")), SourceDifference.resolved_at.is_(None)).update(
+        {SourceDifference.resolved_at: datetime.now(timezone.utc), SourceDifference.resolution: "discard"}, synchronize_session="fetch")
+    db.query(SourceDifference).filter(SourceDifference.import_id.in_(import_ids)).update(
+        {SourceDifference.import_id: None}, synchronize_session="fetch")
     for folio_id in folio_ids:
         folio = db.get(Folio, folio_id)
         if folio is None:
             continue
         if db.query(Transaction.id).filter(Transaction.folio_id == folio_id).first() is None:
+            _clear_folio_source_data(db, [folio_id])
             db.delete(folio)
-        else:
-            evaluate_folio_coverage_gaps(db, folio_id)
     db.query(Import).filter(Import.id.in_(import_ids)).delete(synchronize_session=False)
     db.flush()
     for stale in imports:
         db.expunge(stale)
+
+    for member_id in member_ids:
+        coverage.rebuild_coverage(db, member_id)
+        remaining = db.query(Import).filter_by(household_member_id=member_id, status=ImportStatus.CONFIRMED).all()
+        newest = max(remaining, key=lambda record: (record.statement_to_date or date.min,
+            (record.confirmed_at or record.uploaded_at).replace(tzinfo=timezone.utc), str(record.id)), default=None)
+        closings = cas_closings(newest.raw_parser_output) if newest is not None else []
+        for folio in db.query(Folio).filter_by(household_member_id=member_id).all():
+            scheme = db.get(Scheme, folio.scheme_id)
+            closing = next((entry["close"] for entry in closings
+                            if normalise_folio_key(entry.get("folio") or "") == folio.folio_key
+                            and _same_scheme(entry, scheme)), None)
+            post_import.units_check(db, folio, closing, newest.statement_to_date if newest else None)
+            evaluate_folio_coverage_gaps(db, folio.id)
 
     removed: list[uuid.UUID] = []
     for member_id in member_ids:
