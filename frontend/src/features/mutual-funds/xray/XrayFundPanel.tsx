@@ -112,11 +112,13 @@ export function XrayFundPanel({
             .replace("{year}", curYear)
             .replaceAll("{nextMonth}", nextMonth)}
         </div>
-        <div className={styles.f} style={{ justifyContent: "center", gap: 10, marginTop: 16 }}>
-          <a className={styles.btnO} href={paths.mutualFunds.fund(fund.scheme_id)}>
-            {copy.currentHoldings}
-          </a>
-        </div>
+        {!printMode && (
+          <div className={styles.f} style={{ justifyContent: "center", gap: 10, marginTop: 16 }}>
+            <a className={styles.btnO} href={paths.mutualFunds.fund(fund.scheme_id)}>
+              {copy.currentHoldings}
+            </a>
+          </div>
+        )}
       </div>
     );
   }
@@ -197,11 +199,13 @@ export function XrayFundPanel({
         </div>
       )}
 
-      <XraySectorHeat
-        fund={fund}
-        sectorFocus={sectorFocus}
-        onSectorFocusChange={onSectorFocusChange}
-      />
+      {!printMode && (
+        <XraySectorHeat
+          fund={fund}
+          sectorFocus={sectorFocus}
+          onSectorFocusChange={onSectorFocusChange}
+        />
+      )}
 
       {!sectorFocus && fund.exposure_banner && (
         <div data-testid="mf-xr-banner" className={`${styles.ban} ${styles.banP}`} style={{ marginTop: 16 }}>

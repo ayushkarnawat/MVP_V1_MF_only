@@ -31,8 +31,9 @@ export function XrayView({
   onSectorFocusChange,
 }: XrayViewProps) {
   const printMode = usePrintMode();
+  const xray = data.data;
 
-  if (data.status !== "data" || data.data.funds.length === 0) {
+  if (data.status !== "data" || !xray || xray.funds.length === 0) {
     return (
       <div data-testid="mf-xr-view" className={styles.view}>
         <XrayStates data={data} />
@@ -43,7 +44,6 @@ export function XrayView({
     );
   }
 
-  const xray = data.data;
   const selectedFund = xray.funds.find(f => f.scheme_id === selectedFundId) ?? xray.funds[0];
   const nextEquityFund = xray.funds[xray.funds.length - 1];
   const skippedText = xray.skipped_debt
