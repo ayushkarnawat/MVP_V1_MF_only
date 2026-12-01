@@ -42,3 +42,9 @@
 
 ## AG-2 (after Codex-8's react-router fix and Close key)
 - Pull batch/p1-a-rt into ag/ov-band (Claude), then swap the panel close aria-label for the new key.
+
+## Codex-8 (next prompt), lane unifolio-p1-c1-rt
+1. `overlap/OverlapPage.test.tsx` and `route.test.tsx` mock `../api` without `getFundXray`, so pages that now load X-Ray data break in the test ("No getFundXray export is defined on the ../api mock"; route test cannot find heading "All Investments"). Add getFundXray to those mocks (resolving a fixture); change no assertion.
+
+## Codex lanes reduced to 5 (owner, 1 Dec): Codex-1 notifications/store, Codex-2 P1-0b, Codex-4 admin core, Codex-6 contacts then P1-a back end, Codex-3 every red-test task (absorbs the old Codex-5, 7, 8 work).
+## Codex-3 next: Journal type fix (JournalPage.test.tsx line 22: remove the {exact} option from getByRole), Journal Tasks 14 and 16 red tests, AD2-12 Ops red tests.

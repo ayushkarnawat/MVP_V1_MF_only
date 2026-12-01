@@ -80,6 +80,8 @@ case "$lane" in
   p1c1-rt) SRC="$WT/unifolio-p1-c1-rt/frontend" ;;
   p1b-rt) SRC="$WT/unifolio-p1-b-rt/frontend" ;;
   p1c3-rt) SRC="$WT/unifolio-p1-c3-rt/frontend" ;;
+  p1ad2-rt) SRC="$WT/unifolio-p1-ad-2-rt/frontend" ;;
+  p1c2-rt) SRC="$WT/unifolio-p1-c2-rt/frontend" ;;
   p10b-rt) SRC="$WT/unifolio-p1-0b-rt/frontend" ;;
   ag-*) SRC="$AG/${lane}/frontend" ;;
   *) echo "unknown lane $lane" >&2; exit 2 ;;
