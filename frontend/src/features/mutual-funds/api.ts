@@ -3,6 +3,7 @@ import { sumDecimalStrings } from "../../lib/decimal";
 import { wealthSeriesPath } from "../../components/wealth-graph/useWealthSeries";
 import type { WealthBenchmarkOption, WealthSeriesData, WealthSeriesQuery } from "../../components/wealth-graph/types";
 import { getToken } from "../auth/session";
+import type { FundXray } from "./xray/xrayTypes";
 import type {
   AllocationSummary,
   AnalyticsScopeResponse,
@@ -180,6 +181,11 @@ export async function getAnalyticsScope(scope: string, signal?: AbortSignal): Pr
 export async function retryAnalyticsScope(scope: string): Promise<unknown> {
   const res = await authFetch(`/analytics/${encodeURIComponent(scope)}/retry`, { method: "POST" });
   return await res.json();
+}
+
+export async function getFundXray(scope: MfScopeArg, signal?: AbortSignal): Promise<FundXray> {
+  const res = await authFetch(mfPath(scope, "fund-xray"), { signal });
+  return res.json() as Promise<FundXray>;
 }
 
 // The Overview's wealth graph (Batch D, D-7). Mutual Funds keeps its own loaders so it does not import the Home feature.
