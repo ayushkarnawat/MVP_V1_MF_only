@@ -178,6 +178,13 @@ class ByFund(XrayModel):
     this_month: Annotated[str, Field(pattern=r"^(changes:[0-9]+|no_changes|debt_fund|not_in_top3|not_available|one_month)$")]
 
 
+class XrayThresholds(XrayModel):
+    change_pct: PlainDecimal
+    highlight_pct: PlainDecimal
+    highlight_sector_pct: PlainDecimal
+    exposure_pct: PlainDecimal
+
+
 class FundXrayResponse(XrayModel):
     scope: Literal["aggregate", "member"]
     member_id: uuid.UUID | None = None
@@ -189,4 +196,5 @@ class FundXrayResponse(XrayModel):
     skipped_debt: SkippedDebt | None = None
     hero: XrayHero = Field(default_factory=XrayHero)
     exposure: Exposure
+    thresholds: XrayThresholds
     by_fund: list[ByFund] = Field(default_factory=list)

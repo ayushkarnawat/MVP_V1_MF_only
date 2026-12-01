@@ -103,6 +103,16 @@ def test_master_name_and_sector_win_over_the_files():
     assert collapse_lines([raw], {raw.isin: MasterEntry("Alpha", None)})[raw.isin].sector == "IT"
 
 
+def test_case_only_name_change_preserves_real_increase():
+    d = diff_funds({"INE002A01018": L("INE002A01018", "HDFC BANK", "5")},
+                   {"INE002A01018": L("INE002A01018", "HDFC Bank", "7")}, T)
+    assert len(d.rows) == 1
+    assert d.rows[0].kind == ChangeKind.INCREASED
+    assert d.rows[0].delta == Decimal("2")
+    assert d.moved_count == 1
+    assert not any(row.kind == ChangeKind.RENAMED for row in d.rows)
+
+
 def test_rename_same_isin_is_one_renamed_row():
     d = diff_funds({"A": L("A", "Zenith Foods Ltd.", "1.1")},
                    {"A": L("A", "Zenith Brands Limited", "1.1")}, T)

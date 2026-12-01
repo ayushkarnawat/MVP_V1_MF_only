@@ -49,6 +49,8 @@ def payload(*, member_id=None, member_name=None, empty=False):
                   sector_up=None if empty else dict(sector="IT", delta=Decimal("1.2")), sector_down=None,
                   chips=[] if empty else [exposure]),
         exposure=dict(rows=[] if empty else [exposure], count=0 if empty else 1, threshold=Decimal("0.1")),
+        thresholds=dict(change_pct=Decimal("0.25"), highlight_pct=Decimal("1"),
+                        highlight_sector_pct=Decimal("2"), exposure_pct=Decimal("0.1")),
         by_fund=[] if empty else [dict(scheme_id=f["scheme_id"], name=f["name"], value=f["value"],
             top_three=[dict(name="Example Stock", weight=Decimal("2"))], holdings_count=1,
             this_month="changes:1") for f in funds],
@@ -60,7 +62,7 @@ def test_schema_preserves_nested_shape_dates_and_decimal_strings():
     assert data.data_as_of == date(2026, 10, 31)
     body = data.model_dump(mode="json")
     assert set(body) == {"scope", "member_id", "member_name", "computed_at", "data_as_of", "pair",
-                         "funds", "skipped_debt", "hero", "exposure", "by_fund"}
+                         "funds", "skipped_debt", "hero", "exposure", "by_fund", "thresholds"}
     fund = body["funds"][0]
     assert fund["value"] == "400000" and fund["share_pct"] == "40"
     assert fund["rows"][0]["current"] == "2" and fund["bars"][0]["delta"] == "1"
@@ -69,6 +71,8 @@ def test_schema_preserves_nested_shape_dates_and_decimal_strings():
     assert fund["exposure_banner"]["after"] == "0.8"
     assert body["exposure"]["rows"][0]["delta"] == "0.4"
     assert body["exposure"]["threshold"] == "0.1"
+    assert body["thresholds"] == {"change_pct": "0.25", "highlight_pct": "1",
+                                  "highlight_sector_pct": "2", "exposure_pct": "0.1"}
     assert body["by_fund"][0]["top_three"][0]["weight"] == "2"
     assert body["pair"]["current_month"] == "2026-11-01"
     assert FundXrayResponse.model_validate_json(data.model_dump_json()) == data

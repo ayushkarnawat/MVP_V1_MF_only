@@ -163,7 +163,7 @@ def diff_funds(
             kind = ChangeKind.NEW
         elif new is None:
             kind = ChangeKind.EXITED
-        elif old.isin is not None and old.isin == new.isin and display_name(old.name) != display_name(new.name):
+        elif old.isin is not None and old.isin == new.isin and display_name(old.name).casefold() != display_name(new.name).casefold():
             kind = ChangeKind.RENAMED
             was_name = display_name(old.name)
         else:
