@@ -1,0 +1,2192 @@
+[
+ {
+  "set": "A",
+  "setTitle": "Add family member",
+  "state": 1,
+  "label": "Profile tile",
+  "caption": "Profile › Family Members. The dashed \"Add statement\" tile becomes \"Add family member\". Add statement stays on each member row.",
+  "route": "/profile/family",
+  "file": "A/01-profile-tile.html",
+  "bytes": 9221
+ },
+ {
+  "set": "A",
+  "setTitle": "Add family member",
+  "state": 2,
+  "label": "Dialog: empty",
+  "caption": "The dialog opens with the name in focus. \"Add member\" stays disabled until a name and relationship are given.",
+  "route": "/profile/family",
+  "file": "A/02-dialog-empty.html",
+  "bytes": 10771
+ },
+ {
+  "set": "A",
+  "setTitle": "Add family member",
+  "state": 3,
+  "label": "Dialog: filled",
+  "caption": "Name and relationship chosen, ready to add.",
+  "route": "/profile/family",
+  "file": "A/03-dialog-filled.html",
+  "bytes": 10770
+ },
+ {
+  "set": "A",
+  "setTitle": "Add family member",
+  "state": 4,
+  "label": "Dialog: errors",
+  "caption": "Two checks: a name is required (blocks), and a name matching an existing member shows a warning but still allows adding (same pattern as PossibleDuplicateDialog).",
+  "route": "/profile/family",
+  "file": "A/04-dialog-errors.html",
+  "bytes": 11083
+ },
+ {
+  "set": "A",
+  "setTitle": "Add family member",
+  "state": 5,
+  "label": "Added: no statements yet",
+  "caption": "Arjun appears in the strip and table at once, with an empty state and a clear next step. Delete works because he has no folios.",
+  "route": "/profile/family",
+  "file": "A/05-added-no-statements-yet.html",
+  "bytes": 10048
+ },
+ {
+  "set": "A",
+  "setTitle": "Add family member",
+  "state": 6,
+  "label": "From Add data",
+  "caption": "Top bar › + Add data. The member picker gets a last row, \"+ Add a new person\", which opens the same dialog and then carries on to the upload for that person.",
+  "route": "/profile/family",
+  "file": "A/06-from-add-data.html",
+  "bytes": 9221
+ },
+ {
+  "set": "SO",
+  "setTitle": "Synopsis + Overview: layout options",
+  "state": 1,
+  "label": "Today (for reference)",
+  "caption": "The Mutual Funds › Overview page as it is now: summary strip, Value over time, SIPs, the funds table, sold funds, then three small cards (AMC Allocation, Family Members, Quick Insights). Several Synopsis numbers already exist here, spread across the page.",
+  "route": "/portfolio/mutual-funds",
+  "file": "SO/01-today-for-reference.html",
+  "bytes": 15410
+ },
+ {
+  "set": "SO",
+  "setTitle": "Synopsis + Overview: layout options",
+  "state": 2,
+  "label": "Option 1 · Synopsis on top",
+  "caption": "Recommended. The summary strip stays as the headline. Directly under it is one row of four Synopsis cards: Allocation, Top 3 fund houses, Top 3 stocks and At a glance. Each card links to the tab with the full detail. The three bottom cards go away, because their content now sits in this row. The page gets shorter, and everything the PDF asks for is above the fold. The row now has a fifth card, \"Funds under 2% of your portfolio\" (stakeholder ask, 27 Nov). There is no PDF export.",
+  "route": "/portfolio/mutual-funds",
+  "file": "SO/02-option-1-synopsis-on-top.html",
+  "bytes": 14887
+ },
+ {
+  "set": "SO",
+  "setTitle": "Synopsis + Overview: layout options",
+  "state": 3,
+  "label": "Option 2 · Synopsis side rail",
+  "caption": "Two columns. The left column keeps the strip, the chart and the funds table. A 340 px right rail stacks the Synopsis cards and stays visible while you scroll. Dense and always visible, but the funds table (8 columns) gets narrower and starts to scroll sideways at 1280 px.",
+  "route": "/portfolio/mutual-funds",
+  "file": "SO/03-option-2-synopsis-side-rail.html",
+  "bytes": 15807
+ },
+ {
+  "set": "SO",
+  "setTitle": "Synopsis + Overview: layout options",
+  "state": 4,
+  "label": "Option 3 · Synopsis / Details switch",
+  "caption": "A switch at the top of Overview: \"Synopsis\" is the PDF's one-screen layout (three headline tiles), and \"Details\" is today's page. Closest to the PDF, but one view hides the other, and there are two layouts to maintain.",
+  "route": "/portfolio/mutual-funds",
+  "file": "SO/04-option-3-synopsis-details-switch.html",
+  "bytes": 12954
+ },
+ {
+  "set": "SO",
+  "setTitle": "Synopsis + Overview: layout options",
+  "state": 5,
+  "label": "Option 4 · Bento grid",
+  "caption": "One screen of tiles. The value chart is the big tile, and small tiles around it each answer one question and link to their tab. Most visual and most \"one glance\", but it replaces the familiar summary strip, and the funds table moves below the fold.",
+  "route": "/portfolio/mutual-funds",
+  "file": "SO/05-option-4-bento-grid.html",
+  "bytes": 13108
+ },
+ {
+  "set": "TP",
+  "setTitle": "X-Ray, Tax & Gains, What-If: placement (B decided)",
+  "state": 1,
+  "label": "A · Three tabs of their own",
+  "caption": "X-Ray, Tax & Gains and What-If each become a Mutual Funds tab. Easiest to find, but with the Vault the bar has 12 tabs and no longer fits at 1440 px: Add Investment is pushed off the edge, as drawn.",
+  "route": "/portfolio/mutual-funds/holdings",
+  "file": "TP/01-a-three-tabs-of-their-own.html",
+  "bytes": 8060
+ },
+ {
+  "set": "TP",
+  "setTitle": "X-Ray, Tax & Gains, What-If: placement (B decided)",
+  "state": 2,
+  "label": "B · X-Ray in Holdings; Tax and What-If as tabs",
+  "caption": "Recommended. X-Ray is about the stocks inside your funds, so it becomes a view inside Holdings, next to \"By fund\" and \"Across your portfolio\". Tax & Gains and What-If each get their own tab. 11 tabs with the Vault, still on one line at 1440 px, and each feature sits where people look for it.",
+  "route": "/portfolio/mutual-funds/holdings",
+  "file": "TP/02-b-x-ray-in-holdings-tax-and-what-if-as-tabs.html",
+  "bytes": 8152
+ },
+ {
+  "set": "TP",
+  "setTitle": "X-Ray, Tax & Gains, What-If: placement (B decided)",
+  "state": 3,
+  "label": "B · the Tax & Gains tab",
+  "caption": "Option B, second screen: Tax & Gains as its own tab. What-If looks the same, with its own tab.",
+  "route": "/portfolio/mutual-funds/holdings",
+  "file": "TP/03-b-the-tax-gains-tab.html",
+  "bytes": 11496
+ },
+ {
+  "set": "TP",
+  "setTitle": "X-Ray, Tax & Gains, What-If: placement (B decided)",
+  "state": 4,
+  "label": "C · Each where it belongs",
+  "caption": "No new tabs. X-Ray goes inside Holdings, Tax & Gains becomes a \"Capital gains\" view inside Transactions, and What-If opens as its own page from the fund page, the holdings row menu and Transactions. The fewest tabs, but What-If has no permanent home.",
+  "route": "/portfolio/mutual-funds/holdings",
+  "file": "TP/04-c-each-where-it-belongs.html",
+  "bytes": 8557
+ },
+ {
+  "set": "TP",
+  "setTitle": "X-Ray, Tax & Gains, What-If: placement (B decided)",
+  "state": 5,
+  "label": "D · Tabs behind \"More\"",
+  "caption": "The six main tabs stay as they are, and X-Ray, Tax & Gains, What-If and Other Analytics go behind a \"More\" menu. Tidy, but hides three new features one click away.",
+  "route": "/portfolio/mutual-funds/holdings",
+  "file": "TP/05-d-tabs-behind-more.html",
+  "bytes": 16642
+ },
+ {
+  "set": "01",
+  "setTitle": "Synopsis states (option 1)",
+  "state": 1,
+  "label": "Family, loaded",
+  "caption": "Option 1. The headline strip, then the Synopsis: Allocation, Top 3 fund houses and Top 3 stocks, then At a glance and the new \"Funds under 2%\" card. The ⓘ on any number opens how it is worked out. No PDF export.",
+  "route": "/portfolio/mutual-funds",
+  "file": "01/01-family-loaded.html",
+  "bytes": 16007
+ },
+ {
+  "set": "01",
+  "setTitle": "Synopsis states (option 1)",
+  "state": 2,
+  "label": "How a number is worked out",
+  "caption": "Clicking a number (here, HDFC Bank's 6.1%) opens the method, the funds that add up to it, the source and the coverage. This is the PDF's \"every number shows its method\".",
+  "route": "/portfolio/mutual-funds",
+  "file": "01/02-how-a-number-is-worked-out.html",
+  "bytes": 16030
+ },
+ {
+  "set": "01",
+  "setTitle": "Synopsis states (option 1)",
+  "state": 3,
+  "label": "One member",
+  "caption": "With Priya picked in the top bar, every number is hers. \"By member\" drops out, and the under-2% card says plainly that none of her funds is that small.",
+  "route": "/portfolio/mutual-funds",
+  "file": "01/03-one-member.html",
+  "bytes": 15383
+ },
+ {
+  "set": "01",
+  "setTitle": "Synopsis states (option 1)",
+  "state": 4,
+  "label": "Partial data",
+  "caption": "Look-through covers only 61% this month, and Asha's statement is old. Both show quietly in amber, and the numbers still appear.",
+  "route": "/portfolio/mutual-funds",
+  "file": "01/04-partial-data.html",
+  "bytes": 15248
+ },
+ {
+  "set": "01",
+  "setTitle": "Synopsis states (option 1)",
+  "state": 5,
+  "label": "Loading",
+  "caption": "Skeletons in the same layout, so nothing jumps when the data arrives.",
+  "route": "/portfolio/mutual-funds",
+  "file": "01/05-loading.html",
+  "bytes": 9097
+ },
+ {
+  "set": "01",
+  "setTitle": "Synopsis states (option 1)",
+  "state": 6,
+  "label": "No data",
+  "caption": "Before the first statement, one empty state with one action replaces the whole page.",
+  "route": "/portfolio/mutual-funds",
+  "file": "01/06-no-data.html",
+  "bytes": 7597
+ },
+ {
+  "set": "01",
+  "setTitle": "Synopsis states (option 1)",
+  "state": 7,
+  "label": "Fund level",
+  "caption": "Fund page › Overview gets a \"Your holding\" card above the existing content: value, units, gain, who holds it, the fund's top 3 stocks and your notes on it.",
+  "route": "/portfolio/mutual-funds",
+  "file": "01/07-fund-level.html",
+  "bytes": 9996
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 1,
+  "label": "Workspace",
+  "caption": "Journal is a Mutual Funds tab (decided 27 Nov). It works like a notes app: types, views and tags on the left, a searchable note list in the middle, and the editor on the right. Each note has properties (date, links, tags, review date), formatting, checklists and a fund snapshot captured when it was written. It saves automatically.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/01-workspace.html",
+  "bytes": 28122
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 2,
+  "label": "Suggestions: \"Worth noting\"",
+  "caption": "Your idea, and my recommendation (S1). Opening the Journal shows what changed in the family's funds this month as fact cards: overlap rising, a manager change, a new fund, a stopped SIP. \"Note this\" opens a pre-filled draft. Dismissed cards don't come back for the same event.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/02-suggestions-worth-noting.html",
+  "bytes": 33465
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 3,
+  "label": "Pre-filled draft",
+  "caption": "\"Note this\" opens a draft with the title, type, links and a facts block filled in from our data. The user only writes their take. A draft that is left empty is never saved.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/03-pre-filled-draft.html",
+  "bytes": 20267
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 4,
+  "label": "Option S2: \"Note this\" where it happens",
+  "caption": "The same suggestion also appears on the page where the fact lives. Here, the Overlap tab marks a rising pair with \"Note this\". It works with S1.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/04-option-s2-note-this-where-it-happens.html",
+  "bytes": 8524
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 5,
+  "label": "S3: after a later import (one quiet line)",
+  "caption": "Rethought 1 Dec. No \"Note\" button per change: one quiet line, shown only when the statement brought real events (a new fund, a stopped SIP, a fund fully sold). It opens the Journal with those cards on top.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/05-s3-after-a-later-import-one-quiet-line.html",
+  "bytes": 9280
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 6,
+  "label": "S3: a first import (nothing to note)",
+  "caption": "On a member's first import every event is history, so no prompt at all. The past fills the Journal timeline, marked \"from history\", and the Journal shows one welcome card.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/06-s3-a-first-import-nothing-to-note.html",
+  "bytes": 8944
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 7,
+  "label": "Type menu with Custom",
+  "caption": "The type picker lists the 8 PDF types, then \"My types\", then \"Custom…\". The user's own types (here Tax planning and Property) behave exactly like the built-in ones: filter, colour, count.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/07-type-menu-with-custom.html",
+  "bytes": 31625
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 8,
+  "label": "Create a custom type",
+  "caption": "\"Custom…\" asks for a name, a colour and, optionally, headings to start each note with (a personal template). Nothing else to set up.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/08-create-a-custom-type.html",
+  "bytes": 29622
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 9,
+  "label": "Template and insert menu",
+  "caption": "Each built-in type starts from a short template (here Advisor / CA: discussed, decided, action items). Typing \"/\" opens the insert menu: fund snapshot, @-link a fund, member or contact, checklist, table, quote, date.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/09-template-and-insert-menu.html",
+  "bytes": 25035
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 10,
+  "label": "Review due",
+  "caption": "A note can carry a \"review on\" date. When it arrives, the note shows up under Review due, by email if switched on, with facts only on how things moved since. The user adds a follow-up, snoozes it, or marks it reviewed.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/10-review-due.html",
+  "bytes": 26466
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 11,
+  "label": "Version history",
+  "caption": "Edits keep earlier versions (the PDF asks for this; Q8). The history panel shows what changed and can restore an older version.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/11-version-history.html",
+  "bytes": 29738
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 12,
+  "label": "Search",
+  "caption": "Search covers titles, text, tags and linked fund names, and highlights the matches.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/12-search.html",
+  "bytes": 25660
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 13,
+  "label": "First visit",
+  "caption": "Before the first note: one line on why, and starters that open the editor with a template.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/13-first-visit.html",
+  "bytes": 8015
+ },
+ {
+  "set": "02",
+  "setTitle": "Investment Journal",
+  "state": 14,
+  "label": "Prompt after import",
+  "caption": "When an import brings in a new fund, the success screen offers one optional prompt. \"Don't ask again\" switches it off in Settings › Notifications.",
+  "route": "/portfolio/mutual-funds/journal",
+  "file": "02/14-prompt-after-import.html",
+  "bytes": 8088
+ },
+ {
+  "set": "C",
+  "setTitle": "Contact Directory",
+  "state": 1,
+  "label": "Contacts",
+  "caption": "Contacts is its own item at the bottom of the left panel, between Profile and Help & Support (decided). Distributors found in statements are suggested, and every card's \"If unresolved\" line comes from our escalation directory.",
+  "route": "/contacts",
+  "file": "C/01-contacts.html",
+  "bytes": 15591
+ },
+ {
+  "set": "C",
+  "setTitle": "Contact Directory",
+  "state": 2,
+  "label": "Empty + suggestions",
+  "caption": "No contacts yet. Suggestions do most of the work for distributors; the role buttons start every other kind.",
+  "route": "/contacts",
+  "file": "C/02-empty-suggestions.html",
+  "bytes": 8485
+ },
+ {
+  "set": "C",
+  "setTitle": "Contact Directory",
+  "state": 3,
+  "label": "Distributor from statement",
+  "caption": "One click on a suggestion fills everything: AMFI for name, address, phone and email; WhatsApp from the phone; escalation from the directory. The user checks and saves.",
+  "route": "/contacts",
+  "file": "C/03-distributor-from-statement.html",
+  "bytes": 18706
+ },
+ {
+  "set": "C",
+  "setTitle": "Contact Directory",
+  "state": 4,
+  "label": "RIA from SEBI register",
+  "caption": "The user types only the INA number or a name; the rest comes from our weekly copy of SEBI's register. The same works for brokers (INZ), PMS (INP) and AIFs.",
+  "route": "/contacts",
+  "file": "C/04-ria-from-sebi-register.html",
+  "bytes": 18535
+ },
+ {
+  "set": "C",
+  "setTitle": "Contact Directory",
+  "state": 5,
+  "label": "Bank RM: pick the bank",
+  "caption": "No register lists a person's RM, agent or CA. The user picks the bank, insurer or firm, and the escalation route fills itself; only the person's own name and number are typed.",
+  "route": "/contacts",
+  "file": "C/05-bank-rm-pick-the-bank.html",
+  "bytes": 18563
+ },
+ {
+  "set": "C",
+  "setTitle": "Contact Directory",
+  "state": 6,
+  "label": "AMFI unavailable",
+  "caption": "If AMFI can't be reached or has no record, we keep the ARN and say so. Nothing is blocked.",
+  "route": "/contacts",
+  "file": "C/06-amfi-unavailable.html",
+  "bytes": 18149
+ },
+ {
+  "set": "04",
+  "setTitle": "Update reminder and data freshness",
+  "state": 1,
+  "label": "Home · all up to date",
+  "caption": "No new card. Freshness lives in the members chip Home already has under the greeting (\"Data from 3 of 3 family members\"). While everyone is up to date the chip looks exactly as it does today.",
+  "route": "/home",
+  "file": "04/01-home-all-up-to-date.html",
+  "bytes": 10212
+ },
+ {
+  "set": "04",
+  "setTitle": "Update reminder and data freshness",
+  "state": 2,
+  "label": "Home · someone outdated",
+  "caption": "When a member's statement is over 35 days old, the same chip turns amber and names them, and a slim one-line bar (the one you liked on analytics) appears above the greeting. It can be dismissed for a week. Nothing else on Home moves.",
+  "route": "/home",
+  "file": "04/02-home-someone-outdated.html",
+  "bytes": 10913
+ },
+ {
+  "set": "04",
+  "setTitle": "Update reminder and data freshness",
+  "state": 3,
+  "label": "Home · chip opened",
+  "caption": "Clicking the chip opens the popover it already has today, now with each member's statement date, age and an Update button for anyone due. This replaces the separate card.",
+  "route": "/home",
+  "file": "04/03-home-chip-opened.html",
+  "bytes": 11908
+ },
+ {
+  "set": "04",
+  "setTitle": "Update reminder and data freshness",
+  "state": 4,
+  "label": "Family selector",
+  "caption": "Optional extra: the family selector in the top bar (on every page) shows a small amber dot beside anyone due, with the date in the dropdown. No text added to the bar itself.",
+  "route": "/home",
+  "file": "04/04-family-selector.html",
+  "bytes": 8612
+ },
+ {
+  "set": "04",
+  "setTitle": "Update reminder and data freshness",
+  "state": 5,
+  "label": "Analytics banner",
+  "caption": "Every analytics page shows \"Data as on\". If a member in scope is outdated, an amber pill and the slim banner say whose values may be stale. The numbers are never hidden.",
+  "route": "/home",
+  "file": "04/05-analytics-banner.html",
+  "bytes": 7736
+ },
+ {
+  "set": "04",
+  "setTitle": "Update reminder and data freshness",
+  "state": 6,
+  "label": "Profile › Family",
+  "caption": "The member table's \"Data\" column becomes \"Last statement\", with a quiet amber note and an Update button for anyone due.",
+  "route": "/home",
+  "file": "04/06-profile-family.html",
+  "bytes": 9186
+ },
+ {
+  "set": "04",
+  "setTitle": "Update reminder and data freshness",
+  "state": 7,
+  "label": "Notifications",
+  "caption": "Profile › Settings › Notifications goes live (today \"Coming soon\"): the monthly email, a snooze, and journal prompts.",
+  "route": "/home",
+  "file": "04/07-notifications.html",
+  "bytes": 7842
+ },
+ {
+  "set": "04",
+  "setTitle": "Update reminder and data freshness",
+  "state": 8,
+  "label": "Change summary",
+  "caption": "After an import, the success screen lists what changed since the last statement, including a folio that disappeared (often a folio registered to another email, which feeds 06).",
+  "route": "/home",
+  "file": "04/08-change-summary.html",
+  "bytes": 8068
+ },
+ {
+  "set": "06",
+  "setTitle": "Folio health",
+  "state": 1,
+  "label": "Issues found",
+  "caption": "A Folio health page (placed under Profile here). Counts strip, then one row per folio with an issue. Folio numbers are masked and the colour is only on the chip, no red alarms.",
+  "route": "/profile/folio-health",
+  "file": "06/01-issues-found.html",
+  "bytes": 10608
+ },
+ {
+  "set": "06",
+  "setTitle": "Folio health",
+  "state": 2,
+  "label": "How to fix",
+  "caption": "\"How to fix\" opens plain steps for that issue and fund house: the RTA link (and MF Central once agreed, M6), then \"Mark request submitted\". The next statement confirms the fix.",
+  "route": "/profile/folio-health",
+  "file": "06/02-how-to-fix.html",
+  "bytes": 12822
+ },
+ {
+  "set": "06",
+  "setTitle": "Folio health",
+  "state": 3,
+  "label": "Request submitted",
+  "caption": "After \"Mark request submitted\", the row shows the date and waits. If the next statement still shows no nominee, it returns to \"How to fix\".",
+  "route": "/profile/folio-health",
+  "file": "06/03-request-submitted.html",
+  "bytes": 11135
+ },
+ {
+  "set": "06",
+  "setTitle": "Folio health",
+  "state": 4,
+  "label": "Summary CAS: unknown",
+  "caption": "A summary CAS doesn't print nominees, so those folios show \"Unknown\", with the fix: upload a detailed CAS next time.",
+  "route": "/profile/folio-health",
+  "file": "06/04-summary-cas-unknown.html",
+  "bytes": 10475
+ },
+ {
+  "set": "06",
+  "setTitle": "Folio health",
+  "state": 5,
+  "label": "All good",
+  "caption": "Nothing to fix: one calm confirmation, with what we checked and when.",
+  "route": "/profile/folio-health",
+  "file": "06/05-all-good.html",
+  "bytes": 9464
+ },
+ {
+  "set": "08",
+  "setTitle": "Top-3 Fund X-Ray",
+  "state": 1,
+  "label": "Equity fund",
+  "caption": "Holdings › X-Ray (placement option B). Your 3 largest funds as cards, a one-line summary, the change table, a diverging chart (green added, orange reduced; neither means good or bad), a 4-month sector table and what it did to your own exposure.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "08/01-equity-fund.html",
+  "bytes": 14430
+ },
+ {
+  "set": "08",
+  "setTitle": "Top-3 Fund X-Ray",
+  "state": 2,
+  "label": "Debt fund",
+  "caption": "For a debt fund there are no sectors, so it shows instrument and rating changes instead (Q20 decides whether debt funds are in the top 3).",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "08/02-debt-fund.html",
+  "bytes": 10028
+ },
+ {
+  "set": "08",
+  "setTitle": "Top-3 Fund X-Ray",
+  "state": 3,
+  "label": "Not enough data",
+  "caption": "A fund with only one month of disclosure (new to us, or not yet published) gets a clear note instead of an empty chart.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "08/03-not-enough-data.html",
+  "bytes": 8320
+ },
+ {
+  "set": "07",
+  "setTitle": "Tax & capital gains",
+  "state": 1,
+  "label": "Report",
+  "caption": "The Tax & Gains tab (placement option B): tax-year picker, four tiles, gains by fund house, how the estimate is worked out, and every lot sold. Pre-2018 lots show \"grandfathered\". The rule-table version is on every report and PDF.",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "07/01-report.html",
+  "bytes": 11496
+ },
+ {
+  "set": "07",
+  "setTitle": "Tax & capital gains",
+  "state": 2,
+  "label": "Unknown purchase dates",
+  "caption": "Lots from an opening-balance statement have no purchase date or cost. They are flagged, kept out of the totals, and the user is told how to fix it (Q17).",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "07/02-unknown-purchase-dates.html",
+  "bytes": 12327
+ },
+ {
+  "set": "07",
+  "setTitle": "Tax & capital gains",
+  "state": 3,
+  "label": "Slab not set",
+  "caption": "Without a tax regime and slab, debt fund gains can't be estimated. The estimate says so and links to Tax Information, instead of guessing.",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "07/03-slab-not-set.html",
+  "bytes": 11952
+ },
+ {
+  "set": "07",
+  "setTitle": "Tax & capital gains",
+  "state": 4,
+  "label": "No sales this year",
+  "caption": "Nothing sold this tax year: the realised tiles show zero and the unrealised position still appears.",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "07/04-no-sales-this-year.html",
+  "bytes": 9225
+ },
+ {
+  "set": "07",
+  "setTitle": "Tax & capital gains",
+  "state": 5,
+  "label": "Tax Information",
+  "caption": "Profile › Tax Information (today \"Coming soon\") goes live: the tax regime and slab per member, used only for the estimate. No PAN is stored.",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "07/05-tax-information.html",
+  "bytes": 8674
+ },
+ {
+  "set": "VP",
+  "setTitle": "Vault: placement options",
+  "state": 1,
+  "label": "V1 · A Vault tab",
+  "caption": "Recommended. Vault is a Mutual Funds tab, because the documents are mutual fund documents for now. If the vault later covers every asset, it can move to the left panel without changing its data.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VP/01-v1-a-vault-tab.html",
+  "bytes": 19276
+ },
+ {
+  "set": "VP",
+  "setTitle": "Vault: placement options",
+  "state": 2,
+  "label": "V2 · A Vault button by Add Investment",
+  "caption": "No new tab: a \"Vault\" button next to Add Investment opens the same page. Keeps the bar shorter, but it looks like an action rather than a place.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VP/02-v2-a-vault-button-by-add-investment.html",
+  "bytes": 13142
+ },
+ {
+  "set": "VP",
+  "setTitle": "Vault: placement options",
+  "state": 3,
+  "label": "V3 · Profile › Documents",
+  "caption": "In Profile, filtered to mutual funds. Easy to keep family-wide later, but far from the funds the documents belong to.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VP/03-v3-profile-documents.html",
+  "bytes": 14282
+ },
+ {
+  "set": "05",
+  "setTitle": "Vault: documents",
+  "state": 1,
+  "label": "All documents",
+  "caption": "The Vault tab: where documents come from (connected email, forwarding address, registrar requests), then every mutual fund document with filters for member, type, fund and year, and how each one arrived.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "05/01-all-documents.html",
+  "bytes": 19276
+ },
+ {
+  "set": "05",
+  "setTitle": "Vault: documents",
+  "state": 2,
+  "label": "By folio",
+  "caption": "Every folio with its latest SOA and a status. \"Request\" starts the registrar flow for that folio.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "05/02-by-folio.html",
+  "bytes": 13073
+ },
+ {
+  "set": "05",
+  "setTitle": "Vault: documents",
+  "state": 3,
+  "label": "First visit",
+  "caption": "Before any setup: the same four ways as the Get statements choice, in two groups: get them now (already have, request) and keep them coming automatically (connect email, forwarding).",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "05/03-first-visit.html",
+  "bytes": 13885
+ },
+ {
+  "set": "05",
+  "setTitle": "Vault: documents",
+  "state": 4,
+  "label": "Viewer",
+  "caption": "Opening a document: a preview, where it came from, download, move to another member, delete.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "05/04-viewer.html",
+  "bytes": 21446
+ },
+ {
+  "set": "05",
+  "setTitle": "Vault: documents",
+  "state": 5,
+  "label": "Upload: drop",
+  "caption": "Upload takes statements and any other mutual fund document (forms, confirmations), as PDF or photo.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "05/05-upload-drop.html",
+  "bytes": 20562
+ },
+ {
+  "set": "05",
+  "setTitle": "Vault: documents",
+  "state": 6,
+  "label": "Upload: read",
+  "caption": "We read the file and fill in type, member (by matching the PAN), fund, folio and period. The user checks and saves.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "05/06-upload-read.html",
+  "bytes": 21026
+ },
+ {
+  "set": "05",
+  "setTitle": "Vault: documents",
+  "state": 7,
+  "label": "Upload: locked",
+  "caption": "A password-protected PDF asks for its password once.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "05/07-upload-locked.html",
+  "bytes": 20541
+ },
+ {
+  "set": "05",
+  "setTitle": "Vault: documents",
+  "state": 8,
+  "label": "Upload: unreadable",
+  "caption": "A blurred photo or a file we can't read is still saveable as \"Other document\", with the details typed in.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "05/08-upload-unreadable.html",
+  "bytes": 20961
+ },
+ {
+  "set": "05",
+  "setTitle": "Vault: documents",
+  "state": 9,
+  "label": "Whose is this?",
+  "caption": "When neither the folio nor the PAN matches anyone, we ask, instead of guessing.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "05/09-whose-is-this.html",
+  "bytes": 20479
+ },
+ {
+  "set": "05",
+  "setTitle": "Vault: documents",
+  "state": 10,
+  "label": "Delete",
+  "caption": "Delete removes the file from storage for good. Official documents can always be requested again.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "05/10-delete.html",
+  "bytes": 19678
+ },
+ {
+  "set": "05",
+  "setTitle": "Vault: documents",
+  "state": 11,
+  "label": "Created by Unifolio",
+  "caption": "The \"creating\" half of the vault: reports exported with \"Save a copy to the Vault\" ticked (item X). No separate Create PDF buttons.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "05/11-created-by-unifolio.html",
+  "bytes": 15315
+ },
+ {
+  "set": "VR",
+  "setTitle": "Vault: request from the registrar (R1)",
+  "state": 1,
+  "label": "Choose how",
+  "caption": "\"Get statements\" opens the structured choice (preview VS). Here the user picks Request from the registrar.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VR/01-choose-how.html",
+  "bytes": 18837
+ },
+ {
+  "set": "VR",
+  "setTitle": "Vault: request from the registrar (R1)",
+  "state": 2,
+  "label": "Request plan",
+  "caption": "Folios that need a statement, grouped by registrar, with the tutorial link, a copy button for folio numbers and the button to the registrar's page.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VR/02-request-plan.html",
+  "bytes": 15902
+ },
+ {
+  "set": "VR",
+  "setTitle": "Vault: request from the registrar (R1)",
+  "state": 3,
+  "label": "Tutorial: CAMS",
+  "caption": "The tutorial, built like today's CAMS CAS video (same player, chapters, transcript, no audio): request, fill the form, inbox, back to Unifolio. Here at chapter 2.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VR/03-tutorial-cams.html",
+  "bytes": 16056
+ },
+ {
+  "set": "VR",
+  "setTitle": "Vault: request from the registrar (R1)",
+  "state": 4,
+  "label": "Tutorial: KFintech",
+  "caption": "A second video for KFintech, whose form differs. Same four chapters.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VR/04-tutorial-kfintech.html",
+  "bytes": 15956
+ },
+ {
+  "set": "VR",
+  "setTitle": "Vault: request from the registrar (R1)",
+  "state": 5,
+  "label": "Tutorial: reduced motion",
+  "caption": "With reduced motion on, the video doesn't autoplay and the steps show as text, as in the CAS tutorial.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VR/05-tutorial-reduced-motion.html",
+  "bytes": 14467
+ },
+ {
+  "set": "VR",
+  "setTitle": "Vault: request from the registrar (R1)",
+  "state": 6,
+  "label": "Waiting",
+  "caption": "After \"I've requested them\": a waiting card. The request closes by itself when the PDFs arrive.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VR/06-waiting.html",
+  "bytes": 13738
+ },
+ {
+  "set": "VR",
+  "setTitle": "Vault: request from the registrar (R1)",
+  "state": 7,
+  "label": "Overdue",
+  "caption": "After 24 hours without the PDF: a gentle nudge. After 72 hours the request expires.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VR/07-overdue.html",
+  "bytes": 13849
+ },
+ {
+  "set": "VR",
+  "setTitle": "Vault: request from the registrar (R1)",
+  "state": 8,
+  "label": "Arrived",
+  "caption": "The PDFs came in by email sync. The request closed, and the new documents are highlighted.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VR/08-arrived.html",
+  "bytes": 17471
+ },
+ {
+  "set": "VF",
+  "setTitle": "Vault: forwarding address (R2)",
+  "state": 1,
+  "label": "1 · Address and email type",
+  "caption": "The vault address, and which email the user has. Gmail gets the guided steps; Outlook and others get their own.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VF/01-1-address-and-email-type.html",
+  "bytes": 21801
+ },
+ {
+  "set": "VF",
+  "setTitle": "Vault: forwarding address (R2)",
+  "state": 2,
+  "label": "2 · Waiting for Gmail's code",
+  "caption": "The user adds the address in Gmail › Settings › Forwarding. Gmail emails a confirmation code to the vault address; we wait for it.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VF/02-2-waiting-for-gmail-s-code.html",
+  "bytes": 21190
+ },
+ {
+  "set": "VF",
+  "setTitle": "Vault: forwarding address (R2)",
+  "state": 3,
+  "label": "3 · Code arrived",
+  "caption": "Gmail's confirmation landed in the vault inbox. We show the code, so the user never has to look for it.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VF/03-3-code-arrived.html",
+  "bytes": 21306
+ },
+ {
+  "set": "VF",
+  "setTitle": "Vault: forwarding address (R2)",
+  "state": 4,
+  "label": "4 · Add the filter",
+  "caption": "A filter forwards only mail from the registrars and depositories. We give the exact search text to copy.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VF/04-4-add-the-filter.html",
+  "bytes": 21812
+ },
+ {
+  "set": "VF",
+  "setTitle": "Vault: forwarding address (R2)",
+  "state": 5,
+  "label": "5 · Done",
+  "caption": "Setup is complete. The first statement that arrives confirms it works, and the card on the Vault page says so.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VF/05-5-done.html",
+  "bytes": 21476
+ },
+ {
+  "set": "VF",
+  "setTitle": "Vault: forwarding address (R2)",
+  "state": 6,
+  "label": "Activity",
+  "caption": "What arrived at the vault address and what happened: filed, needs a password, turned away to the importer (a CAS, not kept), or rejected.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VF/06-activity.html",
+  "bytes": 10768
+ },
+ {
+  "set": "VF",
+  "setTitle": "Vault: forwarding address (R2)",
+  "state": 7,
+  "label": "Locked PDF",
+  "caption": "A forwarded PDF we can't open asks for its password once. \"Remember\" is optional (Q45).",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VF/07-locked-pdf.html",
+  "bytes": 11706
+ },
+ {
+  "set": "VF",
+  "setTitle": "Vault: forwarding address (R2)",
+  "state": 8,
+  "label": "Settings",
+  "caption": "Turn forwarding off, pause it, or change the address (the old one stops working at once).",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VF/08-settings.html",
+  "bytes": 20231
+ },
+ {
+  "set": "VS",
+  "setTitle": "Vault: get statements, all four ways (R1 to R4)",
+  "state": 1,
+  "label": "1 · Choose",
+  "caption": "\"Get statements\" opens one structured choice, worded like the CAS import's \"How would you like to bring in your statement?\" (Request from CAMS / Already have a statement). Two groups: get them now (R3 upload, R1 request) and keep them coming automatically (R4 connect email, R2 forwarding). All four ship together.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VS/01-1-choose.html",
+  "bytes": 18803
+ },
+ {
+  "set": "VS",
+  "setTitle": "Vault: get statements, all four ways (R1 to R4)",
+  "state": 2,
+  "label": "2 · Already have",
+  "caption": "R3. \"Already have a statement\" opens the vault upload (see preview 05 for the locked and unreadable cases).",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VS/02-2-already-have.html",
+  "bytes": 14359
+ },
+ {
+  "set": "VS",
+  "setTitle": "Vault: get statements, all four ways (R1 to R4)",
+  "state": 3,
+  "label": "3 · Filed, gaps found",
+  "caption": "After the upload we compare against the folios we know and offer to request only what is missing (R1).",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VS/03-3-filed-gaps-found.html",
+  "bytes": 14966
+ },
+ {
+  "set": "VS",
+  "setTitle": "Vault: get statements, all four ways (R1 to R4)",
+  "state": 4,
+  "label": "4 · Request",
+  "caption": "R1. The request plan, grouped by registrar, with the tutorial video. Previews VR has every request and video state.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VS/04-4-request.html",
+  "bytes": 15902
+ },
+ {
+  "set": "VS",
+  "setTitle": "Vault: get statements, all four ways (R1 to R4)",
+  "state": 5,
+  "label": "5 · Make it automatic",
+  "caption": "Right after \"I've requested them\", one optional step: connect email (R4) or forwarding (R2), with the honest difference. \"Not now\" is always there.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VS/05-5-make-it-automatic.html",
+  "bytes": 17467
+ },
+ {
+  "set": "VS",
+  "setTitle": "Vault: get statements, all four ways (R1 to R4)",
+  "state": 6,
+  "label": "6 · Setup card",
+  "caption": "The vault keeps a three-step card until all three are done: upload what you have, request what is missing, make it automatic. It hides once complete.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VS/06-6-setup-card.html",
+  "bytes": 21106
+ },
+ {
+  "set": "VS",
+  "setTitle": "Vault: get statements, all four ways (R1 to R4)",
+  "state": 7,
+  "label": "7 · Setup done",
+  "caption": "All three done: the card collapses to a one-line status, and the source cards show what is on.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VS/07-7-setup-done.html",
+  "bytes": 19688
+ },
+ {
+  "set": "VS",
+  "setTitle": "Vault: get statements, all four ways (R1 to R4)",
+  "state": 8,
+  "label": "8 · From one folio",
+  "caption": "From a fund page or a By folio row: the same choice, already narrowed to that folio.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VS/08-8-from-one-folio.html",
+  "bytes": 18762
+ },
+ {
+  "set": "VS",
+  "setTitle": "Vault: get statements, all four ways (R1 to R4)",
+  "state": 9,
+  "label": "9 · Change later",
+  "caption": "Vault › Settings › How statements reach you: all four in one list. Turning one off keeps documents already filed.",
+  "route": "/portfolio/mutual-funds/vault/by-folio",
+  "file": "VS/09-9-change-later.html",
+  "bytes": 22103
+ },
+ {
+  "set": "VM",
+  "setTitle": "Vault: connect your email (R4, kept for later, Q50)",
+  "state": 1,
+  "label": "Choose provider",
+  "caption": "\"Connect your email\": Gmail or Outlook, with a plain list of what we do and don't do, before the provider's own screen.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VM/01-choose-provider.html",
+  "bytes": 17729
+ },
+ {
+  "set": "VM",
+  "setTitle": "Vault: connect your email (R4, kept for later, Q50)",
+  "state": 2,
+  "label": "Google's consent",
+  "caption": "Google's own screen (drawn here as a sketch). Gmail access to attachments is a restricted scope, so Google must verify Unifolio and a yearly security assessment is required before launch (Q50).",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VM/02-google-s-consent.html",
+  "bytes": 16018
+ },
+ {
+  "set": "VM",
+  "setTitle": "Vault: connect your email (R4, kept for later, Q50)",
+  "state": 3,
+  "label": "First search",
+  "caption": "After connecting, we search past mail for statements (since 2015), in the background. The user can leave the page.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VM/03-first-search.html",
+  "bytes": 14773
+ },
+ {
+  "set": "VM",
+  "setTitle": "Vault: connect your email (R4, kept for later, Q50)",
+  "state": 4,
+  "label": "Review what we found",
+  "caption": "The first search ends with a review: what was found, where each will be filed, what needs a password, and which CAS files are not kept (import them instead). One click saves them.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VM/04-review-what-we-found.html",
+  "bytes": 14110
+ },
+ {
+  "set": "VM",
+  "setTitle": "Vault: connect your email (R4, kept for later, Q50)",
+  "state": 5,
+  "label": "Connected",
+  "caption": "From then on we check for new statements every few hours. The source card shows the account and the last check.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VM/05-connected.html",
+  "bytes": 19276
+ },
+ {
+  "set": "VM",
+  "setTitle": "Vault: connect your email (R4, kept for later, Q50)",
+  "state": 6,
+  "label": "Connection settings",
+  "caption": "How often we check, re-run the past search, and disconnect.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VM/06-connection-settings.html",
+  "bytes": 20686
+ },
+ {
+  "set": "VM",
+  "setTitle": "Vault: connect your email (R4, kept for later, Q50)",
+  "state": 7,
+  "label": "Needs reconnecting",
+  "caption": "If Google or Microsoft access expires or the user revokes it, the card turns amber, and new statements stop arriving until they reconnect.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VM/07-needs-reconnecting.html",
+  "bytes": 19732
+ },
+ {
+  "set": "VM",
+  "setTitle": "Vault: connect your email (R4, kept for later, Q50)",
+  "state": 8,
+  "label": "Disconnect",
+  "caption": "Disconnecting revokes our access at once. The user chooses whether to keep the documents it brought in.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VM/08-disconnect.html",
+  "bytes": 20409
+ },
+ {
+  "set": "VM",
+  "setTitle": "Vault: connect your email (R4, kept for later, Q50)",
+  "state": 9,
+  "label": "Before Google approval",
+  "caption": "Until Google approves Unifolio, the Gmail option shows \"Coming soon\" behind a flag; forwarding and requests work fully (Q50).",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VM/09-before-google-approval.html",
+  "bytes": 15282
+ },
+ {
+  "set": "EX",
+  "setTitle": "Export: one dialog",
+  "state": 1,
+  "label": "Today (live)",
+  "caption": "The export dialog as built today: who it is for; Full report, This tab or Custom; the 7 tab groups with their sections; cover page, data dates, folio numbers. It is the only export in the app (plus the older Analytics \"Download PDF\", which this dialog replaced in the redesign).",
+  "route": "/portfolio/mutual-funds",
+  "file": "EX/01-today-live.html",
+  "bytes": 21168
+ },
+ {
+  "set": "EX",
+  "setTitle": "Export: one dialog",
+  "state": 2,
+  "label": "Updated: full report",
+  "caption": "The same dialog with the new tabs as groups: Tax & Gains, What-If, Journal; Synopsis and the under-2% card join Overview; X-Ray joins Holdings. One new option: save a copy to the Vault. No other export button anywhere.",
+  "route": "/portfolio/mutual-funds",
+  "file": "EX/02-updated-full-report.html",
+  "bytes": 24538
+ },
+ {
+  "set": "EX",
+  "setTitle": "Export: one dialog",
+  "state": 3,
+  "label": "Journal options",
+  "caption": "Journal and tags live here, not in a separate export: all notes or a filter by tag, type (including Custom), date and fund; a Journal chapter and a tag index page.",
+  "route": "/portfolio/mutual-funds",
+  "file": "EX/03-journal-options.html",
+  "bytes": 14621
+ },
+ {
+  "set": "EX",
+  "setTitle": "Export: one dialog",
+  "state": 4,
+  "label": "Tax & Gains options",
+  "caption": "The tax report is this group: tax year, the tiles, realised and unrealised gains, the lot table. It replaces the \"Download PDF\" button the Tax & Gains plan had.",
+  "route": "/portfolio/mutual-funds",
+  "file": "EX/04-tax-gains-options.html",
+  "bytes": 13723
+ },
+ {
+  "set": "EX",
+  "setTitle": "Export: one dialog",
+  "state": 5,
+  "label": "What-If options",
+  "caption": "The scenario on screen, saved scenarios, and the sensitivity grid.",
+  "route": "/portfolio/mutual-funds",
+  "file": "EX/05-what-if-options.html",
+  "bytes": 12969
+ },
+ {
+  "set": "EX",
+  "setTitle": "Export: one dialog",
+  "state": 6,
+  "label": "This tab (from Journal)",
+  "caption": "Export from the Journal tab presets \"This tab\": only the Journal group, already filtered to what the tab shows.",
+  "route": "/portfolio/mutual-funds",
+  "file": "EX/06-this-tab-from-journal.html",
+  "bytes": 14648
+ },
+ {
+  "set": "EX",
+  "setTitle": "Export: one dialog",
+  "state": 7,
+  "label": "Ready",
+  "caption": "The ready step names what is inside (tax year, notes and tags) and where the vault copy went.",
+  "route": "/portfolio/mutual-funds",
+  "file": "EX/07-ready.html",
+  "bytes": 14354
+ },
+ {
+  "set": "03",
+  "setTitle": "What-If",
+  "state": 1,
+  "label": "1 · What to sell",
+  "caption": "Pick a member, a fund and how much (₹, units or %). The lots that would go first (FIFO) appear at once, with cost for tax, term and gain. The example is the PDF's own: ₹10 lakh from one equity fund, sold on 20 Nov 2026.",
+  "route": "/portfolio/mutual-funds/what-if",
+  "file": "03/01-1-what-to-sell.html",
+  "bytes": 11414
+ },
+ {
+  "set": "03",
+  "setTitle": "What-If",
+  "state": 2,
+  "label": "2 · Replacement",
+  "caption": "The user searches any fund by name and sets the split. The list is A–Z, never ranked or suggested.",
+  "route": "/portfolio/mutual-funds/what-if",
+  "file": "03/02-2-replacement.html",
+  "bytes": 10663
+ },
+ {
+  "set": "03",
+  "setTitle": "What-If",
+  "state": 3,
+  "label": "3 · Costs and tax",
+  "caption": "Every rupee from sale value to reinvestable, each line with its rule. The numbers match the PDF exactly: tax ₹27,420, reinvestable ₹9,71,221. The settings it used are shown and editable.",
+  "route": "/portfolio/mutual-funds/what-if",
+  "file": "03/03-3-costs-and-tax.html",
+  "bytes": 10275
+ },
+ {
+  "set": "03",
+  "setTitle": "What-If",
+  "state": 4,
+  "label": "3b · Exit load unknown",
+  "caption": "When we have no exit-load data for a fund (Q16), the user enters it from the factsheet or confirms there is none. Zero is never assumed silently.",
+  "route": "/portfolio/mutual-funds/what-if",
+  "file": "03/04-3b-exit-load-unknown.html",
+  "bytes": 8848
+ },
+ {
+  "set": "03",
+  "setTitle": "What-If",
+  "state": 5,
+  "label": "1b · Units we can't use",
+  "caption": "ELSS units in lock-in, opening-balance lots with no purchase date, and pledged units are listed and kept out of the sale, each with its reason.",
+  "route": "/portfolio/mutual-funds/what-if",
+  "file": "03/05-1b-units-we-can-t-use.html",
+  "bytes": 9412
+ },
+ {
+  "set": "03",
+  "setTitle": "What-If",
+  "state": 6,
+  "label": "4 · Assumptions",
+  "caption": "Both returns and the horizon are typed by the user. There are no defaults (Q21), and Compare stays off until both are filled.",
+  "route": "/portfolio/mutual-funds/what-if",
+  "file": "03/06-4-assumptions.html",
+  "bytes": 9324
+ },
+ {
+  "set": "03",
+  "setTitle": "What-If",
+  "state": 7,
+  "label": "5 · Compare",
+  "caption": "The PDF's result screen with our verified figures: after-tax +₹4,35,844 over 10 years, break-even 11.15%, the sensitivity grid (outlined cell = this case), and the difference if sold in each year.",
+  "route": "/portfolio/mutual-funds/what-if",
+  "file": "03/07-5-compare.html",
+  "bytes": 16443
+ },
+ {
+  "set": "03",
+  "setTitle": "What-If",
+  "state": 8,
+  "label": "Saved to Journal",
+  "caption": "\"Save to Journal\" makes a Fund note with the inputs, the result table and a snapshot. It is a record of the user's own reasoning, not a recommendation.",
+  "route": "/portfolio/mutual-funds/what-if",
+  "file": "03/08-saved-to-journal.html",
+  "bytes": 23668
+ },
+ {
+  "set": "OV",
+  "setTitle": "Overview with the portfolio synopsis",
+  "state": 1,
+  "label": "Family view",
+  "caption": "Today's Overview, untouched, with one addition: the \"At a glance\" card under the strip, three zones over two (Spread, Mix, Members; then What's big, What's small). Each number has its meaning written under it, so nothing needs a click to understand. The NAV date is a small chip on the Total value tile, and the strip's old one-line sentence now lives in Spread.",
+  "route": "/portfolio/mutual-funds",
+  "file": "OV/01-family-view.html",
+  "bytes": 24989
+ },
+ {
+  "set": "OV",
+  "setTitle": "Overview with the portfolio synopsis",
+  "state": 2,
+  "label": "Funds under 2%: the full list",
+  "caption": "The two largest of the small funds show in place, each with member, value and share. \"+1 more\" opens the full list; this is the only pop-up the card needs. It is for information only, with no judgement.",
+  "route": "/portfolio/mutual-funds",
+  "file": "OV/02-funds-under-2-the-full-list.html",
+  "bytes": 26333
+ },
+ {
+  "set": "OV",
+  "setTitle": "Overview with the portfolio synopsis",
+  "state": 3,
+  "label": "One member (Priya)",
+  "caption": "With Priya picked in the top bar, the strip and the card show only her money. Members becomes \"Share of the family\": Priya stays solid and the others fade, so the split is still visible. None of her funds is under 2%, so What's small says so and names her smallest fund. Family Members hides at the bottom, as today.",
+  "route": "/portfolio/mutual-funds",
+  "file": "OV/03-one-member-priya.html",
+  "bytes": 23002
+ },
+ {
+  "set": "OV",
+  "setTitle": "Overview with the portfolio synopsis",
+  "state": 4,
+  "label": "CAS and MF Central together",
+  "caption": "When MF Central is live, a member can come from either source. The card's top line says where each member's numbers come from and how fresh they are; the numbers themselves are worked out the same way.",
+  "route": "/portfolio/mutual-funds",
+  "file": "OV/04-cas-and-mf-central-together.html",
+  "bytes": 25007
+ },
+ {
+  "set": "OV",
+  "setTitle": "Overview with the portfolio synopsis",
+  "state": 5,
+  "label": "Priya on MF Central only",
+  "caption": "Priya's view when her only source is MF Central. Nothing in the card depends on a CAS-only field, so every zone fills in; only the source line changes.",
+  "route": "/portfolio/mutual-funds",
+  "file": "OV/05-priya-on-mf-central-only.html",
+  "bytes": 22996
+ },
+ {
+  "set": "OV",
+  "setTitle": "Overview with the portfolio synopsis",
+  "state": 6,
+  "label": "Someone's data is old",
+  "caption": "When a member's latest statement is more than 35 days old, one slim amber line closes the card with one action, the same signal as the amber members chip on Home. Nothing is hidden.",
+  "route": "/portfolio/mutual-funds",
+  "file": "OV/06-someone-s-data-is-old.html",
+  "bytes": 25565
+ },
+ {
+  "set": "OV",
+  "setTitle": "Overview with the portfolio synopsis",
+  "state": 7,
+  "label": "Look-through coverage low",
+  "caption": "If fund houses have not yet published this month's holdings, top stocks still show, with the coverage line in amber. The rest of the card is unaffected.",
+  "route": "/portfolio/mutual-funds",
+  "file": "OV/07-look-through-coverage-low.html",
+  "bytes": 25263
+ },
+ {
+  "set": "OV",
+  "setTitle": "Overview with the portfolio synopsis",
+  "state": 8,
+  "label": "No funds under 2% (Rahul)",
+  "caption": "None of Rahul's 6 funds is under 2%. What's small keeps the ladder, says so in one line and names his smallest fund, so the zone is never an empty box.",
+  "route": "/portfolio/mutual-funds",
+  "file": "OV/08-no-funds-under-2-rahul.html",
+  "bytes": 20269
+ },
+ {
+  "set": "OV",
+  "setTitle": "Overview with the portfolio synopsis",
+  "state": 9,
+  "label": "Single fund (Asha)",
+  "caption": "Asha holds one liquid fund. Spread shows 1 / 1 / 1, Mix is 100% debt, What's big names her only fund and says in plain words why there are no top stocks, and What's small is one line.",
+  "route": "/portfolio/mutual-funds",
+  "file": "OV/09-single-fund-asha.html",
+  "bytes": 14954
+ },
+ {
+  "set": "OV",
+  "setTitle": "Overview with the portfolio synopsis",
+  "state": 10,
+  "label": "Loading",
+  "caption": "Skeletons in the same shape as the strip and the 3-over-2 card, so nothing jumps when the numbers arrive.",
+  "route": "/portfolio/mutual-funds",
+  "file": "OV/10-loading.html",
+  "bytes": 9428
+ },
+ {
+  "set": "OV",
+  "setTitle": "Overview with the portfolio synopsis",
+  "state": 11,
+  "label": "Member with no statements",
+  "caption": "Meera was added by hand and has no statement yet. In her view the strip and card are replaced by one prompt to add her statement (MF Central appears here once it is live). The family view keeps working without her.",
+  "route": "/portfolio/mutual-funds",
+  "file": "OV/11-member-with-no-statements.html",
+  "bytes": 8047
+ },
+ {
+  "set": "OV",
+  "setTitle": "Overview with the portfolio synopsis",
+  "state": 12,
+  "label": "Bottom of the page",
+  "caption": "Scrolled to the end: the funds table and the AMC Allocation, Family Members and Quick Insights row are exactly as today. \"All 6 ↓\" in What's big scrolls down to the AMC Allocation card.",
+  "route": "/portfolio/mutual-funds",
+  "file": "OV/12-bottom-of-the-page.html",
+  "bytes": 10698
+ },
+ {
+  "set": "XR",
+  "setTitle": "X-Ray inside Holdings",
+  "state": 1,
+  "label": "Equity fund (default)",
+  "caption": "Holdings › X-Ray, the third view of the Holdings tab. The top card says what moved for you across your 3 largest equity funds, with before → after chips for your own exposure. Each fund card shows its change count and a tiny 5-sector strip. Below: the selected fund’s summary line, the change table (moves of 0.25% or more; the spark marks 1% or more), the diverging chart and the 4-month sector table.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "XR/01-equity-fund-default.html",
+  "bytes": 22448
+ },
+ {
+  "set": "XR",
+  "setTitle": "X-Ray inside Holdings",
+  "state": 2,
+  "label": "Another fund",
+  "caption": "Clicking another card switches the panel to that fund. The hero and the chips stay, because they describe all three funds together.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "XR/02-another-fund.html",
+  "bytes": 21561
+ },
+ {
+  "set": "XR",
+  "setTitle": "X-Ray inside Holdings",
+  "state": 3,
+  "label": "Sector heat focus",
+  "caption": "The sector table can be read on its own: green means the fund moved money into a sector that month, amber means out, and the last column names the stocks behind the November move. Colours show direction only.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "XR/03-sector-heat-focus.html",
+  "bytes": 15680
+ },
+ {
+  "set": "XR",
+  "setTitle": "X-Ray inside Holdings",
+  "state": 4,
+  "label": "Your exposure",
+  "caption": "\"Your exposure\" turns the view around: instead of fund by fund, it lists the stocks whose share of your whole portfolio moved most because of these three disclosures, with which fund caused it. Your exposure = your value in each fund × that fund’s weight, added up.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "XR/04-your-exposure.html",
+  "bytes": 13522
+ },
+ {
+  "set": "XR",
+  "setTitle": "X-Ray inside Holdings",
+  "state": 5,
+  "label": "Member view (Priya)",
+  "caption": "With Priya selected in the top bar, the top 3 are worked out from her holdings only, so different funds appear (her ELSS is her largest). Percentages are of her mutual funds.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "XR/05-member-view-priya.html",
+  "bytes": 17433
+ },
+ {
+  "set": "XR",
+  "setTitle": "X-Ray inside Holdings",
+  "state": 6,
+  "label": "No changes this month",
+  "caption": "A calm state, not an empty one: Beacon changed nothing by 0.25% or more. We say so plainly, show the largest small moves so the user can see we looked, and keep the sector table.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "XR/06-no-changes-this-month.html",
+  "bytes": 16211
+ },
+ {
+  "set": "XR",
+  "setTitle": "X-Ray inside Holdings",
+  "state": 7,
+  "label": "Holdings not available",
+  "caption": "One of the three funds’ fund house doesn’t publish holdings files we can read yet (the factsheet access gap). Its card is dimmed and the panel says why and what happens next; the other two funds work as normal.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "XR/07-holdings-not-available.html",
+  "bytes": 12857
+ },
+ {
+  "set": "XR",
+  "setTitle": "X-Ray inside Holdings",
+  "state": 8,
+  "label": "Only one month of data",
+  "caption": "A comparison needs two monthly disclosures. A fund we have only one month for (new to us, or bought recently) says when its X-Ray will appear and links to what we do have.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "XR/08-only-one-month-of-data.html",
+  "bytes": 12959
+ },
+ {
+  "set": "XR",
+  "setTitle": "X-Ray inside Holdings",
+  "state": 9,
+  "label": "Renamed or demerged stock",
+  "caption": "An ISIN that changed through a demerger shows as an exit plus new holdings, with a note so it isn’t read as a manager decision. A plain rename is mapped to one row (through the stock list) and marked Renamed.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "XR/09-renamed-or-demerged-stock.html",
+  "bytes": 19466
+ },
+ {
+  "set": "XR",
+  "setTitle": "X-Ray inside Holdings",
+  "state": 10,
+  "label": "Debt fund in the top 3",
+  "caption": "Recommended (Q20): X-Ray takes the 3 largest equity-oriented funds, because sector moves mean little for a debt fund. Delta Short Duration is the family’s #3 fund by value, so a quiet note says it was skipped and Crest Mid Cap takes its place.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "XR/10-debt-fund-in-the-top-3.html",
+  "bytes": 20258
+ },
+ {
+  "set": "XR",
+  "setTitle": "X-Ray inside Holdings",
+  "state": 11,
+  "label": "Loading",
+  "caption": "While the comparison is worked out, the page keeps its shape: hero, three fund cards, the table and chart as placeholders.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "XR/11-loading.html",
+  "bytes": 8902
+ },
+ {
+  "set": "XR",
+  "setTitle": "X-Ray inside Holdings",
+  "state": 12,
+  "label": "Entry from By fund",
+  "caption": "X-Ray is part of Holdings, not hidden in it: the By fund view carries a one-line strip when this month’s disclosures changed your top funds, and each of the 3 funds gets a small \"3 changes\" link. Both open X-Ray on that fund.",
+  "route": "/portfolio/mutual-funds/holdings/x-ray",
+  "file": "XR/12-entry-from-by-fund.html",
+  "bytes": 10103
+ },
+ {
+  "set": "AM",
+  "setTitle": "Add family member: after adding",
+  "state": 1,
+  "label": "Added: push to add statement",
+  "caption": "Right after \"Add member\" the dialog turns into the next step: add Asha's statement now. The primary path is the CAS (Request from CAMS or upload). With the MF Central flag on, \"Fetch from MF Central\" is the second choice; with the flag off that row is not drawn at all. \"Later\" is a plain text button.",
+  "route": "/profile/family",
+  "file": "AM/01-added-push-to-add-statement.html",
+  "bytes": 13139
+ },
+ {
+  "set": "AM",
+  "setTitle": "Add family member: after adding",
+  "state": 2,
+  "label": "Family Members: no statements yet",
+  "caption": "If the user picks \"Later\", Asha sits on the page with an amber dot and a \"No statements yet\" chip, and a card above the table keeps asking. It can be put off for 3 days but not dismissed for good while she has no data. MF Central flag off here, so only the CAS route shows.",
+  "route": "/profile/family",
+  "file": "AM/02-family-members-no-statements-yet.html",
+  "bytes": 11804
+ },
+ {
+  "set": "AM",
+  "setTitle": "Add family member: after adding",
+  "state": 3,
+  "label": "Same, MF Central flag on",
+  "caption": "Identical page with the flag on: each place that offers \"Add Asha's statement\" also offers \"Fetch from MF Central\" as the second button. The tag marks it as hidden until the agreement is live.",
+  "route": "/profile/family",
+  "file": "AM/03-same-mf-central-flag-on.html",
+  "bytes": 13006
+ },
+ {
+  "set": "AM",
+  "setTitle": "Add family member: after adding",
+  "state": 4,
+  "label": "Add statement for Asha",
+  "caption": "\"Add Asha's statement\" opens the same choice as the CAS import today (Request from CAMS / Already have a statement), already set to Asha. Her PAN comes from the statement itself, so the user types nothing about her.",
+  "route": "/profile/family",
+  "file": "AM/04-add-statement-for-asha.html",
+  "bytes": 14598
+ },
+ {
+  "set": "AM",
+  "setTitle": "Add family member: after adding",
+  "state": 5,
+  "label": "MF Central for Asha (flag on)",
+  "caption": "MF Central needs a PAN plus the mobile or the email linked to her folios (one, not both). Because Asha was added by hand we don't have her PAN yet, so this is the only place we ask for it, and we say why. One fetch per member per day, because every fetch is one of our 12,500 yearly hits.",
+  "route": "/profile/family",
+  "file": "AM/05-mf-central-for-asha-flag-on.html",
+  "bytes": 15182
+ },
+ {
+  "set": "AM",
+  "setTitle": "Add family member: after adding",
+  "state": 6,
+  "label": "Home: chip names her",
+  "caption": "The members chip under the greeting (it exists today) counts only members with data: \"Data from 2 of 3 members\", and its popover lists Asha with \"Add statement\". No new card on Home.",
+  "route": "/profile/family",
+  "file": "AM/06-home-chip-names-her.html",
+  "bytes": 12869
+ },
+ {
+  "set": "AM",
+  "setTitle": "Add family member: after adding",
+  "state": 7,
+  "label": "From Add data: + new person",
+  "caption": "Top bar › + Add data. The member picker lists Asha with \"no statements yet\" and ends with \"+ Add a new person\".",
+  "route": "/profile/family",
+  "file": "AM/07-from-add-data-new-person.html",
+  "bytes": 9599
+ },
+ {
+  "set": "AM",
+  "setTitle": "Add family member: after adding",
+  "state": 8,
+  "label": "New person, then upload",
+  "caption": "Choosing \"+ Add a new person\" opens the Add member dialog, and after \"Add member\" it carries straight on to that person's upload. A step bar shows where they are. Skipping leaves the person on Family Members with the reminder.",
+  "route": "/profile/family",
+  "file": "AM/08-new-person-then-upload.html",
+  "bytes": 8971
+ },
+ {
+  "set": "AM",
+  "setTitle": "Add family member: after adding",
+  "state": 9,
+  "label": "Still nothing after 7 days",
+  "caption": "If a member still has no statement 7 days after being added, one in-app reminder appears, and the monthly email (10th) lists them under \"Not added yet\". After that, only the monthly email repeats it; no daily nagging.",
+  "route": "/profile/family",
+  "file": "AM/09-still-nothing-after-7-days.html",
+  "bytes": 12093
+ },
+ {
+  "set": "FR",
+  "setTitle": "Data freshness: CAS and MF Central",
+  "state": 1,
+  "label": "Home today: what the chip is",
+  "caption": "The chip under the greeting already exists on Home today (\"Data from 3 of 3 family members\"). \"Freshness in the chip\" means: this same chip also tells you whether everyone's numbers are current. While all are, it looks exactly as it does today. Nothing new is added to the page.",
+  "route": "/home",
+  "file": "FR/01-home-today-what-the-chip-is.html",
+  "bytes": 11150
+ },
+ {
+  "set": "FR",
+  "setTitle": "Data freshness: CAS and MF Central",
+  "state": 2,
+  "label": "Someone is out of date",
+  "caption": "Priya's last data is 37 days old. The same chip turns amber and names her, and a slim one-line bar sits above the greeting (dismissible for a week). The chip text says whose data is old, not just that something is.",
+  "route": "/home",
+  "file": "FR/02-someone-is-out-of-date.html",
+  "bytes": 11296
+ },
+ {
+  "set": "FR",
+  "setTitle": "Data freshness: CAS and MF Central",
+  "state": 3,
+  "label": "Chip opened: date and source",
+  "caption": "Clicking the chip opens its popover with one row per member: how their data came in (CAS or MF Central), the date it runs to, its age, and Update for anyone due. For a CAS the date is the statement's end date; for MF Central it is the day of the fetch.",
+  "route": "/home",
+  "file": "FR/03-chip-opened-date-and-source.html",
+  "bytes": 14254
+ },
+ {
+  "set": "FR",
+  "setTitle": "Data freshness: CAS and MF Central",
+  "state": 4,
+  "label": "Update: the right route",
+  "caption": "Update offers the route that member used last first (Priya uploads a CAS), and MF Central as the other choice when the flag is on. With the flag off the menu is skipped and Update goes straight to the CAS choice.",
+  "route": "/home",
+  "file": "FR/04-update-the-right-route.html",
+  "bytes": 15969
+ },
+ {
+  "set": "FR",
+  "setTitle": "Data freshness: CAS and MF Central",
+  "state": 5,
+  "label": "Analytics pages",
+  "caption": "Every Mutual Funds tab shows \"Data as on\". If a member in the current view is out of date, the pill turns amber and the slim bar says whose values may be stale. Numbers are never hidden.",
+  "route": "/home",
+  "file": "FR/05-analytics-pages.html",
+  "bytes": 8167
+ },
+ {
+  "set": "FR",
+  "setTitle": "Data freshness: CAS and MF Central",
+  "state": 6,
+  "label": "MF Central: fetched today",
+  "caption": "After an MF Central fetch, that member is current and the row says when the next fetch is allowed. The waiting time comes from the quota setting in the Admin panel (placeholder until the agreement sets it), never from the code. Uploading a CAS is never limited.",
+  "route": "/home",
+  "file": "FR/06-mf-central-fetched-today.html",
+  "bytes": 14228
+ },
+ {
+  "set": "FR",
+  "setTitle": "Data freshness: CAS and MF Central",
+  "state": 7,
+  "label": "MF Central paused or not responding",
+  "caption": "When the quota setting says wait, the budget is spent, or MF Central is down, the member is never stuck: the row offers Upload CAS with one plain line saying why. Here MF Central is not responding for Rahul, and Priya's next fetch is 3 Dec.",
+  "route": "/home",
+  "file": "FR/07-mf-central-paused-or-not-responding.html",
+  "bytes": 14372
+ },
+ {
+  "set": "FR",
+  "setTitle": "Data freshness: CAS and MF Central",
+  "state": 8,
+  "label": "One member, both sources",
+  "caption": "Rahul uploaded a CAS to 31 Oct and later fetched MF Central on 28 Nov. Freshness uses the newest of the two, whichever way it came in. His row says so, and the detail lists both.",
+  "route": "/home",
+  "file": "FR/08-one-member-both-sources.html",
+  "bytes": 14700
+ },
+ {
+  "set": "FR",
+  "setTitle": "Data freshness: CAS and MF Central",
+  "state": 9,
+  "label": "Monthly reminder email",
+  "caption": "One email a month on the 10th, only to the Head of Family (who manages everyone's data), only if someone is due. It names each person, how their data came in last time, and links to that route. The MF Central link appears only when the flag is on. Cost: SES charges about $0.10 per 1,000 emails.",
+  "route": "/home",
+  "file": "FR/09-monthly-reminder-email.html",
+  "bytes": 2506
+ },
+ {
+  "set": "FR",
+  "setTitle": "Data freshness: CAS and MF Central",
+  "state": 10,
+  "label": "Settings › Notifications",
+  "caption": "Profile › Settings › Notifications goes live (today \"Coming soon\"): the monthly email and its day, per-member reminders, journal prompts, a snooze, and where reminders go. All emails go to the Head of Family.",
+  "route": "/home",
+  "file": "FR/10-settings-notifications.html",
+  "bytes": 9464
+ },
+ {
+  "set": "FH",
+  "setTitle": "Folio health: CAS and MF Central",
+  "state": 1,
+  "label": "Needs attention, with sources",
+  "caption": "Same Folio health page, now with a Source column. Asha's rows come from her detailed CAS; Rahul's from his MF Central fetch, which also reveals a KYC hold and a folio on a different email. Folio numbers masked; colour only on the chips.",
+  "route": "/profile/folio-health",
+  "file": "FH/01-needs-attention-with-sources.html",
+  "bytes": 13495
+ },
+ {
+  "set": "FH",
+  "setTitle": "Folio health: CAS and MF Central",
+  "state": 2,
+  "label": "All folios: nominees by name",
+  "caption": "\"All folios\" lists every folio with its nominee names and shares (decided: store names and status). From a detailed CAS we read the names per folio; \"None\" means the CAS printed empty nominee lines. MF Central gives yes/no only, so names stay from the last detailed CAS.",
+  "route": "/profile/folio-health",
+  "file": "FH/02-all-folios-nominees-by-name.html",
+  "bytes": 13228
+ },
+ {
+  "set": "FH",
+  "setTitle": "Folio health: CAS and MF Central",
+  "state": 3,
+  "label": "Email and mobile from a CAS",
+  "caption": "A CAS prints one email and one mobile for the whole statement, not one per folio. But a CAS requested by email lists only folios registered to that email, so for a CAS-only member we can say \"linked to r•••@gmail.com\" for every folio in it, and flag any folio that stops appearing. Per-folio email and mobile need MF Central.",
+  "route": "/profile/folio-health",
+  "file": "FH/03-email-and-mobile-from-a-cas.html",
+  "bytes": 12895
+ },
+ {
+  "set": "FH",
+  "setTitle": "Folio health: CAS and MF Central",
+  "state": 4,
+  "label": "KYC: CAS vs MF Central",
+  "caption": "A CAS prints only \"KYC: OK\" or \"NOT OK\" per folio. MF Central gives the actual status (validated, registered, on hold, rejected) and the reason. The page shows whichever is newer and says which.",
+  "route": "/profile/folio-health",
+  "file": "FH/04-kyc-cas-vs-mf-central.html",
+  "bytes": 15179
+ },
+ {
+  "set": "FH",
+  "setTitle": "Folio health: CAS and MF Central",
+  "state": 5,
+  "label": "Missing folio",
+  "caption": "Beacon Liquid was in Asha's 30 Sep CAS and is not in her 31 Oct CAS. The usual reason is a different email or mobile on that folio. We never assume it was sold: the last known units stay, marked \"not seen since 30 Sep\". This works the same from a CAS or MF Central, and switching source alone never raises it.",
+  "route": "/profile/folio-health",
+  "file": "FH/05-missing-folio.html",
+  "bytes": 15122
+ },
+ {
+  "set": "FH",
+  "setTitle": "Folio health: CAS and MF Central",
+  "state": 6,
+  "label": "Fix drawer, flag off",
+  "caption": "\"How to fix\" with MF Central flag off: plain steps, the registrar link, and \"Mark request submitted\". The next CAS confirms the fix.",
+  "route": "/profile/folio-health",
+  "file": "FH/06-fix-drawer-flag-off.html",
+  "bytes": 15828
+ },
+ {
+  "set": "FH",
+  "setTitle": "Folio health: CAS and MF Central",
+  "state": 7,
+  "label": "Fix drawer, flag on",
+  "caption": "Same drawer with the flag on: MF Central also offers nominee and contact changes, so \"Do it on MF Central\" sits next to the registrar link. Either way, the next statement or fetch confirms it.",
+  "route": "/profile/folio-health",
+  "file": "FH/07-fix-drawer-flag-on.html",
+  "bytes": 16624
+ },
+ {
+  "set": "FH",
+  "setTitle": "Folio health: CAS and MF Central",
+  "state": 8,
+  "label": "Unknown, and why",
+  "caption": "Some checks can't be done from what we have. A summary CAS prints no nominees; a CAS prints no per-folio mobile. Those show \"Unknown\" with the one action that would answer them, never a guess. \"What we check\" lists which source answers which check.",
+  "route": "/profile/folio-health",
+  "file": "FH/08-unknown-and-why.html",
+  "bytes": 13700
+ },
+ {
+  "set": "VX",
+  "setTitle": "Vault: more scenarios",
+  "state": 1,
+  "label": "First visit, no CAS",
+  "caption": "The vault before any setup. \"Already have a statement\" now says SOA, capital-gains statement or another fund document: no CAS or e-CAS. A small card points CAS files to the import, where the 30-day rule applies as today.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VX/01-first-visit-no-cas.html",
+  "bytes": 14642
+ },
+ {
+  "set": "VX",
+  "setTitle": "Vault: more scenarios",
+  "state": 2,
+  "label": "Upload: this is a CAS",
+  "caption": "Two files dropped together. The SOA is read and saved. The other is a CAS, so it is not saved: \"Import it instead\" opens today's import with that file, under the usual 30-day rule.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VX/02-upload-this-is-a-cas.html",
+  "bytes": 20496
+ },
+ {
+  "set": "VX",
+  "setTitle": "Vault: more scenarios",
+  "state": 3,
+  "label": "Forwarded CAS arrives",
+  "caption": "A monthly CAS reached the vault address. It is not kept: the activity shows \"CAS received, not kept · Import it\", and a banner offers the import. Ignored, it is deleted within 24 hours. Automatic import of forwarded CAS stays a later idea.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VX/03-forwarded-cas-arrives.html",
+  "bytes": 20042
+ },
+ {
+  "set": "VX",
+  "setTitle": "Vault: more scenarios",
+  "state": 4,
+  "label": "Locked PDF (forwarded)",
+  "caption": "A forwarded SOA is password-protected. We ask once, from the activity line or the email we send; \"remember\" stays optional and off by default (Q45).",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VX/04-locked-pdf-forwarded.html",
+  "bytes": 20383
+ },
+ {
+  "set": "VX",
+  "setTitle": "Vault: more scenarios",
+  "state": 5,
+  "label": "Sender rejected",
+  "caption": "\"Why?\" on a rejected line explains each check that failed. The attachment was never opened, and nothing was kept.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VX/05-sender-rejected.html",
+  "bytes": 21731
+ },
+ {
+  "set": "VX",
+  "setTitle": "Vault: more scenarios",
+  "state": 6,
+  "label": "Whose is this: a new person",
+  "caption": "The PAN in the statement matches no one yet. Besides picking a member, the user can add the person straight away (item A), name pre-filled from the statement. She then shows \"No statements yet\" until her CAS is imported.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VX/06-whose-is-this-a-new-person.html",
+  "bytes": 20295
+ },
+ {
+  "set": "VX",
+  "setTitle": "Vault: more scenarios",
+  "state": 7,
+  "label": "Storage nearly full",
+  "caption": "At 90% of the 500 MB family limit (Q53): a banner, what is using the space, and three places to free it. Nothing is deleted for the user.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VX/07-storage-nearly-full.html",
+  "bytes": 20464
+ },
+ {
+  "set": "VX",
+  "setTitle": "Vault: more scenarios",
+  "state": 8,
+  "label": "Delete several",
+  "caption": "Select, then Delete. The confirmation lists what goes and says plainly that it is permanent and can't be undone, and how each can be got again.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VX/08-delete-several.html",
+  "bytes": 20556
+ },
+ {
+  "set": "VX",
+  "setTitle": "Vault: more scenarios",
+  "state": 9,
+  "label": "Overdue: what to check",
+  "caption": "24 hours after a registrar request with nothing arrived, the nudge opens this checklist. The likely cause is named: the statement went to another member's registered email.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VX/09-overdue-what-to-check.html",
+  "bytes": 15971
+ },
+ {
+  "set": "VX",
+  "setTitle": "Vault: more scenarios",
+  "state": 10,
+  "label": "Outlook needs reconnecting",
+  "caption": "The R4 source card and a banner turn amber when Microsoft access lapses. Statements wait in the mailbox and are picked up after reconnecting.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VX/10-outlook-needs-reconnecting.html",
+  "bytes": 18740
+ },
+ {
+  "set": "VX",
+  "setTitle": "Vault: more scenarios",
+  "state": 11,
+  "label": "Tutorial: end (KFintech)",
+  "caption": "The end of the KFintech SOA video, built like the CAS tutorial: silent, captions in the picture, four chapters, transcript beside it, \"Watch again\" and the green request button.",
+  "route": "/portfolio/mutual-funds/vault",
+  "file": "VX/11-tutorial-end-kfintech.html",
+  "bytes": 17288
+ },
+ {
+  "set": "RX",
+  "setTitle": "Reports and Export",
+  "state": 1,
+  "label": "Export: one simple dialog",
+  "caption": "The top-bar Export stays as it is live: who, Full report or Custom (This tab too when opened from a Mutual Funds tab, as here), sections on or off, cover, data dates, folio numbers. New tabs only add plain sections (Synopsis band in Overview, X-Ray in Holdings, a Tax & Gains summary). No per-section options, no vault tick box. Journal and What-If are not here.",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "RX/01-export-one-simple-dialog.html",
+  "bytes": 22702
+ },
+ {
+  "set": "RX",
+  "setTitle": "Reports and Export",
+  "state": 2,
+  "label": "Export from Tax & Gains",
+  "caption": "From the Tax & Gains tab, \"This tab\" ticks only its one plain section: the current year's summary. The dialog points to Create report for the full tax report.",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "RX/02-export-from-tax-gains.html",
+  "bytes": 21322
+ },
+ {
+  "set": "RX",
+  "setTitle": "Reports and Export",
+  "state": 3,
+  "label": "Tax & Gains: Create report",
+  "caption": "The tab's own button is \"Create report\" (it replaces \"Download PDF\"). It makes the formal Capital Gains & Tax Report, separate from the screen export.",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "RX/03-tax-gains-create-report.html",
+  "bytes": 12339
+ },
+ {
+  "set": "RX",
+  "setTitle": "Reports and Export",
+  "state": 4,
+  "label": "Create tax report",
+  "caption": "Tax year, family or one member (family = one PDF with a part per member, because tax is per PAN), and the sections: summary, realised by fund house and fund, unrealised, IDCW income, the lot-wise schedule in ITR order, and the rule-table version with the disclaimer (always on).",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "RX/04-create-tax-report.html",
+  "bytes": 17663
+ },
+ {
+  "set": "RX",
+  "setTitle": "Reports and Export",
+  "state": 5,
+  "label": "Creating",
+  "caption": "Created on our server, member by member. The user can leave; the report lands in Vault › Reports either way.",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "RX/05-creating.html",
+  "bytes": 12776
+ },
+ {
+  "set": "RX",
+  "setTitle": "Reports and Export",
+  "state": 6,
+  "label": "Saved to your Vault",
+  "caption": "Downloaded at once, and a copy is kept in Vault › Reports. The chips say what is inside, including a lot with an unknown date listed separately.",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "RX/06-saved-to-your-vault.html",
+  "bytes": 13331
+ },
+ {
+  "set": "RX",
+  "setTitle": "Reports and Export",
+  "state": 7,
+  "label": "Vault › Reports",
+  "caption": "Every report Unifolio made, with the tab it came from: tax reports, Journal exports, What-If results. Download again or delete here. The three cards say where each kind is made.",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "RX/07-vault-reports.html",
+  "bytes": 17503
+ },
+ {
+  "set": "RX",
+  "setTitle": "Reports and Export",
+  "state": 8,
+  "label": "Journal: Export notes",
+  "caption": "Journal has its own export: the current view, selected notes or all notes, narrowed by tag, type, date and fund, with a chapter in date order, a tag index and the fund snapshots. Saved to Vault › Reports.",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "RX/08-journal-export-notes.html",
+  "bytes": 32898
+ },
+ {
+  "set": "RX",
+  "setTitle": "Reports and Export",
+  "state": 9,
+  "label": "What-If: Save as report",
+  "caption": "A What-If result is saved as a report with its inputs, cost lines, result, break-even, grid and per-year difference. \"Save to Journal\" stays separate for the user's own view.",
+  "route": "/portfolio/mutual-funds/tax-and-gains",
+  "file": "RX/09-what-if-save-as-report.html",
+  "bytes": 20742
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 1,
+  "label": "Sign in: two factors",
+  "caption": "Admins sign in at a separate address with the email code we already send, then a code from an authenticator app. Investor accounts can never sign in here. Sessions time out, and every sign-in is logged.",
+  "route": "/admin/sign-in",
+  "file": "AD/01-sign-in-two-factors.html",
+  "bytes": 2288
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 2,
+  "label": "Today",
+  "caption": "The home page: today's jobs, outside sources (N2), factsheet and disclosure month status, MF Central hits used of the 12,500 a year, and email sends. \"Needs a person\" lists what to act on today, each with a link to its module.",
+  "route": "/admin",
+  "file": "AD/02-today.html",
+  "bytes": 12732
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 3,
+  "label": "Jobs & schedules",
+  "caption": "Every job is recorded by the shared runner, so failures, warnings and missed runs all show here and reach the ops email. \"Run now\" queues the job on the worker.",
+  "route": "/admin/jobs",
+  "file": "AD/03-jobs-schedules.html",
+  "bytes": 11983
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 4,
+  "label": "Imports & data quality",
+  "caption": "Section 3's safety nets in one queue: near matches linked automatically, folios held because two rows could match, units that differ from the statement, stuck CAMS requests.",
+  "route": "/admin/imports",
+  "file": "AD/04-imports-data-quality.html",
+  "bytes": 8867
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 5,
+  "label": "Data pipelines: due list",
+  "caption": "The AMC plan's Ops console, living here. The due list shows every by-hand fund house for the month, its usual publishing day, and whether it is late. A person opens the house's page and downloads; we never get around a site's block.",
+  "route": "/admin/pipelines",
+  "file": "AD/05-data-pipelines-due-list.html",
+  "bytes": 10532
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 6,
+  "label": "Intake: dry run",
+  "caption": "Drop files; the house and month are read from the file. A dry run compares with last month before anything is written. Commit writes the rows tagged with this intake; Undo removes exactly those rows for 30 days.",
+  "route": "/admin/pipelines/intake",
+  "file": "AD/06-intake-dry-run.html",
+  "bytes": 12379
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 7,
+  "label": "Source checks: one moved",
+  "caption": "The N2 registry: every outside address, what we expect, what we saw this morning, who uses it and when it was emailed. \"Update address\" fixes a move like NSE's and resolves the alert; user-facing pages show \"upload instead\" while down.",
+  "route": "/admin/sources",
+  "file": "AD/07-source-checks-one-moved.html",
+  "bytes": 9593
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 8,
+  "label": "Rules & settings: history",
+  "caption": "app_settings with effective dates. A change is scheduled as a new version, never an overwrite; the drawer shows the history and asks for a reason. This replaces \"edited by an ops script\".",
+  "route": "/admin/settings",
+  "file": "AD/08-rules-settings-history.html",
+  "bytes": 10835
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 9,
+  "label": "Tax rules: CA approval",
+  "caption": "Maker-checker: Ops drafts a tax rule version, the CA (Reviewer role, read-only otherwise) approves it, then it becomes active on its date. Active versions can't be edited, and the drafter can't approve their own draft. The known-answer cases run on every draft.",
+  "route": "/admin/settings/tax-rules",
+  "file": "AD/09-tax-rules-ca-approval.html",
+  "bytes": 10261
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 10,
+  "label": "Reference data: verify queue",
+  "caption": "The escalation directory filled from official lists (AMFI, RBI, IRDAI, registrar pages). A monthly re-fetch flags changed rows; a person compares with the source and verifies. Nothing reaches users unverified. Exit loads, tax-class overrides, SEBI register sync and the ARN cache sit in the same module.",
+  "route": "/admin/reference/escalation",
+  "file": "AD/10-reference-data-verify-queue.html",
+  "bytes": 10232
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 11,
+  "label": "Feature flags",
+  "caption": "MF Central's button, Gmail and Outlook connect, the forwarding address, tutorial links and the monthly email, per environment, with who changed them and when. Production needs an Owner and a second Owner's code.",
+  "route": "/admin/flags",
+  "file": "AD/11-feature-flags.html",
+  "bytes": 9302
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 12,
+  "label": "Users & support: account",
+  "caption": "Support sees account details only, masked: sign-up, members, last import, consents, import problems. Actions: resend a sign-in code, unlock, process a DPDP deletion request. No values or holdings here.",
+  "route": "/admin/users/7f3c",
+  "file": "AD/12-users-support-account.html",
+  "bytes": 10529
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 13,
+  "label": "Break-glass access",
+  "caption": "Seeing a user's portfolio needs a ticket and a typed reason, lasts 30 minutes, is read-only, emails the Owners and logs every page opened. Statements and the vault stay closed even then.",
+  "route": "/admin/users/7f3c",
+  "file": "AD/13-break-glass-access.html",
+  "bytes": 12148
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 14,
+  "label": "Audit log (+ session timeout)",
+  "caption": "Every admin action with who, when, before and after, and the reason. Nobody can edit or delete a line. Shown here with the session-timeout banner that appears two minutes before an idle session ends.",
+  "route": "/admin/audit",
+  "file": "AD/14-audit-log-session-timeout.html",
+  "bytes": 9409
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 15,
+  "label": "Content: consent versions",
+  "caption": "Consent texts with versions and effective dates (the Vault, forwarding and connect-email texts wait for legal), tutorial videos and email templates. Publishing a new consent version asks users to accept it again on next use.",
+  "route": "/admin/content",
+  "file": "AD/15-content-consent-versions.html",
+  "bytes": 9712
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 16,
+  "label": "Privacy requests (DPDP)",
+  "caption": "A register with due dates. The data export for the access right is built here (it doesn't exist today); erasure runs the account-deletion cascade and keeps a completion record.",
+  "route": "/admin/privacy",
+  "file": "AD/16-privacy-requests-dpdp.html",
+  "bytes": 8785
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 17,
+  "label": "Email & messages",
+  "caption": "Bounces, complaints and the suppression list from Amazon SES (not tracked today), plus templates and the monthly reminder run.",
+  "route": "/admin/email",
+  "file": "AD/17-email-messages.html",
+  "bytes": 8630
+ },
+ {
+  "set": "AD",
+  "setTitle": "Admin panel",
+  "state": 18,
+  "label": "System (read-only)",
+  "caption": "Backup age, disk, memory, the deployed version and a check that every required secret is set (the panel never shows a secret).",
+  "route": "/admin/system",
+  "file": "AD/18-system-read-only.html",
+  "bytes": 8445
+ },
+ {
+  "set": "NT",
+  "setTitle": "Notifications: bell, page and settings",
+  "state": 1,
+  "label": "The bell",
+  "caption": "A bell in the top bar with an unread count (new: the app has none today). The list shows the newest items, each linking to where the action is. \"Mark all as read\" and \"See all\".",
+  "route": "/notifications",
+  "file": "NT/01-the-bell.html",
+  "bytes": 13915
+ },
+ {
+  "set": "NT",
+  "setTitle": "Notifications: bell, page and settings",
+  "state": 2,
+  "label": "All notifications",
+  "caption": "The page behind \"See all\": 90 days of in-app items, filter unread. Required security emails are not listed; they arrive by email only.",
+  "route": "/notifications",
+  "file": "NT/02-all-notifications.html",
+  "bytes": 7396
+ },
+ {
+  "set": "NT",
+  "setTitle": "Notifications: bell, page and settings",
+  "state": 3,
+  "label": "Settings › Notifications",
+  "caption": "Goes live (today \"Coming soon\"). Each kind with its in-app and email switch, who is reminded, and a pause. Required kinds are shown locked with the reason.",
+  "route": "/notifications",
+  "file": "NT/03-settings-notifications.html",
+  "bytes": 9220
+ }
+]
