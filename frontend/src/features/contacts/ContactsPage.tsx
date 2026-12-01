@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { useScope } from "@/shell";
+import { AddContactDrawer } from "./AddContactDrawer";
 import { ContactCard } from "./ContactCard";
 import { ContactsEmpty } from "./ContactsEmpty";
 import { RoleFilter } from "./RoleFilter";
@@ -22,7 +23,7 @@ export function ContactsPage() {
   const [dismissing, setDismissing] = useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<ContactRole | "all">("all");
-  const [, setPendingAction] = useState<
+  const [pendingAction, setPendingAction] = useState<
     | { kind: "new"; role?: ContactRole }
     | { kind: "arn"; arn: string }
     | { kind: "edit"; contact: ContactOut }
@@ -161,6 +162,34 @@ export function ContactsPage() {
           )}
         </>
       )}
+
+      {pendingAction ? (
+        <AddContactDrawer
+          initialRole={pendingAction.kind === "new" ? pendingAction.role : undefined}
+          suggestion={
+            pendingAction.kind === "arn"
+              ? suggestions.find((item) => item.arn === pendingAction.arn)
+              : undefined
+          }
+          contact={pendingAction.kind === "edit" ? pendingAction.contact : undefined}
+          onClose={() => setPendingAction(null)}
+          onSaved={(saved) => {
+            setContacts((prev) => {
+              const idx = prev.findIndex((item) => item.id === saved.id);
+              if (idx >= 0) {
+                const next = [...prev];
+                next[idx] = saved;
+                return next;
+              }
+              return [...prev, saved];
+            });
+            if (pendingAction.kind === "arn") {
+              setSuggestions((prev) => prev.filter((item) => item.arn !== pendingAction.arn));
+            }
+            setPendingAction(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

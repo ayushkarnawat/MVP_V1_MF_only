@@ -543,3 +543,322 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Drawer & field source tags */
+.drawerOverlay {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--ui-text) 45%, transparent);
+  z-index: 40;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 480px;
+  max-width: 100%;
+  z-index: 41;
+  background: var(--ui-elevated);
+  border-left: 1px solid var(--ui-divider);
+  box-shadow: var(--shadow-md);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  color: var(--ui-text);
+  font-family: Manrope, Inter, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.drawerHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.drawerTitle {
+  font-family: "DM Sans", Inter, system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0;
+  color: var(--ui-text);
+}
+
+.drawerSubtitle {
+  font-size: 12.5px;
+  color: var(--ui-text-muted);
+  margin-top: 4px;
+}
+
+.drawerCloseBtn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-muted);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.drawerCloseBtn:hover {
+  background: var(--ui-row-hover);
+  color: var(--ui-text);
+}
+
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ui-text);
+}
+
+.banner svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.bannerInfo {
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+}
+
+.bannerInfo svg {
+  color: var(--info-text);
+}
+
+.bannerWarn {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn);
+}
+
+.bannerWarn svg {
+  color: var(--warn-text);
+}
+
+.bannerRetryBtn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.drawerBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fieldPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ui-text);
+}
+
+.fieldTag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.fieldTagAuto {
+  background: var(--pos-bg);
+  color: var(--pos-text);
+}
+
+.fieldTagYou {
+  background: var(--ui-row-hover);
+  color: var(--shell-text-body);
+}
+
+.drawerControl,
+.drawerSelect,
+.drawerInputWrap,
+.readonlyField,
+.whatsappToggle {
+  height: 40px;
+  border: 1px solid var(--shell-border-input);
+  border-radius: 10px;
+  padding: 0 12px;
+  background: var(--ui-elevated);
+  color: var(--ui-text);
+  font-family: inherit;
+  font-size: 14px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.drawerControl::placeholder,
+.drawerInput::placeholder {
+  color: var(--ui-text-muted);
+}
+
+.drawerControl:focus,
+.drawerSelect:focus,
+.drawerInputWrap:focus-within,
+.whatsappToggle:focus-visible {
+  outline: none;
+  border-color: var(--shell-accent);
+  box-shadow: 0 0 0 3px var(--pos-bg);
+}
+
+.drawerInputWrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.drawerInputWarn {
+  border-color: var(--warn-text);
+}
+
+.drawerInput {
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ui-text);
+  font-family: inherit;
+  font-size: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.selectWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.drawerSelect {
+  appearance: none;
+  padding-right: 32px;
+  cursor: pointer;
+}
+
+.selectChevron {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+  color: var(--ui-text-muted);
+}
+
+.readonlyField {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.whatsappToggle {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+}
+
+.whatsappResetBtn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pos-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fieldHint {
+  font-size: 12px;
+  margin-top: 5px;
+  color: var(--ui-text-muted);
+}
+
+.fieldHintWarn {
+  color: var(--warn-text);
+}
+
+.fieldHintError {
+  color: var(--neg-text);
+}
+
+.drawerFooter {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ghostBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--shell-text-body);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ghostBtn:hover {
+  background: var(--ui-row-hover);
+}
+
+.drawer button:focus-visible,
+.drawer input:focus-visible,
+.drawer select:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
