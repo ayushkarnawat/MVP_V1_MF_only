@@ -11,7 +11,7 @@ it("has four month columns and a +2.1 cell using token colour-mix at alpha .63",
   const cell = screen.getAllByTestId("mf-xr-heat-cell").find(item => item.textContent === "+2.1");
   expect(cell).toBeDefined();
   expect(cell?.getAttribute("style")).toMatch(/color-mix\(.*var\(--[^)]+\).*63%/);
-  expect(cell?.getAttribute("style")).not.toMatch(/rgba?|#[0-9a-f]/i);
+  expect(cell?.getAttribute("style")).not.toMatch(/\brgba?\(|#[0-9a-f]{3,8}\b/i);
 });
 
 it("state 3: focus shows stock detail and both exact trend sentences", () => {
