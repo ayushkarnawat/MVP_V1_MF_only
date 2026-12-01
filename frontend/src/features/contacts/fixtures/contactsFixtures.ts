@@ -1,4 +1,4 @@
-import type { ContactOut, ContactsFixture, EscalationStep } from "../contactsTypes";
+import type { ArnSuggestion, ContactDraft, ContactOut, ContactsFixture, EscalationStep, LookupResult } from "../contactsTypes";
 
 const step = (kind: EscalationStep["kind"], name: string): EscalationStep => ({ kind, name, entry_id: null, verified_on: "2026-11-20", email: null, phone: null, url: null });
 const contact = (id: string, values: Partial<ContactOut>): ContactOut => ({
@@ -22,4 +22,52 @@ export const fxContacts: ContactsFixture = {
 export const fxEmpty: ContactsFixture = {
   contacts: [],
   suggestions: [...fxContacts.suggestions, { arn: "ARN-445566", name: null, fund_count: 1, member_names: ["Asha"], amfi: "not_found" }],
+};
+
+const distributorDraft: ContactDraft = {
+  household_member_id: null, role: "mf_distributor", name: "Sharma Wealth Services",
+  registration_id: "ARN-112233", firm: "Sharma Wealth Services", source: "amfi",
+  phone: "+919876543210", whatsapp: "919876543210", whatsapp_same_as_phone: true,
+  email: "contact@sharmawealth.example", office_address: "Office 4, Baner Road, Pune 411045",
+  grievance_email: null, format_warning: false,
+  field_sources: { name: "amfi", registration_id: "amfi", phone: "amfi", whatsapp: "auto", email: "amfi", firm: "amfi", office_address: "amfi", escalation: "directory" },
+  escalation: [step("amc", "Alpha MF"), step("amc", "Beacon MF"), step("regulator", "AMFI")],
+};
+export const fxDrawerDistributor: { draft: ContactDraft; suggestion: ArnSuggestion } = {
+  draft: distributorDraft, suggestion: { ...fxContacts.suggestions[0] },
+};
+const riaDraft: ContactDraft = {
+  household_member_id: null, role: "ria", name: "Vikram Rao", registration_id: "INA000012345",
+  firm: "Rao Advisory LLP", source: "sebi", phone: "+919987654552", whatsapp: "919987654552",
+  whatsapp_same_as_phone: true, email: "info@raoadvisory.example",
+  office_address: "2nd floor, MG Road, Bengaluru 560001", format_warning: false,
+  field_sources: { name: "sebi", firm: "sebi", phone: "sebi", email: "sebi", office_address: "sebi", whatsapp: "auto", escalation: "directory" },
+  escalation: [step("compliance", "Rao Advisory LLP"), step("regulator", "SEBI SCORES")],
+};
+export const fxDrawerRia: { draft: ContactDraft; lookup: LookupResult } = {
+  draft: riaDraft,
+  lookup: {
+    status: "found", check: { kind: "ria", ok: true, normalised: "INA000012345" },
+    fields: { name: riaDraft.name, registration_id: riaDraft.registration_id, firm: riaDraft.firm,
+      phone: riaDraft.phone, email: riaDraft.email, office_address: riaDraft.office_address, source: "sebi" },
+    field_sources: { ...riaDraft.field_sources }, register_as_of: "2026-11-20", valid: true,
+  },
+};
+export const fxDrawerBank: { draft: ContactDraft; banks: EscalationStep[] } = {
+  draft: {
+    household_member_id: null, role: "bank_rm", name: "Karan Malhotra", firm: "Example Bank",
+    source: "manual", phone: "+919765432118", whatsapp: "919765432118", whatsapp_same_as_phone: true,
+    email: null, format_warning: false,
+    field_sources: { name: "you", phone: "you", email: "you", whatsapp: "auto", firm: "directory", escalation: "directory" },
+    escalation: [step("bank", "Example Bank"), step("regulator", "RBI CMS")],
+  },
+  banks: [step("bank", "Example Bank"), step("regulator", "RBI CMS")],
+};
+export const fxDrawerAmfiDown: { draft: ContactDraft; suggestion: ArnSuggestion } = {
+  draft: {
+    household_member_id: null, role: "mf_distributor", name: "", registration_id: "ARN-445566",
+    firm: null, phone: null, whatsapp: null, email: null, office_address: null, grievance_email: null,
+    source: "manual", whatsapp_same_as_phone: true, format_warning: false, field_sources: {}, escalation: [],
+  },
+  suggestion: { arn: "ARN-445566", name: null, fund_count: 1, member_names: ["Asha"], amfi: "unavailable" },
 };
