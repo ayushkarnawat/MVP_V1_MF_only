@@ -51,3 +51,6 @@
 
 ## Codex-3 (next prompt) additions
 - `frontend/src/admin/guards.test.ts` (colour-token check, ~line 21): it scans every var(--x) as a colour token and rejects real non-colour tokens `--font-display` and `--motion-fast`. Restrict the check to colour tokens (names not starting --font-, --motion-, --radius-, --space-, --z-, --shadow- are colours; the shadow tokens stay allowed) or add those families to the allowed list. Raw hex/rgb/rgba stay banned.
+
+## Codex-6 (next prompt, after its PA-11 fixes report): P1-b back end (owner OK 1 Dec)
+Worktree C:\Users\Dell\lanes\unifolio-p1-b-be, branch batch/p1-b-be: mf-candidate + merged P1-0a, P1-0b, P1-a lanes (clean, 89f5ae6d). Plan 2026-12-01-mf-p1-b-freshness-folio-health-plan.md. Batch 1: Tasks 1 (migration and columns, unnumbered p1b_...), 2 (family_freshness, route_offer, GET /freshness, insights field), 3 (parser KYC/PAN-KYC/nominee lines; pin lines from the synthetic PDFs first). Batch 2: Tasks 4, 5, 6. Batch 3: Task 7. Task 8 (reminder job) waits for the notifications outbox (P1-0a Tasks 10-13).
