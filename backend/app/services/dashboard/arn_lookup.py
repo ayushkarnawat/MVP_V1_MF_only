@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, timezone
+from typing import Literal
 
 import httpx
 from sqlalchemy.orm import Session
@@ -101,3 +102,48 @@ async def resolve_arn(db: Session, arn_code: str) -> ArnDirectory | None:
     db.add(row)
     await commit_off_loop(db)
     return row
+
+
+async def resolve_arn_details(
+    db: Session, arn_code: str,
+) -> tuple[ArnDirectory | None, Literal["found", "not_found", "unavailable"]]:
+    cached = db.get(ArnDirectory, arn_code)
+    if cached is not None and cached.details_checked_at is not None:
+        return cached, "not_found" if cached.status == ArnStatus.INVALID else "found"
+
+    try:
+        record = await _fetch_arn_record(arn_code)
+        if record is None:
+            distributor_name = None
+            valid_till = None
+            status = ArnStatus.INVALID
+            address = city = pin = phone = email = euin = None
+        else:
+            valid_till = _parse_amfi_valid_till(record["ARNValidTill"])
+            distributor_name = record["ARNHolderName"]
+            status = ArnStatus.ACTIVE if valid_till >= date.today() else ArnStatus.SUSPENDED
+            address = record.get("Address")
+            city = record.get("City")
+            pin = record.get("Pin")
+            phone = record.get("TelephoneNumber_O") or record.get("TelephoneNumber_R")
+            email = record.get("Email")
+            euin = record.get("EUIN")
+    except (httpx.HTTPError, KeyError, ValueError, TypeError):
+        return None, "unavailable"
+
+    # Parse the entire response before changing a cached row so a failed lookup
+    # cannot leave partially updated details for a later commit to persist.
+    row = cached if cached is not None else ArnDirectory(arn_code=arn_code)
+    row.distributor_name = distributor_name
+    row.status = status
+    row.address = address
+    row.city = city
+    row.pin = pin
+    row.phone = phone
+    row.email = email
+    row.valid_till = valid_till
+    row.euin = euin
+    row.last_checked_at = row.details_checked_at = datetime.now(timezone.utc)
+    db.add(row)
+    await commit_off_loop(db)
+    return row, "not_found" if record is None else "found"
