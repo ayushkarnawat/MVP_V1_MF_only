@@ -118,3 +118,29 @@ export const vaultOwnerFixtures = {
   addKavya: { document_id: "kavya-doc", filename: "SOA_Folio_6630.pdf", folio_last4: "6630", members, suggested_name: "Kavya Sharma", selected_member_id: null }, // VX/06
 } satisfies Record<string, import("../vault/vaultTypes").VaultOwnerData>;
 export const vaultAutomaticFixtures = { forwardingOn: { forwarding_enabled: true }, forwardingOff: { forwarding_enabled: false } }; // VS/05
+
+export const vaultViewerFixture: import("../vault/vaultTypes").VaultViewerData = {
+  document: documents[0], member: "Rahul", period: "1 Oct – 31 Oct 2026", date: "02 Nov 2026",
+  filename: "CAMS_SOA_2210_Oct26.pdf", mime: "application/pdf", page: 1, pages: 2, size_label: "84 KB",
+}; // 05/04: file contents arrive as a Blob, never as fixture metadata
+export const vaultDeleteFixtures = {
+  single: { documents: [{ id: "doc-1", label: "SOA · Alpha Flexi Cap ••••2210 · Oct 2026", registrar: "CAMS" }] }, // 05/10
+  bulk: { documents: [
+    { id: "doc-1", label: "SOA · Alpha Flexi Cap ••••2210 · Oct 2026", registrar: "CAMS" },
+    { id: "doc-4", label: "Capital gains · All CAMS folios · FY 2025-26", registrar: "CAMS" },
+    { id: "doc-7", label: "Tax report · Sharma family · FY 2026-27", registrar: "Unifolio" },
+  ] }, // VX/08
+} satisfies Record<string, import("../vault/vaultTypes").VaultDeleteData>;
+export const vaultPasswordFixture: import("../vault/vaultTypes").VaultPasswordData = {
+  id: "locked-soa", member: "Asha", registrar: "KFintech", fund: "Zeta Liquid", folio_last4: "4471", arrived_time: "10:42",
+}; // VX/04, VF/07
+export const vaultRejectedFixture: import("../vault/vaultTypes").VaultRejectedData = {
+  date: "24 Nov", sender: "offers@deals.example", subject: "Your mutual fund statement – act now", attachment: "statement.pdf.exe", checks: [false, false, false],
+}; // VX/05
+export const vaultWaysFixtures = {
+  forwardingOn: { forwarding_enabled: true, open_requests: 1, registrar: "CAMS" },
+  forwardingOff: { forwarding_enabled: false, open_requests: 1, registrar: "CAMS" },
+} satisfies Record<string, import("../vault/vaultTypes").VaultWaysData>; // VS/09
+export const vaultOverdueFixture: import("../vault/vaultTypes").VaultOverdueData = {
+  registrar: "KFintech", ago: "26 hours ago", folios: "Beacon Large Cap ••••8841 and Zeta Liquid ••••4471", forwarding_enabled: true,
+}; // VX/09

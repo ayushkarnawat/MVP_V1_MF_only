@@ -84,3 +84,34 @@ export const vaultCardBCopy = {
     request_failed: "We couldn't create the request. Try again.",
   },
 } as const;
+
+export const vaultCardCCopy = {
+  viewerCaption: "{member} · {registrar} · {period} · came to your forwarding address on {date}",
+  download: "Download", move: "Move to another member", delete: "Delete",
+  viewerFooter: "Page {page} of {pages} · {size} · stored encrypted",
+  deleteTitle: "Delete this document?",
+  deleteDetail: '"{document}" is removed from the vault and our storage. You can get it again from {registrar} any time.',
+  deleteManyTitle: "Delete {n} documents permanently?",
+  deleteManyDetail: "The files are removed from our storage straight away. Official statements can be requested again from the registrar, and reports can be created again from their tab.",
+  irreversible: "This can't be undone.", deletePermanently: "Delete permanently",
+  passwordTitle: "1 statement needs its password",
+  passwordDetail: "{registrar} SOA for {fund} ••••{last4} ({member}) arrived at {time} and is locked. Enter the password you chose when you requested it. Statements sent by registrars on their own usually use the PAN in capitals.",
+  password: "PDF password", remember: "Remember for {member}'s {registrar} statements",
+  passwordNote: "(stored encrypted; Q45)", skip: "Skip", unlock: "Unlock and file",
+  rejectedTitle: "Why was this rejected?",
+  rejectedDetail: "An email reached your vault address on {date}. We deleted it without opening its attachment.",
+  from: "From", subject: "Subject", attachment: "Attachment",
+  checks: ["Sent by CAMS, KFintech or a fund house", "Signed by the sender's own mail server (we check this on every email)", "Attachment is a PDF"],
+  rejectedHelp: "If it was a genuine statement, forward the original email from CAMS or KFintech (not a copy of a copy), or upload the PDF.", ok: "OK",
+  waysTitle: "How statements reach you", waysDetail: "Use any mix. Turning one off keeps the documents already filed.",
+  upload: "Upload", requests: "Registrar requests", forwarding: "Forwarding address", always: "Always available", newRequest: "New request", manage: "Manage",
+  overdueTitle: "Not arrived yet from {registrar}", overdueDetail: "Requested {ago} for {folios}.", checkTitle: "What to check",
+  spam: "Spam or Promotions", spamDetail: "Look for mail from kfintech.com. If it is there, forward it to your vault address or upload it.",
+  whoseEmail: "Whose email it went to", whoseEmailDetail: "Zeta Liquid is Asha's folio, so KFintech sends it to Asha's registered email, not yours.",
+  forwardFromMember: "Forward it from her inbox to your vault address.",
+  typed: "What you typed", typedDetail: "If the folio number had its check digit or the period was wrong, the request may have failed. Request again.",
+  timing: "Timing", timingDetail: "Registrars usually reply within an hour, sometimes up to 12 hours, longer on weekends.",
+  closes: "The request closes by itself in 2 days if nothing arrives.", uploadNow: "I have it: upload",
+} as const;
+
+export const vaultForwardingSetupNote = "Older statements already in your inbox aren't forwarded by a new filter. Forward them by hand.";

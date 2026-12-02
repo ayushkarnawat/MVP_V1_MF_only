@@ -93,3 +93,25 @@ export interface WhoseIsThisDialogProps {
   createMember: (member: { name: string; relationship: string }) => Promise<{ id: string }>;
   assign: (documentId: string, memberId: string) => Promise<void>; onDelete: (documentId: string) => Promise<void>;
 }
+
+export interface VaultViewerData {
+  document: VaultDocument; member: string; period: string; date: string; filename: string;
+  mime: "application/pdf" | "image/jpeg" | "image/png"; page: number; pages: number; size_label: string;
+}
+export interface DocumentViewerProps {
+  data: VaultViewerData; open: boolean; getFile: (id: string) => Promise<Blob>;
+  onDownload: (id: string) => void; onMove: (id: string) => void; onDelete: (id: string) => void; onClose: () => void;
+}
+export interface VaultDeleteData { documents: { id: string; label: string; registrar: string }[] }
+export interface DeleteDialogProps { data: VaultDeleteData; onDelete: (ids: string[]) => Promise<void>; onClose: () => void }
+export interface VaultPasswordData { id: string; member: string; registrar: VaultRegistrar; fund: string; folio_last4: string; arrived_time: string }
+export interface PasswordDialogProps {
+  data: VaultPasswordData; error?: "wrong_password";
+  onUnlock: (id: string, values: { password: string; remember: boolean }) => Promise<void>; onSkip: () => void;
+}
+export interface VaultRejectedData { date: string; sender: string; subject: string; attachment: string; checks: boolean[] }
+export interface RejectedWhyDialogProps { data: VaultRejectedData; onClose: () => void }
+export interface VaultWaysData { forwarding_enabled: boolean; open_requests: number; registrar: VaultRegistrar }
+export interface HowStatementsReachYouProps { data: VaultWaysData; onRequest: () => void; onManageForwarding: () => void }
+export interface VaultOverdueData { registrar: VaultRegistrar; ago: string; folios: string; forwarding_enabled: boolean }
+export interface OverdueChecklistProps { data: VaultOverdueData; onCancel: () => void; onUpload: () => void; onRequestAgain: () => void }
