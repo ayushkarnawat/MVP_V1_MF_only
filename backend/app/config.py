@@ -41,6 +41,9 @@ class Settings(BaseSettings):
 
     nse_filings_base_url: str = "https://www.nseindia.in"
     vault_master_key: str = ""
+    vault_storage_backend: str = "local"
+    vault_storage_dir: str = "var/vault_files"
+    vault_storage_bucket_name: str = ""
     vault_master_key_version: int = 1
     vault_master_key_previous: str = ""
     vault_master_key_previous_version: int = 0

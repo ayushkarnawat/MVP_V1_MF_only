@@ -59,14 +59,14 @@ def test_wrong_master_key_cannot_unwrap(monkeypatch):
 def test_invalid_key_material_fails_closed(monkeypatch, field):
     monkeypatch.setattr(settings, field, base64.b64encode(b"short").decode())
     with pytest.raises(RuntimeError):
-        e.master_key(1) if field == "vault_master_key" else e.content_hmac(b"x")
+        e.master_key(1) if field == "vault_master_key" else e.content_hmac(b"x", owner_user_id=uuid.UUID(int=1))
 
 
 def test_hmac_changes_with_the_pepper(monkeypatch):
-    before = e.content_hmac(b"x")
+    before = e.content_hmac(b"x", owner_user_id=uuid.UUID(int=1))
     assert len(before) == 64 and before != hashlib.sha256(b"x").hexdigest()
     monkeypatch.setattr(settings, "vault_hmac_pepper", base64.b64encode(b"j" * 32).decode())
-    assert e.content_hmac(b"x") != before
+    assert e.content_hmac(b"x", owner_user_id=uuid.UUID(int=1)) != before
 
 
 def test_encrypt_small_round_trip_binds_aad_and_remembers_version(monkeypatch):
@@ -85,3 +85,27 @@ def test_tampered_small_secret_fails_closed():
     token = e.encrypt_small(b"secret", aad=b"a")
     with pytest.raises(InvalidTag):
         e.decrypt_small(token[:-1] + bytes([token[-1] ^ 1]), aad=b"a")
+
+
+def test_small_secrets_and_file_wraps_have_distinct_domains():
+    aad = b"same caller aad"
+    wrapped = e.wrap_key(b"k" * 32, version=1, aad=aad)
+    with pytest.raises(InvalidTag):
+        e.decrypt_small((1).to_bytes(4, "big") + wrapped, aad=aad)
+    token = e.encrypt_small(b"k" * 32, aad=aad)
+    with pytest.raises(InvalidTag):
+        e.unwrap_key(token[4:], version=1, aad=aad)
+
+
+def test_rewrap_small_rotates_version_and_retains_domain(monkeypatch):
+    token = e.encrypt_small(b"secret", aad=b"a")
+    monkeypatch.setattr(settings, "vault_master_key_previous", settings.vault_master_key)
+    monkeypatch.setattr(settings, "vault_master_key_previous_version", 1)
+    monkeypatch.setattr(settings, "vault_master_key_version", 2)
+    monkeypatch.setattr(settings, "vault_master_key", base64.b64encode(b"n" * 32).decode())
+    rotated = e.rewrap_small(token, 1, 2, aad=b"a")
+    monkeypatch.setattr(settings, "vault_master_key_previous_version", 0)
+    assert rotated[:4] == (2).to_bytes(4, "big")
+    assert e.decrypt_small(rotated, aad=b"a") == b"secret"
+    with pytest.raises(InvalidTag):
+        e.unwrap_key(rotated[4:], version=2, aad=b"a")

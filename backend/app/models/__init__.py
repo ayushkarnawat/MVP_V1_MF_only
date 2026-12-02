@@ -11,6 +11,7 @@ from app.models import (  # noqa: F401
     news,
     reference,
     snapshot,
+    stored_objects,
     transaction,
     transaction_import,
     user,
