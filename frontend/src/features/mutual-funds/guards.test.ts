@@ -41,8 +41,26 @@ describe("Mutual Funds front-end guards", () => {
       "overview/WeightLadder.tsx",
       "overview/SmallFundsPanel.tsx",
       "overview/NoStatementsPrompt.tsx",
+      "holdings/ByFundStrip.tsx",
+      "holdings/ByFundTable.tsx",
+      "holdings/HoldingsViewSwitch.tsx",
+      "holdings/holdingsViewCopy.ts",
+      "holdings/holdingsViewLogic.ts",
+      "xray/XrayBars.tsx",
+      "xray/XrayChangeTable.tsx",
+      "xray/XrayExposureTable.tsx",
+      "xray/XrayFundCards.tsx",
+      "xray/XrayFundPanel.tsx",
+      "xray/XrayHero.tsx",
+      "xray/XraySectorHeat.tsx",
+      "xray/XrayStates.tsx",
+      "xray/XrayView.tsx",
+      "xray/useFundXray.ts",
+      "xray/xrayCopy.ts",
+      "xray/xrayLogic.ts",
+      "xray/xrayTypes.ts",
     ]) expect(names).toContain(expected);
-    expect(names).toHaveLength(76);
+    expect(names).toHaveLength(80);
   });
 
   it("never turns a money or percentage string into a float, comments included", () => {
