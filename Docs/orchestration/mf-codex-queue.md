@@ -148,3 +148,6 @@ Committed Task 12 (160), P1-b wiring (ag/wire-b), journal paste fix (editor 9/9)
 Committed: wiring red tests (c2-rt, fe-c1, fe-ad1, fe-c3, fe-a); Codex-6 P1-b Tasks 2+3, contacts G1, PA-8 + me flags. Released wiring packets (c1 T9, AD1-24, c3 T14 FE, PA-15).
 Codex-6 (next): tests/services/dashboard/test_portfolio_insights.py::test_response_contract_and_decimals_serialise_as_strings: add the additive freshness key (P1-b lane). Then P1-b Task 4, 5, 6 (observations, missing folio, health checks).
 Back-end wiring still unassigned (queue): P1-c3 Task 14 back end (cron lines sebi-register-weekly and directory-builder-monthly, job_registry rows, setting spec contacts.register_short_pct); journal models import in models/__init__ and routes later.
+
+## 2 Dec round 36 (wiring)
+c1 T9 1797/1798 (x-ray tab strip missing -> AG-2); AD1-24 13 fail (duplicate placeholder text -> AG-3); PA-15 2 fail = test mocks lack getPortfolioSynopsis (Codex-3: fe-a sectionGuard.test + mutual-funds route.test overview); AG-1 fix not applied (resent). Codex-3 also: profile-v2 guards.test/routes.test expect notification settings Coming soon: update. At merge: AdminApp's UNBUILT list must be replaced by the AD-2 pages on fe-ad2 (new wiring card).

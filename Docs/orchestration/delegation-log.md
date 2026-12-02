@@ -978,3 +978,4 @@ fix" rule.
 - 2026-12-02 round 33: AD2-1, journal BE 1-3, enrich, guards committed; admin FE 217/217. Task 12 held; AD2 0b merge conflicts to Codex-4; journal Tags label and paste fixes routed.
 - 2026-12-02 round 34: Task 12 committed (160); wiring committed with fix round; journal editor 9/9; ad-2-be c3 merge conflict test_migrations -> Codex-4.
 - 2026-12-02 round 35 committed; four wiring packets released.
+- 2026-12-02 round 36: wiring c1/ad1/a committed with fix round; AG-1 fix resent.
