@@ -27,7 +27,9 @@ def extract_cas_facts(folio: dict, scheme: dict, investor: dict, *, statement_to
     advisor = scheme.get("advisor")
     if isinstance(advisor, str) and re.fullmatch(r"(?:ARN-?\d+|INA\d+)", advisor.strip(), re.IGNORECASE):
         drafts.append(FactDraft("arn", advisor.strip().upper(), "known", None))
-    for fact in ("email", "mobile"):
+    # The request email covers every included folio (spec section 3).
+    # Header mobile is statement-level; only MF Central supplies folio mobile.
+    for fact in ("email",):
         if fact in investor:
             value = investor[fact]
             drafts.append(FactDraft(fact, value.strip(), "known", None) if isinstance(value, str) and value.strip()

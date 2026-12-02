@@ -112,3 +112,19 @@ def test_same_day_mixed_source_backfill_is_idempotent(db_session, member):
     assert folio.last_seen_source == "cas"
     assert main(db_session, dry_run=False).members == 0
     assert snapshot(db_session) == before
+
+
+def test_backfill_known_beats_same_date_unknown_from_richer_source(db_session, member):
+    from app.services.import_.facts import write_fact
+
+    person, folio = member
+    record = db_session.query(Import).one()
+    main(db_session, dry_run=False)
+    stored = db_session.query(FolioFact).filter_by(folio_id=folio.id, fact="kyc").one()
+    db_session.delete(stored)
+    db_session.flush()
+    write_fact(db_session, folio_id=folio.id, fact="kyc", value=None, state="unknown",
+               reason="not_in_source", source="mfcentral_detailed", as_of=date(2026, 10, 31), import_id=record.id)
+    assert main(db_session).facts == 1
+    assert main(db_session, dry_run=False).facts == 1
+    assert read_facts(db_session, [folio.id])[folio.id]["kyc"].value == "ok"

@@ -123,7 +123,7 @@ def _plan(db: Session, member: HouseholdMember) -> dict:
         key = (folio_id, draft.fact)
         old = desired.get(key)
         if old is not None and (as_of < old[4] or (draft.state == "unknown" and old[0] == "known")
-                or (as_of == old[4] and _rank(draft.fact, source) >= _rank(draft.fact, old[3]))):
+                or (as_of == old[4] and draft.state == old[0] and _rank(draft.fact, source) >= _rank(draft.fact, old[3]))):
             continue
         reason = "only_yes_no" if draft.fact == "nominee" and draft.state == "known" and draft.value.get("names") is None else draft.reason
         desired[key] = (draft.state, draft.value, reason, source, as_of, import_id)

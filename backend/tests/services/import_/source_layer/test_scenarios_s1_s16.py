@@ -169,8 +169,10 @@ def test_s8_tiny_differences(db_session, member, mode):
     new.txn_date, new.units, new.amount, new.external_ref = date(2026, 5, 20), Decimal("7"), Decimal("350"), "NEW"
     ambiguous.transactions.append(new)
     results = three_way(db_session, other, [initial, ambiguous], mode=mode)
-    assert results[1].added == 0 and results[1].held == 2
-    assert db_session.query(SourceDifference).filter_by(member_id=other.id, kind="held_ambiguous", resolved_at=None).count() == 2
+    # CAS running balances select one twin; sources without balances remain ambiguous.
+    assert (results[1].added, results[1].held) == ((1, 0) if mode == "cas" else (0, 2))
+    assert db_session.query(SourceDifference).filter_by(
+        member_id=other.id, kind="held_ambiguous", resolved_at=None).count() == (0 if mode == "cas" else 2)
 
 
 def test_s9_same_day_twins_cas_then_pull(db_session, member, mode):

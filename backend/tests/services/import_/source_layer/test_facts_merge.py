@@ -134,3 +134,22 @@ def test_rollback_never_restores_a_deleted_import(db_session, context):
 
 def test_read_facts_returns_empty_dict_for_a_folio_with_none(db_session, context):
     assert read_facts(db_session, [context[0].id]) == {context[0].id: {}}
+
+
+@pytest.mark.parametrize("state,value,reason", [("known", "ok", None), ("unknown", None, "not_in_source")])
+def test_rollback_restores_older_support_for_unchanged_value(db_session, context, state, value, reason):
+    write(db_session, context, state=state, value=value, reason=reason)
+    write(db_session, context, state=state, value=value, reason=reason,
+          source="mfcentral_detailed", day=20, index=1)
+    rollback_import_facts(db_session, [context[1][1].id])
+    restored = read(db_session, context)
+    assert (restored.state, restored.value, restored.source, restored.as_of, restored.import_id) == (
+        state, value, "cas_cams", date(2026, 11, 1), context[1][0].id)
+
+
+@pytest.mark.parametrize("known_first", [False, True])
+def test_same_date_known_beats_unknown_from_richer_source(db_session, context, known_first):
+    entries = [("known", "ok", "cas_cams"), ("unknown", None, "mfcentral_detailed")]
+    for state, value, source in entries if known_first else reversed(entries):
+        write(db_session, context, state=state, value=value, source=source)
+    assert (read(db_session, context).state, read(db_session, context).value) == ("known", "ok")

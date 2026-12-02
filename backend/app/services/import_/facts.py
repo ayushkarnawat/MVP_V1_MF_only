@@ -82,10 +82,11 @@ def write_fact(db: Session, *, folio_id: uuid.UUID, fact: str, value: Any | None
     if stored is not None:
         if as_of < stored.as_of or (state == "unknown" and stored.state == "known"):
             return stored
-        if as_of == stored.as_of and _rank(fact, source) >= _rank(fact, stored.source):
+        if as_of == stored.as_of and state == stored.state and _rank(fact, source) >= _rank(fact, stored.source):
             return stored
     canonical = _canonical(value) if state == "known" else None
-    if stored is not None and stored.state == "known" and _canonical(_view(stored).value) != canonical:
+    # Preserve the previous support even when only provenance/date changes.
+    if stored is not None:
         db.add(FolioFactHistory(folio_id=folio_id, fact=fact,
                                **{name: getattr(stored, name) for name in _FIELDS}))
     if stored is None:
