@@ -100,6 +100,9 @@
 
 ## Program decisions (owner, 1 Dec)
 
+- 2 Dec (What-If wording, approved): "Whose funds do you want to test?"; "Set your tax slab to see the tax on debt fund gains."; "That's more than you can sell."; "Choose between 1 and 30 years."; "The split must add up to 100%."; "Pick up to three funds."; "Enter a return between -20% and 30%."; "Choose a family member first."; "We don't have this fund's value on 31 Jan 2018, so we can't work out the tax on these units."; "Working it out…"; "We couldn't work this out." + "Try again"; "Finish the comparison to download it." Stated limits must be checked against the plan.
+- 2 Dec (Tax tab wording, approved): "{n} sales can't be counted yet."; "{fund} units were in {member}'s opening balance, so the statement has no purchase date or cost. Upload an older statement that covers the purchase."; "Loading your gains…"; "We couldn't load your gains." + "Try again".
+
 - 2 Dec (Vault): forwarding help line "With forwarding on, it reaches your vault by itself. Otherwise, upload it here and type the same password." (transcript: "lands in"); a locked forwarded file waits 24 hours for the password, then is deleted (unlock accepts the inbox item); the three tutorial videos are made now, built by Claude.
 
 - 2 Dec (Vault, approved): viewer caption "{member} · {registrar} · {period} · came to your forwarding address on {date}"; forwarding setup note "Older statements already in your inbox aren't forwarded by a new filter. Forward them by hand."
