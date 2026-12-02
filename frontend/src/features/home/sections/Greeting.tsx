@@ -142,10 +142,10 @@ export function Greeting({
               aria-haspopup="dialog"
               onClick={() => setOpen(prev => !prev)}
               className={isWarn
-                ? "inline-flex items-center gap-2 rounded-full border border-[var(--warn)] bg-[var(--warn-bg)] px-3 py-1 text-xs font-medium text-[var(--warn-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
-                : "inline-flex items-center gap-2 rounded-full border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-3 py-1 text-xs font-medium text-[var(--ui-text)] hover:bg-[var(--ui-bg-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"}
+                ? "inline-flex items-center gap-2 rounded-full border border-[var(--warn)] bg-[var(--warn-bg)] px-3 py-[5px] text-xs font-medium text-[var(--warn-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
+                : "inline-flex items-center gap-2 rounded-full border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-3 py-[5px] text-xs font-medium text-[var(--ui-text)] hover:bg-[var(--ui-bg-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"}
             >
-              <span className={`size-1.5 rounded-full ${isWarn ? "bg-[var(--warn-text)]" : "bg-[var(--ui-accent)]"}`} aria-hidden="true" />
+              <span className={`size-1.5 rounded-full ${isWarn ? "bg-[var(--warn-text)]" : "bg-[var(--pos)]"}`} aria-hidden="true" />
               <span>{chip ? chip.text : summary.data_line}</span>
               <ChevronRight size={14} className="text-[var(--ui-text-muted)]" aria-hidden="true" />
             </button>
@@ -213,7 +213,7 @@ export function Greeting({
                 data-testid="greeting-top-mover"
                 aria-haspopup="dialog"
                 onClick={onTopMover}
-                className="font-semibold text-[var(--ui-text)] underline decoration-[var(--ui-accent)] underline-offset-[3px] hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
+                className="font-semibold text-[var(--ui-text)] underline decoration-[var(--pos)] underline-offset-[3px] hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
               >
                 {topName}
               </button>
