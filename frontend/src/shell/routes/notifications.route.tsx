@@ -1,9 +1,10 @@
 import { Bell } from "lucide-react";
+import { paths } from "../nav/paths";
 import type { ShellRoute } from "../registry/types";
 
 const route: ShellRoute = {
   id: "notifications",
-  path: "/notifications",
+  path: paths.notifications(),
   label: "Notifications",
   icon: Bell,
   section: null,

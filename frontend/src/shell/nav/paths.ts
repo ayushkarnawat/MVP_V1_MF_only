@@ -4,6 +4,7 @@ const fund = (schemeId: string) => `${mutualFunds}/funds/${encodeURIComponent(sc
 export const paths = {
   root: () => "/",
   home: () => "/home",
+  notifications: () => "/notifications",
   portfolio: () => "/portfolio",
   equity: {
     root: () => "/portfolio/equity",
