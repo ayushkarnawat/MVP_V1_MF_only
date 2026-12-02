@@ -233,7 +233,8 @@ def jobs_snapshot(db: Session, now: datetime, *, can_run: bool, snapshot_path: P
         executions = [latest[row.name] for row in members if row.name in latest]
         newest = max(executions, key=lambda row: (_utc(row.started_at), row.id)) if executions else None
         status = max((row.status for row in executions), key=severity.get, default="ok")
-        next_times = [next_fire(row.schedule, now).astimezone(timezone.utc) for row in members if row.enabled]
+        next_times = [at.astimezone(timezone.utc) for row in members
+                      if row.enabled and (at := next_fire(row.schedule, now)) is not None]
         spec = specs.get(representative.name)
         output.append(JobRow(job=representative.name, group=group, display_name=representative.display_name,
                       schedule_text=", ".join(sorted({describe(row.schedule) for row in members})),

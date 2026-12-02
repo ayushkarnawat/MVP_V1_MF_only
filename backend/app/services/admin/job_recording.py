@@ -73,3 +73,14 @@ def last_success_at(db: Session, job: str) -> datetime | None:
                         JobExecution.status.in_(["ok", "attention"]), JobExecution.dry_run.is_(False)))
     values = [_utc(value) for value in (old, latest) if value is not None]
     return max(values) if values else None
+
+
+def set_progress(db: Session, execution_id: int, **counts: int) -> None:
+    if any(type(value) is not int or value < 0 for value in counts.values()):
+        raise ValueError("Progress counts must be nonnegative integers")
+    row = db.scalar(select(JobExecution).where(JobExecution.id == execution_id).with_for_update()
+                    .execution_options(populate_existing=True))
+    if row is None or row.status != "running" or row.ended_at is not None:
+        raise ValueError("Execution is not running")
+    row.counts = {**row.counts, **counts}
+    db.flush()

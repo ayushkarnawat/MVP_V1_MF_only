@@ -38,10 +38,13 @@ def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 1
                    display or name.replace("-", " ").capitalize(), schedule, "ops", expected, late, tuple(argv),
                    (*argv, "--dry-run") if news else None,
                    MappingProxyType({"hours": ParamSpec("int", min=1, max=168)} if news else {}), True,
-                   name not in {"delete-expired-accounts-daily", "cas-file-expiry-daily", "auth-guard-cleanup", "backup"})
+                   name not in {"delete-expired-accounts-daily", "cas-file-expiry-daily", "auth-guard-cleanup", "backup", "host-stats"})
 
 
 CATALOG: tuple[JobSpec, ...] = (
+    _job("host-stats", "*/15 * * * *", "sh", "/opt/unifolio/deploy/leapswitch/scripts/host-stats.sh", expected=5),
+    _job("close-stuck-cams-requests", "@manual", "scripts/close_stuck_cams_requests.py", expected=5),
+    _job("check-sources-daily", "@manual", "scripts/jobs/check_sources_daily.py"),
     _job("backup", "0 1 * * *", "/opt/unifolio/deploy/leapswitch/scripts/backup.sh"),
     _job("nav-daily", "0 6 * * *", "scripts/jobs/refresh_nav_daily.py"),
     _job("nav-daily-retry-1", "30 10 * * *", "scripts/jobs/refresh_nav_daily.py", "--held-only"),

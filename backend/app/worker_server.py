@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import os
 import subprocess
 import sys
 import uuid
@@ -111,7 +112,7 @@ def _catalogue_command(body: WorkerJobRequest) -> list[str]:
             raise run_now.RunConflict("Execution has already ended")
         if run_now.validate_params(spec, row.params) != body.params:
             raise ValueError("Execution parameters do not match job request")
-    return [sys.executable, *argv]
+    return ["sh", *argv] if argv[0].endswith(".sh") else [sys.executable, *argv]
 
 
 def _output(value: str | bytes | None) -> str:
@@ -126,7 +127,8 @@ def _run_catalogue_job(body: WorkerJobRequest) -> None:
             return
         spec = run_now.catalogue_job(body.job)
         try:
-            result = subprocess.run(argv, capture_output=True, text=True, timeout=spec.expected_minutes * 3 * 60)
+            result = subprocess.run(argv, capture_output=True, text=True, timeout=spec.expected_minutes * 3 * 60,
+                                    env={**os.environ, "JOB_EXECUTION_ID": str(body.execution_id)})
             exit_code = result.returncode
             output = _output(result.stdout) + "\n" + _output(result.stderr)
         except subprocess.TimeoutExpired as error:
