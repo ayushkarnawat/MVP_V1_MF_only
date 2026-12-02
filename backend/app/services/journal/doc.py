@@ -1,7 +1,7 @@
 """The storage boundary for TipTap JSON. No HTML is accepted or produced."""
 import json
 import re
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 ALLOWED_NODES = frozenset({
     "doc", "paragraph", "text", "heading", "blockquote", "bulletList", "orderedList",
@@ -30,6 +30,14 @@ def _href(value: object) -> bool:
         return False
     try:
         url = urlsplit(value)
+        path = url.path
+        for _ in range(len(path)):
+            decoded = unquote(path)
+            if decoded == path:
+                break
+            path = decoded
+        if any(part in {".", ".."} for part in path.split("/")) or "\\" in path or any(ord(c) < 32 for c in path):
+            return False
         return (url.scheme == "https" and bool(url.hostname) or
                 url.scheme == "mailto" and bool(url.path) or
                 not url.scheme and not url.netloc and value.startswith("/portfolio/"))
@@ -40,7 +48,8 @@ def _href(value: object) -> bool:
 def _attrs(kind: str, attrs: object) -> dict:
     if not isinstance(attrs, dict):
         raise UnsafeDoc("Attributes must be an object")
-    clean = {key: value for key, value in attrs.items() if key in _ATTRS.get(kind, ())}
+    clean = {key: value for key, value in attrs.items() if key in _ATTRS.get(kind, ())
+             and not (value is None and (kind, key) in {("codeBlock", "language"), ("link", "title")})}
     for key, value in clean.items():
         if key in {"level", "start", "colspan", "rowspan", "bytes"}:
             if type(value) is not int or value < (0 if key == "bytes" else 1):
@@ -82,6 +91,17 @@ def validate_doc(doc: dict) -> dict:
         raise UnsafeDoc("Invalid JSON document") from exc
     if len(encoded) > 512 * 1024:
         raise UnsafeDoc("Document exceeds 512 KB")
+    decoded = json.loads(encoded)
+    pending = [decoded]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, str) and "\x00" in value:
+            raise UnsafeDoc("NUL is not allowed")
+        if isinstance(value, dict):
+            pending.extend(value.keys())
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
     if not isinstance(doc, dict) or doc.get("type") != "doc":
         raise UnsafeDoc("Document root required")
 
@@ -117,7 +137,7 @@ def validate_doc(doc: dict) -> dict:
             result["content"] = [clean_node(child, depth + 1) for child in node["content"]]
         return result
 
-    return clean_node(json.loads(encoded), 0)
+    return clean_node(decoded, 0)
 
 
 def _walk(doc: dict):

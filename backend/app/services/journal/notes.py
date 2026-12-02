@@ -102,16 +102,16 @@ def _link_pairs(db: Session, user_id: uuid.UUID, links: Sequence[NoteLinkIn], bo
     return pairs
 
 
-def _replace_links(db: Session, note_id: uuid.UUID, pairs: set[tuple[str, str]]) -> None:
+def _replace_links(db: Session, note_id: uuid.UUID, pairs: set[tuple[str, str]], explicit: set[tuple[str, str]]) -> None:
     db.execute(delete(JournalNoteLink).where(JournalNoteLink.note_id == note_id))
-    db.add_all(JournalNoteLink(note_id=note_id, kind=kind, target_id=target) for kind, target in sorted(pairs))
+    db.add_all(JournalNoteLink(note_id=note_id, kind=kind, target_id=target,
+                              is_explicit=(kind, target) in explicit) for kind, target in sorted(pairs))
 
 
 def _property_links(db: Session, note: JournalNote) -> list[NoteLinkIn]:
-    automatic = mention_links(note.body_json)
     return [NoteLinkIn(link.kind, link.target_id) for link in db.scalars(
         select(JournalNoteLink).where(JournalNoteLink.note_id == note.id))
-        if (link.kind, link.target_id) not in automatic]
+        if link.is_explicit]
 
 
 def _content(title: str, body: dict) -> tuple[str, dict, str]:
@@ -157,7 +157,10 @@ def create_note(db, *, user_id: uuid.UUID, member_id: uuid.UUID | None, type_key
                        created_at=now, updated_at=now)
     db.add(note)
     db.flush()
-    _replace_links(db, note.id, pairs)
+    explicit = {(link.kind, link.target_id) for link in links}
+    if member_id is not None:
+        explicit.add(("member", str(member_id)))
+    _replace_links(db, note.id, pairs, explicit)
     if event is not None:
         event.noted_by_note_id = note.id
     db.flush()
@@ -166,7 +169,7 @@ def create_note(db, *, user_id: uuid.UUID, member_id: uuid.UUID | None, type_key
 
 def _save(db: Session, *, note: JournalNote, expected_version: int, values: dict,
           pairs: set[tuple[str, str]] | None, now: datetime, keep_version: bool = False,
-          trash: bool = False) -> JournalNote:
+          trash: bool = False, explicit: set[tuple[str, str]] | None = None) -> JournalNote:
     old_version, old_title, old_body = note.version, note.title, deepcopy(note.body_json)
     old_updated_at = _utc(note.updated_at)
     query = update(JournalNote).where(
@@ -182,7 +185,7 @@ def _save(db: Session, *, note: JournalNote, expected_version: int, values: dict
         db.add(JournalNoteVersion(note_id=note.id, version=old_version, title=old_title,
                                   body_json=old_body, saved_at=now))
     if pairs is not None:
-        _replace_links(db, note.id, pairs)
+        _replace_links(db, note.id, pairs, explicit if explicit is not None else pairs)
     db.flush()
     db.refresh(note)
     return note
@@ -202,16 +205,18 @@ def update_note(db, *, user_id, note_id, expected_version: int, changes: NoteCha
     custom_type_id = changes.custom_type_id if "custom_type_id" in fields else note.custom_type_id
     _check_type(db, user_id, type_key, custom_type_id)
     pairs = None
+    explicit = None
     if "links" in fields or "body_doc" in fields:
         links = changes.links if "links" in fields else _property_links(db, note)
         pairs = _link_pairs(db, user_id, links, body)
+        explicit = {(link.kind, link.target_id) for link in links}
     values = {"title": title, "body_json": body, "body_text": text, "type": type_key, "custom_type_id": custom_type_id}
     for name in ("note_date", "tags", "pinned", "review_on"):
         if name in fields:
             values[name] = getattr(changes, name)
     if "snapshot" in fields:
         values["snapshots"] = deepcopy(changes.snapshot)
-    return _save(db, note=note, expected_version=expected_version, values=values, pairs=pairs, now=_utc(now))
+    return _save(db, note=note, expected_version=expected_version, values=values, pairs=pairs, explicit=explicit, now=_utc(now))
 
 
 def restore_version(db, *, user_id, note_id, version: int, expected_version: int) -> JournalNote:
@@ -225,7 +230,8 @@ def restore_version(db, *, user_id, note_id, version: int, expected_version: int
     links = _property_links(db, note)
     return _save(db, note=note, expected_version=expected_version,
                  values={"title": title, "body_json": body, "body_text": text},
-                 pairs=_link_pairs(db, user_id, links, body), now=_utc(None), keep_version=True)
+                 pairs=_link_pairs(db, user_id, links, body), explicit={(link.kind, link.target_id) for link in links},
+                 now=_utc(None), keep_version=True)
 
 
 def list_versions(db, *, user_id, note_id) -> list[JournalNoteVersion]:

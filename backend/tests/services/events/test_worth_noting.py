@@ -61,7 +61,7 @@ def note(db, account, **changes):
 def test_cards_hide_history_dismissed_noted(db_session, account):
     rows = [event(db_session, account, i) for i in range(6)]
     event(db_session, account, 7, from_history=True)
-    event(db_session, account, 8, dismissed_at=NOW)
+    event(db_session, account, 8, dismissed_at=NOW, subject="other-dismissed-subject")
     saved = note(db_session, account)
     event(db_session, account, 9, noted_by_note_id=saved.id)
     event(db_session, account, 32)

@@ -83,6 +83,12 @@ def worth_noting(db, *, user_id, member_id=None, now, limit=4) -> WorthNotingOut
     if member_id is not None:
         query = query.where(PortfolioEvent.member_id == member_id)
     rows = list(db.scalars(query.order_by(PortfolioEvent.occurred_on.desc(), PortfolioEvent.created_at.desc(), PortfolioEvent.id.desc())))
+    quarter = today.replace(month=((today.month-1)//3)*3+1, day=1)
+    dismissed = {(r.member_id, r.kind, r.subject) for r in db.scalars(select(PortfolioEvent).where(
+        PortfolioEvent.user_id == user_id, PortfolioEvent.kind.in_(("stock_exposure", "fund_under_small", "overlap_rising")),
+        PortfolioEvent.dismissed_at.is_not(None)))
+        if quarter <= _utc(r.dismissed_at).astimezone(_IST).date() <= today}
+    rows = [r for r in rows if (r.member_id, r.kind, r.subject) not in dismissed]
     return WorthNotingOut(len(rows), [WorthNotingItem(r.id, r.kind, _LABELS[r.kind][0], facts_text(r, {}),
         f"From: {_LABELS[r.kind][1]}", r.occurred_on) for r in rows[:limit]])
 

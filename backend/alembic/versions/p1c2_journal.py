@@ -52,6 +52,7 @@ def upgrade() -> None:
         sa.Column("note_id", sa.Uuid(), sa.ForeignKey("journal_notes.id", ondelete="CASCADE"), primary_key=True),
         sa.Column("kind", sa.String(32), primary_key=True),
         sa.Column("target_id", sa.String(64), primary_key=True),
+        sa.Column("is_explicit", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.CheckConstraint("kind IN ('scheme','member','goal','folio','transaction','contact','vault_document','event','tax_year')", name="ck_journal_link_kind"),
     )
     op.create_index("ix_journal_links_kind_target", "journal_note_links", ["kind", "target_id"])

@@ -260,8 +260,13 @@ def test_scheme_changed_seam_known_answer(db_session, portfolio, monkeypatch):
 
 
 def test_big_market_day_ignores_cash_flows_known_answer(db_session, portfolio):
+    from datetime import timedelta
     s, f = fund(db_session, portfolio)
     txn(db_session, portfolio, f, date(2025, 1, 1))
+    for i in range(26):
+        on = date(2026, 11, 1)+timedelta(days=i)
+        if on.weekday() < 5 and on < date(2026, 11, 26):
+            nav(db_session, s, on)
     for on, price in ((date(2026, 11, 26), "100"), (date(2026, 11, 27), "101"),
                       (date(2026, 11, 30), "97.768")):
         nav(db_session, s, on, price)

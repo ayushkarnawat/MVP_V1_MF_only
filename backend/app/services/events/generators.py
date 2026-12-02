@@ -13,7 +13,7 @@ from sqlalchemy import select
 from app.models.enums import AssetType, DisclosureBatchStatus, ImportStatus, TransactionType
 from app.models.folio import Folio
 from app.models.imports import Import
-from app.models.journal import JournalNote, JournalNoteLink
+from app.models.journal import JournalNote, JournalNoteLink, PortfolioEvent
 from app.models.reference import DisclosureBatch, NavHistory, Scheme, SchemeFundManager, SchemeHolding
 from app.models.transaction import Transaction
 from app.models.transaction_import import TransactionImport
@@ -92,7 +92,7 @@ def _units(folios, rows, on):
     return dict(result)
 
 
-def _values(db, folios, rows, on):
+def _values(db, folios, rows, on, *, partial=False):
     values = {}
     for sid, units in _units(folios, rows, on).items():
         if units <= 0:
@@ -100,6 +100,8 @@ def _values(db, folios, rows, on):
         nav = db.scalar(select(NavHistory).where(NavHistory.scheme_id == sid, NavHistory.date <= on,
                                                 NavHistory.date >= on-timedelta(days=10)).order_by(NavHistory.date.desc()).limit(1))
         if nav is None:
+            if partial:
+                continue
             return None
         values[sid] = units * nav.nav
     return values
@@ -156,7 +158,7 @@ def _sip_episodes(transactions):
                        and t.amount in series.amounts), key=lambda t: t.date)
         chunk = []
         for t in paid:
-            if chunk and t.date.replace(day=1) > _add_months_clamped(chunk[-1].date.replace(day=1), 1):
+            if chunk and t.date.replace(day=1) > _add_months_clamped(chunk[-1].date.replace(day=1), 2):
                 episodes.extend(sip_series(chunk))
                 chunk = []
             chunk.append(t)
@@ -181,6 +183,15 @@ def _sip_events(db, ctx):
         def identity(s):
             amount = min(t.amount for t in transactions if t.type == TransactionType.PURCHASE_SIP
                          and t.date == s.first_date and t.amount in s.amounts)
+            # Keep the identity when an older statement extends an episode.
+            prior = db.scalars(select(PortfolioEvent).where(
+                PortfolioEvent.user_id == ctx.user_id, PortfolioEvent.member_id == ctx.member_id,
+                PortfolioEvent.kind == "sip_started", PortfolioEvent.subject.startswith(f"{f.id}/"),
+                PortfolioEvent.occurred_on >= s.first_date, PortfolioEvent.occurred_on <= s.last_date,
+            ).order_by(PortfolioEvent.created_at, PortfolioEvent.id))
+            for event in prior:
+                if Decimal(event.subject.rsplit("/", 1)[-1]) in s.amounts:
+                    return event.subject
             return f"{f.id}/{s.first_date}/{amount:.2f}"
 
         changed_old, changed_new = set(), set()
@@ -202,7 +213,9 @@ def _sip_events(db, ctx):
                      "series_count": str(s.parallel), "date": s.first_date.isoformat()}
             subject = identity(s)
             if i not in changed_new:
-                result["sip_started"].append(_event(ctx, "sip_started", subject, s.first_date, facts))
+                original = date.fromisoformat(subject.split("/")[1])
+                result["sip_started"].append(_event(ctx, "sip_started", subject, original,
+                    {**facts, "date": original.isoformat()}))
             if i not in changed_old and missed_instalments(s.last_date, reference) >= 2:
                 first = _add_months_clamped(s.last_date.replace(day=1), 1)
                 second = _add_months_clamped(first, 1)
@@ -302,24 +315,27 @@ def xray_big_change(db, ctx):
 
 
 def _stock_table(db, ctx, folios, schemes, txns, on):
-    values = _values(db, folios, txns, on)
+    values = _values(db, folios, txns, on, partial=True)
     if not values:
         return None
     selected = _batches(db, values, on)
-    if set(selected) != set(values):
-        return None
     rows, ages = [], {}
-    for sid, batch in selected.items():
+    for sid, batch in list(selected.items()):
         lines = _lines(db, batch)
         if not lines:
-            return None
+            del selected[sid]
+            continue
         rows.extend(lines)
         ages[sid] = LookthroughFundAge(scheme_id=sid, scheme_name=schemes[sid].name,
                                        holdings_as_of=batch.as_of_date, cadence="monthly", age_tag=None)
     total = sum(values.values(), _ZERO)
-    coverage = LookthroughCoverage(covered_value_pct=Decimal("100"), not_published_yet=[],
-        not_available_from_amc=[], missing_value_schemes=[], funds=list(ages.values()))
-    scope = DisclosureScope([ctx.member_id], values, total, total, schemes, selected, rows, ages, on, coverage)
+    covered = sum((values[sid] for sid in selected), _ZERO)
+    named = lambda sid: {"scheme_id": sid, "scheme_name": schemes[sid].name}
+    missing = [sid for sid, units in _units(folios, txns, on).items() if units > 0 and sid not in values]
+    coverage = LookthroughCoverage(covered_value_pct=covered/total*100, not_published_yet=[],
+        not_available_from_amc=[named(sid) for sid in values if sid not in selected],
+        missing_value_schemes=[named(sid) for sid in missing], funds=list(ages.values()))
+    scope = DisclosureScope([ctx.member_id], values, total, covered, schemes, selected, rows, ages, on, coverage)
     return build_lookthrough_table(scope)
 
 
@@ -340,7 +356,9 @@ def stock_exposure(db, ctx):
         if old is not None and current is not None:
             before = {r.isin: r.exposure_pct for r in old.rows if r.isin and r.asset_type in _EQUITY}
             out.extend(_event(ctx, "stock_exposure", r.isin, on, {"stock": r.instrument_name,
-                "pct": _number(r.exposure_pct), "previous_pct": _number(before.get(r.isin, _ZERO))})
+                "pct": _number(r.exposure_pct), "previous_pct": _number(before.get(r.isin, _ZERO)),
+                "coverage_pct": _number(current.coverage.covered_value_pct),
+                "missing_value_count": str(len(current.coverage.missing_value_schemes))})
                 for r in current.rows if r.isin and r.asset_type in _EQUITY
                 and r.exposure_pct >= line > before.get(r.isin, _ZERO))
         old = current
@@ -424,7 +442,7 @@ def big_market_day(db, ctx):
         else:
             total = sum(prior.values(), _ZERO)
             moves.append((on, (value-total)/total*100))
-    if not moves or moves[-1][1] == 0 or any(abs(pct) >= abs(moves[-1][1]) for _, pct in moves[:-1]):
+    if len(moves) < 20 or moves[-1][1] == 0 or any(abs(pct) >= abs(moves[-1][1]) for _, pct in moves[:-1]):
         return []
     on, pct = moves[-1]
     return [_event(ctx, "big_market_day", "portfolio", on, {"pct": _number(pct), "date": on.isoformat()})]

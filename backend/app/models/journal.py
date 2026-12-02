@@ -68,6 +68,7 @@ class JournalNoteLink(Base):
     note_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("journal_notes.id", ondelete="CASCADE"), primary_key=True)
     kind: Mapped[str] = mapped_column(String(32), primary_key=True)
     target_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    is_explicit: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
 
 
 class JournalNoteVersion(Base):

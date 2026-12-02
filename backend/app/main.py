@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import analytics, auth, cas_imports, dashboard, fund_page, fund_xray, home, home_news, imports, legal, portfolio, portfolio_insights, scenarios, search
 from app.config import settings
 from app.api import export as report_export
+from app.api import journal
 from app.services.analytics.pdf_export import start_browser, stop_browser
 from app.services.export.browser_pool import close_pool
 from app.services.import_.crypto import decode_key
@@ -135,6 +136,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(imports.router)
+app.include_router(journal.router)
 app.include_router(cas_imports.router)
 app.include_router(dashboard.router)
 app.include_router(home.router)

@@ -8,6 +8,7 @@ from app.models import (  # noqa: F401
     folio,
     folio_fact,
     imports,
+    journal,
     member_coverage,
     member_history,
     mfc_hit,
