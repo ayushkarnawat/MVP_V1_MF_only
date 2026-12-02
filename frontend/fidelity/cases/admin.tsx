@@ -8,6 +8,12 @@ import {
   auditMockup,
   idleWarning,
 } from "@/admin/features/audit/fixtures";
+import { ContentPage } from "@/admin/features/content/ContentPage";
+import { contentConsents, contentOwner } from "@/admin/features/content/fixtures";
+import { EmailPage } from "@/admin/features/email/EmailPage";
+import { emailMockup, emailOwner } from "@/admin/features/email/fixtures";
+import { FlagsPage } from "@/admin/features/flags/FlagsPage";
+import { flagsMockup, flagsOwner } from "@/admin/features/flags/fixtures";
 import { JobsPage } from "@/admin/features/jobs/JobsPage";
 import { JOBS_NOW, jobsMockup, jobsOwner } from "@/admin/features/jobs/fixtures";
 import { IntakePage } from "@/admin/features/pipelines/IntakePage";
@@ -18,26 +24,50 @@ import {
   intakeDryRun,
   pipelinesOps,
 } from "@/admin/features/pipelines/fixtures";
+import { PrivacyPage } from "@/admin/features/privacy/PrivacyPage";
+import { privacyMockup, privacyOwner } from "@/admin/features/privacy/fixtures";
 import { QualityPage } from "@/admin/features/quality/QualityPage";
 import { qualityMockup, qualityOps } from "@/admin/features/quality/fixtures";
+import { ReferencePage } from "@/admin/features/reference/ReferencePage";
+import { escalationQueue, referenceOps } from "@/admin/features/reference/fixtures";
+import { SettingsPage } from "@/admin/features/settings/SettingsPage";
+import { TaxRulesPage } from "@/admin/features/settings/TaxRulesPage";
+import {
+  settingsHistory,
+  settingsMockup,
+  settingsOwner,
+  taxRulesAwaitingCa,
+} from "@/admin/features/settings/fixtures";
 import { SignInPage } from "@/admin/features/sign-in/SignInPage";
 import { stateCodeStep } from "@/admin/features/sign-in/fixtures";
 import { SourcesPage } from "@/admin/features/sources/SourcesPage";
 import { sourcesOneMoved, sourcesOps } from "@/admin/features/sources/fixtures";
+import { SystemPage } from "@/admin/features/system/SystemPage";
+import { systemMockup } from "@/admin/features/system/fixtures";
 import { TodayPage } from "@/admin/features/today/TodayPage";
 import { TODAY_NOW, meOwner, todayAttention } from "@/admin/features/today/fixtures";
+import { UsersPage } from "@/admin/features/users/UsersPage";
+import { accountMockup, usersOwner } from "@/admin/features/users/fixtures";
 import type { AdminMe } from "@/admin/lib/adminTypes";
 import { AdminShell } from "@/admin/shell/AdminShell";
 import type { FidelityCase } from "../types";
 import { withApp } from "../withApp";
 
-function AdminFetchStub({ me = meOwner, children }: { me?: AdminMe; children: ReactNode }) {
+function AdminFetchStub({
+  me = meOwner,
+  onFetch,
+  children,
+}: {
+  me?: AdminMe;
+  onFetch?: (url: string) => unknown;
+  children: ReactNode;
+}) {
   const installed = useRef(false);
   if (!installed.current) {
     installed.current = true;
     window.fetch = async (input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      const body = url.includes("/admin/me") ? me : {};
+      const body = url.includes("/admin/me") ? me : (onFetch?.(url) ?? {});
       return new Response(JSON.stringify(body), {
         status: 200,
         headers: { "Content-Type": "application/json" },
@@ -146,6 +176,95 @@ export const cases: FidelityCase[] = [
       ),
   },
   {
+    id: "AD/08",
+    set: "AD",
+    state: 8,
+    clicks: ['[data-testid="mf-ad-settings-row"]:nth-child(4) [data-effect="open-history"]'],
+    render: () =>
+      withApp(
+        <AdminFetchStub
+          me={settingsOwner}
+          onFetch={(url) => (url.includes("/history") ? settingsHistory : {})}
+        >
+          <AdminShell initialMe={settingsOwner}>
+            <SettingsPage initialData={settingsMockup} me={settingsOwner} now="2026-12-01" />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/settings" },
+      ),
+  },
+  {
+    id: "AD/09",
+    set: "AD",
+    state: 9,
+    render: () =>
+      withApp(
+        <AdminFetchStub me={settingsOwner}>
+          <AdminShell initialMe={settingsOwner}>
+            <TaxRulesPage initialData={taxRulesAwaitingCa} me={settingsOwner} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/settings/tax-rules" },
+      ),
+  },
+  {
+    id: "AD/10",
+    set: "AD",
+    state: 10,
+    render: () =>
+      withApp(
+        <AdminFetchStub me={referenceOps}>
+          <AdminShell initialMe={referenceOps}>
+            <ReferencePage initialData={escalationQueue} me={referenceOps} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/reference/escalation" },
+      ),
+  },
+  {
+    id: "AD/11",
+    set: "AD",
+    state: 11,
+    render: () =>
+      withApp(
+        <AdminFetchStub me={flagsOwner}>
+          <AdminShell initialMe={flagsOwner}>
+            <FlagsPage initialData={flagsMockup} me={flagsOwner} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/flags" },
+      ),
+  },
+  {
+    id: "AD/12",
+    set: "AD",
+    state: 12,
+    render: () =>
+      withApp(
+        <AdminFetchStub me={usersOwner}>
+          <AdminShell initialMe={usersOwner}>
+            <UsersPage initialData={accountMockup} me={usersOwner} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/users/7f3c" },
+      ),
+  },
+  {
+    id: "AD/13",
+    set: "AD",
+    state: 13,
+    clicks: ['[data-testid="mf-ad-users-breakglass-open"]'],
+    render: () =>
+      withApp(
+        <AdminFetchStub me={usersOwner}>
+          <AdminShell initialMe={usersOwner}>
+            <UsersPage initialData={accountMockup} me={usersOwner} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/users/7f3c" },
+      ),
+  },
+  {
     id: "AD/14",
     set: "AD",
     state: 14,
@@ -162,6 +281,62 @@ export const cases: FidelityCase[] = [
           </AdminShell>
         </AdminFetchStub>,
         { path: "/admin/audit" },
+      ),
+  },
+  {
+    id: "AD/15",
+    set: "AD",
+    state: 15,
+    render: () =>
+      withApp(
+        <AdminFetchStub me={contentOwner}>
+          <AdminShell initialMe={contentOwner}>
+            <ContentPage initialData={contentConsents} me={contentOwner} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/content" },
+      ),
+  },
+  {
+    id: "AD/16",
+    set: "AD",
+    state: 16,
+    render: () =>
+      withApp(
+        <AdminFetchStub me={privacyOwner}>
+          <AdminShell initialMe={privacyOwner}>
+            <PrivacyPage initialData={privacyMockup} me={privacyOwner} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/privacy" },
+      ),
+  },
+  {
+    id: "AD/17",
+    set: "AD",
+    state: 17,
+    render: () =>
+      withApp(
+        <AdminFetchStub me={emailOwner}>
+          <AdminShell initialMe={emailOwner}>
+            <EmailPage initialData={emailMockup} me={emailOwner} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/email" },
+      ),
+  },
+  {
+    id: "AD/18",
+    set: "AD",
+    state: 18,
+    render: () =>
+      withApp(
+        <AdminFetchStub me={meOwner}>
+          <AdminShell initialMe={meOwner}>
+            <SystemPage initialData={systemMockup} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/system" },
       ),
   },
 ];
