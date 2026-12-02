@@ -98,3 +98,20 @@ it("it renders with hasData from useHasFunds (unknown shows it enabled)", () => 
 it("the wired ExportHost opens choose from the existing top-bar position", () => {
   mount(); fireEvent.click(screen.getByRole("button", { name: "Export PDF" })); expect(screen.getByRole("dialog", { name: "Export a PDF report" })).toBeInTheDocument();
 });
+
+
+import { openNote } from "../../lib/journal/noteIntent";
+vi.mock("../../lib/journal/noteIntent", async importOriginal => ({ ...await importOriginal<typeof import("../../lib/journal/noteIntent")>(), openNote: vi.fn() }));
+it("Journal wiring: New note follows the notification bell and opens a family draft", () => {
+  mount();
+  const button = screen.getByTestId("mf-02-topbar-note");
+  expect(button).toHaveAccessibleName("New note");
+  expect(before(screen.getByTestId("mf-nt-bell"), button)).toBe(true);
+  fireEvent.click(button);
+  expect(openNote).toHaveBeenLastCalledWith({ source: "topbar", links: [] });
+});
+it("Journal wiring: New note prefills the selected member", () => {
+  render(<MemoryRouter><ScopeContext.Provider value={{ viewMode: "member", memberId: "a", members: [{ id: "a", name: "Alice" }], scopeKey: "member:a", setMember: vi.fn(), setAggregate: vi.fn(), refreshMembers: vi.fn() }}><ImportContext.Provider value={{ openImport: vi.fn() }}><TopBar /></ImportContext.Provider></ScopeContext.Provider></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "New note" }));
+  expect(openNote).toHaveBeenLastCalledWith({ source: "topbar", links: [{ kind: "member", targetId: "a", label: "Alice" }] });
+});
