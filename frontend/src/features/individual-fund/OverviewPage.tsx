@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { NoteThisButton } from "@/components/journal/NoteThisButton";
 import { fundPageApi } from "./api";
 import { FundPageFrame } from "./FundPageFrame";
 import { useFundPageScope, useFundSection } from "./useFundSection";
@@ -67,11 +68,20 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
       )}
     >
       {(ctx) => (
-        /* Narrow screen order: Performance, Details, Returns, Risk, Top 10, Allocation */
-        <div
-          data-testid="overview-grid"
-          className="grid gap-5 xl:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]"
-        >
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <NoteThisButton
+              prefill={{
+                source: "fund_page",
+                links: [{ kind: "scheme", targetId: schemeId, label: ctx.summary.scheme.name }],
+              }}
+            />
+          </div>
+          {/* Narrow screen order: Performance, Details, Returns, Risk, Top 10, Allocation */}
+          <div
+            data-testid="overview-grid"
+            className="grid gap-5 xl:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]"
+          >
           <div
             data-testid="overview-left"
             className="contents min-w-0 xl:block xl:space-y-5"
@@ -148,6 +158,7 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
                 }
               />
             </div>
+          </div>
           </div>
         </div>
       )}

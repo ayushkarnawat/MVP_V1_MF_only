@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
 import { ContactCard } from "./ContactCard";
@@ -41,4 +41,15 @@ it("does not show raw phone or email as card text", () => {
   const { container } = card(0);
   expect(container.textContent).not.toContain(fxContacts.contacts[0].phone);
   expect(container.textContent).not.toContain(fxContacts.contacts[0].email);
+});
+
+import { openNote } from "@/lib/journal/noteIntent";
+vi.mock("@/lib/journal/noteIntent", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/journal/noteIntent")>(), openNote: vi.fn() }));
+it("Journal wiring: Note a meeting links the contact with advisor_ca type", () => {
+  card(0);
+  const button = screen.getByTestId("mf-02-note-this");
+  expect(button).toHaveAccessibleName("Note a meeting");
+  fireEvent.click(button);
+  const contact = fxContacts.contacts[0];
+  expect(openNote).toHaveBeenLastCalledWith(expect.objectContaining({ source: "contact", typeKey: "advisor_ca", links: [{ kind: "contact", targetId: contact.id, label: contact.name }] }));
 });

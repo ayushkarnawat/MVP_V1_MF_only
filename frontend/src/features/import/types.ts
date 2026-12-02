@@ -127,6 +127,13 @@ export interface PersonConfirmResult {
   change_summary?: ChangeSummary | null;
 }
 
+export interface ImportJournalSummary {
+  member_id: string;
+  first_import: boolean;
+  count: number;
+  kinds: string[];
+}
+
 export interface ImportConfirmResponse {
   added: number;
   skipped: number;
@@ -134,6 +141,7 @@ export interface ImportConfirmResponse {
   warnings: string[];
   people: PersonConfirmResult[];
   upload_group_id: string | null;
+  journal?: ImportJournalSummary[];
 }
 
 /** Every 409 an upload-time call can raise, plus the 410 session_expired. */

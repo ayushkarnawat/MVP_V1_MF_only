@@ -184,3 +184,9 @@ describe("Mutual Funds front-end guards", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+it.each(["transactions/Ledger.tsx", "overlap/TopPairs.tsx", "xray/XrayChangeTable.tsx"])("Journal host %s uses the shared entry button", file => {
+  const source = read(join(ROOT, file));
+  expect(source).toMatch(/from\s+["'][^"']*components\/journal\/NoteThisButton["']/);
+  expect(source).not.toMatch(/from\s+["'][^"']*features\/journal\//);
+});

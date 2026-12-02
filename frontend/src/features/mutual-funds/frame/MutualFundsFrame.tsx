@@ -84,6 +84,13 @@ export const TAB_DEFS: ReadonlyArray<TabDef> = [
     to: paths.mutualFunds.overlap,
   },
   {
+    id: "journal",
+    label: "Journal",
+    title: "Journal",
+    subtitle: "Your notes on your mutual funds: decisions, meetings and lessons.",
+    to: paths.mutualFunds.journal,
+  },
+  {
     id: "analytics",
     label: "Other Analytics",
     title: "Other Analytics",
@@ -173,6 +180,11 @@ export function MutualFundsFrame({ tab, children, utility }: MutualFundsFramePro
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--pos-bg)] px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-semibold text-[var(--pos-text)]"
                   >
                     {def.label}
+                    {def.id === "journal" && (
+                      <span className="rounded-full bg-[var(--ui-card)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--pos-text)]">
+                        New
+                      </span>
+                    )}
                   </span>
                 ) : (
                   <AppLink
@@ -180,6 +192,11 @@ export function MutualFundsFrame({ tab, children, utility }: MutualFundsFramePro
                     className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
                   >
                     {def.label}
+                    {def.id === "journal" && (
+                      <span className="rounded-full bg-[var(--pos-bg)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--pos-text)]">
+                        New
+                      </span>
+                    )}
                   </AppLink>
                 )}
               </li>

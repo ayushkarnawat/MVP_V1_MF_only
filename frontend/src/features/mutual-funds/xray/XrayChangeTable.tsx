@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import { NoteThisButton } from "../../../components/journal/NoteThisButton";
 import { formatDate, formatPercent } from "../../../lib/format";
 import { paths } from "../../../shell/nav/paths";
 import styles from "./Xray.module.css";
@@ -113,7 +114,18 @@ export function XrayChangeTable({
                   {row.current !== null ? formatPercent(row.current) : "—"}
                 </td>
                 <td>
-                  <span className={`${styles.chip} ${chip.cls}`}>{chip.label}</span>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                    <span className={`${styles.chip} ${chip.cls}`}>{chip.label}</span>
+                    <NoteThisButton
+                      prefill={{
+                        source: "xray",
+                        links: [
+                          { kind: "scheme", targetId: schemeId, label: schemeId },
+                          { kind: "stock", targetId: row.isin ?? row.key, label: row.name },
+                        ],
+                      }}
+                    />
+                  </div>
                 </td>
               </tr>
             );
