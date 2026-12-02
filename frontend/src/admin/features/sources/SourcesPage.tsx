@@ -162,6 +162,19 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
               data-effect="open-check-sources"
               onClick={(event) => openDialog({ kind: "check" }, event.currentTarget)}
             >
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4" />
+              </svg>
               {copy.checkNow}
             </button>
           ) : null}
@@ -174,6 +187,19 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
               data-effect="add-source-disabled"
               onClick={() => {}}
             >
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
               {copy.addSource}
             </button>
           ) : null}

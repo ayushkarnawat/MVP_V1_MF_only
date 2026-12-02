@@ -38,7 +38,8 @@
   cursor: pointer;
 }
 
-.ad-c-row-btn.is-selected {
+.ad-c-row-btn.is-selected,
+.ad-c-grid .is-selected {
   font-weight: 700;
 }
 
