@@ -212,3 +212,7 @@ Committed: tax privacy fix (78), vault card B red tests, freshness screen fixes 
 
 ## 2 Dec round 63
 Committed: tax T6-7 (479), journal findings 1-8 + T10 (244), admin checks (479), vault registry+consent (384), freshness finding 1 (1445, 2 known). p1-b: merge of 0b in progress (confirm_people.py conflict) for findings 2-5. Journal job_registry SQL to apply after merge. Open owner: VR/05+VX/11 wording, tutorials, locked forwarded attachment hold time.
+
+## 2 Dec round 66
+AG admin, family and Journal wiring committed into fe-int: 16 test failures + 4 type errors (journal key missing in tab maps, guards, IntakePage, XrayView).
+P3 rulings (orchestrator): (1) exit load reduces the sale value for the gain (lot 3: 130000-1300-100000=28700 → 5740 tax; LotSale gains exit_load default 0; fixture lot 3 exit_load 1300). (2) grid follows the mockup values: switch columns -3..+1 around the user's switch return, keep rows -2..+2; user's cell [2][3]. (3) real sales: exactly 12 months is short-term; horizon points are valued the day after the anniversary, so chart year 1 is long-term.
