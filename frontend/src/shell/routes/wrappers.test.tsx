@@ -211,5 +211,16 @@ it.each([
 
 it("enables only the requested routes and preserves the existing import route", () => {
   const live = buildRegistry().filter(route => route.status === "live").map(route => route.id).sort();
-  expect(live).toEqual(["root", "not-found", "home", "portfolio", "portfolio-equity", "import", "planning", "portfolio-mutual-funds", "portfolio-mutual-funds-analytics", "portfolio-mutual-funds-history", "profile", "profile-import-health", "profile-personal", "portfolio-mutual-funds-performance", "portfolio-mutual-funds-allocation", "portfolio-mutual-funds-holdings", "portfolio-mutual-funds-transactions", "portfolio-mutual-funds-overlap", "portfolio-mutual-funds-overlap-compare", "portfolio-mutual-funds-fund", "portfolio-mutual-funds-fund-insights", "portfolio-mutual-funds-fund-overlap", "profile-family", "profile-connected-accounts", "profile-settings", "profile-settings-notifications", "profile-settings-preferences", "profile-settings-security", "profile-settings-import-history", "profile-subscription", "profile-tax", "profile-data-privacy", "contacts"].sort());
+  expect(live).toEqual(["root", "not-found", "home", "notifications", "profile-folio-health", "portfolio", "portfolio-equity", "import", "planning", "portfolio-mutual-funds", "portfolio-mutual-funds-analytics", "portfolio-mutual-funds-history", "profile", "profile-import-health", "profile-personal", "portfolio-mutual-funds-performance", "portfolio-mutual-funds-allocation", "portfolio-mutual-funds-holdings", "portfolio-mutual-funds-transactions", "portfolio-mutual-funds-overlap", "portfolio-mutual-funds-overlap-compare", "portfolio-mutual-funds-fund", "portfolio-mutual-funds-fund-insights", "portfolio-mutual-funds-fund-overlap", "profile-family", "profile-connected-accounts", "profile-settings", "profile-settings-notifications", "profile-settings-preferences", "profile-settings-security", "profile-settings-import-history", "profile-subscription", "profile-tax", "profile-data-privacy", "contacts"].sort());
+});
+
+it.each([
+  ["notifications", "/notifications", () => import("../../features/notifications/NotificationsPage")],
+  ["profile-settings-notifications", "/profile/settings/notifications", () => import("../wrappers/NotificationsSettingsWrapper")],
+  ["profile-folio-health", "/profile/folio-health", () => import("../wrappers/FolioHealthWrapper")],
+] as const)("resolves %s to its live page", async (id, path, load) => {
+  const route = buildRegistry().find(item => item.id === id);
+  expect(route).toMatchObject({ path, layout: "app", scope: "none", status: "live" });
+  expect(route?.page).toBeTypeOf("function");
+  expect((await route!.page!()).default).toBe((await load()).default);
 });

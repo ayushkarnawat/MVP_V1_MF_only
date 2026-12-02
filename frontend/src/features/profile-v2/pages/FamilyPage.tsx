@@ -12,6 +12,7 @@ import { deleteMemberPortfolio, getHouseholdImportHistory } from "@/features/imp
 import { DeletePortfolioDialog } from "@/features/profile/DeletePortfolioDialog";
 import { invalidateApiCache } from "@/lib/apiClient";
 import { flagEnabled } from "@/lib/featureFlags";
+import { useFreshness } from "@/lib/freshness/useFreshness";
 import { paths } from "@/shell/nav/paths";
 import { useAppNavigate } from "@/shell/nav/useAppNavigate";
 import { useImport, useScope } from "@/shell/scope/ScopeContext";
@@ -50,6 +51,7 @@ export default function FamilyPage() {
   const { refreshMembers } = useScope();
   const { openImport } = useImport();
   const navigate = useAppNavigate();
+  const freshness = useFreshness();
 
   const [list, setList] = useState<ListState>({ status: "loading", members: [] });
   // If the statements cannot load, the count is unknown, so never show 0: disable Delete all funds
@@ -371,6 +373,8 @@ export default function FamilyPage() {
                       highlighted={highlightId === member.id}
                       flagOn={flagEnabled(me, "mfcentral")}
                       deleteFundsDisabled={history.failed}
+                      freshnessRow={freshness.data?.rows.find(row => row.member_id === member.id)}
+                      onUpdateFreshness={id => openImport(id)}
                       onEdit={() => setEditingId(member.id)}
                       onChangeInAccountInfo={openAccountInfo}
                       onDeleteMember={() => setMemberToDelete(member)}

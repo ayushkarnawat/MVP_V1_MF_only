@@ -4,6 +4,7 @@ const fund = (schemeId: string) => `${mutualFunds}/funds/${encodeURIComponent(sc
 export const paths = {
   root: () => "/",
   home: () => "/home",
+  notifications: () => "/notifications",
   portfolio: () => "/portfolio",
   equity: {
     root: () => "/portfolio/equity",
@@ -38,6 +39,7 @@ export const paths = {
   profileConnectedAccounts: () => "/profile/connected-accounts",
   profileSettings: () => "/profile/settings",
   profileNotifications: () => "/profile/settings/notifications",
+  profileFolioHealth: () => "/profile/folio-health",
   profilePreferences: () => "/profile/settings/preferences",
   profileSecurity: () => "/profile/settings/security",
   profileImportHistory: () => "/profile/settings/import-history",
