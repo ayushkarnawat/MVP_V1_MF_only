@@ -157,3 +157,6 @@ Committed: facts-only CAS (729), P1-b Tasks 4-5 (734 + known enrich). Task 6 rul
 
 ## 2 Dec round 38
 Wiring: b 1322/1323, ad1 145/145, c3 1265/1265, committed. c1: AG-2 correct, wrappers.test line 194 x-ray tabs must be false (Codex-3). b: paths.test needs a notifications case (Codex-3) and paths.notifications builder (AG-1).
+
+## 2 Dec round 39
+Committed P1-b Task 6 (727 + known enrich), test fixes. c1 wiring fully green 1798/1798. Journal Task 4 ruling: only the two specified templates have headings; the other built-in types return an empty document (no invented wording; flag to owner). Open: AG-1 paths.notifications builder; Codex-3 profile-v2 routes.test (14 profile routes incl. folio health) and fe-a route.test Overview heading "All Investments" not found.
