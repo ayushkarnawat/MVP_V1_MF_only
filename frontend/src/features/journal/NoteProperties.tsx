@@ -45,7 +45,7 @@ export function NoteProperties({ note }: NotePropertiesProps) {
         <>
           <span className={styles.propLabel}>
             <Tag size={14} aria-hidden="true" />
-            <span>{copy.tags}</span>
+            <span>{copy.propTags}</span>
           </span>
           <span className={styles.propValue}>
             {note.tags.map((tag) => (
