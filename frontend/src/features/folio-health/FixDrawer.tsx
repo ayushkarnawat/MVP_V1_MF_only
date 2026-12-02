@@ -204,13 +204,36 @@ export function FixDrawer({ row, context, onClose, onSubmitted }: FixDrawerProps
                 <span className={styles.factRowValue}>{copy.missingNotIn}</span>
               </div>
             </div>
-            {plan.intro && <div className={styles.likelyText}>{plan.intro}</div>}
-            {plan.steps.map((step, index) => (
-              <div key={index} data-testid="mf-fh-drawer-step" className={styles.stepRow}>
-                <span className={styles.stepNum} aria-hidden="true">{index + 1}</span>
-                <span className={styles.stepText}>{step}</span>
+            {plan.intro && (
+              <div className={styles.likelyText}>
+                {plan.intro.startsWith("Most likely:") ? (
+                  <>
+                    <b>Most likely:</b>
+                    {plan.intro.slice("Most likely:".length)}
+                  </>
+                ) : (
+                  plan.intro
+                )}
               </div>
-            ))}
+            )}
+            {plan.steps.map((step, index) => {
+              const nominationMarker = " choose Nomination.";
+              const markerIdx = step.indexOf(nominationMarker);
+              return (
+                <div key={index} data-testid="mf-fh-drawer-step" className={styles.stepRow}>
+                  <span className={styles.stepNum} aria-hidden="true">{index + 1}</span>
+                  <span className={styles.stepText}>
+                    {markerIdx >= 0 ? (
+                      <>
+                        {step.slice(0, markerIdx)} choose <b>Nomination</b>.
+                      </>
+                    ) : (
+                      step
+                    )}
+                  </span>
+                </div>
+              );
+            })}
             {error && <div role="alert" className={styles.errorAlert}>{error}</div>}
             <div className={styles.dialogFooter}>
               <button
@@ -245,12 +268,24 @@ export function FixDrawer({ row, context, onClose, onSubmitted }: FixDrawerProps
                 <span>{plan.intro}</span>
               </div>
             )}
-            {plan.steps.map((step, index) => (
-              <div key={index} data-testid="mf-fh-drawer-step" className={styles.stepRow}>
-                <span className={styles.stepNum} aria-hidden="true">{index + 1}</span>
-                <span className={styles.stepText}>{step}</span>
-              </div>
-            ))}
+            {plan.steps.map((step, index) => {
+              const nominationMarker = " choose Nomination.";
+              const markerIdx = step.indexOf(nominationMarker);
+              return (
+                <div key={index} data-testid="mf-fh-drawer-step" className={styles.stepRow}>
+                  <span className={styles.stepNum} aria-hidden="true">{index + 1}</span>
+                  <span className={styles.stepText}>
+                    {markerIdx >= 0 ? (
+                      <>
+                        {step.slice(0, markerIdx)} choose <b>Nomination</b>.
+                      </>
+                    ) : (
+                      step
+                    )}
+                  </span>
+                </div>
+              );
+            })}
             {plan.links.length > 0 && (
               <div className={styles.linksRow}>
                 {plan.links.map(link => {
