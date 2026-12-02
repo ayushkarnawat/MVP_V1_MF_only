@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { UserPlus } from "lucide-react";
+import { ChevronRight, UserPlus } from "lucide-react";
 import { addMemberCopy } from "@/components/members/addMemberCopy";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { ScopeMember } from "../scope/scopeTypes";
@@ -38,13 +38,16 @@ export function MemberPickerDialog({ members, open, onCancel, onContinue, onAddN
               <button key={member.id} type="button" role="radio" aria-checked={selected} data-clickable="" data-effect="select"
                 onClick={() => setChosen(member.id)}
                 className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-left ${selected ? "border-[var(--pos)]" : "border-[var(--ui-divider)]"}`}>
-                <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-[var(--ui-card)] text-xs font-semibold">{initials(member.name)}</span>
-                <span className="text-sm font-medium text-[var(--ui-text)]">{member.name}</span>
-                {relationship && (
-                  <span className="text-xs text-[var(--ui-text-muted)]">
-                    {member.profile?.has_statements === false ? addMemberCopy.pickerNoStatements(relationship) : relationship}
-                  </span>
-                )}
+                <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--ui-card)] text-xs font-semibold">{initials(member.name)}</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-sm font-semibold text-[var(--ui-text)]">{member.name}</span>
+                  {relationship && (
+                    <span className={`text-[11.5px] ${member.profile?.has_statements === false ? "text-[var(--warn-text)]" : "text-[var(--ui-text-muted)]"}`}>
+                      {member.profile?.has_statements === false ? addMemberCopy.pickerNoStatements(relationship) : relationship}
+                    </span>
+                  )}
+                </span>
+                <ChevronRight size={16} aria-hidden="true" className="ml-auto shrink-0 text-[var(--ui-text-muted)]" />
               </button>
             );
           })}
@@ -54,13 +57,13 @@ export function MemberPickerDialog({ members, open, onCancel, onContinue, onAddN
           data-clickable=""
           data-effect="open"
           onClick={() => onAddNewPerson?.()}
-          className="flex items-center gap-3 rounded-xl border border-dashed border-[var(--shell-border-input)] px-3 py-2 text-left hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none"
+          className="flex items-center gap-3 rounded-xl border border-dashed border-[var(--pos)] bg-[var(--pos-bg)] px-3 py-2 text-left hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none"
         >
-          <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-[var(--ui-card)] text-[var(--ui-text-muted)]">
+          <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--ui-elevated)] text-[var(--pos-text)]">
             <UserPlus size={16} />
           </span>
           <span className="flex flex-col">
-            <span className="text-sm font-medium text-[var(--ui-text)]">{addMemberCopy.newPerson}</span>
+            <span className="text-sm font-semibold text-[var(--pos-text)]">{addMemberCopy.newPerson}</span>
             <span className="text-xs text-[var(--ui-text-muted)]">{addMemberCopy.newPersonDetail}</span>
           </span>
         </button>
