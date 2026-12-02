@@ -197,3 +197,6 @@ CA PACK now possible: rule table seed + services/tax/case_suite.py in batch/p2-a
 
 ## 2 Dec round 49
 Committed: AD2-5 + admin review fixes (737, deploy 48/48), family screen fixes, Tax Information screen, admin module wiring. fe-next merged into fe-int: 7987 pass / 1 (profile guard regex matches TaxProfileView: Codex-3 word boundaries). Vault refs copied into fe-next. Codex-1 ran in the wrong folder (resent). AG-3: ReferencePage must read :tab. A/06 and AM/07 have no capture or reference (harness), left.
+
+## 2 Dec round 50
+Committed: P2-a T4 (57), AD2-9 and merge of ad-2-be into ad2x (595). Ruling: update test_normalize_txn_type_maps_to_monolith_enum for TDS (owner option b). Awaiting: Codex-6 review fixes, Codex-2 review fixes, Codex-3, Codex-4, AG-3.
