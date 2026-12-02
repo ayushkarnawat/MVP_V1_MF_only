@@ -14,7 +14,9 @@ from app.models.admin import AdminAuditLog, AdminUser
 from app.models.app_settings import AppSetting, FeatureFlag
 from app.services.admin.audit import audit
 from app.services.admin.roles import has_permission
-from app.services.settings import KNOWN_FLAG_KEYS, clear_settings_cache, get_setting
+from app.services.settings import KNOWN_FLAG_KEYS as CORE_FLAG_KEYS, clear_settings_cache, get_setting
+
+KNOWN_FLAG_KEYS = (*CORE_FLAG_KEYS, "tutorial_links", "monthly_reminder_email", "news", "nse_symbol_fill")
 
 
 class SettingsError(Exception):
@@ -26,7 +28,7 @@ class SettingsError(Exception):
 
 @dataclass(frozen=True)
 class SettingSpec:
-    kind: Literal["int", "decimal", "time", "bool", "str"]
+    kind: Literal["int", "decimal", "time", "bool", "str", "exit_load", "month_day", "percent_list", "corporate_actions"]
     min: int | Decimal | None = None
     max: int | Decimal | None = None
     default: Any = None
@@ -34,6 +36,19 @@ class SettingSpec:
 
 _SECRET = re.compile(r"secret|key|token|password", re.IGNORECASE)
 SETTING_SPECS: dict[str, SettingSpec] = {
+    "mfc.quota.yearly_budget": SettingSpec("int", 1, default=12500),
+    "mfc.quota.reserve": SettingSpec("int", 0, default=500),
+    "mfc.quota.year_start": SettingSpec("month_day", default="01-01"),
+    "mfc.quota.warn_levels_pct": SettingSpec("percent_list", default=[70, 90]),
+    "mfc.quota.member_period_days": SettingSpec("int", 1, default=30),
+    "mfc.quota.member_pulls": SettingSpec("int", 1, default=2),
+    "mfc.quota.family_pulls_per_month": SettingSpec("int", 1, default=6),
+    "xray.exposure_pct": SettingSpec("decimal", 0, 100, "0.1"),
+    "xray.corporate_actions": SettingSpec("corporate_actions", default=[]),
+    "admin.session_idle_minutes": SettingSpec("int", 1, 1440, 30),
+    "admin.session_max_hours": SettingSpec("int", 1, 24, 8),
+    "privacy.due_days": SettingSpec("int", 1, 90, 30),
+    "contacts.register_short_pct": SettingSpec("int", 1, 100, 80),
     "admin.invite_expiry_days": SettingSpec("int", 1, 365, 7),
     "admin.flag_approval_max_hours": SettingSpec("int", 1, 8760, 24),
     "freshness.amber_days": SettingSpec("int", 1, 3650, 30),
@@ -51,8 +66,10 @@ SETTING_SPECS: dict[str, SettingSpec] = {
 }
 
 
+SETTING_FAMILIES: dict[str, SettingSpec] = {"exit_load.": SettingSpec("exit_load", default={"none": True})}
+
 def _safe_key(key: str) -> None:
-    if not key or _SECRET.search(key):
+    if not key or len(key) > 100 or _SECRET.search(key):
         raise SettingsError(400, "setting_key_refused")
 
 
@@ -63,12 +80,53 @@ def register_setting_spec(key: str, spec: SettingSpec) -> None:
     SETTING_SPECS[key] = spec
 
 
-def _normalize(key: str, value: Any) -> Any:
+def register_setting_family(prefix: str, spec: SettingSpec) -> None:
+    _safe_key(prefix)
+    if not prefix.endswith("."):
+        raise SettingsError(400, "invalid_setting_family")
+    if prefix in SETTING_FAMILIES:
+        raise SettingsError(409, "setting_spec_exists")
+    SETTING_FAMILIES[prefix] = spec
+
+
+def setting_spec(key: str) -> SettingSpec:
     _safe_key(key)
     spec = SETTING_SPECS.get(key)
-    if spec is None:
-        raise SettingsError(400, "unknown_setting")
+    if spec is not None:
+        return spec
+    for prefix in sorted(SETTING_FAMILIES, key=len, reverse=True):
+        if key.startswith(prefix) and key[len(prefix):]:
+            return SETTING_FAMILIES[prefix]
+    raise SettingsError(400, "unknown_setting")
+
+
+def _normalize(key: str, value: Any) -> Any:
+    _safe_key(key)
+    spec = setting_spec(key)
     try:
+        if spec.kind == "exit_load" and isinstance(value, dict):
+            if value == {"none": True} and type(value["none"]) is bool:
+                return {"none": True}
+            if set(value) == {"pct", "days"} and isinstance(value["pct"], str) and type(value["days"]) is int:
+                pct = Decimal(value["pct"])
+                if pct.is_finite() and 0 <= pct <= 5 and 1 <= value["days"] <= 1095:
+                    return {"pct": str(pct), "days": value["days"]}
+        if spec.kind == "month_day" and isinstance(value, str) and re.fullmatch(r"\d{2}-\d{2}", value):
+            date.fromisoformat(f"2000-{value}")
+            return value
+        if spec.kind == "percent_list" and isinstance(value, list) and value:
+            if all(type(n) is int and 0 <= n <= 100 for n in value) and value == sorted(set(value)):
+                return list(value)
+        if spec.kind == "corporate_actions" and isinstance(value, list):
+            for item in value:
+                if not isinstance(item, dict) or set(item) != {"kind", "from_isin", "to_isins", "effective"}:
+                    raise ValueError
+                if item["kind"] != "demerger" or not isinstance(item["from_isin"], str) or not item["from_isin"]:
+                    raise ValueError
+                if not isinstance(item["to_isins"], list) or not item["to_isins"] or not all(isinstance(i, str) and i for i in item["to_isins"]):
+                    raise ValueError
+                date.fromisoformat(item["effective"])
+            return value
         if spec.kind in {"int", "decimal"}:
             if isinstance(value, (bool, float)) or not isinstance(value, (int, str, Decimal)):
                 raise ValueError
@@ -172,7 +230,7 @@ def propose_setting(db: Session, actor: AdminUser, key: str, value: Any, *, effe
         value = _normalize(key, value)
         _thresholds(db, key, value, effective_from)
         previous = _live_setting(db, key, effective_from)
-        before = _setting_view(previous) if previous is not None else {"key": key, "value": SETTING_SPECS[key].default}
+        before = _setting_view(previous) if previous is not None else {"key": key, "value": setting_spec(key).default}
         row = AppSetting(key=key, value=value, effective_from=effective_from, reason=reason, set_by=str(actor.id),
                          approved_by=str(actor.id) if actor.role == "owner" else None)
         db.add(row)
@@ -213,7 +271,7 @@ def rollback_setting(db: Session, actor: AdminUser, key: str, to_row_id: int, *,
         value = _normalize(key, source.value)
         _thresholds(db, key, value, effective_from)
         previous = _live_setting(db, key, effective_from)
-        before = _setting_view(previous) if previous is not None else {"key": key, "value": SETTING_SPECS[key].default}
+        before = _setting_view(previous) if previous is not None else {"key": key, "value": setting_spec(key).default}
         row = AppSetting(key=key, value=value, effective_from=effective_from, reason=reason,
                          set_by=str(actor.id), approved_by=str(actor.id))
         db.add(row)

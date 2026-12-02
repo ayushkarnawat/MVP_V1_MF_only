@@ -6,13 +6,13 @@ from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.models.admin import AdminUser
+from app.models.admin import AdminUser, JobExecution
 from app.models.analytics import AnalyticsRecomputeStatus
 from app.models.user import User
 from app.services.admin import run_now
 from app.services.admin.audit import audit
 from app.services.admin.job_catalog import sync_registry
-from app.services.admin.job_recording import end_execution, start_execution
+from app.services.admin.job_recording import _utc, end_execution, start_execution
 from app.services.admin.roles import has_permission
 from app.services.analytics.dispatch import _build_dispatcher
 from app.services.analytics.recompute import try_claim_recompute
@@ -57,7 +57,7 @@ def rebuild(db: Session, actor: AdminUser, *, scope: Literal["all", "family"],
     claimed_at = db.scalar(select(AnalyticsRecomputeStatus.started_at).where(
         AnalyticsRecomputeStatus.user_id == account_id))
     sync_registry(db)
-    execution_id = start_execution(db, "analytics-recompute-all", triggered_by=f"admin:{actor.id}",
+    execution_id = start_execution(db, "analytics-recompute-family", triggered_by=f"admin:{actor.id}",
                                    params={"account_id": str(account_id)})
     audit(db, actor, "results.rebuild", str(account_id), after={"execution_id": execution_id}, reason=reason)
     db.commit()
@@ -89,9 +89,13 @@ def release(db: Session, actor: AdminUser, account_id: uuid.UUID, *, reason: str
     row = db.scalar(select(AnalyticsRecomputeStatus).where(AnalyticsRecomputeStatus.user_id == account_id)
                     .with_for_update().execution_options(populate_existing=True))
     cutoff = datetime.now(timezone.utc) - timedelta(minutes=30)
-    if row is None or row.started_at is None or row.started_at.replace(tzinfo=timezone.utc) >= cutoff:
+    if row is None or row.started_at is None or _utc(row.started_at) >= cutoff:
         raise RebuildRefused("Only a stuck claim can be released")
     before = row.started_at
+    for execution in db.scalars(select(JobExecution).where(
+            JobExecution.job == "analytics-recompute-family", JobExecution.status == "running")):
+        if execution.params.get("account_id") == str(account_id):
+            end_execution(db, execution.id, exit_code=1, output="Stuck rebuild claim released by admin")
     row.started_at = None
     row.generation += 1
     audit(db, actor, "results.release", str(account_id), before={"started_at": before.isoformat()},

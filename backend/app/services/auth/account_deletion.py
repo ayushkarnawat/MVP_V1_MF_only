@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from app.models.account_deletion import AccountDeletionSurvey
+from app.models.admin_modules import AdminNote
 from app.models.analytics import AnalyticsRecomputeStatus, AnalyticsSection
 from app.models.auth import (
     AuthIdentity,
@@ -154,6 +155,7 @@ def hard_delete_expired_accounts(
 
         db.query(AuthIdentity).filter_by(user_id=user.id).delete(synchronize_session=False)
         db.query(HouseholdMember).filter_by(user_id=user.id).delete(synchronize_session=False)
+        db.query(AdminNote).filter_by(account_id=user.id).delete(synchronize_session=False)
         db.delete(user)
 
     db.commit()

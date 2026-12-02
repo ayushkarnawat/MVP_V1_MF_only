@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.models.admin import AdminUser
 from app.models.analytics import AnalyticsRecomputeStatus, AnalyticsSection
 from app.models.enums import ImportStatus
-from app.models.folio import Folio
+from app.models.folio import Folio, normalise_folio_key
 from app.models.folio_fact import FolioFact, FolioFactHistory
 from app.models.imports import Import
 from app.models.member_coverage import FolioSighting
@@ -124,7 +124,7 @@ def _side(rows: list[SideRow], label: str | None) -> SideText:
     return SideText(label=label, text=text, rows=rows)
 
 
-def queue(db: Session, *, kind: str | None, cursor: uuid.UUID | None) -> list[QueueRow]:
+def queue(db: Session, *, kind: str | None, cursor: uuid.UUID | None, limit: int | None = 100) -> list[QueueRow]:
     if kind is not None and kind not in KINDS:
         raise ValueError("Unknown difference kind")
     pending = sorted((r for r in _pending(db) if kind is None or r.kind == kind),
@@ -135,7 +135,7 @@ def queue(db: Session, *, kind: str | None, cursor: uuid.UUID | None) -> list[Qu
             raise ValueError("Unknown cursor")
         pending = [r for r in pending if (_utc(r.created_at), str(r.id)) < (_utc(anchor.created_at), str(anchor.id))]
     output = []
-    for diff in pending[:100]:
+    for diff in pending[:limit]:
         member = db.get(HouseholdMember, diff.member_id)
         folio = db.get(Folio, diff.folio_id) if diff.folio_id else None
         scheme = db.get(Scheme, folio.scheme_id) if folio else None
@@ -163,6 +163,36 @@ def queue(db: Session, *, kind: str | None, cursor: uuid.UUID | None) -> list[Qu
             folio_label=f"{redact(scheme.name)} ••••{folio.folio_number[-4:]}" if folio and scheme else "Folio unavailable",
             what=what, side_a=a, side_b=b, action=action))
     return output
+
+
+def _latest_closing_units(db: Session, folio: Folio) -> tuple[Decimal, date] | None:
+    scheme = db.get(Scheme, folio.scheme_id)
+    imports = db.scalars(select(Import).where(Import.household_member_id == folio.household_member_id,
+        Import.status == ImportStatus.CONFIRMED, Import.statement_to_date.is_not(None))).all()
+    imports = sorted(imports, key=lambda imp: (imp.statement_to_date,
+        _utc(imp.confirmed_at or imp.uploaded_at), str(imp.id)), reverse=True)
+    for imp in imports:
+        for entry in (imp.raw_parser_output or {}).get("folios") or []:
+            if normalise_folio_key(entry.get("folio") or "") != folio.folio_key:
+                continue
+            for raw in entry.get("schemes") or []:
+                if raw.get("isin") and (scheme.isin or scheme.isin_reinvest):
+                    same = raw["isin"] in (scheme.isin, scheme.isin_reinvest)
+                elif raw.get("amfi") and scheme.amfi_code:
+                    same = str(raw["amfi"]) == scheme.amfi_code
+                else:
+                    same = (raw.get("scheme") or "").casefold() == scheme.name.casefold()
+                if same:
+                    closing = raw.get("close")
+                    return (Decimal(str(closing)), imp.statement_to_date) if closing is not None else None
+    # Older imports may have no parser output. The mismatch still carries
+    # closing evidence for the date of the folio's last check.
+    mismatch = db.scalar(select(SourceDifference).where(SourceDifference.folio_id == folio.id,
+        SourceDifference.kind == "units_differ", SourceDifference.resolved_at.is_(None))
+        .order_by(SourceDifference.created_at.desc()).limit(1))
+    if mismatch and mismatch.detail.get("closing_units") is not None and folio.units_check_on is not None:
+        return Decimal(mismatch.detail["closing_units"]), folio.units_check_on
+    return None
 
 
 def _authorize(db: Session, actor: AdminUser, reason: str) -> AdminUser:
@@ -198,12 +228,10 @@ def resolve(db: Session, actor: AdminUser, difference_id: uuid.UUID, *,
             if action == "add":
                 member = db.get(HouseholdMember, diff.member_id)
                 folio = db.get(Folio, diff.folio_id)
-                mismatch = db.scalar(select(SourceDifference).where(SourceDifference.folio_id == diff.folio_id,
-                    SourceDifference.kind == "units_differ", SourceDifference.resolved_at.is_(None))
-                    .order_by(SourceDifference.created_at.desc()).limit(1))
-                if mismatch and mismatch.detail.get("closing_units") is not None:
-                    units_check(db, folio, Decimal(mismatch.detail["closing_units"]), folio.units_check_on)
-                else:
+                statement = _latest_closing_units(db, folio)
+                if statement is not None:
+                    units_check(db, folio, *statement)
+                elif folio.units_check != "differs":
                     units_check(db, folio, None, None)
                 evaluate_folio_coverage_gaps(db, folio.id)
                 invalidate_member_snapshots(db, [member.id])
