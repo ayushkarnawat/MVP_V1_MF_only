@@ -210,6 +210,13 @@
 }
 
 /* ReasonField */
+.ad-lbl-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
 .ad-lbl {
   font-size: 13px;
   font-weight: 600;
@@ -218,6 +225,10 @@
   align-items: center;
   gap: 6px;
   color: var(--ui-text);
+}
+
+.ad-lbl-row .ad-lbl {
+  margin-bottom: 0;
 }
 
 .ad-req-chip {
