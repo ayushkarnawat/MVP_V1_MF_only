@@ -160,3 +160,5 @@ Wiring: b 1322/1323, ad1 145/145, c3 1265/1265, committed. c1: AG-2 correct, wra
 
 ## 2 Dec round 39
 Committed P1-b Task 6 (727 + known enrich), test fixes. c1 wiring fully green 1798/1798. Journal Task 4 ruling: only the two specified templates have headings; the other built-in types return an empty document (no invented wording; flag to owner). Open: AG-1 paths.notifications builder; Codex-3 profile-v2 routes.test (14 profile routes incl. folio health) and fe-a route.test Overview heading "All Investments" not found.
+
+## 2 Dec round 40: ag/wire-b a2ce7e96 (1235 pass). paths.test still needs profile-folio-health: Codex-3 adds case [paths.profileFolioHealth(), /profile/folio-health]; AG-1 adds builder. ShellRoot equity is pre-existing.
