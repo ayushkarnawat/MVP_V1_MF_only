@@ -1,0 +1,175 @@
+"""Database adapters for the pure tax replay. Never caches lots."""
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+from functools import lru_cache
+from typing import Literal
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import and_, case, select
+from sqlalchemy.orm import Session
+
+from app.models.enums import TransactionType
+from app.models.folio import Folio
+from app.models.reference import Scheme
+from app.models.transaction import Transaction
+from app.models.transaction_import import TransactionImport
+from app.services.lot_rules import LOT_CONSUMING_TYPES
+from app.services.tax.classes import TaxClass, tax_class_for
+from app.services.tax.grandfather import grandfather_nav
+from app.services.tax.replay import (LotRow, RealisedPart, Term, grandfathered_value,
+                                     long_term_on, replay, term_on)
+from app.services.tax.rules import rule_for
+
+ZERO = Decimal('0')
+
+
+@dataclass(frozen=True)
+class TaxLot:
+    folio_id: UUID
+    scheme_id: UUID
+    purchase_date: date | None
+    units: Decimal
+    cost: Decimal
+    term: Term
+    grandfathered_cost: Decimal | None
+    source_import_ids: tuple[UUID, ...]
+    member_id: UUID
+    tax_class: TaxClass
+    cost_known: bool
+    origin: str
+    long_term_on: date | None
+    slab_based: bool
+    rule_version: str
+
+
+@dataclass(frozen=True)
+class RealisedSale:
+    member_id: UUID
+    folio_id: UUID
+    scheme_id: UUID
+    tax_class: TaxClass
+    sale_txn_id: UUID
+    sale_date: date
+    type: TransactionType
+    units: Decimal
+    sale_value: Decimal
+    stt: Decimal | None
+    parts: list[RealisedPart]
+
+
+@dataclass(frozen=True)
+class IncomeLine:
+    member_id: UUID
+    folio_id: UUID
+    scheme_id: UUID
+    date: date
+    kind: Literal['idcw_payout', 'tds']
+    amount: Decimal
+
+
+def _load(db: Session, member_ids: Sequence[UUID], on: date):
+    # The holdings ordering, with provenance in the same batched transaction query.
+    records = db.execute(select(Transaction, Folio, Scheme, TransactionImport.import_id)
+        .join(Folio, Transaction.folio_id == Folio.id).join(Scheme, Folio.scheme_id == Scheme.id)
+        .outerjoin(TransactionImport, and_(TransactionImport.transaction_id == Transaction.id,
+                                         TransactionImport.transaction_date == Transaction.date))
+        .where(Folio.household_member_id.in_(member_ids), Transaction.date <= on)
+        .order_by(Transaction.date, case((Transaction.type.in_(LOT_CONSUMING_TYPES), 1), else_=0),
+                  Transaction.id, TransactionImport.import_id)).all() if member_ids else []
+    grouped = {}
+    schemes = {}
+    for txn, folio, scheme, import_id in records:
+        schemes[scheme.id] = scheme
+        key = (txn.id, txn.date)
+        if key not in grouped:
+            grouped[key] = (txn, folio, [])
+        ids = grouped[key][2]
+        for source in (txn.import_id, import_id):
+            if source is not None and source not in ids:
+                ids.append(source)
+    rows = defaultdict(list)
+    for txn, folio, ids in grouped.values():
+        rows[folio.household_member_id].append(LotRow(txn.id, folio.id, folio.scheme_id, txn.date,
+            txn.type, txn.units, txn.amount, txn.nav, txn.stamp_duty, txn.raw_description, tuple(ids)))
+    return rows, schemes
+
+
+def _readers(db, schemes):
+    @lru_cache(maxsize=None)
+    def classes(scheme_id, on):
+        return tax_class_for(schemes[scheme_id], on)
+
+    @lru_cache(maxsize=None)
+    def rules(cls, on, bought_on=None):
+        return rule_for(db, cls, on, bought_on=bought_on)
+
+    @lru_cache(maxsize=None)
+    def navs(scheme_id, rule):
+        return grandfather_nav(db, scheme_id, rule)
+    return classes, rules, navs
+
+
+def build_lots(db: Session, *, member_id: UUID, scheme_id: UUID | None = None,
+               as_of: date | None = None) -> list[TaxLot]:
+    on = as_of if as_of is not None else datetime.now(ZoneInfo('Asia/Kolkata')).date()
+    rows, schemes = _load(db, [member_id], on)
+    classes, rules, navs = _readers(db, schemes)
+    lots, _, _ = replay(rows[member_id], tax_class=classes, rules=rules, gf_nav=navs)
+    result = []
+    for lot in lots:
+        # Filter after replay so transfers from another scheme retain their history.
+        if scheme_id is not None and lot.scheme_id != scheme_id:
+            continue
+        cls = classes(lot.scheme_id, on)
+        rule = rules(cls, on, lot.purchase_date)
+        term = term_on(lot.purchase_date, on, rule)
+        result.append(TaxLot(lot.folio_id, lot.scheme_id, lot.purchase_date, lot.units, lot.cost, term,
+            grandfathered_value(lot.units, lot.purchase_date, navs(lot.scheme_id, rule), rule),
+            lot.import_ids, member_id, cls, lot.cost_known, lot.origin,
+            long_term_on(lot.purchase_date, rule),
+            (rule.ltcg_rate if term == 'long' else rule.stcg_rate) is None, rule.version))
+    return result
+
+
+def realised_sales(db: Session, *, member_ids: Sequence[UUID], from_date: date,
+                   to_date: date) -> list[RealisedSale]:
+    rows, schemes = _load(db, member_ids, to_date)
+    classes, rules, navs = _readers(db, schemes)
+    result = []
+    for member_id, member_rows in rows.items():
+        _, sales, _ = replay(member_rows, tax_class=classes, rules=rules, gf_nav=navs)
+        for sale in sales:
+            if sale.sale_date < from_date:
+                continue
+            cls = classes(sale.scheme_id, sale.sale_date)
+            rule = rules(cls, sale.sale_date, sale.parts[0].purchase_date)
+            result.append(RealisedSale(member_id, sale.folio_id, sale.scheme_id, cls, sale.txn_id,
+                sale.sale_date, sale.type, sale.units, sale.sale_value,
+                sale.sale_value * rule.stt_rate if rule.stt_rate is not None else None, sale.parts))
+    return sorted(result, key=lambda sale: (sale.sale_date, sale.sale_txn_id))
+
+
+def income_lines(db: Session, *, member_ids: Sequence[UUID], from_date: date,
+                 to_date: date) -> list[IncomeLine]:
+    if not member_ids:
+        return []
+    rows = db.execute(select(Transaction, Folio).join(Folio, Transaction.folio_id == Folio.id)
+        .where(Folio.household_member_id.in_(member_ids), Transaction.date >= from_date,
+               Transaction.date <= to_date,
+               Transaction.type.in_((TransactionType.DIVIDEND_PAYOUT, TransactionType.TDS)))
+        .order_by(Transaction.date, Transaction.type, Transaction.id)).all()
+    return [IncomeLine(f.household_member_id, f.id, f.scheme_id, t.date,
+        'tds' if t.type == TransactionType.TDS else 'idcw_payout', t.amount) for t, f in rows]
+
+
+def exemption_used_this_year(db: Session, member_id: UUID, on: date) -> Decimal:
+    start = date(on.year if on.month >= 4 else on.year - 1, 4, 1)
+    sales = realised_sales(db, member_ids=[member_id], from_date=start, to_date=on)
+    gains = sum((part.gain for sale in sales if sale.tax_class == TaxClass.EQUITY_ORIENTED
+                 for part in sale.parts if part.term == 'long' and part.gain is not None), ZERO)
+    exemption = rule_for(db, TaxClass.EQUITY_ORIENTED, on).ltcg_exemption
+    return min(max(gains, ZERO), exemption or ZERO)
