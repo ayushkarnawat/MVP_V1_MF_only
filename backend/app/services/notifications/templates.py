@@ -31,6 +31,7 @@ class RenderedEmail:
 
 _LINES = {
     "monthly_reminder": "Your monthly portfolio update is ready.",
+    "no_statement_member": "A family member has no statement yet.",
     "statement_imported": "Your statement import has finished.",
     "import_needs_you": "Your import needs a response from you.",
     "cas_forwarded": "A statement was forwarded to your Vault.",
