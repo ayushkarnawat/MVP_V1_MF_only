@@ -44,6 +44,20 @@ class MemberNotYours(Exception):
         super().__init__(self.message)
 
 
+class InvalidEscalationId(Exception):
+    status_code = 422
+    code = "invalid_escalation_id"
+    message = "Choose an existing escalation directory entry."
+
+    def __init__(self):
+        super().__init__(self.message)
+
+
+def _require_escalation(db: Session, escalation_id: uuid.UUID | None) -> None:
+    if escalation_id is not None and db.get(EscalationEntry, escalation_id) is None:
+        raise InvalidEscalationId()
+
+
 def _require_member(db: Session, user_id: uuid.UUID, member_id: uuid.UUID | None) -> HouseholdMember | None:
     if member_id is None:
         return None
@@ -178,6 +192,7 @@ def list_contacts(db: Session, *, user_id: uuid.UUID, member_id: uuid.UUID | Non
 
 def create_contact(db: Session, *, user_id: uuid.UUID, data: ContactIn, now: datetime) -> ContactOut:
     _require_member(db, user_id, data.household_member_id)
+    _require_escalation(db, data.escalation_id)
     row = Contact(id=uuid.uuid4(), user_id=user_id, created_at=now)
     _write(row, data, now)
     db.add(row)
@@ -191,6 +206,7 @@ def update_contact(
     row = _contact(db, user_id, contact_id)
     merged = ContactIn(**(_input(row).model_dump() | data.model_dump(exclude_unset=True)))
     _require_member(db, user_id, merged.household_member_id)
+    _require_escalation(db, merged.escalation_id)
     _write(row, merged, now)
     db.commit()
     return _out(db, row)

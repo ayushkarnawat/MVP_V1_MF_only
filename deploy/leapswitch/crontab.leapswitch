@@ -17,6 +17,7 @@ RUN=/opt/unifolio/deploy/leapswitch/scripts/run-job.sh
 CHECK_MEM=/opt/unifolio/deploy/leapswitch/scripts/check-memory.sh
 BACKUP=/opt/unifolio/deploy/leapswitch/scripts/backup.sh
 RECORD_WRAP=/opt/unifolio/deploy/leapswitch/scripts/record-wrap.sh
+HOST_STATS=/opt/unifolio/deploy/leapswitch/scripts/host-stats.sh
 SNAPSHOT=/opt/unifolio/deploy/leapswitch/scripts/snapshot-crontab.sh
 CHECK_DISK=/opt/unifolio/deploy/leapswitch/scripts/check-disk.sh
 # nav-digest.sh lives in the redesign worktree until leapswitch-redesign is merged into the main clone
@@ -30,6 +31,7 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 
 # Registry initialization runs at startup and deploy, before these are enabled.
 */15 * * * *              $RUN watch-missed-runs scripts/jobs/watch_missed_runs.py
+*/15 * * * *              $RECORD_WRAP host-stats sh $HOST_STATS
 20 2 * * *                $RUN admin-audit-verify-daily scripts/jobs/verify_admin_audit.py
 0 9 * * *                 sh $SNAPSHOT
 
@@ -55,6 +57,10 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 0  8  *  *  *              $RUN delete-expired-accounts-daily scripts/jobs/delete_expired_accounts_daily.py
 0  19 *  *  *              $RUN cas-file-expiry-daily         -m app.scripts.expire_cas_files
 15 3  *  *  *              $RUN auth-guard-cleanup            -m app.scripts.clean_auth_guard
+
+# Contacts: weekly SEBI register copy and monthly escalation directory drafts.
+0  2  *  *  0              $RUN sebi-register-weekly          scripts/jobs/sebi_register_weekly.py
+30 2  1  *  *              $RUN directory-builder-monthly     scripts/jobs/directory_builder_monthly.py
 
 # T2.12 Step B: weekly book value per share from NSE's Integrated Filing XBRL (about 20 minutes for the held stocks,
 # 2 seconds between requests, stops on a 401/403/429). Sunday 04:30 sits before the 05:20 symbol fill and the batch window.

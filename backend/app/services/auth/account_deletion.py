@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from app.models.account_deletion import AccountDeletionSurvey
+from app.models.admin_modules import AdminNote
 from app.models.analytics import AnalyticsRecomputeStatus, AnalyticsSection
 from app.models.auth import (
     AuthIdentity,
@@ -29,6 +30,7 @@ from app.services.contacts.privacy import delete_for_user as delete_contacts_for
 from app.services.legal.consent import ConsentEvidence, record_consent
 from app.services.legal.registry import current_documents
 from app.services.stored_objects.store import delete_all_for_user
+from app.services.notifications.cleanup import delete_for_user as delete_notifications_for_user
 
 logger = logging.getLogger(__name__)
 
@@ -98,6 +100,7 @@ def hard_delete_expired_accounts(
     for user in expired_users:
         delete_contacts_for_user(db, user.id)
         delete_all_for_user(db, user.id, storage=storage)
+        delete_notifications_for_user(db, user.id)
         # Make an already-running analytics worker stale in the same
         # transaction that removes the household graph.
         bump_recompute_generation(db, user.id)
@@ -156,6 +159,7 @@ def hard_delete_expired_accounts(
 
         db.query(AuthIdentity).filter_by(user_id=user.id).delete(synchronize_session=False)
         db.query(HouseholdMember).filter_by(user_id=user.id).delete(synchronize_session=False)
+        db.query(AdminNote).filter_by(account_id=user.id).delete(synchronize_session=False)
         db.delete(user)
 
     db.commit()

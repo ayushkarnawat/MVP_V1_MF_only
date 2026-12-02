@@ -10,6 +10,14 @@ from app.services.admin.cron import CronEntry, describe, drift, fires_between, n
 IST = ZoneInfo("Asia/Kolkata")
 
 
+def test_manual_jobs_have_no_schedule_or_crontab_drift():
+    now = datetime(2026, 12, 1)
+    assert fires_between("@manual", now, now) == []
+    assert next_fire("@manual", now) is None
+    assert describe("@manual") == "By hand"
+    assert drift([SimpleNamespace(name="manual", schedule="@manual", recorded=True)], []).missing_in_crontab == []
+
+
 @pytest.mark.parametrize("schedule,start,end,count", [
     ("0 6 10 * *", "2026-11-01", "2026-12-01", 1),
     ("15 7,10,13,16,19,22 * * *", "2026-11-30", "2026-12-01", 6),

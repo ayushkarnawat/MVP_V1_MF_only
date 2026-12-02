@@ -1,13 +1,13 @@
 import importlib.util
 import uuid
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy import create_engine, inspect, select
+from sqlalchemy import create_engine, delete, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.models.notifications import (
@@ -20,6 +20,7 @@ KEYS = [
     "monthly_reminder", "statement_imported", "import_needs_you", "cas_forwarded",
     "registrar_request_update", "report_ready", "journal_review_due", "folio_health_change",
     "tax_lot_turning_long_term", "xray_changes", "vault_storage_full", "product_notice", "security_account",
+    "no_statement_member",
 ]
 
 
@@ -27,9 +28,9 @@ def kind(key):
     return next(item for item in KIND_SEED if item.key == key)
 
 
-def test_seed_has_exactly_the_13_contract_keys():
+def test_seed_has_exactly_the_14_contract_keys():
     assert [item.key for item in KIND_SEED] == KEYS
-    assert [item.sort_order for item in KIND_SEED] == list(range(1, 14))
+    assert [item.sort_order for item in KIND_SEED] == list(range(1, 15))
     assert all(item.label and item.template_key for item in KIND_SEED)
 
 
@@ -58,6 +59,7 @@ def test_required_kinds_are_exactly_the_ones_the_spec_marks_not_turn_off():
     ("vault_storage_full", ["in_app", "email"], True, "immediate"),
     ("product_notice", ["in_app"], False, "none"),
     ("security_account", ["email"], True, "immediate"),
+    ("no_statement_member", ["in_app", "email"], True, "digest"),
 ])
 def test_catalogue_channels_defaults_and_email_modes_match_the_spec(key, channels, email_default, mode):
     item = kind(key)
@@ -131,6 +133,33 @@ def test_wildcard_preference_can_hold_account_snooze(db_session, accounts):
     assert isinstance(row.id, uuid.UUID) and row.snooze_until is not None
 
 
+@pytest.mark.parametrize("offset", [None, timezone.utc, timezone(timedelta(hours=5, minutes=30))])
+def test_notification_times_round_trip_as_utc_and_support_retention(db_session, accounts, offset):
+    instant = datetime(2026, 9, 1, 6, tzinfo=timezone.utc)
+    value = instant.replace(tzinfo=None) if offset is None else instant.astimezone(offset)
+    row = notification(accounts[0].id, "utc-round-trip")
+    row.created_at = row.read_at = value
+    snooze = NotificationPreference(account_id=accounts[0].id, kind="*", channel="*", on=True, snooze_until=value)
+    delivery = NotificationDelivery(account_id=accounts[0].id, kind="statement_imported", channel="email", dedupe_key="utc-round-trip",
+                                    created_at=value, next_attempt_at=value, send_after=value, sent_at=value)
+    suppression = EmailSuppression(address_hash="b" * 64, address_masked="b***@e***.test", reason="hard_bounce", first_seen_at=value)
+    db_session.add_all([row, snooze, delivery, suppression])
+    db_session.commit()
+    # Raw SQLite results have no offset; the ORM must restore UTC before use.
+    raw = db_session.execute(text("SELECT created_at FROM notifications")).scalar_one()
+    assert datetime.fromisoformat(raw).tzinfo is None
+    for record, fields in ((row, ("created_at", "read_at")), (snooze, ("snooze_until",)),
+                           (delivery, ("created_at", "next_attempt_at", "send_after", "sent_at")),
+                           (suppression, ("first_seen_at",))):
+        db_session.refresh(record)
+        for field in fields:
+            actual = getattr(record, field)
+            assert actual == instant and actual.tzinfo is timezone.utc
+    # Retention also synchronizes objects already loaded in the identity map.
+    result = db_session.execute(delete(Notification).where(Notification.created_at < instant + timedelta(days=1)))
+    assert result.rowcount == 1
+
+
 def test_suppression_address_hash_is_unique(db_session):
     db_session.add(EmailSuppression(address_hash="a" * 64, address_masked="a***@e***.test", reason="hard_bounce"))
     db_session.flush()
@@ -162,6 +191,7 @@ def test_seed_rows_are_inserted_by_the_migration(tmp_path):
                 "users", "household_members", "notification_kinds", "notifications", "notification_deliveries", "notification_preferences", "email_suppressions",
             }
             rows = connection.execute(select(NotificationKind.__table__).order_by(NotificationKind.sort_order)).mappings().all()
+            assert "no_statement_member" in {row["key"] for row in rows}
             assert [dict(row) for row in rows] == [asdict(item) for item in KIND_SEED]
             # The migrated preference table must also prevent duplicate NULL-member defaults.
             preferences = NotificationPreference.__table__

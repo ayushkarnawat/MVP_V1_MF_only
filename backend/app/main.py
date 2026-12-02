@@ -16,6 +16,8 @@ from app.api import notifications
 from app.config import settings
 from app.api import export as report_export
 from app.api.admin import auth as admin_auth, admins as admin_admins, audit as admin_audit, jobs as admin_jobs, me as admin_me, settings_flags, today as admin_today
+from app.api.admin import email as admin_email, content as admin_content
+from app.api import site_banner
 from app.api.admin.origin import AdminOriginMiddleware
 from app.api.admin.startup import assert_admin_config
 from app.db.session import SessionLocal
@@ -208,6 +210,9 @@ app.include_router(admin_jobs.history_router)
 app.include_router(admin_me.router)
 app.include_router(admin_today.router)
 app.include_router(admin_audit.router)
+app.include_router(admin_email.router)
+app.include_router(admin_content.router)
+app.include_router(site_banner.router)
 # Keep the auth-prefixed endpoint and the red-lane shell's sign-out URL.
 app.add_api_route("/admin/api/sign-out", admin_auth.sign_out, methods=["POST"], status_code=204)
 

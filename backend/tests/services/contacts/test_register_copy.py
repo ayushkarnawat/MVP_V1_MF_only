@@ -87,7 +87,7 @@ def test_full_list_keeps_missing_rows(db_session):
 
 def test_short_threshold_comes_from_settings(db_session):
     _seed(db_session, 10)
-    db_session.add(AppSetting(key="contacts.register_short_pct", value=50, effective_from=date(2026, 1, 1)))
+    db_session.add(AppSetting(key="contacts.register_short_pct", value=50, effective_from=date(2026, 1, 1), approved_by="test-owner"))
     db_session.commit()
     result = apply_kind(db_session, "ria", [RegisterRow(reg_no=f"INA{i:09d}", name=f"New {i}") for i in range(5)], now=NOW)
     assert result.written == 5 and not result.skipped_short

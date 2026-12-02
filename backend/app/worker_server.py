@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import os
 import subprocess
 import sys
 import uuid
@@ -20,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 
 from fastapi import FastAPI, Header, HTTPException
+from sqlalchemy import select
 from pydantic import BaseModel, Field
 
 from app.config import settings
@@ -50,6 +52,12 @@ RECOMPUTE_TIMEOUT_SECONDS = 15 * 60
 
 
 def _run_recompute(user_id: str) -> None:
+    # Capture this reservation before starting the child: a late exit must not
+    # finish a replacement run created after an admin release.
+    with SessionLocal() as db:
+        execution_id = next((row.id for row in db.scalars(select(JobExecution).where(
+            JobExecution.job == "analytics-recompute-family", JobExecution.status == "running")
+            .order_by(JobExecution.id.desc())) if row.params.get("account_id") == user_id), None)
     try:
         result = subprocess.run(
             [sys.executable, "scripts/run_analytics_recompute.py", "--household", user_id],
@@ -59,7 +67,16 @@ def _run_recompute(user_id: str) -> None:
         )
     except subprocess.TimeoutExpired:
         logger.error("worker_server: recompute timed out for user %s", user_id)
+        if execution_id is not None:
+            with SessionLocal() as db:
+                end_execution(db, execution_id, exit_code=124, output="Recompute process timed out")
+                db.commit()
         return
+    if execution_id is not None:
+        with SessionLocal() as db:
+            end_execution(db, execution_id, exit_code=result.returncode,
+                          output="Recompute process exited " + str(result.returncode))
+            db.commit()
     if result.returncode != 0:
         logger.error(
             "worker_server: recompute failed for user %s (exit %s): %s",
@@ -111,7 +128,7 @@ def _catalogue_command(body: WorkerJobRequest) -> list[str]:
             raise run_now.RunConflict("Execution has already ended")
         if run_now.validate_params(spec, row.params) != body.params:
             raise ValueError("Execution parameters do not match job request")
-    return [sys.executable, *argv]
+    return ["sh", *argv] if argv[0].endswith(".sh") else [sys.executable, *argv]
 
 
 def _output(value: str | bytes | None) -> str:
@@ -126,7 +143,8 @@ def _run_catalogue_job(body: WorkerJobRequest) -> None:
             return
         spec = run_now.catalogue_job(body.job)
         try:
-            result = subprocess.run(argv, capture_output=True, text=True, timeout=spec.expected_minutes * 3 * 60)
+            result = subprocess.run(argv, capture_output=True, text=True, timeout=spec.expected_minutes * 3 * 60,
+                                    env={**os.environ, "JOB_EXECUTION_ID": str(body.execution_id)})
             exit_code = result.returncode
             output = _output(result.stdout) + "\n" + _output(result.stderr)
         except subprocess.TimeoutExpired as error:

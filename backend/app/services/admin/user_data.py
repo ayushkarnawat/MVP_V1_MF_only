@@ -1,0 +1,188 @@
+"""Account-scoped export registry; no temporary archive or object-store write."""
+import io
+import json
+import re
+import uuid
+import zipfile
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+from enum import Enum
+
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.db.base import Base
+from app.models.admin_modules import AdminNote, EmailEvent, PrivacyRequest
+from app.models.analytics import AnalyticsRecomputeStatus, AnalyticsSection
+from app.models.auth import AuthIdentity, ContactChangeEvent, HeadChangeRequest, OtpRequest, PendingIdentityVerification, Session as UserSession
+from app.models.consent import ConsentRecord
+from app.models.contacts import Contact
+from app.models.folio import Folio
+from app.models.folio_fact import FolioFact, FolioFactHistory
+from app.models.imports import Import
+from app.models.member_coverage import FolioSighting, MemberCoverage
+from app.models.member_history import HouseholdMemberMerge, HouseholdMemberNameChange
+from app.models.mfc_hit import MfcHit
+from app.models.notifications import Notification, NotificationDelivery, NotificationPreference
+from app.models.snapshot import PortfolioSnapshot
+from app.models.source_difference import SourceDifference
+from app.models.transaction import Transaction
+from app.models.transaction_import import TransactionImport
+from app.models.user import HouseholdMember, User
+from app.services.contacts import privacy as contacts_privacy
+
+
+@dataclass(frozen=True)
+class UserTable:
+    model: type[Base]
+    owner_column: str
+    export: bool
+
+
+# Children precede their parents. The registry also drives cleanup before the
+# existing cascade, which remains responsible for retained CAS file deletion.
+USER_DATA = (
+    UserTable(EmailEvent, "delivery_id", True),
+    UserTable(NotificationDelivery, "account_id", True),
+    UserTable(NotificationPreference, "account_id", True),
+    UserTable(Notification, "account_id", True),
+    UserTable(FolioFactHistory, "folio_id", True), UserTable(FolioFact, "folio_id", True),
+    UserTable(FolioSighting, "folio_id", True), UserTable(MemberCoverage, "member_id", True),
+    UserTable(SourceDifference, "member_id", True), UserTable(MfcHit, "user_id", True),
+    UserTable(TransactionImport, "import_id", True), UserTable(Transaction, "folio_id", True),
+    UserTable(Contact, "user_id", True),
+    UserTable(HouseholdMemberNameChange, "household_member_id", True),
+    UserTable(HouseholdMemberMerge, "user_id", True),
+    UserTable(AnalyticsSection, "user_id", True), UserTable(AnalyticsRecomputeStatus, "user_id", True),
+    UserTable(PortfolioSnapshot, "household_member_id", True),
+    UserTable(Folio, "household_member_id", True), UserTable(Import, "household_member_id", True),
+    UserTable(HeadChangeRequest, "user_id", False), UserTable(ContactChangeEvent, "user_id", False),
+    UserTable(UserSession, "user_id", True), UserTable(AuthIdentity, "user_id", True),
+    UserTable(PendingIdentityVerification, "matched_user_id", False),
+    UserTable(OtpRequest, "identifier", False),
+    UserTable(AdminNote, "account_id", False), UserTable(PrivacyRequest, "account_id", False),
+    UserTable(ConsentRecord, "user_id", True),
+    UserTable(HouseholdMember, "user_id", True), UserTable(User, "id", True),
+)
+EXCLUDED: dict[str, str] = {
+    "auth_request_guard":"Hashed, address-scoped abuse controls; no account foreign key.",
+    "account_deletion_surveys":"Anonymous feedback has no account identifier.",
+    "admin_audit_log":"Immutable internal security evidence, retained after account erasure.",
+    "email_suppressions":"Shared address suppression prevents future delivery; no account ownership.",
+}
+
+_FIELDS = {
+    "users":"id phone_number email created_at onboarding_step onboarding_completed_at investor_type primary_goals pending_deletion deletion_scheduled_at",
+    "household_members":"id user_id name relationship relationship_other_label phone_number email created_at origin name_source name_updated_at is_head",
+    "imports":"id household_member_id status source_cas_type statement_from_date statement_to_date new_transactions_count duplicate_transactions_count uploaded_at confirmed_at upload_group_id",
+    "folios":"id household_member_id scheme_id folio_number arn_code plan_type plan_verified has_coverage_gap last_seen_as_of last_seen_source units_check units_check_diff units_check_on",
+    "transactions":"id folio_id import_id type date amount units nav stamp_duty origin cost_source balance_units occurrence",
+    "transaction_imports":"transaction_id transaction_date import_id",
+    "household_member_name_changes":"id household_member_id old_name new_name reason import_id changed_at",
+    "household_member_merges":"id user_id kept_member_id removed_member_id removed_member_name folios_moved transactions_dropped merged_at",
+    "folio_facts":"folio_id fact state value reason source as_of import_id updated_at",
+    "folio_fact_history":"id folio_id fact state value reason source as_of import_id superseded_at",
+    "folio_sightings":"folio_id source as_of import_id",
+    "member_coverage":"member_id source first_date covered_to last_import_id folios_seen updated_at",
+    "source_differences":"id member_id folio_id import_id kind detail created_at resolved_at resolution",
+    "mfc_hits":"id member_id user_id reserved_at",
+    "analytics_sections":"user_id scope_key section household_member_id payload computed_at failed_at",
+    "analytics_recompute_status":"user_id started_at generation",
+    "portfolio_snapshots":"household_member_id snapshot_month total_value computed_at invested_value is_partial missing_scheme_ids data_version",
+    "auth_identities":"id user_id provider email identifier_verified_at created_at last_used_at",
+    "sessions":"id user_id auth_method created_at expires_at last_active_at",
+    "notifications":"id account_id kind title body facts show_in_app created_at read_at",
+    "notification_deliveries":"id notification_id account_id kind channel status attempts sent_at created_at",
+    "notification_preferences":"id account_id kind channel on member_id snooze_until",
+    "email_events":"id delivery_id kind permanent at",
+    "consent_records":"id user_id action purpose_code document_type document_version recorded_at surface related_import_id",
+}
+_PRIVATE_KEY = re.compile(r"pan|secret|token|password|hash|encrypted|raw_parser|preview", re.I)
+_PAN = re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b", re.I)
+
+
+def _safe(value):
+    if isinstance(value, dict):
+        return {str(k):_safe(v) for k, v in value.items()
+                if not _PRIVATE_KEY.search(str(k)) and str(k).lower() not in {"link", "url"}}
+    if isinstance(value, (tuple, list)):
+        return [_safe(v) for v in value]
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, (Decimal, uuid.UUID)):
+        return str(value)
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, str):
+        value = _PAN.sub("[removed]", value)
+        value = re.sub(r"https?://[^\s\"'<>]+", "[link removed]", value, flags=re.I)
+        return re.sub(r"\b(?:Bearer\s+|(?:access_token|refresh_token|token|password|secret)\s*[=:]\s*)[^\s&\"'<>]+",
+                      "[removed]", value, flags=re.I)
+    return value
+
+
+def _scope(db: Session, account_id: uuid.UUID) -> dict[str, object]:
+    members = select(HouseholdMember.id).where(HouseholdMember.user_id == account_id)
+    folios = select(Folio.id).where(Folio.household_member_id.in_(members))
+    imports = select(Import.id).where(Import.household_member_id.in_(members))
+    deliveries = select(NotificationDelivery.id).where(NotificationDelivery.account_id == account_id)
+    return {"id":account_id, "user_id":account_id, "account_id":account_id, "matched_user_id":account_id,
+            "household_member_id":members, "member_id":members, "folio_id":folios,
+            "import_id":imports, "delivery_id":deliveries}
+
+
+def _condition(db: Session, entry: UserTable, account_id: uuid.UUID):
+    if entry.owner_column == "identifier":
+        user = db.get(User, account_id)
+        if user is None:
+            return False
+        identities = db.scalars(select(AuthIdentity).where(AuthIdentity.user_id == account_id)).all()
+        identifiers = {v for v in [user.email, user.phone_number, *(r.email for r in identities),
+                       *(r.provider_subject for r in identities if r.provider.value in ("email_otp", "phone_otp"))] if v}
+        return or_(OtpRequest.email.in_(identifiers), OtpRequest.phone_number.in_(identifiers))
+    column = getattr(entry.model, entry.owner_column)
+    scope = _scope(db, account_id)[entry.owner_column]
+    return column == scope if isinstance(scope, uuid.UUID) else column.in_(scope)
+
+
+def export_bytes(db: Session, account_id: uuid.UUID) -> bytes:
+    if db.get(User, account_id) is None:
+        raise LookupError("Account not found")
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
+        for entry in USER_DATA:
+            if not entry.export:
+                continue
+            if entry.model is Contact:
+                records = contacts_privacy.export_for_user(db, account_id)
+            else:
+                rows = db.scalars(select(entry.model).where(_condition(db, entry, account_id))
+                    .order_by(*entry.model.__table__.primary_key.columns)).all()
+                records = [{key:getattr(row, key) for key in _FIELDS[entry.model.__tablename__].split()} for row in rows]
+            output.writestr(entry.model.__tablename__+".json", json.dumps(_safe(records), ensure_ascii=False, allow_nan=False))
+    return archive.getvalue()
+
+
+def prepare_erasure(db: Session, account_id: uuid.UUID) -> None:
+    """Remove newer dependents before the existing hard-delete/file cascade.
+
+    Does not commit: a failed account cascade rolls all this cleanup back.
+    """
+    cleanup = {EmailEvent, NotificationDelivery, NotificationPreference, Notification,
+               FolioFactHistory, FolioFact, FolioSighting, MemberCoverage, SourceDifference, MfcHit}
+    for entry in USER_DATA:
+        if entry.model is Contact:
+            contacts_privacy.delete_for_user(db, account_id)
+        elif entry.model in cleanup:
+            db.query(entry.model).filter(_condition(db, entry, account_id)).delete(synchronize_session=False)
+
+
+def remaining_account_rows(db: Session, account_id: uuid.UUID) -> bool:
+    # Immutable consent and internal privacy records intentionally survive.
+    retained = {ConsentRecord, PrivacyRequest}
+    for entry in USER_DATA:
+        if entry.model not in retained and entry.owner_column in {"id", "user_id", "account_id", "matched_user_id"}:
+            if db.scalar(select(entry.model).where(_condition(db, entry, account_id)).limit(1)) is not None:
+                return True
+    return False

@@ -71,6 +71,8 @@ def _matches(day: date, fields: list[str], values: list[set[int]]) -> bool:
 
 
 def fires_between(schedule: str, start: datetime, end: datetime) -> list[datetime]:
+    if schedule == "@manual":
+        return []
     fields, values = _parse(schedule)
     start, end = _local(start), _local(end)
     result = []
@@ -86,7 +88,9 @@ def fires_between(schedule: str, start: datetime, end: datetime) -> list[datetim
     return result
 
 
-def next_fire(schedule: str, after: datetime) -> datetime:
+def next_fire(schedule: str, after: datetime) -> datetime | None:
+    if schedule == "@manual":
+        return None
     fields, values = _parse(schedule)
     after = _local(after)
     day = after.date()
@@ -102,6 +106,8 @@ def next_fire(schedule: str, after: datetime) -> datetime:
 
 
 def describe(schedule: str) -> str:
+    if schedule == "@manual":
+        return "By hand"
     fields, values = _parse(schedule)
     if len(values[0]) != 1 or len(values[1]) != 1 or fields[3:] != ["*", "*"]:
         return " ".join(fields)
@@ -147,7 +153,7 @@ def parse_crontab(text: str) -> list[CronEntry]:
 
 
 def drift(registry: Sequence[JobRegistry], entries: Sequence[CronEntry]) -> DriftReport:
-    expected = {row.name: " ".join(row.schedule.split()) for row in registry if row.recorded}
+    expected = {row.name: " ".join(row.schedule.split()) for row in registry if row.recorded and row.schedule != "@manual"}
     actual = {row.name: " ".join(row.schedule.split()) for row in entries}
     return DriftReport(sorted(expected.keys() - actual.keys()), sorted(actual.keys() - expected.keys()),
                        [(name, expected[name], actual[name]) for name in sorted(expected.keys() & actual.keys())
