@@ -29,6 +29,7 @@ from app.models.snapshot import PortfolioSnapshot
 from app.models.source_difference import SourceDifference
 from app.models.transaction import Transaction
 from app.models.transaction_import import TransactionImport
+from app.models.tax import MemberTaxProfile
 from app.models.user import HouseholdMember, User
 from app.services.contacts import privacy as contacts_privacy
 
@@ -63,6 +64,7 @@ USER_DATA = (
     UserTable(OtpRequest, "identifier", False),
     UserTable(AdminNote, "account_id", False), UserTable(PrivacyRequest, "account_id", False),
     UserTable(ConsentRecord, "user_id", True),
+    UserTable(MemberTaxProfile, "member_id", True),
     UserTable(HouseholdMember, "user_id", True), UserTable(User, "id", True),
 )
 EXCLUDED: dict[str, str] = {
@@ -73,6 +75,7 @@ EXCLUDED: dict[str, str] = {
 }
 
 _FIELDS = {
+    "member_tax_profiles":"member_id regime slab_rate income_band residency updated_at",
     "users":"id phone_number email created_at onboarding_step onboarding_completed_at investor_type primary_goals pending_deletion deletion_scheduled_at",
     "household_members":"id user_id name relationship relationship_other_label phone_number email created_at origin name_source name_updated_at is_head",
     "imports":"id household_member_id status source_cas_type statement_from_date statement_to_date new_transactions_count duplicate_transactions_count uploaded_at confirmed_at upload_group_id",

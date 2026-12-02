@@ -77,6 +77,31 @@ def test_export_lists_every_route_and_no_pan(db_session, family_sharma):
         user_data.export_bytes(db_session, uuid.uuid4())
 
 
+def test_tax_profiles_export_is_account_scoped_without_pan(db_session, family_sharma):
+    from app.models.tax import MemberTaxProfile
+    from app.models.user import HouseholdMember
+    from decimal import Decimal
+
+    other = User(phone_number="+919000000099", email="other@example.test", created_at=NOW)
+    db_session.add(other)
+    db_session.flush()
+    outsider = HouseholdMember(user_id=other.id, name="Other Person", created_at=NOW)
+    db_session.add(outsider)
+    db_session.flush()
+    member_id = family_sharma["rahul"].id
+    db_session.add_all([
+        MemberTaxProfile(member_id=member_id, regime="new", slab_rate=Decimal("0.30")),
+        MemberTaxProfile(member_id=outsider.id, regime="old", slab_rate=Decimal("0.20")),
+    ])
+    db_session.commit()
+    with ZipFile(io.BytesIO(user_data.export_bytes(db_session, family_sharma["account"].id))) as archive:
+        assert "member_tax_profiles.json" in archive.namelist()
+        rows = json.loads(archive.read("member_tax_profiles.json"))
+    assert [row["member_id"] for row in rows] == [str(member_id)]
+    assert Decimal(rows[0]["slab_rate"]) == Decimal("0.30")
+    assert "pan" not in json.dumps(rows).lower()
+
+
 def test_due_days_uses_approved_setting(db_session, family_sharma, owner):
     from app.models.app_settings import AppSetting
     req = log(db_session, owner, family_sharma)
