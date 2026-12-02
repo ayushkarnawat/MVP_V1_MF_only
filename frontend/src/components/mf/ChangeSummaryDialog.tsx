@@ -87,7 +87,7 @@ export function ChangeSummaryDialog({ summaries, onDone }: ChangeSummaryDialogPr
         </span>
 
         <div>
-          <DialogTitle className={styles.title}>
+          <DialogTitle className={`${styles.title} !leading-[1.3]`}>
             {FR.summaryTitle(current.member_name)}
           </DialogTitle>
           {formattedTo && formattedReplaces && (

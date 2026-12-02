@@ -114,6 +114,7 @@ export function UpdateMenu({ row, onUpload, onFetch, onClose }: UpdateMenuProps)
             </span>
             <span className={styles.menuItemBody}>
               <div className={`${styles.sm} ${styles.b6}`}>{FR.menuFetch}</div>
+              <div className={`${styles.xs} ${styles.mu}`}>{FR.menuFetchSub}</div>
             </span>
           </button>
         );

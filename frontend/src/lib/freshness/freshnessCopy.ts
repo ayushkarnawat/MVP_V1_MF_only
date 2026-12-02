@@ -15,6 +15,7 @@ export const FR = {
   newest: (src: string, on: string, age: string) => `Newest: ${src} · ${on} · ${age}`, used: "← used",
   menuTitle: (name: string) => `Update ${name}'s data`, menuUpload: "Upload a new CAS",
   menuUploadSub: (name: string, on: string) => `How ${name} updated last time (${on})`, menuFetch: "Fetch from MF Central",
+  menuFetchSub: "One OTP, no PDF · once a day",
   chipOne: (name: string, days: number) => `${name}'s data is ${days} days old`,
   barOne: (name: string) => `${name}'s values may be outdated.`, barLink: (name: string) => `Update ${name}'s data`,
   pillOne: (name: string, days: number) => `${name} · ${days} days old`,
