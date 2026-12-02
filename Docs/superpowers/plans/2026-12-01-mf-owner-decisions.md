@@ -100,6 +100,8 @@
 
 ## Program decisions (owner, 1 Dec)
 
+- 2 Dec (Journal, sip_changed): one SIP-changed event only when, for the same fund and folio, exactly one SIP stops and exactly one new SIP starts in the following month; every other case (including parallel SIPs) shows stopped and started separately.
+
 - 2 Dec: a CAS arriving after a newer MF Central pull, with no new transactions, is accepted as a facts-only import when it adds missing or richer folio facts (it keeps its own date; never overrides newer status).
 - 2 Dec: the Admin modules back end (P1-ad-2) starts now.
 

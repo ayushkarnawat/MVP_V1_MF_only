@@ -985,3 +985,4 @@ fix" rule.
 - 2026-12-02 round 41: Codex limit; AG-only work: merge conflicts (fe-int), print entry + dates copy (ag-int-fix), screen check run.
 - 2026-12-02 round 42: screen-check fixes merged; 3 test corrections held for Codex, 2 code fixes to AG.
 - 2026-12-02 round 43 committed; rulings recorded; sip_changed asked to owner.
+- 2026-12-02 owner: sip_changed rule = recommendation (1 stop + 1 start next month, same fund and folio).
