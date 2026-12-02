@@ -40,6 +40,23 @@ def test_seed_consents_are_drafts(db_session, owner):
     assert {r.key for r in rows} == {"vault_storing", "vault_forwarding", "mfcentral_fetch"}
     assert all(r.needs_legal_ok and r.status == "draft" for r in rows)
 
+
+def test_vault_consent_purposes_and_version_one_seed_text(db_session, owner):
+    import hashlib
+    from app.models.enums import ConsentDocumentType, ConsentPurpose
+    approved_sha256 = {
+        "vault_storing": "835b8ab8202b61784840bb13eaf99a1c9e9e8773362468e169625df91d6c76de",
+        "vault_forwarding": "3844261fe0716ecd2bf2af9bb2a0f323e0d22a12cc080b2513ab99b50073b4ac",
+    }
+    content.seed_consents(db_session, owner)
+    content.seed_consents(db_session, owner)
+    for key in ("vault_storing", "vault_forwarding"):
+        assert ConsentPurpose(key).value == ConsentDocumentType(key).value
+        rows = db_session.scalars(select(ContentVersion).where(ContentVersion.key == key)).all()
+        assert len(rows) == 1 and rows[0].version == 1
+        assert set(rows[0].body) == {"text"}
+        assert hashlib.sha256(rows[0].body["text"].encode()).hexdigest() == approved_sha256[key]
+
 def test_banner_window_and_end(db_session, owner):
     row = banners.set_banner(db_session, owner, text="Maintenance", tone="warn", starts_at=NOW, ends_at=NOW+timedelta(hours=1), reason="Planned")
     assert banners.active(db_session, NOW-timedelta(seconds=1)) is None

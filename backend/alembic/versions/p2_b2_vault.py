@@ -14,6 +14,8 @@ def upgrade() -> None:
     if op.get_bind().dialect.name == "postgresql":
         op.execute("ALTER TYPE consentdocumenttype ADD VALUE IF NOT EXISTS 'vault_storing'")
         op.execute("ALTER TYPE consentdocumenttype ADD VALUE IF NOT EXISTS 'vault_forwarding'")
+        op.execute("ALTER TYPE consentpurpose ADD VALUE IF NOT EXISTS 'vault_storing'")
+        op.execute("ALTER TYPE consentpurpose ADD VALUE IF NOT EXISTS 'vault_forwarding'")
     op.create_table(
         "vault_documents",
         sa.Column('id', sa.Uuid(), primary_key=True, nullable=False),

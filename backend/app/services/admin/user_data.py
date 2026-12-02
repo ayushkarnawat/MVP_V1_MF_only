@@ -30,6 +30,8 @@ from app.models.source_difference import SourceDifference
 from app.models.transaction import Transaction
 from app.models.transaction_import import TransactionImport
 from app.models.user import HouseholdMember, User
+from app.models.stored_objects import StoredObject
+from app.models.vault import StatementInbox, StatementInboxItem, StatementPassword, StatementRequest, VaultDocument
 from app.services.contacts import privacy as contacts_privacy
 
 
@@ -43,6 +45,12 @@ class UserTable:
 # Children precede their parents. The registry also drives cleanup before the
 # existing cascade, which remains responsible for retained CAS file deletion.
 USER_DATA = (
+    UserTable(StatementInboxItem, "user_id", True),
+    UserTable(StatementRequest, "user_id", True),
+    UserTable(StatementPassword, "user_id", True),
+    UserTable(VaultDocument, "user_id", True),
+    UserTable(StatementInbox, "user_id", True),
+    UserTable(StoredObject, "owner_user_id", True),
     UserTable(EmailEvent, "delivery_id", True),
     UserTable(NotificationDelivery, "account_id", True),
     UserTable(NotificationPreference, "account_id", True),
@@ -73,6 +81,12 @@ EXCLUDED: dict[str, str] = {
 }
 
 _FIELDS = {
+    "stored_objects":"id owner_user_id member_id kind name mime size_bytes created_at deleted_at",
+    "vault_documents":"id user_id scope member_id member_ids folio_id scheme_id kind report_kind report_params source issuer title period_from period_to size pages status created_at deleted_at",
+    "statement_requests":"id user_id member_id registrar folio_ids period_from period_to status requested_at overdue_notified_at closed_at closed_by_document_id",
+    "statement_inboxes":"id user_id status created_at revoked_at last_received_at notify_attention",
+    "statement_inbox_items":"id inbox_id user_id received_at sender_domain sender_masked subject attachment_name outcome reasons document_id held_until dismissed_at",
+    "statement_passwords":"id user_id member_id registrar sender_domain created_at last_used_at",
     "users":"id phone_number email created_at onboarding_step onboarding_completed_at investor_type primary_goals pending_deletion deletion_scheduled_at",
     "household_members":"id user_id name relationship relationship_other_label phone_number email created_at origin name_source name_updated_at is_head",
     "imports":"id household_member_id status source_cas_type statement_from_date statement_to_date new_transactions_count duplicate_transactions_count uploaded_at confirmed_at upload_group_id",
@@ -127,7 +141,7 @@ def _scope(db: Session, account_id: uuid.UUID) -> dict[str, object]:
     folios = select(Folio.id).where(Folio.household_member_id.in_(members))
     imports = select(Import.id).where(Import.household_member_id.in_(members))
     deliveries = select(NotificationDelivery.id).where(NotificationDelivery.account_id == account_id)
-    return {"id":account_id, "user_id":account_id, "account_id":account_id, "matched_user_id":account_id,
+    return {"id":account_id, "user_id":account_id, "account_id":account_id, "owner_user_id":account_id, "matched_user_id":account_id,
             "household_member_id":members, "member_id":members, "folio_id":folios,
             "import_id":imports, "delivery_id":deliveries}
 
@@ -182,7 +196,7 @@ def remaining_account_rows(db: Session, account_id: uuid.UUID) -> bool:
     # Immutable consent and internal privacy records intentionally survive.
     retained = {ConsentRecord, PrivacyRequest}
     for entry in USER_DATA:
-        if entry.model not in retained and entry.owner_column in {"id", "user_id", "account_id", "matched_user_id"}:
+        if entry.model not in retained and entry.owner_column in {"id", "user_id", "account_id", "owner_user_id", "matched_user_id"}:
             if db.scalar(select(entry.model).where(_condition(db, entry, account_id)).limit(1)) is not None:
                 return True
     return False

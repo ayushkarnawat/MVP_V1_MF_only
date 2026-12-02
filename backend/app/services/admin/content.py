@@ -78,8 +78,28 @@ def test_send(db, actor, row_id, *, provider=None):
     return provider.send_email(actor.email, value.subject, "\n\n".join((value.headline, *value.lines)),
         "<h1>"+escape(value.headline)+"</h1>"+"".join("<p>"+escape(x)+"</p>" for x in value.lines))
 
+VAULT_CONSENT_TEXT = {
+    "vault_storing": """**Keep documents in your Vault**
+
+- Unifolio stores the mutual fund documents you upload or have sent to your Vault, so you can view and download them.
+- These documents can contain personal details, including PAN, as printed on them.
+- Files are stored encrypted. Unifolio support staff cannot open them.
+- CAS files are not kept in the Vault.
+- A file password is remembered only if you tick that option; it is stored encrypted.
+- You can delete any document at any time. Deleting your account removes your documents and saved passwords.""",
+    "vault_forwarding": """**Receive documents by email**
+
+- Unifolio gives you a private forwarding address. Documents attached to emails sent there from recognised senders are filed in your Vault.
+- Unifolio reads only what is sent to that address; it does not connect to your mailbox.
+- Activity shows what arrived and what happened to it.
+- A forwarded CAS is held for up to 24 hours so you can import it, then removed.
+- You can turn forwarding off at any time.""",
+}
+
+
 def seed_consents(db, actor):
     for key in ("vault_storing", "vault_forwarding", "mfcentral_fetch"):
         if db.scalar(select(ContentVersion.id).where(ContentVersion.kind == "consent", ContentVersion.key == key)) is None:
-            draft(db, actor, kind="consent", key=key, body={"text":"", "requires_legal_copy":True},
+            body = {"text": VAULT_CONSENT_TEXT[key]} if key in VAULT_CONSENT_TEXT else {"text":"", "requires_legal_copy":True}
+            draft(db, actor, kind="consent", key=key, body=body,
                 effective_from=date.today(), needs_legal_ok=True, reason="Seed consent for legal review")
