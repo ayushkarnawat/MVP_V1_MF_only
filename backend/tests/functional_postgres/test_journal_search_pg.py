@@ -44,3 +44,22 @@ def test_migration_additive(journal_connection):
     for name in ("users", "household_members", "stored_objects"):
         assert [c["name"] for c in inspect(journal_connection).get_columns(name)] == ["id"]
     assert len(inspect(journal_connection).get_table_names()) == 10
+
+
+def test_fts_simple_does_not_stem(journal_connection):
+    from datetime import date
+    from sqlalchemy.orm import Session
+
+    from app.models.journal import JournalNote
+    from app.services.journal.search import search_notes
+
+    user_id = uuid.uuid4()
+    journal_connection.execute(text("INSERT INTO users (id) VALUES (:id)"), {"id": user_id})
+    journal_connection.execute(text("CREATE TABLE schemes (id uuid PRIMARY KEY, name text NOT NULL)"))
+    with Session(bind=journal_connection) as db:
+        db.add(JournalNote(user_id=user_id, type="free_note", title="Investments by Priya", body_json={"type": "doc"},
+                           body_text="Her records", note_date=date(2026, 12, 2), tags=["review"]))
+        db.flush()
+        assert len(search_notes(db, user_id=user_id, q="investments", today=date(2026, 12, 2))) == 1
+        assert search_notes(db, user_id=user_id, q="invest", today=date(2026, 12, 2)) == []
+        assert len(search_notes(db, user_id=user_id, q="review", tag="review", today=date(2026, 12, 2))) == 1
