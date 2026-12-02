@@ -100,6 +100,8 @@
 
 ## Program decisions (owner, 1 Dec)
 
+- 2 Dec (Vault VX/06, approved): "{file} came in at your forwarding address. The PAN in it doesn't belong to anyone in your family on Unifolio yet, and we don't know folio ••••{last 4}." No part of the PAN is shown.
+
 - 2 Dec (Vault wording, approved): request with forwarding on "Request the statement from the registrar. When it reaches your forwarding address, we file it in your Vault."; off "Request the statement from the registrar. When it arrives in your email, upload it here."; "Remember this password for statements like this"; consent heading "Keep documents in your Vault" with the draft's points; checkbox "I agree to Unifolio storing these documents"; button "Agree and continue"; errors "That password didn't open the file. Check it and try again.", "This file is over 10 MB. Choose a smaller one.", "Your Vault is full. Delete some documents to add more.", "This document is already in your Vault.", "We couldn't upload this file. Try again.", "We couldn't create the request. Try again."
 
 - 2 Dec: the CA has approved the tax rules and cases (owner's statement).
