@@ -100,6 +100,8 @@
 
 ## Program decisions (owner, 1 Dec)
 
+- 2 Dec (Vault): forwarding help line "With forwarding on, it reaches your vault by itself. Otherwise, upload it here and type the same password." (transcript: "lands in"); a locked forwarded file waits 24 hours for the password, then is deleted (unlock accepts the inbox item); the three tutorial videos are made now, built by Claude.
+
 - 2 Dec (Vault, approved): viewer caption "{member} · {registrar} · {period} · came to your forwarding address on {date}"; forwarding setup note "Older statements already in your inbox aren't forwarded by a new filter. Forward them by hand."
 
 - 2 Dec (Vault VX/06, approved): "{file} came in at your forwarding address. The PAN in it doesn't belong to anyone in your family on Unifolio yet, and we don't know folio ••••{last 4}." No part of the PAN is shown.
