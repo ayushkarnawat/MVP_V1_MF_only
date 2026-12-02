@@ -165,3 +165,5 @@ Committed P1-b Task 6 (727 + known enrich), test fixes. c1 wiring fully green 17
 
 ## 2 Dec round 41 (HELD for Codex reset)
 Codex last: fe-b tests done; fe-a Overview 'All Investments' unresolved. Combined front end batch/fe-int: 7921/7934, types/lint/build clean. HELD for Codex-3: features/mutual-funds/guards.test.ts count (combined 94 vs 76); conflicts resolved by AG in test files to be re-checked; fe-a route.test Overview. HELD: all other lanes' next prompts (C1 Task 13 check, C2 Journal 4-6 report, C4 AD2-2/3 report, C6 Tasks 7-8).
+
+## 2 Dec round 42: combined front end 7969 pass / 4 fail, types and build clean, 1 lint error. AG-2: AppLayout hook lint error; New tag back to 9px (test and plan). HELD for Codex-3 (on batch/fe-int): PrintReport.test section count 24 -> 25; mutual-funds guards.test list/count (94 actual vs 80); paths.test case [paths.profileFolioHealth(), "/profile/folio-health", "profile-folio-health"] was never added. Owner/CA items from screen check lanes: none new.
