@@ -10,6 +10,20 @@ vi.mock("./features/today/TodayPage", () => ({ TodayPage: () => <h1>Today page</
 vi.mock("./features/jobs/JobsPage", () => ({ JobsPage: () => <h1>Jobs page</h1> }));
 vi.mock("./features/audit/AuditPage", () => ({ AuditPage: () => <h1>Audit page</h1> }));
 vi.mock("./features/admins/AdminsPage", () => ({ AdminsPage: () => <h1>Admins page</h1> }));
+// AD2-20 route contracts: isolate page mounting from each module's API tests.
+vi.mock("./features/results/ResultsPage", () => ({ ResultsPage: () => <h1>ResultsPage mounted</h1> }));
+vi.mock("./features/quality/QualityPage", () => ({ QualityPage: () => <h1>QualityPage mounted</h1> }));
+vi.mock("./features/sources/SourcesPage", () => ({ SourcesPage: () => <h1>SourcesPage mounted</h1> }));
+vi.mock("./features/settings/SettingsPage", () => ({ SettingsPage: () => <h1>SettingsPage mounted</h1> }));
+vi.mock("./features/settings/TaxRulesPage", () => ({ TaxRulesPage: () => <h1>TaxRulesPage mounted</h1> }));
+vi.mock("./features/reference/ReferencePage", () => ({ ReferencePage: () => <h1>ReferencePage mounted</h1> }));
+vi.mock("./features/flags/FlagsPage", () => ({ FlagsPage: () => <h1>FlagsPage mounted</h1> }));
+vi.mock("./features/users/UsersPage", () => ({ UsersPage: () => <h1>UsersPage mounted</h1> }));
+vi.mock("./features/privacy/PrivacyPage", () => ({ PrivacyPage: () => <h1>PrivacyPage mounted</h1> }));
+vi.mock("./features/email/EmailPage", () => ({ EmailPage: () => <h1>EmailPage mounted</h1> }));
+vi.mock("./features/mf-central/MfCentralPage", () => ({ MfCentralPage: () => <h1>MfCentralPage mounted</h1> }));
+vi.mock("./features/system/SystemPage", () => ({ SystemPage: () => <h1>SystemPage mounted</h1> }));
+vi.mock("./features/content/ContentPage", () => ({ ContentPage: () => <h1>ContentPage mounted</h1> }));
 let entry: ReactNode;
 beforeAll(async () => {
   const root = document.createElement("div"); root.id = "root"; document.body.append(root);
@@ -44,10 +58,38 @@ it.each([["/admin", "Today page"], ["/admin/jobs", "Jobs page"], ["/admin/audit"
   expect(within(screen.getByTestId("mf-ad-shell")).getByRole("heading", { name: heading })).toBeVisible();
   expect(window.location.pathname).toBe(path);
 });
-it.each(["results", "pipelines", "imports", "sources", "settings", "reference", "flags", "users", "privacy", "email", "mf-central", "system", "content"])("routes unbuilt module %s to the shared placeholder inside the shell", async module => {
-  open(`/admin/${module}`);
-  expect(await within(await screen.findByTestId("mf-ad-shell")).findByText(/not built in this branch/i)).toBeVisible();
-  expect(window.location.pathname).toBe(`/admin/${module}`);
+it.each([
+  ["/admin/results", "ResultsPage mounted"],
+  ["/admin/imports", "QualityPage mounted"],
+  ["/admin/sources", "SourcesPage mounted"],
+  ["/admin/settings", "SettingsPage mounted"],
+  ["/admin/settings/tax-rules", "TaxRulesPage mounted"],
+  ["/admin/reference", "ReferencePage mounted"],
+  ["/admin/reference/escalation", "ReferencePage mounted"],
+  ["/admin/reference/exit_loads", "ReferencePage mounted"],
+  ["/admin/reference/tax_class_overrides", "ReferencePage mounted"],
+  ["/admin/reference/sebi_registers", "ReferencePage mounted"],
+  ["/admin/reference/arn_cache", "ReferencePage mounted"],
+  ["/admin/flags", "FlagsPage mounted"],
+  ["/admin/users", "UsersPage mounted"],
+  ["/admin/users/10000000-0000-4000-8000-000000000001", "UsersPage mounted"],
+  ["/admin/privacy", "PrivacyPage mounted"],
+  ["/admin/email", "EmailPage mounted"],
+  ["/admin/mf-central", "MfCentralPage mounted"],
+  ["/admin/system", "SystemPage mounted"],
+  ["/admin/content", "ContentPage mounted"],
+])("mounts the built AD2 module at %s inside the shell", async (path, heading) => {
+  open(path);
+  const shell = await screen.findByTestId("mf-ad-shell");
+  expect(await within(shell).findByRole("heading", { name: heading })).toBeVisible();
+  expect(within(shell).queryByText(/not built in this branch/i)).not.toBeInTheDocument();
+  expect(window.location.pathname).toBe(path);
+});
+it("keeps the pipelines placeholder inside the shell", async () => {
+  open("/admin/pipelines");
+  const shell = await screen.findByTestId("mf-ad-shell");
+  expect(await within(shell).findByText(/not built in this branch/i)).toBeVisible();
+  expect(window.location.pathname).toBe("/admin/pipelines");
 });
 it.each(["support", "ops"] as const)("does not mount the Admins page for %s on a direct URL", async role => {
   open("/admin/admins", { ...meSupport, role });
