@@ -991,3 +991,4 @@ fix" rule.
 - 2026-12-02 owner: tax engine option (b); P2-a Tasks 1-3 released (Codex-1).
 - 2026-12-02 round 45: committed; vault option a; CA case L1 arithmetic fixed; AD2-4 held on AMC intake.
 - 2026-12-02 round 46: Codex-3, Codex-6 and four AG screen-check lanes released.
+- 2026-12-02 G1 reviews done: findings in 2026-12-02-g1-review-findings.md.
