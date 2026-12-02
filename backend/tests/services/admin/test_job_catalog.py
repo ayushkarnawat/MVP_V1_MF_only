@@ -50,3 +50,10 @@ def test_sync_registry_is_idempotent_preserves_enabled_and_stores_no_commands():
         assert len(db.scalars(select(JobRegistry)).all()) == len(CATALOG)
         assert "argv" not in JobRegistry.__table__.columns
     engine.dispose()
+
+
+def test_close_stuck_requests_applies_only_for_real_run():
+    from app.services.admin.run_now import catalogue_job, command
+    spec = catalogue_job("close-stuck-cams-requests")
+    assert command(spec, {}, False) == ["scripts/close_stuck_cams_requests.py", "--apply"]
+    assert command(spec, {}, True) == ["scripts/close_stuck_cams_requests.py"]

@@ -26,9 +26,9 @@ def page(actor: AdminUser = Depends(require_admin("jobs.view")), db: Session = D
     return quality.tiles(db, datetime.now(timezone.utc))
 
 
-def _queue(db: Session, kind: str | None, cursor: uuid.UUID | None):
+def _queue(db: Session, kind: str | None, cursor: uuid.UUID | None, *, limit: int | None = 100):
     try:
-        return quality.queue(db, kind=kind, cursor=cursor)
+        return quality.queue(db, kind=kind, cursor=cursor, limit=limit)
     except ValueError:
         raise HTTPException(422, "invalid_queue_filter") from None
 
@@ -44,7 +44,7 @@ def export(kind: str | None = None, cursor: uuid.UUID | None = None,
            actor: AdminUser = Depends(require_admin("jobs.view")), db: Session = Depends(get_db)):
     rows = [dict(id=str(r.id), kind=r.kind, account=r.account_label, folio=r.folio_label, what=r.what,
                  side_a_label=r.side_a.label, side_a=r.side_a.text, side_b_label=r.side_b.label, side_b=r.side_b.text)
-            for r in _queue(db, kind, cursor)]
+            for r in _queue(db, kind, cursor, limit=None)]
     return csv_response(rows, [(k, label) for k, label in (("id", "ID"), ("kind", "Kind"), ("account", "Account"),
         ("folio", "Folio"), ("what", "What"), ("side_a_label", "Source A"), ("side_a", "Side A"),
         ("side_b_label", "Source B"), ("side_b", "Side B"))], "quality.csv")

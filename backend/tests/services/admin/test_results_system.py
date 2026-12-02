@@ -40,6 +40,7 @@ def test_rebuild_records_dispatch_and_releases_failed_claim(db_session, family, 
     dispatcher.dispatch.return_value = dispatched
     monkeypatch.setattr(results, "_build_dispatcher", lambda: dispatcher)
     started = results.rebuild(db_session, actor, scope="family", account_id=user.id, reason="Investigate")
+    assert db_session.get(JobExecution, started.execution_id).job == "analytics-recompute-family"
     assert started.dispatched is dispatched
     dispatcher.dispatch.assert_called_once_with(user.id)
     assert db_session.get(JobExecution, started.execution_id).params == {"account_id": str(user.id)}
@@ -133,7 +134,9 @@ def test_all_reports_progress_every_25_and_summary(monkeypatch, capsys):
         coroutine.send(None)
     assert progress.call_args_list[0].kwargs == {"done":25,"failed":0,"skipped":0}
     assert progress.call_args_list[-1].kwargs == {"done":25,"failed":1,"skipped":1}
-    assert 'JOB_SUMMARY {"done": 25, "failed": 1, "skipped": 1}' in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert 'JOB_SUMMARY {"done": 25, "failed": 1, "skipped": 1}' in output
+    assert 'ANALYTICS_RECOMPUTE_ALERT' in output
 
 
 def test_worker_passes_execution_id_to_subprocess(db_session, family, monkeypatch):
@@ -156,7 +159,7 @@ def test_system_cron_requires_an_observed_snapshot(db_session, family, monkeypat
 def test_family_execution_completed_by_household_runner(db_session, family, monkeypatch):
     import scripts.run_analytics_recompute as script
     user, actor = family
-    execution = start_execution(db_session, "analytics-recompute-all", triggered_by=f"admin:{actor.id}",
+    execution = start_execution(db_session, "analytics-recompute-family", triggered_by=f"admin:{actor.id}",
                                 params={"account_id":str(user.id)})
     db_session.commit()
     monkeypatch.setattr(script, "SessionLocal", lambda:db_session)
@@ -169,6 +172,8 @@ def test_family_execution_completed_by_household_runner(db_session, family, monk
         coroutine.send(None)
     row = db_session.get(JobExecution, execution)
     assert row.status == "ok" and row.counts == {"done":1,"failed":0,"skipped":0}
+    from app.services.admin.job_recording import last_success_at
+    assert last_success_at(db_session, "analytics-recompute-all") is None
 
 
 def test_failed_dispatch_preserves_newer_claim(db_session, family, monkeypatch):
@@ -200,3 +205,46 @@ def test_rebuild_requires_reason_and_permission(db_session, family, reason, role
     with pytest.raises((ValueError, PermissionError)):
         results.rebuild(db_session, actor, scope="family", account_id=user.id, reason=reason)
     assert db_session.get(AnalyticsRecomputeStatus, user.id) is None
+
+
+def test_release_ends_family_run_and_preserves_daily_success(db_session, family, monkeypatch):
+    from app.services.admin.job_recording import last_success_at
+    user, actor = family
+    monkeypatch.setattr(results, "_build_dispatcher", lambda:Mock(dispatch=Mock(return_value=True)))
+    started = results.rebuild(db_session, actor, scope="family", account_id=user.id, reason="Review")
+    db_session.get(AnalyticsRecomputeStatus, user.id).started_at = NOW
+    db_session.commit()
+    results.release(db_session, actor, user.id, reason="Release stale worker")
+    row = db_session.get(JobExecution, started.execution_id)
+    assert row.status == "failed" and row.ended_at is not None
+    assert last_success_at(db_session, "analytics-recompute-all") is None
+
+
+def test_release_preserves_offset_when_checking_age(db_session, family, monkeypatch):
+    user, actor = family
+    now = datetime.now(timezone.utc)
+    row = AnalyticsRecomputeStatus(user_id=user.id, started_at=now)
+    db_session.add(row)
+    db_session.commit()
+    # Keep the aware value in the identity map, as PostgreSQL would return it.
+    row.started_at = (now - timedelta(minutes=5)).astimezone(timezone(-timedelta(hours=5)))
+    scalar = db_session.scalar
+    monkeypatch.setattr(db_session, "scalar", lambda *a, **kw: row if "analytics_recompute_status" in str(a[0]) else scalar(*a, **kw))
+    with pytest.raises(results.RebuildRefused):
+        results.release(db_session, actor, user.id, reason="Too recent")
+
+
+@pytest.mark.parametrize("outcome", ["timeout", "killed"])
+def test_worker_ends_family_run_after_process_kill(db_session, family, monkeypatch, outcome):
+    from app import worker_server as worker
+    user, actor = family
+    monkeypatch.setattr(results, "_build_dispatcher", lambda:Mock(dispatch=Mock(return_value=True)))
+    started = results.rebuild(db_session, actor, scope="family", account_id=user.id, reason="Review")
+    monkeypatch.setattr(worker, "SessionLocal", lambda:db_session)
+    if outcome == "timeout":
+        monkeypatch.setattr(worker.subprocess, "run", Mock(side_effect=worker.subprocess.TimeoutExpired("recompute", 1)))
+    else:
+        monkeypatch.setattr(worker.subprocess, "run", Mock(return_value=Mock(returncode=-9, stderr="killed")))
+    worker._run_recompute(str(user.id))
+    row = db_session.get(JobExecution, started.execution_id)
+    assert row.status == "failed" and row.ended_at is not None
