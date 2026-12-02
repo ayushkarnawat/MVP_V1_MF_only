@@ -1,3 +1,5 @@
+import { DATA_AS_ON_LABEL } from "../../lib/dataDates";
+
 export const folioHealthCopy = {
   title: "Folio health", badge: "New",
   sub: (n: number) => `Nominees, KYC, contact details and missing folios across ${n} folios. Each check shows where it came from: a CAS you uploaded or an MF Central fetch.`,
@@ -57,7 +59,7 @@ export const folioHealthCopy = {
   missingUpdate: (house: string, registrar: string) => `Update this folio's email at ${house}'s registrar (${registrar}) so future statements include it, or`,
   missingRedeemed: "If it was fully redeemed, upload a statement that shows it.",
   standardLine: "Estimates are not guaranteed. Tax figures are indicative. Mutual fund investments are subject to market risks.",
-  dataAsOn: "Data as on",
+  dataAsOn: DATA_AS_ON_LABEL,
   // New: feedback, contact/units fixes and unknown-registrar fallbacks, absent from the drawings.
   empty: "No folios yet. Add a statement to see folio health.", loading: "Loading folio health…",
   error: "Could not load folio health. Try again.", saveError: "Could not save. Try again.",
