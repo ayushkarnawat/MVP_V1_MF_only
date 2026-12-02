@@ -100,6 +100,10 @@
 
 ## Program decisions (owner, 1 Dec)
 
+- 2 Dec (Journal): a dismissed threshold card (stock exposure, small fund) does not repeat for the same subject within the same calendar quarter.
+- 2 Dec (Journal): "largest market move this year" needs at least 20 trading days of the year first.
+- 2 Dec (tax): equity index funds and ETFs have no tax class yet; it goes to the CA in the tax pack; the Admin override covers it meanwhile.
+
 - 2 Dec (Vault): drop `pan_masked` from `statement_inbox_items`; a waiting statement shows the name only; no part of a PAN is stored.
 
 - 2 Dec (tax engine gate): option (b). P2-a starts now without waiting for the debt plan's W9: fund tax class from today's category rules plus an Admin override (stored as the P2-a plan says); P2-a builds the TDS type; segregated units stay as today; the debt classifier plugs in later. This settles debt Q33 and Q34 for now. CA sign-off still gates the P2-b1 and P3 merges.

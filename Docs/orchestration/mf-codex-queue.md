@@ -190,3 +190,7 @@ Next: Codex-1 Vault pan_masked removal then P2-a T3; Codex-2 Journal T7-9; Codex
 
 ## 2 Dec round 46 (filling free lanes)
 Codex-3: 3 held test fixes (fe-int) + red tests in unifolio-fe-next: P2-a T9, P1-c2 T16, AD2-20 admin wiring. Codex-6: unifolio-ad2x-be (batch/ad2x-be = ad-2-be + 0a-be; merge stopped on account_deletion): AD2-6, AD2-9. AG: ag-fix-journal, ag-fix-family, ag-fix-admin, ag-fix-fresh (screen check).
+
+## 2 Dec round 48
+Committed: notifications review fixes (703), Journal T7-9 (181), tax T3 (54), Vault 1-3 (612), fe-next red tests, ad2x merge (171). Front end 7972 pass / 2. HELD: ad-2-be (Codex-4 review fixes in progress). Owner: quarter cooldown, 20 trading days, index/ETF class to CA. Open owner question: D24 keep-old action (AD2-6).
+CA PACK now possible: rule table seed + services/tax/case_suite.py in batch/p2-a-be (add index funds/ETF question).
