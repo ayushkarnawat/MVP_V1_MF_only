@@ -154,3 +154,6 @@ c1 T9 1797/1798 (x-ray tab strip missing -> AG-2); AD1-24 13 fail (duplicate pla
 
 ## 2 Dec round 37
 Committed: facts-only CAS (729), P1-b Tasks 4-5 (734 + known enrich). Task 6 rulings: stored nominee shape stays the contract {registered, names}; view maps to {state, names:[{name, share: null}], yes_no_only}; 'present False' means registered False. Contact comparison by stored hash only through an additive non-decrypting read in facts.py (stop if no hash is stored).
+
+## 2 Dec round 38
+Wiring: b 1322/1323, ad1 145/145, c3 1265/1265, committed. c1: AG-2 correct, wrappers.test line 194 x-ray tabs must be false (Codex-3). b: paths.test needs a notifications case (Codex-3) and paths.notifications builder (AG-1).

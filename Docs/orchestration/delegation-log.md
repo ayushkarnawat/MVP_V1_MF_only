@@ -980,3 +980,4 @@ fix" rule.
 - 2026-12-02 round 35 committed; four wiring packets released.
 - 2026-12-02 round 36: wiring c1/ad1/a committed with fix round; AG-1 fix resent.
 - 2026-12-02 round 37 committed; P1-b Task 6 rulings given.
+- 2026-12-02 round 38: wiring committed; two test corrections to Codex-3, one builder to AG-1.
