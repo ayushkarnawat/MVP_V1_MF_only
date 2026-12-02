@@ -57,12 +57,12 @@
   background: var(--shell-accent);
   color: var(--ui-tooltip-text);
   border-radius: 99px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   padding: 1px 7px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .cd {

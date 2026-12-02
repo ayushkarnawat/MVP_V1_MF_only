@@ -48,7 +48,7 @@ export function XrayExposureTable({ exposure, pair }: XrayExposureTableProps) {
                 <tr key={row.name}>
                   <td className={styles.b6}>{row.name}</td>
                   <td className={styles.bd}>{row.sector}</td>
-                  <td className={`${styles.r} ${styles.num}`}>{formatPercent(row.before)}</td>
+                  <td className={`${styles.r} ${styles.num} ${styles.bd}`}>{formatPercent(row.before)}</td>
                   <td className={`${styles.r} ${styles.num} ${styles.b6}`}>{formatPercent(row.after)}</td>
                   <td>
                     <div className={styles.f} style={{ gap: 8 }}>

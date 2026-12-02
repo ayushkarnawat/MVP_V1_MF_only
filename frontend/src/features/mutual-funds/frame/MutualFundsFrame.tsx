@@ -170,14 +170,14 @@ export function MutualFundsFrame({ tab, children, utility }: MutualFundsFramePro
                 {isActive ? (
                   <span
                     aria-current="page"
-                    className="inline-flex items-center rounded-xl bg-[var(--pos-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--pos-text)]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--pos-bg)] px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-semibold text-[var(--pos-text)]"
                   >
                     {def.label}
                   </span>
                 ) : (
                   <AppLink
                     to={def.to()}
-                    className="inline-flex items-center rounded-xl px-3 py-1.5 text-xs font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
+                    className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
                   >
                     {def.label}
                   </AppLink>
