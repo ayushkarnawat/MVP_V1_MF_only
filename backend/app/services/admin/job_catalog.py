@@ -33,15 +33,18 @@ class JobSpec:
 
 
 def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 15, display: str | None = None) -> JobSpec:
+    cams = name == "close-stuck-cams-requests"
     news = name in {"news-refresh", "news-refresh-catchup"}
     return JobSpec(name, "nav-daily" if name.startswith("nav-daily") else name,
-                   display or name.replace("-", " ").capitalize(), schedule, "ops", expected, late, tuple(argv),
-                   (*argv, "--dry-run") if news else None,
+                   display or name.replace("-", " ").capitalize(), schedule, "ops", expected, late, (*argv, "--apply") if cams else tuple(argv),
+                   tuple(argv) if cams else (*argv, "--dry-run") if news else None,
                    MappingProxyType({"hours": ParamSpec("int", min=1, max=168)} if news else {}), True,
-                   name not in {"delete-expired-accounts-daily", "cas-file-expiry-daily", "auth-guard-cleanup", "backup", "host-stats"})
+                   name not in {"delete-expired-accounts-daily", "cas-file-expiry-daily", "auth-guard-cleanup", "backup", "host-stats", "analytics-recompute-family"})
 
 
 CATALOG: tuple[JobSpec, ...] = (
+    _job("sebi-register-weekly", "0 2 * * 0", "scripts/jobs/sebi_register_weekly.py"),
+    _job("directory-builder-monthly", "30 2 1 * *", "scripts/jobs/directory_builder_monthly.py"),
     _job("host-stats", "*/15 * * * *", "sh", "/opt/unifolio/deploy/leapswitch/scripts/host-stats.sh", expected=5),
     _job("close-stuck-cams-requests", "@manual", "scripts/close_stuck_cams_requests.py", expected=5),
     _job("check-sources-daily", "@manual", "scripts/jobs/check_sources_daily.py"),
@@ -58,6 +61,7 @@ CATALOG: tuple[JobSpec, ...] = (
     _job("stock-fundamentals-daily", "55 5 * * *", "scripts/jobs/refresh_stock_fundamentals_daily.py"),
     _job("market-cap-half-yearly", "45 5 1-15 1,7 *", "scripts/jobs/refresh_market_cap_half_yearly.py"),
     _job("aaum-quarterly", "0 6 1 1,4,7,10 *", "scripts/jobs/refresh_aaum_quarterly.py"),
+    _job("analytics-recompute-family", "@manual", "scripts/run_analytics_recompute.py"),
     _job("analytics-recompute-all", "30 6 * * *", "scripts/run_analytics_recompute.py", "--all"),
     _job("delete-expired-accounts-daily", "0 8 * * *", "scripts/jobs/delete_expired_accounts_daily.py"),
     _job("cas-file-expiry-daily", "0 19 * * *", "-m", "app.scripts.expire_cas_files"),

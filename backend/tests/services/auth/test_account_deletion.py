@@ -348,3 +348,18 @@ def test_hard_delete_discards_member_review_and_memory(db_session):
     assert hard_delete_expired_accounts(db_session,storage=FakeStorage()) == 1
     assert sid not in _preview_sessions
     assert db_session.get(Import,uuid.UUID(sid)) is None
+
+
+def test_account_erasure_removes_admin_notes(db_session):
+    from app.models.admin import AdminUser
+    from app.models.admin_modules import AdminNote
+    now = datetime.now(timezone.utc)
+    user = User(phone_number="+919100005555", created_at=now, pending_deletion=True, deletion_scheduled_at=now-timedelta(days=1))
+    admin = AdminUser(name="Ops", email="notes@example.test", role="ops", status="active")
+    db_session.add_all([user, admin])
+    db_session.flush()
+    db_session.add(AdminNote(account_id=user.id, by_admin_id=admin.id, note="Invented support note"))
+    db_session.commit()
+    assert hard_delete_expired_accounts(db_session, now=now) == 1
+    assert db_session.query(AdminNote).count() == 0
+    assert db_session.query(User).count() == 0

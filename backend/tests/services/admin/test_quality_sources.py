@@ -279,3 +279,67 @@ def test_routes_acknowledge_and_queue_check(quality_api, db_session, quality_fam
     assert queued.status_code == 202
     assert db_session.get(JobExecution, queued.json()["execution_id"]).job == "check-sources-daily"
     assert quality_api.post("/admin/api/sources/check-now", json={"reason":"Recheck"}).status_code == 409
+
+
+@pytest.mark.parametrize("closing,expected", [("125.436", "match"), ("140", "differs")])
+def test_add_rechecks_latest_statement_without_existing_mismatch(db_session, quality_family, held_cas_vs_mfc, closing, expected):
+    from app.models.imports import Import
+    from decimal import Decimal
+    actor, _, folios = quality_family
+    folio = folios["priya"]
+    imp = db_session.get(Import, held_cas_vs_mfc.import_id)
+    imp.raw_parser_output = {"folios": [{"folio":"998841", "schemes":[{"scheme":"Alpha Flexi Cap", "close":closing}]}]}
+    folio.units_check, folio.units_check_on = "match", date(2026, 11, 30)
+    db_session.commit()
+    quality.resolve(db_session, actor, held_cas_vs_mfc.id, action="add", link_to=None, reason="Checked")
+    assert folio.units_check == expected
+    assert folio.units_check_on == date(2026, 11, 30)
+    if expected == "differs":
+        diff = db_session.query(SourceDifference).filter_by(folio_id=folio.id, kind="units_differ", resolved_at=None).one()
+        assert Decimal(diff.detail["closing_units"]) == Decimal(closing)
+
+
+def test_csv_exports_all_filtered_rows(db_session, quality_family, held_cas_vs_mfc):
+    import csv
+    import io
+    diff = held_cas_vs_mfc
+    for _ in range(104):
+        db_session.add(SourceDifference(member_id=diff.member_id, folio_id=diff.folio_id,
+            import_id=diff.import_id, kind="held_ambiguous", created_at=NOW, detail=diff.detail))
+    db_session.commit()
+    assert len(quality.queue(db_session, kind="held_ambiguous", cursor=None)) == 100
+    from app.api.admin.quality import export
+    response = export(kind="held_ambiguous", cursor=None, actor=quality_family[0], db=db_session)
+    rows = list(csv.DictReader(io.StringIO(response.body.decode("utf-8-sig"))))
+    assert len(rows) == 105
+    assert {r["Kind"] for r in rows} == {"held_ambiguous"}
+
+
+def test_add_uses_latest_statement_instead_of_stale_mismatch(db_session, quality_family, held_cas_vs_mfc):
+    from app.models.imports import Import
+    from app.models.enums import ImportStatus, SourceCasType
+    actor, people, folios = quality_family
+    folio = folios["priya"]
+    db_session.add(Import(household_member_id=people["priya"].id, status=ImportStatus.CONFIRMED,
+        source_cas_type=SourceCasType.CAMS, uploaded_at=NOW, confirmed_at=NOW,
+        statement_to_date=date(2026, 12, 1), raw_parser_output={"folios":[{"folio":"998841",
+        "schemes":[{"scheme":"Alpha Flexi Cap", "close":"125.436"}]}]}))
+    db_session.add(SourceDifference(member_id=people["priya"].id, folio_id=folio.id,
+        kind="units_differ", created_at=NOW, detail={"closing_units":"999"}))
+    folio.units_check_on = date(2026, 11, 30)
+    db_session.commit()
+    quality.resolve(db_session, actor, held_cas_vs_mfc.id, action="add", link_to=None, reason="Checked")
+    assert folio.units_check == "match" and folio.units_check_on == date(2026, 12, 1)
+
+
+def test_add_preserves_mismatch_when_latest_statement_has_no_closing_units(db_session, quality_family, held_cas_vs_mfc):
+    from app.models.imports import Import
+    from decimal import Decimal
+    actor, _, folios = quality_family
+    folio = folios["priya"]
+    imp = db_session.get(Import, held_cas_vs_mfc.import_id)
+    imp.raw_parser_output = {"folios":[{"folio":"998841", "schemes":[{"scheme":"Alpha Flexi Cap", "close":None}]}]}
+    folio.units_check, folio.units_check_diff, folio.units_check_on = "differs", Decimal("1"), date(2026, 11, 30)
+    db_session.commit()
+    quality.resolve(db_session, actor, held_cas_vs_mfc.id, action="add", link_to=None, reason="Checked")
+    assert folio.units_check == "differs" and folio.units_check_diff == Decimal("1")

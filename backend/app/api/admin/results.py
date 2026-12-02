@@ -27,7 +27,7 @@ class RebuildRequest(Reason):
 
 @router.get("")
 def page(actor: AdminUser = Depends(require_admin("jobs.view")), db: Session = Depends(get_db)):
-    rows = db.scalars(select(JobExecution).where(JobExecution.job == "analytics-recompute-all")
+    rows = db.scalars(select(JobExecution).where(JobExecution.job.in_(["analytics-recompute-all", "analytics-recompute-family"]))
                       .order_by(JobExecution.id.desc()).limit(50))
     return {"runs": [run_row(r, include_log=False) for r in rows],
             "stuck": results.stuck_claims(db, datetime.now(timezone.utc))}

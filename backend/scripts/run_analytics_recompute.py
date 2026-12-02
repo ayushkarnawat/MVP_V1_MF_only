@@ -47,7 +47,7 @@ async def _run_one(user_id: uuid.UUID) -> None:
     try:
         # Admin family runs use the existing UUID-only dispatcher contract.
         # Capture their reservation before computing; ordinary imports have none.
-        runs = db.scalars(select(JobExecution).where(JobExecution.job == "analytics-recompute-all",
+        runs = db.scalars(select(JobExecution).where(JobExecution.job == "analytics-recompute-family",
                           JobExecution.status == "running").order_by(JobExecution.id.desc()))
         execution_id = next((r.id for r in runs if r.params.get("account_id") == str(user_id)), None)
         await recompute_household_analytics(db, user_id)
@@ -109,6 +109,8 @@ async def _run_all() -> None:
             progress()
     progress()
     print("JOB_SUMMARY " + json.dumps(counts))
+    if counts["failed"]:
+        print(f"ANALYTICS_RECOMPUTE_ALERT failed_households={counts['failed']}")
 
 
 def main() -> None:
