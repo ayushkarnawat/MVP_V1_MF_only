@@ -183,3 +183,7 @@ Journal T6 rulings: registry accepts sync or async generators (await if awaitabl
 
 ## 2 Dec: tax engine released (owner option b)
 Codex-1 (after its two test fixes): P2-a Tasks 1-3 in unifolio-p2-a-be (batch/p2-a-be = admin modules lane). When the debt plan merges, its classifier replaces the category rules.
+
+## 2 Dec round 45
+Committed: Journal T6 (129), P2-a T1-2 (only expected migration-head failures), notifications count, contacts cron; contacts merged into ad-2-be. Plan fix: CA case L1 second gain 750 -> 500 (arithmetic). AD2-4 HELD: waits for the AMC intake gateway (AMC pipelines plan, not built).
+Next: Codex-1 Vault pan_masked removal then P2-a T3; Codex-2 Journal T7-9; Codex-4 AD2-5, contacts registry rows + setting, contacts test_models rename.
