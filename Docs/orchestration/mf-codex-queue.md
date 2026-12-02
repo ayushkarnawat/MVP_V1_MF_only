@@ -171,3 +171,7 @@ Codex last: fe-b tests done; fe-a Overview 'All Investments' unresolved. Combine
 ## 2 Dec round 43
 Committed: P1-b T7-8 (831; 2 old exact-dict tests), P1-0a T13 (749 non-migration), journal T4-5 (86), ad-2 contacts merge. Held: AD2-2 (3 catalog/@manual failures). Migration test failures in lanes = multiple unnumbered heads, expected. FE: AG-2 hook fix broke 55 shell tests (mocks lack AuthContext export): revert to try/useAuth with lint-disable.
 Rulings: AD2-3 near_link 'seen' = additive seen_at/seen_by (audited), original link resolution unchanged, seen rows leave the queue; units_differ label = latest source observation for that folio at or before the row, else no source label. @manual support goes into AD2-2 now. Codex-6: update test_imports_confirm_new_funds exact-dict; Codex-1: seed kind no_statement_member (P1-b contract request). Owner question: sip_changed matching rule (Journal T6).
+
+## 2 Dec wave 3 gate check
+Vault (P2-b2) Tasks 1-3 released to Codex-1 in unifolio-p2-b2-be (batch/p2-b2-be = ad-2-be + store; merge stopped on models/__init__ and services/auth/account_deletion). Task 4 waits for content.current (AD2-9); Task 0 captures (Claude) needed before Tasks 5-6.
+Tax engine (P2-a) HELD: spec section 7 gates it on debt W9 + Q33 + Q34 (open); plan says Tasks 1-3 start at once. Asked owner. P2-b1 and P3 wait on P2-a.

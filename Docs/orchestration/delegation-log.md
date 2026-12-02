@@ -986,3 +986,4 @@ fix" rule.
 - 2026-12-02 round 42: screen-check fixes merged; 3 test corrections held for Codex, 2 code fixes to AG.
 - 2026-12-02 round 43 committed; rulings recorded; sip_changed asked to owner.
 - 2026-12-02 owner: sip_changed rule = recommendation (1 stop + 1 start next month, same fund and folio).
+- 2026-12-02 wave 3: Vault 1-3 released (Codex-1); tax engine held on spec gate (debt W9, Q33, Q34), asked owner.
