@@ -8,6 +8,7 @@ from app.models import (  # noqa: F401
     analytics,
     auth,
     consent,
+    contacts,
     folio,
     folio_fact,
     imports,

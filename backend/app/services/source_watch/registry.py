@@ -54,6 +54,11 @@ IGNORED_HOSTS: dict[str, str] = {
 # the VM status/content-type pass; known HDFC/JM block statuses are retained.
 # JSON field expectations below come from the parsers, ready for verification.
 REGISTRY: tuple[SourceEntry, ...] = (
+    SourceEntry('amfi_members_pages', 'https://portal.amfiindia.com/amfiMembers.aspx', 'portal.amfiindia.com', SourceKind.HTML, 'Contacts fund-house directory', cadence='weekly'),
+    SourceEntry('irdai_gro_list', 'https://irdai.gov.in/list-of-gros', 'irdai.gov.in', SourceKind.HTML, 'Contacts insurer grievance directory', cadence='weekly'),
+    SourceEntry('sebi_rta_register', 'https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=10', 'www.sebi.gov.in', SourceKind.HTML, 'Contacts registrar directory', cadence='weekly'),
+    SourceEntry('sebi_intermediary_register', 'https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=13', 'www.sebi.gov.in', SourceKind.HTML, 'Contacts SEBI register copy', cadence='weekly'),
+    SourceEntry('sebi_intermediary_register_pages', 'https://www.sebi.gov.in/sebiweb/ajax/other/getintmfpiinfo.jsp', 'www.sebi.gov.in', SourceKind.HTML, 'Contacts SEBI register pagination', cadence='weekly'),
     SourceEntry('nse_filings_list', 'https://www.nseindia.in/api/integrated-filing-results?index=equities&symbol=TCS&type=Integrated%20Filing-%20Financials', 'www.nseindia.in', SourceKind.HTML, 'Stock exchange filings', json_keys=('qe_Date', 'consolidated', 'xbrl'), url_setting='nse_filings_base_url'),  # unverified
     SourceEntry('nse_filings_handshake', 'https://www.nseindia.in/companies-listing/corporate-integrated-filing', 'www.nseindia.in', SourceKind.HTML, 'Stock exchange session', url_setting='nse_filings_base_url'),  # unverified
     SourceEntry('nse_filings_legacy', 'https://www.nseindia.com/companies-listing/corporate-integrated-filing', 'www.nseindia.com', SourceKind.HTML, 'Legacy stock exchange address'),  # unverified

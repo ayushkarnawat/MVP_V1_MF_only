@@ -129,6 +129,14 @@ class ArnDirectory(Base):
     distributor_name: Mapped[str | None] = mapped_column(String)
     status: Mapped[ArnStatus] = mapped_column(enum_column(ArnStatus), nullable=False, default=ArnStatus.UNRESOLVED)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    address: Mapped[str | None] = mapped_column(Text)
+    city: Mapped[str | None] = mapped_column(String)
+    pin: Mapped[str | None] = mapped_column(String)
+    phone: Mapped[str | None] = mapped_column(String)
+    email: Mapped[str | None] = mapped_column(String)
+    valid_till: Mapped[date_ | None] = mapped_column(Date)
+    euin: Mapped[str | None] = mapped_column(String)
+    details_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class FundScore(Base):
