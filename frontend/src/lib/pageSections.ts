@@ -5,6 +5,7 @@ export type MfTabId =
   | "holdings"
   | "transactions"
   | "overlap"
+  | "journal"
   | "analytics";
 
 export interface PageSection {
@@ -55,6 +56,7 @@ export const SECTION_LISTS: Record<MfTabId, PageSection[]> = {
     section("overlap-top-pairs", "Top Overlapping Fund Pairs"),
     section("overlap-impact", "Overlap Impact"),
   ],
+  journal: [],
   analytics: [
     section("analytics-cost", "Cost & Valuation"),
     section("analytics-category", "Category Average Comparison"),

@@ -6,6 +6,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { NoteThisButton } from "../../../components/journal/NoteThisButton";
 import { SchemeLogo } from "../../../components/SchemeLogo";
 import { FolioNumber } from "../../../components/mf/FolioNumber";
 import { transactionLabel } from "../../../components/mf/periodBreakdown";
@@ -285,6 +286,29 @@ export function Ledger({ buckets, filter, onFilter, search }: LedgerProps) {
                             Units, NAV and folio are not part of this data yet.
                           </p>
                         )}
+                        <div className="mt-3">
+                          <NoteThisButton
+                            label="Why did I do this?"
+                            prefill={{
+                              source: "transaction",
+                              links: [
+                                {
+                                  kind: "transaction",
+                                  targetId: id,
+                                  label: `${row.entry.scheme_name} · ${formatDate(row.entry.date)}`,
+                                },
+                                {
+                                  kind: "member",
+                                  targetId: row.entry.household_member_id,
+                                  label: row.entry.household_member_name,
+                                },
+                                ...(row.entry.scheme_id
+                                  ? [{ kind: "scheme", targetId: row.entry.scheme_id, label: row.entry.scheme_name }]
+                                  : []),
+                              ],
+                            }}
+                          />
+                        </div>
                       </td>
                     </tr>
                   );
