@@ -1,14 +1,16 @@
 """Account notifications and signed, scanner-safe email unsubscribe."""
 
 import uuid
+import json
 from datetime import datetime, timedelta, timezone
 from html import escape
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.db.session import get_db
@@ -17,8 +19,30 @@ from app.models.user import User
 from app.services.auth.session import get_data_user
 from app.services.notifications.preferences import PreferencesIn, PreferencesOut, read_preferences, write_preferences, unsubscribe
 from app.services.notifications.tokens import read_unsubscribe_token
+from app.services.notifications.feedback import SnsVerificationError, apply_feedback, verify_sns_message
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
+
+
+@router.post('/ses-feedback')
+async def ses_feedback(request: Request, db: Session = Depends(get_db)) -> dict[str, bool]:
+    try:
+        envelope = await request.json()
+        if not isinstance(envelope, dict):
+            raise SnsVerificationError('Expected SNS object')
+        await run_in_threadpool(verify_sns_message, envelope)
+    except (SnsVerificationError, ValueError, TypeError) as exc:
+        raise HTTPException(403, 'Invalid SNS message') from exc
+    if envelope['Type'] == 'Notification':
+        try:
+            message = json.loads(envelope['Message'])
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(403, 'Invalid SES message') from exc
+        if not isinstance(message, dict):
+            raise HTTPException(403, 'Invalid SES message')
+        apply_feedback(db, message)
+        db.commit()
+    return {'ok': True}
 
 
 class NotificationOut(BaseModel):

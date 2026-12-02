@@ -1,4 +1,5 @@
 import asyncio
+import json
 import uuid
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
@@ -10,12 +11,34 @@ from sqlalchemy import select
 
 from app.api.notifications import router
 from app.db.session import get_db
-from app.models.notifications import Notification, NotificationKind, NotificationPreference
+from app.models.notifications import Notification, NotificationDelivery, NotificationKind, NotificationPreference
 from app.models.user import HouseholdMember, User
 from app.services.auth.session import get_current_user
 from app.services.notifications.kinds import KIND_SEED
 from app.services.notifications.tokens import make_unsubscribe_token
 from app.services.settings import clear_settings_cache
+from tests.services.notifications.test_feedback import signer, payload
+
+
+def test_feedback_route_returns_403_without_valid_signature_and_200_with(env, signer, monkeypatch):
+    from app.services.notifications import feedback
+    signed, cert = signer
+    monkeypatch.setattr(feedback, '_fetch', lambda url: cert)
+    request = env[-1]
+    delivery = NotificationDelivery(account_id=env[1][0].id, kind='report_ready', channel='email', provider_id='message-1', dedupe_key='route-feedback')
+    env[0].add(delivery)
+    env[0].commit()
+    env[-2].dependency_overrides.pop(get_current_user)
+    message = signed(payload=payload('Delivery'))
+    assert request('POST', '/notifications/ses-feedback', json={**message, 'Signature': 'bad'}).status_code == 403
+    for changes in ({'TopicArn': 'wrong-topic'}, {'Type': 'UnsubscribeConfirmation'}):
+        assert request('POST', '/notifications/ses-feedback', json={**message, **changes}).status_code == 403
+    env[0].refresh(delivery)
+    assert delivery.status == 'pending'
+    response = request('POST', '/notifications/ses-feedback', content=json.dumps(message), headers={'Content-Type': 'text/plain; charset=UTF-8'})
+    assert response.status_code == 200 and response.json() == {'ok': True}
+    env[0].refresh(delivery)
+    assert delivery.status == 'delivered'
 
 
 @pytest.fixture
