@@ -124,6 +124,7 @@ class TransactionType(str, enum.Enum):
     DIVIDEND_PAYOUT = "dividend_payout"
     DIVIDEND_REINVEST = "dividend_reinvest"
     SEGREGATION = "segregation"
+    TDS = "tds"
     STT = "stt"
     STAMP_DUTY = "stamp_duty"
     MISC = "misc"

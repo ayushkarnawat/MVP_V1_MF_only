@@ -32,6 +32,9 @@ class Scheme(Base):
     source: Mapped[SchemeSource] = mapped_column(enum_column(SchemeSource), nullable=False,
                                                default=SchemeSource.AMFI, server_default="amfi")
 
+    tax_class: Mapped[str | None] = mapped_column(String(32))
+    tax_class_override: Mapped[str | None] = mapped_column(String(32))
+
     # SEBI scheme code of this fund's row in AMFI's TER feed (NSDLSchemeCode).
     # Set once by an exact name match ("exact_name") or by hand ("manual");
     # every later month's TER joins by it (decided 8 Oct).

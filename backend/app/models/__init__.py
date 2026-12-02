@@ -21,6 +21,7 @@ from app.models import (  # noqa: F401
     snapshot,
     source_checks,
     source_difference,
+    tax,
     transaction,
     transaction_import,
     user,

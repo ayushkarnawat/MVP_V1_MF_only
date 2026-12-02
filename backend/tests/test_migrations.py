@@ -2193,3 +2193,45 @@ def test_admin_security_postgres_migration_preserves_audit_and_blocks_truncate(m
             connection.execute(text(f'DROP SCHEMA "{schema}"'))
     finally:
         engine.dispose()
+
+
+def test_p2a_schema_seed_and_roundtrip():
+    import importlib.util
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+
+    engine = create_engine("sqlite://")
+    with engine.begin() as conn:
+        for sql in (
+            "CREATE TABLE schemes (id CHAR(32) PRIMARY KEY, name TEXT NOT NULL)",
+            "CREATE TABLE household_members (id CHAR(32) PRIMARY KEY)",
+            "CREATE TABLE admin_users (id CHAR(32) PRIMARY KEY)",
+            "CREATE TABLE transactions (id CHAR(32) PRIMARY KEY, type VARCHAR(32))",
+            "INSERT INTO schemes VALUES ('invented', 'Alpha')",
+        ):
+            conn.execute(text(sql))
+        modules = []
+        for name in ("p2a_tax_tables", "p2a_tax_rules_seed_2026_27"):
+            path = Path(__file__).resolve().parents[1] / f"alembic/versions/{name}.py"
+            assert path.exists(), f"missing migration {name}"
+            assert "# NUMBERED AT MERGE" in path.read_text(encoding="utf-8")
+            spec = importlib.util.spec_from_file_location(name, path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            module.op = Operations(MigrationContext.configure(conn))
+            module.upgrade()
+            modules.append(module)
+        assert {"tax_rules", "member_tax_profiles"} <= set(inspect(conn).get_table_names())
+        assert conn.execute(text("SELECT name FROM schemes")).scalar_one() == "Alpha"
+        rows = conn.execute(text("SELECT * FROM tax_rules")).mappings().all()
+        assert len(rows) == 8
+        assert all(r["status"] == "active" and r["version_label"] == "v2026.1" for r in rows)
+        equity = next(r for r in rows if r["tax_class"] == "equity_oriented")
+        assert str(equity["stcg_rate"]) == "0.2"
+        assert equity["exemption_amount"] == 125000
+        assert all("CA" in r["approval_note"] and "placeholder" in r["approval_note"].lower() for r in rows)
+        for module in reversed(modules):
+            module.downgrade()
+        assert set(inspect(conn).get_table_names()) == {"schemes", "household_members", "admin_users", "transactions"}
+        assert {c["name"] for c in inspect(conn).get_columns("schemes")} == {"id", "name"}
