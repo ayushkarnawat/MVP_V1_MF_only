@@ -97,3 +97,61 @@ def notify(db: Session, *, account_id: uuid.UUID, kind: str, facts: Mapping[str,
             return None
         raise
     return notification
+
+SECRET_FACT_KEYS = frozenset({"otp", "token", "url", "undo_url", "reverse_url", "code"})
+
+
+def send_required_now(db: Session, *, kind: str, to: str, subject: str, text: str, html: str | None,
+                      dedupe_key: str, account_id: uuid.UUID | None = None, provider=None) -> NotificationDelivery:
+    """Send a secret-bearing email once; store only non-secret delivery metadata.
+
+    The savepoint belongs to the caller's transaction. An outer rollback also
+    removes this audit row, even though the external email cannot be recalled.
+    No independent audit transaction or automatic retry is used.
+    """
+    import hashlib
+    from sqlalchemy import func
+    from app.services.auth.email_provider import get_email_provider
+    from app.services.notifications.outbox import address_hash
+
+    if kind != "security_account":
+        raise ValueError("Required secret mail must use security_account")
+    connection = db.connection()
+    if connection.dialect.name == "sqlite":
+        driver = connection.connection.driver_connection
+        if isinstance(driver, sqlite3.Connection) and not driver.in_transaction:
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+    elif connection.dialect.name == "postgresql":
+        # Serializes this dedupe key through the caller's commit/rollback.
+        lock_id = int.from_bytes(hashlib.sha256(dedupe_key.encode()).digest()[:8], "big", signed=True)
+        db.execute(select(func.pg_advisory_xact_lock(lock_id)))
+    existing = db.scalar(select(NotificationDelivery).where(
+        NotificationDelivery.kind == kind, NotificationDelivery.dedupe_key == dedupe_key,
+    ))
+    if existing is not None:
+        return existing  # Failed secret-bearing sends are never retried from the audit.
+    address = to.strip().lower()
+    local, _, domain = address.partition("@")
+    host, dot, suffix = domain.rpartition(".")
+    masked = f"{local[:1]}***@{(host if dot else domain)[:1]}***" + (f".{suffix}" if dot else "")
+    error = None
+    with db.begin_nested():
+        delivery = NotificationDelivery(account_id=account_id, kind=kind, channel="email", status="sending",
+                                        attempts=1, dedupe_key=dedupe_key, to_hash=address_hash(address), to_masked=masked)
+        db.add(delivery)
+        db.flush()
+        try:
+            sender = provider if provider is not None else get_email_provider()
+            if hasattr(sender, "send_with_headers"):
+                delivery.provider_id = sender.send_with_headers(to, subject, text, html, headers={})
+            else:
+                # Compatibility with existing injected send_email-only providers.
+                sender.send_email(to=to, subject=subject, body=text, html_body=html)
+            delivery.status, delivery.sent_at = "sent", datetime.now(timezone.utc)
+        except Exception as exc:
+            delivery.status, delivery.error = "failed", type(exc).__name__
+            error = exc
+        db.flush()
+    if error is not None:
+        raise error
+    return delivery

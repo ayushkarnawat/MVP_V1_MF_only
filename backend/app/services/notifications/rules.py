@@ -5,10 +5,11 @@ from datetime import datetime, time, timedelta, timezone
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models.notifications import NotificationDelivery, NotificationKind, NotificationPreference
+from app.models.user import User
 from app.services.notifications.kinds import KindDef
 from app.services.settings import get_setting
 
@@ -83,6 +84,10 @@ def plan_delivery(db: Session, *, account_id: uuid.UUID, kind: KindDef,
         return Plan(show_in_app, "digest", None)
     on = now.astimezone(_IST).date()
     if kind.email_mode == "weekly_capped" and not required and kind.key != "monthly_reminder":
+        # A no-op UPDATE takes a per-account row lock in Postgres and a write
+        # reservation in SQLite, held through notify's insert and caller commit.
+        # The next contender counts after that commit, so both cannot claim 0.
+        db.execute(update(User).where(User.id == account_id).values(id=User.id))
         counted_at = func.coalesce(NotificationDelivery.sent_at, NotificationDelivery.created_at)
         count = db.scalar(select(func.count()).select_from(NotificationDelivery).join(
             NotificationKind, NotificationKind.key == NotificationDelivery.kind,

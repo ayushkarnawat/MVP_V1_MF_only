@@ -77,7 +77,7 @@ def test_every_kind_has_a_template_key_present_in_templates():
 
 @pytest.fixture
 def accounts(db_session):
-    db_session.add_all(NotificationKind(**asdict(item)) for item in KIND_SEED)
+    db_session.add_all(NotificationKind(**asdict(item)) for item in KIND_SEED if item.key != "security_account")
     users = [User(phone_number=f"+91000000000{number}", created_at=datetime(2026, 1, 1, tzinfo=timezone.utc)) for number in (1, 2)]
     db_session.add_all(users)
     db_session.flush()

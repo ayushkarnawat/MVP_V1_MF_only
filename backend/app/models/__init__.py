@@ -2,6 +2,7 @@
 
 from app.models import (  # noqa: F401
     account_deletion,
+    app_settings,
     analytics,
     auth,
     consent,
@@ -9,8 +10,10 @@ from app.models import (  # noqa: F401
     imports,
     member_history,
     news,
+    notifications,
     reference,
     snapshot,
+    source_checks,
     transaction,
     transaction_import,
     user,

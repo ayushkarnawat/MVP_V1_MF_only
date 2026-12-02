@@ -95,7 +95,7 @@ def test_notify_uses_the_templates_inapp_renderer(db_session, monkeypatch):
     from app.services.notifications.service import notify
     user = User(phone_number="+910000000003", created_at=datetime.now(timezone.utc))
     db_session.add(user)
-    db_session.add_all(NotificationKind(**asdict(kind)) for kind in KIND_SEED)
+    db_session.add_all(NotificationKind(**asdict(kind)) for kind in KIND_SEED if kind.key != "security_account")
     db_session.flush()
     monkeypatch.setattr(templates, "render_inapp", lambda kind, facts: ("Template title", "Template body"))
     row = notify(db_session, account_id=user.id, kind="report_ready", facts={}, dedupe_key="template-test")

@@ -21,7 +21,7 @@ NOW = datetime(2026, 12, 1, 6, tzinfo=timezone.utc)  # 11:30 IST.
 def accounts(db_session, monkeypatch):
     clear_settings_cache()
     monkeypatch.setattr(service, "_relevance_checks", {})
-    db_session.add_all(NotificationKind(**asdict(item)) for item in KIND_SEED)
+    db_session.add_all(NotificationKind(**asdict(item)) for item in KIND_SEED if item.key != "security_account")
     rows = [User(phone_number=f"+91000000000{i}", created_at=NOW) for i in (1, 2)]
     db_session.add_all(rows)
     db_session.commit()

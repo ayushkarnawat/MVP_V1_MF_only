@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import analytics, auth, cas_imports, dashboard, fund_page, home, home_news, imports, legal, portfolio, portfolio_insights, scenarios, search
+from app.api import notifications
 from app.config import settings
 from app.api import export as report_export
 from app.services.analytics.pdf_export import start_browser, stop_browser
@@ -145,6 +146,7 @@ app.include_router(analytics.router)
 app.include_router(report_export.router)
 app.include_router(scenarios.router)
 app.include_router(legal.router)
+app.include_router(notifications.router)
 app.include_router(fund_page.router)
 app.include_router(search.router)
 
