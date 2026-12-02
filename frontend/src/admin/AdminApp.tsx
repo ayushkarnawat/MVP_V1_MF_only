@@ -32,10 +32,10 @@ type AuthState =
   | { status: "unauthenticated" }
   | { status: "ready"; me: AdminMe };
 
-function UnbuiltModulePage() {
+function UnbuiltModulePage({ name }: { name: string }) {
   return (
     <div>
-      <h1>Not built in this branch</h1>
+      <h1>{name}</h1>
       <p>This module is not built in this branch.</p>
     </div>
   );
@@ -95,7 +95,7 @@ function ProtectedAdminLayout() {
           element={can(me, "admins.manage") ? <AdminsPage me={me} /> : <NotAllowedPage />}
         />
         {UNBUILT_MODULES.map((mod) => (
-          <Route key={mod} path={mod} element={<UnbuiltModulePage />} />
+          <Route key={mod} path={mod} element={<UnbuiltModulePage name={mod} />} />
         ))}
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
