@@ -37,6 +37,7 @@ export function FamilyStrip({ members, onManage, onAddStatement, onSelect }: Fam
       <ul aria-label="Family members" className="mt-4 flex flex-wrap gap-4">
         {members.map((member, index) => {
           const label = accessLevel(member.relationship);
+          const noStatements = member.has_statements === false;
           return (
             <li key={member.id}>
               <button
@@ -44,9 +45,19 @@ export function FamilyStrip({ members, onManage, onAddStatement, onSelect }: Fam
                 data-testid="strip-member"
                 aria-label={`Show ${cleanName(member.name) || "this member"} in the list`}
                 onClick={() => onSelect(member.id)}
-                className="flex w-24 flex-col items-center gap-1.5 rounded-xl p-2 text-center hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+                className={`flex w-24 flex-col items-center gap-1.5 rounded-xl p-2 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)] ${
+                  noStatements ? "bg-[var(--warn-bg)] hover:opacity-90" : "hover:bg-[var(--ui-row-hover)]"
+                }`}
               >
-                <InitialsAvatar name={member.name} size={52} tone={index} />
+                <span className="relative inline-flex">
+                  <InitialsAvatar name={member.name} size={52} tone={index} />
+                  {noStatements ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--ui-elevated)] bg-[var(--warn)]"
+                    />
+                  ) : null}
+                </span>
                 <span data-testid="strip-name" className="w-full truncate text-[12.5px] font-semibold leading-[1.45] text-[var(--ui-text)]">
                   {firstName(member.name)}
                 </span>

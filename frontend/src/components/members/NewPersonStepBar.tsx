@@ -28,7 +28,7 @@ export function NewPersonStepBar({ member, onSkip }: NewPersonStepBarProps) {
     <div className="flex flex-col gap-2 py-1">
       <div className="flex items-center gap-1.5" data-testid="mf-am-steps">
         <span
-          className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--shell-text-secondary)]"
+          className="inline-flex items-center gap-2 text-[13px] font-semibold leading-[1.45] text-[var(--shell-text-secondary)]"
           data-testid="mf-am-step"
           data-state="done"
         >
@@ -39,7 +39,7 @@ export function NewPersonStepBar({ member, onSkip }: NewPersonStepBarProps) {
         </span>
         <span aria-hidden="true" className="w-6 border-t-[1.5px] border-[var(--shell-border-input)]" />
         <span
-          className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--shell-text-secondary)]"
+          className="inline-flex items-center gap-2 text-[13px] font-semibold leading-[1.45] text-[var(--shell-text-secondary)]"
           data-testid="mf-am-step"
           data-state="done"
         >
@@ -50,7 +50,7 @@ export function NewPersonStepBar({ member, onSkip }: NewPersonStepBarProps) {
         </span>
         <span aria-hidden="true" className="w-6 border-t-[1.5px] border-[var(--shell-border-input)]" />
         <span
-          className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--shell-text)]"
+          className="inline-flex items-center gap-2 text-[13px] font-semibold leading-[1.45] text-[var(--shell-text)]"
           data-testid="mf-am-step"
           data-state="current"
         >
@@ -76,7 +76,7 @@ export function NewPersonStepBar({ member, onSkip }: NewPersonStepBarProps) {
         </span>
         <button
           type="button"
-          className="rounded-lg px-3 py-1.5 text-sm font-semibold text-[var(--shell-text-body)] hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none"
+          className="inline-flex h-10 items-center justify-center rounded-[10px] px-4 text-sm font-semibold text-[var(--shell-text-body)] hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none"
           data-testid="mf-am-skip"
           data-clickable=""
           data-effect="navigate"
