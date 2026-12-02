@@ -136,3 +136,7 @@ Codex-2: Journal back end Tasks 1-3 (facts-only CAS question pending owner).
 ## 2 Dec owner: yes to facts-only CAS and to the Admin modules back end
 Codex-2 (after Journal Tasks 1-3), lane unifolio-p1-0b-be: accept a CAS whose transactions all already exist when it contributes missing or richer folio facts (facts-only import): duplicate detection becomes fact-aware; keep the CAS's own date and provenance; never move coverage backwards or replace newer nominee status; nominee names stay separately attributable to the CAS. Tests first (newer MF Central pull then older CAS with nominee names; a CAS with nothing new at all is still refused).
 Codex-4: Admin modules lane unifolio-p1-ad-2-be (batch/p1-ad-2-be from the admin core): merge of batch/p1-0a-be stopped on backend/app/models/__init__.py (resolve), then AD2-1; Claude commits the merge, then merges 0b and c3, then AD2-2/3.
+
+## 2 Dec round 33
+Committed: AD2-1 (309), enrich test, Journal back end Tasks 1-3 (37), admin any-guard (217/217 front end), jsdom stand-ins.
+Open: Task 12 held (naive/aware datetime in read-all) -> Codex-1. AD2 lane merge of 0b stopped (models/__init__, test_migrations) -> Codex-4; c3 merge follows, then AD2-2/3. Journal: copy key for property label "Tags" -> Codex-3; paste fix -> AG-4; register app.models.journal at wiring. Wiring ruling: mutual-funds guard counts = actual files after merge plus the new wiring files (the plan's 86 is stale).
