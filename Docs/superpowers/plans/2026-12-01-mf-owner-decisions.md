@@ -100,6 +100,9 @@
 
 ## Program decisions (owner, 1 Dec)
 
+- 2 Dec: a CAS arriving after a newer MF Central pull, with no new transactions, is accepted as a facts-only import when it adds missing or richer folio facts (it keeps its own date; never overrides newer status).
+- 2 Dec: the Admin modules back end (P1-ad-2) starts now.
+
 - Wave 2 red tests (P1-c2 Journal, P1-ad-2 Admin modules) start now on idle red-test lanes, before the wave 2 gate.
 - Postgres-only tests run on staging. Warning borders use `--warn` (no new token). Codex prompts carry 2 to 3 low-risk tasks; 8 Codex and 4 Antigravity lanes.
 
