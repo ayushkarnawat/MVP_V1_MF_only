@@ -1,9 +1,10 @@
 import { ShieldCheck } from "lucide-react";
+import { paths } from "../nav/paths";
 import type { ShellRoute } from "../registry/types";
 
 const route: ShellRoute = {
   id: "profile-folio-health",
-  path: "/profile/folio-health",
+  path: paths.profileFolioHealth(),
   label: "Folio health",
   icon: ShieldCheck,
   section: null,

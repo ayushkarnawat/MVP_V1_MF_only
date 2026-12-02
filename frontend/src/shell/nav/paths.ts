@@ -39,6 +39,7 @@ export const paths = {
   profileConnectedAccounts: () => "/profile/connected-accounts",
   profileSettings: () => "/profile/settings",
   profileNotifications: () => "/profile/settings/notifications",
+  profileFolioHealth: () => "/profile/folio-health",
   profilePreferences: () => "/profile/settings/preferences",
   profileSecurity: () => "/profile/settings/security",
   profileImportHistory: () => "/profile/settings/import-history",
