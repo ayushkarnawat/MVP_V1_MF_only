@@ -29,7 +29,7 @@ interface AuthContextValue {
   verifyContactChange: (channel: ContactChangeChannel, identifier: string, otp: string) => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextValue | null>(null);
+export const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setTokenState] = useState<string | null>(null);
