@@ -7,7 +7,7 @@ export const journalCopy = {
   reviewCount: (n: number) => `${n} ${n === 1 ? "note" : "notes"} to review`,
   searchCount: (n: number, q: string) => `${n} ${n === 1 ? "result" : "results"} for "${q}"`,
   typeLabels: { fund_note: "Fund note", goal: "Goal", life_event: "Life event", market_view: "Market view", advisor_ca: "Advisor / CA", idea_watchlist: "Idea / watchlist", lesson: "Lesson learnt", free_note: "Free note" },
-  saved: "Saved · just now", date: "Date", linkedTo: "Linked to", reviewOn: "Review on", reminderByEmail: "· reminder by email",
+  saved: "Saved · just now", date: "Date", linkedTo: "Linked to", propTags: "Tags", reviewOn: "Review on", reminderByEmail: "· reminder by email",
   fundLink: (name: string) => `Fund: ${name}`, contactLink: (name: string) => `Contact: ${name}`,
   toolbarH1: "H1", toolbarH2: "H2", toolbarBold: "B", toolbarItalic: "I", toolbarUnderline: "U", toolbarOrdered: "1.",
   fundSnapshot: "Fund snapshot", whyHolding: "Why I'm holding", changeMyMind: "What would change my mind",
