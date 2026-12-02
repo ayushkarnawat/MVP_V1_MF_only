@@ -107,6 +107,7 @@ def db_session():
     )
     _enforce_sqlite_foreign_keys(engine)
     Base.metadata.create_all(engine)
+    seed_security_kind(engine)
     TestSessionLocal = sessionmaker(autoflush=False, bind=engine)
     session = TestSessionLocal()
     try:
@@ -130,6 +131,7 @@ def client():
     )
     _enforce_sqlite_foreign_keys(engine)
     Base.metadata.create_all(engine)
+    seed_security_kind(engine)
     TestSessionLocal = sessionmaker(autoflush=False, bind=engine)
 
     def override_get_db():
@@ -143,3 +145,12 @@ def client():
     yield TestClient(app)
     app.dependency_overrides.pop(get_db, None)
 
+
+
+def seed_security_kind(engine):
+    """create_all has no migration seed data; mirror the required-mail FK row."""
+    from dataclasses import asdict
+    from app.models.notifications import NotificationKind
+    from app.services.notifications.kinds import KIND_SEED
+    with engine.begin() as connection:
+        connection.execute(NotificationKind.__table__.insert(), asdict(next(k for k in KIND_SEED if k.key == "security_account")))

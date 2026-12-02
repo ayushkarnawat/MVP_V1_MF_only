@@ -27,6 +27,8 @@ from app.models.imports import Import
 from app.models.user import HouseholdMember, User
 from app.services.auth.contact_change_events import contact_changed_recently_until
 from app.services.auth.email_provider import EmailSendError, get_email_provider
+from app.services.notifications.service import send_required_now
+from app.services.notifications.outbox import address_hash
 from app.services.auth.email_templates import (
     head_change_reversed_email,
     head_change_undo_email,
@@ -952,7 +954,9 @@ def _send_completion_notices(
             failed_roles.add(role)
             continue
         try:
-            provider.send_email(address, subject, text, html)
+            send_required_now(db, kind="security_account", to=address, subject=subject, text=text, html=html,
+                              account_id=request.user_id, provider=provider,
+                              dedupe_key=f"head:{request.id}:{role}:{address_hash(address)}")
         except Exception as exc:
             failed_roles.add(role)
             logger.error(
@@ -961,9 +965,10 @@ def _send_completion_notices(
                 type(exc).__name__,
             )
 
-    if not failed_roles:
-        return
     try:
+        if not failed_roles:
+            db.commit()  # Caller-owned commit persists the delivery audits.
+            return
         snapshot = dict(request.snapshot or {})
         snapshot["notices"] = {"failed_roles": sorted(failed_roles)}
         request.snapshot = snapshot
@@ -1579,7 +1584,9 @@ def _send_reversal_notices(
             failed_roles.add(role)
             continue
         try:
-            provider.send_email(address, subject, text, html)
+            send_required_now(db, kind="security_account", to=address, subject=subject, text=text, html=html,
+                              account_id=request.user_id, provider=provider,
+                              dedupe_key=f"head:{request.id}:{role}:{address_hash(address)}")
         except Exception as exc:
             failed_roles.add(role)
             logger.error(
@@ -1588,9 +1595,10 @@ def _send_reversal_notices(
                 type(exc).__name__,
             )
 
-    if not failed_roles:
-        return
     try:
+        if not failed_roles:
+            db.commit()  # Caller-owned commit persists the delivery audits.
+            return
         snapshot = dict(request.snapshot or {})
         snapshot["undo_notices"] = {"failed_roles": sorted(failed_roles)}
         request.snapshot = snapshot

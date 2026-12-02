@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.types import Receive, Scope, Send
 
 from app.api import analytics, auth, cas_imports, dashboard, fund_page, home, home_news, imports, legal, portfolio, portfolio_insights, scenarios, search
+from app.api import notifications
 from app.config import settings
 from app.api import export as report_export
 from app.api.admin import auth as admin_auth, admins as admin_admins, audit as admin_audit, jobs as admin_jobs, me as admin_me, settings_flags, today as admin_today
@@ -172,6 +173,7 @@ app.include_router(analytics.router)
 app.include_router(report_export.router)
 app.include_router(scenarios.router)
 app.include_router(legal.router)
+app.include_router(notifications.router)
 app.include_router(fund_page.router)
 app.include_router(search.router)
 app.include_router(admin_auth.router)
