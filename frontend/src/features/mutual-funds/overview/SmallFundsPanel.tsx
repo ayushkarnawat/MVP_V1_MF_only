@@ -47,7 +47,7 @@ export function SmallFundsPanel({
         <button
           type="button"
           data-clickable=""
-          data-effect="synopsis.panel.close"
+          data-effect="open"
           data-testid="mf-01-panel-close"
           aria-label={synopsisCopy.panelClose}
           className={styles.panelClose}
@@ -87,7 +87,7 @@ export function SmallFundsPanel({
         <button
           type="button"
           data-clickable=""
-          data-effect="synopsis.panel.show"
+          data-effect="navigate"
           data-testid="mf-01-panel-show"
           className={styles.linkBtn}
           onClick={() => {
