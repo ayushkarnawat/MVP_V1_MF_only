@@ -112,10 +112,27 @@ def test_recent_send_counts_even_if_the_delivery_was_created_long_ago(db_session
     assert plan_delivery(db_session, account_id=accounts[0].id, kind=kind, facts={}, now=NOW).email == "held"
 
 
-@pytest.mark.parametrize("kind", ["folio_health_change", "xray_changes"])
+@pytest.mark.parametrize("kind", ["folio_health_change", "xray_changes", "no_statement_member"])
 def test_digest_modes_are_held_for_the_monthly_email(db_session, accounts, kind):
     row = send(db_session, accounts[0], kind=kind, facts={})
     assert db_session.scalar(select(NotificationDelivery).where(NotificationDelivery.notification_id == row.id)).status == "held_for_digest"
+
+
+def test_no_statement_member_is_visible_in_app_and_can_be_turned_off(db_session, accounts):
+    from app.services.notifications.preferences import PreferencesIn, read_preferences, write_preferences
+
+    row = send(db_session, accounts[0], kind="no_statement_member", facts={})
+    assert row.show_in_app is True
+    item = next(item for item in read_preferences(db_session, accounts[0].id).kinds
+                if item.kind == "no_statement_member")
+    assert item.required is False
+    assert item.in_app.on and not item.in_app.locked
+    assert item.email.on and not item.email.locked
+    write_preferences(db_session, accounts[0].id, PreferencesIn(items=[
+        {"kind": "no_statement_member", "channel": channel, "on": False}
+        for channel in ("in_app", "email")
+    ]))
+    assert send(db_session, accounts[0], kind="no_statement_member", facts={}, key="off") is None
 
 
 def test_quiet_hours_queue_to_next_0800_ist(db_session, accounts):

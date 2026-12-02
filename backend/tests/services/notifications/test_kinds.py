@@ -20,6 +20,7 @@ KEYS = [
     "monthly_reminder", "statement_imported", "import_needs_you", "cas_forwarded",
     "registrar_request_update", "report_ready", "journal_review_due", "folio_health_change",
     "tax_lot_turning_long_term", "xray_changes", "vault_storage_full", "product_notice", "security_account",
+    "no_statement_member",
 ]
 
 
@@ -27,9 +28,9 @@ def kind(key):
     return next(item for item in KIND_SEED if item.key == key)
 
 
-def test_seed_has_exactly_the_13_contract_keys():
+def test_seed_has_exactly_the_14_contract_keys():
     assert [item.key for item in KIND_SEED] == KEYS
-    assert [item.sort_order for item in KIND_SEED] == list(range(1, 14))
+    assert [item.sort_order for item in KIND_SEED] == list(range(1, 15))
     assert all(item.label and item.template_key for item in KIND_SEED)
 
 
@@ -58,6 +59,7 @@ def test_required_kinds_are_exactly_the_ones_the_spec_marks_not_turn_off():
     ("vault_storage_full", ["in_app", "email"], True, "immediate"),
     ("product_notice", ["in_app"], False, "none"),
     ("security_account", ["email"], True, "immediate"),
+    ("no_statement_member", ["in_app", "email"], True, "digest"),
 ])
 def test_catalogue_channels_defaults_and_email_modes_match_the_spec(key, channels, email_default, mode):
     item = kind(key)
@@ -189,6 +191,7 @@ def test_seed_rows_are_inserted_by_the_migration(tmp_path):
                 "users", "household_members", "notification_kinds", "notifications", "notification_deliveries", "notification_preferences", "email_suppressions",
             }
             rows = connection.execute(select(NotificationKind.__table__).order_by(NotificationKind.sort_order)).mappings().all()
+            assert "no_statement_member" in {row["key"] for row in rows}
             assert [dict(row) for row in rows] == [asdict(item) for item in KIND_SEED]
             # The migrated preference table must also prevent duplicate NULL-member defaults.
             preferences = NotificationPreference.__table__
