@@ -91,3 +91,6 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 # Alerts at 80% used, twice a day, at times no other job owns. Same SES path as
 # check-memory.sh. See Docs/orchestration/2026-10-29-deploy-hardening-guide.md.
 0  9,18 *  *  *            $CHECK_DISK
+
+# Daily checks of registered outside sources.
+0 3 * * * $RUN check-sources-daily scripts/jobs/check_sources_daily.py

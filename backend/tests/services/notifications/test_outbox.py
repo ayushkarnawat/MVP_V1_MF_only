@@ -12,7 +12,7 @@ from app.models.notifications import EmailSuppression, NotificationDelivery
 from app.services.notifications import outbox
 from app.services.notifications.outbox import run_outbox
 from app.services.notifications.service import register_relevance_check
-from tests.services.notifications.test_service import NOW, accounts, send
+from tests.services.notifications.test_notification_service import NOW, accounts, send
 
 
 class Provider:

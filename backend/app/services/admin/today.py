@@ -204,8 +204,10 @@ def today(db: Session, now: datetime) -> TodayPage:
         except Exception:
             label = {"sources": "Outside sources", "factsheets": "Factsheets", "mfcentral": "MF Central hits",
                      "email": "Emails sent, 24 h"}.get(key, key.replace("_", " ").capitalize())
-            contribution = TodayContribution(TodayTile(key=key, label=label, value="—", tone="warn", note="Could not be read"),
-                            [NeedLine(kind_label=label, tone="warn", text="Could not be read", link_label="Review →", link="/admin")], [])
+            line_only = key in {"privacy", "reference", "system"}
+            contribution = TodayContribution(None if line_only else TodayTile(key=key, label=label, value="—", tone="warn", note="Could not be read"),
+                            [NeedLine(kind_label=label, tone="warn", text="Could not be read", link_label="Review →",
+                                      link="/admin/" + key if line_only else "/admin")], [])
         if contribution.tile is not None:
             tiles.append(contribution.tile)
         lines.extend(contribution.lines)

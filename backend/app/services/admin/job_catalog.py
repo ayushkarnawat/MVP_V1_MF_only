@@ -47,7 +47,7 @@ CATALOG: tuple[JobSpec, ...] = (
     _job("directory-builder-monthly", "30 2 1 * *", "scripts/jobs/directory_builder_monthly.py"),
     _job("host-stats", "*/15 * * * *", "sh", "/opt/unifolio/deploy/leapswitch/scripts/host-stats.sh", expected=5),
     _job("close-stuck-cams-requests", "@manual", "scripts/close_stuck_cams_requests.py", expected=5),
-    _job("check-sources-daily", "@manual", "scripts/jobs/check_sources_daily.py"),
+    _job("check-sources-daily", "0 3 * * *", "scripts/jobs/check_sources_daily.py"),
     _job("backup", "0 1 * * *", "/opt/unifolio/deploy/leapswitch/scripts/backup.sh"),
     _job("nav-daily", "0 6 * * *", "scripts/jobs/refresh_nav_daily.py"),
     _job("nav-daily-retry-1", "30 10 * * *", "scripts/jobs/refresh_nav_daily.py", "--held-only"),

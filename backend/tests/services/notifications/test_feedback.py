@@ -13,7 +13,7 @@ from sqlalchemy import select
 from app.config import settings
 from app.models.notifications import EmailSuppression
 from tests.services.notifications.test_outbox import Provider, queue
-from tests.services.notifications.test_service import NOW, accounts
+from tests.services.notifications.test_notification_service import NOW, accounts
 
 TOPIC = 'arn:aws:sns:ap-south-1:123456789012:feedback-test'
 CERT_URL = 'https://sns.ap-south-1.amazonaws.com/test.pem'

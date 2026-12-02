@@ -17,6 +17,7 @@ from app.api import export as report_export
 from app.api.admin import auth as admin_auth, admins as admin_admins, audit as admin_audit, jobs as admin_jobs, me as admin_me, settings_flags, today as admin_today
 from app.api.admin import email as admin_email, content as admin_content
 from app.api import site_banner
+from app.api.admin import results as admin_results, system as admin_system, quality as admin_quality, sources as admin_sources, settings_view as admin_settings_view, tax_rules as admin_tax_rules, flags_view as admin_flags_view, mf_central as admin_mf_central, reference as admin_reference, users as admin_users, search as admin_search, privacy as admin_privacy
 from app.api.admin.origin import AdminOriginMiddleware
 from app.api.admin.startup import assert_admin_config
 from app.db.session import SessionLocal
@@ -120,6 +121,8 @@ def _warn_if_local_file_storage_in_non_dev() -> None:
 
 
 def _initialize_admin_registry() -> None:
+    from app.services.admin.today_modules import register_providers
+    register_providers()
     with SessionLocal() as db:
         _lock_admin_state(db)
         sync_registry(db)
@@ -188,6 +191,18 @@ app.include_router(admin_today.router)
 app.include_router(admin_audit.router)
 app.include_router(admin_email.router)
 app.include_router(admin_content.router)
+app.include_router(admin_results.router)
+app.include_router(admin_system.router)
+app.include_router(admin_quality.router)
+app.include_router(admin_sources.router)
+app.include_router(admin_settings_view.router)
+app.include_router(admin_tax_rules.router)
+app.include_router(admin_flags_view.router)
+app.include_router(admin_mf_central.router)
+app.include_router(admin_reference.router)
+app.include_router(admin_users.router)
+app.include_router(admin_search.router)
+app.include_router(admin_privacy.router)
 app.include_router(site_banner.router)
 # Keep the auth-prefixed endpoint and the red-lane shell's sign-out URL.
 app.add_api_route("/admin/api/sign-out", admin_auth.sign_out, methods=["POST"], status_code=204)
