@@ -5,6 +5,59 @@ from pathlib import Path
 import pytest
 
 
+def test_admin_modules_migration_adds_five_tables_and_roundtrips(monkeypatch):
+    import importlib.util
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+    from app.db.base import Base
+    from app.models.admin_modules import AdminNote, ContentVersion, PrivacyRequest, EmailEvent, SiteBanner
+
+    path = Path(__file__).resolve().parents[1] / "alembic/versions/p1ad2_admin_modules.py"
+    spec = importlib.util.spec_from_file_location("admin_modules_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    assert migration.revision == "p1ad2_admin_modules"
+    assert migration.down_revision == "0054"
+    assert '# NUMBERED AT MERGE' in path.read_text(encoding="utf-8")
+    models = (AdminNote, ContentVersion, PrivacyRequest, EmailEvent, SiteBanner)
+    names = {model.__tablename__ for model in models}
+    engine = create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("PRAGMA foreign_keys=ON"))
+            Base.metadata.create_all(connection, tables=[t for t in Base.metadata.sorted_tables if t.name not in names])
+            connection.execute(text("CREATE TABLE ad2_sentinel (value TEXT)"))
+            connection.execute(text("INSERT INTO ad2_sentinel VALUES ('preserved')"))
+            before = connection.execute(text("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name")).fetchall()
+            monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
+            migration.upgrade()
+            after = connection.execute(text("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name")).fetchall()
+            assert set(before) <= set(after)
+            assert {r[1] for r in after if r[0] == "table"} - {r[1] for r in before if r[0] == "table"} == names
+            inspector = inspect(connection)
+            for model in models:
+                table = model.__table__
+                actual = {c["name"]: c for c in inspector.get_columns(table.name)}
+                assert set(actual) == set(table.columns.keys())
+                for column in table.columns:
+                    assert actual[column.name]["nullable"] == column.nullable
+                    assert str(actual[column.name]["type"]) == str(column.type.compile(engine.dialect))
+                assert {c["sqltext"] for c in inspector.get_check_constraints(table.name)} == {
+                    str(c.sqltext) for c in table.constraints if hasattr(c, "sqltext")}
+                assert {tuple(c["column_names"]) for c in inspector.get_unique_constraints(table.name)} == {
+                    tuple(c.columns.keys()) for c in table.constraints if c.__class__.__name__ == "UniqueConstraint"}
+                assert {(tuple(f["constrained_columns"]), f["referred_table"], tuple(f["referred_columns"]))
+                        for f in inspector.get_foreign_keys(table.name)} == {
+                    ((f.parent.name,), f.column.table.name, (f.column.name,)) for f in table.foreign_keys}
+            migration.downgrade()
+            assert connection.execute(text("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name")).fetchall() == before
+            assert connection.execute(text("SELECT value FROM ad2_sentinel")).scalar_one() == "preserved"
+    finally:
+        engine.dispose()
+
+
 def test_admin_migration_adds_only_new_tables(tmp_path, monkeypatch):
     import sqlite3
 
