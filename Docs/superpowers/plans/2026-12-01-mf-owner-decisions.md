@@ -100,6 +100,11 @@
 
 ## Program decisions (owner, 1 Dec)
 
+- 2 Dec (Vault wording, approved): "Forwarded" replaces "Email sync"; Activity subtitle "What arrived at your forwarding address, and what happened to it."; Created-by-Unifolio line "Reports saved to your Vault appear here. Make a new one from Export in the top bar."; loading "Loading your documents…"; error "We couldn't load your Vault." with "Try again"; empty "No documents yet. Upload a statement or get one from your registrar."
+- 2 Dec (privacy requests): 30-day due period (setting privacy.due_days); data export is a ZIP the admin downloads from the Admin panel.
+- 2 Dec (D24): add a "keep old value" action to the contacts directory verify queue.
+- 2 Dec (break-glass, per spec): 30 minutes for everyone; no 120-minute option.
+
 - 2 Dec (Journal): a dismissed threshold card (stock exposure, small fund) does not repeat for the same subject within the same calendar quarter.
 - 2 Dec (Journal): "largest market move this year" needs at least 20 trading days of the year first.
 - 2 Dec (tax): equity index funds and ETFs have no tax class yet; it goes to the CA in the tax pack; the Admin override covers it meanwhile.

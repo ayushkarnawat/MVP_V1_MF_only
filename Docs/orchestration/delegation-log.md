@@ -995,3 +995,4 @@ fix" rule.
 - 2026-12-02 round 48 committed; owner approved the three recommendations.
 - 2026-12-02 round 49 committed; Vault references supplied to fe-next.
 - 2026-12-02 round 50 committed.
+- 2026-12-02 owner approved: vault wording, privacy 30d + ZIP, keep-old action.
