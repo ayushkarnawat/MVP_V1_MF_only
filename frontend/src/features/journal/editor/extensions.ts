@@ -1,4 +1,5 @@
 import { Extension, Node, mergeAttributes, type Extensions } from "@tiptap/core";
+import CodeBlock from "@tiptap/extension-code-block";
 import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import Mention from "@tiptap/extension-mention";
@@ -133,6 +134,10 @@ export function createJournalExtensions(options: JournalExtensionOptions = {}): 
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
       link: false,
+      codeBlock: false,
+    }),
+    CodeBlock.extend({
+      addProseMirrorPlugins: () => [],
     }),
     Link.configure({
       openOnClick: false,
