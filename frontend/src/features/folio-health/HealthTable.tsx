@@ -1,4 +1,4 @@
-import { FileText, Link2 } from "lucide-react";
+import { Clock, FileText, Link2 } from "lucide-react";
 import { folioHealthCopy as copy } from "./folioHealthCopy";
 import type { AllFolio, HealthRow, HealthSource, Severity } from "./types";
 import styles from "./folioHealth.module.css";
@@ -208,6 +208,7 @@ export function HealthTable({ rows, variant, onFix, onWhy }: HealthTableProps) {
               <td className={styles.r}>
                 {row.fix?.state === "submitted" ? (
                   <span className={styles.requestChip}>
+                    <Clock size={11} aria-hidden="true" />
                     {copy.requestSent(formatDate(row.fix.marked_at, false))}
                   </span>
                 ) : isUnknown ? (

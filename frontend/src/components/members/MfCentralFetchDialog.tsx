@@ -141,7 +141,7 @@ export function MfCentralFetchDialog({
           </div>
 
           <div>
-            <div className="mb-1.5 text-[13px] font-semibold text-[var(--ui-text)]">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ui-text)]">
               {addMemberCopy.otpChannel}
             </div>
             <div className="inline-flex gap-0.5 rounded-[10px] border border-[var(--ui-divider)] bg-[var(--ui-card)] p-[3px]">
@@ -152,7 +152,7 @@ export function MfCentralFetchDialog({
                 data-effect="open"
                 aria-pressed={channel === "mobile"}
                 onClick={() => setChannel("mobile")}
-                className={`rounded-lg px-3 py-[5px] text-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none ${
+                className={`rounded-[8px] px-3 py-[5px] text-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none ${
                   channel === "mobile"
                     ? "bg-[var(--ui-elevated)] font-semibold text-[var(--ui-text)] shadow-sm"
                     : "font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
@@ -167,7 +167,7 @@ export function MfCentralFetchDialog({
                 data-effect="open"
                 aria-pressed={channel === "email"}
                 onClick={() => setChannel("email")}
-                className={`rounded-lg px-3 py-[5px] text-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none ${
+                className={`rounded-[8px] px-3 py-[5px] text-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none ${
                   channel === "email"
                     ? "bg-[var(--ui-elevated)] font-semibold text-[var(--ui-text)] shadow-sm"
                     : "font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"

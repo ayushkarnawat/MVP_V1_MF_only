@@ -90,7 +90,11 @@ export function XrayChangeTable({
               >
                 <td className={styles.b6}>
                   {row.highlighted && (
-                    <span data-testid="mf-xr-spark" className={styles.pos} style={{ marginRight: 4 }}>
+                    <span
+                      data-testid="mf-xr-spark"
+                      className={styles.pos}
+                      style={{ display: "inline-flex", verticalAlign: "middle", marginRight: 4 }}
+                    >
                       <Plus size={12} aria-hidden="true" />
                     </span>
                   )}
@@ -102,7 +106,7 @@ export function XrayChangeTable({
                   )}
                 </td>
                 <td className={styles.bd}>{row.sector}</td>
-                <td className={`${styles.r} ${styles.num}`}>
+                <td className={`${styles.r} ${styles.num} ${styles.bd}`}>
                   {row.previous !== null ? formatPercent(row.previous) : "—"}
                 </td>
                 <td className={`${styles.r} ${styles.num}`}>

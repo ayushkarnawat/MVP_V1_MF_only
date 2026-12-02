@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ShellRoutes } from "../../../shell/ShellRoot";
 import { buildRegistry } from "../../../shell/registry/buildRegistry";
 import { renderInShell } from "../../../shell/testing";
@@ -8,6 +8,13 @@ import { useScope } from "../../../shell/scope/ScopeContext";
 import { SectionCard } from "../common/SectionCard";
 import { MutualFundsFrame, TAB_DEFS, useMfFrame } from "./MutualFundsFrame";
 
+import { useFreshness } from "@/lib/freshness/useFreshness";
+import { fxAllCurrent, fxAshaFiftySeven } from "@/lib/freshness/fixtures";
+vi.mock("@/lib/freshness/useFreshness");
+beforeEach(() => {
+  localStorage.clear();
+  vi.mocked(useFreshness).mockReturnValue({ data: fxAllCurrent, status: "ready", reload: vi.fn() });
+});
 const members = [{ id: "a", name: "Alice" }, { id: "b", name: "Bob" }];
 const LABELS = ["Overview", "Performance", "Allocation", "Holdings", "Transactions", "Overlap", "Other Analytics"];
 
@@ -135,3 +142,42 @@ describe("MutualFundsFrame", () => {
     spy.mockRestore();
   });
 });
+
+it.each(["overview", "performance", "allocation", "holdings", "transactions", "overlap", "analytics"] as const)(
+  "shows the Data as on row, outdated pill and bar on %s", (tab) => {
+    vi.mocked(useFreshness).mockReturnValue({ data: fxAshaFiftySeven, status: "ready", reload: vi.fn() });
+    renderInShell(<MutualFundsFrame tab={tab}><p>Existing figures</p></MutualFundsFrame>, {
+      path: TAB_DEFS.find(item => item.id === tab)!.to(),
+      scope: { members: fxAllCurrent.rows.map(row => ({ id: row.member_id, name: row.name })) },
+    });
+    expect(screen.getByTestId("mf-fr-asof-bar")).toHaveTextContent("Data as on");
+    expect(screen.getByTestId("mf-fr-pill")).toHaveTextContent("Asha · 57 days old");
+    expect(screen.getByTestId("mf-fr-bar")).toBeInTheDocument();
+    expect(screen.getByText("Existing figures")).toBeInTheDocument();
+  },
+);
+it.each([
+  ["aggregate", null, false], ["member", "rahul", false], ["member", "priya", false], ["member", "asha", true],
+] as const)("only warns for outdated data in %s/%s scope", (viewMode, memberId, warning) => {
+  vi.mocked(useFreshness).mockReturnValue({ data: viewMode === "aggregate" ? fxAllCurrent : fxAshaFiftySeven, status: "ready", reload: vi.fn() });
+  renderInShell(<MutualFundsFrame tab="performance"><p>Existing figures</p></MutualFundsFrame>, {
+    path: "/portfolio/mutual-funds/performance",
+    scope: { members: fxAllCurrent.rows.map(row => ({ id: row.member_id, name: row.name })), viewMode, memberId },
+  });
+  expect(screen.getByTestId("mf-fr-asof-bar")).toHaveTextContent("Data as on");
+  expect(screen.queryByTestId("mf-fr-pill") !== null).toBe(warning);
+  expect(screen.queryByTestId("mf-fr-bar") !== null).toBe(warning);
+  expect(screen.getByText("Existing figures")).toBeInTheDocument();
+});
+
+it.each(["overview", "performance", "allocation", "holdings", "transactions", "overlap", "analytics"] as const)(
+  "keeps the Data as on row on %s without warnings when everyone is current", tab => {
+    renderInShell(<MutualFundsFrame tab={tab}><p>Existing figures</p></MutualFundsFrame>, {
+      path: TAB_DEFS.find(item => item.id === tab)!.to(),
+      scope: { members: fxAllCurrent.rows.map(row => ({ id: row.member_id, name: row.name })) },
+    });
+    expect(screen.getByTestId("mf-fr-asof-bar")).toHaveTextContent("Data as on");
+    expect(screen.queryByTestId("mf-fr-pill")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("mf-fr-bar")).not.toBeInTheDocument();
+  },
+);

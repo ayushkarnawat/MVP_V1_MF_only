@@ -1,7 +1,9 @@
 import { AlertTriangle, Link2, Pencil, Trash2, Upload, UserMinus } from "lucide-react";
+import { LastStatementCell } from "@/components/freshness/LastStatementCell";
 import { addMemberCopy } from "@/components/members/addMemberCopy";
 import type { HouseholdMember } from "@/features/auth/types";
 import { ProfileNudge } from "@/features/dashboard/members/ProfileNudge";
+import type { FreshnessRow } from "@/lib/freshness/types";
 import { accessLevel } from "../lib/accessLevel";
 import { addedLabel } from "../lib/addedLabel";
 import { cleanName, firstName, relationshipText } from "../lib/memberLabels";
@@ -16,6 +18,8 @@ export interface MemberCardProps {
   highlighted?: boolean;
   flagOn?: boolean;
   deleteFundsDisabled: boolean;
+  freshnessRow?: FreshnessRow;
+  onUpdateFreshness?: (memberId: string) => void;
   onEdit: () => void;
   onChangeInAccountInfo: () => void;
   onDeleteMember: () => void;
@@ -32,6 +36,8 @@ export function MemberCard({
   highlighted = false,
   flagOn = false,
   deleteFundsDisabled,
+  freshnessRow,
+  onUpdateFreshness,
   onEdit,
   onChangeInAccountInfo,
   onDeleteMember,
@@ -69,14 +75,14 @@ export function MemberCard({
             <p
               data-testid="member-name"
               title={name}
-              className="truncate font-heading text-base font-semibold text-[var(--ui-text)]"
+              className="truncate font-heading text-[13px] font-bold leading-[1.45] text-[var(--ui-text)]"
             >
               {name}
             </p>
           ) : (
             <p
               data-testid="member-name"
-              className="truncate font-heading text-base font-semibold text-[var(--ui-text-muted)]"
+              className="truncate font-heading text-[13px] font-bold leading-[1.45] text-[var(--ui-text-muted)]"
             >
               Not added
             </p>
@@ -173,6 +179,15 @@ export function MemberCard({
             </span>
           </dd>
         </div>
+
+        {freshnessRow && (
+          <div data-testid="field-last-statement" className="min-w-0 sm:col-span-2">
+            <dt className="text-xs font-medium text-[var(--ui-text-muted)]">Last statement</dt>
+            <dd className="mt-1 min-w-0">
+              <LastStatementCell row={freshnessRow} onUpdate={id => onUpdateFreshness?.(id)} />
+            </dd>
+          </div>
+        )}
       </dl>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">

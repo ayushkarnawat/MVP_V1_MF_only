@@ -4,6 +4,7 @@ const fund = (schemeId: string) => `${mutualFunds}/funds/${encodeURIComponent(sc
 export const paths = {
   root: () => "/",
   home: () => "/home",
+  notifications: () => "/notifications",
   portfolio: () => "/portfolio",
   equity: {
     root: () => "/portfolio/equity",
@@ -16,6 +17,7 @@ export const paths = {
     performance: () => `${mutualFunds}/performance`,
     allocation: () => `${mutualFunds}/allocation`,
     holdings: () => `${mutualFunds}/holdings`,
+    holdingsXray: () => `${mutualFunds}/holdings/x-ray`,
     transactions: () => `${mutualFunds}/transactions`,
     overlap: () => `${mutualFunds}/overlap`,
     compare: (fundA: string, fundB: string) => `${mutualFunds}/overlap/compare/${encodeURIComponent(fundA)}/${encodeURIComponent(fundB)}`,
@@ -38,6 +40,7 @@ export const paths = {
   profileConnectedAccounts: () => "/profile/connected-accounts",
   profileSettings: () => "/profile/settings",
   profileNotifications: () => "/profile/settings/notifications",
+  profileFolioHealth: () => "/profile/folio-health",
   profilePreferences: () => "/profile/settings/preferences",
   profileSecurity: () => "/profile/settings/security",
   profileImportHistory: () => "/profile/settings/import-history",

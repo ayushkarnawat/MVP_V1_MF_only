@@ -1,6 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ChevronRight, Moon, Sun } from "lucide-react";
+import { FamilyDataPopover } from "@/components/freshness/FamilyDataPopover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { chipText } from "@/lib/freshness/format";
+import type { FreshnessRow } from "@/lib/freshness/types";
 import { buildStatusSentence } from "../homeCopy";
 import { greetingLine } from "../homeFormat";
 import type { SummaryResponse } from "../types";
@@ -11,9 +14,23 @@ export interface GreetingProps {
   onImport: (memberId?: string) => void;
   onTopMover?: () => void;
   search?: ReactNode;
+  freshnessRows?: FreshnessRow[];
+  mfcLive?: boolean;
+  onFetch?: (memberId: string) => void;
+  onManageFreshness?: () => void;
 }
 
-export function Greeting({ status, summary, onImport, onTopMover, search }: GreetingProps) {
+export function Greeting({
+  status,
+  summary,
+  onImport,
+  onTopMover,
+  search,
+  freshnessRows,
+  mfcLive = false,
+  onFetch,
+  onManageFreshness,
+}: GreetingProps) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const chipRef = useRef<HTMLButtonElement>(null);
@@ -23,7 +40,8 @@ export function Greeting({ status, summary, onImport, onTopMover, search }: Gree
   // and closes on a press outside it.
   useEffect(() => {
     if (!open) return;
-    dialogRef.current?.focus();
+    const target = dialogRef.current ?? wrapperRef.current?.querySelector<HTMLElement>('[role="dialog"]');
+    target?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpen(false);
@@ -94,6 +112,10 @@ export function Greeting({ status, summary, onImport, onTopMover, search }: Gree
   const clauseAt =
     sentence && onTopMover && topName ? sentence.lastIndexOf(` ${topName} drove most of`) : -1;
 
+  const hasFreshness = Boolean(freshnessRows && freshnessRows.length > 0);
+  const chip = hasFreshness && freshnessRows ? chipText(freshnessRows, summary.data_line) : null;
+  const isWarn = chip?.tone === "warn";
+
   return (
     <div className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -115,17 +137,28 @@ export function Greeting({ status, summary, onImport, onTopMover, search }: Gree
               type="button"
               ref={chipRef}
               data-testid="members-chip"
+              data-tone={isWarn ? "warn" : undefined}
               aria-expanded={open}
               aria-haspopup="dialog"
               onClick={() => setOpen(prev => !prev)}
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-3 py-1 text-xs font-medium text-[var(--ui-text)] hover:bg-[var(--ui-bg-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
+              className={isWarn
+                ? "inline-flex items-center gap-2 rounded-full border border-[var(--warn)] bg-[var(--warn-bg)] px-3 py-[5px] text-xs font-medium text-[var(--warn-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
+                : "inline-flex items-center gap-2 rounded-full border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-3 py-[5px] text-xs font-medium text-[var(--ui-text)] hover:bg-[var(--ui-bg-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"}
             >
-              <span className="size-1.5 rounded-full bg-[var(--ui-accent)]" aria-hidden="true" />
-              <span>{summary.data_line}</span>
+              <span className={`size-1.5 rounded-full ${isWarn ? "bg-[var(--warn-text)]" : "bg-[var(--pos)]"}`} aria-hidden="true" />
+              <span>{chip ? chip.text : summary.data_line}</span>
               <ChevronRight size={14} className="text-[var(--ui-text-muted)]" aria-hidden="true" />
             </button>
 
-            {open && (
+            {open && (hasFreshness && freshnessRows ? (
+              <FamilyDataPopover
+                rows={freshnessRows}
+                mfcLive={mfcLive}
+                onUpload={id => { setOpen(false); onImport(id); }}
+                onFetch={id => { setOpen(false); (onFetch ?? onImport)(id); }}
+                onManage={() => { setOpen(false); onManageFreshness?.(); }}
+              />
+            ) : (
               <div
                 role="dialog"
                 aria-label="Family members"
@@ -160,7 +193,7 @@ export function Greeting({ status, summary, onImport, onTopMover, search }: Gree
                   ))}
                 </ul>
               </div>
-            )}
+            ))}
           </div>
         )}
           </div>
@@ -180,7 +213,7 @@ export function Greeting({ status, summary, onImport, onTopMover, search }: Gree
                 data-testid="greeting-top-mover"
                 aria-haspopup="dialog"
                 onClick={onTopMover}
-                className="font-semibold text-[var(--ui-text)] underline decoration-[var(--ui-accent)] underline-offset-[3px] hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
+                className="font-semibold text-[var(--ui-text)] underline decoration-[var(--pos)] underline-offset-[3px] hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
               >
                 {topName}
               </button>

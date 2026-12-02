@@ -102,7 +102,7 @@ export function XraySectorHeat({ fund, sectorFocus, onSectorFocusChange }: XrayS
             {rows.map(row => (
               <tr key={row.sector}>
                 <td className={styles.b6}>{row.sector}</td>
-                <td className={styles.r}>{formatPercent(row.weight_now)}</td>
+                <td className={`${styles.r} ${styles.bd}`}>{formatPercent(row.weight_now)}</td>
                 {row.cells.map((cell, idx) => (
                   <td key={months[idx]} className={styles.heatCell}>
                     {printMode ? (

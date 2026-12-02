@@ -3,6 +3,7 @@ import { Check, Info } from "lucide-react";
 import { useScope } from "@/shell/scope/ScopeContext";
 import { getFolioHealth } from "./api";
 import { CountsStrip } from "./CountsStrip";
+import { FixDrawer } from "./FixDrawer";
 import { folioHealthCopy as copy } from "./folioHealthCopy";
 import { HealthTable } from "./HealthTable";
 import type { FolioHealthOut, HealthRow } from "./types";
@@ -25,7 +26,7 @@ function formatDate(iso: string | null): string {
   return `${day} ${month} ${parts[0]}`;
 }
 
-export function FolioHealthPage({ mfcLive: _mfcLive = false }: FolioHealthPageProps) {
+export function FolioHealthPage({ mfcLive = false }: FolioHealthPageProps) {
   const { viewMode, memberId } = useScope();
   const effectiveMemberId = viewMode === "member" && memberId ? memberId : undefined;
 
@@ -33,7 +34,8 @@ export function FolioHealthPage({ mfcLive: _mfcLive = false }: FolioHealthPagePr
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [data, setData] = useState<FolioHealthOut | null>(null);
   const [checkDialogOpen, setCheckDialogOpen] = useState(false);
-  const [_selectedRow, setSelectedRow] = useState<HealthRow | null>(null);
+  const [selectedRow, setSelectedRow] = useState<HealthRow | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -52,7 +54,7 @@ export function FolioHealthPage({ mfcLive: _mfcLive = false }: FolioHealthPagePr
     return () => {
       active = false;
     };
-  }, [effectiveMemberId, view]);
+  }, [effectiveMemberId, view, reloadKey]);
 
   const isContactsView = Boolean(data?.banners.some(banner => banner.kind === "cas_contact"));
   const isAllGood = Boolean(
@@ -198,6 +200,17 @@ export function FolioHealthPage({ mfcLive: _mfcLive = false }: FolioHealthPagePr
       <div className={styles.disc}>{copy.standardLine}</div>
 
       {checkDialogOpen && <WhatWeCheckDialog onClose={() => setCheckDialogOpen(false)} />}
+      <FixDrawer
+        row={selectedRow}
+        context={{
+          memberName: selectedRow?.member_name ?? "",
+          fundName: selectedRow?.fund_name ?? "",
+          registrar: null,
+          mfcLive,
+        }}
+        onClose={() => setSelectedRow(null)}
+        onSubmitted={() => setReloadKey(k => k + 1)}
+      />
     </div>
   );
 }

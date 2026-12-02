@@ -27,6 +27,21 @@ function kindMeta(kind: string): { className: string; Icon: typeof Sparkles } {
   }
 }
 
+function renderEventText(text: string, kind: string) {
+  if (kind !== "overlap_rising") return text;
+  const match = /\b(\d+(?:\.\d+)?%)/.exec(text);
+  if (!match) return text;
+  const start = match.index;
+  const end = start + match[0].length;
+  return (
+    <>
+      {text.slice(0, start)}
+      <b>{match[0]}</b>
+      {text.slice(end)}
+    </>
+  );
+}
+
 export function WorthNoting({ data, onDraft, onSeeAll, onManage }: WorthNotingProps) {
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
@@ -115,7 +130,7 @@ export function WorthNoting({ data, onDraft, onSeeAll, onManage }: WorthNotingPr
                   <X size={14} aria-hidden="true" />
                 </button>
               </div>
-              <div className={styles.wnText}>{item.text}</div>
+              <div className={styles.wnText}>{renderEventText(item.text, item.kind)}</div>
               <div className={styles.wnCardBottom}>
                 <span className={styles.wnSource}>{item.source_label}</span>
                 <button

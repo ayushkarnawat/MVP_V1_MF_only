@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { paths } from "../../shell/nav/paths";
 import { useAppNavigate } from "../../shell/nav/useAppNavigate";
 import { NotificationRow } from "./NotificationRow";
 import { NT } from "./notificationsCopy";
@@ -117,7 +118,7 @@ export function NotificationsPopover({
           data-testid="mf-nt-see-all"
           data-clickable
           data-effect="navigate-notifications"
-          onClick={() => navigate("/notifications")}
+          onClick={() => navigate(paths.notifications())}
           className={styles.linkBtn}
         >
           {NT.seeAll}

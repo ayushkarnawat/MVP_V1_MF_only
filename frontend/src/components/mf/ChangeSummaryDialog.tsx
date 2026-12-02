@@ -10,6 +10,7 @@ import {
 import { formatDate, formatRupees } from "@/lib/format";
 import { FR } from "@/lib/freshness/freshnessCopy";
 import type { ChangeSummary } from "@/lib/freshness/types";
+import { paths } from "@/shell/nav/paths";
 import styles from "./ChangeSummaryDialog.module.css";
 
 export interface ChangeSummaryDialogProps {
@@ -143,7 +144,7 @@ export function ChangeSummaryDialog({ summaries, onDone }: ChangeSummaryDialogPr
                   {FR.missingFolio(folio.folio_masked, folio.fund_name)}
                 </span>
               ))}{" "}
-              <Link to="/profile/folio-health" data-testid="mf-fr-cs-link" className={styles.link}>
+              <Link to={paths.profileFolioHealth()} data-testid="mf-fr-cs-link" className={styles.link}>
                 {FR.checkFolioHealth}
               </Link>
             </span>

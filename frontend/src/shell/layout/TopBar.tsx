@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/button";
 import { ExportHost } from "../../features/export/ExportHost";
 import { useImport } from "../scope/ScopeContext";
 import { MiraComingSoonDialog } from "../mira/MiraComingSoonDialog";
+import { BellButton } from "../../features/notifications/BellButton";
 import { FamilySelector } from "./FamilySelector";
 
 // The pill is a soft green tint built from the shell tokens (no solid green, so no label-colour clash with the palette rule).
@@ -24,6 +25,7 @@ export function TopBar() {
       <ExportHost />
       <FamilySelector />
       <Button variant="outline" onClick={() => openImport()} className="rounded-xl border-[var(--shell-border-input)] text-[var(--shell-text)] hover:bg-[var(--shell-page)] focus-visible:ring-[var(--shell-accent)]">+ Add data</Button>
+      <BellButton />
       <span role="separator" aria-orientation="vertical" className="h-6 w-px bg-[var(--shell-border-input)]" />
       <ThemeToggle />
     </div>
