@@ -104,6 +104,10 @@ function FamilyFetchStub({
       { match: (u, m) => m === "GET" && u.includes("/auth/me"), body: me },
       { match: (u, m) => m === "GET" && u.includes("/household-members"), body: members },
       { match: (u, m) => m === "GET" && u.includes("/imports/history"), body: HISTORY_FIXTURE },
+      {
+        match: (u, m) => m === "GET" && u.includes("/freshness"),
+        body: { as_of: "2026-11-28", amber_days: 7, red_days: 30, mfc_live: false, rows: [] },
+      },
     ];
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -280,13 +284,15 @@ export const cases: FidelityCase[] = [
     state: 6,
     render: () =>
       withApp(
-        <MemberPickerDialog
-          members={PICKER_MEMBERS_BASE}
-          open
-          onCancel={() => {}}
-          onContinue={() => {}}
-          onAddNewPerson={() => {}}
-        />,
+        <div className="p-6">
+          <MemberPickerDialog
+            members={PICKER_MEMBERS_BASE}
+            open
+            onCancel={() => {}}
+            onContinue={() => {}}
+            onAddNewPerson={() => {}}
+          />
+        </div>,
         { path: "/profile/family" },
       ),
   },
@@ -361,13 +367,15 @@ export const cases: FidelityCase[] = [
     state: 7,
     render: () =>
       withApp(
-        <MemberPickerDialog
-          members={PICKER_MEMBERS_WITH_ASHA}
-          open
-          onCancel={() => {}}
-          onContinue={() => {}}
-          onAddNewPerson={() => {}}
-        />,
+        <div className="p-6">
+          <MemberPickerDialog
+            members={PICKER_MEMBERS_WITH_ASHA}
+            open
+            onCancel={() => {}}
+            onContinue={() => {}}
+            onAddNewPerson={() => {}}
+          />
+        </div>,
         { path: "/profile/family" },
       ),
   },
