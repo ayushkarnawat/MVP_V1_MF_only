@@ -58,3 +58,13 @@ def test_a_later_match_resolves_the_difference(db_session, folio):
     units_check(db_session, folio, Decimal("10.012"), date(2026, 10, 31))
     assert units_check(db_session, folio, Decimal("10"), date(2026, 11, 30)) == "match"
     assert db_session.query(SourceDifference).one().resolved_at is not None
+
+
+def test_older_statement_units_exclude_later_ledger_rows(db_session, folio):
+    original = db_session.query(Transaction).one()
+    db_session.add(Transaction(folio_id=folio.id, import_id=original.import_id, date=date(2026, 12, 1),
+        type=TransactionType.PURCHASE, amount=Decimal("250"), units=Decimal("5"), nav=Decimal("50")))
+    db_session.flush()
+    assert units_check(db_session, folio, Decimal("10"), date(2026, 11, 30)) == "match"
+    assert folio.units_check_diff == Decimal("0")
+    assert db_session.query(SourceDifference).count() == 0

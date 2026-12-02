@@ -18,8 +18,22 @@ from app.services.import_.parser import ParseResult, SchemeKey
 from app.services.import_.people import NomineeEntry, folio_key
 from app.services.import_.change_summary import build_change_summary
 from app.services.import_.schemas import ChangeSummaryOut
+from app.services.folio_health.view import FolioHealthSnapshot
 
 logger = logging.getLogger(__name__)
+_NOT_CAPTURED = object()
+
+
+def capture_health_snapshot(db: Session, *, user_id: uuid.UUID, now: datetime,
+                            before_import_ids=()) -> FolioHealthSnapshot | None:
+    from app.services.folio_health.view import health_view
+
+    try:
+        return health_view(db, user_id=user_id, member_id=None, now=now,
+                           _before_import_ids=before_import_ids)
+    except Exception as error:
+        logger.warning("Folio health snapshot failed (%s)", type(error).__name__)
+        return None
 
 
 @dataclass(frozen=True)
@@ -32,18 +46,19 @@ class ConfirmedPerson:
 
 def after_confirm(db: Session, *, user_id: uuid.UUID, people: Sequence[ConfirmedPerson],
                   parse_result: ParseResult, before_values: Mapping[uuid.UUID, Decimal | None],
-                  now: datetime, warnings: list[str] | None = None) -> dict[uuid.UUID, ChangeSummaryOut]:
+                  now: datetime, warnings: list[str] | None = None,
+                  before_health=_NOT_CAPTURED) -> dict[uuid.UUID, ChangeSummaryOut]:
     from app.models.user import HouseholdMember
     from app.services.folio_health.fix import clear_fix_marks_for_import
-    from app.services.folio_health.view import health_view, notify_folio_health_changes
+    from app.services.folio_health.view import notify_folio_health_changes
 
-    try:
-        before_health = health_view(db, user_id=user_id, member_id=None, now=now,
-                                  _before_import_ids=[p.import_id for p in people])
+    # Confirm supplies a snapshot taken before transactions, units checks and
+    # sightings change. Direct callers can still reconstruct pre-draft facts.
+    if before_health is _NOT_CAPTURED:
+        before_health = capture_health_snapshot(db, user_id=user_id, now=now,
+                                               before_import_ids=[p.import_id for p in people])
+    if before_health is not None:
         before_health._import_id = people[0].import_id if people else None
-    except Exception as error:
-        before_health = None
-        logger.warning("Folio health snapshot failed (%s)", type(error).__name__)
 
     for person in people:
         record = db.get(Import, person.import_id)

@@ -16,6 +16,10 @@ TYPE_FAMILIES: tuple[frozenset[TransactionType], ...] = (
 )
 
 
+class SourceUnavailable(Exception):
+    """The adapter could not obtain a statement from its source."""
+
+
 @dataclass(frozen=True)
 class SourceRow:
     folio: str

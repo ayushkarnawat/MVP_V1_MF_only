@@ -99,7 +99,7 @@ def check(db: Session, member_id: uuid.UUID, now: datetime | None = None) -> Quo
         MfcHit.reserved_at > current - timedelta(days=period), MfcHit.reserved_at <= current).order_by(MfcHit.reserved_at).all()
     waits = []
     if len(member_hits) >= member_cap:
-        waits.append((_utc(member_hits[0].reserved_at) + timedelta(days=period)).astimezone(_IST).date())
+        waits.append((_utc(member_hits[len(member_hits) - member_cap].reserved_at) + timedelta(days=period)).astimezone(_IST).date())
     family_cap = get_setting(db, "mfc.quota.family_pulls_per_month", 6, on=today)
     family_hits = db.query(MfcHit).filter(MfcHit.user_id == member.user_id,
         MfcHit.reserved_at >= _midnight(today.replace(day=1)), MfcHit.reserved_at <= current).count()

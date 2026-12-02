@@ -15,8 +15,7 @@ def near_candidates(saved: list[Transaction], row: NormalizedTransaction, taken:
             if txn.id not in taken and txn.origin != TransactionOrigin.CAS_OPENING
             and (txn.type == TransactionType.REVERSAL) == (row.is_reversal or row.txn_type == TransactionType.REVERSAL)
             and txn.amount == row.amount and txn.units == row.units
-            and not (txn.date == row.txn_date and txn.type == row.txn_type
-                     and txn.balance_units is not None and row.balance is not None
+            and not (txn.balance_units is not None and row.balance is not None
                      and txn.balance_units != row.balance)
             and (txn.external_ref is None or row.external_ref is None or txn.external_ref == row.external_ref)
             and ((txn.type != row.txn_type and any(txn.type in family and row.txn_type in family for family in TYPE_FAMILIES))

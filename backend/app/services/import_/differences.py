@@ -58,14 +58,14 @@ def hold_rows(db: Session, member_id: uuid.UUID, folio_id: uuid.UUID, import_id:
     for row in rows:
         digest = _row_hash(folio_id, row)
         existing = _existing(db, folio_id, kind, digest)
-        if existing is not None and existing.resolved_at is None:
+        if existing is not None and (existing.resolved_at is None or existing.resolution == "discard"):
             continue
         detail = {"rows": [_row_fields(row)], "candidates": [str(txn.id) for txn in near_candidates(saved, row, set())]}
         if existing is None:
             db.add(SourceDifference(id=uuid.uuid4(), member_id=member_id, folio_id=folio_id,
                 import_id=import_id, kind=kind, row_hash=digest, detail=detail))
         else:
-            # The unique hash also covers resolved entries; reopen rather than duplicate.
+            # Reopen add/link resolutions if needed, but a discard is permanent for this hash.
             existing.import_id, existing.detail = import_id, detail
             existing.resolved_at, existing.resolution = None, None
         count += 1

@@ -71,21 +71,63 @@ def _view(row: FolioFact | FolioFactHistory) -> FolioFactView:
                          row.updated_at if isinstance(row, FolioFact) else row.superseded_at, row.import_id)
 
 
+def _wins(stored, *, fact, state, source, as_of):
+    # A missing-field placeholder is not dated evidence against a known fact.
+    # The health hook writes these even when the parser supplied no draft.
+    if stored.state == "unknown" and state == "known":
+        return True
+    return not (as_of < stored.as_of or (state == "unknown" and stored.state == "known")
+                or (as_of == stored.as_of and state == stored.state
+                    and _rank(fact, source) >= _rank(fact, stored.source)))
+
+
+def _adds_nominee_names(db, folio_id, fact, value, state, source):
+    if fact != "nominee" or state != "known" or source not in ("cas_cams", "cas_kfintech") or not value.get("names"):
+        return False
+    rows = [*db.query(FolioFact).filter_by(folio_id=folio_id, fact=fact).all(),
+            *db.query(FolioFactHistory).filter_by(folio_id=folio_id, fact=fact).all()]
+    known = {name for row in rows if row.state == "known"
+             for name in (_view(row).value.get("names") or [])}
+    return bool(set(value["names"]) - known)
+
+
+def brings_new_fact(db: Session, *, folio_id: uuid.UUID, draft: FactDraft,
+                    source: str, as_of: date) -> bool:
+    """Read-only duplicate gate, using the same merge rules as the writer."""
+    stored = db.get(FolioFact, (folio_id, draft.fact))
+    if stored is None:
+        return draft.state == "known"
+    if _wins(stored, fact=draft.fact, state=draft.state, source=source, as_of=as_of):
+        current = _view(stored)
+        if (draft.state, draft.value) != (current.state, current.value):
+            return True
+    return _adds_nominee_names(db, folio_id, draft.fact, draft.value, draft.state, source)
+
+
 def write_fact(db: Session, *, folio_id: uuid.UUID, fact: str, value: Any | None,
                state: Literal["known", "unknown"], reason: str | None, source: str,
                as_of: date, import_id: uuid.UUID | None) -> FolioFact:
     if fact not in FACTS or source not in SOURCES or state not in ("known", "unknown"):
         raise ValueError("Invalid fact, source or state")
     stored = db.query(FolioFact).filter_by(folio_id=folio_id, fact=fact).with_for_update().one_or_none()
-    # Older data never wins. Not provided never erases a known value, even
+    # Older data never replaces known data. Not provided never erases a known value, even
     # from a newer or richer source. Richness only breaks equal-date ties.
     if stored is not None:
-        if as_of < stored.as_of or (state == "unknown" and stored.state == "known"):
-            return stored
-        if as_of == stored.as_of and _rank(fact, source) >= _rank(fact, stored.source):
+        if not _wins(stored, fact=fact, state=state, source=source, as_of=as_of):
+            # Names printed by an older CAS are independent dated evidence;
+            # never attach them to a newer source's registration status.
+            if _adds_nominee_names(db, folio_id, fact, value, state, source):
+                canonical = _canonical(value)
+                db.add(FolioFactHistory(folio_id=folio_id, fact=fact, state=state,
+                    value={"registered": value["registered"]},
+                    value_encrypted=encrypt_bytes(canonical.encode("utf-8")),
+                    value_hash=hash_text(canonical), reason=reason, source=source,
+                    as_of=as_of, import_id=import_id))
+                db.flush()
             return stored
     canonical = _canonical(value) if state == "known" else None
-    if stored is not None and stored.state == "known" and _canonical(_view(stored).value) != canonical:
+    # Preserve the previous support even when only provenance/date changes.
+    if stored is not None:
         db.add(FolioFactHistory(folio_id=folio_id, fact=fact,
                                **{name: getattr(stored, name) for name in _FIELDS}))
     if stored is None:
@@ -160,7 +202,14 @@ def rollback_import_facts(db: Session, import_ids: Sequence[uuid.UUID]) -> int:
     for current in db.query(FolioFact).filter(FolioFact.import_id.in_(deleted)).all():
         history = db.query(FolioFactHistory).filter_by(folio_id=current.folio_id, fact=current.fact).order_by(
             FolioFactHistory.superseded_at.desc(), FolioFactHistory.id.desc()).all()
-        previous = next((row for row in history if row.import_id not in deleted), None)
+        previous = None
+        # History also contains older CAS name evidence received later.
+        # Replay the merge by statement date, not by arrival time.
+        for row in sorted((row for row in history if row.import_id not in deleted),
+                          key=lambda row: (row.as_of, row.superseded_at, str(row.id))):
+            if previous is None or _wins(previous, fact=row.fact, state=row.state,
+                                         source=row.source, as_of=row.as_of):
+                previous = row
         if previous is None:
             db.delete(current)
         else:

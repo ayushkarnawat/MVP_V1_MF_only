@@ -150,3 +150,13 @@ def test_budget_year_start_and_expired_window_are_setting_driven(db_session, mem
     hit(db_session, members[0], datetime(2026, 4, 1, tzinfo=timezone.utc))
     assert usage(db_session, NOW).used == 1
     assert check(db_session, members[0].id, NOW).kind == "allowed"
+
+
+def test_lowered_member_cap_waits_until_enough_hits_expire(db_session, members):
+    for day in (1, 2, 3):
+        hit(db_session, members[0], datetime(2026, 12, day, tzinfo=timezone.utc))
+    setting(db_session, "member_pulls", 1)
+    answer = check(db_session, members[0].id, NOW)
+    assert answer.kind == "wait_until" and answer.wait_until == date(2027, 1, 2)
+    assert check(db_session, members[0].id, datetime(2027, 1, 1, tzinfo=timezone.utc)).can_pull is False
+    assert check(db_session, members[0].id, datetime(2027, 1, 2, tzinfo=timezone.utc)).can_pull is True

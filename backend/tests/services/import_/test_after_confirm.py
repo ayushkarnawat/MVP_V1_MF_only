@@ -1,5 +1,6 @@
 import uuid
 from datetime import date
+from decimal import Decimal
 
 import pytest
 
@@ -135,3 +136,71 @@ def test_hook_falls_back_to_shared_parser_drafts(db_session, confirmed):
     saved = read_facts(db_session, [folio.id])[folio.id]
     assert saved["nominee"].value["names"] == ["Dev Sharma"]
     assert saved["kyc"].value == "ok"
+
+
+def test_units_issue_notifies_once_and_fix_notifies(db_session, monkeypatch):
+    member = make_member(db_session)
+    calls = []
+    monkeypatch.setattr("app.services.folio_health.view.notify", lambda *a, **kw: calls.append(kw))
+    upload(db_session, member, statement(date(2026, 9, 30)))
+    calls.clear()
+    for end, closing, expected in [(date(2026, 10, 31), "11", (1, 0)),
+                                   (date(2026, 11, 15), "11", None),
+                                   (date(2026, 11, 30), "10", (0, 1))]:
+        parsed = statement(end)
+        parsed.schemes[0].close_units = Decimal(closing)
+        response = upload(db_session, member, parsed)
+        if expected is None:
+            assert calls == []
+        else:
+            assert len(calls) == 1
+            assert (calls[0]["facts"]["new_count"], calls[0]["facts"]["fixed_count"]) == expected
+            assert calls[0]["dedupe_key"] == f"folio_health:{member.user_id}:{response.import_id}"
+        calls.clear()
+
+
+def test_already_missing_folio_is_not_reannounced(db_session, monkeypatch):
+    member = make_member(db_session)
+    calls = []
+    monkeypatch.setattr("app.services.folio_health.view.notify", lambda *a, **kw: calls.append(kw))
+    upload(db_session, member, statement(date(2026, 9, 30)))
+    calls.clear()
+    for end in [date(2026, 10, 31), date(2026, 11, 30)]:
+        parsed = statement(end)
+        parsed.schemes[0].folio = "2002/1"
+        for row in parsed.transactions:
+            row.folio = "2002/1"
+        parsed.people[0].folio_keys = [(AMC, "2002/1")]
+        parsed.folio_facts = {(AMC, "2002/1"): next(iter(parsed.folio_facts.values()))}
+        response = upload(db_session, member, parsed)
+        if end.month == 10:
+            assert len(calls) == 1
+            assert calls[0]["facts"]["new_count"] >= 1
+        else:
+            assert calls == []
+        calls.clear()
+
+
+def test_unchanged_nominee_preserves_before_snapshot_and_does_not_notify(db_session, monkeypatch):
+    from app.services.folio_health.view import health_view
+    from app.services.import_.facts import FactDraft, fact_history
+
+    member = make_member(db_session)
+    calls = []
+    monkeypatch.setattr("app.services.folio_health.view.notify", lambda *a, **kw: calls.append(kw))
+    responses = []
+    for end in [date(2026, 9, 30), date(2026, 10, 31)]:
+        parsed = statement(end)
+        parsed.folio_facts[(AMC, "1001/1")].nominees = []
+        parsed.schemes[0].facts["nominee"] = FactDraft(
+            "nominee", {"registered": False, "names": None}, "known", None)
+        responses.append(upload(db_session, member, parsed))
+        if end.month == 9:
+            calls.clear()
+    assert calls == []
+    folio = db_session.query(Folio).one()
+    history = fact_history(db_session, folio.id, "nominee")
+    assert any(f.import_id == uuid.UUID(responses[0].import_id) and not f.value["registered"] for f in history)
+    before = health_view(db_session, user_id=member.user_id, member_id=None,
+                         now=datetime.now(timezone.utc), _before_import_ids=[uuid.UUID(responses[1].import_id)])
+    assert before.counts["nominee_missing"] == 1

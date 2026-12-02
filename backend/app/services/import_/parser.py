@@ -488,7 +488,7 @@ def _normalize_cas_data(data: CASData, lines: list[str] | None = None) -> ParseR
                     facts={draft.fact: draft for draft in extract_cas_facts(
                         _fact_fields(folio, ("KYC", "PANKYC")),
                         _fact_fields(scheme, ("nominees", "rta", "advisor")),
-                        _fact_fields(investor_info, ("email", "mobile")),
+                        _fact_fields(investor_info, ("email",)),
                         statement_to=parse_statement_date(getattr(data.statement_period, "to", None)),
                     )},
                 )

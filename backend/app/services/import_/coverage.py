@@ -132,7 +132,9 @@ def record_sightings(db: Session, import_rec: Import, folio_ids: Sequence[uuid.U
         elif end >= sighting.as_of:
             sighting.as_of, sighting.import_id = end, import_rec.id
         if folio.last_seen_as_of is None or end >= folio.last_seen_as_of:
-            folio.last_seen_as_of, folio.last_seen_source = end, source
+            folio.last_seen_as_of = end
+            folio.last_seen_source = import_rec.source_cas_type.value
+            folio.last_seen_import_id = import_rec.id
     db.flush()
 
 
@@ -142,6 +144,7 @@ def rebuild_coverage(db: Session, member_id: uuid.UUID) -> None:
     db.query(FolioSighting).filter(FolioSighting.folio_id.in_([folio.id for folio in folios])).delete(synchronize_session="fetch")
     for folio in folios:
         folio.last_seen_as_of, folio.last_seen_source = None, None
+        folio.last_seen_import_id = None
     db.flush()
     records = sorted(_imports(db, member_id), key=lambda record: (_end(record) or date.min, _time(record), str(record.id)))
     for record in records:

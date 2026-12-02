@@ -86,15 +86,16 @@ def test_resolve_link_keeps_values_and_enforces_folio_scope(db_session, context)
     assert db_session.query(TransactionImport).count() == 1
 
 
-def test_a_resolved_hash_can_be_held_again_without_a_duplicate(db_session, context):
+def test_a_discarded_hash_stays_discarded_on_reimport(db_session, context):
     member, folio, record, row = context
     hold_rows(db_session, member.id, folio.id, record.id, [row], "held_ambiguous")
     db_session.flush()
     diff = db_session.query(SourceDifference).one()
     resolve_difference(db_session, diff.id, action="discard", actor="ops")
     db_session.commit()
-    assert hold_rows(db_session, member.id, folio.id, record.id, [row], "held_ambiguous") == 1
-    assert held_counts(db_session, [folio.id]) == {folio.id: 1}
+    assert hold_rows(db_session, member.id, folio.id, record.id, [row], "held_ambiguous") == 0
+    assert held_counts(db_session, [folio.id]) == {folio.id: 0}
+    assert diff.resolution == "discard" and diff.resolved_at is not None
     db_session.flush()
     assert db_session.query(SourceDifference).count() == 1
 

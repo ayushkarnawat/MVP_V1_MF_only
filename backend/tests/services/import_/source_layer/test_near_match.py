@@ -81,3 +81,10 @@ def test_exact_match_has_priority_over_a_near_candidate(db_session, tmp_path, mo
     result = upload(db_session, member, later)
     assert result.added == 0 and result.held == 0 and result.skipped == 2
     assert db_session.query(SourceDifference).filter_by(kind="near_link").count() == 1
+
+
+@pytest.mark.parametrize("days", [1, 2, 3])
+@pytest.mark.parametrize("kind", [TransactionType.PURCHASE, TransactionType.PURCHASE_SIP])
+def test_different_running_balances_veto_near_matches_across_window(days, kind):
+    candidate = saved(date=date(2026, 5, 5 - days), type=kind, balance_units=Decimal("10"))
+    assert near_candidates([candidate], row(balance=Decimal("20")), set()) == []

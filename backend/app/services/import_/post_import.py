@@ -31,7 +31,10 @@ def units_check(db: Session, folio: Folio, closing_units: Decimal | None,
             if closing_units is None:
                 folio.units_check, folio.units_check_diff = "not_checked", None
                 return "not_checked"
-            rows = db.query(Transaction).filter_by(folio_id=folio.id).order_by(
+            query = db.query(Transaction).filter_by(folio_id=folio.id)
+            if as_of is not None:
+                query = query.filter(Transaction.date <= as_of)
+            rows = query.order_by(
                 Transaction.date, case((Transaction.type.in_(_LOT_CONSUMING_TYPES), 1), else_=0), Transaction.id).all()
             units = _process_folio_lots(rows)[0]
             difference = abs(closing_units - units)
