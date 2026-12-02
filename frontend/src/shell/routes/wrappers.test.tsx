@@ -191,7 +191,7 @@ it.each(["member", "aggregate"] as const)("passes memberId to ImportHealth only 
 it.each([
   ["/portfolio/mutual-funds/history", "History screen", true],
   ["/portfolio/mutual-funds/analytics", "Analytics screen", true],
-  ["/portfolio/mutual-funds/holdings/x-ray?fund=crest#changes", "Holdings screen", true],
+  ["/portfolio/mutual-funds/holdings/x-ray?fund=crest#changes", "Holdings screen", false],
   ["/planning", "Scenarios screen", false],
   ["/profile/personal", "Personal Information screen", false],
   ["/profile/import-health", "Import health screen", false],
