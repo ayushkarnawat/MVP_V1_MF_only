@@ -1,7 +1,8 @@
 """Generate portfolio facts inside the caller's transaction."""
 import logging
+import inspect
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
@@ -53,7 +54,7 @@ class RunResult:
     new_kinds: tuple[str, ...]
 
 
-Generator = Callable[[Session, EventContext], list[EventDraft]]
+Generator = Callable[[Session, EventContext], list[EventDraft] | Awaitable[list[EventDraft]]]
 GENERATORS: dict[str, Generator] = {}
 
 
@@ -103,7 +104,7 @@ def _sqlite_transaction(db) -> None:
         connection.exec_driver_sql("BEGIN")
 
 
-def _run(db, context: EventContext) -> RunResult:
+async def _run(db, context: EventContext) -> RunResult:
     _sqlite_transaction(db)
     new = history = 0
     kinds = set()
@@ -113,6 +114,8 @@ def _run(db, context: EventContext) -> RunResult:
         try:
             with db.begin_nested():
                 drafts = generator(db, context)
+                if inspect.isawaitable(drafts):
+                    drafts = await drafts
                 for draft in drafts:
                     if draft.member_id is not None and db.scalar(select(HouseholdMember.id).where(
                         HouseholdMember.id == draft.member_id, HouseholdMember.user_id == context.user_id,
@@ -149,23 +152,23 @@ def _run(db, context: EventContext) -> RunResult:
     return RunResult(new + history, new, history, tuple(sorted(kinds)))
 
 
-def run_after_import_detail(db, import_id) -> RunResult:
+async def run_after_import_detail(db, import_id) -> RunResult:
     record = _confirmed(db, import_id)
     member = db.get(HouseholdMember, record.household_member_id)
     window = prior_window(db, member.id, record.id)
-    return _run(db, EventContext(member.user_id, member.id, record.id, record.confirmed_at, window))
+    return await _run(db, EventContext(member.user_id, member.id, record.id, record.confirmed_at, window))
 
 
-def run_after_import(db, import_id: uuid.UUID) -> int:
-    return run_after_import_detail(db, import_id).written
+async def run_after_import(db, import_id: uuid.UUID) -> int:
+    return (await run_after_import_detail(db, import_id)).written
 
 
-def run_nightly(db, now: datetime) -> int:
+async def run_nightly(db, now: datetime) -> int:
     written = 0
     for member in db.scalars(select(HouseholdMember).order_by(HouseholdMember.id)):
         coverage = coverage_for_member(db, member.id)
         first = min((r.first_date for r in coverage if r.first_date is not None), default=None)
         end = max((r.covered_to for r in coverage if r.covered_to is not None), default=None)
         window = PriorWindow(first, end or first) if first is not None else None
-        written += _run(db, EventContext(member.user_id, member.id, None, now, window)).written
+        written += (await _run(db, EventContext(member.user_id, member.id, None, now, window))).written
     return written

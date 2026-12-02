@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -76,7 +77,7 @@ def test_first_import_all_history(db_session, member_context):
     record = saved_import(db_session, member_context)
     register_dates([date(2026, 9, 15)])
     assert prior_window(db_session, member_context.member_id, record.id) is None
-    result = run_after_import_detail(db_session, record.id)
+    result = asyncio.run(run_after_import_detail(db_session, record.id))
     assert (result.written, result.new, result.history, result.new_kinds) == (1, 0, 1, ())
     assert db_session.scalar(select(PortfolioEvent)).from_history is True
 
@@ -86,7 +87,7 @@ def test_later_import_only_after_covered_to_is_new(db_session, member_context):
     record = saved_import(db_session, member_context, index=1, end=date(2026, 10, 31))
     register_dates([date(2026, 9, 30), date(2026, 10, 1)])
     assert prior_window(db_session, member_context.member_id, record.id) == PriorWindow(date(2026, 4, 1), date(2026, 9, 30))
-    result = run_after_import_detail(db_session, record.id)
+    result = asyncio.run(run_after_import_detail(db_session, record.id))
     assert (result.written, result.new, result.history, result.new_kinds) == (2, 1, 1, ("new_fund",))
 
 
@@ -95,16 +96,16 @@ def test_earlier_history_import_is_history(db_session, member_context):
     record = saved_import(db_session, member_context, index=1, start=date(2020, 1, 1), end=date(2026, 3, 31))
     register_dates([date(2020, 1, 1)])
     assert prior_window(db_session, member_context.member_id, record.id).first_date == date(2026, 4, 1)
-    result = run_after_import_detail(db_session, record.id)
+    result = asyncio.run(run_after_import_detail(db_session, record.id))
     assert (result.new, result.history) == (0, 1)
 
 
 def test_same_period_other_route_writes_nothing_new(db_session, member_context):
     first = saved_import(db_session, member_context)
     register_dates([date(2026, 9, 15)])
-    assert run_after_import(db_session, first.id) == 1
+    assert asyncio.run(run_after_import(db_session, first.id)) == 1
     repeat = saved_import(db_session, member_context, index=1)
-    result = run_after_import_detail(db_session, repeat.id)
+    result = asyncio.run(run_after_import_detail(db_session, repeat.id))
     assert (result.written, result.new, result.history) == (0, 0, 0)
     assert len(list(db_session.scalars(select(PortfolioEvent)))) == 1
 
@@ -120,7 +121,7 @@ def test_failing_generator_does_not_stop_others(db_session, member_context, capl
 
     register_generator("broken", broken)
     register_dates([date(2026, 9, 15)])
-    assert run_after_import(db_session, record.id) == 1
+    assert asyncio.run(run_after_import(db_session, record.id)) == 1
     assert [e.kind for e in db_session.scalars(select(PortfolioEvent))] == ["new_fund"]
     assert "broken" in caplog.text
 
@@ -135,15 +136,15 @@ def test_prior_window_excludes_later_confirmed_imports(db_session, member_contex
 def test_nightly_uses_first_coverage_date_and_dedupes(db_session, member_context):
     saved_import(db_session, member_context)
     register_dates([date(2026, 3, 31), date(2026, 4, 1), date(2026, 10, 1)])
-    assert run_nightly(db_session, NOW) == 3
+    assert asyncio.run(run_nightly(db_session, NOW)) == 3
     rows = list(db_session.scalars(select(PortfolioEvent).order_by(PortfolioEvent.occurred_on)))
     assert [row.from_history for row in rows] == [True, False, False]
-    assert run_nightly(db_session, NOW) == 0
+    assert asyncio.run(run_nightly(db_session, NOW)) == 0
 
 
 def test_nightly_no_coverage_is_history(db_session, member_context):
     register_dates([date(2026, 10, 1)])
-    assert run_nightly(db_session, NOW) == 1
+    assert asyncio.run(run_nightly(db_session, NOW)) == 1
     assert db_session.scalar(select(PortfolioEvent)).from_history is True
 
 
@@ -154,13 +155,59 @@ def test_unconfirmed_and_foreign_member_imports_rejected(db_session, member_cont
     record.status = ImportStatus.PENDING
     db_session.flush()
     with pytest.raises(ValueError):
-        run_after_import_detail(db_session, record.id)
+        asyncio.run(run_after_import_detail(db_session, record.id))
 
 
 def test_run_leaves_commit_to_caller(db_session, member_context):
     record = saved_import(db_session, member_context)
     db_session.commit()
     register_dates([date(2026, 9, 15)])
-    assert run_after_import(db_session, record.id) == 1
+    assert asyncio.run(run_after_import(db_session, record.id)) == 1
     db_session.rollback()
     assert list(db_session.scalars(select(PortfolioEvent))) == []
+
+
+def test_async_and_sync_generators_share_transaction(db_session, member_context):
+    record = saved_import(db_session, member_context)
+    register_dates([date(2026, 9, 15)])
+
+    async def asynchronous(db, context):
+        await asyncio.sleep(0)
+        return [EventDraft(context.member_id, "async_fact", "alpha", date(2026, 10, 1), {},
+                           f"async_fact:{context.member_id}:alpha:2026-10")]
+
+    register_generator("async_fact", asynchronous)
+    result = asyncio.run(run_after_import_detail(db_session, record.id))
+    assert result.written == 2
+    db_session.rollback()
+    assert list(db_session.scalars(select(PortfolioEvent))) == []
+
+
+def test_async_failure_rolls_back_and_continues(db_session, member_context):
+    record = saved_import(db_session, member_context)
+
+    async def broken(db, context):
+        db.add(PortfolioEvent(user_id=context.user_id, member_id=context.member_id,
+                             kind="broken", subject="partial", occurred_on=NOW.date(),
+                             facts={}, dedupe_key="async-partial"))
+        db.flush()
+        await asyncio.sleep(0)
+        raise RuntimeError("invented async failure")
+
+    register_generator("broken", broken)
+    register_dates([date(2026, 9, 15)])
+    assert asyncio.run(run_after_import(db_session, record.id)) == 1
+    assert [e.kind for e in db_session.scalars(select(PortfolioEvent))] == ["new_fund"]
+
+
+def test_builtin_generators_persist_and_dedupe_first_import(db_session, member_context):
+    from app.services.events.generators import GENERATORS as builtins
+    for kind, generator in builtins.items():
+        register_generator(kind, generator)
+    record = saved_import(db_session, member_context)
+    result = asyncio.run(run_after_import_detail(db_session, record.id))
+    assert (result.written, result.new, result.history) == (2, 0, 2)
+    rows = list(db_session.scalars(select(PortfolioEvent)))
+    assert {e.kind for e in rows} == {"new_fund", "statement_imported"}
+    assert all(isinstance(v, str) for e in rows for v in e.facts.values())
+    assert asyncio.run(run_after_import_detail(db_session, record.id)).written == 0
