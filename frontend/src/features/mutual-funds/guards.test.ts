@@ -35,8 +35,14 @@ describe("Mutual Funds front-end guards", () => {
       "overlap/TopPairs.tsx", "overlap/ImpactDonut.tsx", "overlap/OverlapPage.tsx", "overlap/CategoryTabs.tsx",
       "other/otherLogic.ts", "other/TerLadder.tsx", "other/ValuationSpectrum.tsx", "other/ValuationByFund.tsx", "other/CostValuationGroup.tsx", "other/ScorerGroup.tsx",
       "other/CategoryRankingGroup.tsx", "other/PerformanceRankingGroup.tsx", "other/OtherAnalyticsPage.tsx",
+      "overview/synopsisCopy.ts",
+      "overview/synopsisLogic.ts",
+      "overview/SynopsisBand.tsx",
+      "overview/WeightLadder.tsx",
+      "overview/SmallFundsPanel.tsx",
+      "overview/NoStatementsPrompt.tsx",
     ]) expect(names).toContain(expected);
-    expect(names).toHaveLength(70);
+    expect(names).toHaveLength(76);
   });
 
   it("never turns a money or percentage string into a float, comments included", () => {
