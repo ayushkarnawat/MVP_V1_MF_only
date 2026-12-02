@@ -143,3 +143,8 @@ Open: Task 12 held (naive/aware datetime in read-all) -> Codex-1. AD2 lane merge
 
 ## 2 Dec round 34
 Committed Task 12 (160), P1-b wiring (ag/wire-b), journal paste fix (editor 9/9). AG-1 fix: wiring calls useAuth outside AuthProvider (MutualFundsFrame, AppLayout) + notifications.route section type. Codex-3 (next): profile-v2 guards.test.ts and routes.test.tsx still expect profile-settings-notifications to be Coming soon: update for the live page (13 routes list). Codex-4: ad-2-be merge of batch/p1-c3-be stopped on tests/test_migrations.py.
+
+## 2 Dec round 35
+Committed: wiring red tests (c2-rt, fe-c1, fe-ad1, fe-c3, fe-a); Codex-6 P1-b Tasks 2+3, contacts G1, PA-8 + me flags. Released wiring packets (c1 T9, AD1-24, c3 T14 FE, PA-15).
+Codex-6 (next): tests/services/dashboard/test_portfolio_insights.py::test_response_contract_and_decimals_serialise_as_strings: add the additive freshness key (P1-b lane). Then P1-b Task 4, 5, 6 (observations, missing folio, health checks).
+Back-end wiring still unassigned (queue): P1-c3 Task 14 back end (cron lines sebi-register-weekly and directory-builder-monthly, job_registry rows, setting spec contacts.register_short_pct); journal models import in models/__init__ and routes later.
