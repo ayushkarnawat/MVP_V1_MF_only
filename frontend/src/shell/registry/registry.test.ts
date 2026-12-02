@@ -9,6 +9,8 @@ import type { ShellRoute } from "./types";
 const urlMap = [
   ["root", "/"],
   ["home", "/home"],
+  ["notifications", "/notifications"],
+  ["profile-folio-health", "/profile/folio-health"],
   ["portfolio", "/portfolio"],
   ["portfolio-equity", "/portfolio/equity"],
   ["portfolio-equity-direct-stocks", "/portfolio/equity/direct-stocks"],

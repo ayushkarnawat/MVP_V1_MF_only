@@ -1,10 +1,20 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { buildRegistry } from "../registry/buildRegistry";
 import { renderInShell } from "../testing";
 import { PageLayout } from "./PageLayout";
 import { PageState } from "./PageState";
 
+import { useFreshness } from "@/lib/freshness/useFreshness";
+import { fxAllCurrent, fxFlagOff } from "@/lib/freshness/fixtures";
+const freshnessAuth = vi.hoisted(() => ({ me: { user_id: "freshness-user-1" } }));
+vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => freshnessAuth }));
+vi.mock("@/lib/freshness/useFreshness");
+beforeEach(() => {
+  localStorage.clear();
+  freshnessAuth.me = { user_id: "freshness-user-1" };
+  vi.mocked(useFreshness).mockReturnValue({ data: fxAllCurrent, status: "ready", reload: vi.fn() });
+});
 // The Home page fetches its own data; route tests keep it out of the way like the other live screens.
 vi.mock("../../features/home/HomePage", () => ({ default: () => <h1>Home</h1> }));
 vi.mock("../../features/scenarios/ScenariosScreen", () => ({ ScenariosScreen: () => <h1>Planning</h1> }));
@@ -66,4 +76,66 @@ it("renders loading, empty and retryable error states", () => {
   view.rerender(<PageState state="error" onRetry={retry} />);
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(retry).toHaveBeenCalledOnce();
+});
+
+function mountOutdatedHome(openImport = vi.fn()) {
+  vi.mocked(useFreshness).mockReturnValue({ data: fxFlagOff, status: "ready", reload: vi.fn() });
+  return renderInShell(undefined, { path: "/home", openImport,
+    scope: { members: fxFlagOff.rows.map(row => ({ id: row.member_id, name: row.name })) },
+  });
+}
+it("shows the slim outdated-data bar on Home above the greeting", async () => {
+  mountOutdatedHome();
+  const greeting = await screen.findByRole("heading", { name: "Home" });
+  const bar = screen.getByTestId("mf-fr-bar");
+  expect(bar).toHaveTextContent("Priya's values may be outdated.");
+  expect(bar.compareDocumentPosition(greeting) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getAllByTestId("mf-fr-bar")).toHaveLength(1);
+});
+it("keeps the bar dismissed for the same user within a week, then shows it again", async () => {
+  let now = new Date("2026-12-02T10:00:00+05:30").getTime();
+  vi.spyOn(Date, "now").mockImplementation(() => now);
+  mountOutdatedHome();
+  fireEvent.click(await screen.findByTestId("mf-fr-bar-dismiss"));
+  expect(screen.queryByTestId("mf-fr-bar")).not.toBeInTheDocument();
+  cleanup();
+  now += 6 * 86400000;
+  mountOutdatedHome();
+  await screen.findByRole("heading", { name: "Home" });
+  expect(screen.queryByTestId("mf-fr-bar")).not.toBeInTheDocument();
+  cleanup();
+  now += 86400000 + 1;
+  mountOutdatedHome();
+  expect(await screen.findByTestId("mf-fr-bar")).toBeInTheDocument();
+});
+it("does not reuse another user's dismissal", async () => {
+  mountOutdatedHome();
+  fireEvent.click(await screen.findByTestId("mf-fr-bar-dismiss"));
+  cleanup();
+  freshnessAuth.me = { user_id: "freshness-user-2" };
+  mountOutdatedHome();
+  expect(await screen.findByTestId("mf-fr-bar")).toBeInTheDocument();
+});
+it("keeps Home quiet when all data is current or only due soon", async () => {
+  const data = { ...fxAllCurrent, rows: fxAllCurrent.rows.map(row => row.member_id === "priya" ? { ...row, days: 35, status: "due_soon" as const } : row) };
+  for (const freshness of [fxAllCurrent, data]) {
+    vi.mocked(useFreshness).mockReturnValue({ data: freshness, status: "ready", reload: vi.fn() });
+    renderInShell(undefined, { path: "/home" });
+    await screen.findByRole("heading", { name: "Home" });
+    expect(screen.queryByTestId("mf-fr-bar")).not.toBeInTheDocument();
+    cleanup();
+  }
+});
+it.each([false, true])("Update opens the import for that member with no unhandled fetch choice (mfc_live=%s)", async mfc_live => {
+  const openImport = vi.fn();
+  vi.mocked(useFreshness).mockReturnValue({ data: { ...fxFlagOff, mfc_live }, status: "ready", reload: vi.fn() });
+  renderInShell(undefined, { path: "/home", openImport,
+    scope: { members: fxFlagOff.rows.map(row => ({ id: row.member_id, name: row.name })) },
+  });
+  fireEvent.click(await screen.findByTestId("mf-fr-bar-link"));
+  // A CAS-only route may open immediately; a route menu must forward the same member.
+  const upload = screen.queryByTestId("mf-fr-menu-upload");
+  if (upload) fireEvent.click(upload);
+  expect(openImport).toHaveBeenCalledExactlyOnceWith("priya");
+  expect(screen.queryByTestId("mf-fr-menu-mfc")).not.toBeInTheDocument();
 });
