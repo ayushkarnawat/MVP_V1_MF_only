@@ -8,7 +8,6 @@ const route: ShellRoute = {
   icon: Bell,
   section: null,
   order: 0,
-  parentId: null,
   layout: "app",
   scope: "none",
   status: "live",

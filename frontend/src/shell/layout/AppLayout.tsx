@@ -23,14 +23,19 @@ export function AppLayout() {
   const routes = useRegistry();
   const scope = useScope();
   const { openImport } = useImport();
-  const { me } = useAuth();
+  let authUserId: string | null = null;
+  try {
+    authUserId = useAuth().me?.user_id ?? null;
+  } catch {
+    authUserId = null;
+  }
   const navigate = useAppNavigate();
   const freshness = useFreshness();
   const isHome = resolveRoute(pathname, routes)?.id === "home";
   const scopedFreshness = freshness.data
     ? rowsInScope(freshness.data.rows, { viewMode: scope.viewMode, memberId: scope.memberId })
     : [];
-  const freshnessUserId = me?.user_id ?? "";
+  const freshnessUserId = authUserId ?? scope.userId ?? "";
   usePageTitle(pathname);
   // Back (in Portfolio mode) returns to the last non-Portfolio page; rememberBack ignores everything else.
   useEffect(() => { rememberBack(pathname, routes); }, [pathname, routes]);
