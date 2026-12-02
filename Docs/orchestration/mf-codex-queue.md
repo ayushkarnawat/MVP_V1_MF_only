@@ -187,3 +187,6 @@ Codex-1 (after its two test fixes): P2-a Tasks 1-3 in unifolio-p2-a-be (batch/p2
 ## 2 Dec round 45
 Committed: Journal T6 (129), P2-a T1-2 (only expected migration-head failures), notifications count, contacts cron; contacts merged into ad-2-be. Plan fix: CA case L1 second gain 750 -> 500 (arithmetic). AD2-4 HELD: waits for the AMC intake gateway (AMC pipelines plan, not built).
 Next: Codex-1 Vault pan_masked removal then P2-a T3; Codex-2 Journal T7-9; Codex-4 AD2-5, contacts registry rows + setting, contacts test_models rename.
+
+## 2 Dec round 46 (filling free lanes)
+Codex-3: 3 held test fixes (fe-int) + red tests in unifolio-fe-next: P2-a T9, P1-c2 T16, AD2-20 admin wiring. Codex-6: unifolio-ad2x-be (batch/ad2x-be = ad-2-be + 0a-be; merge stopped on account_deletion): AD2-6, AD2-9. AG: ag-fix-journal, ag-fix-family, ag-fix-admin, ag-fix-fresh (screen check).
