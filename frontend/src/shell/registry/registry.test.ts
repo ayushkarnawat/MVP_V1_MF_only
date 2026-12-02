@@ -22,6 +22,7 @@ const urlMap = [
   ["portfolio-mutual-funds-performance", "/portfolio/mutual-funds/performance"],
   ["portfolio-mutual-funds-allocation", "/portfolio/mutual-funds/allocation"],
   ["portfolio-mutual-funds-holdings", "/portfolio/mutual-funds/holdings"],
+  ["portfolio-mutual-funds-holdings-xray", "/portfolio/mutual-funds/holdings/x-ray"],
   ["portfolio-mutual-funds-transactions", "/portfolio/mutual-funds/transactions"],
   ["portfolio-mutual-funds-overlap", "/portfolio/mutual-funds/overlap"],
   ["portfolio-mutual-funds-analytics", "/portfolio/mutual-funds/analytics"],
@@ -67,6 +68,15 @@ describe("contract v1.6 registry", () => {
   it("has exactly one route file for every URL-map id and path", () => {
     expect(buildRegistry().map(({ id, path }) => [id, path]).sort())
       .toEqual([...urlMap].sort());
+  });
+
+  it("registers X-Ray as a live scoped Holdings child using the same page", async () => {
+    const routes = buildRegistry();
+    const xray = routes.find(route => route.id === "portfolio-mutual-funds-holdings-xray");
+    const holdings = routes.find(route => route.id === "portfolio-mutual-funds-holdings");
+    expect(xray).toMatchObject({ path: "/portfolio/mutual-funds/holdings/x-ray", parentId: "portfolio-mutual-funds", scope: "family-or-member", layout: "app", status: "live", section: null });
+    expect(xray?.page).toBeTypeOf("function");
+    expect((await xray!.page!()).default).toBe((await holdings!.page!()).default);
   });
 
   it("accepts the real registry", () => {

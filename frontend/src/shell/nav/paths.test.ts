@@ -19,6 +19,7 @@ const cases = [
   [() => paths.mutualFunds.performance(), "/portfolio/mutual-funds/performance", "portfolio-mutual-funds-performance"],
   [() => paths.mutualFunds.allocation(), "/portfolio/mutual-funds/allocation", "portfolio-mutual-funds-allocation"],
   [() => paths.mutualFunds.holdings(), "/portfolio/mutual-funds/holdings", "portfolio-mutual-funds-holdings"],
+  [() => paths.mutualFunds.holdingsXray(), "/portfolio/mutual-funds/holdings/x-ray", "portfolio-mutual-funds-holdings-xray"],
   [() => paths.mutualFunds.transactions(), "/portfolio/mutual-funds/transactions", "portfolio-mutual-funds-transactions"],
   [() => paths.mutualFunds.overlap(), "/portfolio/mutual-funds/overlap", "portfolio-mutual-funds-overlap"],
   [() => paths.mutualFunds.analytics(), "/portfolio/mutual-funds/analytics", "portfolio-mutual-funds-analytics"],
