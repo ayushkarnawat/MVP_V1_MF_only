@@ -53,7 +53,18 @@ DEFAULT_TEMPLATES: dict[str, EmailTemplate] = {
 _OPTIONAL = frozenset(kind.key for kind in KIND_SEED if kind.can_turn_off)
 
 
-def template_source(kind: str) -> EmailTemplate:
+def template_source(kind: str, *, db=None) -> EmailTemplate:
+    from app.services.admin.content import current, template
+    def lookup(session):
+        row = current(session, "email_template", kind, on=date.today())
+        if row is None:
+            return DEFAULT_TEMPLATES[kind]
+        value = template(row.body)
+        # Published content cannot remove required operational facts.
+        return EmailTemplate(value.subject, value.headline, value.lines, value.link_path,
+                             DEFAULT_TEMPLATES[kind].required_facts)
+    if db is not None:
+        return lookup(db)
     return DEFAULT_TEMPLATES[kind]
 
 
@@ -96,8 +107,8 @@ def _trusted_url(value: str) -> bool:
         return False
 
 
-def render_email(kind: str, facts: Mapping[str, Any], *, unsubscribe_url: str | None, manage_url: str) -> RenderedEmail:
-    template = template_source(kind)
+def render_email(kind: str, facts: Mapping[str, Any], *, unsubscribe_url: str | None, manage_url: str, db=None) -> RenderedEmail:
+    template = template_source(kind) if db is None else template_source(kind, db=db)
     for key in template.required_facts:
         if not isinstance(facts.get(key), (list, tuple)) or not facts[key]:
             raise TemplateFactsError(f"Missing required fact: {key}")

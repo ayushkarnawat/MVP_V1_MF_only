@@ -40,7 +40,8 @@ async def ses_feedback(request: Request, db: Session = Depends(get_db)) -> dict[
             raise HTTPException(403, 'Invalid SES message') from exc
         if not isinstance(message, dict):
             raise HTTPException(403, 'Invalid SES message')
-        apply_feedback(db, message)
+        from app.services.admin.email_admin import record_events
+        record_events(db, apply_feedback(db, message))
         db.commit()
     return {'ok': True}
 
