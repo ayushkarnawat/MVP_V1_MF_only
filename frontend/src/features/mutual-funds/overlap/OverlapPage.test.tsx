@@ -179,7 +179,7 @@ describe("errors, section by section", () => {
 
 describe("leaving the page and the rules", () => {
   it("keeps the Holdings All Stocks table at its existing route", async () => {
-    renderInShell(undefined, { path: "/portfolio/mutual-funds/holdings", scope: { members } });
+    renderInShell(undefined, { path: "/portfolio/mutual-funds/holdings?view=across#all-holdings", scope: { members } });
     expect(await screen.findByTestId("holdings-cards")).toBeInTheDocument();
     expect(screen.getByTestId("card-all-stocks")).toHaveAttribute("id", "all-holdings");
     expect(screen.getByRole("heading", { level: 1, name: "Holdings" })).toBeInTheDocument();

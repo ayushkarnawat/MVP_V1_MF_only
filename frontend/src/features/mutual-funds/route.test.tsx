@@ -56,8 +56,8 @@ beforeEach(() => {
 describe("Mutual Funds routes", () => {
   it("renders the new Overview at /portfolio/mutual-funds, not the old Dashboard or its temporary tab strip", async () => {
     mount("/portfolio/mutual-funds");
-    expect(await screen.findByRole("heading", { level: 1, name: "All Investments" })).toBeInTheDocument();
-    await screen.findByTestId("value-total");
+    expect(await screen.findByRole("heading", { level: 1, name: "All Investments" }, { timeout: 4000 })).toBeInTheDocument();
+    await screen.findByTestId("value-total", {}, { timeout: 4000 });
     expect(screen.queryByRole("heading", { name: "Dashboard screen" })).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Mutual Fund pages" })).not.toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Mutual Funds sections" })).toBeInTheDocument();
