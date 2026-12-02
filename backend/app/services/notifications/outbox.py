@@ -92,7 +92,7 @@ def run_outbox(db: Session, *, now: datetime | None = None, provider: EmailProvi
                 db.commit()
                 continue
             unsubscribe = None if required else unsubscribe_url(notification.account_id, notification.kind)
-            email = render_email(notification.kind, notification.facts, unsubscribe_url=unsubscribe,
+            email = render_email(notification.kind, notification.facts, db=db, unsubscribe_url=unsubscribe,
                                  manage_url=settings.frontend_base_url.rstrip("/") + "/profile/settings/notifications")
             headers = {} if required else {"List-Unsubscribe": f"<{unsubscribe}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
             if provider is None:
