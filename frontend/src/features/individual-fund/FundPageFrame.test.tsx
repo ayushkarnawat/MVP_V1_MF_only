@@ -50,6 +50,18 @@ beforeEach(() => {
 });
 
 describe("FundPageFrame", () => {
+  it("links the fund house to its Contacts directory view with its exact name encoded", async () => {
+    const data = structuredClone(summary());
+    data.scheme.amc_name = "Alpha & Beacon /?#%";
+    api.summary.mockResolvedValue(data);
+    mount();
+    const link = await screen.findByRole("link", { name: `Contact ${data.scheme.amc_name}` });
+    const url = new URL(link.getAttribute("href")!, "https://example.test");
+    expect(url.pathname).toBe("/contacts");
+    expect(url.searchParams.get("view")).toBe("fund-houses");
+    expect(url.searchParams.get("amc")).toBe(data.scheme.amc_name);
+    expect([...url.searchParams.keys()].sort()).toEqual(["amc", "view"]);
+  });
   it("shows a loading status and the first two crumbs while the summary loads", () => {
     api.summary.mockReturnValue(new Promise(() => {}));
     mount();

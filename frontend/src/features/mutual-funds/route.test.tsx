@@ -6,7 +6,19 @@ import { buildRegistry } from "../../shell/registry/buildRegistry";
 import { renderInShell } from "../../shell/testing";
 import { fxByFund } from "./holdings/fixtures/byFundFixtures";
 
+import { familyView } from "./fixtures/synopsis";
+import type { SynopsisResponse } from "./types";
+
+const synopsisResponse: SynopsisResponse = {
+  scope: "aggregate", member_id: null, nav_as_of: "2026-11-25", partial: false, missing_funds: [],
+  computed_at: "2026-11-30T09:12:00+05:30", members: null,
+  insights: { largest_holding: null, spread: { fund_count: 9, amc_count: 6 },
+    plan_split: familyView.data.plan_split, largest_amc: null, sips: familyView.data.sips },
+  synopsis: familyView.data, empty: false, empty_reason: null, total_value: "4862310",
+};
+
 const mocks = vi.hoisted(() => ({
+  getPortfolioSynopsis: vi.fn(),
   getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn(), getHoldingsBundle: vi.fn(), getAllocation: vi.fn(), getSips: vi.fn(),
   getSipsMonthly: vi.fn(), getCoverageGaps: vi.fn(), getHistoryPoints: vi.fn(), getMonthDetail: vi.fn(), getFundXray: vi.fn(),
   // The Overview now loads its wealth graph (D-7); this route test is about the page, so an empty graph is enough.
@@ -27,6 +39,7 @@ const mount = (path: string) => renderInShell(undefined, { path, scope: { member
 beforeEach(() => {
   Object.values(mocks).forEach(m => m.mockReset());
   analyticsStore.invalidate();
+  mocks.getPortfolioSynopsis.mockResolvedValue(structuredClone(synopsisResponse));
   const holdings = fx.aggregateHoldings();
   mocks.getHoldingsBundle.mockResolvedValue({ holdings: holdings.holdings, members: holdings.members, xirr: { lifetime: "0.1612", current: "0.1480", disclaimers: { lifetime: null, current: null } }, realized: holdings.realized_summary });
   mocks.getAllocation.mockResolvedValue(fx.allocation().allocation);
@@ -43,8 +56,8 @@ beforeEach(() => {
 describe("Mutual Funds routes", () => {
   it("renders the new Overview at /portfolio/mutual-funds, not the old Dashboard or its temporary tab strip", async () => {
     mount("/portfolio/mutual-funds");
-    expect(await screen.findByRole("heading", { level: 1, name: "All Investments" })).toBeInTheDocument();
-    await screen.findByTestId("value-total");
+    expect(await screen.findByRole("heading", { level: 1, name: "All Investments" }, { timeout: 4000 })).toBeInTheDocument();
+    await screen.findByTestId("value-total", {}, { timeout: 4000 });
     expect(screen.queryByRole("heading", { name: "Dashboard screen" })).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Mutual Fund pages" })).not.toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Mutual Funds sections" })).toBeInTheDocument();

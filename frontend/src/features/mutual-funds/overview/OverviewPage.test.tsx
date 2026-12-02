@@ -9,9 +9,17 @@ import * as fx from "../fixtures";
 import { renderInShell } from "../../../shell/testing";
 import { expectInteractivity } from "../testing";
 
+const synopsisResponse: SynopsisResponse = {
+  scope: "aggregate", member_id: null, nav_as_of: "2026-11-25", partial: false, missing_funds: [],
+  computed_at: "2026-11-30T09:12:00+05:30", members: null,
+  insights: { largest_holding: null, spread: { fund_count: 9, amc_count: 6 },
+    plan_split: familyView.data.plan_split, largest_amc: null, sips: familyView.data.sips },
+  synopsis: familyView.data, empty: false, empty_reason: null, total_value: "4862310",
+};
+
 const mocks = vi.hoisted(() => ({
   getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn(), getHoldingsBundle: vi.fn(), getAllocation: vi.fn(), getSips: vi.fn(),
-  getSipsMonthly: vi.fn(), getCoverageGaps: vi.fn(), getHistoryPoints: vi.fn(), getMonthDetail: vi.fn(),
+  getPortfolioSynopsis: vi.fn(), getSipsMonthly: vi.fn(), getCoverageGaps: vi.fn(), getHistoryPoints: vi.fn(), getMonthDetail: vi.fn(),
 }));
 const legacy = vi.hoisted(() => ({
   postOpeningBalance: vi.fn(), getAggregateDistributorComparison: vi.fn(), getMemberDistributorComparison: vi.fn(), getFundNavHistory: vi.fn(),
@@ -30,6 +38,8 @@ vi.mock("../../dashboard/api", () => ({
 
 import { analyticsStore } from "../data/analyticsStore";
 import OverviewPage from "./OverviewPage";
+import { familyView } from "../fixtures/synopsis";
+import type { SynopsisResponse } from "../types";
 
 const members = [{ id: "m1", name: "Siddharth" }, { id: "m2", name: "Aarohi" }, { id: "m3", name: "Parents" }];
 const bundle = (rows = fx.holdings()) => { const r = fx.aggregateHoldings(); return { holdings: rows, members: r.members, xirr: { lifetime: "0.1612", current: "0.1480", disclaimers: { lifetime: { alt_xirr: "0.1105", opening_cost_share: "0.3800" }, current: null } }, realized: r.realized_summary! }; };
@@ -58,6 +68,7 @@ beforeEach(() => {
   mocks.getHoldingsBundle.mockResolvedValue(bundle());
   mocks.getAllocation.mockResolvedValue(fx.allocation().allocation);
   mocks.getSips.mockResolvedValue(fx.sips().sips);
+  mocks.getPortfolioSynopsis.mockResolvedValue(structuredClone(synopsisResponse));
   mocks.getSipsMonthly.mockResolvedValue([]);
   mocks.getCoverageGaps.mockResolvedValue([]);
   mocks.getHistoryPoints.mockResolvedValue([]);
@@ -70,7 +81,7 @@ describe("OverviewPage", () => {
     await page();
     expect(screen.getByRole("heading", { level: 1, name: "All Investments" })).toBeInTheDocument();
     expect(screen.getByTestId("value-total")).toHaveTextContent("₹46,49,340");
-    await waitFor(() => expect(screen.getByTestId("synopsis")).toHaveTextContent("Spread across 4 AMCs and 5 funds — 82% in Direct plans, with ₹50,575 in active SIPs this month."));
+    await waitFor(() => expect(screen.getByTestId("mf-01-spread-line")).toHaveTextContent("78% in Direct plans · ₹42,000 in SIPs this month"));
     const order = ["Total Portfolio Value", "SIPs", "Mutual Funds (5)", "AMC Allocation", "Family Members", "Quick Insights"].map(name => {
       const el = name === "Total Portfolio Value" ? screen.getByRole("group", { name }) : screen.getByRole("heading", { name });
       return el;
@@ -474,14 +485,16 @@ beforeEach(() => {
 });
 
 describe("OverviewPage wealth graph (D-7)", () => {
-  it("places the graph directly under the summary strip and above the SIP timeline", async () => {
+  it("places the graph under the synopsis band, with the strip before it and the SIP timeline after it", async () => {
     mount();
     const graph = await screen.findByRole("region", { name: "Value over time" });
     const strip = screen.getByRole("region", { name: "Portfolio summary" });
     const sips = await screen.findByRole("heading", { name: "SIPs" });
 
     const graphSlot = graph.parentElement;
-    expect(graphSlot?.previousElementSibling).toContainElement(strip);
+    const band = await screen.findByTestId("mf-01-band");
+    expect(graphSlot?.previousElementSibling).toContainElement(band);
+    expect(graphSlot?.previousElementSibling?.previousElementSibling).toContainElement(strip);
     expect(graphSlot?.nextElementSibling).toContainElement(sips);
   });
 

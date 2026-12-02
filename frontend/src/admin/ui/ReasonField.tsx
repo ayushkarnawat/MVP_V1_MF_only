@@ -29,10 +29,12 @@ export function ReasonField({
 
   return (
     <div>
-      <label htmlFor={inputId} className="ad-lbl">
-        <span>{label}</span>
+      <div className="ad-lbl-row">
+        <label htmlFor={inputId} className="ad-lbl">
+          {label}
+        </label>
         <span className="ad-chip ad-chip-neg ad-req-chip">{requiredLabel}</span>
-      </label>
+      </div>
       <textarea
         id={inputId}
         required

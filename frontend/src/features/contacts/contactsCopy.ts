@@ -83,7 +83,7 @@ export const contactsCopy = {
   sameAsPhone: "Same as phone",
   sameAsPhoneQuestion: "Same as phone?",
   foundValid: "Found · valid",
-  registerAsOf: (date: string) => `From SEBI's register as on ${date}.`,
+  registerAsOf: (date: string) => `From SEBI's register. Checked on ${date}.`,
   fullNamePlaceholder: "Full name",
   optionalPlaceholder: "Optional",
   grievancePlaceholder: "Where to write if a complaint isn't resolved",

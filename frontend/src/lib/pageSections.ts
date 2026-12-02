@@ -22,6 +22,7 @@ function section(id: string, title: string): PageSection {
 
 export const SECTION_LISTS: Record<MfTabId, PageSection[]> = {
   overview: [
+    section("overview-at-a-glance", "Portfolio at a glance"),
     section("overview-value-over-time", "Value over time"),
     section("overview-sips", "SIPs"),
     section("overview-mutual-funds", "Mutual Funds"),

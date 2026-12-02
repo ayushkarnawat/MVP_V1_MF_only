@@ -18,6 +18,14 @@ const ALL_TABS: MfTabId[] = [
 ];
 
 describe("pageSections", () => {
+  it("declares Portfolio at a glance first and keeps the existing Overview sections in order", () => {
+    expect(sectionsForTab("overview")[0]).toEqual({
+      id: "overview-at-a-glance", title: "Portfolio at a glance", anchor: "overview-at-a-glance", tier: "standard",
+    });
+    expect(sectionsForTab("overview").slice(1).map(section => section.id)).toEqual([
+      "overview-value-over-time", "overview-sips", "overview-mutual-funds", "overview-amc-allocation", "overview-family-members", "overview-quick-insights",
+    ]);
+  });
   it("every tab has a list", () => {
     expect(Object.keys(SECTION_LISTS).sort()).toEqual([...ALL_TABS].sort());
     for (const tab of ALL_TABS) {
@@ -43,8 +51,8 @@ describe("pageSections", () => {
     }
   });
 
-  it("counts: overview 6, performance 3, allocation 4, holdings 2, transactions 2, overlap 4, analytics 3", () => {
-    expect(sectionsForTab("overview")).toHaveLength(6);
+  it("counts: overview 7, performance 3, allocation 4, holdings 2, transactions 2, overlap 4, analytics 3", () => {
+    expect(sectionsForTab("overview")).toHaveLength(7);
     expect(sectionsForTab("performance")).toHaveLength(3);
     expect(sectionsForTab("allocation")).toHaveLength(4);
     expect(sectionsForTab("holdings")).toHaveLength(2);

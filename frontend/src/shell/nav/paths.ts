@@ -45,6 +45,13 @@ export const paths = {
   profileTax: () => "/profile/tax",
   profileDataPrivacy: () => "/profile/data-privacy",
   importHealth: () => "/profile/import-health",
+  contacts: (view?: string, amc?: string) => {
+    const params = new URLSearchParams();
+    if (view) params.set("view", view);
+    if (amc) params.set("amc", amc);
+    const qs = params.toString();
+    return qs ? `/contacts?${qs}` : "/contacts";
+  },
   help: () => "/help",
   import: (memberId?: string) => !memberId ? "/import" : `/import?member=${encodeURIComponent(memberId)}`,
 };
