@@ -122,3 +122,7 @@ In unifolio-p1-0a-store, each with a failing test first:
 4. (low) `store.py` delete (~L169-172) keeps `content_hmac` and the hash has no owner in its input (`envelope.py:59-61`): include owner_user_id in the HMAC input, clear the hash on the deleted row (make the column nullable in the unmerged migration).
 5. (low) `store.py:158` read catches only FileNotFoundError: map storage client errors (botocore ClientError NoSuchKey etc.) to StoreIntegrityError without logging the bucket or key.
 Notes for P2-b2 (Vault routes, not this task): enforce vault.upload_max_mb, a mime allow-list, serve with Content-Disposition: attachment and X-Content-Type-Options: nosniff.
+
+## 2 Dec: Codex limits reset; combined prompts sent (round 31)
+Rulings: P1-b Task 2 freshness boundary follows the SPEC and P1-a (day 30 = up to date; due soon is days 31 to 35; outdated over 35); the P1-b plan's "day 30 -> due_soon" is a plan error; P1-b's own tests follow the spec; P1-a's tests change only to seed approved settings rows (the readers count approved rows only). Admin red-lane guard: the "any" source guard falsely matches the legal wording "any document": the guard must scan code, not copy strings. ZIP-export reason header `X-Admin-Reason`: backend acceptance reconciled when the Admin privacy back end (AD2-8) is built.
+Stale folders to delete by hand when convenient: C:\Users\Dell\ag-ad2-15, ag-ad2-17, ag-ad2-19 (replaced by ag-adm-15, -17, -19).
