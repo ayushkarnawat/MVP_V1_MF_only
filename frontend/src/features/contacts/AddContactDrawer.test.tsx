@@ -90,7 +90,7 @@ it("state 4: entering INA000012345 looks up SEBI and shows its register date", a
   fireEvent.blur(input("reg"));
   await waitFor(() => expect(api.lookupReg).toHaveBeenCalledWith("INA000012345"));
   expect(await screen.findByTestId("mf-c-reg-found")).toHaveTextContent("Found · valid");
-  expect(screen.getByTestId("mf-c-reg-hint")).toHaveTextContent("From SEBI's register as on 20 Nov 2026.");
+  expect(screen.getByTestId("mf-c-reg-hint")).toHaveTextContent("From SEBI's register. Checked on 20 Nov 2026.");
   expect(input("name")).toHaveValue("Vikram Rao");
   for (const name of ["name", "phone", "email", "firm", "address"]) tag(name, "sebi", "SEBI");
   expect(displayed("phone")).toContain("+91 99•• ••• 552");
@@ -168,5 +168,5 @@ it("masks phones and selects drawer titles without changing Task 9 names", () =>
   expect(drawerTitle("bank_rm")).toBe("Add contact");
   expect(copy.drawerFolios(1)).toBe("From your folios: 1 fund held through this ARN.");
   expect(copy.drawerFolios(4)).toBe("From your folios: 4 funds held through this ARN.");
-  expect(copy.registerAsOf("20 Nov 2026")).toBe("From SEBI's register as on 20 Nov 2026.");
+  expect(copy.registerAsOf("20 Nov 2026")).toBe("From SEBI's register. Checked on 20 Nov 2026.");
 });
