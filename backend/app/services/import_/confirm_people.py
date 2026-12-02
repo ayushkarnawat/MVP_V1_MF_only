@@ -54,7 +54,7 @@ from app.services.import_.cams_portal import close_member_requests
 from app.services.import_.coverage import latest_statement_end
 from app.services.import_.matching import match_by_ref, near_candidates, pair_reversals
 from app.services.import_ import differences
-from app.services.import_ import post_import
+from app.services.import_ import post_import, facts
 from app.services.import_.lifecycle_service import SessionExpiredError
 from app.services.import_.new_funds import find_new_funds
 from app.services.import_.crypto import hash_pan
@@ -282,7 +282,10 @@ def _confirm_claimed(
     # A quiet month's newer end date must advance coverage, or the member stays outdated forever.
     if all(w.member_id is not None for w in works) and _all_rows_exist(db, works, txns_of, previews, key_to_temp, overrides,
             session.get("opening_lots", {}), parse_result.statement_from,
-            identifications=session.get("identifications", {}), parsed_schemes=parsed_scheme_by_key) and not _brings_newer_end(db, works, parse_result.statement_to):
+            identifications=session.get("identifications", {}), parsed_schemes=parsed_scheme_by_key,
+            statement_to=parse_result.statement_to,
+            fact_source={SourceCasType.CAMS: "cas_cams", SourceCasType.KFINTECH: "cas_kfintech",
+                         SourceCasType.MFCENTRAL: "mfcentral_detailed"}.get(_map_source_cas_type(parse_result.file_type))) and not _brings_newer_end(db, works, parse_result.statement_to):
         raise AlreadyImportedError()
 
     # 2. F14: every PAN claim is made permanent before any other write --
@@ -1258,7 +1261,8 @@ def _match_rows(
 
 
 def _all_rows_exist(db, works, txns_of, previews, key_to_temp, overrides,
-                    opening_lots=None, statement_from=None, *, identifications=None, parsed_schemes=None) -> bool:
+                    opening_lots=None, statement_from=None, *, identifications=None, parsed_schemes=None,
+                    statement_to=None, fact_source=None) -> bool:
     checked = 0
     folios = {}
     for w in works:
@@ -1285,6 +1289,11 @@ def _all_rows_exist(db, works, txns_of, previews, key_to_temp, overrides,
                         and db.get(NavHistory, (scheme.id, parsed.valuation_date)) is None:
                     return False  # a newer statement price to store (review M1)
             folio = folios[cache_key]
+            parsed = (parsed_schemes or {}).get(key)
+            if folio is not None and parsed is not None and statement_to is not None and fact_source:
+                if any(facts.brings_new_fact(db, folio_id=folio.id, draft=draft,
+                       source=fact_source, as_of=statement_to) for draft in parsed.facts.values()):
+                    return False
             lot = (opening_lots or {}).get(temp_id)
             if lot is not None and folio is None:
                 return False

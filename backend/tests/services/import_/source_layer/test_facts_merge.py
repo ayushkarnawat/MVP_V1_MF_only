@@ -153,3 +153,16 @@ def test_same_date_known_beats_unknown_from_richer_source(db_session, context, k
     for state, value, source in entries if known_first else reversed(entries):
         write(db_session, context, state=state, value=value, source=source)
     assert (read(db_session, context).state, read(db_session, context).value) == ("known", "ok")
+
+
+def test_rollback_does_not_promote_older_names_over_newer_status(db_session, context):
+    write(db_session, context, fact="nominee", value={"registered": False, "names": None},
+          source="mfcentral_detailed", day=20)
+    write(db_session, context, fact="nominee", value={"registered": True, "names": None},
+          source="mfcentral_detailed", day=28, index=2)
+    write(db_session, context, fact="nominee", value={"registered": True, "names": ["Priya"]},
+          day=1, index=1)
+    rollback_import_facts(db_session, [context[1][2].id])
+    current = read(db_session, context, "nominee")
+    assert (current.value, current.as_of, current.import_id) == (
+        {"registered": False, "names": None}, date(2026, 11, 20), context[1][0].id)
