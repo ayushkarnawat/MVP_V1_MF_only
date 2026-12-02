@@ -117,7 +117,13 @@ CASES = (
           {'long_term_on': date(2027, 2, 2), 'days': 32}, on=date(2027, 1, 1)),
     _case('X1', 'Tax report mockup', [], {'tax': D('16780')}),
     _case('X2', 'What-if example', [], {'tax': D('27420')}),
-    _case('X3', 'Owner PDF example, inputs pending', [], {'tax': D('20940')}),
+    # Equity-only estimate; slab-rate gains are outside this figure. The tax
+    # including cess is 20940.40, rounded to whole rupees in the report.
+    _case('X3', 'Approved equity tax example', [
+        *_round_trip('X3lt', '2024-04-01', '2026-06-12', cost='100000', proceeds='318400', scheme=ALPHA),
+        *_round_trip('X3st', '2026-02-03', '2026-09-18', cost='210000', proceeds='252300')],
+        {'ltcg_exemption': D('125000'), 'ltcg_rate': D('.125'),
+         'stcg_rate': D('.20'), 'cess_rate': D('.04'), 'tax': D('20940')}),
 )
 
 

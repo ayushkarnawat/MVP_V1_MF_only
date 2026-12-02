@@ -33,7 +33,7 @@ def test_normalize_txn_type_maps_to_monolith_enum():
     assert normalize_txn_type("REVERSAL") == TransactionType.REVERSAL
     assert normalize_txn_type("GIFT_IN") == TransactionType.GIFT_IN
     assert normalize_txn_type("GIFT_OUT") == TransactionType.GIFT_OUT
-    assert normalize_txn_type("TDS_TAX") == TransactionType.MISC
+    assert normalize_txn_type("TDS_TAX") == TransactionType.TDS
 
 
 def test_classify_plan_from_name_direct():
@@ -646,7 +646,8 @@ def test_segregation_kept():
 
 def test_tds_without_units_is_silent():
     result = _normalize_cas_data(_data(_scheme("X Fund", "INF1", [_t("2022-03-01", "TDS", "12", None, None, "TDS_TAX")], close="1")))
-    assert result.transactions == []
+    assert [(t.txn_type, t.amount, t.units, t.nav) for t in result.transactions] == [
+        (TransactionType.TDS, Decimal("12.00"), Decimal("0.000"), Decimal("0.0000"))]
     assert not any("TDS" in w for w in result.parse_warnings)
 
 

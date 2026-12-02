@@ -42,6 +42,24 @@ def test_case_ids():
     assert [r.passed for r in run_case_suite(rules_v2026_1) if r.id.startswith('X')] == [None] * 3
 
 
+def test_x3_equity_gains_produce_approved_tax_without_slab_gains():
+    case = next(c for c in CASES if c.id == 'X3')
+    _, sales, warnings = replay(case.rows, tax_class=case.tax_class,
+                               rules=rules_v2026_1, gf_nav=case.gf_nav)
+    parts = [p for sale in sales for p in sale.parts]
+    assert [(p.term, p.gain, p.slab_based) for p in parts] == [
+        ('long', D('218400'), False), ('short', D('42300'), False)]
+    rule = rules_v2026_1(case.tax_class, case.as_of)
+    assert case.expect['ltcg_exemption'] == rule.ltcg_exemption == D('125000')
+    assert case.expect['ltcg_rate'] == rule.ltcg_rate == D('.125')
+    assert case.expect['stcg_rate'] == rule.stcg_rate == D('.20')
+    assert case.expect['cess_rate'] == rule.cess_rate == D('.04')
+    tax = ((parts[0].gain - rule.ltcg_exemption) * rule.ltcg_rate
+           + parts[1].gain * rule.stcg_rate) * (D('1') + rule.cess_rate)
+    assert tax.quantize(D('1')) == case.expect['tax'] == D('20940')
+    assert not warnings
+
+
 F, A, B = UUID(int=1), UUID(int=2), UUID(int=3)
 
 

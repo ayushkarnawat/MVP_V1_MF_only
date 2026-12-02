@@ -56,7 +56,7 @@ CAS_TO_CANONICAL: dict[str, TransactionType] = {
     "REVERSAL": TransactionType.REVERSAL,
     "GIFT_IN": TransactionType.GIFT_IN,
     "GIFT_OUT": TransactionType.GIFT_OUT,
-    "TDS_TAX": TransactionType.MISC,
+    "TDS_TAX": TransactionType.TDS,
     "UNKNOWN": TransactionType.MISC,
 }
 
@@ -392,6 +392,8 @@ def _retain(
     key = _raw_key(raw_type)
     desc = (description or "").lower()
     zero_amt, zero_nav = Decimal("0.00"), Decimal("0.0000")
+    if key == "TDS_TAX" and amount is not None and units in (None, 0):
+        return TransactionType.TDS, amount, Decimal("0.000"), zero_nav, False
     if key == "DIVIDEND_PAYOUT" and amount is not None and units is None:
         return TransactionType.DIVIDEND_PAYOUT, amount, Decimal("0.000"), zero_nav, False
     if units is None:

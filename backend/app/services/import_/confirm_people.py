@@ -1012,15 +1012,6 @@ def _write_person_rows(
     for folio_id, rows in rows_by_folio.items():
         match = _match_rows(db, folio_id, rows, pending, warnings=match_warnings)
         held_ids = {id(row) for row in match.held}
-        tds_refs: set[str] = set()
-        for norm in rows:
-            if norm.tds is None or id(norm) in held_ids:
-                continue
-            if norm.external_ref is not None:
-                if norm.external_ref in tds_refs:
-                    continue
-                tds_refs.add(norm.external_ref)
-            _write_tds(db, db.get(Folio, folio_id), norm, import_rec)
         skipped += len(rows) - len(match.inserts) - len(match.held)
         if match.held:
             for kind, held_rows in (
@@ -1046,12 +1037,46 @@ def _write_person_rows(
             db.add(txn)
             db.add(TransactionImport(transaction_id=txn.id, transaction_date=txn.date, import_id=import_rec.id))
             added += 1
+        # Explicit CAS tax lines must exist before embedded MF Central TDS is matched.
+        db.flush()
+        tds_refs: set[str] = set()
+        for norm in rows:
+            if norm.tds is None or id(norm) in held_ids:
+                continue
+            if norm.external_ref is not None:
+                if norm.external_ref in tds_refs:
+                    continue
+                tds_refs.add(norm.external_ref)
+            _write_tds(db, db.get(Folio, folio_id), norm, import_rec)
 
     return added, skipped, held
 
 
 def _write_tds(db: Session, folio: Folio, norm: NormalizedTransaction, import_rec: Import) -> None:
-    """TDS remains on the normalised row until P2-a adds its transaction type."""
+    """Link embedded TDS to the same tax row an explicit CAS line produces."""
+    from decimal import Decimal
+
+    from app.core.decimal_utils import quantize_amount
+
+    if norm.tds is None or norm.tds == 0:
+        return
+    amount = abs(quantize_amount(norm.tds))
+    if amount == 0:
+        return
+    db.flush()
+    txn = db.query(Transaction).filter_by(
+        folio_id=folio.id, date=norm.txn_date, type=TransactionType.TDS,
+        amount=amount, units=Decimal('0.000'),
+    ).first()
+    if txn is None:
+        txn = Transaction(id=uuid.uuid4(), folio_id=folio.id, import_id=import_rec.id,
+                          date=norm.txn_date, type=TransactionType.TDS, amount=amount,
+                          units=Decimal('0.000'), nav=Decimal('0.0000'),
+                          raw_description='TDS', origin=TransactionOrigin.CAS_ROW)
+        db.add(txn)
+        db.flush()
+    _link(db, txn, import_rec.id)
+    db.flush()
 
 
 def _store_statement_prices(db: Session, scheme_id: uuid.UUID, parsed: ParsedScheme,

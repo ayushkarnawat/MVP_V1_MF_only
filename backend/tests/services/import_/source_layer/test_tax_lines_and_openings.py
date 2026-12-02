@@ -2,11 +2,10 @@
 
 from datetime import date
 from decimal import Decimal
-from unittest.mock import patch
 
 import pytest
 
-from app.models.enums import TransactionOrigin
+from app.models.enums import TransactionOrigin, TransactionType
 from app.models.folio import Folio
 from app.models.transaction import Transaction
 from app.services.import_ import confirm_people, file_storage
@@ -55,16 +54,16 @@ def test_matched_row_never_loses_stamp_duty(db_session, incoming):
     assert db_session.query(Transaction).one().stamp_duty == Decimal("0.25")
 
 
-def test_tds_amount_is_carried_but_not_stored_yet(db_session):
+def test_embedded_tds_is_stored_as_a_separate_zero_unit_transaction(db_session):
     member = make_member(db_session)
     result = statement(date(2026, 6, 30), route="mfcentral")
     result.transactions[0].tds = Decimal("12.00")
-    with patch.object(confirm_people, "_write_tds", wraps=confirm_people._write_tds) as seam:
-        assert upload(db_session, member, result).added == 1
-    assert seam.call_count == 1
-    assert seam.call_args.args[2].tds == Decimal("12.00")
-    assert "tds" not in Transaction.__table__.columns
-    assert db_session.query(Transaction).count() == 1
+    assert upload(db_session, member, result).added == 1
+    purchase = db_session.query(Transaction).filter_by(type=TransactionType.PURCHASE).one()
+    tds = db_session.query(Transaction).filter_by(type=TransactionType.TDS).one()
+    assert (tds.amount, tds.units, tds.nav) == (Decimal("12.00"), Decimal("0.000"), Decimal("0.0000"))
+    assert (tds.folio_id, tds.date, tds.import_id) == (purchase.folio_id, purchase.date, purchase.import_id)
+    assert db_session.query(Transaction).count() == 2
 
 
 def test_pull_start_date_makes_the_opening_lot_of_the_earlier_start(db_session):
