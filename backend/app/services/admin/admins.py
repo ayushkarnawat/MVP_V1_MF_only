@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.admin import AdminSession, AdminUser
+from app.models.admin import AdminSession, AdminUser, AdminAuditLog
 from app.services.admin import session
 from app.services.admin.audit import audit
 from app.services.admin.roles import PERMISSIONS, has_permission
@@ -86,6 +86,46 @@ def _notify(addresses: list[str], subject: str, body: str) -> None:
             logger.error("Admin notification delivery failed")
 
 
+def _needs_owner_approval(db: Session) -> bool:
+    return db.scalar(select(func.count()).select_from(AdminUser).where(
+        AdminUser.role == "owner", AdminUser.status == "active")) >= 2
+
+
+def _propose_owner(db: Session, actor: AdminUser, target: AdminUser, reason: str, *, invited: bool = False) -> None:
+    audit(db, actor, "admins.owner_propose", str(target.id), before=_snapshot(target),
+          after={"role": "owner", "status": "invited" if invited else target.status}, reason=reason)
+
+
+def approve_owner(db: Session, actor: AdminUser, row_id: int, *, reason: str) -> AdminUser:
+    with _change(db, actor, reason) as actor:
+        proposal = db.get(AdminAuditLog, row_id)
+        if proposal is None or proposal.action != "admins.owner_propose":
+            raise AdminError(404, "owner_proposal_not_found")
+        if proposal.actor_id == actor.id:
+            raise AdminError(403, "second_owner_required")
+        proposer = db.get(AdminUser, proposal.actor_id, populate_existing=True) if proposal.actor_id else None
+        if proposer is None or proposer.role != "owner" or proposer.status != "active":
+            raise AdminError(403, "active_owner_proposer_required")
+        target = _target(db, uuid.UUID(proposal.target))
+        if target.id == actor.id:
+            raise AdminError(403, "cannot_change_self")
+        later = db.scalar(select(AdminAuditLog.id).where(AdminAuditLog.target == proposal.target,
+                          AdminAuditLog.action.like("admins.%"), AdminAuditLog.id > proposal.id).limit(1))
+        if later is not None or _snapshot(target) != proposal.before:
+            raise AdminError(409, "owner_proposal_stale")
+        before = _snapshot(target)
+        target.role = "owner"
+        target.status = proposal.after["status"]
+        target.deactivated_at = None
+        if target.status == "invited":
+            target.invited_at = datetime.now(timezone.utc)
+        audit(db, actor, "admins.owner_approve", proposal.target, before=before,
+              after={**_snapshot(target), "proposal_id": proposal.id}, reason=reason)
+        owners = _owner_emails(db)
+    _notify(owners, "Unifolio Owner grant approved", "An independent Owner approved an Owner grant.")
+    return target
+
+
 def invite_admin(db: Session, actor: AdminUser, *, email: str, name: str, role: str, reason: str) -> AdminUser:
     with _change(db, actor, reason) as actor:
         _role(role)
@@ -97,10 +137,15 @@ def invite_admin(db: Session, actor: AdminUser, *, email: str, name: str, role: 
             raise AdminError(400, "name_required")
         if db.scalar(select(AdminUser.id).where(AdminUser.email == email)) is not None:
             raise AdminError(409, "admin_exists")
-        target = AdminUser(email=email, name=name.strip(), role=role, status="invited", invited_by=actor.id)
+        pending_owner = role == "owner" and _needs_owner_approval(db)
+        # An unapproved Owner invitation must have no working sign-in or permissions.
+        target = AdminUser(email=email, name=name.strip(), role="reviewer" if pending_owner else role,
+                           status="deactivated" if pending_owner else "invited", invited_by=actor.id)
         db.add(target)
         db.flush()
         audit(db, actor, "admins.invite", str(target.id), after=_snapshot(target), reason=reason)
+        if pending_owner:
+            _propose_owner(db, actor, target, reason, invited=True)
         owners = _owner_emails(db)
     _notify(owners, f"Unifolio admin added: {role}", f"An admin was invited with the {role} role.")
     return target
@@ -115,8 +160,11 @@ def change_role(db: Session, actor: AdminUser, admin_id: uuid.UUID, role: str, *
         if role != "owner":
             _protect_owner(db, actor, target)
         before = _snapshot(target)
-        target.role = role
-        audit(db, actor, "admins.role", str(target.id), before=before, after=_snapshot(target), reason=reason)
+        if role == "owner" and target.role != "owner" and _needs_owner_approval(db):
+            _propose_owner(db, actor, target, reason)
+        else:
+            target.role = role
+            audit(db, actor, "admins.role", str(target.id), before=before, after=_snapshot(target), reason=reason)
         owners = _owner_emails(db)
     _notify(owners, f"Unifolio admin role changed: {role}", f"An admin's role was changed to {role}.")
     return target
@@ -142,6 +190,7 @@ def reset_second_factor(db: Session, actor: AdminUser, admin_id: uuid.UUID, *, r
             raise AdminError(409, "admin_deactivated")
         before = _snapshot(target)
         target.status = "invited"
+        target.invited_at = datetime.now(timezone.utc)
         target.failed_attempts = 0
         target.locked_until = None
         session.revoke_all_for(db, target.id, reason)

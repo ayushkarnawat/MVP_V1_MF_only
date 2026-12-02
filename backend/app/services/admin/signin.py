@@ -9,10 +9,11 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models.admin import AdminSession, AdminUser
+from app.models.admin import AdminSession, AdminUser, AdminSigninSource
 from app.models.auth import AuthRequestGuard
 from app.services.admin import session
 from app.services.admin.audit import audit, audit_system
+from app.services.settings import get_setting
 from app.services.admin.crypto import hash_code, mask_email, mask_ip
 from app.services.auth.email_provider import EmailSendError, NoEmailProviderConfiguredError, get_email_provider
 
@@ -62,21 +63,52 @@ def _reason(ip: str | None) -> str:
         return "IP unavailable"
 
 
-def _limit_address(db: Session, ip: str | None, now: datetime) -> None:
+def _ip_hash(ip: str | None) -> str:
+    try:
+        address = ip_address(ip).compressed
+    except (ValueError, TypeError):
+        address = "unavailable"
+    return hash_code("ip:" + address)
+
+
+def _source(db: Session, admin: AdminUser, ip: str | None, now: datetime) -> AdminSigninSource:
+    key = (admin.id, _ip_hash(ip))
+    row = db.get(AdminSigninSource, key, populate_existing=True)
+    if row is None:
+        row = AdminSigninSource(admin_id=admin.id, ip_hash=key[1], failed_attempts=0)
+        db.add(row)
+        db.flush()
+    if row.locked_until is not None and session._utc(row.locked_until) <= now:
+        row.locked_until = None
+        row.failed_attempts = 0
+    return row
+
+
+def _limit_address(db: Session, ip: str | None, now: datetime, route: str = "admin_email") -> None:
     try:
         address = ip_address(ip).compressed
     except (ValueError, TypeError):
         address = "unavailable"
     address_hash = hash_code("admin-signin-ip:" + address)
     count = db.scalar(select(func.count()).select_from(AuthRequestGuard).where(
-        AuthRequestGuard.ip_hash == address_hash, AuthRequestGuard.route == "admin_email",
+        AuthRequestGuard.ip_hash == address_hash, AuthRequestGuard.route == route,
         AuthRequestGuard.created_at > now - timedelta(minutes=10)))
     if count >= 10:
         db.rollback()
         raise SigninError(429, "rate_limited")
     db.add(AuthRequestGuard(ip_hash=address_hash, identifier_hash=hash_code(secrets.token_urlsafe(32)),
-                            route="admin_email", outcome="requested", created_at=now))
+                            route=route, outcome="requested", created_at=now))
     db.flush()
+
+
+def _eligible(db: Session, admin: AdminUser | None, now: datetime) -> bool:
+    if admin is None or admin.status not in {"invited", "active"}:
+        return False
+    if admin.status == "invited":
+        days = get_setting(db, "admin.invite_expiry_days", 7, on=now.date())
+        invited_at = admin.invited_at or admin.created_at
+        return now <= session._utc(invited_at) + timedelta(days=days)
+    return True
 
 
 def request_email(db: Session, email: str, *, ip: str | None, user_agent: str | None, now: datetime) -> str:
@@ -85,15 +117,16 @@ def request_email(db: Session, email: str, *, ip: str | None, user_agent: str | 
     _lock(db)
     _limit_address(db, ip, now)
     admin = db.scalar(select(AdminUser).where(AdminUser.email == email).execution_options(populate_existing=True))
-    if (admin is None or admin.status not in {"invited", "active"} or not _allowed(ip)
-            or (admin.locked_until is not None and session._utc(admin.locked_until) > now)):
+    if not _eligible(db, admin, now) or not _allowed(ip):
         _, token = session.start_pending(db, None, ip=ip, user_agent=user_agent, now=now)
         db.commit()
         return token
-    if admin.locked_until is not None:
-        admin.locked_until = None
-        admin.failed_attempts = 0
+    source = _source(db, admin, ip, now)
+    if source.locked_until is not None:
+        db.commit()
+        return secrets.token_urlsafe(32)
     previous = db.scalar(select(AdminSession).where(AdminSession.admin_id == admin.id, AdminSession.stage == "email",
+                                                    AdminSession.ip_hash == _ip_hash(ip),
                                                     AdminSession.last_code_sent_at.is_not(None))
                          .order_by(AdminSession.last_code_sent_at.desc(), AdminSession.ended_at.is_(None).desc(),
                                    AdminSession.created_at.desc()).limit(1))
@@ -107,9 +140,10 @@ def request_email(db: Session, email: str, *, ip: str | None, user_agent: str | 
     code_expires_at = previous.code_expires_at if throttled else now + timedelta(minutes=5)
     last_sent = previous.last_code_sent_at if throttled else now
     db.execute(update(AdminSession).where(AdminSession.admin_id == admin.id, AdminSession.stage == "email",
-                                          AdminSession.ended_at.is_(None))
+                                          AdminSession.ip_hash == _ip_hash(ip), AdminSession.ended_at.is_(None))
                .values(ended_at=now, end_reason="replaced").execution_options(synchronize_session=False))
     row, token = session.start_pending(db, admin, ip=ip, user_agent=user_agent, now=now)
+    row.ip_hash = _ip_hash(ip)
     row.code_hash = code_hash
     row.code_expires_at = code_expires_at
     row.last_code_sent_at = last_sent
@@ -135,34 +169,39 @@ def verify_email(db: Session, token: str, code: str, *, ip: str | None, now: dat
     if not _allowed(ip):
         db.rollback()
         raise SigninError(403, "ip_not_allowed")
+    _limit_address(db, ip, now, "admin_verify")
     pair = db.execute(select(AdminSession, AdminUser).join(AdminUser, AdminUser.id == AdminSession.admin_id)
                       .where(AdminSession.token_hash == hashlib.sha256(token.encode()).hexdigest(),
                              AdminSession.stage == "email", AdminSession.ended_at.is_(None))
                       .execution_options(populate_existing=True)).first()
-    if pair is None or pair[1].status not in {"invited", "active"}:
-        db.rollback()
+    if pair is None or not _eligible(db, pair[1], now) or pair[0].ip_hash != _ip_hash(ip):
+        db.commit()
         raise SigninError(401, "invalid_code")
     row, admin = pair
-    if admin.locked_until is not None:
-        if session._utc(admin.locked_until) > now:
-            db.rollback()
-            raise SigninError(423, "locked")
-        admin.locked_until = None
-        admin.failed_attempts = 0
+    source = _source(db, admin, ip, now)
+    if source.locked_until is not None:
+        db.commit()
+        raise SigninError(401, "invalid_code")
     valid_time = (row.code_expires_at is not None and now < session._utc(row.code_expires_at)
                   and session._within_limits(db, row, now))
+    if not valid_time:
+        row.ended_at = now
+        row.end_reason = "code_expired"
+        db.commit()
+        raise SigninError(401, "invalid_code")
     correct = row.code_hash is not None and hmac.compare_digest(row.code_hash, hash_code(code))
-    if not valid_time or not correct:
-        if valid_time:
-            row.code_attempts += 1
-            admin.failed_attempts += 1
+    if not correct:
+        row.code_attempts += 1
+        source.failed_attempts += 1
         audit(db, admin, "signin.failed", mask_email(admin.email), reason=_reason(ip))
-        locked = admin.failed_attempts >= 5
+        locked = source.failed_attempts >= 5
         if locked:
-            admin.locked_until = now + timedelta(minutes=15)
+            source.locked_until = now + timedelta(minutes=15)
             audit_system(db, "signin.locked", mask_email(admin.email), reason=_reason(ip))
         db.commit()
-        raise SigninError(423 if locked else 401, "locked" if locked else "invalid_code")
+        raise SigninError(401, "invalid_code")
+    source.failed_attempts = 0
+    source.locked_until = None
     admin.status = "active"
     admin.failed_attempts = 0
     admin.locked_until = None
@@ -170,7 +209,7 @@ def verify_email(db: Session, token: str, code: str, *, ip: str | None, now: dat
     db.flush()
     active_token = session.promote(db, row, "active", now=now)
     db.execute(update(AdminSession).where(AdminSession.admin_id == admin.id, AdminSession.stage == "email",
-                                          AdminSession.ended_at.is_(None))
+                                          AdminSession.ip_hash == _ip_hash(ip), AdminSession.ended_at.is_(None))
                .values(ended_at=now, end_reason="signed_in").execution_options(synchronize_session=False))
     audit(db, admin, "signin.ok", mask_email(admin.email), reason=_reason(ip))
     db.commit()

@@ -14,7 +14,7 @@ from app.models.admin import AdminAuditLog, AdminUser
 from app.models.app_settings import AppSetting, FeatureFlag
 from app.services.admin.audit import audit
 from app.services.admin.roles import has_permission
-from app.services.settings import KNOWN_FLAG_KEYS, clear_settings_cache
+from app.services.settings import KNOWN_FLAG_KEYS, clear_settings_cache, get_setting
 
 
 class SettingsError(Exception):
@@ -34,6 +34,8 @@ class SettingSpec:
 
 _SECRET = re.compile(r"secret|key|token|password", re.IGNORECASE)
 SETTING_SPECS: dict[str, SettingSpec] = {
+    "admin.invite_expiry_days": SettingSpec("int", 1, 365, 7),
+    "admin.flag_approval_max_hours": SettingSpec("int", 1, 8760, 24),
     "freshness.amber_days": SettingSpec("int", 1, 3650, 30),
     "freshness.red_days": SettingSpec("int", 1, 3650, 35),
     "reminders.day_of_month": SettingSpec("int", 1, 31, 10),
@@ -284,6 +286,10 @@ def approve_flag(db: Session, actor: AdminUser, row_id: int, *, reason: str) -> 
         if row.approved_by is not None:
             raise SettingsError(409, "flag_not_pending")
         if row.environment == "production":
+            now = datetime.now(timezone.utc)
+            max_hours = get_setting(db, "admin.flag_approval_max_hours", 24, on=now.date())
+            if now - _utc(row.at) > timedelta(hours=max_hours):
+                raise SettingsError(409, "flag_proposal_expired")
             if row.set_by == str(actor.id):
                 raise SettingsError(403, "second_owner_required")
             try:

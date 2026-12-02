@@ -224,3 +224,30 @@ def test_audit_failure_rolls_back_writer(db, writers, monkeypatch):
     assert db.scalars(select(AppSetting)).all() == []
 
 
+
+
+@pytest.mark.parametrize("max_hours,age_hours,expired", [(None, 25, True), (None, 24, False), (48, 25, False)])
+def test_production_flag_approval_age_is_bounded_and_configurable(db, writers, monkeypatch, max_hours, age_hours, expired):
+    from datetime import datetime, timedelta, timezone
+    admin, owner, second, *_ = writers
+    fixed = datetime(2026, 12, 2, 12, tzinfo=timezone.utc)
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed
+    monkeypatch.setattr(admin, "datetime", Clock)
+    if max_hours is not None:
+        admin.propose_setting(db, owner, "admin.flag_approval_max_hours", max_hours,
+                              effective_from=date(2026, 1, 1), reason="Expiry setting")
+    pending = admin.propose_flag(db, owner, "mfcentral", "production", True, [], reason="Propose")
+    db.get(FeatureFlag, pending).at = fixed - timedelta(hours=age_hours)
+    db.commit()
+    if expired:
+        with pytest.raises(admin.SettingsError) as error:
+            admin.approve_flag(db, second, pending, reason="Review")
+        assert error.value.detail == "flag_proposal_expired"
+        assert db.get(FeatureFlag, pending).approved_by is None
+        assert not flag_enabled(db, "mfcentral")
+    else:
+        admin.approve_flag(db, second, pending, reason="Review")
+        assert db.get(FeatureFlag, pending).approved_by == str(second.id)

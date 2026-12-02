@@ -133,3 +133,45 @@ def test_reset_signin_and_revoke_session_routes(api):
         own_session_id = str(db.scalar(select(AdminSession).where(AdminSession.stage == "active")).id)
     assert client.request("DELETE", f"/admin/api/admins/sessions/{own_session_id}", json={"reason": "Test"}).status_code == 204
     assert client.get("/admin/api/me").status_code == 401
+
+
+def test_session_fields_match_frontend_contract_and_missing_ip_is_a_string(api):
+    client, engine = api
+    with Session(engine) as db:
+        active = db.scalar(select(AdminSession).where(AdminSession.stage == "active"))
+        active.ip_hash = None
+        db.commit()
+        expected_started = session._utc(active.created_at).isoformat().replace("+00:00", "Z")
+    listing = client.get("/admin/api/admins")
+    assert listing.status_code == 200
+    row = listing.json()[0]["sessions"][0]
+    assert set(row) == {"id", "started", "last_seen", "ip_masked"}
+    assert row["started"] == expected_started
+    assert isinstance(row["last_seen"], str) and isinstance(row["ip_masked"], str)
+    assert row["ip_masked"] == "Unavailable"
+
+
+def test_owner_grant_proposal_is_returned_and_approved_by_second_owner(api):
+    client, engine = api
+    with Session(engine) as db:
+        second = AdminUser(email="second@example.test", name="Second", role="owner", status="active")
+        db.add(second)
+        now = datetime.now(timezone.utc)
+        pending, token = session.start_pending(db, second, ip=None, user_agent=None, now=now)
+        token = session.promote(db, pending, "active", now=now)
+        db.commit()
+    invited = client.post("/admin/api/admins", json={"email": "new-owner@example.test", "name": "New Owner",
+                            "role": "owner", "reason": "Propose"})
+    assert invited.status_code == 201
+    body = invited.json()
+    assert body["role"] != "owner" and body["status"] == "deactivated"
+    proposal = body["pending_owner_grant_id"]
+    assert isinstance(proposal, int)
+    path = f"/admin/api/admins/owner-grants/{proposal}/approve"
+    assert client.post(path, json={"reason": "Self approve"}).status_code == 403
+    client.cookies.set(session.ADMIN_COOKIE, token)
+    approved = client.post(path, json={"reason": "Reviewed"})
+    assert approved.status_code == 200
+    assert approved.json()["role"] == "owner" and approved.json()["status"] == "invited"
+    assert approved.json()["pending_owner_grant_id"] is None
+    assert client.post(path, json={"reason": "Replay"}).status_code == 409

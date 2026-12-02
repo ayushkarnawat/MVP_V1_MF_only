@@ -105,8 +105,8 @@ def test_verify_detects_removed_tail_via_head(db, owner):
     earlier = verify_chain(db)
     db.execute(text("DROP TRIGGER admin_audit_log_no_delete"))
     db.execute(text("DELETE FROM admin_audit_log WHERE id=:id"), {"id": earlier.head_id})
-    current = verify_chain(db)
-    assert current.ok
+    current = verify_chain(db, expected_head=(earlier.head_id, earlier.head_hash))
+    assert not current.ok and current.first_bad_id == earlier.head_id
     assert current.head_id != earlier.head_id
     assert current.head_hash != earlier.head_hash
 

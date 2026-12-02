@@ -167,3 +167,43 @@ def test_role_deactivation_reset_and_session_revoke_require_reason(db, owner):
     assert target.role == "ops" and target.status == "invited"
     assert pending.ended_at is None
     assert len(db.scalars(select(AdminAuditLog)).all()) == 1
+
+
+def test_two_owners_require_independent_approval_for_owner_promotion(db, owner):
+    second = AdminUser(email="second@example.test", name="Second", role="owner", status="active")
+    db.add(second)
+    db.commit()
+    target = invite(db, owner)
+    target.status = "active"
+    db.commit()
+    admins.change_role(db, owner, target.id, "owner", reason="Propose owner")
+    assert target.role == "ops"
+    proposal = db.scalar(select(AdminAuditLog).where(AdminAuditLog.action == "admins.owner_propose"))
+    with pytest.raises(admins.AdminError) as error:
+        admins.approve_owner(db, owner, proposal.id, reason="Self approve")
+    assert error.value.detail == "second_owner_required"
+    admins.approve_owner(db, second, proposal.id, reason="Reviewed")
+    assert target.role == "owner"
+    with pytest.raises(admins.AdminError):
+        admins.approve_owner(db, second, proposal.id, reason="Replay")
+    assert verify_chain(db).ok
+
+
+def test_two_owners_cannot_invite_an_immediately_privileged_owner(db, owner):
+    second = AdminUser(email="second@example.test", name="Second", role="owner", status="active")
+    db.add(second)
+    db.commit()
+    target = invite(db, owner, role="owner")
+    assert target.role != "owner" and target.status == "deactivated"
+    proposal = db.scalar(select(AdminAuditLog).where(AdminAuditLog.action == "admins.owner_propose"))
+    assert proposal.target == str(target.id)
+    admins.approve_owner(db, second, proposal.id, reason="Reviewed invite")
+    assert target.role == "owner" and target.status == "invited"
+
+
+def test_bootstrap_owner_can_grant_owner_in_one_step(db, owner):
+    target = invite(db, owner, role="owner")
+    assert target.role == "owner"
+    target = invite(db, owner, email="promote@example.test")
+    admins.change_role(db, owner, target.id, "owner", reason="Bootstrap")
+    assert target.role == "owner"

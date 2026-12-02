@@ -91,7 +91,8 @@ def audit_system(db: Session, action: str, target: str, *, after: Any = None, re
     _write(db, None, action, target, before=None, after=after, reason=reason)
 
 
-def verify_chain(db: Session, *, since_id: int | None = None) -> ChainReport:
+def verify_chain(db: Session, *, since_id: int | None = None,
+                 expected_head: tuple[int | None, str | None] | None = None) -> ChainReport:
     table = AdminAuditLog.__table__
     with db.no_autoflush:
         anchor = None
@@ -104,6 +105,11 @@ def verify_chain(db: Session, *, since_id: int | None = None) -> ChainReport:
     head = rows[-1] if rows else anchor
     head_id = head["id"] if head is not None else None
     head_hash = head["hash"] if head is not None else None
+    if expected_head is not None and expected_head[0] is not None:
+        expected_id, expected_hash = expected_head
+        checkpoint_hash = db.scalar(select(table.c.hash).where(table.c.id == expected_id))
+        if head_id is None or head_id < expected_id or checkpoint_hash != expected_hash:
+            return ChainReport(False, 0, expected_id, head_id, head_hash)
     previous = anchor["hash"] if anchor is not None else _GENESIS
     for checked, row in enumerate(rows, start=1):
         if row["prev_hash"] != previous or row["hash"] != _digest(row):

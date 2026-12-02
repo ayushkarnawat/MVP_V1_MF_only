@@ -34,6 +34,7 @@ class AdminUser(Base):
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_sign_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    invited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     invited_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("admin_users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     deactivated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -41,6 +42,15 @@ class AdminUser(Base):
     @validates("email")
     def _lower_email(self, key: str, value: str) -> str:
         return value.lower()
+
+
+class AdminSigninSource(Base):
+    __tablename__ = "admin_signin_sources"
+
+    admin_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("admin_users.id"), primary_key=True)
+    ip_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AdminSession(Base):
@@ -83,6 +93,21 @@ class AdminAuditLog(Base):
 @event.listens_for(AdminAuditLog.__table__, "after_create")
 def _audit_triggers(target, connection, **kwargs) -> None:
     install_admin_audit_triggers(connection)
+
+
+class AdminAuditVerification(Base):
+    __tablename__ = "admin_audit_verifications"
+
+    id: Mapped[int] = mapped_column(_bigint, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    head_id: Mapped[int | None] = mapped_column(_bigint)
+    head_hash: Mapped[str | None] = mapped_column(String(64))
+    ok: Mapped[bool] = mapped_column(Boolean)
+
+
+@event.listens_for(AdminAuditVerification.__table__, "after_create")
+def _verification_triggers(target, connection, **kwargs) -> None:
+    install_admin_audit_triggers(connection, table="admin_audit_verifications")
 
 
 class JobRegistry(Base):

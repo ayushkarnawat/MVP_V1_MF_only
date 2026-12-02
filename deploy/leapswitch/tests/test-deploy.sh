@@ -21,6 +21,7 @@ cat >"$work/bin/docker" <<'EOF'
 #!/bin/sh
 echo "docker $*" >>"$LOG"
 case "$*" in
+	"compose run --rm -T backend python -") cat >"$LOG.registry-stdin"; exit "${FAKE_REGISTRY_RC:-0}" ;;
 	"compose run --rm -T backend python scripts/send_job_failure_alert.py"*) cat >"$LOG.stdin"; exit "${FAKE_MAIL_RC:-0}" ;;
 	"compose run --rm -T backend python scripts/jobs/"*) printf '%s\n' "${FAKE_JOB_OUT:-}"; exit "${FAKE_JOB_RC:-0}" ;;
 	"image inspect -f"*) [ -n "${FAKE_NO_IMAGE:-}" ] && exit 1; echo sha256:oldimage; exit 0 ;;
@@ -34,7 +35,14 @@ cat >"$work/bin/df" <<'EOF'
 echo "Filesystem 1024-blocks Used Available Capacity Mounted"
 echo "/dev/x 100 1 ${FAKE_AVAIL_KB:-99999999} ${FAKE_PCT:-1}% /"
 EOF
-chmod +x "$work/bin/docker" "$work/bin/df"
+cat >"$work/bin/crontab" <<'EOF'
+#!/bin/sh
+[ "$*" = "-l" ] || exit 2
+printf '0 1 * * * /opt/unifolio/job.sh\n'
+EOF
+chmod +x "$work/bin/docker" "$work/bin/df" "$work/bin/crontab"
+# Exercise the real snapshot step entirely inside the disposable test directory.
+export UNIFOLIO_CRONTAB_SNAPSHOT="$work/crontab.snapshot"
 
 # --- throwaway repo shaped like the real one ---------------------------------
 repo="$work/repo"

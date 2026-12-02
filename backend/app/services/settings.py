@@ -23,6 +23,8 @@ _setting_cache: WeakKeyDictionary[Engine | Connection, dict[tuple[str, date], tu
 _flag_cache: WeakKeyDictionary[Engine | Connection, dict[tuple[str, str], tuple[float, Any]]] = WeakKeyDictionary()
 
 KNOWN_SETTING_KEYS: dict[str, tuple[Any, str]] = {
+    "admin.invite_expiry_days": (7, "days"),
+    "admin.flag_approval_max_hours": (24, "hours"),
     "freshness.amber_days": (30, "days"),
     "freshness.red_days": (35, "days"),
     "reminders.day_of_month": (10, "day of month"),

@@ -8,7 +8,7 @@ from app import main
 from app.config import settings
 from app.db.base import Base
 from app.db.session import get_db
-from app.models.admin import AdminAuditLog, AdminSession, AdminUser, JobExecution, JobRegistry
+from app.models.admin import AdminSigninSource, AdminAuditLog, AdminSession, AdminUser, JobExecution, JobRegistry
 from app.models.app_settings import AppSetting, FeatureFlag
 from app.models.auth import AuthRequestGuard
 
@@ -17,7 +17,7 @@ def test_admin_routers_lifespan_registry_and_customer_only_cors(monkeypatch):
     monkeypatch.setattr(settings, "environment", "development")
     monkeypatch.setattr(settings, "admin_origin", "https://admin.unifolio.in")
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine, tables=[AdminUser.__table__, AdminSession.__table__, AdminAuditLog.__table__,
+    Base.metadata.create_all(engine, tables=[AdminSigninSource.__table__, AdminUser.__table__, AdminSession.__table__, AdminAuditLog.__table__,
                                             AppSetting.__table__, FeatureFlag.__table__, AuthRequestGuard.__table__,
                                             JobRegistry.__table__, JobExecution.__table__])
     factory = sessionmaker(bind=engine)

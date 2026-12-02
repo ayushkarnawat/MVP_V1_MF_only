@@ -12,7 +12,7 @@ from app.api.admin.origin import AdminOriginMiddleware
 from app.config import settings
 from app.db.base import Base
 from app.db.session import get_db
-from app.models.admin import AdminAuditLog, AdminSession, AdminUser
+from app.models.admin import AdminSigninSource, AdminAuditLog, AdminSession, AdminUser
 from app.models.app_settings import AppSetting
 from app.models.auth import AuthRequestGuard
 from app.services.admin import signin
@@ -33,7 +33,7 @@ def api(monkeypatch):
     monkeypatch.setattr(signin, "get_email_provider", lambda: Provider())
     clear_settings_cache()
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine, tables=[AdminUser.__table__, AdminSession.__table__, AdminAuditLog.__table__,
+    Base.metadata.create_all(engine, tables=[AdminSigninSource.__table__, AdminUser.__table__, AdminSession.__table__, AdminAuditLog.__table__,
                                             AppSetting.__table__, AuthRequestGuard.__table__])
     with Session(engine) as db:
         db.add(AdminUser(email="invented.admin@example.test", name="Invented Admin", role="owner", status="invited"))
@@ -103,8 +103,8 @@ def test_lockout_and_rate_limit(api):
     wrong = "000000" if code != "000000" else "999999"
     for _ in range(4):
         assert client.post("/admin/api/auth/email/verify", json={"code": wrong}).status_code == 401
-    assert client.post("/admin/api/auth/email/verify", json={"code": wrong}).status_code == 423
-    assert client.post("/admin/api/auth/email/verify", json={"code": code}).status_code == 423
+    assert client.post("/admin/api/auth/email/verify", json={"code": wrong}).status_code == 401
+    assert client.post("/admin/api/auth/email/verify", json={"code": code}).status_code == 401
     for _ in range(9):
         assert client.post("/admin/api/auth/email/request", json={"email": "unknown@example.test"}).status_code == 202
     assert client.post("/admin/api/auth/email/request", json={"email": "unknown@example.test"}).status_code == 429

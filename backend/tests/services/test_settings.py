@@ -261,6 +261,7 @@ def test_flag_cache_expires_after_60_seconds(db_session, monkeypatch):
 
 def test_known_keys_match_the_contracts_file():
     assert KNOWN_SETTING_KEYS == {
+        "admin.invite_expiry_days": (7, "days"), "admin.flag_approval_max_hours": (24, "hours"),
         "freshness.amber_days": (30, "days"), "freshness.red_days": (35, "days"),
         "reminders.day_of_month": (10, "day of month"), "reminders.weekly_cap": (1, "emails per week"),
         "overview.small_holding_pct": (2, "%"), "xray.change_pct": (Decimal("0.25"), "%"),

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db.base import Base
-from app.models.admin import AdminAuditLog, AdminSession, AdminUser
+from app.models.admin import AdminSigninSource, AdminAuditLog, AdminSession, AdminUser
 from app.models.app_settings import AppSetting
 from app.models.auth import AuthRequestGuard
 from app.services.admin import signin, session
@@ -28,7 +28,7 @@ def db(monkeypatch):
     monkeypatch.setattr(settings, "admin_ip_allowlist", "")
     clear_settings_cache()
     engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine, tables=[AdminUser.__table__, AdminSession.__table__, AdminAuditLog.__table__,
+    Base.metadata.create_all(engine, tables=[AdminSigninSource.__table__, AdminUser.__table__, AdminSession.__table__, AdminAuditLog.__table__,
                                             AppSetting.__table__, AuthRequestGuard.__table__])
     with Session(engine) as db:
         yield db
@@ -106,12 +106,11 @@ def test_five_wrong_codes_lock_15_minutes_and_cannot_reset_by_resending(db, owne
         pending = request(db, now=NOW + timedelta(seconds=index))
         with pytest.raises(signin.SigninError) as error:
             signin.verify_email(db, pending, wrong, ip=IP, now=NOW + timedelta(seconds=index))
-        assert error.value.status_code in (401, 423)
-    assert owner.failed_attempts == 5
-    assert owner.locked_until.replace(tzinfo=timezone.utc) == NOW + timedelta(minutes=15, seconds=4)
+        assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
+    assert owner.failed_attempts == 0 and owner.locked_until is None
     with pytest.raises(signin.SigninError) as error:
         signin.verify_email(db, pending, correct, ip=IP, now=NOW + timedelta(seconds=5))
-    assert error.value.status_code == 423
+    assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
     request(db, now=NOW + timedelta(minutes=1))
     assert len(sent) == 1
     actions = [row.action for row in db.scalars(select(AdminAuditLog).order_by(AdminAuditLog.id))]
@@ -152,12 +151,14 @@ def test_failure_count_survives_error_and_resend_across_db_sessions(db, owner, s
             pending = request(attempt, now=now)
             with pytest.raises(signin.SigninError) as error:
                 signin.verify_email(attempt, pending, wrong, ip=IP, now=now)
-            assert error.value.status_code == (423 if index == 5 else 401)
+            assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
         with Session(db.get_bind(), autoflush=False) as persisted:
             admin = persisted.scalar(select(AdminUser).where(AdminUser.email == EMAIL))
-            assert admin.failed_attempts == index
+            assert admin.failed_attempts == 0 and admin.locked_until is None
+            source = persisted.get(AdminSigninSource, (admin.id, signin._ip_hash(IP)))
+            assert source.failed_attempts == index
             if index == 5:
-                assert admin.locked_until.replace(tzinfo=timezone.utc) == now + timedelta(minutes=15)
+                assert session._utc(source.locked_until) == now + timedelta(minutes=15)
 
 
 def test_resend_throttled_60s_and_old_cookie_dies(db, owner, sent):
@@ -260,3 +261,89 @@ def test_bootstrap_creates_one_owner_only(db):
         admin_bootstrap.create_owner(db, email="second@example.test", name="Second Invented")
     second = admin_bootstrap.create_owner(db, email="second@example.test", name="Second Invented", force_second=True)
     assert second.role == "owner" and db.scalar(select(AdminUser).where(AdminUser.id == second.id)) is not None
+
+
+def test_other_ip_cannot_replace_pending_or_lock_out_owner(db, owner, sent):
+    legitimate = request(db)
+    legitimate_code = code(sent)
+    attacker_ip = "198.51.100.9"
+    for index in range(5):
+        pending = request(db, ip=attacker_ip, now=NOW + timedelta(seconds=index))
+        wrong = "000000" if code(sent) != "000000" else "999999"
+        with pytest.raises(signin.SigninError) as error:
+            signin.verify_email(db, pending, wrong, ip=attacker_ip, now=NOW + timedelta(seconds=index))
+        assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
+    active = signin.verify_email(db, legitimate, legitimate_code, ip=IP, now=NOW + timedelta(seconds=6))
+    assert session.resolve(db, active, now=NOW + timedelta(seconds=6), touch=False) is not None
+
+
+def test_pending_code_cannot_charge_another_ip(db, owner, sent):
+    pending = request(db)
+    with pytest.raises(signin.SigninError) as error:
+        signin.verify_email(db, pending, code(sent), ip="198.51.100.9", now=NOW)
+    assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
+    active = signin.verify_email(db, pending, code(sent), ip=IP, now=NOW)
+    assert session.resolve(db, active, now=NOW, touch=False) is not None
+
+
+def test_expired_code_ends_pending_without_audit_flood(db, owner, sent):
+    pending = request(db)
+    for _ in range(3):
+        with pytest.raises(signin.SigninError) as error:
+            signin.verify_email(db, pending, code(sent), ip=IP, now=NOW + timedelta(minutes=5))
+        assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
+    row = db.scalar(select(AdminSession).where(AdminSession.token_hash == session._hash_token(pending)))
+    assert row.ended_at is not None and row.end_reason == "code_expired"
+    assert db.scalars(select(AdminAuditLog)).all() == []
+
+
+def test_verify_rate_limit_counts_invalid_cookies_and_survives_sessions(db, owner, sent):
+    for _ in range(10):
+        with Session(db.get_bind()) as attempt:
+            with pytest.raises(signin.SigninError) as error:
+                signin.verify_email(attempt, "unknown", "000000", ip=IP, now=NOW)
+            assert error.value.status_code == 401
+    with pytest.raises(signin.SigninError) as error:
+        signin.verify_email(db, "unknown", "000000", ip=IP, now=NOW)
+    assert (error.value.status_code, error.value.detail) == (429, "rate_limited")
+    assert db.scalars(select(AdminAuditLog)).all() == []
+    with pytest.raises(signin.SigninError) as error:
+        signin.verify_email(db, "unknown", "000000", ip="198.51.100.9", now=NOW)
+    assert error.value.status_code == 401
+
+
+@pytest.mark.parametrize("days,allowed", [(7, True), (8, False)])
+def test_old_invitations_cannot_request_email_codes(db, owner, sent, days, allowed):
+    owner.status = "invited"
+    owner.created_at = NOW - timedelta(days=days)
+    db.commit()
+    pending = request(db)
+    assert bool(sent) == allowed
+    if not allowed:
+        assert db.scalars(select(AdminSession)).all() == []
+        with pytest.raises(signin.SigninError) as error:
+            signin.verify_email(db, pending, "000000", ip=IP, now=NOW)
+        assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
+
+
+def test_invitation_expiring_during_pending_code_cannot_verify(db, owner, sent):
+    owner.status = "invited"
+    owner.created_at = NOW - timedelta(days=7) + timedelta(minutes=1)
+    db.commit()
+    pending = request(db)
+    with pytest.raises(signin.SigninError) as error:
+        signin.verify_email(db, pending, code(sent), ip=IP, now=NOW + timedelta(minutes=2))
+    assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
+    assert owner.status == "invited"
+
+
+def test_invitation_age_setting_is_honored(db, owner, sent):
+    owner.status = "invited"
+    owner.created_at = NOW - timedelta(days=8)
+    db.add(AppSetting(key="admin.invite_expiry_days", value=10, effective_from=NOW.date(),
+                      set_by=str(owner.id), approved_by=str(owner.id), reason="Test"))
+    db.commit()
+    pending = request(db)
+    assert len(sent) == 1
+    active = signin.verify_email(db, pending, code(sent), ip=IP, now=NOW)
+    assert session.resolve(db, active, now=NOW, touch=False) is not None

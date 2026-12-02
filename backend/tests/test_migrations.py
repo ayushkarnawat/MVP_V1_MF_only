@@ -88,7 +88,7 @@ def test_0045_is_in_the_chain_and_sqlite_upgrade_then_downgrade_to_0043(tmp_path
 
     heads = _alembic("heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.strip() == "p1ad1_admin_core (head)"
+    assert heads.stdout.strip() == "p1ad1_security_fixes (head)"
 
     up = _alembic("upgrade", "head")
     assert up.returncode == 0, up.stderr
@@ -1858,7 +1858,7 @@ def test_head_is_the_admin_core_migration(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'h.db'}")
     heads = _alembic("heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.strip() == "p1ad1_admin_core (head)"
+    assert heads.stdout.strip() == "p1ad1_security_fixes (head)"
 
 
 def test_0053_upgrade_downgrade_upgrade_round_trip(tmp_path, monkeypatch):
@@ -1900,3 +1900,97 @@ def test_0053_upgrade_downgrade_upgrade_round_trip(tmp_path, monkeypatch):
 
     again = _alembic("upgrade", "head")
     assert again.returncode == 0, again.stderr
+
+
+def test_admin_security_migration_preserves_audit_and_protects_checkpoints(monkeypatch):
+    import importlib.util
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.exc import IntegrityError
+
+    def load(name):
+        path = Path(__file__).resolve().parents[1] / f"alembic/versions/{name}.py"
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    engine = create_engine("sqlite://")
+    core, security = load("p1ad1_admin_core"), load("p1ad1_security_fixes")
+    try:
+        with engine.begin() as connection:
+            operations = Operations(MigrationContext.configure(connection))
+            monkeypatch.setattr(core, "op", operations)
+            monkeypatch.setattr(security, "op", operations)
+            core.upgrade()
+            connection.execute(text("INSERT INTO admin_audit_log(actor_label,action,target,reason,at,prev_hash,hash) "
+                                    "VALUES ('system','test.created','test','Test','2026-12-01','genesis','original')"))
+            security.upgrade()
+            assert "invited_at" in {c["name"] for c in inspect(connection).get_columns("admin_users")}
+            connection.execute(text("INSERT INTO admin_audit_verifications(at,head_id,head_hash,ok) "
+                                    "VALUES ('2026-12-02',1,'original',1)"))
+            for sql in ("DELETE FROM admin_audit_verifications", "UPDATE admin_audit_verifications SET head_id=0"):
+                with pytest.raises(IntegrityError, match="admin_audit_log_append_only"):
+                    with connection.begin_nested():
+                        connection.execute(text(sql))
+            security.downgrade()
+            assert connection.execute(text("SELECT hash FROM admin_audit_log")).scalar_one() == "original"
+            assert "invited_at" not in {c["name"] for c in inspect(connection).get_columns("admin_users")}
+            assert "admin_signin_sources" not in inspect(connection).get_table_names()
+            core.downgrade()
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.postgres
+def test_admin_security_postgres_migration_preserves_audit_and_blocks_truncate(monkeypatch):
+    import importlib.util
+    import os
+    import uuid
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.exc import DBAPIError
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL unset")
+    modules = []
+    for name in ("p1ad1_admin_core", "p1ad1_security_fixes"):
+        path = Path(__file__).resolve().parents[1] / f"alembic/versions/{name}.py"
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        modules.append(module)
+    core, security = modules
+    schema = "admin_security_" + uuid.uuid4().hex
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text(f'CREATE SCHEMA "{schema}"'))
+            connection.execute(text(f'SET LOCAL search_path TO "{schema}"'))
+            operations = Operations(MigrationContext.configure(connection))
+            monkeypatch.setattr(core, "op", operations)
+            monkeypatch.setattr(security, "op", operations)
+            core.upgrade()
+            # Simulate the deployed, pre-review trigger set.
+            connection.execute(text("DROP TRIGGER admin_audit_log_no_truncate ON admin_audit_log"))
+            connection.execute(text("INSERT INTO admin_audit_log(actor_label,action,target,reason,at,prev_hash,hash) "
+                                    "VALUES ('system','test.created','test','Test',now(),'genesis','original')"))
+            security.upgrade()
+            assert "invited_at" in {c["name"] for c in inspect(connection).get_columns("admin_users")}
+            connection.execute(text("INSERT INTO admin_audit_verifications(at,head_id,head_hash,ok) "
+                                    "VALUES (now(),1,'original',true)"))
+            for sql in ("TRUNCATE admin_audit_log", "TRUNCATE admin_audit_verifications",
+                        "DELETE FROM admin_audit_verifications", "UPDATE admin_audit_verifications SET head_id=0"):
+                with pytest.raises(DBAPIError, match="admin_audit_log_append_only"):
+                    with connection.begin_nested():
+                        connection.execute(text(sql))
+            security.downgrade()
+            assert connection.execute(text("SELECT hash FROM admin_audit_log")).scalar_one() == "original"
+            assert "admin_signin_sources" not in inspect(connection).get_table_names()
+            core.downgrade()
+            connection.execute(text(f'DROP SCHEMA "{schema}"'))
+    finally:
+        engine.dispose()

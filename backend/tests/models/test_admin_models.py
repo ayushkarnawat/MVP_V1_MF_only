@@ -64,6 +64,10 @@ def _check_audit_trigger(connection):
         with pytest.raises(DBAPIError, match="admin_audit_log_append_only"):
             with connection.begin_nested():
                 connection.execute(text(statement))
+    if connection.dialect.name == "postgresql":
+        with pytest.raises(DBAPIError, match="admin_audit_log_append_only"):
+            with connection.begin_nested():
+                connection.execute(text("TRUNCATE admin_audit_log"))
     assert connection.execute(text("SELECT count(*) FROM admin_audit_log")).scalar_one() == 1
 
 
