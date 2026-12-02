@@ -208,6 +208,33 @@ class NewFundOut(BaseModel):
     transactions: list[NewFundTxOut]
 
 
+class ChangeBreakdownOut(BaseModel):
+    sip_instalments: int = 0
+    purchases: int = 0
+    redemptions: int = 0
+    switches: int = 0
+    other: int = 0
+
+
+class MissingFolioOut(BaseModel):
+    folio_masked: str
+    fund_name: str
+    last_seen_as_of: date
+
+
+class ChangeSummaryOut(BaseModel):
+    member_id: uuid.UUID
+    member_name: str
+    statement_to: date | None
+    replaces_to: date | None
+    new_transactions: int
+    breakdown: ChangeBreakdownOut
+    new_funds: list[str]
+    new_folios: int
+    value_change: PlainDecimal | None
+    missing_folios: list[MissingFolioOut]
+
+
 class PersonConfirmResult(BaseModel):
     held: int = 0
     person_key: str
@@ -218,6 +245,7 @@ class PersonConfirmResult(BaseModel):
     skipped: int
     new_funds: list[NewFundOut] = Field(default_factory=list)
     created: bool = False
+    change_summary: ChangeSummaryOut | None = None
 
 
 class ImportConfirmResponse(BaseModel):

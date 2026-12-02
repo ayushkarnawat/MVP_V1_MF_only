@@ -16,6 +16,8 @@ from app.models.reference import Scheme
 from app.services.import_.folio_observations import FolioObservation, NomineeObservation, record_observations
 from app.services.import_.parser import ParseResult, SchemeKey
 from app.services.import_.people import NomineeEntry, folio_key
+from app.services.import_.change_summary import build_change_summary
+from app.services.import_.schemas import ChangeSummaryOut
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +31,8 @@ class ConfirmedPerson:
 
 
 def after_confirm(db: Session, *, user_id: uuid.UUID, people: Sequence[ConfirmedPerson],
-                  parse_result: ParseResult, before_values: Mapping[uuid.UUID, Decimal],
-                  now: datetime, warnings: list[str] | None = None) -> dict[uuid.UUID, object]:
+                  parse_result: ParseResult, before_values: Mapping[uuid.UUID, Decimal | None],
+                  now: datetime, warnings: list[str] | None = None) -> dict[uuid.UUID, ChangeSummaryOut]:
     from app.models.user import HouseholdMember
     from app.services.folio_health.fix import clear_fix_marks_for_import
     from app.services.folio_health.view import health_view, notify_folio_health_changes
@@ -108,5 +110,5 @@ def after_confirm(db: Session, *, user_id: uuid.UUID, people: Sequence[Confirmed
                                            before=before_health, now=now)
         except Exception as error:
             logger.warning("Folio health notification failed (%s)", type(error).__name__)
-    # Task 7 adds the per-member summaries to this return value.
-    return {}
+    return {person.member_id: build_change_summary(db, import_id=person.import_id,
+        member_id=person.member_id, before_value=before_values.get(person.member_id)) for person in people}

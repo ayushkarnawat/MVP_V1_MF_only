@@ -23,6 +23,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import Any, Literal
 
 from sqlalchemy.orm import Session
@@ -57,6 +58,7 @@ from app.services.import_ import differences
 from app.services.import_ import after_confirm, post_import
 from app.services.import_.lifecycle_service import SessionExpiredError
 from app.services.import_.new_funds import find_new_funds
+from app.services.import_.change_summary import portfolio_value
 from app.services.import_.crypto import hash_pan
 from app.services.import_.identify import Identification, classify_plan
 from app.services.import_ import file_storage
@@ -304,10 +306,12 @@ def _confirm_claimed(
     results: list[PersonConfirmResult] = []
     imports: list[Import] = []
     confirmed_people: list[after_confirm.ConfirmedPerson] = []
+    before_values: dict[uuid.UUID, Decimal | None] = {}
     me_import_id: str | None = None
     match_warnings: list[str] = []
     for work in works:
         member, created = _member_for(db, work, user_id, now)
+        before_values[member.id] = portfolio_value(db, member.id)
         if not created and work.person is not None and work.person.pan:
             pan_hash = hash_pan(work.person.pan)
             if has_no_pan(member):
@@ -376,8 +380,11 @@ def _confirm_claimed(
         if work.plan is None or work.plan.status == "me":
             me_import_id = str(import_rec.id)
 
-    after_confirm.after_confirm(db, user_id=user_id, people=confirmed_people,
-        parse_result=parse_result, before_values={}, now=now, warnings=match_warnings)
+    summaries = after_confirm.after_confirm(db, user_id=user_id, people=confirmed_people,
+        parse_result=parse_result, before_values=before_values, now=now, warnings=match_warnings)
+    for result in results:
+        result.change_summary = summaries[uuid.UUID(result.member_id)]
+        result.change_summary.new_funds = [fund.scheme_name for fund in result.new_funds]
 
     # Read at call time (not a default argument) so the storage backend in
     # use -- and a test's fake -- is the one the orphan cleanup deletes from.
