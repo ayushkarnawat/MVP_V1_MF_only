@@ -114,7 +114,7 @@ export const vaultPlanFixtures = {
   error: { ...plan, error: "request_failed" },
 } satisfies Record<string, import("../vault/vaultTypes").VaultRequestPlan>;
 export const vaultOwnerFixtures = {
-  unmatched: { document_id: "unmatched-doc", filename: "SOA_Folio_9912.pdf", members, suggested_name: null, selected_member_id: "asha" }, // 05/09
-  addKavya: { document_id: "kavya-doc", filename: "SOA_Folio_6630.pdf", members, suggested_name: "Kavya Sharma", selected_member_id: null }, // VX/06
+  unmatched: { document_id: "unmatched-doc", filename: "SOA_Folio_9912.pdf", folio_last4: "9912", members, suggested_name: null, selected_member_id: "asha" }, // 05/09
+  addKavya: { document_id: "kavya-doc", filename: "SOA_Folio_6630.pdf", folio_last4: "6630", members, suggested_name: "Kavya Sharma", selected_member_id: null }, // VX/06
 } satisfies Record<string, import("../vault/vaultTypes").VaultOwnerData>;
 export const vaultAutomaticFixtures = { forwardingOn: { forwarding_enabled: true }, forwardingOff: { forwarding_enabled: false } }; // VS/05

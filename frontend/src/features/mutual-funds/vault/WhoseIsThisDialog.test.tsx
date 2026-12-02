@@ -3,6 +3,15 @@ import { expect, it, vi } from "vitest";
 import { WhoseIsThisDialog } from "./WhoseIsThisDialog";
 import { vaultOwnerFixtures } from "../fixtures/vaultFixtures";
 import { expectInteractivity } from "../testing";
+import { vaultCardBCopy } from "./vaultCopy";
+
+it("VX/06: explains forwarding attribution without displaying PAN digits", () => {
+  render(<WhoseIsThisDialog data={vaultOwnerFixtures.addKavya} createMember={vi.fn()} assign={vi.fn()} onDelete={vi.fn()} />);
+  expect(vaultCardBCopy.whoseStatementDetail).toBe("{file} came in at your forwarding address. The PAN in it doesn't belong to anyone in your family on Unifolio yet, and we don't know folio ••••{last 4}.");
+  const detail = screen.getByText("SOA_Folio_6630.pdf came in at your forwarding address. The PAN in it doesn't belong to anyone in your family on Unifolio yet, and we don't know folio ••••6630.");
+  expect(detail).toBeInTheDocument();
+  expect(screen.getByRole("dialog").textContent).not.toMatch(/email sync|[A-Z]{5}\d{4}[A-Z]|•{5}\d{4}[A-Z]/);
+});
 
 it("05/09: assigns only a selected household member", async () => {
   const assign = vi.fn().mockResolvedValue(undefined), createMember = vi.fn();

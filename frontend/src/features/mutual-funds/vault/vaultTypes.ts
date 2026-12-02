@@ -84,6 +84,7 @@ export interface RequestPlanDrawerProps {
 export interface MakeAutomaticDialogProps { forwarding_enabled: boolean; onSetUp: () => void; onClose: () => void }
 export interface VaultOwnerData {
   document_id: string; filename: string; members: { id: string; name: string }[];
+  folio_last4: string;
   suggested_name: string | null; selected_member_id: string | null;
 }
 export interface WhoseIsThisDialogProps {

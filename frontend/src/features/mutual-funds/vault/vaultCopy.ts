@@ -60,6 +60,7 @@ export const vaultCardBCopy = {
   provider: "Any email provider", newOnly: "New statements only", automaticDetail: "One rule in your email; we never see other mail",
   later: "You can turn this on later in Vault.",
   whoseTitle: "Whose document is this?", whoseStatementTitle: "Whose statement is this?",
+  whoseStatementDetail: "{file} came in at your forwarding address. The PAN in it doesn't belong to anyone in your family on Unifolio yet, and we don't know folio ••••{last 4}.",
   whoseDetail: '"{file}" arrived by forwarding. Its folio isn\'t in any statement we have yet, and the PAN doesn\'t match a family member.',
   addMember: "+ Add a new family member", notOurs: "Not ours: delete", saveMember: "Save to {member}",
   addKavya: "Add a family member: Kavya Sharma", nameRead: "Name read from the statement", name: "Name", relationship: "Relationship", daughter: "Daughter",
