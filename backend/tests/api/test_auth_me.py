@@ -200,11 +200,11 @@ def test_me_flags_reads_the_real_settings_reader_and_account_allow_list(client):
     try:
         db.add(FeatureFlag(
             key="mfcentral", environment=settings.environment,
-            on=False, allow_list=[allowed_id],
+            on=False, allow_list=[allowed_id], approved_by="test-approver",
         ))
         db.add(FeatureFlag(
             key="vault_forwarding", environment=settings.environment,
-            on=True, allow_list=[],
+            on=True, allow_list=[], approved_by="test-approver",
         ))
         db.commit()
         clear_settings_cache()
