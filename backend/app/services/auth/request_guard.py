@@ -258,3 +258,13 @@ def purge_older_than(db: Session, hours: int = 24, *, now: datetime | None = Non
     deleted = db.query(AuthRequestGuard).filter(AuthRequestGuard.created_at < cutoff).delete(synchronize_session=False)
     db.commit()
     return deleted
+
+
+def unlock_identifier(db: Session, identifier: str, channel: Channel) -> int:
+    """Remove this recipient's guard rows; the audited caller owns the commit."""
+    if channel not in ("email", "phone"):
+        raise ValueError("Unknown channel")
+    if not settings.auth_guard_secret:
+        raise ValueError("Auth guard secret is not configured")
+    digest = _digest(settings.auth_guard_secret, channel, _canonical_identifier(identifier.strip(), channel))
+    return db.query(AuthRequestGuard).filter_by(identifier_hash=digest).delete(synchronize_session=False)
