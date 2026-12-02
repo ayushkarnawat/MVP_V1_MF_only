@@ -140,3 +140,6 @@ Codex-4: Admin modules lane unifolio-p1-ad-2-be (batch/p1-ad-2-be from the admin
 ## 2 Dec round 33
 Committed: AD2-1 (309), enrich test, Journal back end Tasks 1-3 (37), admin any-guard (217/217 front end), jsdom stand-ins.
 Open: Task 12 held (naive/aware datetime in read-all) -> Codex-1. AD2 lane merge of 0b stopped (models/__init__, test_migrations) -> Codex-4; c3 merge follows, then AD2-2/3. Journal: copy key for property label "Tags" -> Codex-3; paste fix -> AG-4; register app.models.journal at wiring. Wiring ruling: mutual-funds guard counts = actual files after merge plus the new wiring files (the plan's 86 is stale).
+
+## 2 Dec round 34
+Committed Task 12 (160), P1-b wiring (ag/wire-b), journal paste fix (editor 9/9). AG-1 fix: wiring calls useAuth outside AuthProvider (MutualFundsFrame, AppLayout) + notifications.route section type. Codex-3 (next): profile-v2 guards.test.ts and routes.test.tsx still expect profile-settings-notifications to be Coming soon: update for the live page (13 routes list). Codex-4: ad-2-be merge of batch/p1-c3-be stopped on tests/test_migrations.py.
