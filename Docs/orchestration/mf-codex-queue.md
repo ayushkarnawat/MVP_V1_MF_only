@@ -175,3 +175,8 @@ Rulings: AD2-3 near_link 'seen' = additive seen_at/seen_by (audited), original l
 ## 2 Dec wave 3 gate check
 Vault (P2-b2) Tasks 1-3 released to Codex-1 in unifolio-p2-b2-be (batch/p2-b2-be = ad-2-be + store; merge stopped on models/__init__ and services/auth/account_deletion). Task 4 waits for content.current (AD2-9); Task 0 captures (Claude) needed before Tasks 5-6.
 Tax engine (P2-a) HELD: spec section 7 gates it on debt W9 + Q33 + Q34 (open); plan says Tasks 1-3 start at once. Asked owner. P2-b1 and P3 wait on P2-a.
+
+## 2 Dec round 44
+Committed: AD2-2/3 (466 + 688; deploy 48/48, run-job ok), no_statement_member (192/193), P1-b assertion. Vault 1-3 HELD uncommitted (541 pass): StatementInboxItem.pan_masked trips the PAN schema guard (ADR-004); asked owner. pypdf installed in the WSL test venv (already declared in requirements).
+Codex-1: update test_preferences_show_required_kinds_locked_and_on 13 -> 14 (P1-0a); duplicate test module names (tests/services/{vault,contacts,import_/source_layer,...}/test_models.py) break combined collection: add __init__.py or rename in the Vault lane and flag others.
+Journal T6 rulings: registry accepts sync or async generators (await if awaitable); historical comparisons rebuilt from dated disclosures/holdings with the pure helpers, compute functions' behaviour unchanged; if earlier data is missing emit no event.
