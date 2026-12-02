@@ -7,7 +7,7 @@ from datetime import date, datetime, timezone
 from typing import TYPE_CHECKING, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -27,7 +27,7 @@ DirectoryKind = Literal["amc", "rta", "bank", "insurer", "exchange", "regulator"
 
 
 class DismissSuggestions(BaseModel):
-    arns: list[str]
+    arns: list[str] = Field(max_length=500)
 
 
 class EscalationDirectoryItem(BaseModel):
@@ -47,7 +47,7 @@ class EscalationDirectoryItem(BaseModel):
 def _contact_errors() -> Iterator[None]:
     try:
         yield
-    except (service.ContactNotFound, service.MemberNotYours) as error:
+    except (service.ContactNotFound, service.MemberNotYours, service.InvalidEscalationId) as error:
         raise HTTPException(status_code=error.status_code, detail={"code": error.code, "message": error.message}) from error
 
 

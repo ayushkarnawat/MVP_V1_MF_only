@@ -204,3 +204,27 @@ def test_fund_houses_route_uses_verified_held_amcs(api, db_session, family):
     db_session.commit()
     response = api.get("/contacts/fund-houses", headers=headers, params={"member_id": str(member.id)})
     assert response.status_code == 200 and [row["name"] for row in response.json()] == ["Alpha MF"]
+
+
+@pytest.mark.parametrize("method", ["POST", "PATCH"])
+def test_unknown_escalation_id_is_422_without_changing_contact(api, db_session, family, method):
+    headers = family[-1]
+    path = "/contacts"
+    if method == "PATCH":
+        created = api.post(path, headers=headers, json={"role": "ca", "name": "Original"}).json()
+        path += f'/{created["id"]}'
+    response = api.request(method, path, headers=headers, json={
+        "role": "ca", "name": "Changed", "escalation_id": str(uuid.uuid4()),
+    })
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "invalid_escalation_id"
+    rows = api.get("/contacts", headers=headers)
+    assert rows.status_code == 200
+    assert [row["name"] for row in rows.json()] == (["Original"] if method == "PATCH" else [])
+
+
+@pytest.mark.parametrize("count,status", [(500, 204), (501, 422)])
+def test_dismissed_suggestions_list_is_bounded(api, family, count, status):
+    response = api.post("/contacts/suggestions/dismiss", headers=family[-1],
+                        json={"arns": ["ARN-112233"] * count})
+    assert response.status_code == status
