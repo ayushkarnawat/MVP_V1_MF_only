@@ -1,0 +1,271 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import type { ReferenceTab } from "../../lib/adminModulesTypes";
+import type { AdminMe } from "../../lib/adminTypes";
+import { Banner } from "../../ui/Banner";
+import { DataTable } from "../../ui/DataTable";
+import { ReasonField } from "../../ui/ReasonField";
+import { Segmented } from "../../ui/Segmented";
+import {
+  fetchReference,
+  keepOldReference,
+  verifyReference,
+  type ReferenceData,
+} from "./referenceApi";
+import { referenceCopy as copy } from "./referenceCopy";
+import { StatusChip, VerifyPanel } from "./VerifyPanel";
+import "./referencePage.css";
+
+const ALL_TABS: { value: ReferenceTab; label: string }[] = [
+  { value: "escalation", label: copy.segments[0] },
+  { value: "exit_loads", label: copy.segments[1] },
+  { value: "tax_class_overrides", label: copy.segments[2] },
+  { value: "sebi_registers", label: copy.segments[3] },
+  { value: "arn_cache", label: copy.segments[4] },
+];
+
+export interface ReferencePageProps {
+  initialData?: ReferenceData;
+  me?: AdminMe;
+}
+
+export function ReferencePage({ initialData, me }: ReferencePageProps) {
+  const isReviewer = Boolean(me?.role === "reviewer");
+  const canEdit = Boolean(me?.permissions.includes("refdata.edit"));
+  const defaultTab: ReferenceTab = isReviewer
+    ? "tax_class_overrides"
+    : initialData?.tab ?? "escalation";
+
+  const [activeTab, setActiveTab] = useState<ReferenceTab>(defaultTab);
+  const [data, setData] = useState<ReferenceData | null>(() => {
+    if (!initialData) return null;
+    if (isReviewer && initialData.tab !== "tax_class_overrides") {
+      return {
+        tab: "tax_class_overrides",
+        rows: [],
+        selected_id: "",
+        current_email: "",
+        fetched_email: "",
+        phone: "",
+      };
+    }
+    return initialData;
+  });
+  const [selectedId, setSelectedId] = useState<string>(initialData?.selected_id ?? "");
+  const [dialogAction, setDialogAction] = useState<"verify" | "keep-old" | null>(null);
+  const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const dialogTitleId = useId();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (initialData) return;
+    let active = true;
+    fetchReference(activeTab)
+      .then((res) => {
+        if (!active) return;
+        setData(res);
+        setSelectedId(res.selected_id || res.rows[0]?.id || "");
+      })
+      .catch(() => {
+        if (active) setStatusMessage(copy.NEW_error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialData, activeTab]);
+
+  function handleTabChange(nextTab: ReferenceTab) {
+    setActiveTab(nextTab);
+    fetchReference(nextTab)
+      .then((res) => {
+        setData(res);
+        setSelectedId(res.selected_id || res.rows[0]?.id || "");
+      })
+      .catch(() => {
+        setStatusMessage(copy.NEW_error);
+      });
+  }
+
+  function openDialog(action: "verify" | "keep-old", button: HTMLButtonElement) {
+    triggerRef.current = button;
+    setDialogAction(action);
+    setReason("");
+    setReasonError(null);
+  }
+
+  function closeDialog() {
+    setDialogAction(null);
+    setReasonError(null);
+    triggerRef.current?.focus();
+  }
+
+  function handleDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      closeDialog();
+    }
+  }
+
+  const rows = data?.rows ?? [];
+  const selectedRow = rows.find((r) => r.id === selectedId) ?? rows[0] ?? null;
+
+  async function handleConfirm() {
+    if (!selectedRow || !dialogAction) return;
+    const trimmed = reason.trim();
+    if (!trimmed) {
+      setReasonError(copy.NEW_error);
+      return;
+    }
+    setSubmitting(true);
+    setReasonError(null);
+    try {
+      if (dialogAction === "verify") {
+        await verifyReference(selectedRow.id, trimmed);
+      } else {
+        await keepOldReference(selectedRow.id, trimmed);
+      }
+      setStatusMessage(copy.NEW_saved);
+      closeDialog();
+    } catch {
+      setReasonError(copy.NEW_error);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const segments = isReviewer
+    ? ALL_TABS.filter((item) => item.value === "tax_class_overrides")
+    : ALL_TABS;
+
+  const showVerifyPanel = Boolean(!isReviewer && activeTab === "escalation" && selectedRow && data);
+
+  const tableRows = rows.map((row) => [
+    row.kind,
+    <button
+      key={row.id}
+      type="button"
+      className="ad-ref-row-btn"
+      data-clickable=""
+      data-effect="select-reference-row"
+      onClick={() => setSelectedId(row.id)}
+    >
+      {row.name}
+    </button>,
+    row.fetched_value,
+    row.source_label,
+    <StatusChip key={`${row.id}-status`} status={row.status} />,
+  ]);
+
+  return (
+    <div>
+      <div className="ad-ref-ph">
+        <div>
+          <h1 className="ad-ref-h1">{copy.title}</h1>
+          <div className="ad-ref-sub">{copy.subtitle}</div>
+        </div>
+        {canEdit ? (
+          <div className="ad-ref-actions">
+            <button
+              type="button"
+              className="ad-btn ad-btn-o ad-btn-s"
+              data-clickable=""
+              data-effect="refetch-sources"
+            >
+              {copy.refetch}
+            </button>
+            <button
+              type="button"
+              className="ad-btn ad-btn-s"
+              data-clickable=""
+              data-effect="add-reference-row"
+            >
+              {copy.addRow}
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      <Segmented
+        value={activeTab}
+        onChange={handleTabChange}
+        items={segments}
+        testId="mf-ad-reference-seg"
+      />
+
+      {statusMessage ? (
+        <div className="ad-ref-status">
+          <Banner tone="pos" role="status">
+            {statusMessage}
+          </Banner>
+        </div>
+      ) : null}
+
+      <div className={showVerifyPanel ? "ad-ref-grid" : "ad-ref-grid-single"}>
+        <DataTable
+          compact
+          heads={[...copy.headers]}
+          rows={tableRows}
+          rowTestIds={rows.map(() => "mf-ad-reference-row")}
+          empty={<div className="ad-ref-empty">{copy.NEW_empty}</div>}
+        />
+
+        {showVerifyPanel && selectedRow && data ? (
+          <VerifyPanel
+            entry={selectedRow}
+            data={data}
+            canWrite={canEdit}
+            onAction={openDialog}
+          />
+        ) : null}
+      </div>
+
+      {dialogAction ? (
+        <>
+          <div className="ad-ref-ov" aria-hidden="true" onClick={closeDialog} />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={dialogTitleId}
+            tabIndex={-1}
+            className="ad-ref-dlg"
+            onKeyDown={handleDialogKeyDown}
+          >
+            <h2 id={dialogTitleId} className="ad-h2">
+              {dialogAction === "verify" ? copy.verify : copy.keepOld}
+            </h2>
+            <ReasonField
+              value={reason}
+              onChange={setReason}
+              label={copy.NEW_reason}
+              error={reasonError}
+            />
+            <div className="ad-ref-dlg-actions">
+              <button
+                type="button"
+                className="ad-btn ad-btn-o"
+                data-clickable=""
+                data-effect="cancel-reference-dialog"
+                onClick={closeDialog}
+              >
+                {copy.NEW_cancel}
+              </button>
+              <button
+                type="button"
+                className="ad-btn"
+                data-clickable=""
+                data-effect="confirm-reference-dialog"
+                disabled={submitting}
+                onClick={handleConfirm}
+              >
+                {copy.NEW_confirm}
+              </button>
+            </div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
