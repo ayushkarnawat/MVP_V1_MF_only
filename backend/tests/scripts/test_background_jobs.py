@@ -164,7 +164,7 @@ def test_delete_expired_accounts_daily_runs_hard_delete_service(db_session, monk
     job = _load_job("delete_expired_accounts_daily")
     calls = []
 
-    def fake_hard_delete_expired_accounts(db):
+    def fake_hard_delete_expired_accounts(db, *, now):
         calls.append(db)
         return 3
 

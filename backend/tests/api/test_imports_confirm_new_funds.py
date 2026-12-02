@@ -77,7 +77,9 @@ def test_old_clients_ignore_new_funds():
     person = PersonConfirmResult.model_validate(old)
     assert person.new_funds == []
     assert person.created is False
-    assert person.model_dump(exclude={"new_funds", "created"}) == old
+    # P1-0b IN-5 adds held counts; legacy payloads still validate with zero held.
+    assert person.held == 0
+    assert person.model_dump(exclude={"new_funds", "created", "held"}) == old
 
 
 def test_history_endpoint_matches_the_confirm_list_for_the_same_import(client, upload_session):

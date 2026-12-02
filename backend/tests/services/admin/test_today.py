@@ -26,6 +26,8 @@ def db():
 @pytest.fixture(autouse=True)
 def providers():
     original = dict(today._PROVIDERS)
+    today._PROVIDERS.clear()
+    today._PROVIDERS["jobs"] = original["jobs"]
     yield
     today._PROVIDERS.clear()
     today._PROVIDERS.update(original)

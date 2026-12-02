@@ -5,6 +5,23 @@ import pytest
 from app import main
 
 
+@pytest.fixture(autouse=True)
+def admin_startup_dependencies(monkeypatch, db_session):
+    from contextlib import contextmanager
+    from app.services.admin import today
+
+    @contextmanager
+    def session():
+        yield db_session
+
+    monkeypatch.setattr(main, "SessionLocal", session)
+    monkeypatch.setattr(main.settings, "admin_origin", "https://admin.example.test")
+    monkeypatch.setattr(main.settings, "admin_hash_pepper", "test-pepper-0123456789-abcdefghijkl")
+    monkeypatch.setattr(main.settings, "admin_worker_token", "test-worker-9876543210-zyxwvutsrqpo")
+    monkeypatch.setattr(main.settings, "admin_ip_allowlist", "")
+    monkeypatch.setattr(today, "_PROVIDERS", dict(today._PROVIDERS))
+
+
 @pytest.mark.parametrize(
     ("environment", "enabled", "secret", "refuses"),
     [
