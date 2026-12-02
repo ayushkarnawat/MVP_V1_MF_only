@@ -38,6 +38,7 @@ function featureTarget(file: string, specifier: string): string | null {
 // Since PR-C, one more single file: the legal feature's API module (the consent list). Nothing else from the legal feature
 // (the terms block is the existing `profile/TermsSection`, which reads the legal documents itself).
 const LEGACY_SCREENS = ["profile/ProfileView", "profile/HouseholdMembersSection", "profile/FamilyMemberCard"];
+const LEGACY_SCREEN_IDENTIFIER = /\b(?:ProfileView|HouseholdMembersSection|FamilyMemberCard)\b/;
 function allowed(target: string): boolean {
   if (target === "profile-v2" || target.startsWith("profile-v2/")) return true;
   if (target === "auth" || target.startsWith("auth/")) return true;
@@ -116,8 +117,15 @@ describe("Profile (v2) front-end guards", () => {
   });
 
   it("never imports the old Profile screens by any spelling (retired in PR9; guard against re-import)", () => {
-    const offenders = FILES.filter(file => /ProfileView|HouseholdMembersSection|FamilyMemberCard/.test(read(file))).map(name);
+    const offenders = FILES.filter(file => LEGACY_SCREEN_IDENTIFIER.test(read(file))).map(name);
     expect(offenders).toEqual([]);
+  });
+
+  it.each(["ProfileView", "HouseholdMembersSection", "FamilyMemberCard"])("matches %s as a whole identifier only", identifier => {
+    expect(LEGACY_SCREEN_IDENTIFIER.test(`import { ${identifier} } from './legacy'`)).toBe(true);
+    expect(LEGACY_SCREEN_IDENTIFIER.test(`import('./${identifier}')`)).toBe(true);
+    expect(LEGACY_SCREEN_IDENTIFIER.test(`Tax${identifier}`)).toBe(false);
+    expect(LEGACY_SCREEN_IDENTIFIER.test(`${identifier}Response`)).toBe(false);
   });
 
   it("does not use test helpers, console, any, raw HTML injection, or anything that could touch a full PAN", () => {
