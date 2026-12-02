@@ -115,3 +115,29 @@ export const vaultCardCCopy = {
 } as const;
 
 export const vaultForwardingSetupNote = "Older statements already in your inbox aren't forwarded by a new filter. Forward them by hand.";
+
+// Card D: VF/01–05, VF/08, VR/03–05, VX/11; owner-approved R4 removal.
+export const vaultForwardingCopy = {
+  title: "Forward statements to your vault", subtitle: "About 2 minutes, once. Works for each family member's email too.",
+  steps: ["Your address", "Confirm in Gmail", "Add the filter", "Done"], address: "Your vault address", copy: "Copy",
+  accepts: "Accepts mail only from CAMS, KFintech, NSDL, CDSL and the fund houses.", provider: "Where do your fund statements arrive?", providers: ["Gmail", "Outlook / Hotmail", "Other"],
+  watch: "Watch: set up forwarding in Gmail · {seconds} sec", later: "Later", next: "Next", close: "Close",
+  inGmail: "In Gmail:", gmailPath: "Settings › See all settings › Forwarding and POP/IMAP › Add a forwarding address", gmailPaste: ", paste your vault address, press Next.",
+  waiting: "Waiting for Gmail's confirmation email…", waitingHint: "It usually takes a few seconds.", code: "GMAIL'S CONFIRMATION CODE", copyCode: "Copy code",
+  codeHelp: 'Paste it in Gmail\'s Forwarding settings and press Verify. Then choose "Disable forwarding" for everything else: the filter in the next step forwards only statements.',
+  filterHelp: "In Gmail's search box, paste this, then press Create filter › tick Forward it to › choose your vault address › Create filter.",
+  filter: "from:(camsonline.com OR kfintech.com OR nsdl.co.in OR cdslindia.com) has:attachment", copyFilter: "Copy search text",
+  done: "Forwarding is set up", doneHelp: 'We\'ll show "Working" when the first statement arrives. Want one now? Request a statement from your registrar.', getStatements: "Get statements",
+  settingsTitle: "Forwarding address", accepting: "Accept forwarded statements", lastReceived: "Last received {when}", changeAddress: "Change the address", changeHelp: "Use if the address was shared by mistake. Update your email rule afterwards.", change: "Change", notify: "Email me when a statement needs attention",
+} as const;
+export const vaultTutorialCopy = {
+  title: "How to request your Statement of Account from {registrar}",
+  registrarChapters: ["1. Request", "2. Fill the form", "3. Inbox", "4. Back to Unifolio"], gmailChapters: ["Add address", "Confirm code", "Create filter", "Done"],
+  request: "Press Request Statement on {registrar}. The official {registrar} website opens in a new tab.",
+  fillForm: "Choose Statement of Account. Enter your PAN, the email registered with your funds, and the folio number without its check digit. Choose the period. Set a password and remember it. Then submit.",
+  inbox: "{registrar} emails the PDF, usually within an hour.",
+  forwardingHelp: "With forwarding on, it reaches your vault by itself. Otherwise, upload it here and type the same password.",
+  reducedMotion: "Your device is set to reduce motion, so the video does not play by itself. The steps are below.",
+  watchAgain: "Watch again", requestAction: "Request Statement on {registrar} ↗", endTitle: "That's all it takes", endText: "{registrar} emails the PDF, and it reaches your vault by itself.",
+  silent: "No sound · captions in the picture", transcript: "TRANSCRIPT",
+} as const;

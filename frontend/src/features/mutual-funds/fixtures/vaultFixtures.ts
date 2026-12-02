@@ -1,4 +1,5 @@
-import type { VaultDocument, VaultFolio, VaultPageData, VaultRequest } from "../vault/vaultTypes";
+import type { VaultDocument, VaultFolio, VaultPageData, VaultRequest, VaultInbox, VaultForwardingData, VaultTutorialData } from "../vault/vaultTypes";
+import { vaultTutorialCopy } from "../vault/vaultCopy";
 
 const members = [{ id: "rahul", name: "Rahul" }, { id: "priya", name: "Priya" }, { id: "asha", name: "Asha" }];
 const documents: VaultDocument[] = [
@@ -144,3 +145,43 @@ export const vaultWaysFixtures = {
 export const vaultOverdueFixture: import("../vault/vaultTypes").VaultOverdueData = {
   registrar: "KFintech", ago: "26 hours ago", folios: "Beacon Large Cap ••••8841 and Zeta Liquid ••••4471", forwarding_enabled: true,
 }; // VX/09
+
+const forwardingInbox: VaultInbox = { address: "statements+r7k2q9@in.unifolio.example", accepting: true, notify_attention: true, gmail_code: null, last_received: "today, 09:15" };
+export const vaultForwardingFixtures = {
+  address: { inbox: forwardingInbox, step: 1, provider: "gmail" }, // VF/01
+  waiting: { inbox: forwardingInbox, step: 2, provider: "gmail" }, // VF/02
+  code: { inbox: { ...forwardingInbox, gmail_code: "482913" }, step: 2, provider: "gmail" }, // VF/03
+  filter: { inbox: forwardingInbox, step: 3, provider: "gmail" }, // VF/04
+  done: { inbox: forwardingInbox, step: 4, provider: "gmail" }, // VF/05
+} satisfies Record<string, VaultForwardingData>;
+export const vaultForwardingSettingsFixture = forwardingInbox; // VF/08
+
+// Deterministic test media timings, supplied to the component as fixture data.
+// These are illustrative until Task 9 captures the three actual videos.
+const registrarChapterSeconds = [0, 13, 37, 52];
+const camsTutorial: VaultTutorialData = {
+  kind: "cams-soa", title: "How to request your Statement of Account from CAMS",
+  video: "/vault-tutorial/cams-soa.mp4", poster: "/vault-tutorial/cams-soa.jpg", duration: 64, current_time: 21,
+  chapters: vaultTutorialCopy.registrarChapters.map((label, index) => ({
+    id: ["request", "form", "inbox", "back"][index], label, seconds: registrarChapterSeconds[index],
+    text: ["Press Request Statement on CAMS. The official CAMS website opens in a new tab.", vaultTutorialCopy.fillForm, "CAMS emails the PDF, usually within an hour.", vaultTutorialCopy.forwardingHelp][index],
+  })),
+  request_url: "https://www.camsonline.com/Investors/Statements/Statement-of-Account", request_label: "Request Statement on CAMS ↗", forwarding_enabled: true, ended: false,
+};
+const kfintechTutorial: VaultTutorialData = {
+  ...camsTutorial, kind: "kfintech-soa", title: "How to request your Statement of Account from KFintech",
+  video: "/vault-tutorial/kfintech-soa.mp4", poster: "/vault-tutorial/kfintech-soa.jpg", duration: 62,
+  chapters: camsTutorial.chapters.map(chapter => ({ ...chapter, text: chapter.text.replaceAll("CAMS", "KFintech") })),
+  request_url: "https://mfs.kfintech.com/investor/General/StatementofAccount", request_label: "Request Statement on KFintech ↗",
+};
+export const vaultTutorialFixtures = {
+  cams: camsTutorial, // VR/03
+  kfintech: kfintechTutorial, // VR/04
+  reducedMotion: { ...camsTutorial, current_time: registrarChapterSeconds[3] }, // VR/05
+  kfintechEnd: { ...kfintechTutorial, current_time: kfintechTutorial.duration, ended: true }, // VX/11
+  gmail: {
+    ...camsTutorial, kind: "gmail-forwarding", title: "Watch: set up forwarding in Gmail · 50 sec", video: "/vault-tutorial/gmail-forwarding.mp4", poster: "/vault-tutorial/gmail-forwarding.jpg", duration: 50, current_time: 0,
+    chapters: vaultTutorialCopy.gmailChapters.map((label, index) => ({ id: ["address", "code", "filter", "done"][index], label, seconds: [0, 12, 28, 44][index], text: label })),
+    request_url: null, request_label: null,
+  },
+} satisfies Record<string, VaultTutorialData>;

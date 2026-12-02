@@ -115,3 +115,25 @@ export interface VaultWaysData { forwarding_enabled: boolean; open_requests: num
 export interface HowStatementsReachYouProps { data: VaultWaysData; onRequest: () => void; onManageForwarding: () => void }
 export interface VaultOverdueData { registrar: VaultRegistrar; ago: string; folios: string; forwarding_enabled: boolean }
 export interface OverdueChecklistProps { data: VaultOverdueData; onCancel: () => void; onUpload: () => void; onRequestAgain: () => void }
+
+// Card D contracts. Setup polls only while open; timings are supplied by tutorial fixtures/media.
+export interface VaultInbox {
+  address: string; accepting: boolean; notify_attention: boolean; gmail_code: string | null; last_received: string | null;
+}
+export type ForwardingProvider = "gmail" | "outlook" | "other";
+export interface VaultForwardingData { inbox: VaultInbox; step: 1 | 2 | 3 | 4; provider: ForwardingProvider }
+export interface ForwardingSetupDrawerProps {
+  data: VaultForwardingData; open: boolean; getInbox: () => Promise<VaultInbox>;
+  onClose: () => void; onGetStatements: () => void; onWatchTutorial: () => void;
+}
+export interface ForwardingSettingsDrawerProps {
+  data: VaultInbox; onUpdate: (patch: Partial<Pick<VaultInbox, "accepting" | "notify_attention">>) => Promise<VaultInbox>;
+  onRotate: () => Promise<VaultInbox>; onClose: () => void;
+}
+export interface VaultTutorialChapter { id: string; label: string; seconds: number; text: string }
+export interface VaultTutorialData {
+  kind: "cams-soa" | "kfintech-soa" | "gmail-forwarding"; title: string; video: string; poster: string;
+  duration: number; current_time: number; chapters: VaultTutorialChapter[]; request_url: string | null; request_label: string | null;
+  forwarding_enabled: boolean; ended: boolean;
+}
+export interface VaultTutorialDialogProps { data: VaultTutorialData; reducedMotion?: boolean; onClose: () => void }
