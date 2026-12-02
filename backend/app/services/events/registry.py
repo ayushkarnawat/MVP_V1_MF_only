@@ -3,7 +3,8 @@ import logging
 import inspect
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from collections import Counter
 from datetime import date, datetime, timezone
 
 from sqlalchemy import func, or_, select
@@ -52,6 +53,7 @@ class RunResult:
     new: int
     history: int
     new_kinds: tuple[str, ...]
+    new_counts: dict[str, int] = field(default_factory=dict)
 
 
 Generator = Callable[[Session, EventContext], list[EventDraft] | Awaitable[list[EventDraft]]]
@@ -108,9 +110,11 @@ async def _run(db, context: EventContext) -> RunResult:
     _sqlite_transaction(db)
     new = history = 0
     kinds = set()
+    counts = Counter()
     for kind, generator in tuple(GENERATORS.items()):
         batch_new = batch_history = 0
         batch_kinds = set()
+        batch_counts = Counter()
         try:
             with db.begin_nested():
                 drafts = generator(db, context)
@@ -143,13 +147,15 @@ async def _run(db, context: EventContext) -> RunResult:
                     else:
                         batch_new += 1
                         batch_kinds.add(draft.kind)
+                        batch_counts[draft.kind] += 1
         except Exception:
             logger.warning("Journal event generator failed: %s", kind)
             continue
         new += batch_new
         history += batch_history
         kinds.update(batch_kinds)
-    return RunResult(new + history, new, history, tuple(sorted(kinds)))
+        counts.update(batch_counts)
+    return RunResult(new + history, new, history, tuple(sorted(kinds)), dict(counts))
 
 
 async def run_after_import_detail(db, import_id) -> RunResult:

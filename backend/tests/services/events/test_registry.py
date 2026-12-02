@@ -211,3 +211,31 @@ def test_builtin_generators_persist_and_dedupe_first_import(db_session, member_c
     assert {e.kind for e in rows} == {"new_fund", "statement_imported"}
     assert all(isinstance(v, str) for e in rows for v in e.facts.values())
     assert asyncio.run(run_after_import_detail(db_session, record.id)).written == 0
+
+
+def test_new_counts_only_written_non_history_events(db_session, member_context):
+    saved_import(db_session, member_context)
+    record = saved_import(db_session, member_context, index=1, end=date(2026, 10, 31))
+    register_dates([date(2026, 9, 15), date(2026, 10, 1), date(2026, 10, 2), date(2026, 10, 2)])
+    register_generator("other", lambda db, ctx: [EventDraft(ctx.member_id, "sip_started", "alpha",
+        date(2026, 10, 3), {}, "sip-started")])
+    result = asyncio.run(run_after_import_detail(db_session, record.id))
+    assert result.new_counts == {"new_fund": 2, "sip_started": 1}
+    assert (result.written, result.new, result.history, result.new_kinds) == (4, 3, 1, ("new_fund", "sip_started"))
+    assert asyncio.run(run_after_import_detail(db_session, record.id)).new_counts == {}
+
+
+def test_failed_batch_does_not_contribute_new_counts(db_session, member_context):
+    saved_import(db_session, member_context)
+    record = saved_import(db_session, member_context, index=1, end=date(2026, 10, 31))
+
+    def broken(db, ctx):
+        return [EventDraft(ctx.member_id, "new_fund", "alpha", date(2026, 10, 1), {}, "rollback-count"),
+                EventDraft(uuid.uuid4(), "new_fund", "foreign", date(2026, 10, 2), {}, "invalid-member")]
+
+    register_generator("broken", broken)
+    register_dates([date(2026, 10, 3)])
+    result = asyncio.run(run_after_import_detail(db_session, record.id))
+    assert result.new_counts == {"new_fund": 1}
+    assert result.written == 1
+    assert db_session.scalar(select(PortfolioEvent.id).where(PortfolioEvent.dedupe_key == "rollback-count")) is None
