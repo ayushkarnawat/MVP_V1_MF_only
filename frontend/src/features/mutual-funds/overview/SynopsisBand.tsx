@@ -192,6 +192,8 @@ export function SynopsisBand({
             <span className={styles.eyebrow}>{synopsisCopy.mix}</span>
             <Link
               to="/portfolio/mutual-funds/allocation"
+              data-clickable=""
+              data-effect="navigate"
               data-testid="mf-01-mix-link"
               className={styles.link}
             >
@@ -341,7 +343,7 @@ export function SynopsisBand({
                   <button
                     type="button"
                     data-clickable=""
-                    data-effect="synopsis.houses.scroll"
+                    data-effect="navigate"
                     data-testid="mf-01-houses-all"
                     className={styles.linkBtn}
                     onClick={() => {
@@ -375,6 +377,8 @@ export function SynopsisBand({
                     <span className={styles.subLabel}>{synopsisCopy.topStocks}</span>
                     <Link
                       to="/portfolio/mutual-funds/holdings"
+                      data-clickable=""
+                      data-effect="navigate"
                       data-testid="mf-01-holdings-link"
                       className={styles.link}
                     >
@@ -480,7 +484,7 @@ export function SynopsisBand({
                     ref={moreButtonRef}
                     type="button"
                     data-clickable=""
-                    data-effect="synopsis.small.more"
+                    data-effect="open"
                     data-testid="mf-01-small-more"
                     className={styles.linkBtn}
                     onClick={() => setPanelOpen(open => !open)}
@@ -522,7 +526,7 @@ export function SynopsisBand({
                 key={action.memberId}
                 type="button"
                 data-clickable=""
-                data-effect="synopsis.stale.update"
+                data-effect="open"
                 data-testid="mf-01-stale-action"
                 className={styles.linkBtn}
                 onClick={() => onUpdateMember?.(action.memberId)}
