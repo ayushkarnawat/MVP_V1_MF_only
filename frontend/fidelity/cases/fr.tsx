@@ -238,18 +238,18 @@ const fxScopeMembers = fxFamilyMembers.map((m) => ({
 const fxChangeSummary: ChangeSummary = {
   member_id: "asha",
   member_name: "Asha",
-  statement_to: "2026-11-30",
-  replaces_to: "2026-10-31",
-  new_transactions: 4,
-  breakdown: { sip_instalments: 3, purchases: 1, redemptions: 0, switches: 0, other: 0 },
-  new_funds: ["Alpha Flexi Cap Fund"],
+  statement_to: "2026-10-31",
+  replaces_to: "2026-09-30",
+  new_transactions: 2,
+  breakdown: { sip_instalments: 2, purchases: 0, redemptions: 0, switches: 0, other: 0 },
+  new_funds: ["Delta Short Duration"],
   new_folios: 1,
-  value_change: "42500.00",
+  value_change: "18240.00",
   missing_folios: [
     {
-      folio_masked: "9102••••4821",
-      fund_name: "Beacon Liquid Fund",
-      last_seen_as_of: "2026-10-31",
+      folio_masked: "••••4471",
+      fund_name: "Beacon Liquid",
+      last_seen_as_of: "2026-09-30",
     },
   ],
 };
@@ -541,7 +541,38 @@ export const cases: FidelityCase[] = [
           <Greeting
             status="data"
             summary={fxCurrentSummary}
-            freshnessRows={[fxRowRahulCas, fxRowPriyaMfcToday, fxRowAshaCas]}
+            freshnessRows={[
+              {
+                ...fxRowRahulCas,
+                days: 0,
+                last_date: "2026-11-30",
+                source: "mfcentral",
+                detail: null,
+                sources: [{ source: "mfcentral", covered_to: "2026-11-30", detail: null }],
+                last_route: "fetch_mfcentral",
+                note: "wait_until",
+                wait_until: "2026-12-01",
+                fetched_at: "2026-11-30T10:42:00+05:30",
+              },
+              {
+                ...fxRowPriyaOutdated,
+                status: "up_to_date",
+                days: 0,
+                last_date: "2026-11-30",
+                source: "cas",
+                detail: "detailed",
+                sources: [{ source: "cas", covered_to: "2026-11-30", detail: "detailed" }],
+                last_route: "upload_cas",
+              },
+              {
+                ...fxRowAshaCas,
+                status: "due_soon",
+                days: 30,
+                last_date: "2026-10-31",
+                detail: "detailed",
+                sources: [{ source: "cas", covered_to: "2026-10-31", detail: "detailed" }],
+              },
+            ]}
             mfcLive={true}
             onImport={() => {}}
           />

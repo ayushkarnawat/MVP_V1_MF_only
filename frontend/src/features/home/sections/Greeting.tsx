@@ -142,7 +142,7 @@ export function Greeting({
               aria-haspopup="dialog"
               onClick={() => setOpen(prev => !prev)}
               className={isWarn
-                ? "inline-flex items-center gap-2 rounded-full border border-[var(--warn)] bg-[var(--warn-bg)] px-3 py-[5px] text-xs font-medium text-[var(--warn-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
+                ? "inline-flex items-center gap-2 rounded-full border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-[5px] text-xs font-medium text-[var(--ui-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
                 : "inline-flex items-center gap-2 rounded-full border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-3 py-[5px] text-xs font-medium text-[var(--ui-text)] hover:bg-[var(--ui-bg-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"}
             >
               <span className={`size-1.5 rounded-full ${isWarn ? "bg-[var(--warn-text)]" : "bg-[var(--pos)]"}`} aria-hidden="true" />

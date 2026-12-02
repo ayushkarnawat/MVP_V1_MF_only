@@ -2,7 +2,7 @@
   position: absolute;
   right: 0;
   top: 46px;
-  width: 470px;
+  width: 500px;
   max-width: calc(100vw - 32px);
   z-index: 4;
   padding: 16px;
@@ -11,6 +11,13 @@
   border-radius: 14px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
   color: var(--ui-text);
+}
+
+.popover:focus,
+.popover:focus-visible,
+.menu:focus,
+.menu:focus-visible {
+  outline: none;
 }
 
 .popoverHeader {
@@ -159,11 +166,17 @@
   white-space: nowrap;
 }
 
+.noteWrap {
+  white-space: normal;
+  max-width: 105px;
+  line-height: 1.35;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 7px;
   border-radius: 9px;
   font-weight: 600;
   white-space: nowrap;
