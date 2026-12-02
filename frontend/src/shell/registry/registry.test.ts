@@ -45,6 +45,7 @@ const urlMap = [
   ["profile-tax", "/profile/tax"],
   ["profile-data-privacy", "/profile/data-privacy"],
   ["profile-import-health", "/profile/import-health"],
+  ["contacts", "/contacts"],
   ["help", "/help"],
   ["import", "/import"],
   ["not-found", "*"],
@@ -67,6 +68,13 @@ describe("contract v1.6 registry", () => {
   it("has exactly one route file for every URL-map id and path", () => {
     expect(buildRegistry().map(({ id, path }) => [id, path]).sort())
       .toEqual([...urlMap].sort());
+  });
+
+  it("registers Contacts as a live family-scoped footer page between Profile and Help", () => {
+    expect(buildRegistry().find(route => route.id === "contacts")).toMatchObject({
+      path: "/contacts", label: "Contacts", section: "footer", order: 1.5, scope: "family-or-member", layout: "app", status: "live",
+    });
+    expect(buildRegistry().find(route => route.id === "contacts")?.page).toBeTypeOf("function");
   });
 
   it("accepts the real registry", () => {
@@ -108,7 +116,7 @@ describe("contract v1.6 registry", () => {
     expect(routes.filter(route => route.section === "main").map(route => route.label))
       .toEqual(["Home", "Portfolio", "Liabilities", "Planning"]);
     expect(routes.filter(route => route.section === "footer").map(route => route.label))
-      .toEqual(["Profile", "Help & Support"]);
+      .toEqual(["Profile", "Contacts", "Help & Support"]);
     expect(routes.find(route => route.id === "portfolio")?.modeLabel).toBe("Investments");
     expect(routes.find(route => route.id === "portfolio")?.modeIcon).toBeTruthy();
     for (const route of routes.filter(route => route.section !== null)) {
