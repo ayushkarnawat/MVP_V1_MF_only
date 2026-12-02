@@ -32,7 +32,7 @@ declare global {
 
 const TAB_LABELS: Record<MfTabId, string> = {
   overview: "Overview", performance: "Performance", allocation: "Allocation", holdings: "Holdings",
-  transactions: "Transactions", overlap: "Overlap", analytics: "Other Analytics",
+  transactions: "Transactions", overlap: "Overlap", journal: "Journal", analytics: "Other Analytics",
 };
 
 function ReportAssembly({ options, browser }: { options: PrintOptions; browser: boolean }) {

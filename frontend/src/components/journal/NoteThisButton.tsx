@@ -15,7 +15,7 @@ export function NoteThisButton({ prefill, label = journalCopy.noteThis, classNam
       type="button"
       data-testid="mf-02-note-this"
       data-clickable=""
-      data-effect="open-note"
+      data-effect="open"
       className={className ? `${styles.noteThisBtn} ${className}` : styles.noteThisBtn}
       onClick={() => openNote(prefill)}
     >
