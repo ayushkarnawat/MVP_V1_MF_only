@@ -23,15 +23,11 @@ from sqlalchemy.orm import Session
 
 from app.models.consent import ConsentRecord
 from app.models.user import User
+from app.services.legal.consent import consent_trail
 
 
 def trail_rows(db: Session, user_id: uuid.UUID) -> list[ConsentRecord]:
-    return (
-        db.query(ConsentRecord)
-        .filter(ConsentRecord.user_id == user_id)
-        .order_by(ConsentRecord.recorded_at, ConsentRecord.id)
-        .all()
-    )
+    return consent_trail(db, user_id)
 
 
 def format_row(row: ConsentRecord) -> str:
