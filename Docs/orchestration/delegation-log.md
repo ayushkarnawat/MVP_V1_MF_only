@@ -997,3 +997,4 @@ fix" rule.
 - 2026-12-02 round 50 committed.
 - 2026-12-02 owner approved: vault wording, privacy 30d + ZIP, keep-old action.
 - 2026-12-02 round 52: CA approval, wording drafts, AD2-4 deferred.
+- 2026-12-02 round 55 committed; screen check run.

@@ -203,3 +203,6 @@ Committed: P2-a T4 (57), AD2-9 and merge of ad-2-be into ad2x (595). Ruling: upd
 
 ## 2 Dec round 52
 Owner: CA approved (lifts the CA gate on P2-b1/P3); X3 inputs found in the proposal PDF p.10 (LTCG 218400, exemption 125000, STCG 42300 = 20940); AD2-4 deferred, final wiring hides Pipelines nav; AD2 can close without it. Task 5 uncommitted until two old TDS tests updated. test_sip.py: 2 failures also on ad2x (pre-existing). Duplicate test_models.py basename in p2-a (tax vs source_layer).
+
+## 2 Dec round 55
+Committed: AD2-8, AD2-6 and merged into batch/p1-ad-2-be (434+101+163, run in groups: duplicate test basenames to rename). Screen check run 109 cases: A/01,02,05,06, AM/02,03,05,07 time out (family cases; AG-2). Comparison files in ag-cases-admin (AD 18) and ag-cases-fresh (04, FR). TP mockups are tab placement, not Tax Information (07/05 unrendered).
