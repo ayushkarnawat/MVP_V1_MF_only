@@ -42,6 +42,7 @@ const cases = [
   [() => paths.profileSecurity(), "/profile/settings/security", "profile-settings-security"],
   [() => paths.profileImportHistory(), "/profile/settings/import-history", "profile-settings-import-history"],
   [() => paths.profileSubscription(), "/profile/subscription", "profile-subscription"],
+  [() => paths.profileFolioHealth(), "/profile/folio-health", "profile-folio-health"],
   [() => paths.profileTax(), "/profile/tax", "profile-tax"],
   [() => paths.profileDataPrivacy(), "/profile/data-privacy", "profile-data-privacy"],
   [() => paths.importHealth(), "/profile/import-health", "profile-import-health"],
