@@ -75,14 +75,14 @@ export function MemberCard({
             <p
               data-testid="member-name"
               title={name}
-              className="truncate font-heading text-base font-semibold text-[var(--ui-text)]"
+              className="truncate font-heading text-[13px] font-bold leading-[1.45] text-[var(--ui-text)]"
             >
               {name}
             </p>
           ) : (
             <p
               data-testid="member-name"
-              className="truncate font-heading text-base font-semibold text-[var(--ui-text-muted)]"
+              className="truncate font-heading text-[13px] font-bold leading-[1.45] text-[var(--ui-text-muted)]"
             >
               Not added
             </p>

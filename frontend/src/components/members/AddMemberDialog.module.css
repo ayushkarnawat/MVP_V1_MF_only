@@ -168,9 +168,9 @@
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-  border: 0;
+  border: 1px solid var(--shell-border-input, var(--ui-divider));
   cursor: pointer;
-  background: var(--ui-row-hover);
+  background: var(--ui-elevated);
   color: var(--shell-text-body, var(--ui-text));
 }
 
@@ -321,7 +321,7 @@
 
 .actionRowPrimary {
   border: 1.5px solid var(--shell-accent, var(--pos));
-  background: var(--pos-bg);
+  background: var(--ui-elevated);
 }
 
 .actionRowInfo {
@@ -344,7 +344,7 @@
 }
 
 .actionIconPos {
-  background: var(--ui-elevated);
+  background: var(--pos-bg);
   color: var(--pos-text);
 }
 
@@ -360,7 +360,7 @@
 
 .actionTitle {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--ui-text);
 }
 
