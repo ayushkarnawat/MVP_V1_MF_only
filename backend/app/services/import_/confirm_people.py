@@ -54,7 +54,7 @@ from app.services.import_.cams_portal import close_member_requests
 from app.services.import_.coverage import latest_statement_end
 from app.services.import_.matching import match_by_ref, near_candidates, pair_reversals
 from app.services.import_ import differences
-from app.services.import_ import post_import
+from app.services.import_ import after_confirm, post_import
 from app.services.import_.lifecycle_service import SessionExpiredError
 from app.services.import_.new_funds import find_new_funds
 from app.services.import_.crypto import hash_pan
@@ -303,6 +303,7 @@ def _confirm_claimed(
     source_cas_type = _map_source_cas_type(parse_result.file_type)
     results: list[PersonConfirmResult] = []
     imports: list[Import] = []
+    confirmed_people: list[after_confirm.ConfirmedPerson] = []
     me_import_id: str | None = None
     match_warnings: list[str] = []
     for work in works:
@@ -359,6 +360,10 @@ def _confirm_claimed(
         match_warnings.extend(post_import.run(db, member=member, import_rec=import_rec,
             parsed_schemes=schemes, folios_by_key=folios_by_key, statement_to=parse_result.statement_to,
             source=fact_source))
+        confirmed_people.append(after_confirm.ConfirmedPerson(
+            import_rec.id, member.id, [f.id for f in folios_by_key.values()],
+            {key: folio.id for key, folio in folios_by_key.items()},
+        ))
         new_funds = [] if session.get("surface") == "onboarding_upload" else [
             NewFundOut.model_validate(fund)
             for fund in find_new_funds(db, import_rec.id, member.id)
@@ -370,6 +375,9 @@ def _confirm_claimed(
         ))
         if work.plan is None or work.plan.status == "me":
             me_import_id = str(import_rec.id)
+
+    after_confirm.after_confirm(db, user_id=user_id, people=confirmed_people,
+        parse_result=parse_result, before_values={}, now=now, warnings=match_warnings)
 
     # Read at call time (not a default argument) so the storage backend in
     # use -- and a test's fake -- is the one the orphan cleanup deletes from.
