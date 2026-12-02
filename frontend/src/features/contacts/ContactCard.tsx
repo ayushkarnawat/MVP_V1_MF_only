@@ -1,4 +1,5 @@
 import { FileText, Mail, MessageCircle, Phone } from "lucide-react";
+import { NoteThisButton } from "../../components/journal/NoteThisButton";
 import { ContactMenu } from "./ContactMenu";
 import { contactsCopy } from "./contactsCopy";
 import { escalationLine, telHref, waHref } from "./contactsLogic";
@@ -86,6 +87,17 @@ export function ContactCard({ contact, onEdit, onDelete }: ContactCardProps) {
           )}
         </div>
       )}
+
+      <div className={styles.actionsRow}>
+        <NoteThisButton
+          label="Note a meeting"
+          prefill={{
+            source: "contact",
+            typeKey: "advisor_ca",
+            links: [{ kind: "contact", targetId: contact.id, label: contact.name }],
+          }}
+        />
+      </div>
 
       {unresolved && (
         <div data-testid="mf-c-card-unresolved" className={styles.unresolved}>

@@ -165,7 +165,8 @@ export function Ledger({ buckets, filter, onFilter, search }: LedgerProps) {
                       key={id}
                       data-testid={`ledger-row-${id}`}
                       data-kind={row.kind}
-                      className="group"
+                      onClick={() => setOpenId(isOpen ? null : id)}
+                      className="group cursor-pointer"
                     >
                       <td className="py-2.5 text-[var(--ui-text-muted)] whitespace-nowrap">
                         {formatDate(row.entry.date)}
@@ -176,7 +177,10 @@ export function Ledger({ buckets, filter, onFilter, search }: LedgerProps) {
                           aria-expanded={isOpen}
                           data-clickable=""
                           data-effect="expand"
-                          onClick={() => setOpenId(isOpen ? null : id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenId(isOpen ? null : id);
+                          }}
                           className="flex items-center gap-1.5 text-left font-medium hover:text-[var(--pos-text)]"
                         >
                           <ChevronRight
