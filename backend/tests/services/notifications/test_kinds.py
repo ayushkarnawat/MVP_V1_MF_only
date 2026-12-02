@@ -1,13 +1,13 @@
 import importlib.util
 import uuid
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy import create_engine, inspect, select
+from sqlalchemy import create_engine, delete, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.models.notifications import (
@@ -129,6 +129,33 @@ def test_wildcard_preference_can_hold_account_snooze(db_session, accounts):
     db_session.add(row)
     db_session.flush()
     assert isinstance(row.id, uuid.UUID) and row.snooze_until is not None
+
+
+@pytest.mark.parametrize("offset", [None, timezone.utc, timezone(timedelta(hours=5, minutes=30))])
+def test_notification_times_round_trip_as_utc_and_support_retention(db_session, accounts, offset):
+    instant = datetime(2026, 9, 1, 6, tzinfo=timezone.utc)
+    value = instant.replace(tzinfo=None) if offset is None else instant.astimezone(offset)
+    row = notification(accounts[0].id, "utc-round-trip")
+    row.created_at = row.read_at = value
+    snooze = NotificationPreference(account_id=accounts[0].id, kind="*", channel="*", on=True, snooze_until=value)
+    delivery = NotificationDelivery(account_id=accounts[0].id, kind="statement_imported", channel="email", dedupe_key="utc-round-trip",
+                                    created_at=value, next_attempt_at=value, send_after=value, sent_at=value)
+    suppression = EmailSuppression(address_hash="b" * 64, address_masked="b***@e***.test", reason="hard_bounce", first_seen_at=value)
+    db_session.add_all([row, snooze, delivery, suppression])
+    db_session.commit()
+    # Raw SQLite results have no offset; the ORM must restore UTC before use.
+    raw = db_session.execute(text("SELECT created_at FROM notifications")).scalar_one()
+    assert datetime.fromisoformat(raw).tzinfo is None
+    for record, fields in ((row, ("created_at", "read_at")), (snooze, ("snooze_until",)),
+                           (delivery, ("created_at", "next_attempt_at", "send_after", "sent_at")),
+                           (suppression, ("first_seen_at",))):
+        db_session.refresh(record)
+        for field in fields:
+            actual = getattr(record, field)
+            assert actual == instant and actual.tzinfo is timezone.utc
+    # Retention also synchronizes objects already loaded in the identity map.
+    result = db_session.execute(delete(Notification).where(Notification.created_at < instant + timedelta(days=1)))
+    assert result.rowcount == 1
 
 
 def test_suppression_address_hash_is_unique(db_session):
