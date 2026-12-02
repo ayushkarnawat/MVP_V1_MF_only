@@ -17,7 +17,7 @@ function changeCell(change: string) {
   if (change === "New scheme") {
     return <span className="ad-chip ad-chip-info">{change}</span>;
   }
-  return <span className="ad-pl-file-sub">{change}</span>;
+  return <span className="ad-pl-same">{change}</span>;
 }
 
 export function DryRunPanel({ data, canRun, onOpenChoose }: DryRunPanelProps) {

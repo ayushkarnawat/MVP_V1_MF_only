@@ -103,7 +103,7 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
     key: tile.key,
     label: copy.tileLabels[index] ?? tile.label,
     value: tile.value,
-    tone: tile.tone,
+    tone: tile.tone === "warn" ? "neutral" : tile.tone,
     note: copy.tileNotes[index] ?? tile.note,
   }));
 
