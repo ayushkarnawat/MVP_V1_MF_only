@@ -979,3 +979,4 @@ fix" rule.
 - 2026-12-02 round 34: Task 12 committed (160); wiring committed with fix round; journal editor 9/9; ad-2-be c3 merge conflict test_migrations -> Codex-4.
 - 2026-12-02 round 35 committed; four wiring packets released.
 - 2026-12-02 round 36: wiring c1/ad1/a committed with fix round; AG-1 fix resent.
+- 2026-12-02 round 37 committed; P1-b Task 6 rulings given.

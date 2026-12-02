@@ -151,3 +151,6 @@ Back-end wiring still unassigned (queue): P1-c3 Task 14 back end (cron lines seb
 
 ## 2 Dec round 36 (wiring)
 c1 T9 1797/1798 (x-ray tab strip missing -> AG-2); AD1-24 13 fail (duplicate placeholder text -> AG-3); PA-15 2 fail = test mocks lack getPortfolioSynopsis (Codex-3: fe-a sectionGuard.test + mutual-funds route.test overview); AG-1 fix not applied (resent). Codex-3 also: profile-v2 guards.test/routes.test expect notification settings Coming soon: update. At merge: AdminApp's UNBUILT list must be replaced by the AD-2 pages on fe-ad2 (new wiring card).
+
+## 2 Dec round 37
+Committed: facts-only CAS (729), P1-b Tasks 4-5 (734 + known enrich). Task 6 rulings: stored nominee shape stays the contract {registered, names}; view maps to {state, names:[{name, share: null}], yes_no_only}; 'present False' means registered False. Contact comparison by stored hash only through an additive non-decrypting read in facts.py (stop if no hash is stored).
