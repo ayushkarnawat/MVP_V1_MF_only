@@ -11,7 +11,7 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models.notifications import EmailSuppression, Notification, NotificationDelivery, NotificationKind
+from app.models.notifications import EmailSuppression, Notification, NotificationDelivery, NotificationKind, NotificationPreference
 from app.models.user import User
 from app.services.import_.crypto import decode_key
 from app.services.notifications.rules import _utc
@@ -42,6 +42,21 @@ def unsubscribe_url(account_id: uuid.UUID, kind: str) -> str:
     # Task 12 owns the signed-token implementation; do not send an unsigned link.
     from app.services.notifications.tokens import unsubscribe_url as build_url
     return build_url(account_id, kind)
+
+
+def _optional_email_skip_reason(db: Session, notification: Notification, kind: NotificationKind, now: datetime) -> str | None:
+    preferences = db.scalars(select(NotificationPreference).where(
+        NotificationPreference.account_id == notification.account_id,
+        NotificationPreference.kind.in_((kind.key, "*")),
+    ).execution_options(populate_existing=True)).all()
+    if any(row.kind == "*" and row.channel == "*" and row.snooze_until is not None
+           and _utc(row.snooze_until) > now for row in preferences):
+        return "snoozed"
+    value = notification.facts.get("member_id")
+    member_id = uuid.UUID(str(value)) if value is not None else None
+    choices = {row.member_id: row.on for row in preferences if row.kind == kind.key and row.channel == "email"}
+    enabled = choices.get(member_id, choices.get(None, kind.default_on.get("email", False)))
+    return None if "email" in kind.channels and enabled else "preference_off"
 
 
 def run_outbox(db: Session, *, now: datetime | None = None, provider: EmailProvider | None = None, batch: int = 100) -> OutboxResult:
@@ -80,6 +95,8 @@ def run_outbox(db: Session, *, now: datetime | None = None, provider: EmailProvi
             user = db.get(User, notification.account_id) if notification is not None else None
             if reason is None and (user is None or not user.email or not user.email.strip()):
                 reason = "no_address"
+            if reason is None and kind.can_turn_off:
+                reason = _optional_email_skip_reason(db, notification, kind, now)
             if reason is not None:
                 delivery.status, delivery.error, delivery.next_attempt_at = "skipped", reason, None
                 counts["skipped"] += 1

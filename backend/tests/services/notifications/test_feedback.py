@@ -93,6 +93,39 @@ def test_subscription_confirmation_only_follows_an_sns_host(signer, monkeypatch)
     assert calls == []
 
 
+@pytest.mark.parametrize('field', ['SigningCertURL', 'SubscribeURL'])
+@pytest.mark.parametrize('host', ['sns.s3.amazonaws.com', 'sns.us-east-1.amazonaws.com',
+                                'sns.ap-south-1.amazonaws.com.cn'])
+def test_sns_urls_must_match_configured_topic_region(signer, monkeypatch, field, host):
+    from app.services.notifications import feedback
+    signed, _ = signer
+    monkeypatch.setattr(feedback, '_fetch', lambda url: pytest.fail('unsafe fetch'))
+    message = signed(type_='SubscriptionConfirmation', **{field: f'https://{host}/test.pem'})
+    with pytest.raises(feedback.SnsVerificationError):
+        feedback.verify_sns_message(message)
+
+
+@pytest.mark.parametrize('region', ['cn-north-1', 'cn-northwest-1'])
+@pytest.mark.parametrize('suffix,accepted', [('amazonaws.com.cn', True), ('amazonaws.com', False)])
+def test_china_topic_requires_china_sns_domain(signer, monkeypatch, region, suffix, accepted):
+    from app.services.notifications import feedback
+    signed, cert = signer
+    topic = f'arn:aws-cn:sns:{region}:123456789012:feedback-test'
+    monkeypatch.setattr(settings, 'ses_feedback_topic_arn', topic)
+    calls = []
+    monkeypatch.setattr(feedback, '_fetch', lambda url: calls.append(url) or cert)
+    message = signed(type_='SubscriptionConfirmation', TopicArn=topic,
+                     SigningCertURL=f'https://sns.{region}.{suffix}/test.pem',
+                     SubscribeURL=f'https://sns.{region}.{suffix}/?Action=ConfirmSubscription')
+    if accepted:
+        feedback.verify_sns_message(message)
+        assert calls == [message['SigningCertURL'], message['SubscribeURL']]
+    else:
+        with pytest.raises(feedback.SnsVerificationError):
+            feedback.verify_sns_message(message)
+        assert calls == []
+
+
 def payload(event, *, provider='message-1', permanent=True):
     section = {'Delivery': 'delivery', 'Bounce': 'bounce', 'Complaint': 'complaint'}[event]
     details = {'timestamp': NOW.isoformat()}

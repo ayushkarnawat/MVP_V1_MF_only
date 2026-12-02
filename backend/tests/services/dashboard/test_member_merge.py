@@ -78,6 +78,27 @@ def _txn(db, folio, imp, day, amount="100.00", occurrence=1):
     db.commit()
 
 
+def test_merge_deletes_only_source_notification_preferences(db_session):
+    from app.models.notifications import NotificationPreference
+
+    db = db_session
+    user = _user(db)
+    target, source = _target(db, user), _source(db, user)
+    other = _source(db, user)
+    source_id = source.id
+    rows = [NotificationPreference(account_id=user.id, member_id=member_id,
+                                   kind="report_ready", channel="email", on=False)
+            for member_id in (source.id, target.id, other.id, None)]
+    db.add_all(rows)
+    db.commit()
+    kept_ids = {row.id for row in rows[1:]}
+
+    merge_member_into(db, user.id, source_id, target.id)
+
+    assert db.get(HouseholdMember, source_id) is None
+    assert {row.id for row in db.query(NotificationPreference).all()} == kept_ids
+
+
 def test_merge_moves_folios_and_drops_duplicates(db_session):
     db = db_session
     user = _user(db)
