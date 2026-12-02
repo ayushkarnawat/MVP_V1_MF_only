@@ -206,3 +206,6 @@ Owner: CA approved (lifts the CA gate on P2-b1/P3); X3 inputs found in the propo
 
 ## 2 Dec round 55
 Committed: AD2-8, AD2-6 and merged into batch/p1-ad-2-be (434+101+163, run in groups: duplicate test basenames to rename). Screen check run 109 cases: A/01,02,05,06, AM/02,03,05,07 time out (family cases; AG-2). Comparison files in ag-cases-admin (AD 18) and ag-cases-fresh (04, FR). TP mockups are tab placement, not Tax Information (07/05 unrendered).
+
+## 2 Dec round 58
+Committed: tax privacy fix (78), vault card B red tests, freshness screen fixes (fe-int 7986 pass / 2; guard fix cherry-picked). Ruling Task 6: TaxClassAdmin.set_override value={"tax_class": str|null}; effective_from after today rejected 422; no schema change. Open: VX/06 sentence (no PAN digits). Journal front end/back end unwired (lane unifolio-journal-wire). Vault merge conflict left in p2-b2-be for Codex-6.
