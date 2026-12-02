@@ -9,6 +9,8 @@ Head on 1 Dec 2026: **0054** (`0054_auth_request_guard.py`).
 | P1-c3 | `p1_c3_contacts.py` | `e627f132` (batch/p1-c3-be) | at merge | new `contacts`, `intermediary_registers`, `escalation_directory`; nullable `arn_directory` detail columns; `users.contact_suggestions_dismissed` (JSON, default `[]`) | passed (Claude, 1 Dec: 2 migration tests, new NOT NULL only on new tables) |
 | P1-ad-1 | `p1ad1_admin_core.py` | (batch/p1-ad-1-be, AD1-2) | at merge | new `admin_users`, `admin_sessions`, `admin_audit_log` (+ append-only triggers), `job_registry`, `job_executions` | passed (Claude, 1 Dec); Postgres trigger test pending a Postgres run |
 | P1-0a | `p1_0a_settings_flags.py` | `cec71658` (batch/p1-0a-be, Task 6) | at merge | new `app_settings`, `feature_flags` | passed (Claude, 1 Dec: round-trip test in 35 passed) |
+| P1-ad-1 (Opus fixes) | `p1ad1_security_fixes.py` | batch/p1-ad-1-be (round 32) | at merge | additive: admin head-verification records and sign-in scoping | passed (Claude, 2 Dec: SQLite and Postgres checks by Codex; 299 admin tests) |
+| P1-b | `p1b_folio_health_and_reminder_columns.py` | batch/p1-b-be (Task 1; uncommitted with Task 2) | at merge | nullable folio and member columns | passed (3 tests) |
 
 Note: each lane edits `backend/tests/test_migrations.py`'s head literal to its own unnumbered revision; Claude rewrites it once at each numbering.
 
