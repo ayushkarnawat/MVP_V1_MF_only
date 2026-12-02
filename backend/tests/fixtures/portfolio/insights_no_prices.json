@@ -22,6 +22,48 @@
     }
   ],
   "computed_at": "2026-10-23T13:00:00Z",
+  "freshness": [
+    {
+      "member_id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
+      "name": "ASHA RAO",
+      "relation": "self",
+      "status": "no_statements",
+      "days": null,
+      "last_date": null,
+      "source": null,
+      "detail": null,
+      "next_due": null,
+      "sources": [],
+      "last_route": null,
+      "routes": [
+        "upload_cas"
+      ],
+      "note": null,
+      "wait_until": null,
+      "fetched_at": null,
+      "reminders_on": true
+    },
+    {
+      "member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "name": "Dev Rao",
+      "relation": "spouse",
+      "status": "no_statements",
+      "days": null,
+      "last_date": null,
+      "source": null,
+      "detail": null,
+      "next_due": null,
+      "sources": [],
+      "last_route": null,
+      "routes": [
+        "upload_cas"
+      ],
+      "note": null,
+      "wait_until": null,
+      "fetched_at": null,
+      "reminders_on": true
+    }
+  ],
   "members": [
     {
       "id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",

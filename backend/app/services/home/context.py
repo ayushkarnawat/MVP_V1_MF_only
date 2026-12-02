@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone
 from decimal import Decimal
 from typing import Literal
 
@@ -52,7 +52,11 @@ def resolve_scope(
 ) -> ScopeContext:
     household = sorted(
         list_household_members(db, user.id),
-        key=lambda member: (member.created_at, str(member.id)),
+        key=lambda member: (
+            member.created_at.replace(tzinfo=timezone.utc) if member.created_at.tzinfo is None
+            else member.created_at.astimezone(timezone.utc),
+            str(member.id),
+        ),
     )
     status_by_id = {status.id: status for status in get_member_statuses(db, user.id)}
     members = tuple(
