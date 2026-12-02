@@ -1,6 +1,8 @@
 import { Pencil, Trash2, UserMinus } from "lucide-react";
+import { LastStatementCell } from "@/components/freshness/LastStatementCell";
 import type { HouseholdMember } from "@/features/auth/types";
 import { ProfileNudge } from "@/features/dashboard/members/ProfileNudge";
+import type { FreshnessRow } from "@/lib/freshness/types";
 import { accessLevel } from "../lib/accessLevel";
 import { cleanName, relationshipText } from "../lib/memberLabels";
 import { InitialsAvatar } from "./InitialsAvatar";
@@ -13,6 +15,8 @@ export interface MemberCardProps {
   accountEmail?: string | null;
   highlighted?: boolean;
   deleteFundsDisabled: boolean;
+  freshnessRow?: FreshnessRow;
+  onUpdateFreshness?: (memberId: string) => void;
   onEdit: () => void;
   onChangeInAccountInfo: () => void;
   onDeleteMember: () => void;
@@ -26,6 +30,8 @@ export function MemberCard({
   accountEmail,
   highlighted = false,
   deleteFundsDisabled,
+  freshnessRow,
+  onUpdateFreshness,
   onEdit,
   onChangeInAccountInfo,
   onDeleteMember,
@@ -143,6 +149,15 @@ export function MemberCard({
             </span>
           </dd>
         </div>
+
+        {freshnessRow && (
+          <div data-testid="field-last-statement" className="min-w-0 sm:col-span-2">
+            <dt className="text-xs font-medium text-[var(--ui-text-muted)]">Last statement</dt>
+            <dd className="mt-1 min-w-0">
+              <LastStatementCell row={freshnessRow} onUpdate={id => onUpdateFreshness?.(id)} />
+            </dd>
+          </div>
+        )}
       </dl>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">

@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { PageSearch } from "@/components/search/PageSearch";
 import { useWealthSeries } from "@/components/wealth-graph/useWealthSeries";
+import { rowsInScope } from "@/lib/freshness/format";
+import { useFreshness } from "@/lib/freshness/useFreshness";
+import { paths } from "@/shell/nav/paths";
+import { useAppNavigate } from "@/shell/nav/useAppNavigate";
 import { useImport, useScope } from "../../shell/scope/ScopeContext";
 import { MiraComingSoonDialog } from "../../shell/mira/MiraComingSoonDialog";
 import {
@@ -39,6 +43,9 @@ export function HomePage({ today }: { today?: string } = {}) {
   const todayIso = today ?? istToday();
   const { viewMode, memberId, scopeKey, selectedMember, userId, setMember, setAggregate } = useScope();
   const { openImport } = useImport();
+  const navigate = useAppNavigate();
+  const freshness = useFreshness();
+  const scopedFreshness = freshness.data ? rowsInScope(freshness.data.rows, { viewMode, memberId }) : undefined;
   const scope: HomeScopeArg = { viewMode, memberId };
 
   const [period, setPeriod] = useState<HomePeriod>("1M");
@@ -129,6 +136,9 @@ export function HomePage({ today }: { today?: string } = {}) {
           summary={summary.data}
           onImport={openImport}
           onTopMover={handleTopMover}
+          freshnessRows={scopedFreshness}
+          mfcLive={freshness.data?.mfc_live ?? false}
+          onManageFreshness={() => navigate(paths.profileNotifications())}
           search={
             <PageSearch
               pageKey="home"

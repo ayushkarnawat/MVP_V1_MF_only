@@ -8,11 +8,18 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { FreshnessBar } from "../../../components/freshness/FreshnessBar";
+import { FreshnessPill } from "../../../components/freshness/FreshnessPill";
 import { Button } from "../../../components/ui/button";
+import { formatDate } from "../../../lib/format";
+import { rowsInScope } from "../../../lib/freshness/format";
+import { FR } from "../../../lib/freshness/freshnessCopy";
+import { useFreshness } from "../../../lib/freshness/useFreshness";
 import { PageLayout } from "../../../shell/layout/PageLayout";
 import { MiraComingSoonDialog } from "../../../shell/mira/MiraComingSoonDialog";
 import { AppLink } from "../../../shell/nav/AppLink";
 import { paths } from "../../../shell/nav/paths";
+import { useAppNavigate } from "../../../shell/nav/useAppNavigate";
 import { useImport, useScope } from "../../../shell/scope/ScopeContext";
 import type { MfTabId } from "../types";
 import { useSearchIntent } from "../../../components/search/useSearchIntent";
@@ -122,8 +129,18 @@ export function MutualFundsFrame({ tab, children, utility }: MutualFundsFramePro
   useSearchIntent();
   const { jumpTo } = useSectionJump(scrollRoot, renderedSections);
 
-  const { viewMode, memberId } = useScope();
+  const { viewMode, memberId, userId } = useScope();
   const { openImport } = useImport();
+  const navigate = useAppNavigate();
+  const freshness = useFreshness();
+  const scopedFreshness = freshness.data ? rowsInScope(freshness.data.rows, { viewMode, memberId }) : [];
+  const navAsOf = freshness.data?.as_of ? formatDate(freshness.data.as_of).replace(/^0(\d)/, "$1") : null;
+  const latestStatementIso = scopedFreshness.reduce<string | null>((latest, row) => {
+    if (!row.last_date) return latest;
+    return !latest || row.last_date > latest ? row.last_date : latest;
+  }, null);
+  const statementsTo = latestStatementIso ? formatDate(latestStatementIso).replace(/^0(\d)/, "$1") : null;
+  const freshnessUserId = userId ?? "";
 
   const currentTab = TAB_DEFS.find(t => t.id === tab) ?? TAB_DEFS[0];
   const importFor = viewMode === "member" ? memberId ?? undefined : undefined;
@@ -176,6 +193,27 @@ export function MutualFundsFrame({ tab, children, utility }: MutualFundsFramePro
   const tabs = (
     <>
       {tabBar}
+      <div
+        data-testid="mf-fr-asof-bar"
+        className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] px-4 py-2 text-xs"
+      >
+        <span className="font-semibold text-[var(--ui-text-muted)]">{FR.dataAsOn}</span>
+        {navAsOf && <span>{`NAV ${navAsOf}`}</span>}
+        {navAsOf && statementsTo && <span aria-hidden="true">·</span>}
+        {statementsTo && <span>{`Statements up to ${statementsTo}`}</span>}
+        <FreshnessPill rows={scopedFreshness} />
+      </div>
+      {freshness.data && (
+        <div className="mt-3">
+          <FreshnessBar
+            key={freshnessUserId}
+            rows={scopedFreshness}
+            userId={freshnessUserId}
+            onUpdate={id => openImport(id)}
+            onOpenFamily={() => navigate(paths.profileFamily())}
+          />
+        </div>
+      )}
       <TabDateStrip tab={tab} />
     </>
   );
