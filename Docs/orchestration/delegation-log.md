@@ -988,3 +988,4 @@ fix" rule.
 - 2026-12-02 owner: sip_changed rule = recommendation (1 stop + 1 start next month, same fund and folio).
 - 2026-12-02 wave 3: Vault 1-3 released (Codex-1); tax engine held on spec gate (debt W9, Q33, Q34), asked owner.
 - 2026-12-02 round 44 committed; Vault held on pan_masked; Journal T6 rulings.
+- 2026-12-02 owner: tax engine option (b); P2-a Tasks 1-3 released (Codex-1).

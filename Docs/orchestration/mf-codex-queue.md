@@ -180,3 +180,6 @@ Tax engine (P2-a) HELD: spec section 7 gates it on debt W9 + Q33 + Q34 (open); p
 Committed: AD2-2/3 (466 + 688; deploy 48/48, run-job ok), no_statement_member (192/193), P1-b assertion. Vault 1-3 HELD uncommitted (541 pass): StatementInboxItem.pan_masked trips the PAN schema guard (ADR-004); asked owner. pypdf installed in the WSL test venv (already declared in requirements).
 Codex-1: update test_preferences_show_required_kinds_locked_and_on 13 -> 14 (P1-0a); duplicate test module names (tests/services/{vault,contacts,import_/source_layer,...}/test_models.py) break combined collection: add __init__.py or rename in the Vault lane and flag others.
 Journal T6 rulings: registry accepts sync or async generators (await if awaitable); historical comparisons rebuilt from dated disclosures/holdings with the pure helpers, compute functions' behaviour unchanged; if earlier data is missing emit no event.
+
+## 2 Dec: tax engine released (owner option b)
+Codex-1 (after its two test fixes): P2-a Tasks 1-3 in unifolio-p2-a-be (batch/p2-a-be = admin modules lane). When the debt plan merges, its classifier replaces the category rules.

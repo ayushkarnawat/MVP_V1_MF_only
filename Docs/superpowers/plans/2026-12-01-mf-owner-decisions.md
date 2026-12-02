@@ -100,6 +100,8 @@
 
 ## Program decisions (owner, 1 Dec)
 
+- 2 Dec (tax engine gate): option (b). P2-a starts now without waiting for the debt plan's W9: fund tax class from today's category rules plus an Admin override (stored as the P2-a plan says); P2-a builds the TDS type; segregated units stay as today; the debt classifier plugs in later. This settles debt Q33 and Q34 for now. CA sign-off still gates the P2-b1 and P3 merges.
+
 - 2 Dec (Journal, sip_changed): one SIP-changed event only when, for the same fund and folio, exactly one SIP stops and exactly one new SIP starts in the following month; every other case (including parallel SIPs) shows stopped and started separately.
 
 - 2 Dec: a CAS arriving after a newer MF Central pull, with no new transactions, is accepted as a facts-only import when it adds missing or richer folio facts (it keeps its own date; never overrides newer status).
