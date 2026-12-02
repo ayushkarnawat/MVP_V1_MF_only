@@ -993,3 +993,4 @@ fix" rule.
 - 2026-12-02 round 46: Codex-3, Codex-6 and four AG screen-check lanes released.
 - 2026-12-02 G1 reviews done: findings in 2026-12-02-g1-review-findings.md.
 - 2026-12-02 round 48 committed; owner approved the three recommendations.
+- 2026-12-02 round 49 committed; Vault references supplied to fe-next.

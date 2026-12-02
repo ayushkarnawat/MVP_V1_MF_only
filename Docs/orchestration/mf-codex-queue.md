@@ -194,3 +194,6 @@ Codex-3: 3 held test fixes (fe-int) + red tests in unifolio-fe-next: P2-a T9, P1
 ## 2 Dec round 48
 Committed: notifications review fixes (703), Journal T7-9 (181), tax T3 (54), Vault 1-3 (612), fe-next red tests, ad2x merge (171). Front end 7972 pass / 2. HELD: ad-2-be (Codex-4 review fixes in progress). Owner: quarter cooldown, 20 trading days, index/ETF class to CA. Open owner question: D24 keep-old action (AD2-6).
 CA PACK now possible: rule table seed + services/tax/case_suite.py in batch/p2-a-be (add index funds/ETF question).
+
+## 2 Dec round 49
+Committed: AD2-5 + admin review fixes (737, deploy 48/48), family screen fixes, Tax Information screen, admin module wiring. fe-next merged into fe-int: 7987 pass / 1 (profile guard regex matches TaxProfileView: Codex-3 word boundaries). Vault refs copied into fe-next. Codex-1 ran in the wrong folder (resent). AG-3: ReferencePage must read :tab. A/06 and AM/07 have no capture or reference (harness), left.
