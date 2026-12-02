@@ -392,13 +392,14 @@
 .requestChip {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   border-radius: 99px;
   padding: 2px 10px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-  background: var(--ui-row-hover);
-  color: var(--shell-text-body);
+  background: var(--info-bg);
+  color: var(--info-text);
 }
 
 .sm {
