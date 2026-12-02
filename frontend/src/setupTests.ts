@@ -44,6 +44,25 @@ if (!window.ResizeObserver) {
   globalThis.ResizeObserver = ResizeObserver;
 }
 
+// TipTap/ProseMirror asks for selection geometry; jsdom has no layout engine.
+// Keep any native implementation supplied by the environment.
+function emptyClientRects(): DOMRectList {
+  const rects: DOMRect[] = [];
+  return Object.assign(rects, { item: (index: number) => rects[index] ?? null });
+}
+if (!Range.prototype.getClientRects) {
+  Range.prototype.getClientRects = emptyClientRects;
+}
+if (!Range.prototype.getBoundingClientRect) {
+  Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+}
+if (!Element.prototype.getClientRects) {
+  Element.prototype.getClientRects = emptyClientRects;
+}
+if (!document.elementFromPoint) {
+  document.elementFromPoint = () => null;
+}
+
 let store: Record<string, string> = {};
 const mockStorage: Storage = {
   getItem: (key: string) => (key in store ? store[key] : null),
