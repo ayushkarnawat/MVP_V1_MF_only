@@ -123,7 +123,7 @@ def test_first_import_summary_is_silent(db_session, account, source):
 
 
 def test_review_due_notifies_once(db_session, account):
-    db_session.add_all(NotificationKind(**asdict(k)) for k in KIND_SEED)
+    db_session.add_all(NotificationKind(**asdict(k)) for k in KIND_SEED if k.key != "security_account")
     due = note(db_session, account, review_on=date(2026, 12, 2))
     note(db_session, account, review_on=date(2026, 12, 3))
     trashed = note(db_session, account, review_on=date(2026, 12, 1))
@@ -169,7 +169,7 @@ def test_welcome_history_card_only_first_import(db_session, account):
 @pytest.mark.parametrize("target,future", [("bad", False), (str(uuid.UUID(int=999)), False), (A, True)])
 def test_bad_review_link_cannot_stop_other_reminders(db_session, account, target, future):
     from app.models.reference import Scheme
-    db_session.add_all(NotificationKind(**asdict(k)) for k in KIND_SEED)
+    db_session.add_all(NotificationKind(**asdict(k)) for k in KIND_SEED if k.key != "security_account")
     db_session.add(Scheme(id=uuid.UUID(A), name="Alpha Flexi Cap", amc_name="Alpha", sebi_category="Flexi Cap"))
     db_session.flush()
     note(db_session, account, review_on=NOW.date(), note_date=date(2027, 1, 1) if future else NOW.date(),

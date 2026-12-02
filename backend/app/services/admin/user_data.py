@@ -21,6 +21,9 @@ from app.models.contacts import Contact
 from app.models.folio import Folio
 from app.models.folio_fact import FolioFact, FolioFactHistory
 from app.models.imports import Import
+from app.models.journal import (JournalAttachment, JournalCollection, JournalNote, JournalNoteLink,
+                                JournalNoteType, JournalNoteVersion, PortfolioEvent)
+from app.models.stored_objects import StoredObject
 from app.models.member_coverage import FolioSighting, MemberCoverage
 from app.models.member_history import HouseholdMemberMerge, HouseholdMemberNameChange
 from app.models.mfc_hit import MfcHit
@@ -44,6 +47,10 @@ class UserTable:
 # Children precede their parents. The registry also drives cleanup before the
 # existing cascade, which remains responsible for retained CAS file deletion.
 USER_DATA = (
+    UserTable(JournalAttachment, "note_id", True), UserTable(JournalNoteLink, "note_id", True),
+    UserTable(JournalNoteVersion, "note_id", True), UserTable(PortfolioEvent, "user_id", True),
+    UserTable(JournalNote, "user_id", True), UserTable(JournalNoteType, "user_id", True),
+    UserTable(JournalCollection, "user_id", True), UserTable(StoredObject, "owner_user_id", True),
     UserTable(EmailEvent, "delivery_id", True),
     UserTable(NotificationDelivery, "account_id", True),
     UserTable(NotificationPreference, "account_id", True),
@@ -75,6 +82,14 @@ EXCLUDED: dict[str, str] = {
 }
 
 _FIELDS = {
+    "journal_attachments":"note_id stored_object_id kind name bytes",
+    "journal_note_links":"note_id kind target_id is_explicit",
+    "journal_note_versions":"note_id version title body_json saved_at",
+    "portfolio_events":"id user_id member_id kind subject occurred_on facts from_history dismissed_at noted_by_note_id created_at",
+    "journal_notes":"id user_id type custom_type_id title body_json body_text note_date tags pinned review_on snapshots version created_at updated_at deleted_at",
+    "journal_note_types":"id user_id name colour template archived_at",
+    "journal_collections":"id user_id name filter position",
+    "stored_objects":"id owner_user_id member_id kind name mime size_bytes created_at deleted_at",
     "member_tax_profiles":"member_id regime slab_rate income_band residency updated_at",
     "users":"id phone_number email created_at onboarding_step onboarding_completed_at investor_type primary_goals pending_deletion deletion_scheduled_at",
     "household_members":"id user_id name relationship relationship_other_label phone_number email created_at origin name_source name_updated_at is_head",
@@ -130,7 +145,8 @@ def _scope(db: Session, account_id: uuid.UUID) -> dict[str, object]:
     folios = select(Folio.id).where(Folio.household_member_id.in_(members))
     imports = select(Import.id).where(Import.household_member_id.in_(members))
     deliveries = select(NotificationDelivery.id).where(NotificationDelivery.account_id == account_id)
-    return {"id":account_id, "user_id":account_id, "account_id":account_id, "matched_user_id":account_id,
+    notes = select(JournalNote.id).where(JournalNote.user_id == account_id)
+    return {"owner_user_id":account_id, "note_id":notes, "id":account_id, "user_id":account_id, "account_id":account_id, "matched_user_id":account_id,
             "household_member_id":members, "member_id":members, "folio_id":folios,
             "import_id":imports, "delivery_id":deliveries}
 
@@ -185,7 +201,7 @@ def remaining_account_rows(db: Session, account_id: uuid.UUID) -> bool:
     # Immutable consent and internal privacy records intentionally survive.
     retained = {ConsentRecord, PrivacyRequest}
     for entry in USER_DATA:
-        if entry.model not in retained and entry.owner_column in {"id", "user_id", "account_id", "matched_user_id"}:
+        if entry.model not in retained and entry.owner_column in {"id", "user_id", "account_id", "owner_user_id", "matched_user_id"}:
             if db.scalar(select(entry.model).where(_condition(db, entry, account_id)).limit(1)) is not None:
                 return True
     return False

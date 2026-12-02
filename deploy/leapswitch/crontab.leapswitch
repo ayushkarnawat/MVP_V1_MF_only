@@ -94,3 +94,6 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 
 # Journal events, expired trash and review reminders, daily in IST.
 30 2 * * * $RUN journal-nightly scripts/jobs/journal_nightly.py
+
+# Tax lot reminders, daily in IST.
+15 3 * * * $RUN tax-lot-reminders scripts/tax_nightly.py
