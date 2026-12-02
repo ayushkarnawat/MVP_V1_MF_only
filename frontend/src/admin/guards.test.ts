@@ -42,7 +42,7 @@ it("isolates admin and keeps features from importing other features", () => {
         const sourceFeature = sourcePath.match(/^admin\/features\/([^/]+)/)?.[1];
         const targetFeature = targetPath.match(/^admin\/features\/([^/]+)/)?.[1];
         if (sourceFeature && targetFeature && sourceFeature !== targetFeature) violations.push(sourcePath);
-      } else if (targetPath.startsWith("admin/") && sourcePath !== "main.tsx") violations.push(sourcePath);
+      } else if (targetPath.startsWith("admin/")) violations.push(sourcePath);
     }
   }
   expect(violations).toEqual([]);
