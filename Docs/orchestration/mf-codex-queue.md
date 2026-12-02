@@ -209,3 +209,6 @@ Committed: AD2-8, AD2-6 and merged into batch/p1-ad-2-be (434+101+163, run in gr
 
 ## 2 Dec round 58
 Committed: tax privacy fix (78), vault card B red tests, freshness screen fixes (fe-int 7986 pass / 2; guard fix cherry-picked). Ruling Task 6: TaxClassAdmin.set_override value={"tax_class": str|null}; effective_from after today rejected 422; no schema change. Open: VX/06 sentence (no PAN digits). Journal front end/back end unwired (lane unifolio-journal-wire). Vault merge conflict left in p2-b2-be for Codex-6.
+
+## 2 Dec round 63
+Committed: tax T6-7 (479), journal findings 1-8 + T10 (244), admin checks (479), vault registry+consent (384), freshness finding 1 (1445, 2 known). p1-b: merge of 0b in progress (confirm_people.py conflict) for findings 2-5. Journal job_registry SQL to apply after merge. Open owner: VR/05+VX/11 wording, tutorials, locked forwarded attachment hold time.
