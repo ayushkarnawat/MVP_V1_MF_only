@@ -112,7 +112,15 @@ _KIND_SEED = [{'key': 'monthly_reminder',
   'can_turn_off': False,
   'email_mode': 'immediate',
   'template_key': 'security_account',
-  'sort_order': 13}]
+  'sort_order': 13},
+ {'key': 'no_statement_member',
+  'label': 'Members with no statement yet',
+  'channels': ['in_app', 'email'],
+  'default_on': {'in_app': True, 'email': True},
+  'can_turn_off': True,
+  'email_mode': 'digest',
+  'template_key': 'no_statement_member',
+  'sort_order': 14}]
 
 
 def upgrade() -> None:

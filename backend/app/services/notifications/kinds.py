@@ -41,4 +41,5 @@ KIND_SEED: tuple[KindDef, ...] = (
     _kind(11, "vault_storage_full", "Vault storage nearly full", can_turn_off=False, mode="immediate"),
     _kind(12, "product_notice", "Product notices", email=False, can_turn_off=False, mode="none"),
     _kind(13, "security_account", "Security and account", in_app=False, can_turn_off=False, mode="immediate"),
+    _kind(14, "no_statement_member", "Members with no statement yet", mode="digest"),
 )
