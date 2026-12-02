@@ -984,3 +984,4 @@ fix" rule.
 - 2026-12-02 round 39: P1-b Task 6 committed; c1 wiring green; journal templates ruling.
 - 2026-12-02 round 41: Codex limit; AG-only work: merge conflicts (fe-int), print entry + dates copy (ag-int-fix), screen check run.
 - 2026-12-02 round 42: screen-check fixes merged; 3 test corrections held for Codex, 2 code fixes to AG.
+- 2026-12-02 round 43 committed; rulings recorded; sip_changed asked to owner.
