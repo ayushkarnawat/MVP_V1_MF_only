@@ -71,6 +71,66 @@ def test_two_manual_members_with_one_name_never_attach(db_session):
     assert (plan.status, plan.member_id, plan.same_person_member_id) == ("new", None, None)
 
 
+def test_two_statement_people_with_one_name_ask_about_the_manual_member(db_session):
+    user = _user(db_session)
+    manual = _manual(db_session, user)
+    people = [_person("p2", "ASHA SHARMA", MANUAL_PAN),
+              _person("p3", "Asha  Sharma", "XYZPS5678L")]
+    plans = plan_people(db_session, user.id, people, None)
+    assert [(p.status, p.member_id, p.matched_by_name, p.same_person_member_id) for p in plans] == [
+        ("new", None, False, manual.id), ("new", None, False, manual.id),
+    ]
+
+
+def test_declining_both_same_named_people_allows_confirmation(db_session, confirmation):
+    from app.services.import_.service import resolve_same_person
+    from tests.api.import_helpers import family_result
+
+    start, confirm = confirmation
+    user = _user(db_session)
+    me = _member(db_session, user, "Aditi Sharma", pan=SELF_PAN)
+    manual = _manual(db_session, user)
+    preview = start(db_session, me, family_result([
+        {"name": "ADITI SHARMA", "pan": SELF_PAN},
+        {"name": "ASHA SHARMA", "pan": MANUAL_PAN},
+        {"name": "ASHA SHARMA", "pan": "XYZPS5678L"},
+    ], addressee="ADITI SHARMA"))
+    assert len(preview.same_person_prompts) == 2
+    for prompt in list(preview.same_person_prompts):
+        preview = resolve_same_person(db_session, preview.session_id, user.id,
+                                      prompt.person_key, prompt.member_id, False)
+    confirm(db_session, preview, user.id)
+    db_session.refresh(manual)
+    assert manual.pan_lookup_hash is None
+    assert db_session.query(HouseholdMember).filter_by(user_id=user.id).count() == 4
+
+
+def test_accepting_one_same_named_person_does_not_attach_the_other(db_session, confirmation):
+    from app.services.import_.service import resolve_same_person
+    from tests.api.import_helpers import family_result
+
+    start, confirm = confirmation
+    user = _user(db_session)
+    me = _member(db_session, user, "Aditi Sharma", pan=SELF_PAN)
+    manual = _manual(db_session, user)
+    preview = start(db_session, me, family_result([
+        {"name": "ADITI SHARMA", "pan": SELF_PAN},
+        {"name": "ASHA SHARMA", "pan": MANUAL_PAN},
+        {"name": "ASHA SHARMA", "pan": "XYZPS5678L"},
+    ], addressee="ADITI SHARMA"))
+    assert len(preview.same_person_prompts) == 2
+    for prompt in list(preview.same_person_prompts):
+        preview = resolve_same_person(db_session, preview.session_id, user.id,
+                                      prompt.person_key, prompt.member_id, prompt.person_key == "p2")
+    confirm(db_session, preview, user.id)
+    db_session.refresh(manual)
+    assert manual.pan_lookup_hash == hash_pan(MANUAL_PAN)
+    other = db_session.query(HouseholdMember).filter_by(
+        user_id=user.id, pan_lookup_hash=hash_pan("XYZPS5678L")).one()
+    assert other.id != manual.id
+    assert db_session.query(HouseholdMember).filter_by(user_id=user.id).count() == 3
+
+
 def test_a_manual_member_that_already_has_a_pan_is_not_matched_by_name(db_session):
     user = _user(db_session)
     _manual(db_session, user, pan="XYZPS5678L")
@@ -103,10 +163,13 @@ def test_preselected_manual_member_pan_claim_refuses_a_different_pan(db_session)
 
 @pytest.fixture
 def confirmation(tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock
+
     from app.services.import_ import file_storage
     from tests.services.import_.test_confirm_people import _confirm, _start
 
     monkeypatch.setattr(file_storage, "default_file_storage", file_storage.LocalFileStorage(str(tmp_path)))
+    monkeypatch.setattr("app.services.import_.service._fetch_nav_history", AsyncMock(return_value=None))
     return _start, _confirm
 
 

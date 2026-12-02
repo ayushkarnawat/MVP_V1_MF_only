@@ -466,9 +466,10 @@ def _plan_works(
             # Import in their history; keep it only if nothing else is imported.
             emptied.append((person, plan, conf))
             continue
-        works.append(_resolve_member(db, user_id, person, plan, conf, scheme_keys))
+        works.append(_resolve_member(db, user_id, person, plan, conf, scheme_keys, people=parse_result.people))
     if not works:
-        works = [_resolve_member(db, user_id, person, plan, conf, []) for person, plan, conf in emptied]
+        works = [_resolve_member(db, user_id, person, plan, conf, [], people=parse_result.people)
+                 for person, plan, conf in emptied]
     if not works:
         raise ConfirmInvalidError("There is nothing to import.")
     if session.get("add_as_family"):
@@ -529,6 +530,8 @@ def _resolve_member(
     plan: PersonPlan,
     conf: PersonConfirmation,
     scheme_keys: list[SchemeKey],
+    *,
+    people: list[ParsedPerson] | None = None,
 ) -> _PersonWork:
     """Review Focus 2: every person the plan would create is re-classified
     now, so a person another tab's confirm already created is attached, not
@@ -541,7 +544,7 @@ def _resolve_member(
     if member_id is not None and plan.matched_by_name and person.pan:
         status, found = classify_detected_pan(db, user_id, person.pan)
         members = db.query(HouseholdMember).filter(HouseholdMember.user_id == user_id).all()
-        named = find_manual_member(members, person)
+        named = find_manual_member(members, person, people=people)
         if not ((status == "existing_member" and found == member_id)
                 or (status == "new" and named is not None and named.id == member_id)):
             raise ConfirmInvalidError("The member changed during this review. Upload the statement again.")
@@ -560,7 +563,7 @@ def _resolve_member(
                     )
         if member_id is None and person.pan and status == "new":
             members = db.query(HouseholdMember).filter(HouseholdMember.user_id == user_id).all()
-            named = find_manual_member(members, person)
+            named = find_manual_member(members, person, people=people)
             if named is not None:
                 member_id = named.id
         if member_id is None and not person.pan and not person.needs_name:

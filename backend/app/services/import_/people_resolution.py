@@ -170,7 +170,7 @@ def plan_people(
             continue
 
         if status == "new":
-            named = find_manual_member(members, p)
+            named = find_manual_member(members, p, people=people)
             if named is not None:
                 plans.append(PersonPlan(
                     p.key, "existing_member", named.id, p.name,
