@@ -90,3 +90,8 @@
 .ad-em-status {
   margin-bottom: 12px;
 }
+
+.ad-em-page .ad-kpi-val.ad-tone-warn,
+.ad-em-page .ad-kpi-val.ad-tone-neg {
+  color: var(--ui-text);
+}

@@ -257,6 +257,11 @@
   border-bottom: 0;
 }
 
+.ad-today-mono {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12.5px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ad-today * {
     transition: none;

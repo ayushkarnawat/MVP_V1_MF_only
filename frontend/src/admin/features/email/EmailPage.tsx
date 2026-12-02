@@ -94,7 +94,7 @@ export function EmailPage({ initialData, me }: EmailPageProps) {
   });
 
   return (
-    <div>
+    <div className="ad-em-page">
       <div className="ad-em-ph">
         <div>
           <h1 className="ad-em-h1">{copy.title}</h1>

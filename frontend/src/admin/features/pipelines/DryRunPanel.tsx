@@ -20,6 +20,26 @@ function changeCell(change: string) {
   return <span className="ad-pl-same">{change}</span>;
 }
 
+function renderAfterManagers(before: string, after: string, change: string) {
+  if (change !== "Manager changed") return after;
+  const beforeSet = new Set(before.split(",").map((s) => s.trim()).filter(Boolean));
+  const parts = after.split(",").map((s) => s.trim()).filter(Boolean);
+  if (parts.length === 0) return after;
+  return (
+    <>
+      {parts.map((name, idx) => {
+        const isNew = !beforeSet.has(name);
+        return (
+          <span key={`${name}-${idx}`}>
+            {idx > 0 ? ", " : null}
+            {isNew ? <b>{name}</b> : name}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 export function DryRunPanel({ data, canRun, onOpenChoose }: DryRunPanelProps) {
   const tiles: KpiTileItem[] = [
     {
@@ -55,7 +75,7 @@ export function DryRunPanel({ data, canRun, onOpenChoose }: DryRunPanelProps) {
   const tableRows = data.rows.map((row) => [
     row.scheme,
     row.before,
-    row.after,
+    renderAfterManagers(row.before, row.after, row.change),
     changeCell(row.change),
   ]);
 

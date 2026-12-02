@@ -24,3 +24,7 @@
 .ad-sys-status {
   margin-bottom: 12px;
 }
+
+.ad-sys-page .ad-kpi-tile[data-tone="neg"] .ad-kpi-note {
+  color: var(--neg-text);
+}

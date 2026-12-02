@@ -178,6 +178,19 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
               data-clickable=""
               data-effect="refetch-sources"
             >
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4" />
+              </svg>
               {copy.refetch}
             </button>
             <button
@@ -186,6 +199,19 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
               data-clickable=""
               data-effect="add-reference-row"
             >
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
               {copy.addRow}
             </button>
           </div>

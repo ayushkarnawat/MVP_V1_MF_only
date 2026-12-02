@@ -209,7 +209,24 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
                 <span className="ad-tx-h3">{copy.comparisonTitle}</span>
                 <span className="ad-chip ad-set-chip-warn">{copy.waiting}</span>
               </div>
-              <DataTable heads={[...copy.headers]} rows={data.rows} />
+              <DataTable
+                heads={[...copy.headers]}
+                rows={data.rows.map((row) => {
+                  const isChanged = Boolean(row[5] && row[5] !== "Same");
+                  return [
+                    row[0],
+                    row[1],
+                    isChanged && row[2] !== "—" ? <b>{row[2]}</b> : row[2],
+                    isChanged && row[3] !== "—" ? <b>{row[3]}</b> : row[3],
+                    row[4],
+                    isChanged ? (
+                      <span className="ad-chip ad-set-chip-info">{row[5]}</span>
+                    ) : (
+                      row[5]
+                    ),
+                  ];
+                })}
+              />
               <div className="ad-tx-note">{copy.taxNote}</div>
             </div>
 
