@@ -1,4 +1,4 @@
-import { Suspense, useContext, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
@@ -7,7 +7,7 @@ import { PageState } from "./PageState";
 import { usePageTitle } from "./usePageTitle";
 import { useRegistry } from "../registry/RegistryContext";
 import { FreshnessBar } from "../../components/freshness/FreshnessBar";
-import { AuthContext } from "../../features/auth/AuthContext";
+import { useAuth } from "../../features/auth/AuthContext";
 import { rowsInScope } from "../../lib/freshness/format";
 import { useFreshness } from "../../lib/freshness/useFreshness";
 import { rememberBack } from "../nav/modeMemory";
@@ -23,8 +23,13 @@ export function AppLayout() {
   const routes = useRegistry();
   const scope = useScope();
   const { openImport } = useImport();
-  const auth = useContext(AuthContext);
-  const authUserId = auth?.me?.user_id ?? null;
+  let authUserId: string | null = null;
+  try {
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- useAuth is always called; it only throws without a provider
+    authUserId = useAuth().me?.user_id ?? null;
+  } catch {
+    authUserId = null;
+  }
   const navigate = useAppNavigate();
   const freshness = useFreshness();
   const isHome = resolveRoute(pathname, routes)?.id === "home";

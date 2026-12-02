@@ -20,7 +20,7 @@
 .mf-ad-jobs-sub {
   margin-top: 8px;
   font-size: 14px;
-  color: var(--ui-text-muted);
+  color: var(--shell-text-body);
 }
 
 .mf-ad-jobs-btn {
@@ -48,6 +48,13 @@
 .mf-ad-jobs-select:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
+}
+
+.mf-ad-jobs-dlg div > input.mf-ad-jobs-input:focus,
+.mf-ad-jobs-dlg div > input.mf-ad-jobs-input:focus-visible {
+  outline: none !important;
+  border-color: var(--ui-focus) !important;
+  box-shadow: 0 0 0 3px var(--pos-bg) !important;
 }
 
 .mf-ad-jobs-btn-o {

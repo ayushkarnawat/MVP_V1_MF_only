@@ -17,7 +17,7 @@ export function FamilyStrip({ members, onManage, onAddStatement, onSelect }: Fam
     <section data-testid="family-strip" className="rounded-[14px] border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-heading text-lg font-semibold text-[var(--ui-text)]">
+          <h2 className="font-heading text-lg font-semibold leading-[1.3] text-[var(--ui-text)]">
             Family Account
           </h2>
           <p className="mt-1 text-sm text-[var(--shell-text-body)]">
@@ -47,12 +47,12 @@ export function FamilyStrip({ members, onManage, onAddStatement, onSelect }: Fam
                 className="flex w-24 flex-col items-center gap-1.5 rounded-xl p-2 text-center hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
               >
                 <InitialsAvatar name={member.name} size={52} tone={index} />
-                <span data-testid="strip-name" className="w-full truncate text-sm font-semibold text-[var(--ui-text)]">
+                <span data-testid="strip-name" className="w-full truncate text-[12.5px] font-semibold leading-[1.45] text-[var(--ui-text)]">
                   {firstName(member.name)}
                 </span>
                 <span
                   data-testid="strip-label"
-                  className={`text-xs font-semibold ${
+                  className={`text-[11px] font-semibold ${
                     label === "Admin" ? "text-[var(--pos-text)]" : "text-[var(--ui-text-muted)]"
                   }`}
                 >
