@@ -173,3 +173,9 @@ def exemption_used_this_year(db: Session, member_id: UUID, on: date) -> Decimal:
                  for part in sale.parts if part.term == 'long' and part.gain is not None), ZERO)
     exemption = rule_for(db, TaxClass.EQUITY_ORIENTED, on).ltcg_exemption
     return min(max(gains, ZERO), exemption or ZERO)
+
+
+def lots_turning_long_term(lots: Sequence[TaxLot], today: date, days: int) -> list[TaxLot]:
+    return [lot for lot in lots if lot.cost_known and not lot.slab_based
+            and lot.purchase_date is not None and lot.long_term_on is not None
+            and 0 < (lot.long_term_on - today).days <= days]

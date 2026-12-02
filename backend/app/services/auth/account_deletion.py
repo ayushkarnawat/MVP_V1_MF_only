@@ -31,6 +31,7 @@ from app.services.legal.consent import ConsentEvidence, record_consent
 from app.services.legal.registry import current_documents
 from app.services.notifications.cleanup import delete_for_user as delete_notifications_for_user
 from app.services.tax.profiles import delete_for_user as delete_tax_profiles_for_user
+from app.services.stored_objects.store import delete_all_for_user
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +102,10 @@ def hard_delete_expired_accounts(
         delete_contacts_for_user(db, user.id)
         delete_notifications_for_user(db, user.id)
         delete_tax_profiles_for_user(db, user.id)
+        from app.services.journal.lifecycle import delete_journal_for_user
+
+        delete_journal_for_user(db, user.id)
+        delete_all_for_user(db, user.id, storage=storage)
         # Make an already-running analytics worker stale in the same
         # transaction that removes the household graph.
         bump_recompute_generation(db, user.id)

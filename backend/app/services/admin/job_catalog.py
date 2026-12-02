@@ -43,6 +43,7 @@ def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 1
 
 
 CATALOG: tuple[JobSpec, ...] = (
+    _job("tax-lot-reminders", "15 3 * * *", "scripts/tax_nightly.py"),
     _job("sebi-register-weekly", "0 2 * * 0", "scripts/jobs/sebi_register_weekly.py"),
     _job("directory-builder-monthly", "30 2 1 * *", "scripts/jobs/directory_builder_monthly.py"),
     _job("host-stats", "*/15 * * * *", "sh", "/opt/unifolio/deploy/leapswitch/scripts/host-stats.sh", expected=5),
