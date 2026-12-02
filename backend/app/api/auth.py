@@ -15,7 +15,7 @@ from app.models.user import HouseholdMember, User
 from app.services.auth import request_guard
 from app.services.auth.device_info import capture_request_metadata, get_client_ip
 from app.config import settings
-from app.services.settings import flag_enabled
+from app.services.settings import FlagReadError, flag_enabled
 from app.services.auth.identity import (
     EmailCollisionError,
     PendingVerificationError,
@@ -704,7 +704,7 @@ def _me_response(user: User, db: DbSession) -> MeResponse:
     pending_status = peek_pending_head_change(db, user)
     try:
         flags = {"mfcentral": flag_enabled(db, "mfcentral", account_id=user.id)}
-    except Exception:
+    except FlagReadError:
         flags = {}
     return MeResponse(
         flags=flags,

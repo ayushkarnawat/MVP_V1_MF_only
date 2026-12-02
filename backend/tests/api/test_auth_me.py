@@ -179,7 +179,7 @@ def test_me_flags_empty_when_settings_reader_fails(client, monkeypatch):
     token, _ = _signup(client, "+919000000098")
 
     def failed_reader(*args, **kwargs):
-        raise RuntimeError("settings unavailable")
+        raise auth.FlagReadError("settings unavailable")
 
     monkeypatch.setattr(auth, "flag_enabled", failed_reader)
     response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
@@ -259,3 +259,17 @@ def test_me_flags_never_lists_other_flags(client, monkeypatch):
     assert response.status_code == 200, response.text
     assert set(response.json()["flags"]) == {"mfcentral"}
     assert reader.call_count == 1 and reader.call_args.args[1] == "mfcentral"
+
+
+def test_me_does_not_hide_database_or_programming_errors(client, monkeypatch):
+    import pytest
+    from sqlalchemy.exc import OperationalError
+    from app.api import auth
+
+    token, _ = _signup(client, "+919000000079")
+    for error in (OperationalError("SELECT flags", {}, Exception("database unavailable")), RuntimeError("unexpected bug")):
+        def failed_reader(*args, **kwargs):
+            raise error
+        monkeypatch.setattr(auth, "flag_enabled", failed_reader)
+        with pytest.raises(type(error)):
+            client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})

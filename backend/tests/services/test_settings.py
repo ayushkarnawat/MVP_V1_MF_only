@@ -224,3 +224,11 @@ def test_settings_flags_migration_round_trip(tmp_path):
                 assert inspect(connection).get_table_names() == []
     finally:
         engine.dispose()
+
+
+def test_malformed_flag_value_raises_only_the_reader_error(db_session):
+    row = set_flag(db_session)
+    row.allow_list = {"invalid": "shape"}
+    db_session.flush()
+    with pytest.raises(reader.FlagReadError):
+        flag_enabled(db_session, "mfcentral")

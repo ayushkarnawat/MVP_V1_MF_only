@@ -963,7 +963,8 @@ def test_confirm_same_person_link_writes_real_pan(db_session):
 
     user = _user(db_session)
     me = _member(db_session, user, "Aditi Sharma", pan=ADITI_PAN)
-    kavita = _member(db_session, user, "Kavita Sharma", relationship=Relationship.PARENT)
+    kavita = _member(db_session, user, "Kavita Sharma", relationship=Relationship.PARENT,
+                     origin=MemberOrigin.CAS_DETECTED)
     preview = _start(db_session, me, family_result([
         {"name": "ADITI SHARMA", "pan": ADITI_PAN},
         {"name": "KAVITA SHARMA", "pan": KIRAN_PAN},

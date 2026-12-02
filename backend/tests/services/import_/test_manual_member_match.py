@@ -1,4 +1,4 @@
-"""PA-8 / D1: a later statement asks before linking a hand-added person.
+"""PA-8 / D1: an exact unique later PAN statement links a hand-added person.
 
 MF Central cases supply mocked adapter output through SourceRow; they exercise
 shared matching, not a live MF Central adapter.
@@ -45,12 +45,12 @@ def _input_person(source, name="ASHA SHARMA", pan=MANUAL_PAN):
 
 
 @pytest.mark.parametrize("source", ["cas", "mfcentral"])
-def test_statement_person_with_pan_asks_about_the_manual_member_by_exact_name(db_session, source):
+def test_statement_person_with_pan_matches_the_manual_member_by_exact_name(db_session, source):
     user = _user(db_session)
     manual = _manual(db_session, user)
     [plan] = plan_people(db_session, user.id, [_input_person(source)], None)
-    assert (plan.status, plan.member_id, plan.matched_by_name) == ("new", None, False)
-    assert plan.same_person_member_id == manual.id
+    assert (plan.status, plan.member_id, plan.matched_by_name) == ("existing_member", manual.id, True)
+    assert plan.same_person_member_id is None
     db_session.refresh(manual)
     assert manual.pan_lookup_hash is None and manual.detected_pan_hash is None
     assert db_session.query(HouseholdMember).filter_by(user_id=user.id).count() == 1
@@ -78,12 +78,12 @@ def test_a_manual_member_that_already_has_a_pan_is_not_matched_by_name(db_sessio
     assert (plan.status, plan.member_id, plan.same_person_member_id) == ("new", None, None)
 
 
-def test_a_name_only_statement_still_attaches_to_the_manual_member(db_session):
+def test_a_name_only_statement_still_asks_about_the_manual_member(db_session):
     user = _user(db_session)
     manual = _manual(db_session, user)
     [plan] = plan_people(db_session, user.id, [_person("p2", "ASHA SHARMA")], None)
-    assert (plan.status, plan.member_id, plan.matched_by_name) == ("existing_member", manual.id, True)
-    assert plan.same_person_member_id is None
+    assert (plan.status, plan.member_id, plan.matched_by_name) == ("new", None, False)
+    assert plan.same_person_member_id == manual.id
 
 
 def test_a_matching_manual_member_on_another_account_is_not_offered(db_session):
@@ -110,12 +110,12 @@ def confirmation(tmp_path, monkeypatch):
     return _start, _confirm
 
 
-def _statement(source, *, pan=MANUAL_PAN):
+def _statement(source, *, pan=MANUAL_PAN, name="ASHA SHARMA"):
     from tests.api.import_helpers import family_result
 
     result = family_result([
         {"name": "ADITI SHARMA", "pan": SELF_PAN},
-        {"name": "ASHA SHARMA", "pan": pan},
+        {"name": name, "pan": pan},
     ], addressee="ADITI SHARMA")
     if source == "mfcentral":
         from app.services.import_.source_rows import SourceRow, normalise_row
@@ -131,26 +131,24 @@ def _statement(source, *, pan=MANUAL_PAN):
 
 
 @pytest.mark.parametrize("source", ["cas", "mfcentral"])
-def test_confirm_fills_the_pan_only_after_yes_and_creates_no_second_person(db_session, source, confirmation):
-    from app.services.import_.service import resolve_same_person
+def test_confirm_fills_the_pan_and_creates_no_second_person(db_session, source, confirmation):
+    from app.services.import_.crypto import decrypt_pan
 
     start, confirm = confirmation
     user = _user(db_session)
     me = _member(db_session, user, "Aditi Sharma", pan=SELF_PAN)
     manual = _manual(db_session, user)
     preview = start(db_session, me, _statement(source))
-    [prompt] = preview.same_person_prompts
-    assert (prompt.member_id, prompt.kind) == (str(manual.id), "name_only")
-    db_session.refresh(manual)
-    assert manual.pan_lookup_hash is None and manual.detected_pan_hash is None
-    preview = resolve_same_person(db_session, preview.session_id, user.id,
-                                  prompt.person_key, prompt.member_id, True)
-    db_session.refresh(manual)
-    assert manual.pan_lookup_hash is None and manual.detected_pan_hash is None
     assert not preview.same_person_prompts
+    [person] = [p for p in preview.people if p.person_key == "p2"]
+    assert person.member_id == str(manual.id) and person.status == "existing_member"
+    assert person.matched_by_name_temp_ids
+    db_session.refresh(manual)
+    assert manual.pan_lookup_hash is None and manual.detected_pan_hash is None
     confirm(db_session, preview, user.id)
     db_session.refresh(manual)
     assert manual.pan_lookup_hash == hash_pan(MANUAL_PAN)
+    assert decrypt_pan(manual.pan_encrypted) == MANUAL_PAN
     assert manual.pan_pending_until is None and manual.origin == MemberOrigin.MANUAL
     assert db_session.query(HouseholdMember).filter_by(user_id=user.id).count() == 2
     assert db_session.query(Import).filter_by(household_member_id=manual.id, status=ImportStatus.CONFIRMED).count() == 1
@@ -163,7 +161,7 @@ def test_declining_the_match_keeps_manual_member_unchanged_and_creates_a_separat
     user = _user(db_session)
     me = _member(db_session, user, "Aditi Sharma", pan=SELF_PAN)
     manual = _manual(db_session, user)
-    preview = start(db_session, me, _statement("cas"))
+    preview = start(db_session, me, _statement("cas", name="ASHA KUMARI SHARMA"))
     [prompt] = preview.same_person_prompts
     preview = resolve_same_person(db_session, preview.session_id, user.id,
                                   prompt.person_key, prompt.member_id, False)
@@ -189,4 +187,55 @@ def test_add_data_for_preselected_manual_member_saves_pan_at_confirm_only(db_ses
     db_session.refresh(manual)
     assert manual.pan_lookup_hash == hash_pan(MANUAL_PAN)
     assert manual.origin == MemberOrigin.MANUAL
+    assert db_session.query(HouseholdMember).filter_by(user_id=user.id).count() == 2
+
+
+@pytest.mark.parametrize("same_account", [True, False])
+def test_pan_already_on_another_member_never_matches_manual_name(db_session, same_account):
+    user = _user(db_session)
+    manual = _manual(db_session, user)
+    owner = _manual(db_session, user if same_account else _user(db_session), "Someone Else", pan=MANUAL_PAN)
+    [plan] = plan_people(db_session, user.id, [_input_person("cas")], None)
+    assert plan.member_id != manual.id and not plan.matched_by_name
+    assert plan.status == ("existing_member" if same_account else "other_account")
+    db_session.refresh(manual)
+    assert manual.pan_lookup_hash is None
+
+
+def test_self_is_never_a_manual_name_candidate(db_session):
+    user = _user(db_session)
+    _member(db_session, user, "ASHA SHARMA", origin=MemberOrigin.MANUAL)
+    [plan] = plan_people(db_session, user.id, [_input_person("cas")], None)
+    assert plan.member_id is None and not plan.matched_by_name
+
+
+@pytest.mark.parametrize("change", ["pan", "duplicate"])
+def test_confirm_rechecks_the_silent_manual_match(db_session, confirmation, change):
+    from app.services.import_.confirm_people import ConfirmInvalidError
+
+    start, confirm = confirmation
+    user = _user(db_session)
+    me = _member(db_session, user, "Aditi Sharma", pan=SELF_PAN)
+    manual = _manual(db_session, user)
+    preview = start(db_session, me, _statement("cas"))
+    assert not preview.same_person_prompts
+    if change == "pan":
+        claim_pan_for_member(db_session, manual, "XYZPS5678L", pending=False)
+        db_session.commit()
+    else:
+        _manual(db_session, user)
+    with pytest.raises(ConfirmInvalidError):
+        confirm(db_session, preview, user.id)
+    assert db_session.query(Import).filter_by(status=ImportStatus.CONFIRMED).count() == 0
+
+
+def test_confirm_finds_manual_member_added_after_preview(db_session, confirmation):
+    start, confirm = confirmation
+    user = _user(db_session)
+    me = _member(db_session, user, "Aditi Sharma", pan=SELF_PAN)
+    preview = start(db_session, me, _statement("cas"))
+    manual = _manual(db_session, user)
+    confirm(db_session, preview, user.id)
+    db_session.refresh(manual)
+    assert manual.pan_lookup_hash == hash_pan(MANUAL_PAN)
     assert db_session.query(HouseholdMember).filter_by(user_id=user.id).count() == 2
