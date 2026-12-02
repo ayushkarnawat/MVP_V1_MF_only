@@ -6,6 +6,7 @@ import { resolveRoute } from "./resolve";
 const cases = [
   [() => paths.root(), "/", "root"],
   [() => paths.home(), "/home", "home"],
+  [() => paths.notifications(), "/notifications", "notifications"],
   [() => paths.portfolio(), "/portfolio", "portfolio"],
   [() => paths.equity.root(), "/portfolio/equity", "portfolio-equity"],
   [() => paths.equity.directStocks(), "/portfolio/equity/direct-stocks", "portfolio-equity-direct-stocks"],
