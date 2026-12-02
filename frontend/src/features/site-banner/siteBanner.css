@@ -1,0 +1,18 @@
+.mf-site-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  background: var(--ui-card);
+  border-bottom: 1px solid var(--ui-divider);
+  color: var(--ui-text);
+}
+
+.mf-site-banner.is-warn {
+  background: var(--warn-bg);
+  border-bottom-color: var(--warn);
+  color: var(--warn-text);
+}
