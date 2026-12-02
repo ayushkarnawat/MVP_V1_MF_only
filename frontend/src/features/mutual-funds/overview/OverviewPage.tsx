@@ -40,7 +40,7 @@ import { SummaryStrip } from "./SummaryStrip";
 import { SynopsisBand } from "./SynopsisBand";
 
 function OverviewWealthGraph({ holdingsReady }: { holdingsReady: boolean }) {
-  const { viewMode, memberId, scopeKey, selectedMember, flags } = useScope();
+  const { viewMode, memberId, scopeKey, selectedMember } = useScope();
   const scope = { viewMode, memberId };
   const enabled = holdingsReady && (viewMode === "aggregate" || memberId !== null);
 
