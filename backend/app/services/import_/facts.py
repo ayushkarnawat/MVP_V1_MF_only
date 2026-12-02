@@ -118,6 +118,40 @@ def fact_history(db: Session, folio_id: uuid.UUID, fact: str) -> list[FolioFactV
     return [_view(row) for row in rows]
 
 
+def read_fact_hashes(db: Session, folio_ids: Sequence[uuid.UUID], *, before_import_ids=()) -> dict[uuid.UUID, dict[str, str | None]]:
+    """Read persisted comparison hashes without accessing encrypted values."""
+    result = {folio_id: {} for folio_id in folio_ids}
+    if folio_ids:
+        if before_import_ids:
+            for row in db.query(FolioFactHistory).filter(FolioFactHistory.folio_id.in_(folio_ids)).order_by(
+                    FolioFactHistory.superseded_at.desc(), FolioFactHistory.id.desc()).all():
+                if row.import_id not in before_import_ids and row.fact not in result[row.folio_id]:
+                    result[row.folio_id][row.fact] = row.value_hash
+        for folio_id, fact, value_hash, import_id in db.query(
+                FolioFact.folio_id, FolioFact.fact, FolioFact.value_hash, FolioFact.import_id).filter(
+                    FolioFact.folio_id.in_(folio_ids)).all():
+            if import_id not in before_import_ids:
+                result[folio_id][fact] = value_hash
+    return result
+
+
+def read_facts_before_imports(db: Session, folio_ids: Sequence[uuid.UUID], import_ids: Sequence[uuid.UUID]):
+    """Reconstruct the snapshot before parser drafts from these imports."""
+    result = {folio_id: {} for folio_id in folio_ids}
+    if not folio_ids:
+        return result
+    excluded = set(import_ids)
+    history = db.query(FolioFactHistory).filter(FolioFactHistory.folio_id.in_(folio_ids)).order_by(
+        FolioFactHistory.superseded_at.desc(), FolioFactHistory.id.desc()).all()
+    for row in history:
+        if row.import_id not in excluded and row.fact not in result[row.folio_id]:
+            result[row.folio_id][row.fact] = _view(row)
+    for row in db.query(FolioFact).filter(FolioFact.folio_id.in_(folio_ids)).all():
+        if row.import_id not in excluded:
+            result[row.folio_id][row.fact] = _view(row)
+    return result
+
+
 def rollback_import_facts(db: Session, import_ids: Sequence[uuid.UUID]) -> int:
     deleted = set(import_ids)
     if not deleted:

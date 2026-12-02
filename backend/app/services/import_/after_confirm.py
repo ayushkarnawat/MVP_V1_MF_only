@@ -32,6 +32,16 @@ def after_confirm(db: Session, *, user_id: uuid.UUID, people: Sequence[Confirmed
                   parse_result: ParseResult, before_values: Mapping[uuid.UUID, Decimal],
                   now: datetime, warnings: list[str] | None = None) -> dict[uuid.UUID, object]:
     from app.models.user import HouseholdMember
+    from app.services.folio_health.fix import clear_fix_marks_for_import
+    from app.services.folio_health.view import health_view, notify_folio_health_changes
+
+    try:
+        before_health = health_view(db, user_id=user_id, member_id=None, now=now,
+                                  _before_import_ids=[p.import_id for p in people])
+        before_health._import_id = people[0].import_id if people else None
+    except Exception as error:
+        before_health = None
+        logger.warning("Folio health snapshot failed (%s)", type(error).__name__)
 
     for person in people:
         record = db.get(Import, person.import_id)
@@ -84,11 +94,19 @@ def after_confirm(db: Session, *, user_id: uuid.UUID, people: Sequence[Confirmed
         try:
             with db.begin_nested():
                 record_observations(db, import_id=record.id, observations=observations)
+                clear_fix_marks_for_import(db, import_id=record.id)
         except Exception as error:
             logger.warning("Folio observations update failed (%s)", type(error).__name__)
             from app.services.import_.post_import import DETAILS_WARNING
 
             if warnings is not None and DETAILS_WARNING not in warnings:
                 warnings.append(DETAILS_WARNING)
+    if before_health is not None:
+        try:
+            with db.begin_nested():
+                notify_folio_health_changes(db, user_id=user_id, member_ids=[p.member_id for p in people],
+                                           before=before_health, now=now)
+        except Exception as error:
+            logger.warning("Folio health notification failed (%s)", type(error).__name__)
     # Task 7 adds the per-member summaries to this return value.
     return {}
