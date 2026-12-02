@@ -1,0 +1,14 @@
+kfintech-soa (about 62 seconds, no sound)
+
+1. Request  [0 s]
+Press Request Statement on KFintech. The official KFintech website opens in a new tab.
+
+2. Fill the form  [13 s]
+Choose Folio, then PDF. Select the fund and enter your folio number. Set a password and remember it. You will need it to open the file. Then press Submit.
+
+3. Inbox  [37 s]
+KFintech emails the statement as a password-protected PDF. Download it.
+
+4. Back to Unifolio  [52 s]
+With forwarding on, it reaches your vault by itself. Otherwise, upload it here and type the same password.
+

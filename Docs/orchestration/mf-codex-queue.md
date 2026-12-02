@@ -216,3 +216,8 @@ Committed: tax T6-7 (479), journal findings 1-8 + T10 (244), admin checks (479),
 ## 2 Dec round 66
 AG admin, family and Journal wiring committed into fe-int: 16 test failures + 4 type errors (journal key missing in tab maps, guards, IntakePage, XrayView).
 P3 rulings (orchestrator): (1) exit load reduces the sale value for the gain (lot 3: 130000-1300-100000=28700 → 5740 tax; LotSale gains exit_load default 0; fixture lot 3 exit_load 1300). (2) grid follows the mockup values: switch columns -3..+1 around the user's switch return, keep rows -2..+2; user's cell [2][3]. (3) real sales: exactly 12 months is short-term; horizon points are valued the day after the anniversary, so chart year 1 is long-term.
+
+## 2 Dec round 68: vault videos drafted (awaiting owner review)
+Builder + 3 mp4: Docs/orchestration/video/vault/. Chapter secs cams/kfin 0,13,37,52 (64/62 s), gmail 0,12,28,44 (50 s) = fixtures.
+Findings: CAMS SOA page = /Investors/Statements/Single-Folio-Account-Statement (says limited to last five transactions; PAN optional; mutual fund required; password 8-15, upper, digit, @#$*_). KFintech SOA = /investor/General/AccountStatement. Fixtures and vaultCopy.fillForm differ from these (links dead/wrong).
+P1-b L1 for P2-b1: 3,500.

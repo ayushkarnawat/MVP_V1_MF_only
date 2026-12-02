@@ -1,0 +1,14 @@
+gmail-forwarding (about 50 seconds, no sound)
+
+Add address  [0 s]
+In Gmail: Settings › See all settings › Forwarding and POP/IMAP › Add a forwarding address.
+
+Confirm code  [12 s]
+Copy the confirmation code from Unifolio, paste it in Gmail and press Verify. Keep "Disable forwarding" selected. The filter in the next step forwards only statements.
+
+Create filter  [28 s]
+In Gmail's search box, paste the search text, then press Create filter. Tick Forward it to, choose your vault address, then press Create filter.
+
+Done  [44 s]
+New statements now reach your vault by themselves. Older ones already in your inbox are not forwarded; forward them by hand.
+
