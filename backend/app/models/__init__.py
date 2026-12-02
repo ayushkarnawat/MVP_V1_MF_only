@@ -21,7 +21,9 @@ from app.models import (  # noqa: F401
     snapshot,
     source_checks,
     source_difference,
+    stored_objects,
     transaction,
     transaction_import,
     user,
+    vault,
 )
