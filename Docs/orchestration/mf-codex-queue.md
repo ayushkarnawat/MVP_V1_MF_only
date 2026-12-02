@@ -200,3 +200,6 @@ Committed: AD2-5 + admin review fixes (737, deploy 48/48), family screen fixes, 
 
 ## 2 Dec round 50
 Committed: P2-a T4 (57), AD2-9 and merge of ad-2-be into ad2x (595). Ruling: update test_normalize_txn_type_maps_to_monolith_enum for TDS (owner option b). Awaiting: Codex-6 review fixes, Codex-2 review fixes, Codex-3, Codex-4, AG-3.
+
+## 2 Dec round 52
+Owner: CA approved (lifts the CA gate on P2-b1/P3); X3 inputs found in the proposal PDF p.10 (LTCG 218400, exemption 125000, STCG 42300 = 20940); AD2-4 deferred, final wiring hides Pipelines nav; AD2 can close without it. Task 5 uncommitted until two old TDS tests updated. test_sip.py: 2 failures also on ad2x (pre-existing). Duplicate test_models.py basename in p2-a (tax vs source_layer).

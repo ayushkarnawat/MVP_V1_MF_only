@@ -100,6 +100,11 @@
 
 ## Program decisions (owner, 1 Dec)
 
+- 2 Dec: the CA has approved the tax rules and cases (owner's statement).
+- 2 Dec: Vault statement reading is built against invented samples (tests/fixtures/vault); real CAMS/KFintech layouts are unproven.
+- 2 Dec: release Admin without the pipelines screen (AD2-4 deferred to the AMC pipelines work).
+- 2 Dec: What-If disclaimer and Vault consent use the recommended wording (Docs/orchestration/2026-12-02-vault-whatif-wording-draft.md); may change later.
+
 - 2 Dec (Vault wording, approved): "Forwarded" replaces "Email sync"; Activity subtitle "What arrived at your forwarding address, and what happened to it."; Created-by-Unifolio line "Reports saved to your Vault appear here. Make a new one from Export in the top bar."; loading "Loading your documents…"; error "We couldn't load your Vault." with "Try again"; empty "No documents yet. Upload a statement or get one from your registrar."
 - 2 Dec (privacy requests): 30-day due period (setting privacy.due_days); data export is a ZIP the admin downloads from the Admin panel.
 - 2 Dec (D24): add a "keep old value" action to the contacts directory verify queue.
