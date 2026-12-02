@@ -16,6 +16,7 @@ export const paths = {
     performance: () => `${mutualFunds}/performance`,
     allocation: () => `${mutualFunds}/allocation`,
     holdings: () => `${mutualFunds}/holdings`,
+    holdingsXray: () => `${mutualFunds}/holdings/x-ray`,
     transactions: () => `${mutualFunds}/transactions`,
     overlap: () => `${mutualFunds}/overlap`,
     compare: (fundA: string, fundB: string) => `${mutualFunds}/overlap/compare/${encodeURIComponent(fundA)}/${encodeURIComponent(fundB)}`,
