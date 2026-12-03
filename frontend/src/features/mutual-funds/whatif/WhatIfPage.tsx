@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import { Bookmark, Info } from "lucide-react";
+import { CostsStep } from "./CostsStep";
 import { MemberChip } from "./MemberChip";
 import { PickMember } from "./PickMember";
+import { ReplaceStep } from "./ReplaceStep";
 import { SellStep } from "./SellStep";
 import { StepBar } from "./StepBar";
 import { DISCLAIMER_BANNER, STANDARD_LINE, WHAT_IF_COPY } from "./whatIfCopy";
@@ -75,7 +77,15 @@ export function WhatIfPage(props: WhatIfPageProps) {
               <SellStep {...props} member={member} draft={draft} request={request} response={response} onDraftChange={setDraft} onNext={model.next} />
             )}
 
-            {(step === "replace" || step === "costs" || step === "assumptions") && (
+            {step === "replace" && (
+              <ReplaceStep {...props} member={member} draft={draft} request={request} response={response} onDraftChange={setDraft} onNext={model.next} onBack={model.back} />
+            )}
+
+            {step === "costs" && (
+              <CostsStep {...props} member={member} draft={draft} request={request} response={response} onDraftChange={setDraft} onNext={model.next} onBack={model.back} />
+            )}
+
+            {step === "assumptions" && (
               <div className="wi-footer">
                 <button
                   type="button"
