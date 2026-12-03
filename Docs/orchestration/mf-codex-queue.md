@@ -239,3 +239,73 @@ Committed: P3 T4 (208 passed), P3 T6 foundation, vault into p2-a-be (1203 passed
 
 ## 3 Dec videos approved
 Owner: CAMS video final. No KFintech video. Gmail video at the same speed-up (41 s). Add to the app with the Vault screens.
+
+## 3 Dec back-end trial merge (nothing changed on any branch)
+Order p1-0a-be .. p3-be, fe-next onto mf-candidate. Ten distinct files conflict; 13 new migrations need numbering. Script output:
+
+```
+p1-0a-be: 0 conflicts
+p1-0a-store: 2 conflicts
+    backend/app/models/__init__.py
+    backend/app/services/auth/account_deletion.py
+p1-0b-be: 1 conflicts
+    backend/app/models/__init__.py
+p1-ad-1-be: 2 conflicts
+    backend/app/models/__init__.py
+    backend/tests/test_migrations.py
+p1-c1-be: 1 conflicts
+    backend/app/main.py
+p1-c3-be: 2 conflicts
+    backend/app/services/auth/account_deletion.py
+    backend/tests/test_migrations.py
+p1-a-be: 0 conflicts
+p1-b-be: 3 conflicts
+    backend/app/api/portfolio_insights.py
+    backend/app/services/dashboard/portfolio_insights_schemas.py
+    backend/tests/services/dashboard/test_portfolio_insights.py
+p1-c2-be: 2 conflicts
+    backend/app/main.py
+    backend/app/services/auth/account_deletion.py
+p1-ad-2-be: 5 conflicts
+    backend/app/models/__init__.py
+    backend/app/services/auth/account_deletion.py
+    backend/tests/api/test_imports_confirm_new_funds.py
+    backend/tests/test_migrations.py
+    deploy/leapswitch/crontab.leapswitch
+ad2x-be: already included
+p2-a-be: 5 conflicts
+    backend/app/main.py
+    backend/app/models/__init__.py
+    backend/app/services/auth/account_deletion.py
+    backend/tests/scripts/test_background_jobs.py
+    deploy/leapswitch/crontab.leapswitch
+p2-b2-be: already included
+p3-be: 0 conflicts
+fe-next: 0 conflicts
+FINAL 1217f4ce183b4097125e68426e78c868374c715d
+== migrations
+p1_0a_notifications.py rev="p1_0a_notifications" | down_revision = "0054"  # NUMBERED AT MERGE
+p1_0a_settings_flags.py rev="p1_0a_settings_flags" | down_revision = "0054"  # NUMBERED AT MERGE
+p1_0a_source_checks.py rev="p1_0a_source_checks" | down_revision = "0054"  # NUMBERED AT MERGE
+p1_0a_stored_objects.py rev="p1_0a_stored_objects" | down_revision = "0054"  # NUMBERED AT MERGE
+p1_0b_source_layer.py rev="p1_0b_source_layer" | down_revision = "0054"  # NUMBERED AT MERGE
+p1_c3_contacts.py rev="p1_c3_contacts" | down_revision = "0054"  # NUMBERED AT MERGE
+p1ad1_admin_core.py rev="p1ad1_admin_core" | down_revision = "0054"  # NUMBERED AT MERGE
+p1ad2_admin_modules.py rev="p1ad2_admin_modules" | down_revision = "0054"  # NUMBERED AT MERGE
+p1b_folio_health_and_reminder_columns.py rev="p1b_folio_health_and_reminder_columns" | down_revision = "0054"  # NUMBERED AT MERGE
+p1c2_journal.py rev="p1c2_journal" | down_revision = "0054"  # CHAINED AT MERGE
+p2_b2_vault.py rev="p2_b2_vault" | down_revision = "0054"  # NUMBERED AT MERGE
+p2a_tax_rules_seed_2026_27.py rev="p2a_tax_rules_seed_2026_27" | down_revision = "p2a_tax_tables"  # NUMBERED AT MERGE
+p2a_tax_tables.py rev="p2a_tax_tables" | down_revision = "p1ad2_admin_modules"  # NUMBERED AT MERGE
+== left-over conflict markers
+    backend/app/api/portfolio_insights.py
+    backend/app/main.py
+    backend/app/models/__init__.py
+    backend/app/services/auth/account_deletion.py
+    backend/app/services/dashboard/portfolio_insights_schemas.py
+    backend/tests/api/test_imports_confirm_new_funds.py
+    backend/tests/scripts/test_background_jobs.py
+    backend/tests/services/dashboard/test_portfolio_insights.py
+    backend/tests/test_migrations.py
+```
+All MF code branches pushed to origin the same day.
