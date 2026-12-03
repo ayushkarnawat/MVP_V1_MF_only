@@ -19,4 +19,6 @@ Head today: 0054. 14 new files across the lanes (the earlier count of 13 missed 
 | 0067 | p2a_tax_rules_seed_2026_27 | after 0066 |
 | 0068 | p2_b2_vault | needs stored_objects, folios |
 
+Added 3 Dec: p2_b2_vault_consent_wording (0069, after 0068), 15 files in all.
+
 At each step: set down_revision to the previous number, then set the head value in tests/test_migrations.py once at the end. Use the version of each file from the merged tree (Vault also changed p1_0a_stored_objects).
