@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useNavigate, useParams } from "react-router";
 import type { ReferenceTab } from "../../lib/adminModulesTypes";
 import type { AdminMe } from "../../lib/adminTypes";
 import { Banner } from "../../ui/Banner";
@@ -29,13 +30,19 @@ export interface ReferencePageProps {
 }
 
 export function ReferencePage({ initialData, me }: ReferencePageProps) {
+  const params = useParams<{ tab?: string }>();
+  const navigate = useNavigate();
   const isReviewer = Boolean(me?.role === "reviewer");
   const canEdit = Boolean(me?.permissions.includes("refdata.edit"));
-  const defaultTab: ReferenceTab = isReviewer
+  const segments = isReviewer
+    ? ALL_TABS.filter((item) => item.value === "tax_class_overrides")
+    : ALL_TABS;
+  const fallbackTab: ReferenceTab = isReviewer
     ? "tax_class_overrides"
-    : initialData?.tab ?? "escalation";
+    : initialData?.tab ?? segments[0].value;
+  const routeTab = segments.find((item) => item.value === params.tab)?.value;
 
-  const [activeTab, setActiveTab] = useState<ReferenceTab>(defaultTab);
+  const [activeTab, setActiveTab] = useState<ReferenceTab>(routeTab ?? fallbackTab);
   const [data, setData] = useState<ReferenceData | null>(() => {
     if (!initialData) return null;
     if (isReviewer && initialData.tab !== "tax_class_overrides") {
@@ -61,6 +68,14 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
+    if (routeTab) {
+      setActiveTab(routeTab);
+    } else if (params.tab !== undefined) {
+      setActiveTab(fallbackTab);
+    }
+  }, [routeTab, params.tab, fallbackTab]);
+
+  useEffect(() => {
     if (initialData) return;
     let active = true;
     fetchReference(activeTab)
@@ -79,14 +94,7 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
 
   function handleTabChange(nextTab: ReferenceTab) {
     setActiveTab(nextTab);
-    fetchReference(nextTab)
-      .then((res) => {
-        setData(res);
-        setSelectedId(res.selected_id || res.rows[0]?.id || "");
-      })
-      .catch(() => {
-        setStatusMessage(copy.NEW_error);
-      });
+    navigate(`/admin/reference/${nextTab}`);
   }
 
   function openDialog(action: "verify" | "keep-old", button: HTMLButtonElement) {
@@ -136,10 +144,6 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
     }
   }
 
-  const segments = isReviewer
-    ? ALL_TABS.filter((item) => item.value === "tax_class_overrides")
-    : ALL_TABS;
-
   const showVerifyPanel = Boolean(!isReviewer && activeTab === "escalation" && selectedRow && data);
 
   const tableRows = rows.map((row) => [
@@ -174,6 +178,19 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
               data-clickable=""
               data-effect="refetch-sources"
             >
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4" />
+              </svg>
               {copy.refetch}
             </button>
             <button
@@ -182,6 +199,19 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
               data-clickable=""
               data-effect="add-reference-row"
             >
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
               {copy.addRow}
             </button>
           </div>

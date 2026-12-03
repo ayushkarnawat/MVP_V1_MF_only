@@ -231,7 +231,7 @@
   margin-bottom: 0;
 }
 
-.ad-req-chip {
+.ad-chip.ad-req-chip {
   font-size: 10.5px;
 }
 
@@ -388,7 +388,7 @@
 
 .ad-ban-w {
   background: var(--warn-bg);
-  border: 1px solid var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
 }
 
 .ad-ban-w svg {

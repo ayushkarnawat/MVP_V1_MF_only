@@ -68,3 +68,16 @@ it("saving prevents duplicate submits; failure leaves a recoverable error", asyn
   expect(await screen.findByText(copy.saveError)).toBeInTheDocument();
   expect(screen.getByTestId("mf-fh-submit")).toBeEnabled();
 });
+
+
+import { openNote } from "@/lib/journal/noteIntent";
+vi.mock("@/lib/journal/noteIntent", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/journal/noteIntent")>(), openNote: vi.fn() }));
+
+it("Journal wiring: Note what I did links the exact folio and member", () => {
+  const row = fxNeedsAttention.rows[1];
+  render(<FixDrawer row={row} context={context} onClose={vi.fn()} />);
+  const button = screen.getByTestId("mf-02-note-this");
+  expect(button).toHaveAccessibleName("Note what I did");
+  fireEvent.click(button);
+  expect(openNote).toHaveBeenLastCalledWith(expect.objectContaining({ source: "folio_health", links: [{ kind: "folio", targetId: row.folio_id, label: row.folio_masked }, { kind: "member", targetId: row.member_id, label: row.member_name }] }));
+});

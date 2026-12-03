@@ -195,3 +195,14 @@ describe("states", () => {
     expect(screen.getByRole("complementary", { name: "Key insights" }).querySelectorAll('[data-testid="scheme-logo"], div.shadow-2xs').length).toBeGreaterThanOrEqual(2);
   });
 });
+
+
+import { openNote } from "@/lib/journal/noteIntent";
+vi.mock("@/lib/journal/noteIntent", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/journal/noteIntent")>(), openNote: vi.fn() }));
+
+it("Journal wiring: overlap pair links both exact schemes", () => {
+  mount();
+  fireEvent.click(within(screen.getByTestId(`pair-row-${TOP}`)).getByTestId("mf-02-note-this"));
+  const pair = fc.overlapSummary().pairs_above_low[0];
+  expect(openNote).toHaveBeenLastCalledWith(expect.objectContaining({ source: "overlap", links: [pair.fund_a, pair.fund_b].map(fund => ({ kind: "scheme", targetId: fund.scheme_id, label: fund.scheme_name })) }));
+});

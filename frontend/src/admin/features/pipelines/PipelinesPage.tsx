@@ -98,6 +98,20 @@ export function PipelinesPage({ initialData, me }: PipelinesPageProps) {
                 data-effect="open-intake-drop"
                 onClick={() => fileInputRef.current?.click()}
               >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 16V4M7 9l5-5 5 5" />
+                  <path d="M4 16v4h16v-4" />
+                </svg>
                 {copy.dropFiles}
               </button>
             </>
@@ -109,6 +123,20 @@ export function PipelinesPage({ initialData, me }: PipelinesPageProps) {
             data-effect="open-collector"
             onClick={() => navigate("/admin/pipelines/intake")}
           >
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14 5h5v5M19 5l-9 9" />
+              <path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
+            </svg>
             {copy.collector}
           </button>
         </div>

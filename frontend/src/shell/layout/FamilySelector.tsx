@@ -22,7 +22,7 @@ export function FamilySelector() {
 
   return <Select value={value} onValueChange={id => id === "aggregate" ? scope.setAggregate() : scope.setMember(id)}>
     <SelectTrigger aria-label="Portfolio scope" className="w-48 border-[var(--shell-border-input)] bg-[var(--shell-card)] font-body text-[var(--shell-text)] focus:ring-[var(--shell-accent)]">
-      <span className="flex items-center gap-2 truncate">
+      <span className="!flex min-w-0 items-center gap-2 truncate">
         {outdatedInScope && (
           <span
             data-testid={`mf-fr-dot-${outdatedInScope.member_id}`}

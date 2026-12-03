@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.mocked(useFreshness).mockReturnValue({ data: fxAllCurrent, status: "ready", reload: vi.fn() });
 });
 const members = [{ id: "a", name: "Alice" }, { id: "b", name: "Bob" }];
-const LABELS = ["Overview", "Performance", "Allocation", "Holdings", "Transactions", "Overlap", "Other Analytics"];
+const LABELS = ["Overview", "Performance", "Allocation", "Holdings", "Transactions", "Overlap", "Journal", "Other Analytics"];
 
 function Probe() {
   const { viewMode, memberId } = useScope();
@@ -25,12 +25,12 @@ function Probe() {
 }
 
 describe("TAB_DEFS", () => {
-  it("lists the seven tabs in contract order with exact labels and the shell paths", () => {
-    expect(TAB_DEFS.map(tab => tab.id)).toEqual(["overview", "performance", "allocation", "holdings", "transactions", "overlap", "analytics"]);
+  it("lists the eight tabs in contract order with exact labels and the shell paths", () => {
+    expect(TAB_DEFS.map(tab => tab.id)).toEqual(["overview", "performance", "allocation", "holdings", "transactions", "overlap", "journal", "analytics"]);
     expect(TAB_DEFS.map(tab => tab.label)).toEqual(LABELS);
     expect(TAB_DEFS.map(tab => tab.to())).toEqual([
       "/portfolio/mutual-funds", "/portfolio/mutual-funds/performance", "/portfolio/mutual-funds/allocation", "/portfolio/mutual-funds/holdings",
-      "/portfolio/mutual-funds/transactions", "/portfolio/mutual-funds/overlap", "/portfolio/mutual-funds/analytics",
+      "/portfolio/mutual-funds/transactions", "/portfolio/mutual-funds/overlap", "/portfolio/mutual-funds/journal", "/portfolio/mutual-funds/analytics",
     ]);
   });
   it("gives each tab the page title and subtitle its mockup draws", () => {
@@ -40,7 +40,7 @@ describe("TAB_DEFS", () => {
     expect(TAB_DEFS[3].subtitle).toBe("The stocks behind your funds: by fund, across your portfolio, and what changed.");
     expect(TAB_DEFS[4].subtitle).toBe("Every rupee in and out of your mutual funds, by period and by fund.");
     expect(TAB_DEFS[5].subtitle).toBe("How much your equity funds duplicate each other's stock picks.");
-    expect(TAB_DEFS[6].subtitle).toBe("Cost, quality, and ranking views that go deeper than the headline dashboard.");
+    expect(TAB_DEFS[7].subtitle).toBe("Cost, quality, and ranking views that go deeper than the headline dashboard.");
   });
 });
 
@@ -79,7 +79,7 @@ describe("MutualFundsFrame", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Performance" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add Investment" })).not.toBeInTheDocument();
   });
-  it("shows the seven tabs in order with exact labels", () => {
+  it("shows the eight tabs in order with exact labels", () => {
     mount("overview");
     const nav = screen.getByRole("navigation", { name: "Mutual Funds sections" });
     const items = [...nav.querySelectorAll("[data-tab]")];
@@ -95,13 +95,13 @@ describe("MutualFundsFrame", () => {
     expect(nav.querySelectorAll("[aria-current=page]")).toHaveLength(1);
     expect(nav.querySelector("[data-tab=overview]")).toHaveAttribute("data-active", "false");
   });
-  it("links every tab that is live, so all six other tabs are links from the Overview", () => {
+  it("links every tab that is live, so all seven other tabs are links from the Overview", () => {
     mount("overview");
     expect(screen.getByRole("link", { name: "Other Analytics" })).toHaveAttribute("href", "/portfolio/mutual-funds/analytics");
     for (const [name, href] of [["Performance", "performance"], ["Allocation", "allocation"], ["Holdings", "holdings"], ["Transactions", "transactions"], ["Overlap", "overlap"]]) {
       expect(screen.getByRole("link", { name })).toHaveAttribute("href", `/portfolio/mutual-funds/${href}`);
     }
-    expect(within(screen.getByRole("navigation", { name: "Mutual Funds sections" })).getAllByRole("link")).toHaveLength(6);
+    expect(within(screen.getByRole("navigation", { name: "Mutual Funds sections" })).getAllByRole("link")).toHaveLength(7);
     expect(screen.getByRole("navigation", { name: "Mutual Funds sections" }).querySelector("[aria-disabled=true]")).toBeNull();
   });
   it("keeps the picked member when switching tabs", async () => {
@@ -181,3 +181,18 @@ it.each(["overview", "performance", "allocation", "holdings", "transactions", "o
     expect(screen.queryByTestId("mf-fr-bar")).not.toBeInTheDocument();
   },
 );
+
+it("Journal wiring: Journal links before Other Analytics with a New marker", () => {
+  renderInShell(<MutualFundsFrame tab="overview"><p>body</p></MutualFundsFrame>);
+  const journal = screen.getByRole("link", { name: /Journal/ });
+  expect(journal).toHaveAttribute("href", "/portfolio/mutual-funds/journal");
+  expect(journal.closest("[data-tab]")).toHaveTextContent("New");
+  expect(journal.compareDocumentPosition(screen.getByRole("link", { name: "Other Analytics" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+it("Journal wiring: registry exposes a live lazy Journal page", async () => {
+  const route = buildRegistry().find(route => route.id === "portfolio-mutual-funds-journal");
+  expect(route).toMatchObject({ path: "/portfolio/mutual-funds/journal", status: "live" });
+  expect(route?.page).toBeTypeOf("function");
+  const page = await route!.page!();
+  expect(page.default).toBeTypeOf("function");
+});

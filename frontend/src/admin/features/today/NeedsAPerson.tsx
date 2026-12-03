@@ -8,6 +8,21 @@ interface NeedsAPersonProps {
   lines: NeedLine[];
 }
 
+function renderNeedText(text: string) {
+  const match = text.match(/(moved_to:\S+)/);
+  if (!match || match.index === undefined) return text;
+  const before = text.slice(0, match.index);
+  const token = match[1];
+  const after = text.slice(match.index + token.length);
+  return (
+    <>
+      {before}
+      <span className="ad-today-mono">{token}</span>
+      {after}
+    </>
+  );
+}
+
 export function NeedsAPerson({ count, lines }: NeedsAPersonProps) {
   return (
     <section className="ad-today-card">
@@ -27,7 +42,7 @@ export function NeedsAPerson({ count, lines }: NeedsAPersonProps) {
             >
               <span className="ad-today-need-left">
                 <Chip tone={line.tone}>{line.kind_label}</Chip>
-                <span>{line.text}</span>
+                <span>{renderNeedText(line.text)}</span>
               </span>
               <Link
                 className="ad-today-link"

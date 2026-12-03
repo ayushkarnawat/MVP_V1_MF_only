@@ -205,6 +205,8 @@ export function FamilyDataPopover({ rows, mfcLive, onUpload, onFetch, onManage }
                     <span
                       data-testid={`mf-fr-note-${row.member_id}`}
                       className={`${styles.xs} ${styles.noteInline} ${
+                        row.note === "not_responding" || row.note === "paused" ? styles.noteWrap : ""
+                      } ${
                         row.note === "not_responding" ? styles.wrn : styles.mu
                       }`}
                     >
@@ -241,7 +243,7 @@ export function FamilyDataPopover({ rows, mfcLive, onUpload, onFetch, onManage }
                           }
                         }}
                       >
-                        <RefreshCw size={12} aria-hidden="true" />
+                        {mfcLive && <RefreshCw size={12} aria-hidden="true" />}
                         {FR.update}
                       </button>
 

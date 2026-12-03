@@ -213,6 +213,19 @@ export function IntakePage({ initialData, me, nowIso }: IntakePageProps) {
               data-effect="open-reject-intake"
               onClick={(event) => openDialog("reject", event.currentTarget)}
             >
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
               {copy.rejectFile}
             </button>
             {isCommitted ? (
@@ -241,6 +254,19 @@ export function IntakePage({ initialData, me, nowIso }: IntakePageProps) {
                   if (canCommit) openDialog("commit", event.currentTarget);
                 }}
               >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m5 12 5 5 9-10" />
+                </svg>
                 {copy.commit}
               </button>
             )}

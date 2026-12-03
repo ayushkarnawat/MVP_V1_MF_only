@@ -117,6 +117,36 @@ export function AccountCard({ account, canAct = true }: AccountCardProps) {
               className={`ad-btn ad-btn-o ad-btn-s${item.danger ? " ad-u-action-neg" : ""}`}
               onClick={(event) => openAction(item, event.currentTarget)}
             >
+              {item.action === "resend-code" ? (
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <path d="m3 7 9 6 9-6" />
+                </svg>
+              ) : item.action === "unlock" ? (
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4" />
+                </svg>
+              ) : null}
               {item.label}
             </button>
           ))}

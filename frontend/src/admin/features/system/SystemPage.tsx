@@ -38,7 +38,7 @@ export function SystemPage({ initialData }: SystemPageProps) {
   }));
 
   return (
-    <div>
+    <div className="ad-sys-page">
       <div className="ad-sys-ph">
         <div>
           <h1 className="ad-sys-h1">{copy.title}</h1>

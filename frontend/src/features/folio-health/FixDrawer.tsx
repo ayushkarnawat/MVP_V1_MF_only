@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, ExternalLink, Info, Link2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { NoteThisButton } from "@/components/journal/NoteThisButton";
 import { dismissMissing, markSubmitted } from "./api";
 import styles from "./FixDrawer.module.css";
 import { folioHealthCopy as copy } from "./folioHealthCopy";
@@ -329,6 +330,16 @@ export function FixDrawer({ row, context, onClose, onSubmitted }: FixDrawerProps
             {error && <div role="alert" className={styles.errorAlert}>{error}</div>}
             <div className={styles.drawerFooter}>
               <span className={styles.footerNote}>{copy.fixFooter}</span>
+              <NoteThisButton
+                label="Note what I did"
+                prefill={{
+                  source: "folio_health",
+                  links: [
+                    { kind: "folio", targetId: row.folio_id, label: row.folio_masked },
+                    { kind: "member", targetId: row.member_id, label: row.member_name },
+                  ],
+                }}
+              />
               <button
                 type="button"
                 data-testid="mf-fh-submit"
