@@ -1,5 +1,5 @@
 import { compareDecimalStrings } from "../../../lib/decimal";
-import { formatDate, formatRupees } from "../../../lib/format";
+import { formatRupees } from "../../../lib/format";
 import { ExitLoadPrompt } from "./ExitLoadPrompt";
 import { WHAT_IF_COPY } from "./whatIfCopy";
 import { canAdvance } from "./whatIfLogic";
@@ -104,6 +104,7 @@ export function CostsStep({
   const canNext = canAdvance("costs", draft, response);
   const costs = response.costs;
   const settings = response.settings_used;
+  const ratesLine = WHAT_IF_COPY.rates(settings.rates_as_on);
 
   const saleText =
     costs?.sale_value != null ? formatRupees(costs.sale_value).replace(/^₹/, "") : "—";
@@ -239,9 +240,9 @@ export function CostsStep({
               </div>
             </div>
 
-            <div data-testid="mf-wi-rates-as-on" className="wi-xs wi-mu">
-              {WHAT_IF_COPY.rates.replace("{date}", formatDate(settings.rates_as_on))}
-            </div>
+            {ratesLine && <div data-testid="mf-wi-rates-as-on" className="wi-xs wi-mu">
+              {ratesLine}
+            </div>}
           </div>
         </div>
       )}

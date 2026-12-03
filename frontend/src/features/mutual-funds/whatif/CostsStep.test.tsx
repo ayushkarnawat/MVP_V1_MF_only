@@ -23,3 +23,11 @@ it("withholds the tax total when a slab is missing", () => {
   render(<CostsStep {...slabMissing} onDraftChange={vi.fn()} onNext={vi.fn()} onBack={vi.fn()} />);
   expect(screen.getByText("add your slab")).toBeInTheDocument(); expect(screen.queryByTestId("mf-wi-cost-total")).toBeNull();
 });
+it.each([
+  ["2026-11-20", "Rates as on 20 Nov 2026 from the CA-approved rule table. Debt and specified funds would use your slab rate."],
+  ["2026-02-30", ""],
+])("formats the rule date through the shared date policy (%s)", (rates_as_on, expected) => {
+  render(<CostsStep {...costsPdf} response={{ ...costsPdf.response, settings_used: { ...costsPdf.response.settings_used, rates_as_on } }} onDraftChange={vi.fn()} onNext={vi.fn()} onBack={vi.fn()} />);
+  if (expected) expect(screen.getByTestId("mf-wi-rates-as-on").textContent).toBe(expected);
+  else expect(screen.queryByTestId("mf-wi-rates-as-on")).toBeNull();
+});

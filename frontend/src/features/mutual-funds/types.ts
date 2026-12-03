@@ -769,7 +769,7 @@ export interface SectionPayloads {
 export type SectionPayload<S extends AnalyticsSectionName> = S extends keyof SectionPayloads ? SectionPayloads[S] : Record<string, unknown>;
 
 // ---- view types ----
-export type MfTabId = "overview" | "performance" | "allocation" | "holdings" | "transactions" | "overlap" | "journal" | "analytics";
+export type { MfTabId } from "../../lib/pageSections";
 export type MfScopeArg = { viewMode: "aggregate" | "member"; memberId: string | null };
 export interface Load<T> { status: "loading" | "data" | "error"; data: T | null; retry: () => void }
 export interface XirrBundle {
