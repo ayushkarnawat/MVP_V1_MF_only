@@ -235,6 +235,16 @@ export function FundPageFrame({
                 </li>
               ))}
             </ul>
+            {scheme.amc_name && (
+              <div>
+                <AppLink
+                  to={paths.contacts("fund-houses", scheme.amc_name)}
+                  className="inline-block text-xs font-medium text-[var(--c2)] hover:underline"
+                >
+                  {`Contact ${scheme.amc_name}`}
+                </AppLink>
+              </div>
+            )}
           </div>
         </div>
 

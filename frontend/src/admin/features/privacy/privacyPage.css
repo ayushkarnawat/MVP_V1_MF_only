@@ -1,0 +1,131 @@
+.ad-p-ph {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.ad-p-h1 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.25;
+  color: var(--ui-text);
+}
+
+.ad-p-sub {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--shell-text-body, var(--ui-text-muted));
+}
+
+.ad-p-chip-w {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.ad-p-chip-m {
+  background: var(--ui-row-hover);
+  color: var(--shell-text-body, var(--ui-text-muted));
+}
+
+.ad-p-chip-n {
+  background: var(--neg-bg);
+  color: var(--neg-text);
+}
+
+.ad-p-chip-pos {
+  background: var(--pos-bg);
+  color: var(--pos-text);
+}
+
+.ad-p-lnk {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--pos-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ad-p-lnk:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.ad-p-ban-mt {
+  margin-top: 12px;
+}
+
+.ad-p-ov {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
+  z-index: 40;
+}
+
+.ad-p-dlg {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  top: 100px;
+  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 130px);
+  overflow-y: auto;
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--ui-text);
+}
+
+.ad-p-fb {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ad-p-field-inp {
+  height: 40px;
+}
+
+.ad-p-dlg-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.ad-p-btn-grow {
+  flex: 1;
+}
+
+.ad-p-sm {
+  font-size: 13px;
+  color: var(--ui-text-muted);
+}
+
+.ad-p-pre {
+  margin: 0;
+  padding: 12px;
+  background: var(--ui-card);
+  border: 1px solid var(--ui-divider);
+  border-radius: 10px;
+  font-size: 12px;
+  overflow-x: auto;
+  color: var(--ui-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-p-dlg {
+    transition: none;
+  }
+}

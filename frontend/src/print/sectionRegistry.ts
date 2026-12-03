@@ -15,6 +15,7 @@ function entry(tab: MfTabId, id: string, title: string): PrintSection {
 }
 
 export const PRINT_SECTIONS: Record<string, PrintSection> = {
+  "overview-at-a-glance": entry("overview", "overview-at-a-glance", "Portfolio at a glance"),
   "overview-value-over-time": entry("overview", "overview-value-over-time", "Value over time"),
   "overview-sips": entry("overview", "overview-sips", "SIPs"),
   "overview-mutual-funds": entry("overview", "overview-mutual-funds", "Mutual Funds"),

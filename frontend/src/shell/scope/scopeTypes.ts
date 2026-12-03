@@ -19,6 +19,8 @@ export interface ScopeValue {
   scopeJump?: { label: string; undo: () => void } | null;
   /** The signed-in user's id (null when nobody is). Pages may not import the auth feature, so the search recents get it here. */
   userId?: string | null;
+  /** Feature flags from /auth/me (empty object when absent). Pages may not import the auth feature. */
+  flags?: Record<string, boolean>;
 }
 
 export interface ImportValue { openImport: (memberId?: string) => void }

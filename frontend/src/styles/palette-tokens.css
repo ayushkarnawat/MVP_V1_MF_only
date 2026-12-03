@@ -20,6 +20,7 @@
   --warn: #D97706;
   --warn-text: #B45309;
   --warn-bg: #FEF3E2;
+  --warn-border: #FCE0B0;
   --neg: #E5484D;
   --neg-text: #C1272D;
   --neg-bg: #FDECEC;
@@ -33,6 +34,7 @@
   --ui-card: #F5F5F5;
   --ui-elevated: #FFFFFF;
   --ui-divider: #ECECEC;
+  --ui-border: #ECECEC;
   --ui-border-hover: #B8B8B8;
   --ui-row-hover: #ECECEC;
   --ui-text: #111111;
@@ -62,6 +64,7 @@
     --warn: #FBBF24;
     --warn-text: #FBBF24;
     --warn-bg: rgba(251, 191, 36, 0.14);
+    --warn-border: rgba(251, 191, 36, 0.30);
     --neg: #F87171;
     --neg-text: #F87171;
     --neg-bg: rgba(248, 113, 113, 0.16);
@@ -74,6 +77,7 @@
     --ui-card: #1A1A1A;
     --ui-elevated: #212121;
     --ui-divider: #2E2E2E;
+    --ui-border: #2E2E2E;
     --ui-border-hover: #4A4A4A;
     --ui-row-hover: #212121;
     --ui-text: #FCFCFC;
@@ -103,6 +107,7 @@
   --warn: #FBBF24;
   --warn-text: #FBBF24;
   --warn-bg: rgba(251, 191, 36, 0.14);
+  --warn-border: rgba(251, 191, 36, 0.30);
   --neg: #F87171;
   --neg-text: #F87171;
   --neg-bg: rgba(248, 113, 113, 0.16);
@@ -115,6 +120,7 @@
   --ui-card: #1A1A1A;
   --ui-elevated: #212121;
   --ui-divider: #2E2E2E;
+  --ui-border: #2E2E2E;
   --ui-border-hover: #4A4A4A;
   --ui-row-hover: #212121;
   --ui-text: #FCFCFC;

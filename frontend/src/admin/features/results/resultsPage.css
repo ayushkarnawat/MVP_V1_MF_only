@@ -1,0 +1,116 @@
+.ad-res-ph {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.ad-res-h1 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.25;
+  color: var(--ui-text);
+}
+
+.ad-res-sub {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--shell-text-body, var(--ui-text-muted));
+}
+
+.ad-res-card {
+  margin-bottom: 16px;
+}
+
+.ad-res-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ad-res-h2 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+  color: var(--ui-text);
+}
+
+.ad-res-bar {
+  height: 8px;
+  background: var(--ui-row-hover);
+  border-radius: 99px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.ad-res-bar-fill {
+  height: 100%;
+  background: var(--pos);
+  transition: width var(--motion-fast, 150ms ease-out);
+}
+
+.ad-res-chip-info {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.ad-res-chip-pos {
+  background: var(--pos-bg);
+  color: var(--pos-text);
+}
+
+.ad-res-empty {
+  color: var(--ui-text-muted);
+  font-size: 13.5px;
+}
+
+.ad-res-ov {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
+  z-index: 40;
+}
+
+.ad-res-dlg {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  top: 120px;
+  transform: translateX(-50%);
+  width: min(500px, calc(100vw - 32px));
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--ui-text);
+}
+
+.ad-res-field-inp {
+  height: 40px;
+}
+
+.ad-res-dlg-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ad-res-ban {
+  margin-bottom: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-res-bar-fill {
+    transition: none;
+  }
+}

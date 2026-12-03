@@ -6,6 +6,7 @@ import { resolveRoute } from "./resolve";
 const cases = [
   [() => paths.root(), "/", "root"],
   [() => paths.home(), "/home", "home"],
+  [() => paths.notifications(), "/notifications", "notifications"],
   [() => paths.portfolio(), "/portfolio", "portfolio"],
   [() => paths.equity.root(), "/portfolio/equity", "portfolio-equity"],
   [() => paths.equity.directStocks(), "/portfolio/equity/direct-stocks", "portfolio-equity-direct-stocks"],
@@ -19,6 +20,7 @@ const cases = [
   [() => paths.mutualFunds.performance(), "/portfolio/mutual-funds/performance", "portfolio-mutual-funds-performance"],
   [() => paths.mutualFunds.allocation(), "/portfolio/mutual-funds/allocation", "portfolio-mutual-funds-allocation"],
   [() => paths.mutualFunds.holdings(), "/portfolio/mutual-funds/holdings", "portfolio-mutual-funds-holdings"],
+  [() => paths.mutualFunds.holdingsXray(), "/portfolio/mutual-funds/holdings/x-ray", "portfolio-mutual-funds-holdings-xray"],
   [() => paths.mutualFunds.transactions(), "/portfolio/mutual-funds/transactions", "portfolio-mutual-funds-transactions"],
   [() => paths.mutualFunds.overlap(), "/portfolio/mutual-funds/overlap", "portfolio-mutual-funds-overlap"],
   [() => paths.mutualFunds.analytics(), "/portfolio/mutual-funds/analytics", "portfolio-mutual-funds-analytics"],
@@ -40,9 +42,11 @@ const cases = [
   [() => paths.profileSecurity(), "/profile/settings/security", "profile-settings-security"],
   [() => paths.profileImportHistory(), "/profile/settings/import-history", "profile-settings-import-history"],
   [() => paths.profileSubscription(), "/profile/subscription", "profile-subscription"],
+  [() => paths.profileFolioHealth(), "/profile/folio-health", "profile-folio-health"],
   [() => paths.profileTax(), "/profile/tax", "profile-tax"],
   [() => paths.profileDataPrivacy(), "/profile/data-privacy", "profile-data-privacy"],
   [() => paths.importHealth(), "/profile/import-health", "profile-import-health"],
+  [() => paths.contacts(), "/contacts", "contacts"],
   [() => paths.help(), "/help", "help"],
   [() => paths.import(), "/import", "import"],
 ] as const;
@@ -73,4 +77,14 @@ it("encodes the optional member query and leaves the import pathname unchanged",
   expect(url.pathname).toBe("/import");
   expect(url.searchParams.get("member")).toBe("member &/?#");
   expect([...url.searchParams.keys()]).toEqual(["member"]);
+});
+
+it("encodes Contacts view and fund house as query values", () => {
+  const amc = "Alpha & Beacon /?#%";
+  const url = new URL(paths.contacts("fund-houses", amc), "https://example.test");
+  expect(url.pathname).toBe("/contacts");
+  expect(url.searchParams.get("view")).toBe("fund-houses");
+  expect(url.searchParams.get("amc")).toBe(amc);
+  expect([...url.searchParams.keys()].sort()).toEqual(["amc", "view"]);
+  expect(new URL(paths.contacts("fund-houses"), url).searchParams.get("view")).toBe("fund-houses");
 });

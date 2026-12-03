@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildImportNotice } from "./importNotice";
+import { fxChangeSummary } from "@/lib/freshness/fixtures";
 import type { ImportConfirmResponse, NewFund, PersonConfirmResult } from "./types";
 
 const fund = (id: string, name: string, extra: Partial<NewFund> = {}): NewFund => ({
@@ -60,5 +61,17 @@ describe("buildImportNotice: new funds", () => {
     expect(notice.text).toBe("Import complete · 2 new funds, 6 transactions added");
     expect(notice.details).toEqual(["Asha: 2 added", "Dev: 4 added", "New funds: Alpha Fund, Beta Fund"]);
     expect(notice.newFunds?.map(f => f.scheme_id)).toEqual(["s1", "s2"]);
+  });
+});
+
+describe("buildImportNotice: change summaries", () => {
+  it.each([false, true])("carries_source_neutral_summaries_with_new_funds_%s", withNewFunds => {
+    const people = [person("Asha", { change_summary: fxChangeSummary,
+      new_funds: withNewFunds ? [fund("delta", "Delta Short Duration")] : [] }), person("Rahul")];
+    const notice = buildImportNotice(result({ people }));
+    expect(notice.changeSummaries).toEqual([fxChangeSummary]);
+  });
+  it("keeps_old_notices_without_a_changeSummaries_key", () => {
+    expect(buildImportNotice(result())).not.toHaveProperty("changeSummaries");
   });
 });

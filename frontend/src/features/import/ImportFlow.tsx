@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { ImportJournalLine } from "../journal/ImportJournalLine";
 import { TwoPathImportContainer } from "./TwoPathImportContainer";
 import { ParsingIndicator } from "./ParsingIndicator";
 import { ImportError } from "./ImportError";
@@ -51,9 +52,14 @@ export function ImportFlow({ householdMemberId, onDone, defaultTab, surface }: I
         ? "waiting"
         : stage === "confirming" ? "parsing" : stage;
 
+  const journalSummary =
+    flow.confirmResult?.journal?.find(item => !item.first_import && item.count > 0) ??
+    flow.confirmResult?.journal?.[0];
+
   return (
     <div className="w-full min-h-full flex-1 flex flex-col justify-center items-center my-auto">
       {dialogs}
+      {journalSummary && <ImportJournalLine summary={journalSummary} />}
 
       {(stage === "people" || stage === "fallback") && preview && (
         <div className="w-full px-4 pb-3">

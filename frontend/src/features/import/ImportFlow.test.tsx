@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
 import { ImportFlow } from "./ImportFlow";
 import * as api from "./api";
 import * as authApi from "../auth/api";
@@ -690,5 +691,27 @@ describe("ImportFlow: no Complete profile dialog after the import", () => {
   it("hands onDone the import notice, unchanged", async () => {
     const onDone = await run(confirmedWith([true]));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith({ text: "3 transactions added · 1 already saved" }));
+  });
+});
+
+describe("Journal wiring: import summary in the host", () => {
+  it.each([
+    { first_import: false, count: 1, visible: true },
+    { first_import: true, count: 1, visible: false },
+    { first_import: false, count: 0, visible: false },
+  ])("first=$first_import count=$count visible=$visible", async ({ first_import, count, visible }) => {
+    vi.mocked(api.parseImport).mockResolvedValue(SINGLE());
+    const result = { ...RESULT, journal: [{ member_id: "m1", first_import, count, kinds: ["new_fund"] }] };
+    vi.mocked(api.confirmPeopleImport).mockResolvedValue(result);
+    const onDone = vi.fn();
+    render(<MemoryRouter><ImportFlow householdMemberId="member-1" onDone={onDone} /></MemoryRouter>);
+    await uploadAFile();
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    if (visible) {
+      expect(await screen.findByTestId("mf-02-import-line")).toHaveTextContent("1 things worth noting from this statement");
+      expect(screen.getByRole("link", { name: "Open Journal" })).toHaveAttribute("href", "/portfolio/mutual-funds/journal");
+    } else {
+      expect(screen.queryByTestId("mf-02-import-line")).not.toBeInTheDocument();
+    }
   });
 });

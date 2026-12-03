@@ -769,7 +769,7 @@ export interface SectionPayloads {
 export type SectionPayload<S extends AnalyticsSectionName> = S extends keyof SectionPayloads ? SectionPayloads[S] : Record<string, unknown>;
 
 // ---- view types ----
-export type MfTabId = "overview" | "performance" | "allocation" | "holdings" | "transactions" | "overlap" | "analytics";
+export type MfTabId = "overview" | "performance" | "allocation" | "holdings" | "transactions" | "overlap" | "journal" | "analytics";
 export type MfScopeArg = { viewMode: "aggregate" | "member"; memberId: string | null };
 export interface Load<T> { status: "loading" | "data" | "error"; data: T | null; retry: () => void }
 export interface XirrBundle {
@@ -785,3 +785,62 @@ export interface XirrBundle {
   disclaimers: { lifetime: XirrDisclaimer | null; current: XirrDisclaimer | null };
 }
 export interface Slice { key: string; label: string; value: string; pct: string; color: string }
+
+// ---- PA-12: portfolio synopsis (PA-10/11 response mirror) ----
+export interface FigureBasis { method: string; source: "holdings" | "disclosures"; as_of: string | null }
+export interface CountFigure extends FigureBasis { value: number }
+export interface SynopsisRanked extends FigureBasis { name: string; value: string; pct: string; bar_pct: string }
+export interface FundWeight extends FigureBasis { scheme_id: string; fund_name: string; value: string; pct: string; member_names: string[] }
+export interface LargestFund extends FundWeight { folio_count: number; is_only_fund: boolean }
+export interface SmallHoldings extends FigureBasis {
+  line_pct: string;
+  items: FundWeight[];
+  weights: FundWeight[];
+  smallest: FundWeight | null;
+  total_value: string;
+  total_pct: string;
+}
+export interface SynopsisMemberShare extends FigureBasis { member_id: string; name: string; value: string; pct: string; selected: boolean }
+export interface SynopsisMixItem extends FigureBasis { key: "equity" | "debt" | "gold" | "others"; value: string; pct: string }
+export interface SourceGroup { source: "cas" | "mfcentral"; member_names: string[]; as_of: string }
+export interface StaleMember { member_id: string; name: string; days: number; last_date: string }
+export interface SynopsisPlanSplitEntry { value: string; pct: string }
+export interface SynopsisPlanSplit { direct: SynopsisPlanSplitEntry; regular: SynopsisPlanSplitEntry; unclassified: SynopsisPlanSplitEntry }
+export interface SynopsisSips { active_count: number; monthly_total: string }
+export interface SynopsisOut {
+  plan_split: SynopsisPlanSplit | null;
+  sips: SynopsisSips;
+  unique_funds: CountFigure;
+  folio_count: CountFigure;
+  fund_house_count: CountFigure;
+  member_count: CountFigure;
+  top_amcs: SynopsisRanked[];
+  top_stocks: { items: SynopsisRanked[]; coverage_pct: string; coverage_low: boolean; unpublished_fund_count: number } | null;
+  largest_fund: LargestFund | null;
+  asset_mix: FigureBasis & { items: SynopsisMixItem[] };
+  member_shares: SynopsisMemberShare[];
+  selected_member_id: string | null;
+  small_holdings: SmallHoldings;
+  sources: SourceGroup[];
+  stale: StaleMember[];
+}
+export interface SynopsisResponse {
+  scope: "aggregate" | "member";
+  member_id: string | null;
+  nav_as_of: string | null;
+  partial: boolean;
+  missing_funds: { scheme_id: string; name: string }[];
+  computed_at: string;
+  members: FamilyMemberStatus[] | null;
+  insights: {
+    largest_holding: { scheme_id: string; fund_name: string; amc_name: string; value: string; pct_of_portfolio: string } | null;
+    spread: { fund_count: number; amc_count: number };
+    plan_split: SynopsisPlanSplit | null;
+    largest_amc: { amc_name: string; value: string; pct_of_portfolio: string; fund_count: number } | null;
+    sips: SynopsisSips;
+  };
+  synopsis: SynopsisOut | null;
+  empty: boolean;
+  empty_reason: "no_holdings" | "no_prices" | null;
+  total_value: string;
+}

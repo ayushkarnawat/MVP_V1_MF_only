@@ -100,7 +100,7 @@ it("no sticky or fixed elements and no buttons in the rendered sections", async 
   PRINT_SECTIONS[ids[0]] = { ...original[ids[0]], render: () => <Pending settled failed /> };
   const { container } = render(<PrintReport />);
   await screen.findByRole("alert");
-  expect(container.querySelectorAll("[data-print-section]")).toHaveLength(24);
+  expect(container.querySelectorAll("[data-print-section]")).toHaveLength(25);
   expect(container.querySelector("button")).toBeNull();
   for (const element of container.querySelectorAll("*")) expect(["sticky", "fixed"]).not.toContain(getComputedStyle(element).position);
   expect(container.querySelector("[data-print-root]")).toHaveStyle({ width: "680px", margin: "0 auto" });

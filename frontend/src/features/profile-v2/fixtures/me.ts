@@ -4,6 +4,7 @@ import type { MeResponse } from "@/features/auth/types";
 // `created_at` is the one field the orchestrator adds to `/auth/me` for "Member since" (plan task T1); the other fields exist today.
 // Orchestrator-owned: never edit. The packets that need a signed-in account import it.
 export const ME_FIXTURE: MeResponse = {
+  flags: {},
   user_id: "u-spec-1",
   phone_number: "+919876543210",
   email: "siddharth@example.in",

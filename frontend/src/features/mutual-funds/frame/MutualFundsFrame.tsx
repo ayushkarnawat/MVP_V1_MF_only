@@ -8,15 +8,23 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { FreshnessBar } from "../../../components/freshness/FreshnessBar";
+import { FreshnessPill } from "../../../components/freshness/FreshnessPill";
 import { Button } from "../../../components/ui/button";
+import { formatDate } from "../../../lib/format";
+import { rowsInScope } from "../../../lib/freshness/format";
+import { FR } from "../../../lib/freshness/freshnessCopy";
+import { useFreshness } from "../../../lib/freshness/useFreshness";
 import { PageLayout } from "../../../shell/layout/PageLayout";
 import { MiraComingSoonDialog } from "../../../shell/mira/MiraComingSoonDialog";
 import { AppLink } from "../../../shell/nav/AppLink";
 import { paths } from "../../../shell/nav/paths";
+import { useAppNavigate } from "../../../shell/nav/useAppNavigate";
 import { useImport, useScope } from "../../../shell/scope/ScopeContext";
 import type { MfTabId } from "../types";
 import { useSearchIntent } from "../../../components/search/useSearchIntent";
 import { sectionsForTab } from "../../../lib/pageSections";
+import { pageSubtitle as holdingsSubtitle } from "../holdings/holdingsViewCopy";
 import { SectionRail } from "./SectionRail";
 import { TabDateStrip } from "./TabDateStrip";
 import { useRenderedSections } from "./useRenderedSections";
@@ -58,7 +66,7 @@ export const TAB_DEFS: ReadonlyArray<TabDef> = [
     id: "holdings",
     label: "Holdings",
     title: "Holdings",
-    subtitle: "The stocks behind your funds — by fund, and looked through across your whole portfolio.",
+    subtitle: holdingsSubtitle,
     to: paths.mutualFunds.holdings,
   },
   {
@@ -74,6 +82,13 @@ export const TAB_DEFS: ReadonlyArray<TabDef> = [
     title: "Overlap",
     subtitle: "How much your equity funds duplicate each other's stock picks.",
     to: paths.mutualFunds.overlap,
+  },
+  {
+    id: "journal",
+    label: "Journal",
+    title: "Journal",
+    subtitle: "Your notes on your mutual funds: decisions, meetings and lessons.",
+    to: paths.mutualFunds.journal,
   },
   {
     id: "analytics",
@@ -122,8 +137,18 @@ export function MutualFundsFrame({ tab, children, utility }: MutualFundsFramePro
   useSearchIntent();
   const { jumpTo } = useSectionJump(scrollRoot, renderedSections);
 
-  const { viewMode, memberId } = useScope();
+  const { viewMode, memberId, userId } = useScope();
   const { openImport } = useImport();
+  const navigate = useAppNavigate();
+  const freshness = useFreshness();
+  const scopedFreshness = freshness.data ? rowsInScope(freshness.data.rows, { viewMode, memberId }) : [];
+  const navAsOf = freshness.data?.as_of ? formatDate(freshness.data.as_of).replace(/^0(\d)/, "$1") : null;
+  const latestStatementIso = scopedFreshness.reduce<string | null>((latest, row) => {
+    if (!row.last_date) return latest;
+    return !latest || row.last_date > latest ? row.last_date : latest;
+  }, null);
+  const statementsTo = latestStatementIso ? formatDate(latestStatementIso).replace(/^0(\d)/, "$1") : null;
+  const freshnessUserId = userId ?? "";
 
   const currentTab = TAB_DEFS.find(t => t.id === tab) ?? TAB_DEFS[0];
   const importFor = viewMode === "member" ? memberId ?? undefined : undefined;
@@ -152,16 +177,26 @@ export function MutualFundsFrame({ tab, children, utility }: MutualFundsFramePro
                 {isActive ? (
                   <span
                     aria-current="page"
-                    className="inline-flex items-center rounded-xl bg-[var(--pos-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--pos-text)]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--pos-bg)] px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-semibold text-[var(--pos-text)]"
                   >
                     {def.label}
+                    {def.id === "journal" && (
+                      <span className="rounded-full bg-[var(--ui-card)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--pos-text)]">
+                        New
+                      </span>
+                    )}
                   </span>
                 ) : (
                   <AppLink
                     to={def.to()}
-                    className="inline-flex items-center rounded-xl px-3 py-1.5 text-xs font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
+                    className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
                   >
                     {def.label}
+                    {def.id === "journal" && (
+                      <span className="rounded-full bg-[var(--pos-bg)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--pos-text)]">
+                        New
+                      </span>
+                    )}
                   </AppLink>
                 )}
               </li>
@@ -176,6 +211,27 @@ export function MutualFundsFrame({ tab, children, utility }: MutualFundsFramePro
   const tabs = (
     <>
       {tabBar}
+      <div
+        data-testid="mf-fr-asof-bar"
+        className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] px-4 py-2 text-xs"
+      >
+        <span className="font-semibold text-[var(--ui-text-muted)]">{FR.dataAsOn}</span>
+        {navAsOf && <span>{`NAV ${navAsOf}`}</span>}
+        {navAsOf && statementsTo && <span aria-hidden="true">·</span>}
+        {statementsTo && <span>{`Statements up to ${statementsTo}`}</span>}
+        <FreshnessPill rows={scopedFreshness} />
+      </div>
+      {freshness.data && (
+        <div className="mt-3">
+          <FreshnessBar
+            key={freshnessUserId}
+            rows={scopedFreshness}
+            userId={freshnessUserId}
+            onUpdate={id => openImport(id)}
+            onOpenFamily={() => navigate(paths.profileFamily())}
+          />
+        </div>
+      )}
       <TabDateStrip tab={tab} />
     </>
   );
