@@ -76,7 +76,7 @@ export function useWhatIf({ initial, api = defaultApi, debounceMs = 300, loadHol
     const abort = new AbortController();
     controller.current = abort;
     const requestRevision = active.revision;
-    setLoad(previous => ({ ...previous, key, status: "loading", error: null }));
+    setLoad({ key, status: "loading", response: null, error: null });
     const timer = setTimeout(async () => {
       try {
         const response = await api.runWhatIf(request, abort.signal);

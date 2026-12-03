@@ -1,7 +1,7 @@
 import { Clock } from "lucide-react";
 import { compareDecimalStrings, diffDecimalStrings } from "../../../lib/decimal";
 import { formatDate, formatRupees } from "../../../lib/format";
-import { WHAT_IF_COPY } from "./whatIfCopy";
+import { navPriceLabel, WHAT_IF_COPY } from "./whatIfCopy";
 import type { SellBlock } from "./whatIfTypes";
 
 export interface LotsTableProps {
@@ -22,13 +22,16 @@ export function LotsTable({ sellBlock, saleDate, navDate, extraFacts = [] }: Lot
   const allFacts = [...sellBlock.facts, ...extraFacts];
   const saleDateText = saleDate ? formatDate(saleDate) : "—";
   const navDateText = navDate ? formatDate(navDate) : saleDateText;
+  const priceLabel = navPriceLabel(sellBlock.nav_date ?? navDate);
 
   return (
     <div data-testid="mf-wi-lots-table" className="wi-cd" style={{ padding: "8px 20px" }}>
       <div className="wi-fb" style={{ padding: "10px 0" }}>
         <h3 className="wi-h3">{WHAT_IF_COPY.lotsTitle}</h3>
-        <span className="wi-xs wi-mu">
-          {WHAT_IF_COPY.saleDate.replace("{date}", saleDateText).replace("{navDate}", navDateText)}
+        <span data-testid="mf-wi-nav-date" className="wi-xs wi-mu">
+          {priceLabel
+            ? `${WHAT_IF_COPY.saleDate.split(" · ")[0].replace("{date}", saleDateText)} · ${priceLabel}`
+            : WHAT_IF_COPY.saleDate.replace("{date}", saleDateText).replace("{navDate}", navDateText)}
         </span>
       </div>
 

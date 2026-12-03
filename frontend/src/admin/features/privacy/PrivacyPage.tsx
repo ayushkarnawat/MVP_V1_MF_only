@@ -5,7 +5,7 @@ import { DataTable } from "../../ui/DataTable";
 import { ReasonField } from "../../ui/ReasonField";
 import { EraseDialog } from "./EraseDialog";
 import { LogRequestDialog } from "./LogRequestDialog";
-import { closeRequest, exportRequest, fetchPrivacy, type PrivacyRow } from "./privacyApi";
+import { approveExport, closeRequest, exportRequest, fetchPrivacy, type PrivacyRow } from "./privacyApi";
 import { privacyCopy as copy } from "./privacyCopy";
 import "./privacyPage.css";
 
@@ -15,7 +15,7 @@ export interface PrivacyPageProps {
 }
 
 function statusChipClass(row: PrivacyRow): string {
-  if (row.status === "export_ready") return "ad-chip ad-p-chip-w";
+  if (row.status === "export_ready" || row.status === "waiting_owner") return "ad-chip ad-p-chip-w";
   if (row.status === "in_grace") return "ad-chip ad-p-chip-m";
   if (row.status === "open") return "ad-chip ad-p-chip-n";
   if (row.status === "done") return "ad-chip ad-p-chip-pos";
@@ -27,19 +27,24 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
   const [logOpen, setLogOpen] = useState(false);
   const [eraseTarget, setEraseTarget] = useState<PrivacyRow | null>(null);
   const [exportTarget, setExportTarget] = useState<PrivacyRow | null>(null);
+  const [approveTarget, setApproveTarget] = useState<PrivacyRow | null>(null);
   const [recordTarget, setRecordTarget] = useState<PrivacyRow | null>(null);
   const [exportReason, setExportReason] = useState("");
   const [exportError, setExportError] = useState<string | null>(null);
+  const [approveReason, setApproveReason] = useState("");
+  const [approveError, setApproveError] = useState<string | null>(null);
   const [closeReason, setCloseReason] = useState("");
   const [closeError, setCloseError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const exportTitleId = useId();
+  const approveTitleId = useId();
   const recordTitleId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   const canManage = me ? me.permissions.includes("privacy.manage") : true;
+  const isOwner = me?.role === "owner";
 
   useEffect(() => {
     if (initialData) return;
@@ -67,6 +72,26 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
     setExportTarget(null);
     setExportError(null);
     triggerRef.current?.focus();
+  }
+
+  function openApproveDialog(row: PrivacyRow, button: HTMLButtonElement) {
+    triggerRef.current = button;
+    setApproveTarget(row);
+    setApproveReason("");
+    setApproveError(null);
+  }
+
+  function closeApproveDialog() {
+    setApproveTarget(null);
+    setApproveError(null);
+    triggerRef.current?.focus();
+  }
+
+  function handleApproveKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      closeApproveDialog();
+    }
   }
 
   function openRecordDialog(row: PrivacyRow, button: HTMLButtonElement) {
@@ -121,6 +146,42 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
     }
   }
 
+  async function handleApproveSubmit() {
+    if (!approveTarget) return;
+    if (me?.id && approveTarget.logged_by && approveTarget.logged_by === me.id) {
+      setApproveError(copy.NEW_selfApprovalBlocked);
+      return;
+    }
+    const trimmed = approveReason.trim();
+    if (!trimmed) {
+      setApproveError(copy.NEW_reason);
+      return;
+    }
+    setSubmitting(true);
+    setApproveError(null);
+    try {
+      await approveExport(approveTarget.id, trimmed);
+      setRows((prev) =>
+        prev.map((item) =>
+          item.id === approveTarget.id
+            ? {
+                ...item,
+                status: "export_ready",
+                status_label: copy.downloadExport,
+                action_label: copy.downloadExport,
+                approved_by: me?.id ?? "approved",
+              }
+            : item
+        )
+      );
+      closeApproveDialog();
+    } catch (err) {
+      setApproveError(err instanceof Error ? err.message : copy.NEW_approveDownload);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleCloseRequest() {
     if (!recordTarget) return;
     const trimmed = closeReason.trim();
@@ -146,7 +207,8 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
   }
 
   const tableRows = rows.map((row) => {
-    const isExport = row.status === "export_ready" || (row.kind === "access" && row.status !== "done");
+    const isWaitingApproval = row.status === "waiting_owner";
+    const isExport = row.status === "export_ready" || (row.kind === "access" && row.status !== "done" && !isWaitingApproval);
     const isErase = row.kind === "erasure" && row.status !== "done" && row.status !== "rejected";
 
     const testId = isExport
@@ -161,9 +223,23 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
       row.kind_label,
       row.due_label,
       <span key="status" className={statusChipClass(row)}>
-        {row.status_label}
+        {isWaitingApproval ? copy.NEW_waitingOwnerApproval : row.status_label}
       </span>,
-      canManage ? (
+      canManage && isWaitingApproval ? (
+        isOwner ? (
+          <button
+            key="action"
+            type="button"
+            className="ad-p-lnk"
+            data-testid="mf-ad-privacy-approve"
+            data-clickable=""
+            data-effect="open-privacy-approve"
+            onClick={(event) => openApproveDialog(row, event.currentTarget)}
+          >
+            {copy.NEW_approveDownload}
+          </button>
+        ) : null
+      ) : canManage ? (
         <button
           key="action"
           type="button"
@@ -354,6 +430,90 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
           </div>
         </>
       ) : null}
+
+      {approveTarget ? (() => {
+        const isSelfLogged = Boolean(me?.id && approveTarget.logged_by && approveTarget.logged_by === me.id);
+        return (
+          <>
+            <div className="ad-p-ov" aria-hidden="true" onClick={closeApproveDialog} />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={approveTitleId}
+              className="ad-p-dlg"
+              onKeyDown={handleApproveKeyDown}
+            >
+              <div className="ad-p-fb">
+                <h2 id={approveTitleId} className="ad-h2">
+                  {copy.NEW_approveDownload}
+                </h2>
+                <button
+                  type="button"
+                  className="ad-drawer-close"
+                  aria-label={copy.NEW_cancel}
+                  data-clickable=""
+                  data-effect="close-approve-dialog"
+                  onClick={closeApproveDialog}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 6l12 12M18 6 6 18" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="ad-p-sm">
+                {approveTarget.account_label} · {approveTarget.kind_label}
+              </div>
+
+              {isSelfLogged ? (
+                <Banner tone="warn" role="alert">
+                  {copy.NEW_selfApprovalBlocked}
+                </Banner>
+              ) : (
+                <ReasonField
+                  value={approveReason}
+                  onChange={setApproveReason}
+                  label={copy.NEW_reason}
+                  hint=""
+                  error={approveError}
+                />
+              )}
+
+              <div className="ad-p-dlg-actions">
+                <button
+                  type="button"
+                  className="ad-btn ad-p-btn-grow"
+                  disabled={submitting || isSelfLogged}
+                  data-clickable=""
+                  data-effect="submit-privacy-approve"
+                  onClick={handleApproveSubmit}
+                >
+                  {copy.NEW_approveDownload}
+                </button>
+                <button
+                  type="button"
+                  className="ad-btn ad-btn-o"
+                  data-clickable=""
+                  data-effect="cancel-privacy-approve"
+                  onClick={closeApproveDialog}
+                >
+                  {copy.NEW_cancel}
+                </button>
+              </div>
+            </div>
+          </>
+        );
+      })() : null}
 
       {recordTarget ? (
         <>

@@ -1,4 +1,5 @@
 import { compareDecimalStrings } from "../../../lib/decimal";
+import { usePrintMode } from "../../../lib/printMode";
 import { synopsisCopy, synopsisText } from "./synopsisCopy";
 import { ladderHeightPx, ladderLinePx, trimPercent } from "./synopsisLogic";
 import styles from "./synopsisBand.module.css";
@@ -9,6 +10,7 @@ export interface WeightLadderProps {
 }
 
 export function WeightLadder({ weights, linePct }: WeightLadderProps) {
+  const printMode = usePrintMode();
   const maxPct = weights.reduce(
     (max, current) => (compareDecimalStrings(current, max) > 0 ? current : max),
     weights[0] ?? "0",
@@ -27,7 +29,7 @@ export function WeightLadder({ weights, linePct }: WeightLadderProps) {
             <i
               key={`${index}-${pct}`}
               data-testid="mf-01-ladder-bar"
-              title={trimPercent(pct)}
+              title={printMode ? undefined : trimPercent(pct)}
               className={styles.ladderBar}
               style={{
                 height: `${ladderHeightPx(pct, maxPct)}px`,

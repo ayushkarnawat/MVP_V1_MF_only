@@ -6,4 +6,7 @@ export const privacyCopy = {
   NEW_reason: "Reason", NEW_account: "Account ID", NEW_kind: "Kind", NEW_detail: "Detail", NEW_received: "Received at",
   NEW_save: "Save request", NEW_confirmLabel: "Type the account label", NEW_erase: "Start erasure", NEW_cancel: "Cancel",
   NEW_close: "Close request", NEW_export: "Build export", NEW_exportTitle: "Download account data",
+  NEW_approveDownload: "Approve download",
+  NEW_waitingOwnerApproval: "Waiting for an Owner's approval",
+  NEW_selfApprovalBlocked: "You logged this request, so another Owner must approve it.",
 } as const;

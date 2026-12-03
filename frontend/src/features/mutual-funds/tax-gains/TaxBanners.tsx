@@ -17,6 +17,19 @@ export function TaxBanners({
 
   return (
     <>
+      {data.unavailable_funds?.map((fund) => (
+        <div
+          key={`${fund.scheme_id}-${fund.member_id ?? "all"}`}
+          data-testid="mf-tg-unavailable-banner"
+          className={`${styles.banner} ${styles.bannerWarn}`}
+        >
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>
+            <b>{fund.scheme_name}</b>: {fund.text || TAX_GAINS_COPY.taxUnavailable}
+          </span>
+        </div>
+      ))}
+
       {unknownEntries.length > 0 && firstUnknown && (
         <div
           data-testid="mf-tg-unknown-banner"

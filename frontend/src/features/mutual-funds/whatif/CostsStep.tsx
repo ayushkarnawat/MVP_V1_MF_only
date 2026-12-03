@@ -205,6 +205,12 @@ export function CostsStep({
                 </tbody>
               </table>
             </div>
+
+            {response.surcharge_notice && (
+              <div data-testid="mf-wi-surcharge-notice" className="wi-xs wi-mu" style={{ padding: "8px 0" }}>
+                {response.surcharge_notice}
+              </div>
+            )}
           </div>
 
           <div className="wi-cd wi-g" style={{ gap: 12 }}>
@@ -221,7 +227,10 @@ export function CostsStep({
                   data-testid="mf-wi-exemption-used"
                   type="text"
                   inputMode="decimal"
-                  value={draft.overrides.exemption_used ?? settings.exemption_used}
+                  value={
+                    draft.overrides.exemption_used ??
+                    (settings.exemption_source === "unknown" ? "" : (settings.exemption_used ?? ""))
+                  }
                   onChange={e => handleExemptionChange(e.target.value)}
                 />
                 <span className="wi-xs wi-mu" style={{ whiteSpace: "nowrap" }}>
