@@ -31,6 +31,8 @@ export const PRINT_SECTIONS: Record<string, PrintSection> = {
   "allocation-fund-manager": entry("allocation", "allocation-fund-manager", "Fund Manager Allocation"),
   "holdings-top-by-fund": entry("holdings", "holdings-top-by-fund", "Top Holdings by Fund"),
   "holdings-all-stocks": entry("holdings", "holdings-all-stocks", "All Holdings Across Your Portfolio"),
+  "holdings-xray": entry("holdings", "holdings-xray", "X-Ray"),
+  "tax-and-gains-summary": entry("tax-and-gains", "tax-and-gains-summary", "Tax & Gains summary, current tax year"),
   "transactions-cash-flow": entry("transactions", "transactions-cash-flow", "Cash Flow Over Time"),
   "transactions-ledger": entry("transactions", "transactions-ledger", "All Transactions"),
   "overlap-common-holdings": entry("overlap", "overlap-common-holdings", "Common Holdings"),
