@@ -131,8 +131,8 @@ def gmail_video():
 
 VIDEOS = {"cams-soa": (cams_video, 21), "kfintech-soa": (kfin_video, 23), "gmail-forwarding": (gmail_video, 15)}
 # Seconds of finished video per video; the timeline is written slower and played back to fit.
-# CAMS matches the app's "Look 2" video (owner, 3 Dec 2026).
-LENGTH = {"cams-soa": 53}
+# CAMS matches the app's "Look 2" video; Gmail uses the same speed-up (owner, 3 Dec 2026).
+LENGTH = {"cams-soa": 53, "gmail-forwarding": 41}
 STEPS = {"cams-soa": ["Request", "Fill the form", "Inbox", "Back to Unifolio"],
          "kfintech-soa": ["Request", "Fill the form", "Inbox", "Back to Unifolio"],
          "gmail-forwarding": ["Add address", "Confirm code", "Create filter", "Done"]}

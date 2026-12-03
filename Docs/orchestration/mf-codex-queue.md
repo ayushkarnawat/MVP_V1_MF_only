@@ -236,3 +236,6 @@ CAMS video re-rendered at 53 s. Report failure wording approved: "We could not m
 
 ## 3 Dec round 85
 Committed: P3 T4 (208 passed), P3 T6 foundation, vault into p2-a-be (1203 passed, 1 journal attachment test to fix), Card C merged, P2-b1 T6/T10 red tests, journal tab tests. fe-next has fe-int merge IN PROGRESS (conflict lib/pageSections.test.ts, Codex-4). New clones ag-vault-d, ag-whatif-b, ag-xr-print. XrayView print: app bug (NoteThis buttons in print).
+
+## 3 Dec videos approved
+Owner: CAMS video final. No KFintech video. Gmail video at the same speed-up (41 s). Add to the app with the Vault screens.
