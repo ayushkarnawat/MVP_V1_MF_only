@@ -334,3 +334,8 @@ Still with the CA: index fund/ETF rules; aggressive hybrid, arbitrage, equity sa
 
 ## 3 Dec round 92
 Screen-check cases committed in ag-cases-vault and ag-cases-money (merge after the full run). Noted gaps: Journal export drawer lacks the "Narrow it" filters (RX/08); RX/09 uses short fund names; new tabs not mounted yet. Open: wording for D/E admin screens; CA questions (CA answer not obtained).
+
+## 3 Dec owner decisions F-H (approved)
+F. Index funds, ETFs, aggressive hybrid and arbitrage show "We can't work out tax for this fund yet." until the CA answers. Equity savings stays equity.
+G. Privacy download: button "Approve download"; status "Waiting for an Owner's approval"; self-approval: "You logged this request, so another Owner must approve it."
+H. Expired break-glass: "This approval has expired. Ask for access again."
