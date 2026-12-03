@@ -1,5 +1,7 @@
 import { useMemo } from "react";
-import { Bookmark, Info } from "lucide-react";
+import { Info } from "lucide-react";
+import { AssumptionsStep } from "./AssumptionsStep";
+import { CompareStep } from "./CompareStep";
 import { CostsStep } from "./CostsStep";
 import { MemberChip } from "./MemberChip";
 import { PickMember } from "./PickMember";
@@ -86,35 +88,29 @@ export function WhatIfPage(props: WhatIfPageProps) {
             )}
 
             {step === "assumptions" && (
-              <div className="wi-footer">
-                <button
-                  type="button"
-                  data-clickable=""
-                  data-effect="navigate"
-                  className="wi-btn o"
-                  onClick={model.back}
-                >
-                  {WHAT_IF_COPY.back}
-                </button>
-              </div>
+              <AssumptionsStep
+                {...props}
+                member={member}
+                draft={draft}
+                request={request}
+                response={response}
+                onDraftChange={setDraft}
+                onBack={model.back}
+                onCompare={model.next}
+              />
             )}
 
             {step === "compare" && (
-              <div className="wi-cd">
-                <div className="wi-f">
-                  <button
-                    type="button"
-                    data-testid="mf-wi-save-journal"
-                    data-clickable=""
-                    data-effect="open"
-                    className="wi-btn o s"
-                    onClick={handleSaveJournal}
-                  >
-                    <Bookmark size={14} aria-hidden="true" />
-                    {WHAT_IF_COPY.saveJournal}
-                  </button>
-                </div>
-              </div>
+              <CompareStep
+                {...props}
+                member={member}
+                draft={draft}
+                request={request}
+                response={response}
+                onSaveJournal={handleSaveJournal}
+                onChangeAssumptions={() => model.setStep("assumptions")}
+                onSaveReport={props.onSaveReport}
+              />
             )}
           </>
         ))}
