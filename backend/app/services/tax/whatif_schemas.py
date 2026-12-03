@@ -45,7 +45,7 @@ class Overrides(InputModel):
 
 
 class WhatIfRequest(InputModel):
-    member_id: UUID
+    member_id: UUID | None = None
     sells: list[SellIn] = Field(min_length=1)
     buys: list[BuyIn] = Field(default_factory=list)
     keep_cagr: Decimal | None = None

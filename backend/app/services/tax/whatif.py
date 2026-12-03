@@ -2,6 +2,8 @@
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
+from collections.abc import Mapping
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
@@ -15,7 +17,7 @@ from app.services.tax.profiles import member_tax_profile, TaxProfileView
 from app.services.tax.replay import term_on
 from app.services.tax.rules import NoTaxRule, TaxRule, rule_for
 from app.services.tax.whatif_copy import (
-    BLOCKED_TEXT, DISCLAIMER_BANNER, STANDARD_LINE, FACT_LOAD_ENDS,
+    BLOCKED_TEXT, DISCLAIMER_LINE_1, DISCLAIMER_BANNER, STANDARD_LINE, FACT_LOAD_ENDS,
     FACT_SAME_HOUSE, FACT_REGULAR_TO_DIRECT, INCOME_BAND_TEXT,
 )
 from app.services.tax.whatif_exit_load import ExitLoadRule, lot_exit_load, exit_load_ends_in
@@ -56,6 +58,8 @@ def _required(value: Decimal | None) -> Decimal:
 
 
 def _validate(request: WhatIfRequest) -> None:
+    if request.member_id is None:
+        raise WhatIfInputError('member_required')
     if not 1 <= request.horizon_years <= 30:
         raise WhatIfInputError('horizon_out_of_range')
     if len(request.buys) > 3:
@@ -293,3 +297,31 @@ def run_whatif(db: Session, request: WhatIfRequest) -> WhatIfResult:
        projection=[_money(v) for v in projection(lambda y: compare(k, s, y).difference, h)])
     result.stage = 'compare'
     return result
+
+
+def whatif_note_doc(request: WhatIfRequest, result: WhatIfResult,
+                    names: Mapping[UUID, str], *, my_view: str | None = None) -> dict:
+    if result.stage != 'compare' or result.result is None or result.costs is None:
+        raise WhatIfInputError('nothing_to_save')
+    def paragraph(text=''):
+        return {'type': 'paragraph', **({'content': [{'type': 'text', 'text': text}]} if text else {})}
+    def heading(text):
+        return {'type': 'heading', 'attrs': {'level': 2}, 'content': [{'type': 'text', 'text': text}]}
+    rows = {row.label: row for row in result.result.rows}
+    cells = [('', 'Keep', 'Switch'),
+             ('Invested today', _rupees(Decimal(rows['Invested today'].keep)), _rupees(Decimal(rows['Invested today'].switch))),
+             ('Return I assumed', rows['Yearly return'].keep + '%', rows['Yearly return'].switch + '%'),
+             (f'After tax, {request.horizon_years} years', _rupees(Decimal(rows['After-tax value'].keep)), _rupees(Decimal(rows['After-tax value'].switch)))]
+    table = {'type': 'table', 'content': [
+        {'type': 'tableRow', 'content': [{'type': 'tableHeader' if i == 0 else 'tableCell',
+                                        'content': [paragraph(text)]} for text in row]}
+        for i, row in enumerate(cells)]}
+    summary = []
+    if result.result.break_even_pct is not None:
+        summary = [{'type': 'text', 'text': 'Break-even for the new funds: '},
+                   {'type': 'text', 'text': result.result.break_even_pct + '% a year', 'marks': [{'type': 'bold'}]},
+                   {'type': 'text', 'text': '. '}]
+    summary.append({'type': 'text', 'text': f'Tax and costs today: {_rupees(Decimal(result.costs.total_costs))}.'})
+    return {'type': 'doc', 'content': [heading('The comparison'), table,
+            {'type': 'paragraph', 'content': summary}, heading('My view'), paragraph(my_view or ''),
+            paragraph(DISCLAIMER_LINE_1 + ' ' + STANDARD_LINE)]}
