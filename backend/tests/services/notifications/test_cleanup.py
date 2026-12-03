@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.models.notifications import EmailSuppression, Notification, NotificationDelivery, NotificationPreference
 from app.models.user import HouseholdMember, User
-from tests.services.notifications.test_service import NOW, accounts, send
+from tests.services.notifications.test_notifications_service import NOW, accounts, send
 
 
 def seed(db, users):

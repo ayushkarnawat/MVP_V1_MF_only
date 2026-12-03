@@ -10,7 +10,7 @@ from app.models.stored_objects import StoredObject
 from app.models.vault import StatementInbox, StatementInboxItem, VaultDocument
 from app.services.stored_objects import store
 from app.services.vault import inbound_worker as worker, inbox, documents, reading
-from tests.services.vault.test_documents import family, file
+from tests.services.vault.test_vault_documents import family, file
 from tests.services.vault.test_inbox import NOW, inbound
 from tests.services.vault.test_inbound_worker import mail
 from tests.services.vault.test_reading import FIXTURES

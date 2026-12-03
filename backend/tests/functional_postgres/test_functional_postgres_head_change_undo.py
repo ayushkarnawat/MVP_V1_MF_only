@@ -13,9 +13,9 @@ from app.models.auth import Session as SessionModel
 from app.models.enums import AuthIdentityProvider, Relationship
 from app.models.user import HouseholdMember, User
 from app.services.auth.head_change import HeadChangeError
-from tests.functional_postgres.test_head_change_swap import pg_session_factory  # noqa: F401
-from tests.services.auth.test_head_change_swap import _household
-from tests.services.auth.test_head_change_undo import (
+from tests.functional_postgres.test_functional_postgres_head_change_swap import pg_session_factory  # noqa: F401
+from tests.services.auth.test_auth_head_change_swap import _household
+from tests.services.auth.test_auth_head_change_undo import (
     UNDO_CONTACT_TAKEN,
     UNDO_NOT_FOUND,
     _error_tuple,

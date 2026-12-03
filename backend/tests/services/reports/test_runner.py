@@ -17,7 +17,7 @@ from app.services.reports import runner
 from app.services.reports.document import PrintDocument, PrintPart, TextBlock
 from app.services.reports.registry import register_report_kind
 from app.services.vault.documents import list_documents
-from tests.services.vault.test_documents import family
+from tests.services.vault.test_vault_documents import family
 
 
 @pytest.fixture

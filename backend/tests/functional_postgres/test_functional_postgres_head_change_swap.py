@@ -13,7 +13,7 @@ from app.models.auth import HeadChangeRequest
 from app.models.enums import Relationship
 from app.models.user import HouseholdMember, User
 from app.services.auth.head_change import HeadChangeError
-from tests.services.auth.test_head_change_swap import (
+from tests.services.auth.test_auth_head_change_swap import (
     _complete,
     _household,
     _ready_request,

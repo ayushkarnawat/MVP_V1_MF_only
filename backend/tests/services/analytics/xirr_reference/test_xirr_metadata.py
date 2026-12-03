@@ -16,7 +16,7 @@ from app.services.dashboard import nav
 from app.services.dashboard.aggregate import get_aggregate_holdings
 from app.services.dashboard.held_nav_refresh import HeldNavResult
 from scripts.jobs import refresh_nav_daily as job
-from services.dashboard.test_xirr import _disclaimer_scenario
+from services.dashboard.test_dashboard_xirr import _disclaimer_scenario
 
 from .test_xirr_prices import _assert_rate, _household, _recompute_fund_column, _store_nav, _user_id
 

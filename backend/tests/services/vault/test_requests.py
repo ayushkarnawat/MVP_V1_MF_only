@@ -9,7 +9,7 @@ from app.models.folio import Folio
 from app.models.reference import Scheme
 from app.models.vault import StatementRequest
 from app.services.vault import requests, registrars
-from tests.services.vault.test_documents import family
+from tests.services.vault.test_vault_documents import family
 
 NOW = datetime(2026, 12, 3, tzinfo=timezone.utc)
 
@@ -81,7 +81,7 @@ def test_overdue_24h_once_expired_72h(db_session, folios, monkeypatch):
 
 
 def test_matching_soa_closes_and_notifies(db_session, folios, monkeypatch):
-    from tests.services.vault.test_documents import file
+    from tests.services.vault.test_vault_documents import file
     user, member, rows = folios
     notify = Mock()
     monkeypatch.setattr(requests, "notify", notify)

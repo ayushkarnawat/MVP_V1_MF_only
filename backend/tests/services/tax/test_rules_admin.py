@@ -12,7 +12,7 @@ from app.services.admin import reference, tax_admin
 from app.services.admin.audit import verify_chain
 from app.services.tax.classes import TaxClass, tax_class_for
 from app.services.tax.rules import rule_for
-from tests.services.tax.test_rules import seeded  # noqa: F401
+from tests.services.tax.test_tax_rules import seeded  # noqa: F401
 from app.services.tax.rules_admin import (
     CaseSuiteFails, OwnDraft, TaxClassAdminImpl, TaxRulesAdminImpl, VersionLocked, register,
 )

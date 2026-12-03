@@ -574,7 +574,7 @@ def test_confirm_rolls_back_everything_on_failure(db_session, monkeypatch):
     with pytest.raises(RuntimeError):
         _confirm(db_session, preview, me.user_id)
 
-    from tests.services.import_.test_service import _assert_only_preview_remains
+    from tests.services.import_.test_import_service import _assert_only_preview_remains
     _assert_only_preview_remains(db_session, preview)
     assert _detected(db_session, me.user_id) == []
     assert db_session.query(Folio).count() == 0
@@ -659,7 +659,7 @@ def test_confirm_old_body_for_multi_person_file_is_invalid(db_session):
 
     with pytest.raises(ConfirmInvalidError):
         confirm_import(db_session, preview.session_id, me.id, scheme_confirmations=[], user_id=me.user_id)
-    from tests.services.import_.test_service import _assert_only_preview_remains
+    from tests.services.import_.test_import_service import _assert_only_preview_remains
     _assert_only_preview_remains(db_session, preview)
     assert preview.session_id in _preview_sessions
 
@@ -693,7 +693,7 @@ def test_confirm_unknown_person_key_is_invalid(db_session):
 
     with pytest.raises(ConfirmInvalidError):
         _confirm(db_session, preview, me.user_id, _everyone(preview) + [PersonConfirmation(person_key="p9")])
-    from tests.services.import_.test_service import _assert_only_preview_remains
+    from tests.services.import_.test_import_service import _assert_only_preview_remains
     _assert_only_preview_remains(db_session, preview)
 
 
@@ -828,7 +828,7 @@ def test_confirm_raises_when_pan_claims_never_settle(db_session, monkeypatch):
     with pytest.raises(RuntimeError):
         _confirm(db_session, preview, me.user_id)
 
-    from tests.services.import_.test_service import _assert_only_preview_remains
+    from tests.services.import_.test_import_service import _assert_only_preview_remains
     _assert_only_preview_remains(db_session, preview)
     assert preview.session_id in _preview_sessions
 

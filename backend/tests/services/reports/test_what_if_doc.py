@@ -17,7 +17,7 @@ from tests.services.reports.test_runner import report_rig
 from tests.services.export.test_browser_pool import Clock, FakeSlotBackend
 from tests.services.tax.test_whatif import replacements, request
 from tests.services.tax.test_whatif_lots import whatif_book
-from tests.services.vault.test_documents import family
+from tests.services.vault.test_vault_documents import family
 
 
 @pytest.fixture

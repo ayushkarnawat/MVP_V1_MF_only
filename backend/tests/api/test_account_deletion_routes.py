@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from .test_auth_routes import _consent
+from .test_api_auth_routes import _consent
 
 
 def test_hard_delete_removes_journal(db_session, monkeypatch):

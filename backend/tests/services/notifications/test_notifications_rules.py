@@ -8,7 +8,7 @@ from app.models.notifications import NotificationDelivery
 from app.models.user import HouseholdMember
 from app.services.notifications.kinds import KIND_SEED
 from app.services.notifications.rules import is_quiet, next_quiet_end, plan_delivery
-from tests.services.notifications.test_service import NOW, accounts, preference, send
+from tests.services.notifications.test_notifications_service import NOW, accounts, preference, send
 
 
 def local(hhmm):

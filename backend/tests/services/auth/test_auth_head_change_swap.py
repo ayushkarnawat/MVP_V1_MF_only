@@ -511,7 +511,7 @@ def test_change_leaves_import_rows_and_pan_fields_untouched(db_session):
 
 
 def test_undo_works_while_a_cams_request_waits(db_session, monkeypatch):
-    from tests.services.auth.test_head_change_undo import _swap, _undo
+    from tests.services.auth.test_auth_head_change_undo import _swap, _undo
 
     household = _household(db_session)
     row = Import(id=uuid.uuid4(), household_member_id=household.new_head.id,

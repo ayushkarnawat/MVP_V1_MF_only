@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 from app.services.vault import inbound_worker as worker
 from tests.services.vault.test_inbox import NOW, accepted, inbound
-from tests.services.vault.test_documents import family
+from tests.services.vault.test_vault_documents import family
 from tests.services.vault.test_requests import folios
 
 

@@ -5,7 +5,7 @@ import pytest
 
 from app.models.vault import StatementPassword
 from app.services.vault import passwords
-from tests.services.vault.test_documents import family
+from tests.services.vault.test_vault_documents import family
 
 
 def test_password_never_returned_or_logged(db_session, family, caplog):

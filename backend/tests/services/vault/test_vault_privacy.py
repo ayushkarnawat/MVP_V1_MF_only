@@ -8,7 +8,7 @@ from app.models.stored_objects import StoredObject
 from app.models.user import HouseholdMember
 from app.models.vault import StatementPassword, StatementInbox, StatementInboxItem
 from app.services.vault import privacy
-from tests.services.vault.test_documents import family, file
+from tests.services.vault.test_vault_documents import family, file
 from tests.services.vault.test_inbox import NOW
 
 

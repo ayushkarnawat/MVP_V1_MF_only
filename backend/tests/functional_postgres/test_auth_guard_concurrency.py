@@ -16,7 +16,7 @@ import pytest
 from app.config import settings
 from app.models.auth import AuthRequestGuard
 from app.services.auth import request_guard as guard
-from tests.functional_postgres.test_head_change_swap import pg_session_factory  # noqa: F401
+from tests.functional_postgres.test_functional_postgres_head_change_swap import pg_session_factory  # noqa: F401
 
 CLIENT_ADDRESS = "192.0.2.77"
 THREADS = 12

@@ -1,4 +1,4 @@
-"""Task 5.6: undo of a Head of Family change (the mirror image of the swap in test_head_change_swap)."""
+"""Task 5.6: undo of a Head of Family change (the mirror image of the swap in test_auth_head_change_swap)."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from app.models.consent import ConsentRecord
 from app.models.enums import AuthIdentityProvider, ConsentAction, Relationship
 from app.models.user import HouseholdMember, User
 from app.services.auth.head_change import HeadChangeError
-from tests.services.auth.test_head_change_swap import (
+from tests.services.auth.test_auth_head_change_swap import (
     NOW,
     Household,
     _complete,

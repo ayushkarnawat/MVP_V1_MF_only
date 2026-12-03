@@ -12,8 +12,8 @@ from app.models.enums import ImportStatus
 from app.models.imports import Import
 from app.models.user import HouseholdMember, User
 from app.services.auth.head_change import HeadChangeError
-from tests.functional_postgres.test_head_change_swap import pg_session_factory  # noqa: F401
-from tests.services.auth.test_head_change_swap import _evidence, _household, _ready_request
+from tests.functional_postgres.test_functional_postgres_head_change_swap import pg_session_factory  # noqa: F401
+from tests.services.auth.test_auth_head_change_swap import _evidence, _household, _ready_request
 
 
 def _swap_paused_inside_its_lock(pg_session_factory, monkeypatch, suffix, *, prepare=None, extras=None):

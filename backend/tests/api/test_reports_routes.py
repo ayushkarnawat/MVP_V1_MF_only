@@ -13,7 +13,7 @@ from app.services.reports.library import again_params, rename_report
 from app.services.reports.registry import register_report_kind
 from app.services.vault.documents import list_documents
 from tests.api.test_export_routes import access
-from tests.services.vault.test_documents import family
+from tests.services.vault.test_vault_documents import family
 from tests.services.reports.test_runner import report_rig, run_now, start_report
 
 
