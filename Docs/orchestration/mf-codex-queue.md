@@ -351,3 +351,6 @@ I. The Tax & Gains tab sets short-term loss against long-term gain the same way 
 J. Unmatched merger: "A fund merger on {date} could not be matched, so the tax that depends on it is not worked out." Missing history: "Some purchase history for {fund} is missing, so the gain on those units is not included. Upload a full-history statement."
 
 ## 3 Dec: owner approved the suggested Vault consent wording and the Vault ADR (2026-12-03-vault-adr-draft.md). To do: consent text into the app content; ADR into the ADR file at merge. CA items unchanged.
+
+## 3 Dec round 97
+Messages, admin privacy, journal filters, print tables on batch/fe-chk (1914/1915; the 1 is LT/ST test data). Admin screens need server names: POST approve-download, download_status/download_approved, error detail on 403 (follow-up sent). fe-b1 merged to fe-chk for Codex-2.
