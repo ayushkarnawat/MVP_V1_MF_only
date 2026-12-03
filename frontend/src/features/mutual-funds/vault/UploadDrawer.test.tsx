@@ -73,6 +73,7 @@ it("consent gates upload until the checked agreement is recorded", async () => {
   render(<UploadDrawer {...input} />);
   expect(screen.getByText(vaultCardBCopy.consentHeading)).toBeInTheDocument();
   for (const point of vaultCardBCopy.consentPoints) expect(screen.getByText(point)).toBeInTheDocument();
+  expect(screen.getByText('Removing a family member removes their documents. Copies in system backups expire with the backups.')).toBeInTheDocument();
   const checkbox = screen.getByRole("checkbox", { name: vaultCardBCopy.consentCheckbox });
   const agree = screen.getByRole("button", { name: vaultCardBCopy.consentContinue });
   expect(checkbox).not.toBeChecked();

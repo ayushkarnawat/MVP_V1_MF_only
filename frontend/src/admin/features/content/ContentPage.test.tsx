@@ -13,7 +13,8 @@ it("state 15 shows versioned consent copy and preserves the legal block", () => 
   for (const head of copy.headers) expect(screen.getByRole("columnheader", { name: head })).toBeVisible();
   const rows = screen.getAllByTestId("mf-ad-content-row"); expect(rows).toHaveLength(4);
   rows.forEach((row, i) => { const data = contentConsents.rows[i]; for (const text of [data.label, data.version_label, data.effective_label, data.accepted_label]) expect(row).toHaveTextContent(text); });
-  for (const text of [copy.selectedTitle, copy.draft, copy.vaultText, copy.effectiveFrom, copy.onRelease, copy.whoMustAccept, copy.firstUse, copy.publishNote]) expect(screen.getByText(text, { exact: true })).toBeVisible();
+  for (const text of [copy.selectedTitle, copy.draft, copy.effectiveFrom, copy.onRelease, copy.whoMustAccept, copy.firstUse, copy.publishNote]) expect(screen.getByText(text, { exact: true })).toBeVisible();
+  expect(screen.getByText((_, node) => node?.className === "ad-c-note" && node.textContent === copy.vaultText)).toBeVisible();
   expect(screen.getByTestId("mf-ad-content-preview")).toHaveTextContent(copy.preview);
   expect(screen.getByTestId("mf-ad-content-publish")).toHaveAttribute("aria-disabled", "true");
   expect(screen.queryByText("Connect your email", { exact: true })).not.toBeInTheDocument();
