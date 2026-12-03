@@ -23,7 +23,7 @@ def upgrade() -> None:
         sa.Column("wrapped_key", sa.LargeBinary()),
         sa.Column("key_version", sa.Integer(), nullable=False),
         sa.Column("nonce", sa.LargeBinary()),
-        sa.Column("content_hmac", sa.String(64), nullable=False),
+        sa.Column("content_hmac", sa.String(64)),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.Column("deleted_at", sa.DateTime(timezone=True)),
         sa.CheckConstraint("kind IN ('vault_document', 'journal_attachment', 'report')", name="ck_stored_objects_kind"),

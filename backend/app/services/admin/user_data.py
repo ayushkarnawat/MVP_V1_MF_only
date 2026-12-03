@@ -34,6 +34,7 @@ from app.models.transaction import Transaction
 from app.models.transaction_import import TransactionImport
 from app.models.tax import MemberTaxProfile
 from app.models.user import HouseholdMember, User
+from app.models.vault import StatementInbox, StatementInboxItem, StatementPassword, StatementRequest, VaultDocument
 from app.services.contacts import privacy as contacts_privacy
 
 
@@ -50,7 +51,13 @@ USER_DATA = (
     UserTable(JournalAttachment, "note_id", True), UserTable(JournalNoteLink, "note_id", True),
     UserTable(JournalNoteVersion, "note_id", True), UserTable(PortfolioEvent, "user_id", True),
     UserTable(JournalNote, "user_id", True), UserTable(JournalNoteType, "user_id", True),
-    UserTable(JournalCollection, "user_id", True), UserTable(StoredObject, "owner_user_id", True),
+    UserTable(JournalCollection, "user_id", True),
+    UserTable(StatementInboxItem, "user_id", True),
+    UserTable(StatementRequest, "user_id", True),
+    UserTable(StatementPassword, "user_id", True),
+    UserTable(VaultDocument, "user_id", True),
+    UserTable(StatementInbox, "user_id", True),
+    UserTable(StoredObject, "owner_user_id", True),
     UserTable(EmailEvent, "delivery_id", True),
     UserTable(NotificationDelivery, "account_id", True),
     UserTable(NotificationPreference, "account_id", True),
@@ -91,6 +98,11 @@ _FIELDS = {
     "journal_collections":"id user_id name filter position",
     "stored_objects":"id owner_user_id member_id kind name mime size_bytes created_at deleted_at",
     "member_tax_profiles":"member_id regime slab_rate income_band residency updated_at",
+    "vault_documents":"id user_id scope member_id member_ids folio_id scheme_id kind report_kind report_params source issuer title period_from period_to size pages status created_at deleted_at",
+    "statement_requests":"id user_id member_id registrar folio_ids period_from period_to status requested_at overdue_notified_at closed_at closed_by_document_id",
+    "statement_inboxes":"id user_id status created_at revoked_at last_received_at notify_attention",
+    "statement_inbox_items":"id inbox_id user_id received_at sender_domain sender_masked subject attachment_name outcome reasons document_id held_until dismissed_at",
+    "statement_passwords":"id user_id member_id registrar sender_domain created_at last_used_at",
     "users":"id phone_number email created_at onboarding_step onboarding_completed_at investor_type primary_goals pending_deletion deletion_scheduled_at",
     "household_members":"id user_id name relationship relationship_other_label phone_number email created_at origin name_source name_updated_at is_head",
     "imports":"id household_member_id status source_cas_type statement_from_date statement_to_date new_transactions_count duplicate_transactions_count uploaded_at confirmed_at upload_group_id",

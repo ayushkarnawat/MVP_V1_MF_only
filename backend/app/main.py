@@ -1,4 +1,5 @@
 import asyncio
+import binascii
 import logging
 import sys
 from contextlib import asynccontextmanager
@@ -11,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.types import Receive, Scope, Send
 
 from app.api import analytics, auth, cas_imports, dashboard, fund_page, fund_xray, home, home_news, imports, legal, portfolio, portfolio_insights, scenarios, search
-from app.api import notifications
+from app.api import notifications, vault
 from app.config import settings
 from app.api import export as report_export
 from app.api.admin import auth as admin_auth, admins as admin_admins, audit as admin_audit, jobs as admin_jobs, me as admin_me, settings_flags, today as admin_today
@@ -70,6 +71,28 @@ def _assert_pan_keys_configured() -> None:
             f"Refusing to start in environment={settings.environment!r}: {exc} "
             "Both must be set to a base64-encoded 32-byte key before serving traffic."
         ) from exc
+
+
+def _assert_vault_keys_configured() -> None:
+    if settings.environment == "development":
+        return
+    try:
+        master = decode_key(settings.vault_master_key, "VAULT_MASTER_KEY")
+        pepper = decode_key(settings.vault_hmac_pepper, "VAULT_HMAC_PEPPER")
+        decode_key(settings.unsubscribe_secret, "UNSUBSCRIBE_SECRET")
+        pan = decode_key(settings.pan_encryption_key, "PAN_ENCRYPTION_KEY")
+        if master in (pan, pepper):
+            raise RuntimeError("VAULT_MASTER_KEY must differ from the PAN key and vault pepper")
+        previous = settings.vault_master_key_previous
+        version = settings.vault_master_key_previous_version
+        if settings.vault_master_key_version <= 0 or settings.vault_master_key_version >= 2**32:
+            raise RuntimeError("VAULT_MASTER_KEY_VERSION must be a positive 32-bit version")
+        if bool(previous) != (version != 0) or (previous and (version <= 0 or version >= 2**32 or version == settings.vault_master_key_version)):
+            raise RuntimeError("VAULT_MASTER_KEY_PREVIOUS and its version must form a distinct valid pair")
+        if previous:
+            decode_key(previous, "VAULT_MASTER_KEY_PREVIOUS")
+    except (RuntimeError, ValueError, binascii.Error) as exc:
+        raise RuntimeError(f"Refusing to start: invalid vault configuration: {exc}") from None
 
 
 def _assert_export_pass_secret_configured() -> None:
@@ -147,6 +170,7 @@ async def lifespan(app: FastAPI):
     _assert_export_api_origin_configured()
     if settings.environment != "development":
         _assert_pan_keys_configured()
+        _assert_vault_keys_configured()
         _warn_if_local_file_storage_in_non_dev()
     _initialize_admin_registry()
     yield
@@ -182,6 +206,7 @@ app.include_router(report_export.router)
 app.include_router(scenarios.router)
 app.include_router(legal.router)
 app.include_router(notifications.router)
+app.include_router(vault.router)
 app.include_router(fund_page.router)
 app.include_router(search.router)
 app.include_router(admin_auth.router)

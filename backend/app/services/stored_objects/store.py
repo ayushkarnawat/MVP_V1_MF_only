@@ -12,14 +12,16 @@ from datetime import datetime, timezone
 from typing import Literal
 
 from cryptography.exceptions import InvalidTag
+from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.stored_objects import StoredObject
 from app.models.user import HouseholdMember
-from app.services.import_.file_storage import FileStorage, default_file_storage
+from app.services.import_.file_storage import FileStorage
 from app.services.stored_objects import envelope
+from app.services.stored_objects.storage import vault_file_storage
 
 
 class ObjectNotFound(LookupError):
@@ -49,8 +51,8 @@ def put(
     nonce, ciphertext = envelope.encrypt_blob(data, key, aad)
     version = settings.vault_master_key_version
     wrapped = envelope.wrap_key(key, version=version, aad=aad)
-    digest = envelope.content_hmac(data)
-    storage = storage if storage is not None else default_file_storage
+    digest = envelope.content_hmac(data, owner_user_id=owner_user_id)
+    storage = storage if storage is not None else vault_file_storage
     ref = storage.save(f"stored/{owner_user_id}/{object_id}", ciphertext)
     obj = StoredObject(id=object_id, owner_user_id=owner_user_id, member_id=member_id,
                        kind=kind, name=name, mime=mime, size_bytes=len(data), storage_ref=ref,
@@ -81,11 +83,11 @@ def read(db: Session, object_id: uuid.UUID, *, user_id: uuid.UUID, storage: File
     if obj.wrapped_key is None or obj.nonce is None or obj.storage_ref is None:
         raise StoreIntegrityError("Stored object failed integrity validation")
     aad = envelope.aad_for(obj.id, obj.owner_user_id)
-    storage = storage if storage is not None else default_file_storage
+    storage = storage if storage is not None else vault_file_storage
     try:
         key = envelope.unwrap_key(obj.wrapped_key, version=obj.key_version, aad=aad)
         return envelope.decrypt_blob(obj.nonce, storage.read(obj.storage_ref), key, aad)
-    except (InvalidTag, ValueError, FileNotFoundError):
+    except (InvalidTag, ValueError, FileNotFoundError, BotoCoreError, ClientError):
         raise StoreIntegrityError("Stored object failed integrity validation") from None
 
 
@@ -93,10 +95,11 @@ def delete(db: Session, object_id: uuid.UUID, *, user_id: uuid.UUID, storage: Fi
     obj = _owned(db, object_id, user_id, lock=True)
     if obj.deleted_at is not None:
         return
-    storage = storage if storage is not None else default_file_storage
+    storage = storage if storage is not None else vault_file_storage
     if obj.storage_ref is not None:
         storage.delete(obj.storage_ref)
     obj.storage_ref = obj.wrapped_key = obj.nonce = None
+    obj.content_hmac = None
     obj.name = obj.mime = ""
     obj.size_bytes = 0
     obj.deleted_at = datetime.now(timezone.utc)
@@ -124,7 +127,7 @@ def delete_all_for_user(db: Session, user_id: uuid.UUID, *, storage: FileStorage
 def find_duplicate(db: Session, *, owner_user_id: uuid.UUID, data: bytes) -> StoredObject | None:
     return db.scalar(select(StoredObject).where(
         StoredObject.owner_user_id == owner_user_id, StoredObject.deleted_at.is_(None),
-        StoredObject.content_hmac == envelope.content_hmac(data),
+        StoredObject.content_hmac == envelope.content_hmac(data, owner_user_id=owner_user_id),
     ).order_by(StoredObject.created_at, StoredObject.id).limit(1))
 
 

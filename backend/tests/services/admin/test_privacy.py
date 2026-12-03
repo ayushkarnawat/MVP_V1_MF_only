@@ -40,6 +40,45 @@ def test_export_registry_covers_every_user_table():
     assert {"users", "transactions", "transaction_imports", "folio_facts", "folio_fact_history", "email_events"} <= registered
 
 
+def test_vault_export_is_account_scoped_and_excludes_secrets(db_session, family_sharma):
+    from app.models.stored_objects import StoredObject
+    from app.models.vault import StatementInbox, StatementInboxItem, StatementPassword, StatementRequest, VaultDocument
+    account = family_sharma["account"]
+    member = family_sharma["rahul"]
+    other = User(phone_number="+919000000098", created_at=NOW)
+    db_session.add(other)
+    db_session.flush()
+    inboxes = [StatementInbox(user_id=user.id, token=token, gmail_code_enc="private-code")
+               for user, token in ((account, "abcdefghij"), (other, "klmnopqrst"))]
+    db_session.add_all(inboxes)
+    obj = StoredObject(owner_user_id=account.id, kind="vault_document", name="statement.pdf", mime="application/pdf",
+                       size_bytes=20, key_version=1, storage_ref="private-storage", wrapped_key=b"private-key",
+                       nonce=b"private-nonce", content_hmac="private-hmac")
+    db_session.add(obj)
+    db_session.flush()
+    doc = VaultDocument(user_id=account.id, member_id=member.id, stored_object_id=obj.id,
+                        kind="soa", source="upload", title="Statement ABCDE1234F", size=20)
+    db_session.add(doc)
+    db_session.flush()
+    db_session.add_all([
+        StatementRequest(user_id=account.id, member_id=member.id, registrar="cams", folio_ids=[]),
+        StatementPassword(user_id=account.id, member_id=member.id, registrar="cams",
+                          sender_domain="camsonline.com", password_enc="private-password"),
+        StatementInboxItem(user_id=account.id, inbox_id=inboxes[0].id, sender_domain="camsonline.com",
+                           sender_masked="a•••@camsonline.com", subject="Statement", outcome="filed",
+                           name_enc="private-name", document_id=doc.id),
+    ])
+    db_session.flush()
+    with ZipFile(io.BytesIO(user_data.export_bytes(db_session, account.id))) as archive:
+        exported = {name: json.loads(archive.read(name)) for name in archive.namelist()}
+    for table in ("stored_objects", "vault_documents", "statement_inboxes", "statement_inbox_items",
+                  "statement_requests", "statement_passwords"):
+        assert len(exported[table + ".json"]) == 1
+    text = json.dumps(exported)
+    for secret in ("private-", "abcdefghij", "klmnopqrst", "ABCDE1234F", str(other.id)):
+        assert secret not in text
+
+
 def test_export_lists_every_route_and_no_pan(db_session, family_sharma):
     from app.models.folio import Folio
     from app.models.reference import Scheme

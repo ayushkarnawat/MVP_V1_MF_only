@@ -180,6 +180,8 @@ class ConsentDocumentType(str, enum.Enum):
     TERMS_OF_SERVICE = "terms_of_service"
     PRIVACY_POLICY = "privacy_policy"
     PAN_DISCLAIMER = "pan_disclaimer"
+    VAULT_STORING = "vault_storing"
+    VAULT_FORWARDING = "vault_forwarding"
 
 
 class ConsentAction(str, enum.Enum):
@@ -192,6 +194,8 @@ class ConsentPurpose(str, enum.Enum):
     ACCOUNT_AND_AUTHENTICATION = "account_and_authentication"
     PORTFOLIO_TRACKING_ANALYTICS = "portfolio_tracking_analytics"
     CAS_PAN_PROCESSING = "cas_pan_processing"
+    VAULT_STORING = "vault_storing"
+    VAULT_FORWARDING = "vault_forwarding"
 
 
 class SchemeSource(str, enum.Enum):

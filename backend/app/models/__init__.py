@@ -23,7 +23,9 @@ from app.models import (  # noqa: F401
     source_checks,
     source_difference,
     tax,
+    stored_objects,
     transaction,
     transaction_import,
     user,
+    vault,
 )

@@ -8,6 +8,38 @@ BASE_REVISION = "0054"  # Claude updates this when numbering at merge.
 CONTACTS_REVISION = "p1_c3_contacts"
 
 
+def test_p2_b2_migration_is_additive_on_sqlite(monkeypatch):
+    import importlib.util
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+
+    path = Path(__file__).resolve().parents[1] / "alembic/versions/p2_b2_vault.py"
+    spec = importlib.util.spec_from_file_location("vault_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    assert migration.down_revision == BASE_REVISION
+    assert '# NUMBERED AT MERGE' in path.read_text(encoding="utf-8")
+    engine = create_engine("sqlite://")
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE users (id CHAR(32) PRIMARY KEY, legacy TEXT)"))
+        connection.execute(text("INSERT INTO users VALUES ('invented', 'kept')"))
+        before = connection.execute(text("PRAGMA table_info(users)")).all()
+        monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
+        migration.upgrade()
+        expected = {"vault_documents", "statement_requests", "statement_inboxes", "statement_inbox_items", "statement_passwords"}
+        assert set(inspect(connection).get_table_names()) == {"users"} | expected
+        assert connection.execute(text("PRAGMA table_info(users)")).all() == before
+        assert connection.execute(text("SELECT legacy FROM users")).scalar_one() == "kept"
+        assert "stored_object_id" in {c["name"] for c in inspect(connection).get_columns("vault_documents")}
+        inbox_columns = {c["name"] for c in inspect(connection).get_columns("statement_inbox_items")}
+        assert "name_enc" in inbox_columns
+        assert not any("pan" in name.lower() for name in inbox_columns)
+        migration.downgrade()
+        assert inspect(connection).get_table_names() == ["users"]
+    engine.dispose()
+
+
 def test_p1_c3_migration_is_additive_on_sqlite(tmp_path, monkeypatch):
     import sqlite3
     import uuid
@@ -633,7 +665,7 @@ def test_alembic_upgrade_creates_all_tables(tmp_path, monkeypatch):
     # link-based email confirmation mechanism it backed no longer exists.
     assert "email_confirmation_tokens" not in tables
     # password_reset_tokens is dropped outright by 0008 -- password auth
-    # itself no longer exists (remove-password-auth handoff spec §1).
+    # itself no longer exists (remove-password-auth handoff spec Â§1).
     assert "password_reset_tokens" not in tables
 
 
@@ -651,7 +683,7 @@ def test_transaction_dedupe_constraint_includes_type_after_upgrade(tmp_path, mon
 
     def _unique_constraint_columns(conn) -> set[str]:
         for row in conn.execute("PRAGMA index_list('transactions')").fetchall():
-            # row: (seq, name, unique, origin, partial) — origin 'u' means
+            # row: (seq, name, unique, origin, partial) â€” origin 'u' means
             # the index backs a UNIQUE constraint (not a plain CREATE INDEX
             # or the PRIMARY KEY).
             if row[2] == 1 and row[3] == "u":
@@ -675,7 +707,7 @@ def test_transaction_dedupe_constraint_includes_type_after_upgrade(tmp_path, mon
 
 
 def test_alembic_handles_percent_in_database_url(tmp_path, monkeypatch):
-    """configparser interpolates '%' — a URL-encoded credential (e.g. %40 for
+    """configparser interpolates '%' â€” a URL-encoded credential (e.g. %40 for
     '@') must not crash env.py with ValueError: invalid interpolation syntax."""
     db_path = tmp_path / "pct%40db.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_path}")
@@ -709,7 +741,7 @@ def test_multi_method_auth_migration_round_trip(tmp_path, monkeypatch):
     conn = sqlite3.connect(db_path)
     otp_columns = {row[1] for row in conn.execute("PRAGMA table_info(otp_requests)")}
     # At head (0007), email is back (re-widened for the email-OTP signup
-    # step) — this test only checks the 0004 shape, so stop at 0006 first
+    # step) â€” this test only checks the 0004 shape, so stop at 0006 first
     # for the "narrowed" assertion below instead of asserting against head.
     assert "phone_number" in otp_columns
     session_columns = {row[1] for row in conn.execute("PRAGMA table_info(sessions)")}
@@ -724,7 +756,7 @@ def test_multi_method_auth_migration_round_trip(tmp_path, monkeypatch):
 
     conn = sqlite3.connect(db_path)
     otp_columns_at_0006 = {row[1] for row in conn.execute("PRAGMA table_info(otp_requests)")}
-    # At 0006, email column is narrowed back out — only phone_number remains
+    # At 0006, email column is narrowed back out â€” only phone_number remains
     assert "email" not in otp_columns_at_0006
     conn.close()
 
@@ -744,17 +776,17 @@ def _alembic(*args):
 
 
 def test_backfill_migration_creates_phone_otp_identity_for_preexisting_users(tmp_path, monkeypatch):
-    """Migration 0005 (Design Spec §1's Migration note). Without this backfill,
+    """Migration 0005 (Design Spec Â§1's Migration note). Without this backfill,
     a `users` row that predates multi-method auth has no `auth_identities` row,
     so the login path reads it as brand-new and tries to INSERT a second `User`
-    with the same UNIQUE phone number — an unhandled 500 on an ordinary login."""
+    with the same UNIQUE phone number â€” an unhandled 500 on an ordinary login."""
     import sqlite3
     import uuid
 
     db_path = tmp_path / "backfill.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_path}")
 
-    # Stop at 0004 — schema in place, backfill not yet run — so the row below
+    # Stop at 0004 â€” schema in place, backfill not yet run â€” so the row below
     # is created in exactly the state a pre-existing production row is in.
     up_to_0004 = _alembic("upgrade", "0004")
     assert up_to_0004.returncode == 0, up_to_0004.stderr
@@ -763,7 +795,7 @@ def test_backfill_migration_creates_phone_otp_identity_for_preexisting_users(tmp
     already_linked_id = uuid.uuid4()
     conn = sqlite3.connect(db_path)
     # sa.Uuid() is CHAR(32) hex on SQLite; DateTime(timezone=True) is a
-    # 'YYYY-MM-DD HH:MM:SS.ffffff' string. Raw table access on purpose — the
+    # 'YYYY-MM-DD HH:MM:SS.ffffff' string. Raw table access on purpose â€” the
     # ORM models describe today's schema, not the schema at revision 0004.
     conn.executemany(
         "INSERT INTO users (id, phone_number, created_at) VALUES (?, ?, ?)",
@@ -772,7 +804,7 @@ def test_backfill_migration_creates_phone_otp_identity_for_preexisting_users(tmp
             (already_linked_id.hex, "+919876500002", "2026-02-03 04:05:06.000000"),
         ],
     )
-    # Second user already has its identity — proves upgrade() is re-runnable
+    # Second user already has its identity â€” proves upgrade() is re-runnable
     # and does not create a duplicate (which the (provider, provider_subject)
     # UNIQUE constraint would reject anyway).
     conn.execute(
@@ -802,7 +834,7 @@ def test_backfill_migration_creates_phone_otp_identity_for_preexisting_users(tmp
     assert backfilled[0] == legacy_id.hex
     assert backfilled[1] == "phone_otp"
     assert backfilled[2] == "+919876500001"
-    assert backfilled[3] is None  # never users.email — a phone identity has no email claim
+    assert backfilled[3] is None  # never users.email â€” a phone identity has no email claim
     # All three timestamps come from users.created_at, per the spec's note that
     # a verified phone was always a precondition for the User row existing.
     assert backfilled[4] == "2026-01-02 03:04:05.000000"
@@ -811,7 +843,7 @@ def test_backfill_migration_creates_phone_otp_identity_for_preexisting_users(tmp
 
 
 def test_backfill_migration_upgrade_is_idempotent(tmp_path, monkeypatch):
-    """A second run must be a no-op, not a UNIQUE violation — the migration is
+    """A second run must be a no-op, not a UNIQUE violation â€” the migration is
     re-runnable by design (see 0005's downgrade() docstring for why downgrade
     deliberately leaves the rows in place, which makes re-upgrade a real path)."""
     import sqlite3
@@ -844,13 +876,13 @@ def test_backfill_migration_upgrade_is_idempotent(tmp_path, monkeypatch):
 
 
 def test_email_password_auth_migration_upgrade_downgrade_upgrade(tmp_path, monkeypatch):
-    """0006 → 0005 → 0006 round-trip: email+password auth schema changes."""
+    """0006 â†’ 0005 â†’ 0006 round-trip: email+password auth schema changes."""
     import sqlite3
 
     db_path = tmp_path / "email_password_auth.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_path}")
 
-    # Pinned to 0006 (not head) — this test asserts 0006's own shape
+    # Pinned to 0006 (not head) â€” this test asserts 0006's own shape
     # (otp_requests narrowed, email_confirmation_tokens present), which 0007
     # deliberately changes again. See test_email_otp_signup_migration_round_trip
     # for 0007's own shape.
@@ -907,7 +939,7 @@ def test_email_password_auth_migration_upgrade_downgrade_upgrade(tmp_path, monke
 
 def test_email_otp_signup_migration_round_trip(tmp_path, monkeypatch):
     """0007 -> 0006 -> 0007 round-trip (2026-08-17 email-otp-signup handoff
-    spec §1): otp_requests re-widened to accept email again, plus its CHECK
+    spec Â§1): otp_requests re-widened to accept email again, plus its CHECK
     constraint, and email_confirmation_tokens dropped outright."""
     import sqlite3
 
@@ -985,7 +1017,7 @@ def test_email_otp_signup_migration_round_trip(tmp_path, monkeypatch):
 
 def test_remove_password_auth_migration_round_trip(tmp_path, monkeypatch):
     """0008 -> 0007 -> 0008 round-trip (remove-password-auth handoff spec
-    §1): password auth is removed entirely -- auth_identities.password_hash,
+    Â§1): password auth is removed entirely -- auth_identities.password_hash,
     auth_identities.email_confirmed_at, pending_identity_verifications.
     password_hash, and the password_reset_tokens table are all dropped.
     EMAIL_PASSWORD stays defined in the enum (not exercised at the schema
@@ -1589,11 +1621,11 @@ def test_0027_merge_keeps_at_most_one_valid_cas_opening(tmp_path, monkeypatch):
     conn.execute("INSERT INTO imports (id, household_member_id, status, uploaded_at) VALUES ('i1', 'm1', 'confirmed', ?)", (ts,))
     ins = ("INSERT INTO transactions (id, date, folio_id, import_id, type, amount, units, nav, origin, occurrence)"
            " VALUES (?, ?, ?, 'i1', ?, 1000, ?, 10, ?, 1)")
-    # scheme 1: FY opening (fa) + 10-year history (fb, more rows → kept)
+    # scheme 1: FY opening (fa) + 10-year history (fb, more rows â†’ kept)
     conn.execute(ins, ("o1", "2025-04-01", "fa", "opening_balance", 100, "cas_opening"))
     conn.execute(ins, ("r1", "2016-05-05", "fb", "purchase", 100, "cas_row"))
     conn.execute(ins, ("r2", "2017-05-05", "fb", "purchase", 5, "cas_row"))
-    # scheme 2: two openings, no real rows before either → keep only the earliest
+    # scheme 2: two openings, no real rows before either â†’ keep only the earliest
     conn.execute(ins, ("o2", "2025-04-01", "fc", "opening_balance", 30, "cas_opening"))
     conn.execute(ins, ("o3", "2021-04-01", "fd", "opening_balance", 20, "cas_opening"))
     conn.execute(ins, ("r3", "2025-06-01", "fd", "purchase", 1, "cas_row"))
@@ -1886,7 +1918,7 @@ def test_stock_master_model_has_decimal_ratios_and_no_foreign_keys():
     assert list(table.primary_key.columns.keys()) == ["isin"]
     assert not table.foreign_keys
     # nse_symbol added by migration 0044 (Home News backend, owner-approved
-    # third sanctioned existing-test edit — see NB1 handoff section 13).
+    # third sanctioned existing-test edit â€” see NB1 handoff section 13).
     assert set(table.columns.keys()) == {"isin", "name", "sector", "pe_ratio", "pb_ratio", "as_of_date", "source", "pb_source", "footnote", "nse_symbol", "bse_scrip_code", "pe_as_of", "pb_as_of", "pe_source",
         # added by migration 0052 (T2.12 Step B)
         "book_value_per_share", "book_value_as_of", "book_value_filing_ref", "book_value_basis"}

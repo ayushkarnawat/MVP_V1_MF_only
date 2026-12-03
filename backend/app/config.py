@@ -46,10 +46,16 @@ class Settings(BaseSettings):
 
     nse_filings_base_url: str = "https://www.nseindia.in"
     vault_master_key: str = ""
+    vault_storage_backend: str = "local"
+    vault_storage_dir: str = "var/vault_files"
+    vault_storage_bucket_name: str = ""
     vault_master_key_version: int = 1
     vault_master_key_previous: str = ""
     vault_master_key_previous_version: int = 0
     vault_hmac_pepper: str = ""
+    vault_inbox_domain: str = ""
+    vault_inbound_bucket: str = ""
+    vault_inbound_queue_url: str = ""
     unsubscribe_secret: str = ""
     ses_feedback_topic_arn: str = ""
     source_check_enabled: bool = True

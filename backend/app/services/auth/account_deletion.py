@@ -84,7 +84,7 @@ def reactivate_account(db: Session, user: User) -> None:
 
 
 def hard_delete_expired_accounts(
-    db: Session, *, now: datetime | None = None, storage: FileStorage = default_file_storage
+    db: Session, *, now: datetime | None = None, storage: FileStorage | None = None
 ) -> int:
     cutoff = now or datetime.now(timezone.utc)
     expired_users = (
@@ -99,6 +99,8 @@ def hard_delete_expired_accounts(
 
     file_references: set[str] = set()
     for user in expired_users:
+        from app.services.vault.privacy import delete_for_user
+        delete_for_user(db, user.id)
         delete_contacts_for_user(db, user.id)
         delete_notifications_for_user(db, user.id)
         delete_tax_profiles_for_user(db, user.id)
@@ -174,7 +176,7 @@ def hard_delete_expired_accounts(
     # already gone and the bucket's 30-day lifecycle rule reaps the object.
     for reference in sorted(file_references):
         try:
-            storage.delete(reference)
+            (storage if storage is not None else default_file_storage).delete(reference)
         except Exception:
             logger.exception("Could not delete stored CAS file %s during account deletion", reference)
     return len(expired_users)

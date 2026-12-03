@@ -58,6 +58,10 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 0  19 *  *  *              $RUN cas-file-expiry-daily         -m app.scripts.expire_cas_files
 15 3  *  *  *              $RUN auth-guard-cleanup            -m app.scripts.clean_auth_guard
 
+# Vault: inbox poll every minute; request expiry and held-file cleanup hourly.
+*  *  *  *  *              $RUN vault-inbox-worker          scripts/jobs/vault_inbox_worker.py
+10 *  *  *  *              $RUN vault-hourly                scripts/jobs/vault_hourly.py
+
 # Contacts: weekly SEBI register copy and monthly escalation directory drafts.
 0  2  *  *  0              $RUN sebi-register-weekly          scripts/jobs/sebi_register_weekly.py
 30 2  1  *  *              $RUN directory-builder-monthly     scripts/jobs/directory_builder_monthly.py

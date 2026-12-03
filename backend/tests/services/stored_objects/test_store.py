@@ -82,6 +82,7 @@ def test_delete_destroys_key_and_bytes(db_session, storage, accounts):
     db_session.commit()
     db_session.refresh(obj)
     assert obj.wrapped_key is None and obj.nonce is None and obj.storage_ref is None
+    assert obj.content_hmac is None
     assert obj.deleted_at is not None and (obj.name, obj.mime, obj.size_bytes) == ("", "", 0)
     with pytest.raises(FileNotFoundError):
         storage.read(ref)
@@ -265,8 +266,53 @@ def test_migration_is_additive_and_unnumbered():
         migration.op = Operations(MigrationContext.configure(conn))
         migration.upgrade()
         schema = inspect(conn)
+        assert next(c for c in schema.get_columns("stored_objects") if c["name"] == "content_hmac")["nullable"]
         assert schema.get_table_names() == ["stored_objects"]
         assert {tuple(i["column_names"]) for i in schema.get_indexes("stored_objects")} >= {
             ("owner_user_id", "kind", "deleted_at"), ("owner_user_id", "content_hmac")}
         migration.downgrade()
         assert inspect(conn).get_table_names() == []
+
+
+def test_identical_content_hashes_are_private_to_owner(db_session, storage, accounts):
+    a, b = [put(db_session, storage, owner, b"same bytes") for owner in accounts]
+    assert a.content_hmac != b.content_hmac
+
+
+def test_default_storage_is_separate_from_cas(db_session, accounts, monkeypatch, tmp_path):
+    from app.services.import_.file_storage import default_file_storage
+    vault = s.vault_file_storage
+    assert vault is not default_file_storage
+    assert vault._base_dir.resolve() != default_file_storage._base_dir.resolve()
+    monkeypatch.setattr(vault, "_base_dir", tmp_path / "vault")
+    obj = s.put(db_session, owner_user_id=accounts[0].id, data=b"vault", name="doc", mime="text/plain", kind="vault_document")
+    assert (tmp_path / "vault" / obj.storage_ref).exists()
+    assert s.read(db_session, obj.id, user_id=accounts[0].id) == b"vault"
+    s.delete(db_session, obj.id, user_id=accounts[0].id)
+    assert not (tmp_path / "vault" / f"stored/{accounts[0].id}/{obj.id}").exists()
+
+
+@pytest.mark.parametrize("code", ["NoSuchKey", "AccessDenied", "InternalError"])
+def test_storage_client_errors_are_sanitized(db_session, storage, accounts, monkeypatch, caplog, code):
+    from botocore.exceptions import ClientError
+    obj = put(db_session, storage, accounts[0])
+    def fail(reference):
+        raise ClientError({"Error": {"Code": code, "Message": "private-bucket/private-key"}}, "GetObject")
+    monkeypatch.setattr(storage, "read", fail)
+    with pytest.raises(s.StoreIntegrityError) as caught:
+        s.read(db_session, obj.id, user_id=accounts[0].id, storage=storage)
+    assert "private-bucket" not in str(caught.value) + caplog.text
+    assert caught.value.__suppress_context__
+
+
+def test_default_account_deletion_uses_vault_storage(db_session, accounts, monkeypatch, tmp_path):
+    from app.services.auth.account_deletion import hard_delete_expired_accounts
+    monkeypatch.setattr(s.vault_file_storage, "_base_dir", tmp_path / "vault")
+    user = accounts[0]
+    obj = s.put(db_session, owner_user_id=user.id, data=b"vault", name="doc", mime="text/plain", kind="vault_document")
+    path = tmp_path / "vault" / obj.storage_ref
+    user.pending_deletion = True
+    user.deletion_scheduled_at = datetime.now(timezone.utc) - timedelta(days=1)
+    db_session.commit()
+    assert hard_delete_expired_accounts(db_session) == 1
+    assert not path.exists()

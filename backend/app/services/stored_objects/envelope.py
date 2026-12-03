@@ -55,15 +55,22 @@ def unwrap_key(wrapped: bytes, *, version: int, aad: bytes) -> bytes:
     return decrypt_blob(wrapped[:12], wrapped[12:], master_key(version), aad)
 
 
-def content_hmac(data: bytes) -> str:
+def content_hmac(data: bytes, *, owner_user_id: uuid.UUID) -> str:
     pepper = decode_key(settings.vault_hmac_pepper, "VAULT_HMAC_PEPPER")
-    return hmac.new(pepper, data, hashlib.sha256).hexdigest()
+    return hmac.new(pepper, owner_user_id.bytes + data, hashlib.sha256).hexdigest()
 
 
 def encrypt_small(secret: bytes, *, aad: bytes) -> bytes:
     version = settings.vault_master_key_version
-    return version.to_bytes(4, "big") + wrap_key(secret, version=version, aad=aad)
+    return version.to_bytes(4, "big") + wrap_key(secret, version=version, aad=b"unifolio.secret.v1|" + aad)
 
 
 def decrypt_small(token: bytes, *, aad: bytes) -> bytes:
-    return unwrap_key(token[4:], version=int.from_bytes(token[:4], "big"), aad=aad)
+    return unwrap_key(token[4:], version=int.from_bytes(token[:4], "big"), aad=b"unifolio.secret.v1|" + aad)
+
+
+def rewrap_small(token: bytes, old: int, new: int, *, aad: bytes) -> bytes:
+    if int.from_bytes(token[:4], "big") != old:
+        raise ValueError("Small secret key version does not match")
+    secret = decrypt_small(token, aad=aad)
+    return new.to_bytes(4, "big") + wrap_key(secret, version=new, aad=b"unifolio.secret.v1|" + aad)

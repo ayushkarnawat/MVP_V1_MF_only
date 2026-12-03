@@ -76,6 +76,8 @@ def _default_test_vault_keys(monkeypatch):
     accidental swaps between the master keys, pepper and unsubscribe secret."""
     from app.config import settings
 
+    monkeypatch.setattr(settings, "vault_master_key_previous_version", 2)
+
     for name, value in (
         ("vault_master_key", b"v" * 32),
         ("vault_master_key_previous", b"p" * 32),
