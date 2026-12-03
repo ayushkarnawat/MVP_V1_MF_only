@@ -360,3 +360,10 @@ Committed: tax report fixes + I, J (568); tab wiring for Tax & Gains and What-If
 
 ## 3 Dec round 99
 All screen branches merged into fe-next (consent wording included). InfoGlyph casing pair already exists on leapswitch-redesign (since 25 Nov): not from this program. Gap: no user screen to accept vault_forwarding consent.
+
+## 3 Dec owner decision K (approved): forwarding for Outlook and Other
+Outlook steps: "In Outlook on the web, open Settings › Mail › Rules › Add new rule. Under Condition choose From and add camsonline.com, kfintech.com, nsdl.co.in and cdslindia.com. Under Action choose Forward to, enter your vault address, then Save."
+Outlook step names: "Your address", "Add the rule", "Done"
+Work notice: "Work or school accounts may block forwarding. If the rule does not work, forward statements by hand or upload them."
+Other: "Forward each statement email to your vault address, or upload the PDF."
+Menu names unverified on a live account: check on staging.
