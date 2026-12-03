@@ -68,15 +68,18 @@ describe("fund frame search", () => {
     expect(box.nextElementSibling).toBe(add);
     expect(add.parentElement).toHaveClass("gap-2");
   });
-  it("the greyed buttons, pills and breadcrumb are unchanged", async () => {
+  it("keeps Add Investment greyed, opens the sell scenario from More, and preserves pills and breadcrumbs", async () => {
     await mount();
     const page = screen.getByTestId("fund-page");
-    for (const name of ["Add Investment", "More"]) {
-      const button = within(page).getByRole("button", { name });
-      expect(button).toHaveAttribute("aria-disabled", "true");
-      expect(button).toHaveAttribute("title", "Coming soon");
-      fireEvent.click(button);
-    }
+    const add = within(page).getByRole("button", { name: "Add Investment" });
+    expect(add).toHaveAttribute("aria-disabled", "true");
+    expect(add).toHaveAttribute("title", "Coming soon");
+    fireEvent.click(add);
+    const more = within(page).getByRole("button", { name: "More" });
+    expect(more).toBeEnabled();
+    fireEvent.click(more);
+    expect(await screen.findByRole("link", { name: "What if I sell some?" })).toHaveAttribute("href", paths.mutualFunds.whatIf({ sell: "example" }));
+    fireEvent.click(more);
     expect(screen.getAllByTestId("fund-pill").map((pill) => pill.textContent)).toEqual(["Direct Plan", "Flexi Cap", "Example AMC"]);
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(crumbs).getByRole("link", { name: "Investments" })).toHaveAttribute("href", paths.portfolio());

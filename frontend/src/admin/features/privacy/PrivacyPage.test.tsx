@@ -42,7 +42,11 @@ it("privacy actions reject blank reasons including the audited ZIP export", asyn
 });
 
 it("the export action asks for a reason and the adapter sends it as an audit header", async () => {
-  const fetch = vi.fn(); vi.stubGlobal("fetch", fetch); show(); fireEvent.click(screen.getByTestId("mf-ad-privacy-export"));
+  const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
+  // Downloads are available only after a separate admin has approved the request.
+  const approved = { ...privacyMockup[0], download_approved: true, download_status: null, approved_by: "admin-beta" };
+  render(<MemoryRouter><PrivacyPage initialData={[approved]} me={privacyOwner} /></MemoryRouter>);
+  fireEvent.click(screen.getByTestId("mf-ad-privacy-export"));
   fireEvent.click(screen.getByRole("button", { name: copy.NEW_export })); expect(fetch).not.toHaveBeenCalled(); expect(screen.getByRole("textbox", { name: copy.NEW_reason })).toBeRequired();
   fetch.mockResolvedValue(new Response(new Uint8Array([80, 75, 3, 4]), { headers: { "Content-Type": "application/zip" } }));
   const zip = await exportRequest(privacyMockup[0].id, "Access request checked"); expect(zip.size).toBe(4);
