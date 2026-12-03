@@ -9,13 +9,15 @@ export interface MemberEstimate {
   surcharge_notice?: string | null;
 }
 export interface LotLine {
-  id: string; member_id: string; scheme_id: string; folio_id: string; fund: string; amc: string;
-  bought: string | null; sold: string | null; units: string; cost: string | null; value: string;
+  id?: string; member_id: string; scheme_id: string; folio_id: string; sale_txn_id?: string | null; fund: string; amc: string;
+  bought: string | null; sold: string | null; units: string; cost: string | null; value: string | null;
   grandfathered: boolean; term: "long" | "short" | "unknown"; gain: string | null; long_term_on: string | null; rule_version: string;
+  reason?: string | null;
 }
 export interface AmcGain { amc: string; long_term: string; short_term: string; lt_pct: string; st_pct: string }
 export interface MemberTaxPart {
   member_id: string; name: string; estimate: MemberEstimate; realised: LotLine[]; unrealised: LotLine[]; unknown: LotLine[];
+  unavailable_lots?: LotLine[];
   income: { date: string; fund: string; amount: string; tds: string }[]; tds_total: string;
 }
 export interface TaxTiles {
