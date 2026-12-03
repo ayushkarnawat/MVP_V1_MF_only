@@ -227,3 +227,6 @@ Committed: P3 T1-3 (p2-a merged into p3-be: 189), Vault T5-7 (86 + 2 expected). 
 
 ## 3 Dec videos
 Realistic versions of the three Vault tutorials built (capture.py then compose.py). Waiting for the owner's review before they go into frontend/public/tutorial.
+
+## 3 Dec round 82
+Committed: P2-b1 T1-2 (tax 696 passed; look-gate needs PIL), Vault T18 back end (459), vault copy/links, Vault Card B (53/53). p3-be has fe-next merged (parity). Ruling: P3-T4 may edit whatif_schemas.py. Waiting: owner wording for report failure line (P2-b1 T10). New clone ag-vault-c.
