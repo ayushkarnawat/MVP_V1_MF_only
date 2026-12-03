@@ -1,10 +1,139 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Download, Eye, MoreHorizontal } from "lucide-react";
 import styles from "./vault.module.css";
-import { vaultCopy } from "./vaultCopy";
-import { filterDocuments, kindLabel } from "./vaultLogic";
-import type { DocumentsTableProps, VaultKind } from "./vaultTypes";
+import { vaultCardCCopy, vaultCopy } from "./vaultCopy";
+import { capitalizeName, filterDocuments, kindLabel, memberAvatarColor, memberInitial } from "./vaultLogic";
+import type { DocumentsTableProps, VaultDocument, VaultKind } from "./vaultTypes";
 
-export function DocumentsTable({ documents, filters, onFiltersChange, onView, onDelete, renderReportActions }: DocumentsTableProps) {
+function kindChipClass(kind: VaultKind): string {
+  switch (kind) {
+    case "report":
+      return `${styles.chip} ${styles.chipPos}`;
+    case "soa":
+    case "gains":
+      return `${styles.chip} ${styles.chipInfo}`;
+    default:
+      return `${styles.chip} ${styles.chipMuted}`;
+  }
+}
+
+function DocumentRowActions({
+  doc,
+  onView,
+  onDownload,
+  onMove,
+  onDelete,
+}: {
+  doc: VaultDocument;
+  onView?: (id: string) => void;
+  onDownload?: (id: string) => void;
+  onMove?: (id: string) => void;
+  onDelete?: (ids: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  const hasMenuItems = Boolean(onDownload || onMove || onDelete);
+
+  return (
+    <div ref={containerRef} className={styles.rowActions}>
+      {onView && (
+        <button
+          type="button"
+          data-clickable=""
+          data-effect="open"
+          className={styles.iconBtn}
+          aria-label={vaultCopy.view}
+          title={vaultCopy.view}
+          onClick={() => onView(doc.id)}
+        >
+          <Eye size={16} aria-hidden="true" />
+        </button>
+      )}
+      {onDownload && (
+        <button
+          type="button"
+          data-clickable=""
+          data-effect="open"
+          className={styles.iconBtn}
+          aria-label={vaultCardCCopy.download}
+          title={vaultCardCCopy.download}
+          onClick={() => onDownload(doc.id)}
+        >
+          <Download size={16} aria-hidden="true" />
+        </button>
+      )}
+      {hasMenuItems && (
+        <button
+          type="button"
+          data-clickable=""
+          data-effect="open"
+          className={styles.iconBtn}
+          aria-label={vaultCopy.moreActions}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen(prev => !prev)}
+        >
+          <MoreHorizontal size={16} aria-hidden="true" />
+        </button>
+      )}
+      {open && hasMenuItems && (
+        <div role="menu" className={styles.menuPopover}>
+          {onDownload && (
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              onClick={() => { setOpen(false); onDownload(doc.id); }}
+            >
+              {vaultCardCCopy.download}
+            </button>
+          )}
+          {onMove && (
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              onClick={() => { setOpen(false); onMove(doc.id); }}
+            >
+              {vaultCardCCopy.move}
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              role="menuitem"
+              className={`${styles.menuItem} ${styles.menuItemDanger}`}
+              onClick={() => { setOpen(false); onDelete([doc.id]); }}
+            >
+              {vaultCardCCopy.delete}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function DocumentsTable({ documents, filters, onFiltersChange, onView, onDownload, onMove, onDelete, renderReportActions }: DocumentsTableProps) {
   const [selected, setSelected] = useState<string[]>([]);
   const members = useMemo(() => {
     const seen = new Map<string, string>();
@@ -49,7 +178,7 @@ export function DocumentsTable({ documents, filters, onFiltersChange, onView, on
           <option value="all">{vaultCopy.filters.member}</option>
           {members.map(([id, label]) => (
             <option key={id} value={id}>
-              {label}
+              {capitalizeName(label)}
             </option>
           ))}
         </select>
@@ -118,25 +247,56 @@ export function DocumentsTable({ documents, filters, onFiltersChange, onView, on
             {vaultCopy.columns.map(col => (
               <th key={col}>{col}</th>
             ))}
-            {onView && <th aria-label="Action" />}
+            {(onView || onDownload || onMove || onDelete || renderReportActions) && <th aria-label="Action" />}
           </tr>
         </thead>
         <tbody>
-          {visible.map(doc => (
-            <tr key={doc.id} data-testid="mf-vault-doc-row">
-              {onDelete && <td><input type="checkbox" data-testid="mf-vault-select" aria-label={doc.title} checked={selected.includes(doc.id)} onChange={e => setSelected(ids => e.target.checked ? [...ids, doc.id] : ids.filter(id => id !== doc.id))} /></td>}
-              <td>
-                <span className={`${styles.chip} ${styles.chipInfo}`}>{kindLabel(doc.kind)}</span>
-              </td>
-              <td>{doc.title}</td>
-              <td>{doc.member_label}</td>
-              <td>{doc.issuer}</td>
-              <td>{doc.period_label}</td>
-              <td>{doc.how_it_came}</td>
-              <td>{doc.added_on}</td>
-              {onView && <td>{doc.kind === "report" && renderReportActions ? renderReportActions(doc) : <button type="button" data-clickable="" data-effect="open" className={styles.btnSecondary} onClick={() => onView(doc.id)}>{vaultCopy.view}</button>}</td>}
-            </tr>
-          ))}
+          {visible.map(doc => {
+            const memberName = capitalizeName(doc.member_label);
+            const hasRowActions = Boolean(onView || onDownload || onMove || onDelete || (doc.kind === "report" && renderReportActions));
+            return (
+              <tr key={doc.id} data-testid="mf-vault-doc-row">
+                {onDelete && <td><input type="checkbox" data-testid="mf-vault-select" aria-label={doc.title} checked={selected.includes(doc.id)} onChange={e => setSelected(ids => e.target.checked ? [...ids, doc.id] : ids.filter(id => id !== doc.id))} /></td>}
+                <td>
+                  <span className={kindChipClass(doc.kind)}>{kindLabel(doc.kind)}</span>
+                </td>
+                <td className={styles.cellBold}>{doc.title}</td>
+                <td>
+                  {doc.member_id ? (
+                    <span
+                      className={styles.avSm}
+                      style={{ background: memberAvatarColor(doc.member_id) }}
+                      title={memberName}
+                      aria-label={memberName}
+                    >
+                      {memberInitial(memberName)}
+                    </span>
+                  ) : (
+                    <span className={styles.cellMuted}>{memberName || vaultCopy.family}</span>
+                  )}
+                </td>
+                <td>{doc.issuer}</td>
+                <td>{doc.period_label}</td>
+                <td className={styles.cellMuted}>{doc.how_it_came}</td>
+                <td>{doc.added_on}</td>
+                {hasRowActions && (
+                  <td>
+                    {doc.kind === "report" && renderReportActions ? (
+                      renderReportActions(doc)
+                    ) : (
+                      <DocumentRowActions
+                        doc={doc}
+                        onView={onView}
+                        onDownload={onDownload}
+                        onMove={onMove}
+                        onDelete={onDelete}
+                      />
+                    )}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </section>
