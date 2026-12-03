@@ -3,7 +3,12 @@ import { Check, ChevronDown, ChevronRight, Lock } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { cn } from "../../lib/utils";
 import "./export-tokens.css";
-import { getExportTabGroups, getPresetSectionIds, orderSelectedSectionIds } from "./exportSections";
+import {
+  GROUP_BADGES,
+  getExportTabGroups,
+  getPresetSectionIds,
+  orderSelectedSectionIds,
+} from "./exportSections";
 import type { ExportDialogProps, ExportPreset, StageRow } from "./exportTypes";
 
 function TabCheckbox({
@@ -194,7 +199,11 @@ export function ExportDialog(props: ExportDialogProps) {
         ),
       ),
   );
-  const [expandedTabs, setExpandedTabs] = useState<Set<string>>(() => new Set());
+  const [expandedTabs, setExpandedTabs] = useState<Set<string>>(() =>
+    effectivePreset === "tab" && currentTab === "tax-and-gains"
+      ? new Set(["tax-and-gains"])
+      : new Set(),
+  );
   const [cover, setCover] = useState(true);
   const [dataDates, setDataDates] = useState(true);
   const [showFolios, setShowFolios] = useState(defaults.showFolios);
@@ -211,6 +220,13 @@ export function ExportDialog(props: ExportDialogProps) {
       setSelectedIds(new Set(getPresetSectionIds("full", currentTab, allowedTiers)));
     } else if (next === "tab" && currentTab) {
       setSelectedIds(new Set(getPresetSectionIds("tab", currentTab, allowedTiers)));
+      if (currentTab === "tax-and-gains") {
+        setExpandedTabs((prev) => {
+          const nextExpanded = new Set(prev);
+          nextExpanded.add("tax-and-gains");
+          return nextExpanded;
+        });
+      }
     }
   }
 
@@ -410,6 +426,20 @@ export function ExportDialog(props: ExportDialogProps) {
                             label={group.label}
                             count={ids.length}
                           />
+                          {GROUP_BADGES[group.id] && (
+                            <span
+                              data-testid="mf-x-group-badge"
+                              data-tab={group.id}
+                              className={cn(
+                                "mr-1.5 inline-flex items-center rounded-[99px] px-[7px] py-0 text-[10px] font-semibold leading-[18px]",
+                                group.id === "tax-and-gains"
+                                  ? "bg-[var(--export-green-tint)] text-[var(--export-green-text)]"
+                                  : "bg-[var(--export-info-tint)] text-[var(--export-info-text)]",
+                              )}
+                            >
+                              {GROUP_BADGES[group.id]}
+                            </span>
+                          )}
                           <button
                             type="button"
                             aria-label={`Expand ${group.label} sections`}
@@ -427,7 +457,7 @@ export function ExportDialog(props: ExportDialogProps) {
                           </button>
                         </div>
                         {isExpanded && (
-                          <div className="pl-6">
+                          <div className={group.id === "tax-and-gains" ? "pb-[10px] pl-[25px]" : "pl-6"}>
                             {group.sections.map((sec) => (
                               <OptionCheckbox
                                 key={sec.id}
@@ -436,6 +466,20 @@ export function ExportDialog(props: ExportDialogProps) {
                                 label={sec.title}
                               />
                             ))}
+                            {group.id === "tax-and-gains" && (
+                              <div
+                                data-testid="mf-x-tax-note"
+                                className="pl-[22px] text-[12px] text-[var(--export-muted)]"
+                              >
+                                <p className="m-0">
+                                  FY 2026-27: the four tiles, gains by fund house and how the estimate is worked out. No options.
+                                </p>
+                                <p className="m-0 mt-1 leading-[1.5]">
+                                  For a full CA report, use{" "}
+                                  <strong className="font-semibold text-[var(--export-ink)]">Create report</strong> on the Tax &amp; Gains tab.
+                                </p>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -465,8 +509,20 @@ export function ExportDialog(props: ExportDialogProps) {
               <div className="mt-[10px] text-[var(--export-muted)]">
                 {noneSelected
                   ? "Choose at least one section"
-                  : "Takes about a minute for a large household."}
+                  : selectedIds.size === 1
+                    ? "1 section · about 20 seconds"
+                    : "Takes about a minute for a large household."}
               </div>
+            </div>
+
+            <div
+              data-testid="mf-x-banner"
+              className="mx-6 mt-2 rounded-[10px] border border-[var(--export-info-border)] bg-[var(--export-info-tint)] px-3 py-[9px] text-[12px] leading-[1.45] text-[var(--export-info-text)]"
+            >
+              Export is for what you see on screen. Your{" "}
+              <strong className="font-semibold">tax report</strong>,{" "}
+              <strong className="font-semibold">Journal notes</strong> and{" "}
+              <strong className="font-semibold">What-If results</strong> are made as reports from their own tabs and kept in Vault › Reports.
             </div>
 
             <div className="flex justify-end gap-2 px-6 pb-[22px] pt-[18px]">

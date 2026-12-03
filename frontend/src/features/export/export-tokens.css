@@ -19,6 +19,9 @@
   --export-progress-track: #E5E7EB;
   --export-warn-tint: #FEF3E2;
   --export-warn-icon: #D97706;
+  --export-info-tint: #EFF6FF;
+  --export-info-border: #BFDBFE;
+  --export-info-text: #1E40AF;
   --export-btn-ink: #FFFFFF;
   --export-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   --export-page-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
@@ -47,6 +50,9 @@
     --export-progress-track: #2E2E2E;
     --export-warn-tint: rgba(251, 191, 36, 0.14);
     --export-warn-icon: #FBBF24;
+    --export-info-tint: rgba(59, 130, 246, 0.14);
+    --export-info-border: rgba(96, 165, 250, 0.35);
+    --export-info-text: #93C5FD;
     --export-btn-ink: #FFFFFF;
   }
 }
@@ -72,6 +78,9 @@
   --export-progress-track: #2E2E2E;
   --export-warn-tint: rgba(251, 191, 36, 0.14);
   --export-warn-icon: #FBBF24;
+  --export-info-tint: rgba(59, 130, 246, 0.14);
+  --export-info-border: rgba(96, 165, 250, 0.35);
+  --export-info-text: #93C5FD;
   --export-btn-ink: #FFFFFF;
 }
 
