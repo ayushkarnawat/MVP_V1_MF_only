@@ -221,3 +221,158 @@ P3 rulings (orchestrator): (1) exit load reduces the sale value for the gain (lo
 Builder + 3 mp4: Docs/orchestration/video/vault/. Chapter secs cams/kfin 0,13,37,52 (64/62 s), gmail 0,12,28,44 (50 s) = fixtures.
 Findings: CAMS SOA page = /Investors/Statements/Single-Folio-Account-Statement (says limited to last five transactions; PAN optional; mutual fund required; password 8-15, upper, digit, @#$*_). KFintech SOA = /investor/General/AccountStatement. Fixtures and vaultCopy.fillForm differ from these (links dead/wrong).
 P1-b L1 for P2-b1: 3,500.
+
+## 3 Dec round 81 (handoff cancelled; continuing here)
+Committed: P3 T1-3 (p2-a merged into p3-be: 189), Vault T5-7 (86 + 2 expected). Ruling: Codex-6 may edit settings_admin.py and job_catalog.py. fe-int merged into fe-next. New clones ag-vault-b, ag-whatif.
+
+## 3 Dec videos
+Realistic versions of the three Vault tutorials built (capture.py then compose.py). Waiting for the owner's review before they go into frontend/public/tutorial.
+
+## 3 Dec round 82
+Committed: P2-b1 T1-2 (tax 696 passed; look-gate needs PIL), Vault T18 back end (459), vault copy/links, Vault Card B (53/53). p3-be has fe-next merged (parity). Ruling: P3-T4 may edit whatif_schemas.py. Waiting: owner wording for report failure line (P2-b1 T10). New clone ag-vault-c.
+
+## 3 Dec round 83
+CAMS video re-rendered at 53 s. Report failure wording approved: "We could not make this report. Try again." (exact text: We couldn't make this report. Try again.) + Try again button. What-If screen A committed in new lane unifolio-fe-p3 (batch/p3-fe); Task 6 logic/api/hook still missing.
+
+## 3 Dec round 85
+Committed: P3 T4 (208 passed), P3 T6 foundation, vault into p2-a-be (1203 passed, 1 journal attachment test to fix), Card C merged, P2-b1 T6/T10 red tests, journal tab tests. fe-next has fe-int merge IN PROGRESS (conflict lib/pageSections.test.ts, Codex-4). New clones ag-vault-d, ag-whatif-b, ag-xr-print. XrayView print: app bug (NoteThis buttons in print).
+
+## 3 Dec videos approved
+Owner: CAMS video final. No KFintech video. Gmail video at the same speed-up (41 s). Add to the app with the Vault screens.
+
+## 3 Dec back-end trial merge (nothing changed on any branch)
+Order p1-0a-be .. p3-be, fe-next onto mf-candidate. Ten distinct files conflict; 13 new migrations need numbering. Script output:
+
+```
+p1-0a-be: 0 conflicts
+p1-0a-store: 2 conflicts
+    backend/app/models/__init__.py
+    backend/app/services/auth/account_deletion.py
+p1-0b-be: 1 conflicts
+    backend/app/models/__init__.py
+p1-ad-1-be: 2 conflicts
+    backend/app/models/__init__.py
+    backend/tests/test_migrations.py
+p1-c1-be: 1 conflicts
+    backend/app/main.py
+p1-c3-be: 2 conflicts
+    backend/app/services/auth/account_deletion.py
+    backend/tests/test_migrations.py
+p1-a-be: 0 conflicts
+p1-b-be: 3 conflicts
+    backend/app/api/portfolio_insights.py
+    backend/app/services/dashboard/portfolio_insights_schemas.py
+    backend/tests/services/dashboard/test_portfolio_insights.py
+p1-c2-be: 2 conflicts
+    backend/app/main.py
+    backend/app/services/auth/account_deletion.py
+p1-ad-2-be: 5 conflicts
+    backend/app/models/__init__.py
+    backend/app/services/auth/account_deletion.py
+    backend/tests/api/test_imports_confirm_new_funds.py
+    backend/tests/test_migrations.py
+    deploy/leapswitch/crontab.leapswitch
+ad2x-be: already included
+p2-a-be: 5 conflicts
+    backend/app/main.py
+    backend/app/models/__init__.py
+    backend/app/services/auth/account_deletion.py
+    backend/tests/scripts/test_background_jobs.py
+    deploy/leapswitch/crontab.leapswitch
+p2-b2-be: already included
+p3-be: 0 conflicts
+fe-next: 0 conflicts
+FINAL 1217f4ce183b4097125e68426e78c868374c715d
+== migrations
+p1_0a_notifications.py rev="p1_0a_notifications" | down_revision = "0054"  # NUMBERED AT MERGE
+p1_0a_settings_flags.py rev="p1_0a_settings_flags" | down_revision = "0054"  # NUMBERED AT MERGE
+p1_0a_source_checks.py rev="p1_0a_source_checks" | down_revision = "0054"  # NUMBERED AT MERGE
+p1_0a_stored_objects.py rev="p1_0a_stored_objects" | down_revision = "0054"  # NUMBERED AT MERGE
+p1_0b_source_layer.py rev="p1_0b_source_layer" | down_revision = "0054"  # NUMBERED AT MERGE
+p1_c3_contacts.py rev="p1_c3_contacts" | down_revision = "0054"  # NUMBERED AT MERGE
+p1ad1_admin_core.py rev="p1ad1_admin_core" | down_revision = "0054"  # NUMBERED AT MERGE
+p1ad2_admin_modules.py rev="p1ad2_admin_modules" | down_revision = "0054"  # NUMBERED AT MERGE
+p1b_folio_health_and_reminder_columns.py rev="p1b_folio_health_and_reminder_columns" | down_revision = "0054"  # NUMBERED AT MERGE
+p1c2_journal.py rev="p1c2_journal" | down_revision = "0054"  # CHAINED AT MERGE
+p2_b2_vault.py rev="p2_b2_vault" | down_revision = "0054"  # NUMBERED AT MERGE
+p2a_tax_rules_seed_2026_27.py rev="p2a_tax_rules_seed_2026_27" | down_revision = "p2a_tax_tables"  # NUMBERED AT MERGE
+p2a_tax_tables.py rev="p2a_tax_tables" | down_revision = "p1ad2_admin_modules"  # NUMBERED AT MERGE
+== left-over conflict markers
+    backend/app/api/portfolio_insights.py
+    backend/app/main.py
+    backend/app/models/__init__.py
+    backend/app/services/auth/account_deletion.py
+    backend/app/services/dashboard/portfolio_insights_schemas.py
+    backend/tests/api/test_imports_confirm_new_funds.py
+    backend/tests/scripts/test_background_jobs.py
+    backend/tests/services/dashboard/test_portfolio_insights.py
+    backend/tests/test_migrations.py
+```
+All MF code branches pushed to origin the same day.
+
+## 3 Dec decisions and round 87
+A yes: a forwarded statement matching nobody is held 24 h and saved only if the user assigns it. B yes: KFintech shows the approved written steps, no watch-video button.
+Vault fixes 1-4, 6 and member removal committed (1641 passed). Videos added to fe-next at frontend/public/vault-tutorial. Chapters (s): CAMS 3.3, 10.8, 30.6, 43.1 of 53; Gmail 2.9, 9.8, 23.0, 36.1 of 41.
+Codex-1 ruling: may let report saving skip Vault dedupe (uploads keep it) and wire the reports router.
+
+## 3 Dec
+C keep: removing a family member deletes their Vault documents, including shared reports.
+
+## 3 Dec round 89
+Committed and pushed: Vault finding 5 (483), reports T3-4 (563), report foundations, What-If screen C, Vault test updates. p3-be merge into p2-a-be started for P2-b1 T5. Fixes out: SensitivityGrid hard colour, save-pdf data-effect, KFintech steps, Gmail 50 s hardcode, VaultPage date label, tax-and-gains tab mappings. Vault tutorial timings have no production source yet.
+
+## 3 Dec round 90
+Committed: What-If report (560), print red tests, AG fix-screens, export dialog, report dialogs (integrated on batch/fe-chk: 435 passed, 2 expected until Codex-4). Reviews saved (2026-12-03-tax-admin-journal-reviews.md). fe-chk still to merge into fe-next after Codex-4.
+
+## 3 Dec owner decisions A-E (all approved)
+A. Fund with no tax rule: "We can't work out tax for this fund yet."
+B. Missing surcharge details: show the estimate with "Surcharge is not included."
+C. What-If shows "NAV as on {date}"; no result if the price is more than 7 days old: "We don't have a recent price for this fund."
+D. Break-glass approval expires 24 hours after approval if unused.
+E. Admin data export for a user needs an Owner's approval first.
+Still with the CA: index fund/ETF rules; aggressive hybrid, arbitrage, equity savings classing.
+
+## 3 Dec round 92
+Screen-check cases committed in ag-cases-vault and ag-cases-money (merge after the full run). Noted gaps: Journal export drawer lacks the "Narrow it" filters (RX/08); RX/09 uses short fund names; new tabs not mounted yet. Open: wording for D/E admin screens; CA questions (CA answer not obtained).
+
+## 3 Dec owner decisions F-H (approved)
+F. Index funds, ETFs, aggressive hybrid and arbitrage show "We can't work out tax for this fund yet." until the CA answers. Equity savings stays equity.
+G. Privacy download: button "Approve download"; status "Waiting for an Owner's approval"; self-approval: "You logged this request, so another Owner must approve it."
+H. Expired break-glass: "This approval has expired. Ask for access again."
+
+## 3 Dec round 93
+Print and report fixes on batch/fe-chk: print+reports 305 passed, 2 stale registry tests (Codex-4). Journal export filters = backend CollectionFilter (services/journal/search.py); AG ag-narrow builds them.
+
+## 3 Dec round 94
+Committed and pushed: Admin fixes + D, E (1001 passed) on p1-ad-2-be; tax fixes + A, B, C, F (1102 passed) on p2-a-be; print list tests. fe-next has p2-a-be merge IN PROGRESS (conflict whatif/whatIfCopy.ts). Screens still to show A-H messages. Journal "Narrow it": list items need fund links (Codex-1); hide the note/page count when filtered.
+
+## 3 Dec owner decisions I, J (approved)
+I. The Tax & Gains tab sets short-term loss against long-term gain the same way What-If does. CA still to confirm (changes D8's "not covered" for this case).
+J. Unmatched merger: "A fund merger on {date} could not be matched, so the tax that depends on it is not worked out." Missing history: "Some purchase history for {fund} is missing, so the gain on those units is not included. Upload a full-history statement."
+
+## 3 Dec: owner approved the suggested Vault consent wording and the Vault ADR (2026-12-03-vault-adr-draft.md). To do: consent text into the app content; ADR into the ADR file at merge. CA items unchanged.
+
+## 3 Dec round 97
+Messages, admin privacy, journal filters, print tables on batch/fe-chk (1914/1915; the 1 is LT/ST test data). Admin screens need server names: POST approve-download, download_status/download_approved, error detail on 403 (follow-up sent). fe-b1 merged to fe-chk for Codex-2.
+
+## 3 Dec round 98
+Committed: tax report fixes + I, J (568); tab wiring for Tax & Gains and What-If; test updates; admin follow-up. fe-next merge of fe-chk IN PROGRESS (WhatIfPage.tsx). Still to merge after: ag-admin-privacy, p2-b1-fe, p2-a-be. Vault and Journal wiring next. InfoGlyph/infoGlyph casing breaks the build on Windows only.
+
+## 3 Dec round 99
+All screen branches merged into fe-next (consent wording included). InfoGlyph casing pair already exists on leapswitch-redesign (since 25 Nov): not from this program. Gap: no user screen to accept vault_forwarding consent.
+
+## 3 Dec owner decision K (approved): forwarding for Outlook and Other
+Outlook steps: "In Outlook on the web, open Settings › Mail › Rules › Add new rule. Under Condition choose From and add camsonline.com, kfintech.com, nsdl.co.in and cdslindia.com. Under Action choose Forward to, enter your vault address, then Save."
+Outlook step names: "Your address", "Add the rule", "Done"
+Work notice: "Work or school accounts may block forwarding. If the rule does not work, forward statements by hand or upload them."
+Other: "Forward each statement email to your vault address, or upload the PDF."
+Menu names unverified on a live account: check on staging.
+
+## 3 Dec round 100
+Committed: tax recheck fixes (347), unavailable lots/warnings, RX dialog look, admin boundary fix, test updates. fe-chk 2500 tests in components/export/mutual-funds/admin pass, types clean. Not yet in fe-next (Codex-4 busy): fe-chk then p2-a-be. Screen check: 8 of 173 compared; Vault differences to send after Codex-4.
+
+## 3 Dec decisions L, M
+L: keep the existing Family Members cards (no table). M: profile menu "Documents" entry (New badge) linking to the Vault.
+
+## 3 Dec round 101
+RELEASE MERGE DONE on mf-candidate (lane unifolio-release): fe-chk, all back-end branches, AG Vault look. Next: number 15 migrations (Codex-1), full tests, narrowed Opus review (owner: do both), guide on owner say-so.

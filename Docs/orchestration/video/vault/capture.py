@@ -50,7 +50,10 @@ with sync_playwright() as p:
     inputs = page.locator("input[type=text]:visible, input[type=password]:visible")
     typed(page, "input[type=text]:visible >> nth=0", "12345678", shot, "folio")
     typed(page, "input[type=text]:visible >> nth=1", "name@example.com", shot, "email")
-    page.locator("mat-radio-button:has-text('Since inception') label").first.click(); page.wait_for_timeout(900)
+    radio = page.locator("mat-radio-button:visible", has_text="Since inception").first
+    radio.locator("input").dispatch_event("click"); page.wait_for_timeout(900)
+    if "mat-radio-checked" not in (radio.get_attribute("class") or ""):
+        raise SystemExit("Since inception was not selected")
     shot("period", "mat-radio-button:has-text('Since inception')")
     page.locator("mat-radio-button:has-text('PDF')").first.click(); page.wait_for_timeout(600)
     shot("pdf", "mat-radio-button:has-text('PDF')")
