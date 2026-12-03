@@ -61,6 +61,29 @@ def test_search_by_linked_fund_name(db_session, journal_seed):
     assert items[0].has_review is True
 
 
+def test_fund_links_are_labeled_in_two_queries_for_many_notes(db_session, journal_seed):
+    from dataclasses import asdict
+    from sqlalchemy import event
+    from app.models.journal import JournalNoteLink
+    seed = journal_seed
+    for note in seed.notes[1:]:
+        db_session.add(JournalNoteLink(note_id=note.id, kind='scheme', target_id=str(seed.fund_id), is_explicit=True))
+    db_session.flush()
+    statements = []
+    def record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+    engine = db_session.get_bind()
+    event.listen(engine, 'before_cursor_execute', record)
+    try:
+        items = search_notes(db_session, user_id=seed.user_id, today=TODAY)
+    finally:
+        event.remove(engine, 'before_cursor_execute', record)
+    assert len(items) == 18 and len(statements) == 2
+    for item in items:
+        assert [asdict(link) for link in item.links] == [
+            {'kind': 'scheme', 'target_id': str(seed.fund_id), 'label': 'Alpha Flexi Cap'}]
+
+
 def test_review_due_view(db_session, journal_seed):
     assert titles(db_session, journal_seed, view="review_due") == ["Harvest ₹1.25 L LTCG before March", "Alpha Flexi Cap: manager change"]
 

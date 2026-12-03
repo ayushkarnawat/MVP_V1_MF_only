@@ -1,11 +1,11 @@
 """Account-scoped journal queries and saved filters."""
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import String, cast, func, literal_column, or_, select
+from sqlalchemy import String, and_, cast, func, literal_column, or_, select
 
 from app.models.journal import FTS_EXPRESSION, JournalCollection, JournalNote, JournalNoteLink
 from app.models.reference import Scheme
@@ -28,6 +28,13 @@ class CollectionFilter(BaseModel):
 
 
 @dataclass(frozen=True)
+class FundLink:
+    kind: str
+    target_id: str
+    label: str
+
+
+@dataclass(frozen=True)
 class NoteListItem:
     id: uuid.UUID
     type_key: str
@@ -39,6 +46,7 @@ class NoteListItem:
     chips: list[NoteLinkIn]
     has_review: bool
     pinned: bool
+    links: list[FundLink] = field(default_factory=list)
 
 
 def _like(q: str) -> str:
@@ -99,11 +107,18 @@ def search_notes(db, *, user_id, q=None, view="all", type_key=None, custom_type_
         query = query.where(or_(content, funds, tag_match))
     notes = list(db.scalars(query.order_by(JournalNote.note_date.desc(), JournalNote.created_at.desc(), JournalNote.id.desc())))
     links = {n.id: [] for n in notes}
+    fund_links = {n.id: [] for n in notes}
     if notes:
-        for row in db.scalars(select(JournalNoteLink).where(JournalNoteLink.note_id.in_(links)).order_by(JournalNoteLink.kind, JournalNoteLink.target_id)):
+        target = JournalNoteLink.target_id if postgres else func.replace(JournalNoteLink.target_id, '-', '')
+        query = select(JournalNoteLink, Scheme.name).outerjoin(Scheme, and_(
+            JournalNoteLink.kind == 'scheme', cast(Scheme.id, String) == target))
+        query = query.where(JournalNoteLink.note_id.in_(links)).order_by(JournalNoteLink.kind, JournalNoteLink.target_id)
+        for row, name in db.execute(query):
             links[row.note_id].append(NoteLinkIn(row.kind, row.target_id))
+            if row.kind == 'scheme':
+                fund_links[row.note_id].append(FundLink(row.kind, row.target_id, name or row.target_id))
     return [NoteListItem(n.id, n.type, n.custom_type_id, n.title, n.body_text[:200], n.note_date,
-                         list(n.tags), links[n.id], n.review_on is not None, n.pinned) for n in notes]
+                         list(n.tags), links[n.id], n.review_on is not None, n.pinned, fund_links[n.id]) for n in notes]
 
 
 def create_collection(db, *, user_id, name: str, filter: CollectionFilter) -> JournalCollection:
