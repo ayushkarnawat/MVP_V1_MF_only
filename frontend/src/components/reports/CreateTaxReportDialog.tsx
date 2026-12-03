@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Lock, X } from "lucide-react";
 import { createReport } from "../../lib/reports/reportsApi";
 import type { ReportJob } from "../../lib/reports/reportsTypes";
 import { REPORT_SECTIONS, REPORTS_COPY } from "./reportsCopy";
@@ -156,7 +156,7 @@ export function CreateTaxReportDialog({
 
         <div className={styles.grid2}>
           <div className={styles.field}>
-            <label htmlFor={yearId} className={styles.lbl}>
+            <label htmlFor={yearId} className={styles.lblPlain}>
               {REPORTS_COPY.taxYear}
             </label>
             <select
@@ -175,7 +175,7 @@ export function CreateTaxReportDialog({
           </div>
 
           <div className={styles.field}>
-            <span className={styles.lbl}>{REPORTS_COPY.for}</span>
+            <span className={styles.lblPlain}>{REPORTS_COPY.for}</span>
             <div className={styles.seg} role="radiogroup" aria-label={REPORTS_COPY.for} data-testid="mf-rp-for">
               {members.length > 1 && (
                 <button
@@ -232,19 +232,25 @@ export function CreateTaxReportDialog({
                   <span aria-hidden="true" className={`${styles.tick} ${checked ? styles.tickOn : ""}`}>
                     {checked && <Check size={11} strokeWidth={2.5} />}
                   </span>
-                  <span>
-                    <span className={styles.checkTitle}>{sec.title}</span>
-                    {sec.note && <span className={styles.checkNote}> — {sec.note}</span>}
-                  </span>
+                  <div>
+                    <div className={styles.checkTitle}>
+                      {sec.title}
+                      {required && (
+                        <>
+                          {" "}
+                          <Lock size={11} aria-hidden="true" style={{ display: "inline", verticalAlign: "-1px" }} />
+                        </>
+                      )}
+                    </div>
+                    {sec.note && <div className={styles.checkNote}>{sec.note}</div>}
+                  </div>
                 </label>
               );
             })}
           </div>
         </div>
 
-        <hr className={styles.divider} />
-
-        <div className={styles.sectionList}>
+        <div className={styles.grid2}>
           <label className={styles.checkRow}>
             <input
               type="checkbox"
@@ -270,10 +276,10 @@ export function CreateTaxReportDialog({
             <span aria-hidden="true" className={`${styles.tick} ${unknownApart ? styles.tickOn : ""}`}>
               {unknownApart && <Check size={11} strokeWidth={2.5} />}
             </span>
-            <span>
-              <span className={styles.checkTitle}>{REPORTS_COPY.unknownApart}</span>
-              <span className={styles.checkNote}> — {REPORTS_COPY.unknownHint}</span>
-            </span>
+            <div>
+              <div className={styles.checkTitle}>{REPORTS_COPY.unknownApart}</div>
+              <div className={styles.checkNote}>{REPORTS_COPY.unknownHint}</div>
+            </div>
           </label>
         </div>
 
