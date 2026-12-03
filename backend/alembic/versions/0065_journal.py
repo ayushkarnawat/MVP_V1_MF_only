@@ -1,10 +1,10 @@
-"""Add Journal tables; numbered and chained by the orchestrator at merge."""
+"""Add Journal tables."""
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "p1c2_journal"  # NUMBERED AT MERGE
-down_revision = "0054"  # CHAINED AT MERGE
+revision = "0065"
+down_revision = "0064"
 branch_labels = None
 depends_on = None
 

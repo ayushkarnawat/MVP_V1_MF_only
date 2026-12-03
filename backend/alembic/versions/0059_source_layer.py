@@ -4,8 +4,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "p1_0b_source_layer"  # NUMBERED AT MERGE
-down_revision = "0054"  # NUMBERED AT MERGE
+revision = "0059"
+down_revision = "0058"
 branch_labels = None
 depends_on = None
 

@@ -1,10 +1,10 @@
-"""Add the encrypted object store; numbered and chained at merge."""
+"""Add the encrypted object store."""
 
 from alembic import op
 import sqlalchemy as sa
 
-revision = "p1_0a_stored_objects"  # NUMBERED AT MERGE
-down_revision = "0054"  # NUMBERED AT MERGE
+revision = "0058"
+down_revision = "0057"
 branch_labels = None
 depends_on = None
 

@@ -1,11 +1,11 @@
-"""Add Vault tables; numbered and chained at merge."""
+"""Add Vault tables."""
 
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision = "p2_b2_vault"  # NUMBERED AT MERGE
-down_revision = "0054"  # NUMBERED AT MERGE
+revision = "0068"
+down_revision = "0067"
 branch_labels = None
 depends_on = None
 

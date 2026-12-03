@@ -277,17 +277,17 @@ def test_backups_note_is_documented():
     assert "unreadable once backups older than 7 days expire" in s.__doc__
 
 
-def test_migration_is_additive_and_unnumbered():
+def test_migration_is_additive_and_numbered():
     import importlib.util
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
     from sqlalchemy import create_engine, inspect
 
-    path = Path(__file__).resolve().parents[3] / "alembic/versions/p1_0a_stored_objects.py"
+    path = Path(__file__).resolve().parents[3] / "alembic/versions/0058_stored_objects.py"
     spec = importlib.util.spec_from_file_location("store_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    assert migration.revision == "p1_0a_stored_objects" and migration.down_revision == "0054"
+    assert migration.revision == "0058" and migration.down_revision == "0057"
     with create_engine("sqlite://").begin() as conn:
         migration.op = Operations(MigrationContext.configure(conn))
         migration.upgrade()

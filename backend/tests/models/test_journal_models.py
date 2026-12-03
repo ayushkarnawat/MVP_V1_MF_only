@@ -46,7 +46,7 @@ def test_link_index_exists():
 
 
 def test_migration_additive(db_session):
-    path = Path(__file__).resolve().parents[2] / "alembic/versions/p1c2_journal.py"
+    path = Path(__file__).resolve().parents[2] / "alembic/versions/0065_journal.py"
     spec = importlib.util.spec_from_file_location("journal_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)

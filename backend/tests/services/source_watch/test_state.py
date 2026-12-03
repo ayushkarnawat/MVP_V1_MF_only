@@ -110,11 +110,11 @@ def test_nothing_changed_builds_no_email(db_session):
 
 
 def test_source_checks_migration_round_trip(tmp_path):
-    path = Path(__file__).resolve().parents[3] / "alembic/versions/p1_0a_source_checks.py"
+    path = Path(__file__).resolve().parents[3] / "alembic/versions/0056_source_checks.py"
     spec = importlib.util.spec_from_file_location("source_checks_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    assert migration.down_revision == "0054"
+    assert migration.down_revision == "0055"
     engine = create_engine(f"sqlite:///{(tmp_path / 'sources.db').as_posix()}")
     try:
         with engine.begin() as connection, Operations.context(MigrationContext.configure(connection)):

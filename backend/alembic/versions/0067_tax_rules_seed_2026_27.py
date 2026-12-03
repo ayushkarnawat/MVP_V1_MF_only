@@ -6,8 +6,8 @@ from decimal import Decimal as D
 from alembic import op
 import sqlalchemy as sa
 
-revision = "p2a_tax_rules_seed_2026_27"
-down_revision = "p2a_tax_tables"  # NUMBERED AT MERGE
+revision = "0067"
+down_revision = "0066"
 branch_labels = None
 depends_on = None
 

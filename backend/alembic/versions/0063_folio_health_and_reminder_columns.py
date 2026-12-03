@@ -3,8 +3,8 @@
 from alembic import op
 import sqlalchemy as sa
 
-revision = "p1b_folio_health_and_reminder_columns"  # NUMBERED AT MERGE
-down_revision = "0054"  # NUMBERED AT MERGE
+revision = "0063"
+down_revision = "0062"
 branch_labels = None
 depends_on = None
 

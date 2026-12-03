@@ -33,7 +33,7 @@ def book(db_session):
     imports = [Import(household_member_id=member.id, status=ImportStatus.CONFIRMED, source_tab=source,
                       uploaded_at=datetime.now(timezone.utc)) for source in ('cas', 'mfcentral')]
     db.add_all([folio, *imports]); db.flush()
-    path = Path(__file__).resolve().parents[3] / 'alembic/versions/p2a_tax_rules_seed_2026_27.py'
+    path = Path(__file__).resolve().parents[3] / 'alembic/versions/0067_tax_rules_seed_2026_27.py'
     spec = importlib.util.spec_from_file_location('lot_test_seed', path)
     seed = importlib.util.module_from_spec(spec); spec.loader.exec_module(seed)
     seed.op = Operations(MigrationContext.configure(db.connection())); seed.upgrade()

@@ -3,8 +3,8 @@ from alembic import op
 import sqlalchemy as sa
 from app.db.admin_audit_trigger_sql import install_admin_audit_triggers
 
-revision = "p1ad1_security_fixes"
-down_revision = "p1ad1_admin_core"
+revision = "0061"
+down_revision = "0060"
 branch_labels = None
 depends_on = None
 

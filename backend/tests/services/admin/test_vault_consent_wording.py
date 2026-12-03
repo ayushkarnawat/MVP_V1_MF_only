@@ -39,7 +39,7 @@ LEGACY = {
 
 
 def migration(db):
-    path = Path(__file__).resolve().parents[3] / 'alembic/versions/p2_b2_vault_consent_wording.py'
+    path = Path(__file__).resolve().parents[3] / 'alembic/versions/0069_vault_consent_wording.py'
     spec = importlib.util.spec_from_file_location('vault_consent_wording_migration', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

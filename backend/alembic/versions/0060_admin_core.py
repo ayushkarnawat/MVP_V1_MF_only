@@ -7,8 +7,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from app.db.admin_audit_trigger_sql import install_admin_audit_triggers
 
 
-revision = "p1ad1_admin_core"
-down_revision = "0054"  # NUMBERED AT MERGE
+revision = "0060"
+down_revision = "0059"
 branch_labels = None
 depends_on = None
 

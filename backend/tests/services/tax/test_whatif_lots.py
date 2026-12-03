@@ -31,7 +31,7 @@ ON = date(2026, 11, 20)
 @pytest.fixture
 def whatif_book(db_session):
     db = db_session
-    path = Path(__file__).resolve().parents[3] / 'alembic/versions/p2a_tax_rules_seed_2026_27.py'
+    path = Path(__file__).resolve().parents[3] / 'alembic/versions/0067_tax_rules_seed_2026_27.py'
     spec = importlib.util.spec_from_file_location('whatif_seed', path)
     seed = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(seed)

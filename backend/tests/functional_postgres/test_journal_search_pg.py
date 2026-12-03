@@ -21,7 +21,7 @@ def journal_connection():
         conn.execute(text(f'SET LOCAL search_path TO "{schema}"'))
         for name in ("users", "household_members", "stored_objects"):
             conn.execute(text(f"CREATE TABLE {name} (id uuid PRIMARY KEY)"))
-        path = Path(__file__).resolve().parents[2] / "alembic/versions/p1c2_journal.py"
+        path = Path(__file__).resolve().parents[2] / "alembic/versions/0065_journal.py"
         spec = importlib.util.spec_from_file_location("journal_migration", path)
         migration = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(migration)

@@ -5,8 +5,8 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
 
-revision = "p1ad2_admin_modules"
-down_revision = "0054"  # NUMBERED AT MERGE
+revision = "0064"
+down_revision = "0063"
 branch_labels = None
 depends_on = None
 

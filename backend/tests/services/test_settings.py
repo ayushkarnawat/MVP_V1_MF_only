@@ -273,7 +273,7 @@ def test_known_keys_match_the_contracts_file():
 
 
 def test_settings_flags_migration_round_trip(tmp_path):
-    path = Path(__file__).resolve().parents[2] / "alembic/versions/p1_0a_settings_flags.py"
+    path = Path(__file__).resolve().parents[2] / "alembic/versions/0055_settings_flags.py"
     spec = importlib.util.spec_from_file_location("settings_flags_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)

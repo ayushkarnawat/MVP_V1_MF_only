@@ -4,8 +4,20 @@ from pathlib import Path
 
 import pytest
 
-BASE_REVISION = "0054"  # Claude updates this when numbering at merge.
-CONTACTS_REVISION = "p1_c3_contacts"
+HEAD_REVISION = "0069"
+
+
+def test_mf_migrations_form_single_numbered_chain():
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    script = ScriptDirectory.from_config(config)
+    assert script.get_heads() == [HEAD_REVISION]
+    for number in range(55, 70):
+        revision = script.get_revision(f"{number:04d}")
+        assert revision.down_revision == f"{number - 1:04d}"
+        assert revision.dependencies is None
 
 
 def test_p2_b2_migration_is_additive_on_sqlite(monkeypatch):
@@ -14,12 +26,12 @@ def test_p2_b2_migration_is_additive_on_sqlite(monkeypatch):
     from alembic.operations import Operations
     from sqlalchemy import create_engine, inspect, text
 
-    path = Path(__file__).resolve().parents[1] / "alembic/versions/p2_b2_vault.py"
+    path = Path(__file__).resolve().parents[1] / "alembic/versions/0068_vault.py"
     spec = importlib.util.spec_from_file_location("vault_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    assert migration.down_revision == BASE_REVISION
-    assert '# NUMBERED AT MERGE' in path.read_text(encoding="utf-8")
+    assert migration.down_revision == "0067"
+    assert 'NUMBERED AT MERGE' not in path.read_text(encoding="utf-8")
     engine = create_engine("sqlite://")
     with engine.begin() as connection:
         connection.execute(text("CREATE TABLE users (id CHAR(32) PRIMARY KEY, legacy TEXT)"))
@@ -46,7 +58,7 @@ def test_p1_c3_migration_is_additive_on_sqlite(tmp_path, monkeypatch):
 
     path = tmp_path / "contacts.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
-    up = _alembic("upgrade", BASE_REVISION)
+    up = _alembic("upgrade", "0061")
     assert up.returncode == 0, up.stderr
     added = {
         "arn_directory": {"address", "city", "pin", "phone", "email", "valid_till", "euin", "details_checked_at"},
@@ -63,7 +75,7 @@ def test_p1_c3_migration_is_additive_on_sqlite(tmp_path, monkeypatch):
             "INSERT INTO arn_directory(arn_code, distributor_name, status) VALUES(?, ?, ?)",
             ("ARN-112233", "Alpha Services", "active"),
         )
-    up = _alembic("upgrade", "head")
+    up = _alembic("upgrade", "0062")
     assert up.returncode == 0, up.stderr
     with sqlite3.connect(path) as conn:
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -102,7 +114,7 @@ def test_p1_c3_migration_is_additive_on_sqlite(tmp_path, monkeypatch):
                 "INSERT INTO escalation_directory(id, kind, ref_key, name, source_url) VALUES(?, ?, ?, ?, ?)",
                 (uuid.uuid4().hex, *values[1:]),
             )
-    down = _alembic("downgrade", BASE_REVISION)
+    down = _alembic("downgrade", "0061")
     assert down.returncode == 0, down.stderr
     with sqlite3.connect(path) as conn:
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -110,7 +122,7 @@ def test_p1_c3_migration_is_additive_on_sqlite(tmp_path, monkeypatch):
         for table, old_columns in before.items():
             assert {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")} == old_columns
         assert conn.execute("SELECT distributor_name FROM arn_directory").fetchone() == ("Alpha Services",)
-    again = _alembic("upgrade", "head")
+    again = _alembic("upgrade", "0062")
     assert again.returncode == 0, again.stderr
 
 
@@ -123,13 +135,13 @@ def test_admin_modules_migration_adds_five_tables_and_roundtrips(monkeypatch):
     from app.db.base import Base
     from app.models.admin_modules import AdminNote, ContentVersion, PrivacyRequest, EmailEvent, SiteBanner
 
-    path = Path(__file__).resolve().parents[1] / "alembic/versions/p1ad2_admin_modules.py"
+    path = Path(__file__).resolve().parents[1] / "alembic/versions/0064_admin_modules.py"
     spec = importlib.util.spec_from_file_location("admin_modules_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    assert migration.revision == "p1ad2_admin_modules"
-    assert migration.down_revision == "0054"
-    assert '# NUMBERED AT MERGE' in path.read_text(encoding="utf-8")
+    assert migration.revision == "0064"
+    assert migration.down_revision == "0063"
+    assert 'NUMBERED AT MERGE' not in path.read_text(encoding="utf-8")
     models = (AdminNote, ContentVersion, PrivacyRequest, EmailEvent, SiteBanner)
     names = {model.__tablename__ for model in models}
     engine = create_engine("sqlite://")
@@ -172,7 +184,7 @@ def test_admin_migration_adds_only_new_tables(tmp_path, monkeypatch):
 
     path = tmp_path / "admin-core.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
-    baseline = _alembic("upgrade", "0054")
+    baseline = _alembic("upgrade", "0059")
     assert baseline.returncode == 0, baseline.stderr
     with sqlite3.connect(path) as connection:
         before = connection.execute(
@@ -180,7 +192,7 @@ def test_admin_migration_adds_only_new_tables(tmp_path, monkeypatch):
         ).fetchall()
         connection.execute("CREATE TABLE admin_migration_sentinel (value TEXT)")
         connection.execute("INSERT INTO admin_migration_sentinel VALUES ('preserved')")
-    up = _alembic("upgrade", "p1ad1_admin_core")
+    up = _alembic("upgrade", "0060")
     assert up.returncode == 0, up.stderr
     with sqlite3.connect(path) as connection:
         after = connection.execute(
@@ -201,7 +213,7 @@ def test_admin_migration_adds_only_new_tables(tmp_path, monkeypatch):
         for statement in ("UPDATE admin_audit_log SET reason='changed'", "DELETE FROM admin_audit_log"):
             with pytest.raises(sqlite3.IntegrityError, match="admin_audit_log_append_only"):
                 connection.execute(statement)
-    down = _alembic("downgrade", "0054")
+    down = _alembic("downgrade", "0059")
     assert down.returncode == 0, down.stderr
     with sqlite3.connect(path) as connection:
         assert connection.execute("SELECT value FROM admin_migration_sentinel").fetchone() == ("preserved",)
@@ -217,7 +229,7 @@ def test_admin_registry_creation_timestamp_server_default_and_not_null(monkeypat
     from sqlalchemy import create_engine, inspect, text
     from sqlalchemy.exc import IntegrityError
 
-    path = Path(__file__).resolve().parents[1] / "alembic/versions/p1ad1_admin_core.py"
+    path = Path(__file__).resolve().parents[1] / "alembic/versions/0060_admin_core.py"
     spec = importlib.util.spec_from_file_location("admin_registry_timestamp_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
@@ -244,9 +256,6 @@ def test_admin_registry_creation_timestamp_server_default_and_not_null(monkeypat
         engine.dispose()
 
 
-BASE_REVISION = "0054"  # Claude updates the previous head when numbering at merge.
-
-
 def test_p1_0b_migration_is_additive_on_sqlite(tmp_path, monkeypatch):
     import sqlite3
 
@@ -255,11 +264,11 @@ def test_p1_0b_migration_is_additive_on_sqlite(tmp_path, monkeypatch):
     tables = ("imports", "folios", "transactions", "transaction_imports")
     new_tables = {"folio_facts", "folio_fact_history", "member_coverage", "folio_sightings",
                   "source_differences", "mfc_hits"}
-    base = _alembic("upgrade", BASE_REVISION)
+    base = _alembic("upgrade", "0058")
     assert base.returncode == 0, base.stderr
     with sqlite3.connect(path) as conn:
         before = {table: {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")} for table in tables}
-    upgraded = _alembic("upgrade", "head")
+    upgraded = _alembic("upgrade", "0059")
     assert upgraded.returncode == 0, upgraded.stderr
     with sqlite3.connect(path) as conn:
         after = {table: {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")} for table in tables}
@@ -279,7 +288,7 @@ def test_p1_0b_migration_is_additive_on_sqlite(tmp_path, monkeypatch):
         index = conn.execute("SELECT sql FROM sqlite_master WHERE name='uq_transactions_folio_external_ref'").fetchone()
         assert index and "UNIQUE" in index[0] and "external_ref IS NOT NULL" in index[0]
         assert "date" in index[0]
-    down = _alembic("downgrade", BASE_REVISION)
+    down = _alembic("downgrade", "0058")
     assert down.returncode == 0, down.stderr
     with sqlite3.connect(path) as conn:
         found = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -294,7 +303,7 @@ def test_0045_is_in_the_chain_and_sqlite_upgrade_then_downgrade_to_0043(tmp_path
 
     heads = _alembic("heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.strip() == "p1ad1_security_fixes (head)"
+    assert heads.stdout.strip() == f"{HEAD_REVISION} (head)"
 
     up = _alembic("upgrade", "head")
     assert up.returncode == 0, up.stderr
@@ -310,7 +319,7 @@ def test_0045_is_in_the_chain_and_sqlite_upgrade_then_downgrade_to_0043_contacts
 
     heads = _alembic("heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.strip() == f"{CONTACTS_REVISION} (head)"
+    assert heads.stdout.strip() == f"{HEAD_REVISION} (head)"
 
     up = _alembic("upgrade", "head")
     assert up.returncode == 0, up.stderr
@@ -2080,7 +2089,7 @@ def test_head_is_the_admin_core_migration(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'h.db'}")
     heads = _alembic("heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.strip() == "p1ad1_security_fixes (head)"
+    assert heads.stdout.strip() == f"{HEAD_REVISION} (head)"
 
 
 
@@ -2089,7 +2098,7 @@ def test_head_is_the_request_guard_migration(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'h.db'}")
     heads = _alembic("heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.strip() == f"{CONTACTS_REVISION} (head)"
+    assert heads.stdout.strip() == f"{HEAD_REVISION} (head)"
 
 
 def test_0053_upgrade_downgrade_upgrade_round_trip(tmp_path, monkeypatch):
@@ -2148,7 +2157,7 @@ def test_admin_security_migration_preserves_audit_and_protects_checkpoints(monke
         return module
 
     engine = create_engine("sqlite://")
-    core, security = load("p1ad1_admin_core"), load("p1ad1_security_fixes")
+    core, security = load("0060_admin_core"), load("0061_admin_security_fixes")
     try:
         with engine.begin() as connection:
             operations = Operations(MigrationContext.configure(connection))
@@ -2188,7 +2197,7 @@ def test_admin_security_postgres_migration_preserves_audit_and_blocks_truncate(m
     if not url:
         pytest.skip("TEST_DATABASE_URL unset")
     modules = []
-    for name in ("p1ad1_admin_core", "p1ad1_security_fixes"):
+    for name in ("0060_admin_core", "0061_admin_security_fixes"):
         path = Path(__file__).resolve().parents[1] / f"alembic/versions/{name}.py"
         spec = importlib.util.spec_from_file_location(name, path)
         module = importlib.util.module_from_spec(spec)
@@ -2244,10 +2253,10 @@ def test_p2a_schema_seed_and_roundtrip():
         ):
             conn.execute(text(sql))
         modules = []
-        for name in ("p2a_tax_tables", "p2a_tax_rules_seed_2026_27"):
+        for name in ("0066_tax_tables", "0067_tax_rules_seed_2026_27"):
             path = Path(__file__).resolve().parents[1] / f"alembic/versions/{name}.py"
             assert path.exists(), f"missing migration {name}"
-            assert "# NUMBERED AT MERGE" in path.read_text(encoding="utf-8")
+            assert "NUMBERED AT MERGE" not in path.read_text(encoding="utf-8")
             spec = importlib.util.spec_from_file_location(name, path)
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)

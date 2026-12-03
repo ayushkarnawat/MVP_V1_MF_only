@@ -2,8 +2,8 @@
 from alembic import op
 import sqlalchemy as sa
 
-revision = "p2a_tax_tables"
-down_revision = "p1ad2_admin_modules"  # NUMBERED AT MERGE
+revision = "0066"
+down_revision = "0065"
 branch_labels = None
 depends_on = None
 

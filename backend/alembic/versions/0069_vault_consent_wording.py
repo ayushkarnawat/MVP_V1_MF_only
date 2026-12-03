@@ -1,6 +1,6 @@
 """Add updated Vault consent drafts without changing historical versions.
 
-Numbered and chained at merge. Owner approved the wording on 3 Dec 2026;
+Owner approved the wording on 3 Dec 2026;
 the existing approval/publication workflow still applies.
 """
 import hashlib
@@ -11,8 +11,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "p2_b2_vault_consent_wording"  # NUMBERED AT MERGE
-down_revision = "p1ad2_admin_modules"  # CHAINED AT MERGE
+revision = "0069"
+down_revision = "0068"
 branch_labels = None
 depends_on = None
 

@@ -20,7 +20,7 @@ def seeded():
     engine = create_engine('sqlite://')
     Base.metadata.create_all(engine)
     with engine.begin() as conn:
-        path = Path(__file__).resolve().parents[3] / 'alembic/versions/p2a_tax_rules_seed_2026_27.py'
+        path = Path(__file__).resolve().parents[3] / 'alembic/versions/0067_tax_rules_seed_2026_27.py'
         spec = importlib.util.spec_from_file_location('tax_seed', path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)

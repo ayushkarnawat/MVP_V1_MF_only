@@ -19,7 +19,7 @@ def test_vault_migration_extends_postgres_consent_purposes(monkeypatch):
     import importlib.util
     from pathlib import Path
     from types import SimpleNamespace
-    path = Path(__file__).resolve().parents[3] / "alembic/versions/p2_b2_vault.py"
+    path = Path(__file__).resolve().parents[3] / "alembic/versions/0068_vault.py"
     spec = importlib.util.spec_from_file_location("vault_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)

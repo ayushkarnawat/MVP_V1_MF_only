@@ -9,7 +9,7 @@ from alembic.operations import Operations
 
 @pytest.fixture
 def migration():
-    path = Path(__file__).parents[1] / "alembic/versions/p1b_folio_health_and_reminder_columns.py"
+    path = Path(__file__).parents[1] / "alembic/versions/0063_folio_health_and_reminder_columns.py"
     spec = importlib.util.spec_from_file_location("p1b", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -34,7 +34,7 @@ def upgrade(migration, connection):
 
 
 def test_upgrade_adds_four_nullable_columns(migration, connection):
-    assert migration.down_revision == "0054"
+    assert migration.down_revision == "0062"
     upgrade(migration, connection)
     inspector = sa.inspect(connection)
     for table, names in (("folios", {"fix_marked_at", "last_seen_import_id", "missing_dismissed_at"}),

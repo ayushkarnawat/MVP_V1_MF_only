@@ -176,11 +176,11 @@ def test_notification_rows_carry_no_amount_or_fund_name_columns():
 
 
 def test_seed_rows_are_inserted_by_the_migration(tmp_path):
-    path = Path(__file__).resolve().parents[3] / "alembic/versions/p1_0a_notifications.py"
+    path = Path(__file__).resolve().parents[3] / "alembic/versions/0057_notifications.py"
     spec = importlib.util.spec_from_file_location("notifications_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    assert migration.down_revision == "0054"
+    assert migration.down_revision == "0056"
     engine = create_engine(f"sqlite:///{(tmp_path / 'notifications.db').as_posix()}")
     try:
         with engine.begin() as connection, Operations.context(MigrationContext.configure(connection)):
