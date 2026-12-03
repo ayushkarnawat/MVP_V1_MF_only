@@ -1,14 +1,13 @@
 cams-soa (about 64 seconds, no sound)
 
-1. Request  [0 s]
-Press Request Statement on CAMS. The official CAMS website opens in a new tab.
+1. Request  [4 s]
+Press Request Statement on CAMS. The official CAMS website opens in a new tab. If a banner covers the form, close it first.
 
 2. Fill the form  [13 s]
-Choose the mutual fund. Enter your folio number and the email registered with it. Choose Since inception and PDF. Set a password and remember it. You will need it to open the file. Then press Submit.
+Choose the mutual fund. Enter your folio number and the email registered with it. Choose Since inception and PDF. Set a password and remember it. Then submit.
 
 3. Inbox  [37 s]
-CAMS emails the statement as a password-protected PDF. Download it.
+CAMS emails your statement. Download the PDF. It opens with the password you chose.
 
 4. Back to Unifolio  [52 s]
-With forwarding on, it reaches your vault by itself. Otherwise, upload it here and type the same password.
-
+With forwarding on, it reaches your vault by itself. Otherwise, upload it here and type the same password. That is it. Your statement is filed in your Vault.

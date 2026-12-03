@@ -224,3 +224,6 @@ P1-b L1 for P2-b1: 3,500.
 
 ## 3 Dec round 81 (handoff cancelled; continuing here)
 Committed: P3 T1-3 (p2-a merged into p3-be: 189), Vault T5-7 (86 + 2 expected). Ruling: Codex-6 may edit settings_admin.py and job_catalog.py. fe-int merged into fe-next. New clones ag-vault-b, ag-whatif.
+
+## 3 Dec videos
+Realistic versions of the three Vault tutorials built (capture.py then compose.py). Waiting for the owner's review before they go into frontend/public/tutorial.
