@@ -96,6 +96,7 @@ def test_auth_me_keeps_every_existing_field(client):
         "head_member_id",
         "head_change_pending",
         "consent_outdated_reason",
+        "flags",
     }
     assert body["email"] == "head-route-2@example.com"
     assert body["self_name"] == "Head 2"
@@ -164,3 +165,111 @@ def test_a_completed_or_undone_request_is_not_reported_as_pending(client):
         db.commit()
         assert _me(client, household).json()["head_change_pending"] is None
     db.close()
+
+
+def test_me_flags_schema_defaults_to_empty():
+    from app.services.auth.schemas import MeResponse
+
+    assert MeResponse.model_fields["flags"].get_default(call_default_factory=True) == {}
+
+
+def test_me_flags_empty_when_settings_reader_fails(client, monkeypatch):
+    from app.api import auth
+
+    token, _ = _signup(client, "+919000000098")
+
+    def failed_reader(*args, **kwargs):
+        raise auth.FlagReadError("settings unavailable")
+
+    monkeypatch.setattr(auth, "flag_enabled", failed_reader)
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200, response.text
+    assert response.json()["flags"] == {}
+
+
+def test_me_flags_reads_the_real_settings_reader_and_account_allow_list(client):
+    from app.config import settings
+    from app.models.app_settings import FeatureFlag
+    from app.services.settings import clear_settings_cache
+
+    allowed_token, allowed_id = _signup(client, "+919000000080")
+    other_token, _ = _signup(client, "+919000000081")
+    headers = {"Authorization": f"Bearer {allowed_token}"}
+    assert client.get("/auth/me", headers=headers).json()["flags"] == {"mfcentral": False}
+    db = _db(client)
+    try:
+        db.add(FeatureFlag(
+            key="mfcentral", environment=settings.environment,
+            on=False, allow_list=[allowed_id],
+        ))
+        db.add(FeatureFlag(
+            key="vault_forwarding", environment=settings.environment,
+            on=True, allow_list=[],
+        ))
+        db.commit()
+        clear_settings_cache()
+        for token, expected in ((allowed_token, True), (other_token, False)):
+            response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+            assert response.status_code == 200, response.text
+            assert response.json()["flags"] == {"mfcentral": expected}
+    finally:
+        db.close()
+        clear_settings_cache()
+
+
+def test_me_flags_has_mfcentral_false_by_default(client, monkeypatch):
+    from unittest.mock import Mock
+    from app.api import auth
+
+    reader = Mock(return_value=False)
+    monkeypatch.setattr(auth, "flag_enabled", reader, raising=False)
+    token, user_id = _signup(client, "+919000000099")
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200, response.text
+    assert response.json()["flags"] == {"mfcentral": False}
+    assert reader.call_args.args[1] == "mfcentral"
+    assert reader.call_args.kwargs == {"account_id": uuid.UUID(user_id)}
+
+
+def test_me_flags_true_for_an_allow_listed_account_only(client, monkeypatch):
+    from app.api import auth
+
+    allowed_token, allowed_id = _signup(client, "+919000000090")
+    other_token, _ = _signup(client, "+919000000089")
+
+    def reader(db, key, *, account_id=None):
+        assert key == "mfcentral"
+        return account_id == uuid.UUID(allowed_id)
+
+    monkeypatch.setattr(auth, "flag_enabled", reader, raising=False)
+    for token, enabled in ((allowed_token, True), (other_token, False)):
+        response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+        assert response.status_code == 200, response.text
+        assert response.json()["flags"] == {"mfcentral": enabled}
+
+
+def test_me_flags_never_lists_other_flags(client, monkeypatch):
+    from unittest.mock import Mock
+    from app.api import auth
+
+    reader = Mock(return_value=True)
+    monkeypatch.setattr(auth, "flag_enabled", reader, raising=False)
+    token, _ = _signup(client, "+919000000088")
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200, response.text
+    assert set(response.json()["flags"]) == {"mfcentral"}
+    assert reader.call_count == 1 and reader.call_args.args[1] == "mfcentral"
+
+
+def test_me_does_not_hide_database_or_programming_errors(client, monkeypatch):
+    import pytest
+    from sqlalchemy.exc import OperationalError
+    from app.api import auth
+
+    token, _ = _signup(client, "+919000000079")
+    for error in (OperationalError("SELECT flags", {}, Exception("database unavailable")), RuntimeError("unexpected bug")):
+        def failed_reader(*args, **kwargs):
+            raise error
+        monkeypatch.setattr(auth, "flag_enabled", failed_reader)
+        with pytest.raises(type(error)):
+            client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})

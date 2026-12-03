@@ -100,6 +100,10 @@ def get_setting(db: Session, key: str, default: T, *, on: date | None = None) ->
         return default
 
 
+class FlagReadError(RuntimeError):
+    """Invalid flag data; database and programming errors must propagate."""
+
+
 def flag_enabled(db: Session, key: str, *, account_id: uuid.UUID | None = None) -> bool:
     cache = _flag_cache.setdefault(db.get_bind(), {})
     cache_key = (key, settings.environment)
@@ -112,6 +116,11 @@ def flag_enabled(db: Session, key: str, *, account_id: uuid.UUID | None = None) 
             .order_by(FeatureFlag.at.desc(), FeatureFlag.id.desc())
             .limit(1)
         ).first()
+        if row is not None and (
+            not isinstance(row[0], bool) or not isinstance(row[1], list)
+            or not all(isinstance(account, str) for account in row[1])
+        ):
+            raise FlagReadError("Invalid feature flag value")
         value = (row[0], tuple(row[1])) if row is not None else (False, ())
         cache[cache_key] = (now, value)
     else:

@@ -57,7 +57,7 @@ def test_response_contract_and_decimals_serialise_as_strings():
     response = _response()
     assert list(response.model_fields) == [
         "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
-        "members", "total_value", "empty", "empty_reason", "insights",
+        "members", "total_value", "empty", "empty_reason", "insights", "synopsis",
     ]
     dumped = response.model_dump(mode="json")
     assert dumped["total_value"] == "1000000.00"

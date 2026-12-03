@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from app.models.enums import AuthIdentityProvider, InvestorType, PrimaryGoal
 from app.services.legal.consent import AcceptedDocument
@@ -238,6 +238,7 @@ class UpdateMeBody(BaseModel):
 
 
 class MeResponse(BaseModel):
+    flags: dict[str, bool] = Field(default_factory=dict)
     user_id: str
     phone_number: str
     email: str | None
