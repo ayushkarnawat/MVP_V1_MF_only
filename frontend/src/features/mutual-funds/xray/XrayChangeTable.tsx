@@ -141,10 +141,14 @@ export function XrayChangeTable({
           {copy.moreHoldings
             .replace("{n}", String(unchangedCount))
             .replace("{threshold}", thresholds.change_pct)}
-          {" · "}
-          <a data-testid="mf-xr-more-link" className={styles.lnk} href={paths.mutualFunds.fund(schemeId)}>
-            {copy.seeAll.replace("{n}", String(totalHoldings))}
-          </a>
+          {!printMode && (
+            <>
+              {" · "}
+              <a data-testid="mf-xr-more-link" className={styles.lnk} href={paths.mutualFunds.fund(schemeId)}>
+                {copy.seeAll.replace("{n}", String(totalHoldings))}
+              </a>
+            </>
+          )}
         </div>
       )}
     </div>
