@@ -314,3 +314,6 @@ All MF code branches pushed to origin the same day.
 A yes: a forwarded statement matching nobody is held 24 h and saved only if the user assigns it. B yes: KFintech shows the approved written steps, no watch-video button.
 Vault fixes 1-4, 6 and member removal committed (1641 passed). Videos added to fe-next at frontend/public/vault-tutorial. Chapters (s): CAMS 3.3, 10.8, 30.6, 43.1 of 53; Gmail 2.9, 9.8, 23.0, 36.1 of 41.
 Codex-1 ruling: may let report saving skip Vault dedupe (uploads keep it) and wire the reports router.
+
+## 3 Dec
+C keep: removing a family member deletes their Vault documents, including shared reports.
