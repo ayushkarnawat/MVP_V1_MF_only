@@ -92,7 +92,7 @@ export function CompareStep({
             type="button"
             data-testid="mf-wi-save-pdf"
             data-clickable=""
-            data-effect="export"
+            data-effect="open"
             aria-disabled={onSaveReport ? undefined : "true"}
             title={onSaveReport ? undefined : WHAT_IF_COPY.pdfDisabled}
             className={`wi-btn q s ${onSaveReport ? "" : "off-q"}`.trim()}

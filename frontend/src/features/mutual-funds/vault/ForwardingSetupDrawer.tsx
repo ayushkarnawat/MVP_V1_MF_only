@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import styles from "./vault.module.css";
 import { vaultForwardingCopy, vaultForwardingSetupNote } from "./vaultCopy";
-import { formatTemplate } from "./vaultLogic";
 import type { ForwardingProvider, ForwardingSetupDrawerProps, VaultInbox } from "./vaultTypes";
 
 const PROVIDERS: { id: ForwardingProvider; label: string }[] = [
@@ -152,7 +151,7 @@ export function ForwardingSetupDrawer({
                 className={styles.btnSecondary}
                 onClick={onWatchTutorial}
               >
-                {formatTemplate(vaultForwardingCopy.watch, { seconds: 50 })}
+                {vaultForwardingCopy.watch}
               </button>
             </div>
           </>

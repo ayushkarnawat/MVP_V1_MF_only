@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DATA_AS_ON_LABEL } from "../../../lib/dataDates";
 import { ActivityCard } from "./ActivityCard";
 import { ByFolioTable } from "./ByFolioTable";
 import { DocumentsTable } from "./DocumentsTable";
@@ -33,7 +34,7 @@ export function VaultPage({ data, onUpload, onGetStatements, onRetry }: VaultPag
   return (
     <div data-testid="mf-vault-page" className={styles.page}>
       <div className={styles.dateStrip}>
-        <span>Data as on {data.as_of}</span>
+        <span>{DATA_AS_ON_LABEL} {data.as_of}</span>
         <span>·</span>
         <span>{data.family}</span>
       </div>
