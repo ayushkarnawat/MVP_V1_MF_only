@@ -52,6 +52,11 @@ def test_valid_vault_keys_and_development_bypass(monkeypatch, deployed):
 
 
 def test_lifespan_refuses_missing_vault_key(monkeypatch, deployed):
+    # Valid admin settings let the real startup validation reach the vault check.
+    monkeypatch.setattr(main.settings, "admin_origin", "https://admin.vault-startup.example.test")
+    monkeypatch.setattr(main.settings, "admin_hash_pepper", "test-pepper-0123456789-abcdefghijkl")
+    monkeypatch.setattr(main.settings, "admin_worker_token", "test-worker-9876543210-zyxwvutsrqpo")
+    monkeypatch.setattr(main.settings, "admin_ip_allowlist", "127.0.0.1/32")
     monkeypatch.setattr(main, "_assert_export_pass_secret_configured", lambda: None)
     monkeypatch.setattr(main, "_assert_export_api_origin_configured", lambda: None)
     monkeypatch.setattr(main.settings, "vault_master_key", "")
