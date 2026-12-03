@@ -487,3 +487,22 @@
   justify-content: space-between;
   gap: 10px;
 }
+
+.infoBox {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ibg, #eeedfc);
+  border: 1px solid var(--ibd, #d2cff6);
+  color: var(--ui-text, var(--color-ink));
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.infoIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--it, #3730a3);
+}
