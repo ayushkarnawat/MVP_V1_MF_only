@@ -64,7 +64,7 @@ const data = {
           "cost": "194100",
           "value": "320600",
           "grandfathered": true,
-          "term": "LT",
+          "term": "long",
           "gain": "126500",
           "long_term_on": null,
           "rule_version": "v2026.1"
@@ -82,7 +82,7 @@ const data = {
           "cost": "162000",
           "value": "221900",
           "grandfathered": false,
-          "term": "LT",
+          "term": "long",
           "gain": "59900",
           "long_term_on": null,
           "rule_version": "v2026.1"
@@ -100,7 +100,7 @@ const data = {
           "cost": "210000",
           "value": "252300",
           "grandfathered": false,
-          "term": "ST",
+          "term": "short",
           "gain": "42300",
           "long_term_on": "2027-02-04",
           "rule_version": "v2026.1"
@@ -120,7 +120,7 @@ const data = {
           "cost": "1000000",
           "value": "1892400",
           "grandfathered": false,
-          "term": "LT",
+          "term": "long",
           "gain": "892400",
           "long_term_on": null,
           "rule_version": "v2026.1"
@@ -138,7 +138,7 @@ const data = {
           "cost": "400000",
           "value": "543510",
           "grandfathered": false,
-          "term": "ST",
+          "term": "short",
           "gain": "143510",
           "long_term_on": "2027-02-04",
           "rule_version": "v2026.1"

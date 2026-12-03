@@ -1,9 +1,21 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { WhatIfPage } from "./WhatIfPage";
-import { comparePdf, familyScope, sellStepBeacon } from "../fixtures/whatIfFixtures";
+import { comparePdf, familyScope, sellStepBeacon, taxRuleMissing, recentPriceMissing, surchargeNotIncluded } from "../fixtures/whatIfFixtures";
 import { DISCLAIMER_BANNER, STANDARD_LINE, WHAT_IF_COPY } from "./whatIfCopy";
 import { expectInteractivity } from "../testing";
+it.each([taxRuleMissing, recentPriceMissing])("shows the unavailable reason and hides comparison actions ($response.withheld.reason)", fixture => {
+  render(<WhatIfPage {...fixture} step="compare" />);
+  expect(screen.getByRole("alert")).toHaveTextContent(fixture.response.withheld!.text);
+  expect(screen.queryByTestId("mf-wi-save-pdf")).toBeNull();
+  expect(screen.queryByTestId("mf-wi-save-journal")).toBeNull();
+});
+it("keeps the surcharge note alongside the working comparison report action", () => {
+  render(<WhatIfPage {...surchargeNotIncluded} />);
+  expect(screen.getByTestId("mf-wi-surcharge-notice")).toHaveTextContent("Surcharge is not included.");
+  fireEvent.click(screen.getByTestId("mf-wi-save-pdf"));
+  expect(screen.getByTestId("mf-rp-whatif-drawer")).toBeInTheDocument();
+});
 it("opens the report drawer from the current comparison PDF button", () => {
   render(<WhatIfPage {...comparePdf} />);
   fireEvent.click(screen.getByTestId("mf-wi-save-pdf"));

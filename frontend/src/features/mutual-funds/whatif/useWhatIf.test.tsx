@@ -22,6 +22,23 @@ function api() {
   return { runWhatIf: vi.fn<WhatIfApi["runWhatIf"]>().mockResolvedValue(sellStepBeacon.response), searchFunds: vi.fn().mockResolvedValue([]), saveWhatIfNote: vi.fn().mockResolvedValue({ note_id: "n1", link: "/journal?note=n1" }) };
 }
 
+it("clears a completed comparison during recalculation and after clearing the sale", async () => {
+  const transport = api();
+  transport.runWhatIf.mockResolvedValueOnce(comparePdf.response);
+  const { result } = renderHook(() => useWhatIf({ initial: comparePdf, api: transport, debounceMs: 0 }));
+  act(() => result.current.setDraft({ ...result.current.draft, keepCagr: "12" }));
+  await waitFor(() => expect(result.current.response?.result).toBeTruthy());
+  transport.runWhatIf.mockImplementationOnce(() => new Promise(() => {}));
+  act(() => result.current.setDraft({ ...result.current.draft, keepCagr: "13" }));
+  expect(result.current.status).toBe("loading");
+  expect(result.current.response).toBeNull();
+  await act(async () => { await result.current.saveJournal(); });
+  expect(transport.saveWhatIfNote).not.toHaveBeenCalled();
+  act(() => result.current.setDraft({ ...result.current.draft, sells: [] }));
+  expect(result.current.request).toBeNull();
+  expect(result.current.response).toBeNull();
+});
+
 it("keeps the entry fund after picking a member in family scope", () => {
   window.history.replaceState(null, "", "/portfolio/mutual-funds/what-if?sell=entry-fund");
   try {
