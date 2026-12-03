@@ -67,6 +67,15 @@ if [ "$build" = 1 ]; then
 	fi
 fi
 
+# The snapshot script creates its destination directory and honors its override.
+sh ./scripts/snapshot-crontab.sh
+# Apply the release's migrations before this deploy step. Fail before replacing
+# the frontend if the new registry schema is not ready.
+docker compose run --rm -T backend python - <<'PY'
+from app.main import _initialize_admin_registry
+_initialize_admin_registry()
+PY
+
 # Vite bakes VITE_* vars into the static bundle at build time, not runtime --
 # they must be passed into this one-off build container explicitly.
 docker run --rm \

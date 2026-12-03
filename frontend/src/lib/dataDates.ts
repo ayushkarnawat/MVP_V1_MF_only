@@ -84,6 +84,7 @@ const OLDER_THRESHOLD_DAYS: Partial<Record<DataDateKind, number>> = {
 const MS_PER_DAY = 86_400_000;
 
 export const DATA_AS_ON_LABEL = "Data as on";
+export const DATA_DATE_AS_ON = KIND_FORMAT.prices.prep;
 
 /**
  * Formats an ISO date or date-time string without its leading noun (e.g. "as on 23 Oct 2026").

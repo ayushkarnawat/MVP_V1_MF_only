@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from math import ceil
+import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -908,6 +909,7 @@ def verify_contact_change(
     # is skipped until onboarding is complete. The event and the cooling-off are still recorded above.
     if raw_reverse_token is not None and user.onboarding_completed_at is not None:
         send_contact_change_notice(
+            db, account_id=user.id,
             channel=body.channel,
             old_value=current_identifier,
             account_email=user.email,
@@ -915,6 +917,13 @@ def verify_contact_change(
             raw_token=raw_reverse_token,
             also_notify=open_previous_emails(db, user.id),
         )
+        try:
+            db.commit()  # The caller owns the notification audit transaction too.
+        except Exception as exc:
+            # The contact change is already committed; audit persistence must
+            # keep the notice's existing log-and-continue failure behavior.
+            db.rollback()
+            logging.getLogger(__name__).error("Could not record contact change notice error=%s", type(exc).__name__)
     return _me_response(user, db)
 
 

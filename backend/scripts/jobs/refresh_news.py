@@ -25,6 +25,8 @@ except ImportError:  # Windows has no `resource` module; the job runs on Linux, 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -90,7 +92,7 @@ async def main_async(db: Session, *, hours: int = 5, dry_run: bool = False) -> i
     now_utc = datetime.now(timezone.utc)
 
     try:
-        async with httpx.AsyncClient(
+        async with httpx.AsyncClient(event_hooks=client_hooks("gdelt"),
             timeout=60, follow_redirects=True, headers={"User-Agent": _USER_AGENT},
         ) as client:
             articles, stats = await ingest_window(client, now_utc, hours, disabled_sources=_disabled_sources())

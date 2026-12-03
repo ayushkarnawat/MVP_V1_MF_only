@@ -1,8 +1,9 @@
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 import httpx
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -10,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 from app.db.base import Base
 from app.models.enums import ArnStatus
 from app.models.reference import ArnDirectory
-from app.services.dashboard.arn_lookup import _bare_arn_digits, resolve_arn
+from app.services.dashboard.arn_lookup import _bare_arn_digits, _fetch_arn_record, resolve_arn, resolve_arn_details
 
 
 def _session():
@@ -147,3 +148,165 @@ def test_resolve_arn_writes_nothing_and_returns_none_on_malformed_record():
 
     assert result is None
     assert db.get(ArnDirectory, "ARN-0671") is None
+
+
+_DETAILS_RECORD = {
+    "ARN": "112233",
+    "ARNHolderName": "Alpha Wealth Services",
+    "Address": "Office 4, Example Road",
+    "City": "Pune",
+    "Pin": "411045",
+    "TelephoneNumber_O": "9000000001",
+    "TelephoneNumber_R": "9000000002",
+    "Email": "contact@alpha.example",
+    "EUIN": "E123456",
+    "ARNValidTill": "2099-01-01T00:00:00.000Z",
+}
+
+
+@pytest.mark.parametrize(("office_phone", "valid_till", "expected_status"), [
+    ("9000000001", "2099-01-01T00:00:00.000Z", ArnStatus.ACTIVE),
+    ("", "2099-01-01T00:00:00.000Z", ArnStatus.ACTIVE),
+    (None, "2020-01-01T00:00:00.000Z", ArnStatus.SUSPENDED),
+])
+def test_details_fill_old_cached_row_once(office_phone, valid_till, expected_status):
+    import asyncio
+
+    with _session() as db:
+        db.add(ArnDirectory(arn_code="ARN-112233", distributor_name="Old Name", status=ArnStatus.INVALID))
+        db.commit()
+        record = {**_DETAILS_RECORD, "TelephoneNumber_O": office_phone, "ARNValidTill": valid_till}
+        with patch(
+            "app.services.dashboard.arn_lookup._fetch_arn_record", new=AsyncMock(return_value=record),
+        ) as fetch:
+            row, outcome = asyncio.run(resolve_arn_details(db, "ARN-112233"))
+            assert outcome == "found"
+            assert row is not None
+            checked_at = row.details_checked_at
+            db.expire_all()
+            again, outcome = asyncio.run(resolve_arn_details(db, "ARN-112233"))
+            fetch.assert_awaited_once_with("ARN-112233")
+        assert outcome == "found" and again is row
+        assert row.distributor_name == "Alpha Wealth Services"
+        assert row.status == expected_status
+        assert row.address == "Office 4, Example Road"
+        assert row.city == "Pune" and row.pin == "411045"
+        assert row.phone == (office_phone or "9000000002")
+        assert row.email == "contact@alpha.example" and row.euin == "E123456"
+        assert row.valid_till == datetime.strptime(valid_till, "%Y-%m-%dT%H:%M:%S.%fZ").date()
+        assert row.last_checked_at is not None and checked_at is not None
+        assert row.details_checked_at.replace(tzinfo=timezone.utc) == checked_at.replace(tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize("cached", [False, True])
+@pytest.mark.parametrize("failure", ["http", "missing_key", "bad_date", "wrong_type"])
+def test_details_failure_caches_nothing(cached, failure):
+    import asyncio
+
+    with _session() as db:
+        if cached:
+            db.add(ArnDirectory(
+                arn_code="ARN-445566", distributor_name="Keep Name", status=ArnStatus.ACTIVE,
+                phone="9000000003", email="keep@alpha.example",
+            ))
+            db.commit()
+        record = {**_DETAILS_RECORD, "ARN": "445566"}
+        if failure == "missing_key":
+            del record["ARNHolderName"]
+        elif failure == "bad_date":
+            record["ARNValidTill"] = "invalid"
+        elif failure == "wrong_type":
+            record["ARNValidTill"] = None
+        fetch = AsyncMock(side_effect=httpx.ConnectError("unavailable")) if failure == "http" else AsyncMock(return_value=record)
+        with patch("app.services.dashboard.arn_lookup._fetch_arn_record", new=fetch):
+            assert asyncio.run(resolve_arn_details(db, "ARN-445566")) == (None, "unavailable")
+        assert not db.new and not db.dirty
+        db.expire_all()
+        row = db.get(ArnDirectory, "ARN-445566")
+        if cached:
+            assert row.distributor_name == "Keep Name" and row.status == ArnStatus.ACTIVE
+            assert row.phone == "9000000003" and row.email == "keep@alpha.example"
+            assert row.last_checked_at is None and row.details_checked_at is None
+        else:
+            assert row is None
+
+
+@pytest.mark.parametrize("cached", [False, True])
+def test_details_not_found_caches_invalid(cached):
+    import asyncio
+
+    with _session() as db:
+        if cached:
+            db.add(ArnDirectory(
+                arn_code="ARN-445566", distributor_name="Old Name", status=ArnStatus.ACTIVE,
+                address="Old Address", city="Pune", pin="411045", phone="9000000003",
+                email="old@alpha.example", euin="E123456", valid_till=date(2099, 1, 1),
+            ))
+            db.commit()
+        with patch(
+            "app.services.dashboard.arn_lookup._fetch_arn_record", new=AsyncMock(return_value=None),
+        ) as fetch:
+            row, outcome = asyncio.run(resolve_arn_details(db, "ARN-445566"))
+            assert outcome == "not_found" and row.status == ArnStatus.INVALID
+            db.expire_all()
+            again, outcome = asyncio.run(resolve_arn_details(db, "ARN-445566"))
+            fetch.assert_awaited_once_with("ARN-445566")
+        assert outcome == "not_found" and again is row
+        assert row.last_checked_at is not None and row.details_checked_at is not None
+        for field in ("distributor_name", "address", "city", "pin", "phone", "email", "euin", "valid_till"):
+            assert getattr(row, field) is None
+
+
+@pytest.mark.parametrize("checked_at", [None, datetime(2026, 1, 1, tzinfo=timezone.utc)])
+def test_resolve_arn_unchanged_for_cached_rows(checked_at):
+    import asyncio
+
+    with _session() as db:
+        row = ArnDirectory(
+            arn_code="ARN-112233", distributor_name="Cached Name", status=ArnStatus.ACTIVE,
+            phone="9000000001", details_checked_at=checked_at,
+        )
+        db.add(row)
+        db.commit()
+        with patch(
+            "app.services.dashboard.arn_lookup._fetch_arn_record",
+            new=AsyncMock(side_effect=AssertionError("must use cached row")),
+        ) as fetch:
+            assert asyncio.run(resolve_arn(db, "ARN-112233")) is row
+            fetch.assert_not_awaited()
+        assert row.distributor_name == "Cached Name" and row.phone == "9000000001"
+        assert (row.details_checked_at is None) == (checked_at is None)
+
+
+@pytest.mark.parametrize(("returned_arn", "matches"), [
+    ("99112233", False), ("arn-112233", True), ("112233", True),
+])
+def test_fetch_arn_record_rejects_a_different_arn_first(returned_arn, matches):
+    first = {**_DETAILS_RECORD, "ARN": returned_arn}
+    response = httpx.Response(200, request=httpx.Request("GET", "https://www.amfiindia.com/api/distributor-agent"),
+                              json={"data": [first, _DETAILS_RECORD], "meta": {"total": 2}})
+    with patch("app.services.dashboard.arn_lookup.httpx.AsyncClient") as client_class:
+        client = client_class.return_value.__aenter__.return_value
+        client.get = AsyncMock(return_value=response)
+        coroutine = _fetch_arn_record("ARN-112233")
+        with pytest.raises(StopIteration) as result:
+            coroutine.send(None)
+        assert result.value.value == (first if matches else None)
+
+
+@pytest.mark.parametrize("details", [False, True])
+def test_resolvers_do_not_cache_another_distributors_details(details):
+    import asyncio
+
+    with _session() as db:
+        with patch("app.services.dashboard.arn_lookup._fetch_arn_record", new=AsyncMock(
+            return_value={**_DETAILS_RECORD, "ARN": "99112233"},
+        )):
+            if details:
+                row, outcome = asyncio.run(resolve_arn_details(db, "ARN-112233"))
+                assert outcome == "not_found"
+            else:
+                row = asyncio.run(resolve_arn(db, "ARN-112233"))
+        assert row.status == ArnStatus.INVALID and row.distributor_name is None
+        assert row.phone is None and row.email is None
+        assert db.get(ArnDirectory, "ARN-99112233") is None

@@ -1,4 +1,5 @@
 import type { TaxGainsResponse, TaxGainsScreenData, LotLine } from "../tax-gains/taxGainsTypes";
+import { TAX_GAINS_COPY } from "../tax-gains/taxGainsCopy";
 // 07 and RX/03 invented display data. Unknown sales are excluded from totals.
 const data = {
   "tax_year": "2026-27",
@@ -223,3 +224,17 @@ export const unknownDatesMfcOn: TaxGainsScreenData = { ...unknownDates, mfcentra
 export const slabNotSet: TaxGainsScreenData = { ...report, data: { ...data, slab_missing_names: ["Rahul"], slab_missing: [{ member_id: data.parts[0].member_id, name: "Rahul" }], parts: [{ ...data.parts[0], estimate: { ...data.parts[0].estimate, slab_missing: true, slab_gain_untaxed: "10000", lines: data.parts[0].estimate.lines.map(line => line.key === "slab_gains" ? { ...line, amount: null } : line) } }] } };
 export const noSales: TaxGainsScreenData = { ...report, data: { ...data, has_sales: false, realised_st: "0", realised_lt: "0", lt_exempt: "0", lt_taxable: "0", estimated_tax: "0", by_amc: [], tiles: { ...data.tiles, realised_st: "0", realised_lt: "0", lt_exempt: "0", lt_taxable: "0", estimated_tax: "0" }, parts: [{ ...data.parts[0], realised: [], estimate: { ...data.parts[0].estimate, total: "0", exempt_used: "0", lt_taxable: "0", buckets: { equity_st: "0", equity_lt: "0", slab: "0", other_lt: "0" }, lines: data.parts[0].estimate.lines.map(line => ({ ...line, amount: "0" })) } }] } };
 export const createReportHint: TaxGainsScreenData = { ...report, showCreateReportHint: true };
+
+export const taxRuleMissing = { ...report, data: { ...data,
+  realised_st: null, realised_lt: null, lt_exempt: null, lt_taxable: null, estimated_tax: null, by_amc: [],
+  tiles: { ...data.tiles, realised_st: null, realised_lt: null, lt_exempt: null, lt_taxable: null, estimated_tax: null },
+  unavailable_funds: [{ scheme_id: data.parts[0].realised[0].scheme_id, scheme_name: "Beacon Large Cap",
+    member_id: data.parts[0].member_id, text: TAX_GAINS_COPY.taxUnavailable }],
+  parts: data.parts.map(part => ({ ...part, estimate: { ...part.estimate, total: null,
+    exempt_used: null, lt_taxable: null, buckets: { equity_st: null, equity_lt: null, slab: null, other_lt: null },
+    lines: part.estimate.lines.map(line => ({ ...line, amount: null })) } })),
+} } satisfies TaxGainsScreenData;
+export const surchargeNotIncluded = { ...report, data: { ...data,
+  parts: data.parts.map(part => ({ ...part, estimate: { ...part.estimate,
+    surcharge_notice: TAX_GAINS_COPY.surchargeNotIncluded } })),
+} } satisfies TaxGainsScreenData;

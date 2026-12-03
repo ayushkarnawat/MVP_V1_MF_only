@@ -170,135 +170,148 @@ async def _second_pdf(page: "Page", first_pdf: bytes, section_ids: list[str],
     return second_pdf
 
 
+async def _print_pdf(job_id: str, user_id: uuid.UUID, *, path: str, fragment: dict,
+                     options: ExportOptions | None = None, timings: ExportTimings | None = None,
+                     stats: list[int] | None = None) -> bytes:
+    options = options or ExportOptions(scope='family', section_ids=['document'], cover=False)
+    timings = timings or ExportTimings()
+    page = context = None
+    blocked = [0]
+    slot_started = _timing_clock()
+    async with acquire_browser(user_id) as browser:
+        timings.slot_wait_ms = int((_timing_clock() - slot_started) * 1000)
+        try:
+            frontend = origin(settings.frontend_base_url)
+            api = origin(settings.export_api_origin)
+            if frontend == api:
+                raise _PrintError()
+            issued = issue_export_pass(user_id, "family" if path == "/print/document" else options.scope, job_id, datetime.now(timezone.utc))
+            # Playwright Browser.new_page creates a fresh context with these options.
+            page = cast("Page", await browser.new_page(
+                viewport={"width": 680, "height": 1000}, color_scheme="light", reduced_motion="reduce",
+                java_script_enabled=True, accept_downloads=False, locale="en-IN", service_workers="block",
+            ))
+            context = page.context
+            handler, blocked = network_guard(frontend, api, issued.proof)
+            await context.route("**/*", handler)
+            navigated = asyncio.Event()
+
+            def on_navigation(frame) -> None:
+                if frame.url == "about:blank":
+                    return
+                try:
+                    if origin(frame.url) != frontend:
+                        navigated.set()
+                except ValueError:
+                    navigated.set()
+
+            page.on("framenavigated", on_navigation)
+            _check(job_id, navigated)
+            encoded = base64.urlsafe_b64encode(json.dumps(fragment, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).rstrip(b"=").decode("ascii")
+            url = settings.frontend_base_url.rstrip("/") + path + "#pass=" + quote(issued.token, safe="") + "&opts=" + encoded
+            jobs.update_job(job_id, stage="collecting")
+            goto_started = _timing_clock()
+            try:
+                await page.goto(url, timeout=30000)
+            finally:
+                timings.goto_ms = int((_timing_clock() - goto_started) * 1000)
+            _check(job_id, navigated)
+            jobs.update_job(job_id, stage="building")
+            build_started = _timing_clock()
+            wait = asyncio.create_task(page.wait_for_function(
+                "() => document.documentElement.dataset.printError === 'true' ? 'error' : (document.documentElement.dataset.printReady === 'true' ? 'ready' : false)",
+                timeout=READY_WAIT_SECONDS * 1000,
+            ))
+            try:
+                deadline = _clock() + READY_WAIT_SECONDS
+                while not wait.done():
+                    _check(job_id, navigated)
+                    remaining = deadline - _clock()
+                    if remaining <= 0:
+                        raise TimeoutError()
+                    await asyncio.wait({wait}, timeout=min(1, remaining))
+                marker = await wait
+                if await marker.json_value() != "ready":
+                    raise _PrintError()
+            finally:
+                if not wait.done():
+                    wait.cancel()
+                await asyncio.gather(wait, return_exceptions=True)
+                timings.build_wait_ms = int((_timing_clock() - build_started) * 1000)
+            _check(job_id, navigated)
+            jobs.update_job(job_id, stage="finishing")
+            await page.emulate_media(media="print")
+            pdf1_started = _timing_clock()
+            try:
+                data = await page.pdf(format="A4", print_background=True, prefer_css_page_size=True)
+            finally:
+                timings.pdf1_ms = int((_timing_clock() - pdf1_started) * 1000)
+            _check(job_id, navigated)
+            if options.cover and path == "/print/report":
+                contents_started = _timing_clock()
+                try:
+                    candidate = await asyncio.wait_for(
+                        _second_pdf(page, data, options.section_ids, job_id, navigated),
+                        timeout=SECOND_PASS_TIMEOUT_SECONDS,
+                    )
+                except TimeoutError:
+                    timings.contents_outcome = "timeout"
+                    candidate = None
+                except Exception:
+                    # Contents are optional: never expose parser or browser diagnostics.
+                    timings.contents_outcome = "error"
+                    candidate = None
+                else:
+                    if candidate is None:
+                        timings.contents_outcome = "mismatch"
+                finally:
+                    timings.contents_ms = int((_timing_clock() - contents_started) * 1000)
+                _check(job_id, navigated)
+                if candidate is not None:
+                    data = candidate
+                    two_pass = True
+                    timings.contents_outcome = "done"
+            return data
+        finally:
+            async def cleanup() -> None:
+                try:
+                    if page is not None:
+                        await page.close()
+                finally:
+                    if context is not None:
+                        await context.close()
+            await _finish_task(asyncio.create_task(cleanup()))
+            if stats is not None:
+                stats[0] = blocked[0]
+
+
 async def run_export(job_id: str, user_id: uuid.UUID, options: ExportOptions,
                      members: list[PrintMember], meta: PrintMeta) -> None:
     from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
     started = _clock()
     timings = ExportTimings()
-    page = None
-    context = None
     blocked = [0]
     size = 0
     two_pass = False
     scope_kind = "family" if options.scope == "family" else "member"
     try:
-        slot_started = _timing_clock()
-        async with acquire_browser(user_id) as browser:
-            timings.slot_wait_ms = int((_timing_clock() - slot_started) * 1000)
+        fragment = {"scope": options.scope, "sectionIds": options.section_ids, "cover": options.cover,
+                    "dataDates": options.data_dates, "showFolios": options.show_folios, "jobId": job_id,
+                    "members": members, "meta": meta}
+        data = await _print_pdf(job_id, user_id, path='/print/report', fragment=fragment,
+                                options=options, timings=timings, stats=blocked)
+        two_pass = timings.contents_outcome == 'done'
+        size = len(data)
+        if size > MAX_PDF_BYTES:
+            jobs.update_job(job_id, status="failed", error_code="too_large")
+        else:
+            store_started = _timing_clock()
             try:
-                frontend = origin(settings.frontend_base_url)
-                api = origin(settings.export_api_origin)
-                if frontend == api:
-                    raise _PrintError()
-                issued = issue_export_pass(user_id, options.scope, job_id, datetime.now(timezone.utc))
-                # Playwright Browser.new_page creates a fresh context with these options.
-                page = cast("Page", await browser.new_page(
-                    viewport={"width": 680, "height": 1000}, color_scheme="light", reduced_motion="reduce",
-                    java_script_enabled=True, accept_downloads=False, locale="en-IN", service_workers="block",
-                ))
-                context = page.context
-                handler, blocked = network_guard(frontend, api, issued.proof)
-                await context.route("**/*", handler)
-                navigated = asyncio.Event()
-
-                def on_navigation(frame) -> None:
-                    if frame.url == "about:blank":
-                        return
-                    try:
-                        if origin(frame.url) != frontend:
-                            navigated.set()
-                    except ValueError:
-                        navigated.set()
-
-                page.on("framenavigated", on_navigation)
-                _check(job_id, navigated)
-                fragment = {"scope": options.scope, "sectionIds": options.section_ids, "cover": options.cover,
-                            "dataDates": options.data_dates, "showFolios": options.show_folios, "jobId": job_id,
-                            "members": members, "meta": meta}
-                encoded = base64.urlsafe_b64encode(json.dumps(fragment, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).rstrip(b"=").decode("ascii")
-                url = settings.frontend_base_url.rstrip("/") + "/print/report#pass=" + quote(issued.token, safe="") + "&opts=" + encoded
-                jobs.update_job(job_id, stage="collecting")
-                goto_started = _timing_clock()
-                try:
-                    await page.goto(url, timeout=30000)
-                finally:
-                    timings.goto_ms = int((_timing_clock() - goto_started) * 1000)
-                _check(job_id, navigated)
-                jobs.update_job(job_id, stage="building")
-                build_started = _timing_clock()
-                wait = asyncio.create_task(page.wait_for_function(
-                    "() => document.documentElement.dataset.printError === 'true' ? 'error' : (document.documentElement.dataset.printReady === 'true' ? 'ready' : false)",
-                    timeout=READY_WAIT_SECONDS * 1000,
-                ))
-                try:
-                    deadline = _clock() + READY_WAIT_SECONDS
-                    while not wait.done():
-                        _check(job_id, navigated)
-                        remaining = deadline - _clock()
-                        if remaining <= 0:
-                            raise TimeoutError()
-                        await asyncio.wait({wait}, timeout=min(1, remaining))
-                    marker = await wait
-                    if await marker.json_value() != "ready":
-                        raise _PrintError()
-                finally:
-                    if not wait.done():
-                        wait.cancel()
-                    await asyncio.gather(wait, return_exceptions=True)
-                    timings.build_wait_ms = int((_timing_clock() - build_started) * 1000)
-                _check(job_id, navigated)
-                jobs.update_job(job_id, stage="finishing")
-                await page.emulate_media(media="print")
-                pdf1_started = _timing_clock()
-                try:
-                    data = await page.pdf(format="A4", print_background=True, prefer_css_page_size=True)
-                finally:
-                    timings.pdf1_ms = int((_timing_clock() - pdf1_started) * 1000)
-                _check(job_id, navigated)
-                if options.cover:
-                    contents_started = _timing_clock()
-                    try:
-                        candidate = await asyncio.wait_for(
-                            _second_pdf(page, data, options.section_ids, job_id, navigated),
-                            timeout=SECOND_PASS_TIMEOUT_SECONDS,
-                        )
-                    except TimeoutError:
-                        timings.contents_outcome = "timeout"
-                        candidate = None
-                    except Exception:
-                        # Contents are optional: never expose parser or browser diagnostics.
-                        timings.contents_outcome = "error"
-                        candidate = None
-                    else:
-                        if candidate is None:
-                            timings.contents_outcome = "mismatch"
-                    finally:
-                        timings.contents_ms = int((_timing_clock() - contents_started) * 1000)
-                    _check(job_id, navigated)
-                    if candidate is not None:
-                        data = candidate
-                        two_pass = True
-                        timings.contents_outcome = "done"
-                size = len(data)
-                if size > MAX_PDF_BYTES:
-                    jobs.update_job(job_id, status="failed", error_code="too_large")
-                else:
-                    store_started = _timing_clock()
-                    try:
-                        jobs.store_pdf(job_id, data)
-                    finally:
-                        timings.store_ms = int((_timing_clock() - store_started) * 1000)
-                    jobs.update_job(job_id, status="ready", pdf_bytes=size)
+                jobs.store_pdf(job_id, data)
             finally:
-                async def cleanup() -> None:
-                    try:
-                        if page is not None:
-                            await page.close()
-                    finally:
-                        if context is not None:
-                            await context.close()
-                await _finish_task(asyncio.create_task(cleanup()))
+                timings.store_ms = int((_timing_clock() - store_started) * 1000)
+            jobs.update_job(job_id, status="ready", pdf_bytes=size)
     except ExportBusyError:
         jobs.update_job(job_id, status="failed", error_code="busy")
     except (TimeoutError, PlaywrightTimeoutError):

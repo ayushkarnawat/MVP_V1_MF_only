@@ -10,6 +10,8 @@ channel's own setting) -- see otp.py's _delivery_mode() helper.
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
+from itertools import count
 from typing import Protocol
 
 import boto3
@@ -32,13 +34,20 @@ class EmailSendError(RuntimeError):
 
 class EmailProvider(Protocol):
     def send_email(self, to: str, subject: str, body: str, html_body: str | None = None) -> None: ...
+    def send_with_headers(self, to: str, subject: str, body: str, html_body: str | None = None, *, headers: Mapping[str, str] | None = None) -> str: ...
 
 
 class StubEmailProvider:
     """Logs a delivery event without identifiers or message contents."""
 
+    _message_ids = count(1)
+
     def send_email(self, to: str, subject: str, body: str, html_body: str | None = None) -> None:
         logger.info("Stub email suppressed")
+
+    def send_with_headers(self, to: str, subject: str, body: str, html_body: str | None = None, *, headers: Mapping[str, str] | None = None) -> str:
+        self.send_email(to, subject, body, html_body)
+        return f"stub-{next(self._message_ids)}"
 
 
 class SesEmailProvider:
@@ -79,6 +88,27 @@ class SesEmailProvider:
             code = exc.response.get("Error", {}).get("Code") if isinstance(exc, ClientError) else None
             logger.error("SES email send failed: %s", code or type(exc).__name__)
             raise EmailSendError("We couldn't send that email right now.") from exc
+
+
+    def send_with_headers(self, to: str, subject: str, body: str, html_body: str | None = None, *, headers: Mapping[str, str] | None = None) -> str:
+        if not settings.aws_region:
+            raise EmailSendError("Email delivery is not configured (missing AWS region).")
+        message_body = {"Text": {"Data": body, "Charset": "UTF-8"}}
+        if html_body is not None:
+            message_body["Html"] = {"Data": html_body, "Charset": "UTF-8"}
+        simple = {"Subject": {"Data": subject, "Charset": "UTF-8"}, "Body": message_body}
+        if headers:
+            simple["Headers"] = [{"Name": name, "Value": value} for name, value in headers.items()]
+        client = boto3.client("sesv2", region_name=settings.aws_region)
+        try:
+            response = client.send_email(FromEmailAddress=settings.ses_from_email,
+                                         Destination={"ToAddresses": [address.strip() for address in to.split(",") if address.strip()]},
+                                         Content={"Simple": simple})
+        except (BotoCoreError, ClientError) as exc:
+            code = exc.response.get("Error", {}).get("Code") if isinstance(exc, ClientError) else None
+            logger.error("SES email send failed: %s", code or type(exc).__name__)
+            raise EmailSendError("We couldn't send that email right now.") from exc
+        return response["MessageId"]
 
 
 class NoEmailProviderConfiguredError(RuntimeError):

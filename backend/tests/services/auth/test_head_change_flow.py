@@ -64,6 +64,8 @@ def _session():
 
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
+    from tests.conftest import seed_security_kind
+    seed_security_kind(engine)
     return sessionmaker(autoflush=False, bind=engine)()
 
 

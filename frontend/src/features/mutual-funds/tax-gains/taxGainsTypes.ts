@@ -3,9 +3,10 @@ export type TaxScope = "family" | string;
 export type EstimateKey = "ltcg_above_exemption" | "equity_stcg" | "slab_gains" | "surcharge" | "cess";
 export interface EstimateLine { key: EstimateKey; amount: string | null; rate: string | null }
 export interface MemberEstimate {
-  member_id: string; buckets: Record<"equity_st" | "equity_lt" | "slab" | "other_lt", string>;
-  exemption: string; exempt_used: string; lt_taxable: string; lines: EstimateLine[]; total: string | null;
+  member_id: string; buckets: Record<"equity_st" | "equity_lt" | "slab" | "other_lt", string | null>;
+  exemption: string; exempt_used: string | null; lt_taxable: string | null; lines: EstimateLine[]; total: string | null;
   slab_missing: boolean; slab_gain_untaxed: string;
+  surcharge_notice?: string | null;
 }
 export interface LotLine {
   id: string; member_id: string; scheme_id: string; folio_id: string; fund: string; amc: string;
@@ -18,14 +19,16 @@ export interface MemberTaxPart {
   income: { date: string; fund: string; amount: string; tds: string }[]; tds_total: string;
 }
 export interface TaxTiles {
-  realised_st: string; realised_lt: string; lt_exempt: string; lt_taxable: string; estimated_tax: string | null;
-  unrealised: string; unrealised_lt: string; unrealised_st: string; stcg_rate: string; ltcg_rate: string; cess_rate: string; exemption: string;
+  realised_st: string | null; realised_lt: string | null; lt_exempt: string | null; lt_taxable: string | null; estimated_tax: string | null;
+  unrealised: string | null; unrealised_lt: string | null; unrealised_st: string | null; stcg_rate: string; ltcg_rate: string; cess_rate: string; exemption: string;
 }
 export interface TaxGainsResponse {
   tax_year: string; year_label: string; available_years: string[]; rule_version: string; rule_reviewed: boolean; parts: MemberTaxPart[];
-  realised_st: string; realised_lt: string; lt_exempt: string; lt_taxable: string; estimated_tax: string | null;
-  unrealised: string; unrealised_lt: string; unrealised_st: string; by_amc: AmcGain[]; slab_missing_names: string[];
+  realised_st: string | null; realised_lt: string | null; lt_exempt: string | null; lt_taxable: string | null; estimated_tax: string | null;
+  unrealised: string | null; unrealised_lt: string | null; unrealised_st: string | null; by_amc: AmcGain[]; slab_missing_names: string[];
   slab_missing: { member_id: string; name: string }[]; nav_date: string; statements_to: string; has_sales: boolean; tiles: TaxTiles;
+  unavailable_funds?: { scheme_id: string; scheme_name: string; member_id: string | null; text: string }[];
+  warnings?: string[];
 }
 export interface TaxGainsScreenData { data: TaxGainsResponse; scope: TaxScope; mfcentral: boolean; showCreateReportHint: boolean; status: "ready" | "loading" | "error" }
 export interface TaxGainsPageProps extends TaxGainsScreenData { onRetry?: () => void; onCreateReport?: () => void }

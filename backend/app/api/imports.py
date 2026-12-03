@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import logging
 import uuid
@@ -407,6 +408,22 @@ def confirm_import_route(
         else:
             raise ConfirmInvalidError("Send people, or household_member_id for a one-person file.")
         member_ids = [uuid.UUID(p.member_id) for p in response.people] or [household_member_id]
+        from app.services.events.registry import run_after_import_detail, _sqlite_transaction
+        from app.services.events.worth_noting import import_journal_summary
+        from app.services.import_.schemas import ImportJournalSummary
+
+        import_ids = [p.import_id for p in response.people] or [response.import_id]
+        for import_id in dict.fromkeys(import_ids):
+            try:
+                _sqlite_transaction(db)
+                with db.begin_nested():
+                    result = asyncio.run(run_after_import_detail(db, uuid.UUID(import_id)))
+                    summary = import_journal_summary(db, uuid.UUID(import_id), result)
+                db.commit()
+                response.journal.append(ImportJournalSummary.model_validate(summary))
+            except Exception:
+                db.rollback()
+                logging.getLogger(__name__).warning("Journal generation failed after import confirm")
         for member_id in dict.fromkeys(member_ids):
             background_tasks.add_task(_prefetch_member_nav_history, member_id)
             background_tasks.add_task(rebuild_member_snapshots, member_id)

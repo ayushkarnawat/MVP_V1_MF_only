@@ -65,6 +65,7 @@ services:
     volumes:
       - ../../backend/alembic.ini:/app/alembic.ini:ro
       - ../../backend/alembic:/app/alembic:ro
+      - /var/lib/unifolio:/var/lib/unifolio:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -93,6 +94,8 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
+    volumes:
+      - /var/lib/unifolio:/var/lib/unifolio:ro
     depends_on:
       postgres:
         condition: service_healthy

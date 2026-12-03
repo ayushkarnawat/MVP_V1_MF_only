@@ -15,8 +15,10 @@ import { PRINT_SECTIONS } from "../../sectionRegistry";
 import { PrintSettledContext } from "../../usePrintSettled";
 import { overviewPrintSections } from "../overviewPrint";
 import { HistoryChartPrint } from "../performance/HistoryChartPrint";
+import { familyView } from "../../../features/mutual-funds/fixtures/synopsis";
+import type { SynopsisResponse } from "../../../features/mutual-funds/types";
 
-const mocks = vi.hoisted(() => ({ getHoldingsBundle: vi.fn(), getAllocation: vi.fn(), getSips: vi.fn(), getHistoryPoints: vi.fn(), getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn(), getSipsMonthly: vi.fn(), getWealthSeries: vi.fn(), getWealthBenchmarks: vi.fn(), getCoverageGaps: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getPortfolioSynopsis: vi.fn(), getHoldingsBundle: vi.fn(), getAllocation: vi.fn(), getSips: vi.fn(), getHistoryPoints: vi.fn(), getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn(), getSipsMonthly: vi.fn(), getWealthSeries: vi.fn(), getWealthBenchmarks: vi.fn(), getCoverageGaps: vi.fn() }));
 vi.mock("../../../features/mutual-funds/api", () => mocks);
 vi.mock("../../../features/auth/session", () => ({ getToken: () => "invented-print-token" }));
 const ids = ["overview-value-over-time", "overview-sips", "overview-mutual-funds", "overview-amc-allocation", "overview-family-members", "overview-quick-insights"];
@@ -42,7 +44,7 @@ function expectStatic(container: HTMLElement) {
   expect(container.querySelector('button,[role="button"],a,[data-clickable]')).toBeNull();
   expect(container.querySelector('[class*="overflow-x-auto"],[class*="max-h-"],[class*="min-w-["],[class*="truncate"]')).toBeNull();
   for (const titled of container.querySelectorAll("[title]")) {
-    expect(titled.matches('[data-testid="xirr-caution"],th')).toBe(true);
+    expect(titled.matches('[data-testid="xirr-caution"],th'), `Unexpected print tooltip: ${titled.outerHTML}`).toBe(true);
   }
   for (const element of container.querySelectorAll("*")) expect(["sticky", "fixed"]).not.toContain(getComputedStyle(element).position);
   for (const heading of container.querySelectorAll("h3,h4")) expect(heading).toHaveStyle({ breakAfter: "avoid" });
@@ -60,9 +62,22 @@ beforeEach(() => {
 afterEach(() => { cleanup(); analyticsStore.invalidate(); });
 
 it("registers every section of the group", async () => {
-  expect(Object.keys(overviewPrintSections).sort()).toEqual([...ids].sort());
-  for (const id of ids) {
+  const synopsisResponse: SynopsisResponse = {
+    scope: "aggregate", member_id: null, nav_as_of: "2026-11-25", partial: false, missing_funds: [],
+    computed_at: "2026-11-30T09:12:00+05:30", members: null,
+    insights: { largest_holding: null, spread: { fund_count: 9, amc_count: 6 },
+      plan_split: familyView.data.plan_split, largest_amc: null, sips: familyView.data.sips },
+    synopsis: familyView.data, empty: false, empty_reason: null, total_value: "4862310",
+  };
+  mocks.getPortfolioSynopsis.mockResolvedValue(structuredClone(synopsisResponse));
+  const groupIds = [...ids, "overview-at-a-glance"];
+  expect(Object.keys(overviewPrintSections).sort()).toEqual([...groupIds].sort());
+  for (const id of groupIds) {
     const view = mount(id); await waitFor(() => expect(view.settled).toHaveBeenCalledWith(id, true));
+    if (id === "overview-at-a-glance") {
+      expect(screen.getByTestId("mf-01-largest-name")).toHaveTextContent("Alpha Flexi Cap Fund");
+      expect(screen.getAllByTestId("mf-01-house-row")).toHaveLength(familyView.data.top_amcs.length);
+    }
     expect(view.container.textContent).not.toContain("This section is not in the PDF yet."); expectStatic(view.container); view.unmount();
   }
   expect(mocks.getWealthSeries).not.toHaveBeenCalled(); expect(mocks.getWealthBenchmarks).not.toHaveBeenCalled();

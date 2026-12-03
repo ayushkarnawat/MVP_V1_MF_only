@@ -35,7 +35,7 @@ export const JOURNAL_TYPES: JournalType[] = [
   { key: "custom", id: "sip-changes", label: "SIP changes", token: "--c1", colour: "sky", count: 1, headings: [], archived_at: null },
 ];
 const note = (id: string, type_key: NoteListItem["type_key"], title: string, values: Partial<NoteListItem> = {}): NoteListItem => ({
-  id, type_key, custom_type_id: null, title, excerpt: "", note_date: "2026-06-01", tags: [], chips: [], has_review: false, pinned: false, ...values,
+  id, type_key, custom_type_id: null, title, excerpt: "", note_date: "2026-06-01", tags: [], chips: [], links: [], has_review: false, pinned: false, ...values,
 });
 // The mockup specifies 18 notes but its type counters total 20. Preserve both reference values for review.
 export const WORKSPACE: JournalFixture = {

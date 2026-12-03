@@ -6,7 +6,7 @@ import uuid
 from contextlib import contextmanager, suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Iterator, Literal, TypedDict
+from typing import Iterator, Literal, NotRequired, TypedDict
 
 from app.config import settings
 
@@ -25,6 +25,14 @@ class Job(TypedDict):
     error_code: str | None
     pdf_bytes: int | None
     cancel: bool
+    kind: NotRequired[Literal['tax', 'journal', 'what_if']]
+    parts_done: NotRequired[int]
+    parts_total: NotRequired[int]
+    part_name: NotRequired[str | None]
+    polled_at: NotRequired[str | None]
+    pages: NotRequired[int | None]
+    saved_document_id: NotRequired[str | None]
+    vault_full: NotRequired[bool]
 
 
 def user_hash(user_id: uuid.UUID) -> str:
@@ -124,6 +132,9 @@ def update_job(job_id: str, **fields: object) -> None:
             return
         if job["cancel"] or job["status"] in ("cancelled", "failed"):
             return
+        if fields.get('kind') is not None and 'kind' not in job:
+            job.update(parts_done=0, parts_total=0, part_name=None, polled_at=datetime.now(timezone.utc).isoformat(),
+                       pages=None, saved_document_id=None, vault_full=False)
         job.update(fields)
         job["updated_at"] = datetime.now(timezone.utc).isoformat()
         _write_job(job)
@@ -143,6 +154,8 @@ def request_cancel(job_id: str) -> None:
         _write_job(job)
         with suppress(FileNotFoundError):
             _path(job_id, ".pdf").unlink()
+        with suppress(FileNotFoundError):
+            _path(job_id, ".document").unlink()
 
 
 def store_pdf(job_id: str, data: bytes) -> None:
@@ -151,6 +164,20 @@ def store_pdf(job_id: str, data: bytes) -> None:
         job = read_job(job_id)
         if job is not None and job["status"] == "preparing" and not job["cancel"]:
             _write(_path(job_id, ".pdf"), data)
+
+
+def store_document(job_id: str, document: dict) -> None:
+    with _lock('export-jobs.lock'):
+        job = read_job(job_id)
+        if job is not None and job['status'] == 'preparing' and not job['cancel']:
+            _write(_path(job_id, '.document'), json.dumps(document, ensure_ascii=False).encode('utf-8'))
+
+
+def read_document(job_id: str) -> dict | None:
+    try:
+        return json.loads(_path(job_id, '.document').read_bytes())
+    except FileNotFoundError:
+        return None
 
 
 def open_pdf_once(job_id: str) -> bytes | None:
@@ -174,7 +201,7 @@ def sweep(now: datetime) -> None:
     cutoff = now - timedelta(seconds=RETENTION_SECONDS)
     with _lock("export-jobs.lock"):
         for path in directory.iterdir():
-            if not re.fullmatch(r"[0-9a-f]{32}(?:\.[0-9a-f]{32})?\.(?:json|pdf|tmp)", path.name):
+            if not re.fullmatch(r"[0-9a-f]{32}(?:\.[0-9a-f]{32})?\.(?:json|pdf|tmp|document)", path.name):
                 continue
             try:
                 if path.suffix == ".json":

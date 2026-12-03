@@ -88,12 +88,15 @@ const FIVE_HISTORY: HistoryPoint[] = [
 //   SoldFundsSection and SummaryStrip are not indexed.
 // - Overlap: fewer than two funds (or category card grid) hides all 4 cards (0 sections).
 // - Other Analytics: SHOW_FUND_QUALITY_SCORES = false hides Fund Quality Scorer (3 visible groups).
+// - Holdings Across: the X-Ray print entry belongs to a separate view, not this screen.
 const TAB_CASES: Array<{
   tab: MfTabId;
   path: string;
   render: () => ReturnType<typeof renderInShell>;
   waitForReady: () => Promise<unknown>;
   useCombinedAnalytics?: boolean;
+  screenSectionIds?: string[];
+  absentSectionIds?: string[];
 }> = [
   {
     tab: "overview",
@@ -128,6 +131,8 @@ const TAB_CASES: Array<{
     path: "/portfolio/mutual-funds/holdings?view=across",
     render: () => renderInShell(<HoldingsPage />, { path: "/portfolio/mutual-funds/holdings?view=across", scope: { members } }),
     waitForReady: () => screen.findByRole("table", { name: "All stock holdings" }),
+    screenSectionIds: ["holdings-top-by-fund", "holdings-all-stocks"],
+    absentSectionIds: ["holdings-xray"],
   },
   {
     tab: "transactions",
@@ -192,8 +197,8 @@ beforeEach(() => {
 
 describe("Mutual Funds section anchors guard", () => {
   it.each(TAB_CASES)(
-    "$tab renders every section id from sectionsForTab exactly once and leaves no unindexed SectionCard",
-    async ({ tab, render, waitForReady, useCombinedAnalytics }) => {
+    "$tab renders every screen section exactly once and leaves no unindexed SectionCard",
+    async ({ tab, render, waitForReady, useCombinedAnalytics, screenSectionIds, absentSectionIds = [] }) => {
       mocks.getAnalyticsScope.mockResolvedValue(
         useCombinedAnalytics ? (tab === "overlap" || tab === "analytics" ? fc.analyticsMfC() : fx.analyticsCombined()) : fb.analyticsMfB()
       );
@@ -201,15 +206,20 @@ describe("Mutual Funds section anchors guard", () => {
       const { container } = render();
       await waitForReady();
 
-      const expected = sectionsForTab(tab);
-      expect(indexVisible(tab)).toBe(expected.length >= 3);
-
-      for (const section of expected) {
-        const matches = container.querySelectorAll(`[id="${section.id}"]`);
-        expect(matches, `Expected exactly one element with id="${section.id}" on ${tab}`).toHaveLength(1);
+      const registered = sectionsForTab(tab);
+      const expected = screenSectionIds ?? registered.map(section => section.id);
+      expect(indexVisible(tab)).toBe(registered.length >= 3);
+      expect([...expected, ...absentSectionIds].sort()).toEqual(registered.map(section => section.id).sort());
+      for (const id of absentSectionIds) {
+        expect(container.querySelectorAll(`[id="${id}"]`), `${id} should not render in this view`).toHaveLength(0);
       }
 
-      const idSelector = expected.map(s => `[id="${s.id}"]`).join(", ");
+      for (const id of expected) {
+        const matches = container.querySelectorAll(`[id="${id}"]`);
+        expect(matches, `Expected exactly one element with id="${id}" on ${tab}`).toHaveLength(1);
+      }
+
+      const idSelector = expected.map(id => `[id="${id}"]`).join(", ");
       const labelledSections = [...container.querySelectorAll("section[aria-labelledby]")];
       for (const el of labelledSections) {
         const covered = idSelector ? el.closest(idSelector) !== null : false;
