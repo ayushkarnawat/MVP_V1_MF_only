@@ -221,3 +221,6 @@ P3 rulings (orchestrator): (1) exit load reduces the sale value for the gain (lo
 Builder + 3 mp4: Docs/orchestration/video/vault/. Chapter secs cams/kfin 0,13,37,52 (64/62 s), gmail 0,12,28,44 (50 s) = fixtures.
 Findings: CAMS SOA page = /Investors/Statements/Single-Folio-Account-Statement (says limited to last five transactions; PAN optional; mutual fund required; password 8-15, upper, digit, @#$*_). KFintech SOA = /investor/General/AccountStatement. Fixtures and vaultCopy.fillForm differ from these (links dead/wrong).
 P1-b L1 for P2-b1: 3,500.
+
+## 3 Dec round 81 (handoff cancelled; continuing here)
+Committed: P3 T1-3 (p2-a merged into p3-be: 189), Vault T5-7 (86 + 2 expected). Ruling: Codex-6 may edit settings_admin.py and job_catalog.py. fe-int merged into fe-next. New clones ag-vault-b, ag-whatif.

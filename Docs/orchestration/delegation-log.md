@@ -1002,3 +1002,4 @@ fix" rule.
 - 2026-12-02 round 63 committed.
 - 2026-12-02 round 66: AG work committed; P3 rulings.
 - 2026-12-02 session paused; handoff written (2026-12-02-mf-orchestrator-handoff.md).
+- 2026-12-03 handoff cancelled; round 81.
