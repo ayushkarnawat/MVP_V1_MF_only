@@ -339,3 +339,6 @@ Screen-check cases committed in ag-cases-vault and ag-cases-money (merge after t
 F. Index funds, ETFs, aggressive hybrid and arbitrage show "We can't work out tax for this fund yet." until the CA answers. Equity savings stays equity.
 G. Privacy download: button "Approve download"; status "Waiting for an Owner's approval"; self-approval: "You logged this request, so another Owner must approve it."
 H. Expired break-glass: "This approval has expired. Ask for access again."
+
+## 3 Dec round 93
+Print and report fixes on batch/fe-chk: print+reports 305 passed, 2 stale registry tests (Codex-4). Journal export filters = backend CollectionFilter (services/journal/search.py); AG ag-narrow builds them.
