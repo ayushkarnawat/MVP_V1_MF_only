@@ -23,6 +23,8 @@ from app.services.tax.grandfather import grandfather_nav
 from app.services.tax.replay import (LotRow, RealisedPart, Term, grandfather_for_lot,
                                      long_term_on, replay, term_on)
 from app.services.tax.rules import NoTaxRule, rule_for
+from app.services.tax.whatif_copy import BLOCKED_TEXT
+from app.services.tax.whatif_math import set_off_gains
 
 ZERO = Decimal('0')
 
@@ -184,8 +186,11 @@ def exemption_used_this_year(db: Session, member_id: UUID, on: date) -> Decimal 
     if any(part.gain is None and (sale.tax_class == TaxClass.EQUITY_ORIENTED or not part.rule_available)
            for sale in sales for part in sale.parts):
         return None
-    gains = sum((part.gain for sale in sales if sale.tax_class == TaxClass.EQUITY_ORIENTED
-                 for part in sale.parts if part.term == 'long' and part.gain is not None), ZERO)
+    equity = [part for sale in sales if sale.tax_class == TaxClass.EQUITY_ORIENTED
+              for part in sale.parts if part.gain is not None]
+    gains = set_off_gains(
+        sum((part.gain for part in equity if part.term == 'short'), ZERO),
+        sum((part.gain for part in equity if part.term == 'long'), ZERO)).long_gain
     exemption = rule_for(db, TaxClass.EQUITY_ORIENTED, on).ltcg_exemption
     return min(max(gains, ZERO), exemption or ZERO)
 
@@ -193,7 +198,28 @@ def exemption_used_this_year(db: Session, member_id: UUID, on: date) -> Decimal 
 def replay_warnings(db: Session, member_id: UUID, on: date) -> list[str]:
     rows, schemes = _load(db, [member_id], on)
     classes, rules, navs = _readers(db, schemes)
-    return replay(rows[member_id], tax_class=classes, rules=rules, gf_nav=navs, include_sales=False)[2]
+    member_rows = rows[member_id]
+    diagnostics = replay(member_rows, tax_class=classes, rules=rules, gf_nav=navs,
+                         allow_missing_rules=True)[2]
+    by_txn = {str(row.txn_id): row for row in member_rows}
+    by_scheme = {str(key): scheme for key, scheme in schemes.items()}
+    messages = []
+    for diagnostic in diagnostics:
+        kind, value = diagnostic.split(': ', 1)
+        if kind == 'merger not paired':
+            day = date.fromisoformat(value).strftime('%d %b %Y')
+            text = (f'A fund merger on {day} could not be matched, so the tax that depends on it is not worked out.')
+        elif kind == 'history incomplete':
+            fund = schemes[by_txn[value].scheme_id].name
+            text = (f'Some purchase history for {fund} is missing, so the gain on those units is not included. '
+                    'Upload a full-history statement.')
+        elif kind == 'grandfather NAV missing':
+            text = by_scheme[value].name + ': ' + BLOCKED_TEXT['nav_2018_missing']
+        else:
+            raise ValueError(f'No approved tax warning wording for {kind}')
+        if text not in messages:
+            messages.append(text)
+    return messages
 
 
 def lots_turning_long_term(lots: Sequence[TaxLot], today: date, days: int) -> list[TaxLot]:

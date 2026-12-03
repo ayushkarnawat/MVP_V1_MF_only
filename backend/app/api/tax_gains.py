@@ -55,7 +55,7 @@ def _tax_gains(db, user, member_id, tax_year, now):
     return TaxGainsOut(**values,year_label=f'FY {tax_year} (Apr–Mar)',
         available_years=available_tax_years(db,today=today),tiles=tiles,
         slab_missing=[{'member_id':part.member_id,'name':part.name} for part in report.parts if part.estimate.slab_missing],
-        has_sales=any(part.realised or any(line.sold for line in part.unknown) for part in report.parts),
+        has_sales=any(part.realised or any(line.sold for line in part.unknown+part.unavailable_lots) for part in report.parts),
         statements_to=min(dates) if dates and all(day is not None for day in dates) else None)
 
 

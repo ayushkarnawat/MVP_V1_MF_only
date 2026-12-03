@@ -11,7 +11,7 @@ it.each([["family", "/household/aggregate"], ["member 1", "/household-members/me
   expect(new Headers(fetch.mock.calls[0][1].headers).get("Authorization")).toBe("Bearer tax-test-token");
 });
 it("leaves the year to the server when omitted and reads available rule years", async () => {
-  const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(report.data))).mockResolvedValueOnce(new Response(JSON.stringify(["2026-27"]))); vi.stubGlobal("fetch", fetch);
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(report.data))).mockResolvedValueOnce(new Response(JSON.stringify({ available_years: ["2026-27"] }))); vi.stubGlobal("fetch", fetch);
   await getTaxGains("family"); expect(fetch.mock.calls[0][0]).toBe(`${API_BASE_URL}/household/aggregate/tax-gains`);
   expect(await getTaxYears()).toEqual(["2026-27"]); expect(fetch.mock.calls[1][0]).toBe(`${API_BASE_URL}/tax-gains/years`);
 });

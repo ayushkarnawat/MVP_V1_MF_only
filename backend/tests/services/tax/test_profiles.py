@@ -142,3 +142,39 @@ def test_route_payload_and_decimal_strings_without_transport(seeded, family):
     assert body['choices']['slabs']['old'] == ['0', '0.05', '0.20', '0.30']
     assert body['choices']['bands'][-1] == ['above_5cr', '0.25', '0.37']
     assert body['rules_version'] == 'v2026.1'
+
+
+def test_profile_reads_writes_and_route_use_ist_at_year_boundary(seeded, family, monkeypatch):
+    from app.services.tax import profiles as service
+    from app.api import tax_profiles as routes
+
+    class BoundaryDate(date):
+        @classmethod
+        def today(cls):
+            return date(2027, 3, 31)
+
+    class BoundaryTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 3, 31, 20, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(service, 'date', BoundaryDate)
+    monkeypatch.setattr(service, 'datetime', BoundaryTime)
+    monkeypatch.setattr(routes, 'date', BoundaryDate, raising=False)
+    # Service and API must use the same IST clock, even when the host is in UTC.
+    monkeypatch.setattr(routes, 'datetime', BoundaryTime, raising=False)
+    seen = []
+    original = service._choices
+
+    def choices(db, on):
+        seen.append(on)
+        return original(db, date(2026, 12, 1))
+
+    monkeypatch.setattr(service, '_choices', choices)
+    monkeypatch.setattr(routes, '_choices', choices)
+    monkeypatch.setattr(routes, '_row_for', lambda db, cls, on: (seen.append(on) or type('Rule', (), {'version_label': 'test'})()))
+    user, members, _, _ = family
+    service.save_profile(seeded, user.id, members[0].id, {'regime': 'new', 'income_band': 'above_5cr'})
+    service.member_tax_profile(seeded, members[0].id)
+    routes.profiles(user, seeded)
+    assert seen and set(seen) == {date(2027, 4, 1)}

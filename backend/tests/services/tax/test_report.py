@@ -145,3 +145,55 @@ def test_missing_nav_does_not_display_zero_gain(tax_book):
 def test_member_ids_cannot_duplicate_exemption(tax_book,rahul_x1):
     r = report(tax_book,[rahul_x1.id,rahul_x1.id])
     assert len(r.parts) == 1 and r.lt_exempt == D('125000')
+
+
+@pytest.mark.parametrize('sold', [True, False])
+def test_missing_2018_nav_withholds_affected_totals(tax_book, sold):
+    from app.models.reference import NavHistory
+    b = tax_book
+    position = b.position(b.rahul, 'Old Equity', date(2017, 1, 1), date(2026, 6, 1) if sold else None)
+    b.db.query(NavHistory).filter_by(scheme_id=position.scheme.id, date=date(2018, 1, 31)).delete()
+    other = b.member('Priya')
+    b.position(other, 'Known Equity', date(2024, 1, 1), date(2026, 7, 1), value='200000')
+    r = report(b, [b.rahul.id, other.id])
+    if sold:
+        assert r.parts[0].estimate.total is None
+        assert (r.realised_lt, r.realised_st, r.estimated_tax, r.lt_exempt, r.lt_taxable) == (None,)*5
+        assert not r.by_amc
+    else:
+        assert (r.unrealised, r.unrealised_lt, r.unrealised_st) == (None,)*3
+    assert r.parts[1].estimate.total is not None
+
+
+def test_set_off_and_exemption_are_per_person(tax_book):
+    b = tax_book
+    b.position(b.rahul, 'Loss', date(2026, 1, 1), date(2026, 6, 1), units='600', cost='60000', value='10000')
+    b.position(b.rahul, 'Gain', date(2024, 1, 1), date(2026, 7, 1), value='210000')
+    priya = b.member('Priya')
+    b.position(priya, 'Other Gain', date(2024, 1, 1), date(2026, 7, 1), value='210000')
+    r = report(b, [b.rahul.id, priya.id, b.rahul.id])
+    assert [p.estimate.lt_taxable for p in r.parts] == [D('25000'), D('75000')]
+    assert r.lt_exempt == D('250000') and r.estimated_tax == D('13000')
+
+
+def test_whatif_exemption_used_matches_report_after_short_loss(tax_book):
+    from app.services.tax.lots import exemption_used_this_year
+    b = tax_book
+    b.position(b.rahul, 'Loss', date(2026, 1, 1), date(2026, 6, 1), units='600', cost='60000', value='10000')
+    b.position(b.rahul, 'Gain', date(2024, 1, 1), date(2026, 7, 1), value='160000')
+    r = report(b)
+    assert exemption_used_this_year(b.db, b.rahul.id, TODAY) == r.parts[0].estimate.exempt_used == D('100000')
+
+
+@pytest.mark.parametrize('reason', ['tax_rule_missing', 'nav_2018_missing'])
+@pytest.mark.parametrize('sold', [True, False])
+def test_known_dates_are_not_reported_as_unknown_purchase_dates(tax_book, reason, sold):
+    from app.models.reference import NavHistory
+    b = tax_book
+    p = b.position(b.rahul, 'Unavailable Fund', date(2017, 1, 1), date(2026, 6, 1) if sold else None,
+        category='Other Scheme - Index Funds' if reason == 'tax_rule_missing' else 'Equity Scheme - Flexi Cap')
+    if reason == 'nav_2018_missing':
+        b.db.query(NavHistory).filter_by(scheme_id=p.scheme.id, date=date(2018, 1, 31)).delete()
+    part = report(b).parts[0]
+    assert part.unknown == []
+    assert len(part.unavailable_lots) == 1 and part.unavailable_lots[0].reason == reason

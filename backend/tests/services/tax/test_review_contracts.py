@@ -150,7 +150,7 @@ def test_unpaired_merger_warning_survives_no_remaining_lots(tax_book):
     merger.raw_description = 'merger'
     b.db.flush()
     out = report(b)
-    assert out.warnings == ['merger not paired: 2026-06-01']
+    assert out.warnings == ['A fund merger on 01 Jun 2026 could not be matched, so the tax that depends on it is not worked out.']
     assert out.estimated_tax is None and out.realised_lt is None
 
 

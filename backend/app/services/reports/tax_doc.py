@@ -20,6 +20,8 @@ from app.services.reports.document import KvBlock, NoteBlock, PrintDocument, Pri
 from app.services.tax.classes import TaxClass
 from app.services.tax.report import available_tax_years, tax_report
 from app.services.tax.rules import rule_for
+from app.services.tax.availability import TAX_UNAVAILABLE
+from app.services.tax.whatif_copy import BLOCKED_TEXT
 
 SECTIONS = ['summary', 'realised', 'unrealised', 'idcw', 'schedule']
 STANDARD_LINE = 'Estimates are not guaranteed. Tax figures are indicative. Mutual fund investments are subject to market risks.'
@@ -163,8 +165,18 @@ def build_tax_document(db, user, params: dict, progress) -> PrintDocument:
     for i, part in enumerate(report.parts):
         progress(clean_text(part.name), i, len(report.parts))
         blocks = []
+        incomplete = part.unknown + part.unavailable_lots
         blocks.extend(NoteBlock(text=clean_text(f.scheme_name) + ': ' + f.text)
                       for f in report.unavailable_funds if f.member_id == part.member_id)
+        blocks.extend(NoteBlock(text=clean_text(warning)) for warning in part.warnings)
+        missing_nav_funds = {line.fund for line in incomplete if line.reason == 'nav_2018_missing'}
+        for fund in sorted(missing_nav_funds):
+            text = clean_text(fund) + ': ' + BLOCKED_TEXT['nav_2018_missing']
+            if not any(isinstance(block, NoteBlock) and block.text == text for block in blocks):
+                blocks.append(NoteBlock(text=text))
+        if part.estimate.slab_missing:
+            blocks.append(NoteBlock(text='Debt fund gains are taxed at your income-tax slab. '
+                'Add your tax regime and slab to include them in the estimate.'))
         if part.estimate.surcharge_notice:
             blocks.append(NoteBlock(text=part.estimate.surcharge_notice))
         if 'summary' in params['sections']:
@@ -172,7 +184,7 @@ def build_tax_document(db, user, params: dict, progress) -> PrintDocument:
             blocks.append(KvBlock(items=[('Tax year', report.tax_year), ('Realised short-term', amount(None if e.total is None else sum((l.gain for l in part.realised if l.term == 'short'), Decimal(0)))),
                 ('Realised long-term', amount(None if e.total is None else sum((l.gain for l in part.realised if l.term == 'long'), Decimal(0)))),
                 ('Exemption used', amount(e.exempt_used)), ('Long-term taxable', amount(e.lt_taxable)),
-                ('Estimated tax', amount(e.total))]))
+                ('Estimated tax', amount(None if e.slab_missing else e.total))]))
             labels = {'ltcg_above_exemption': 'LTCG above exemption', 'equity_stcg': 'Equity STCG',
                       'slab_gains': 'Slab-rate gains', 'surcharge': 'Surcharge', 'cess': 'Cess'}
             blocks.append(TableBlock(columns=['Estimate', 'Rate', 'Tax'], rows=[
@@ -183,10 +195,13 @@ def build_tax_document(db, user, params: dict, progress) -> PrintDocument:
             for line in part.realised:
                 amcs[line.amc][line.term != 'long'] += line.gain
             blocks.append(TableBlock(columns=['Fund house', 'Long-term', 'Short-term'], rows=[
-                [clean_text(amc), amount(lt), amount(st)] for amc, (lt, st) in sorted(amcs.items())], numeric=[1, 2]))
-            blocks.append(_lot_table(db, part.realised, show_folios=params['show_folios']))
+                [clean_text(amc), amount(lt), amount(st)] for amc, (lt, st) in sorted(amcs.items())
+                if part.estimate.total is not None], numeric=[1, 2]))
+            lines = part.realised + ([] if params['unknown_apart'] else [l for l in incomplete if l.sold is not None])
+            blocks.append(_lot_table(db, lines, show_folios=params['show_folios']))
         if 'unrealised' in params['sections']:
-            blocks.extend([TextBlock(text='Unrealised gains'), _lot_table(db, part.unrealised,
+            lines = part.unrealised + ([] if params['unknown_apart'] else [l for l in incomplete if l.sold is None])
+            blocks.extend([TextBlock(text='Unrealised gains'), _lot_table(db, lines,
                 unrealised=True, show_folios=params['show_folios'])])
         if 'idcw' in params['sections']:
             blocks.extend([TextBlock(text='IDCW income and TDS'), TableBlock(columns=['Fund', 'Date', 'Type', 'Amount'],
@@ -194,14 +209,26 @@ def build_tax_document(db, user, params: dict, progress) -> PrintDocument:
                        'TDS' if l.kind == 'tds' else 'IDCW income', amount(l.amount)] for l in part.income], numeric=[3])])
         if 'schedule' in params['sections']:
             blocks.extend(_schedule(db, part.realised, params['show_folios']))
-        if params['unknown_apart'] and part.unknown:
-            blocks.extend([TextBlock(text='Unknown purchase dates'), _lot_table(db, part.unknown, show_folios=params['show_folios'])])
+        if params['unknown_apart'] and incomplete:
+            # The incomplete collection includes more than unknown purchase dates.
+            # Keep each reason truthful and sold/open columns separate.
+            for reason, label in (('unknown_date', 'Unknown purchase dates'),
+                                  ('tax_rule_missing', TAX_UNAVAILABLE),
+                                  ('nav_2018_missing', BLOCKED_TEXT['nav_2018_missing'])):
+                lines = [line for line in incomplete if line.reason == reason]
+                if not lines:
+                    continue
+                blocks.append(TextBlock(text=label))
+                for is_open in (False, True):
+                    selected = [line for line in lines if (line.sold is None) == is_open]
+                    if selected:
+                        blocks.append(_lot_table(db, selected, unrealised=is_open, show_folios=params['show_folios']))
         parts.append(PrintPart(heading=clean_text(part.name), blocks=blocks))
         progress(clean_text(part.name), i+1, len(report.parts))
     parts.append(_rules_part(db, report))
     members = len(report.parts)
-    sold = sum(len(p.realised)+sum(l.sold is not None for l in p.unknown) for p in report.parts)
-    unknown = sum(len(p.unknown) for p in report.parts)
+    sold = sum(len(p.realised)+sum(l.sold is not None for l in p.unknown+p.unavailable_lots) for p in report.parts)
+    unknown = sum(line.reason == 'unknown_date' for p in report.parts for line in p.unknown)
     chips = [f'{members} '+('member' if members == 1 else 'members'), f'{sold} '+('lot sold' if sold == 1 else 'lots sold')]
     if unknown and params['unknown_apart']:
         chips.append(f'{unknown} '+('lot' if unknown == 1 else 'lots')+' with unknown date, listed separately')

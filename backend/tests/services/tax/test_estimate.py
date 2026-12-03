@@ -75,3 +75,33 @@ def test_known_part_without_class_is_rejected():
 def test_other_long_term_line_shows_its_rule_rate():
     result = estimate_member(uuid4(),[part('100000',C.HYBRID)],rules(),None)
     assert (result.lines[0].amount,result.lines[0].rate) == (D('12500'),D('.125'))
+
+
+def test_short_loss_set_off_matches_whatif_before_exemption():
+    from app.services.tax.whatif_math import LotSale, TaxRates, tax_on_sale
+    mid = uuid4()
+    result = estimate_member(mid, [part('-50000', term='short'), part('200000')], rules(), None)
+    expected = tax_on_sale([
+        LotSale(D('50000'), D('0'), False, None, 'equity'),
+        LotSale(D('0'), D('200000'), True, None, 'equity'),
+    ], TaxRates(D('.20'), D('.125'), D('125000'), None, D('0'), D('.04'), D('0'), D('0')))
+    assert result.buckets['equity_lt'] == D('150000')
+    assert (result.exempt_used, result.lt_taxable) == (D('125000'), D('25000'))
+    assert result.total == expected.total == D('3250')
+
+
+def test_surcharge_line_displays_applied_cap_or_no_single_rate():
+    mid = uuid4()
+    profile = TaxProfileView(member_id=mid, slab_rate=D('.30'), surcharge_rate=D('.25'))
+    equity = estimate_member(mid, [part('100000', term='short')], rules(), profile)
+    assert equity.lines[3].rate == D('.15')
+    mixed = estimate_member(mid, [part('100000', term='short'),
+        part('100000', C.SPECIFIED, 'short', True)], rules(), profile)
+    assert mixed.lines[3].rate is None
+
+
+def test_short_loss_also_offsets_other_long_term_gains():
+    result = estimate_member(uuid4(), [part('-50000', term='short'),
+        part('100000', C.HYBRID)], rules(), None)
+    assert result.buckets['other_lt'] == D('50000')
+    assert result.total == D('6500') and result.exempt_used == 0

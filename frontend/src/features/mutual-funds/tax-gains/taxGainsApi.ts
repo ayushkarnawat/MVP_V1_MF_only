@@ -28,5 +28,6 @@ export async function getTaxGains(scope: TaxScope, taxYear?: string): Promise<Ta
 
 export async function getTaxYears(): Promise<string[]> {
   const res = await authFetch("/tax-gains/years");
-  return (await res.json()) as string[];
+  const body = (await res.json()) as { available_years: string[] };
+  return body.available_years;
 }

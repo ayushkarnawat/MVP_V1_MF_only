@@ -41,6 +41,30 @@ def test_family_route_x1(api, tax_book):
     assert api.get('/tax-gains/years').json() == {'available_years':['2026-27']}
 
 
+@pytest.mark.parametrize('kind', ['merger', 'history'])
+def test_owner_warning_copy_in_tab_response_and_pdf(api, tax_book, kind, monkeypatch):
+    from datetime import date
+    from app.models.enums import TransactionType as T
+    from app.services.reports import tax_doc
+    b = tax_book
+    p = b.position(b.rahul, 'Beacon History', date(2024, 1, 1))
+    if kind == 'merger':
+        row = p.txn(T.SWITCH_OUT, date(2026, 6, 1), '15000', '100')
+        row.raw_description = 'merger'
+        expected = 'A fund merger on 01 Jun 2026 could not be matched, so the tax that depends on it is not worked out.'
+    else:
+        row = p.txn(T.REDEMPTION, date(2026, 6, 1), '30000', '200')
+        expected = 'Some purchase history for Beacon History is missing, so the gain on those units is not included. Upload a full-history statement.'
+    b.db.flush()
+    body = api.get('/household/aggregate/tax-gains').json()
+    assert expected in body['warnings']
+    assert str(row.id) not in str(body['warnings']) and str(p.scheme.id) not in str(body['warnings'])
+    monkeypatch.setattr(tax_doc, 'today_ist', lambda: date(2026, 11, 25))
+    doc = tax_doc.build_tax_document(b.db, b.db.get(User, b.rahul.user_id),
+        {'tax_year': '2026-27', 'for': 'family'}, lambda *args: None)
+    assert expected in doc.parts[0].model_dump_json()
+
+
 def test_missing_equity_rule_returns_fund_explanation_and_null_totals(api, tax_book):
     from app.models.tax import TaxRuleRow
     tax_book.db.query(TaxRuleRow).filter_by(tax_class='equity_oriented').delete()
