@@ -1,38 +1,28 @@
-import { useState } from "react";
+import { useMemo } from "react";
 import { Bookmark, Info } from "lucide-react";
 import { MemberChip } from "./MemberChip";
 import { PickMember } from "./PickMember";
 import { SellStep } from "./SellStep";
 import { StepBar } from "./StepBar";
 import { DISCLAIMER_BANNER, STANDARD_LINE, WHAT_IF_COPY } from "./whatIfCopy";
-import type { WhatIfDraft, WhatIfPageProps } from "./whatIfTypes";
+import { emptyWhatIfResponse, useWhatIf } from "./useWhatIf";
+import * as whatIfApi from "./whatIfApi";
+import type { WhatIfPageProps } from "./whatIfTypes";
 import "./whatif.css";
 
 export function WhatIfPage(props: WhatIfPageProps) {
-  const {
-    step,
-    member,
-    members,
-    scope,
-    draft: initialDraft,
-    request,
-    status = "ready",
-    onRetry,
-    saveNote,
-    navigate,
-  } = props;
-
-  const [draft, setDraft] = useState<WhatIfDraft>(initialDraft);
-  const needsMember = scope === "family" || !member;
-
-  const handlePickMember = (memberId: string) => {
-    setDraft(prev => ({ ...prev, memberId }));
-  };
+  const api = useMemo(() => ({ ...whatIfApi, saveWhatIfNote: props.saveNote ?? whatIfApi.saveWhatIfNote }), [props.saveNote]);
+  const model = useWhatIf({ initial: props, api });
+  const { step, member, members, draft, setDraft } = model;
+  const response = model.response ?? emptyWhatIfResponse();
+  const request = model.request ?? props.request;
+  const status = props.status ?? model.status;
+  const onRetry = props.onRetry ?? model.retry;
+  const needsMember = !member;
 
   const handleSaveJournal = async () => {
-    if (!saveNote) return;
-    const saved = await saveNote({ request, as: "note" });
-    if (navigate) navigate(saved.link);
+    const saved = await model.saveJournal();
+    if (saved && props.navigate) props.navigate(saved.link);
   };
 
   return (
@@ -76,13 +66,13 @@ export function WhatIfPage(props: WhatIfPageProps) {
 
       {status === "ready" &&
         (needsMember ? (
-          <PickMember members={members} onPickMember={handlePickMember} />
+          <PickMember members={members} onPickMember={model.pickMember} />
         ) : (
           <>
             <MemberChip member={member} />
 
             {step === "sell" && (
-              <SellStep {...props} draft={draft} onDraftChange={setDraft} />
+              <SellStep {...props} member={member} draft={draft} request={request} response={response} onDraftChange={setDraft} onNext={model.next} />
             )}
 
             {(step === "replace" || step === "costs" || step === "assumptions") && (
@@ -92,7 +82,7 @@ export function WhatIfPage(props: WhatIfPageProps) {
                   data-clickable=""
                   data-effect="navigate"
                   className="wi-btn o"
-                  onClick={() => {}}
+                  onClick={model.back}
                 >
                   {WHAT_IF_COPY.back}
                 </button>
