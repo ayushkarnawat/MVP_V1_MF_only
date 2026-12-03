@@ -98,6 +98,8 @@ def hard_delete_expired_accounts(
 
     file_references: set[str] = set()
     for user in expired_users:
+        from app.services.vault.privacy import delete_for_user
+        delete_for_user(db, user.id)
         delete_contacts_for_user(db, user.id)
         delete_all_for_user(db, user.id, storage=storage)
         delete_notifications_for_user(db, user.id)

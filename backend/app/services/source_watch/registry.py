@@ -1,7 +1,7 @@
 """Outside-source expectations. Live status/type probes are unverified in this lane.
 
 Entries are explicit so a new outside host fails the registry coverage test.
-KFintech and CAMS SOA request pages are added by P2-b2 once their URLs are fixed.
+CAMS and KFintech SOA request URLs were approved by the owner on 2 Dec 2026.
 """
 import hashlib
 import json
@@ -54,6 +54,8 @@ IGNORED_HOSTS: dict[str, str] = {
 # the VM status/content-type pass; known HDFC/JM block statuses are retained.
 # JSON field expectations below come from the parsers, ready for verification.
 REGISTRY: tuple[SourceEntry, ...] = (
+    SourceEntry('cams_soa_request_page', 'https://www.camsonline.com/Investors/Statements/Single-Folio-Account-Statement', 'www.camsonline.com', SourceKind.HTML, 'SOA request: last five transactions only', users_sent_here=True),
+    SourceEntry('kfintech_soa_request_page', 'https://mfs.kfintech.com/investor/General/AccountStatement', 'mfs.kfintech.com', SourceKind.HTML, 'SOA request', users_sent_here=True),
     SourceEntry('amfi_members_pages', 'https://portal.amfiindia.com/amfiMembers.aspx', 'portal.amfiindia.com', SourceKind.HTML, 'Contacts fund-house directory', cadence='weekly'),
     SourceEntry('irdai_gro_list', 'https://irdai.gov.in/list-of-gros', 'irdai.gov.in', SourceKind.HTML, 'Contacts insurer grievance directory', cadence='weekly'),
     SourceEntry('sebi_rta_register', 'https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=10', 'www.sebi.gov.in', SourceKind.HTML, 'Contacts registrar directory', cadence='weekly'),
