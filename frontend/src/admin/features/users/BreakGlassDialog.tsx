@@ -1,4 +1,5 @@
 import { useId, useState, type KeyboardEvent } from "react";
+import { AdminPermissionError } from "../../lib/adminApi";
 import type { Grant } from "../../lib/adminModulesTypes";
 import type { AdminMe } from "../../lib/adminTypes";
 import { Banner } from "../../ui/Banner";
@@ -30,7 +31,7 @@ export function BreakGlassDialog({
     isOwner && initialData?.minutes === 120 ? 120 : 30
   );
   const [waitingOwner, setWaitingOwner] = useState(Boolean(initialData?.waiting_owner));
-  const [approvalExpired, setApprovalExpired] = useState(Boolean(initialData?.approval_expired));
+  const [approvalExpired, setApprovalExpired] = useState(false);
   const [ticketError, setTicketError] = useState<string | null>(null);
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -77,9 +78,13 @@ export function BreakGlassDialog({
         setWaitingOwner(true);
       }
     } catch (err) {
-      if (err instanceof Error && /\b410\b|expired/i.test(err.message)) {
-        setApprovalExpired(true);
-        setWaitingOwner(false);
+      if (err instanceof AdminPermissionError && err.detail) {
+        if (err.detail === copy.NEW_approvalExpired) {
+          setApprovalExpired(true);
+          setWaitingOwner(false);
+        } else {
+          setSubmitError(err.detail);
+        }
       } else {
         setSubmitError(copy.NEW_error);
       }

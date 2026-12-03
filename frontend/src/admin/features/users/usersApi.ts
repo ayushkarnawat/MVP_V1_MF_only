@@ -5,7 +5,7 @@ export interface UsersAccount {
   query: string; facts: [string, string][]; problems: [string, string, string][];
   members: { name: string; route: MemberRoute }[];
 }
-export interface BreakglassState { ticket: string; reason: string; minutes: 30 | 120; request_id: string | null; waiting_owner: boolean; approval_expired?: boolean }
+export interface BreakglassState { ticket: string; reason: string; minutes: 30 | 120; request_id: string | null; waiting_owner: boolean }
 function requireReason(reason: string): void { if (!reason.trim()) throw new Error("Reason required"); }
 export async function searchUsers(query: string): Promise<UserHit[]> {
   const q = query.trim(); if (!q || /^[a-z]{5}\d{4}[a-z]$/i.test(q)) return [];
