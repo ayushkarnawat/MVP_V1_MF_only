@@ -349,6 +349,7 @@ sequenceDiagram
 <li><b>Reconcile per folio and scheme:</b> opening plus signed transactions must equal <code>closingBalance</code>. A mismatch adds a visible warning on the preview and blocks silent import.</li>
 <li><b>Parity test in the pilot:</b> import the same investor by PDF and by MFC and diff the resulting ledger, XIRR and holdings.</li>
 <li><b>Summary response</b> (decided Q2) returns <code>mfc_summary_only</code> and nothing is imported. A snapshot-only import (holdings without history) is parked in <code>DEFERRED_FEATURES.md</code>.</li>
+<li><b>Same scheme as CAS (changed 3 Dec 2026 for Scorer V2):</b> the ISIN, plan and option must resolve to the same <code>scheme_id</code> a CAS gives for that scheme, because Scorer V2 (Direct and Regular scored separately, IDCW through its Growth twin) and Explore key on <code>scheme_id</code>. The <code>planMode</code>/<code>schemeOption</code> mapping is unverified until the first UAT payload. The score formula is unaffected by the route.</li>
 </ul>
 
 <h2 id="tests">9. UAT test plan</h2>

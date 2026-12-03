@@ -1,3 +1,5 @@
+> **Status 2026-12-01: concept reusable, snippet stale.** v2.0 uses fund P/E (no P/B) relative to benchmark P/E, as a penalty curve. The code changed after this doc: `VALUATION_MIN_COVERAGE` is now 0.60, factsheet P/E is read first, and a pure `fund_valuation()` exists. V2 needs a computed-only monthly fund P/E (`fund_pe_monthly`). See the 1 Dec plan HTML.
+
 # Scorer v2 — PE/PB Valuation Data Feasibility Findings
 
 Investigation date: 2026-08-24. Question: can the Valuation Overlay component (5% weight,
