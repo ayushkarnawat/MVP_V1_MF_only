@@ -9,7 +9,7 @@ it("the state 4 PenLine button opens the exact overlap prefill", () => {
   render(<NoteThisButton prefill={OVERLAP_ROW} />);
   const button = screen.getByTestId("mf-02-note-this");
   expect(button.tagName).toBe("BUTTON"); expect(button).toHaveTextContent("Note this");
-  expect(button).toHaveAttribute("data-clickable"); expect(button).toHaveAttribute("data-effect", "open-note");
+  expect(button).toHaveAttribute("data-clickable"); expect(button).toHaveAttribute("data-effect", "open");
   expect(button.querySelector("svg.lucide-pen-line")).not.toBeNull();
   fireEvent.click(button); expect(openNote).toHaveBeenCalledWith(OVERLAP_ROW);
 });

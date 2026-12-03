@@ -14,6 +14,7 @@ const ALL_TABS: MfTabId[] = [
   "holdings",
   "transactions",
   "overlap",
+  "journal",
   "analytics",
 ];
 
@@ -51,17 +52,18 @@ describe("pageSections", () => {
     }
   });
 
-  it("counts: overview 7, performance 3, allocation 4, holdings 2, transactions 2, overlap 4, analytics 3", () => {
+  it("counts: overview 7, performance 3, allocation 4, holdings 2, transactions 2, overlap 4, journal 0, analytics 3", () => {
     expect(sectionsForTab("overview")).toHaveLength(7);
     expect(sectionsForTab("performance")).toHaveLength(3);
     expect(sectionsForTab("allocation")).toHaveLength(4);
     expect(sectionsForTab("holdings")).toHaveLength(2);
     expect(sectionsForTab("transactions")).toHaveLength(2);
     expect(sectionsForTab("overlap")).toHaveLength(4);
+    expect(sectionsForTab("journal")).toEqual([]);
     expect(sectionsForTab("analytics")).toHaveLength(3);
   });
 
-  it("indexVisible is false for holdings and transactions and true for the others", () => {
+  it("indexVisible is false for holdings, transactions and Journal and true for the others", () => {
     expect(MIN_SECTIONS_FOR_INDEX).toBe(3);
     expect(indexVisible("overview")).toBe(true);
     expect(indexVisible("performance")).toBe(true);
@@ -69,6 +71,7 @@ describe("pageSections", () => {
     expect(indexVisible("holdings")).toBe(false);
     expect(indexVisible("transactions")).toBe(false);
     expect(indexVisible("overlap")).toBe(true);
+    expect(indexVisible("journal")).toBe(false);
     expect(indexVisible("analytics")).toBe(true);
   });
 

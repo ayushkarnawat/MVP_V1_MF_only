@@ -27,6 +27,7 @@ const urlMap = [
   ["portfolio-mutual-funds-holdings-xray", "/portfolio/mutual-funds/holdings/x-ray"],
   ["portfolio-mutual-funds-transactions", "/portfolio/mutual-funds/transactions"],
   ["portfolio-mutual-funds-overlap", "/portfolio/mutual-funds/overlap"],
+  ["portfolio-mutual-funds-journal", "/portfolio/mutual-funds/journal"],
   ["portfolio-mutual-funds-analytics", "/portfolio/mutual-funds/analytics"],
   ["portfolio-mutual-funds-history", "/portfolio/mutual-funds/history"],
   ["portfolio-mutual-funds-fund", "/portfolio/mutual-funds/funds/:schemeId"],

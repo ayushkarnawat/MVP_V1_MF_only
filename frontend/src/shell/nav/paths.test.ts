@@ -23,6 +23,7 @@ const cases = [
   [() => paths.mutualFunds.holdingsXray(), "/portfolio/mutual-funds/holdings/x-ray", "portfolio-mutual-funds-holdings-xray"],
   [() => paths.mutualFunds.transactions(), "/portfolio/mutual-funds/transactions", "portfolio-mutual-funds-transactions"],
   [() => paths.mutualFunds.overlap(), "/portfolio/mutual-funds/overlap", "portfolio-mutual-funds-overlap"],
+  [() => paths.mutualFunds.journal(), "/portfolio/mutual-funds/journal", "portfolio-mutual-funds-journal"],
   [() => paths.mutualFunds.analytics(), "/portfolio/mutual-funds/analytics", "portfolio-mutual-funds-analytics"],
   [() => paths.mutualFunds.history(), "/portfolio/mutual-funds/history", "portfolio-mutual-funds-history"],
   [() => paths.mutualFunds.fund("INF123"), "/portfolio/mutual-funds/funds/INF123", "portfolio-mutual-funds-fund"],

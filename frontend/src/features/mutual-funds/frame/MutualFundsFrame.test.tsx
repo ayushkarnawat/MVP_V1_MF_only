@@ -83,7 +83,7 @@ describe("MutualFundsFrame", () => {
     mount("overview");
     const nav = screen.getByRole("navigation", { name: "Mutual Funds sections" });
     const items = [...nav.querySelectorAll("[data-tab]")];
-    expect(items.map(item => item.textContent)).toEqual(LABELS);
+    expect(items.map(item => item.textContent)).toEqual(LABELS.map(label => label === "Journal" ? "JournalNew" : label));
     expect(items.map(item => item.getAttribute("data-tab"))).toEqual(TAB_DEFS.map(tab => tab.id));
   });
   it("marks only the active tab with the selected pill and aria-current", () => {
@@ -98,7 +98,7 @@ describe("MutualFundsFrame", () => {
   it("links every tab that is live, so all seven other tabs are links from the Overview", () => {
     mount("overview");
     expect(screen.getByRole("link", { name: "Other Analytics" })).toHaveAttribute("href", "/portfolio/mutual-funds/analytics");
-    for (const [name, href] of [["Performance", "performance"], ["Allocation", "allocation"], ["Holdings", "holdings"], ["Transactions", "transactions"], ["Overlap", "overlap"]]) {
+    for (const [name, href] of [["Performance", "performance"], ["Allocation", "allocation"], ["Holdings", "holdings"], ["Transactions", "transactions"], ["Overlap", "overlap"], [/^Journal\s*New$/, "journal"]]) {
       expect(screen.getByRole("link", { name })).toHaveAttribute("href", `/portfolio/mutual-funds/${href}`);
     }
     expect(within(screen.getByRole("navigation", { name: "Mutual Funds sections" })).getAllByRole("link")).toHaveLength(7);
@@ -186,7 +186,7 @@ it("Journal wiring: Journal links before Other Analytics with a New marker", () 
   renderInShell(<MutualFundsFrame tab="overview"><p>body</p></MutualFundsFrame>);
   const journal = screen.getByRole("link", { name: /Journal/ });
   expect(journal).toHaveAttribute("href", "/portfolio/mutual-funds/journal");
-  expect(journal.closest("[data-tab]")).toHaveTextContent("New");
+  expect(within(journal).getByText("New", { exact: true })).toBeInTheDocument();
   expect(journal.compareDocumentPosition(screen.getByRole("link", { name: "Other Analytics" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 it("Journal wiring: registry exposes a live lazy Journal page", async () => {
