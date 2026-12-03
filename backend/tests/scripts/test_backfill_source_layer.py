@@ -109,7 +109,8 @@ def test_same_day_mixed_source_backfill_is_idempotent(db_session, member):
     main(db_session, dry_run=False)
     db_session.commit()
     before = snapshot(db_session)
-    assert folio.last_seen_source == "cas"
+    assert folio.last_seen_source == "cams"
+    assert folio.last_seen_import_id == cas.id
     assert main(db_session, dry_run=False).members == 0
     assert snapshot(db_session) == before
 

@@ -1,9 +1,9 @@
 import re
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import false, Boolean, Date, ForeignKey, JSON, Numeric, String, UniqueConstraint, Uuid
+from sqlalchemy import false, Boolean, Date, DateTime, ForeignKey, JSON, Numeric, String, UniqueConstraint, Uuid
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -46,4 +46,7 @@ class Folio(Base):
     units_check: Mapped[str] = mapped_column(String, nullable=False, default="not_checked", server_default="not_checked")
     units_check_diff: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
     units_check_on: Mapped[date | None] = mapped_column(Date)
+    fix_marked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_seen_import_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("imports.id", ondelete="SET NULL"))
+    missing_dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

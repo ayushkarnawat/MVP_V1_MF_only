@@ -97,7 +97,7 @@ def _plan(db: Session, member: HouseholdMember) -> dict:
         if route is not None and end is not None:
             for folio_id in seen[record.id]:
                 desired_sightings[(folio_id, route)] = (end, record.id)
-                latest_seen[folio_id] = (end, route)
+                latest_seen[folio_id] = (end, record.source_cas_type.value, record.id)
     desired_coverage = {}
     for route in ("cas", "mfcentral"):
         candidates = [record for record in records if coverage.source_of(record) == route]
@@ -113,8 +113,8 @@ def _plan(db: Session, member: HouseholdMember) -> dict:
         FolioSighting.folio_id.in_([folio.id for folio in folios])).all()}
     changed_folios = {key[0] for key in old_sightings.keys() | desired_sightings.keys() if old_sightings.get(key) != desired_sightings.get(key)}
     for folio in folios:
-        latest = latest_seen.get(folio.id, (None, None))
-        if (folio.last_seen_as_of, folio.last_seen_source) != latest:
+        latest = latest_seen.get(folio.id, (None, None, None))
+        if (folio.last_seen_as_of, folio.last_seen_source, folio.last_seen_import_id) != latest:
             changed_folios.add(folio.id)
     current = {(folio_id, fact): (view.state, view.value, view.reason, view.source, view.as_of, view.import_id)
                for folio_id, values in facts.read_facts(db, [folio.id for folio in folios]).items() for fact, view in values.items()}
@@ -122,7 +122,8 @@ def _plan(db: Session, member: HouseholdMember) -> dict:
     for folio_id, draft, source, as_of, import_id in drafts:
         key = (folio_id, draft.fact)
         old = desired.get(key)
-        if old is not None and (as_of < old[4] or (draft.state == "unknown" and old[0] == "known")
+        if old is not None and ((as_of < old[4] and not (draft.state == "known" and old[0] == "unknown"))
+                or (draft.state == "unknown" and old[0] == "known")
                 or (as_of == old[4] and draft.state == old[0] and _rank(draft.fact, source) >= _rank(draft.fact, old[3]))):
             continue
         reason = "only_yes_no" if draft.fact == "nominee" and draft.state == "known" and draft.value.get("names") is None else draft.reason

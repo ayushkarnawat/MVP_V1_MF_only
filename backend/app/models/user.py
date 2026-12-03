@@ -124,6 +124,7 @@ class HouseholdMember(Base):
     detected_pan_encrypted: Mapped[str | None] = mapped_column(String)
     detected_pan_hash: Mapped[str | None] = mapped_column(String)
     pan_conflict: Mapped[MemberPanConflict | None] = mapped_column(enum_column(MemberPanConflict))
+    reminders_off_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_head: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )

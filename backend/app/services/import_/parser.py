@@ -31,6 +31,8 @@ from app.services.lot_rules import apply_lot_rules, cost_per_unit, is_conversion
 from app.services.import_.cas_facts import extract_cas_facts
 from app.services.import_.facts import FactDraft
 from app.services.import_.people import (
+    FolioId,
+    ParsedFolioFacts,
     ParsedPerson,
     extract_folio_holders,
     folio_key,
@@ -261,6 +263,7 @@ class ParseResult:
     unassigned_folio_keys: list[tuple[str, str]] = field(default_factory=list)
     statement_from: date | None = None
     statement_to: date | None = None
+    folio_facts: dict[FolioId, ParsedFolioFacts] = field(default_factory=dict, repr=False)
 
 
 class ParseError(Exception):
@@ -581,6 +584,7 @@ def _normalize_cas_data(data: CASData, lines: list[str] | None = None) -> ParseR
         file_type=str(data.file_type),
         people=people,
         unassigned_folio_keys=unassigned,
+        folio_facts={fid: holder.facts for fid, holder in holders.items()},
         statement_from=parse_statement_date(getattr(data.statement_period, "from_", None)),
         statement_to=parse_statement_date(getattr(data.statement_period, "to", None)),
     )

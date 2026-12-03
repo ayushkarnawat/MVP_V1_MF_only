@@ -78,6 +78,20 @@ def test_unknown_never_overwrites_known(db_session, context):
     assert read(db_session, context, "email").value == "rahul@example.com"
 
 
+def test_older_known_fact_fills_unknown_and_rollback_restores_placeholder(db_session, context):
+    from app.services.import_.facts import FactDraft, brings_new_fact
+
+    write(db_session, context, value=None, state="unknown", reason="not_in_source", day=28)
+    draft = FactDraft("kyc", "ok", "known", None)
+    assert brings_new_fact(db_session, folio_id=context[0].id, draft=draft,
+                           source="cas_cams", as_of=date(2026, 11, 1))
+    write(db_session, context, day=1, index=1)
+    assert (read(db_session, context).value, read(db_session, context).as_of) == ("ok", date(2026, 11, 1))
+    rollback_import_facts(db_session, [context[1][1].id])
+    restored = read(db_session, context)
+    assert (restored.state, restored.reason, restored.as_of) == ("unknown", "not_in_source", date(2026, 11, 28))
+
+
 def test_unknown_is_stored_with_its_newest_reason(db_session, context):
     write(db_session, context, value=None, state="unknown", reason="not_in_source")
     write(db_session, context, value=None, state="unknown", reason="blank_in_statement", day=28)

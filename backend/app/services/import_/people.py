@@ -8,7 +8,8 @@ structures (RAM only); nothing here logs or serialises a PAN, and person keys
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Literal
 
 from app.services.import_.name_match import compare_names
@@ -47,10 +48,33 @@ def folio_key(folio: str) -> str:
 
 
 @dataclass
+class NomineeEntry:
+    name: str = field(repr=False)
+    share_pct: Decimal | None = None
+
+
+@dataclass
+class ParsedFolioFacts:
+    kyc: Literal["OK", "NOT OK"] | None = None
+    pan_kyc: Literal["OK", "NOT OK"] | None = None
+    nominees: list[NomineeEntry] | None = field(default=None, repr=False)
+    printed: bool = False
+
+    def __repr__(self) -> str:
+        count = None if self.nominees is None else len(self.nominees)
+        return f"ParsedFolioFacts(kyc={self.kyc!r}, pan_kyc={self.pan_kyc!r}, nominee_count={count}, printed={self.printed})"
+
+
+# Observed CAMS/KFintech numbered labels; shares are not printed in these layouts.
+_NOMINEE_RE = re.compile(r"Nominee\s+\d+\s*:\s*(.*?)(?=\s*Nominee\s+\d+\s*:|$)", re.I)
+
+
+@dataclass
 class FolioHolder:
     folio_key: str
     pan: str | None
     holder_name: str | None
+    facts: ParsedFolioFacts = field(default_factory=ParsedFolioFacts)
 
 
 @dataclass
@@ -106,7 +130,21 @@ def extract_folio_holders(lines: list[str]) -> dict[FolioId, FolioHolder]:
             ):
                 holder_name = cand
             break
-        holders[fid] = FolioHolder(fkey, m.group(2), holder_name)
+        facts = ParsedFolioFacts(kyc=m.group(3).upper() if m.group(3) else None,
+                                 pan_kyc=m.group(4).upper() if m.group(4) else None)
+        for nxt in lines[i + 1:]:
+            if "Folio No" in nxt or _AMC_RE.match(nxt.strip()):
+                break
+            matches = list(_NOMINEE_RE.finditer(nxt))
+            if matches:
+                facts.printed = True
+                if facts.nominees is None:
+                    facts.nominees = []
+                for nominee in matches:
+                    name = nominee.group(1).strip()
+                    if name and all(entry.name != name for entry in facts.nominees):
+                        facts.nominees.append(NomineeEntry(name=name))
+        holders[fid] = FolioHolder(fkey, m.group(2), holder_name, facts)
     return holders
 
 

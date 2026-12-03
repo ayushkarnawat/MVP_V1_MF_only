@@ -126,7 +126,7 @@ def test_missing_folios_compare_like_with_like_and_are_not_deleted(db_session, c
     missing, = missing_folios(db_session, member.id, source="cas")
     assert (missing.folio_id, missing.last_seen_as_of, missing.seen_by) == (folios[1].id, date(2026, 10, 31), ["cas"])
     assert db_session.query(Folio).count() == 2 and db_session.query(Transaction).count() == 2
-    assert folios[1].last_seen_source == "cas"
+    assert folios[1].last_seen_source == "cams"
 
 
 def test_zero_transaction_statement_is_seen_and_older_sighting_does_not_regress(db_session, context):
@@ -161,3 +161,21 @@ def test_zero_row_confirm_updates_coverage(db_session, tmp_path, monkeypatch):
         result = upload(db_session, member, cas_statement(start=date(2026, 4, 1), end=end, rows=[(date(2026, 5, 1), "10")]))
     assert result.added == 0
     assert coverage_for_member(db_session, member.id)[0].covered_to == date(2026, 11, 30)
+
+
+@pytest.mark.parametrize("source", list(SourceCasType))
+def test_deletion_rebuild_preserves_missing_folio_registrar(db_session, context, source):
+    from app.services.folio_health.missing import missing_folios as health_missing
+    from app.services.import_.deletion import delete_import
+
+    member, folios = context
+    older = saved_import(db_session, context, date(2026, 9, 30), source, indices=(0, 1))
+    latest = saved_import(db_session, context, date(2026, 10, 31), source)
+    removed = saved_import(db_session, context, date(2026, 11, 30), source)
+    db_session.commit()
+    delete_import(db_session, member.user_id, removed.id, "person")
+    result = health_missing(db_session, member.id)
+    assert [row.folio_id for row in result] == [folios[1].id]
+    assert folios[1].last_seen_source == source.value
+    assert folios[1].last_seen_import_id == older.id
+    assert result[0].newer_import_id == latest.id

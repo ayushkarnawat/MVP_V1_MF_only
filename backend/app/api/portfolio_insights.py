@@ -15,6 +15,8 @@ from app.services.dashboard.portfolio_insights import compute_portfolio_insights
 from app.services.dashboard.portfolio_insights_schemas import PortfolioInsightsResponse
 from app.services.dashboard.sip import compute_active_sips
 from app.services.home.context import resolve_scope
+from app.services.freshness import family_freshness
+from app.services.freshness_schemas import FreshnessRowOut
 
 
 router = APIRouter(tags=["portfolio"])
@@ -39,7 +41,10 @@ async def _insights(db: Session, user: User, member_id: uuid.UUID | None, now_is
         )
     return PortfolioInsightsResponse(
         **_envelope(ctx, inputs, now_ist), members=_members(ctx), total_value=result.total_value,
-        empty=result.empty, empty_reason=result.empty_reason, insights=result.insights, **extra,
+        empty=result.empty, empty_reason=result.empty_reason, insights=result.insights,
+        freshness=[FreshnessRowOut.from_row(row) for row in family_freshness(db, user.id, now_ist)
+                   if row.member_id in ctx.member_ids],
+        **extra,
     )
 
 

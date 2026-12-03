@@ -3,9 +3,12 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal
 
+from pydantic import Field
+
 from app.services.dashboard.portfolio_schemas import PortfolioDecimal
 from app.services.home.schemas import Envelope, HomeModel, MemberOut
 from app.services.dashboard.synopsis_schemas import AssetMixOut, CountFigures, FigureBasis, LargestFundOut, MemberShareOut, RankedOut, SmallHoldingsOut
+from app.services.freshness_schemas import FreshnessRowOut
 
 
 class LargestHoldingOut(HomeModel):
@@ -87,6 +90,7 @@ class SynopsisOut(CountFigures):
 
 
 class PortfolioInsightsResponse(Envelope):
+    freshness: list[FreshnessRowOut] = Field(default_factory=list)
     # The household's members in created order in aggregate scope, null in member scope.
     members: list[MemberOut] | None
     total_value: PortfolioDecimal  # the denominator (C88), "0.00" when empty

@@ -72,6 +72,10 @@ def _view(row: FolioFact | FolioFactHistory) -> FolioFactView:
 
 
 def _wins(stored, *, fact, state, source, as_of):
+    # A missing-field placeholder is not dated evidence against a known fact.
+    # The health hook writes these even when the parser supplied no draft.
+    if stored.state == "unknown" and state == "known":
+        return True
     return not (as_of < stored.as_of or (state == "unknown" and stored.state == "known")
                 or (as_of == stored.as_of and state == stored.state
                     and _rank(fact, source) >= _rank(fact, stored.source)))
@@ -106,7 +110,7 @@ def write_fact(db: Session, *, folio_id: uuid.UUID, fact: str, value: Any | None
     if fact not in FACTS or source not in SOURCES or state not in ("known", "unknown"):
         raise ValueError("Invalid fact, source or state")
     stored = db.query(FolioFact).filter_by(folio_id=folio_id, fact=fact).with_for_update().one_or_none()
-    # Older data never wins. Not provided never erases a known value, even
+    # Older data never replaces known data. Not provided never erases a known value, even
     # from a newer or richer source. Richness only breaks equal-date ties.
     if stored is not None:
         if not _wins(stored, fact=fact, state=state, source=source, as_of=as_of):
@@ -154,6 +158,40 @@ def fact_history(db: Session, folio_id: uuid.UUID, fact: str) -> list[FolioFactV
     rows = db.query(FolioFactHistory).filter_by(folio_id=folio_id, fact=fact).order_by(
         FolioFactHistory.superseded_at.desc(), FolioFactHistory.id.desc()).all()
     return [_view(row) for row in rows]
+
+
+def read_fact_hashes(db: Session, folio_ids: Sequence[uuid.UUID], *, before_import_ids=()) -> dict[uuid.UUID, dict[str, str | None]]:
+    """Read persisted comparison hashes without accessing encrypted values."""
+    result = {folio_id: {} for folio_id in folio_ids}
+    if folio_ids:
+        if before_import_ids:
+            for row in db.query(FolioFactHistory).filter(FolioFactHistory.folio_id.in_(folio_ids)).order_by(
+                    FolioFactHistory.superseded_at.desc(), FolioFactHistory.id.desc()).all():
+                if row.import_id not in before_import_ids and row.fact not in result[row.folio_id]:
+                    result[row.folio_id][row.fact] = row.value_hash
+        for folio_id, fact, value_hash, import_id in db.query(
+                FolioFact.folio_id, FolioFact.fact, FolioFact.value_hash, FolioFact.import_id).filter(
+                    FolioFact.folio_id.in_(folio_ids)).all():
+            if import_id not in before_import_ids:
+                result[folio_id][fact] = value_hash
+    return result
+
+
+def read_facts_before_imports(db: Session, folio_ids: Sequence[uuid.UUID], import_ids: Sequence[uuid.UUID]):
+    """Reconstruct the snapshot before parser drafts from these imports."""
+    result = {folio_id: {} for folio_id in folio_ids}
+    if not folio_ids:
+        return result
+    excluded = set(import_ids)
+    history = db.query(FolioFactHistory).filter(FolioFactHistory.folio_id.in_(folio_ids)).order_by(
+        FolioFactHistory.superseded_at.desc(), FolioFactHistory.id.desc()).all()
+    for row in history:
+        if row.import_id not in excluded and row.fact not in result[row.folio_id]:
+            result[row.folio_id][row.fact] = _view(row)
+    for row in db.query(FolioFact).filter(FolioFact.folio_id.in_(folio_ids)).all():
+        if row.import_id not in excluded:
+            result[row.folio_id][row.fact] = _view(row)
+    return result
 
 
 def rollback_import_facts(db: Session, import_ids: Sequence[uuid.UUID]) -> int:

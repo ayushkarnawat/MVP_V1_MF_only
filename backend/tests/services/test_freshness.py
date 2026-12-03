@@ -73,7 +73,7 @@ def test_thresholds_come_from_settings_not_code(db_session):
     _coverage(db_session, member, NOW.date() - timedelta(days=10))
     assert member_freshness(db_session, member.id, NOW).status == "up_to_date"
     for key, value in (("freshness.amber_days", 5), ("freshness.red_days", 8)):
-        db_session.add(AppSetting(key=key, value=value, effective_from=date(2026, 1, 1)))
+        db_session.add(AppSetting(key=key, value=value, effective_from=date(2026, 1, 1), approved_by="test-reviewer"))
     db_session.flush()
     clear_settings_cache()
     result = member_freshness(db_session, member.id, NOW)

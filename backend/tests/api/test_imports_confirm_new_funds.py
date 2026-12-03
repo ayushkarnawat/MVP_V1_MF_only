@@ -77,7 +77,7 @@ def test_old_clients_ignore_new_funds():
     person = PersonConfirmResult.model_validate(old)
     assert person.new_funds == []
     assert person.created is False
-    assert person.model_dump(exclude={"new_funds", "created"}) == old
+    assert person.model_dump(exclude={"new_funds", "created", "held", "change_summary"}) == old
 
 
 def test_history_endpoint_matches_the_confirm_list_for_the_same_import(client, upload_session):
