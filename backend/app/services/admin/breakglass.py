@@ -15,6 +15,11 @@ from app.services.admin.job_recording import _utc
 from app.services.admin.roles import has_permission
 
 
+class ApprovalExpired(PermissionError):
+    def __init__(self):
+        super().__init__("This approval has expired. Ask for access again.")
+
+
 class Grant(BaseModel):
     account_id: uuid.UUID
     request_id: uuid.UUID
@@ -128,7 +133,12 @@ def open(db: Session, actor: AdminUser, account_id: uuid.UUID) -> Grant:
                 raise PermissionError("Grant has expired")
             db.commit()
             return grant
-        expires_at = _now() + timedelta(minutes=30)
+        now = _utc(_now())
+        approvals = _events(db, "breakglass.approve", pending.target)
+        approved_at = approvals[0].at if approvals else pending.at
+        if now >= _utc(approved_at) + timedelta(hours=24):
+            raise ApprovalExpired()
+        expires_at = now + timedelta(minutes=30)
         audit(db, actor, "breakglass.open", pending.target,
             after={"account_id":str(account_id), "expires_at":expires_at.isoformat()}, reason=pending.reason)
         addresses = _owner_emails(db)

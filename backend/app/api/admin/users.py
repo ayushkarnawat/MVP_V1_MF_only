@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.admin.reason import ReasonBody
 from app.api.admin.csv import csv_response
 from app.api.admin.deps import require_admin
 from app.db.session import get_db
@@ -20,7 +21,7 @@ from app.services.dashboard.holdings import compute_holdings
 router = APIRouter(prefix="/admin/api/users", tags=["admin-users"])
 
 
-class Reason(BaseModel):
+class Reason(ReasonBody):
     reason: str = Field(min_length=1, max_length=2000, pattern=r"\S")
 
 
@@ -48,6 +49,8 @@ def _call(function, *args, **kwargs):
         raise HTTPException(429, "resend_throttled", headers={"Retry-After":str(exc.retry_after_seconds)}) from None
     except LookupError:
         raise HTTPException(404, "not_found") from None
+    except breakglass.ApprovalExpired as exc:
+        raise HTTPException(403, str(exc)) from None
     except PermissionError:
         raise HTTPException(403, "permission_denied") from None
     except ValueError:
@@ -56,18 +59,26 @@ def _call(function, *args, **kwargs):
 
 @router.get("", response_model=list[users_admin.UserHit])
 def search(q: str = "", actor: AdminUser = Depends(require_admin("users.support")), db: Session = Depends(get_db)):
-    return users_admin.search(db, q)
+    rows = users_admin.search(db, q)
+    audit(db, actor, "users.search", "users", after={"rows":len(rows)}, reason="Search accounts")
+    db.commit()
+    return rows
 
 
 @router.get("/export.csv")
 def export(q: str = "", actor: AdminUser = Depends(require_admin("users.support")), db: Session = Depends(get_db)):
     rows = [r.model_dump() for r in users_admin.search(db, q, limit=None)]
+    audit(db, actor, "users.export", "users", after={"rows":len(rows)}, reason="Export account search")
+    db.commit()
     return csv_response(rows, [("account_id", "Account"), ("email_masked", "Email"), ("phone_last4", "Phone last 4"), ("id_short", "ID")], "users.csv")
 
 
 @router.get("/{account_id}", response_model=users_admin.AccountView)
 def account(account_id: uuid.UUID, actor: AdminUser = Depends(require_admin("users.support")), db: Session = Depends(get_db)):
-    return _call(users_admin.account, db, account_id)
+    result = _call(users_admin.account, db, account_id)
+    audit(db, actor, "users.read", str(account_id), reason="Read account support details")
+    db.commit()
+    return result
 
 
 @router.post("/{account_id}/resend-code", status_code=204)

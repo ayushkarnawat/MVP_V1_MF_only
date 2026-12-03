@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.admin.reason import ReasonBody
 from app.api.admin.deps import require_admin
 from app.db.session import get_db
 from app.models.admin import AdminSession, AdminUser, AdminAuditLog
@@ -35,7 +36,7 @@ class AdminView(BaseModel):
     pending_owner_grant_id: int | None = None
 
 
-class ReasonRequest(BaseModel):
+class ReasonRequest(ReasonBody):
     reason: str = Field(max_length=2000)
 
 

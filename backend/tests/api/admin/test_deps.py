@@ -176,3 +176,14 @@ def test_empty_origin_allows_local_development(api, monkeypatch):
     client.cookies.set(ADMIN_COOKIE, cookie())
     monkeypatch.setattr(settings, "admin_origin", "")
     assert client.post("/admin/api/jobs", headers={"Host": "localhost", "Origin": "http://localhost:5173"}).status_code == 200
+
+
+@pytest.mark.parametrize("authenticated", [True, False])
+def test_admin_private_reads_are_never_cacheable(api, authenticated):
+    client, cookie, _ = api
+    if authenticated:
+        client.cookies.set(ADMIN_COOKIE, cookie())
+    response = client.get("/admin/api/me")
+    assert response.status_code == (200 if authenticated else 401)
+    assert response.headers.get("cache-control") == "no-store"
+    assert "cache-control" not in client.get("/auth/me").headers

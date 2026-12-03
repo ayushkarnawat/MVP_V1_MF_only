@@ -3,10 +3,10 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
-from sqlalchemy import or_
+from sqlalchemy import or_, select
 
 from app.models.account_deletion import AccountDeletionSurvey
-from app.models.admin_modules import AdminNote
+from app.models.admin_modules import AdminNote, PrivacyRequest
 from app.models.analytics import AnalyticsRecomputeStatus, AnalyticsSection
 from app.models.auth import (
     AuthIdentity,
@@ -74,11 +74,26 @@ def schedule_account_deletion(
 
 
 def reactivate_account(db: Session, user: User) -> None:
-    # The caller may have added consent rows to this session first; this
-    # commit lands them atomically with the reactivation.
-    user.pending_deletion = False
-    user.deletion_scheduled_at = None
-    db.commit()
+    from app.services.admin.audit import _lock_writer, audit_system
+
+    try:
+        _lock_writer(db)
+        user = db.scalar(select(User).where(User.id == user.id).with_for_update())
+        user.pending_deletion = False
+        user.deletion_scheduled_at = None
+        requests = db.scalars(select(PrivacyRequest).where(PrivacyRequest.account_id == user.id,
+            PrivacyRequest.kind == "erasure", PrivacyRequest.status == "in_grace").with_for_update())
+        for row in requests:
+            row.status, row.closed_at = "open", None
+            row.record = {k:v for k,v in row.record.items() if k != "erasure_started_at"}
+            row.record = {**row.record, "erasure_cancelled_at":datetime.now(timezone.utc).isoformat()}
+            audit_system(db, "privacy.erasure_cancelled", str(row.id), after={"status":"open"},
+                         reason="Account reactivated during deletion grace period")
+        # The caller's consent rows commit atomically with reactivation and reconciliation.
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
 
 def hard_delete_expired_accounts(

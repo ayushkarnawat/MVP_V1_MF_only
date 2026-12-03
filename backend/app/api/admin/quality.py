@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.admin.reason import ReasonBody
 from app.api.admin.csv import csv_response
 from app.api.admin.deps import require_admin
 from app.db.session import get_db
@@ -15,7 +16,7 @@ from app.services.admin import quality
 router = APIRouter(prefix="/admin/api/quality", tags=["admin-quality"])
 
 
-class ResolveRequest(BaseModel):
+class ResolveRequest(ReasonBody):
     action: Literal["add", "link", "discard", "seen"]
     link_to: uuid.UUID | None = None
     reason: str = Field(min_length=1, max_length=2000, pattern=r"\S")

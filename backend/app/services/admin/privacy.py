@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.admin import AdminUser
+from app.models.admin import AdminAuditLog, AdminUser
 from app.models.admin_modules import PrivacyRequest
 from app.models.user import User
 from app.services.admin import user_data
@@ -24,6 +24,11 @@ Kind = Literal["access", "correction", "erasure", "consent_withdrawal", "grievan
 KINDS = {"access", "correction", "erasure", "consent_withdrawal", "grievance"}
 
 
+class SelfApprovalRefused(PermissionError):
+    def __init__(self):
+        super().__init__("You logged this request, so another Owner must approve it.")
+
+
 class RequestView(BaseModel):
     id: uuid.UUID
     account_id: uuid.UUID
@@ -34,6 +39,10 @@ class RequestView(BaseModel):
     due_at: datetime
     status: str
     closed_at: datetime | None
+    download_approved: bool = False
+    download_status: str | None = None
+    logged_by: uuid.UUID | None = None
+    approved_by: uuid.UUID | None = None
 
 
 def rows(db: Session, *, status: str | None = None) -> list[RequestView]:
@@ -42,11 +51,17 @@ def rows(db: Session, *, status: str | None = None) -> list[RequestView]:
     query = select(PrivacyRequest).order_by(PrivacyRequest.due_at, PrivacyRequest.id)
     if status:
         query = query.where(PrivacyRequest.status == status)
-    return [view(row) for row in db.scalars(query)]
+    return [view(row, db=db) for row in db.scalars(query)]
 
 
-def view(row: PrivacyRequest) -> RequestView:
-    return RequestView(**{k:getattr(row, k) for k in RequestView.model_fields if k != "detail"}, detail=redact(row.detail))
+def view(row: PrivacyRequest, *, db: Session | None = None) -> RequestView:
+    approval = _download_approval(db, row) if db is not None and row.kind == "access" else None
+    logged = _event(db, "privacy.log_request", row.id) if db is not None else None
+    fields = {k:getattr(row, k) for k in ("id", "account_id", "account_label", "kind", "received_at", "due_at", "status", "closed_at")}
+    return RequestView(**fields, detail=redact(row.detail), download_approved=approval is not None,
+        download_status="Waiting for an Owner's approval" if row.kind == "access" and row.status in {"open", "export_ready"} and approval is None else None,
+        logged_by=logged.actor_id if logged is not None else None,
+        approved_by=approval.actor_id if approval is not None else None)
 
 
 @contextmanager
@@ -111,15 +126,51 @@ def start_erasure(db: Session, actor: AdminUser, request_id: uuid.UUID, *, confi
             schedule_account_deletion(db, user, reason="other")
 
 
+def _event(db: Session, action: str, request_id: uuid.UUID) -> AdminAuditLog | None:
+    return db.scalar(select(AdminAuditLog).where(AdminAuditLog.action == action,
+        AdminAuditLog.target == str(request_id)).order_by(AdminAuditLog.id.desc()).limit(1))
+
+
+def _download_approval(db: Session, row: PrivacyRequest) -> AdminAuditLog | None:
+    logged = _event(db, "privacy.log_request", row.id)
+    approval = _event(db, "privacy.approve_download", row.id)
+    if logged is None or approval is None or approval.actor_id == logged.actor_id:
+        return None
+    owner = db.get(AdminUser, approval.actor_id, populate_existing=True)
+    if owner is None or owner.status != "active" or owner.role != "owner":
+        return None
+    return approval
+
+
+def approve_download(db: Session, actor: AdminUser, request_id: uuid.UUID, *, reason: str) -> None:
+    with _change(db, actor, reason) as actor:
+        row = _request(db, request_id)
+        if actor.role != "owner":
+            raise PermissionError("An Owner must approve")
+        if row.kind != "access" or row.status not in {"open", "export_ready"}:
+            raise ValueError("Access request must be open")
+        logged = _event(db, "privacy.log_request", row.id)
+        if logged is None:
+            raise PermissionError("Permission denied")
+        if logged.actor_id == actor.id:
+            raise SelfApprovalRefused()
+        if _download_approval(db, row) is not None:
+            raise ValueError("Request already used or approved")
+        audit(db, actor, "privacy.approve_download", str(row.id), after={"approved":True}, reason=reason)
+
+
 def export(db: Session, actor: AdminUser, request_id: uuid.UUID, *, reason: str) -> bytes:
     with _change(db, actor, reason) as actor:
         row = _request(db, request_id)
         if row.kind != "access" or row.status not in {"open", "export_ready"}:
             raise ValueError("Access request must be open")
+        approval = _download_approval(db, row)
+        if approval is None:
+            raise PermissionError("An approved request is required")
         content = user_data.export_bytes(db, row.account_id)
         row.status = "export_ready"
         row.record = {**row.record, "exported_at":datetime.now(timezone.utc).isoformat()}
-        audit(db, actor, "privacy.export", str(row.id), after={"bytes":len(content), "status":"export_ready"}, reason=reason)
+        audit(db, actor, "privacy.export", str(row.id), after={"bytes":len(content), "status":"export_ready", "approval_id":approval.id}, reason=reason)
     return content
 
 

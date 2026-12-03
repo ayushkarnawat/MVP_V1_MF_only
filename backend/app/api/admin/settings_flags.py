@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.admin.reason import ReasonBody
 from app.api.admin.deps import ANY_ADMIN, require_admin
 from app.db.session import get_db
 from app.models.admin import AdminUser
@@ -15,7 +16,7 @@ from app.services.admin import settings_admin as writers
 router = APIRouter(prefix="/admin/api", tags=["admin-settings"])
 
 
-class ReasonRequest(BaseModel):
+class ReasonRequest(ReasonBody):
     reason: str = Field(max_length=2000)
 
 

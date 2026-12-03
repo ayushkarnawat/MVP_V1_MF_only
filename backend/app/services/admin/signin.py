@@ -84,6 +84,28 @@ def _source(db: Session, admin: AdminUser, ip: str | None, now: datetime) -> Adm
     return row
 
 
+def _account_locked(admin: AdminUser, now: datetime) -> bool:
+    if admin.locked_until is not None and session._utc(admin.locked_until) <= now:
+        admin.locked_until = None
+        admin.failed_attempts = 0
+    return admin.locked_until is not None
+
+
+def _reserve_code_email(db: Session, admin: AdminUser, now: datetime) -> bool:
+    identifier = hash_code("admin-code-email:" + str(admin.id))
+    count = db.scalar(select(func.count()).select_from(AuthRequestGuard).where(
+        AuthRequestGuard.identifier_hash == identifier,
+        AuthRequestGuard.route == "admin_code_email",
+        AuthRequestGuard.created_at > now - timedelta(minutes=10)))
+    if count >= 5:
+        return False
+    # Reserve before delivery, so failures and concurrent workers cannot bypass the cap.
+    db.add(AuthRequestGuard(ip_hash=hash_code(secrets.token_urlsafe(32)), identifier_hash=identifier,
+                           route="admin_code_email", outcome="requested", created_at=now))
+    db.flush()
+    return True
+
+
 def _limit_address(db: Session, ip: str | None, now: datetime, route: str = "admin_email") -> None:
     try:
         address = ip_address(ip).compressed
@@ -121,12 +143,10 @@ def request_email(db: Session, email: str, *, ip: str | None, user_agent: str | 
         _, token = session.start_pending(db, None, ip=ip, user_agent=user_agent, now=now)
         db.commit()
         return token
-    source = _source(db, admin, ip, now)
-    if source.locked_until is not None:
+    if _account_locked(admin, now):
         db.commit()
         return secrets.token_urlsafe(32)
     previous = db.scalar(select(AdminSession).where(AdminSession.admin_id == admin.id, AdminSession.stage == "email",
-                                                    AdminSession.ip_hash == _ip_hash(ip),
                                                     AdminSession.last_code_sent_at.is_not(None))
                          .order_by(AdminSession.last_code_sent_at.desc(), AdminSession.ended_at.is_(None).desc(),
                                    AdminSession.created_at.desc()).limit(1))
@@ -135,6 +155,9 @@ def request_email(db: Session, email: str, *, ip: str | None, user_agent: str | 
         _, token = session.start_pending(db, None, ip=ip, user_agent=user_agent, now=now)
         db.commit()
         return token
+    if not throttled and not _reserve_code_email(db, admin, now):
+        db.commit()
+        return secrets.token_urlsafe(32)
     code = None if throttled else f"{secrets.randbelow(1_000_000):06d}"
     code_hash = previous.code_hash if throttled else hash_code(code)
     code_expires_at = previous.code_expires_at if throttled else now + timedelta(minutes=5)
@@ -179,7 +202,7 @@ def verify_email(db: Session, token: str, code: str, *, ip: str | None, now: dat
         raise SigninError(401, "invalid_code")
     row, admin = pair
     source = _source(db, admin, ip, now)
-    if source.locked_until is not None:
+    if _account_locked(admin, now):
         db.commit()
         raise SigninError(401, "invalid_code")
     valid_time = (row.code_expires_at is not None and now < session._utc(row.code_expires_at)
@@ -193,10 +216,12 @@ def verify_email(db: Session, token: str, code: str, *, ip: str | None, now: dat
     if not correct:
         row.code_attempts += 1
         source.failed_attempts += 1
+        admin.failed_attempts += 1
         audit(db, admin, "signin.failed", mask_email(admin.email), reason=_reason(ip))
-        locked = source.failed_attempts >= 5
+        locked = admin.failed_attempts >= 5
         if locked:
-            source.locked_until = now + timedelta(minutes=15)
+            admin.locked_until = now + timedelta(minutes=15)
+            source.locked_until = admin.locked_until
             audit_system(db, "signin.locked", mask_email(admin.email), reason=_reason(ip))
         db.commit()
         raise SigninError(401, "invalid_code")

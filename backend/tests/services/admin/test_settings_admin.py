@@ -251,3 +251,17 @@ def test_production_flag_approval_age_is_bounded_and_configurable(db, writers, m
     else:
         admin.approve_flag(db, second, pending, reason="Review")
         assert db.get(FeatureFlag, pending).approved_by == str(second.id)
+
+
+@pytest.mark.parametrize("key,value,invalid", [
+    ("journal.overlap_rise_pct", "12.5", "101"),
+    ("journal.stock_line_pct", "6.5", "-1"),
+    ("journal.silence_months", 9, 0),
+])
+def test_journal_settings_can_be_changed_with_validation(db, writers, key, value, invalid):
+    admin, owner, *_ = writers
+    row_id = admin.propose_setting(db, owner, key, value, effective_from=date(2026, 1, 1), reason="Reviewed")
+    assert db.get(AppSetting, row_id).approved_by == str(owner.id)
+    assert str(get_setting(db, key, value, on=date(2026, 12, 1))) == str(value)
+    with pytest.raises(admin.SettingsError):
+        admin.propose_setting(db, owner, key, invalid, effective_from=date(2026, 1, 1), reason="Invalid")
