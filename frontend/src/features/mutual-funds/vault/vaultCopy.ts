@@ -73,6 +73,7 @@ export const vaultCardBCopy = {
     "CAS files are not kept in the Vault.",
     "A file password is remembered only if you tick that option; it is stored encrypted.",
     "You can delete any document at any time. Deleting your account removes your documents and saved passwords.",
+    "Removing a family member removes their documents. Copies in system backups expire with the backups.",
   ],
   consentCheckbox: "I agree to Unifolio storing these documents", consentContinue: "Agree and continue",
   errors: {

@@ -1,4 +1,5 @@
 """Versioned admin content. Callers own transactions."""
+import hashlib
 from datetime import date, datetime, timezone
 from sqlalchemy import select, func
 from app.models.admin_modules import ContentVersion
@@ -86,20 +87,34 @@ VAULT_CONSENT_TEXT = {
 - Files are stored encrypted. Unifolio support staff cannot open them.
 - CAS files are not kept in the Vault.
 - A file password is remembered only if you tick that option; it is stored encrypted.
-- You can delete any document at any time. Deleting your account removes your documents and saved passwords.""",
+- You can delete any document at any time. Deleting your account removes your documents and saved passwords.
+- Removing a family member removes their documents. Copies in system backups expire with the backups.""",
     "vault_forwarding": """**Receive documents by email**
 
-- Unifolio gives you a private forwarding address. Documents attached to emails sent there from recognised senders are filed in your Vault.
+- Unifolio gives you a private forwarding address. Documents attached to emails sent there from recognised senders are filed in your Vault. If we cannot tell whose a document is, we hold it for up to 24 hours for you to choose, then remove it.
 - Unifolio reads only what is sent to that address; it does not connect to your mailbox.
 - Activity shows what arrived and what happened to it.
-- A forwarded CAS is held for up to 24 hours so you can import it, then removed.
+- A forwarded CAS is held for up to 24 hours so you can import it, then removed. The clean-up can take about an hour longer.
 - You can turn forwarding off at any time.""",
+}
+
+_LEGACY_VAULT_CONSENT_SHA256 = {
+    "vault_storing": "835b8ab8202b61784840bb13eaf99a1c9e9e8773362468e169625df91d6c76de",
+    "vault_forwarding": "3844261fe0716ecd2bf2af9bb2a0f323e0d22a12cc080b2513ab99b50073b4ac",
 }
 
 
 def seed_consents(db, actor):
     for key in ("vault_storing", "vault_forwarding", "mfcentral_fetch"):
-        if db.scalar(select(ContentVersion.id).where(ContentVersion.kind == "consent", ContentVersion.key == key)) is None:
+        latest = db.scalar(select(ContentVersion).where(ContentVersion.kind == "consent", ContentVersion.key == key)
+            .order_by(ContentVersion.version.desc()).limit(1))
+        if latest is None:
             body = {"text": VAULT_CONSENT_TEXT[key]} if key in VAULT_CONSENT_TEXT else {"text":"", "requires_legal_copy":True}
             draft(db, actor, kind="consent", key=key, body=body,
                 effective_from=date.today(), needs_legal_ok=True, reason="Seed consent for legal review")
+        elif key in VAULT_CONSENT_TEXT and isinstance(latest.body, dict) and set(latest.body) == {"text"}:
+            text = latest.body["text"]
+            if isinstance(text, str) and hashlib.sha256(text.encode()).hexdigest() == _LEGACY_VAULT_CONSENT_SHA256[key]:
+                draft(db, actor, kind="consent", key=key, body={"text": VAULT_CONSENT_TEXT[key]},
+                    effective_from=date(2026, 12, 3), needs_legal_ok=True,
+                    reason="Update Vault consent wording approved by owner on 3 Dec 2026")

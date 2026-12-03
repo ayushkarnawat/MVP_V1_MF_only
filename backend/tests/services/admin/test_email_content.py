@@ -45,8 +45,8 @@ def test_vault_consent_purposes_and_version_one_seed_text(db_session, owner):
     import hashlib
     from app.models.enums import ConsentDocumentType, ConsentPurpose
     approved_sha256 = {
-        "vault_storing": "835b8ab8202b61784840bb13eaf99a1c9e9e8773362468e169625df91d6c76de",
-        "vault_forwarding": "3844261fe0716ecd2bf2af9bb2a0f323e0d22a12cc080b2513ab99b50073b4ac",
+        "vault_storing": "f1fc3ef85ca082f55021613994d9623415e27a226f81d983219514d36ef6459c",
+        "vault_forwarding": "4b9a902063decfbfcf854fde229e4b135f7e0bd22a7db8622ff613249a201c03",
     }
     content.seed_consents(db_session, owner)
     content.seed_consents(db_session, owner)
