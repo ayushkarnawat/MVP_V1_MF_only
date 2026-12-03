@@ -44,5 +44,5 @@ it("VF/05 requests a statement or closes after setup", () => {
   const props = callbacks(); render(<ForwardingSetupDrawer data={vaultForwardingFixtures.done} open {...props} />);
   expect(screen.getByText("Forwarding is set up")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Get statements" })); expect(props.onGetStatements).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole("button", { name: "Close", exact: true })); expect(props.onClose).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: /^Close$/ })); expect(props.onClose).toHaveBeenCalledOnce();
 });

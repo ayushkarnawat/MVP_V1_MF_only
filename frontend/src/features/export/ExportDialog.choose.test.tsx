@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { SECTION_LISTS } from "../../lib/pageSections";
+import { SECTION_LISTS, type MfTabId } from "../../lib/pageSections";
 import { ExportDialog } from "./ExportDialog";
 import type { ExportDialogProps } from "./exportTypes";
 
@@ -37,6 +37,31 @@ function makeProps(overrides: Partial<ExportDialogProps> = {}): ExportDialogProp
 }
 
 describe("ExportDialog — stage 1 (choose)", () => {
+  it("RX2 selects and exports only the tax summary, with the CA report pointer", () => {
+    const onStart = vi.fn();
+    render(<ExportDialog {...makeProps({ currentTab: "tax-and-gains" as MfTabId, onStart, defaults: { who: "family", preset: "tab", showFolios: false } })} />);
+    expect(screen.getByRole("radio", { name: "This tab" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Tax & Gains summary, current tax year" })).toBeChecked();
+    const note = screen.getByTestId("mf-x-tax-note");
+    expect(note).toHaveTextContent("FY 2026-27: the four tiles, gains by fund house and how the estimate is worked out. No options.");
+    expect(note.textContent?.trim()).toMatch(/use Create report on the Tax & Gains tab\.$/);
+    expect(screen.getByText("1 section · about 20 seconds")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(onStart).toHaveBeenCalledWith({ who: "family", sectionIds: ["tax-and-gains-summary"], cover: true, dataDates: true, showFolios: false });
+  });
+
+  it("RX1 shows the three group badges on their own tab rows", () => {
+    render(<ExportDialog {...makeProps()} />);
+    expect(screen.getAllByTestId("mf-x-group-badge").map(badge => [badge.getAttribute("data-tab"), badge.textContent])).toEqual([
+      ["overview", "+ Synopsis band"], ["holdings", "+ X-Ray"], ["tax-and-gains", "New"],
+    ]);
+  });
+
+  it("This tab is absent from Home and the report banner remains visible", () => {
+    render(<ExportDialog {...makeProps({ currentTab: null })} />);
+    expect(screen.queryByRole("radio", { name: "This tab" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("mf-x-banner")).toHaveTextContent("Export is for what you see on screen. Your tax report, Journal notes and What-If results are made as reports from their own tabs and kept in Vault › Reports.");
+  });
   it("lists Family Combined with the member count and each member, and omits Family Combined for one member", () => {
     const { rerender } = render(<ExportDialog {...makeProps()} />);
     const whoGroup = screen.getByRole("radiogroup", { name: "Who is it for" });

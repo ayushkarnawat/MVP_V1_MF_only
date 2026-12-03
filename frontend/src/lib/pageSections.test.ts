@@ -14,6 +14,8 @@ const ALL_TABS: MfTabId[] = [
   "holdings",
   "transactions",
   "overlap",
+  "tax-and-gains" as MfTabId,
+  "journal",
   "analytics",
 ];
 
@@ -51,22 +53,26 @@ describe("pageSections", () => {
     }
   });
 
-  it("counts: overview 7, performance 3, allocation 4, holdings 2, transactions 2, overlap 4, analytics 3", () => {
+  it("counts include three Holdings sections, one Tax & Gains summary and no Journal sections", () => {
     expect(sectionsForTab("overview")).toHaveLength(7);
     expect(sectionsForTab("performance")).toHaveLength(3);
     expect(sectionsForTab("allocation")).toHaveLength(4);
-    expect(sectionsForTab("holdings")).toHaveLength(2);
+    expect(sectionsForTab("holdings")).toHaveLength(3);
+    expect(sectionsForTab("tax-and-gains" as MfTabId)).toHaveLength(1);
+    expect(sectionsForTab("journal")).toHaveLength(0);
     expect(sectionsForTab("transactions")).toHaveLength(2);
     expect(sectionsForTab("overlap")).toHaveLength(4);
     expect(sectionsForTab("analytics")).toHaveLength(3);
   });
 
-  it("indexVisible is false for holdings and transactions and true for the others", () => {
+  it("indexVisible includes Holdings and excludes the single-section tax tab, Journal and Transactions", () => {
     expect(MIN_SECTIONS_FOR_INDEX).toBe(3);
     expect(indexVisible("overview")).toBe(true);
     expect(indexVisible("performance")).toBe(true);
     expect(indexVisible("allocation")).toBe(true);
-    expect(indexVisible("holdings")).toBe(false);
+    expect(indexVisible("holdings")).toBe(true);
+    expect(indexVisible("tax-and-gains" as MfTabId)).toBe(false);
+    expect(indexVisible("journal")).toBe(false);
     expect(indexVisible("transactions")).toBe(false);
     expect(indexVisible("overlap")).toBe(true);
     expect(indexVisible("analytics")).toBe(true);
@@ -76,6 +82,15 @@ describe("pageSections", () => {
     for (const section of sectionsForTab("overlap")) {
       expect(section.title).not.toMatch(/^\d+\./);
     }
+  });
+
+  it("declares the exact Tax & Gains summary and X-Ray as the third Holdings section", () => {
+    expect(sectionsForTab("tax-and-gains" as MfTabId)).toEqual([
+      { id: "tax-and-gains-summary", title: "Tax & Gains summary, current tax year", anchor: "tax-and-gains-summary", tier: "standard" },
+    ]);
+    expect(sectionsForTab("holdings")[2]).toEqual({
+      id: "holdings-xray", title: "X-Ray", anchor: "holdings-xray", tier: "standard",
+    });
   });
 
   it("anchor equals id", () => {
