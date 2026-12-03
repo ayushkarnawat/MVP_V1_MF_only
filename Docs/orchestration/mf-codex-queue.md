@@ -317,3 +317,6 @@ Codex-1 ruling: may let report saving skip Vault dedupe (uploads keep it) and wi
 
 ## 3 Dec
 C keep: removing a family member deletes their Vault documents, including shared reports.
+
+## 3 Dec round 89
+Committed and pushed: Vault finding 5 (483), reports T3-4 (563), report foundations, What-If screen C, Vault test updates. p3-be merge into p2-a-be started for P2-b1 T5. Fixes out: SensitivityGrid hard colour, save-pdf data-effect, KFintech steps, Gmail 50 s hardcode, VaultPage date label, tax-and-gains tab mappings. Vault tutorial timings have no production source yet.
