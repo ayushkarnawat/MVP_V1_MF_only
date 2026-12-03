@@ -7,6 +7,7 @@ import { holdingsPrintSections } from "./groups/holdingsPrint";
 import { overlapPrintSections } from "./groups/overlapPrint";
 import { overviewPrintSections } from "./groups/overviewPrint";
 import { performancePrintSections } from "./groups/performancePrint";
+import { taxGainsPrintSections } from "./groups/taxGainsPrint";
 import { transactionsPrintSections } from "./groups/transactionsPrint";
 
 interface PrintSection { tab: MfTabId; title: string; render: () => ReactNode }
@@ -46,7 +47,7 @@ export const PRINT_SECTIONS: Record<string, PrintSection> = {
 
 // Each group file replaces the placeholder of its own sections. An id a group names that is not in the list is a mistake.
 for (const group of [overviewPrintSections, performancePrintSections, allocationPrintSections, holdingsPrintSections,
-  transactionsPrintSections, overlapPrintSections, analyticsPrintSections]) {
+  transactionsPrintSections, overlapPrintSections, taxGainsPrintSections, analyticsPrintSections]) {
   for (const [id, render] of Object.entries(group)) {
     if (!PRINT_SECTIONS[id]) throw new Error(`Print group names an unknown section id: ${id}`);
     PRINT_SECTIONS[id] = { ...PRINT_SECTIONS[id], render };

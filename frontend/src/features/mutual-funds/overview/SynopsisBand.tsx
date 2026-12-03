@@ -3,6 +3,7 @@ import { AlertTriangle } from "lucide-react";
 import { Link } from "react-router";
 import { compareDecimalStrings } from "../../../lib/decimal";
 import { formatCompactRupees, formatPercent, formatRupees } from "../../../lib/format";
+import { usePrintMode } from "../../../lib/printMode";
 import type { SynopsisMixItem, SynopsisOut } from "../types";
 import { SmallFundsPanel } from "./SmallFundsPanel";
 import { synopsisCopy, synopsisText } from "./synopsisCopy";
@@ -89,6 +90,7 @@ export function SynopsisBand({
   isMemberScope,
   onUpdateMember,
 }: SynopsisBandProps) {
+  const printMode = usePrintMode();
   const [panelOpen, setPanelOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -190,15 +192,17 @@ export function SynopsisBand({
         <div data-testid="mf-01-mix" className={`${styles.zone} ${styles.zoneBorderLeft}`}>
           <div className={styles.zoneHead}>
             <span className={styles.eyebrow}>{synopsisCopy.mix}</span>
-            <Link
-              to="/portfolio/mutual-funds/allocation"
-              data-clickable=""
-              data-effect="navigate"
-              data-testid="mf-01-mix-link"
-              className={styles.link}
-            >
-              {synopsisCopy.allocation}
-            </Link>
+            {!printMode && (
+              <Link
+                to="/portfolio/mutual-funds/allocation"
+                data-clickable=""
+                data-effect="navigate"
+                data-testid="mf-01-mix-link"
+                className={styles.link}
+              >
+                {synopsisCopy.allocation}
+              </Link>
+            )}
           </div>
           <div data-testid="mf-01-mix-bar" className={styles.stackedBar}>
             {data.asset_mix.items.map(item => (
@@ -340,18 +344,20 @@ export function SynopsisBand({
               <div data-testid="mf-01-houses">
                 <div className={styles.subHead}>
                   <span className={styles.subLabel}>{synopsisCopy.topHouses}</span>
-                  <button
-                    type="button"
-                    data-clickable=""
-                    data-effect="navigate"
-                    data-testid="mf-01-houses-all"
-                    className={styles.linkBtn}
-                    onClick={() => {
-                      document.getElementById("overview-amc-allocation")?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                  >
-                    {synopsisText(synopsisCopy.allHouses, { n: data.fund_house_count.value })}
-                  </button>
+                  {!printMode && (
+                    <button
+                      type="button"
+                      data-clickable=""
+                      data-effect="navigate"
+                      data-testid="mf-01-houses-all"
+                      className={styles.linkBtn}
+                      onClick={() => {
+                        document.getElementById("overview-amc-allocation")?.scrollIntoView({ behavior: "smooth" });
+                      }}
+                    >
+                      {synopsisText(synopsisCopy.allHouses, { n: data.fund_house_count.value })}
+                    </button>
+                  )}
                 </div>
                 <div className={styles.rankList}>
                   {data.top_amcs.map((amc, index) => (
@@ -375,15 +381,17 @@ export function SynopsisBand({
                 <div data-testid="mf-01-stocks">
                   <div className={styles.subHead}>
                     <span className={styles.subLabel}>{synopsisCopy.topStocks}</span>
-                    <Link
-                      to="/portfolio/mutual-funds/holdings"
-                      data-clickable=""
-                      data-effect="navigate"
-                      data-testid="mf-01-holdings-link"
-                      className={styles.link}
-                    >
-                      {synopsisCopy.holdings}
-                    </Link>
+                    {!printMode && (
+                      <Link
+                        to="/portfolio/mutual-funds/holdings"
+                        data-clickable=""
+                        data-effect="navigate"
+                        data-testid="mf-01-holdings-link"
+                        className={styles.link}
+                      >
+                        {synopsisCopy.holdings}
+                      </Link>
+                    )}
                   </div>
                   <div className={styles.rankList}>
                     {data.top_stocks.items.map((stock, index) => (
@@ -479,7 +487,7 @@ export function SynopsisBand({
 
               <div className={styles.smallFooter}>
                 <span className={styles.muted}>{synopsisCopy.informationOnly}</span>
-                {small.more > 0 && (
+                {!printMode && small.more > 0 && (
                   <button
                     ref={moreButtonRef}
                     type="button"
@@ -520,21 +528,23 @@ export function SynopsisBand({
           <span>
             <b>{stale.heading}</b> {stale.detail}
           </span>
-          <div className={styles.staleActions}>
-            {stale.actions.map(action => (
-              <button
-                key={action.memberId}
-                type="button"
-                data-clickable=""
-                data-effect="open"
-                data-testid="mf-01-stale-action"
-                className={styles.linkBtn}
-                onClick={() => onUpdateMember?.(action.memberId)}
-              >
-                {action.label}
-              </button>
-            ))}
-          </div>
+          {!printMode && (
+            <div className={styles.staleActions}>
+              {stale.actions.map(action => (
+                <button
+                  key={action.memberId}
+                  type="button"
+                  data-clickable=""
+                  data-effect="open"
+                  data-testid="mf-01-stale-action"
+                  className={styles.linkBtn}
+                  onClick={() => onUpdateMember?.(action.memberId)}
+                >
+                  {action.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </section>
