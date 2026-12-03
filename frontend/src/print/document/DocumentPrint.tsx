@@ -281,7 +281,7 @@ export function DocumentPrint() {
             <img src={ringLogo} alt="" className="print-running-header-logo" />
             <span className="print-running-header-title">{doc.title}</span>
           </div>
-          <span className="print-running-header-scope">{doc.subtitle}</span>
+          <span className="print-running-header-scope" />
         </header>
 
         {doc.parts.map((part, partIdx) => (
