@@ -13,8 +13,13 @@ const TAB_ORDER: { id: MfTabId; label: string }[] = [
   { id: "holdings", label: "Holdings" },
   { id: "transactions", label: "Transactions" },
   { id: "overlap", label: "Overlap" },
+  { id: "tax-and-gains", label: "Tax & Gains" },
   { id: "analytics", label: "Other Analytics" },
 ];
+
+export const GROUP_BADGES: Partial<Record<MfTabId, string>> = {
+  overview: "+ Synopsis band", holdings: "+ X-Ray", "tax-and-gains": "New",
+};
 
 export function getExportTabGroups(
   allowedTiers: ("standard" | "pro")[] = ["standard", "pro"],
