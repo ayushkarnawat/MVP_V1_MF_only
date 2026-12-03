@@ -16,7 +16,7 @@ export function PasswordDialog({
   const passwordId = useId();
   const rememberId = useId();
 
-  const detail = formatTemplate(vaultCardCCopy.passwordDetail, {
+  const detail = data.generic ? data.fund : formatTemplate(vaultCardCCopy.passwordDetail, {
     registrar: data.registrar,
     fund: data.fund,
     last4: data.folio_last4,
@@ -24,7 +24,7 @@ export function PasswordDialog({
     time: data.arrived_time,
   });
 
-  const rememberLabel = formatTemplate(vaultCardCCopy.remember, {
+  const rememberLabel = data.generic ? vaultCardBCopy.remember : formatTemplate(vaultCardCCopy.remember, {
     member: data.member,
     registrar: data.registrar,
   });
@@ -52,6 +52,7 @@ export function PasswordDialog({
             {vaultCardCCopy.passwordTitle}
           </h2>
           <p className={styles.dlgSub}>{detail}</p>
+          {data.generic && <p className={styles.noteMuted}>{vaultCardBCopy.passwordHint}</p>}
         </div>
 
         {error && (

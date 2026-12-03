@@ -14,6 +14,7 @@ const tabs: Record<MfTabId, { path: string; label: string }> = {
   transactions: { path: paths.mutualFunds.transactions(), label: "Transactions" },
   overlap: { path: paths.mutualFunds.overlap(), label: "Overlap" },
   "tax-and-gains": { path: "/portfolio/mutual-funds/tax-and-gains", label: "Tax & Gains" },
+  vault: { path: "/portfolio/mutual-funds/vault", label: "Vault" },
   journal: { path: paths.mutualFunds.journal(), label: "Journal" },
   "what-if": { path: "/portfolio/mutual-funds/what-if", label: "What-If" },
   analytics: { path: paths.mutualFunds.analytics(), label: "Other Analytics" },

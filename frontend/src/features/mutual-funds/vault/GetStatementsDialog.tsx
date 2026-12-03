@@ -35,7 +35,7 @@ function ChoiceOption({ route, icon, title, description, meta, onSelect }: Choic
   );
 }
 
-export function GetStatementsDialog({ data, onChoose }: GetStatementsDialogProps) {
+export function GetStatementsDialog({ data, onChoose, onClose }: GetStatementsDialogProps) {
   const title = data.folio
     ? formatTemplate(vaultCardBCopy.oneFolioTitle, {
         fund: data.folio.fund,
@@ -97,6 +97,7 @@ export function GetStatementsDialog({ data, onChoose }: GetStatementsDialogProps
             </div>
           </div>
         )}
+        {onClose && <div className={styles.dlgFooter}><button type="button" data-clickable="" data-effect="close" className={styles.btnSecondary} onClick={onClose}>{vaultCardBCopy.close}</button></div>}
       </div>
     </div>
   );

@@ -23,6 +23,8 @@ export const paths = {
     taxAndGains: () => `${mutualFunds}/tax-and-gains`,
     whatIf: (opts?: { sell?: string }) => `${mutualFunds}/what-if${opts?.sell ? `?sell=${encodeURIComponent(opts.sell)}` : ""}`,
     compare: (fundA: string, fundB: string) => `${mutualFunds}/overlap/compare/${encodeURIComponent(fundA)}/${encodeURIComponent(fundB)}`,
+    vault: () => `${mutualFunds}/vault`,
+    vaultByFolio: () => `${mutualFunds}/vault/by-folio`,
     journal: () => `${mutualFunds}/journal`,
     analytics: () => `${mutualFunds}/analytics`,
     history: () => `${mutualFunds}/history`,

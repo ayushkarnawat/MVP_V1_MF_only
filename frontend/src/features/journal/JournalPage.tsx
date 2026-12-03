@@ -1,3 +1,7 @@
+import { JournalExportDrawer } from "../../components/reports/JournalExportDrawer";
+import { ReportProgress } from "../../components/reports/ReportProgress";
+import { REPORTS_COPY } from "../../components/reports/reportsCopy";
+import { useReportJob } from "../../lib/reports/useReportJob";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageLayout } from "../../shell/layout/PageLayout";
 import { useScope } from "../../shell/scope/ScopeContext";
@@ -55,7 +59,10 @@ function makeDraft(typeKey: TypeKey = "free_note", customTypeId: string | null =
 }
 
 export function JournalPage() {
-  const { memberId } = useScope();
+  const { memberId, viewMode } = useScope();
+  const [exportTotal, setExportTotal] = useState<number | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const report = useReportJob();
   const [notes, setNotes] = useState<NoteListItem[]>([]);
   const [allNotesSnapshot, setAllNotesSnapshot] = useState<NoteListItem[]>([]);
   const [selectedNote, setSelectedNote] = useState<JournalNote | null>(null);
@@ -108,6 +115,7 @@ export function JournalPage() {
         type_key: activeTypeKey ?? undefined,
         custom_type_id: activeCustomTypeId ?? undefined,
         tag: activeTag ?? undefined,
+        member_id: viewMode === "member" ? memberId ?? undefined : undefined,
       }),
     ])
       .then(([loadedTypes, loadedNotes]) => {
@@ -133,7 +141,7 @@ export function JournalPage() {
     return () => {
       active = false;
     };
-  }, [view, query, activeTypeKey, activeCustomTypeId, activeTag]);
+  }, [view, query, activeTypeKey, activeCustomTypeId, activeTag, memberId, viewMode]);
 
   const openBlankDraft = useCallback((typeKey: TypeKey = "free_note", customTypeId: string | null = null, headings: string[] = []) => {
     setSelectedNote(makeDraft(typeKey, customTypeId, headings));
@@ -263,7 +271,7 @@ export function JournalPage() {
     activeTag === null;
 
   return (
-    <PageLayout title={copy.title} subtitle={copy.subtitle}>
+    <PageLayout title={copy.title} subtitle={copy.subtitle} actions={<button type="button" data-clickable="" data-effect="open" onClick={() => { setExportTotal(null); setExportOpen(true); }}>{REPORTS_COPY.journalTitle}</button>}>
       {showFirstVisit ? (
         <FirstVisit onStart={handleFirstVisitStart} />
       ) : (
@@ -322,6 +330,11 @@ export function JournalPage() {
           onRestoreVersion={(v, ev) => { void handleRestoreVersion(v, ev); }}
         />
       )}
+      <JournalExportDrawer open={exportOpen} onClose={() => setExportOpen(false)}
+        filter={{ view: activeTypeKey || activeTag ? "all" : view, ...(query.trim() ? { q: query.trim() } : {}), ...(activeCustomTypeId ? { custom_type_id: activeCustomTypeId } : activeTypeKey ? { type_key: activeTypeKey } : {}), ...(activeTag ? { tag: activeTag } : {}), ...(viewMode === "member" && memberId ? { member_id: memberId } : {}) }}
+        viewCount={notes.length} totalCount={exportTotal ?? allNotesSnapshot.length} onTotalCount={setExportTotal} selectedIds={selectedNote && selectedNote.id !== DRAFT_ID ? [selectedNote.id] : []}
+        onCreated={job => { setExportOpen(false); void report.start("journal", {}, job); }} />
+      {report.stage !== "choose" && <ReportProgress stage={report.stage} progress={report.progress} saved={report.saved} onCancel={() => void report.cancel()} onDownloadAgain={report.downloadAgain} onDone={() => void report.cancel()} onTryAgain={() => { void report.cancel(); setExportOpen(true); }} />}
       <p className={styles.standardLine}>{copy.standardLine}</p>
     </PageLayout>
   );

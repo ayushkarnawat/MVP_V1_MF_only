@@ -1,5 +1,6 @@
+import { vaultTutorials } from "../vault/vaultTutorials";
 import type { VaultDocument, VaultFolio, VaultPageData, VaultRequest, VaultInbox, VaultForwardingData, VaultTutorialData, VaultWrittenInstructionsData } from "../vault/vaultTypes";
-import { vaultTutorialCopy } from "../vault/vaultCopy";
+import { vaultTutorialCopy, vaultCardCCopy } from "../vault/vaultCopy";
 
 const members = [{ id: "rahul", name: "Rahul" }, { id: "priya", name: "Priya" }, { id: "asha", name: "Asha" }];
 const documents: VaultDocument[] = [
@@ -87,7 +88,7 @@ export const vaultChoiceFixtures = {
 } satisfies Record<string, import("../vault/vaultTypes").VaultChoiceData>;
 const readFile: import("../vault/vaultTypes").VaultUploadFile = {
   id: "read-soa", name: "CAMS_SOA_2210_Oct26.pdf", result: "read", kind: "soa", member_id: "rahul",
-  folio_id: "folio-2210", fund: "Alpha Flexi Cap ••••2210", period: "1 Oct – 31 Oct 2026", issuer: "CAMS",
+  folio_id: "folio-2210", fund: "Alpha Flexi Cap ••••2210", period: "2026-10-01 to 2026-10-31", issuer: "CAMS",
 };
 const uploadBase: import("../vault/vaultTypes").VaultUploadData = { files: [], consent_required: false, error: null, filed: [], gaps: [] };
 export const vaultUploadFixtures = {
@@ -143,6 +144,7 @@ export const vaultWaysFixtures = {
   forwardingOff: { forwarding_enabled: false, open_requests: 1, registrar: "CAMS" },
 } satisfies Record<string, import("../vault/vaultTypes").VaultWaysData>; // VS/09
 export const vaultOverdueFixture: import("../vault/vaultTypes").VaultOverdueData = {
+  email_detail: vaultCardCCopy.whoseEmailDetail, forwarding_hint: vaultCardCCopy.forwardFromMember,
   registrar: "KFintech", ago: "26 hours ago", folios: "Beacon Large Cap ••••8841 and Zeta Liquid ••••4471", forwarding_enabled: true,
 }; // VX/09
 
@@ -156,18 +158,8 @@ export const vaultForwardingFixtures = {
 } satisfies Record<string, VaultForwardingData>;
 export const vaultForwardingSettingsFixture = forwardingInbox; // VF/08
 
-// Approved timings for the CAMS and Gmail media in public/vault-tutorial/.
-// Test fixtures only: production callers still need a metadata source.
-const registrarChapterSeconds = [3.3, 10.8, 30.6, 43.1];
-const camsTutorial: VaultTutorialData = {
-  kind: "cams-soa", title: "How to request your Statement of Account from CAMS",
-  video: "/vault-tutorial/cams-soa.mp4", poster: "/vault-tutorial/cams-soa.jpg", duration: 53, current_time: 21,
-  chapters: vaultTutorialCopy.registrarChapters.map((label, index) => ({
-    id: ["request", "form", "inbox", "back"][index], label, seconds: registrarChapterSeconds[index],
-    text: ["Press Request Statement on CAMS. The official CAMS website opens in a new tab.", vaultTutorialCopy.fillForm.cams, "CAMS emails the PDF, usually within an hour.", vaultTutorialCopy.forwardingHelp][index],
-  })),
-  request_url: "https://www.camsonline.com/Investors/Statements/Single-Folio-Account-Statement", request_label: "Request Statement on CAMS ↗", forwarding_enabled: true, ended: false,
-};
+const camsTutorial = { ...vaultTutorials.cams, current_time: 21 };
+const registrarChapterSeconds = vaultTutorials.cams.chapters.map(chapter => chapter.seconds);
 export const vaultWrittenInstructionsFixtures = {
   kfintech: {
     registrar: "KFintech", title: "How to request your Statement of Account from KFintech",
@@ -184,9 +176,5 @@ export const vaultTutorialFixtures = {
   cams: camsTutorial, // VR/03
   reducedMotion: { ...camsTutorial, current_time: registrarChapterSeconds[3] }, // VR/05
   camsEnd: { ...camsTutorial, current_time: camsTutorial.duration, ended: true },
-  gmail: {
-    ...camsTutorial, kind: "gmail-forwarding", title: "Watch: set up forwarding in Gmail · 41 sec", video: "/vault-tutorial/gmail-forwarding.mp4", poster: "/vault-tutorial/gmail-forwarding.jpg", duration: 41, current_time: 0,
-    chapters: vaultTutorialCopy.gmailChapters.map((label, index) => ({ id: ["address", "code", "filter", "done"][index], label, seconds: [2.9, 9.8, 23.0, 36.1][index], text: label })),
-    request_url: null, request_label: null,
-  },
+  gmail: vaultTutorials.gmail,
 } satisfies Record<string, VaultTutorialData>;

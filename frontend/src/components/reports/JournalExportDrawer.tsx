@@ -17,6 +17,7 @@ export interface JournalExportDrawerProps {
   selectedIds: string[];
   onClose: () => void;
   onCreated?: (job: ReportJob) => void;
+  onTotalCount?: (count: number) => void;
 }
 
 function useRestoreFocus(open: boolean) {
@@ -53,7 +54,7 @@ export function JournalExportDrawer({
   totalCount,
   selectedIds,
   onClose,
-  onCreated,
+  onCreated, onTotalCount,
 }: JournalExportDrawerProps) {
   const titleId = useId();
   const [which, setWhich] = useState<JournalWhich>("view");
@@ -69,6 +70,7 @@ export function JournalExportDrawer({
   const [tagIndex, setTagIndex] = useState(true);
   const [fundSnapshots, setFundSnapshots] = useState(true);
   const [versions, setVersions] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useRestoreFocus(open);
@@ -88,6 +90,7 @@ export function JournalExportDrawer({
       listNotes().catch(() => []),
     ]).then(([loadedTypes, loadedNotes]) => {
       if (!active) return;
+      onTotalCount?.(loadedNotes.length);
       setTypeOptions(loadedTypes.filter((t) => !t.archived_at));
       const tagsSet = new Set<string>();
       const fundsMap = new Map<string, NoteLink>();
@@ -112,7 +115,7 @@ export function JournalExportDrawer({
     return () => {
       active = false;
     };
-  }, [open]);
+  }, [open, onTotalCount]);
 
   useEffect(() => {
     if (!open) return;
@@ -166,7 +169,7 @@ export function JournalExportDrawer({
 
   async function handleCreate() {
     if (submitting) return;
-    setSubmitting(true);
+    setSubmitting(true); setFailed(false);
     try {
       const baseFilter: Record<string, unknown> = which === "view" ? { ...filter } : {};
       if ("type_key" in narrowFilter) delete baseFilter.custom_type_id;
@@ -183,6 +186,8 @@ export function JournalExportDrawer({
         versions,
       });
       onCreated?.(job);
+    } catch {
+      setFailed(true);
     } finally {
       setSubmitting(false);
     }
@@ -204,6 +209,7 @@ export function JournalExportDrawer({
           }
         }}
       >
+        {failed && <div role="alert">{REPORTS_COPY.failed}</div>}
         <div className={styles.header}>
           <div>
             <h2 id={titleId} className={styles.title}>

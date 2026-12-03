@@ -1,3 +1,4 @@
+import { takePendingImportFile } from "../../lib/pendingImportFile";
 import { useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { ImportJournalLine } from "../journal/ImportJournalLine";
@@ -26,7 +27,8 @@ export function ImportFlow({ householdMemberId, onDone, defaultTab, surface }: I
   const { stage, preview, error, errorCode } = flow;
   // After a discard, re-mount the upload container straight on the upload form
   // instead of the request/upload choice screen.
-  const [uploadTab, setUploadTab] = useState(defaultTab);
+  const [initialFile] = useState(takePendingImportFile);
+  const [uploadTab, setUploadTab] = useState(initialFile ? "upload" : defaultTab);
 
   const [uploadKey, setUploadKey] = useState(0);
   const cancelImport = async () => {
@@ -69,7 +71,7 @@ export function ImportFlow({ householdMemberId, onDone, defaultTab, surface }: I
 
       {(["upload", "prompt", "parsing"].includes(stage)) && <div hidden={view !== "upload"} className="w-full">
         {uploadMessage && <p role="status" className="mb-3 text-center text-sm">{uploadMessage}</p>}
-        <TwoPathImportContainer key={uploadKey} memberId={householdMemberId} defaultTab={uploadTab}
+        <TwoPathImportContainer key={uploadKey} memberId={householdMemberId} defaultTab={uploadTab} initialFile={uploadKey === 0 ? initialFile : null}
           onUploadSubmit={handleUpload} surface={surface} error={error} errorCode={errorCode}
           requestCasVersion={requestCasVersion} />
       </div>}

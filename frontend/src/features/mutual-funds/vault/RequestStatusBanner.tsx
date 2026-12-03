@@ -4,7 +4,7 @@ import { formatTemplate } from "./vaultLogic";
 import type { RequestStatusBannerProps } from "./vaultTypes";
 
 export function RequestStatusBanner({
-  request,
+  request, onCasImport, onRequestDetails,
   cas,
   getHeldFile,
   setPendingImportFile,
@@ -20,6 +20,7 @@ export function RequestStatusBanner({
         : `${styles.ban} ${styles.banI}`;
 
   async function handleImportCas() {
+    if (onCasImport) { onCasImport(); return; }
     if (!cas || !getHeldFile || !setPendingImportFile || !navigateToImport) return;
     const file = await getHeldFile(cas.id);
     setPendingImportFile(file);
@@ -33,6 +34,7 @@ export function RequestStatusBanner({
           <div>
             <div className={styles.banTitle}>{request.title}</div>
             <div className={styles.banDetail}>{request.detail}</div>
+            {onRequestDetails && <button type="button" data-clickable="" data-effect="open" className={styles.btnSecondary} onClick={onRequestDetails}>{vaultCopy.view}</button>}
           </div>
         </div>
       )}

@@ -20,6 +20,7 @@ export const vaultCopy = {
   setupTitles: ["Upload what you have", "Request what is missing", "Make it automatic"],
   setupDone: "Statements are set up.", setupDoneDetail: "New ones arrive by forwarding; requests close by themselves.",
   change: "Change", setUp: "Set up", cancelRequest: "Cancel request", requestAgain: "Request again ↗",
+  forwardedCasHold: "A forwarded CAS is held for up to 24 hours so you can import it, then removed. The clean-up can take about an hour longer.",
   casTitle: "A CAS arrived from {Registrar}", importIt: "Import it", notNow: "Not now",
   storage: "Storage", storageFull: "Your vault is {pct}% full", freeUp: "Free up space", review: "Review",
   storageDetail: "(462 MB of 500 MB for the family). At 500 MB new documents can't be saved until you free space. We'll email you before that.",
@@ -119,6 +120,10 @@ export const vaultForwardingSetupNote = "Older statements already in your inbox 
 
 // Card D: VF/01–05, VF/08, VR/03–05, VX/11; owner-approved R4 removal.
 export const vaultForwardingCopy = {
+  outlookSteps: ["Your address", "Add the rule", "Done"],
+  outlookInstructions: "In Outlook on the web, open Settings › Mail › Rules › Add new rule. Under Condition choose From and add camsonline.com, kfintech.com, nsdl.co.in and cdslindia.com. Under Action choose Forward to, enter your vault address, then Save.",
+  outlookWarning: "Work or school accounts may block forwarding. If the rule does not work, forward statements by hand or upload them.",
+  otherInstructions: "Forward each statement email to your vault address, or upload the PDF.",
   title: "Forward statements to your vault", subtitle: "About 2 minutes, once. Works for each family member's email too.",
   steps: ["Your address", "Confirm in Gmail", "Add the filter", "Done"], address: "Your vault address", copy: "Copy",
   accepts: "Accepts mail only from CAMS, KFintech, NSDL, CDSL and the fund houses.", provider: "Where do your fund statements arrive?", providers: ["Gmail", "Outlook / Hotmail", "Other"],

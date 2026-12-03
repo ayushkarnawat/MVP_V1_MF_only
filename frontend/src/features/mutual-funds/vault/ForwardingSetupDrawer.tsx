@@ -28,7 +28,7 @@ export function ForwardingSetupDrawer({
   }, [data.step, data.inbox, data.provider]);
 
   useEffect(() => {
-    if (!open || step !== 2 || inbox.gmail_code) {
+    if (!open || provider !== "gmail" || step !== 2 || inbox.gmail_code) {
       return;
     }
 
@@ -45,7 +45,7 @@ export function ForwardingSetupDrawer({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [open, step, inbox.gmail_code, getInbox]);
+  }, [open, step, provider, inbox.gmail_code, getInbox]);
 
   if (!open) {
     return null;
@@ -54,6 +54,9 @@ export function ForwardingSetupDrawer({
   const copyText = (text: string) => {
     void navigator.clipboard?.writeText(text);
   };
+
+  const stepNames = provider === "gmail" ? vaultForwardingCopy.steps : provider === "outlook" ? vaultForwardingCopy.outlookSteps : [vaultForwardingCopy.steps[0]];
+  const done = step === 4;
 
   return (
     <div className={styles.drawerBackdrop}>
@@ -72,8 +75,8 @@ export function ForwardingSetupDrawer({
         </div>
 
         <div className={styles.stepper}>
-          {vaultForwardingCopy.steps.map((label, index) => {
-            const stepNum = index + 1;
+          {stepNames.map((label, index) => {
+            const stepNum = provider === "outlook" && index === 2 ? 4 : index + 1;
             const state = stepNum < step ? "done" : stepNum === step ? "current" : "todo";
             const circleClass =
               state === "done"
@@ -89,9 +92,9 @@ export function ForwardingSetupDrawer({
                 className={styles.stepItem}
               >
                 <span className={`${styles.stepCircle} ${circleClass}`}>
-                  {state === "done" ? "✓" : stepNum}
+                  {state === "done" ? "✓" : index + 1}
                 </span>
-                {index < vaultForwardingCopy.steps.length - 1 && <span className={styles.stepLine} />}
+                {index < stepNames.length - 1 && <span className={styles.stepLine} />}
                 <span className={styles.stepLabel}>{label}</span>
               </div>
             );
@@ -134,7 +137,7 @@ export function ForwardingSetupDrawer({
                       data-effect="select"
                       aria-pressed={selected}
                       className={`${styles.providerTile} ${selected ? styles.providerTileSelected : ""}`}
-                      onClick={() => setProvider(item.id)}
+                      onClick={() => { setProvider(item.id); setStep(1); }}
                     >
                       {item.label}
                     </button>
@@ -143,7 +146,7 @@ export function ForwardingSetupDrawer({
               </div>
             </div>
 
-            <div>
+            {provider === "gmail" && <div>
               <button
                 type="button"
                 data-clickable=""
@@ -153,11 +156,11 @@ export function ForwardingSetupDrawer({
               >
                 {vaultForwardingCopy.watch}
               </button>
-            </div>
+            </div>}
           </>
         )}
 
-        {step === 2 && (
+        {provider === "gmail" && step === 2 && (
           <>
             <div className={styles.fileCard}>
               <div className={styles.fieldLabel}>{vaultForwardingCopy.inGmail}</div>
@@ -197,7 +200,7 @@ export function ForwardingSetupDrawer({
           </>
         )}
 
-        {step === 3 && (
+        {provider === "gmail" && step === 3 && (
           <>
             <div className={styles.fileCard}>
               <div>{vaultForwardingCopy.filterHelp}</div>
@@ -220,6 +223,10 @@ export function ForwardingSetupDrawer({
           </>
         )}
 
+        {provider === "outlook" && !done && <p className={styles.noteMuted}>{vaultForwardingCopy.outlookWarning}</p>}
+        {provider === "outlook" && step === 2 && <p>{vaultForwardingCopy.outlookInstructions}</p>}
+        {provider === "other" && <p>{vaultForwardingCopy.otherInstructions}</p>}
+
         {step === 4 && (
           <div className={`${styles.ban} ${styles.banP}`}>
             <div>
@@ -230,7 +237,7 @@ export function ForwardingSetupDrawer({
         )}
 
         <div className={styles.dlgFooter}>
-          {step < 4 ? (
+          {!done && provider !== "other" ? (
             <>
               <button
                 type="button"
@@ -247,7 +254,7 @@ export function ForwardingSetupDrawer({
                 data-clickable=""
                 data-effect="open"
                 className={styles.btn}
-                onClick={() => setStep(prev => (prev < 4 ? ((prev + 1) as 1 | 2 | 3 | 4) : 4))}
+                onClick={() => setStep(prev => provider === "outlook" && prev === 2 ? 4 : (Math.min(prev + 1, 4) as 1 | 2 | 3 | 4))}
               >
                 {vaultForwardingCopy.next}
               </button>

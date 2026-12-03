@@ -44,7 +44,7 @@ export function ByFolioTable({ folios, counts, onRequest }: ByFolioTableProps) {
         <tbody>
           {folios.map(folio => (
             <tr key={folio.id} data-testid="mf-vault-folio-row">
-              <td>{folio.member_id}</td>
+              <td>{folio.member_label ?? folio.member_id}</td>
               <td>
                 {folio.fund} {folio.folio_masked}
               </td>

@@ -43,14 +43,14 @@ export function DocumentViewer({
     return null;
   }
 
-  const caption = formatTemplate(vaultCardCCopy.viewerCaption, {
+  const caption = data.document.how_it_came !== "Forwarded" ? [data.member, data.document.issuer, data.period, data.date].filter(Boolean).join(" · ") : formatTemplate(vaultCardCCopy.viewerCaption, {
     member: data.member,
     registrar: data.document.issuer,
     period: data.period,
     date: data.date,
   });
 
-  const footer = formatTemplate(vaultCardCCopy.viewerFooter, {
+  const footer = data.pages <= 0 ? `${data.size_label} · stored encrypted` : formatTemplate(vaultCardCCopy.viewerFooter, {
     page: data.page,
     pages: data.pages,
     size: data.size_label,

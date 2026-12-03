@@ -3,7 +3,7 @@ import { vaultCardCCopy, vaultCopy } from "./vaultCopy";
 import type { HowStatementsReachYouProps } from "./vaultTypes";
 
 export function HowStatementsReachYou({
-  data,
+  data, onClose,
   onRequest,
   onManageForwarding,
 }: HowStatementsReachYouProps) {
@@ -62,6 +62,7 @@ export function HowStatementsReachYou({
           </div>
         )}
       </div>
+      {onClose && <button type="button" data-clickable="" data-effect="close" className={styles.btnSecondary} onClick={onClose}>{vaultCardCCopy.ok}</button>}
     </section>
   );
 }

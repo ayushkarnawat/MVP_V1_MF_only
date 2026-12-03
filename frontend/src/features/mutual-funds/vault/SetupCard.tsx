@@ -2,7 +2,7 @@ import styles from "./vault.module.css";
 import { vaultCopy } from "./vaultCopy";
 import type { SetupCardProps } from "./vaultTypes";
 
-export function SetupCard({ setup }: SetupCardProps) {
+export function SetupCard({ setup, onStep }: SetupCardProps) {
   if (!setup) return null;
 
   if (setup.done) {
@@ -38,7 +38,7 @@ export function SetupCard({ setup }: SetupCardProps) {
                 {step.state === "done" ? "✓" : index + 1}
               </span>
               <div>
-                <div className={styles.sourceTitle}>{step.title}</div>
+                {onStep ? <button type="button" data-clickable="" data-effect="open" className={styles.btnSecondary} onClick={() => onStep(index)}>{step.title}</button> : <div className={styles.sourceTitle}>{step.title}</div>}
                 <div className={styles.sourceSub}>{step.detail}</div>
               </div>
             </div>

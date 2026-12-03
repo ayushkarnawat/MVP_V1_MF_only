@@ -104,6 +104,7 @@ export const TAB_DEFS: ReadonlyArray<TabDef> = [
     subtitle: "Your notes on your mutual funds: decisions, meetings and lessons.",
     to: paths.mutualFunds.journal,
   },
+  { id: "vault", label: "Vault", title: "Vault", subtitle: "Your mutual fund documents: official statements, your uploads, and documents we create.", to: paths.mutualFunds.vault },
   {
     id: "analytics",
     label: "Other Analytics",
@@ -194,7 +195,7 @@ export function MutualFundsFrame({ tab, children, utility }: MutualFundsFramePro
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--pos-bg)] px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-semibold text-[var(--pos-text)]"
                   >
                     {def.label}
-                    {["journal", "tax-and-gains", "what-if"].includes(def.id) && (
+                    {["journal", "tax-and-gains", "what-if", "vault"].includes(def.id) && (
                       <span className="rounded-full bg-[var(--ui-card)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--pos-text)]">
                         New
                       </span>
@@ -206,7 +207,7 @@ export function MutualFundsFrame({ tab, children, utility }: MutualFundsFramePro
                     className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
                   >
                     {def.label}
-                    {["journal", "tax-and-gains", "what-if"].includes(def.id) && (
+                    {["journal", "tax-and-gains", "what-if", "vault"].includes(def.id) && (
                       <span className="rounded-full bg-[var(--pos-bg)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--pos-text)]">
                         New
                       </span>

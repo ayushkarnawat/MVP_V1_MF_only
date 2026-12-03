@@ -13,6 +13,8 @@ it("VF/01 copies the private address, selects a provider and opens the tutorial"
   fireEvent.click(screen.getByTestId("mf-vault-fwd-copy")); expect(writeText).toHaveBeenCalledWith(vaultForwardingFixtures.address.inbox.address);
   const providers = screen.getAllByTestId("mf-vault-fwd-provider"); expect(providers).toHaveLength(3);
   fireEvent.click(screen.getByText("Outlook / Hotmail")); expect(screen.getByText("Outlook / Hotmail")).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByRole("button", { name: "Watch: set up forwarding in Gmail · 41 sec" })).toBeNull();
+  fireEvent.click(screen.getByText("Gmail"));
   fireEvent.click(screen.getByRole("button", { name: "Watch: set up forwarding in Gmail · 41 sec" })); expect(props.onWatchTutorial).toHaveBeenCalledOnce();
   expect(screen.queryByText(/connect your email/i)).toBeNull(); expectInteractivity(container);
 });
@@ -45,4 +47,27 @@ it("VF/05 requests a statement or closes after setup", () => {
   expect(screen.getByText("Forwarding is set up")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Get statements" })); expect(props.onGetStatements).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole("button", { name: /^Close$/ })); expect(props.onClose).toHaveBeenCalledOnce();
+});
+
+it("Decision K: Outlook has three steps, exact instructions, no Gmail code or video", async () => {
+  vi.useFakeTimers(); const props = callbacks();
+  render(<ForwardingSetupDrawer data={vaultForwardingFixtures.address} open {...props} />);
+  fireEvent.click(screen.getByText("Outlook / Hotmail"));
+  expect(screen.getAllByTestId("mf-vault-fwd-step")).toHaveLength(3);
+  expect(screen.getByText("Add the rule")).toBeInTheDocument();
+  expect(screen.getAllByTestId("mf-vault-fwd-step").at(-1)).toHaveTextContent("3Done");
+  fireEvent.click(screen.getByTestId("mf-vault-fwd-next"));
+  expect(screen.getByText("In Outlook on the web, open Settings › Mail › Rules › Add new rule. Under Condition choose From and add camsonline.com, kfintech.com, nsdl.co.in and cdslindia.com. Under Action choose Forward to, enter your vault address, then Save.")).toBeInTheDocument();
+  expect(screen.getByText("Work or school accounts may block forwarding. If the rule does not work, forward statements by hand or upload them.")).toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(9000)); expect(props.getInbox).not.toHaveBeenCalled();
+  expect(screen.queryByText(/Waiting for Gmail/)).toBeNull();
+  fireEvent.click(screen.getByTestId("mf-vault-fwd-next"));
+  expect(screen.getByText("Forwarding is set up")).toBeInTheDocument();
+});
+it("Decision K: Other offers manual forwarding, without Gmail steps", () => {
+  render(<ForwardingSetupDrawer data={vaultForwardingFixtures.address} open {...callbacks()} />);
+  fireEvent.click(screen.getByText("Other"));
+  expect(screen.getByText("Forward each statement email to your vault address, or upload the PDF.")).toBeInTheDocument();
+  expect(screen.queryByText(/Watch: set up forwarding/)).toBeNull();
+  expect(screen.queryByText("Confirm in Gmail")).toBeNull();
 });

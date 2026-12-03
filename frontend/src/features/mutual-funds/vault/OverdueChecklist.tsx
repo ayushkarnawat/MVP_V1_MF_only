@@ -29,16 +29,16 @@ export function OverdueChecklist({
       <div className={styles.wayList}>
         <div className={styles.checkItem}>
           <div className={styles.checkTitle}>{vaultCardCCopy.spam}</div>
-          <div className={styles.checkDetail}>{vaultCardCCopy.spamDetail}</div>
+          <div className={styles.checkDetail}>{vaultCardCCopy.spamDetail.replace("kfintech.com", data.registrar === "CAMS" ? "camsonline.com" : "kfintech.com").replace("forward it to your vault address or upload it.", data.forwarding_enabled ? "forward it to your vault address or upload it." : "upload it.")}</div>
         </div>
 
-        <div className={styles.checkItem}>
+        {data.email_detail && <div className={styles.checkItem}>
           <div className={styles.checkTitle}>{vaultCardCCopy.whoseEmail}</div>
-          <div className={styles.checkDetail}>{vaultCardCCopy.whoseEmailDetail}</div>
-          {data.forwarding_enabled && (
-            <div className={styles.checkDetail}>{vaultCardCCopy.forwardFromMember}</div>
+          <div className={styles.checkDetail}>{data.email_detail}</div>
+          {data.forwarding_enabled && data.forwarding_hint && (
+            <div className={styles.checkDetail}>{data.forwarding_hint}</div>
           )}
-        </div>
+        </div>}
 
         <div className={styles.checkItem}>
           <div className={styles.checkTitle}>{vaultCardCCopy.typed}</div>
@@ -51,7 +51,7 @@ export function OverdueChecklist({
         </div>
       </div>
 
-      <div className={styles.noteMuted}>{vaultCardCCopy.closes}</div>
+      <div className={styles.noteMuted}>{data.closes_in_days === undefined ? vaultCardCCopy.closes : vaultCardCCopy.closes.replace("2 days", `${data.closes_in_days} ${data.closes_in_days === 1 ? "day" : "days"}`)}</div>
 
       <div className={styles.dlgFooter}>
         <button

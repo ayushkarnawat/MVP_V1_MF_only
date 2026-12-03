@@ -38,3 +38,10 @@ it("revokes the preview URL on unmount", async () => {
   unmount();
   expect(revokeObjectURL).toHaveBeenCalledWith("blob:vault-unmount");
 });
+
+it("does not claim uploads were forwarded or invent unavailable page counts", async () => {
+  vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL: vi.fn().mockReturnValue("blob:upload"), revokeObjectURL: vi.fn() }));
+  render(<DocumentViewer data={{ ...vaultViewerFixture, document: { ...vaultViewerFixture.document, how_it_came: "Upload" }, pages: 0, page: 0 }} open getFile={vi.fn().mockResolvedValue(new Blob())} onDownload={vi.fn()} onMove={vi.fn()} onDelete={vi.fn()} onClose={vi.fn()} />);
+  expect(screen.queryByText(/came to your forwarding address/)).toBeNull();
+  expect(screen.queryByText(/Page 0 of 0/)).toBeNull();
+});

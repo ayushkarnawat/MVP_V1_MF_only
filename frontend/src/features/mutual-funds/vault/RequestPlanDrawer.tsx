@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import styles from "./vault.module.css";
 import { vaultCardBCopy, vaultTutorialCopy } from "./vaultCopy";
 import { formatTemplate } from "./vaultLogic";
-import type { RequestPlanDrawerProps, VaultRegistrar } from "./vaultTypes";
+import type { RequestPlanDrawerProps } from "./vaultTypes";
 
-function toRegistrarSlug(registrar: VaultRegistrar): "cams" | "kfintech" {
+function toRegistrarSlug(registrar: string): "cams" | "kfintech" {
   return registrar === "CAMS" ? "cams" : "kfintech";
 }
 
 export function RequestPlanDrawer({
-  data,
+  data, onClose, onWatchTutorial,
   copyText,
   openRegistrar,
   createRequest,
@@ -48,7 +48,7 @@ export function RequestPlanDrawer({
       ? `${data.period_from ?? ""} – ${data.period_to ?? ""}`.trim()
       : vaultCardBCopy.inception;
 
-  const hasAnySelected = data.groups.some(g => g.folios.some(f => selectedByFolio[f.id]));
+  const hasAnySelected = data.groups.some(g => g.slug !== null && g.folios.some(f => selectedByFolio[f.id]));
 
   const handleRequested = async () => {
     if (!hasAnySelected || submitting) return;
@@ -57,7 +57,7 @@ export function RequestPlanDrawer({
     try {
       for (const group of data.groups) {
         const folioIds = group.folios.filter(f => selectedByFolio[f.id]).map(f => f.id);
-        if (folioIds.length === 0) continue;
+        if (folioIds.length === 0 || group.slug === null) continue;
         await createRequest({
           member_id: data.member_id,
           registrar: toRegistrarSlug(group.registrar),
@@ -136,6 +136,7 @@ export function RequestPlanDrawer({
                     data-clickable=""
                     data-effect="navigate"
                     className={`${styles.btn} ${styles.btnSm}`}
+                    disabled={group.slug === null || group.url === null}
                     onClick={() => openRegistrar(slug)}
                   >
                     {formatTemplate(vaultCardBCopy.openRegistrar, { Registrar: group.registrar })}
@@ -148,6 +149,7 @@ export function RequestPlanDrawer({
                   <label key={folio.id} className={styles.folioItem}>
                     <input
                       type="checkbox"
+                      disabled={group.slug === null}
                       checked={Boolean(selectedByFolio[folio.id])}
                       onChange={e =>
                         setSelectedByFolio(prev => ({ ...prev, [folio.id]: e.target.checked }))
@@ -158,6 +160,8 @@ export function RequestPlanDrawer({
                 ))}
               </div>
 
+              {group.limitation && <p className={styles.noteMuted}>{group.limitation}</p>}
+              {group.registrar === "CAMS" && onWatchTutorial && <button type="button" data-clickable="" data-effect="open" className={styles.btnSecondary} onClick={onWatchTutorial}>{vaultCardBCopy.tutorial}</button>}
               {group.registrar === "KFintech" && (
                 <ol className={styles.transcriptList}>
                   {[
@@ -177,6 +181,7 @@ export function RequestPlanDrawer({
         })}
 
         <div className={styles.dlgFooter}>
+          {onClose && <button type="button" data-clickable="" data-effect="close" className={styles.btnSecondary} onClick={onClose}>{vaultCardBCopy.close}</button>}
           <button
             type="button"
             data-testid="mf-vault-requested"

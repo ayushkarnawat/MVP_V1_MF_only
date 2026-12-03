@@ -18,7 +18,7 @@ function outcomeChipClass(outcome: VaultActivity["outcome"]): string {
   }
 }
 
-export function ActivityCard({ items }: ActivityCardProps) {
+export function ActivityCard({ items, onAction }: ActivityCardProps) {
   return (
     <section className={styles.cd}>
       <div className={styles.sourceTitle}>{vaultCopy.activity}</div>
@@ -37,7 +37,7 @@ export function ActivityCard({ items }: ActivityCardProps) {
                 {item.when} · {item.sender}
               </div>
             </div>
-            <span className={outcomeChipClass(item.outcome)}>{item.label}</span>
+            {onAction && item.outcome !== "gmail_code" && item.outcome !== "storage_full" ? <button type="button" data-clickable="" data-effect="open" className={outcomeChipClass(item.outcome)} onClick={() => onAction(item.id)}>{item.label}</button> : <span className={outcomeChipClass(item.outcome)}>{item.label}</span>}
           </div>
         ))}
       </div>

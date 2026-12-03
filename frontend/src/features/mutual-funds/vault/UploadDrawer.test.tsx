@@ -96,3 +96,26 @@ it("VS/03: filed statements expose the two missing folios", () => {
   fireEvent.click(screen.getByRole("button", { name: "Request the 2 missing" }));
   expect(input.onRequestMissing).toHaveBeenCalledWith(["folio-8841", "folio-1094"]);
 });
+
+it("reads a locked file with its password before saving, and hands a discovered CAS to import", async () => {
+  const input = props();
+  vi.mocked(input.onRead).mockResolvedValueOnce({ ...vaultUploadFixtures.locked.files[0], member_id: null }).mockResolvedValueOnce({ ...vaultUploadFixtures.mixedCas.files[1], result: "cas" });
+  render(<UploadDrawer {...input} />);
+  const file = drop("locked.pdf"); await screen.findByTestId("mf-vault-password");
+  fireEvent.change(screen.getByTestId("mf-vault-password"), { target: { value: "synthetic" } });
+  fireEvent.click(screen.getByTestId("mf-vault-save"));
+  await vi.waitFor(() => expect(input.onRead).toHaveBeenLastCalledWith(file, "synthetic"));
+  expect(await screen.findByText("This is a CAS (consolidated statement).")).toBeInTheDocument();
+  expect(input.onSave).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId("mf-vault-import-instead"));
+  expect(input.setPendingImportFile).toHaveBeenCalledWith(file);
+});
+
+it("submits editable period dates with the server's field names", async () => {
+  const input = props(); render(<UploadDrawer {...input} />);
+  drop(); await screen.findByTestId("mf-vault-file");
+  fireEvent.change(screen.getByTestId("mf-vault-period-from"), { target: { value: "2026-01-01" } });
+  fireEvent.change(screen.getByTestId("mf-vault-period-to"), { target: { value: "2026-10-31" } });
+  fireEvent.click(screen.getByTestId("mf-vault-save"));
+  await vi.waitFor(() => expect(input.onSave).toHaveBeenCalledWith([expect.objectContaining({ period_from: "2026-01-01", period_to: "2026-10-31" })]));
+});

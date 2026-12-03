@@ -29,6 +29,8 @@ const urlMap = [
   ["portfolio-mutual-funds-overlap", "/portfolio/mutual-funds/overlap"],
   ["portfolio-mutual-funds-tax-and-gains", "/portfolio/mutual-funds/tax-and-gains"],
   ["portfolio-mutual-funds-what-if", "/portfolio/mutual-funds/what-if"],
+  ["portfolio-mutual-funds-vault", "/portfolio/mutual-funds/vault"],
+  ["portfolio-mutual-funds-vault-by-folio", "/portfolio/mutual-funds/vault/by-folio"],
   ["portfolio-mutual-funds-journal", "/portfolio/mutual-funds/journal"],
   ["portfolio-mutual-funds-analytics", "/portfolio/mutual-funds/analytics"],
   ["portfolio-mutual-funds-history", "/portfolio/mutual-funds/history"],

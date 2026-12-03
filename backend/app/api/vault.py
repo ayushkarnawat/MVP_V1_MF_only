@@ -20,6 +20,8 @@ from app.models.stored_objects import StoredObject
 from app.models.user import HouseholdMember, User
 from app.models.vault import StatementInboxItem, StatementRequest, VaultDocument
 from app.services.admin import content
+from app.services.import_.facts import read_facts
+from app.services.vault.registrars import registrar_for
 from app.services.auth.session import get_data_user
 from app.services.legal.consent import evidence_from_request, latest_state, record_consent
 from app.services.legal.registry import LegalDocument
@@ -63,6 +65,11 @@ class ConsentIn(BaseModel):
     document_version: str
 
 
+class ConsentOut(ConsentIn):
+    content: str
+    accepted: bool
+
+
 class AssignIn(BaseModel):
     member_id: uuid.UUID
     folio_id: uuid.UUID | None = None
@@ -101,6 +108,9 @@ class FolioOut(BaseModel):
     scheme_name: str
     status: Literal["have", "requested", "missing"]
     documents: int = 0
+    registrar: str | None = None
+    latest_soa: date | None = None
+    latest_document_id: uuid.UUID | None = None
 
 
 class ByFolioOut(BaseModel):
@@ -183,6 +193,21 @@ def _remember(db, user_id, member_id, issuer, password):
         _error(422, "password_scope_required")
     passwords.remember(db, user_id=user_id, member_id=member_id, registrar=registrar,
         sender_domain="camsonline.com" if registrar == "cams" else "kfintech.com", password=password)
+
+
+@router.get("/consents", response_model=list[ConsentOut])
+def get_consents(response: Response, document_type: Literal["vault_storing", "vault_forwarding"] | None = None,
+                 user: User = Depends(get_data_user), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    state = latest_state(db, user.id)
+    rows = []
+    for key in ((document_type,) if document_type else ("vault_storing", "vault_forwarding")):
+        doc = _consent_document(db, key)
+        given = state.get(ConsentPurpose(key))
+        rows.append(ConsentOut(document_type=key, document_version=doc.version, content=doc.content,
+            accepted=given is not None and given.action == ConsentAction.GIVEN
+            and given.document_type == doc.document_type and given.document_version == doc.version))
+    return rows
 
 
 @router.post("/consent", status_code=204)
@@ -328,12 +353,21 @@ def by_folio(member_id: uuid.UUID | None = None, user: User = Depends(get_data_u
         StatementRequest.status.in_(["waiting", "overdue"]))) for folio in row.folio_ids}
     rows = []
     counts = {"have": 0, "requested": 0, "missing": 0}
-    for folio, scheme in db.execute(query.order_by(Folio.id)):
-        count = sum(doc.folio_id == folio.id and doc.status == "filed" for doc in docs)
+    owned_folios = db.execute(query.order_by(Folio.id)).all()
+    facts = read_facts(db, [folio.id for folio, _ in owned_folios])
+    amc_map = get_setting(db, "vault.registrar_by_amc", {})
+    for folio, scheme in owned_folios:
+        filed = [doc for doc in docs if doc.folio_id == folio.id and doc.status == "filed"]
+        count = len(filed)
+        latest = max(filed, key=lambda doc: (doc.period_to or doc.created_at.date(), doc.created_at, str(doc.id)), default=None)
+        registrar = registrar_for(folio, facts.get(folio.id, {}), amc_map, amc_name=scheme.amc_name)
         state = "have" if count else "requested" if str(folio.id) in requested else "missing"
         counts[state] += 1
         rows.append(FolioOut(folio_id=folio.id, member_id=folio.household_member_id, folio_masked="••••"+folio.folio_number[-4:],
-                             scheme_name=_clean(scheme.name), status=state, documents=count))
+                             scheme_name=_clean(scheme.name), status=state, documents=count,
+                             registrar={"cams": "CAMS", "kfintech": "KFintech"}.get(registrar),
+                             latest_soa=(latest.period_to or latest.created_at.date()) if latest else None,
+                             latest_document_id=latest.id if latest else None))
     return ByFolioOut(rows=rows, counts=counts)
 
 @router.get("/request-plan", response_model=statement_requests.RequestPlan)

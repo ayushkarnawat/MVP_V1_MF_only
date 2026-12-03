@@ -13,7 +13,7 @@ import type { VaultFilters, VaultPageProps, VaultView } from "./vaultTypes";
 
 const VIEW_ORDER: VaultView[] = ["all", "by-folio", "uploaded", "created"];
 
-export function VaultPage({ data, onUpload, onGetStatements, onRetry }: VaultPageProps) {
+export function VaultPage({ data, onUpload, onGetStatements, onRetry, ...actions }: VaultPageProps) {
   const [activeView, setActiveView] = useState<VaultView>(data.view);
   const [filters, setFilters] = useState<VaultFilters>(data.filters);
 
@@ -55,7 +55,7 @@ export function VaultPage({ data, onUpload, onGetStatements, onRetry }: VaultPag
               data-effect="switch"
               aria-pressed={activeView === view}
               className={`${styles.segBtn} ${activeView === view ? styles.segBtnOn : ""}`}
-              onClick={() => setActiveView(view)}
+              onClick={() => { setActiveView(view); actions.onViewChange?.(view); }}
             >
               {vaultCopy.views[view]}
             </button>
@@ -115,18 +115,19 @@ export function VaultPage({ data, onUpload, onGetStatements, onRetry }: VaultPag
 
       {data.state === "ready" && (
         <>
-          <SourceCards data={data} />
+          <SourceCards data={data} accepting={actions.forwardingAccepting} onForwarding={actions.onForwarding} onRequests={actions.onRequestDetails ?? onGetStatements} />
+          {actions.onWays && <button type="button" data-clickable="" data-effect="open" className={styles.btnSecondary} onClick={actions.onWays}>{vaultCopy.setupChange}</button>}
 
-          {data.setup && <SetupCard setup={data.setup} />}
+          {data.setup && <SetupCard setup={data.setup} onStep={index => index === 0 ? onUpload?.() : index === 1 ? onGetStatements?.() : actions.onForwarding?.()} />}
 
           {(data.request || data.cas) && (
             <RequestStatusBanner
-              request={data.request ?? undefined}
+              request={data.request ?? undefined} onCasImport={actions.onCasImport} onRequestDetails={actions.onRequestDetails}
               cas={data.cas ?? undefined}
             />
           )}
 
-          {data.storage && <StorageCard storage={data.storage} />}
+          {data.storage && <StorageCard storage={data.storage} onReview={actions.onStorageReview} />}
 
           {data.first_visit && (
             <section className={styles.cd}>
@@ -154,7 +155,7 @@ export function VaultPage({ data, onUpload, onGetStatements, onRetry }: VaultPag
                 <div className={styles.banTitle}>{vaultCopy.casHelpTitle}</div>
                 <div className={styles.banDetail}>{vaultCopy.casHelpDetail}</div>
               </div>
-              <span className={`${styles.chip} ${styles.chipInfo}`}>{vaultCopy.casHelpAction}</span>
+              <button type="button" data-clickable="" data-effect="navigate" className={styles.btnSecondary} onClick={actions.onImport}>{vaultCopy.casHelpAction}</button>
             </section>
           )}
 
@@ -168,19 +169,19 @@ export function VaultPage({ data, onUpload, onGetStatements, onRetry }: VaultPag
             <ByFolioTable
               folios={data.folios}
               counts={data.counts}
-              onRequest={() => onGetStatements?.()}
+              onRequest={id => actions.onRequestFolio ? actions.onRequestFolio(id) : onGetStatements?.()}
             />
           ) : (
             (data.documents.length > 0 || !data.first_visit) && (
               <DocumentsTable
                 documents={viewDocuments}
                 filters={filters}
-                onFiltersChange={setFilters}
+                onFiltersChange={setFilters} onView={actions.onViewDocument} onDelete={actions.onDelete} renderReportActions={actions.renderReportActions}
               />
             )
           )}
 
-          {data.activity.length > 0 && <ActivityCard items={data.activity} />}
+          {data.activity.length > 0 && <ActivityCard items={data.activity} onAction={actions.onActivity} />}
         </>
       )}
 

@@ -14,7 +14,7 @@ function bucketClass(id: VaultBucket["id"]): string {
   }
 }
 
-export function StorageCard({ storage }: StorageCardProps) {
+export function StorageCard({ storage, onReview }: StorageCardProps) {
   return (
     <section data-testid="mf-vault-storage" className={styles.cd}>
       <div className={styles.storageHeader}>
@@ -27,6 +27,7 @@ export function StorageCard({ storage }: StorageCardProps) {
           )}
         </div>
         <div className={styles.sourceSub}>{storage.label}</div>
+        {onReview && storage.pct >= 90 && <button type="button" data-clickable="" data-effect="open" className={styles.btnSecondary} onClick={() => onReview()}>{vaultCopy.freeUp}</button>}
       </div>
 
       <div className={styles.storageBar} role="img" aria-label={storage.label}>
@@ -55,6 +56,7 @@ export function StorageCard({ storage }: StorageCardProps) {
             <div key={tile.id} data-testid="mf-vault-free-tile" className={styles.freeTile}>
               <div className={styles.sourceTitle}>{tile.title}</div>
               <div className={styles.sourceSub}>{tile.detail}</div>
+              {onReview && <button type="button" data-clickable="" data-effect="open" className={styles.btnSecondary} onClick={() => onReview(tile.id)}>{vaultCopy.review}</button>}
             </div>
           ))}
         </div>

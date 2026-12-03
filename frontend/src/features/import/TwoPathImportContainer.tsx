@@ -19,6 +19,7 @@ import "./checklist/checklist-tokens.css";
 export type ImportView = "choice" | "request" | "upload" | "history";
 
 export interface TwoPathImportContainerProps {
+  initialFile?: File | null;
   error?: string | null;
   errorCode?: string | null;
   requestCasVersion?: number;
@@ -35,7 +36,7 @@ export function TwoPathImportContainer(props: TwoPathImportContainerProps) {
 }
 
 function MemberImportContainer({
-  error, errorCode, requestCasVersion = 0,
+  error, errorCode, requestCasVersion = 0, initialFile,
   memberId,
   defaultTab,
   onUploadSubmit,
@@ -154,6 +155,7 @@ function MemberImportContainer({
         {effectiveView === "upload" && (
           <UploadForm
             passwordError={errorCode === "wrong_password" ? error ?? undefined : undefined}
+            initialFile={initialFile}
             serverFileError={errorCode && ["file_too_large", "unsupported_file", "invalid_file"].includes(errorCode) ? error ?? undefined : undefined}
             surface={surface}
             onBack={() => showView("choice")}

@@ -12,6 +12,7 @@ export interface ReportRowMenuProps {
   onRename: () => void;
   onDelete: () => void;
   onCreated?: (job: ReportJob) => void;
+  onError?: () => void;
 }
 
 export function ReportRowMenu({
@@ -20,7 +21,7 @@ export function ReportRowMenu({
   onDownload,
   onRename,
   onDelete,
-  onCreated,
+  onCreated, onError,
 }: ReportRowMenuProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,6 +54,8 @@ export function ReportRowMenu({
       const job = await createReportAgain(documentId);
       setOpen(false);
       onCreated?.(job);
+    } catch {
+      onError?.();
     } finally {
       setBusy(false);
     }

@@ -4,6 +4,10 @@ import { paths } from "./paths";
 import { resolveRoute } from "./resolve";
 
 const cases = [
+  [() => paths.mutualFunds.vault(), "/portfolio/mutual-funds/vault", "portfolio-mutual-funds-vault"],
+  [() => paths.mutualFunds.vaultByFolio(), "/portfolio/mutual-funds/vault/by-folio", "portfolio-mutual-funds-vault-by-folio"],
+  [() => paths.mutualFunds.taxAndGains(), "/portfolio/mutual-funds/tax-and-gains", "portfolio-mutual-funds-tax-and-gains"],
+  [() => paths.mutualFunds.whatIf(), "/portfolio/mutual-funds/what-if", "portfolio-mutual-funds-what-if"],
   [() => paths.root(), "/", "root"],
   [() => paths.home(), "/home", "home"],
   [() => paths.notifications(), "/notifications", "notifications"],

@@ -107,3 +107,11 @@ it("RX8 exports the current 18-note view with its filter and chosen layout", asy
     which: "view", filter: { type_key: "fund_note", tag: "tax" }, note_ids: [], chapter: true, tag_index: true, fund_snapshots: true, versions: false,
   }));
 });
+
+it("keeps the drawer open with the existing failed-report wording after a create failure", async () => {
+  vi.mocked(createReport).mockRejectedValueOnce(new Error("unavailable"));
+  render(<JournalExportDrawer open {...props} />);
+  fireEvent.click(screen.getByRole("button", { name: "Create PDF" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't make this report. Try again.");
+  expect(screen.getByTestId("mf-rp-journal-drawer")).toBeInTheDocument();
+});

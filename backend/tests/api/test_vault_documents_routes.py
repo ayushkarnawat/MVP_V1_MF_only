@@ -261,3 +261,51 @@ def test_password_and_request_counts_without_http(vault, db_session):
     db_session.add(StatementRequest(user_id=vault[1][0].id, member_id=vault[2][0].id, registrar="cams", folio_ids=[str(vault[3][1].id)]))
     db_session.flush()
     assert routes.by_folio(member_id=None, user=vault[1][0], db=db_session).counts == {"have": 1, "requested": 1, "missing": 4}
+
+
+def test_consent_screen_reads_published_text_version_and_current_acceptance(vault):
+    call = vault[0]
+    response = call("GET", "/consents")
+    assert response.status_code == 200
+    rows = {row["document_type"]: row for row in response.json()}
+    assert set(rows) == {"vault_storing", "vault_forwarding"}
+    assert rows["vault_storing"]["document_version"] == "1"
+    assert rows["vault_storing"]["accepted"] is False
+    assert rows["vault_forwarding"]["content"] == content.VAULT_CONSENT_TEXT["vault_forwarding"]
+    consent(vault)
+    rows = {row["document_type"]: row for row in call("GET", "/consents").json()}
+    assert rows["vault_storing"]["accepted"] is True
+    assert rows["vault_forwarding"]["accepted"] is False
+
+
+def test_consent_screen_never_serves_unpublished_replacement(vault, db_session):
+    from app.models.admin_modules import ContentVersion
+    row = db_session.scalar(select(ContentVersion).where(ContentVersion.key == "vault_forwarding"))
+    row.status = "draft"
+    db_session.commit()
+    response = vault[0]("GET", "/consents")
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "consent_required"
+
+
+def test_by_folio_exposes_real_latest_document_and_registrar(vault, monkeypatch):
+    from app.api import vault as routes
+    original = routes.get_setting
+    monkeypatch.setattr(routes, "get_setting", lambda db, key, default=None, **kw: {"Alpha": "cams"} if key == "vault.registrar_by_amc" else original(db, key, default, **kw))
+    consent(vault)
+    saved = upload(vault).json()
+    rows = vault[0]("GET", "/by-folio").json()["rows"]
+    result = next(row for row in rows if row["folio_id"] == str(vault[3][0].id))
+    assert result["registrar"] == "CAMS"
+    assert result["latest_document_id"] == saved["id"]
+    assert result["latest_soa"] is not None
+
+
+def test_storage_consent_can_be_read_when_forwarding_content_is_unpublished(vault, db_session):
+    from app.models.admin_modules import ContentVersion
+    row = db_session.scalar(select(ContentVersion).where(ContentVersion.key == "vault_forwarding"))
+    row.status = "draft"
+    db_session.commit()
+    response = vault[0]("GET", "/consents?document_type=vault_storing")
+    assert response.status_code == 200
+    assert [row["document_type"] for row in response.json()] == ["vault_storing"]

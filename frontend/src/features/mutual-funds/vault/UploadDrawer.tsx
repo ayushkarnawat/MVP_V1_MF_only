@@ -1,3 +1,5 @@
+import { ApiError } from "../../../lib/apiClient";
+import { VaultConsentContent } from "./VaultConsentContent";
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./vault.module.css";
 import { vaultCardBCopy } from "./vaultCopy";
@@ -11,6 +13,7 @@ import type {
 
 interface LocalUploadItem extends VaultUploadFile {
   rawFile?: File;
+  period_from: string; period_to: string;
   password: string;
   remember: boolean;
 }
@@ -28,12 +31,18 @@ const KIND_OPTIONS: VaultKind[] = [
 function toLocalItem(file: VaultUploadFile, rawFile?: File): LocalUploadItem {
   return {
     ...file,
+    period_from: file.period.match(/^(\d{4}-\d{2}-\d{2}) to /)?.[1] ?? "",
+    period_to: file.period.match(/(\d{4}-\d{2}-\d{2})$/)?.[1] ?? "",
     rawFile,
     password: "",
     remember: false,
   };
 }
 
+function uploadError(error: unknown): string {
+  const code = error instanceof ApiError && typeof error.payload === "object" && error.payload !== null && "code" in error.payload ? String(error.payload.code) : "upload_failed";
+  return vaultCardBCopy.errors[code as keyof typeof vaultCardBCopy.errors] ?? vaultCardBCopy.errors.upload_failed;
+}
 function isSavable(item: LocalUploadItem): boolean {
   if (item.result === "cas") return false;
   if (!item.member_id) return false;
@@ -145,16 +154,11 @@ function FileFields({ item, members, onChange }: FileFieldsProps) {
         />
       </label>
 
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>{vaultCardBCopy.period}</span>
-        <input
-          data-testid="mf-vault-field-period"
-          type="text"
-          className={styles.inp}
-          value={item.period}
-          onChange={e => onChange({ period: e.target.value })}
-        />
-      </label>
+      <fieldset data-testid="mf-vault-field-period" className={styles.field}>
+        <legend className={styles.fieldLabel}>{vaultCardBCopy.period}</legend>
+        <input aria-label={vaultCardBCopy.period} data-testid="mf-vault-period-from" type="date" className={styles.inp} value={item.period_from} max={item.period_to || undefined} onChange={e => onChange({ period_from: e.target.value })} />
+        <input aria-label={vaultCardBCopy.period} data-testid="mf-vault-period-to" type="date" className={styles.inp} value={item.period_to} min={item.period_from || undefined} onChange={e => onChange({ period_to: e.target.value })} />
+      </fieldset>
     </div>
   );
 }
@@ -318,13 +322,14 @@ export function UploadDrawer({
   members,
   onRead,
   onSave,
-  onConsent,
+  onConsent, onClose, consentContent,
   onRequestMissing,
   setPendingImportFile,
   navigateToImport,
 }: UploadDrawerProps) {
   const [items, setItems] = useState<LocalUploadItem[]>(() => data.files.map(f => toLocalItem(f)));
   const [consentChecked, setConsentChecked] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const consentCheckboxId = useId();
 
@@ -332,10 +337,15 @@ export function UploadDrawer({
     setItems(data.files.map(f => toLocalItem(f)));
   }, [data.files]);
 
+  useEffect(() => { setConsentChecked(false); }, [consentContent]);
+
   const handleFiles = async (files: File[]) => {
+    setLocalError(null);
     for (const file of files) {
-      const parsed = await onRead(file);
-      setItems(prev => [...prev, toLocalItem(parsed, file)]);
+      try {
+        const parsed = await onRead(file);
+        setItems(prev => [...prev, toLocalItem(parsed, file)]);
+      } catch (error) { setLocalError(uploadError(error)); }
     }
   };
 
@@ -344,9 +354,10 @@ export function UploadDrawer({
   };
 
   const savableItems = items.filter(isSavable);
-  const canSave = !data.consent_required && savableItems.length > 0 && !submitting;
+  const lockedItems = items.filter(item => item.result === "locked" && item.password.trim() && item.rawFile);
+  const canSave = !data.consent_required && (savableItems.length > 0 || lockedItems.length > 0) && !items.some(item => item.period_from && item.period_to && item.period_from > item.period_to) && !submitting;
 
-  const saveLabel =
+  const saveLabel = lockedItems.length ? vaultCardBCopy.unlock :
     savableItems.length === 1
       ? vaultCardBCopy.saveOne
       : savableItems.length > 1
@@ -355,19 +366,28 @@ export function UploadDrawer({
 
   const handleSave = async () => {
     if (!canSave) return;
-    setSubmitting(true);
+    setSubmitting(true); setLocalError(null);
     try {
+      if (lockedItems.length) {
+        for (const item of lockedItems) {
+          const reading = await onRead(item.rawFile!, item.password);
+          setItems(previous => previous.map(current => current.id === item.id ? { ...current, ...reading, id: current.id, rawFile: current.rawFile } : current));
+        }
+        return;
+      }
       const submissions: VaultUploadSubmission[] = savableItems.map(item => ({
         file: item.rawFile ?? new File([], item.name),
         kind: item.kind,
         member_id: item.member_id!,
         folio_id: item.folio_id,
         title: item.fund || item.name,
-        period: item.period,
-        ...(item.result === "locked" ? { password: item.password } : {}),
+        period_from: item.period_from || null, period_to: item.period_to || null,
+        ...(item.password ? { password: item.password } : {}),
         remember: item.remember,
       }));
       await onSave(submissions);
+    } catch (error) {
+      setLocalError(uploadError(error));
     } finally {
       setSubmitting(false);
     }
@@ -388,6 +408,7 @@ export function UploadDrawer({
           <p className={styles.dlgSub}>{vaultCardBCopy.uploadSubtitle}</p>
         </div>
 
+        {localError && <div role="alert">{localError}</div>}
         {data.error && (
           <div role="alert" className={styles.errorBan}>
             {vaultCardBCopy.errors[data.error]}
@@ -396,12 +417,12 @@ export function UploadDrawer({
 
         {data.consent_required ? (
           <div className={styles.fileCard}>
-            <div className={styles.sourceTitle}>{vaultCardBCopy.consentHeading}</div>
+            {consentContent ? <VaultConsentContent content={consentContent} /> : <><div className={styles.sourceTitle}>{vaultCardBCopy.consentHeading}</div>
             <ul className={styles.consentList}>
               {vaultCardBCopy.consentPoints.map(point => (
                 <li key={point}>{point}</li>
               ))}
-            </ul>
+            </ul></>}
             <label className={styles.checkRow} htmlFor={consentCheckboxId}>
               <input
                 id={consentCheckboxId}
@@ -471,6 +492,7 @@ export function UploadDrawer({
         )}
 
         <div className={styles.dlgFooter}>
+          {onClose && <button type="button" data-clickable="" data-effect="close" className={styles.btnSecondary} onClick={onClose}>{vaultCardBCopy.close}</button>}
           <button
             type="button"
             data-testid="mf-vault-save"

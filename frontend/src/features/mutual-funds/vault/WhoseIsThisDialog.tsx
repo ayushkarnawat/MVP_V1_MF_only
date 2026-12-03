@@ -1,11 +1,11 @@
 import { useEffect, useId, useState } from "react";
 import styles from "./vault.module.css";
-import { vaultCardBCopy } from "./vaultCopy";
+import { vaultCardBCopy, vaultCardCCopy } from "./vaultCopy";
 import { formatTemplate } from "./vaultLogic";
 import type { WhoseIsThisDialogProps } from "./vaultTypes";
 
 export function WhoseIsThisDialog({
-  data,
+  data, onClose, onError,
   createMember,
   assign,
   onDelete,
@@ -29,11 +29,11 @@ export function WhoseIsThisDialog({
 
   const selectedMember = data.members.find(m => m.id === selectedMemberId) ?? null;
 
-  const title = data.suggested_name
+  const title = data.moving ? vaultCardCCopy.move : data.suggested_name
     ? vaultCardBCopy.whoseStatementTitle
     : vaultCardBCopy.whoseTitle;
 
-  const detail = data.suggested_name
+  const detail = data.moving ? data.filename : data.suggested_name
     ? formatTemplate(vaultCardBCopy.whoseStatementDetail, {
         file: data.filename,
         "last 4": data.folio_last4,
@@ -61,6 +61,8 @@ export function WhoseIsThisDialog({
       } else if (selectedMember) {
         await assign(data.document_id, selectedMember.id);
       }
+    } catch {
+      onError?.();
     } finally {
       setSubmitting(false);
     }
@@ -71,6 +73,8 @@ export function WhoseIsThisDialog({
     setSubmitting(true);
     try {
       await onDelete(data.document_id);
+    } catch {
+      onError?.();
     } finally {
       setSubmitting(false);
     }
@@ -166,7 +170,8 @@ export function WhoseIsThisDialog({
         )}
 
         <div className={styles.dlgFooter}>
-          <button
+          {onClose && <button type="button" data-clickable="" data-effect="close" className={styles.btnSecondary} onClick={onClose}>{vaultCardBCopy.close}</button>}
+          {!data.moving && <button
             type="button"
             data-testid="mf-vault-not-ours"
             data-clickable=""
@@ -176,7 +181,7 @@ export function WhoseIsThisDialog({
             onClick={() => void handleDelete()}
           >
             {vaultCardBCopy.notOurs}
-          </button>
+          </button>}
           <button
             type="button"
             data-clickable=""

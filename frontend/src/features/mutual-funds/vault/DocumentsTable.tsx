@@ -1,10 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import styles from "./vault.module.css";
 import { vaultCopy } from "./vaultCopy";
 import { filterDocuments, kindLabel } from "./vaultLogic";
 import type { DocumentsTableProps, VaultKind } from "./vaultTypes";
 
-export function DocumentsTable({ documents, filters, onFiltersChange }: DocumentsTableProps) {
+export function DocumentsTable({ documents, filters, onFiltersChange, onView, onDelete, renderReportActions }: DocumentsTableProps) {
+  const [selected, setSelected] = useState<string[]>([]);
   const members = useMemo(() => {
     const seen = new Map<string, string>();
     for (const doc of documents) {
@@ -109,17 +110,21 @@ export function DocumentsTable({ documents, filters, onFiltersChange }: Document
         />
       </div>
 
+      {selected.some(id => documents.some(doc => doc.id === id)) && onDelete && <div data-testid="mf-vault-bulk-bar"><button type="button" data-clickable="" data-effect="open" className={styles.btnSecondary} onClick={() => onDelete(selected.filter(id => documents.some(doc => doc.id === id)))}>Delete</button></div>}
       <table className={styles.table}>
         <thead>
           <tr>
+            {onDelete && <th aria-label="Select" />}
             {vaultCopy.columns.map(col => (
               <th key={col}>{col}</th>
             ))}
+            {onView && <th aria-label="Action" />}
           </tr>
         </thead>
         <tbody>
           {visible.map(doc => (
             <tr key={doc.id} data-testid="mf-vault-doc-row">
+              {onDelete && <td><input type="checkbox" data-testid="mf-vault-select" aria-label={doc.title} checked={selected.includes(doc.id)} onChange={e => setSelected(ids => e.target.checked ? [...ids, doc.id] : ids.filter(id => id !== doc.id))} /></td>}
               <td>
                 <span className={`${styles.chip} ${styles.chipInfo}`}>{kindLabel(doc.kind)}</span>
               </td>
@@ -129,6 +134,7 @@ export function DocumentsTable({ documents, filters, onFiltersChange }: Document
               <td>{doc.period_label}</td>
               <td>{doc.how_it_came}</td>
               <td>{doc.added_on}</td>
+              {onView && <td>{doc.kind === "report" && renderReportActions ? renderReportActions(doc) : <button type="button" data-clickable="" data-effect="open" className={styles.btnSecondary} onClick={() => onView(doc.id)}>{vaultCopy.view}</button>}</td>}
             </tr>
           ))}
         </tbody>
