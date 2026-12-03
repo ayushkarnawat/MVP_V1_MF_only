@@ -342,3 +342,6 @@ H. Expired break-glass: "This approval has expired. Ask for access again."
 
 ## 3 Dec round 93
 Print and report fixes on batch/fe-chk: print+reports 305 passed, 2 stale registry tests (Codex-4). Journal export filters = backend CollectionFilter (services/journal/search.py); AG ag-narrow builds them.
+
+## 3 Dec round 94
+Committed and pushed: Admin fixes + D, E (1001 passed) on p1-ad-2-be; tax fixes + A, B, C, F (1102 passed) on p2-a-be; print list tests. fe-next has p2-a-be merge IN PROGRESS (conflict whatif/whatIfCopy.ts). Screens still to show A-H messages. Journal "Narrow it": list items need fund links (Codex-1); hide the note/page count when filtered.
