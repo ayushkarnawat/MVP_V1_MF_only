@@ -134,7 +134,10 @@ export const vaultTutorialCopy = {
   title: "How to request your Statement of Account from {registrar}",
   registrarChapters: ["1. Request", "2. Fill the form", "3. Inbox", "4. Back to Unifolio"], gmailChapters: ["Add address", "Confirm code", "Create filter", "Done"],
   request: "Press Request Statement on {registrar}. The official {registrar} website opens in a new tab.",
-  fillForm: "Choose Statement of Account. Enter your PAN, the email registered with your funds, and the folio number without its check digit. Choose the period. Set a password and remember it. Then submit.",
+  fillForm: {
+    cams: "Choose the mutual fund. Enter your folio number and the email registered with it. Choose Since inception and PDF. Set a password and remember it. Then submit.",
+    kfintech: "Choose Folio and PDF. Select the fund and enter your folio number. Set a password and remember it. Fill in the security check, then submit.",
+  },
   inbox: "{registrar} emails the PDF, usually within an hour.",
   forwardingHelp: "With forwarding on, it reaches your vault by itself. Otherwise, upload it here and type the same password.",
   reducedMotion: "Your device is set to reduce motion, so the video does not play by itself. The steps are below.",

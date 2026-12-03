@@ -164,15 +164,15 @@ const camsTutorial: VaultTutorialData = {
   video: "/vault-tutorial/cams-soa.mp4", poster: "/vault-tutorial/cams-soa.jpg", duration: 64, current_time: 21,
   chapters: vaultTutorialCopy.registrarChapters.map((label, index) => ({
     id: ["request", "form", "inbox", "back"][index], label, seconds: registrarChapterSeconds[index],
-    text: ["Press Request Statement on CAMS. The official CAMS website opens in a new tab.", vaultTutorialCopy.fillForm, "CAMS emails the PDF, usually within an hour.", vaultTutorialCopy.forwardingHelp][index],
+    text: ["Press Request Statement on CAMS. The official CAMS website opens in a new tab.", vaultTutorialCopy.fillForm.cams, "CAMS emails the PDF, usually within an hour.", vaultTutorialCopy.forwardingHelp][index],
   })),
-  request_url: "https://www.camsonline.com/Investors/Statements/Statement-of-Account", request_label: "Request Statement on CAMS ↗", forwarding_enabled: true, ended: false,
+  request_url: "https://www.camsonline.com/Investors/Statements/Single-Folio-Account-Statement", request_label: "Request Statement on CAMS ↗", forwarding_enabled: true, ended: false,
 };
 const kfintechTutorial: VaultTutorialData = {
   ...camsTutorial, kind: "kfintech-soa", title: "How to request your Statement of Account from KFintech",
   video: "/vault-tutorial/kfintech-soa.mp4", poster: "/vault-tutorial/kfintech-soa.jpg", duration: 62,
-  chapters: camsTutorial.chapters.map(chapter => ({ ...chapter, text: chapter.text.replaceAll("CAMS", "KFintech") })),
-  request_url: "https://mfs.kfintech.com/investor/General/StatementofAccount", request_label: "Request Statement on KFintech ↗",
+  chapters: camsTutorial.chapters.map(chapter => ({ ...chapter, text: chapter.id === "form" ? vaultTutorialCopy.fillForm.kfintech : chapter.text.replaceAll("CAMS", "KFintech") })),
+  request_url: "https://mfs.kfintech.com/investor/General/AccountStatement", request_label: "Request Statement on KFintech ↗",
 };
 export const vaultTutorialFixtures = {
   cams: camsTutorial, // VR/03

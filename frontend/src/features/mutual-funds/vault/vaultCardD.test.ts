@@ -1,6 +1,14 @@
 import { expect, it } from "vitest";
 import { vaultForwardingCopy, vaultForwardingSetupNote, vaultTutorialCopy } from "./vaultCopy";
 import { vaultForwardingFixtures, vaultTutorialFixtures } from "../fixtures/vaultFixtures";
+it.each([
+  ["cams", "Choose the mutual fund. Enter your folio number and the email registered with it. Choose Since inception and PDF. Set a password and remember it. Then submit.", "https://www.camsonline.com/Investors/Statements/Single-Folio-Account-Statement"],
+  ["kfintech", "Choose Folio and PDF. Select the fund and enter your folio number. Set a password and remember it. Fill in the security check, then submit.", "https://mfs.kfintech.com/investor/General/AccountStatement"],
+] as const)("uses approved %s form instructions and request link", (registrar, text, url) => {
+  const tutorial = vaultTutorialFixtures[registrar];
+  expect(tutorial.chapters.find(chapter => chapter.id === "form")?.text).toBe(text);
+  expect(tutorial.request_url).toBe(url);
+});
 it("pins approved forwarding help and the R4-free setup note", () => {
   expect(vaultTutorialCopy.forwardingHelp).toBe("With forwarding on, it reaches your vault by itself. Otherwise, upload it here and type the same password.");
   expect(vaultForwardingSetupNote).toBe("Older statements already in your inbox aren't forwarded by a new filter. Forward them by hand.");
