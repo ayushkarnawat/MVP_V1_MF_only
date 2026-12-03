@@ -1,5 +1,5 @@
 """T5 (D4): build_watchlist. R-numbers refer to the handoff's section 9
-scenario list; R1-R5/R7-R10/R12 are score.py's (test_score.py)."""
+scenario list; R1-R5/R7-R10/R12 are score.py's (test_news_score.py)."""
 
 from __future__ import annotations
 
