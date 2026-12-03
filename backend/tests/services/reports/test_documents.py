@@ -77,6 +77,55 @@ def test_tax_document_withholds_incomplete_summary(tax_book):
     assert dict(summary.items)['Realised long-term'] == ''
 
 
+def test_tax_doc_missing_slab_has_reason_and_no_complete_tax_figure(tax_book):
+    from app.services.reports.document import KvBlock
+    b = tax_book
+    b.position(b.rahul, 'Debt', date(2024, 1, 1), date(2026, 6, 1), category='Debt Scheme - Gilt Fund')
+    doc = tax_document(b)
+    summary = next(block for block in doc.parts[0].blocks if isinstance(block, KvBlock))
+    assert dict(summary.items)['Estimated tax'] == ''
+    assert 'Debt fund gains are taxed at your income-tax slab.' in doc.model_dump_json()
+    assert 'Add your tax regime and slab' in doc.model_dump_json()
+
+
+def test_tax_doc_withheld_amc_totals_and_unrated_not_unknown_date(tax_book):
+    b = tax_book
+    b.position(b.rahul, 'Supported', date(2026, 1, 1), date(2026, 6, 1))
+    b.position(b.rahul, 'Unrated', date(2024, 1, 1), date(2026, 6, 1), category='Other Scheme - Index Funds')
+    doc = tax_document(b)
+    amc = next(block for block in doc.parts[0].blocks if isinstance(block, TableBlock) and block.columns[0] == 'Fund house')
+    assert not amc.rows or all(row[1:] == ['', ''] for row in amc.rows)
+    assert 'Unknown purchase dates' not in doc.model_dump_json()
+    assert not any('unknown date' in chip for chip in doc.chips)
+    assert "We can't work out tax for this fund yet." in doc.model_dump_json()
+
+
+def test_tax_doc_missing_2018_nav_is_not_unknown_date(tax_book):
+    from app.models.reference import NavHistory
+    b = tax_book
+    p = b.position(b.rahul, 'Old Equity', date(2017, 1, 1), date(2026, 6, 1))
+    b.db.query(NavHistory).filter_by(scheme_id=p.scheme.id, date=date(2018, 1, 31)).delete()
+    doc = tax_document(b)
+    assert '31 Jan 2018 NAV missing' in doc.model_dump_json()
+    assert 'Unknown purchase dates' not in doc.model_dump_json()
+    assert not any('unknown date' in chip for chip in doc.chips)
+
+
+@pytest.mark.parametrize('apart', [True, False])
+def test_tax_doc_unknown_lots_never_disappear_and_open_lots_have_value_headers(tax_book, apart):
+    b = tax_book
+    b.position(b.rahul, 'Sold Unknown', date(2025, 1, 1), date(2026, 6, 1), opening=True)
+    b.position(b.rahul, 'Held Unknown', date(2025, 1, 1), opening=True)
+    doc = tax_document(b, unknown_apart=apart)
+    tables = [block for block in doc.parts[0].blocks if isinstance(block, TableBlock)]
+    sold = next((table for table in tables if any(row[0] == 'Sold Unknown' for row in table.rows)), None)
+    held = next((table for table in tables if any(row[0] == 'Held Unknown' for row in table.rows)), None)
+    assert sold is not None and held is not None
+    assert 'Sale value' in sold.columns and 'Sold' in sold.columns
+    assert 'Value' in held.columns and 'Long-term on' in held.columns
+    assert '1 lot sold' in doc.chips
+
+
 def test_schedule_order(tax_book, rahul_x1):
     document = tax_document(tax_book, str(rahul_x1.id), sections=['schedule'])
     tables = [b for b in document.parts[0].blocks if isinstance(b, TableBlock)]

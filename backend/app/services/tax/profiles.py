@@ -3,6 +3,7 @@ import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_serializer, field_validator
@@ -27,6 +28,10 @@ class TaxProfileInput(BaseModel):
         if isinstance(value, (float, bool)):
             raise ValueError('rates must be decimal strings')
         return value
+
+
+def today_ist() -> date:
+    return datetime.now(ZoneInfo('Asia/Kolkata')).date()
 
 
 class TaxProfileView(BaseModel):
@@ -62,7 +67,7 @@ def member_tax_profile(db: Session, member_id: uuid.UUID, *, on: date | None = N
     surcharge = None
     if row.regime and row.income_band:
         surcharge = next((new if row.regime == 'new' else old
-                          for key, new, old in _choices(db, on or date.today()).bands
+                          for key, new, old in _choices(db, on or today_ist()).bands
                           if key == row.income_band), None)
     return TaxProfileView(member_id=member_id, regime=row.regime, slab_rate=row.slab_rate,
         income_band=row.income_band, surcharge_rate=surcharge, residency=row.residency, updated_at=row.updated_at)
@@ -91,7 +96,7 @@ def save_profile(db: Session, user_id: uuid.UUID, member_id: uuid.UUID, data: di
     row = db.get(MemberTaxProfile, member_id)
     values = {key: getattr(row, key, None) for key in TaxProfileInput.model_fields}
     values.update(parsed.model_dump(exclude_unset=True))
-    choices = _choices(db, date.today())
+    choices = _choices(db, today_ist())
     if values['slab_rate'] is not None and values['slab_rate'] not in choices.slabs.get(values['regime'], []):
         raise HTTPException(422, 'slab_not_in_regime')
     if values['income_band'] is not None and values['income_band'] not in {b[0] for b in choices.bands}:

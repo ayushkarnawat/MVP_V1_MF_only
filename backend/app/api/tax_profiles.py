@@ -1,6 +1,5 @@
 """Tax Information routes, mounted by the integration lane."""
 import uuid
-from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends
@@ -10,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.user import User
 from app.services.auth.session import get_data_user
-from app.services.tax.profiles import TaxProfileInput, TaxProfileView, _choices, list_profiles, save_profile
+from app.services.tax.profiles import TaxProfileInput, TaxProfileView, _choices, list_profiles, save_profile, today_ist
 from app.services.tax.rules import _row_for
 
 router = APIRouter(tags=['tax-profiles'])
@@ -34,7 +33,7 @@ class ProfilesResponse(BaseModel):
 
 @router.get('/tax-profiles', response_model=ProfilesResponse)
 def profiles(user: User = Depends(get_data_user), db: Session = Depends(get_db)):
-    today = date.today()
+    today = today_ist()
     choices = _choices(db, today)
     return ProfilesResponse(members=list_profiles(db, user.id),
         choices=Choices(slabs=choices.slabs, bands=choices.bands),

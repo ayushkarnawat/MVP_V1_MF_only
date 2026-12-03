@@ -47,6 +47,7 @@ class LotLine:
     long_term_on: date | None
     rule_version: str
     tax_class: TaxClass
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,8 @@ class MemberTaxPart:
     unknown: list[LotLine]
     income: list[IncomeLine]
     tds_total: Decimal
+    warnings: list[str] = field(default_factory=list)
+    unavailable_lots: list[LotLine] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -157,7 +160,7 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
     for mid in ids:
         member_warnings = replay_warnings(db, mid, on)
         warnings.extend(member_warnings)
-        realised, unrealised, unknown, estimate_parts, dated_rules = [], [], [], [], []
+        realised, unrealised, unknown, estimate_parts, dated_rules, unavailable_lots = [], [], [], [], [], []
         for sale in sales:
             if sale.member_id != mid:
                 continue
@@ -175,7 +178,14 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
                     part.term, part.gain, long_term_on(part.purchase_date,rule) if rule else None, part.rule_version,sale.tax_class)
                 if part.rule_version:
                     versions.add(part.rule_version)
-                (unknown if line.cost is None or line.term == 'unknown' or line.gain is None else realised).append(line)
+                if not part.rule_available:
+                    line = replace(line, reason='tax_rule_missing')
+                elif line.bought is None:
+                    line = replace(line, reason='unknown_date')
+                elif line.gain is None:
+                    line = replace(line, reason='nav_2018_missing')
+                (unavailable_lots if line.reason in ('tax_rule_missing', 'nav_2018_missing') else
+                 unknown if line.cost is None or line.term == 'unknown' or line.gain is None else realised).append(line)
                 if rule:
                     estimate_parts.append(part)
                     dated_rules.append(rule)
@@ -196,7 +206,14 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
                 value-taxable_cost if taxable_cost is not None else None,lot.long_term_on,lot.rule_version,lot.tax_class)
             if lot.rule_version:
                 versions.add(lot.rule_version)
-            (unknown if not known or gf_missing else unrealised).append(line)
+            if not lot.rule_available:
+                line = replace(line, reason='tax_rule_missing')
+            elif lot.purchase_date is None:
+                line = replace(line, reason='unknown_date')
+            elif gf_missing:
+                line = replace(line, reason='nav_2018_missing')
+            (unavailable_lots if line.reason in ('tax_rule_missing', 'nav_2018_missing') else
+             unknown if not known else unrealised).append(line)
         profile = member_tax_profile(db,mid,on=on)
         estimate = _estimate(mid,estimate_parts,defaults,profile,dated_rules)
         if any(not p.rule_available for sale in sales if sale.member_id == mid for p in sale.parts) or member_warnings:
@@ -205,7 +222,8 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
                 lines=[replace(line, amount=None) for line in estimate.lines])
         member_income = [line for line in income if line.member_id == mid]
         parts.append(MemberTaxPart(mid,members[mid].name,estimate,realised,unrealised,unknown,member_income,
-                                   sum((line.amount for line in member_income if line.kind == 'tds'),ZERO)))
+                                   sum((line.amount for line in member_income if line.kind == 'tds'),ZERO),
+                                   member_warnings, unavailable_lots))
     versions = versions or {rule.version for rule in defaults.values()}
     rule_rows = db.scalars(select(TaxRuleRow).where(TaxRuleRow.version_label.in_(versions),
         TaxRuleRow.status.in_((TaxRuleStatus.ACTIVE,TaxRuleStatus.RETIRED)))).all()
@@ -213,7 +231,8 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
     all_realised = [line for part in parts for line in part.realised]
     all_open = [line for part in parts for line in part.unrealised]
     missing_sales = any(not p.rule_available for sale in sales for p in sale.parts) or bool(warnings)
-    missing_open = any(not lot.rule_available for lots in open_lots.values() for lot in lots)
+    missing_open = any(line.sold is None and line.reason in ('tax_rule_missing', 'nav_2018_missing')
+                       for part in parts for line in part.unavailable_lots)
     def unrealised_sum(term=None):
         if missing_open or warnings:
             return None

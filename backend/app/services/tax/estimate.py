@@ -10,6 +10,7 @@ from app.services.tax.availability import SURCHARGE_NOT_INCLUDED
 from app.services.tax.profiles import TaxProfileView
 from app.services.tax.replay import RealisedPart
 from app.services.tax.rules import TaxRule
+from app.services.tax.whatif_math import set_off_gains
 
 Bucket = Literal['equity_st', 'equity_lt', 'slab', 'other_lt']
 LineKey = Literal['ltcg_above_exemption', 'equity_stcg', 'slab_gains', 'surcharge', 'cess']
@@ -69,13 +70,25 @@ def _estimate(member_id, parts, rules, profile, dated_rules=None) -> MemberEstim
         bucket = bucket_for(part)
         if bucket is not None:
             grouped[bucket].append((part, dated_rules[i] if dated_rules is not None else rules[bucket]))
-    buckets = {key: max(sum((p.gain for p, _ in rows), ZERO), ZERO) for key, rows in grouped.items()}
+    net = {key: sum((p.gain for p, _ in rows), ZERO) for key, rows in grouped.items()}
+    buckets = {key: max(value, ZERO) for key, value in net.items()}
+    long_total = buckets['equity_lt'] + buckets['other_lt']
+    adjusted = set_off_gains(net['equity_st'], long_total, net['slab'])
+    buckets['equity_st'], buckets['slab'] = adjusted.short_gain, adjusted.slab_gain
+    reduction = long_total - adjusted.long_gain
+    # Retain the dated-rate buckets; consume equity gains before other long-term
+    # gains, and only then apply the member's equity exemption.
+    for key in ('equity_lt', 'other_lt'):
+        used = min(buckets[key], reduction)
+        buckets[key] -= used
+        reduction -= used
     equity_rule = rules.get('equity_lt')
     exemption = (equity_rule.ltcg_exemption or ZERO) if equity_rule else ZERO
     exempt_used = min(exemption, buckets['equity_lt'])
     taxes = dict.fromkeys(BUCKETS, ZERO)
     rates = {key: set() for key in BUCKETS}
     surcharge = cess = ZERO
+    surcharge_rates = set()
     slab_rate = profile.slab_rate if profile is not None else None
     surcharge_rate = (profile.surcharge_rate or ZERO) if profile is not None else ZERO
     missing = buckets['slab'] > ZERO and slab_rate is None
@@ -95,6 +108,8 @@ def _estimate(member_id, parts, rules, profile, dated_rules=None) -> MemberEstim
             tax = gain * rate
             cap_rate = surcharge_rate if key == 'slab' or rule.surcharge_cap is None else min(surcharge_rate, rule.surcharge_cap)
             extra = tax * cap_rate
+            if tax:
+                surcharge_rates.add(cap_rate)
             taxes[key] += tax
             surcharge += extra
             cess += (tax + extra) * (rule.cess_rate or ZERO)
@@ -104,7 +119,7 @@ def _estimate(member_id, parts, rules, profile, dated_rules=None) -> MemberEstim
     lines = [EstimateLine('ltcg_above_exemption', money(taxes['equity_lt']+taxes['other_lt']), rate_for('equity_lt','other_lt')),
              EstimateLine('equity_stcg', money(taxes['equity_st']), rate_for('equity_st')),
              EstimateLine('slab_gains', None if missing else money(taxes['slab']), slab_rate),
-             EstimateLine('surcharge', money(surcharge), surcharge_rate),
+             EstimateLine('surcharge', money(surcharge), next(iter(surcharge_rates)) if len(surcharge_rates) == 1 else None),
              EstimateLine('cess', money(cess), equity_rule.cess_rate if equity_rule else None)]
     return MemberEstimate(member_id, buckets, exemption, exempt_used, buckets['equity_lt']-exempt_used,
         lines, sum((line.amount or ZERO for line in lines), ZERO), missing, buckets['slab'] if missing else ZERO,

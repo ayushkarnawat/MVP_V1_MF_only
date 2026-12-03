@@ -75,6 +75,13 @@ def cost_for_tax(actual_cost: Decimal, grandfather_value: Decimal | None,
     return actual_cost if grandfather_value is None else max(actual_cost, min(grandfather_value, sale_value))
 
 
+def set_off_gains(short: Decimal, long: Decimal, slab: Decimal = ZERO) -> SetOff:
+    """Net short-term losses against long-term gains before exemptions."""
+    if short < ZERO:
+        long += short
+    return SetOff(max(short, ZERO), max(long, ZERO), max(slab, ZERO))
+
+
 def gains_after_set_off(lots: Sequence[LotSale]) -> SetOff:
     short = long = slab = ZERO
     for lot in lots:
@@ -86,9 +93,7 @@ def gains_after_set_off(lots: Sequence[LotSale]) -> SetOff:
             long += gain
         else:
             short += gain
-    if short < ZERO:
-        long += short
-    return SetOff(max(short, ZERO), max(long, ZERO), max(slab, ZERO))
+    return set_off_gains(short, long, slab)
 
 
 def tax_on_sale(lots: Sequence[LotSale], rates: TaxRates) -> TaxLines:
