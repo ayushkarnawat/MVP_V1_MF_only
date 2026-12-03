@@ -15,6 +15,7 @@ import type { SuggestionDraftPayload } from "./NoteEditor";
 import type {
   CustomTypeIn,
   EditorDoc,
+  EditorNode,
   JournalNote,
   JournalType,
   JournalView,
@@ -163,7 +164,7 @@ export function JournalPage() {
       label: item.label,
     }));
     const baseContent: EditorDoc["content"] = prefill.factsBlock
-      ? [prefill.factsBlock as EditorDoc["content"][number], { type: "paragraph" }]
+      ? [prefill.factsBlock as EditorNode, { type: "paragraph" }]
       : [{ type: "paragraph" }];
     const initialDraft: JournalNote = {
       ...makeDraft(baseTypeKey, null, []),
@@ -179,14 +180,13 @@ export function JournalPage() {
     setTypeMenuOpen(false);
     setVersionPanelOpen(false);
     const eventId = prefill.eventId;
-    clearNoteIntent();
 
     if (eventId) {
       void getEventDraft(eventId)
         .then((loaded) => {
           if (!active) return;
-          setSelectedNote((prev) => ({
-            ...(prev ?? initialDraft),
+          setSelectedNote((prev) => prev?.id === DRAFT_ID && prev.from_event_id === eventId ? ({
+            ...prev,
             type_key: loaded.type_key,
             custom_type_id: loaded.custom_type_id ?? null,
             title: loaded.title,
@@ -196,11 +196,16 @@ export function JournalPage() {
             chips: loaded.links.map((l) => l.label ?? l.target_id),
             body_json: loaded.body_doc,
             from_event_id: loaded.from_event_id ?? eventId,
-          }));
+          }) : prev);
         })
         .catch(() => {
           /* Keep initial prefill draft if event draft fetch fails. */
+        })
+        .finally(() => {
+          if (active) clearNoteIntent();
         });
+    } else {
+      clearNoteIntent();
     }
     return () => {
       active = false;

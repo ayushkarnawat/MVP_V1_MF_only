@@ -109,7 +109,8 @@ export function NoteDrawer() {
     let active = true;
 
     const handleIntent = (event: Event) => {
-      const detail = (event as CustomEvent<DrawerPrefill>).detail ?? { links: [] };
+      const detail = (event as CustomEvent<DrawerPrefill | null>).detail;
+      if (!detail) return;
       if (detail.source === "suggestion" || detail.eventId) {
         setOpen(false);
         if (inRouter && window.location.pathname !== paths.mutualFunds.journal()) {
