@@ -218,5 +218,6 @@ def test_finding_3_successful_file_survives_cleanup_scope(db_session, family, mo
     monkeypatch.setattr(worker, "accept", lambda *a: (box, []))
     monkeypatch.setattr(worker, "notify", Mock())
     assert worker.run_worker(db_session, queue_url="q", sqs=sqs, s3=s3) == 1
-    doc = db_session.query(VaultDocument).one()
-    assert store.read(db_session, doc.stored_object_id, user_id=box.user_id) == data
+    item = db_session.query(StatementInboxItem).one()
+    assert item.outcome == "needs_owner" and item.document_id is None
+    assert store.read(db_session, item.held_object_id, user_id=box.user_id) == data

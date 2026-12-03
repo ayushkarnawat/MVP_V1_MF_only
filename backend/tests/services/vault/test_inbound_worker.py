@@ -124,7 +124,7 @@ def test_owner_assignment_route_registered():
     assert any(r.path == "/vault/inbox/items/{item_id}/assign" and "POST" in r.methods for r in router.routes)
 
 
-def test_unmatched_soa_kept_for_assignment_without_temporary_cas_hold(monkeypatch):
+def test_unmatched_soa_held_for_assignment_without_filing(monkeypatch):
     from app.models.vault import StatementInbox, StatementInboxItem
     from app.services.vault.matching import Match
     from tests.services.vault.test_reading import FIXTURES
@@ -140,10 +140,9 @@ def test_unmatched_soa_kept_for_assignment_without_temporary_cas_hold(monkeypatc
     monkeypatch.setattr(worker, "_hold", hold)
     data = (FIXTURES / "invented_soa.pdf").read_bytes()
     worker._file(Mock(), box, item, data, "application/pdf", worker.reading.read_document(data, "application/pdf"), NOW)
-    assert item.outcome == "needs_owner" and item.document_id == file.return_value.id
-    assert item.held_object_id is None
-    assert file.call_args.kwargs["status"] == "needs_owner"
-    hold.assert_not_called()
+    assert item.outcome == "needs_owner" and item.document_id is None
+    file.assert_not_called()
+    hold.assert_called_once()
 
 
 def test_forwarded_cas_deadline_without_database(monkeypatch):

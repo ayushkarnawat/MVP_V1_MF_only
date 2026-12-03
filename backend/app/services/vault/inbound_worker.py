@@ -86,16 +86,18 @@ def _file(db, box, item, data, mime, result, now):
     if match.member_id is None:
         if result.investor_name:
             item.name_enc = _secret(result.investor_name, item)
+        item.outcome = "needs_owner"
+        _hold(db, item, data, mime, now)
+        _attention(db, box, item)
+        return
     try:
         doc = documents.file_document(db, user_id=box.user_id, data=data, name="statement.pdf" if mime == "application/pdf" else "statement.png",
             mime=mime, kind=result.doc_class if result.doc_class in ("soa", "gains", "confirmation") else "other",
             source="forward", member_id=match.member_id, title="Forwarded statement", issuer=result.issuer,
             folio_id=match.folio_id, scheme_id=match.scheme_id, period_from=result.period_from,
             period_to=result.period_to, pages=result.pages, inbox_item_id=item.id,
-            status="filed" if match.member_id else "needs_owner")
-        item.outcome, item.document_id = "filed" if match.member_id else "needs_owner", doc.id
-        if match.member_id is None:
-            _attention(db, box, item)
+            status="filed")
+        item.outcome, item.document_id = "filed", doc.id
         requests.close_on_match(db, doc, now)
     except documents.DuplicateDocument as exc:
         item.outcome, item.document_id = "filed", exc.existing_id
