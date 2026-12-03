@@ -170,7 +170,7 @@ def run_whatif(db: Session, request: WhatIfRequest) -> WhatIfResult:
     if empty.unavailable_funds:
         empty.withheld = Withheld(reason='tax_rule_missing', text=TAX_UNAVAILABLE)
         return empty
-    empty.warnings = replay_warnings(db, request.member_id, on)
+    empty.warnings = replay_warnings(db, request.member_id, on, realised_from=start)
     if empty.warnings:
         empty.withheld = Withheld(reason='history_incomplete', text='not covered')
         return empty

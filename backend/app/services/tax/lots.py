@@ -24,7 +24,7 @@ from app.services.tax.replay import (LotRow, RealisedPart, Term, grandfather_for
                                      long_term_on, replay, term_on)
 from app.services.tax.rules import NoTaxRule, rule_for
 from app.services.tax.whatif_copy import BLOCKED_TEXT
-from app.services.tax.whatif_math import set_off_gains
+from app.services.tax.whatif_math import long_term_buckets_after_set_off
 
 ZERO = Decimal('0')
 
@@ -183,24 +183,27 @@ def income_lines(db: Session, *, member_ids: Sequence[UUID], from_date: date,
 def exemption_used_this_year(db: Session, member_id: UUID, on: date) -> Decimal | None:
     start = date(on.year if on.month >= 4 else on.year - 1, 4, 1)
     sales = realised_sales(db, member_ids=[member_id], from_date=start, to_date=on)
-    if any(part.gain is None and (sale.tax_class == TaxClass.EQUITY_ORIENTED or not part.rule_available)
+    if any(part.gain is None and (sale.tax_class == TaxClass.EQUITY_ORIENTED or part.term == 'long' or not part.rule_available)
            for sale in sales for part in sale.parts):
         return None
     equity = [part for sale in sales if sale.tax_class == TaxClass.EQUITY_ORIENTED
-              for part in sale.parts if part.gain is not None]
-    gains = set_off_gains(
+              for part in sale.parts if part.gain is not None and not part.slab_based]
+    other_long = sum((part.gain for sale in sales if sale.tax_class != TaxClass.EQUITY_ORIENTED
+                      for part in sale.parts if part.gain is not None and part.term == 'long' and not part.slab_based), ZERO)
+    gains, _ = long_term_buckets_after_set_off(
         sum((part.gain for part in equity if part.term == 'short'), ZERO),
-        sum((part.gain for part in equity if part.term == 'long'), ZERO)).long_gain
+        sum((part.gain for part in equity if part.term == 'long'), ZERO), other_long)
     exemption = rule_for(db, TaxClass.EQUITY_ORIENTED, on).ltcg_exemption
     return min(max(gains, ZERO), exemption or ZERO)
 
 
-def replay_warnings(db: Session, member_id: UUID, on: date) -> list[str]:
+def replay_warnings(db: Session, member_id: UUID, on: date, *, realised_from: date | None = None) -> list[str]:
     rows, schemes = _load(db, [member_id], on)
     classes, rules, navs = _readers(db, schemes)
     member_rows = rows[member_id]
+    start = realised_from if realised_from is not None else date(on.year if on.month >= 4 else on.year - 1, 4, 1)
     diagnostics = replay(member_rows, tax_class=classes, rules=rules, gf_nav=navs,
-                         allow_missing_rules=True)[2]
+                         realised_from=start, allow_missing_rules=True)[2]
     by_txn = {str(row.txn_id): row for row in member_rows}
     by_scheme = {str(key): scheme for key, scheme in schemes.items()}
     messages = []

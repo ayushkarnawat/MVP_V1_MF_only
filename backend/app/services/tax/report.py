@@ -158,8 +158,11 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
         if not any(f.member_id == mid and f.scheme_id == scheme.id for f in unavailable):
             unavailable.append(UnavailableFund(scheme.id, scheme.name, member_id=mid))
     for mid in ids:
-        member_warnings = replay_warnings(db, mid, on)
-        warnings.extend(member_warnings)
+        member_warnings = list(dict.fromkeys(replay_warnings(db, mid, on, realised_from=start)))
+        for warning in member_warnings:
+            attributed = f'{members[mid].name}: {warning}' if len(ids) > 1 else warning
+            if attributed not in warnings:
+                warnings.append(attributed)
         realised, unrealised, unknown, estimate_parts, dated_rules, unavailable_lots = [], [], [], [], [], []
         for sale in sales:
             if sale.member_id != mid:
