@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from "react";
+import * as Popover from "@radix-ui/react-popover";
 import { ChevronRight, Ellipsis, Plus } from "lucide-react";
 import { ApiError } from "@/lib/apiClient";
 import { DISABLED } from "@/lib/clickable";
@@ -267,15 +268,17 @@ export function FundPageFrame({
             <Plus size={14} aria-hidden="true" />
             <span>Add Investment</span>
           </button>
-          <button
-            type="button"
-            aria-disabled="true"
-            aria-label="More"
-            title={COMING_SOON}
-            className={`inline-flex items-center justify-center rounded-lg p-1.5 ${DISABLED}`}
-          >
-            <Ellipsis size={14} aria-hidden="true" />
-          </button>
+          <Popover.Root>
+            <Popover.Trigger asChild>
+              <button type="button" aria-label="More" data-clickable="" data-effect="open"
+                className="inline-flex items-center justify-center rounded-lg p-1.5">
+                <Ellipsis size={14} aria-hidden="true" />
+              </button>
+            </Popover.Trigger>
+            <Popover.Portal><Popover.Content align="end" sideOffset={6} className="z-50 rounded-lg border border-[var(--ui-divider)] bg-[var(--ui-card)] p-3 text-sm shadow-lg">
+              <AppLink to={paths.mutualFunds.whatIf({ sell: schemeId })}>What if I sell some?</AppLink>
+            </Popover.Content></Popover.Portal>
+          </Popover.Root>
         </div>
       </header>
 

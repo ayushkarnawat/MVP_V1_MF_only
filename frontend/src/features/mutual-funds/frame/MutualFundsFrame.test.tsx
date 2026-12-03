@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.mocked(useFreshness).mockReturnValue({ data: fxAllCurrent, status: "ready", reload: vi.fn() });
 });
 const members = [{ id: "a", name: "Alice" }, { id: "b", name: "Bob" }];
-const LABELS = ["Overview", "Performance", "Allocation", "Holdings", "Transactions", "Overlap", "Journal", "Other Analytics"];
+const LABELS = ["Overview", "Performance", "Allocation", "Holdings", "Transactions", "Overlap", "Tax & Gains", "What-If", "Journal", "Other Analytics"];
 
 function Probe() {
   const { viewMode, memberId } = useScope();
@@ -26,11 +26,11 @@ function Probe() {
 
 describe("TAB_DEFS", () => {
   it("lists the eight tabs in contract order with exact labels and the shell paths", () => {
-    expect(TAB_DEFS.map(tab => tab.id)).toEqual(["overview", "performance", "allocation", "holdings", "transactions", "overlap", "journal", "analytics"]);
+    expect(TAB_DEFS.map(tab => tab.id)).toEqual(["overview", "performance", "allocation", "holdings", "transactions", "overlap", "tax-and-gains", "what-if", "journal", "analytics"]);
     expect(TAB_DEFS.map(tab => tab.label)).toEqual(LABELS);
     expect(TAB_DEFS.map(tab => tab.to())).toEqual([
       "/portfolio/mutual-funds", "/portfolio/mutual-funds/performance", "/portfolio/mutual-funds/allocation", "/portfolio/mutual-funds/holdings",
-      "/portfolio/mutual-funds/transactions", "/portfolio/mutual-funds/overlap", "/portfolio/mutual-funds/journal", "/portfolio/mutual-funds/analytics",
+      "/portfolio/mutual-funds/transactions", "/portfolio/mutual-funds/overlap", "/portfolio/mutual-funds/tax-and-gains", "/portfolio/mutual-funds/what-if", "/portfolio/mutual-funds/journal", "/portfolio/mutual-funds/analytics",
     ]);
   });
   it("gives each tab the page title and subtitle its mockup draws", () => {
@@ -40,7 +40,7 @@ describe("TAB_DEFS", () => {
     expect(TAB_DEFS[3].subtitle).toBe("The stocks behind your funds: by fund, across your portfolio, and what changed.");
     expect(TAB_DEFS[4].subtitle).toBe("Every rupee in and out of your mutual funds, by period and by fund.");
     expect(TAB_DEFS[5].subtitle).toBe("How much your equity funds duplicate each other's stock picks.");
-    expect(TAB_DEFS[7].subtitle).toBe("Cost, quality, and ranking views that go deeper than the headline dashboard.");
+    expect(TAB_DEFS[9].subtitle).toBe("Cost, quality, and ranking views that go deeper than the headline dashboard.");
   });
 });
 
@@ -83,7 +83,7 @@ describe("MutualFundsFrame", () => {
     mount("overview");
     const nav = screen.getByRole("navigation", { name: "Mutual Funds sections" });
     const items = [...nav.querySelectorAll("[data-tab]")];
-    expect(items.map(item => item.textContent)).toEqual(LABELS.map(label => label === "Journal" ? "JournalNew" : label));
+    expect(items.map(item => item.textContent)).toEqual(LABELS.map(label => ["Journal", "Tax & Gains", "What-If"].includes(label) ? `${label}New` : label));
     expect(items.map(item => item.getAttribute("data-tab"))).toEqual(TAB_DEFS.map(tab => tab.id));
   });
   it("marks only the active tab with the selected pill and aria-current", () => {
@@ -101,7 +101,7 @@ describe("MutualFundsFrame", () => {
     for (const [name, href] of [["Performance", "performance"], ["Allocation", "allocation"], ["Holdings", "holdings"], ["Transactions", "transactions"], ["Overlap", "overlap"], [/^Journal\s*New$/, "journal"]]) {
       expect(screen.getByRole("link", { name })).toHaveAttribute("href", `/portfolio/mutual-funds/${href}`);
     }
-    expect(within(screen.getByRole("navigation", { name: "Mutual Funds sections" })).getAllByRole("link")).toHaveLength(7);
+    expect(within(screen.getByRole("navigation", { name: "Mutual Funds sections" })).getAllByRole("link")).toHaveLength(9);
     expect(screen.getByRole("navigation", { name: "Mutual Funds sections" }).querySelector("[aria-disabled=true]")).toBeNull();
   });
   it("keeps the picked member when switching tabs", async () => {

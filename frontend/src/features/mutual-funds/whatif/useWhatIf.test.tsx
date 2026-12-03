@@ -5,10 +5,31 @@ import { useWhatIf } from "./useWhatIf";
 import { ScopeContext } from "../../../shell/scope/ScopeContext";
 import type { ScopeValue } from "../../../shell/scope/scopeTypes";
 import type { WhatIfApi, WhatIfResult } from "./whatIfTypes";
+import { getHoldingsBundle } from "../api";
+import * as holdingsFixtures from "../fixtures";
+
+vi.mock("../api", () => ({ getHoldingsBundle: vi.fn() }));
+
+it("loads the selected member's real holdings for the live sale selector", async () => {
+  vi.mocked(getHoldingsBundle).mockResolvedValue({ holdings: holdingsFixtures.holdings(), xirr: {} } as Awaited<ReturnType<typeof getHoldingsBundle>>);
+  const { result } = renderHook(() => useWhatIf({ initial: sellStepBeacon, api: api(), loadHoldings: true }));
+  await waitFor(() => expect(result.current.holdings.length).toBeGreaterThan(0));
+  expect(getHoldingsBundle).toHaveBeenCalledWith({ viewMode: "member", memberId: sellStepBeacon.member.id }, expect.any(AbortSignal));
+  expect(result.current.holdings[0]).toMatchObject({ scheme_id: holdingsFixtures.holdings()[0].scheme_id, lots: [] });
+});
 
 function api() {
   return { runWhatIf: vi.fn<WhatIfApi["runWhatIf"]>().mockResolvedValue(sellStepBeacon.response), searchFunds: vi.fn().mockResolvedValue([]), saveWhatIfNote: vi.fn().mockResolvedValue({ note_id: "n1", link: "/journal?note=n1" }) };
 }
+
+it("keeps the entry fund after picking a member in family scope", () => {
+  window.history.replaceState(null, "", "/portfolio/mutual-funds/what-if?sell=entry-fund");
+  try {
+    const { result } = renderHook(() => useWhatIf({ initial: familyScope, api: api() }));
+    act(() => result.current.pickMember(familyScope.members[0].id));
+    expect(result.current.draft.sells).toEqual([{ scheme_id: "entry-fund", folio_id: null, by: "amount", value: "" }]);
+  } finally { window.history.replaceState(null, "", "/"); }
+});
 
 it("posts edited decimal strings, cancels stale requests and ignores late responses", async () => {
   const transport = api();

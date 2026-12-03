@@ -8,6 +8,14 @@ const params = { tax_year: "2026-27", for: "family" };
 const preparing = { job_id: "tax-job", status: "preparing" as const, parts_done: 1, parts_total: 3, part_name: "Priya" };
 const ready = { ...preparing, status: "ready" as const, parts_done: 3, pages: 21, vault_full: false, saved_document_id: "saved-tax-report", file_name: "Capital-Gains-Tax_Sharma-family_FY2026-27.pdf", chips: ["3 members", "21 pages", "46 lots sold", "1 lot with unknown date, listed separately", "Rules v2026.1"] };
 
+it("follows a drawer-created job without creating a duplicate report", async () => {
+  const { result } = renderHook(() => useReportJob());
+  await act(async () => { await result.current.follow(ready); });
+  expect(api.createReport).not.toHaveBeenCalled();
+  expect(api.downloadReportFile).toHaveBeenCalledExactlyOnceWith(ready.job_id);
+  expect(result.current.stage).toBe("saved");
+});
+
 beforeEach(() => {
   vi.useFakeTimers(); vi.clearAllMocks();
   vi.mocked(api.createReport).mockResolvedValue(preparing);

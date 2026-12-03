@@ -145,6 +145,7 @@ export function CreateTaxReportDialog({
           </div>
           <button
             type="button"
+            data-clickable="" data-effect="open"
             className={styles.closeBtn}
             aria-label={REPORTS_COPY.cancel}
             onClick={onClose}
@@ -179,6 +180,7 @@ export function CreateTaxReportDialog({
               {members.length > 1 && (
                 <button
                   type="button"
+                  data-clickable="" data-effect="select"
                   role="radio"
                   aria-checked={selectedFor === "family"}
                   className={`${styles.segBtn} ${selectedFor === "family" ? styles.segBtnActive : ""}`}
@@ -191,6 +193,7 @@ export function CreateTaxReportDialog({
                 <button
                   key={m.id}
                   type="button"
+                  data-clickable="" data-effect="select"
                   role="radio"
                   aria-checked={selectedFor === m.id}
                   className={`${styles.segBtn} ${selectedFor === m.id ? styles.segBtnActive : ""}`}
@@ -278,6 +281,7 @@ export function CreateTaxReportDialog({
           <span className={`${styles.xs} ${styles.mu} ${styles.footerSpacer}`}>{rulesLabel}</span>
           <button
             type="button"
+            data-clickable="" data-effect="open"
             className={`${styles.btn} ${styles.btnQ}`}
             onClick={onClose}
           >
@@ -285,6 +289,7 @@ export function CreateTaxReportDialog({
           </button>
           <button
             type="button"
+            data-clickable="" data-effect="open"
             data-testid="mf-rp-create"
             className={styles.btn}
             disabled={submitting}

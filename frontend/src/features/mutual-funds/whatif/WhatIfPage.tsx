@@ -1,4 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { WhatIfReportDrawer } from "../../../components/reports/WhatIfReportDrawer";
+import { ReportJobFlow } from "../../../components/reports/ReportJobFlow";
+import type { ReportJob } from "../../../lib/reports/reportsTypes";
 import { Info } from "lucide-react";
 import { AssumptionsStep } from "./AssumptionsStep";
 import { CompareStep } from "./CompareStep";
@@ -14,9 +17,11 @@ import * as whatIfApi from "./whatIfApi";
 import type { WhatIfPageProps } from "./whatIfTypes";
 import "./whatif.css";
 
-export function WhatIfPage(props: WhatIfPageProps) {
+export function WhatIfPage(props: WhatIfPageProps & { live?: boolean }) {
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportJob, setReportJob] = useState<ReportJob | null>(null);
   const api = useMemo(() => ({ ...whatIfApi, saveWhatIfNote: props.saveNote ?? whatIfApi.saveWhatIfNote }), [props.saveNote]);
-  const model = useWhatIf({ initial: props, api });
+  const model = useWhatIf({ initial: props, api, loadHoldings: props.live });
   const { step, member, members, draft, setDraft } = model;
   const response = model.response ?? emptyWhatIfResponse();
   const request = model.request ?? props.request;
@@ -76,7 +81,9 @@ export function WhatIfPage(props: WhatIfPageProps) {
             <MemberChip member={member} />
 
             {step === "sell" && (
-              <SellStep {...props} member={member} draft={draft} request={request} response={response} onDraftChange={setDraft} onNext={model.next} />
+              <SellStep {...props} member={member} draft={draft} request={request}
+                response={{ ...response, lots: [...response.lots, ...model.holdings.filter(holding => !response.lots.some(lot => lot.scheme_id === holding.scheme_id))] }}
+                onDraftChange={setDraft} onNext={model.next} />
             )}
 
             {step === "replace" && (
@@ -109,7 +116,8 @@ export function WhatIfPage(props: WhatIfPageProps) {
                 response={response}
                 onSaveJournal={handleSaveJournal}
                 onChangeAssumptions={() => model.setStep("assumptions")}
-                onSaveReport={props.onSaveReport}
+                onSaveReport={status === "ready" && response.stage === "compare" && response.result && model.request
+                  ? props.onSaveReport ?? (() => setReportOpen(true)) : undefined}
               />
             )}
           </>
@@ -118,6 +126,10 @@ export function WhatIfPage(props: WhatIfPageProps) {
       <div data-testid="mf-wi-standard-line" className="wi-disc">
         {STANDARD_LINE}
       </div>
+      {reportOpen && member && model.request && response.stage === "compare" && response.result &&
+        <WhatIfReportDrawer open member={member} request={model.request} response={response}
+          onClose={() => setReportOpen(false)} onCreated={job => { setReportOpen(false); setReportJob(job); }} />}
+      {reportJob && <ReportJobFlow job={reportJob} onClose={() => setReportJob(null)} onChoose={() => setReportOpen(true)} />}
     </div>
   );
 }

@@ -31,6 +31,10 @@ const rowIds = () => screen.getAllByTestId(/^row-/).map(row => row.getAttribute(
 const row = (key: string) => screen.getByTestId(`row-${key}`);
 
 describe("HoldingsTable", () => {
+  it("links each holdings row to What-If with the fund preselected", () => {
+    table();
+    expect(within(row("S-KOTAK:m1")).getByRole("link", { name: "What if I sell some?" })).toHaveAttribute("href", "/portfolio/mutual-funds/what-if?sell=S-KOTAK");
+  });
   it("has the live count in its heading and the mockup's columns", () => {
     table();
     expect(screen.getByRole("heading", { name: "Mutual Funds (5)" })).toBeInTheDocument();

@@ -13,6 +13,7 @@ import {
   type XirrCaution,
 } from "../../../lib/xirrDisplay";
 import { paths } from "../../../shell/nav/paths";
+import { AppLink } from "../../../shell/nav/AppLink";
 import { useAppNavigate } from "../../../shell/nav/useAppNavigate";
 import { FundLink } from "../common/FundLink";
 import {
@@ -275,6 +276,8 @@ function HoldingsTableContent({
                           >
                             {printMode ? row.scheme_name : <FundLink schemeId={row.scheme_id}>{row.scheme_name}</FundLink>}
                           </span>
+                          {!printMode && row.scheme_id && <AppLink to={paths.mutualFunds.whatIf({ sell: row.scheme_id })}
+                            className="hidden sm:block text-xs text-[var(--ui-text-muted)] hover:underline">What if I sell some?</AppLink>}
                           {row.amc_name && (
                             <span className={`text-xs text-[var(--ui-text-muted)]${printMode ? " break-words" : " truncate"}`}>
                               {row.amc_name}
@@ -490,6 +493,8 @@ function FamilyHoldingsTable({ rows, sort, onSort, query, chips = [], onAnalyse,
                   {!printMode && <SchemeLogo amcName={parent.amc_name} schemeName={parent.scheme_name} size="sm" />}
                   <div className="min-w-0 flex-1">
                     {printMode ? parent.scheme_name : <FundLink schemeId={parent.scheme_id}>{parent.scheme_name}</FundLink>}
+                    {!printMode && parent.scheme_id && <AppLink to={paths.mutualFunds.whatIf({ sell: parent.scheme_id })}
+                      className="hidden sm:block text-xs text-[var(--ui-text-muted)] hover:underline">What if I sell some?</AppLink>}
                     <span className="mt-1 block text-xs text-[var(--ui-text-muted)]">{parent.plan_type === "direct" ? "Direct" : parent.plan_type === "regular" ? "Regular" : ""}</span>
                     <FamilyHoldingStatus row={parent} />
                     {!multiple && !printMode && parent.children[0] && (

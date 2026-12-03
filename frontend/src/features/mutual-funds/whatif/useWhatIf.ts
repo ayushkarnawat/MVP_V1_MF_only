@@ -1,14 +1,16 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ScopeContext } from "../../../shell/scope/ScopeContext";
+import { getHoldingsBundle } from "../api";
 import { DISCLAIMER_BANNER, STANDARD_LINE } from "./whatIfCopy";
 import { canAdvance, draftDefaults, draftRequest, WHAT_IF_STEPS } from "./whatIfLogic";
 import * as defaultApi from "./whatIfApi";
-import type { WhatIfApi, WhatIfDraft, WhatIfResult, WhatIfScreenData, WhatIfStep } from "./whatIfTypes";
+import type { SellBlock, WhatIfApi, WhatIfDraft, WhatIfResult, WhatIfScreenData, WhatIfStep } from "./whatIfTypes";
 
 export interface UseWhatIfOptions {
   initial?: WhatIfScreenData;
   api?: WhatIfApi;
   debounceMs?: number;
+  loadHoldings?: boolean;
 }
 
 export function emptyWhatIfResponse(): WhatIfResult {
@@ -17,7 +19,7 @@ export function emptyWhatIfResponse(): WhatIfResult {
     buy_amounts: [], result: null, facts: [], disclaimer: DISCLAIMER_BANNER, standard_line: STANDARD_LINE };
 }
 
-export function useWhatIf({ initial, api = defaultApi, debounceMs = 300 }: UseWhatIfOptions = {}) {
+export function useWhatIf({ initial, api = defaultApi, debounceMs = 300, loadHoldings = false }: UseWhatIfOptions = {}) {
   // Fixture hosts need no shell provider; the live host reads the same ScopeContext as useScope.
   const scope = useContext(ScopeContext);
   const scopeKey = scope ? `${scope.userId ?? ""}:${scope.scopeKey}` : initial?.scope ?? "family";
@@ -36,6 +38,22 @@ export function useWhatIf({ initial, api = defaultApi, debounceMs = 300 }: UseWh
   const [load, setLoad] = useState<{ key: string; status: "ready" | "loading" | "error"; response: WhatIfResult | null; error: unknown }>(
     { key: "", status: "ready", response: seed.response, error: null });
   const [retryCount, setRetryCount] = useState(0);
+  const holdingsKey = `${scope?.userId ?? ""}:${draft.memberId}`;
+  const [holdingLoad, setHoldingLoad] = useState<{ key: string; rows: SellBlock[]; status: "ready" | "loading" | "error" }>({ key: "", rows: [], status: "loading" });
+  useEffect(() => {
+    if (!loadHoldings || !draft.memberId) return;
+    const abort = new AbortController();
+    setHoldingLoad({ key: holdingsKey, rows: [], status: "loading" });
+    getHoldingsBundle({ viewMode: "member", memberId: draft.memberId }, abort.signal).then(bundle => {
+      if (abort.signal.aborted) return;
+      const rows: SellBlock[] = bundle.holdings.filter(row => row.current_value != null).map(row => ({
+        scheme_id: row.scheme_id, scheme_name: row.scheme_name, holding_value: row.current_value!,
+        folios: row.folios?.length ?? 1, nav_date: row.current_nav_date, nav: row.current_nav, lots: [], facts: [],
+      }));
+      setHoldingLoad({ key: holdingsKey, rows, status: "ready" });
+    }, () => { if (!abort.signal.aborted) setHoldingLoad({ key: holdingsKey, rows: [], status: "error" }); });
+    return () => abort.abort();
+  }, [loadHoldings, holdingsKey, draft.memberId, retryCount]);
   const controller = useRef<AbortController | null>(null);
   const saleDate = initial?.request.sale_date ?? null;
   const request = useMemo(() => draftRequest(draft, saleDate), [draft, saleDate]);
@@ -73,7 +91,10 @@ export function useWhatIf({ initial, api = defaultApi, debounceMs = 300 }: UseWh
   }, [key, request, active.revision, retryCount, api, debounceMs]);
 
   const response = active.revision === 0 ? seed.response : request ? load.response : null;
-  const status = active.revision === 0 || !request ? "ready" : load.key === key ? load.status : "loading";
+  const calculationStatus = active.revision === 0 || !request ? "ready" : load.key === key ? load.status : "loading";
+  const status = loadHoldings && draft.memberId && (holdingLoad.key !== holdingsKey || holdingLoad.status !== "ready")
+    ? holdingLoad.key === holdingsKey ? holdingLoad.status : "loading" : calculationStatus;
+  const holdings = holdingLoad.key === holdingsKey ? holdingLoad.rows : [];
   const members = scope?.members ?? initial?.members ?? [];
   const member = members.find(item => item.id === draft.memberId) ?? null;
   const advance = status === "ready" && canAdvance(step, draft, response);
@@ -87,7 +108,8 @@ export function useWhatIf({ initial, api = defaultApi, debounceMs = 300 }: UseWh
     if (!members.some(item => item.id === id)) return;
     controller.current?.abort();
     setLoad({ key: "", status: "ready", response: null, error: null });
-    setState(previous => ({ seed, scopeKey, draft: { ...draftDefaults(), memberId: id }, step: "sell", response: null, revision: previous.revision + 1 }));
+    setState(previous => ({ seed, scopeKey, draft: { ...draftDefaults(), memberId: id,
+      sells: sell ? [{ scheme_id: sell, folio_id: null, by: "amount", value: "" }] : [] }, step: "sell", response: null, revision: previous.revision + 1 }));
   }
 
   function setStep(next: WhatIfStep) {
@@ -106,5 +128,5 @@ export function useWhatIf({ initial, api = defaultApi, debounceMs = 300 }: UseWh
   }
 
   return { draft, setDraft, step, setStep, next, back, member, members, pickMember, request, response,
-    status, error: load.error, canAdvance: advance, retry: () => setRetryCount(count => count + 1), saveJournal };
+    status, holdings, error: load.error, canAdvance: advance, retry: () => setRetryCount(count => count + 1), saveJournal };
 }

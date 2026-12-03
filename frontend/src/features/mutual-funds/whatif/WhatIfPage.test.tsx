@@ -4,6 +4,11 @@ import { WhatIfPage } from "./WhatIfPage";
 import { comparePdf, familyScope, sellStepBeacon } from "../fixtures/whatIfFixtures";
 import { DISCLAIMER_BANNER, STANDARD_LINE, WHAT_IF_COPY } from "./whatIfCopy";
 import { expectInteractivity } from "../testing";
+it("opens the report drawer from the current comparison PDF button", () => {
+  render(<WhatIfPage {...comparePdf} />);
+  fireEvent.click(screen.getByTestId("mf-wi-save-pdf"));
+  expect(screen.getByTestId("mf-rp-whatif-drawer")).toHaveTextContent("Save this result as a report");
+});
 it("asks for a member before rendering a sale in family scope", () => {
   render(<WhatIfPage {...familyScope} />);
   expect(screen.getByTestId("mf-wi-pick-member")).toBeInTheDocument(); expect(screen.queryByTestId("mf-wi-step-sell-body")).toBeNull();

@@ -6,6 +6,7 @@ export type MfTabId =
   | "transactions"
   | "overlap"
   | "tax-and-gains"
+  | "what-if"
   | "journal"
   | "analytics";
 
@@ -60,6 +61,7 @@ export const SECTION_LISTS: Record<MfTabId, PageSection[]> = {
   ],
   "tax-and-gains": [section("tax-and-gains-summary", "Tax & Gains summary, current tax year")],
   journal: [],
+  "what-if": [],
   analytics: [
     section("analytics-cost", "Cost & Valuation"),
     section("analytics-category", "Category Average Comparison"),

@@ -15,7 +15,7 @@ import type { ExportChoice, ExportDialogProps } from "./exportTypes";
 import { useExportJob } from "./useExportJob";
 import { useHasFunds } from "./useHasFunds";
 
-const TAB_PATHS: Record<Exclude<MfTabId, "journal">, string> = { overview: paths.mutualFunds.root(), performance: paths.mutualFunds.performance(), allocation: paths.mutualFunds.allocation(), holdings: paths.mutualFunds.holdings(), transactions: paths.mutualFunds.transactions(), overlap: paths.mutualFunds.overlap(), "tax-and-gains": `${paths.mutualFunds.root()}/tax-and-gains`, analytics: paths.mutualFunds.analytics() };
+const TAB_PATHS: Partial<Record<MfTabId, string>> = { overview: paths.mutualFunds.root(), performance: paths.mutualFunds.performance(), allocation: paths.mutualFunds.allocation(), holdings: paths.mutualFunds.holdings(), transactions: paths.mutualFunds.transactions(), overlap: paths.mutualFunds.overlap(), "tax-and-gains": paths.mutualFunds.taxAndGains(), analytics: paths.mutualFunds.analytics() };
 function DialogWithFallback({ lastChoice, ...props }: Omit<ExportDialogProps, "onPrintInstead"> & { lastChoice: ExportChoice | null }) {
   const { me } = useAuth(); const scope = useScope();
   return <ExportDialog {...props} onPrintInstead={() => {
@@ -28,7 +28,7 @@ function DialogWithFallback({ lastChoice, ...props }: Omit<ExportDialogProps, "o
 export function ExportHost() {
   const scope = useScope(); const { pathname } = useLocation(); const routes = useRegistry(); const { hidden } = useFolioVisibility();
   const route = finalRoute(resolveRoute(pathname, routes), routes);
-  const currentTab = (Object.keys(TAB_PATHS) as Exclude<MfTabId, "journal">[]).find(tab => TAB_PATHS[tab] === route?.path) ?? null;
+  const currentTab = (Object.keys(TAB_PATHS) as MfTabId[]).find(tab => TAB_PATHS[tab] === route?.path) ?? null;
   const hasData = useHasFunds(); const job = useExportJob(); const [open, setOpen] = useState(false); const [epoch, setEpoch] = useState(0);
   const [override, setOverride] = useState<Partial<ExportDialogProps["defaults"]>>({});
   const labels = useRef({ scopeLabel: "", presetLabel: "" });

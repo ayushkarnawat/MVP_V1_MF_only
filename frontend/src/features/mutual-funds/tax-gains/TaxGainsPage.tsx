@@ -1,4 +1,8 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { ScopeContext } from "../../../shell/scope/ScopeContext";
+import { CreateTaxReportDialog } from "../../../components/reports/CreateTaxReportDialog";
+import { ReportJobFlow } from "../../../components/reports/ReportJobFlow";
+import type { ReportJob } from "../../../lib/reports/reportsTypes";
 import { EstimateCard } from "./EstimateCard";
 import { GainsByFundHouse } from "./GainsByFundHouse";
 import { LotsTable } from "./LotsTable";
@@ -23,6 +27,9 @@ export function TaxGainsPage({
   const [activeData, setActiveData] = useState(data);
   const [lotView, setLotView] = useState<"realised" | "unrealised">("realised");
   const [reportOpen, setReportOpen] = useState(false);
+  const [reportJob, setReportJob] = useState<ReportJob | null>(null);
+  const shellScope = useContext(ScopeContext);
+  const members = shellScope?.members ?? activeData.parts.map(part => ({ id: part.member_id, name: part.name }));
 
   useEffect(() => {
     setActiveData(data);
@@ -106,28 +113,11 @@ export function TaxGainsPage({
 
       <div className={styles.disc}>{TAX_GAINS_COPY.standardLine}</div>
 
-      {reportOpen && (
-        <div className={styles.dialogBackdrop}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={TAX_GAINS_COPY.createReport}
-            data-testid="mf-rp-dialog"
-            className={styles.dialog}
-          >
-            <h2 className={styles.h3}>{TAX_GAINS_COPY.createReport}</h2>
-            <button
-              type="button"
-              data-clickable=""
-              data-effect="open"
-              className={styles.btnOutline}
-              onClick={() => setReportOpen(false)}
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      )}
+      {reportOpen && <CreateTaxReportDialog open members={members} availableYears={activeData.available_years}
+        taxYear={activeData.tax_year} scope={scope} ruleVersion={activeData.rule_version}
+        onClose={() => setReportOpen(false)} onCreated={job => { setReportOpen(false); setReportJob(job); }} />}
+      {reportJob && <ReportJobFlow job={reportJob} taxYear={activeData.tax_year} ruleVersion={activeData.rule_version}
+        onClose={() => setReportJob(null)} onChoose={() => setReportOpen(true)} />}
     </div>
   );
 }

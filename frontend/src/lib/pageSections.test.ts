@@ -14,7 +14,8 @@ const ALL_TABS: MfTabId[] = [
   "holdings",
   "transactions",
   "overlap",
-  "tax-and-gains" as MfTabId,
+  "tax-and-gains",
+  "what-if",
   "journal",
   "analytics",
 ];

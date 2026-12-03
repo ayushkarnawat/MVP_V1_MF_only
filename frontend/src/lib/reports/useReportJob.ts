@@ -43,7 +43,7 @@ export function useReportJob() {
     }
   }
 
-  async function start(kind: ReportKind, params: Record<string, unknown>): Promise<void> {
+  async function start(kind: ReportKind, params: Record<string, unknown>, existingJob?: ReportJob): Promise<void> {
     if (active.current || !mounted.current) return;
     const version = ++generation.current;
     active.current = true; jobId.current = null; file.current = null; releaseUrls();
@@ -84,7 +84,7 @@ export function useReportJob() {
       catch { if (current()) fail(); }
     }
     try {
-      const job = await createReport(kind, params);
+      const job = existingJob ?? await createReport(kind, params);
       if (!current()) {
         if (cancelled.current.delete(version)) await cancelReportJob(job.job_id).catch(() => {});
         return;
@@ -102,5 +102,6 @@ export function useReportJob() {
     if (id) await cancelReportJob(id).catch(() => {});
   }
   function downloadAgain() { if (file.current && mounted.current) download(file.current); }
-  return { stage, progress, saved, start, cancel, downloadAgain };
+  return { stage, progress, saved, start, cancel, downloadAgain,
+    follow: (job: ReportJob) => start(job.kind ?? "tax", {}, job) };
 }
