@@ -354,3 +354,6 @@ J. Unmatched merger: "A fund merger on {date} could not be matched, so the tax t
 
 ## 3 Dec round 97
 Messages, admin privacy, journal filters, print tables on batch/fe-chk (1914/1915; the 1 is LT/ST test data). Admin screens need server names: POST approve-download, download_status/download_approved, error detail on 403 (follow-up sent). fe-b1 merged to fe-chk for Codex-2.
+
+## 3 Dec round 98
+Committed: tax report fixes + I, J (568); tab wiring for Tax & Gains and What-If; test updates; admin follow-up. fe-next merge of fe-chk IN PROGRESS (WhatIfPage.tsx). Still to merge after: ag-admin-privacy, p2-b1-fe, p2-a-be. Vault and Journal wiring next. InfoGlyph/infoGlyph casing breaks the build on Windows only.
