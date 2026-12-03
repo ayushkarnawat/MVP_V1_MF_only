@@ -12,7 +12,7 @@
   align-items: center;
   padding: 1mm 2.8mm;
   border-radius: 999px;
-  background: #f2f4f7;
+  background: var(--print-chip-bg);
   color: var(--print-ink-2);
   font-family: "Manrope", sans-serif;
   font-size: 8.2pt;
@@ -22,6 +22,10 @@
 .print-doc-body {
   width: 180mm;
   margin: 0 auto;
+}
+
+.print-doc-body .print-running-header-scope::after {
+  content: var(--print-header-scope, "");
 }
 
 .print-doc-part {
@@ -110,7 +114,7 @@
   margin: 0 0 3.5mm 0;
   padding: 2.5mm 3mm;
   border-left: 2.5px solid var(--print-green);
-  background: #f9fafb;
+  background: var(--print-note-bg);
   font-size: 8.5pt;
   line-height: 1.45;
   color: var(--print-ink-2);
