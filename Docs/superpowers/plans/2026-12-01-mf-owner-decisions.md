@@ -154,3 +154,4 @@
 - Who builds: Claude orchestrates in this account (owner, 1 Dec), not the manager's Claude.
 - 6 Codex and 4 Antigravity lanes (your call, 1 Dec); Contacts moved to Codex-6.
 - 3 Dec: reviews A-E approved; exact wording and rules in orchestration/mf-codex-queue.md ("3 Dec owner decisions A-E").
+- 3 Dec: decision I changes D8 for short-term loss against long-term gain (apply in the Tax & Gains tab as What-If does); CA to confirm.

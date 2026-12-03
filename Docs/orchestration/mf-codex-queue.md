@@ -345,3 +345,7 @@ Print and report fixes on batch/fe-chk: print+reports 305 passed, 2 stale regist
 
 ## 3 Dec round 94
 Committed and pushed: Admin fixes + D, E (1001 passed) on p1-ad-2-be; tax fixes + A, B, C, F (1102 passed) on p2-a-be; print list tests. fe-next has p2-a-be merge IN PROGRESS (conflict whatif/whatIfCopy.ts). Screens still to show A-H messages. Journal "Narrow it": list items need fund links (Codex-1); hide the note/page count when filtered.
+
+## 3 Dec owner decisions I, J (approved)
+I. The Tax & Gains tab sets short-term loss against long-term gain the same way What-If does. CA still to confirm (changes D8's "not covered" for this case).
+J. Unmatched merger: "A fund merger on {date} could not be matched, so the tax that depends on it is not worked out." Missing history: "Some purchase history for {fund} is missing, so the gain on those units is not included. Upload a full-history statement."
