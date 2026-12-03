@@ -1,9 +1,27 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { WhatIfPage } from "./WhatIfPage";
-import { comparePdf, familyScope, sellStepBeacon } from "../fixtures/whatIfFixtures";
+import { comparePdf, familyScope, recentPriceMissing, sellStepBeacon, surchargeNotIncluded, taxRuleMissing } from "../fixtures/whatIfFixtures";
 import { DISCLAIMER_BANNER, STANDARD_LINE, WHAT_IF_COPY } from "./whatIfCopy";
 import { expectInteractivity } from "../testing";
+it("names the unavailable fund without duplicating the generic tax warning", () => {
+  render(<WhatIfPage {...taxRuleMissing} />);
+  expect(screen.getByTestId("mf-wi-unavailable-banner")).toHaveTextContent("Beacon Large Cap Fund: We can't work out tax for this fund yet.");
+  expect(screen.queryByTestId("mf-wi-withheld-banner")).not.toBeInTheDocument();
+});
+it.each(["costs", "compare"] as const)("renders the surcharge note on %s", step => {
+  render(<WhatIfPage {...surchargeNotIncluded} step={step} />);
+  expect(screen.getByTestId("mf-wi-surcharge-notice")).toHaveTextContent("Surcharge is not included.");
+});
+it("explains a stale price on compare while withholding results and save actions", () => {
+  render(<WhatIfPage {...recentPriceMissing} step="compare" />);
+  expect(screen.getByTestId("mf-wi-withheld-banner")).toHaveTextContent("We don't have a recent price for this fund.");
+  expect(screen.getByTestId("mf-wi-step-compare-body")).toBeInTheDocument();
+  for (const id of ["mf-wi-result-table", "mf-wi-break-even", "mf-wi-save-journal", "mf-wi-save-pdf"]) {
+    expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+  }
+  expect(screen.getByTestId("mf-wi-change-assumptions")).toBeVisible();
+});
 it("asks for a member before rendering a sale in family scope", () => {
   render(<WhatIfPage {...familyScope} />);
   expect(screen.getByTestId("mf-wi-pick-member")).toBeInTheDocument(); expect(screen.queryByTestId("mf-wi-step-sell-body")).toBeNull();
