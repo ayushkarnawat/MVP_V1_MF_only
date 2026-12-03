@@ -130,6 +130,9 @@ def gmail_video():
 
 
 VIDEOS = {"cams-soa": (cams_video, 21), "kfintech-soa": (kfin_video, 23), "gmail-forwarding": (gmail_video, 15)}
+# Seconds of finished video per video; the timeline is written slower and played back to fit.
+# CAMS matches the app's "Look 2" video (owner, 3 Dec 2026).
+LENGTH = {"cams-soa": 53}
 STEPS = {"cams-soa": ["Request", "Fill the form", "Inbox", "Back to Unifolio"],
          "kfintech-soa": ["Request", "Fill the form", "Inbox", "Back to Unifolio"],
          "gmail-forwarding": ["Add address", "Confirm code", "Create filter", "Done"]}
@@ -287,6 +290,8 @@ def main(capture: Path, out: Path, names, stills=False):
             make, poster_at = VIDEOS[name]
             duration, keys = make()
             keys = boxes(capture, keys)
+            length = LENGTH.get(name, duration)
+            speed = duration / length
             page.evaluate("([k,s,d])=>{window.A=[k,s,d]}", [keys, STEPS[name], duration])
 
             def frame(t):
@@ -302,19 +307,19 @@ def main(capture: Path, out: Path, names, stills=False):
             encoder = subprocess.Popen([ffmpeg, "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-i", "-",
                                         "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                                         str(out / f"{name}.mp4")], stdin=subprocess.PIPE)
-            for number in range(duration * FPS):
-                encoder.stdin.write(frame(number / FPS))
+            for number in range(length * FPS):
+                encoder.stdin.write(frame(number / FPS * speed))
             encoder.stdin.close()
             if encoder.wait():
                 raise SystemExit(f"encoding failed for {name}")
             (out / f"{name}.jpg").write_bytes(frame(poster_at))
             chapters = [next(x for x in keys if x["step"] == n) for n in (1, 2, 3, 4)]
-            lines = [f"{name} (about {duration} seconds, no sound)", ""]
+            lines = [f"{name} (about {length} seconds, no sound)", ""]
             for n, chapter in enumerate(chapters, 1):
                 said = list(dict.fromkeys(x["caption"] for x in keys if x["step"] == n))
-                lines += [f"{n}. {STEPS[name][n - 1]}  [{chapter['t']} s]", " ".join(said), ""]
+                lines += [f"{n}. {STEPS[name][n - 1]}  [{round(chapter['t'] / speed, 1)} s]", " ".join(said), ""]
             (out / f"{name}.txt").write_text("\n".join(lines), encoding="utf-8")
-            print(name, duration, "s; chapters", [c["t"] for c in chapters])
+            print(name, length, "s; chapters", [round(c["t"] / speed, 1) for c in chapters])
         browser.close()
 
 

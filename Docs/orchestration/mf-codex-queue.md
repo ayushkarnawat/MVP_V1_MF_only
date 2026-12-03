@@ -230,3 +230,6 @@ Realistic versions of the three Vault tutorials built (capture.py then compose.p
 
 ## 3 Dec round 82
 Committed: P2-b1 T1-2 (tax 696 passed; look-gate needs PIL), Vault T18 back end (459), vault copy/links, Vault Card B (53/53). p3-be has fe-next merged (parity). Ruling: P3-T4 may edit whatif_schemas.py. Waiting: owner wording for report failure line (P2-b1 T10). New clone ag-vault-c.
+
+## 3 Dec round 83
+CAMS video re-rendered at 53 s. Report failure wording approved: "We could not make this report. Try again." (exact text: We couldn't make this report. Try again.) + Try again button. What-If screen A committed in new lane unifolio-fe-p3 (batch/p3-fe); Task 6 logic/api/hook still missing.
