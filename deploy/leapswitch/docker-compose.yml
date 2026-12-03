@@ -127,6 +127,7 @@ services:
       # running compose from either checkout never swaps one link's bundle for the other's.
       - ${MAIN_FRONTEND_DIST:-../../frontend/dist}:/srv/frontend:ro
       - ${REDESIGN_FRONTEND_DIST:-../../frontend/dist}:/srv/frontend-redesign:ro
+      - ${ADMIN_FRONTEND_DIST:-../../frontend/dist-admin}:/srv/frontend-admin:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

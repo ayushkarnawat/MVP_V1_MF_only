@@ -107,7 +107,7 @@ def test_five_wrong_codes_lock_15_minutes_and_cannot_reset_by_resending(db, owne
         with pytest.raises(signin.SigninError) as error:
             signin.verify_email(db, pending, wrong, ip=IP, now=NOW + timedelta(seconds=index))
         assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
-    assert owner.failed_attempts == 0 and owner.locked_until is None
+    assert owner.failed_attempts == 5 and owner.locked_until is not None
     with pytest.raises(signin.SigninError) as error:
         signin.verify_email(db, pending, correct, ip=IP, now=NOW + timedelta(seconds=5))
     assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
@@ -154,7 +154,7 @@ def test_failure_count_survives_error_and_resend_across_db_sessions(db, owner, s
             assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
         with Session(db.get_bind(), autoflush=False) as persisted:
             admin = persisted.scalar(select(AdminUser).where(AdminUser.email == EMAIL))
-            assert admin.failed_attempts == 0 and admin.locked_until is None
+            assert admin.failed_attempts == index
             source = persisted.get(AdminSigninSource, (admin.id, signin._ip_hash(IP)))
             assert source.failed_attempts == index
             if index == 5:
@@ -263,7 +263,7 @@ def test_bootstrap_creates_one_owner_only(db):
     assert second.role == "owner" and db.scalar(select(AdminUser).where(AdminUser.id == second.id)) is not None
 
 
-def test_other_ip_cannot_replace_pending_or_lock_out_owner(db, owner, sent):
+def test_other_ip_cannot_replace_pending_but_account_lock_applies_everywhere(db, owner, sent):
     legitimate = request(db)
     legitimate_code = code(sent)
     attacker_ip = "198.51.100.9"
@@ -273,8 +273,9 @@ def test_other_ip_cannot_replace_pending_or_lock_out_owner(db, owner, sent):
         with pytest.raises(signin.SigninError) as error:
             signin.verify_email(db, pending, wrong, ip=attacker_ip, now=NOW + timedelta(seconds=index))
         assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
-    active = signin.verify_email(db, legitimate, legitimate_code, ip=IP, now=NOW + timedelta(seconds=6))
-    assert session.resolve(db, active, now=NOW + timedelta(seconds=6), touch=False) is not None
+    with pytest.raises(signin.SigninError) as error:
+        signin.verify_email(db, legitimate, legitimate_code, ip=IP, now=NOW + timedelta(seconds=6))
+    assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
 
 
 def test_pending_code_cannot_charge_another_ip(db, owner, sent):
@@ -347,3 +348,46 @@ def test_invitation_age_setting_is_honored(db, owner, sent):
     assert len(sent) == 1
     active = signin.verify_email(db, pending, code(sent), ip=IP, now=NOW)
     assert session.resolve(db, active, now=NOW, touch=False) is not None
+
+
+def test_wrong_tries_across_addresses_lock_account_until_exact_expiry(db, owner, sent):
+    for index in range(5):
+        ip = f"192.0.2.{index+10}"
+        now = NOW + timedelta(seconds=index)
+        pending = request(db, ip=ip, now=now)
+        wrong = "000000" if code(sent) != "000000" else "999999"
+        with pytest.raises(signin.SigninError):
+            signin.verify_email(db, pending, wrong, ip=ip, now=now)
+    assert owner.failed_attempts == 5
+    expiry = NOW + timedelta(minutes=15, seconds=4)
+    assert session._utc(owner.locked_until) == expiry
+    count = len(sent)
+    request(db, ip="198.51.100.10", now=expiry-timedelta(microseconds=1))
+    assert len(sent) == count
+    with pytest.raises(signin.SigninError):
+        signin.verify_email(db, pending, code(sent), ip=ip, now=NOW+timedelta(seconds=5))
+    pending = request(db, ip="198.51.100.10", now=expiry)
+    active = signin.verify_email(db, pending, code(sent), ip="198.51.100.10", now=expiry)
+    assert session.resolve(db, active, now=expiry, touch=False).stage == "active"
+    assert owner.failed_attempts == 0 and owner.locked_until is None
+
+
+def test_email_cooldown_is_account_wide(db, owner, sent):
+    request(db)
+    request(db, ip="198.51.100.10", now=NOW+timedelta(seconds=59))
+    assert len(sent) == 1
+    request(db, ip="198.51.100.11", now=NOW+timedelta(seconds=60))
+    assert len(sent) == 2
+
+
+def test_code_email_cap_survives_rotating_addresses_and_db_sessions(db, owner, sent):
+    for index in range(5):
+        with Session(db.get_bind()) as attempt:
+            request(attempt, ip=f"192.0.2.{index+10}", now=NOW+timedelta(minutes=index))
+    token = request(db, ip="198.51.100.10", now=NOW+timedelta(minutes=5))
+    unknown = request(db, "unknown@example.test", ip="198.51.100.11", now=NOW+timedelta(minutes=5))
+    assert len(token) >= 43 and len(unknown) >= 43
+    assert session.resolve(db, token, now=NOW+timedelta(minutes=5), touch=False) is None
+    assert len(sent) == 5
+    request(db, ip="198.51.100.10", now=NOW+timedelta(minutes=10))
+    assert len(sent) == 6

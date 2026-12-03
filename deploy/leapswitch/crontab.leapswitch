@@ -101,3 +101,5 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 
 # Tax lot reminders, daily in IST.
 15 3 * * * $RUN tax-lot-reminders scripts/tax_nightly.py
+# Daily checks of registered outside sources.
+0 3 * * * $RUN check-sources-daily scripts/jobs/check_sources_daily.py

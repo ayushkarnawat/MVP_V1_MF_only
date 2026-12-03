@@ -83,7 +83,7 @@ def test_small_line_comes_from_the_setting_not_code(db_session):
     clear_settings_cache()
     try:
         assert small_holding_line(db_session) == D("2")
-        db_session.add(AppSetting(key="overview.small_holding_pct", value="3", effective_from=date(2026, 1, 1)))
+        db_session.add(AppSetting(key="overview.small_holding_pct", value="3", effective_from=date(2026, 1, 1), approved_by="test-approver"))
         db_session.flush()
         clear_settings_cache()
         line = small_holding_line(db_session)

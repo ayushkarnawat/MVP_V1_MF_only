@@ -77,6 +77,8 @@ def test_old_clients_ignore_new_funds():
     person = PersonConfirmResult.model_validate(old)
     assert person.new_funds == []
     assert person.created is False
+    # Legacy payloads retain zero held counts and ignore additive fields.
+    assert person.held == 0
     assert person.model_dump(exclude={"new_funds", "created", "held", "change_summary"}) == old
 
 

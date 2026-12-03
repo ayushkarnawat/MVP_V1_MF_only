@@ -206,6 +206,21 @@ def test_privacy_routes(db_session, family_sharma, owner):
             assert response.status_code == 201
             req = response.json()
             url = "/admin/api/privacy/" + req["id"]
+            assert (await client.get(url + "/export.zip")).status_code == 403
+            waiting = (await client.get("/admin/api/privacy")).json()[0]
+            assert waiting["download_status"] == "Waiting for an Owner's approval"
+            refusal = await client.post(url + "/approve-download", json={"reason":"Reviewed"})
+            assert refusal.status_code == 403
+            assert refusal.json()["detail"] == "You logged this request, so another Owner must approve it."
+            second = AdminUser(name="Second Owner", email="second-privacy@example.test", role="owner", status="active")
+            db_session.add(second)
+            db_session.commit()
+            pending, _ = session.start_pending(db_session, second, ip=None, user_agent=None, now=datetime.now(timezone.utc))
+            other_token = session.promote(db_session, pending, "active", now=datetime.now(timezone.utc))
+            db_session.commit()
+            client.cookies.set(session.ADMIN_COOKIE, other_token)
+            assert (await client.post(url + "/approve-download", json={"reason":"Reviewed"})).status_code == 204
+            client.cookies.set(session.ADMIN_COOKIE, token)
             download = await client.get(url + "/export.zip")
             assert download.status_code == 200 and download.headers["content-type"] == "application/zip"
             assert download.headers["cache-control"] == "no-store"
@@ -311,3 +326,68 @@ def test_journal_and_object_export_is_account_scoped_and_redacted(db_session, fa
     for secret in ('ABCDE1234F', 'private-signin-value', 'hidden-value', 'hidden-password', 'hidden-storage-ref',
                    'hidden-key', 'hidden-nonce', 'hidden-hmac', 'hidden-event-secret', str(other.id)):
         assert secret not in text
+
+
+@pytest.mark.parametrize("via_admin", [False, True])
+def test_reactivation_reopens_erasure_request_and_allows_rescheduling(db_session, family_sharma, owner, via_admin):
+    from app.services.auth.account_deletion import reactivate_account
+    from app.services.admin import users_admin
+    req = log(db_session, owner, family_sharma, "erasure")
+    privacy.start_erasure(db_session, owner, req.id, confirm=req.account_label, reason="Confirmed")
+    if via_admin:
+        users_admin.restore_in_grace(db_session, owner, req.account_id, reason="Changed mind")
+    else:
+        reactivate_account(db_session, family_sharma["account"])
+    db_session.refresh(req)
+    assert req.status == "open" and req.closed_at is None
+    assert "erasure_started_at" not in req.record
+    assert db_session.query(AdminAuditLog).filter_by(action="privacy.erasure_cancelled", target=str(req.id)).count() == 1
+    privacy.start_erasure(db_session, owner, req.id, confirm=req.account_label, reason="Requested again")
+    assert req.status == "in_grace"
+
+
+def test_reactivation_rolls_back_if_erasure_audit_fails(db_session, family_sharma, owner, monkeypatch):
+    from app.services.auth import account_deletion
+    from app.services.admin import audit as audit_module
+    req = log(db_session, owner, family_sharma, "erasure")
+    privacy.start_erasure(db_session, owner, req.id, confirm=req.account_label, reason="Confirmed")
+    def fail(*args, **kwargs):
+        raise RuntimeError("Audit unavailable")
+    monkeypatch.setattr(audit_module, "audit_system", fail)
+    with pytest.raises(RuntimeError, match="Audit unavailable"):
+        account_deletion.reactivate_account(db_session, family_sharma["account"])
+    db_session.commit()
+    db_session.refresh(req)
+    assert req.status == "in_grace" and family_sharma["account"].pending_deletion
+
+
+@pytest.mark.parametrize("role", ["support", "owner"])
+def test_privacy_download_requires_different_owner_approval(db_session, family_sharma, owner, role):
+    logger = AdminUser(name="Invented Logger", email="logger@example.test", role=role, status="active")
+    db_session.add(logger)
+    db_session.commit()
+    req = log(db_session, logger, family_sharma)
+    with pytest.raises(PermissionError):
+        privacy.export(db_session, logger, req.id, reason="Download")
+    with pytest.raises(PermissionError):
+        privacy.approve_download(db_session, logger, req.id, reason="Self approval")
+    privacy.approve_download(db_session, owner, req.id, reason="Reviewed")
+    assert ZipFile(io.BytesIO(privacy.export(db_session, logger, req.id, reason="Download"))).testzip() is None
+    actions = list(db_session.scalars(select(AdminAuditLog).where(AdminAuditLog.target == str(req.id)).order_by(AdminAuditLog.id)))
+    assert [r.action for r in actions] == ["privacy.log_request", "privacy.approve_download", "privacy.export"]
+    assert actions[1].actor_id == owner.id and actions[2].actor_id == logger.id
+    assert actions[2].after["approval_id"] == actions[1].id
+    owner.status = "deactivated"
+    db_session.commit()
+    with pytest.raises(PermissionError):
+        privacy.export(db_session, logger, req.id, reason="Download again")
+
+
+def test_support_cannot_approve_another_admin_download(db_session, family_sharma, owner):
+    support = AdminUser(name="Invented Support", email="support-privacy@example.test", role="support", status="active")
+    db_session.add(support)
+    db_session.commit()
+    req = log(db_session, owner, family_sharma)
+    with pytest.raises(PermissionError):
+        privacy.approve_download(db_session, support, req.id, reason="Reviewed")
+    assert db_session.query(AdminAuditLog).filter_by(action="privacy.approve_download").count() == 0

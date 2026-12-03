@@ -158,7 +158,7 @@ def test_held_for_digest_is_never_picked_up(db_session, queue):
 def test_outbox_rechecks_current_preferences(db_session, queue, accounts, retry, choice, expected):
     from app.models.notifications import Notification
     from app.models.user import HouseholdMember
-    from tests.services.notifications.test_service import preference
+    from tests.services.notifications.test_notifications_service import preference
 
     kind = "security_account" if choice == "required" else "report_ready"
     row = queue(kind=kind)

@@ -9,6 +9,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.admin.reason import ReasonBody
 from app.api.admin.csv import csv_response
 from app.api.admin.deps import ANY_ADMIN, require_admin
 from app.db.session import get_db
@@ -19,7 +20,7 @@ from app.services.admin.settings_admin import SettingsError
 router = APIRouter(prefix="/admin/api/reference", tags=["admin-reference"])
 
 
-class ReasonRequest(BaseModel):
+class ReasonRequest(ReasonBody):
     reason: str = Field(min_length=1, max_length=2000)
 
 

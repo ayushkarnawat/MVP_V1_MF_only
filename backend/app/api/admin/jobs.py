@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
+from app.api.admin.reason import ReasonBody
 from app.api.admin.deps import require_admin
 from app.db.session import get_db
 from app.models.admin import AdminUser, JobExecution, JobRegistry
@@ -18,7 +19,7 @@ router = APIRouter(prefix="/admin/api/jobs", tags=["admin-jobs"])
 history_router = APIRouter(prefix="/admin/api", tags=["admin-jobs"])
 
 
-class RunRequest(BaseModel):
+class RunRequest(ReasonBody):
     params: dict[str, Any] = Field(default_factory=dict)
     dry_run: bool = Field(default=False, strict=True)
     reason: str = Field(max_length=2000)

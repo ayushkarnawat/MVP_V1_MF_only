@@ -183,6 +183,9 @@ def admin_api(db_session, actors, monkeypatch):
     from app.services.admin import session
     monkeypatch.setattr(settings, "admin_ip_allowlist", "")
     app = FastAPI()
+    from app.api.admin.origin import AdminOriginMiddleware
+    monkeypatch.setattr(settings, "admin_origin", "")
+    app.add_middleware(AdminOriginMiddleware)
     app.include_router(users_router)
     app.include_router(search_router)
     def database():
@@ -310,3 +313,84 @@ def test_action_routes_enforce_roles_and_destinations(admin_api, db_session, fam
     reviewer = admin_api("reviewer")
     assert reviewer.post(url+"/notes", json={"note":"Checked", "reason":"Check"}).status_code == 403
     assert reviewer.get("/admin/api/users/export.csv?q=rahul").status_code == 403
+
+
+@pytest.mark.parametrize("path,action", [
+    ("/admin/api/search?q=rahul.sharma@example.test", "users.search"),
+    ("/admin/api/users?q=rahul.sharma@example.test", "users.search"),
+    ("/admin/api/users/export.csv?q=rahul.sharma@example.test", "users.export"),
+    ("account", "users.read"),
+])
+def test_private_user_reads_are_audited_without_search_identifiers(admin_api, db_session, family_sharma, path, action):
+    account = family_sharma["account"]
+    client = admin_api("support")
+    if path == "account":
+        path = f"/admin/api/users/{account.id}"
+    assert client.get(path).status_code == 200
+    rows = db_session.scalars(select(AdminAuditLog).where(AdminAuditLog.action == action)).all()
+    assert len(rows) == 1
+    assert rows[0].actor_id is not None
+    assert account.email not in str([(r.target, r.after, r.reason) for r in rows])
+    from app.services.admin.audit import verify_chain
+    assert verify_chain(db_session).ok
+
+
+def test_user_read_fails_closed_if_audit_fails(admin_api, family_sharma, monkeypatch):
+    from app.api.admin import users
+    def fail(*args, **kwargs):
+        raise RuntimeError("Audit unavailable")
+    monkeypatch.setattr(users, "audit", fail)
+    with pytest.raises(RuntimeError, match="Audit unavailable"):
+        admin_api("support").get(f"/admin/api/users/{family_sharma['account'].id}")
+
+
+def test_reason_header_is_audited_and_does_not_leak_to_next_request(admin_api, db_session, family_sharma):
+    client = admin_api("support")
+    url = f"/admin/api/users/{family_sharma['account'].id}/notes"
+    body = {"note":"Checked", "reason":"Body reason"}
+    assert client.post(url, json=body, headers={"X-Admin-Reason":"Ticket SUP-1199"}).status_code == 204
+    assert client.post(url, json=body).status_code == 204
+    rows = db_session.scalars(select(AdminAuditLog).where(AdminAuditLog.action == "users.add_note").order_by(AdminAuditLog.id)).all()
+    assert [r.reason for r in rows] == ["Ticket SUP-1199", "Body reason"]
+
+
+@pytest.mark.parametrize("offset,allowed", [(timedelta(microseconds=-1), True), (timedelta(), False), (timedelta(seconds=1), False)])
+def test_unused_breakglass_approval_expires_after_24_hours(db_session, family_sharma, actors, monkeypatch, offset, allowed):
+    account = family_sharma["account"]
+    support, owner = actors["support"], actors["owner"]
+    request_id = breakglass.request(db_session, support, account.id, ticket="SUP-1200", reason="Check", minutes=30)
+    breakglass.approve(db_session, owner, request_id, reason="Reviewed")
+    approval = db_session.scalar(select(AdminAuditLog).where(AdminAuditLog.action == "breakglass.approve"))
+    now = approval.at.replace(tzinfo=timezone.utc) + timedelta(hours=24) + offset
+    monkeypatch.setattr(breakglass, "_now", lambda:now)
+    monkeypatch.setattr(breakglass, "_notify", Mock())
+    if allowed:
+        grant = breakglass.open(db_session, support, account.id)
+        assert breakglass.active_grant(db_session, support, account.id, now+timedelta(minutes=29)) is not None
+        assert grant.expires_at == now+timedelta(minutes=30)
+    else:
+        with pytest.raises(PermissionError, match="This approval has expired. Ask for access again."):
+            breakglass.open(db_session, support, account.id)
+        assert db_session.query(AdminAuditLog).filter_by(action="breakglass.open").count() == 0
+
+
+def test_expired_breakglass_api_uses_owner_supplied_wording(admin_api, db_session, family_sharma, actors, monkeypatch):
+    account = family_sharma["account"]
+    request_id = breakglass.request(db_session, actors["support"], account.id, ticket="SUP-1200", reason="Check", minutes=30)
+    breakglass.approve(db_session, actors["owner"], request_id, reason="Reviewed")
+    approval = db_session.scalar(select(AdminAuditLog).where(AdminAuditLog.action == "breakglass.approve"))
+    monkeypatch.setattr(breakglass, "_now", lambda:approval.at.replace(tzinfo=timezone.utc)+timedelta(hours=24))
+    response = admin_api("support").post(f"/admin/api/users/{account.id}/breakglass/open")
+    assert response.status_code == 403
+    assert response.json()["detail"] == "This approval has expired. Ask for access again."
+
+
+
+def test_reason_header_can_supply_the_required_write_reason(admin_api, db_session, family_sharma):
+    client = admin_api("support")
+    url = f"/admin/api/users/{family_sharma['account'].id}/notes"
+    assert client.post(url, json={"note":"Checked"}).status_code == 422
+    response = client.post(url, json={"note":"Checked"}, headers={"X-Admin-Reason":"Ticket SUP-1201"})
+    assert response.status_code == 204
+    row = db_session.scalar(select(AdminAuditLog).where(AdminAuditLog.action == "users.add_note"))
+    assert row.reason == "Ticket SUP-1201"

@@ -26,3 +26,17 @@
 	try_files {path} /index.html
 	file_server
 }
+
+# Closed admin entry: its API stays on this origin and its bundle is separate.
+admin.unifolio.in {
+    encode gzip
+    header X-Robots-Tag "noindex, nofollow"
+    handle /admin/api/* {
+        reverse_proxy backend:8000
+    }
+    handle {
+        root * /srv/frontend-admin
+        try_files {path} /admin.html
+        file_server
+    }
+}

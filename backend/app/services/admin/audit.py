@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Mapping
@@ -10,6 +11,8 @@ from sqlalchemy.orm import Session
 
 from app.models.admin import AdminAuditLog, AdminUser
 
+
+request_reason: ContextVar[str | None] = ContextVar("admin_request_reason", default=None)
 
 _GENESIS = "0" * 64
 _SECRET_KEY = re.compile(r"secret|token|password|totp|recovery|otp|pan", re.IGNORECASE)
@@ -84,7 +87,7 @@ def _write(db: Session, actor: AdminUser | None, action: str, target: str, *,
 
 def audit(db: Session, actor: AdminUser, action: str, target: str, *,
           before: Any = None, after: Any = None, reason: str) -> None:
-    _write(db, actor, action, target, before=before, after=after, reason=reason)
+    _write(db, actor, action, target, before=before, after=after, reason=request_reason.get() or reason)
 
 
 def audit_system(db: Session, action: str, target: str, *, after: Any = None, reason: str) -> None:

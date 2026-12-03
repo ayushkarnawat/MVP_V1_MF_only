@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.admin.reason import ReasonBody
 from app.api.admin.csv import csv_response
 from app.api.admin.deps import ANY_ADMIN, require_admin
 from app.db.session import get_db
@@ -14,7 +15,7 @@ from app.services.admin import tax_admin
 router = APIRouter(prefix="/admin/api/tax-rules", tags=["admin-tax-rules"])
 
 
-class Reason(BaseModel):
+class Reason(ReasonBody):
     reason: str = Field(min_length=1, max_length=2000, pattern=r"\S")
 
 
