@@ -9,6 +9,35 @@ export function formatTemplate(template: string, vars: Record<string, string | n
   return out;
 }
 
+const AVATAR_COLORS = [
+  "var(--c3)",
+  "var(--c7)",
+  "var(--c5)",
+  "var(--c2)",
+  "var(--c4)",
+  "var(--c6)",
+  "var(--c1)",
+] as const;
+
+export function capitalizeName(name: string): string {
+  return name
+    .trim()
+    .replace(/\b\w/g, char => char.toUpperCase());
+}
+
+export function memberInitial(name: string): string {
+  const trimmed = name.trim();
+  return trimmed ? trimmed.charAt(0).toUpperCase() : "?";
+}
+
+export function memberAvatarColor(key: string): string {
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
 export function kindLabel(kind: VaultKind): string {
   switch (kind) {
     case "soa":
