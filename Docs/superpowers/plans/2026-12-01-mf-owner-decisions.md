@@ -153,3 +153,4 @@
 - Admin verify-queue names follow P1-c3; P2-a implements P1-ad-2's tax adapters; P1-c2's `create_note` matches P3's call; the one data-export registry is P1-ad-2's `USER_DATA`.
 - Who builds: Claude orchestrates in this account (owner, 1 Dec), not the manager's Claude.
 - 6 Codex and 4 Antigravity lanes (your call, 1 Dec); Contacts moved to Codex-6.
+- 3 Dec: reviews A-E approved; exact wording and rules in orchestration/mf-codex-queue.md ("3 Dec owner decisions A-E").

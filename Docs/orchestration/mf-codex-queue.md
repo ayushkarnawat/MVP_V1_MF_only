@@ -323,3 +323,11 @@ Committed and pushed: Vault finding 5 (483), reports T3-4 (563), report foundati
 
 ## 3 Dec round 90
 Committed: What-If report (560), print red tests, AG fix-screens, export dialog, report dialogs (integrated on batch/fe-chk: 435 passed, 2 expected until Codex-4). Reviews saved (2026-12-03-tax-admin-journal-reviews.md). fe-chk still to merge into fe-next after Codex-4.
+
+## 3 Dec owner decisions A-E (all approved)
+A. Fund with no tax rule: "We can't work out tax for this fund yet."
+B. Missing surcharge details: show the estimate with "Surcharge is not included."
+C. What-If shows "NAV as on {date}"; no result if the price is more than 7 days old: "We don't have a recent price for this fund."
+D. Break-glass approval expires 24 hours after approval if unused.
+E. Admin data export for a user needs an Owner's approval first.
+Still with the CA: index fund/ETF rules; aggressive hybrid, arbitrage, equity savings classing.
