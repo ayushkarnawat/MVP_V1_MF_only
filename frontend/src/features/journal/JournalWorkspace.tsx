@@ -2,6 +2,7 @@ import type { RefObject } from "react";
 import { CustomTypeDialog } from "./CustomTypeDialog";
 import { JournalNav } from "./JournalNav";
 import { NoteEditor } from "./NoteEditor";
+import type { SuggestionDraftPayload } from "./NoteEditor";
 import { NoteList } from "./NoteList";
 import { TypeMenu } from "./TypeMenu";
 import { VersionPanel } from "./VersionPanel";
@@ -55,6 +56,8 @@ export interface JournalWorkspaceProps {
   onOpenHistory: () => void;
   onCloseHistory: () => void;
   onRestoreVersion: (version: number, expectedVersion: number) => void;
+  onSaveSuggestionDraft?: (payload: SuggestionDraftPayload) => Promise<void> | void;
+  onDiscardDraft?: () => void;
 }
 
 export function JournalWorkspace({
@@ -94,6 +97,8 @@ export function JournalWorkspace({
   onOpenHistory,
   onCloseHistory,
   onRestoreVersion,
+  onSaveSuggestionDraft,
+  onDiscardDraft,
 }: JournalWorkspaceProps) {
   return (
     <div className={styles.workspaceCard}>
@@ -135,6 +140,8 @@ export function JournalWorkspace({
           onHistory={onOpenHistory}
           onTogglePin={onTogglePin}
           onNoteReplace={onNoteReplace}
+          onSaveSuggestionDraft={onSaveSuggestionDraft}
+          onDiscardDraft={onDiscardDraft}
         />
       ) : (
         <div className={styles.editorPane} />

@@ -250,9 +250,17 @@
   padding-top: 14px;
   border-top: 1px solid var(--ui-divider);
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.drawerFooterActions {
+  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .dialogFooter {

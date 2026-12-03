@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useInRouterContext, useNavigate } from "react-router";
 import { X } from "lucide-react";
 import { useScope } from "../../shell";
+import { paths } from "../../shell/nav/paths";
 import * as api from "./api";
 import { journalCopy } from "./journalCopy";
 import type { EditorDoc, EditorNode, NoteCreate, NoteLink, TypeKey } from "./types";
@@ -61,13 +63,24 @@ function buildBodyDoc(text: string, factsNode?: EditorNode): EditorDoc {
   return { type: "doc", content };
 }
 
+function SuggestionRedirect({ to, onDone }: { to: string; onDone: () => void }) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    navigate(to);
+    onDone();
+  }, [navigate, to, onDone]);
+  return null;
+}
+
 export function NoteDrawer() {
   const { memberId } = useScope();
+  const inRouter = useInRouterContext();
   const headingId = useId();
   const drawerRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const [open, setOpen] = useState(false);
+  const [redirectToJournal, setRedirectToJournal] = useState(false);
   const [prefill, setPrefill] = useState<DrawerPrefill | null>(null);
   const [draft, setDraft] = useState<NoteCreate | null>(null);
   const [title, setTitle] = useState("");
@@ -97,6 +110,13 @@ export function NoteDrawer() {
 
     const handleIntent = (event: Event) => {
       const detail = (event as CustomEvent<DrawerPrefill>).detail ?? { links: [] };
+      if (detail.source === "suggestion" || detail.eventId) {
+        setOpen(false);
+        if (inRouter && window.location.pathname !== paths.mutualFunds.journal()) {
+          setRedirectToJournal(true);
+        }
+        return;
+      }
       if (!previousFocusRef.current && document.activeElement instanceof HTMLElement) {
         previousFocusRef.current = document.activeElement;
       }
@@ -150,7 +170,9 @@ export function NoteDrawer() {
   }, [open]);
 
   if (!open || !prefill) {
-    return null;
+    return redirectToJournal && inRouter ? (
+      <SuggestionRedirect to={paths.mutualFunds.journal()} onDone={() => setRedirectToJournal(false)} />
+    ) : null;
   }
 
   const facts = extractFacts(draft?.body_doc, factsNode);

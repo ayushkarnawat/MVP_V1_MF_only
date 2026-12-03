@@ -16,6 +16,7 @@ export interface JournalNote extends NoteListItem {
   body_json: EditorDoc; body_text: string; links: NoteLink[]; review_on: string | null;
   snapshots: Record<string, JsonValue> | null; version: number; word_count: number;
   created_at: string; updated_at: string; deleted_at: string | null;
+  from_event_id?: string | null;
 }
 export interface NoteCreate {
   member_id: string | null; type_key: TypeKey; custom_type_id?: string | null; title: string; body_doc: EditorDoc;
