@@ -209,6 +209,7 @@ class NewFundOut(BaseModel):
 
 
 class PersonConfirmResult(BaseModel):
+    held: int = 0
     person_key: str
     member_id: str
     name: str
@@ -219,14 +220,25 @@ class PersonConfirmResult(BaseModel):
     created: bool = False
 
 
+class ImportJournalSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    member_id: uuid.UUID
+    first_import: bool
+    count: int
+    kinds: list[str]
+
+
 class ImportConfirmResponse(BaseModel):
     # Totals across people; import_id is Me's import (else the first).
     added: int
     skipped: int
+    held: int = 0
     import_id: str
     warnings: list[str] = Field(default_factory=list)
     people: list[PersonConfirmResult] = Field(default_factory=list)
     upload_group_id: str | None = None
+    journal: list[ImportJournalSummary] = Field(default_factory=list)
 
 
 class HouseholdImportHistoryItem(BaseModel):

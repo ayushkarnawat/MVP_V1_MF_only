@@ -1,6 +1,14 @@
 import { formatDataDateTail } from "../../../lib/dataDates";
 
 // Sources: P3 Task 6, Task 2 fact lines; 2 Dec owner decisions. Templates take display props.
+
+export const TAX_UNAVAILABLE = "We can't work out tax for this fund yet.";
+export const SURCHARGE_NOT_INCLUDED = "Surcharge is not included.";
+export const RECENT_PRICE_MISSING = "We don't have a recent price for this fund.";
+export function navPriceLabel(date: string | null | undefined): string {
+  const tail = formatDataDateTail("prices", date);
+  return tail ? `NAV ${tail}` : "";
+}
 export const DISCLAIMER_LINE_1 = "This is a calculator, not a recommendation. You choose the funds and the returns.";
 export const DISCLAIMER_BANNER = "This is a calculator, not a recommendation. You choose the funds and the returns. Nothing here suggests what to buy or sell.";
 export const STANDARD_LINE = "Estimates are not guaranteed. Tax figures are indicative. Mutual fund investments are subject to market risks.";

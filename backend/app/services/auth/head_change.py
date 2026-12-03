@@ -27,6 +27,8 @@ from app.models.imports import Import
 from app.models.user import HouseholdMember, User
 from app.services.auth.contact_change_events import contact_changed_recently_until
 from app.services.auth.email_provider import EmailSendError, get_email_provider
+from app.services.notifications.service import send_required_now
+from app.services.notifications.outbox import address_hash
 from app.services.auth.email_templates import (
     head_change_reversed_email,
     head_change_undo_email,
@@ -952,7 +954,9 @@ def _send_completion_notices(
             failed_roles.add(role)
             continue
         try:
-            provider.send_email(address, subject, text, html)
+            send_required_now(db, kind="security_account", to=address, subject=subject, text=text, html=html,
+                              account_id=request.user_id, provider=provider,
+                              dedupe_key=f"head:{request.id}:{role}:{address_hash(address)}")
         except Exception as exc:
             failed_roles.add(role)
             logger.error(
@@ -961,9 +965,10 @@ def _send_completion_notices(
                 type(exc).__name__,
             )
 
-    if not failed_roles:
-        return
     try:
+        if not failed_roles:
+            db.commit()  # Caller-owned commit persists the delivery audits.
+            return
         snapshot = dict(request.snapshot or {})
         snapshot["notices"] = {"failed_roles": sorted(failed_roles)}
         request.snapshot = snapshot
@@ -1432,6 +1437,46 @@ def complete_head_change(
     )
 
 
+def reissue_undo_link(db: DbSession, user: User, *, now: datetime) -> bool:
+    """Rotate an unexpired undo link for its original recipients, without extending it.
+
+    The support caller owns the transaction and audit. No raw link is returned.
+    """
+    locked_user = db.query(User).filter_by(id=user.id).populate_existing().with_for_update().one_or_none()
+    if locked_user is None or locked_user.pending_deletion:
+        return False
+    db.query(HouseholdMember).filter_by(user_id=user.id).order_by(HouseholdMember.id).with_for_update().all()
+    change = (db.query(HeadChangeRequest).filter_by(user_id=user.id)
+              .filter(HeadChangeRequest.status.in_(("completed", "undone")))
+              .order_by(HeadChangeRequest.undo_expires_at.desc(), HeadChangeRequest.id.desc())
+              .populate_existing().with_for_update().first())
+    if (change is None or change.status != "completed" or not change.undo_token_hash
+            or change.undo_expires_at is None or _aware(change.undo_expires_at) <= _aware(now)):
+        return False
+    snapshot = dict(change.snapshot or {})
+    addresses = [snapshot.get("account_contact", {}).get("email")]
+    for identity in snapshot.get("identities", []):
+        addresses.append(identity.get("email"))
+        if identity.get("provider") in (AuthIdentityProvider.EMAIL_OTP.value, AuthIdentityProvider.EMAIL_PASSWORD.value):
+            addresses.append(identity.get("provider_subject"))
+    addresses = _unique_addresses(*addresses)
+    if not addresses:
+        return False
+    raw = secrets.token_urlsafe(32)
+    digest = hashlib.sha256(raw.encode()).hexdigest()
+    change.undo_token_hash = digest
+    change.snapshot = {**snapshot, "undo_token_hash":digest}
+    db.flush()
+    url = f"{settings.frontend_base_url.rstrip('/')}/undo-head-change#token={quote(raw, safe='')}"
+    subject, text, html = head_change_undo_email(undo_url=url, valid_until=_aware(change.undo_expires_at))
+    provider = get_email_provider()
+    for address in addresses:
+        send_required_now(db, kind="security_account", to=address, subject=subject, text=text, html=html,
+                          account_id=user.id, provider=provider,
+                          dedupe_key=f"head:{change.id}:undo_reissue:{digest}:{address_hash(address)}")
+    return True
+
+
 def _undo_not_found_error() -> HeadChangeError:
     # One answer for an unknown, used or wrong token: nothing says which.
     return _error(404, "undo_not_found", "This undo link is not valid.")
@@ -1579,7 +1624,9 @@ def _send_reversal_notices(
             failed_roles.add(role)
             continue
         try:
-            provider.send_email(address, subject, text, html)
+            send_required_now(db, kind="security_account", to=address, subject=subject, text=text, html=html,
+                              account_id=request.user_id, provider=provider,
+                              dedupe_key=f"head:{request.id}:{role}:{address_hash(address)}")
         except Exception as exc:
             failed_roles.add(role)
             logger.error(
@@ -1588,9 +1635,10 @@ def _send_reversal_notices(
                 type(exc).__name__,
             )
 
-    if not failed_roles:
-        return
     try:
+        if not failed_roles:
+            db.commit()  # Caller-owned commit persists the delivery audits.
+            return
         snapshot = dict(request.snapshot or {})
         snapshot["undo_notices"] = {"failed_roles": sorted(failed_roles)}
         request.snapshot = snapshot

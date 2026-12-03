@@ -1,3 +1,4 @@
+import base64
 import sys
 from pathlib import Path
 
@@ -70,6 +71,23 @@ def _default_test_pan_keys(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _default_test_vault_keys(monkeypatch):
+    """Fixed, distinct test values keep shell secrets out of tests and expose
+    accidental swaps between the master keys, pepper and unsubscribe secret."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "vault_master_key_previous_version", 2)
+
+    for name, value in (
+        ("vault_master_key", b"v" * 32),
+        ("vault_master_key_previous", b"p" * 32),
+        ("vault_hmac_pepper", b"h" * 32),
+        ("unsubscribe_secret", b"u" * 32),
+    ):
+        monkeypatch.setattr(settings, name, base64.b64encode(value).decode("ascii"))
+
+
+@pytest.fixture(autouse=True)
 def _enable_legacy_unflowed_phone_signup(monkeypatch):
     """~16 test files mint a session with a bare, flow-less phone verify
     (the legacy branch of /auth/otp/verify). That branch is off by default
@@ -91,6 +109,7 @@ def db_session():
     )
     _enforce_sqlite_foreign_keys(engine)
     Base.metadata.create_all(engine)
+    seed_security_kind(engine)
     TestSessionLocal = sessionmaker(autoflush=False, bind=engine)
     session = TestSessionLocal()
     try:
@@ -114,6 +133,7 @@ def client():
     )
     _enforce_sqlite_foreign_keys(engine)
     Base.metadata.create_all(engine)
+    seed_security_kind(engine)
     TestSessionLocal = sessionmaker(autoflush=False, bind=engine)
 
     def override_get_db():
@@ -127,3 +147,12 @@ def client():
     yield TestClient(app)
     app.dependency_overrides.pop(get_db, None)
 
+
+
+def seed_security_kind(engine):
+    """create_all has no migration seed data; mirror the required-mail FK row."""
+    from dataclasses import asdict
+    from app.models.notifications import NotificationKind
+    from app.services.notifications.kinds import KIND_SEED
+    with engine.begin() as connection:
+        connection.execute(NotificationKind.__table__.insert(), asdict(next(k for k in KIND_SEED if k.key == "security_account")))

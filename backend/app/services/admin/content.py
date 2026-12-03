@@ -1,0 +1,105 @@
+"""Versioned admin content. Callers own transactions."""
+from datetime import date, datetime, timezone
+from sqlalchemy import select, func
+from app.models.admin_modules import ContentVersion
+from app.services.admin.audit import audit
+from app.services.admin.roles import has_permission
+
+def authorize(actor, permission="settings.draft"):
+    if actor.status != "active" or not has_permission(actor.role, permission):
+        raise PermissionError("permission_denied")
+
+def current(db, kind, key, *, on: date):
+    return db.scalar(select(ContentVersion).where(ContentVersion.kind == kind, ContentVersion.key == key,
+        ContentVersion.status == "published", ContentVersion.effective_from <= on)
+        .order_by(ContentVersion.effective_from.desc(), ContentVersion.version.desc()).limit(1))
+
+def draft(db, actor, *, kind, key, body, effective_from, reason, needs_legal_ok=False):
+    authorize(actor)
+    if kind not in {"consent", "tutorial", "email_template", "registrar_steps"} or not key.strip():
+        raise ValueError("Invalid content kind or key")
+    if kind == "email_template":
+        template(body)
+        from app.services.notifications.templates import DEFAULT_TEMPLATES
+        if key not in DEFAULT_TEMPLATES:
+            raise ValueError("Unknown notification kind")
+    version = (db.scalar(select(func.max(ContentVersion.version)).where(ContentVersion.kind == kind, ContentVersion.key == key)) or 0)+1
+    row = ContentVersion(kind=kind, key=key, body=body, version=version, effective_from=effective_from,
+        created_by=actor.id, needs_legal_ok=needs_legal_ok or kind == "consent")
+    audit(db, actor, "content.draft", f"{kind}:{key}:{version}", reason=reason)
+    db.add(row)
+    db.flush()
+    return row
+
+def _row(db, row_id):
+    row = db.get(ContentVersion, row_id)
+    if row is None:
+        raise ValueError("Content not found")
+    return row
+
+def approve(db, actor, row_id, *, reason):
+    authorize(actor, "settings.approve")
+    row = _row(db, row_id)
+    if row.status != "draft":
+        raise ValueError("Only drafts can be approved")
+    audit(db, actor, "content.approve", str(row.id), reason=reason)
+    row.approved_by, row.status = actor.id, "approved"
+    db.flush()
+
+def publish(db, actor, row_id, *, reason):
+    authorize(actor, "settings.approve")
+    row = _row(db, row_id)
+    if row.needs_legal_ok and row.approved_by is None:
+        raise PermissionError("Legal approval required")
+    if row.status not in {"draft", "approved"}:
+        raise ValueError("Content is not publishable")
+    audit(db, actor, "content.publish", str(row.id), reason=reason)
+    row.status, row.published_at = "published", datetime.now(timezone.utc)
+    db.flush()
+
+def template(body):
+    from app.services.notifications.templates import EmailTemplate
+    if not isinstance(body, dict) or any(not isinstance(body.get(k), str) or not body[k].strip() for k in ("subject", "headline", "link_path")):
+        raise ValueError("Invalid email template")
+    if not isinstance(body.get("lines"), list) or any(not isinstance(x, str) for x in body["lines"]):
+        raise ValueError("Invalid template lines")
+    return EmailTemplate(body["subject"], body["headline"], tuple(body["lines"]), body["link_path"])
+
+def test_send(db, actor, row_id, *, provider=None):
+    authorize(actor)
+    row = _row(db, row_id)
+    if row.kind != "email_template":
+        raise ValueError("An email template is required")
+    from html import escape
+    if provider is None:
+        from app.services.auth.email_provider import get_email_provider
+        provider = get_email_provider()
+    value = template(row.body)
+    return provider.send_email(actor.email, value.subject, "\n\n".join((value.headline, *value.lines)),
+        "<h1>"+escape(value.headline)+"</h1>"+"".join("<p>"+escape(x)+"</p>" for x in value.lines))
+
+VAULT_CONSENT_TEXT = {
+    "vault_storing": """**Keep documents in your Vault**
+
+- Unifolio stores the mutual fund documents you upload or have sent to your Vault, so you can view and download them.
+- These documents can contain personal details, including PAN, as printed on them.
+- Files are stored encrypted. Unifolio support staff cannot open them.
+- CAS files are not kept in the Vault.
+- A file password is remembered only if you tick that option; it is stored encrypted.
+- You can delete any document at any time. Deleting your account removes your documents and saved passwords.""",
+    "vault_forwarding": """**Receive documents by email**
+
+- Unifolio gives you a private forwarding address. Documents attached to emails sent there from recognised senders are filed in your Vault.
+- Unifolio reads only what is sent to that address; it does not connect to your mailbox.
+- Activity shows what arrived and what happened to it.
+- A forwarded CAS is held for up to 24 hours so you can import it, then removed.
+- You can turn forwarding off at any time.""",
+}
+
+
+def seed_consents(db, actor):
+    for key in ("vault_storing", "vault_forwarding", "mfcentral_fetch"):
+        if db.scalar(select(ContentVersion.id).where(ContentVersion.kind == "consent", ContentVersion.key == key)) is None:
+            body = {"text": VAULT_CONSENT_TEXT[key]} if key in VAULT_CONSENT_TEXT else {"text":"", "requires_legal_copy":True}
+            draft(db, actor, kind="consent", key=key, body=body,
+                effective_from=date.today(), needs_legal_ok=True, reason="Seed consent for legal review")

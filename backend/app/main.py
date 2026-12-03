@@ -1,4 +1,5 @@
 import asyncio
+import binascii
 import logging
 import sys
 from contextlib import asynccontextmanager
@@ -8,12 +9,29 @@ if sys.platform == "win32":
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.types import Receive, Scope, Send
 
-from app.api import analytics, auth, cas_imports, dashboard, fund_page, home, home_news, imports, legal, portfolio, portfolio_insights, scenarios, search
+from app.api import analytics, auth, cas_imports, dashboard, fund_page, fund_xray, home, home_news, imports, legal, portfolio, portfolio_insights, scenarios, search
+from app.api import notifications, vault
 from app.config import settings
 from app.api import export as report_export
+from app.api import reports
+from app.api.admin import auth as admin_auth, admins as admin_admins, audit as admin_audit, jobs as admin_jobs, me as admin_me, settings_flags, today as admin_today
+from app.api.admin import email as admin_email, content as admin_content
+from app.api import site_banner
+from app.api.admin.origin import AdminOriginMiddleware
+from app.api.admin.startup import assert_admin_config
+from app.db.session import SessionLocal
+from app.services.admin.job_catalog import sync_registry
+from app.services.admin.run_now import _lock as _lock_admin_state
+from app.services.admin.watcher import ensure_watcher_registry
+from app.api import journal
+from app.api import tax_gains, tax_profiles, what_if
+from app.api.admin import tax_rules as admin_tax_rules, reference as admin_reference
+from app.services.tax.rules_admin import register as register_tax_admin
 from app.services.analytics.pdf_export import start_browser, stop_browser
 from app.services.export.browser_pool import close_pool
+from app.services.tax import reminders as tax_reminders  # registers the journal generator and setting
 from app.services.import_.crypto import decode_key
 from app.services.import_.file_storage import LocalFileStorage, default_file_storage
 
@@ -56,6 +74,28 @@ def _assert_pan_keys_configured() -> None:
             f"Refusing to start in environment={settings.environment!r}: {exc} "
             "Both must be set to a base64-encoded 32-byte key before serving traffic."
         ) from exc
+
+
+def _assert_vault_keys_configured() -> None:
+    if settings.environment == "development":
+        return
+    try:
+        master = decode_key(settings.vault_master_key, "VAULT_MASTER_KEY")
+        pepper = decode_key(settings.vault_hmac_pepper, "VAULT_HMAC_PEPPER")
+        decode_key(settings.unsubscribe_secret, "UNSUBSCRIBE_SECRET")
+        pan = decode_key(settings.pan_encryption_key, "PAN_ENCRYPTION_KEY")
+        if master in (pan, pepper):
+            raise RuntimeError("VAULT_MASTER_KEY must differ from the PAN key and vault pepper")
+        previous = settings.vault_master_key_previous
+        version = settings.vault_master_key_previous_version
+        if settings.vault_master_key_version <= 0 or settings.vault_master_key_version >= 2**32:
+            raise RuntimeError("VAULT_MASTER_KEY_VERSION must be a positive 32-bit version")
+        if bool(previous) != (version != 0) or (previous and (version <= 0 or version >= 2**32 or version == settings.vault_master_key_version)):
+            raise RuntimeError("VAULT_MASTER_KEY_PREVIOUS and its version must form a distinct valid pair")
+        if previous:
+            decode_key(previous, "VAULT_MASTER_KEY_PREVIOUS")
+    except (RuntimeError, ValueError, binascii.Error) as exc:
+        raise RuntimeError(f"Refusing to start: invalid vault configuration: {exc}") from None
 
 
 def _assert_export_pass_secret_configured() -> None:
@@ -108,15 +148,35 @@ def _warn_if_local_file_storage_in_non_dev() -> None:
         )
 
 
+def _initialize_admin_registry() -> None:
+    register_tax_admin()
+    with SessionLocal() as db:
+        _lock_admin_state(db)
+        sync_registry(db)
+        ensure_watcher_registry(db)
+        db.commit()
+
+
+class CustomerCORSMiddleware(CORSMiddleware):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"].startswith("/admin/api/"):
+            await self.app(scope, receive, send)
+        else:
+            await super().__call__(scope, receive, send)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if settings.environment == "production" and settings.auth_guard_enabled and not settings.auth_guard_secret:
         raise RuntimeError("Refusing to start in production: AUTH_GUARD_SECRET is required when the auth guard is enabled.")
     _assert_export_pass_secret_configured()
+    assert_admin_config(settings)
     _assert_export_api_origin_configured()
     if settings.environment != "development":
         _assert_pan_keys_configured()
+        _assert_vault_keys_configured()
         _warn_if_local_file_storage_in_non_dev()
+    _initialize_admin_registry()
     yield
     await stop_browser()
     await close_pool()
@@ -125,28 +185,52 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Unifolio API", lifespan=lifespan)
 
 app.add_middleware(
-    CORSMiddleware,
+    CustomerCORSMiddleware,
     allow_origins=_allowed_cors_origins(settings.allowed_origins),
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(AdminOriginMiddleware)
 
 app.include_router(auth.router)
 app.include_router(imports.router)
+app.include_router(journal.router)
+app.include_router(tax_gains.router)
+app.include_router(tax_profiles.router)
+app.include_router(admin_tax_rules.router)
+app.include_router(admin_reference.router)
+app.include_router(what_if.router)
 app.include_router(cas_imports.router)
 app.include_router(dashboard.router)
 app.include_router(home.router)
 app.include_router(home_news.router)
 app.include_router(portfolio.router)
 app.include_router(portfolio_insights.router)
+app.include_router(fund_xray.router)
 app.include_router(analytics.router)
 app.include_router(report_export.router)
+app.include_router(reports.router)
 app.include_router(scenarios.router)
 app.include_router(legal.router)
+app.include_router(notifications.router)
+app.include_router(vault.router)
 app.include_router(fund_page.router)
 app.include_router(search.router)
+app.include_router(admin_auth.router)
+app.include_router(admin_admins.router)
+app.include_router(settings_flags.router)
+app.include_router(admin_jobs.router)
+app.include_router(admin_jobs.history_router)
+app.include_router(admin_me.router)
+app.include_router(admin_today.router)
+app.include_router(admin_audit.router)
+app.include_router(admin_email.router)
+app.include_router(admin_content.router)
+app.include_router(site_banner.router)
+# Keep the auth-prefixed endpoint and the red-lane shell's sign-out URL.
+app.add_api_route("/admin/api/sign-out", admin_auth.sign_out, methods=["POST"], status_code=204)
 
 from app.api.dev_health import register_dev_routes  # noqa: E402
 

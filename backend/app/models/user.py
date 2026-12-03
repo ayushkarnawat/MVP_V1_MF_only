@@ -38,6 +38,9 @@ class User(Base):
     )
     pending_deletion: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     deletion_scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    contact_suggestions_dismissed: Mapped[list[str] | None] = mapped_column(
+        JSON(none_as_null=True), nullable=True, default=list, server_default="[]",
+    )
 
 
 class HouseholdMember(Base):

@@ -61,6 +61,7 @@ async def main_async(db, source=None, today: date | None = None) -> int:
     logger.info("filings_book_value success=%s considered=%d updated=%d unchanged=%d skipped=%d stopped=%s",
                 result.success, result.considered, result.updated, result.unchanged, result.skipped, result.stopped)
     if not result.success:
+        logger.warning("FILINGS_BOOK_VALUE_ALERT stopped=%s", result.stopped)
         return 1
     # Written only on success, like the other jobs, so a failed run leaves the previous time in place.
     now = datetime.now(timezone.utc)

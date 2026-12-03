@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from app.models.account_deletion import AccountDeletionSurvey
+from app.models.admin_modules import AdminNote
 from app.models.analytics import AnalyticsRecomputeStatus, AnalyticsSection
 from app.models.auth import (
     AuthIdentity,
@@ -25,8 +26,12 @@ from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
 from app.services.analytics.recompute import bump_recompute_generation
 from app.services.import_.file_storage import FileStorage, default_file_storage
+from app.services.contacts.privacy import delete_for_user as delete_contacts_for_user
 from app.services.legal.consent import ConsentEvidence, record_consent
 from app.services.legal.registry import current_documents
+from app.services.notifications.cleanup import delete_for_user as delete_notifications_for_user
+from app.services.tax.profiles import delete_for_user as delete_tax_profiles_for_user
+from app.services.stored_objects.store import delete_all_for_user
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +84,7 @@ def reactivate_account(db: Session, user: User) -> None:
 
 
 def hard_delete_expired_accounts(
-    db: Session, *, now: datetime | None = None, storage: FileStorage = default_file_storage
+    db: Session, *, now: datetime | None = None, storage: FileStorage | None = None
 ) -> int:
     cutoff = now or datetime.now(timezone.utc)
     expired_users = (
@@ -94,6 +99,15 @@ def hard_delete_expired_accounts(
 
     file_references: set[str] = set()
     for user in expired_users:
+        from app.services.vault.privacy import delete_for_user
+        delete_for_user(db, user.id)
+        delete_contacts_for_user(db, user.id)
+        delete_notifications_for_user(db, user.id)
+        delete_tax_profiles_for_user(db, user.id)
+        from app.services.journal.lifecycle import delete_journal_for_user
+
+        delete_journal_for_user(db, user.id)
+        delete_all_for_user(db, user.id, storage=storage)
         # Make an already-running analytics worker stale in the same
         # transaction that removes the household graph.
         bump_recompute_generation(db, user.id)
@@ -152,6 +166,7 @@ def hard_delete_expired_accounts(
 
         db.query(AuthIdentity).filter_by(user_id=user.id).delete(synchronize_session=False)
         db.query(HouseholdMember).filter_by(user_id=user.id).delete(synchronize_session=False)
+        db.query(AdminNote).filter_by(account_id=user.id).delete(synchronize_session=False)
         db.delete(user)
 
     db.commit()
@@ -161,7 +176,7 @@ def hard_delete_expired_accounts(
     # already gone and the bucket's 30-day lifecycle rule reaps the object.
     for reference in sorted(file_references):
         try:
-            storage.delete(reference)
+            (storage if storage is not None else default_file_storage).delete(reference)
         except Exception:
             logger.exception("Could not delete stored CAS file %s during account deletion", reference)
     return len(expired_users)
