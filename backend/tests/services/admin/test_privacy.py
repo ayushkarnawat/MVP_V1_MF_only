@@ -240,3 +240,35 @@ def test_erasure_completion_rolls_back_if_audit_fails(db_session, family_sharma,
     db_session.commit()
     db_session.refresh(req)
     assert req.status == "in_grace" and req.closed_at is None
+
+
+def test_journal_and_object_export_is_account_scoped_and_redacted(db_session, family_sharma):
+    from app.models.journal import JournalNote, JournalNoteLink, JournalNoteVersion, JournalAttachment, PortfolioEvent
+    from app.models.stored_objects import StoredObject
+    own = family_sharma['account'].id
+    other = User(phone_number='+919000001099', created_at=NOW)
+    db_session.add(other)
+    db_session.flush()
+    for owner_id in (own, other.id):
+        n = JournalNote(user_id=owner_id, type='free_note', title='Review ABCDE1234F',
+            body_json={'token': 'private-signin-value', 'text': 'secret=hidden-value'},
+            body_text='password=hidden-password', note_date=NOW.date())
+        obj = StoredObject(owner_user_id=owner_id, kind='journal_attachment', name='note.pdf', mime='application/pdf',
+            size_bytes=20, storage_ref='hidden-storage-ref', wrapped_key=b'hidden-key', key_version=1,
+            nonce=b'hidden-nonce', content_hmac='hidden-hmac')
+        db_session.add_all([n, obj]); db_session.flush()
+        db_session.add_all([JournalNoteLink(note_id=n.id, kind='tax_year', target_id='2026-27'),
+            JournalNoteVersion(note_id=n.id, version=1, title=n.title, body_json=n.body_json),
+            JournalAttachment(note_id=n.id, stored_object_id=obj.id, kind='pdf', name='note.pdf', bytes=20),
+            PortfolioEvent(user_id=owner_id, kind='scheme_changed', subject='Alpha', occurred_on=NOW.date(),
+                facts={'pan': 'ABCDE1234F', 'secret': 'hidden-event-secret'}, dedupe_key=str(owner_id))])
+    db_session.flush()
+    with ZipFile(io.BytesIO(user_data.export_bytes(db_session, own))) as archive:
+        for table in ('journal_notes', 'journal_note_links', 'journal_note_versions', 'journal_attachments',
+                      'stored_objects', 'portfolio_events'):
+            rows = json.loads(archive.read(table+'.json'))
+            assert len(rows) == 1
+        text = b''.join(archive.read(n) for n in archive.namelist()).decode()
+    for secret in ('ABCDE1234F', 'private-signin-value', 'hidden-value', 'hidden-password', 'hidden-storage-ref',
+                   'hidden-key', 'hidden-nonce', 'hidden-hmac', 'hidden-event-secret', str(other.id)):
+        assert secret not in text
