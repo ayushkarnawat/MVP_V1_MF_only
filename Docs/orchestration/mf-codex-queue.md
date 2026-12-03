@@ -370,3 +370,6 @@ Menu names unverified on a live account: check on staging.
 
 ## 3 Dec round 100
 Committed: tax recheck fixes (347), unavailable lots/warnings, RX dialog look, admin boundary fix, test updates. fe-chk 2500 tests in components/export/mutual-funds/admin pass, types clean. Not yet in fe-next (Codex-4 busy): fe-chk then p2-a-be. Screen check: 8 of 173 compared; Vault differences to send after Codex-4.
+
+## 3 Dec decisions L, M
+L: keep the existing Family Members cards (no table). M: profile menu "Documents" entry (New badge) linking to the Vault.
