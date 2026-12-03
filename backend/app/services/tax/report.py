@@ -3,7 +3,7 @@ import asyncio
 import re
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 from uuid import UUID
@@ -17,8 +17,9 @@ from app.models.tax import TaxRuleRow, TaxRuleStatus
 from app.models.user import HouseholdMember
 from app.services.dashboard.nav import get_navs_on_or_before
 from app.services.tax.classes import TaxClass
+from app.services.tax.availability import UnavailableFund
 from app.services.tax.estimate import MemberEstimate, ZERO, _estimate
-from app.services.tax.lots import IncomeLine, build_lots, income_lines, realised_sales
+from app.services.tax.lots import IncomeLine, build_lots, income_lines, realised_sales, replay_warnings
 from app.services.tax.profiles import member_tax_profile
 from app.services.tax.replay import cost_for_tax, long_term_on
 from app.services.tax.rules import NoTaxRule, rule_for
@@ -75,17 +76,19 @@ class TaxReport:
     rule_version: str
     rule_reviewed: str | None
     parts: list[MemberTaxPart]
-    realised_st: Decimal
-    realised_lt: Decimal
-    lt_exempt: Decimal
-    lt_taxable: Decimal
-    estimated_tax: Decimal
+    realised_st: Decimal | None
+    realised_lt: Decimal | None
+    lt_exempt: Decimal | None
+    lt_taxable: Decimal | None
+    estimated_tax: Decimal | None
     unrealised: Decimal | None
     unrealised_lt: Decimal | None
     unrealised_st: Decimal | None
     by_amc: list[AmcGain]
     slab_missing_names: list[str]
     nav_date: date | None
+    unavailable_funds: list[UnavailableFund] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 def tax_year_bounds(tax_year: str) -> tuple[date, date]:
@@ -137,46 +140,69 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
     held_ids = {lot.scheme_id for lots in open_lots.values() for lot in lots}
     prices = asyncio.run(get_navs_on_or_before(db, [(schemes[sid], on) for sid in sorted(held_ids)],
                                              stored_only=True)) if held_ids else {}
-    defaults = {'equity_st':rule_for(db, TaxClass.EQUITY_ORIENTED, on),
-                'equity_lt':rule_for(db, TaxClass.EQUITY_ORIENTED, on),
-                'slab':rule_for(db, TaxClass.SPECIFIED, on),
-                'other_lt':rule_for(db, TaxClass.HYBRID, on)}
+    defaults = {}
+    for bucket, cls in (('equity_st', TaxClass.EQUITY_ORIENTED), ('equity_lt', TaxClass.EQUITY_ORIENTED),
+                        ('slab', TaxClass.SPECIFIED), ('other_lt', TaxClass.HYBRID)):
+        try:
+            defaults[bucket] = rule_for(db, cls, on)
+        except NoTaxRule:
+            pass
     parts = []
     versions = set()
+    unavailable = []
+    warnings = []
+    def unavailable_fund(mid, scheme):
+        if not any(f.member_id == mid and f.scheme_id == scheme.id for f in unavailable):
+            unavailable.append(UnavailableFund(scheme.id, scheme.name, member_id=mid))
     for mid in ids:
+        member_warnings = replay_warnings(db, mid, on)
+        warnings.extend(member_warnings)
         realised, unrealised, unknown, estimate_parts, dated_rules = [], [], [], [], []
         for sale in sales:
             if sale.member_id != mid:
                 continue
             scheme = schemes[sale.scheme_id]
             for part in sale.parts:
-                rule = rule_for(db, sale.tax_class, sale.sale_date, bought_on=part.purchase_date)
+                rule = None
+                if part.rule_available:
+                    rule = rule_for(db, sale.tax_class, sale.sale_date, bought_on=part.purchase_date)
+                else:
+                    unavailable_fund(mid, scheme)
                 line = LotLine(mid, sale.folio_id, sale.scheme_id, sale.sale_txn_id, scheme.name,
                     scheme.amc_name, scheme.isin, part.purchase_date, sale.sale_date, part.units,
                     part.cost if part.cost_known and part.purchase_date else None, part.sale_value,
                     part.grandfathered_value is not None, part.grandfathered_value, part.cost_for_tax,
-                    part.term, part.gain, long_term_on(part.purchase_date,rule), part.rule_version,sale.tax_class)
-                versions.add(part.rule_version)
+                    part.term, part.gain, long_term_on(part.purchase_date,rule) if rule else None, part.rule_version,sale.tax_class)
+                if part.rule_version:
+                    versions.add(part.rule_version)
                 (unknown if line.cost is None or line.term == 'unknown' or line.gain is None else realised).append(line)
-                estimate_parts.append(part)
-                dated_rules.append(rule)
+                if rule:
+                    estimate_parts.append(part)
+                    dated_rules.append(rule)
         for lot in open_lots[mid]:
             scheme = schemes[lot.scheme_id]
             price = prices.get(lot.scheme_id)
             value = lot.units * price[0] if price else None
-            rule = rule_for(db, lot.tax_class, on, bought_on=lot.purchase_date)
-            gf_missing = (rule.grandfather_date is not None and lot.purchase_date is not None
+            rule = rule_for(db, lot.tax_class, on, bought_on=lot.purchase_date) if lot.rule_available else None
+            if rule is None:
+                unavailable_fund(mid, scheme)
+            gf_missing = (rule is not None and rule.grandfather_date is not None and lot.purchase_date is not None
                           and lot.purchase_date <= rule.grandfather_date and lot.grandfathered_cost is None)
-            known = lot.cost_known and lot.purchase_date is not None
+            known = lot.rule_available and lot.cost_known and lot.purchase_date is not None
             taxable_cost = cost_for_tax(lot.cost,lot.grandfathered_cost,value) if known and value is not None and not gf_missing else None
             line = LotLine(mid,lot.folio_id,lot.scheme_id,None,scheme.name,scheme.amc_name,scheme.isin,
                 lot.purchase_date,None,lot.units,lot.cost if known else None,value,
                 lot.grandfathered_cost is not None,lot.grandfathered_cost,taxable_cost,lot.term,
                 value-taxable_cost if taxable_cost is not None else None,lot.long_term_on,lot.rule_version,lot.tax_class)
-            versions.add(lot.rule_version)
+            if lot.rule_version:
+                versions.add(lot.rule_version)
             (unknown if not known or gf_missing else unrealised).append(line)
         profile = member_tax_profile(db,mid,on=on)
         estimate = _estimate(mid,estimate_parts,defaults,profile,dated_rules)
+        if any(not p.rule_available for sale in sales if sale.member_id == mid for p in sale.parts) or member_warnings:
+            estimate = replace(estimate, total=None, exempt_used=None, lt_taxable=None,
+                buckets=dict.fromkeys(estimate.buckets, None),
+                lines=[replace(line, amount=None) for line in estimate.lines])
         member_income = [line for line in income if line.member_id == mid]
         parts.append(MemberTaxPart(mid,members[mid].name,estimate,realised,unrealised,unknown,member_income,
                                    sum((line.amount for line in member_income if line.kind == 'tds'),ZERO)))
@@ -186,14 +212,19 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
     notes = sorted({row.approval_note for row in rule_rows if row.approval_note})
     all_realised = [line for part in parts for line in part.realised]
     all_open = [line for part in parts for line in part.unrealised]
+    missing_sales = any(not p.rule_available for sale in sales for p in sale.parts) or bool(warnings)
+    missing_open = any(not lot.rule_available for lots in open_lots.values() for lot in lots)
     def unrealised_sum(term=None):
+        if missing_open or warnings:
+            return None
         lines = [line for line in all_open if term is None or line.term == term]
         return None if any(line.gain is None for line in lines) else sum((line.gain for line in lines),ZERO)
     return TaxReport(tax_year,', '.join(sorted(versions)),'; '.join(notes) or None,parts,
-        sum((line.gain for line in all_realised if line.term == 'short'),ZERO),
-        sum((line.gain for line in all_realised if line.term == 'long'),ZERO),
-        sum((part.estimate.exempt_used for part in parts),ZERO),
-        sum((part.estimate.lt_taxable for part in parts),ZERO),
-        sum((part.estimate.total for part in parts),ZERO),unrealised_sum(),unrealised_sum('long'),unrealised_sum('short'),
-        _amc_gains(all_realised),[part.name for part in parts if part.estimate.slab_missing],
-        min((price[1] for price in prices.values() if price is not None),default=None))
+        None if missing_sales else sum((line.gain for line in all_realised if line.term == 'short'),ZERO),
+        None if missing_sales else sum((line.gain for line in all_realised if line.term == 'long'),ZERO),
+        None if missing_sales else sum((part.estimate.exempt_used for part in parts),ZERO),
+        None if missing_sales else sum((part.estimate.lt_taxable for part in parts),ZERO),
+        None if missing_sales else sum((part.estimate.total for part in parts),ZERO),
+        unrealised_sum(),unrealised_sum('long'),unrealised_sum('short'),
+        [] if missing_sales else _amc_gains(all_realised),[part.name for part in parts if part.estimate.slab_missing],
+        min((price[1] for price in prices.values() if price is not None),default=None), unavailable, warnings)

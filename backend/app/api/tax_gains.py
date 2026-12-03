@@ -36,16 +36,20 @@ def _tax_gains(db, user, member_id, tax_year, now):
     try:
         _, end = tax_year_bounds(tax_year)
         report = tax_report(db,member_ids=ids,tax_year=tax_year,today=today)
-        rule = rule_for(db,TaxClass.EQUITY_ORIENTED,min(today,end))
     except ValueError:
         raise HTTPException(422,'invalid_tax_year') from None
     except NoTaxRule:
         raise HTTPException(422,'no_rules_for_year') from None
+    try:
+        rule = rule_for(db,TaxClass.EQUITY_ORIENTED,min(today,end))
+    except NoTaxRule:
+        rule = None
     values = {field.name:getattr(report,field.name) for field in fields(report)}
     money_fields = ('realised_st','realised_lt','lt_exempt','lt_taxable','estimated_tax',
                     'unrealised','unrealised_lt','unrealised_st')
     tiles = TaxTiles(**{key:values[key] for key in money_fields},
-        rates=TaxRates(equity_stcg=rule.stcg_rate,equity_ltcg=rule.ltcg_rate,cess=rule.cess_rate),
+        rates=TaxRates(equity_stcg=rule.stcg_rate if rule else None,equity_ltcg=rule.ltcg_rate if rule else None,
+                       cess=rule.cess_rate if rule else None),
         exemption=sum((part.estimate.exemption for part in report.parts),ZERO))
     dates = [latest_statement_end(db,mid) for mid in ids]
     return TaxGainsOut(**values,year_label=f'FY {tax_year} (Apr–Mar)',

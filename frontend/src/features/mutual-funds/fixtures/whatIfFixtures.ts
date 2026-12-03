@@ -1,4 +1,5 @@
 import type { WhatIfScreenData, FundSearchResult } from "../whatif/whatIfTypes";
+import { TAX_UNAVAILABLE, SURCHARGE_NOT_INCLUDED, RECENT_PRICE_MISSING } from "../whatif/whatIfCopy";
 // Invented mockup data. Financial values arrive as decimal strings.
 // Projection year 2 is 44,864 (P3 Conflict 6), displayed as 0.4 lakh.
 export const comparePdf = {
@@ -87,6 +88,8 @@ export const comparePdf = {
       {
         "scheme_id": "00000000-0000-4000-8000-000000000004",
         "scheme_name": "Beacon Large Cap Fund",
+        "nav_date": "2026-11-20",
+        "nav": "100",
         "holding_value": "1482600",
         "folios": 2,
         "lots": [
@@ -291,6 +294,20 @@ export const comparePdf = {
 } satisfies WhatIfScreenData;
 
 export const sellStepBeacon = { ...comparePdf, step: "sell", draft: { ...comparePdf.draft, buys: [], keepCagr: "", switchCagr: "" }, request: { ...comparePdf.request, buys: [], keep_cagr: null, switch_cagr: null }, response: { ...comparePdf.response, stage: "lots", result: null } } satisfies WhatIfScreenData;
+
+export const taxRuleMissing = { ...sellStepBeacon, response: {
+  ...sellStepBeacon.response, costs: null, result: null, buy_amounts: [],
+  unavailable_funds: [{ scheme_id: comparePdf.request.sells[0].scheme_id,
+    scheme_name: "Beacon Large Cap Fund", member_id: comparePdf.member.id, text: TAX_UNAVAILABLE }],
+  withheld: { reason: "tax_rule_missing", text: TAX_UNAVAILABLE },
+} } satisfies WhatIfScreenData;
+export const recentPriceMissing = { ...sellStepBeacon, response: {
+  ...sellStepBeacon.response, lots: [], costs: null, result: null, buy_amounts: [],
+  withheld: { reason: "recent_price_missing", text: RECENT_PRICE_MISSING },
+} } satisfies WhatIfScreenData;
+export const surchargeNotIncluded = { ...comparePdf, response: {
+  ...comparePdf.response, surcharge_notice: SURCHARGE_NOT_INCLUDED,
+} } satisfies WhatIfScreenData;
 
 export const replacementCrestDelta = { ...comparePdf, step: "replace", draft: { ...comparePdf.draft, keepCagr: "", switchCagr: "" }, request: { ...comparePdf.request, keep_cagr: null, switch_cagr: null }, response: { ...comparePdf.response, stage: "costs", result: null } } satisfies WhatIfScreenData;
 

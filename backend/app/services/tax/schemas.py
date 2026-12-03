@@ -4,7 +4,8 @@ from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, PlainSerializer
+from pydantic import BaseModel, Field, PlainSerializer
+from app.services.tax.availability import UnavailableFund
 
 from app.services.tax.estimate import money
 from app.services.tax.report import AmcGain, MemberTaxPart
@@ -19,11 +20,11 @@ class TaxRates(BaseModel):
 
 
 class TaxTiles(BaseModel):
-    realised_st: Money
-    realised_lt: Money
-    lt_exempt: Money
-    lt_taxable: Money
-    estimated_tax: Money
+    realised_st: Money | None
+    realised_lt: Money | None
+    lt_exempt: Money | None
+    lt_taxable: Money | None
+    estimated_tax: Money | None
     unrealised: Money | None
     unrealised_lt: Money | None
     unrealised_st: Money | None
@@ -47,11 +48,11 @@ class TaxGainsOut(BaseModel):
     rule_version: str
     rule_reviewed: str | None
     parts: list[MemberTaxPart]
-    realised_st: Money
-    realised_lt: Money
-    lt_exempt: Money
-    lt_taxable: Money
-    estimated_tax: Money
+    realised_st: Money | None
+    realised_lt: Money | None
+    lt_exempt: Money | None
+    lt_taxable: Money | None
+    estimated_tax: Money | None
     unrealised: Money | None
     unrealised_lt: Money | None
     unrealised_st: Money | None
@@ -62,3 +63,5 @@ class TaxGainsOut(BaseModel):
     slab_missing: list[SlabMissingMember]
     has_sales: bool
     statements_to: date | None
+    unavailable_funds: list[UnavailableFund] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)

@@ -56,6 +56,27 @@ def test_tax_doc_unknown_chip(tax_book):
     assert 'Delta Short Duration' in document.model_dump_json()
 
 
+def test_tax_document_keeps_approved_incomplete_tax_explanations(tax_book):
+    b = tax_book
+    b.position(b.rahul, 'Supported', date(2026, 1, 1), date(2026, 9, 1))
+    assert 'Surcharge is not included.' in tax_document(b).model_dump_json()
+    b.position(b.rahul, 'Pending CA', date(2024, 1, 1), date(2026, 9, 1),
+               category='Hybrid Scheme - Arbitrage Fund')
+    assert "We can't work out tax for this fund yet." in tax_document(b).model_dump_json()
+
+
+def test_tax_document_withholds_incomplete_summary(tax_book):
+    from app.services.reports.document import KvBlock
+    b = tax_book
+    b.position(b.rahul, 'Supported', date(2026, 1, 1), date(2026, 9, 1))
+    b.position(b.rahul, 'Pending CA', date(2024, 1, 1), date(2026, 9, 1),
+               category='Hybrid Scheme - Arbitrage Fund')
+    doc = tax_document(b)
+    summary = next(block for block in doc.parts[0].blocks if isinstance(block, KvBlock))
+    assert dict(summary.items)['Realised short-term'] == ''
+    assert dict(summary.items)['Realised long-term'] == ''
+
+
 def test_schedule_order(tax_book, rahul_x1):
     document = tax_document(tax_book, str(rahul_x1.id), sections=['schedule'])
     tables = [b for b in document.parts[0].blocks if isinstance(b, TableBlock)]

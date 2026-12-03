@@ -1,6 +1,6 @@
 """Member-scoped FIFO selection with explicit blocked units and facts."""
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -15,6 +15,7 @@ from app.services.dashboard.sip import compute_active_sips
 from app.services.import_.facts import read_facts
 from app.services.import_.unknown_reasons import UnknownReason, unknown_reason_for
 from app.services.tax.classes import TaxClass, tax_class_for
+from app.services.tax.grandfather import grandfather_nav
 from app.services.tax.lots import build_lots
 from app.services.tax.replay import long_term_on, term_on
 from app.services.tax.rules import rule_for
@@ -74,11 +75,18 @@ class Selection:
     holding_value: Decimal
     usable_value: Decimal
     folios: int
+    nav_date: date | None = None
+    nav: Decimal | None = None
 
 
 def nav_on_or_before(db: Session, scheme_id: UUID, on: date) -> Decimal | None:
-    return db.scalar(select(NavHistory.nav).where(NavHistory.scheme_id == scheme_id,
-                     NavHistory.date <= on).order_by(NavHistory.date.desc()).limit(1))
+    price = price_on_or_before(db, scheme_id, on)
+    return price[0] if price else None
+
+
+def price_on_or_before(db: Session, scheme_id: UUID, on: date):
+    return db.execute(select(NavHistory.nav, NavHistory.date).where(NavHistory.scheme_id == scheme_id,
+                     NavHistory.date <= on).order_by(NavHistory.date.desc()).limit(1)).first()
 
 
 def value_on_grandfather_date(db: Session, scheme_id: UUID, units: Decimal,
@@ -88,7 +96,7 @@ def value_on_grandfather_date(db: Session, scheme_id: UUID, units: Decimal,
     if scheme is None:
         raise WhatIfInputError('scheme_not_found')
     rule = rule_for(db, tax_class_for(scheme, on), on)
-    nav = nav_on_or_before(db, scheme_id, rule.grandfather_date) if rule.grandfather_date else None
+    nav = grandfather_nav(db, scheme_id, rule)
     return nav * units if nav is not None else None
 
 
@@ -103,9 +111,10 @@ def select_lots(db: Session, *, member_id: UUID, sell: SellInput, sale_date: dat
     if not lots:
         raise WhatIfInputError('sale_over_holding', usable_value=ZERO)
     lots.sort(key=lambda lot: (lot.purchase_date or date.min, str(lot.folio_id)))
-    nav = nav_on_or_before(db, sell.scheme_id, sale_date)
-    if nav is None or nav <= ZERO:
-        raise WhatIfInputError('nav_missing', scheme_id=sell.scheme_id)
+    price = price_on_or_before(db, sell.scheme_id, sale_date)
+    if price is None or price[0] <= ZERO or price[1] < sale_date - timedelta(days=7):
+        raise WhatIfInputError('recent_price_missing', scheme_id=sell.scheme_id)
+    nav, nav_date = price
     folio_ids = list(dict.fromkeys(lot.folio_id for lot in lots))
     facts_by_folio = read_facts(db, folio_ids)
     facts, blocked, usable = [], [], []
@@ -136,11 +145,10 @@ def select_lots(db: Session, *, member_id: UUID, sell: SellInput, sale_date: dat
             reason = 'redemption_blocked'
         elif (cls == TaxClass.EQUITY_ORIENTED and rule.grandfather_date is not None
               and lot.purchase_date <= rule.grandfather_date):
-            gf_nav = nav_on_or_before(db, sell.scheme_id, rule.grandfather_date)
-            if gf_nav is None:
+            if lot.grandfathered_cost is None:
                 reason = 'nav_2018_missing'
             else:
-                gf = gf_nav * lot.units
+                gf = lot.grandfathered_cost
         if reason is not None:
             blocked.append(BlockedUnit(sell.scheme_id, lot.folio_id, lot.units, lot.units * nav,
                                        reason, until, BLOCKED_FIX[reason]))
@@ -182,4 +190,4 @@ def select_lots(db: Session, *, member_id: UUID, sell: SellInput, sale_date: dat
         day = sip.sip_date.day
         suffix = 'th' if 10 <= day % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(day % 10, 'th')
         facts.append(FACT_SIP.format(amount=format(Decimal(sip.sip_amount), ',.0f'), day=f'{day}{suffix}'))
-    return Selection(selected, blocked, facts, holding, usable_value, used_folios)
+    return Selection(selected, blocked, facts, holding, usable_value, used_folios, nav_date, nav)

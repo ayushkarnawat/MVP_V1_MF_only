@@ -126,6 +126,9 @@ def test_elss_instalment_lock_in_per_lot(whatif_book):
     scheme, folio = b.fund('Echo ELSS', 'Equity Scheme - ELSS')
     b.add(folio, '2024-03-14', '100', '10000', T.PURCHASE_SIP)
     b.add(folio, '2024-05-14', '100', '10000', T.PURCHASE_SIP)
+    for on in (date(2027, 4, 1), date(2027, 5, 14)):
+        b.db.add(NavHistory(scheme_id=scheme.id, date=on, nav=D('100')))
+    b.db.flush()
     s = selected(b, scheme, by='pct', value='100', on=date(2027, 4, 1))
     assert [x.reason for x in s.blocked] == ['elss_lock_in']
     assert s.blocked[0].until == date(2027, 5, 14)
@@ -171,6 +174,15 @@ def test_grandfather_nav_missing_blocks_not_guesses(whatif_book):
     b.db.flush()
     s = selected(b, by='pct', value='100')
     assert s.blocked[0].reason == 'nav_2018_missing'
+
+
+def test_old_grandfather_price_is_not_used(whatif_book):
+    b = whatif_book
+    b.db.query(NavHistory).filter(NavHistory.scheme_id == b.beacon.id, NavHistory.date < ON).delete()
+    b.db.add(NavHistory(scheme_id=b.beacon.id, date=date(2018, 1, 23), nav=D('60')))
+    b.db.flush()
+    assert value_on_grandfather_date(b.db, b.beacon.id, D('4100'), on=ON) is None
+    assert selected(b, by='pct', value='100').blocked[0].reason == 'nav_2018_missing'
 
 
 def test_load_period_and_facts(whatif_book):

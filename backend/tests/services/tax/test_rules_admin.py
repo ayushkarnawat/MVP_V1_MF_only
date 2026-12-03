@@ -41,6 +41,17 @@ def draft(db, actor, rows=None):
                                     effective_from=date(2027, 1, 1), reason='CA review')
 
 
+def test_startup_registers_real_tax_adapters(seeded, actors, monkeypatch):
+    from app import main
+    from contextlib import nullcontext
+    monkeypatch.setattr(tax_admin, '_adapter', None)
+    monkeypatch.setattr(reference, '_tax_class_admin', None)
+    monkeypatch.setattr(main, 'SessionLocal', lambda: nullcontext(seeded))
+    main._initialize_admin_registry()
+    assert tax_admin.versions(seeded, actors[2], '2026-27')[0]['version_no'] == 1
+    assert reference.rows(seeded, actors[2], 'tax_class_overrides') == []
+
+
 def test_draft_approve_activate(seeded, actors):
     ops, reviewer, owner = actors
     impl = TaxRulesAdminImpl()

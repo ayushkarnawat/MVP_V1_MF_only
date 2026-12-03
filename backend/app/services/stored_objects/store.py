@@ -6,6 +6,7 @@ Returned ORM rows are internal metadata and must never be serialized with their 
 """
 
 import re
+import logging
 from contextlib import contextmanager
 from contextvars import ContextVar
 import uuid
@@ -15,7 +16,7 @@ from typing import Literal
 
 from cryptography.exceptions import InvalidTag
 from botocore.exceptions import BotoCoreError, ClientError
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -35,6 +36,32 @@ class StoreIntegrityError(RuntimeError):
 
 
 _pending_writes = ContextVar("stored_object_pending_writes", default=None)
+
+
+@event.listens_for(Session, 'after_commit')
+def _delete_committed_blobs(db):
+    pending = db.info.get('stored_object_deletes', {})
+    transaction = db.get_nested_transaction() or db.get_transaction()
+    deletes = pending.pop(transaction, [])
+    if transaction is not None and transaction.parent is not None:
+        pending.setdefault(transaction.parent, []).extend(deletes)
+        return
+    for storage, ref in deletes:
+        try:
+            storage.delete(ref)
+        except Exception:
+            logging.getLogger(__name__).exception('Committed stored-object blob cleanup failed')
+
+
+@event.listens_for(Session, 'after_soft_rollback')
+def _cancel_blob_deletes(db, transaction):
+    db.info.get('stored_object_deletes', {}).pop(transaction, None)
+
+
+@event.listens_for(Session, 'after_transaction_end')
+def _clear_blob_deletes(db, transaction):
+    if transaction.parent is None:
+        db.info.pop('stored_object_deletes', None)
 
 
 @contextmanager
@@ -123,7 +150,8 @@ def delete(db: Session, object_id: uuid.UUID, *, user_id: uuid.UUID, storage: Fi
         return
     storage = storage if storage is not None else vault_file_storage
     if obj.storage_ref is not None:
-        storage.delete(obj.storage_ref)
+        transaction = db.get_nested_transaction() or db.get_transaction()
+        db.info.setdefault('stored_object_deletes', {}).setdefault(transaction, []).append((storage, obj.storage_ref))
     obj.storage_ref = obj.wrapped_key = obj.nonce = None
     obj.content_hmac = None
     obj.name = obj.mime = ""

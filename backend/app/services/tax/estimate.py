@@ -6,6 +6,7 @@ from typing import Literal
 from uuid import UUID
 
 from app.services.tax.classes import TaxClass
+from app.services.tax.availability import SURCHARGE_NOT_INCLUDED
 from app.services.tax.profiles import TaxProfileView
 from app.services.tax.replay import RealisedPart
 from app.services.tax.rules import TaxRule
@@ -30,14 +31,15 @@ class EstimateLine:
 @dataclass(frozen=True)
 class MemberEstimate:
     member_id: UUID
-    buckets: dict[Bucket, Decimal]
+    buckets: dict[Bucket, Decimal | None]
     exemption: Decimal
-    exempt_used: Decimal
-    lt_taxable: Decimal
+    exempt_used: Decimal | None
+    lt_taxable: Decimal | None
     lines: list[EstimateLine]
-    total: Decimal
+    total: Decimal | None
     slab_missing: bool
     slab_gain_untaxed: Decimal
+    surcharge_notice: str | None = None
 
 
 def bucket_for(part: RealisedPart) -> Bucket | None:
@@ -68,7 +70,8 @@ def _estimate(member_id, parts, rules, profile, dated_rules=None) -> MemberEstim
         if bucket is not None:
             grouped[bucket].append((part, dated_rules[i] if dated_rules is not None else rules[bucket]))
     buckets = {key: max(sum((p.gain for p, _ in rows), ZERO), ZERO) for key, rows in grouped.items()}
-    exemption = rules['equity_lt'].ltcg_exemption or ZERO
+    equity_rule = rules.get('equity_lt')
+    exemption = (equity_rule.ltcg_exemption or ZERO) if equity_rule else ZERO
     exempt_used = min(exemption, buckets['equity_lt'])
     taxes = dict.fromkeys(BUCKETS, ZERO)
     rates = {key: set() for key in BUCKETS}
@@ -102,6 +105,8 @@ def _estimate(member_id, parts, rules, profile, dated_rules=None) -> MemberEstim
              EstimateLine('equity_stcg', money(taxes['equity_st']), rate_for('equity_st')),
              EstimateLine('slab_gains', None if missing else money(taxes['slab']), slab_rate),
              EstimateLine('surcharge', money(surcharge), surcharge_rate),
-             EstimateLine('cess', money(cess), rules['equity_lt'].cess_rate)]
+             EstimateLine('cess', money(cess), equity_rule.cess_rate if equity_rule else None)]
     return MemberEstimate(member_id, buckets, exemption, exempt_used, buckets['equity_lt']-exempt_used,
-        lines, sum((line.amount or ZERO for line in lines), ZERO), missing, buckets['slab'] if missing else ZERO)
+        lines, sum((line.amount or ZERO for line in lines), ZERO), missing, buckets['slab'] if missing else ZERO,
+        SURCHARGE_NOT_INCLUDED if (profile is None or profile.surcharge_rate is None)
+        and sum(taxes.values(), ZERO) > ZERO else None)

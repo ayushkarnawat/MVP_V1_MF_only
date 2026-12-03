@@ -163,10 +163,14 @@ def build_tax_document(db, user, params: dict, progress) -> PrintDocument:
     for i, part in enumerate(report.parts):
         progress(clean_text(part.name), i, len(report.parts))
         blocks = []
+        blocks.extend(NoteBlock(text=clean_text(f.scheme_name) + ': ' + f.text)
+                      for f in report.unavailable_funds if f.member_id == part.member_id)
+        if part.estimate.surcharge_notice:
+            blocks.append(NoteBlock(text=part.estimate.surcharge_notice))
         if 'summary' in params['sections']:
             e = part.estimate
-            blocks.append(KvBlock(items=[('Tax year', report.tax_year), ('Realised short-term', amount(sum((l.gain for l in part.realised if l.term == 'short'), Decimal(0)))),
-                ('Realised long-term', amount(sum((l.gain for l in part.realised if l.term == 'long'), Decimal(0)))),
+            blocks.append(KvBlock(items=[('Tax year', report.tax_year), ('Realised short-term', amount(None if e.total is None else sum((l.gain for l in part.realised if l.term == 'short'), Decimal(0)))),
+                ('Realised long-term', amount(None if e.total is None else sum((l.gain for l in part.realised if l.term == 'long'), Decimal(0)))),
                 ('Exemption used', amount(e.exempt_used)), ('Long-term taxable', amount(e.lt_taxable)),
                 ('Estimated tax', amount(e.total))]))
             labels = {'ltcg_above_exemption': 'LTCG above exemption', 'equity_stcg': 'Equity STCG',

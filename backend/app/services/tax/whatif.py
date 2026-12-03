@@ -7,12 +7,15 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.enums import SchemePlanType
 from app.models.reference import Scheme
 from app.services.tax.classes import TaxClass, tax_class_for
-from app.services.tax.lots import exemption_used_this_year
+from app.models.tax import TaxRuleRow, TaxRuleStatus
+from app.services.tax.availability import RECENT_PRICE_MISSING, SURCHARGE_NOT_INCLUDED, TAX_UNAVAILABLE, UnavailableFund
+from app.services.tax.lots import build_lots, exemption_used_this_year, realised_sales, replay_warnings
 from app.services.tax.profiles import member_tax_profile, TaxProfileView
 from app.services.tax.replay import term_on
 from app.services.tax.rules import NoTaxRule, TaxRule, rule_for
@@ -104,7 +107,8 @@ def _rates(pairs: list[tuple[LotSale, TaxRule]], profile: TaxProfileView,
     surcharge = min(profile.surcharge_rate or ZERO, *(_required(r.surcharge_cap) for r in rules))
     return TaxRates(next(iter(st_rates), ZERO), next(iter(lt_rates), ZERO), min(exemption, eligible),
                     profile.slab_rate, surcharge, _required(rules[0].cess_rate),
-                    _required(rules[0].stt_rate), _required(rules[0].stamp_duty_rate))
+                    _required(rules[0].stt_rate), _required(rules[0].stamp_duty_rate),
+                    profile.surcharge_rate or ZERO)
 
 
 def _tax(pairs: list[tuple[LotSale, TaxRule]], profile: TaxProfileView, exemption: Decimal):
@@ -134,6 +138,61 @@ def _comparison(keep, buys, sale_date, profile, exemption, keep_cagr, switch_cag
 
 
 def run_whatif(db: Session, request: WhatIfRequest) -> WhatIfResult:
+    _validate(request)
+    today = datetime.now(ZoneInfo('Asia/Kolkata')).date()
+    on = request.sale_date or today
+    earliest = db.scalar(select(func.min(TaxRuleRow.effective_from)).where(
+        TaxRuleRow.status.in_((TaxRuleStatus.ACTIVE, TaxRuleStatus.RETIRED))))
+    if on > today or earliest is not None and on < earliest or on.year + request.horizon_years >= 9999:
+        raise WhatIfInputError('invalid_sale')
+    empty = WhatIfResult(stage='lots', lots=[], blocked=[], needs_input=[],
+        settings_used=SettingsUsed(exemption_used=None, exemption_source='unknown', income_band_text='',
+                                  rates_as_on=on, rule_version=''),
+        disclaimer=DISCLAIMER_BANNER, standard_line=STANDARD_LINE)
+    start = date(on.year if on.month >= 4 else on.year - 1, 4, 1)
+    for sale in realised_sales(db, member_ids=[request.member_id], from_date=start, to_date=on):
+        if any(not part.rule_available for part in sale.parts):
+            scheme = db.get(Scheme, sale.scheme_id)
+            if not any(f.scheme_id == scheme.id for f in empty.unavailable_funds):
+                empty.unavailable_funds.append(UnavailableFund(scheme.id, scheme.name, member_id=request.member_id))
+    for item in [*request.sells, *request.buys]:
+        scheme = db.get(Scheme, item.scheme_id)
+        if scheme is None:
+            raise WhatIfInputError('scheme_not_found')
+        try:
+            rule_for(db, tax_class_for(scheme, on), on, bought_on=on)
+            if item in request.sells and any(not lot.rule_available for lot in
+                    build_lots(db, member_id=request.member_id, scheme_id=scheme.id, as_of=on)):
+                raise NoTaxRule(scheme.id)
+        except NoTaxRule:
+            if not any(f.scheme_id == scheme.id for f in empty.unavailable_funds):
+                empty.unavailable_funds.append(UnavailableFund(scheme.id, scheme.name, member_id=request.member_id))
+    if empty.unavailable_funds:
+        empty.withheld = Withheld(reason='tax_rule_missing', text=TAX_UNAVAILABLE)
+        return empty
+    empty.warnings = replay_warnings(db, request.member_id, on)
+    if empty.warnings:
+        empty.withheld = Withheld(reason='history_incomplete', text='not covered')
+        return empty
+    try:
+        if request.overrides.exemption_used is None and exemption_used_this_year(db, request.member_id, on) is None:
+            empty.withheld = Withheld(reason='exemption_unknown', text="1 sale can't be counted yet.")
+            return empty
+        return _run_whatif(db, request)
+    except NoTaxRule:
+        for scheme_id in dict.fromkeys(item.scheme_id for item in [*request.sells, *request.buys]):
+            scheme = db.get(Scheme, scheme_id)
+            empty.unavailable_funds.append(UnavailableFund(scheme.id, scheme.name, member_id=request.member_id))
+        empty.withheld = Withheld(reason='tax_rule_missing', text=TAX_UNAVAILABLE)
+        return empty
+    except WhatIfInputError as exc:
+        if exc.code != 'recent_price_missing':
+            raise
+        empty.withheld = Withheld(reason='recent_price_missing', text=RECENT_PRICE_MISSING)
+        return empty
+
+
+def _run_whatif(db: Session, request: WhatIfRequest) -> WhatIfResult:
     _validate(request)
     on = request.sale_date or datetime.now(ZoneInfo('Asia/Kolkata')).date()
     profile = member_tax_profile(db, request.member_id, on=on)
@@ -196,7 +255,8 @@ def run_whatif(db: Session, request: WhatIfRequest) -> WhatIfResult:
             if not any(n.scheme_id == scheme.id for n in result.needs_input):
                 result.needs_input.append(NeedsInput(scheme_id=scheme.id, scheme_name=scheme.name))
         result.lots.append(SellBlock(scheme_id=scheme.id, scheme_name=scheme.name,
-            holding_value=_money(selection.holding_value), folios=selection.folios, lots=lot_outputs, facts=facts))
+            holding_value=_money(selection.holding_value), folios=selection.folios, lots=lot_outputs, facts=facts,
+            nav_date=selection.nav_date, nav=_number(selection.nav)))
         result.facts.extend(f for f in facts if f not in result.facts)
         for block in selection.blocked:
             result.blocked.append(BlockedOut(scheme_id=block.scheme_id, folio_id=block.folio_id,
@@ -234,6 +294,8 @@ def run_whatif(db: Session, request: WhatIfRequest) -> WhatIfResult:
         return result
     rates = _rates(sale_pairs, profile, exemption)
     tax = tax_on_sale([lot for lot, _ in sale_pairs], rates)
+    if profile.surcharge_rate is None and (tax.total > ZERO or request.buys):
+        result.surcharge_notice = SURCHARGE_NOT_INCLUDED
     gains = gains_after_set_off([lot for lot, _ in sale_pairs])
     stamp = _required((buy_rules or [sale_pairs[0][1]])[0].stamp_duty_rate)
     reinvest = reinvestable(sale_value, load_total, stt, round_rupee(tax.total), stamp)
@@ -259,6 +321,9 @@ def run_whatif(db: Session, request: WhatIfRequest) -> WhatIfResult:
         'reinvestable': 'Sale value − exit load − STT − tax − stamp duty',
         'total_costs': 'Sale value − reinvestable', 'total_costs_pct': 'Total costs ÷ sale value × 100',
     }
+    if tax.slab_tax and rates.slab_surcharge != rates.surcharge:
+        costs.rules['surcharge'] = (f'{_number(rates.surcharge * 100)}% of {_rupees(tax.long_tax + tax.short_tax)} + '
+                                   f'{_number(rates.slab_surcharge * 100)}% of {_rupees(tax.slab_tax)}')
     remaining, bought = reinvest.reinvestable, []
     for i, (buy, scheme, rule) in enumerate(zip(request.buys, buy_schemes, buy_rules)):
         amount = remaining if i == len(request.buys) - 1 else round_rupee(reinvest.reinvestable * buy.pct / 100)
@@ -323,5 +388,7 @@ def whatif_note_doc(request: WhatIfRequest, result: WhatIfResult,
                    {'type': 'text', 'text': '. '}]
     summary.append({'type': 'text', 'text': f'Tax and costs today: {_rupees(Decimal(result.costs.total_costs))}.'})
     return {'type': 'doc', 'content': [heading('The comparison'), table,
-            {'type': 'paragraph', 'content': summary}, heading('My view'), paragraph(my_view or ''),
+            {'type': 'paragraph', 'content': summary},
+            *([paragraph(result.surcharge_notice)] if result.surcharge_notice else []),
+            heading('My view'), paragraph(my_view or ''),
             paragraph(DISCLAIMER_LINE_1 + ' ' + STANDARD_LINE)]}

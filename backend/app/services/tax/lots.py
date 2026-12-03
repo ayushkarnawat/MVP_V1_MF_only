@@ -20,9 +20,9 @@ from app.models.transaction_import import TransactionImport
 from app.services.lot_rules import LOT_CONSUMING_TYPES
 from app.services.tax.classes import TaxClass, tax_class_for
 from app.services.tax.grandfather import grandfather_nav
-from app.services.tax.replay import (LotRow, RealisedPart, Term, grandfathered_value,
+from app.services.tax.replay import (LotRow, RealisedPart, Term, grandfather_for_lot,
                                      long_term_on, replay, term_on)
-from app.services.tax.rules import rule_for
+from app.services.tax.rules import NoTaxRule, rule_for
 
 ZERO = Decimal('0')
 
@@ -44,6 +44,8 @@ class TaxLot:
     long_term_on: date | None
     slab_based: bool
     rule_version: str
+    rule_available: bool = True
+    warnings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -118,20 +120,26 @@ def build_lots(db: Session, *, member_id: UUID, scheme_id: UUID | None = None,
     on = as_of if as_of is not None else datetime.now(ZoneInfo('Asia/Kolkata')).date()
     rows, schemes = _load(db, [member_id], on)
     classes, rules, navs = _readers(db, schemes)
-    lots, _, _ = replay(rows[member_id], tax_class=classes, rules=rules, gf_nav=navs)
+    lots, _, warnings = replay(rows[member_id], tax_class=classes, rules=rules, gf_nav=navs, include_sales=False)
     result = []
     for lot in lots:
         # Filter after replay so transfers from another scheme retain their history.
         if scheme_id is not None and lot.scheme_id != scheme_id:
             continue
         cls = classes(lot.scheme_id, on)
-        rule = rules(cls, on, lot.purchase_date)
+        try:
+            rule = rules(cls, on, lot.purchase_date)
+        except NoTaxRule:
+            result.append(TaxLot(lot.folio_id, lot.scheme_id, lot.purchase_date, lot.units, lot.cost,
+                'unknown', None, lot.import_ids, member_id, cls, lot.cost_known, lot.origin,
+                None, False, '', False, tuple(warnings)))
+            continue
         term = term_on(lot.purchase_date, on, rule)
         result.append(TaxLot(lot.folio_id, lot.scheme_id, lot.purchase_date, lot.units, lot.cost, term,
-            grandfathered_value(lot.units, lot.purchase_date, navs(lot.scheme_id, rule), rule),
+            grandfather_for_lot(lot, lot.units, navs, rule),
             lot.import_ids, member_id, cls, lot.cost_known, lot.origin,
             long_term_on(lot.purchase_date, rule),
-            (rule.ltcg_rate if term == 'long' else rule.stcg_rate) is None, rule.version))
+            (rule.ltcg_rate if term == 'long' else rule.stcg_rate) is None, rule.version, True, tuple(warnings)))
     return result
 
 
@@ -141,15 +149,19 @@ def realised_sales(db: Session, *, member_ids: Sequence[UUID], from_date: date,
     classes, rules, navs = _readers(db, schemes)
     result = []
     for member_id, member_rows in rows.items():
-        _, sales, _ = replay(member_rows, tax_class=classes, rules=rules, gf_nav=navs)
+        _, sales, _ = replay(member_rows, tax_class=classes, rules=rules, gf_nav=navs,
+                             realised_from=from_date, allow_missing_rules=True)
         for sale in sales:
             if sale.sale_date < from_date:
                 continue
             cls = classes(sale.scheme_id, sale.sale_date)
-            rule = rules(cls, sale.sale_date, sale.parts[0].purchase_date)
+            try:
+                rule = rules(cls, sale.sale_date, sale.parts[0].purchase_date)
+            except NoTaxRule:
+                rule = None
             result.append(RealisedSale(member_id, sale.folio_id, sale.scheme_id, cls, sale.txn_id,
                 sale.sale_date, sale.type, sale.units, sale.sale_value,
-                sale.sale_value * rule.stt_rate if rule.stt_rate is not None else None, sale.parts))
+                sale.sale_value * rule.stt_rate if rule is not None and rule.stt_rate is not None else None, sale.parts))
     return sorted(result, key=lambda sale: (sale.sale_date, sale.sale_txn_id))
 
 
@@ -166,16 +178,25 @@ def income_lines(db: Session, *, member_ids: Sequence[UUID], from_date: date,
         'tds' if t.type == TransactionType.TDS else 'idcw_payout', t.amount) for t, f in rows]
 
 
-def exemption_used_this_year(db: Session, member_id: UUID, on: date) -> Decimal:
+def exemption_used_this_year(db: Session, member_id: UUID, on: date) -> Decimal | None:
     start = date(on.year if on.month >= 4 else on.year - 1, 4, 1)
     sales = realised_sales(db, member_ids=[member_id], from_date=start, to_date=on)
+    if any(part.gain is None and (sale.tax_class == TaxClass.EQUITY_ORIENTED or not part.rule_available)
+           for sale in sales for part in sale.parts):
+        return None
     gains = sum((part.gain for sale in sales if sale.tax_class == TaxClass.EQUITY_ORIENTED
                  for part in sale.parts if part.term == 'long' and part.gain is not None), ZERO)
     exemption = rule_for(db, TaxClass.EQUITY_ORIENTED, on).ltcg_exemption
     return min(max(gains, ZERO), exemption or ZERO)
 
 
+def replay_warnings(db: Session, member_id: UUID, on: date) -> list[str]:
+    rows, schemes = _load(db, [member_id], on)
+    classes, rules, navs = _readers(db, schemes)
+    return replay(rows[member_id], tax_class=classes, rules=rules, gf_nav=navs, include_sales=False)[2]
+
+
 def lots_turning_long_term(lots: Sequence[TaxLot], today: date, days: int) -> list[TaxLot]:
-    return [lot for lot in lots if lot.cost_known and not lot.slab_based
+    return [lot for lot in lots if lot.rule_available and lot.cost_known and not lot.slab_based
             and lot.purchase_date is not None and lot.long_term_on is not None
             and 0 < (lot.long_term_on - today).days <= days]

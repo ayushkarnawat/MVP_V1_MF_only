@@ -118,6 +118,18 @@ def test_debt_fund_at_slab(whatif_book):
     assert (c.slab_tax, c.long_tax, c.short_tax, c.tax_total, c.stt) == ('60000', '0', '0', '62400', '0')
 
 
+def test_slab_surcharge_is_uncapped_in_a_mixed_sale(whatif_book):
+    b = whatif_book
+    req = debt_request(b)
+    req.sells.extend(request(b).sells)
+    b.db.add(MemberTaxProfile(member_id=b.member.id, regime='old', slab_rate=D('.30'), income_band='above_5cr'))
+    b.db.flush()
+    costs = run_whatif(b.db, req).costs
+    # 60,000 slab tax at 37%; 26,365 fixed-rate tax at 15%.
+    assert costs.surcharge == '26155'
+    assert costs.tax_total == '117021'
+
+
 def test_replacement_slab_missing_also_withholds_comparison(whatif_book):
     b = whatif_book
     debt, _ = b.fund('Replacement Debt', 'Debt Scheme - Short Duration')

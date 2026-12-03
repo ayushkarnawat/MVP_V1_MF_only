@@ -28,6 +28,7 @@ class TaxRates:
     cess: Decimal
     stt: Decimal
     stamp: Decimal
+    slab_surcharge: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -98,7 +99,8 @@ def tax_on_sale(lots: Sequence[LotSale], rates: TaxRates) -> TaxLines:
     short = gains.short_gain * rates.stcg
     slab = gains.slab_gain * (rates.slab if rates.slab is not None else ZERO)
     base = long + short + slab
-    surcharge = base * rates.surcharge
+    surcharge = (long + short) * rates.surcharge + slab * (
+        rates.surcharge if rates.slab_surcharge is None else rates.slab_surcharge)
     cess = (base + surcharge) * rates.cess
     return TaxLines(long, short, slab, surcharge, cess, base + surcharge + cess)
 

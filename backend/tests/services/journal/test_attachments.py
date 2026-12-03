@@ -79,6 +79,7 @@ def test_purge_after_30_days_shreds(db_session, portfolio, storage):
     assert purge_trash(db_session, NOW+timedelta(days=31)) == 1
     assert obj.wrapped_key is None and obj.storage_ref is None
     assert list(db_session.scalars(select(JournalAttachment))) == []
+    db_session.commit()
     with pytest.raises(FileNotFoundError):
         storage.read(ref)
     with pytest.raises(store.ObjectNotFound):

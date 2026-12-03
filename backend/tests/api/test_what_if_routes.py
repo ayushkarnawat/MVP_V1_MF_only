@@ -48,6 +48,27 @@ def test_post_what_if_returns_the_spec_figures(api, whatif_book):
     assert response.json()['result']['break_even_pct'] == '11.15'
 
 
+def test_price_and_surcharge_metadata_survive_http(api, whatif_book):
+    response = api.post('/what-if', json=request(whatif_book).model_dump(mode='json'))
+    assert response.status_code == 200
+    body = response.json()
+    assert body['lots'][0]['nav_date'] == '2026-11-20'
+    assert body['lots'][0]['nav'] == '100'
+    assert body['surcharge_notice'] == 'Surcharge is not included.'
+
+
+def test_unsupported_fund_returns_approved_text_over_http(api, whatif_book):
+    b = whatif_book
+    scheme, folio = b.fund('Pending CA', 'Hybrid Scheme - Aggressive Hybrid Fund')
+    b.add(folio, '2024-01-01', '100', '5000')
+    req = request(b, sells=[dict(scheme_id=scheme.id, by='units', value='50')])
+    response = api.post('/what-if', json=req.model_dump(mode='json'))
+    assert response.status_code == 200
+    body = response.json()
+    assert body['unavailable_funds'][0]['text'] == "We can't work out tax for this fund yet."
+    assert body['costs'] is None and body['result'] is None
+
+
 @pytest.mark.parametrize('path', ['/what-if', '/what-if/save'])
 def test_member_of_another_account_is_404(api, whatif_book, path):
     from app.models.user import HouseholdMember, User

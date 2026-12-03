@@ -115,14 +115,15 @@ def test_merger_preserves_multiple_dates_costs_and_imports():
     assert not sales and not warnings
 
 
-def test_ambiguous_merger_is_sale_and_purchase_with_warning():
+def test_ambiguous_merger_has_unknown_incoming_lots_and_warning():
     rows = [row(1, '2022-04-01', T.PURCHASE, '100', '10000', '100'),
             row(2, '2026-06-01', T.SWITCH_OUT, '100', '15000', '150', description='merger'),
             row(3, '2026-06-01', T.SWITCH_IN, '40', '6000', '150', scheme=B, description='merger'),
             row(4, '2026-06-01', T.SWITCH_IN, '60', '9000', '150', scheme=B, description='merger')]
     lots, sales, warnings = run(rows)
-    assert len(sales) == 1 and sales[0].parts[0].gain == D('5000')
-    assert [l.purchase_date for l in lots] == [date(2026, 6, 1)] * 2
+    assert sales == []
+    assert [l.purchase_date for l in lots] == [None, None]
+    assert all(not lot.cost_known for lot in lots)
     assert warnings == ['merger not paired: 2026-06-01']
 
 

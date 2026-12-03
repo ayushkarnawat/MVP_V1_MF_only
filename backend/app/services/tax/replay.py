@@ -15,7 +15,7 @@ from app.services.lot_rules import (
     is_conversion_description,
 )
 from app.services.tax.classes import TaxClass
-from app.services.tax.rules import TaxRule
+from app.services.tax.rules import NoTaxRule, TaxRule
 
 ZERO = Decimal('0')
 Term = Literal['short', 'long', 'unknown']
@@ -49,6 +49,7 @@ class ReplayLot:
     cost_known: bool
     origin: str
     import_ids: tuple[UUID, ...]
+    unit_history: tuple[tuple[date, UUID, Decimal], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,7 @@ class RealisedPart:
     slab_based: bool
     rule_version: str
     tax_class: TaxClass | None = None
+    rule_available: bool = True
 
 
 @dataclass(frozen=True)
@@ -108,12 +110,22 @@ def cost_for_tax(cost: Decimal, gf_value: Decimal | None, sale_value: Decimal) -
     return cost if gf_value is None else max(cost, min(gf_value, sale_value))
 
 
+def grandfather_for_lot(lot: ReplayLot, units: Decimal, navs: NavLookup, rule: TaxRule) -> Decimal | None:
+    if not _grandfather_applies(lot.purchase_date, rule):
+        return None
+    basis = [(sid, ratio) for on, sid, ratio in lot.unit_history if on <= rule.grandfather_date]
+    scheme_id, ratio = basis[-1] if basis else (lot.scheme_id, Decimal(1))
+    nav = navs(scheme_id, rule) if callable(navs) else navs.get(scheme_id)
+    return grandfathered_value(units * ratio, lot.purchase_date, nav, rule)
+
+
 def _imports(*groups: tuple[UUID, ...]) -> tuple[UUID, ...]:
     return tuple(dict.fromkeys(item for group in groups for item in group))
 
 
 def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
-           gf_nav: NavLookup) -> tuple[list[ReplayLot], list[ReplaySale], list[str]]:
+           gf_nav: NavLookup, realised_from: date | None = None,
+           include_sales: bool = True, allow_missing_rules: bool = False) -> tuple[list[ReplayLot], list[ReplaySale], list[str]]:
     # lot_rules owns units; the fourth slot carries the exact remaining cost.
     books: dict[tuple[UUID, UUID], list[list]] = defaultdict(list)
     sales: list[ReplaySale] = []
@@ -122,8 +134,8 @@ def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
     for row in rows:
         dates[row.date].append(row)
 
-    def add(row: LotRow) -> None:
-        opening = row.type == TransactionType.OPENING_BALANCE
+    def add(row: LotRow, *, unknown: bool = False) -> None:
+        opening = unknown or row.type in (TransactionType.OPENING_BALANCE, TransactionType.GIFT_IN)
         cpu = cost_per_unit(abs(row.units), row.nav, row.amount, row.stamp_duty)
         if row.type in (TransactionType.BONUS, TransactionType.SEGREGATION):
             cpu = ZERO
@@ -132,7 +144,8 @@ def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
             cost = row.amount + row.stamp_duty
         lot = ReplayLot(row.folio_id, row.scheme_id, None if opening else row.date,
                         abs(row.units), cost, not opening,
-                        'cas_opening' if opening else 'cas_row', _imports(row.import_ids))
+                        'cas_opening' if opening else 'cas_row', _imports(row.import_ids),
+                        ((row.date, row.scheme_id, Decimal(1)),))
         apply_lot_rules(books[row.folio_id, row.scheme_id], row.type, abs(row.units), cpu,
                         lambda units, nav: [units, nav, lot, cost])
 
@@ -179,10 +192,12 @@ def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
             if pair and row.txn_id == pair[1].txn_id:
                 continue
             if row.type not in LOT_CONSUMING_TYPES:
-                add(row)
+                add(row, unknown=pair is None and row in conversions)
                 continue
             units = abs(row.units)
             pieces = consume(row)
+            if pair is None and row in conversions:
+                continue
             if pair and row.txn_id == pair[0].txn_id:
                 incoming = pair[1]
                 moved = ZERO
@@ -192,11 +207,15 @@ def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
                     original = slot[2]
                     lot = replace(original, folio_id=incoming.folio_id, scheme_id=incoming.scheme_id,
                                   units=converted, cost=cost,
+                                  unit_history=tuple((day, sid, ratio * taken / converted)
+                                      for day, sid, ratio in original.unit_history) +
+                                      ((on, incoming.scheme_id, Decimal(1)),),
                                   import_ids=_imports(original.import_ids, row.import_ids, incoming.import_ids))
                     books[incoming.folio_id, incoming.scheme_id].append([converted, cost / converted, lot, cost])
                 books[incoming.folio_id, incoming.scheme_id].sort(key=lambda s: (s[2].purchase_date or date.min))
                 continue
-            if row.type not in LOT_SELLING_TYPES or not units:
+            if (row.type not in LOT_SELLING_TYPES or not units or not include_sales
+                    or realised_from is not None and on < realised_from):
                 continue
             missing = units - sum((taken for _, taken, _ in pieces), ZERO)
             if missing:
@@ -209,11 +228,17 @@ def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
             cls = tax_class(row.scheme_id, on) if callable(tax_class) else tax_class
             for i, (slot, taken, cost) in enumerate(pieces):
                 original = slot[2]
-                rule = rules(cls, on, original.purchase_date)
                 value = row.amount - allocated if i == len(pieces) - 1 else row.amount * taken / units
                 allocated += value
-                nav = gf_nav(row.scheme_id, rule) if callable(gf_nav) else gf_nav.get(row.scheme_id)
-                gf = grandfathered_value(taken, original.purchase_date, nav, rule)
+                try:
+                    rule = rules(cls, on, original.purchase_date)
+                except NoTaxRule:
+                    if not allow_missing_rules:
+                        raise
+                    parts.append(RealisedPart(original.purchase_date, taken, cost, original.cost_known,
+                        value, None, None, None, 'unknown', False, '', cls, False))
+                    continue
+                gf = grandfather_for_lot(original, taken, gf_nav, rule)
                 eligible = _grandfather_applies(original.purchase_date, rule)
                 if eligible and gf is None:
                     warning = f'grandfather NAV missing: {row.scheme_id}'

@@ -55,3 +55,11 @@ def test_routes_require_data_user(seeded):
     app.dependency_overrides[get_db] = lambda: seeded
     with TestClient(app) as client:
         assert client.get('/tax-profiles').status_code == 401
+
+
+def test_real_application_mounts_tax_routes():
+    from app.main import app
+    client = TestClient(app)
+    assert client.get('/tax-profiles').status_code == 401
+    assert client.get('/admin/api/tax-rules?tax_year=2026-27').status_code == 401
+    assert client.get('/admin/api/reference/tax_class_overrides').status_code == 401

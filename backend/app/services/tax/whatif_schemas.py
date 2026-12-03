@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.services.tax.whatif_copy import BlockedReason
+from app.services.tax.availability import UnavailableFund
 
 
 class InputModel(BaseModel):
@@ -77,6 +78,8 @@ class SellBlock(BaseModel):
     folios: int
     lots: list[LotOut]
     facts: list[str]
+    nav_date: date | None = None
+    nav: str | None = None
 
 
 class BlockedOut(BaseModel):
@@ -97,7 +100,8 @@ class NeedsInput(BaseModel):
 
 
 class Withheld(BaseModel):
-    reason: Literal['slab_missing', 'exit_load_unknown']
+    reason: Literal['slab_missing', 'exit_load_unknown', 'tax_rule_missing', 'recent_price_missing',
+                    'exemption_unknown', 'history_incomplete']
     text: str
 
 
@@ -119,8 +123,8 @@ class CostLines(BaseModel):
 
 
 class SettingsUsed(BaseModel):
-    exemption_used: str
-    exemption_source: Literal['tax_and_gains', 'edited']
+    exemption_used: str | None
+    exemption_source: Literal['tax_and_gains', 'edited', 'unknown']
     income_band_text: str
     rates_as_on: date
     rule_version: str
@@ -165,3 +169,6 @@ class WhatIfResult(BaseModel):
     facts: list[str] = Field(default_factory=list)
     disclaimer: str
     standard_line: str
+    unavailable_funds: list[UnavailableFund] = Field(default_factory=list)
+    surcharge_notice: str | None = None
+    warnings: list[str] = Field(default_factory=list)

@@ -26,7 +26,9 @@ from app.services.admin.job_catalog import sync_registry
 from app.services.admin.run_now import _lock as _lock_admin_state
 from app.services.admin.watcher import ensure_watcher_registry
 from app.api import journal
-from app.api import tax_gains, what_if
+from app.api import tax_gains, tax_profiles, what_if
+from app.api.admin import tax_rules as admin_tax_rules, reference as admin_reference
+from app.services.tax.rules_admin import register as register_tax_admin
 from app.services.analytics.pdf_export import start_browser, stop_browser
 from app.services.export.browser_pool import close_pool
 from app.services.tax import reminders as tax_reminders  # registers the journal generator and setting
@@ -147,6 +149,7 @@ def _warn_if_local_file_storage_in_non_dev() -> None:
 
 
 def _initialize_admin_registry() -> None:
+    register_tax_admin()
     with SessionLocal() as db:
         _lock_admin_state(db)
         sync_registry(db)
@@ -195,6 +198,9 @@ app.include_router(auth.router)
 app.include_router(imports.router)
 app.include_router(journal.router)
 app.include_router(tax_gains.router)
+app.include_router(tax_profiles.router)
+app.include_router(admin_tax_rules.router)
+app.include_router(admin_reference.router)
 app.include_router(what_if.router)
 app.include_router(cas_imports.router)
 app.include_router(dashboard.router)

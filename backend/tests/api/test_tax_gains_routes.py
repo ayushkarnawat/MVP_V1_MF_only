@@ -41,6 +41,28 @@ def test_family_route_x1(api, tax_book):
     assert api.get('/tax-gains/years').json() == {'available_years':['2026-27']}
 
 
+def test_missing_equity_rule_returns_fund_explanation_and_null_totals(api, tax_book):
+    from app.models.tax import TaxRuleRow
+    tax_book.db.query(TaxRuleRow).filter_by(tax_class='equity_oriented').delete()
+    response = api.get('/household/aggregate/tax-gains')
+    assert response.status_code == 200
+    body = response.json()
+    assert body['estimated_tax'] is None and body['tiles']['estimated_tax'] is None
+    assert body['unavailable_funds'][0]['text'] == "We can't work out tax for this fund yet."
+    assert body['parts'][0]['estimate']['total'] is None
+
+
+def test_missing_rule_withholds_member_tax_components(api, tax_book):
+    from datetime import date
+    b = tax_book
+    b.position(b.rahul, 'Pending CA', date(2024, 1, 1), date(2026, 9, 1),
+               category='Other Scheme - Index Funds')
+    body = api.get('/household/aggregate/tax-gains').json()
+    estimate = body['parts'][0]['estimate']
+    assert estimate['exempt_used'] is None and estimate['lt_taxable'] is None
+    assert all(line['amount'] is None for line in estimate['lines'])
+
+
 @pytest.mark.parametrize('year', ['2025-26','2026-28','bad'])
 def test_year_without_rules_422(api, year):
     response = api.get('/household/aggregate/tax-gains',params={'tax_year':year})

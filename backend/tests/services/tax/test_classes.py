@@ -9,8 +9,8 @@ from app.services.tax.classes import TaxClass, tax_class_for
 @pytest.mark.parametrize('category, expected', [
     ('Equity Scheme - Flexi Cap', 'equity_oriented'),
     ('Debt Scheme - Gilt Fund', 'specified'),
-    ('Hybrid Scheme - Arbitrage', 'hybrid'),
-    ('Other Scheme - Gold ETF', 'gold'),
+    ('Hybrid Scheme - Arbitrage', 'other'),
+    ('Other Scheme - Gold ETF', 'other'),
     ('Other Scheme - FoF Overseas', 'international'),
     ('Other Scheme - FoF Domestic', 'fof'),
     ('Unclassified', 'other'),
@@ -21,5 +21,5 @@ def test_class_from_category(category, expected):
 
 
 def test_override_wins():
-    scheme = SimpleNamespace(sebi_category='Hybrid Scheme - Arbitrage', tax_class_override='equity_oriented')
+    scheme = SimpleNamespace(sebi_category='Hybrid Scheme - Balanced Hybrid', tax_class_override='equity_oriented')
     assert tax_class_for(scheme, date(2026, 12, 1)) is TaxClass.EQUITY_ORIENTED

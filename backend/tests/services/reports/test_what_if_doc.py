@@ -42,6 +42,12 @@ def body(b, **updates):
     return {'request': replacements(b, **updates).model_dump(mode='json'), 'title': 'My comparison'}
 
 
+def test_whatif_report_preserves_missing_surcharge_notice(whatif_book):
+    b = whatif_book
+    document = what_if_doc.build_what_if_document(b.db, b.user, body(b), lambda *args: None)
+    assert 'Surcharge is not included.' in document.model_dump_json()
+
+
 def test_what_if_report_saved_for_member(api, whatif_book, report_rig):
     b = whatif_book
     payload = body(b)

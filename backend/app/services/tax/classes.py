@@ -18,11 +18,14 @@ class TaxClass(StrEnum):
 
 
 def tax_class_for(scheme: Scheme, on: date) -> TaxClass:
+    category = scheme.sebi_category.lower()
+    # Decision F: these categories await the CA, including existing overrides.
+    if any(term in category for term in ('index fund', 'etf', 'aggressive hybrid', 'arbitrage')):
+        return TaxClass.OTHER
     if scheme.tax_class_override:
         return TaxClass(scheme.tax_class_override)
-    category = scheme.sebi_category.lower()
-    if 'gold' in category and 'etf' in category:
-        return TaxClass.GOLD
+    if 'equity savings' in category:
+        return TaxClass.EQUITY_ORIENTED
     if 'fof' in category or 'fund of fund' in category:
         if 'overseas' in category or 'international' in category:
             return TaxClass.INTERNATIONAL

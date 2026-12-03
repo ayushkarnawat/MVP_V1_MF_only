@@ -83,6 +83,8 @@ def build_what_if_document(db: Session, user: User, params: dict[str, Any], prog
             [names[o.scheme_id], format(o.pct, 'f'), str(o.days)] for o in request.overrides.exit_loads] + [
             [names[mid], '0', '0'] for mid in request.overrides.no_exit_load], numeric=[1, 2]))
     inputs.extend(NoteBlock(text=clean_text(fact)) for fact in result.facts)
+    if result.surcharge_notice:
+        inputs.append(NoteBlock(text=result.surcharge_notice))
     cost_labels = [('sale_value', 'Sale value'), ('exit_load', 'Exit load'), ('stt', 'STT'),
         ('long_tax', 'Long-term tax'), ('short_tax', 'Short-term tax'), ('slab_tax', 'Slab-rate tax'),
         ('surcharge', 'Surcharge'), ('cess', 'Cess'), ('tax_total', 'Total tax'), ('stamp_duty', 'Stamp duty'),

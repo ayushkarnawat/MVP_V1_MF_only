@@ -90,6 +90,32 @@ def test_delete_destroys_key_and_bytes(db_session, storage, accounts):
         s.read(db_session, obj.id, user_id=accounts[0].id, storage=storage)
 
 
+def test_delete_rollback_preserves_readable_file(db_session, storage, accounts):
+    obj = put(db_session, storage, accounts[0])
+    db_session.commit()
+    object_id, owner_id, ref = obj.id, accounts[0].id, obj.storage_ref
+    s.delete(db_session, object_id, user_id=owner_id, storage=storage)
+    assert storage.read(ref)
+    db_session.rollback()
+    assert s.read(db_session, object_id, user_id=owner_id, storage=storage) == b'invented file'
+    db_session.commit()
+    assert storage.read(ref)
+
+
+def test_savepoint_rollback_cancels_only_its_blob_deletes(db_session, storage, accounts):
+    first, second = [put(db_session, storage, accounts[0]) for _ in range(2)]
+    db_session.commit()
+    owner_id, first_ref, second_ref = accounts[0].id, first.storage_ref, second.storage_ref
+    s.delete(db_session, first.id, user_id=owner_id, storage=storage)
+    nested = db_session.begin_nested()
+    s.delete(db_session, second.id, user_id=owner_id, storage=storage)
+    nested.rollback()
+    db_session.commit()
+    with pytest.raises(FileNotFoundError):
+        storage.read(first_ref)
+    assert storage.read(second_ref)
+
+
 def test_a_leaked_ciphertext_copy_is_unreadable_after_delete(db_session, storage, accounts, monkeypatch):
     monkeypatch.setattr(settings, "vault_master_key_previous_version", 2)
     obj = put(db_session, storage, accounts[0])
@@ -289,6 +315,7 @@ def test_default_storage_is_separate_from_cas(db_session, accounts, monkeypatch,
     assert (tmp_path / "vault" / obj.storage_ref).exists()
     assert s.read(db_session, obj.id, user_id=accounts[0].id) == b"vault"
     s.delete(db_session, obj.id, user_id=accounts[0].id)
+    db_session.commit()
     assert not (tmp_path / "vault" / f"stored/{accounts[0].id}/{obj.id}").exists()
 
 

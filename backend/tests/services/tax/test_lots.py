@@ -97,6 +97,23 @@ def test_realised_income_and_exemption(book):
     assert realised_sales(db, member_ids=[], from_date=date(2026, 4, 1), to_date=date(2026, 12, 1)) == []
 
 
+def test_old_sales_consume_fifo_without_requesting_unsupported_rules(book):
+    db, member, scheme, folio, imports, add = book
+    add(T.PURCHASE, '2020-04-01', '100', '100')
+    add(T.REDEMPTION, '2025-06-01', '40', '150')
+    add(T.REDEMPTION, '2026-06-01', '10', '150')
+    assert build_lots(db, member_id=member.id, as_of=date(2026, 12, 1))[0].units == D('50')
+    sales = realised_sales(db, member_ids=[member.id], from_date=date(2026, 4, 1), to_date=date(2026, 12, 1))
+    assert len(sales) == 1 and sales[0].parts[0].gain == D('500')
+
+
+def test_gift_does_not_invent_donor_cost_or_date(book):
+    db, member, scheme, folio, imports, add = book
+    add(T.GIFT_IN, '2025-01-01', '100', '100')
+    lot = build_lots(db, member_id=member.id, as_of=date(2026, 12, 1))[0]
+    assert (lot.cost_known, lot.purchase_date, lot.term) == (False, None, 'unknown')
+
+
 def test_grandfather_nav_window_and_missing(book):
     db, member, scheme, folio, imports, add = book
     add(T.PURCHASE, '2017-01-01', '100', '150')
@@ -127,6 +144,33 @@ def test_merger_across_schemes_survives_scheme_filter(book):
     lot = build_lots(db, member_id=member.id, scheme_id=other.id, as_of=date(2026, 12, 1))[0]
     assert (lot.units, lot.cost, lot.purchase_date) == (D('80'), D('10000'), date(2022, 4, 1))
     assert realised_sales(db, member_ids=[member.id], from_date=date(2026, 4, 1), to_date=date(2026, 12, 1)) == []
+
+
+@pytest.mark.parametrize('same_scheme', [True, False])
+def test_grandfather_value_carries_original_units_and_scheme(book, same_scheme):
+    db, member, scheme, folio, imports, add = book
+    other = scheme
+    dest = folio
+    if not same_scheme:
+        other = Scheme(name='Merged', amc_name='Alpha AMC', sebi_category=scheme.sebi_category)
+        db.add(other); db.flush()
+        dest = Folio(household_member_id=member.id, scheme_id=other.id, folio_number='SYN-GF')
+        db.add(dest); db.flush()
+        db.add(NavHistory(scheme_id=other.id, date=date(2018, 1, 31), nav=D('999')))
+    db.add(NavHistory(scheme_id=scheme.id, date=date(2018, 1, 31), nav=D('150')))
+    add(T.PURCHASE, '2017-01-01', '100', '100')
+    add(T.SWITCH_OUT, '2020-06-01', '100', '200', description='face value merger')
+    db.add(Transaction(folio_id=dest.id, import_id=imports[0].id, date=date(2020, 6, 1),
+        type=T.SWITCH_IN, units=D('200'), nav=D('100'), amount=D('20000'), raw_description='face value merger'))
+    db.flush()
+    lot = build_lots(db, member_id=member.id, scheme_id=other.id, as_of=date(2026, 5, 1))[0]
+    assert lot.grandfathered_cost == D('15000')
+    db.add(Transaction(folio_id=dest.id, import_id=imports[0].id, date=date(2026, 6, 1),
+        type=T.REDEMPTION, units=D('50'), nav=D('120'), amount=D('6000')))
+    db.flush()
+    part = realised_sales(db, member_ids=[member.id], from_date=date(2026, 4, 1), to_date=date(2026, 12, 1))[0].parts[0]
+    assert (part.grandfathered_value, part.gain) == (D('3750'), D('2250'))
+    assert build_lots(db, member_id=member.id, scheme_id=other.id, as_of=date(2026, 12, 1))[0].grandfathered_cost == D('11250')
 
 
 def test_check_grandfather_script_fetch_is_explicit(book, monkeypatch):
