@@ -1,9 +1,19 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { RequestPlanDrawer } from "./RequestPlanDrawer";
-import { vaultPlanFixtures } from "../fixtures/vaultFixtures";
+import { vaultPlanFixtures, vaultWrittenInstructionsFixtures } from "../fixtures/vaultFixtures";
 import { vaultCardBCopy } from "./vaultCopy";
 import { expectInteractivity } from "../testing";
+
+it("shows approved written steps for KFintech without a watch-video button", () => {
+  render(<RequestPlanDrawer data={vaultPlanFixtures.forwardingOn} copyText={vi.fn()} openRegistrar={vi.fn()} createRequest={vi.fn()} onMakeAutomatic={vi.fn()} />);
+  const group = screen.getAllByTestId("mf-vault-plan-group").find(group => within(group).queryByText("KFintech"))!;
+  for (const step of vaultWrittenInstructionsFixtures.kfintech.steps) {
+    expect(within(group).getByText(step)).toBeInTheDocument();
+  }
+  expect(within(group).queryByRole("button", { name: /watch|video/i })).toBeNull();
+  expect(within(group).queryByRole("link", { name: /watch|video/i })).toBeNull();
+});
 
 it("VR/02: copies selected CAMS folios; posts requests before MakeAutomatic", async () => {
   const copyText = vi.fn().mockResolvedValue(undefined), openRegistrar = vi.fn();

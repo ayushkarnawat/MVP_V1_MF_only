@@ -13,7 +13,7 @@ it("VF/01 copies the private address, selects a provider and opens the tutorial"
   fireEvent.click(screen.getByTestId("mf-vault-fwd-copy")); expect(writeText).toHaveBeenCalledWith(vaultForwardingFixtures.address.inbox.address);
   const providers = screen.getAllByTestId("mf-vault-fwd-provider"); expect(providers).toHaveLength(3);
   fireEvent.click(screen.getByText("Outlook / Hotmail")); expect(screen.getByText("Outlook / Hotmail")).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(screen.getByText(/Watch: set up forwarding in Gmail/)); expect(props.onWatchTutorial).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Watch: set up forwarding in Gmail · 41 sec" })); expect(props.onWatchTutorial).toHaveBeenCalledOnce();
   expect(screen.queryByText(/connect your email/i)).toBeNull(); expectInteractivity(container);
 });
 it("VF/02 polls getInbox every 3 s, shows 482913 and stops on close", async () => {

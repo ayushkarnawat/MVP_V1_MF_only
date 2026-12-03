@@ -9,7 +9,7 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());
-it.each([vaultTutorialFixtures.cams, vaultTutorialFixtures.kfintech, vaultTutorialFixtures.gmail])("uses the $kind fixture's chapters and seconds when seeking", data => {
+it.each([vaultTutorialFixtures.cams, vaultTutorialFixtures.gmail])("uses the $kind fixture's chapters and seconds when seeking", data => {
   const { container } = render(<VaultTutorialDialog data={data} onClose={vi.fn()} />);
   expect(screen.getByTestId("mf-vault-tutorial")).toHaveAttribute("role", "dialog");
   expect(screen.getByText(data.title)).toBeInTheDocument();
@@ -29,8 +29,8 @@ it("VR/05 respects reduced motion and uses the approved forwarding-only ending",
   expect(screen.getByText(vaultTutorialCopy.reducedMotion)).toBeInTheDocument();
   expect(screen.getByText(vaultTutorialCopy.forwardingHelp)).toBeInTheDocument(); expect(screen.queryByText(/email connected|connect your email/i)).toBeNull();
 });
-it("VX/11 replays the KFintech ending and seeks to the fixture's first chapter", () => {
-  const data = vaultTutorialFixtures.kfintechEnd; const { container } = render(<VaultTutorialDialog data={data} onClose={vi.fn()} />);
+it("replays the CAMS ending and seeks to the fixture's first chapter", () => {
+  const data = vaultTutorialFixtures.camsEnd; const { container } = render(<VaultTutorialDialog data={data} onClose={vi.fn()} />);
   expect(screen.getByText("That's all it takes")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Watch again" }));
   expect(container.querySelector("video")!.currentTime).toBe(data.chapters[0].seconds); expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();

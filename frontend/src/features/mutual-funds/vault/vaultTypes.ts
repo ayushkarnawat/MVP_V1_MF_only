@@ -116,7 +116,7 @@ export interface HowStatementsReachYouProps { data: VaultWaysData; onRequest: ()
 export interface VaultOverdueData { registrar: VaultRegistrar; ago: string; folios: string; forwarding_enabled: boolean }
 export interface OverdueChecklistProps { data: VaultOverdueData; onCancel: () => void; onUpload: () => void; onRequestAgain: () => void }
 
-// Card D contracts. Setup polls only while open; timings are supplied by tutorial fixtures/media.
+// Card D contracts. Setup polls only while open; callers must supply tutorial metadata.
 export interface VaultInbox {
   address: string; accepting: boolean; notify_attention: boolean; gmail_code: string | null; last_received: string | null;
 }
@@ -131,8 +131,11 @@ export interface ForwardingSettingsDrawerProps {
   onRotate: () => Promise<VaultInbox>; onClose: () => void;
 }
 export interface VaultTutorialChapter { id: string; label: string; seconds: number; text: string }
+export interface VaultWrittenInstructionsData {
+  registrar: "KFintech"; title: string; steps: readonly string[]; request_url: string; request_label: string;
+}
 export interface VaultTutorialData {
-  kind: "cams-soa" | "kfintech-soa" | "gmail-forwarding"; title: string; video: string; poster: string;
+  kind: "cams-soa" | "gmail-forwarding"; title: string; video: string; poster: string;
   duration: number; current_time: number; chapters: VaultTutorialChapter[]; request_url: string | null; request_label: string | null;
   forwarding_enabled: boolean; ended: boolean;
 }
