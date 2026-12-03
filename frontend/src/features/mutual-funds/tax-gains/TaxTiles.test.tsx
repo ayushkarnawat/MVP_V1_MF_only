@@ -1,7 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { TaxTiles } from "./TaxTiles";
-import { report, noSales } from "../fixtures/taxGainsFixtures";
+import { report, noSales, surchargeNotIncluded } from "../fixtures/taxGainsFixtures";
+it("shows the surcharge caveat beside the server's tax estimate only when supplied", () => {
+  const { rerender } = render(<TaxTiles data={surchargeNotIncluded.data} />);
+  expect(screen.getByTestId("mf-tg-surcharge-notice")).toHaveTextContent("Surcharge is not included.");
+  expect(screen.getByTestId("mf-tg-tile-tax")).toHaveTextContent("₹16,780");
+  rerender(<TaxTiles data={report.data} />);
+  expect(screen.queryByTestId("mf-tg-surcharge-notice")).not.toBeInTheDocument();
+});
 it("07/1 shows server totals and explanatory subtitles", () => {
   render(<TaxTiles data={report.data} />);
   expect(screen.getByTestId("mf-tg-tile-tax")).toHaveTextContent("₹16,780");

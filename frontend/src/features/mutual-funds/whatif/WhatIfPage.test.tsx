@@ -7,19 +7,32 @@ import { expectInteractivity } from "../testing";
 it.each([taxRuleMissing, recentPriceMissing])("shows the unavailable reason and hides comparison actions ($response.withheld.reason)", fixture => {
   render(<WhatIfPage {...fixture} step="compare" />);
   expect(screen.getByRole("alert")).toHaveTextContent(fixture.response.withheld!.text);
-  expect(screen.queryByTestId("mf-wi-save-pdf")).toBeNull();
-  expect(screen.queryByTestId("mf-wi-save-journal")).toBeNull();
+  if (fixture.response.withheld?.reason === "recent_price_missing") {
+    expect(screen.getByTestId("mf-wi-withheld-banner")).toHaveTextContent("We don't have a recent price for this fund.");
+  }
+  expect(screen.getByTestId("mf-wi-step-compare-body")).toBeInTheDocument();
+  for (const id of ["mf-wi-result-table", "mf-wi-break-even", "mf-wi-save-journal", "mf-wi-save-pdf"]) {
+    expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+  }
+  expect(screen.getByTestId("mf-wi-change-assumptions")).toBeVisible();
 });
-it("keeps the surcharge note alongside the working comparison report action", () => {
-  render(<WhatIfPage {...surchargeNotIncluded} />);
+it.each(["costs", "compare"] as const)("renders the surcharge note on %s and keeps comparison report creation working", step => {
+  render(<WhatIfPage {...surchargeNotIncluded} step={step} />);
   expect(screen.getByTestId("mf-wi-surcharge-notice")).toHaveTextContent("Surcharge is not included.");
-  fireEvent.click(screen.getByTestId("mf-wi-save-pdf"));
-  expect(screen.getByTestId("mf-rp-whatif-drawer")).toBeInTheDocument();
+  if (step === "compare") {
+    fireEvent.click(screen.getByTestId("mf-wi-save-pdf"));
+    expect(screen.getByTestId("mf-rp-whatif-drawer")).toHaveTextContent("Save this result as a report");
+  }
 });
 it("opens the report drawer from the current comparison PDF button", () => {
   render(<WhatIfPage {...comparePdf} />);
   fireEvent.click(screen.getByTestId("mf-wi-save-pdf"));
   expect(screen.getByTestId("mf-rp-whatif-drawer")).toHaveTextContent("Save this result as a report");
+});
+it("names the unavailable fund without duplicating the generic tax warning", () => {
+  render(<WhatIfPage {...taxRuleMissing} />);
+  expect(screen.getByTestId("mf-wi-unavailable-banner")).toHaveTextContent("Beacon Large Cap Fund: We can't work out tax for this fund yet.");
+  expect(screen.queryByTestId("mf-wi-withheld-banner")).not.toBeInTheDocument();
 });
 it("asks for a member before rendering a sale in family scope", () => {
   render(<WhatIfPage {...familyScope} />);

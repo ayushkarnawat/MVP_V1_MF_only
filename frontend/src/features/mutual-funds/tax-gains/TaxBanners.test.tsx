@@ -1,7 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { TaxBanners } from "./TaxBanners";
-import { createReportHint, slabNotSet, unknownDates, unknownDatesMfcOn } from "../fixtures/taxGainsFixtures";
+import { createReportHint, report, slabNotSet, taxRuleMissing, unknownDates, unknownDatesMfcOn } from "../fixtures/taxGainsFixtures";
+it("names the fund whose tax is unavailable and removes the message when resolved", () => {
+  const { rerender } = render(<TaxBanners {...taxRuleMissing} />);
+  expect(screen.getByTestId("mf-tg-unavailable-banner")).toHaveTextContent("Beacon Large Cap: We can't work out tax for this fund yet.");
+  rerender(<TaxBanners {...report} />);
+  expect(screen.queryByTestId("mf-tg-unavailable-banner")).not.toBeInTheDocument();
+});
 it.each([unknownDates, unknownDatesMfcOn])("07/2 explains unknown dates; offers MF Central only when enabled", fixture => {
   render(<TaxBanners {...fixture} />);
   expect(screen.getByTestId("mf-tg-unknown-banner")).toHaveTextContent("1 sale can't be counted yet.");
