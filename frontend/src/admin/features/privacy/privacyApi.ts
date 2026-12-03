@@ -6,6 +6,7 @@ export function fetchPrivacy(): Promise<PrivacyRow[]> { return adminFetch("/priv
 export async function logPrivacyRequest(body: LogPrivacyBody): Promise<PrivacyRequest> { requireReason(body.reason); return adminFetch("/privacy", { method: "POST", body: JSON.stringify(body) }); }
 export async function eraseRequest(id: string, body: EraseBody): Promise<void> { requireReason(body.reason); return adminFetch(`/privacy/${encodeURIComponent(id)}/erase`, { method: "POST", body: JSON.stringify(body) }); }
 export async function closeRequest(id: string, reason: string): Promise<void> { requireReason(reason); return adminFetch(`/privacy/${encodeURIComponent(id)}/close`, { method: "POST", body: JSON.stringify({ reason }) }); }
+export async function approveExport(id: string, reason: string): Promise<void> { requireReason(reason); return adminFetch(`/privacy/${encodeURIComponent(id)}/approve-export`, { method: "POST", body: JSON.stringify({ reason }) }); }
 export async function exportRequest(id: string, reason: string): Promise<Blob> {
   requireReason(reason);
   const response = await fetch(`/admin/api/privacy/${encodeURIComponent(id)}/export.zip`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/zip", "X-Admin-Reason": reason } });
