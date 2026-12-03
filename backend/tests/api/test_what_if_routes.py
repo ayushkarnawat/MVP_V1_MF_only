@@ -22,6 +22,14 @@ from tests.services.tax.test_whatif import replacements, request
 from tests.services.tax.test_whatif_lots import whatif_book
 
 
+def test_what_if_routes_are_mounted_in_main():
+    from app.main import app
+    paths = app.openapi()['paths']
+    for path, method in (('/what-if', 'post'), ('/what-if/funds', 'get'), ('/what-if/save', 'post')):
+        assert path in paths, path
+        assert method in paths[path], (path, method)
+
+
 @pytest.fixture
 def api(whatif_book):
     b = whatif_book
