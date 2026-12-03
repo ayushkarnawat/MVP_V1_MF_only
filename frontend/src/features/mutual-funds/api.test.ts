@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fx from "./fixtures";
+import { fxEquityDefault } from "./xray/fixtures/xrayFixtures";
 
 const mocks = vi.hoisted(() => ({ cachedFetch: vi.fn(), token: "tok-1" as string | null }));
 vi.mock("../../lib/apiClient", async importOriginal => ({ ...(await importOriginal<typeof import("../../lib/apiClient")>()), cachedFetch: mocks.cachedFetch }));
@@ -8,7 +9,7 @@ vi.mock("../auth/session", () => ({ getToken: () => mocks.token }));
 import { API_BASE_URL, ApiError } from "../../lib/apiClient";
 import {
   getAllocation, getAnalyticsScope, getCoverageGaps, getHistoryPoints, getHoldingsBundle, getMonthDetail, getSips, getSipsMonthly,
-  mfPath, retryAnalyticsScope,
+  mfPath, retryAnalyticsScope, getFundXray,
 } from "./api";
 
 const AGG = { viewMode: "aggregate", memberId: null } as const;
@@ -16,6 +17,17 @@ const MEM = { viewMode: "member", memberId: "m 1" } as const;
 const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
 const lastUrl = () => String(mocks.cachedFetch.mock.calls.at(-1)?.[0]);
 const lastInit = () => mocks.cachedFetch.mock.calls.at(-1)?.[1] as RequestInit;
+
+it("getFundXray reads aggregate and encoded member routes, preserving thresholds and the abort signal", async () => {
+  const controller = new AbortController();
+  for (const [scope, path] of [[AGG, "/household/aggregate/fund-xray"], [MEM, "/household-members/m%201/fund-xray"]] as const) {
+    mocks.cachedFetch.mockResolvedValue(ok(fxEquityDefault));
+    expect(await getFundXray(scope, controller.signal)).toEqual(fxEquityDefault);
+    expect(lastUrl()).toBe(`${API_BASE_URL}${path}`);
+    expect(lastInit().signal).toBe(controller.signal);
+    expect((lastInit().headers as Headers).get("Authorization")).toBe("Bearer tok-1");
+  }
+});
 
 beforeEach(() => { mocks.cachedFetch.mockReset(); mocks.token = "tok-1"; });
 

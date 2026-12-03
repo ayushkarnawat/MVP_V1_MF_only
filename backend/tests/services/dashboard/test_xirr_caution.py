@@ -5,7 +5,7 @@ from app.models.enums import TransactionType
 from app.services.analytics.xirr import xirr
 from app.services.dashboard.xirr import portfolio_xirr_display
 from services.analytics.xirr_reference.fixtures import FIXTURES
-from services.dashboard.test_xirr import _disclaimer_scenario
+from services.dashboard.test_dashboard_xirr import _disclaimer_scenario
 
 
 def _display(rows, rate=Decimal("0.25")):

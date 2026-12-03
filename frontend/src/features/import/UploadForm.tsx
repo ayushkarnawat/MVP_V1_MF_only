@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 export interface UploadFormProps {
+  initialFile?: File | null;
   passwordError?: string;
   serverFileError?: string;
   onBack?: () => void;
@@ -26,9 +27,9 @@ export interface UploadFormProps {
   surface?: UploadSurface;
 }
 
-export function UploadForm({ passwordError, serverFileError, onBack, onSubmit, surface = "import_upload" }: UploadFormProps) {
+export function UploadForm({ initialFile, passwordError, serverFileError, onBack, onSubmit, surface = "import_upload" }: UploadFormProps) {
   const [panReady, setPanReady] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(() => initialFile && initialFile.name.toLowerCase().endsWith(".pdf") && initialFile.size <= 25 * 1024 * 1024 ? initialFile : null);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isDragging, setIsDragging] = useState(false);

@@ -13,8 +13,8 @@ function Probe() {
   return <output data-testid="location">{location.pathname}</output>;
 }
 
-const LABELS = ["Personal Information", "Family Members", "Connected Accounts", "Settings", "Subscription & Billing", "Tax Information", "Data & Privacy"];
-const HREFS = ["/profile/personal", "/profile/family", "/profile/connected-accounts", "/profile/settings", "/profile/subscription", "/profile/tax", "/profile/data-privacy"];
+const LABELS = ["Personal Information", "Family Members", "Connected Accounts", "Folio healthNew", "DocumentsNew", "Settings", "Subscription & Billing", "Tax Information", "Data & Privacy"];
+const HREFS = ["/profile/personal", "/profile/family", "/profile/connected-accounts", "/profile/folio-health", "/portfolio/mutual-funds/vault", "/profile/settings", "/profile/subscription", "/profile/tax", "/profile/data-privacy"];
 
 // The nav is tested on its own: every Profile route counts as live here, so these tests do not depend on which route files are already switched on (routes.test.tsx checks the real registry).
 const LIVE_ROUTES = buildRegistry().map(route => route.id.startsWith("profile") ? { ...route, status: "live" as const } : route);
@@ -27,7 +27,7 @@ function mount(path = "/profile/family") {
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("ProfileNav", () => {
-  it("is a navigation named 'Profile sections' with the seven links in contract order and real hrefs", () => {
+  it("is a navigation named 'Profile sections' with the nine links in contract order and real hrefs", () => {
     const nav = mount();
     const links = within(nav).getAllByRole("link");
     expect(links.map(link => link.textContent)).toEqual(LABELS);
@@ -47,7 +47,7 @@ describe("ProfileNav", () => {
   it("hides every icon from assistive technology", () => {
     const nav = mount();
     const icons = nav.querySelectorAll("svg");
-    expect(icons.length).toBe(8);
+    expect(icons.length).toBe(10);
     for (const icon of icons) expect(icon).toHaveAttribute("aria-hidden", "true");
   });
 
@@ -55,6 +55,8 @@ describe("ProfileNav", () => {
     ["/profile/personal", "Personal Information"],
     ["/profile/family", "Family Members"],
     ["/profile/connected-accounts", "Connected Accounts"],
+    ["/profile/folio-health", "Folio healthNew"],
+    ["/portfolio/mutual-funds/vault", "DocumentsNew"],
     ["/profile/settings", "Settings"],
     ["/profile/settings/security", "Settings"],
     ["/profile/settings/import-history", "Settings"],

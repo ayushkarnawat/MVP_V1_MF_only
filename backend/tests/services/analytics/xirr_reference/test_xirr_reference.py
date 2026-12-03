@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from app.services.analytics.xirr import xirr
-from services.dashboard.test_xirr import _disclaimer_scenario
+from services.dashboard.test_dashboard_xirr import _disclaimer_scenario
 
 from .fixtures import FIXTURES
 from .independent_xirr import independent_xirr

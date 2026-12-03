@@ -27,6 +27,8 @@ from decimal import Decimal
 from difflib import SequenceMatcher
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 import pypdfium2 as pdfium
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -333,7 +335,7 @@ async def _fetch_amfi_directory() -> dict[str, str]:
     """{AMFI company name: factsheet landing URL}, re-fetched every run (AMCs move their
     pages). Keys are AMFI's company names ("Aditya Birla Sun Life AMC Limited"), which the
     registry maps to our fund-house names -- `schemes.amc_name` never appears here."""
-    async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("amfi_factsheet_directory"), timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as client:
         resp = await client.get(AMFI_FACTSHEET_DIRECTORY_URL)
         resp.raise_for_status()
     return _parse_amfi_directory_payload(resp.text)
@@ -1047,7 +1049,7 @@ async def refresh_fund_managers(db: Session) -> FundManagerRefreshResult:
     reference_period = today.replace(day=1)
     amcs_processed = amcs_failed = schemes_matched = schemes_unmatched = 0
 
-    async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("amfi_factsheets"), timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as client:
         for amc_name, entry in AMC_RESOLVERS.items():
             # Manual AMCs come in through the CLI; an AMC without a reader isn't onboarded yet
             # (Task 8) -- its schemes show as "not available yet", never guessed.

@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fc from "../fixtures/mfC";
 import { renderInShell } from "../../../shell/testing";
 import { expectInteractivity } from "../testing";
+import { fxByFund } from "../holdings/fixtures/byFundFixtures";
 
 const mocks = vi.hoisted(() => ({
   getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn(), getHoldingsBundle: vi.fn(), getAllocation: vi.fn(), getSips: vi.fn(),
-  getSipsMonthly: vi.fn(), getCoverageGaps: vi.fn(), getHistoryPoints: vi.fn(), getMonthDetail: vi.fn(),
+  getSipsMonthly: vi.fn(), getCoverageGaps: vi.fn(), getHistoryPoints: vi.fn(), getMonthDetail: vi.fn(), getFundXray: vi.fn(),
 }));
 vi.mock("../../auth/session", () => ({ getToken: () => "t1" }));
 vi.mock("../api", () => mocks);
@@ -26,6 +27,7 @@ beforeEach(() => {
   analyticsStore.invalidate();
   mocks.getAnalyticsScope.mockResolvedValue(fc.analyticsMfC());
   mocks.retryAnalyticsScope.mockResolvedValue({ dispatched: true });
+  mocks.getFundXray.mockResolvedValue(fxByFund);
 });
 
 describe("the page", () => {
@@ -177,7 +179,7 @@ describe("errors, section by section", () => {
 
 describe("leaving the page and the rules", () => {
   it("keeps the Holdings All Stocks table at its existing route", async () => {
-    renderInShell(undefined, { path: "/portfolio/mutual-funds/holdings", scope: { members } });
+    renderInShell(undefined, { path: "/portfolio/mutual-funds/holdings?view=across#all-holdings", scope: { members } });
     expect(await screen.findByTestId("holdings-cards")).toBeInTheDocument();
     expect(screen.getByTestId("card-all-stocks")).toHaveAttribute("id", "all-holdings");
     expect(screen.getByRole("heading", { level: 1, name: "Holdings" })).toBeInTheDocument();

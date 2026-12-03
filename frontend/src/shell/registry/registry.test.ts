@@ -9,6 +9,8 @@ import type { ShellRoute } from "./types";
 const urlMap = [
   ["root", "/"],
   ["home", "/home"],
+  ["notifications", "/notifications"],
+  ["profile-folio-health", "/profile/folio-health"],
   ["portfolio", "/portfolio"],
   ["portfolio-equity", "/portfolio/equity"],
   ["portfolio-equity-direct-stocks", "/portfolio/equity/direct-stocks"],
@@ -22,8 +24,14 @@ const urlMap = [
   ["portfolio-mutual-funds-performance", "/portfolio/mutual-funds/performance"],
   ["portfolio-mutual-funds-allocation", "/portfolio/mutual-funds/allocation"],
   ["portfolio-mutual-funds-holdings", "/portfolio/mutual-funds/holdings"],
+  ["portfolio-mutual-funds-holdings-xray", "/portfolio/mutual-funds/holdings/x-ray"],
   ["portfolio-mutual-funds-transactions", "/portfolio/mutual-funds/transactions"],
   ["portfolio-mutual-funds-overlap", "/portfolio/mutual-funds/overlap"],
+  ["portfolio-mutual-funds-tax-and-gains", "/portfolio/mutual-funds/tax-and-gains"],
+  ["portfolio-mutual-funds-what-if", "/portfolio/mutual-funds/what-if"],
+  ["portfolio-mutual-funds-vault", "/portfolio/mutual-funds/vault"],
+  ["portfolio-mutual-funds-vault-by-folio", "/portfolio/mutual-funds/vault/by-folio"],
+  ["portfolio-mutual-funds-journal", "/portfolio/mutual-funds/journal"],
   ["portfolio-mutual-funds-analytics", "/portfolio/mutual-funds/analytics"],
   ["portfolio-mutual-funds-history", "/portfolio/mutual-funds/history"],
   ["portfolio-mutual-funds-fund", "/portfolio/mutual-funds/funds/:schemeId"],
@@ -45,6 +53,7 @@ const urlMap = [
   ["profile-tax", "/profile/tax"],
   ["profile-data-privacy", "/profile/data-privacy"],
   ["profile-import-health", "/profile/import-health"],
+  ["contacts", "/contacts"],
   ["help", "/help"],
   ["import", "/import"],
   ["not-found", "*"],
@@ -67,6 +76,22 @@ describe("contract v1.6 registry", () => {
   it("has exactly one route file for every URL-map id and path", () => {
     expect(buildRegistry().map(({ id, path }) => [id, path]).sort())
       .toEqual([...urlMap].sort());
+  });
+
+  it("registers Contacts as a live family-scoped footer page between Profile and Help", () => {
+    expect(buildRegistry().find(route => route.id === "contacts")).toMatchObject({
+      path: "/contacts", label: "Contacts", section: "footer", order: 1.5, scope: "family-or-member", layout: "app", status: "live",
+    });
+    expect(buildRegistry().find(route => route.id === "contacts")?.page).toBeTypeOf("function");
+  });
+
+  it("registers X-Ray as a live scoped Holdings child using the same page", async () => {
+    const routes = buildRegistry();
+    const xray = routes.find(route => route.id === "portfolio-mutual-funds-holdings-xray");
+    const holdings = routes.find(route => route.id === "portfolio-mutual-funds-holdings");
+    expect(xray).toMatchObject({ path: "/portfolio/mutual-funds/holdings/x-ray", parentId: "portfolio-mutual-funds", scope: "family-or-member", layout: "app", status: "live", section: null });
+    expect(xray?.page).toBeTypeOf("function");
+    expect((await xray!.page!()).default).toBe((await holdings!.page!()).default);
   });
 
   it("accepts the real registry", () => {
@@ -108,7 +133,7 @@ describe("contract v1.6 registry", () => {
     expect(routes.filter(route => route.section === "main").map(route => route.label))
       .toEqual(["Home", "Portfolio", "Liabilities", "Planning"]);
     expect(routes.filter(route => route.section === "footer").map(route => route.label))
-      .toEqual(["Profile", "Help & Support"]);
+      .toEqual(["Profile", "Contacts", "Help & Support"]);
     expect(routes.find(route => route.id === "portfolio")?.modeLabel).toBe("Investments");
     expect(routes.find(route => route.id === "portfolio")?.modeIcon).toBeTruthy();
     for (const route of routes.filter(route => route.section !== null)) {

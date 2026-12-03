@@ -21,7 +21,8 @@ from sqlalchemy.orm import Session
 from app.api.home import get_now_ist, valued_amounts_by_scheme
 from app.config import settings
 from app.db.session import get_db
-from app.models.news import JobRun, NewsItem
+from app.models.news import NewsItem
+from app.services.admin.job_recording import last_success_at
 from app.models.user import User
 from app.services.auth.session import get_data_user
 from app.services.dashboard.holdings import compute_holdings
@@ -193,7 +194,7 @@ async def _news(db: Session, user: User, member_id: uuid.UUID | None, now_ist: d
 
     # Freshness = last SUCCESSFUL refresh_news run, not the newest inserted article: a healthy
     # run that finds only duplicates inserts nothing and must not make the feed look stale.
-    feed_as_of_raw = db.query(JobRun.last_success_at).filter(JobRun.job_name == "refresh_news").scalar()
+    feed_as_of_raw = last_success_at(db, "refresh_news")
     if feed_as_of_raw is None:
         return NewsResponse(
             **envelope, enabled=True, state="empty",

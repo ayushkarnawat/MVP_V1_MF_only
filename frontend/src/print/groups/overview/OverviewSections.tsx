@@ -1,10 +1,11 @@
 import { useCallback, type ReactNode } from "react";
 import { SoldFundsSection } from "../../../components/mf/SoldFundsSection";
-import { getAllocation, getSips } from "../../../features/mutual-funds/api";
+import { getAllocation, getPortfolioSynopsis, getSips } from "../../../features/mutual-funds/api";
 import { useMfAnalytics } from "../../../features/mutual-funds/data/analyticsStore";
 import { useMfHistory, useMfHoldings, useMfSection } from "../../../features/mutual-funds/data/useMfDashboard";
 import { HoldingsTable, type SchemeXirrMeta } from "../../../features/mutual-funds/overview/HoldingsTable";
 import { AmcAllocationCard, FamilyMembersCard, QuickInsightsCard } from "../../../features/mutual-funds/overview/OverviewCards";
+import { SynopsisBand } from "../../../features/mutual-funds/overview/SynopsisBand";
 import { soldFundsScope } from "../../../features/mutual-funds/overview/legacyLogic";
 import { buildOverviewInsights, monthlySipTotal, slugify } from "../../../features/mutual-funds/mfCopy";
 import { formatCompactRupees, formatRupees } from "../../../lib/format";
@@ -101,4 +102,34 @@ export function HistorySectionPrint() {
   const points = history.data ?? [];
   const title = points.length ? `Value and money invested (net of withdrawals), ${points[0].month.slice(0, 4)} to ${points[points.length - 1].month.slice(0, 4)}` : "Value over time";
   return <PrintLayout>{history.status === "error" ? <p>History couldn't be loaded. Please try again.</p> : <HistoryChartPrint points={points} title={title} />}</PrintLayout>;
+}
+
+export function AtAGlanceSectionPrint() {
+  const { viewMode, memberId, selectedMember } = useScope();
+  const load = useMfSection(
+    useCallback((signal: AbortSignal) => getPortfolioSynopsis({ viewMode, memberId }, signal), [viewMode, memberId]),
+    [viewMode, memberId],
+  );
+  const settled = load.status !== "loading";
+  usePrintSettled("overview-at-a-glance", settled);
+  if (!settled) return null;
+  const scopeName = viewMode === "aggregate" ? "Family Combined" : (selectedMember?.name ?? "");
+  return (
+    <PrintLayout>
+      {load.status === "error" ? (
+        <section>
+          <h3>Portfolio at a glance</h3>
+          <p>This section failed to load, but the rest of the page is unaffected.</p>
+        </section>
+      ) : (
+        <SynopsisBand
+          data={load.data?.synopsis ?? null}
+          status={load.status}
+          scopeName={scopeName}
+          isMemberScope={viewMode === "member"}
+          flagOn={false}
+        />
+      )}
+    </PrintLayout>
+  );
 }

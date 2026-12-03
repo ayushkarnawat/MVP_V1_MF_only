@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from fastapi import BackgroundTasks
 
 from app.models.analytics import AnalyticsSection
+from app.models.contacts import Contact
 from app.models.enums import MemberOrigin, MemberPanSource, Relationship
 from app.models.folio import Folio
 from app.models.imports import Import
@@ -91,6 +92,8 @@ def merge_member_into(
         (f.scheme_id, f.folio_key): f
         for f in db.query(Folio).filter(Folio.household_member_id == target.id).all()
     }
+    from app.services.vault.privacy import on_member_merged
+    on_member_merged(db, from_member_id=source.id, into_member_id=target.id)
     folios_moved = 0
     dropped = 0
     touched_target_folios: set[uuid.UUID] = set()
@@ -151,6 +154,9 @@ def merge_member_into(
     # A locked source can point at an import that now belongs to the target;
     # clear it so the member row deletes cleanly.
     source.detected_from_import_id = None
+    db.query(Contact).filter_by(user_id=user_id, household_member_id=source.id).update(
+        {Contact.household_member_id: target.id}, synchronize_session="fetch",
+    )
     db.flush()
     db.delete(source)
     if same_pan and target.pan_source == MemberPanSource.USER_ENTERED:

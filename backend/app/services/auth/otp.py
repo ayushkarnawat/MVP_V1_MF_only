@@ -2,7 +2,7 @@
 and email+OTP signup/login (remove-password-auth handoff spec). One table,
 one hash/expiry/attempt-count/
 throttle code path; only the identifier column and the delivery call (SMS
-stub vs. `get_email_provider().send_email(...)`) branch on channel.
+stub vs. required-email audit) branch on channel.
 
 sha256, not bcrypt/argon2: OTPs are short-lived (5 min), low-entropy
 6-digit codes, not long-lived credentials — there's nothing to gain from an
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import uuid
 from dataclasses import dataclass
 from math import ceil
 from datetime import datetime, timedelta, timezone
@@ -25,6 +26,7 @@ from app.config import settings
 from app.models.auth import OtpRequest
 from app.services.auth.device_info import RequestMetadata
 from app.services.auth.email_provider import get_email_provider
+from app.services.notifications.service import send_required_now
 from app.services.auth.email_templates import SUPPORT_EMAIL, otp_email_html
 
 OTP_LENGTH = 6
@@ -153,11 +155,15 @@ def create_otp_request(
             )
 
     otp = generate_otp()
+    request_id = existing.id if existing is not None else uuid.uuid4()
+    # created_at is the existing per-generation sent timestamp (reset on resend).
+    last_code_sent_at = now
 
     if channel == "email" and delivery_mode != "stub":
-        # Attempt the real send BEFORE persisting anything: if this raises
-        # (EmailSendError), nothing is written to the DB, so a failed send
-        # never engages the resend throttle against the user's next attempt.
+        # Attempt the real send BEFORE persisting the OTP: if this raises
+        # (EmailSendError), no OTP row is written, so a failed send never
+        # engages the resend throttle. Only non-secret delivery metadata is
+        # flushed into the caller's transaction by send_required_now.
         if email_content is None:
             subject = "Your Unifolio verification code"
             body = (
@@ -174,11 +180,10 @@ def create_otp_request(
                 headline=email_content.headline,
                 note=email_content.note,
             )
-        get_email_provider().send_email(
-            to=identifier,
-            subject=subject,
-            body=body,
-            html_body=html_body,
+        send_required_now(
+            db, kind="security_account", to=identifier, subject=subject, text=body, html=html_body,
+            dedupe_key=f"otp:{request_id}:{last_code_sent_at.isoformat()}",
+            account_id=None, provider=get_email_provider(),
         )
 
     meta = metadata or RequestMetadata()
@@ -201,6 +206,7 @@ def create_otp_request(
         request.created_at = now
     else:
         request = OtpRequest(
+            id=request_id,
             phone_number=identifier if channel == "sms" else None,
             email=identifier if channel == "email" else None,
             otp_hash=_hash_otp(otp),

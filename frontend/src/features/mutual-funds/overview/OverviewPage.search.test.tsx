@@ -10,9 +10,19 @@ import { analyticsStore } from "../data/analyticsStore";
 import { HoldingsTable } from "./HoldingsTable";
 import { SipTimeline } from "./SipTimeline";
 import OverviewPage from "./OverviewPage";
+import { familyView } from "../fixtures/synopsis";
+import type { SynopsisResponse } from "../types";
+
+const synopsisResponse: SynopsisResponse = {
+  scope: "aggregate", member_id: null, nav_as_of: "2026-11-25", partial: false, missing_funds: [],
+  computed_at: "2026-11-30T09:12:00+05:30", members: null,
+  insights: { largest_holding: null, spread: { fund_count: 9, amc_count: 6 },
+    plan_split: familyView.data.plan_split, largest_amc: null, sips: familyView.data.sips },
+  synopsis: familyView.data, empty: false, empty_reason: null, total_value: "4862310",
+};
 
 const api = vi.hoisted(() => ({
-  getHoldingsBundle: vi.fn(), getAllocation: vi.fn(), getSips: vi.fn(), getSipsMonthly: vi.fn(),
+  getPortfolioSynopsis: vi.fn(), getHoldingsBundle: vi.fn(), getAllocation: vi.fn(), getSips: vi.fn(), getSipsMonthly: vi.fn(),
   getCoverageGaps: vi.fn(), getHistoryPoints: vi.fn(), getAnalyticsScope: vi.fn(),
   retryAnalyticsScope: vi.fn(), getWealthBenchmarks: vi.fn(), getWealthSeries: vi.fn(),
 }));
@@ -74,6 +84,7 @@ beforeEach(() => {
     xirr: { lifetime: null, current: null, disclaimers: { lifetime: null, current: null } } });
   api.getAllocation.mockResolvedValue({ by_asset_class: [], by_amc: [], total_value: "3400.00", nav_unavailable_count: 0 });
   api.getSips.mockResolvedValue(sips);
+  api.getPortfolioSynopsis.mockResolvedValue(structuredClone(synopsisResponse));
   api.getSipsMonthly.mockResolvedValue([]);
   api.getCoverageGaps.mockResolvedValue([]);
   api.getHistoryPoints.mockResolvedValue([]);

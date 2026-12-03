@@ -4,6 +4,7 @@ const fund = (schemeId: string) => `${mutualFunds}/funds/${encodeURIComponent(sc
 export const paths = {
   root: () => "/",
   home: () => "/home",
+  notifications: () => "/notifications",
   portfolio: () => "/portfolio",
   equity: {
     root: () => "/portfolio/equity",
@@ -16,9 +17,15 @@ export const paths = {
     performance: () => `${mutualFunds}/performance`,
     allocation: () => `${mutualFunds}/allocation`,
     holdings: () => `${mutualFunds}/holdings`,
+    holdingsXray: () => `${mutualFunds}/holdings/x-ray`,
     transactions: () => `${mutualFunds}/transactions`,
     overlap: () => `${mutualFunds}/overlap`,
+    taxAndGains: () => `${mutualFunds}/tax-and-gains`,
+    whatIf: (opts?: { sell?: string }) => `${mutualFunds}/what-if${opts?.sell ? `?sell=${encodeURIComponent(opts.sell)}` : ""}`,
     compare: (fundA: string, fundB: string) => `${mutualFunds}/overlap/compare/${encodeURIComponent(fundA)}/${encodeURIComponent(fundB)}`,
+    vault: () => `${mutualFunds}/vault`,
+    vaultByFolio: () => `${mutualFunds}/vault/by-folio`,
+    journal: () => `${mutualFunds}/journal`,
     analytics: () => `${mutualFunds}/analytics`,
     history: () => `${mutualFunds}/history`,
     fund,
@@ -38,6 +45,7 @@ export const paths = {
   profileConnectedAccounts: () => "/profile/connected-accounts",
   profileSettings: () => "/profile/settings",
   profileNotifications: () => "/profile/settings/notifications",
+  profileFolioHealth: () => "/profile/folio-health",
   profilePreferences: () => "/profile/settings/preferences",
   profileSecurity: () => "/profile/settings/security",
   profileImportHistory: () => "/profile/settings/import-history",
@@ -45,6 +53,13 @@ export const paths = {
   profileTax: () => "/profile/tax",
   profileDataPrivacy: () => "/profile/data-privacy",
   importHealth: () => "/profile/import-health",
+  contacts: (view?: string, amc?: string) => {
+    const params = new URLSearchParams();
+    if (view) params.set("view", view);
+    if (amc) params.set("amc", amc);
+    const qs = params.toString();
+    return qs ? `/contacts?${qs}` : "/contacts";
+  },
   help: () => "/help",
   import: (memberId?: string) => !memberId ? "/import" : `/import?member=${encodeURIComponent(memberId)}`,
 };

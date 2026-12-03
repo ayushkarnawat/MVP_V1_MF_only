@@ -21,6 +21,9 @@ cat >"$work/bin/docker" <<'EOF'
 #!/bin/sh
 echo "docker $*" >>"$LOG"
 case "$*" in
+	"compose run --rm -T backend python -") cat >"$LOG.registry-stdin"; exit "${FAKE_REGISTRY_RC:-0}" ;;
+	"compose run --rm -T backend python scripts/send_job_failure_alert.py"*) cat >"$LOG.stdin"; exit "${FAKE_MAIL_RC:-0}" ;;
+	"compose run --rm -T backend python scripts/jobs/"*) printf '%s\n' "${FAKE_JOB_OUT:-}"; exit "${FAKE_JOB_RC:-0}" ;;
 	"image inspect -f"*) [ -n "${FAKE_NO_IMAGE:-}" ] && exit 1; echo sha256:oldimage; exit 0 ;;
 	"image inspect"*) [ -n "${FAKE_NO_IMAGE:-}" ] && exit 1; exit 0 ;;
 	"compose build"*) [ -n "${FAKE_BUILD_FAIL:-}" ] && exit 1; exit 0 ;;
@@ -32,7 +35,14 @@ cat >"$work/bin/df" <<'EOF'
 echo "Filesystem 1024-blocks Used Available Capacity Mounted"
 echo "/dev/x 100 1 ${FAKE_AVAIL_KB:-99999999} ${FAKE_PCT:-1}% /"
 EOF
-chmod +x "$work/bin/docker" "$work/bin/df"
+cat >"$work/bin/crontab" <<'EOF'
+#!/bin/sh
+[ "$*" = "-l" ] || exit 2
+printf '0 1 * * * /opt/unifolio/job.sh\n'
+EOF
+chmod +x "$work/bin/docker" "$work/bin/df" "$work/bin/crontab"
+# Exercise the real snapshot step entirely inside the disposable test directory.
+export UNIFOLIO_CRONTAB_SNAPSHOT="$work/crontab.snapshot"
 
 # --- throwaway repo shaped like the real one ---------------------------------
 repo="$work/repo"
@@ -160,6 +170,36 @@ FAKE_PCT=93 chk disk93 90
 has "$work/disk93.log" "disk-usage 93" "custom threshold 90, 93% used -> alert"
 FAKE_PCT=85 chk disk85 90
 lacks "$work/disk85.log" "send_job_failure_alert" "custom threshold 90, 85% used -> no alert"
+
+# 10. warning email (run-job.sh)
+job() {
+	LOG="$work/$1.log"
+	: >"$LOG"
+	export LOG
+	PATH="$work/bin:$PATH" sh "$repo/deploy/leapswitch/scripts/run-job.sh" filings-book-value scripts/jobs/refresh_filings_book_value.py >>"$LOG" 2>&1
+	rc=$?
+}
+FAKE_JOB_OUT="all fine" job cleanrun
+lacks "$work/cleanrun.log" "send_job_failure_alert" "clean run -> no email"
+FAKE_JOB_OUT="X_ALERT many_stocks_skipped skipped=9" job alertrun
+has "$work/alertrun.log" "send_job_failure_alert.py filings-book-value ATTENTION" "run with an _ALERT line -> one ATTENTION email"
+has "$work/alertrun.log.stdin" "X_ALERT many_stocks_skipped" "the alert line is in the email body"
+FAKE_JOB_OUT="SOURCE_MOVED source=nse from=a to=b" job movedrun
+has "$work/movedrun.log" "ATTENTION" "SOURCE_MOVED line -> ATTENTION email"
+FAKE_JOB_OUT="boom" FAKE_JOB_RC=1 job failrun
+has "$work/failrun.log" "send_job_failure_alert.py filings-book-value 1" "failed run -> failure email"
+lacks "$work/failrun.log" "ATTENTION" "failed run -> no second email"
+[ "$rc" = 1 ] && ok "failed job keeps its exit code" || bad "failed job exit code"
+FAKE_JOB_OUT="$(printf 'A_ALERT x\nB_ALERT y')" job tworun
+[ "$(grep -c 'send_job_failure_alert' "$work/tworun.log")" = 1 ] && ok "two alert lines -> still one email" || bad "one email"
+FAKE_JOB_OUT="ordinary output
+A_ALERT $(printf '%0500d' 0)
+$(seq 1 60 | sed 's/.*/B_ALERT matching/')" job cappedrun
+lacks "$work/cappedrun.log.stdin" "ordinary output" "attention input has matching lines only"
+[ "$(wc -l <"$work/cappedrun.log.stdin")" -eq 50 ] && ok "attention input capped at 50 lines" || bad "attention line cap"
+[ "$(awk 'length > 400 {n++} END {print n+0}' "$work/cappedrun.log.stdin")" -eq 0 ] && ok "attention lines capped at 400 characters" || bad "attention character cap"
+FAKE_JOB_OUT="A_ALERT warning" FAKE_MAIL_RC=1 job mailfail
+[ "$rc" = 0 ] && ok "attention send failure keeps job exit zero" || bad "attention changes job exit"
 
 echo
 echo "$pass passed, $fail failed"

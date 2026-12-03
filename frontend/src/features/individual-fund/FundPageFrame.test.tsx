@@ -50,6 +50,23 @@ beforeEach(() => {
 });
 
 describe("FundPageFrame", () => {
+  it("opens the fund menu with a preselected What-If link", async () => {
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    expect(screen.getByRole("link", { name: "What if I sell some?" })).toHaveAttribute("href", `/portfolio/mutual-funds/what-if?sell=${encodeURIComponent(IDS.scheme)}`);
+  });
+  it("links the fund house to its Contacts directory view with its exact name encoded", async () => {
+    const data = structuredClone(summary());
+    data.scheme.amc_name = "Alpha & Beacon /?#%";
+    api.summary.mockResolvedValue(data);
+    mount();
+    const link = await screen.findByRole("link", { name: `Contact ${data.scheme.amc_name}` });
+    const url = new URL(link.getAttribute("href")!, "https://example.test");
+    expect(url.pathname).toBe("/contacts");
+    expect(url.searchParams.get("view")).toBe("fund-houses");
+    expect(url.searchParams.get("amc")).toBe(data.scheme.amc_name);
+    expect([...url.searchParams.keys()].sort()).toEqual(["amc", "view"]);
+  });
   it("shows a loading status and the first two crumbs while the summary loads", () => {
     api.summary.mockReturnValue(new Promise(() => {}));
     mount();
@@ -88,10 +105,10 @@ describe("FundPageFrame", () => {
     expect(within(header).getByText("A")).toBeInTheDocument();
   });
 
-  it("test_add_investment_and_more_are_disabled_with_coming_soon_tooltip (a click does nothing)", async () => {
+  it("keeps Add Investment disabled with its coming-soon tooltip", async () => {
     const openImport = vi.fn();
     mount(OVERVIEW, { openImport });
-    for (const button of [await screen.findByRole("button", { name: "Add Investment" }), screen.getByRole("button", { name: "More" })]) {
+    for (const button of [await screen.findByRole("button", { name: "Add Investment" })]) {
       expect(button).toHaveAttribute("aria-disabled", "true");
       expect(button).toHaveAttribute("title", "Coming soon");
       fireEvent.click(button);

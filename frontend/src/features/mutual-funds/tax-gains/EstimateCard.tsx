@@ -1,0 +1,104 @@
+import { sumDecimalStrings } from "../../../lib/decimal";
+import { formatRupees } from "../../../lib/format";
+import { TAX_GAINS_COPY } from "./taxGainsCopy";
+import { formatBareRupees, formatRatePercent } from "./taxGainsFormat";
+import type { EstimateCardProps, EstimateKey } from "./taxGainsTypes";
+import styles from "./taxGains.module.css";
+
+const KEY_ORDER: EstimateKey[] = [
+  "ltcg_above_exemption",
+  "equity_stcg",
+  "slab_gains",
+  "surcharge",
+  "cess",
+];
+
+function labelForKey(
+  key: EstimateKey,
+  rate: string | null,
+  data: EstimateCardProps["data"],
+): string {
+  switch (key) {
+    case "ltcg_above_exemption":
+      return TAX_GAINS_COPY.ltAbove
+        .replace("{exemption}", formatBareRupees(data.tiles.exemption))
+        .replace("{rate}", formatRatePercent(rate ?? data.tiles.ltcg_rate));
+    case "equity_stcg":
+      return TAX_GAINS_COPY.equitySt.replace(
+        "{rate}",
+        formatRatePercent(rate ?? data.tiles.stcg_rate),
+      );
+    case "slab_gains":
+      return TAX_GAINS_COPY.debtGains;
+    case "surcharge":
+      return rate ? `Surcharge ${formatRatePercent(rate)}%` : "Surcharge";
+    case "cess":
+      return TAX_GAINS_COPY.cess.replace(
+        "{rate}",
+        formatRatePercent(rate ?? data.tiles.cess_rate),
+      );
+  }
+}
+
+export function EstimateCard({ data }: EstimateCardProps) {
+  const aggregatedLines = KEY_ORDER.flatMap((key) => {
+    const matches = data.parts.flatMap((part) =>
+      part.estimate.lines.filter((line) => line.key === key),
+    );
+    if (matches.length === 0) return [];
+    const hasNull = matches.some((line) => line.amount === null);
+    const nonNullAmounts = matches
+      .map((line) => line.amount)
+      .filter((amount): amount is string => amount !== null);
+    const amount = hasNull ? null : sumDecimalStrings(nonNullAmounts);
+    if (amount === null && !(key === "slab_gains" && data.slab_missing.length > 0)) {
+      return [];
+    }
+    const rate = matches.find((line) => line.rate !== null)?.rate ?? null;
+    return [{ key, amount, rate }];
+  });
+
+  const firstMissingMemberId = data.slab_missing[0]?.member_id ?? "";
+  const surchargeNotice = data.parts.map((part) => part.estimate.surcharge_notice).find(Boolean);
+
+  return (
+    <div data-testid="mf-tg-estimate" className={styles.card}>
+      <h3 className={`${styles.h3} ${styles.estimateTitle}`}>{TAX_GAINS_COPY.estimate}</h3>
+
+      {aggregatedLines.map((line) => (
+        <div
+          key={line.key}
+          data-testid="mf-tg-estimate-line"
+          data-key={line.key}
+          className={styles.estimateRow}
+        >
+          <span>{labelForKey(line.key, line.rate, data)}</span>
+          {line.key === "slab_gains" && line.amount === null ? (
+            <a
+              data-testid="mf-tg-slab-link"
+              href={`/profile/tax?member=${encodeURIComponent(firstMissingMemberId)}`}
+              className={styles.link}
+            >
+              {TAX_GAINS_COPY.setSlab}
+            </a>
+          ) : (
+            <b className={styles.num}>{formatRupees(line.amount)}</b>
+          )}
+        </div>
+      ))}
+
+      {data.estimated_tax !== null && (
+        <div className={styles.estimateTotal}>
+          <b>{TAX_GAINS_COPY.tax}</b>
+          <b className={styles.num}>{formatRupees(data.estimated_tax)}</b>
+        </div>
+      )}
+
+      {surchargeNotice && (
+        <div data-testid="mf-tg-estimate-surcharge-notice" className={styles.tileSub}>
+          {surchargeNotice}
+        </div>
+      )}
+    </div>
+  );
+}

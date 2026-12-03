@@ -1,0 +1,506 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  color: var(--ui-text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.statusBox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid var(--ui-divider);
+  background: var(--ui-elevated);
+  color: var(--ui-text-muted);
+}
+
+.banner {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  margin-bottom: 16px;
+}
+
+.bannerWarn {
+  background: var(--warn-bg);
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  color: var(--ui-text);
+}
+
+.bannerWarn svg {
+  color: var(--warn-text);
+  flex: none;
+  margin-top: 2px;
+}
+
+.bannerInfo {
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  color: var(--ui-text);
+}
+
+.bannerInfo svg {
+  color: var(--info-text);
+  flex: none;
+  margin-top: 2px;
+}
+
+.link {
+  color: var(--pos-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.inlineBtn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--pos-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.inlineBtn:hover {
+  text-decoration: underline;
+}
+
+.yearBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.yearGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.select {
+  width: 220px;
+  height: 38px;
+  border: 1px solid var(--ui-disabled-border);
+  border-radius: 10px;
+  padding: 0 12px;
+  color: var(--ui-text);
+  background: var(--ui-elevated);
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.rules {
+  font-size: 12.5px;
+  color: var(--ui-text-muted);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-weight: 600;
+  font-size: 13px;
+  background: var(--pos);
+  color: var(--ui-tooltip-text);
+  border: 1px solid var(--pos);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btnOutline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  background: var(--ui-elevated);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-disabled-border);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btnOutlineSmall {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 9px;
+}
+
+.tilesGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 960px) {
+  .tilesGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .tilesGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  border-radius: 14px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.tileCard {
+  padding: 16px 18px;
+}
+
+.eyebrow {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+
+.tileValue {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-top: 6px;
+  color: var(--ui-text);
+}
+
+.tileSub {
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+  margin-top: 4px;
+}
+
+.splitGrid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .splitGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.h3 {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0;
+  color: var(--ui-text);
+}
+
+.amcTitle {
+  margin-bottom: 14px;
+}
+
+.amcRow {
+  margin-bottom: 12px;
+}
+
+.amcRowHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  margin-bottom: 5px;
+}
+
+.bar {
+  height: 10px;
+  background: var(--ui-row-hover);
+  border-radius: 99px;
+  overflow: hidden;
+  display: flex;
+}
+
+.barLt {
+  display: block;
+  height: 100%;
+  background: var(--c3);
+}
+
+.barSt {
+  display: block;
+  height: 100%;
+  background: var(--c6);
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+
+.dotLt {
+  background: var(--c3);
+}
+
+.dotSt {
+  background: var(--c6);
+}
+
+.estimateTitle {
+  margin-bottom: 8px;
+}
+
+.estimateRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-divider);
+  font-size: 12.5px;
+}
+
+.estimateRow:last-child {
+  border-bottom: 0;
+}
+
+.estimateTotal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0 0;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.lotsCard {
+  padding: 8px 20px;
+  margin-top: 16px;
+  overflow-x: auto;
+}
+
+.lotsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--ui-divider);
+  border-radius: 10px;
+  padding: 3px;
+  background: var(--ui-card);
+  gap: 2px;
+}
+
+.segBtn {
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-text-muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.segBtnActive {
+  background: var(--ui-elevated);
+  color: var(--ui-text);
+  font-weight: 600;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--ui-divider);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--ui-divider);
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+  color: var(--ui-text);
+}
+
+.table tr:last-child td {
+  border-bottom: 0;
+}
+
+.table .r {
+  text-align: right;
+}
+
+.b6 {
+  font-weight: 600;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 99px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chipInfo {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.chipMuted {
+  background: var(--ui-row-hover);
+  color: var(--ui-text-muted);
+}
+
+.chipWarn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.unknown {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+.pos {
+  color: var(--pos-text);
+  font-weight: 600;
+}
+
+.neg {
+  color: var(--neg-text);
+  font-weight: 600;
+}
+
+.noSales {
+  text-align: center;
+  padding: 56px 24px;
+  margin-top: 16px;
+}
+
+.noSalesIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--pos-bg);
+  color: var(--pos-text);
+  display: inline-grid;
+  place-items: center;
+}
+
+.noSalesTitle {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 16px;
+  color: var(--ui-text);
+}
+
+.noSalesBody {
+  color: var(--ui-text-muted);
+  margin: 8px auto 20px;
+  max-width: 460px;
+}
+
+.disc {
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-divider);
+}
+
+.dialogBackdrop {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--ui-text) 45%, transparent);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+}
+
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}

@@ -1,0 +1,22 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { VersionPanel } from "./VersionPanel";
+import { VERSION_HISTORY } from "./fixtures";
+it("state 11 has three versions, a read-only difference and a version-checked restore", () => {
+  const onRestore = vi.fn();
+  render(<VersionPanel note={VERSION_HISTORY.note} versions={VERSION_HISTORY.versions} onRestore={onRestore} onClose={vi.fn()} />);
+  expect(screen.getByText("Version history")).toBeInTheDocument();
+  const rows = screen.getAllByTestId("mf-02-version-row");
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toHaveTextContent("Today, 10:42");
+  expect(rows[0]).toHaveTextContent("Current version");
+  expect(rows[1]).toHaveTextContent('Added "What would change my mind"');
+  expect(rows[2]).toHaveTextContent("Created");
+  fireEvent.click(rows[1]);
+  const diff = screen.getByTestId("mf-02-version-diff");
+  expect(diff).toHaveTextContent("CHANGES IN 28 OCT VERSION");
+  expect(diff).toHaveTextContent(/Will review after.*3.*6.*months instead of exiting now/);
+  expect(diff.querySelector('[contenteditable="true"]')).toBeNull();
+  fireEvent.click(screen.getByTestId("mf-02-version-restore"));
+  expect(onRestore).toHaveBeenCalledWith(2, VERSION_HISTORY.note.version);
+});

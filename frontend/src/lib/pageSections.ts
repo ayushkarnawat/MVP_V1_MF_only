@@ -5,6 +5,10 @@ export type MfTabId =
   | "holdings"
   | "transactions"
   | "overlap"
+  | "tax-and-gains"
+  | "what-if"
+  | "vault"
+  | "journal"
   | "analytics";
 
 export interface PageSection {
@@ -22,6 +26,7 @@ function section(id: string, title: string): PageSection {
 
 export const SECTION_LISTS: Record<MfTabId, PageSection[]> = {
   overview: [
+    section("overview-at-a-glance", "Portfolio at a glance"),
     section("overview-value-over-time", "Value over time"),
     section("overview-sips", "SIPs"),
     section("overview-mutual-funds", "Mutual Funds"),
@@ -43,6 +48,7 @@ export const SECTION_LISTS: Record<MfTabId, PageSection[]> = {
   holdings: [
     section("holdings-top-by-fund", "Top Holdings by Fund"),
     section("holdings-all-stocks", "All Holdings Across Your Portfolio"),
+    section("holdings-xray", "X-Ray"),
   ],
   transactions: [
     section("transactions-cash-flow", "Cash Flow Over Time"),
@@ -54,6 +60,10 @@ export const SECTION_LISTS: Record<MfTabId, PageSection[]> = {
     section("overlap-top-pairs", "Top Overlapping Fund Pairs"),
     section("overlap-impact", "Overlap Impact"),
   ],
+  "tax-and-gains": [section("tax-and-gains-summary", "Tax & Gains summary, current tax year")],
+  vault: [],
+  journal: [],
+  "what-if": [],
   analytics: [
     section("analytics-cost", "Cost & Valuation"),
     section("analytics-category", "Category Average Comparison"),

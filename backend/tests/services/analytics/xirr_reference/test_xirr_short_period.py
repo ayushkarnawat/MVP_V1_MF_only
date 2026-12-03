@@ -15,7 +15,7 @@ from app.services.analytics import benchmark
 from app.services.analytics.xirr import xirr
 from app.services.dashboard import nav
 from app.services.dashboard.aggregate import get_aggregate_holdings
-from services.dashboard.test_xirr import _disclaimer_scenario
+from services.dashboard.test_dashboard_xirr import _disclaimer_scenario
 
 from .fixtures import FIXTURES
 from .test_xirr_prices import _add_fund, _household, _recompute_fund_column, _store_nav, _user_id

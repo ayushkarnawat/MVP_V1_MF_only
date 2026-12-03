@@ -4,21 +4,26 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ShellRoutes } from "@/shell/ShellRoot";
 import { buildRegistry } from "@/shell/registry/buildRegistry";
 import { renderInShell } from "@/shell/testing";
-import { listHouseholdMembers } from "@/features/auth/api";
+import { createHouseholdMember, listHouseholdMembers } from "@/features/auth/api";
 import type { MeResponse } from "@/features/auth/types";
 import { deleteMemberPortfolio, getHouseholdImportHistory } from "@/features/import/api";
 import { getLegalDocuments, getMyConsents } from "@/features/legal/api";
 import { DOCS } from "@/features/legal/testFixtures";
+import { getPreferences, getReminderSettings } from "@/features/notifications/api";
+import { fxSettings, fxReminderMembers } from "@/features/notifications/fixtures";
 import { CONSENTS_FIXTURE } from "./fixtures/consents";
 import { ME_FIXTURE } from "./fixtures/me";
 import { HOUSEHOLD_FIXTURE } from "./fixtures/members";
+import { noStatementsFresh } from "./fixtures/noStatements";
+import { filledDialog } from "./fixtures/addMember";
 
 const auth = vi.hoisted(() => ({
   me: null as MeResponse | null,
   logout: vi.fn(), updateMe: vi.fn(), refreshMe: vi.fn(), requestAccountDeletion: vi.fn(), requestContactChange: vi.fn(), verifyContactChange: vi.fn(),
 }));
 vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
-vi.mock("@/features/auth/api", () => ({ listHouseholdMembers: vi.fn() }));
+vi.mock("@/features/notifications/api");
+vi.mock("@/features/auth/api", () => ({ listHouseholdMembers: vi.fn(), createHouseholdMember: vi.fn() }));
 vi.mock("@/features/import/api", () => ({ getHouseholdImportHistory: vi.fn(), deleteHouseholdImport: vi.fn(), deleteMemberPortfolio: vi.fn() }));
 vi.mock("@/features/legal/api", async importOriginal => ({
   ...(await importOriginal<typeof import("@/features/legal/api")>()),
@@ -48,12 +53,14 @@ const currentLabel = () => {
 const PROFILE_IDS = [
   "profile", "profile-personal", "profile-family", "profile-connected-accounts", "profile-settings",
   "profile-settings-notifications", "profile-settings-preferences", "profile-settings-security", "profile-settings-import-history",
-  "profile-subscription", "profile-tax", "profile-data-privacy", "profile-import-health",
+  "profile-subscription", "profile-tax", "profile-data-privacy", "profile-import-health", "profile-folio-health",
 ];
 
 beforeEach(() => {
   vi.clearAllMocks();
   auth.me = ME_FIXTURE;
+  vi.mocked(getPreferences).mockResolvedValue(structuredClone(fxSettings));
+  vi.mocked(getReminderSettings).mockResolvedValue(structuredClone(fxReminderMembers));
   auth.updateMe.mockResolvedValue(undefined);
   auth.refreshMe.mockResolvedValue(undefined);
   vi.mocked(listHouseholdMembers).mockResolvedValue(HOUSEHOLD_FIXTURE);
@@ -64,7 +71,7 @@ beforeEach(() => {
 });
 
 describe("Profile routes in the real shell registry (contract v1.4)", () => {
-  it("has exactly the thirteen Profile routes, all live", () => {
+  it("has exactly the fourteen Profile routes, all live", () => {
     const profile = buildRegistry().filter(route => route.id === "profile" || route.id.startsWith("profile-"));
     expect(profile.map(route => route.id).sort()).toEqual([...PROFILE_IDS].sort());
     expect(profile.filter(route => route.status !== "live").map(route => route.id)).toEqual([]);
@@ -86,11 +93,22 @@ describe("Profile routes in the real shell registry (contract v1.4)", () => {
   });
 });
 
+it("/profile/settings/notifications shows live settings in the Profile frame, twice in a row", async () => {
+  for (let visit = 0; visit < 2; visit++) {
+    const view = mount("/profile/settings/notifications");
+    expect(await screen.findByTestId("mf-nt-settings-row-monthly_reminder")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Notifications" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Profile" })).toBeInTheDocument();
+    expect(currentLabel()).toBe("Settings");
+    expect(screen.queryByTestId("coming-soon-tag")).not.toBeInTheDocument();
+    view.unmount();
+  }
+});
+
 describe("Coming soon pages inside the Profile frame (deep link and refresh, no prior navigation)", () => {
   it.each([
     ["/profile/connected-accounts", "Connected Accounts", "Connected Accounts"],
     ["/profile/tax", "Tax Information", "Tax Information"],
-    ["/profile/settings/notifications", "Notifications", "Settings"],
     ["/profile/settings/preferences", "Preferences", "Settings"],
     ["/profile/settings/security", "Security", "Settings"],
   ])("%s shows the frame, the page heading %j and marks %j as current, twice in a row", async (path, heading, current) => {
@@ -230,13 +248,25 @@ describe("Family Members and Data & Privacy are real pages in the frame (deep li
     expect(screen.getAllByRole("navigation", { name: "Profile sections" })).toHaveLength(1);
   });
 
-  it("Add statement on the Family page reaches the shell's import hook with the chosen person", async () => {
+  it("Add statement on the Family page reaches the shell's import hook through the new member's success step", async () => {
     const openImport = vi.fn();
+    const newMember = { ...noStatementsFresh.member, ...filledDialog.createdMember, relationship: "child" as const, relationship_other_label: null };
+    vi.mocked(createHouseholdMember).mockResolvedValue(newMember);
     mount("/profile/family", openImport);
     await screen.findAllByTestId("member-card");
-    fireEvent.click(screen.getByRole("button", { name: "Add statement" }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Add statement for whom?" })).getByRole("button", { name: "Aditi Surve" }));
-    expect(openImport).toHaveBeenCalledWith("m-spouse");
+    vi.mocked(listHouseholdMembers).mockResolvedValue([...HOUSEHOLD_FIXTURE, newMember]);
+    fireEvent.click(screen.getByTestId("mf-a-add-tile"));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add family member" }));
+    fireEvent.change(dialog.getByTestId("mf-a-name"), { target: { value: newMember.name } });
+    const child = dialog.getAllByTestId("mf-a-rel-chip").find(chip => chip.dataset.value === "child");
+    if (!child) throw new Error("Missing Child chip");
+    fireEvent.click(child);
+    fireEvent.click(dialog.getByTestId("mf-a-submit"));
+    const success = within(await screen.findByTestId("mf-a-success"));
+    expect(openImport).not.toHaveBeenCalled();
+    fireEvent.click(success.getByRole("button", { name: /Add Arjun's statement/ }));
+    expect(openImport).toHaveBeenCalledWith(newMember.id);
+    expect(openImport).toHaveBeenCalledOnce();
   });
 
   it("'Change in Account Info' on the Family page opens the Personal Information page", async () => {

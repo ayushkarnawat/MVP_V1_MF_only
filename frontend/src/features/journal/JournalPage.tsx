@@ -1,0 +1,488 @@
+import { JournalExportDrawer } from "../../components/reports/JournalExportDrawer";
+import { ReportProgress } from "../../components/reports/ReportProgress";
+import { REPORTS_COPY } from "../../components/reports/reportsCopy";
+import { useReportJob } from "../../lib/reports/useReportJob";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PageLayout } from "../../shell/layout/PageLayout";
+import { useScope } from "../../shell/scope/ScopeContext";
+import { useNoteIntent } from "../../lib/journal/noteIntent";
+import { createNote, createType, getEventDraft, getNote, listNotes, listTypes, listVersions, restoreVersion, updateNote } from "./api";
+import { useAutosave } from "./editor/useAutosave";
+import { FirstVisit } from "./FirstVisit";
+import { journalCopy as copy } from "./journalCopy";
+import { JournalWorkspace } from "./JournalWorkspace";
+import type { SuggestionDraftPayload } from "./NoteEditor";
+import type {
+  CustomTypeIn,
+  EditorDoc,
+  EditorNode,
+  JournalNote,
+  JournalType,
+  JournalView,
+  NoteChanges,
+  NoteListItem,
+  NoteVersion,
+  TypeKey,
+} from "./types";
+import styles from "./journal.module.css";
+
+const DRAFT_ID = "__draft__";
+const TAG_ORDER = ["tax", "review", "sip", "emergency", "education"];
+
+function makeDraft(typeKey: TypeKey = "free_note", customTypeId: string | null = null, headings: string[] = []): JournalNote {
+  const today = new Date().toISOString().slice(0, 10);
+  const content: EditorDoc["content"] = headings.length
+    ? headings.flatMap((h) => [
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: h }] },
+        { type: "paragraph" },
+      ])
+    : [{ type: "paragraph" }];
+  return {
+    id: DRAFT_ID,
+    type_key: typeKey,
+    custom_type_id: customTypeId,
+    title: "",
+    excerpt: "",
+    note_date: today,
+    tags: [],
+    chips: [],
+    has_review: false,
+    pinned: false,
+    body_json: { type: "doc", content },
+    body_text: "",
+    links: [],
+    review_on: null,
+    snapshots: null,
+    version: 1,
+    word_count: 0,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    deleted_at: null,
+  };
+}
+
+export function JournalPage() {
+  const { memberId, viewMode } = useScope();
+  const { prefill, close: clearNoteIntent } = useNoteIntent();
+  const [exportTotal, setExportTotal] = useState<number | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const report = useReportJob();
+  const [notes, setNotes] = useState<NoteListItem[]>([]);
+  const [allNotesSnapshot, setAllNotesSnapshot] = useState<NoteListItem[]>([]);
+  const [selectedNote, setSelectedNote] = useState<JournalNote | null>(null);
+  const [types, setTypes] = useState<JournalType[]>([]);
+  const [view, setView] = useState<JournalView>("all");
+  const [activeTypeKey, setActiveTypeKey] = useState<TypeKey | null>(null);
+  const [activeCustomTypeId, setActiveCustomTypeId] = useState<string | null>(null);
+  const [activeTag, setActiveTag] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [changes, setChanges] = useState<NoteChanges>({});
+  const [typeMenuOpen, setTypeMenuOpen] = useState(false);
+  const [customTypeOpen, setCustomTypeOpen] = useState(false);
+  const [versionPanelOpen, setVersionPanelOpen] = useState(false);
+  const [versions, setVersions] = useState<NoteVersion[]>([]);
+
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const autosave = useAutosave({
+    noteId: selectedNote ? selectedNote.id : DRAFT_ID,
+    changes: selectedNote && !selectedNote.from_event_id ? changes : {},
+    version: selectedNote?.version ?? 1,
+    save: useCallback(async (id: string, payload) => {
+      if (id === DRAFT_ID) {
+        return createNote({
+          member_id: memberId ?? null,
+          type_key: selectedNote?.type_key ?? "free_note",
+          custom_type_id: selectedNote?.custom_type_id ?? null,
+          title: payload.title ?? selectedNote?.title ?? "",
+          body_doc: payload.body_doc ?? selectedNote?.body_json ?? { type: "doc", content: [{ type: "paragraph" }] },
+          links: payload.links ?? selectedNote?.links ?? [],
+          note_date: selectedNote?.note_date,
+          tags: payload.tags ?? selectedNote?.tags ?? [],
+          review_on: payload.review_on ?? selectedNote?.review_on ?? null,
+        });
+      }
+      return updateNote(id, payload);
+    }, [memberId, selectedNote]),
+  });
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    Promise.all([
+      listTypes(),
+      listNotes({
+        view: activeTypeKey || activeTag ? undefined : view,
+        q: query.trim() || undefined,
+        type_key: activeTypeKey ?? undefined,
+        custom_type_id: activeCustomTypeId ?? undefined,
+        tag: activeTag ?? undefined,
+        member_id: viewMode === "member" ? memberId ?? undefined : undefined,
+      }),
+    ])
+      .then(([loadedTypes, loadedNotes]) => {
+        if (!active) return;
+        setTypes(loadedTypes);
+        setNotes(loadedNotes);
+        if (view === "all" && !query.trim() && !activeTypeKey && !activeTag) {
+          setAllNotesSnapshot(loadedNotes);
+        }
+        if (loadedNotes.length > 0) {
+          return getNote(loadedNotes[0].id).then((full) => {
+            if (!active) return;
+            setSelectedNote((prev) => (prev?.from_event_id ? prev : full));
+            setChanges({});
+          });
+        }
+        setSelectedNote((prev) => (prev?.from_event_id ? prev : null));
+        return undefined;
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [view, query, activeTypeKey, activeCustomTypeId, activeTag, memberId, viewMode]);
+
+  const openBlankDraft = useCallback((typeKey: TypeKey = "free_note", customTypeId: string | null = null, headings: string[] = []) => {
+    setSelectedNote(makeDraft(typeKey, customTypeId, headings));
+    setChanges({});
+    setTypeMenuOpen(false);
+    setVersionPanelOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!prefill || (prefill.source !== "suggestion" && !prefill.eventId)) return;
+    let active = true;
+    const baseTypeKey = (prefill.typeKey as TypeKey) ?? "fund_note";
+    const baseLinks = (prefill.links ?? []).map((item) => ({
+      kind: item.kind,
+      target_id: item.targetId,
+      label: item.label,
+    }));
+    const baseContent: EditorDoc["content"] = prefill.factsBlock
+      ? [prefill.factsBlock as EditorNode, { type: "paragraph" }]
+      : [{ type: "paragraph" }];
+    const initialDraft: JournalNote = {
+      ...makeDraft(baseTypeKey, null, []),
+      title: prefill.title ?? "",
+      excerpt: "Draft · facts filled in…",
+      links: baseLinks,
+      chips: baseLinks.map((l) => l.label ?? l.target_id),
+      body_json: { type: "doc", content: baseContent },
+      from_event_id: prefill.eventId ?? "suggestion",
+    };
+    setSelectedNote(initialDraft);
+    setChanges({});
+    setTypeMenuOpen(false);
+    setVersionPanelOpen(false);
+    const eventId = prefill.eventId;
+
+    if (eventId) {
+      void getEventDraft(eventId)
+        .then((loaded) => {
+          if (!active) return;
+          setSelectedNote((prev) => prev?.id === DRAFT_ID && prev.from_event_id === eventId ? ({
+            ...prev,
+            type_key: loaded.type_key,
+            custom_type_id: loaded.custom_type_id ?? null,
+            title: loaded.title,
+            note_date: loaded.note_date ?? today,
+            tags: loaded.tags ?? [],
+            links: loaded.links,
+            chips: loaded.links.map((l) => l.label ?? l.target_id),
+            body_json: loaded.body_doc,
+            from_event_id: loaded.from_event_id ?? eventId,
+          }) : prev);
+        })
+        .catch(() => {
+          /* Keep initial prefill draft if event draft fetch fails. */
+        })
+        .finally(() => {
+          if (active) clearNoteIntent();
+        });
+    } else {
+      clearNoteIntent();
+    }
+    return () => {
+      active = false;
+    };
+  }, [prefill, clearNoteIntent, today]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+      if (e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
+        e.preventDefault();
+        openBlankDraft();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openBlankDraft]);
+
+  const counts = useMemo(() => {
+    const source = allNotesSnapshot.length > 0 ? allNotesSnapshot : notes;
+    return {
+      all: source.length,
+      pinned: source.filter((n) => n.pinned).length,
+      review_due: source.filter((n) => n.has_review).length,
+    };
+  }, [allNotesSnapshot, notes]);
+
+  const tags = useMemo(() => {
+    const source = allNotesSnapshot.length > 0 ? allNotesSnapshot : notes;
+    if (source.length === 0) return [];
+    const set = new Set<string>();
+    for (const item of source) {
+      for (const tag of item.tags) set.add(tag);
+    }
+    if (selectedNote) {
+      for (const tag of selectedNote.tags) set.add(tag);
+    }
+    return Array.from(set).sort((a, b) => {
+      const ia = TAG_ORDER.indexOf(a);
+      const ib = TAG_ORDER.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+  }, [allNotesSnapshot, notes, selectedNote]);
+
+  const handleSelectNote = async (id: string) => {
+    const full = await getNote(id);
+    setSelectedNote(full);
+    setChanges({});
+    setVersionPanelOpen(false);
+    setTypeMenuOpen(false);
+  };
+
+  const handleNoteChange = (next: NoteChanges) => {
+    setChanges((prev) => ({ ...prev, ...next }));
+    setSelectedNote((prev) => (prev ? { ...prev, ...next } : prev));
+  };
+
+  const handleTogglePin = () => {
+    if (!selectedNote) return;
+    handleNoteChange({ pinned: !selectedNote.pinned });
+  };
+
+  const handleSelectNoteType = (type: JournalType) => {
+    setTypeMenuOpen(false);
+    handleNoteChange({
+      type_key: type.key,
+      custom_type_id: type.key === "custom" ? type.id : null,
+    });
+  };
+
+  const handleCreateCustomType = async (input: CustomTypeIn) => {
+    const created = await createType(input);
+    setTypes((prev) => [...prev, created]);
+    setCustomTypeOpen(false);
+  };
+
+  const handleOpenHistory = async () => {
+    if (!selectedNote || selectedNote.id === DRAFT_ID) return;
+    const loaded = await listVersions(selectedNote.id);
+    setVersions(loaded);
+    setVersionPanelOpen(true);
+  };
+
+  const handleRestoreVersion = async (version: number, expectedVersion: number) => {
+    if (!selectedNote) return;
+    const restored = await restoreVersion(selectedNote.id, version, expectedVersion);
+    setSelectedNote(restored);
+    setChanges({});
+    setVersionPanelOpen(false);
+  };
+
+  const handleFirstVisitStart = (typeKey: TypeKey) => {
+    if (typeKey === "custom") {
+      setCustomTypeOpen(true);
+      return;
+    }
+    const matched = types.find((t) => t.key === typeKey);
+    openBlankDraft(typeKey, null, matched?.headings ?? []);
+  };
+
+  const handleDiscardDraft = useCallback(() => {
+    setChanges({});
+    if (notes.length > 0) {
+      void getNote(notes[0].id).then((full) => {
+        setSelectedNote(full);
+      });
+    } else {
+      setSelectedNote(null);
+    }
+  }, [notes]);
+
+  const handleSaveSuggestionDraft = useCallback(async (payload: SuggestionDraftPayload) => {
+    if (!selectedNote) return;
+    const trimmedTitle = payload.title.trim();
+    const trimmedTake = payload.myTake.trim();
+    const trimmedAction = payload.action.trim();
+    if (!trimmedTitle && !trimmedTake && !trimmedAction) {
+      handleDiscardDraft();
+      return;
+    }
+
+    const existingFacts = selectedNote.body_json.content?.find((n) => n.type === "factsBlock");
+    const content: NonNullable<EditorDoc["content"]> = [];
+    if (existingFacts) content.push(existingFacts);
+    if (trimmedTake) {
+      content.push({ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: copy.myTake }] });
+      for (const line of trimmedTake.split(/\n+/).map((s) => s.trim()).filter(Boolean)) {
+        content.push({ type: "paragraph", content: [{ type: "text", text: line }] });
+      }
+    }
+    if (trimmedAction) {
+      content.push({ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: copy.whatIllDo }] });
+      content.push({
+        type: "taskList",
+        content: [
+          {
+            type: "taskItem",
+            attrs: { checked: payload.actionDone },
+            content: [{ type: "paragraph", content: [{ type: "text", text: trimmedAction }] }],
+          },
+        ],
+      });
+    }
+    if (content.length === 0) content.push({ type: "paragraph" });
+
+    const created = await createNote({
+      member_id: memberId ?? null,
+      type_key: selectedNote.type_key,
+      custom_type_id: selectedNote.custom_type_id,
+      title: trimmedTitle || copy.newNote,
+      body_doc: { type: "doc", content },
+      links: selectedNote.links,
+      note_date: selectedNote.note_date,
+      tags: selectedNote.tags,
+      review_on: selectedNote.review_on,
+      from_event_id: selectedNote.from_event_id ?? null,
+    });
+    const listItem: NoteListItem = {
+      id: created.id,
+      type_key: created.type_key,
+      custom_type_id: created.custom_type_id,
+      title: created.title,
+      excerpt: created.excerpt,
+      note_date: created.note_date,
+      tags: created.tags,
+      chips: created.chips,
+      has_review: created.has_review,
+      pinned: created.pinned,
+      links: created.links,
+    };
+    setNotes((prev) => [listItem, ...prev]);
+    setAllNotesSnapshot((prev) => [listItem, ...prev]);
+    setSelectedNote(created);
+    setChanges({});
+  }, [selectedNote, memberId, handleDiscardDraft]);
+
+  const displayedNotes = useMemo(() => {
+    if (selectedNote?.id === DRAFT_ID && selectedNote.from_event_id) {
+      return [selectedNote, ...notes];
+    }
+    return notes;
+  }, [notes, selectedNote]);
+
+  const showFirstVisit =
+    !loading &&
+    notes.length === 0 &&
+    selectedNote === null &&
+    view === "all" &&
+    !query.trim() &&
+    activeTypeKey === null &&
+    activeTag === null;
+
+  return (
+    <PageLayout title={copy.title} subtitle={copy.subtitle} actions={<button type="button" data-clickable="" data-effect="open" onClick={() => { setExportTotal(null); setExportOpen(true); }}>{REPORTS_COPY.journalTitle}</button>}>
+      {showFirstVisit ? (
+        <FirstVisit onStart={handleFirstVisitStart} />
+      ) : (
+        <JournalWorkspace
+          notes={displayedNotes}
+          selectedNote={selectedNote}
+          types={types}
+          tags={tags}
+          counts={counts}
+          view={view}
+          activeTypeKey={activeTypeKey}
+          activeCustomTypeId={activeCustomTypeId}
+          activeTag={activeTag}
+          query={query}
+          saveState={autosave.state}
+          conflict={autosave.conflict}
+          today={today}
+          typeMenuOpen={typeMenuOpen}
+          customTypeOpen={customTypeOpen}
+          versionPanelOpen={versionPanelOpen}
+          versions={versions}
+          searchInputRef={searchInputRef}
+          onNewNote={() => openBlankDraft()}
+          onSelectView={(v) => {
+            setActiveTypeKey(null);
+            setActiveCustomTypeId(null);
+            setActiveTag(null);
+            setView(v);
+          }}
+          onSelectTypeFilter={(type) => {
+            setActiveTag(null);
+            setActiveTypeKey(type.key);
+            setActiveCustomTypeId(type.key === "custom" ? type.id : null);
+          }}
+          onSelectTagFilter={(tag) => {
+            setActiveTypeKey(null);
+            setActiveCustomTypeId(null);
+            setActiveTag((prev) => (prev === tag ? null : tag));
+          }}
+          onQueryChange={setQuery}
+          onSelectNote={(id) => { void handleSelectNote(id); }}
+          onNoteChange={handleNoteChange}
+          onNoteReplace={(updated) => {
+            setSelectedNote(updated);
+            setChanges({});
+          }}
+          onTogglePin={handleTogglePin}
+          onToggleTypeMenu={() => setTypeMenuOpen((prev) => !prev)}
+          onCloseTypeMenu={() => setTypeMenuOpen(false)}
+          onSelectNoteType={handleSelectNoteType}
+          onOpenCustomType={() => setCustomTypeOpen(true)}
+          onCloseCustomType={() => setCustomTypeOpen(false)}
+          onCreateCustomType={(input) => { void handleCreateCustomType(input); }}
+          onOpenHistory={() => { void handleOpenHistory(); }}
+          onCloseHistory={() => setVersionPanelOpen(false)}
+          onRestoreVersion={(v, ev) => { void handleRestoreVersion(v, ev); }}
+          onSaveSuggestionDraft={handleSaveSuggestionDraft}
+          onDiscardDraft={handleDiscardDraft}
+        />
+      )}
+      <JournalExportDrawer open={exportOpen} onClose={() => setExportOpen(false)}
+        filter={{ view: activeTypeKey || activeTag ? "all" : view, ...(query.trim() ? { q: query.trim() } : {}), ...(activeCustomTypeId ? { custom_type_id: activeCustomTypeId } : activeTypeKey ? { type_key: activeTypeKey } : {}), ...(activeTag ? { tag: activeTag } : {}), ...(viewMode === "member" && memberId ? { member_id: memberId } : {}) }}
+        viewCount={notes.length} totalCount={exportTotal ?? allNotesSnapshot.length} onTotalCount={setExportTotal} selectedIds={selectedNote && selectedNote.id !== DRAFT_ID ? [selectedNote.id] : []}
+        onCreated={job => { setExportOpen(false); void report.start("journal", {}, job); }} />
+      {report.stage !== "choose" && <ReportProgress stage={report.stage} progress={report.progress} saved={report.saved} onCancel={() => void report.cancel()} onDownloadAgain={report.downloadAgain} onDone={() => void report.cancel()} onTryAgain={() => { void report.cancel(); setExportOpen(true); }} />}
+      <p className={styles.standardLine}>{copy.standardLine}</p>
+    </PageLayout>
+  );
+}
