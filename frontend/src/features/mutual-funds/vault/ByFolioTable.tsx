@@ -99,6 +99,8 @@ function FolioHaveActions({
             <button
               type="button"
               role="menuitem"
+              data-clickable=""
+              data-effect="open"
               className={styles.menuItem}
               onClick={() => { setOpen(false); onDownload(docId); }}
             >
@@ -109,6 +111,8 @@ function FolioHaveActions({
             <button
               type="button"
               role="menuitem"
+              data-clickable=""
+              data-effect="open"
               className={styles.menuItem}
               onClick={() => { setOpen(false); onMove(docId); }}
             >
@@ -119,6 +123,8 @@ function FolioHaveActions({
             <button
               type="button"
               role="menuitem"
+              data-clickable=""
+              data-effect="open"
               className={`${styles.menuItem} ${styles.menuItemDanger}`}
               onClick={() => { setOpen(false); onDelete([docId]); }}
             >

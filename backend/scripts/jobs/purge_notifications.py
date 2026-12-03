@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.services.notifications.cleanup import purge_old
+from scripts.job_summary import emit_summary
 
 
 def main(db: Session | None = None) -> int:
@@ -18,6 +19,7 @@ def main(db: Session | None = None) -> int:
     count = purge_old(db, now=datetime.now(timezone.utc))
     db.commit()
     print(f'NOTIFICATIONS_PURGED count={count}')
+    emit_summary(purged=count)
     return 0
 
 

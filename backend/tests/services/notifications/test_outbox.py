@@ -1,3 +1,4 @@
+import json
 import base64
 import hashlib
 import hmac
@@ -201,3 +202,6 @@ def test_job_script_exits_zero_and_prints_one_summary_line(db_session, monkeypat
     text = capsys.readouterr().out
     assert text.count("NOTIFICATION_OUTBOX sent=1 retried=2 failed=1") == 1
     assert "NOTIFICATION_ALERT" in text
+    summary = [line for line in text.splitlines() if line.startswith("JOB_SUMMARY ")]
+    assert [json.loads(line.removeprefix("JOB_SUMMARY ")) for line in summary] == [
+        {"sent": 1, "retried": 2, "failed": 1, "skipped": 0, "suppressed": 0, "deferred": 0}]

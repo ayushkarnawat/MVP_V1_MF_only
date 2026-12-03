@@ -25,7 +25,10 @@ def family(db_session):
     priya = member(db_session, 'Priya Sharma')
     cover(db_session, head, date(2026, 12, 9), 'mfcentral')
     cover(db_session, priya, date(2026, 10, 31))
-    db_session.add_all(NotificationKind(**asdict(item)) for item in KIND_SEED)
+    # conftest already seeds security_account, so add only the kinds still missing. no_statement_member is
+    # left out on purpose: the no-statement tests below cover it both unseeded and seeded by hand.
+    db_session.add_all(NotificationKind(**asdict(item)) for item in KIND_SEED
+                       if item.key != 'no_statement_member' and db_session.get(NotificationKind, item.key) is None)
     db_session.flush()
     return head, priya
 
@@ -159,5 +162,7 @@ def test_job_force_day_and_count_only_output(db_session, family, monkeypatch, ca
 
     monkeypatch.setattr(job, 'SessionLocal', lambda: db_session)
     monkeypatch.setattr('sys.argv', ['send_monthly_reminders', '--day', '2026-12-09', '--force'])
-    job.main()
-    assert json.loads(capsys.readouterr().out) == dict(accounts_checked=1, monthly_created=1, no_statement_created=0)
+    assert job.main() == 0
+    output = capsys.readouterr().out
+    assert output.count("\n") == 1 and output.startswith("JOB_SUMMARY ")
+    assert json.loads(output.removeprefix("JOB_SUMMARY ")) == dict(accounts_checked=1, monthly_created=1, no_statement_created=0)

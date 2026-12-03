@@ -101,6 +101,8 @@ function DocumentRowActions({
             <button
               type="button"
               role="menuitem"
+              data-clickable=""
+              data-effect="open"
               className={styles.menuItem}
               onClick={() => { setOpen(false); onDownload(doc.id); }}
             >
@@ -111,6 +113,8 @@ function DocumentRowActions({
             <button
               type="button"
               role="menuitem"
+              data-clickable=""
+              data-effect="open"
               className={styles.menuItem}
               onClick={() => { setOpen(false); onMove(doc.id); }}
             >
@@ -121,6 +125,8 @@ function DocumentRowActions({
             <button
               type="button"
               role="menuitem"
+              data-clickable=""
+              data-effect="open"
               className={`${styles.menuItem} ${styles.menuItemDanger}`}
               onClick={() => { setOpen(false); onDelete([doc.id]); }}
             >
