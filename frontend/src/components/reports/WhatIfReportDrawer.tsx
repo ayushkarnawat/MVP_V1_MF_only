@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Info, X } from "lucide-react";
 import type { WhatIfRequest, WhatIfResult } from "../../features/mutual-funds/whatif/whatIfTypes";
 import { createWhatIfReport } from "../../lib/reports/reportsApi";
 import type { ReportJob } from "../../lib/reports/reportsTypes";
@@ -77,10 +77,12 @@ export function WhatIfReportDrawer({
 
   if (!open) return null;
 
+  const fromFullLabel = response.lots.map((l) => l.scheme_name).join(" + ") || "Current";
+  const toFullLabel = response.buy_amounts.map((b) => b.name).join(" + ") || "New";
   const breakEvenPct = response.result?.break_even_pct ?? "0";
   const subtitle = REPORTS_COPY.whatIfSubtitle
-    .replace("{from}", fromLabel)
-    .replace("{to}", toLabel)
+    .replace("{from}", fromFullLabel)
+    .replace("{to}", toFullLabel)
     .replace("{member}", member?.name ?? "")
     .replace("{years}", String(request.horizon_years));
 
@@ -170,9 +172,10 @@ export function WhatIfReportDrawer({
           </div>
         </div>
 
-        <p className={styles.hint} style={{ margin: 0 }}>
-          {REPORTS_COPY.journalSeparate}
-        </p>
+        <div className={styles.infoBox}>
+          <Info size={16} aria-hidden="true" className={styles.infoIcon} />
+          <span>{REPORTS_COPY.journalSeparate}</span>
+        </div>
 
         <div className={styles.footer}>
           <span className={styles.footerSpacer} />
