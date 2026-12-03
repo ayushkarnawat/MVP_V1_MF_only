@@ -320,3 +320,6 @@ C keep: removing a family member deletes their Vault documents, including shared
 
 ## 3 Dec round 89
 Committed and pushed: Vault finding 5 (483), reports T3-4 (563), report foundations, What-If screen C, Vault test updates. p3-be merge into p2-a-be started for P2-b1 T5. Fixes out: SensitivityGrid hard colour, save-pdf data-effect, KFintech steps, Gmail 50 s hardcode, VaultPage date label, tax-and-gains tab mappings. Vault tutorial timings have no production source yet.
+
+## 3 Dec round 90
+Committed: What-If report (560), print red tests, AG fix-screens, export dialog, report dialogs (integrated on batch/fe-chk: 435 passed, 2 expected until Codex-4). Reviews saved (2026-12-03-tax-admin-journal-reviews.md). fe-chk still to merge into fe-next after Codex-4.
