@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { NoteThisButton } from "../../../components/journal/NoteThisButton";
 import { formatDate, formatPercent } from "../../../lib/format";
+import { usePrintMode } from "../../../lib/printMode";
 import { paths } from "../../../shell/nav/paths";
 import styles from "./Xray.module.css";
 import * as copy from "./xrayCopy";
@@ -55,6 +56,7 @@ export function XrayChangeTable({
   totalHoldings,
   schemeId,
 }: XrayChangeTableProps) {
+  const printMode = usePrintMode();
   const prevLabel = previousMonth ? copy.monthHead.replace("{month}", monthShort(previousMonth)) : "";
   const curLabel = currentMonth ? copy.monthHead.replace("{month}", monthShort(currentMonth)) : "";
 
@@ -116,15 +118,17 @@ export function XrayChangeTable({
                 <td>
                   <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                     <span className={`${styles.chip} ${chip.cls}`}>{chip.label}</span>
-                    <NoteThisButton
-                      prefill={{
-                        source: "xray",
-                        links: [
-                          { kind: "scheme", targetId: schemeId, label: schemeId },
-                          { kind: "stock", targetId: row.isin ?? row.key, label: row.name },
-                        ],
-                      }}
-                    />
+                    {!printMode && (
+                      <NoteThisButton
+                        prefill={{
+                          source: "xray",
+                          links: [
+                            { kind: "scheme", targetId: schemeId, label: schemeId },
+                            { kind: "stock", targetId: row.isin ?? row.key, label: row.name },
+                          ],
+                        }}
+                      />
+                    )}
                   </div>
                 </td>
               </tr>
