@@ -58,8 +58,7 @@ export function VaultTutorialDialog({
     setEnded(false);
   };
 
-  const registrar =
-    data.kind === "cams-soa" ? "CAMS" : data.kind === "kfintech-soa" ? "KFintech" : "";
+  const registrar = data.kind === "cams-soa" ? "CAMS" : "";
 
   return (
     <div className={styles.dlgBackdrop}>
