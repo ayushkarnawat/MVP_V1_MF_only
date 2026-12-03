@@ -648,6 +648,24 @@ export function AddContactDrawer({
             </>
           ) : (
             <div className={styles.fieldPair}>
+              <div data-testid="mf-c-field-firm" className={styles.fieldGroup}>
+                <label htmlFor="mf-c-input-firm" className={styles.fieldLabel}>
+                  {contactsCopy.fieldLabels.firm}
+                  {fieldSources.firm ? <FieldSourceTag source={fieldSources.firm} /> : null}
+                </label>
+                <input
+                  id="mf-c-input-firm"
+                  type="text"
+                  value={firm}
+                  onChange={(event) => {
+                    setFirm(event.target.value);
+                    setFieldSources((prev) => ({ ...prev, firm: "you" }));
+                  }}
+                  placeholder={contactsCopy.optionalPlaceholder}
+                  className={styles.drawerControl}
+                />
+              </div>
+
               <div data-testid="mf-c-field-phone" className={styles.fieldGroup}>
                 <label htmlFor="mf-c-input-phone" className={styles.fieldLabel}>
                   {contactsCopy.fieldLabels.phone}
@@ -721,24 +739,6 @@ export function AddContactDrawer({
                     setEmailEdited(true);
                     setEmail(event.target.value);
                     setFieldSources((prev) => ({ ...prev, email: "you" }));
-                  }}
-                  placeholder={contactsCopy.optionalPlaceholder}
-                  className={styles.drawerControl}
-                />
-              </div>
-
-              <div data-testid="mf-c-field-firm" className={styles.fieldGroup}>
-                <label htmlFor="mf-c-input-firm" className={styles.fieldLabel}>
-                  {contactsCopy.fieldLabels.firm}
-                  {fieldSources.firm ? <FieldSourceTag source={fieldSources.firm} /> : null}
-                </label>
-                <input
-                  id="mf-c-input-firm"
-                  type="text"
-                  value={firm}
-                  onChange={(event) => {
-                    setFirm(event.target.value);
-                    setFieldSources((prev) => ({ ...prev, firm: "you" }));
                   }}
                   placeholder={contactsCopy.optionalPlaceholder}
                   className={styles.drawerControl}

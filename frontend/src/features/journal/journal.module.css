@@ -960,6 +960,165 @@
   padding: 6px;
 }
 
+.draftBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 99px;
+  padding: 2px 10px;
+  margin-left: 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.factsCard {
+  border: 1px solid var(--ui-divider);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 16px 0;
+  background: var(--ui-elevated);
+}
+
+.factsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.factsHeading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pos-text);
+}
+
+.factsSource {
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+}
+
+.factsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.factsTable th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--ui-divider);
+  white-space: nowrap;
+}
+
+.factsTable td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--ui-divider);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text);
+}
+
+.factsTable tr:last-child td {
+  border-bottom: 0;
+}
+
+.factsNum {
+  text-align: right;
+}
+
+.factsShared {
+  font-size: 11.5px;
+  color: var(--shell-text-body);
+  margin-top: 8px;
+}
+
+.draftSectionHeading {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ui-text);
+  margin: 0;
+}
+
+.draftTextarea {
+  width: 100%;
+  min-height: 54px;
+  margin: 6px 0 12px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ui-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.draftTextarea::placeholder {
+  color: var(--ui-text-muted);
+}
+
+.draftActionRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 6px;
+  padding: 3px 0;
+}
+
+.draftActionCheckbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--shell-accent);
+  cursor: pointer;
+  flex: none;
+}
+
+.draftActionInput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ui-text);
+  font-family: inherit;
+  font-size: 12.5px;
+}
+
+.draftActionInput::placeholder {
+  color: var(--ui-text-muted);
+}
+
+.draftActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.draftError {
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  margin-top: 12px;
+  background: var(--neg-bg);
+  color: var(--neg-text);
+}
+
 .standardLine {
   font-size: 11.5px;
   color: var(--ui-text-muted);

@@ -330,27 +330,29 @@ export function FixDrawer({ row, context, onClose, onSubmitted }: FixDrawerProps
             {error && <div role="alert" className={styles.errorAlert}>{error}</div>}
             <div className={styles.drawerFooter}>
               <span className={styles.footerNote}>{copy.fixFooter}</span>
-              <NoteThisButton
-                label="Note what I did"
-                prefill={{
-                  source: "folio_health",
-                  links: [
-                    { kind: "folio", targetId: row.folio_id, label: row.folio_masked },
-                    { kind: "member", targetId: row.member_id, label: row.member_name },
-                  ],
-                }}
-              />
-              <button
-                type="button"
-                data-testid="mf-fh-submit"
-                data-clickable
-                data-effect="submit-fix"
-                disabled={saving}
-                className={styles.primaryBtn}
-                onClick={handleSubmit}
-              >
-                {copy.submit}
-              </button>
+              <div className={styles.drawerFooterActions}>
+                <NoteThisButton
+                  label="Note what I did"
+                  prefill={{
+                    source: "folio_health",
+                    links: [
+                      { kind: "folio", targetId: row.folio_id, label: row.folio_masked },
+                      { kind: "member", targetId: row.member_id, label: row.member_name },
+                    ],
+                  }}
+                />
+                <button
+                  type="button"
+                  data-testid="mf-fh-submit"
+                  data-clickable
+                  data-effect="submit-fix"
+                  disabled={saving}
+                  className={styles.primaryBtn}
+                  onClick={handleSubmit}
+                >
+                  {copy.submit}
+                </button>
+              </div>
             </div>
           </>
         )}

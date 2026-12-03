@@ -5,11 +5,13 @@ import { useReportJob } from "../../lib/reports/useReportJob";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageLayout } from "../../shell/layout/PageLayout";
 import { useScope } from "../../shell/scope/ScopeContext";
-import { createNote, createType, getNote, listNotes, listTypes, listVersions, restoreVersion, updateNote } from "./api";
+import { useNoteIntent } from "../../lib/journal/noteIntent";
+import { createNote, createType, getEventDraft, getNote, listNotes, listTypes, listVersions, restoreVersion, updateNote } from "./api";
 import { useAutosave } from "./editor/useAutosave";
 import { FirstVisit } from "./FirstVisit";
 import { journalCopy as copy } from "./journalCopy";
 import { JournalWorkspace } from "./JournalWorkspace";
+import type { SuggestionDraftPayload } from "./NoteEditor";
 import type {
   CustomTypeIn,
   EditorDoc,
@@ -60,6 +62,7 @@ function makeDraft(typeKey: TypeKey = "free_note", customTypeId: string | null =
 
 export function JournalPage() {
   const { memberId, viewMode } = useScope();
+  const { prefill, close: clearNoteIntent } = useNoteIntent();
   const [exportTotal, setExportTotal] = useState<number | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const report = useReportJob();
@@ -84,7 +87,7 @@ export function JournalPage() {
 
   const autosave = useAutosave({
     noteId: selectedNote ? selectedNote.id : DRAFT_ID,
-    changes: selectedNote ? changes : {},
+    changes: selectedNote && !selectedNote.from_event_id ? changes : {},
     version: selectedNote?.version ?? 1,
     save: useCallback(async (id: string, payload) => {
       if (id === DRAFT_ID) {
@@ -128,11 +131,11 @@ export function JournalPage() {
         if (loadedNotes.length > 0) {
           return getNote(loadedNotes[0].id).then((full) => {
             if (!active) return;
-            setSelectedNote(full);
+            setSelectedNote((prev) => (prev?.from_event_id ? prev : full));
             setChanges({});
           });
         }
-        setSelectedNote(null);
+        setSelectedNote((prev) => (prev?.from_event_id ? prev : null));
         return undefined;
       })
       .finally(() => {
@@ -149,6 +152,60 @@ export function JournalPage() {
     setTypeMenuOpen(false);
     setVersionPanelOpen(false);
   }, []);
+
+  useEffect(() => {
+    if (!prefill || (prefill.source !== "suggestion" && !prefill.eventId)) return;
+    let active = true;
+    const baseTypeKey = (prefill.typeKey as TypeKey) ?? "fund_note";
+    const baseLinks = (prefill.links ?? []).map((item) => ({
+      kind: item.kind,
+      target_id: item.targetId,
+      label: item.label,
+    }));
+    const baseContent: EditorDoc["content"] = prefill.factsBlock
+      ? [prefill.factsBlock as EditorDoc["content"][number], { type: "paragraph" }]
+      : [{ type: "paragraph" }];
+    const initialDraft: JournalNote = {
+      ...makeDraft(baseTypeKey, null, []),
+      title: prefill.title ?? "",
+      excerpt: "Draft · facts filled in…",
+      links: baseLinks,
+      chips: baseLinks.map((l) => l.label ?? l.target_id),
+      body_json: { type: "doc", content: baseContent },
+      from_event_id: prefill.eventId ?? "suggestion",
+    };
+    setSelectedNote(initialDraft);
+    setChanges({});
+    setTypeMenuOpen(false);
+    setVersionPanelOpen(false);
+    const eventId = prefill.eventId;
+    clearNoteIntent();
+
+    if (eventId) {
+      void getEventDraft(eventId)
+        .then((loaded) => {
+          if (!active) return;
+          setSelectedNote((prev) => ({
+            ...(prev ?? initialDraft),
+            type_key: loaded.type_key,
+            custom_type_id: loaded.custom_type_id ?? null,
+            title: loaded.title,
+            note_date: loaded.note_date ?? today,
+            tags: loaded.tags ?? [],
+            links: loaded.links,
+            chips: loaded.links.map((l) => l.label ?? l.target_id),
+            body_json: loaded.body_doc,
+            from_event_id: loaded.from_event_id ?? eventId,
+          }));
+        })
+        .catch(() => {
+          /* Keep initial prefill draft if event draft fetch fails. */
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [prefill, clearNoteIntent, today]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -261,6 +318,89 @@ export function JournalPage() {
     openBlankDraft(typeKey, null, matched?.headings ?? []);
   };
 
+  const handleDiscardDraft = useCallback(() => {
+    setChanges({});
+    if (notes.length > 0) {
+      void getNote(notes[0].id).then((full) => {
+        setSelectedNote(full);
+      });
+    } else {
+      setSelectedNote(null);
+    }
+  }, [notes]);
+
+  const handleSaveSuggestionDraft = useCallback(async (payload: SuggestionDraftPayload) => {
+    if (!selectedNote) return;
+    const trimmedTitle = payload.title.trim();
+    const trimmedTake = payload.myTake.trim();
+    const trimmedAction = payload.action.trim();
+    if (!trimmedTitle && !trimmedTake && !trimmedAction) {
+      handleDiscardDraft();
+      return;
+    }
+
+    const existingFacts = selectedNote.body_json.content?.find((n) => n.type === "factsBlock");
+    const content: NonNullable<EditorDoc["content"]> = [];
+    if (existingFacts) content.push(existingFacts);
+    if (trimmedTake) {
+      content.push({ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: copy.myTake }] });
+      for (const line of trimmedTake.split(/\n+/).map((s) => s.trim()).filter(Boolean)) {
+        content.push({ type: "paragraph", content: [{ type: "text", text: line }] });
+      }
+    }
+    if (trimmedAction) {
+      content.push({ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: copy.whatIllDo }] });
+      content.push({
+        type: "taskList",
+        content: [
+          {
+            type: "taskItem",
+            attrs: { checked: payload.actionDone },
+            content: [{ type: "paragraph", content: [{ type: "text", text: trimmedAction }] }],
+          },
+        ],
+      });
+    }
+    if (content.length === 0) content.push({ type: "paragraph" });
+
+    const created = await createNote({
+      member_id: memberId ?? null,
+      type_key: selectedNote.type_key,
+      custom_type_id: selectedNote.custom_type_id,
+      title: trimmedTitle || copy.newNote,
+      body_doc: { type: "doc", content },
+      links: selectedNote.links,
+      note_date: selectedNote.note_date,
+      tags: selectedNote.tags,
+      review_on: selectedNote.review_on,
+      from_event_id: selectedNote.from_event_id ?? null,
+    });
+    const listItem: NoteListItem = {
+      id: created.id,
+      type_key: created.type_key,
+      custom_type_id: created.custom_type_id,
+      title: created.title,
+      excerpt: created.excerpt,
+      note_date: created.note_date,
+      tags: created.tags,
+      chips: created.chips,
+      has_review: created.has_review,
+      pinned: created.pinned,
+      links: created.links,
+    };
+    setNotes((prev) => [listItem, ...prev]);
+    setAllNotesSnapshot((prev) => [listItem, ...prev]);
+    setSelectedNote(created);
+    setChanges({});
+  }, [selectedNote, memberId, handleDiscardDraft]);
+
+  const displayedNotes = useMemo(() => {
+    if (selectedNote?.id === DRAFT_ID && selectedNote.from_event_id) {
+      return [selectedNote, ...notes];
+    }
+    return notes;
+  }, [notes, selectedNote]);
+
   const showFirstVisit =
     !loading &&
     notes.length === 0 &&
@@ -276,7 +416,7 @@ export function JournalPage() {
         <FirstVisit onStart={handleFirstVisitStart} />
       ) : (
         <JournalWorkspace
-          notes={notes}
+          notes={displayedNotes}
           selectedNote={selectedNote}
           types={types}
           tags={tags}
@@ -328,6 +468,8 @@ export function JournalPage() {
           onOpenHistory={() => { void handleOpenHistory(); }}
           onCloseHistory={() => setVersionPanelOpen(false)}
           onRestoreVersion={(v, ev) => { void handleRestoreVersion(v, ev); }}
+          onSaveSuggestionDraft={handleSaveSuggestionDraft}
+          onDiscardDraft={handleDiscardDraft}
         />
       )}
       <JournalExportDrawer open={exportOpen} onClose={() => setExportOpen(false)}
