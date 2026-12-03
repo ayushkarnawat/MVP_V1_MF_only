@@ -10,6 +10,7 @@ export interface NoteLink { kind: string; target_id: string; label?: string }
 export interface NoteListItem {
   id: string; type_key: TypeKey; custom_type_id: string | null; title: string; excerpt: string;
   note_date: string; tags: string[]; chips: string[]; has_review: boolean; pinned: boolean;
+  links: NoteLink[];
 }
 export interface JournalNote extends NoteListItem {
   body_json: EditorDoc; body_text: string; links: NoteLink[]; review_on: string | null;

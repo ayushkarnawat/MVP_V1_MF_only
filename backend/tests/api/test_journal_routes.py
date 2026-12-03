@@ -104,6 +104,26 @@ def test_attachment_no_store_header(api, db_session, portfolio, storage):
     assert missing.status_code == 404 and missing.headers["cache-control"] == "no-store"
 
 
+def test_note_list_includes_fund_links(api, portfolio):
+    api.post('/journal/notes', json=payload(portfolio))
+    response = api.get('/journal/notes')
+    assert response.status_code == 200
+    assert response.json()[0]['links'] == [
+        {'kind': 'scheme', 'target_id': str(portfolio.scheme_id), 'label': 'Alpha Flexi Cap'}]
+
+
+def test_journal_pdf_download_has_attachment_disposition(api, portfolio, storage):
+    saved = api.post('/journal/notes', json=payload(portfolio)).json()
+    path = f"/journal/notes/{saved['id']}/attachments"
+    uploaded = api.post(path, files={'file': ('Review café.pdf', PDF, 'application/pdf')}).json()
+    response = api.get(path + '/' + uploaded['stored_object_id'])
+    assert response.status_code == 200 and response.content == PDF
+    assert response.headers['content-disposition'] == "attachment; filename*=UTF-8''Review%20caf%C3%A9.pdf"
+    assert response.headers['content-type'] == 'application/pdf'
+    assert response.headers['cache-control'] == 'no-store'
+    assert response.headers['x-content-type-options'] == 'nosniff'
+
+
 def test_fund_notes_route(api, portfolio):
     saved = api.post("/journal/notes", json=payload(portfolio)).json()
     rows = api.get(f"/funds/{portfolio.scheme_id}/notes").json()

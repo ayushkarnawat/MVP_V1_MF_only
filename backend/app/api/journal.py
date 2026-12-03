@@ -2,6 +2,7 @@
 import uuid
 from datetime import date, datetime
 from typing import Annotated, Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 from fastapi.encoders import jsonable_encoder
@@ -373,7 +374,10 @@ async def upload_attachment(note_id: uuid.UUID, db: Db, user: Account, file: Upl
 def download_attachment(note_id: uuid.UUID, stored_object_id: uuid.UUID, db: Db, user: Account):
     data = attachments.read_attachment(db, user_id=user.id, note_id=note_id, stored_object_id=stored_object_id)
     row = attachments._attachment(db, user.id, note_id, stored_object_id)
-    return Response(content=data, media_type=row.kind, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+    headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+    if row.kind == 'application/pdf':
+        headers['Content-Disposition'] = "attachment; filename*=UTF-8''" + quote(row.name, safe='')
+    return Response(content=data, media_type=row.kind, headers=headers)
 
 
 @router.delete("/journal/notes/{note_id}/attachments/{stored_object_id}", status_code=204)
