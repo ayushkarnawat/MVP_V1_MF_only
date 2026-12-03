@@ -233,3 +233,6 @@ Committed: P2-b1 T1-2 (tax 696 passed; look-gate needs PIL), Vault T18 back end 
 
 ## 3 Dec round 83
 CAMS video re-rendered at 53 s. Report failure wording approved: "We could not make this report. Try again." (exact text: We couldn't make this report. Try again.) + Try again button. What-If screen A committed in new lane unifolio-fe-p3 (batch/p3-fe); Task 6 logic/api/hook still missing.
+
+## 3 Dec round 85
+Committed: P3 T4 (208 passed), P3 T6 foundation, vault into p2-a-be (1203 passed, 1 journal attachment test to fix), Card C merged, P2-b1 T6/T10 red tests, journal tab tests. fe-next has fe-int merge IN PROGRESS (conflict lib/pageSections.test.ts, Codex-4). New clones ag-vault-d, ag-whatif-b, ag-xr-print. XrayView print: app bug (NoteThis buttons in print).
