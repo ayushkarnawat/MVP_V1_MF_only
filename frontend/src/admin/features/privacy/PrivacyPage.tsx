@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { AdminPermissionError } from "../../lib/adminApi";
 import type { AdminMe } from "../../lib/adminTypes";
 import { Banner } from "../../ui/Banner";
 import { DataTable } from "../../ui/DataTable";
@@ -15,7 +16,7 @@ export interface PrivacyPageProps {
 }
 
 function statusChipClass(row: PrivacyRow): string {
-  if (row.status === "export_ready" || row.status === "waiting_owner") return "ad-chip ad-p-chip-w";
+  if (row.status === "export_ready" || row.download_status) return "ad-chip ad-p-chip-w";
   if (row.status === "in_grace") return "ad-chip ad-p-chip-m";
   if (row.status === "open") return "ad-chip ad-p-chip-n";
   if (row.status === "done") return "ad-chip ad-p-chip-pos";
@@ -166,6 +167,8 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
           item.id === approveTarget.id
             ? {
                 ...item,
+                download_approved: true,
+                download_status: null,
                 status: "export_ready",
                 status_label: copy.downloadExport,
                 action_label: copy.downloadExport,
@@ -176,7 +179,11 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
       );
       closeApproveDialog();
     } catch (err) {
-      setApproveError(err instanceof Error ? err.message : copy.NEW_approveDownload);
+      if (err instanceof AdminPermissionError && err.detail) {
+        setApproveError(err.detail);
+      } else {
+        setApproveError(err instanceof Error ? err.message : copy.NEW_approveDownload);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -207,8 +214,8 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
   }
 
   const tableRows = rows.map((row) => {
-    const isWaitingApproval = row.status === "waiting_owner";
-    const isExport = row.status === "export_ready" || (row.kind === "access" && row.status !== "done" && !isWaitingApproval);
+    const isWaitingApproval = Boolean(row.download_status);
+    const isExport = Boolean(row.download_approved);
     const isErase = row.kind === "erasure" && row.status !== "done" && row.status !== "rejected";
 
     const testId = isExport
@@ -223,7 +230,7 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
       row.kind_label,
       row.due_label,
       <span key="status" className={statusChipClass(row)}>
-        {isWaitingApproval ? copy.NEW_waitingOwnerApproval : row.status_label}
+        {isWaitingApproval ? row.download_status : row.status_label}
       </span>,
       canManage && isWaitingApproval ? (
         isOwner ? (

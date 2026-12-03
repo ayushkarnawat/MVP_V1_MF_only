@@ -73,11 +73,11 @@ export type SearchResults = UserHit[];
 
 // Privacy (AD2-8). The export endpoint streams a ZIP, never a JSON file body.
 export type PrivacyKind = "access" | "correction" | "erasure" | "consent_withdrawal" | "grievance";
-export type PrivacyStatus = "open" | "export_ready" | "in_grace" | "done" | "rejected" | "waiting_owner";
+export type PrivacyStatus = "open" | "export_ready" | "in_grace" | "done" | "rejected";
 export interface PrivacyRequest {
   id: string; account_id: string; account_label: string; kind: PrivacyKind; detail: string;
   received_at: string; due_at: string; status: PrivacyStatus; closed_at: string | null; record: JsonObject;
-  logged_by?: string | null; approved_by?: string | null;
+  download_approved?: boolean; download_status?: string | null; logged_by?: string | null; approved_by?: string | null;
 }
 export interface LogPrivacyBody {
   account_id: string; kind: PrivacyKind; detail: string; received_at: string; reason: string;
