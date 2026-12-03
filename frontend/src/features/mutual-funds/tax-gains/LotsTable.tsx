@@ -29,6 +29,18 @@ function TermChip({ lot }: { lot: LotLine }) {
 const REALISED_RIGHT_ALIGNED = new Set(["Units", "Cost", "Sale value", "Gain"]);
 const UNREALISED_RIGHT_ALIGNED = new Set(["Units", "Cost", "Value", "Gain"]);
 
+function unavailableReasonLabel(reason: string | null | undefined): string {
+  switch (reason) {
+    case "tax_rule_missing":
+      return TAX_GAINS_COPY.taxUnavailable;
+    case "nav_2018_missing":
+      return TAX_GAINS_COPY.nav2018Missing;
+    case "unknown_date":
+    default:
+      return TAX_GAINS_COPY.needsDate;
+  }
+}
+
 function lotKey(lot: LotLine, index: number): string {
   return (
     lot.id ??
@@ -133,7 +145,7 @@ export function LotsTable({ parts, view, onViewChange }: LotsTableProps) {
                 <td>
                   {unavailable ? (
                     <span className={`${styles.chip} ${styles.chipWarn}`}>
-                      {lot.reason ?? TAX_GAINS_COPY.unknown}
+                      {unavailableReasonLabel(lot.reason)}
                     </span>
                   ) : (
                     <TermChip lot={lot} />
@@ -144,7 +156,7 @@ export function LotsTable({ parts, view, onViewChange }: LotsTableProps) {
                     <span
                       title={
                         unavailable
-                          ? (lot.reason ?? undefined)
+                          ? unavailableReasonLabel(lot.reason)
                           : "Purchase date or cost is unknown"
                       }
                     >
