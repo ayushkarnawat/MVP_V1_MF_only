@@ -237,9 +237,14 @@ export function JournalExportDrawer({
                 type="radio"
                 name="journal-which"
                 value="view"
+                className={styles.srOnly}
                 aria-label={currentViewLabel}
                 checked={which === "view"}
                 onChange={() => setWhich("view")}
+              />
+              <span
+                aria-hidden="true"
+                className={`${styles.radioCircle} ${which === "view" ? styles.radioCircleOn : ""}`}
               />
               <div>
                 <div className={styles.checkTitle}>{currentViewLabel}</div>
@@ -258,10 +263,15 @@ export function JournalExportDrawer({
                 type="radio"
                 name="journal-which"
                 value="selected"
+                className={styles.srOnly}
                 aria-label={selectedNotesLabel}
                 checked={which === "selected"}
                 disabled={selectedIds.length === 0}
                 onChange={() => setWhich("selected")}
+              />
+              <span
+                aria-hidden="true"
+                className={`${styles.radioCircle} ${which === "selected" ? styles.radioCircleOn : ""}`}
               />
               <div className={styles.checkTitle}>{selectedNotesLabel}</div>
             </label>
@@ -273,84 +283,95 @@ export function JournalExportDrawer({
                 type="radio"
                 name="journal-which"
                 value="all"
+                className={styles.srOnly}
                 aria-label={allNotesLabel}
                 checked={which === "all"}
                 onChange={() => setWhich("all")}
+              />
+              <span
+                aria-hidden="true"
+                className={`${styles.radioCircle} ${which === "all" ? styles.radioCircleOn : ""}`}
               />
               <div className={styles.checkTitle}>{allNotesLabel}</div>
             </label>
           </div>
         </div>
 
-        <hr className={styles.divider} />
-
         <div className={styles.field} data-testid="mf-rp-narrow">
           <span className={styles.lbl}>{REPORTS_COPY.narrow}</span>
-          <div className={styles.grid2}>
-            <label className={styles.field}>
-              <span className={styles.lblPlain}>{REPORTS_COPY.type}</span>
-              <select
-                className={styles.inp}
-                aria-label={REPORTS_COPY.type}
-                value={typeChoice}
-                onChange={(e) => setTypeChoice(e.target.value)}
-              >
-                <option value="">{REPORTS_COPY.all}</option>
-                {typeOptions.map((t) => {
-                  const value = t.key === "custom" && t.id ? `custom:${t.id}` : `builtin:${t.key}`;
-                  return (
-                    <option key={value} value={value}>
-                      {t.label}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
-
-            <label className={styles.field}>
-              <span className={styles.lblPlain}>{REPORTS_COPY.tags}</span>
-              <select
-                className={styles.inp}
-                aria-label={REPORTS_COPY.tags}
-                value={tagChoice}
-                onChange={(e) => setTagChoice(e.target.value)}
-              >
-                <option value="">{REPORTS_COPY.all}</option>
-                {tagOptions.map((tag) => (
-                  <option key={tag} value={tag}>
-                    {`#${tag}`}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className={styles.narrowChips}>
+            <span className={`${styles.xs} ${styles.mu}`}>{REPORTS_COPY.tags}</span>
+            {tagOptions.map((tag) => {
+              const active = tagChoice === tag;
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  aria-pressed={active}
+                  className={`${styles.chip} ${styles.chipBtn} ${active ? styles.kPos : styles.kM}`}
+                  onClick={() => setTagChoice(active ? "" : tag)}
+                >
+                  {`#${tag}`}
+                </button>
+              );
+            })}
+            <span className={`${styles.xs} ${styles.mu}`} style={{ marginLeft: tagOptions.length > 0 ? 6 : 0 }}>
+              {REPORTS_COPY.type}
+            </span>
+            {typeOptions.map((t) => {
+              const value = t.key === "custom" && t.id ? `custom:${t.id}` : `builtin:${t.key}`;
+              const active = typeChoice === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={active}
+                  className={`${styles.chip} ${styles.chipBtn} ${active ? styles.kPos : styles.kM}`}
+                  onClick={() => setTypeChoice(active ? "" : value)}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
           </div>
 
-          <label className={styles.field}>
-            <span className={styles.lblPlain}>{REPORTS_COPY.funds}</span>
-            <select
-              className={styles.inp}
-              aria-label={REPORTS_COPY.funds}
-              value={linkChoice}
-              onChange={(e) => setLinkChoice(e.target.value)}
-            >
-              <option value="">{REPORTS_COPY.all}</option>
-              {fundOptions.map((link) => {
-                const value = `${link.kind}:${link.target_id}`;
-                return (
-                  <option key={value} value={value}>
-                    {link.label ?? link.target_id}
-                  </option>
-                );
-              })}
-            </select>
-          </label>
+          <select
+            className={styles.srOnly}
+            aria-label={REPORTS_COPY.type}
+            value={typeChoice}
+            onChange={(e) => setTypeChoice(e.target.value)}
+          >
+            <option value="">{REPORTS_COPY.all}</option>
+            {typeOptions.map((t) => {
+              const value = t.key === "custom" && t.id ? `custom:${t.id}` : `builtin:${t.key}`;
+              return (
+                <option key={value} value={value}>
+                  {t.label}
+                </option>
+              );
+            })}
+          </select>
 
-          <div className={styles.field}>
-            <span className={styles.lblPlain}>{REPORTS_COPY.dates}</span>
-            <div className={styles.grid2}>
+          <select
+            className={styles.srOnly}
+            aria-label={REPORTS_COPY.tags}
+            value={tagChoice}
+            onChange={(e) => setTagChoice(e.target.value)}
+          >
+            <option value="">{REPORTS_COPY.all}</option>
+            {tagOptions.map((tag) => (
+              <option key={tag} value={tag}>
+                {`#${tag}`}
+              </option>
+            ))}
+          </select>
+
+          <div className={styles.narrowPickers}>
+            <div className={styles.narrowDateGroup}>
+              <span className={`${styles.xs} ${styles.mu}`}>{REPORTS_COPY.dates}</span>
               <input
                 type="date"
-                className={styles.inp}
+                className={`${styles.inp} ${styles.inpCompact}`}
                 data-testid="mf-rp-date-from"
                 aria-label={`${REPORTS_COPY.dates} from`}
                 value={dateFrom}
@@ -358,17 +379,35 @@ export function JournalExportDrawer({
               />
               <input
                 type="date"
-                className={styles.inp}
+                className={`${styles.inp} ${styles.inpCompact}`}
                 data-testid="mf-rp-date-to"
                 aria-label={`${REPORTS_COPY.dates} to`}
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
               />
             </div>
+
+            <label className={styles.narrowFundGroup}>
+              <span className={`${styles.xs} ${styles.mu}`}>{REPORTS_COPY.funds}</span>
+              <select
+                className={`${styles.inp} ${styles.inpCompact}`}
+                aria-label={REPORTS_COPY.funds}
+                value={linkChoice}
+                onChange={(e) => setLinkChoice(e.target.value)}
+              >
+                <option value="">{REPORTS_COPY.all}</option>
+                {fundOptions.map((link) => {
+                  const value = `${link.kind}:${link.target_id}`;
+                  return (
+                    <option key={value} value={value}>
+                      {link.label ?? link.target_id}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
           </div>
         </div>
-
-        <hr className={styles.divider} />
 
         <div className={styles.field}>
           <span className={styles.lbl}>{REPORTS_COPY.layout}</span>
@@ -396,10 +435,10 @@ export function JournalExportDrawer({
               <span aria-hidden="true" className={`${styles.tick} ${tagIndex ? styles.tickOn : ""}`}>
                 {tagIndex && <Check size={11} strokeWidth={2.5} />}
               </span>
-              <span>
-                <span className={styles.checkTitle}>{REPORTS_COPY.tagIndex}</span>
-                <span className={styles.checkNote}> — {REPORTS_COPY.tagIndexHint}</span>
-              </span>
+              <div>
+                <div className={styles.checkTitle}>{REPORTS_COPY.tagIndex}</div>
+                <div className={styles.checkNote}>{REPORTS_COPY.tagIndexHint}</div>
+              </div>
             </label>
 
             <label className={styles.checkRow}>
@@ -412,10 +451,10 @@ export function JournalExportDrawer({
               <span aria-hidden="true" className={`${styles.tick} ${fundSnapshots ? styles.tickOn : ""}`}>
                 {fundSnapshots && <Check size={11} strokeWidth={2.5} />}
               </span>
-              <span>
-                <span className={styles.checkTitle}>{REPORTS_COPY.snapshots}</span>
-                <span className={styles.checkNote}> — {REPORTS_COPY.snapshotsHint}</span>
-              </span>
+              <div>
+                <div className={styles.checkTitle}>{REPORTS_COPY.snapshots}</div>
+                <div className={styles.checkNote}>{REPORTS_COPY.snapshotsHint}</div>
+              </div>
             </label>
 
             <label className={styles.checkRow}>

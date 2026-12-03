@@ -30,6 +30,17 @@ export function TaxBanners({
         </div>
       ))}
 
+      {data.warnings?.map((warning, index) => (
+        <div
+          key={`${warning}-${index}`}
+          data-testid="mf-tg-warning-banner"
+          className={`${styles.banner} ${styles.bannerWarn}`}
+        >
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>{warning}</span>
+        </div>
+      ))}
+
       {unknownEntries.length > 0 && firstUnknown && (
         <div
           data-testid="mf-tg-unknown-banner"

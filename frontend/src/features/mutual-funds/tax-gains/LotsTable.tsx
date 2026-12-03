@@ -29,11 +29,41 @@ function TermChip({ lot }: { lot: LotLine }) {
 const REALISED_RIGHT_ALIGNED = new Set(["Units", "Cost", "Sale value", "Gain"]);
 const UNREALISED_RIGHT_ALIGNED = new Set(["Units", "Cost", "Value", "Gain"]);
 
+function unavailableReasonLabel(reason: string | null | undefined): string {
+  switch (reason) {
+    case "tax_rule_missing":
+      return TAX_GAINS_COPY.taxUnavailable;
+    case "nav_2018_missing":
+      return TAX_GAINS_COPY.nav2018Missing;
+    case "unknown_date":
+    default:
+      return TAX_GAINS_COPY.needsDate;
+  }
+}
+
+function lotKey(lot: LotLine, index: number): string {
+  return (
+    lot.id ??
+    `${lot.member_id}-${lot.folio_id}-${lot.scheme_id}-${lot.sale_txn_id ?? "open"}-${lot.bought ?? "none"}-${lot.sold ?? "none"}-${lot.units}-${index}`
+  );
+}
+
 export function LotsTable({ parts, view, onViewChange }: LotsTableProps) {
-  const rows =
+  const countedRows =
     view === "realised"
-      ? [...parts.flatMap((part) => part.realised), ...parts.flatMap((part) => part.unknown)]
+      ? parts.flatMap((part) => part.realised)
       : parts.flatMap((part) => part.unrealised);
+  const unknownRows = view === "realised" ? parts.flatMap((part) => part.unknown) : [];
+  const unavailableRows = parts.flatMap((part) =>
+    (part.unavailable_lots ?? []).filter((lot) =>
+      view === "realised" ? lot.sold !== null : lot.sold === null,
+    ),
+  );
+  const rows: Array<{ lot: LotLine; unavailable: boolean }> = [
+    ...countedRows.map((lot) => ({ lot, unavailable: false })),
+    ...unknownRows.map((lot) => ({ lot, unavailable: false })),
+    ...unavailableRows.map((lot) => ({ lot, unavailable: true })),
+  ];
 
   const headers =
     view === "realised" ? TAX_GAINS_COPY.headers : TAX_GAINS_COPY.unrealisedHeaders;
@@ -79,7 +109,7 @@ export function LotsTable({ parts, view, onViewChange }: LotsTableProps) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((lot) => {
+          {rows.map(({ lot, unavailable }, index) => {
             const gain = formatSignedRupees(lot.gain);
             const gainClass =
               gain.sign === "pos"
@@ -89,7 +119,11 @@ export function LotsTable({ parts, view, onViewChange }: LotsTableProps) {
                   : styles.r;
 
             return (
-              <tr key={lot.id} data-testid="mf-tg-lot-row">
+              <tr
+                key={lotKey(lot, index)}
+                data-testid="mf-tg-lot-row"
+                data-lot-kind={unavailable ? "unavailable" : undefined}
+              >
                 <td className={styles.b6}>{lot.fund}</td>
                 <td>
                   {lot.bought ? (
@@ -109,11 +143,25 @@ export function LotsTable({ parts, view, onViewChange }: LotsTableProps) {
                 </td>
                 <td className={styles.r}>{formatRupees(lot.value)}</td>
                 <td>
-                  <TermChip lot={lot} />
+                  {unavailable ? (
+                    <span className={`${styles.chip} ${styles.chipWarn}`}>
+                      {unavailableReasonLabel(lot.reason)}
+                    </span>
+                  ) : (
+                    <TermChip lot={lot} />
+                  )}
                 </td>
                 <td className={gainClass}>
                   {lot.gain === null ? (
-                    <span title="Purchase date or cost is unknown">—</span>
+                    <span
+                      title={
+                        unavailable
+                          ? unavailableReasonLabel(lot.reason)
+                          : "Purchase date or cost is unknown"
+                      }
+                    >
+                      —
+                    </span>
                   ) : (
                     gain.text
                   )}

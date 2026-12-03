@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Lock } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Info, Lock, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { cn } from "../../lib/utils";
 import "./export-tokens.css";
@@ -44,18 +44,20 @@ function TabCheckbox({
       <span
         aria-hidden="true"
         className={cn(
-          "inline-flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-[4px] border-[1.5px]",
+          "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border-[1.5px]",
           checked || indeterminate
-            ? "border-[var(--export-green)] bg-[var(--export-green)] shadow-[inset_0_0_0_2px_var(--export-bg)]"
-            : "border-[var(--export-disabled)] bg-transparent",
+            ? "border-[var(--export-green)] bg-[var(--export-green)] text-[var(--export-btn-ink)]"
+            : "border-[var(--export-border)] bg-transparent",
         )}
       >
-        {indeterminate && (
-          <span className="block h-[2px] w-[8px] rounded bg-[var(--export-bg)]" />
-        )}
+        {indeterminate ? (
+          <span className="block h-[2px] w-[8px] rounded bg-[var(--export-btn-ink)]" />
+        ) : checked ? (
+          <Check className="h-[11px] w-[11px]" strokeWidth={2.5} />
+        ) : null}
       </span>
-      <span>{label}</span>
-      <span className="text-[var(--export-muted)]">({count})</span>
+      <span className="font-semibold text-[var(--export-ink)]">{label}</span>
+      <span className="text-[11.5px] text-[var(--export-muted)]">({count})</span>
     </label>
   );
 }
@@ -72,17 +74,19 @@ function OptionCheckbox({
   hint?: string;
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 py-[3px] text-[13px] text-[var(--export-body)]">
+    <label className="flex cursor-pointer items-center gap-[9px] py-[3px] text-[12.5px] text-[var(--export-ink)]">
       <input type="checkbox" checked={checked} onChange={onChange} className="sr-only" />
       <span
         aria-hidden="true"
         className={cn(
-          "inline-block h-[14px] w-[14px] shrink-0 rounded-[4px] border-[1.5px]",
+          "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border-[1.5px]",
           checked
-            ? "border-[var(--export-green)] bg-[var(--export-green)] shadow-[inset_0_0_0_2px_var(--export-bg)]"
-            : "border-[var(--export-disabled)] bg-transparent",
+            ? "border-[var(--export-green)] bg-[var(--export-green)] text-[var(--export-btn-ink)]"
+            : "border-[var(--export-border)] bg-transparent",
         )}
-      />
+      >
+        {checked && <Check className="h-[11px] w-[11px]" strokeWidth={2.5} />}
+      </span>
       <span>{label}</span>
       {hint && <span className="text-[var(--export-muted)]">{hint}</span>}
     </label>
@@ -300,7 +304,7 @@ export function ExportDialog(props: ExportDialogProps) {
         }}
         className={cn(
           "flex max-h-[calc(100vh-32px)] max-w-[calc(100vw-32px)] flex-col gap-0 overflow-hidden rounded-[16px] border border-[var(--export-divider)] bg-[var(--export-bg)] p-0 font-body text-[13px] text-[var(--export-body)] shadow-[var(--export-shadow)]",
-          isChoose ? "w-[560px]" : "w-[520px]",
+          isChoose ? "w-[620px]" : "w-[520px]",
         )}
       >
         <div data-testid="export-live-region" aria-live="polite" className="sr-only">
@@ -309,23 +313,35 @@ export function ExportDialog(props: ExportDialogProps) {
 
         {isChoose && (
           <>
-            <div className="px-6 pt-[22px]">
-              <DialogTitle className="m-0 mb-1 font-display text-[18px] font-bold text-[var(--export-ink)]">
-                Export a PDF report
-              </DialogTitle>
-              <DialogDescription className="text-[13px] text-[var(--export-muted)]">
-                A copy you can save or share. It is made for you and not stored.
-              </DialogDescription>
+            <div className="flex items-start justify-between gap-3 px-6 pt-6">
+              <div>
+                <DialogTitle className="m-0 mb-1 font-display text-[18px] font-semibold text-[var(--export-ink)]">
+                  Export a PDF report
+                </DialogTitle>
+                <DialogDescription className="text-[12.5px] text-[var(--export-muted)]">
+                  A copy you can save or share. It is made for you and not stored.
+                </DialogDescription>
+              </div>
+              <button
+                type="button"
+                data-clickable=""
+                data-effect="close"
+                aria-label="Cancel"
+                onClick={onClose}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--export-muted)] hover:bg-[var(--export-chip-bg)] hover:text-[var(--export-ink)]"
+              >
+                <X className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
             </div>
 
             <div className="flex-1 overflow-y-auto px-6 pb-2">
               <div className="mt-[14px]">
-                <div className="mb-[6px] font-body text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--export-muted)]">
+                <div className="mb-[6px] font-body text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[var(--export-muted)]">
                   Who is it for
                 </div>
-                <div role="radiogroup" aria-label="Who is it for">
+                <div role="radiogroup" aria-label="Who is it for" className="flex flex-wrap gap-4">
                   {members.length > 1 && (
-                    <label className="flex cursor-pointer items-center gap-2 py-[5px]">
+                    <label className="flex cursor-pointer items-center gap-[6px] py-[2px] text-[12.5px] text-[var(--export-ink)]">
                       <input
                         type="radio"
                         name="export-who"
@@ -337,21 +353,17 @@ export function ExportDialog(props: ExportDialogProps) {
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "inline-flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-full border-[1.5px]",
+                          "inline-block h-[15px] w-[15px] shrink-0 rounded-full",
                           who === "family"
-                            ? "border-[var(--export-green)]"
-                            : "border-[var(--export-disabled)]",
+                            ? "border-[5px] border-[var(--export-green)]"
+                            : "border-[1.5px] border-[var(--export-border)]",
                         )}
-                      >
-                        {who === "family" && (
-                          <span className="h-[6px] w-[6px] rounded-full bg-[var(--export-green)]" />
-                        )}
-                      </span>
+                      />
                       <span>Family Combined ({members.length} members)</span>
                     </label>
                   )}
                   {members.map((member) => (
-                    <label key={member.id} className="flex cursor-pointer items-center gap-2 py-[5px]">
+                    <label key={member.id} className="flex cursor-pointer items-center gap-[6px] py-[2px] text-[12.5px] text-[var(--export-ink)]">
                       <input
                         type="radio"
                         name="export-who"
@@ -363,16 +375,12 @@ export function ExportDialog(props: ExportDialogProps) {
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "inline-flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-full border-[1.5px]",
+                          "inline-block h-[15px] w-[15px] shrink-0 rounded-full",
                           who === member.id
-                            ? "border-[var(--export-green)]"
-                            : "border-[var(--export-disabled)]",
+                            ? "border-[5px] border-[var(--export-green)]"
+                            : "border-[1.5px] border-[var(--export-border)]",
                         )}
-                      >
-                        {who === member.id && (
-                          <span className="h-[6px] w-[6px] rounded-full bg-[var(--export-green)]" />
-                        )}
-                      </span>
+                      />
                       <span>{member.name}</span>
                     </label>
                   ))}
@@ -380,10 +388,14 @@ export function ExportDialog(props: ExportDialogProps) {
               </div>
 
               <div className="mt-[14px]">
-                <div className="mb-[6px] font-body text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--export-muted)]">
+                <div className="mb-[6px] font-body text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[var(--export-muted)]">
                   What to include
                 </div>
-                <div role="radiogroup" aria-label="What to include" className="mb-2 flex gap-[6px]">
+                <div
+                  role="radiogroup"
+                  aria-label="What to include"
+                  className="mb-2 inline-flex gap-[2px] rounded-[10px] border border-[var(--export-divider)] bg-[var(--export-seg-bg)] p-[3px]"
+                >
                   {presetItems.map((item) => {
                     const active = preset === item.id;
                     return (
@@ -396,10 +408,10 @@ export function ExportDialog(props: ExportDialogProps) {
                         data-effect="select"
                         onClick={() => selectPreset(item.id)}
                         className={cn(
-                          "rounded-[99px] border px-3 py-[3px] text-[12px]",
+                          "rounded-[8px] px-3 py-[5px] text-[13px]",
                           active
-                            ? "border-[var(--export-green)] bg-[var(--export-green-tint)] font-semibold text-[var(--export-green-text)]"
-                            : "border-[var(--export-border)] bg-transparent text-[var(--export-body)]",
+                            ? "bg-[var(--export-bg)] font-semibold text-[var(--export-ink)] shadow-[var(--export-page-shadow)]"
+                            : "bg-transparent font-medium text-[var(--export-muted)]",
                         )}
                       >
                         {item.label}
@@ -417,8 +429,8 @@ export function ExportDialog(props: ExportDialogProps) {
                     const isExpanded = expandedTabs.has(group.id);
 
                     return (
-                      <div key={group.id}>
-                        <div className="flex items-center">
+                      <div key={group.id} className="border-b border-[var(--export-divider)]">
+                        <div className="flex items-center py-1">
                           <TabCheckbox
                             checked={allChecked}
                             indeterminate={someChecked}
@@ -450,14 +462,14 @@ export function ExportDialog(props: ExportDialogProps) {
                             className="rounded p-1 text-[var(--export-muted)] hover:bg-[var(--export-chip-bg)]"
                           >
                             {isExpanded ? (
-                              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                              <ChevronDown className="h-[15px] w-[15px]" aria-hidden="true" />
                             ) : (
-                              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              <ChevronRight className="h-[15px] w-[15px]" aria-hidden="true" />
                             )}
                           </button>
                         </div>
                         {isExpanded && (
-                          <div className={group.id === "tax-and-gains" ? "pb-[10px] pl-[25px]" : "pl-6"}>
+                          <div className={group.id === "tax-and-gains" ? "pb-[10px] pl-[25px]" : "pb-2 pl-[25px]"}>
                             {group.sections.map((sec) => (
                               <OptionCheckbox
                                 key={sec.id}
@@ -469,7 +481,7 @@ export function ExportDialog(props: ExportDialogProps) {
                             {group.id === "tax-and-gains" && (
                               <div
                                 data-testid="mf-x-tax-note"
-                                className="pl-[22px] text-[12px] text-[var(--export-muted)]"
+                                className="pl-[25px] text-[11.5px] text-[var(--export-muted)]"
                               >
                                 <p className="m-0">
                                   FY 2026-27: the four tiles, gains by fund house and how the estimate is worked out. No options.
@@ -489,49 +501,53 @@ export function ExportDialog(props: ExportDialogProps) {
               </div>
 
               <div className="mt-[14px]">
-                <div className="mb-[6px] font-body text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--export-muted)]">
+                <div className="mb-[6px] font-body text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[var(--export-muted)]">
                   Options
                 </div>
-                <OptionCheckbox checked={cover} onChange={() => setCover((v) => !v)} label="Cover page" />
-                <OptionCheckbox
-                  checked={dataDates}
-                  onChange={() => setDataDates((v) => !v)}
-                  label="Data dates on every page"
-                />
-                <OptionCheckbox
-                  checked={showFolios}
-                  onChange={() => setShowFolios((v) => !v)}
-                  label="Show folio numbers"
-                  hint="(follows the eye icon)"
-                />
-              </div>
-
-              <div className="mt-[10px] text-[var(--export-muted)]">
-                {noneSelected
-                  ? "Choose at least one section"
-                  : selectedIds.size === 1
-                    ? "1 section · about 20 seconds"
-                    : "Takes about a minute for a large household."}
+                <div className="grid grid-cols-2 gap-2">
+                  <OptionCheckbox checked={cover} onChange={() => setCover((v) => !v)} label="Cover page" />
+                  <OptionCheckbox
+                    checked={dataDates}
+                    onChange={() => setDataDates((v) => !v)}
+                    label="Data dates on every page"
+                  />
+                  <OptionCheckbox
+                    checked={showFolios}
+                    onChange={() => setShowFolios((v) => !v)}
+                    label="Show folio numbers"
+                    hint="(follows the eye icon)"
+                  />
+                </div>
               </div>
             </div>
 
             <div
               data-testid="mf-x-banner"
-              className="mx-6 mt-2 rounded-[10px] border border-[var(--export-info-border)] bg-[var(--export-info-tint)] px-3 py-[9px] text-[12px] leading-[1.45] text-[var(--export-info-text)]"
+              className="mx-6 mt-2 flex items-start gap-[10px] rounded-[12px] border border-[var(--export-info-border)] bg-[var(--export-info-tint)] px-3 py-[9px] text-[11.5px] leading-[1.45] text-[var(--export-ink)]"
             >
-              Export is for what you see on screen. Your{" "}
-              <strong className="font-semibold">tax report</strong>,{" "}
-              <strong className="font-semibold">Journal notes</strong> and{" "}
-              <strong className="font-semibold">What-If results</strong> are made as reports from their own tabs and kept in Vault › Reports.
+              <Info className="mt-[2px] h-[15px] w-[15px] shrink-0 text-[var(--export-info-text)]" aria-hidden="true" />
+              <span>
+                Export is for what you see on screen. Your{" "}
+                <strong className="font-semibold">tax report</strong>,{" "}
+                <strong className="font-semibold">Journal notes</strong> and{" "}
+                <strong className="font-semibold">What-If results</strong> are made as reports from their own tabs and kept in Vault › Reports.
+              </span>
             </div>
 
-            <div className="flex justify-end gap-2 px-6 pb-[22px] pt-[18px]">
+            <div className="flex items-center gap-2 px-6 pb-6 pt-[14px]">
+              <span className="mr-auto text-[11.5px] text-[var(--export-muted)]">
+                {noneSelected
+                  ? "Choose at least one section"
+                  : selectedIds.size === 1
+                    ? "1 section · about 20 seconds"
+                    : "Takes about a minute for a large household."}
+              </span>
               <button
                 type="button"
                 data-clickable=""
                 data-effect="close"
                 onClick={onClose}
-                className="rounded-[12px] border-[1.5px] border-[var(--export-green)] bg-[var(--export-bg)] px-4 py-[10px] font-body text-[13.5px] font-bold text-[var(--export-green-text)]"
+                className="inline-flex h-10 items-center justify-center rounded-[10px] border border-transparent bg-transparent px-4 font-body text-[14px] font-semibold text-[var(--export-body)] hover:bg-[var(--export-chip-bg)]"
               >
                 Cancel
               </button>
@@ -550,9 +566,9 @@ export function ExportDialog(props: ExportDialogProps) {
                   })
                 }
                 className={cn(
-                  "rounded-[12px] border-[1.5px] px-4 py-[10px] font-body text-[13.5px] font-bold",
+                  "inline-flex h-10 items-center justify-center rounded-[10px] border px-4 font-body text-[14px] font-semibold",
                   noneSelected
-                    ? "cursor-not-allowed border-[var(--export-border)] bg-[var(--export-border)] text-[var(--export-muted)]"
+                    ? "cursor-not-allowed border-[var(--export-divider)] bg-[var(--export-divider)] text-[var(--export-disabled)]"
                     : "border-[var(--export-green)] bg-[var(--export-green)] text-[var(--export-btn-ink)] hover:bg-[var(--export-green-hover)]",
                 )}
               >

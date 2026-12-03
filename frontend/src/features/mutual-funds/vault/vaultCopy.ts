@@ -1,3 +1,5 @@
+import { vaultConsentCopy } from "@/lib/vaultConsentCopy";
+
 export const vaultCopy = {
   title: "Vault",
   subtitle: "Your mutual fund documents: official statements, your uploads, and documents we create.",
@@ -66,16 +68,7 @@ export const vaultCardBCopy = {
   addMember: "+ Add a new family member", notOurs: "Not ours: delete", saveMember: "Save to {member}",
   addKavya: "Add a family member: Kavya Sharma", nameRead: "Name read from the statement", name: "Name", relationship: "Relationship", daughter: "Daughter",
   kavyaHelp: "Kavya's holdings appear once you add her statement (a CAS) in Add data. This SOA is filed to her now.", addAndSave: "Add Kavya and save",
-  consentHeading: "Keep documents in your Vault",
-  consentPoints: [
-    "Unifolio stores the mutual fund documents you upload or have sent to your Vault, so you can view and download them.",
-    "These documents can contain personal details, including PAN, as printed on them.",
-    "Files are stored encrypted. Unifolio support staff cannot open them.",
-    "CAS files are not kept in the Vault.",
-    "A file password is remembered only if you tick that option; it is stored encrypted.",
-    "You can delete any document at any time. Deleting your account removes your documents and saved passwords.",
-    "Removing a family member removes their documents. Copies in system backups expire with the backups.",
-  ],
+  ...vaultConsentCopy,
   consentCheckbox: "I agree to Unifolio storing these documents", consentContinue: "Agree and continue",
   errors: {
     wrong_password: "That password didn't open the file. Check it and try again.",
