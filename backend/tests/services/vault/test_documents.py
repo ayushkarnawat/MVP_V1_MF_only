@@ -48,6 +48,35 @@ def test_save_report_is_listed_as_family_report(db_session, family):
     assert list_documents(db_session, user_id=users[0].id, member_id=second.id, kind="report") == [doc]
 
 
+def test_identical_generated_reports_are_separate_documents(db_session, family):
+    users, members = family
+    writer, stream = PdfWriter(), BytesIO()
+    writer.add_blank_page(100, 100)
+    writer.write(stream)
+    params = {'tax_year': '2026-27', 'for': str(members[0].id)}
+    first, second = [save_report(db_session, user_id=users[0].id, member_ids=[members[0].id],
+        kind='tax', params=params, pdf=stream.getvalue(), title=title) for title in ('Original', 'Created again')]
+    assert first.id != second.id and first.stored_object_id != second.stored_object_id
+    assert first.title == 'Original' and first.report_params == second.report_params == params
+    assert len(list_documents(db_session, user_id=users[0].id, member_id=None, kind='report')) == 2
+    delete_documents(db_session, user_id=users[0].id, ids=[second.id])
+    assert stream_document(db_session, user_id=users[0].id, document_id=first.id)[0] == stream.getvalue()
+
+
+def test_identical_user_uploaded_reports_are_still_deduplicated(db_session, family):
+    users, _ = family
+    writer, stream = PdfWriter(), BytesIO()
+    writer.add_blank_page(100, 100)
+    writer.write(stream)
+    def upload():
+        return file_document(db_session, user_id=users[0].id, data=stream.getvalue(), name='uploaded-report.pdf',
+            mime='application/pdf', kind='report', source='upload', member_id=None, title='Uploaded report')
+    original = upload()
+    with pytest.raises(DuplicateDocument) as exc:
+        upload()
+    assert exc.value.existing_id == original.id
+
+
 def test_list_filters_member_kind_and_hides_deleted(db_session, family):
     users, members = family
     a = file(db_session, users[0], members[0], kind="soa")

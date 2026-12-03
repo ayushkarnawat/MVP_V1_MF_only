@@ -235,7 +235,7 @@ def test_purge_shreds_attachments(db_session, rahul, tmp_path, monkeypatch):
     from app.services.stored_objects import store
 
     storage = LocalFileStorage(str(tmp_path))
-    monkeypatch.setattr(store, "default_file_storage", storage)
+    monkeypatch.setattr(store, "vault_file_storage", storage)
     note = make_note(db_session, rahul)
     obj = store.put(db_session, owner_user_id=rahul.user_id, data=b"invented attachment",
                     name="alpha.pdf", mime="application/pdf", kind="journal_attachment")

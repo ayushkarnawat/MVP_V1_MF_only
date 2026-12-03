@@ -18,7 +18,7 @@ PDF = b"%PDF-1.7\nsynthetic journal attachment\n%%EOF"
 @pytest.fixture
 def storage(tmp_path, monkeypatch):
     storage = LocalFileStorage(str(tmp_path))
-    monkeypatch.setattr(store, "default_file_storage", storage)
+    monkeypatch.setattr(store, "vault_file_storage", storage)
     return storage
 
 
