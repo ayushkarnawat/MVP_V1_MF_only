@@ -17,6 +17,7 @@ from app.models.enums import MemberOrigin, MemberPanSource, Relationship
 from app.models.folio import Folio
 from app.models.imports import Import
 from app.models.member_history import HouseholdMemberMerge, HouseholdMemberNameChange
+from app.models.notifications import NotificationPreference
 from app.models.transaction import Transaction
 from app.models.transaction_import import TransactionImport
 from app.services.import_.preview_store import PREVIEW_STATUSES, discard_member_reviews
@@ -143,6 +144,9 @@ def merge_member_into(
     )
     db.query(HouseholdMemberNameChange).filter(
         HouseholdMemberNameChange.household_member_id == source.id
+    ).delete(synchronize_session=False)
+    db.query(NotificationPreference).filter(
+        NotificationPreference.member_id == source.id
     ).delete(synchronize_session=False)
     db.add(
         HouseholdMemberMerge(

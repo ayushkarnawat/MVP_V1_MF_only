@@ -25,7 +25,6 @@ from app.services.notifications.rules import _utc
 from app.services.source_watch.hooks import client_hooks
 
 logger = logging.getLogger(__name__)
-_SNS_HOST = re.compile(r'sns\.[a-z0-9-]+\.amazonaws\.com(?:\.cn)?')
 
 
 class SnsVerificationError(ValueError):
@@ -44,8 +43,14 @@ def _sns_url(value: Any, *, certificate: bool = False) -> str:
     if not isinstance(value, str) or any(char.isspace() for char in value) or '\\' in value:
         raise SnsVerificationError('Invalid SNS URL')
     try:
+        topic = settings.ses_feedback_topic_arn.split(':')
+        if (len(topic) != 6 or topic[0] != 'arn' or topic[2] != 'sns'
+                or not re.fullmatch(r'[a-z]{2}(?:-[a-z]+)+-[0-9]+', topic[3])):
+            raise SnsVerificationError('Invalid SNS topic ARN')
+        region = topic[3]
+        suffix = 'amazonaws.com.cn' if region.startswith('cn-') else 'amazonaws.com'
         url = urlsplit(value)
-        valid = (url.scheme == 'https' and _SNS_HOST.fullmatch(url.hostname or '')
+        valid = (url.scheme == 'https' and url.hostname == f'sns.{region}.{suffix}'
                  and not url.username and not url.password and url.port in (None, 443)
                  and not url.fragment)
         if not valid or (certificate and (not url.path.endswith('.pem') or url.query)):

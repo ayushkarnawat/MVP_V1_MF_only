@@ -150,6 +150,50 @@ def test_held_for_digest_is_never_picked_up(db_session, queue):
     assert run_outbox(db_session, now=NOW, provider=provider).sent == 0 and provider.sent == []
 
 
+@pytest.mark.parametrize("retry", [False, True])
+@pytest.mark.parametrize("choice,expected", [("account_off", "preference_off"),
+    ("member_off", "preference_off"), ("snoozed", "snoozed"),
+    ("member_on", None), ("other_member_off", None), ("snooze_expired", None),
+    ("required", None)])
+def test_outbox_rechecks_current_preferences(db_session, queue, accounts, retry, choice, expected):
+    from app.models.notifications import Notification
+    from app.models.user import HouseholdMember
+    from tests.services.notifications.test_service import preference
+
+    kind = "security_account" if choice == "required" else "report_ready"
+    row = queue(kind=kind)
+    member = HouseholdMember(user_id=accounts[0].id, name="Member", created_at=NOW)
+    other = HouseholdMember(user_id=accounts[0].id, name="Other", created_at=NOW)
+    db_session.add_all([member, other])
+    db_session.flush()
+    notification = db_session.get(Notification, row.notification_id)
+    notification.facts = {**notification.facts, "member_id": str(member.id)}
+    db_session.commit()
+    now = NOW
+    if retry:
+        assert run_outbox(db_session, now=now, provider=Provider(fail=True)).retried == 1
+        now += timedelta(minutes=5)
+    if choice in ("account_off", "member_on", "required"):
+        preference(db_session, accounts[0], kind, "email", False)
+    if choice in ("member_off", "member_on", "other_member_off"):
+        preference(db_session, accounts[0], kind, "email", choice == "member_on",
+                   member_id=other.id if choice == "other_member_off" else member.id)
+    if choice in ("snoozed", "snooze_expired", "required"):
+        preference(db_session, accounts[0], "*", "*", True,
+                   snooze_until=now if choice == "snooze_expired" else now + timedelta(days=1))
+    db_session.commit()
+    provider = Provider()
+    result = run_outbox(db_session, now=now, provider=provider)
+    db_session.refresh(row)
+    assert row.status == ("skipped" if expected else "sent")
+    assert row.error == expected and row.next_attempt_at is None
+    assert row.attempts == int(retry) + int(expected is None)
+    assert result.skipped == int(expected is not None)
+    assert len(provider.sent) == int(expected is None)
+    if expected:
+        assert run_outbox(db_session, now=now + timedelta(days=2), provider=provider).sent == 0
+
+
 def test_job_script_exits_zero_and_prints_one_summary_line(db_session, monkeypatch, capsys):
     from scripts.jobs import send_notifications as job
     monkeypatch.setattr(job, "run_outbox", lambda db: outbox.OutboxResult(1, 2, 1, 0, 0, 0))
