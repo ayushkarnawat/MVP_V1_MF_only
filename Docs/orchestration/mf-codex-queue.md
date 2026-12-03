@@ -367,3 +367,6 @@ Outlook step names: "Your address", "Add the rule", "Done"
 Work notice: "Work or school accounts may block forwarding. If the rule does not work, forward statements by hand or upload them."
 Other: "Forward each statement email to your vault address, or upload the PDF."
 Menu names unverified on a live account: check on staging.
+
+## 3 Dec round 100
+Committed: tax recheck fixes (347), unavailable lots/warnings, RX dialog look, admin boundary fix, test updates. fe-chk 2500 tests in components/export/mutual-funds/admin pass, types clean. Not yet in fe-next (Codex-4 busy): fe-chk then p2-a-be. Screen check: 8 of 173 compared; Vault differences to send after Codex-4.
