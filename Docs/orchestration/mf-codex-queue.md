@@ -357,3 +357,6 @@ Messages, admin privacy, journal filters, print tables on batch/fe-chk (1914/191
 
 ## 3 Dec round 98
 Committed: tax report fixes + I, J (568); tab wiring for Tax & Gains and What-If; test updates; admin follow-up. fe-next merge of fe-chk IN PROGRESS (WhatIfPage.tsx). Still to merge after: ag-admin-privacy, p2-b1-fe, p2-a-be. Vault and Journal wiring next. InfoGlyph/infoGlyph casing breaks the build on Windows only.
+
+## 3 Dec round 99
+All screen branches merged into fe-next (consent wording included). InfoGlyph casing pair already exists on leapswitch-redesign (since 25 Nov): not from this program. Gap: no user screen to accept vault_forwarding consent.
