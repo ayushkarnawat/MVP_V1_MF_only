@@ -12,7 +12,7 @@ function TermChip({ lot }: { lot: LotLine }) {
       </span>
     );
   }
-  if (lot.term === "LT") {
+  if (lot.term === "long") {
     return (
       <span className={`${styles.chip} ${styles.chipInfo}`}>
         {lot.grandfathered ? TAX_GAINS_COPY.grandfathered : TAX_GAINS_COPY.ltChip}

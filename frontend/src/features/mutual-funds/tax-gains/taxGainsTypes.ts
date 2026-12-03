@@ -11,7 +11,7 @@ export interface MemberEstimate {
 export interface LotLine {
   id: string; member_id: string; scheme_id: string; folio_id: string; fund: string; amc: string;
   bought: string | null; sold: string | null; units: string; cost: string | null; value: string;
-  grandfathered: boolean; term: "LT" | "ST" | "unknown"; gain: string | null; long_term_on: string | null; rule_version: string;
+  grandfathered: boolean; term: "long" | "short" | "unknown"; gain: string | null; long_term_on: string | null; rule_version: string;
 }
 export interface AmcGain { amc: string; long_term: string; short_term: string; lt_pct: string; st_pct: string }
 export interface MemberTaxPart {

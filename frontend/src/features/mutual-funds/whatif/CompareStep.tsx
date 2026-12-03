@@ -14,7 +14,10 @@ export function CompareStep({
   onChangeAssumptions,
   onSaveReport,
 }: CompareStepProps) {
-  const result = response.result;
+  const result =
+    response.withheld || (response.unavailable_funds?.length ?? 0) > 0
+      ? null
+      : response.result;
   const horizonText = String(request.horizon_years || draft.horizonYears || "10");
 
   if (!result) {
@@ -46,6 +49,12 @@ export function CompareStep({
         </div>
 
         <ResultTable rows={result.rows} />
+
+        {response.surcharge_notice && (
+          <div data-testid="mf-wi-surcharge-notice" className="wi-xs wi-mu" style={{ marginTop: 6 }}>
+            {response.surcharge_notice}
+          </div>
+        )}
 
         <div data-testid="mf-wi-break-even" className="wi-ban wi-b-i" style={{ margin: "12px 0" }}>
           <Info size={16} aria-hidden="true" />

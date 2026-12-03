@@ -51,11 +51,15 @@ export function EstimateCard({ data }: EstimateCardProps) {
       .map((line) => line.amount)
       .filter((amount): amount is string => amount !== null);
     const amount = hasNull ? null : sumDecimalStrings(nonNullAmounts);
+    if (amount === null && !(key === "slab_gains" && data.slab_missing.length > 0)) {
+      return [];
+    }
     const rate = matches.find((line) => line.rate !== null)?.rate ?? null;
     return [{ key, amount, rate }];
   });
 
   const firstMissingMemberId = data.slab_missing[0]?.member_id ?? "";
+  const surchargeNotice = data.parts.map((part) => part.estimate.surcharge_notice).find(Boolean);
 
   return (
     <div data-testid="mf-tg-estimate" className={styles.card}>
@@ -83,12 +87,18 @@ export function EstimateCard({ data }: EstimateCardProps) {
         </div>
       ))}
 
-      <div className={styles.estimateTotal}>
-        <b>{TAX_GAINS_COPY.tax}</b>
-        <b className={styles.num}>
-          {data.estimated_tax !== null ? formatRupees(data.estimated_tax) : "—"}
-        </b>
-      </div>
+      {data.estimated_tax !== null && (
+        <div className={styles.estimateTotal}>
+          <b>{TAX_GAINS_COPY.tax}</b>
+          <b className={styles.num}>{formatRupees(data.estimated_tax)}</b>
+        </div>
+      )}
+
+      {surchargeNotice && (
+        <div data-testid="mf-tg-estimate-surcharge-notice" className={styles.tileSub}>
+          {surchargeNotice}
+        </div>
+      )}
     </div>
   );
 }

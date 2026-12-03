@@ -145,7 +145,7 @@ export function SellStep({
           <LotsTable
             sellBlock={primaryBlock}
             saleDate={request.sale_date}
-            navDate={response.settings_used.rates_as_on}
+            navDate={primaryBlock.nav_date ?? response.settings_used.rates_as_on}
             extraFacts={response.facts}
           />
         )}
