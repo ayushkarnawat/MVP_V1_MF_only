@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.services.notifications.outbox import run_outbox
+from scripts.job_summary import emit_summary
 
 
 def main(db: Session | None = None) -> int:
@@ -18,6 +19,8 @@ def main(db: Session | None = None) -> int:
     print(f"NOTIFICATION_OUTBOX sent={result.sent} retried={result.retried} failed={result.failed} skipped={result.skipped} suppressed={result.suppressed} deferred={result.deferred}")
     if result.failed:
         print(f"NOTIFICATION_ALERT failed={result.failed}")
+    emit_summary(sent=result.sent, retried=result.retried, failed=result.failed, skipped=result.skipped,
+                 suppressed=result.suppressed, deferred=result.deferred)
     return 0
 
 

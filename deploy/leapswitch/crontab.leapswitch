@@ -103,3 +103,10 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 15 3 * * * $RUN tax-lot-reminders scripts/tax_nightly.py
 # Daily checks of registered outside sources.
 0 3 * * * $RUN check-sources-daily scripts/jobs/check_sources_daily.py
+
+# Notifications: outbox batch every 5 minutes, 90-day purge nightly, and the
+# monthly statement reminder. monthly-reminders runs daily on purpose: the
+# script itself sends only on the reminders.day_of_month setting (default 10).
+*/5 * * * * $RUN notification-outbox scripts/jobs/send_notifications.py
+30 3 * * * $RUN notifications-purge-daily scripts/jobs/purge_notifications.py
+0 10 * * * $RUN monthly-reminders scripts/jobs/send_monthly_reminders.py

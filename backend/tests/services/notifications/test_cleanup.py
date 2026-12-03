@@ -77,5 +77,7 @@ def test_purge_job_prints_the_count_and_exits_zero(db_session, accounts, capsys)
     send(db_session, accounts[0], now=datetime.now(timezone.utc) - timedelta(days=91))
     db_session.commit()
     assert purge_notifications.main(db_session) == 0
-    assert 'NOTIFICATIONS_PURGED count=1' in capsys.readouterr().out
+    text = capsys.readouterr().out
+    assert 'NOTIFICATIONS_PURGED count=1' in text
+    assert 'JOB_SUMMARY {"purged":1}' in text.splitlines()
     assert db_session.scalars(select(Notification)).all() == []
