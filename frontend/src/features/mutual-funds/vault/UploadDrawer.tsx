@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./vault.module.css";
-import { vaultCardBCopy, vaultCopy } from "./vaultCopy";
+import { vaultCardBCopy } from "./vaultCopy";
 import { formatTemplate, kindLabel } from "./vaultLogic";
 import type {
   UploadDrawerProps,
