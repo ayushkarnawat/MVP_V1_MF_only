@@ -435,6 +435,331 @@
   padding-top: 4px;
 }
 
+.btn:disabled,
+.btnSecondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dlgBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, var(--ui-text) 36%, transparent);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 70px 16px 24px;
+  overflow-y: auto;
+}
+
+.dlg {
+  width: 600px;
+  max-width: 100%;
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  border-radius: 16px;
+  box-shadow: 0 20px 50px color-mix(in srgb, var(--ui-text) 18%, transparent);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--ui-text);
+  font-family: var(--font-body, Manrope, Inter, system-ui, sans-serif);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.dlg * {
+  box-sizing: border-box;
+}
+
+.dlg button:focus-visible,
+.dlg input:focus-visible,
+.dlg select:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.drawerBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, var(--ui-text) 36%, transparent);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.drawer {
+  width: 560px;
+  max-width: 100%;
+  height: 100%;
+  background: var(--ui-elevated);
+  border-left: 1px solid var(--ui-divider);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  color: var(--ui-text);
+  font-family: var(--font-body, Manrope, Inter, system-ui, sans-serif);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.drawer * {
+  box-sizing: border-box;
+}
+
+.drawer button:focus-visible,
+.drawer input:focus-visible,
+.drawer select:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.dlgHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dlgTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ui-text);
+}
+
+.dlgSub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ui-text-muted);
+}
+
+.sectionLabel {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ui-text-muted);
+  margin: 4px 0 8px;
+}
+
+.optionList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.optionBtn {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--ui-text);
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.optionBtn:hover {
+  background: var(--ui-row-hover);
+  border-color: var(--shell-border-input, var(--ui-divider));
+}
+
+.optionTile {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--pos-bg);
+  color: var(--pos-text);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.optionTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+.optionDesc {
+  font-size: 12.5px;
+  color: var(--ui-text-muted);
+  margin-top: 2px;
+}
+
+.dropZone {
+  border: 2px dashed var(--shell-border-input, var(--ui-divider));
+  border-radius: 14px;
+  padding: 26px;
+  text-align: center;
+  background: var(--ui-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.dropZoneTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+.dropZoneLimits {
+  font-size: 12.5px;
+  color: var(--ui-text-muted);
+  max-width: 380px;
+}
+
+.fileCard {
+  background: var(--ui-card);
+  border: 1px solid var(--ui-divider);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fileCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fileCardName {
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--ui-text);
+  word-break: break-word;
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fieldLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ui-text-muted);
+}
+
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ui-text);
+  cursor: pointer;
+}
+
+.planGroup {
+  background: var(--ui-card);
+  border: 1px solid var(--ui-divider);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.planGroupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.folioList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.folioItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.memberPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.memberPill {
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--shell-border-input, var(--ui-divider));
+  background: var(--ui-card);
+  color: var(--ui-text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.memberPillOn {
+  background: var(--pos-bg);
+  color: var(--pos-text);
+  border-color: color-mix(in srgb, var(--pos) 40%, transparent);
+  font-weight: 600;
+}
+
+.dlgFooter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--ui-divider);
+  flex-wrap: wrap;
+}
+
+.errorBan {
+  background: var(--neg-bg);
+  color: var(--neg-text);
+  border: 1px solid color-mix(in srgb, var(--neg) 35%, transparent);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+.consentList {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ui-text);
+}
+
 @media (max-width: 720px) {
   .setupSteps {
     grid-template-columns: 1fr;
@@ -443,5 +768,13 @@
   .searchInp {
     width: 100%;
     margin-left: 0;
+  }
+
+  .fieldGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .dlgBackdrop {
+    padding-top: 20px;
   }
 }
