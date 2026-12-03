@@ -6,8 +6,21 @@ import * as fx from "../fixtures";
 import * as fb from "../fixtures/mfB";
 import * as fc from "../fixtures/mfC";
 import type { HistoryPoint } from "../types";
+import { fxByFund } from "../holdings/fixtures/byFundFixtures";
+
+import { familyView } from "../fixtures/synopsis";
+import type { SynopsisResponse } from "../types";
+
+const synopsisResponse: SynopsisResponse = {
+  scope: "aggregate", member_id: null, nav_as_of: "2026-11-25", partial: false, missing_funds: [],
+  computed_at: "2026-11-30T09:12:00+05:30", members: null,
+  insights: { largest_holding: null, spread: { fund_count: 9, amc_count: 6 },
+    plan_split: familyView.data.plan_split, largest_amc: null, sips: familyView.data.sips },
+  synopsis: familyView.data, empty: false, empty_reason: null, total_value: "4862310",
+};
 
 const mocks = vi.hoisted(() => ({
+  getPortfolioSynopsis: vi.fn(),
   getAnalyticsScope: vi.fn(),
   retryAnalyticsScope: vi.fn(),
   getHoldingsBundle: vi.fn(),
@@ -17,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   getCoverageGaps: vi.fn(),
   getHistoryPoints: vi.fn(),
   getMonthDetail: vi.fn(),
+  getFundXray: vi.fn(),
   getWealthBenchmarks: vi.fn(),
   getWealthSeries: vi.fn(),
 }));
@@ -111,8 +125,8 @@ const TAB_CASES: Array<{
   },
   {
     tab: "holdings",
-    path: "/portfolio/mutual-funds/holdings",
-    render: () => renderInShell(<HoldingsPage />, { path: "/portfolio/mutual-funds/holdings", scope: { members } }),
+    path: "/portfolio/mutual-funds/holdings?view=across",
+    render: () => renderInShell(<HoldingsPage />, { path: "/portfolio/mutual-funds/holdings?view=across", scope: { members } }),
     waitForReady: () => screen.findByRole("table", { name: "All stock holdings" }),
   },
   {
@@ -140,6 +154,7 @@ const TAB_CASES: Array<{
 beforeEach(() => {
   Object.values(mocks).forEach(m => m.mockReset());
   analyticsStore.invalidate();
+  mocks.getPortfolioSynopsis.mockResolvedValue(structuredClone(synopsisResponse));
 
   const agg = fx.aggregateHoldings();
   mocks.getHoldingsBundle.mockResolvedValue({
@@ -161,6 +176,7 @@ beforeEach(() => {
   mocks.getCoverageGaps.mockResolvedValue([]);
   mocks.getHistoryPoints.mockResolvedValue(FIVE_HISTORY);
   mocks.getMonthDetail.mockResolvedValue(fx.monthDetail());
+  mocks.getFundXray.mockResolvedValue(fxByFund);
   mocks.getWealthBenchmarks.mockResolvedValue({ options: [], recommended_index: null });
   mocks.getWealthSeries.mockResolvedValue({
     period: "1Y",

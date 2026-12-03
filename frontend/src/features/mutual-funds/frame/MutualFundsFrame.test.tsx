@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ShellRoutes } from "../../../shell/ShellRoot";
 import { buildRegistry } from "../../../shell/registry/buildRegistry";
 import { renderInShell } from "../../../shell/testing";
@@ -8,8 +8,15 @@ import { useScope } from "../../../shell/scope/ScopeContext";
 import { SectionCard } from "../common/SectionCard";
 import { MutualFundsFrame, TAB_DEFS, useMfFrame } from "./MutualFundsFrame";
 
+import { useFreshness } from "@/lib/freshness/useFreshness";
+import { fxAllCurrent, fxAshaFiftySeven } from "@/lib/freshness/fixtures";
+vi.mock("@/lib/freshness/useFreshness");
+beforeEach(() => {
+  localStorage.clear();
+  vi.mocked(useFreshness).mockReturnValue({ data: fxAllCurrent, status: "ready", reload: vi.fn() });
+});
 const members = [{ id: "a", name: "Alice" }, { id: "b", name: "Bob" }];
-const LABELS = ["Overview", "Performance", "Allocation", "Holdings", "Transactions", "Overlap", "Other Analytics"];
+const LABELS = ["Overview", "Performance", "Allocation", "Holdings", "Transactions", "Overlap", "Journal", "Other Analytics"];
 
 function Probe() {
   const { viewMode, memberId } = useScope();
@@ -18,22 +25,22 @@ function Probe() {
 }
 
 describe("TAB_DEFS", () => {
-  it("lists the seven tabs in contract order with exact labels and the shell paths", () => {
-    expect(TAB_DEFS.map(tab => tab.id)).toEqual(["overview", "performance", "allocation", "holdings", "transactions", "overlap", "analytics"]);
+  it("lists the eight tabs in contract order with exact labels and the shell paths", () => {
+    expect(TAB_DEFS.map(tab => tab.id)).toEqual(["overview", "performance", "allocation", "holdings", "transactions", "overlap", "journal", "analytics"]);
     expect(TAB_DEFS.map(tab => tab.label)).toEqual(LABELS);
     expect(TAB_DEFS.map(tab => tab.to())).toEqual([
       "/portfolio/mutual-funds", "/portfolio/mutual-funds/performance", "/portfolio/mutual-funds/allocation", "/portfolio/mutual-funds/holdings",
-      "/portfolio/mutual-funds/transactions", "/portfolio/mutual-funds/overlap", "/portfolio/mutual-funds/analytics",
+      "/portfolio/mutual-funds/transactions", "/portfolio/mutual-funds/overlap", "/portfolio/mutual-funds/journal", "/portfolio/mutual-funds/analytics",
     ]);
   });
   it("gives each tab the page title and subtitle its mockup draws", () => {
     expect(TAB_DEFS[0]).toMatchObject({ title: "All Investments", subtitle: "Your family's mutual fund portfolio — holdings, allocation, and performance in one place." });
     expect(TAB_DEFS[1]).toMatchObject({ title: "Performance", subtitle: "Returns, portfolio value over time, and how you stack up against the market." });
     expect(TAB_DEFS[2].subtitle).toBe("How your money is spread — by asset class, market cap, category, fund house, and manager.");
-    expect(TAB_DEFS[3].subtitle).toBe("The stocks behind your funds — by fund, and looked through across your whole portfolio.");
+    expect(TAB_DEFS[3].subtitle).toBe("The stocks behind your funds: by fund, across your portfolio, and what changed.");
     expect(TAB_DEFS[4].subtitle).toBe("Every rupee in and out of your mutual funds, by period and by fund.");
     expect(TAB_DEFS[5].subtitle).toBe("How much your equity funds duplicate each other's stock picks.");
-    expect(TAB_DEFS[6].subtitle).toBe("Cost, quality, and ranking views that go deeper than the headline dashboard.");
+    expect(TAB_DEFS[7].subtitle).toBe("Cost, quality, and ranking views that go deeper than the headline dashboard.");
   });
 });
 
@@ -72,7 +79,7 @@ describe("MutualFundsFrame", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Performance" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add Investment" })).not.toBeInTheDocument();
   });
-  it("shows the seven tabs in order with exact labels", () => {
+  it("shows the eight tabs in order with exact labels", () => {
     mount("overview");
     const nav = screen.getByRole("navigation", { name: "Mutual Funds sections" });
     const items = [...nav.querySelectorAll("[data-tab]")];
@@ -88,13 +95,13 @@ describe("MutualFundsFrame", () => {
     expect(nav.querySelectorAll("[aria-current=page]")).toHaveLength(1);
     expect(nav.querySelector("[data-tab=overview]")).toHaveAttribute("data-active", "false");
   });
-  it("links every tab that is live, so all six other tabs are links from the Overview", () => {
+  it("links every tab that is live, so all seven other tabs are links from the Overview", () => {
     mount("overview");
     expect(screen.getByRole("link", { name: "Other Analytics" })).toHaveAttribute("href", "/portfolio/mutual-funds/analytics");
     for (const [name, href] of [["Performance", "performance"], ["Allocation", "allocation"], ["Holdings", "holdings"], ["Transactions", "transactions"], ["Overlap", "overlap"]]) {
       expect(screen.getByRole("link", { name })).toHaveAttribute("href", `/portfolio/mutual-funds/${href}`);
     }
-    expect(within(screen.getByRole("navigation", { name: "Mutual Funds sections" })).getAllByRole("link")).toHaveLength(6);
+    expect(within(screen.getByRole("navigation", { name: "Mutual Funds sections" })).getAllByRole("link")).toHaveLength(7);
     expect(screen.getByRole("navigation", { name: "Mutual Funds sections" }).querySelector("[aria-disabled=true]")).toBeNull();
   });
   it("keeps the picked member when switching tabs", async () => {
@@ -134,4 +141,58 @@ describe("MutualFundsFrame", () => {
     expect(() => renderInShell(<Child />, { path: "/portfolio/mutual-funds", scope: { members } })).toThrow("useMfFrame must be used within MutualFundsFrame");
     spy.mockRestore();
   });
+});
+
+it.each(["overview", "performance", "allocation", "holdings", "transactions", "overlap", "analytics"] as const)(
+  "shows the Data as on row, outdated pill and bar on %s", (tab) => {
+    vi.mocked(useFreshness).mockReturnValue({ data: fxAshaFiftySeven, status: "ready", reload: vi.fn() });
+    renderInShell(<MutualFundsFrame tab={tab}><p>Existing figures</p></MutualFundsFrame>, {
+      path: TAB_DEFS.find(item => item.id === tab)!.to(),
+      scope: { members: fxAllCurrent.rows.map(row => ({ id: row.member_id, name: row.name })) },
+    });
+    expect(screen.getByTestId("mf-fr-asof-bar")).toHaveTextContent("Data as on");
+    expect(screen.getByTestId("mf-fr-pill")).toHaveTextContent("Asha · 57 days old");
+    expect(screen.getByTestId("mf-fr-bar")).toBeInTheDocument();
+    expect(screen.getByText("Existing figures")).toBeInTheDocument();
+  },
+);
+it.each([
+  ["aggregate", null, false], ["member", "rahul", false], ["member", "priya", false], ["member", "asha", true],
+] as const)("only warns for outdated data in %s/%s scope", (viewMode, memberId, warning) => {
+  vi.mocked(useFreshness).mockReturnValue({ data: viewMode === "aggregate" ? fxAllCurrent : fxAshaFiftySeven, status: "ready", reload: vi.fn() });
+  renderInShell(<MutualFundsFrame tab="performance"><p>Existing figures</p></MutualFundsFrame>, {
+    path: "/portfolio/mutual-funds/performance",
+    scope: { members: fxAllCurrent.rows.map(row => ({ id: row.member_id, name: row.name })), viewMode, memberId },
+  });
+  expect(screen.getByTestId("mf-fr-asof-bar")).toHaveTextContent("Data as on");
+  expect(screen.queryByTestId("mf-fr-pill") !== null).toBe(warning);
+  expect(screen.queryByTestId("mf-fr-bar") !== null).toBe(warning);
+  expect(screen.getByText("Existing figures")).toBeInTheDocument();
+});
+
+it.each(["overview", "performance", "allocation", "holdings", "transactions", "overlap", "analytics"] as const)(
+  "keeps the Data as on row on %s without warnings when everyone is current", tab => {
+    renderInShell(<MutualFundsFrame tab={tab}><p>Existing figures</p></MutualFundsFrame>, {
+      path: TAB_DEFS.find(item => item.id === tab)!.to(),
+      scope: { members: fxAllCurrent.rows.map(row => ({ id: row.member_id, name: row.name })) },
+    });
+    expect(screen.getByTestId("mf-fr-asof-bar")).toHaveTextContent("Data as on");
+    expect(screen.queryByTestId("mf-fr-pill")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("mf-fr-bar")).not.toBeInTheDocument();
+  },
+);
+
+it("Journal wiring: Journal links before Other Analytics with a New marker", () => {
+  renderInShell(<MutualFundsFrame tab="overview"><p>body</p></MutualFundsFrame>);
+  const journal = screen.getByRole("link", { name: /Journal/ });
+  expect(journal).toHaveAttribute("href", "/portfolio/mutual-funds/journal");
+  expect(journal.closest("[data-tab]")).toHaveTextContent("New");
+  expect(journal.compareDocumentPosition(screen.getByRole("link", { name: "Other Analytics" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+it("Journal wiring: registry exposes a live lazy Journal page", async () => {
+  const route = buildRegistry().find(route => route.id === "portfolio-mutual-funds-journal");
+  expect(route).toMatchObject({ path: "/portfolio/mutual-funds/journal", status: "live" });
+  expect(route?.page).toBeTypeOf("function");
+  const page = await route!.page!();
+  expect(page.default).toBeTypeOf("function");
 });

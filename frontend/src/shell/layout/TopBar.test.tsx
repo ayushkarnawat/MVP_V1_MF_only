@@ -3,6 +3,9 @@ import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
 import { ImportContext, ScopeContext } from "../scope/ScopeContext";
 import { TopBar } from "./TopBar";
+vi.mock("../../features/notifications/useNotifications", () => ({ useNotifications: () => ({
+  items: [], unread: 3, status: "ready", markRead: vi.fn(), markAllRead: vi.fn(), reload: vi.fn(),
+}) }));
 vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => ({ me: null }) }));
 
 function mount(path = "/home") {
@@ -40,7 +43,7 @@ it("the Ask Mira pill carries its hint line and a spark mark", () => {
   expect(pill.querySelector("[data-testid='mira-spark']")).not.toBeNull();
 });
 
-it("TopBar control order: Ask Mira left; selector, Add data, divider, theme right", () => {
+it("TopBar control order: Ask Mira left; selector, Add data, bell, divider, theme right", () => {
   mount();
   const mira = screen.getByRole("button", { name: /Ask Mira/ });
   const selector = screen.getByRole("combobox", { name: "Portfolio scope" });
@@ -50,7 +53,10 @@ it("TopBar control order: Ask Mira left; selector, Add data, divider, theme righ
   expect(divider).toHaveAttribute("aria-orientation", "vertical");
   expect(before(mira, selector)).toBe(true);
   expect(before(selector, add)).toBe(true);
-  expect(before(add, divider)).toBe(true);
+  const bell = screen.getByTestId("mf-nt-bell");
+  expect(screen.getByTestId("mf-nt-bell-count")).toHaveTextContent(/^3$/);
+  expect(before(add, bell)).toBe(true);
+  expect(before(bell, divider)).toBe(true);
   expect(before(divider, theme)).toBe(true);
 });
 
@@ -62,7 +68,10 @@ it("no-selector pages omit the selector without moving the rest", () => {
   const divider = screen.getByRole("separator");
   const theme = screen.getByRole("button", { name: "Toggle theme" });
   expect(before(mira, add)).toBe(true);
-  expect(before(add, divider)).toBe(true);
+  const bell = screen.getByTestId("mf-nt-bell");
+  expect(screen.getByTestId("mf-nt-bell-count")).toHaveTextContent(/^3$/);
+  expect(before(add, bell)).toBe(true);
+  expect(before(bell, divider)).toBe(true);
   expect(before(divider, theme)).toBe(true);
 });
 
@@ -88,4 +97,21 @@ it("it renders with hasData from useHasFunds (unknown shows it enabled)", () => 
 
 it("the wired ExportHost opens choose from the existing top-bar position", () => {
   mount(); fireEvent.click(screen.getByRole("button", { name: "Export PDF" })); expect(screen.getByRole("dialog", { name: "Export a PDF report" })).toBeInTheDocument();
+});
+
+
+import { openNote } from "../../lib/journal/noteIntent";
+vi.mock("../../lib/journal/noteIntent", async importOriginal => ({ ...await importOriginal<typeof import("../../lib/journal/noteIntent")>(), openNote: vi.fn() }));
+it("Journal wiring: New note follows the notification bell and opens a family draft", () => {
+  mount();
+  const button = screen.getByTestId("mf-02-topbar-note");
+  expect(button).toHaveAccessibleName("New note");
+  expect(before(screen.getByTestId("mf-nt-bell"), button)).toBe(true);
+  fireEvent.click(button);
+  expect(openNote).toHaveBeenLastCalledWith({ source: "topbar", links: [] });
+});
+it("Journal wiring: New note prefills the selected member", () => {
+  render(<MemoryRouter><ScopeContext.Provider value={{ viewMode: "member", memberId: "a", members: [{ id: "a", name: "Alice" }], scopeKey: "member:a", setMember: vi.fn(), setAggregate: vi.fn(), refreshMembers: vi.fn() }}><ImportContext.Provider value={{ openImport: vi.fn() }}><TopBar /></ImportContext.Provider></ScopeContext.Provider></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "New note" }));
+  expect(openNote).toHaveBeenLastCalledWith({ source: "topbar", links: [{ kind: "member", targetId: "a", label: "Alice" }] });
 });

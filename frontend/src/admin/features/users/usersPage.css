@@ -1,0 +1,267 @@
+.ad-u-ph {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.ad-u-h1 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.25;
+  color: var(--ui-text);
+}
+
+.ad-u-sub {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--shell-text-body, var(--ui-text-muted));
+}
+
+.ad-u-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.ad-u-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 260px;
+  max-width: 520px;
+  display: flex;
+  align-items: center;
+}
+
+.ad-u-search-ic {
+  position: absolute;
+  left: 12px;
+  color: var(--ui-text-muted);
+  pointer-events: none;
+}
+
+.ad-u-search-inp {
+  height: 40px;
+  padding-left: 36px;
+}
+
+.ad-u-xs {
+  font-size: 11.5px;
+}
+
+.ad-u-sm {
+  font-size: 12.5px;
+}
+
+.ad-u-mu {
+  color: var(--ui-text-muted);
+}
+
+.ad-u-b6 {
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+.ad-u-hits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ad-u-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.ad-u-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ad-u-fb {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ad-u-f {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ad-u-av {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-weight: 700;
+  color: var(--ui-tooltip-text);
+  background: var(--c3);
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 12px;
+  flex: none;
+}
+
+.ad-u-chip-pos {
+  background: var(--pos-bg);
+  color: var(--pos-text);
+}
+
+.ad-u-facts {
+  margin-top: 12px;
+}
+
+.ad-u-rw {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-divider);
+  font-size: 13.5px;
+}
+
+.ad-u-rw:last-child {
+  border-bottom: 0;
+}
+
+.ad-u-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ad-u-action-neg {
+  color: var(--neg-text);
+}
+
+.ad-u-h3 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0 0 8px;
+  color: var(--ui-text);
+}
+
+.ad-u-table-wrap {
+  overflow-x: auto;
+}
+
+.ad-u-ban-mt {
+  margin-top: 14px;
+}
+
+.ad-u-bg-btn {
+  margin-top: 12px;
+}
+
+.ad-u-ov {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
+  z-index: 40;
+}
+
+.ad-u-dlg {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  top: 110px;
+  transform: translateX(-50%);
+  width: min(540px, calc(100vw - 32px));
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--ui-text);
+}
+
+.ad-u-dlg-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.ad-u-btn-grow {
+  flex: 1;
+}
+
+.ad-u-field-inp {
+  height: 40px;
+}
+
+.ad-u-notes-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ad-u-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ad-u-note-item {
+  background: var(--ui-card);
+  border: 1px solid var(--ui-divider);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.ad-u-portfolio {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ad-u-status {
+  margin-bottom: 12px;
+}
+
+.ad-u-pre {
+  margin: 0;
+  padding: 12px;
+  background: var(--ui-card);
+  border: 1px solid var(--ui-divider);
+  border-radius: 10px;
+  font-size: 12px;
+  overflow-x: auto;
+  color: var(--ui-text);
+}
+
+@media (max-width: 1024px) {
+  .ad-u-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-u-dlg {
+    transition: none;
+  }
+}

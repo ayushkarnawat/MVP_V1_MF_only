@@ -463,3 +463,14 @@ describe("OverviewPage: the returns toggle and the Actual XIRR graph (UI round 2
     expect(within(toggle()).getByRole("button", { name: "Model Portfolio Returns" })).toHaveAttribute("aria-pressed", "true");
   });
 });
+
+
+import { openNote } from "@/lib/journal/noteIntent";
+vi.mock("@/lib/journal/noteIntent", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/journal/noteIntent")>(), openNote: vi.fn() }));
+
+it("Journal wiring: fund page prefills its exact scheme link", async () => {
+  mount();
+  await screen.findByRole("heading", { level: 1, name: NAME });
+  fireEvent.click(screen.getByTestId("mf-02-note-this"));
+  expect(openNote).toHaveBeenLastCalledWith(expect.objectContaining({ source: "fund_page", links: [{ kind: "scheme", targetId: IDS.scheme, label: NAME }] }));
+});

@@ -3,6 +3,7 @@ import { sumDecimalStrings } from "../../lib/decimal";
 import { wealthSeriesPath } from "../../components/wealth-graph/useWealthSeries";
 import type { WealthBenchmarkOption, WealthSeriesData, WealthSeriesQuery } from "../../components/wealth-graph/types";
 import { getToken } from "../auth/session";
+import type { FundXray } from "./xray/xrayTypes";
 import type {
   AllocationSummary,
   AnalyticsScopeResponse,
@@ -17,6 +18,7 @@ import type {
   SipMonthlyRow,
   SipRow,
   SnapshotRow,
+  SynopsisResponse,
   XirrBundle,
 } from "./types";
 
@@ -182,6 +184,11 @@ export async function retryAnalyticsScope(scope: string): Promise<unknown> {
   return await res.json();
 }
 
+export async function getFundXray(scope: MfScopeArg, signal?: AbortSignal): Promise<FundXray> {
+  const res = await authFetch(mfPath(scope, "fund-xray"), { signal });
+  return res.json() as Promise<FundXray>;
+}
+
 // The Overview's wealth graph (Batch D, D-7). Mutual Funds keeps its own loaders so it does not import the Home feature.
 export interface WealthBenchmarksReply {
   options: WealthBenchmarkOption[];
@@ -200,4 +207,9 @@ export async function getWealthSeries<T extends WealthSeriesData = WealthSeriesD
 ): Promise<T> {
   const res = await authFetch(wealthSeriesPath(scope, query), { signal });
   return res.json() as Promise<T>;
+}
+
+export async function getPortfolioSynopsis(scope: MfScopeArg, signal?: AbortSignal): Promise<SynopsisResponse> {
+  const res = await authFetch(mfPath(scope, "portfolio-insights?include=synopsis"), { signal });
+  return res.json();
 }

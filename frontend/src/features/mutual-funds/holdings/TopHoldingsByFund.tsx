@@ -19,12 +19,13 @@ export function TopHoldingsByFund({
   data,
   onRetry,
   anchor,
-}: AnalyticsCardProps<StockHoldingsSummary> & { anchor?: string }) {
+  initialSchemeId = null,
+}: AnalyticsCardProps<StockHoldingsSummary> & { anchor?: string; initialSchemeId?: string | null }) {
   const printMode = usePrintMode();
   const rows = useMemo(() => equityRows(data), [data]);
   const chips = useMemo(() => fundChips(rows), [rows]);
 
-  const [selectedSchemeId, setSelectedSchemeId] = useState<string | null>(null);
+  const [selectedSchemeId, setSelectedSchemeId] = useState<string | null>(initialSchemeId);
 
   const pickedSchemeId =
     selectedSchemeId && chips.some(c => c.schemeId === selectedSchemeId)

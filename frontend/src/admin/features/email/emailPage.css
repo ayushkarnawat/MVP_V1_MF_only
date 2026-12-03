@@ -1,0 +1,97 @@
+.ad-em-ph {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.ad-em-h1 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.25;
+  color: var(--ui-text);
+}
+
+.ad-em-sub {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--shell-text-body, var(--ui-text-muted));
+}
+
+.ad-em-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ad-em-lnk {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--pos-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.ad-em-lnk:focus-visible,
+.ad-em-select:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.ad-em-chip-pos {
+  background: var(--pos-bg);
+  color: var(--pos-text);
+}
+
+.ad-em-chip-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.ad-em-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ad-em-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ad-em-select,
+.ad-em-input {
+  height: 40px;
+}
+
+.ad-em-ta {
+  height: 80px;
+  padding: 10px 12px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.ad-em-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.ad-em-status {
+  margin-bottom: 12px;
+}
+
+.ad-em-page .ad-kpi-val.ad-tone-warn,
+.ad-em-page .ad-kpi-val.ad-tone-neg {
+  color: var(--ui-text);
+}

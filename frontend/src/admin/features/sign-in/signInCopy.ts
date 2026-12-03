@@ -1,0 +1,20 @@
+export const signInCopy = {
+  logo: "Unifolio",
+  admin: "Admin",
+  environment: "staging",
+  title: "Sign in to the admin panel",
+  staffOnly: "Only staff accounts with an admin role can sign in here. Investor accounts can't.",
+  emailCode: "Email code",
+  submit: "Sign in",
+  footnote: "Sessions end after 30 minutes without activity and after 8 hours in all. Sign-ins are recorded in the audit log, with the address they came from.",
+  // NEW: email-only replacements and states absent from AD state 1; owner review required.
+  NEW_emailStep: "Email address",
+  NEW_emailLabel: "Staff email address",
+  NEW_requestCode: "Send email code",
+  NEW_codeSent: "Email code sent to",
+  NEW_codeLabel: "6-digit code from your email",
+  NEW_codeHint: "Enter the code sent to your email. Five wrong tries lock the account for 15 minutes.",
+  NEW_wrongCode: "That code is not right. Try again.",
+  NEW_locked: "Five wrong tries have locked the account for 15 minutes. Try again later.",
+  NEW_digitLabel: (digit: number) => `Digit ${digit} of 6`,
+} as const;

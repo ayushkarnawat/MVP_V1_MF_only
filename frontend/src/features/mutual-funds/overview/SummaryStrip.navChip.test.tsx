@@ -1,0 +1,20 @@
+import { render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { expect, it } from "vitest";
+import { textInventory } from "@/test/summaryTextInventory";
+import * as fx from "../fixtures";
+import { loaded, points } from "../testing";
+import { SummaryStrip } from "./SummaryStrip";
+import type { SummaryStripProps } from "./SummaryStrip";
+const baselines = JSON.parse(readFileSync(resolve("src/features/mutual-funds/overview/__baselines__/summaryText.json"), "utf8")) as Record<string, string[]>;
+it("strip_has_the_nav_chip_only_when_given_a_date_and_nothing_else_in_it_changes", () => {
+  const props: SummaryStripProps & { navAsOf?: string | null } = { holdings: loaded(fx.holdings()), xirr: loaded({ lifetime: "0.1612", current: "0.1480", disclaimers: { lifetime: { alt_xirr: "0.1105", opening_cost_share: "0.3800" }, current: null } }), realized: loaded(fx.aggregateHoldings().realized_summary!), history: loaded(points([100, 150, 200, 210, 260])), synopsis: null };
+  const { container, rerender } = render(<SummaryStrip {...props} />);
+  expect(textInventory(container)).toEqual(baselines.default); expect(screen.queryByTestId("mf-01-nav-chip")).not.toBeInTheDocument();
+  rerender(<SummaryStrip {...props} navAsOf="2026-11-25" />);
+  const chip = screen.getByTestId("mf-01-nav-chip"); expect(chip.textContent).toBe("NAV 25 Nov"); expect(chip).toHaveAttribute("title", "Valued at the NAV of 25 Nov 2026"); expect(screen.getByTestId("metric-total-value")).toContainElement(chip);
+  expect(textInventory(container)).toEqual(baselines.nav_chip);
+  const withoutChip = container.cloneNode(true) as HTMLElement; withoutChip.querySelector('[data-testid="mf-01-nav-chip"]')?.remove(); expect(textInventory(withoutChip)).toEqual(baselines.default);
+  rerender(<SummaryStrip {...props} navAsOf={null} />); expect(screen.queryByTestId("mf-01-nav-chip")).not.toBeInTheDocument();
+});

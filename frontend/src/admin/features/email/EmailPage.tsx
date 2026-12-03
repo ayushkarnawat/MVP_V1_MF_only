@@ -1,0 +1,171 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import type { BannerRecord } from "../../lib/adminModulesTypes";
+import type { AdminMe, TodayTile } from "../../lib/adminTypes";
+import { Banner } from "../../ui/Banner";
+import { DataTable } from "../../ui/DataTable";
+import { Drawer } from "../../ui/Drawer";
+import { KpiTiles, type KpiTileItem } from "../../ui/KpiTiles";
+import { BannerEditor } from "./BannerEditor";
+import { SuppressionsPanel } from "./SuppressionsPanel";
+import { fetchEmailLog, fetchEmailTiles, type EmailData, type EmailRow } from "./emailApi";
+import { emailCopy as copy } from "./emailCopy";
+import "./emailPage.css";
+
+export interface EmailPageProps {
+  initialData?: EmailData;
+  me?: AdminMe;
+}
+
+function outcomeChipClass(cameBack: string): string {
+  const lower = cameBack.toLowerCase();
+  if (lower.includes("bounced")) return "ad-chip ad-chip-neg";
+  if (lower.includes("complaint")) return "ad-chip ad-em-chip-warn";
+  return "ad-chip ad-em-chip-pos";
+}
+
+export function EmailPage({ initialData, me }: EmailPageProps) {
+  const [tiles, setTiles] = useState<TodayTile[]>(initialData?.tiles ?? []);
+  const [rows, setRows] = useState<EmailRow[]>(initialData?.rows ?? []);
+  const [bannerRecord, setBannerRecord] = useState<BannerRecord | null>(null);
+  const [bannerOpen, setBannerOpen] = useState(false);
+  const [suppressOpen, setSuppressOpen] = useState(false);
+  const [suppressTarget, setSuppressTarget] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const canWrite = me ? me.role !== "support" : false;
+
+  useEffect(() => {
+    if (initialData) return;
+    let active = true;
+    Promise.all([fetchEmailTiles(), fetchEmailLog()])
+      .then(([nextTiles, nextRows]) => {
+        if (!active) return;
+        setTiles(nextTiles);
+        setRows(nextRows);
+      })
+      .catch((err) => {
+        if (active) setLoadError(err instanceof Error ? err.message : copy.title);
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialData]);
+
+  const kpiItems: KpiTileItem[] = tiles.map((tile, index) => ({
+    key: tile.key,
+    label: copy.tileLabels[index] ?? tile.label,
+    value: tile.value,
+    tone: tile.tone,
+    note: copy.tileNotes[index] ?? tile.note,
+  }));
+
+  const tableRows = rows.map((row) => {
+    const actionCell = !row.action_label ? null : row.action_label === copy.account ? (
+      <Link to="/admin/users" className="ad-em-lnk">
+        {row.action_label}
+      </Link>
+    ) : canWrite ? (
+      <button
+        type="button"
+        className="ad-em-lnk"
+        data-clickable=""
+        data-effect="open-suppression"
+        onClick={() => {
+          setSuppressTarget("");
+          setSuppressOpen(true);
+        }}
+      >
+        {row.action_label}
+      </button>
+    ) : (
+      <span>{row.action_label}</span>
+    );
+
+    return [
+      row.at_label,
+      row.to_masked,
+      row.email_label,
+      <span key="outcome" className={outcomeChipClass(row.came_back)}>
+        {row.came_back}
+      </span>,
+      actionCell,
+    ];
+  });
+
+  return (
+    <div className="ad-em-page">
+      <div className="ad-em-ph">
+        <div>
+          <h1 className="ad-em-h1">{copy.title}</h1>
+          <div className="ad-em-sub">{copy.subtitle}</div>
+        </div>
+        {canWrite ? (
+          <div className="ad-em-actions">
+            <button
+              type="button"
+              className="ad-btn ad-btn-o ad-btn-s"
+              data-clickable=""
+              data-effect="open-suppressions"
+              onClick={() => {
+                setSuppressTarget("");
+                setSuppressOpen(true);
+              }}
+            >
+              {copy.NEW_suppressions}
+            </button>
+            <button
+              type="button"
+              className="ad-btn ad-btn-s"
+              data-testid="mf-ad-email-banner-edit"
+              data-clickable=""
+              data-effect="open-banner-editor"
+              onClick={() => setBannerOpen(true)}
+            >
+              {copy.NEW_editBanner}
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {loadError ? (
+        <div className="ad-em-status">
+          <Banner tone="neg" role="alert">
+            {loadError}
+          </Banner>
+        </div>
+      ) : null}
+
+      <KpiTiles columns={4} tileTestId="mf-ad-email-tile" tiles={kpiItems} />
+
+      <DataTable
+        heads={[...copy.headers, ""]}
+        rows={tableRows}
+        rowTestIds={rows.map(() => "mf-ad-email-row")}
+      />
+
+      {bannerOpen ? (
+        <Drawer title={copy.NEW_editBanner} onClose={() => setBannerOpen(false)}>
+          <BannerEditor
+            initialData={bannerRecord}
+            onSaved={(saved) => {
+              setBannerRecord(saved);
+              setBannerOpen(false);
+            }}
+            onCancel={() => setBannerOpen(false)}
+          />
+        </Drawer>
+      ) : null}
+
+      {suppressOpen ? (
+        <Drawer title={copy.NEW_suppressions} onClose={() => setSuppressOpen(false)}>
+          <SuppressionsPanel
+            initialEmail={suppressTarget}
+            onSaved={() => setSuppressOpen(false)}
+            onCancel={() => setSuppressOpen(false)}
+          />
+        </Drawer>
+      ) : null}
+    </div>
+  );
+}

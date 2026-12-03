@@ -169,6 +169,7 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
     setMember, setAggregate, refreshMembers,
     scopeJump: undoJump,
     userId: me?.user_id ?? null,
+    flags: me?.flags ?? {},
   };
   return <ScopeContext.Provider value={value}>{children}</ScopeContext.Provider>;
 }
