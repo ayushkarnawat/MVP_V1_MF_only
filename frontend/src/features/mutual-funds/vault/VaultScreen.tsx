@@ -7,7 +7,6 @@ import { paths } from "../../../shell/nav/paths";
 import { useAppNavigate } from "../../../shell/nav/useAppNavigate";
 import { useScope } from "../../../shell/scope/ScopeContext";
 import { MutualFundsFrame } from "../frame/MutualFundsFrame";
-import { createHouseholdMember } from "../../auth/api";
 import { ReportKindCards } from "../../../components/reports/ReportKindCards";
 import { ReportRowMenu } from "../../../components/reports/ReportRowMenu";
 import { ReportProgress } from "../../../components/reports/ReportProgress";
@@ -190,7 +189,7 @@ export function VaultScreen() {
   const ownerId = selected?.id ?? item?.id ?? "";
   const request = requests[0];
   return <MutualFundsFrame tab="vault">
-    {error && <div role="alert" className={styles.errorBan} style={{ position: "fixed", top: 16, right: 16, zIndex: 1000 }}>{copy.error}<button type="button" onClick={() => setError(false)}>{uploadCopy.close}</button></div>}
+    {error && <div role="alert" className={styles.errorBan} style={{ position: "fixed", top: 16, right: 16, zIndex: 1000 }}>{copy.error}<button type="button" data-clickable="" data-effect="close" onClick={() => setError(false)}>{uploadCopy.close}</button></div>}
     {view === "created" && <ReportKindCards />}
     <VaultPage data={data} onUpload={beginUpload} onRetry={refresh} onGetStatements={() => setDialog("choice")}
       onViewChange={next => navigate(next === "by-folio" ? paths.mutualFunds.vaultByFolio() : `${paths.mutualFunds.vault()}${next === "all" ? "" : `?view=${next}`}`)}
@@ -227,7 +226,7 @@ export function VaultScreen() {
       {dialog === "viewer" && viewer && <DocumentViewer data={viewer} open getFile={getFile} onClose={close} onDownload={id => void perform(() => download(id))} onMove={() => setDialog("owner")} onDelete={id => { setDeleting([id]); setDialog("delete"); }} />}
       {dialog === "delete" && <DeleteDialog data={{ documents: data.documents.filter(doc => deleting.includes(doc.id)).map(doc => ({ id: doc.id, label: doc.title, registrar: doc.issuer })) }} onDelete={ids => perform(async () => { await api.deleteVaultDocuments(ids); close(); refresh(); })} onClose={close} />}
       {dialog === "owner" && <WhoseIsThisDialog onError={() => setError(true)} onClose={close} data={{ moving: selected?.status === "filed", document_id: ownerId, filename: subject, folio_last4: selected?.folio_masked?.slice(-4) ?? "", members: scope.members, suggested_name: null, selected_member_id: selected?.member_id ?? null }}
-        createMember={async member => { const created = await createHouseholdMember(member.name, (member.relationship === "daughter" ? "child" : member.relationship) as Parameters<typeof createHouseholdMember>[1]); await scope.refreshMembers(); return created; }}
+        createMember={async member => { const created = await api.createVaultMember(member.name, member.relationship === "daughter" ? "child" : member.relationship); await scope.refreshMembers(); return created; }}
         assign={(id, member) => perform(async () => { if (item) await api.assignVaultInboxItem(id, member); else await api.assignVaultDocument(id, member); close(); refresh(); })} onDelete={id => perform(async () => { if (item) await api.dismissInboxItem(id); else await api.deleteVaultDocument(id); close(); refresh(); })} />}
       {dialog === "password" && <PasswordDialog data={{ generic: true, id: ownerId, member: selected?.member_label ?? "", registrar: selected?.issuer ?? item?.sender_domain ?? "", fund: subject, folio_last4: selected?.folio_masked?.slice(-4) ?? "", arrived_time: item?.received_at ?? selected?.added_on ?? "" }} onSkip={close} onUnlock={async (id, values) => { try { if (item) await api.unlockVaultInboxItem(id, values); else await api.unlockVaultDocument(id, values); close(); refresh(); } catch { setError(true); } }} />}
       {dialog === "why" && why && <RejectedWhyDialog data={why} onClose={close} />}

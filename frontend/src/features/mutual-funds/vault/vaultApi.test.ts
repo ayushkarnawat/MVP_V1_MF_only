@@ -8,6 +8,14 @@ function server(body: unknown, status = 200) {
   vi.stubGlobal("fetch", fetch);
   return fetch;
 }
+it("creates a household member for a Vault document through the household endpoint", async () => {
+  const fetch = server({ id: "new-member" });
+  expect(await api.createVaultMember("Kavya", "child")).toEqual({ id: "new-member" });
+  expect(fetch.mock.calls[0][0]).toContain("/household-members");
+  expect(fetch.mock.calls[0][1].method).toBe("POST");
+  expect(new Headers(fetch.mock.calls[0][1].headers).get("Content-Type")).toBe("application/json");
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ name: "Kavya", relationship: "child", relationship_other_label: null });
+});
 it("records the exact consent document and version shown to the user", async () => {
   const fetch = server(null, 204);
   await api.postVaultConsent("vault_forwarding", "7");

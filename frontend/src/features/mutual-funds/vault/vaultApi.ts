@@ -24,6 +24,15 @@ async function vaultFetch(path: string, options: RequestInit = {}): Promise<Resp
   return res;
 }
 
+export async function createVaultMember(name: string, relationship: string): Promise<{ id: string }> {
+  const response = await vaultFetch("/household-members", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, relationship, relationship_other_label: null }),
+  });
+  return response.json();
+}
+
 export async function listVaultDocuments(
   filters: { member_id?: string; view?: "all" | "uploaded" | "created"; kind?: string; fund?: string; year?: number; q?: string } = {},
   signal?: AbortSignal,
