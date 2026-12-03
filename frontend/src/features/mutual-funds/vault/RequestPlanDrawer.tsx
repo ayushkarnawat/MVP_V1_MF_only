@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import styles from "./vault.module.css";
-import { vaultCardBCopy } from "./vaultCopy";
+import { vaultCardBCopy, vaultTutorialCopy } from "./vaultCopy";
 import { formatTemplate } from "./vaultLogic";
 import type { RequestPlanDrawerProps, VaultRegistrar } from "./vaultTypes";
 
@@ -157,6 +157,21 @@ export function RequestPlanDrawer({
                   </label>
                 ))}
               </div>
+
+              {group.registrar === "KFintech" && (
+                <ol className={styles.transcriptList}>
+                  {[
+                    formatTemplate(vaultTutorialCopy.request, { registrar: "KFintech" }),
+                    vaultTutorialCopy.fillForm.kfintech,
+                    formatTemplate(vaultTutorialCopy.inbox, { registrar: "KFintech" }),
+                    vaultTutorialCopy.forwardingHelp,
+                  ].map(step => (
+                    <li key={step} className={styles.transcriptItem}>
+                      {step}
+                    </li>
+                  ))}
+                </ol>
+              )}
             </section>
           );
         })}

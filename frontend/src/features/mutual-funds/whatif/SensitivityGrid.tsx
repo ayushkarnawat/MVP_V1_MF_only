@@ -53,10 +53,11 @@ export function SensitivityGrid({
                   const label = lakhLabel(cell, 2, true);
                   const alpha = heatAlpha(label);
                   const sign = heatSign(label);
+                  const pct = Math.round(alpha * 100);
                   const background =
                     sign === "pos"
-                      ? `rgba(34, 197, 94, ${alpha})`
-                      : `rgba(217, 119, 6, ${alpha})`;
+                      ? `color-mix(in srgb, var(--pos) ${pct}%, transparent)`
+                      : `color-mix(in srgb, var(--warn) ${pct}%, transparent)`;
                   const isSelected = rowIndex === selectedRow && colIndex === selectedCol;
 
                   return (
