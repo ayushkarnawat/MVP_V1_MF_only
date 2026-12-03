@@ -601,3 +601,84 @@
 .wi-rw:last-child {
   border-bottom: 0;
 }
+
+.wi-assumptions-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.wi-compare-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .wi-assumptions-grid,
+  .wi-compare-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.wi-select-wrap {
+  position: relative;
+}
+
+.wi-select-wrap select {
+  appearance: none;
+  padding-right: 24px;
+  cursor: pointer;
+}
+
+.wi-select-chevron {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+}
+
+.wi-btn.q {
+  background: transparent;
+  color: var(--color-text-secondary);
+  border-color: transparent;
+}
+
+.wi-btn.q.off-q {
+  color: var(--ui-disabled-text);
+  cursor: not-allowed;
+}
+
+.wi-heat {
+  font-size: 12.5px;
+}
+
+.wi-heat td.h {
+  text-align: center;
+  font-weight: 600;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.wi-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 110px;
+}
+
+.wi-bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wi-bar {
+  display: block;
+  width: 100%;
+  background: var(--c1, var(--pos));
+  border-radius: 4px 4px 0 0;
+}
