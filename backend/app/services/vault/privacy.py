@@ -40,6 +40,20 @@ def export_for_user(db, user_id):
     return result
 
 
+def on_member_removed(db, *, member_id):
+    member = db.get(HouseholdMember, member_id)
+    if member is None:
+        return
+    # A saved PDF cannot have one person's contents removed. Shred shared reports too.
+    for doc in db.scalars(select(VaultDocument).where(VaultDocument.user_id == member.user_id)):
+        if doc.member_id == member_id or str(member_id) in doc.member_ids:
+            store.delete(db, doc.stored_object_id, user_id=member.user_id)
+            doc.deleted_at = db.get(StoredObject, doc.stored_object_id).deleted_at
+            doc.member_id, doc.member_ids, doc.folio_id = None, [], None
+            doc.report_params = None
+    db.flush()
+
+
 def on_member_merged(db, *, from_member_id, into_member_id):
     source, target = db.get(HouseholdMember, from_member_id), db.get(HouseholdMember, into_member_id)
     if source is None or target is None or source.user_id != target.user_id or source.id == target.id:

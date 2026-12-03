@@ -120,9 +120,12 @@ def read_document(data: bytes, mime: str, *, password: str | None = None) -> Rea
     try:
         reader = PdfReader(BytesIO(data))
         if reader.is_encrypted:
-            if password is None:
+            if reader.decrypt(""):
+                data = unlock(data, "")
+            elif password is None:
                 return empty(locked=True)
-            data = unlock(data, password)
+            else:
+                data = unlock(data, password)
         document = pdfium.PdfDocument(data)
         try:
             pages = len(document)

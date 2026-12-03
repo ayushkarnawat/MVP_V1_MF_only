@@ -124,7 +124,7 @@ def test_owner_assignment_route_registered():
     assert any(r.path == "/vault/inbox/items/{item_id}/assign" and "POST" in r.methods for r in router.routes)
 
 
-def test_unmatched_soa_kept_for_assignment_without_temporary_cas_hold(monkeypatch):
+def test_unmatched_soa_held_for_assignment_without_filing(monkeypatch):
     from app.models.vault import StatementInbox, StatementInboxItem
     from app.services.vault.matching import Match
     from tests.services.vault.test_reading import FIXTURES
@@ -140,10 +140,9 @@ def test_unmatched_soa_kept_for_assignment_without_temporary_cas_hold(monkeypatc
     monkeypatch.setattr(worker, "_hold", hold)
     data = (FIXTURES / "invented_soa.pdf").read_bytes()
     worker._file(Mock(), box, item, data, "application/pdf", worker.reading.read_document(data, "application/pdf"), NOW)
-    assert item.outcome == "needs_owner" and item.document_id == file.return_value.id
-    assert item.held_object_id is None
-    assert file.call_args.kwargs["status"] == "needs_owner"
-    hold.assert_not_called()
+    assert item.outcome == "needs_owner" and item.document_id is None
+    file.assert_not_called()
+    hold.assert_called_once()
 
 
 def test_forwarded_cas_deadline_without_database(monkeypatch):
@@ -192,7 +191,7 @@ def test_raw_mail_deleted_even_when_processing_fails(monkeypatch):
     sqs.delete_message.assert_called_once()
 
 
-def test_processing_failure_records_rejection_and_removes_queue_message(monkeypatch):
+def test_processing_failure_retries_without_rejection_or_mail_deletion(monkeypatch):
     from types import SimpleNamespace
     incoming = worker.Inbound("a", "x@camsonline.com", "Statement", (), False, True, "mail/1")
     sqs, s3, db = Mock(), Mock(), Mock()
@@ -204,11 +203,11 @@ def test_processing_failure_records_rejection_and_removes_queue_message(monkeypa
     monkeypatch.setattr(worker, "get_setting", lambda db, key, default: default)
     s3.get_object.return_value = {"Body": Mock(read=lambda n: b"invented")}
     monkeypatch.setattr(worker, "process", Mock(side_effect=RuntimeError("invented internal error")))
-    assert worker.run_worker(db, queue_url="invented", sqs=sqs, s3=s3) == 1
+    assert worker.run_worker(db, queue_url="invented", sqs=sqs, s3=s3) == 0
     db.rollback.assert_called_once()
-    assert db.add.call_args.args[0].reasons == ["processing_failed"]
-    sqs.delete_message.assert_called_once()
-    s3.delete_object.assert_called_once()
+    db.add.assert_not_called()
+    sqs.delete_message.assert_not_called()
+    s3.delete_object.assert_not_called()
 
 
 def test_known_spoof_rejection_has_why_without_parsing(inbound, monkeypatch):
@@ -216,6 +215,8 @@ def test_known_spoof_rejection_has_why_without_parsing(inbound, monkeypatch):
     box = StatementInbox(id=uuid.uuid4(), user_id=uuid.uuid4(), token="abcdefgh12", status="active")
     db = Mock()
     db.scalar.return_value = box
+    db.scalars.return_value.all.return_value = []
+    monkeypatch.setattr(worker, "get_setting", lambda db, key, default: default)
     monkeypatch.setattr(worker, "accept", lambda *a: (None, ["not_signed"]))
     monkeypatch.setattr(worker, "configured_domain", lambda: "vault.example.test")
     parse = Mock()

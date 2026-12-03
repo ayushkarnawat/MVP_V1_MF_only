@@ -25,6 +25,8 @@ class Inbound:
     spf_pass: bool
     virus_pass: bool
     s3_key: str
+    dmarc_pass: bool = True
+    headers_truncated: bool = False
 
 
 def configured_domain():
@@ -95,12 +97,12 @@ def accept(db, inbound, now):
     gmail = parseaddr(inbound.from_header)[1].lower() == "forwarding-noreply@google.com"
     if not gmail and not any(domain == d or domain.endswith("." + d) for d in allow):
         return None, ["sender_not_allowed"]
-    if domain not in {d.lower().rstrip(".") for d in inbound.dkim_pass_domains}:
+    if inbound.headers_truncated or not inbound.dmarc_pass or domain not in {d.lower().rstrip(".") for d in inbound.dkim_pass_domains}:
         return None, ["not_signed"]
     if not inbound.virus_pass:
         return None, ["virus"]
     count = db.scalar(select(func.count()).select_from(StatementInboxItem).where(StatementInboxItem.user_id == row.user_id,
-        StatementInboxItem.received_at > now - timedelta(hours=1)))
+        StatementInboxItem.received_at > now - timedelta(hours=1), StatementInboxItem.outcome != "rejected"))
     if count >= get_setting(db, "vault.inbox_per_hour", 30):
         return None, ["rate_limited"]
     row.last_received_at = now
