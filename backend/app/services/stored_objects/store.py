@@ -6,6 +6,8 @@ Returned ORM rows are internal metadata and must never be serialized with their 
 """
 
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 import uuid
 from collections.abc import Sequence
 from datetime import datetime, timezone
@@ -32,6 +34,27 @@ class StoreIntegrityError(RuntimeError):
     pass
 
 
+_pending_writes = ContextVar("stored_object_pending_writes", default=None)
+
+
+@contextmanager
+def cleanup_on_failure():
+    """Include the caller's commit in this scope; rollback alone cannot remove blobs."""
+    writes = []
+    token = _pending_writes.set(writes)
+    try:
+        yield
+    except Exception:
+        try:
+            for storage, ref in reversed(writes):
+                storage.delete(ref)
+        finally:
+            _pending_writes.reset(token)
+        raise
+    else:
+        _pending_writes.reset(token)
+
+
 def put(
     db: Session, *, owner_user_id: uuid.UUID, data: bytes, name: str, mime: str,
     kind: Literal["vault_document", "journal_attachment", "report"],
@@ -54,6 +77,9 @@ def put(
     digest = envelope.content_hmac(data, owner_user_id=owner_user_id)
     storage = storage if storage is not None else vault_file_storage
     ref = storage.save(f"stored/{owner_user_id}/{object_id}", ciphertext)
+    pending = _pending_writes.get()
+    if pending is not None:
+        pending.append((storage, ref))
     obj = StoredObject(id=object_id, owner_user_id=owner_user_id, member_id=member_id,
                        kind=kind, name=name, mime=mime, size_bytes=len(data), storage_ref=ref,
                        wrapped_key=wrapped, key_version=version, nonce=nonce, content_hmac=digest)

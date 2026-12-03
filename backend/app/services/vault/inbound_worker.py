@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -19,6 +20,8 @@ from app.services.vault import documents, matching, passwords, reading, requests
 from app.services.vault.inbox import Inbound, accept, configured_domain, sender_domain
 from app.services.vault.storage import MB, VaultFull
 
+logger = logging.getLogger(__name__)
+
 parse_mail = BytesParser(policy=policy.default).parsebytes
 
 
@@ -33,6 +36,18 @@ def _clean(value, maximum=200):
     return re.sub(r"[A-Z]{5}[0-9]{4}[A-Z]", "[removed]", str(value), flags=re.I)[:maximum]
 
 
+def _cap_rejections(db, box):
+    # Keep a bounded recent Why? history; a spoof flood must not grow account data forever.
+    stale = db.scalars(select(StatementInboxItem).where(
+        StatementInboxItem.user_id == box.user_id, StatementInboxItem.outcome == "rejected",
+        StatementInboxItem.document_id.is_(None), StatementInboxItem.held_object_id.is_(None),
+    ).order_by(StatementInboxItem.received_at.desc(), StatementInboxItem.id.desc()).offset(
+        get_setting(db, "vault.inbox_per_hour", 30))).all()
+    for item in stale:
+        db.delete(item)
+    db.flush()
+
+
 def _rejection(db, box, inbound, now, reasons):
     domain = sender_domain(inbound.from_header)
     item = StatementInboxItem(inbox_id=box.id, user_id=box.user_id, received_at=now,
@@ -40,6 +55,7 @@ def _rejection(db, box, inbound, now, reasons):
         outcome="rejected", reasons=reasons)
     db.add(item)
     db.flush()
+    _cap_rejections(db, box)
     return item
 
 
@@ -159,6 +175,7 @@ def process(db, inbound, raw, now):
             continue
         _file(db, box, item, data, mime, result, now)
     db.flush()
+    _cap_rejections(db, box)
     return items or [_rejection(db, box, inbound, now, ["no_attachment"])]
 
 
@@ -227,48 +244,81 @@ def decode_event(event):
     if len(headers.get("from", [])) != 1:
         raise ValueError("Expected one sender")
     return Inbound(recipients[0], headers["from"][0], headers.get("subject", ""), domains,
-        receipt.get("spfVerdict", {}).get("status") == "PASS", receipt.get("virusVerdict", {}).get("status") == "PASS", action["objectKey"])
+        receipt.get("spfVerdict", {}).get("status") == "PASS", receipt.get("virusVerdict", {}).get("status") == "PASS", action["objectKey"],
+        dmarc_pass=receipt.get("dmarcVerdict", {}).get("status") == "PASS",
+        headers_truncated=mail.get("headersTruncated", False))
+
+
+def _receipt_event(event):
+    if "Message" in event:
+        event = json.loads(event["Message"])
+    if "Records" in event:
+        if len(event["Records"]) != 1:
+            raise ValueError("Expected one SES receipt")
+        event = event["Records"][0]["ses"]
+    return event
 
 
 def run_worker(db, *, queue_url, max_messages=10, sqs=None, s3=None):
     if not 1 <= max_messages <= 10:
         raise ValueError("max_messages must be between 1 and 10")
+    bucket = configured_bucket()
     sqs, s3 = sqs or boto3.client("sqs"), s3 or boto3.client("s3")
     messages = sqs.receive_message(QueueUrl=queue_url, MaxNumberOfMessages=max_messages, WaitTimeSeconds=1).get("Messages", [])
     processed = 0
     for message in messages:
-        event = json.loads(message["Body"])
-        inbound = decode_event(event)
-        bucket = configured_bucket()
-        ses = json.loads(event["Message"]) if "Message" in event else event
-        if "Records" in ses:
-            ses = ses["Records"][0]["ses"]
-        if ses.get("receipt", {}).get("action", {}).get("bucketName", bucket) != bucket:
-            raise ValueError("Unexpected inbound bucket")
-        now = datetime.now(timezone.utc)
-        box = None
+        key = None
         try:
-            box, reasons = accept(db, inbound, now)
-            if box is not None:
-                stream = s3.get_object(Bucket=bucket, Key=inbound.s3_key)["Body"]
-                try:
-                    raw = stream.read(get_setting(db, "vault.upload_max_mb", 10) * MB * 2 + 1)
-                finally:
-                    stream.close()
-                if len(raw) > get_setting(db, "vault.upload_max_mb", 10) * MB * 2:
-                    raise ValueError("Inbound mail is too large")
-                process(db, inbound, raw, now)
-            elif reasons and reasons[0] in ("sender_not_allowed", "not_signed", "virus"):
-                process(db, inbound, b"", now)
-            db.commit()
+            # Locate the trusted object before validating recipient/sender cardinality.
+            event = json.loads(message["Body"])
+            ses = _receipt_event(event)
+            action = ses.get("receipt", {}).get("action", {})
+            if action.get("bucketName", bucket) != bucket:
+                raise ValueError("Unexpected inbound bucket")
+            if action.get("type") == "S3":
+                key = action.get("objectKey")
+            inbound = decode_event(event)
+            key = inbound.s3_key
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+            # Permanently malformed receipts never prevent the rest of a batch running.
+            if not _acknowledge(sqs, s3, queue_url, message, bucket, key):
+                continue
+            processed += 1
+            continue
+        now = datetime.now(timezone.utc)
+        try:
+            with store.cleanup_on_failure():
+                box, reasons = accept(db, inbound, now)
+                if box is not None:
+                    stream = s3.get_object(Bucket=bucket, Key=key)["Body"]
+                    try:
+                        raw = stream.read(get_setting(db, "vault.upload_max_mb", 10) * MB * 2 + 1)
+                    finally:
+                        stream.close()
+                    if len(raw) > get_setting(db, "vault.upload_max_mb", 10) * MB * 2:
+                        _rejection(db, box, inbound, now, ["too_large"])
+                    else:
+                        process(db, inbound, raw, now)
+                elif reasons and reasons[0] in ("sender_not_allowed", "not_signed", "virus"):
+                    process(db, inbound, b"", now)
+                db.commit()
         except Exception:
             db.rollback()
-            if box is None:
-                raise
-            _rejection(db, box, inbound, now, ["processing_failed"])
-            db.commit()
-        finally:
-            s3.delete_object(Bucket=bucket, Key=inbound.s3_key)
-        sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=message["ReceiptHandle"])
-        processed += 1
+            # Infrastructure and unexpected failures are retried through SQS visibility.
+            # Do not log exception text: it may contain mail or document data.
+            logger.warning("Vault inbound attempt failed; retaining mail for retry")
+            continue
+        if _acknowledge(sqs, s3, queue_url, message, bucket, key):
+            processed += 1
     return processed
+
+
+def _acknowledge(sqs, s3, queue_url, message, bucket, key):
+    try:
+        if key:
+            s3.delete_object(Bucket=bucket, Key=key)
+        sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=message["ReceiptHandle"])
+    except Exception:
+        logger.warning("Vault inbound cleanup failed; retaining queue message for retry")
+        return False
+    return True
