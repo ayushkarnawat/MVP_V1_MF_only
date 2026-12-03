@@ -1,6 +1,6 @@
 import { useEffect, useId } from "react";
 import { Link } from "react-router";
-import { AlertCircle, CheckCircle2, Download, FileText } from "lucide-react";
+import { AlertCircle, FileText } from "lucide-react";
 import type { ReportProgress as ReportProgressData, ReportStage, SavedReport } from "../../lib/reports/reportsTypes";
 import { REPORTS_COPY, REPORTS_VAULT_PATH } from "./reportsCopy";
 import styles from "./reports.module.css";
@@ -75,7 +75,7 @@ export function ReportProgress({
           </div>
 
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-            <span data-testid="mf-rp-progress-line" className={styles.xs}>
+            <span data-testid="mf-rp-progress-line" className={`${styles.xs} ${styles.mu}`}>
               {progress.line}
             </span>
             <span className={`${styles.xs} ${styles.mu}`}>
@@ -83,7 +83,7 @@ export function ReportProgress({
             </span>
           </div>
 
-          <p className={styles.hint} style={{ margin: 0 }}>
+          <p className={`${styles.xs} ${styles.mu}`} style={{ margin: 0 }}>
             {REPORTS_COPY.keepUsing}
           </p>
 
@@ -160,26 +160,16 @@ export function ReportProgress({
             </Link>
           </div>
         ) : (
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <CheckCircle2 size={20} style={{ color: "var(--pos-text, #15803d)", flexShrink: 0 }} aria-hidden="true" />
-              <h2 id={titleId} className={styles.title}>
-                {REPORTS_COPY.saved}
-              </h2>
-            </div>
-            <p className={styles.subtitle}>
-              {REPORTS_COPY.downloaded}{" "}
-              <strong>{REPORTS_COPY.vaultReports}</strong>
-              {REPORTS_COPY.savedEnd}
-            </p>
-          </div>
+          <h2 id={titleId} className={styles.title}>
+            {REPORTS_COPY.saved}
+          </h2>
         )}
 
         {saved && (
           <div className={styles.cd}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <FileText size={16} aria-hidden="true" style={{ color: "var(--ui-text-muted)" }} />
-              <span style={{ fontSize: 13.5, fontWeight: 600, wordBreak: "break-word" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <FileText size={18} aria-hidden="true" style={{ color: "var(--ui-text-muted)", flexShrink: 0 }} />
+              <span style={{ fontSize: 12.5, fontWeight: 600, wordBreak: "break-word" }}>
                 {saved.fileName}
               </span>
             </div>
@@ -195,6 +185,14 @@ export function ReportProgress({
           </div>
         )}
 
+        {!saved?.vaultFull && (
+          <p className={styles.subtitle} style={{ margin: 0 }}>
+            {REPORTS_COPY.downloaded}{" "}
+            <span className={styles.lnk}>{REPORTS_COPY.vaultReports}</span>
+            {REPORTS_COPY.savedEnd}
+          </p>
+        )}
+
         <div className={styles.footer}>
           <button
             type="button"
@@ -202,7 +200,6 @@ export function ReportProgress({
             className={`${styles.btn} ${styles.btnQ}`}
             onClick={onDownloadAgain}
           >
-            <Download size={14} aria-hidden="true" />
             {REPORTS_COPY.downloadAgain}
           </button>
           <Link

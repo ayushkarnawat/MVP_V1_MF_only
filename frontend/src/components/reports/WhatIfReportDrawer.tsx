@@ -147,7 +147,7 @@ export function WhatIfReportDrawer({
             id={nameId}
             type="text"
             data-testid="mf-rp-name"
-            className={`${styles.inp} ${styles.inpCompact}`}
+            className={styles.inp}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -155,20 +155,18 @@ export function WhatIfReportDrawer({
 
         <div className={styles.field}>
           <span className={styles.lbl}>{REPORTS_COPY.contents}</span>
-          <div className={styles.cd}>
-            <div className={styles.sectionList}>
-              {contents.map((item) => (
-                <div key={item.title} className={styles.checkRow} style={{ cursor: "default" }}>
-                  <span aria-hidden="true" className={`${styles.tick} ${styles.tickOn}`}>
-                    <Check size={11} strokeWidth={2.5} />
-                  </span>
-                  <span>
-                    <span className={styles.checkTitle}>{item.title}</span>
-                    {item.note && <span className={styles.checkNote}> — {item.note}</span>}
-                  </span>
+          <div className={styles.sectionList}>
+            {contents.map((item) => (
+              <div key={item.title} className={styles.checkRow} style={{ cursor: "default" }}>
+                <span aria-hidden="true" className={`${styles.tick} ${styles.tickOn}`}>
+                  <Check size={11} strokeWidth={2.5} />
+                </span>
+                <div>
+                  <div className={styles.checkTitle}>{item.title}</div>
+                  {item.note && <div className={styles.checkNote}>{item.note}</div>}
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
         </div>
 
