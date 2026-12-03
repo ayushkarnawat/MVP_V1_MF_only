@@ -82,6 +82,16 @@ def set_off_gains(short: Decimal, long: Decimal, slab: Decimal = ZERO) -> SetOff
     return SetOff(max(short, ZERO), max(long, ZERO), max(slab, ZERO))
 
 
+def long_term_buckets_after_set_off(short: Decimal, equity_long: Decimal,
+                                    other_long: Decimal) -> tuple[Decimal, Decimal]:
+    """Net signed LT buckets, retaining the equity-first loss allocation."""
+    long_gain = set_off_gains(short, equity_long + other_long).long_gain
+    equity_positive = max(equity_long, ZERO)
+    reduction = equity_positive + max(other_long, ZERO) - long_gain
+    equity_remaining = equity_positive - min(equity_positive, reduction)
+    return equity_remaining, long_gain - equity_remaining
+
+
 def gains_after_set_off(lots: Sequence[LotSale]) -> SetOff:
     short = long = slab = ZERO
     for lot in lots:

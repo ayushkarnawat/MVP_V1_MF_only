@@ -10,7 +10,7 @@ from app.services.tax.availability import SURCHARGE_NOT_INCLUDED
 from app.services.tax.profiles import TaxProfileView
 from app.services.tax.replay import RealisedPart
 from app.services.tax.rules import TaxRule
-from app.services.tax.whatif_math import set_off_gains
+from app.services.tax.whatif_math import long_term_buckets_after_set_off, set_off_gains
 
 Bucket = Literal['equity_st', 'equity_lt', 'slab', 'other_lt']
 LineKey = Literal['ltcg_above_exemption', 'equity_stcg', 'slab_gains', 'surcharge', 'cess']
@@ -71,17 +71,12 @@ def _estimate(member_id, parts, rules, profile, dated_rules=None) -> MemberEstim
         if bucket is not None:
             grouped[bucket].append((part, dated_rules[i] if dated_rules is not None else rules[bucket]))
     net = {key: sum((p.gain for p, _ in rows), ZERO) for key, rows in grouped.items()}
-    buckets = {key: max(value, ZERO) for key, value in net.items()}
-    long_total = buckets['equity_lt'] + buckets['other_lt']
+    long_total = net['equity_lt'] + net['other_lt']
     adjusted = set_off_gains(net['equity_st'], long_total, net['slab'])
-    buckets['equity_st'], buckets['slab'] = adjusted.short_gain, adjusted.slab_gain
-    reduction = long_total - adjusted.long_gain
-    # Retain the dated-rate buckets; consume equity gains before other long-term
-    # gains, and only then apply the member's equity exemption.
-    for key in ('equity_lt', 'other_lt'):
-        used = min(buckets[key], reduction)
-        buckets[key] -= used
-        reduction -= used
+    equity_long, other_long = long_term_buckets_after_set_off(
+        net['equity_st'], net['equity_lt'], net['other_lt'])
+    buckets = dict(equity_st=adjusted.short_gain, slab=adjusted.slab_gain,
+                   equity_lt=equity_long, other_lt=other_long)
     equity_rule = rules.get('equity_lt')
     exemption = (equity_rule.ltcg_exemption or ZERO) if equity_rule else ZERO
     exempt_used = min(exemption, buckets['equity_lt'])
