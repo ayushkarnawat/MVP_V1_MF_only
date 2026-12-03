@@ -62,6 +62,7 @@ describe("pageSections", () => {
     expect(sectionsForTab("journal")).toHaveLength(0);
     expect(sectionsForTab("transactions")).toHaveLength(2);
     expect(sectionsForTab("overlap")).toHaveLength(4);
+    expect(sectionsForTab("journal")).toEqual([]);
     expect(sectionsForTab("analytics")).toHaveLength(3);
   });
 
