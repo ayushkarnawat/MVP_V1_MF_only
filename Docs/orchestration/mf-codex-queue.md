@@ -331,3 +331,6 @@ C. What-If shows "NAV as on {date}"; no result if the price is more than 7 days 
 D. Break-glass approval expires 24 hours after approval if unused.
 E. Admin data export for a user needs an Owner's approval first.
 Still with the CA: index fund/ETF rules; aggressive hybrid, arbitrage, equity savings classing.
+
+## 3 Dec round 92
+Screen-check cases committed in ag-cases-vault and ag-cases-money (merge after the full run). Noted gaps: Journal export drawer lacks the "Narrow it" filters (RX/08); RX/09 uses short fund names; new tabs not mounted yet. Open: wording for D/E admin screens; CA questions (CA answer not obtained).
