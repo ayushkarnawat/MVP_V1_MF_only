@@ -83,13 +83,20 @@ export function XraySectorHeat({ fund, sectorFocus, onSectorFocusChange }: XrayS
           </div>
           {sectorFocus && <span className={`${styles.sm} ${styles.mu}`}>{copy.sectorHover}</span>}
         </div>
-        <table data-testid="mf-xr-heat" className={`${styles.table} ${styles.heat}`}>
+        <table
+          data-testid="mf-xr-heat"
+          className={
+            printMode
+              ? `${styles.table} ${styles.heat} ${styles.tablePrint} w-full table-fixed`
+              : `${styles.table} ${styles.heat}`
+          }
+        >
           <thead>
             <tr>
-              <th>{copy.sectorHead}</th>
-              <th className={styles.r}>{copy.weightNowHead}</th>
+              <th style={printMode ? { width: "32%" } : undefined}>{copy.sectorHead}</th>
+              <th className={styles.r} style={printMode ? { width: "16%" } : undefined}>{copy.weightNowHead}</th>
               {months.map(m => (
-                <th key={m} className={styles.c}>
+                <th key={m} className={styles.c} style={printMode ? { width: "13%" } : undefined}>
                   {monthShort(m)}
                 </th>
               ))}
