@@ -70,14 +70,17 @@ export function XrayChangeTable({
             .replace("{highlight}", thresholds.highlight_pct)}
         </span>
       </div>
-      <table data-testid="mf-xr-change-table" className={styles.table}>
+      <table
+        data-testid="mf-xr-change-table"
+        className={printMode ? `${styles.table} ${styles.tablePrint} w-full table-fixed` : styles.table}
+      >
         <thead>
           <tr>
-            <th>{copy.stockHead}</th>
-            <th>{copy.sectorHead}</th>
-            <th className={styles.r}>{prevLabel}</th>
-            <th className={styles.r}>{curLabel}</th>
-            <th>{copy.changeHead}</th>
+            <th style={printMode ? { width: "26%" } : undefined}>{copy.stockHead}</th>
+            <th style={printMode ? { width: "22%" } : undefined}>{copy.sectorHead}</th>
+            <th className={styles.r} style={printMode ? { width: "14%" } : undefined}>{prevLabel}</th>
+            <th className={styles.r} style={printMode ? { width: "14%" } : undefined}>{curLabel}</th>
+            <th style={printMode ? { width: "24%" } : undefined}>{copy.changeHead}</th>
           </tr>
         </thead>
         <tbody>
