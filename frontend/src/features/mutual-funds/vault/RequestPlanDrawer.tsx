@@ -1,15 +1,57 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { PlayCircle, X } from "lucide-react";
 import styles from "./vault.module.css";
-import { vaultCardBCopy, vaultTutorialCopy } from "./vaultCopy";
-import { formatTemplate } from "./vaultLogic";
+import { vaultCardBCopy, vaultCopy, vaultTutorialCopy } from "./vaultCopy";
+import { capitalizeName, formatTemplate } from "./vaultLogic";
 import type { RequestPlanDrawerProps } from "./vaultTypes";
 
 function toRegistrarSlug(registrar: string): "cams" | "kfintech" {
   return registrar === "CAMS" ? "cams" : "kfintech";
 }
 
+interface PeriodOption {
+  key: string;
+  label: string;
+  from: string | null;
+  to: string | null;
+}
+
+function buildPeriodOptions(periodFrom: string | null, periodTo: string | null): PeriodOption[] {
+  const now = new Date();
+  const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  const currentFy: PeriodOption = {
+    key: "current-fy",
+    label: `FY ${fyStart}-${String(fyStart + 1).slice(-2)}`,
+    from: `${fyStart}-04-01`,
+    to: `${fyStart + 1}-03-31`,
+  };
+  const prevFy: PeriodOption = {
+    key: "prev-fy",
+    label: `FY ${fyStart - 1}-${String(fyStart).slice(-2)}`,
+    from: `${fyStart - 1}-04-01`,
+    to: `${fyStart}-03-31`,
+  };
+  const options: PeriodOption[] = [
+    { key: "inception", label: vaultCardBCopy.inception, from: null, to: null },
+    currentFy,
+    prevFy,
+  ];
+  if (
+    (periodFrom || periodTo) &&
+    !options.some(opt => opt.from === periodFrom && opt.to === periodTo)
+  ) {
+    options.push({
+      key: "custom",
+      label: `${periodFrom ?? ""} – ${periodTo ?? ""}`.trim(),
+      from: periodFrom,
+      to: periodTo,
+    });
+  }
+  return options;
+}
+
 export function RequestPlanDrawer({
-  data, onClose, onWatchTutorial,
+  data, members, onMemberChange, onClose, onWatchTutorial,
   copyText,
   openRegistrar,
   createRequest,
@@ -29,6 +71,24 @@ export function RequestPlanDrawer({
   );
   const [submitting, setSubmitting] = useState(false);
 
+  const periodOptions = useMemo(
+    () => buildPeriodOptions(data.period_from, data.period_to),
+    [data.period_from, data.period_to],
+  );
+  const [periodKey, setPeriodKey] = useState<string>(() => {
+    const match = buildPeriodOptions(data.period_from, data.period_to).find(
+      opt => opt.from === data.period_from && opt.to === data.period_to,
+    );
+    return match?.key ?? "inception";
+  });
+
+  useEffect(() => {
+    const match = periodOptions.find(
+      opt => opt.from === data.period_from && opt.to === data.period_to,
+    );
+    setPeriodKey(match?.key ?? "inception");
+  }, [data.period_from, data.period_to, periodOptions]);
+
   useEffect(() => {
     const next: Record<string, boolean> = {};
     for (const group of data.groups) {
@@ -43,10 +103,10 @@ export function RequestPlanDrawer({
     setSubmitError(data.error ? vaultCardBCopy.errors[data.error] : null);
   }, [data.error]);
 
-  const periodLabel =
-    data.period_from || data.period_to
-      ? `${data.period_from ?? ""} – ${data.period_to ?? ""}`.trim()
-      : vaultCardBCopy.inception;
+  const activePeriod = periodOptions.find(opt => opt.key === periodKey) ?? periodOptions[0];
+  const memberOptions = members && members.length > 0
+    ? members
+    : [{ id: data.member_id, name: data.member_name }];
 
   const hasAnySelected = data.groups.some(g => g.slug !== null && g.folios.some(f => selectedByFolio[f.id]));
 
@@ -62,8 +122,8 @@ export function RequestPlanDrawer({
           member_id: data.member_id,
           registrar: toRegistrarSlug(group.registrar),
           folio_ids: folioIds,
-          period_from: data.period_from,
-          period_to: data.period_to,
+          period_from: activePeriod.from,
+          period_to: activePeriod.to,
         });
       }
       onMakeAutomatic();
@@ -82,15 +142,56 @@ export function RequestPlanDrawer({
         aria-labelledby="mf-vault-plan-title"
         className={styles.drawer}
       >
-        <div className={styles.dlgHeader}>
-          <h2 id="mf-vault-plan-title" className={styles.dlgTitle}>
-            {vaultCardBCopy.requestTitle}
-          </h2>
-          <p className={styles.dlgSub}>{vaultCardBCopy.requestSubtitle}</p>
+        <div className={styles.drawerHeaderRow}>
+          <div className={styles.dlgHeader}>
+            <h2 id="mf-vault-plan-title" className={styles.dlgTitle}>
+              {vaultCardBCopy.requestTitle}
+            </h2>
+            <p className={styles.dlgSub}>{vaultCardBCopy.requestSubtitle}</p>
+          </div>
+          {onClose && (
+            <button
+              type="button"
+              data-clickable=""
+              data-effect="close"
+              className={styles.closeIconBtn}
+              aria-label={vaultCardBCopy.close}
+              onClick={onClose}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        <div className={styles.sourceSub}>
-          {vaultCardBCopy.for}: <strong>{data.member_name}</strong> · {periodLabel}
+        <div className={styles.planControls}>
+          <span className={styles.planControlLabel}>{vaultCardBCopy.for}</span>
+          <select
+            aria-label={vaultCardBCopy.for}
+            className={styles.inp}
+            value={data.member_id}
+            disabled={!onMemberChange || memberOptions.length <= 1}
+            onChange={e => onMemberChange?.(e.target.value)}
+          >
+            {memberOptions.map(member => (
+              <option key={member.id} value={member.id}>
+                {capitalizeName(member.name)}
+              </option>
+            ))}
+          </select>
+
+          <span className={styles.planControlLabel}>{vaultCardBCopy.period}</span>
+          <select
+            aria-label={vaultCardBCopy.period}
+            className={styles.inp}
+            value={periodKey}
+            onChange={e => setPeriodKey(e.target.value)}
+          >
+            {periodOptions.map(option => (
+              <option key={option.key} value={option.key}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className={styles.ban + " " + styles.banI}>
@@ -118,30 +219,33 @@ export function RequestPlanDrawer({
             >
               <div className={styles.planGroupHeader}>
                 <div className={styles.sourceTitle}>{group.registrar}</div>
-                <div className={styles.actions}>
+                {group.registrar === "CAMS" && onWatchTutorial && (
                   <button
                     type="button"
-                    data-testid="mf-vault-copy-folios"
                     data-clickable=""
                     data-effect="open"
-                    className={`${styles.btnSecondary} ${styles.btnSm}`}
-                    disabled={selectedFolios.length === 0}
-                    onClick={() => void copyText(selectedNumbers)}
+                    className={styles.linkBtn}
+                    onClick={onWatchTutorial}
                   >
-                    {vaultCardBCopy.copyFolios}
+                    <PlayCircle size={15} aria-hidden="true" />
+                    {vaultCopy.watchHowItWorks}
                   </button>
-                  <button
-                    type="button"
-                    data-testid="mf-vault-open-registrar"
-                    data-clickable=""
-                    data-effect="navigate"
-                    className={`${styles.btn} ${styles.btnSm}`}
-                    disabled={group.slug === null || group.url === null}
-                    onClick={() => openRegistrar(slug)}
-                  >
-                    {formatTemplate(vaultCardBCopy.openRegistrar, { Registrar: group.registrar })}
-                  </button>
-                </div>
+                )}
+              </div>
+
+              <div className={styles.planFolioLine}>
+                <span>{group.folios.map(f => f.label).join(" · ")}</span>
+                <button
+                  type="button"
+                  data-testid="mf-vault-copy-folios"
+                  data-clickable=""
+                  data-effect="open"
+                  className={styles.inlineLink}
+                  disabled={selectedFolios.length === 0}
+                  onClick={() => void copyText(selectedNumbers)}
+                >
+                  {vaultCardBCopy.copyFolios}
+                </button>
               </div>
 
               <div className={styles.folioList}>
@@ -160,8 +264,21 @@ export function RequestPlanDrawer({
                 ))}
               </div>
 
+              <div>
+                <button
+                  type="button"
+                  data-testid="mf-vault-open-registrar"
+                  data-clickable=""
+                  data-effect="navigate"
+                  className={`${styles.btn} ${styles.btnSm}`}
+                  disabled={group.slug === null || group.url === null}
+                  onClick={() => openRegistrar(slug)}
+                >
+                  {formatTemplate(vaultCardBCopy.openRegistrar, { Registrar: group.registrar })}
+                </button>
+              </div>
+
               {group.limitation && <p className={styles.noteMuted}>{group.limitation}</p>}
-              {group.registrar === "CAMS" && onWatchTutorial && <button type="button" data-clickable="" data-effect="open" className={styles.btnSecondary} onClick={onWatchTutorial}>{vaultCardBCopy.tutorial}</button>}
               {group.registrar === "KFintech" && (
                 <ol className={styles.transcriptList}>
                   {[

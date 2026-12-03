@@ -42,16 +42,18 @@ export interface VaultPageProps {
   data: VaultPageData;
   onStorageReview?: (id?: string) => void;
   onViewChange?: (view: VaultView) => void; onRequestFolio?: (id: string) => void;
-  onViewDocument?: (id: string) => void; onForwarding?: () => void; onWays?: () => void;
+  onViewDocument?: (id: string) => void; onDownload?: (id: string) => void; onMove?: (id: string) => void;
+  onForwarding?: () => void; onWays?: () => void;
   onActivity?: (id: string) => void; onImport?: () => void; onCasImport?: () => void;
   onRequestDetails?: () => void; onDelete?: (ids: string[]) => void;
+  onRequest?: () => void; onWatchTutorial?: () => void;
   renderReportActions?: (document: VaultDocument) => import("react").ReactNode;
-  forwardingAccepting?: boolean;
+  forwardingAccepting?: boolean; forwardingAddress?: string | null;
   onUpload?: () => void; onGetStatements?: () => void; onRetry?: () => void;
 }
-export interface SourceCardsProps { data: VaultPageData; accepting?: boolean; onForwarding?: () => void; onRequests?: () => void }
-export interface DocumentsTableProps { documents: VaultDocument[]; filters: VaultFilters; onFiltersChange: (filters: VaultFilters) => void; onView?: (id: string) => void; onDelete?: (ids: string[]) => void; renderReportActions?: (document: VaultDocument) => import("react").ReactNode }
-export interface ByFolioTableProps { folios: VaultFolio[]; counts: VaultPageData["counts"]; onRequest: (folioId: string) => void }
+export interface SourceCardsProps { data: VaultPageData; accepting?: boolean; forwardingAddress?: string | null; onForwarding?: () => void; onRequests?: () => void }
+export interface DocumentsTableProps { documents: VaultDocument[]; filters: VaultFilters; onFiltersChange: (filters: VaultFilters) => void; onView?: (id: string) => void; onDownload?: (id: string) => void; onMove?: (id: string) => void; onDelete?: (ids: string[]) => void; renderReportActions?: (document: VaultDocument) => import("react").ReactNode }
+export interface ByFolioTableProps { folios: VaultFolio[]; counts: VaultPageData["counts"]; onRequest: (folioId: string) => void; onDownload?: (documentId: string) => void; onMove?: (documentId: string) => void; onDelete?: (ids: string[]) => void }
 export interface SetupCardProps { setup: VaultSetup | null; onStep?: (index: number) => void }
 export interface StorageCardProps { storage: VaultStorage; onReview?: (id?: string) => void }
 export interface ActivityCardProps { items: VaultActivity[]; onAction?: (id: string) => void }
@@ -89,7 +91,8 @@ export interface UploadDrawerProps {
   setPendingImportFile: (file: File) => void; navigateToImport: () => void;
 }
 export interface RequestPlanDrawerProps { onClose?: () => void; onWatchTutorial?: () => void;
-  data: VaultRequestPlan; copyText: (text: string) => Promise<void>; openRegistrar: (registrar: "cams" | "kfintech") => void;
+  data: VaultRequestPlan; members?: { id: string; name: string }[]; onMemberChange?: (memberId: string) => void;
+  copyText: (text: string) => Promise<void>; openRegistrar: (registrar: "cams" | "kfintech") => void;
   createRequest: (request: VaultRequestSubmission) => Promise<void>; onMakeAutomatic: () => void;
 }
 export interface MakeAutomaticDialogProps { forwarding_enabled: boolean; onSetUp: () => void; onClose: () => void }
