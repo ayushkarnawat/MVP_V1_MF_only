@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Info } from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
 import { AssumptionsStep } from "./AssumptionsStep";
 import { CompareStep } from "./CompareStep";
 import { CostsStep } from "./CostsStep";
@@ -8,7 +8,7 @@ import { PickMember } from "./PickMember";
 import { ReplaceStep } from "./ReplaceStep";
 import { SellStep } from "./SellStep";
 import { StepBar } from "./StepBar";
-import { DISCLAIMER_BANNER, STANDARD_LINE, WHAT_IF_COPY } from "./whatIfCopy";
+import { DISCLAIMER_BANNER, RECENT_PRICE_MISSING, STANDARD_LINE, TAX_UNAVAILABLE, WHAT_IF_COPY } from "./whatIfCopy";
 import { emptyWhatIfResponse, useWhatIf } from "./useWhatIf";
 import * as whatIfApi from "./whatIfApi";
 import type { WhatIfPageProps } from "./whatIfTypes";
@@ -74,6 +74,34 @@ export function WhatIfPage(props: WhatIfPageProps) {
         ) : (
           <>
             <MemberChip member={member} />
+
+            {response.unavailable_funds?.map(fund => (
+              <div
+                key={`${fund.scheme_id}-${fund.member_id ?? "all"}`}
+                data-testid="mf-wi-unavailable-banner"
+                role="alert"
+                className="wi-ban wi-b-w"
+              >
+                <AlertTriangle size={16} aria-hidden="true" />
+                <span>
+                  <b>{fund.scheme_name}</b>: {fund.text || TAX_UNAVAILABLE}
+                </span>
+              </div>
+            ))}
+
+            {(response.withheld?.reason === "recent_price_missing" ||
+              (response.withheld?.reason === "tax_rule_missing" &&
+                (!response.unavailable_funds || response.unavailable_funds.length === 0))) && (
+              <div data-testid="mf-wi-withheld-banner" role="alert" className="wi-ban wi-b-w">
+                <AlertTriangle size={16} aria-hidden="true" />
+                <span>
+                  {response.withheld.text ||
+                    (response.withheld.reason === "recent_price_missing"
+                      ? RECENT_PRICE_MISSING
+                      : TAX_UNAVAILABLE)}
+                </span>
+              </div>
+            )}
 
             {step === "sell" && (
               <SellStep {...props} member={member} draft={draft} request={request} response={response} onDraftChange={setDraft} onNext={model.next} />
