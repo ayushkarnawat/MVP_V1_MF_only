@@ -12,7 +12,8 @@ from scripts.job_summary import emit_summary
 def main():
     queue_url = getattr(settings, "vault_inbound_queue_url", "")
     if not queue_url:
-        raise ValueError("Vault inbound queue is not configured")
+        emit_summary(processed=0, skipped=1)
+        return 0
     with SessionLocal() as db:
         count = run_worker(db, queue_url=queue_url)
         emit_summary(processed=count)

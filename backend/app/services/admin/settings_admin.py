@@ -28,7 +28,7 @@ class SettingsError(Exception):
 
 @dataclass(frozen=True)
 class SettingSpec:
-    kind: Literal["int", "decimal", "time", "bool", "str", "exit_load", "month_day", "percent_list", "corporate_actions"]
+    kind: Literal["int", "decimal", "time", "bool", "str", "exit_load", "month_day", "percent_list", "corporate_actions", "domain_list", "registrar_map"]
     min: int | Decimal | None = None
     max: int | Decimal | None = None
     default: Any = None
@@ -61,6 +61,12 @@ SETTING_SPECS: dict[str, SettingSpec] = {
     "xray.highlight_sector_pct": SettingSpec("decimal", 0, 100, 2),
     "vault.storage_mb": SettingSpec("int", 1, 1048576, 500),
     "vault.upload_max_mb": SettingSpec("int", 1, 1048576, 10),
+    "vault.request_overdue_hours": SettingSpec("int", 1, default=24),
+    "vault.request_expire_hours": SettingSpec("int", 1, default=72),
+    "vault.held_cas_hours": SettingSpec("int", 1, 24, 24),
+    "vault.sender_allow_list": SettingSpec("domain_list", default=["camsonline.com", "kfintech.com", "nsdl.co.in", "cdslindia.com"]),
+    "vault.inbox_per_hour": SettingSpec("int", 1, default=30),
+    "vault.registrar_by_amc": SettingSpec("registrar_map", default={}),
     "notify.quiet_from": SettingSpec("time", default="21:00"),
     "notify.quiet_until": SettingSpec("time", default="08:00"),
 }
@@ -104,6 +110,16 @@ def _normalize(key: str, value: Any) -> Any:
     _safe_key(key)
     spec = setting_spec(key)
     try:
+        if spec.kind == "domain_list" and isinstance(value, list):
+            label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+            if all(isinstance(domain, str) and len(domain) <= 253 and
+                   re.fullmatch(label + r"(?:\." + label + r")+", domain) for domain in value):
+                return list(dict.fromkeys(value))
+        if spec.kind == "registrar_map" and isinstance(value, dict):
+            if all(isinstance(amc, str) and amc.strip() == amc and 0 < len(amc) <= 200 and
+                   isinstance(registrar, str) and registrar in {"cams", "kfintech"}
+                   for amc, registrar in value.items()):
+                return dict(value)
         if spec.kind == "exit_load" and isinstance(value, dict):
             if value == {"none": True} and type(value["none"]) is bool:
                 return {"none": True}
