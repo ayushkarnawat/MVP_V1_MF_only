@@ -373,3 +373,6 @@ Committed: tax recheck fixes (347), unavailable lots/warnings, RX dialog look, a
 
 ## 3 Dec decisions L, M
 L: keep the existing Family Members cards (no table). M: profile menu "Documents" entry (New badge) linking to the Vault.
+
+## 3 Dec round 101
+RELEASE MERGE DONE on mf-candidate (lane unifolio-release): fe-chk, all back-end branches, AG Vault look. Next: number 15 migrations (Codex-1), full tests, narrowed Opus review (owner: do both), guide on owner say-so.
