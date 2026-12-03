@@ -24,6 +24,7 @@ from app.services.admin.job_catalog import sync_registry
 from app.services.admin.run_now import _lock as _lock_admin_state
 from app.services.admin.watcher import ensure_watcher_registry
 from app.api import journal
+from app.api import tax_gains
 from app.services.analytics.pdf_export import start_browser, stop_browser
 from app.services.export.browser_pool import close_pool
 from app.services.tax import reminders as tax_reminders  # registers the journal generator and setting
@@ -168,6 +169,7 @@ app.add_middleware(AdminOriginMiddleware)
 app.include_router(auth.router)
 app.include_router(imports.router)
 app.include_router(journal.router)
+app.include_router(tax_gains.router)
 app.include_router(cas_imports.router)
 app.include_router(dashboard.router)
 app.include_router(home.router)

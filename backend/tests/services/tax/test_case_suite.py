@@ -42,6 +42,13 @@ def test_case_ids():
     assert [r.passed for r in run_case_suite(rules_v2026_1) if r.id.startswith('X')] == [None] * 3
 
 
+@pytest.mark.parametrize('cls', [C.EQUITY_ORIENTED, C.HYBRID])
+def test_replay_parts_preserve_tax_class(cls):
+    case = CASES[0]
+    _, sales, _ = replay(case.rows, tax_class=cls, rules=rules_v2026_1, gf_nav={})
+    assert {part.tax_class for sale in sales for part in sale.parts} == {cls}
+
+
 def test_x3_equity_gains_produce_approved_tax_without_slab_gains():
     case = next(c for c in CASES if c.id == 'X3')
     _, sales, warnings = replay(case.rows, tax_class=case.tax_class,

@@ -21,7 +21,7 @@ def test_nightly_generates_purges_and_notifies(db_session, account):
     job = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(job)
     now = datetime(2026, 12, 2, 6, tzinfo=timezone.utc)
-    db_session.add_all(NotificationKind(**asdict(k)) for k in KIND_SEED)
+    db_session.add_all(NotificationKind(**asdict(k)) for k in KIND_SEED if k.key != "security_account")
     for title in ("Review", "Trash"):
         note = create_note(db_session, user_id=account.user_id, member_id=account.member_id,
             type_key="free_note", title=title, body_doc={"type": "doc"}, links=[], review_on=now.date())

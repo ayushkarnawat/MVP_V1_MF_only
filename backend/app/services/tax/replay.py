@@ -64,6 +64,7 @@ class RealisedPart:
     term: Term
     slab_based: bool
     rule_version: str
+    tax_class: TaxClass | None = None
 
 
 @dataclass(frozen=True)
@@ -225,7 +226,7 @@ def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
                 parts.append(RealisedPart(original.purchase_date, taken, cost, original.cost_known,
                                           value, gf, taxable_cost,
                                           value - taxable_cost if taxable_cost is not None else None,
-                                          term, slab, rule.version))
+                                          term, slab, rule.version, cls))
             sales.append(ReplaySale(row.txn_id, row.folio_id, row.scheme_id, on, row.type,
                                     units, row.amount, parts))
     lots = [replace(slot[2], units=slot[0], cost=slot[3])
