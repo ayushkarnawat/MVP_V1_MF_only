@@ -1,6 +1,6 @@
-# DRAFT ADR: Vault document storage and encryption
+# ADR: Vault document storage and encryption
 
-Status: draft for the owner. Not added to ADR-Technical-Stack-Decisions.md. Not legally reviewed. Written 3 Dec 2026 from the code on batch/p2-b2-be.
+Status: approved by the owner, 3 Dec 2026, with the suggested consent wording. Not legally reviewed. To be added to ADR-Technical-Stack-Decisions.md at the release merge. Written 3 Dec 2026 from the code on batch/p2-b2-be.
 
 ## Context
 Users keep mutual fund documents (statements of account, gains statements, confirmations, forms, reports) that can show personal details, including PAN. ADR-004 covers only temporary CAS import copies. The Vault keeps files until the user deletes them.
@@ -23,7 +23,7 @@ Users keep mutual fund documents (statements of account, gains statements, confi
 - Statement reading has been tested on invented samples only (owner, 3 Dec: go ahead without real ones).
 - Mail infrastructure (domain, bucket, queue, dead-letter queue, lifecycle rule, permissions) does not exist yet.
 
-## Consent wording that no longer matches (owner to approve before release)
+## Consent wording that no longer matches (suggested wording approved 3 Dec; put into the app before release)
 Source: 2026-12-02-vault-whatif-wording-draft.md.
 - `vault_forwarding` says attachments from recognised senders "are filed in your Vault". Suggested: "Documents attached to emails sent there from recognised senders are filed in your Vault. If we cannot tell whose a document is, we hold it for up to 24 hours for you to choose, then remove it."
 - `vault_storing` says "Deleting your account removes your documents and saved passwords." Suggested addition: "Removing a family member removes their documents. Copies in system backups expire with the backups."

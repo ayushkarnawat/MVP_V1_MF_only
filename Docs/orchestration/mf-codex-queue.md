@@ -349,3 +349,5 @@ Committed and pushed: Admin fixes + D, E (1001 passed) on p1-ad-2-be; tax fixes 
 ## 3 Dec owner decisions I, J (approved)
 I. The Tax & Gains tab sets short-term loss against long-term gain the same way What-If does. CA still to confirm (changes D8's "not covered" for this case).
 J. Unmatched merger: "A fund merger on {date} could not be matched, so the tax that depends on it is not worked out." Missing history: "Some purchase history for {fund} is missing, so the gain on those units is not included. Upload a full-history statement."
+
+## 3 Dec: owner approved the suggested Vault consent wording and the Vault ADR (2026-12-03-vault-adr-draft.md). To do: consent text into the app content; ADR into the ADR file at merge. CA items unchanged.
