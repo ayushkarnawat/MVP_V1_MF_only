@@ -935,3 +935,207 @@
     padding-top: 20px;
   }
 }
+
+.stepper {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stepItem {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  text-align: center;
+  min-width: 0;
+}
+
+.stepLine {
+  position: absolute;
+  top: 12px;
+  left: calc(50% + 16px);
+  right: calc(-50% + 16px);
+  height: 2px;
+  background: var(--ui-divider);
+}
+
+.stepItem[data-state="done"] .stepLine {
+  background: var(--shell-accent, var(--pos));
+}
+
+.stepLabel {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ui-text-muted);
+}
+
+.stepItem[data-state="current"] .stepLabel {
+  color: var(--ui-text);
+  font-weight: 600;
+}
+
+.copyBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ui-card);
+  border: 1px solid var(--ui-divider);
+}
+
+.monoText {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 13px;
+  color: var(--ui-text);
+  word-break: break-all;
+}
+
+.codeValue {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--ui-text);
+}
+
+.providerGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.providerTile {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ui-card);
+  border: 1px solid var(--ui-divider);
+  color: var(--ui-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: center;
+}
+
+.providerTileSelected {
+  border-color: var(--shell-accent, var(--pos));
+  box-shadow: 0 0 0 3px var(--pos-bg);
+}
+
+.rw {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ui-card);
+  border: 1px solid var(--ui-divider);
+}
+
+.sw {
+  width: 40px;
+  height: 22px;
+  border-radius: 99px;
+  background: var(--ui-divider);
+  border: 0;
+  padding: 2px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  transition: background-color 120ms ease;
+}
+
+.swOn {
+  background: var(--shell-accent, var(--pos));
+  justify-content: flex-end;
+}
+
+.swThumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 99px;
+  background: var(--ui-elevated);
+}
+
+.tutorialDlg {
+  width: 640px;
+}
+
+.playerWrap {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #111;
+  border: 1px solid var(--ui-divider);
+}
+
+.videoPlayer {
+  width: 100%;
+  height: 300px;
+  display: block;
+  background: #111;
+}
+
+.endOverlay {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, #111 86%, transparent);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 20px;
+}
+
+.chapterList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chapterBtn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-divider);
+  background: var(--ui-card);
+  color: var(--ui-text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.chapterBtnActive {
+  background: var(--pos-bg);
+  color: var(--pos-text);
+  border-color: color-mix(in srgb, var(--pos) 40%, transparent);
+  font-weight: 600;
+}
+
+.transcriptList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transcriptItem {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ui-card);
+  border: 1px solid var(--ui-divider);
+  font-size: 13px;
+}
