@@ -15,7 +15,7 @@ import type { ExportChoice, ExportDialogProps } from "./exportTypes";
 import { useExportJob } from "./useExportJob";
 import { useHasFunds } from "./useHasFunds";
 
-const TAB_PATHS: Record<Exclude<MfTabId, "journal">, string> = { overview: paths.mutualFunds.root(), performance: paths.mutualFunds.performance(), allocation: paths.mutualFunds.allocation(), holdings: paths.mutualFunds.holdings(), transactions: paths.mutualFunds.transactions(), overlap: paths.mutualFunds.overlap(), analytics: paths.mutualFunds.analytics() };
+const TAB_PATHS: Record<Exclude<MfTabId, "journal">, string> = { overview: paths.mutualFunds.root(), performance: paths.mutualFunds.performance(), allocation: paths.mutualFunds.allocation(), holdings: paths.mutualFunds.holdings(), transactions: paths.mutualFunds.transactions(), overlap: paths.mutualFunds.overlap(), "tax-and-gains": `${paths.mutualFunds.root()}/tax-and-gains`, analytics: paths.mutualFunds.analytics() };
 function DialogWithFallback({ lastChoice, ...props }: Omit<ExportDialogProps, "onPrintInstead"> & { lastChoice: ExportChoice | null }) {
   const { me } = useAuth(); const scope = useScope();
   return <ExportDialog {...props} onPrintInstead={() => {

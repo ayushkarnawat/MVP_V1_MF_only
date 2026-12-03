@@ -1,3 +1,5 @@
+import { formatDataDateTail } from "../../../lib/dataDates";
+
 // Sources: P3 Task 6, Task 2 fact lines; 2 Dec owner decisions. Templates take display props.
 export const DISCLAIMER_LINE_1 = "This is a calculator, not a recommendation. You choose the funds and the returns.";
 export const DISCLAIMER_BANNER = "This is a calculator, not a recommendation. You choose the funds and the returns. Nothing here suggests what to buy or sell.";
@@ -34,7 +36,10 @@ export const WHAT_IF_COPY = {
   back: "Back", nextCosts: "Next: costs", costsTitle: "From ₹{sale} sold to what you can reinvest",
   saleValue: "Sale value", exitLoad: "Exit load", stt: "STT", longTax: "Long-term gain tax", shortTax: "Short-term gain tax", cess: "Cess", stampDuty: "Stamp duty on the new purchase", reinvestable: "Reinvestable", costs: "Costs ₹{amount} ({pct}%)",
   settingsTitle: "Tax settings used", exemptionUsed: "LTCG exemption already used this year", exemptionSource: "from Tax & gains · edit", incomeBand: "Income band (for surcharge)", profileSource: "from Profile › Tax",
-  rates: "Rates as on {date} from the CA-approved rule table. Debt and specified funds would use your slab rate.", nextAssumptions: "Next: assumptions",
+  rates: (iso: string | null | undefined) => {
+    const date = formatDataDateTail("prices", iso);
+    return date ? `Rates ${date} from the CA-approved rule table. Debt and specified funds would use your slab rate.` : "";
+  }, nextAssumptions: "Next: assumptions",
   costsSelling: "Costs of selling", exitLoadUnknown: "We don't have {fund}'s exit load. Check the fund's factsheet and enter it, or confirm there is none.", exitLoadPlaceholder: "e.g. 1", percent: "%", required: "Required to continue", soldWithin: "If sold within", days: "{n} days", noExitLoad: "This fund has no exit load", sttRule: "STT ({rate}% on sale)", stampRule: "Stamp duty ({rate}% on the new purchase)",
   assumptions: "Your assumptions", keepReturn: "Yearly return if you keep {fund}", switchReturn: "Yearly return for the new fund ({fund})", returnPlaceholder: "Type a %", perYear: "% a year", ownEstimate: "Your own estimate. Past returns are not a guide.", compareOver: "Compare over", years: "{n} years", compare: "Compare",
   compareTitle: "Keep vs switch over {n} years", compareHeaders: ["Keep", "Switch", "Difference"], investedToday: "Invested today", yearlyReturn: "Yearly return (you entered)", valueAfter: "Value after {n} years", taxIfSold: "Tax if sold in year {n}", afterTax: "After-tax value",

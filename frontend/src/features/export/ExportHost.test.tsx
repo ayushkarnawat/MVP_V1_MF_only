@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ChartPie } from "lucide-react";
 import { renderInShell } from "../../shell/testing";
 import { ExportHost } from "./ExportHost";
 import { parsePrintFragment } from "../../print/printFragment";
@@ -20,6 +21,13 @@ afterEach(() => { cleanup(); resetFolioVisibilityForTests(); vi.useRealTimers();
 it("opens choose with This tab on a Mutual Funds tab and Full report elsewhere", () => {
   const view = mount(); const dialog = open(); expect(within(dialog).getByRole("radio", { name: "This tab" })).toBeChecked(); view.unmount();
   mount("/home"); expect(within(open()).getByRole("radio", { name: "Full report" })).toBeChecked();
+});
+it("selects only the Tax & Gains summary when exporting that tab", async () => {
+  const routes = [{ id: "tax-gains", path: "/portfolio/mutual-funds/tax-and-gains", icon: ChartPie, label: "Tax & Gains", title: "Tax & Gains", layout: "app", scope: "family-or-member", status: "live", section: null, order: 0 } as const];
+  renderInShell(<ExportHost />, { path: routes[0].path, routes, scope: { members } });
+  expect(within(open()).getByRole("radio", { name: "This tab" })).toBeChecked();
+  await start();
+  expect(api.createExport.mock.calls[0][0].section_ids).toEqual(["tax-and-gains-summary"]);
 });
 it("starts the job, keeps working, reopens preparing, reaches ready and exports another", async () => {
   mount(); open(); await start(); expect(screen.getByRole("heading", { name: "Preparing your report" })).toBeInTheDocument(); fireEvent.click(screen.getByRole("button", { name: "Run in background" })); expect(screen.queryByRole("dialog")).toBeNull();

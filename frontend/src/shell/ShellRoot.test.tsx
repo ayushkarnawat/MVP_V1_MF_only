@@ -12,7 +12,7 @@ import { useAppNavigate } from "./nav/useAppNavigate";
 // The Home page fetches its own data; route tests keep it out of the way like the other live screens.
 vi.mock("../features/home/HomePage", () => ({ default: () => <h1>Home</h1> }));
 vi.mock("../features/mutual-funds/overview/OverviewPage", () => ({ default: () => <h1>All Investments</h1> }));
-vi.mock("../features/scenarios/ScenariosScreen", () => ({ ScenariosScreen: () => <h1>Planning</h1> }));
+vi.mock("../features/planning/PlanningPage", () => ({ default: () => <h1>Planning</h1> }));
 vi.mock("../features/import/ImportFlow", () => ({ ImportFlow: () => <div>Import screen</div> }));
 vi.mock("../features/auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "u-1" } }) }));
 
