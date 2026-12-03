@@ -16,4 +16,5 @@ export const usersCopy = {
   NEW_confirm: "Confirm", NEW_waitingOwner: "Waiting for an Owner's approval.", NEW_addNote: "Add note", NEW_notes: "Support notes",
   NEW_restore: "Restore during grace", NEW_reissue: "Reissue undo link", NEW_expired: "Read-only access has ended.",
   NEW_note: "Note", NEW_searchBlocked: "PAN is never searchable.", NEW_error: "Could not complete this action. Try again.",
+  NEW_approvalExpired: "This approval has expired. Ask for access again.",
 } as const;

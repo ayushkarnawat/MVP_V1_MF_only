@@ -30,6 +30,7 @@ export function BreakGlassDialog({
     isOwner && initialData?.minutes === 120 ? 120 : 30
   );
   const [waitingOwner, setWaitingOwner] = useState(Boolean(initialData?.waiting_owner));
+  const [approvalExpired, setApprovalExpired] = useState(Boolean(initialData?.approval_expired));
   const [ticketError, setTicketError] = useState<string | null>(null);
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -62,6 +63,7 @@ export function BreakGlassDialog({
 
     setSubmitting(true);
     setSubmitError(null);
+    setApprovalExpired(false);
     try {
       await requestBreakglass(account.account_id, {
         ticket: trimmedTicket,
@@ -74,8 +76,13 @@ export function BreakGlassDialog({
       } else {
         setWaitingOwner(true);
       }
-    } catch {
-      setSubmitError(copy.NEW_error);
+    } catch (err) {
+      if (err instanceof Error && /\b410\b|expired/i.test(err.message)) {
+        setApprovalExpired(true);
+        setWaitingOwner(false);
+      } else {
+        setSubmitError(copy.NEW_error);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -165,6 +172,12 @@ export function BreakGlassDialog({
         {waitingOwner ? (
           <Banner tone="info" role="status">
             {copy.NEW_waitingOwner}
+          </Banner>
+        ) : null}
+
+        {approvalExpired ? (
+          <Banner tone="warn" role="status">
+            {copy.NEW_approvalExpired}
           </Banner>
         ) : null}
 
