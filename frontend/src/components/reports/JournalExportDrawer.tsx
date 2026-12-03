@@ -1,5 +1,7 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
+import { listNotes, listTypes } from "../../features/journal/api";
+import type { JournalType, NoteLink } from "../../features/journal/types";
 import { createReport } from "../../lib/reports/reportsApi";
 import type { ReportJob } from "../../lib/reports/reportsTypes";
 import { REPORTS_COPY } from "./reportsCopy";
@@ -55,6 +57,14 @@ export function JournalExportDrawer({
 }: JournalExportDrawerProps) {
   const titleId = useId();
   const [which, setWhich] = useState<JournalWhich>("view");
+  const [typeChoice, setTypeChoice] = useState("");
+  const [tagChoice, setTagChoice] = useState("");
+  const [linkChoice, setLinkChoice] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [typeOptions, setTypeOptions] = useState<JournalType[]>([]);
+  const [tagOptions, setTagOptions] = useState<string[]>([]);
+  const [fundOptions, setFundOptions] = useState<NoteLink[]>([]);
   const [chapter, setChapter] = useState(true);
   const [tagIndex, setTagIndex] = useState(true);
   const [fundSnapshots, setFundSnapshots] = useState(true);
@@ -62,6 +72,47 @@ export function JournalExportDrawer({
   const [submitting, setSubmitting] = useState(false);
 
   useRestoreFocus(open);
+
+  useEffect(() => {
+    if (!open) {
+      setTypeChoice("");
+      setTagChoice("");
+      setLinkChoice("");
+      setDateFrom("");
+      setDateTo("");
+      return;
+    }
+    let active = true;
+    Promise.all([
+      listTypes().catch(() => [] as JournalType[]),
+      listNotes().catch(() => []),
+    ]).then(([loadedTypes, loadedNotes]) => {
+      if (!active) return;
+      setTypeOptions(loadedTypes.filter((t) => !t.archived_at));
+      const tagsSet = new Set<string>();
+      const fundsMap = new Map<string, NoteLink>();
+      for (const note of loadedNotes) {
+        for (const tag of note.tags ?? []) {
+          if (tag) tagsSet.add(tag);
+        }
+        for (const link of note.links ?? []) {
+          const key = `${link.kind}:${link.target_id}`;
+          if (!fundsMap.has(key)) {
+            fundsMap.set(key, link);
+          }
+        }
+      }
+      setTagOptions(Array.from(tagsSet).sort((a, b) => a.localeCompare(b)));
+      setFundOptions(
+        Array.from(fundsMap.values()).sort((a, b) =>
+          (a.label ?? a.target_id).localeCompare(b.label ?? b.target_id),
+        ),
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -74,6 +125,33 @@ export function JournalExportDrawer({
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [open, onClose]);
+
+  const narrowFilter = useMemo(() => {
+    const next: Record<string, unknown> = {};
+    if (typeChoice.startsWith("builtin:")) {
+      next.type_key = typeChoice.slice("builtin:".length);
+    } else if (typeChoice.startsWith("custom:")) {
+      next.custom_type_id = typeChoice.slice("custom:".length);
+    }
+    if (tagChoice) {
+      next.tag = tagChoice;
+    }
+    if (linkChoice) {
+      const matched = fundOptions.find((l) => `${l.kind}:${l.target_id}` === linkChoice);
+      if (matched) {
+        next.link = { kind: matched.kind, target_id: matched.target_id };
+      }
+    }
+    if (dateFrom) {
+      next.date_from = dateFrom;
+    }
+    if (dateTo) {
+      next.date_to = dateTo;
+    }
+    return next;
+  }, [typeChoice, tagChoice, linkChoice, dateFrom, dateTo, fundOptions]);
+
+  const hasNarrowFilter = Object.keys(narrowFilter).length > 0;
 
   if (!open) return null;
 
@@ -90,9 +168,14 @@ export function JournalExportDrawer({
     if (submitting) return;
     setSubmitting(true);
     try {
+      const baseFilter: Record<string, unknown> = which === "view" ? { ...filter } : {};
+      if ("type_key" in narrowFilter) delete baseFilter.custom_type_id;
+      if ("custom_type_id" in narrowFilter) delete baseFilter.type_key;
+      const mergedFilter = { ...baseFilter, ...narrowFilter };
+
       const job = await createReport("journal", {
         which,
-        filter: which === "view" ? filter : {},
+        filter: mergedFilter,
         note_ids: which === "selected" ? selectedIds : [],
         chapter,
         tag_index: tagIndex,
@@ -195,6 +278,92 @@ export function JournalExportDrawer({
 
         <hr className={styles.divider} />
 
+        <div className={styles.field} data-testid="mf-rp-narrow">
+          <span className={styles.lbl}>{REPORTS_COPY.narrow}</span>
+          <div className={styles.grid2}>
+            <label className={styles.field}>
+              <span className={styles.lblPlain}>{REPORTS_COPY.type}</span>
+              <select
+                className={styles.inp}
+                aria-label={REPORTS_COPY.type}
+                value={typeChoice}
+                onChange={(e) => setTypeChoice(e.target.value)}
+              >
+                <option value="">{REPORTS_COPY.all}</option>
+                {typeOptions.map((t) => {
+                  const value = t.key === "custom" && t.id ? `custom:${t.id}` : `builtin:${t.key}`;
+                  return (
+                    <option key={value} value={value}>
+                      {t.label}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+
+            <label className={styles.field}>
+              <span className={styles.lblPlain}>{REPORTS_COPY.tags}</span>
+              <select
+                className={styles.inp}
+                aria-label={REPORTS_COPY.tags}
+                value={tagChoice}
+                onChange={(e) => setTagChoice(e.target.value)}
+              >
+                <option value="">{REPORTS_COPY.all}</option>
+                {tagOptions.map((tag) => (
+                  <option key={tag} value={tag}>
+                    {`#${tag}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <label className={styles.field}>
+            <span className={styles.lblPlain}>{REPORTS_COPY.funds}</span>
+            <select
+              className={styles.inp}
+              aria-label={REPORTS_COPY.funds}
+              value={linkChoice}
+              onChange={(e) => setLinkChoice(e.target.value)}
+            >
+              <option value="">{REPORTS_COPY.all}</option>
+              {fundOptions.map((link) => {
+                const value = `${link.kind}:${link.target_id}`;
+                return (
+                  <option key={value} value={value}>
+                    {link.label ?? link.target_id}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+
+          <div className={styles.field}>
+            <span className={styles.lblPlain}>{REPORTS_COPY.dates}</span>
+            <div className={styles.grid2}>
+              <input
+                type="date"
+                className={styles.inp}
+                data-testid="mf-rp-date-from"
+                aria-label={`${REPORTS_COPY.dates} from`}
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+              />
+              <input
+                type="date"
+                className={styles.inp}
+                data-testid="mf-rp-date-to"
+                aria-label={`${REPORTS_COPY.dates} to`}
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+
+        <hr className={styles.divider} />
+
         <div className={styles.field}>
           <span className={styles.lbl}>{REPORTS_COPY.layout}</span>
           <div className={styles.sectionList}>
@@ -260,9 +429,10 @@ export function JournalExportDrawer({
 
         <div className={styles.footer}>
           <span className={`${styles.xs} ${styles.mu} ${styles.footerSpacer}`}>
-            {REPORTS_COPY.journalSize
-              .replace("{notes}", String(noteCount))
-              .replace("{pages}", String(approxPages))}
+            {!hasNarrowFilter &&
+              REPORTS_COPY.journalSize
+                .replace("{notes}", String(noteCount))
+                .replace("{pages}", String(approxPages))}
           </span>
           <button type="button" className={`${styles.btn} ${styles.btnQ}`} onClick={onClose}>
             {REPORTS_COPY.cancel}
