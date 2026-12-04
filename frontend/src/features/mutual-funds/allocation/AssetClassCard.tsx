@@ -7,6 +7,7 @@ import { formatCompactRupees, formatPercent, formatRupees } from "../../../lib/f
 import { BarList, ChartTypeToggle } from "../common/charts";
 import { FundLink } from "../common/FundLink";
 import { SectionCard } from "../common/SectionCard";
+import { CLASSIFICATION_COPY } from "../mfCopy";
 import type { AssetAllocationSummary, AssetClassKey } from "../types";
 import {
   type AnalyticsCardProps,
@@ -29,13 +30,14 @@ export function AssetClassCard({
   onRetry,
   anchor,
 }: AnalyticsCardProps<AssetAllocationSummary> & { anchor?: string }) {
-  const [asCash, setAsCash] = useState(false);
+  const [showAsDisclosed, setShowAsDisclosed] = useState(false);
   const [chartType, setChartType] = useState<"donut" | "bar">("donut");
   const [selected, setSelected] = useState<AssetClassKey | null>(null);
   const [hovered, setHovered] = useState<AssetClassKey | null>(null);
 
+  const hasArbitrageFunds = (data?.arbitrage_funds.length ?? 0) > 0;
   const variant = data
-    ? asCash
+    ? hasArbitrageFunds && !showAsDisclosed
       ? data.arbitrage_as_cash
       : data.as_disclosed
     : null;
@@ -97,19 +99,21 @@ export function AssetClassCard({
 
           {/* Arbitrage toggle */}
           <div className="flex flex-col gap-1">
-            <label className="flex items-center gap-2 text-xs font-medium text-[var(--ui-text)]">
-              <input
-                type="checkbox"
-                data-testid="arbitrage-toggle"
-                checked={asCash}
-                aria-checked={asCash ? "true" : "false"}
-                data-clickable=""
-                data-effect="switch"
-                onChange={e => setAsCash(e.target.checked)}
-                className="h-4 w-4 rounded border-[var(--ui-divider)] text-[var(--pos)]"
-              />
-              <span>Treat arbitrage funds as cash-like</span>
-            </label>
+            {hasArbitrageFunds && (
+              <label className="flex items-center gap-2 text-xs font-medium text-[var(--ui-text)]">
+                <input
+                  type="checkbox"
+                  data-testid="arbitrage-toggle"
+                  checked={showAsDisclosed}
+                  aria-checked={showAsDisclosed ? "true" : "false"}
+                  data-clickable=""
+                  data-effect="switch"
+                  onChange={e => setShowAsDisclosed(e.target.checked)}
+                  className="h-4 w-4 rounded border-[var(--ui-divider)] text-[var(--pos)]"
+                />
+                <span>{CLASSIFICATION_COPY.arbitrageToggle}</span>
+              </label>
+            )}
             <p data-testid="arbitrage-note" className="text-xs text-[var(--ui-text-muted)]">
               {data.arbitrage_funds.length > 0
                 ? `Applies to ${data.arbitrage_funds.map(f => f.scheme_name).join(", ")}. Entire fund value moves to Debt; Equity Savings is unchanged.`
@@ -229,6 +233,7 @@ export function AssetClassCard({
                     >
                       <button
                         type="button"
+                        data-testid={slice.key === "arbitrage" ? "debt-alloc-arbitrage-slice" : undefined}
                         aria-pressed={isSelected}
                         data-clickable=""
                         data-effect="select"
