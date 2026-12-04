@@ -23,6 +23,10 @@ function renderNeedText(text: string) {
   );
 }
 
+function isDebtKind(kindLabel: string): boolean {
+  return (copy.debtKinds as readonly string[]).includes(kindLabel);
+}
+
 export function NeedsAPerson({ count, lines }: NeedsAPersonProps) {
   return (
     <section className="ad-today-card">
@@ -38,7 +42,11 @@ export function NeedsAPerson({ count, lines }: NeedsAPersonProps) {
             <div
               key={`${line.kind_label}-${index}`}
               className="ad-today-need-row"
-              data-testid="mf-ad-today-need"
+              data-testid={
+                isDebtKind(line.kind_label)
+                  ? "debt-admin-today-line"
+                  : "mf-ad-today-need"
+              }
             >
               <span className="ad-today-need-left">
                 <Chip tone={line.tone}>{line.kind_label}</Chip>
