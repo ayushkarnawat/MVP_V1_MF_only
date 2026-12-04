@@ -44,6 +44,7 @@ def _scheme_maturities(
     ).group_by(NavHistory.scheme_id).all()) if schemes else {}
     return {sid: parse_fmp_maturity(scheme.name, first_dates.get(sid)) for sid, scheme in schemes.items()}
 
+from app.services.fund_classification import classify_fund
 
 # Single source of the lot rules (Phase 3 review): see app/services/lot_rules.py.
 _LOT_ADDING_TYPES = LOT_ADDING_TYPES
@@ -295,6 +296,11 @@ async def compute_holdings(
     stale_days = stale_nav_days(db)
     rows: list[HoldingRow] = []
     for member_id, scheme, plan_type, total_units, total_cost, total_realized in computed:
+        fund_class = classify_fund(scheme.sebi_category, scheme.name)
+        classification = dict(
+            debt_type=fund_class.debt_type.value if fund_class.debt_type else None,
+            class_source=fund_class.source.value, low_confidence=fund_class.low_confidence,
+        )
         nav_result = nav_results[scheme.id]
         maturity, approximate = maturities[scheme.id]
         status = fund_status(scheme, total_units, nav_result[0] if nav_result else None,
@@ -329,7 +335,8 @@ async def compute_holdings(
                     scheme_id=str(scheme.id),
                     scheme_name=scheme.name,
                     amc_name=scheme.amc_name,
-                    asset_class=asset_class_bucket(scheme.sebi_category),
+                    asset_class=asset_class_bucket(scheme.sebi_category, scheme.name),
+                    **classification,
                     household_member_id=str(member_id),
                     household_member_name=members[member_id].name,
                     plan_type=plan_type,
@@ -372,7 +379,8 @@ async def compute_holdings(
                 scheme_id=str(scheme.id),
                 scheme_name=scheme.name,
                 amc_name=scheme.amc_name,
-                asset_class=asset_class_bucket(scheme.sebi_category),
+                asset_class=asset_class_bucket(scheme.sebi_category, scheme.name),
+                **classification,
                 household_member_id=str(member_id),
                 household_member_name=members[member_id].name,
                 plan_type=plan_type,
@@ -484,6 +492,7 @@ def consolidate_holdings(
             status=first.status, maturity_date=first.maturity_date,
             maturity_approximate=first.maturity_approximate, segregation=first.segregation,
             scheme_id=sid, scheme_name=first.scheme_name, amc_name=first.amc_name, asset_class=first.asset_class,
+            debt_type=first.debt_type, class_source=first.class_source, low_confidence=first.low_confidence,
             plan_type=plan, plan_verified=all(c.plan_verified for c in children), sebi_category=first.sebi_category,
             units_held=format(units, "f"), average_price=format(Decimal(invested) / units, "f") if units and invested is not None else None,
             amount_invested=invested, current_value=summed("current_value"), realized_gain=summed("realized_gain"),

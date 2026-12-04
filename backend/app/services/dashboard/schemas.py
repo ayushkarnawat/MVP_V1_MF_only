@@ -113,6 +113,9 @@ class HoldingRow(BaseModel):
     scheme_name: str
     amc_name: str
     asset_class: str = "Other"
+    debt_type: str | None = None
+    class_source: str = "category"
+    low_confidence: bool = False
     household_member_id: str
     household_member_name: str
     plan_type: PlanType
@@ -149,6 +152,9 @@ class ConsolidatedHolding(BaseModel):
     scheme_name: str
     amc_name: str
     asset_class: str
+    debt_type: str | None = None
+    class_source: str = "category"
+    low_confidence: bool = False
     plan_type: PlanType
     plan_verified: bool = True
     sebi_category: str | None = None

@@ -521,7 +521,7 @@ def test_existing_holding_fields_unchanged():
     ), patch("app.services.dashboard.holdings.get_previous_nav_from_cache", return_value=None):
         [row] = asyncio.run(compute_holdings(db, [member.id]))
 
-    dumped = row.model_dump(mode="json", exclude={"folios"})
+    dumped = row.model_dump(mode="json", exclude={"folios", "debt_type", "class_source", "low_confidence"})
     assert list(dumped)[-1] == "sebi_category"
     dumped.pop("sebi_category")
     assert dumped == {
@@ -1146,6 +1146,60 @@ def test_holding_row_sebi_category_defaults_to_none_when_not_supplied():
     from app.services.dashboard.schemas import HoldingRow
 
     assert HoldingRow.model_fields["sebi_category"].default is None
+
+
+def _classified_holding(db, category, name, *, priced=True):
+    import asyncio
+
+    class FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 9, 30)
+
+    member = _household_member(db)
+    scheme = _scheme(db, name)
+    scheme.sebi_category = category
+    folio = _folio(db, member, scheme)
+    imported = Import(household_member_id=member.id, status=ImportStatus.CONFIRMED,
+                      uploaded_at=datetime(2026, 9, 30, tzinfo=timezone.utc))
+    db.add(imported)
+    db.flush()
+    db.add(Transaction(folio_id=folio.id, import_id=imported.id, type=TransactionType.PURCHASE,
+                       date=date(2024, 1, 1), amount=Decimal("100"), units=Decimal("10"), nav=Decimal("10")))
+    db.commit()
+    price = (Decimal("20"), date(2026, 9, 30)) if priced else None
+    with patch("app.services.dashboard.holdings.date", FixedDate), patch(
+        "app.services.dashboard.holdings.get_navs_on_or_before", new=_mock_nav_batch(price)
+    ):
+        [row] = asyncio.run(compute_holdings(db, [member.id]))
+    return row
+
+
+def test_row_carries_debt_type_and_source(db_session):
+    for priced in (True, False):
+        row = _classified_holding(db_session, "Debt Scheme - Liquid Fund", "Beacon Liquid Fund", priced=priced)
+        assert (row.asset_class, row.debt_type, row.class_source, row.low_confidence) == (
+            "Debt", "overnight_liquid", "category", False)
+        [parent] = _consolidate([row])
+        assert parent.debt_type == parent.children[0].debt_type == row.debt_type
+        assert parent.class_source == parent.children[0].class_source == row.class_source
+
+
+def test_old_row_fields_unchanged(db_session):
+    row = _classified_holding(db_session, "Debt Scheme - Liquid Fund", "Beacon Liquid Fund")
+    assert tuple(Decimal(getattr(row, field)) for field in (
+        "units_held", "amount_invested", "current_value", "realized_gain"
+    )) == (Decimal("10"), Decimal("100"), Decimal("200"), Decimal("0"))
+    assert row.scheme_name == "Beacon Liquid Fund"
+    assert row.sebi_category == "Debt Scheme - Liquid Fund"
+    assert row.current_nav_date == date(2026, 9, 30)
+
+
+def test_low_confidence_flag_for_name_decided_class(db_session):
+    row = _classified_holding(db_session, "Unclassified", "Beacon Liquid Fund")
+    assert row.class_source == "name" and row.low_confidence is True
+    [parent] = _consolidate([row])
+    assert parent.low_confidence is parent.children[0].low_confidence is True
 
 
 # Run 4: round child money once to paisa, then sum those displayed children.

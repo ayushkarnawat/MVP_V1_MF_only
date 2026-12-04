@@ -38,6 +38,48 @@ def test_top3_skips_debt_and_names_the_larger_skipped_debt_fund():
     assert result.scope_total == Decimal("3545000") and result.scope_schemes == 5
 
 
+@pytest.mark.parametrize("extra", [[], [
+    ("Arbitrage", "Hybrid Scheme - Arbitrage Fund", "9000000", "90"),
+    ("Savings", "Hybrid Scheme - Equity Savings", "8000000", "64"),
+], [("Debt", "Debt Scheme - Liquid Fund", "9000000", "0")]])
+def test_xray_top3_identical_before_and_after_classifier(extra):
+    schemes = [XS(name, "Equity Scheme - Flexi Cap Fund", value)
+               for name, value in [("Alpha", "300"), ("Beacon", "200"), ("Crest", "100")]]
+    schemes.extend(XS(name, category, value, equity=equity) for name, category, value, equity in extra)
+    result = pick_top_three(schemes)
+    assert [scheme.name for scheme in result.funds] == ["Alpha", "Beacon", "Crest"]
+    assert result.scope_schemes == 3 + len(extra)
+    assert result.scope_total == sum((scheme.value for scheme in schemes), Decimal("0"))
+
+
+def test_is_equity_oriented_unchanged_for_every_amfi_heading(monkeypatch):
+    import csv
+    from app.services import fund_classification
+    from app.services.analytics.equity_universe import EQUITY_CATEGORIES
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("X-Ray must not consult the classifier")
+
+    monkeypatch.setattr(fund_classification, "classify_fund", forbidden)
+    fixture = Path(__file__).resolve().parents[2] / "fixtures/classification/amfi_rows_2026-11-28.tsv"
+    with fixture.open(encoding="utf-8", newline="") as stream:
+        headings = {record["heading"] for record in csv.DictReader(stream, delimiter="\t")}
+    allowlist = {category.casefold() for category in EQUITY_CATEGORIES}
+    for heading in headings:
+        category = " ".join(heading.split()).casefold()
+        excluded = any(word in category for word in (
+            "debt", "arbitrage", "liquid", "overnight", "low duration", "gilt",
+            "money market", "income", "conservative hybrid", "gold", "silver", "overseas", "international",
+        ))
+        data_decided = any(word in category for word in (
+            "index", "etf", "hybrid", "multi asset", "balanced advantage", "equity savings", "children",
+        ))
+        for equity in (None, "64.999", "65", "90"):
+            expected = equity is not None and not excluded and (
+                category in allowlist or data_decided and Decimal(equity) >= Decimal("65"))
+            assert is_equity_oriented(XS("Example", heading, "100", equity=equity)) is expected
+
+
 @pytest.mark.parametrize("value", ["300000", "540000"])
 def test_no_skipped_line_when_the_debt_fund_is_smaller_than_the_third_pick(value):
     schemes = funds()
