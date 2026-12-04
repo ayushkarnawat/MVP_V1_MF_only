@@ -6,12 +6,15 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.models.enums import AssetType
+from app.models.reference import SchemeHolding
 from app.services.fund_classification import AssetClass, classify_fund
+from app.services.fund_page.debt_composition import DEBT_LABELS, build_debt_profile, rating_allocation, maturity_allocation
 from app.services.analytics.cap_allocation import build_cap_allocation
 from app.services.analytics.lookthrough import get_disclosure_scope, get_lookthrough_table, build_lookthrough_table
 from app.services.analytics.schemas import (
     AssetAllocationClass, AssetAllocationClassFund, AssetAllocationOuter, AssetAllocationVariant,
     AssetAllocationSummary, CoverageFund,
+    AllocationRowOut, DebtLookThrough, DebtCoverage, DebtTypeRow, DebtCreditFund,
 )
 
 # Cash is part of Debt; unclassified and positive derivative positions are Others.
@@ -23,6 +26,67 @@ ASSET_CLASS_MAP = {
 }
 CLASS_KEYS = ("equity", "debt", "gold", "real_estate", "others")
 ZERO = Decimal(0)
+
+
+def build_debt_lookthrough(db: Session, scope) -> DebtLookThrough | None:
+    funds = {
+        sid: classify_fund(scope.schemes[sid].sebi_category, scope.schemes[sid].name)
+        for sid, value in scope.values.items() if value > ZERO and sid in scope.schemes
+    }
+    funds = {sid: classified for sid, classified in funds.items() if classified.asset_class == AssetClass.DEBT}
+    if not funds:
+        return None
+    total = sum((scope.values[sid] for sid in funds), ZERO)
+    types, ratings, maturities, credit_funds = {}, {}, {}, []
+    numerators = {"ytm": ZERO, "modified_duration": ZERO}
+    denominators = {"ytm": ZERO, "modified_duration": ZERO}
+    for sid, classified in funds.items():
+        value = scope.values[sid]
+        if scope.nav_as_of is not None:
+            profile = build_debt_profile(db, scope.schemes[sid], scope.nav_as_of)
+            for metric in numerators:
+                number = getattr(profile, metric)
+                if number is not None:
+                    numerators[metric] += value * number
+                    denominators[metric] += value
+        key = classified.debt_type.value if classified.debt_type else "unknown"
+        types.setdefault(key, []).append(AssetAllocationClassFund(
+            scheme_id=sid, scheme_name=scope.schemes[sid].name,
+            value=value, percentage=value / total * 100))
+        batch = scope.selected.get(sid)
+        if batch is None:
+            continue
+        rows = db.query(SchemeHolding).filter(SchemeHolding.batch_id == batch.id).all()
+        for allocation, target in (
+            (rating_allocation(rows), ratings),
+            (maturity_allocation(rows, batch.as_of_date, "medium_long"), maturities),
+        ):
+            for row in allocation:
+                label, amount = target.get(row.key, (row.label, ZERO))
+                target[row.key] = (label, amount + value * row.percentage / 100)
+        share = sum((row.percentage for row in rating_allocation(rows) if row.key in {"aa", "a_and_below"}), ZERO)
+        if share > ZERO:
+            credit_funds.append(DebtCreditFund(
+                scheme_id=sid, scheme_name=scope.schemes[sid].name, debt_type=key,
+                value=value * share / 100, percentage=share))
+    def allocations(totals):
+        return [AllocationRowOut(key=key, label=label, percentage=value / total * 100)
+                for key, (label, value) in totals.items()]
+    weighted = {metric: numerators[metric] / denominator if denominator else None
+                for metric, denominator in denominators.items()}
+    duration = weighted["modified_duration"]
+    return DebtLookThrough(
+        weighted_ytm=weighted["ytm"], weighted_modified_duration=duration,
+        rate_shock_1pct=-(duration / 100) * total if duration is not None else None,
+        by_type=[DebtTypeRow(key=key, label=DEBT_LABELS.get(key, "Unknown"),
+            value=sum((fund.value for fund in members), ZERO),
+            percentage=sum((fund.value for fund in members), ZERO) / total * 100,
+            funds=sorted(members, key=lambda fund: (-fund.value, str(fund.scheme_id))))
+            for key, members in sorted(types.items())],
+        by_rating=allocations(ratings), by_maturity=allocations(maturities),
+        credit_funds=sorted(credit_funds, key=lambda fund: (-fund.value, str(fund.scheme_id))),
+        coverage=DebtCoverage(funds_total=len(funds), funds_looked_through=sum(sid in scope.selected for sid in funds)),
+    )
 
 
 async def compute_asset_allocation(
@@ -86,6 +150,7 @@ async def compute_asset_allocation(
         )
     disclosed = variant(False)
     return AssetAllocationSummary(
+        debt=build_debt_lookthrough(db, scope),
         as_disclosed=disclosed, arbitrage_as_cash=variant(True) if arbitrage else disclosed,
         total_portfolio_value=scope.total, covered_value=scope.covered,
         nav_as_of=table.nav_as_of, holdings_as_of=table.holdings_as_of,

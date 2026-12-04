@@ -4,9 +4,9 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.services.analytics.schemas import FundScoreRow
+from app.services.analytics.schemas import AllocationRowOut, FundScoreRow
 
 
 class FundModel(BaseModel):
@@ -209,15 +209,66 @@ class CompositionAllocationOut(FundModel):
     asset_type: list[AssetAllocationBucketOut]
 
 
+class DebtTypeOut(FundModel):
+    key: str
+    label: str
+
+
+class DebtProfileOut(FundModel):
+    debt_type: DebtTypeOut | None = None
+    ytm: Decimal | None
+    modified_duration: Decimal | None
+    macaulay_duration: Decimal | None
+    average_maturity: Decimal | None
+    prc_rate_class: int | None
+    prc_credit_class: int | None
+    riskometer: int | None
+    basis: dict[str, Literal["file_footer", "factsheet", "computed"] | None]
+    as_of: dict[str, date | None]
+
+
+class DebtBondRowOut(FundModel):
+    instrument_name: str
+    rating: str | None
+    rating_bucket: str | None
+    instrument_kind: str | None
+    ytm: Decimal | None
+    maturity_date: date | None
+    percentage: Decimal
+
+
+class StateNoteOut(FundModel):
+    card: str
+    reason: str
+    sentence: str
+
+
 class CompositionResponse(FundModel):
     status: Literal["ready"] = "ready"
     scheme_id: str
-    holdings_as_of: date
+    holdings_as_of: date | None
     age_tag: Literal["older_than_60_days"] | None
     stock_count: int
     top10: list[CompositionHoldingOut]
     allocation: CompositionAllocationOut
     unclassified_pct: str
+    kind: Literal["equity", "debt", "hybrid"] = "equity"
+    debt_profile: DebtProfileOut | None = None
+    allocation_rating: list[AllocationRowOut] = Field(default_factory=list)
+    allocation_instrument: list[AllocationRowOut] = Field(default_factory=list)
+    allocation_maturity: list[AllocationRowOut] = Field(default_factory=list)
+    bond_top10: list[DebtBondRowOut] = Field(default_factory=list)
+    state_notes: list[StateNoteOut] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_missing_holdings_date(self):
+        if self.holdings_as_of is None and not (
+            self.kind == "debt" and self.debt_profile is None and not self.bond_top10
+            and not self.top10 and self.stock_count == 0
+            and any(note.reason == "no_file_for_type" for note in self.state_notes)
+        ):
+            raise ValueError("holdings_as_of is required unless a debt portfolio file is missing")
+        return self
 
 
 class HoldingRowOut(CompositionHoldingOut):
@@ -249,6 +300,7 @@ class ManagerResponse(FundModel):
 
 
 class ScoreResponse(FundScoreRow):
+    not_scored_reason: str | None = Field(default=None, exclude_if=lambda value: value is None)
     status: Literal["ready"] = "ready"
     source: Literal["stored", "computed"]
     computed_at: datetime

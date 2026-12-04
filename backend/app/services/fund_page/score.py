@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.reference import Scheme
 from app.services.analytics.schemas import FundScoreRow
 from app.services.analytics.scorer import compute_fund_score
+from app.services.fund_classification import AssetClass, classify_fund
 from app.services.fund_page.schemas import ScoreResponse
 from app.services.fund_page.scope import ScopeContext
 from app.services.fund_page.sections import stored_section
@@ -21,6 +22,16 @@ async def build_score(
     today: date,
     now: datetime,
 ) -> ScoreResponse:
+    if classify_fund(scheme.sebi_category, scheme.name).asset_class in {AssetClass.DEBT, AssetClass.ARBITRAGE}:
+        return ScoreResponse(
+            scheme_id=str(scheme.id), scheme_name=scheme.name,
+            category_unavailable=False, insufficient_history=False, thin_category=False,
+            risk_adjusted_tier=None, cost_adjustment=None, final_score=None,
+            return_percentile=None, risk_percentile=None, consistency_hit_rate=None,
+            scheme_return=None, category_avg_return=None, downside_deviation=None,
+            category_avg_downside_deviation=None, consistency_hits=None, consistency_total_windows=None,
+            source="computed", computed_at=now, not_scored_reason="diversified_equity_only",
+        )
     stored = stored_section(db, user_id, ctx.scope_key, "score", ctx.member_ids)
     if stored is not None:
         match = next(
