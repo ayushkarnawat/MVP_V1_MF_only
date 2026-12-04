@@ -443,6 +443,12 @@ export function sparkTrend(points: HistoryPoint[]): "up" | "down" | "flat" {
 
 export const YOUR_DEBT_COPY = {
   title: "Your debt",
+  years: "yrs",
+  approximate: "≈",
+  unknown: "—",
+  maturityEmpty: "Maturity data is not available yet.",
+  subtitleComplete: (value: string, total: number, lookedThrough: number) =>
+    `${value} across ${total} funds · look-through of ${lookedThrough}`,
   subtitle: (value: string, total: number, lookedThrough: number, missingFmp: number) =>
     `${value} across ${total} funds · look-through of ${lookedThrough} (${missingFmp} FMP file missing)`,
   views: ["Debt type", "Credit quality", "Maturity"],

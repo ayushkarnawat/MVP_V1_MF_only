@@ -2,6 +2,7 @@ import { formatDate } from "@/lib/format";
 import {
   DEBT_BASIS_LABELS,
   DEBT_PROFILE_LABELS,
+  DEBT_DETAIL_LABELS,
   DEBT_PROVENANCE_TITLE,
   DEBT_REASON_COPY,
 } from "../fundCopy";
@@ -25,6 +26,9 @@ const BASIS_METRIC_LABELS: Record<string, string> = {
 };
 
 const CARD_LABELS: Record<string, string> = {
+  composition: DEBT_DETAIL_LABELS.unknown,
+  debt_profile: DEBT_DETAIL_LABELS.unknown,
+  allocation_rating: DEBT_DETAIL_LABELS.unratedBonds,
   ytm: DEBT_PROFILE_LABELS.ytm,
   modified_duration: DEBT_PROFILE_LABELS.modified_duration,
   macaulay_duration: DEBT_PROFILE_LABELS.macaulay_duration,
@@ -56,7 +60,7 @@ function buildProvenanceRows(composition: CompositionResponse) {
     const dateText = asOf ? formatDate(asOf) : null;
     const basisText = DEBT_BASIS_LABELS[basis];
     const source =
-      dateText && dateText !== "—" ? `${basisText}, ${dateText}` : basisText;
+      dateText && dateText !== DEBT_DETAIL_LABELS.missing ? `${basisText}, ${dateText}` : basisText;
 
     const groupKey = `${basis}::${asOf ?? ""}`;
     const existing = groups.get(groupKey);
@@ -165,6 +169,7 @@ export function DebtStateNotes({ composition }: DebtStateNotesProps) {
           aria-label={DEBT_REASON_COPY.low_confidence_class}
           className={CARD_CLASS}
         >
+          <h3 className="mb-2 text-sm font-medium text-[var(--ui-text)]">{DEBT_DETAIL_LABELS.class}</h3>
           <span className="inline-flex items-center rounded-md border border-[var(--warn-border)] bg-[var(--warn-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--warn-text)]">
             {DEBT_REASON_COPY.low_confidence_class}
           </span>

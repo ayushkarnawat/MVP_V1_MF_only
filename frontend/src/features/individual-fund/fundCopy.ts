@@ -9,6 +9,26 @@ import type {
 
 export const COMING_SOON = "Coming soon";
 
+export const DEBT_DETAIL_LABELS = {
+  score: "Unifolio score",
+  debtType: "Debt type",
+  category: "Category",
+  unknown: "Unknown",
+  unratedBonds: "Unrated bonds",
+  class: "Class",
+  years: "yrs",
+  missing: "—",
+  unrated: "NR",
+  sovereign: "SOV",
+  aa: "AA",
+};
+export const DEBT_PRC_RISK_WORDS = ["relatively low", "moderate", "relatively high"] as const;
+export const DEBT_RISKOMETER_WORDS = [
+  "Low", "Low to Moderate", "Moderate", "Moderately High", "High", "Very High",
+] as const;
+export const DEBT_INSTRUMENT_KIND_LABELS: Record<string, string> = {
+  gsec: "G-Sec", bond: "Bond", ncd: "NCD", tbill: "T-bill", cd: "CD", cp: "CP",
+};
 export const DEBT_CARD_TITLES = {
   profile: "Debt profile",
   credit: "Credit quality",

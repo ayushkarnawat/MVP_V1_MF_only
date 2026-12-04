@@ -2,6 +2,9 @@ import { formatDate, formatPercent } from "@/lib/format";
 import { formatDecimal } from "@/lib/decimal";
 import {
   DEBT_BASIS_LABELS,
+  DEBT_DETAIL_LABELS,
+  DEBT_PRC_RISK_WORDS,
+  DEBT_RISKOMETER_WORDS,
   DEBT_CARD_TITLES,
   DEBT_PROFILE_LABELS,
   DEBT_REASON_COPY,
@@ -15,16 +18,6 @@ export interface DebtProfileBandProps {
 
 const PRC_CREDITS = ["A", "B", "C"] as const;
 const PRC_RATES = ["I", "II", "III"] as const;
-const PRC_RISK_WORDS = ["relatively low", "moderate", "relatively high"] as const;
-const RISKOMETER_WORDS = [
-  "Low",
-  "Low to Moderate",
-  "Moderate",
-  "Moderately High",
-  "High",
-  "Very High",
-] as const;
-
 const CARD_CLASS =
   "rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-4";
 
@@ -36,7 +29,7 @@ function formatBasisChip(
   if (basis === "factsheet") return DEBT_BASIS_LABELS.factsheet;
   if (asOf) {
     const formatted = formatDate(asOf);
-    if (formatted !== "—") return formatted;
+    if (formatted !== DEBT_DETAIL_LABELS.missing) return formatted;
   }
   if (basis === "file_footer") return DEBT_BASIS_LABELS.file_footer;
   return null;
@@ -52,7 +45,7 @@ function headerBasisLine(composition: CompositionResponse): string | null {
   if (!basis) return null;
   const label = DEBT_BASIS_LABELS[basis];
   const dateStr = formatDate(asOf);
-  return dateStr !== "—" ? `${label}, ${dateStr}` : label;
+  return dateStr !== DEBT_DETAIL_LABELS.missing ? `${label}, ${dateStr}` : label;
 }
 
 function noteSentence(
@@ -111,17 +104,17 @@ export function DebtProfileBand({ composition }: DebtProfileBandProps) {
     prcCell &&
     dp.prc_credit_class != null &&
     dp.prc_rate_class != null &&
-    PRC_RISK_WORDS[dp.prc_credit_class - 1] &&
-    PRC_RISK_WORDS[dp.prc_rate_class - 1]
+    DEBT_PRC_RISK_WORDS[dp.prc_credit_class - 1] &&
+    DEBT_PRC_RISK_WORDS[dp.prc_rate_class - 1]
       ? debtPrcSentence(
           prcCell,
-          PRC_RISK_WORDS[dp.prc_credit_class - 1],
-          PRC_RISK_WORDS[dp.prc_rate_class - 1]
+          DEBT_PRC_RISK_WORDS[dp.prc_credit_class - 1],
+          DEBT_PRC_RISK_WORDS[dp.prc_rate_class - 1]
         )
       : null;
 
   const riskometerWord =
-    dp.riskometer != null ? RISKOMETER_WORDS[dp.riskometer - 1] ?? null : null;
+    dp.riskometer != null ? DEBT_RISKOMETER_WORDS[dp.riskometer - 1] ?? null : null;
 
   const cells: {
     key: string;
@@ -142,7 +135,7 @@ export function DebtProfileBand({ composition }: DebtProfileBandProps) {
       label: DEBT_PROFILE_LABELS.modified_duration,
       value:
         dp.modified_duration != null
-          ? `${formatDecimal(dp.modified_duration)} yrs`
+          ? `${formatDecimal(dp.modified_duration)} ${DEBT_DETAIL_LABELS.years}`
           : null,
       basisKey: "modified_duration",
       reasonCards: ["modified_duration", "debt_profile"],
@@ -152,7 +145,7 @@ export function DebtProfileBand({ composition }: DebtProfileBandProps) {
       label: DEBT_PROFILE_LABELS.macaulay_duration,
       value:
         dp.macaulay_duration != null
-          ? `${formatDecimal(dp.macaulay_duration)} yrs`
+          ? `${formatDecimal(dp.macaulay_duration)} ${DEBT_DETAIL_LABELS.years}`
           : null,
       basisKey: "macaulay_duration",
       reasonCards: ["macaulay_duration", "debt_profile"],
@@ -162,7 +155,7 @@ export function DebtProfileBand({ composition }: DebtProfileBandProps) {
       label: DEBT_PROFILE_LABELS.average_maturity,
       value:
         dp.average_maturity != null
-          ? `${formatDecimal(dp.average_maturity)} yrs`
+          ? `${formatDecimal(dp.average_maturity)} ${DEBT_DETAIL_LABELS.years}`
           : null,
       basisKey: "average_maturity",
       reasonCards: ["average_maturity", "debt_profile"],
@@ -233,7 +226,7 @@ export function DebtProfileBand({ composition }: DebtProfileBandProps) {
               ) : (
                 <div className="mt-[3px]">
                   <div className="text-[18px] font-semibold text-[var(--ui-text-muted)]">
-                    Unknown
+                    {DEBT_DETAIL_LABELS.unknown}
                   </div>
                   {missingReason ? (
                     <p className="mt-0.5 text-xs text-[var(--ui-text-muted)]">

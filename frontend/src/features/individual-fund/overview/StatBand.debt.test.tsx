@@ -19,7 +19,7 @@ describe("StatBand debt cells", () => {
     expect(screen.getByText("YTM")).toBeInTheDocument();
     expect(screen.getByText("7.38%")).toHaveClass("text-[var(--info-text)]");
     expect(screen.getByText("Mod. duration")).toBeInTheDocument();
-    expect(screen.getByText("3.1 yrs")).toHaveClass("text-[var(--info-text)]");
+    expect(screen.getByText("3.10 yrs")).toHaveClass("text-[var(--info-text)]");
   });
 
   it.each(["ytm", "modified_duration"] as const)("omits the %s cell when its value is null", metric => {

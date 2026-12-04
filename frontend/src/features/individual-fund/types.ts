@@ -203,6 +203,8 @@ export interface AssetTypeSlice {
 }
 
 export interface DebtProfileOut {
+  // PROVISIONAL: backend P2 Task 2 must supply the classified debt type.
+  debt_type?: { key: string; label: string } | null;
   ytm: string | null;
   modified_duration: string | null;
   macaulay_duration: string | null;

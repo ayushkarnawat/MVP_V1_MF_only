@@ -7,7 +7,7 @@ import { formatPercent, formatRupees } from "@/lib/format";
 import { useScope } from "@/shell/scope/ScopeContext";
 import type { CompositionResponse, SummaryResponse, ScoreResponse } from "../types";
 import type { FundSection } from "../useFundSection";
-import { DEBT_STAT_LABELS, TILE_TITLES, type TileId } from "../fundCopy";
+import { DEBT_DETAIL_LABELS, DEBT_STAT_LABELS, TILE_TITLES, type TileId } from "../fundCopy";
 import {
   changeDirection,
   formatSignedPercent,
@@ -23,7 +23,7 @@ export interface StatBandProps {
   summary: SummaryResponse;
   score: FundSection<ScoreResponse>;
   refreshing?: boolean;
-  composition?: FundSection<CompositionResponse>;
+  composition?: CompositionResponse | null;
 }
 
 export function StatBand({ summary, score, refreshing, composition }: StatBandProps) {
@@ -104,8 +104,8 @@ export function StatBand({ summary, score, refreshing, composition }: StatBandPr
     };
 
     const debtProfile =
-      composition?.status === "ready" && composition.data?.kind === "debt"
-        ? composition.data.debt_profile
+      composition?.kind === "debt"
+        ? composition.debt_profile
         : null;
     const debtYtm = debtProfile?.ytm ?? null;
     const debtModDuration = debtProfile?.modified_duration ?? null;
@@ -292,7 +292,7 @@ export function StatBand({ summary, score, refreshing, composition }: StatBandPr
               {DEBT_STAT_LABELS.modified_duration}
             </div>
             <span className="block text-[19px] font-bold font-display tabular-nums mt-1 text-[var(--info-text)]">
-              {`${formatDecimal(debtModDuration)} yrs`}
+              {`${formatDecimal(debtModDuration)} ${DEBT_DETAIL_LABELS.years}`}
             </span>
           </div>
         ) : null}

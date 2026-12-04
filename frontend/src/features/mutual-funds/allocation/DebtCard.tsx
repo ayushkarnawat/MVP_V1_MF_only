@@ -18,9 +18,9 @@ const TYPE_SLOTS = [
 ] as const;
 
 function formatDebtCompactRupees(value: string | null | undefined): string {
-  if (value == null) return "—";
+  if (value == null) return YOUR_DEBT_COPY.unknown;
   const match = String(value).trim().match(/^([+-]?)(\d+)(?:\.(\d*))?$/);
-  if (!match) return "—";
+  if (!match) return YOUR_DEBT_COPY.unknown;
   let whole = BigInt(match[2]);
   const frac = match[3] ?? "";
   if (frac.length > 0 && frac[0] >= "5") {
@@ -46,16 +46,16 @@ function aaaAndSovereignPct(data: DebtLookThrough): string {
   const parts = data.by_rating
     .filter(r => r.key === "sovereign" || r.key === "aaa_a1plus")
     .map(r => r.percentage);
-  if (parts.length === 0) return "—";
+  if (parts.length === 0) return YOUR_DEBT_COPY.unknown;
   return formatPercent(sumDecimalStrings(parts), { digits: 0 });
 }
 
 function formatRateShock(value: string | null): string {
-  if (value == null) return "—";
+  if (value == null) return YOUR_DEBT_COPY.unknown;
   const formatted = formatRupees(value);
-  if (formatted === "—") return "—";
+  if (formatted === YOUR_DEBT_COPY.unknown) return YOUR_DEBT_COPY.unknown;
   const normalized = formatted.startsWith("-") ? `−${formatted.slice(1)}` : formatted;
-  return `≈ ${normalized}`;
+  return `${YOUR_DEBT_COPY.approximate} ${normalized}`;
 }
 
 export interface DebtCardProps {
@@ -70,7 +70,11 @@ export function DebtCard({ data, creditFunds }: DebtCardProps) {
 
   const totalDebtValue = sumDecimalStrings(data.by_type.map(row => row.value));
   const missingFmp = Math.max(0, data.coverage.funds_total - data.coverage.funds_looked_through);
-  const subtitle = YOUR_DEBT_COPY.subtitle(
+  const subtitle = missingFmp === 0 ? YOUR_DEBT_COPY.subtitleComplete(
+    formatDebtCompactRupees(totalDebtValue),
+    data.coverage.funds_total,
+    data.coverage.funds_looked_through
+  ) : YOUR_DEBT_COPY.subtitle(
     formatDebtCompactRupees(totalDebtValue),
     data.coverage.funds_total,
     data.coverage.funds_looked_through,
@@ -79,16 +83,18 @@ export function DebtCard({ data, creditFunds }: DebtCardProps) {
 
   const isCredit = view === YOUR_DEBT_COPY.views[1];
   const isType = view === YOUR_DEBT_COPY.views[0];
+  const isMaturity = view === YOUR_DEBT_COPY.views[2];
+  const rows = isMaturity ? data.by_maturity ?? [] : data.by_type;
   const title = isCredit ? YOUR_DEBT_COPY.drillTitle : YOUR_DEBT_COPY.title;
 
   const tiles: ReadonlyArray<{ label: string; value: string; negative?: boolean }> = [
     {
       label: YOUR_DEBT_COPY.tiles[0],
-      value: data.weighted_ytm != null ? formatPercent(data.weighted_ytm, { digits: 2 }) : "—",
+      value: data.weighted_ytm != null ? formatPercent(data.weighted_ytm, { digits: 2 }) : YOUR_DEBT_COPY.unknown,
     },
     {
       label: YOUR_DEBT_COPY.tiles[1],
-      value: data.weighted_modified_duration != null ? `${data.weighted_modified_duration} yrs` : "—",
+      value: data.weighted_modified_duration != null ? `${data.weighted_modified_duration} ${YOUR_DEBT_COPY.years}` : YOUR_DEBT_COPY.unknown,
     },
     {
       label: YOUR_DEBT_COPY.tiles[2],
@@ -161,9 +167,9 @@ export function DebtCard({ data, creditFunds }: DebtCardProps) {
         ))}
       </div>
 
-      {isType && (
+      {(isType || isMaturity) && (
         <div className="flex flex-col gap-[11px]">
-          {data.by_type.map((row, idx) => {
+          {rows.map((row, idx) => {
             const color = TYPE_SLOTS[idx % TYPE_SLOTS.length];
             const barWidth = Math.min(100, Math.max(0, Number(row.percentage) * 3));
             return (
@@ -191,6 +197,10 @@ export function DebtCard({ data, creditFunds }: DebtCardProps) {
             );
           })}
         </div>
+      )}
+
+      {isMaturity && rows.length === 0 && (
+        <p className="text-sm text-[var(--ui-text-muted)]">{YOUR_DEBT_COPY.maturityEmpty}</p>
       )}
 
       {isCredit && <DebtDrill data={data} funds={creditFunds} showTitle={false} />}

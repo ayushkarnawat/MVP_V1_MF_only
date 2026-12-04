@@ -75,7 +75,7 @@ function AllocationBody() {
             onRetry={asset.retry}
           />
         </div>
-        <DebtCard data={asset.data?.debt ?? null} />
+        <DebtCard data={asset.data?.debt ?? null} creditFunds={asset.data?.debt?.credit_funds} />
       </div>
       <div id="market-cap" data-testid="card-market-cap">
         <MarketCapCard

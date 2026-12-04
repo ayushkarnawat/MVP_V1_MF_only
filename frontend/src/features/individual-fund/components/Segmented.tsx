@@ -15,6 +15,7 @@ export interface SegmentedProps<V extends string> {
   options: readonly SegmentedOption<V>[];
   value: V;
   onChange: (value: V) => void;
+  optionTestId?: string;
 }
 
 // Controlled open, so the note also works from the keyboard and on touch (hover, focus and click all open it).
@@ -57,6 +58,7 @@ export function Segmented<V extends string>({
   options,
   value,
   onChange,
+  optionTestId,
 }: SegmentedProps<V>) {
   return (
     <div
@@ -71,6 +73,7 @@ export function Segmented<V extends string>({
             <button
               type="button"
               aria-pressed={isPressed}
+              data-testid={optionTestId}
               onClick={() => {
                 if (option.value !== value) {
                   onChange(option.value);

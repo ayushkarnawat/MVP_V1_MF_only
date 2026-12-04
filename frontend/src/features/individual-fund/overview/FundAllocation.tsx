@@ -52,7 +52,7 @@ export function FundAllocation({
 }: FundAllocationProps) {
   const [tab, setTab] = useState<AllocationTab>("market_cap");
   const [debtTab, setDebtTab] =
-    useState<DebtAllocationTab>("allocation_instrument");
+    useState<DebtAllocationTab>("allocation_rating");
   const [hovered, setHovered] = useState<number | null>(null);
   const [selected, setSelected] = useState<SelectedSlice | null>(null);
 
@@ -135,14 +135,13 @@ export function FundAllocation({
           Fund Allocation
         </h3>
         {isDebt ? (
-          <div data-testid="debt-fund-allocation-tab">
-            <Segmented<DebtAllocationTab>
-              label="Allocation view"
-              options={DEBT_ALLOCATION_TABS}
-              value={debtTab}
-              onChange={setDebtTab}
-            />
-          </div>
+          <Segmented<DebtAllocationTab>
+            optionTestId="debt-fund-allocation-tab"
+            label="Allocation view"
+            options={DEBT_ALLOCATION_TABS}
+            value={debtTab}
+            onChange={setDebtTab}
+          />
         ) : (
           <Segmented<AllocationTab>
             label="Allocation view"

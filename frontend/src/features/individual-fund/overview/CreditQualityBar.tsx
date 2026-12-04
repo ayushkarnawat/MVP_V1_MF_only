@@ -13,7 +13,7 @@ const BUCKET_COLOR: Record<string, string> = {
   sovereign: "var(--c2)",
   aaa_a1plus: "var(--c1)",
   aa: "var(--c3)",
-  a_and_below: "var(--nt, var(--ui-text-muted))",
+  a_and_below: "var(--nt)",
   cash: "var(--c6)",
   unrated: "var(--ui-text-muted)",
 };

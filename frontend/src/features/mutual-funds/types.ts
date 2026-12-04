@@ -413,13 +413,17 @@ export interface DebtTypeRow {
 export interface DebtCoverage { funds_total: number; funds_looked_through: number }
 export interface DebtLookThrough {
   by_type: DebtTypeRow[];
+  // PROVISIONAL: backend P2 Tasks 4/6 must supply maturity buckets.
+  by_maturity?: DebtTypeRow[];
+  // PROVISIONAL: backend P2 Tasks 4/6 must supply AA-or-lower rows per fund.
+  credit_funds?: DebtCreditFundRow[];
   by_rating: DebtAllocationRow[];
   weighted_ytm: string | null;
   weighted_modified_duration: string | null;
   rate_shock_1pct: string | null;
   coverage: DebtCoverage;
 }
-// AL/04 display rows only; not part of the provisional DebtLookThrough wire shape.
+// AL/04 AA-or-lower rows per fund.
 export interface DebtCreditFundRow {
   scheme_name: string;
   debt_type: string;

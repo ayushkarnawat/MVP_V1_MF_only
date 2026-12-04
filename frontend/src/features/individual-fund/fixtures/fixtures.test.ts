@@ -72,6 +72,7 @@ const top: Schema<TopHolding> = obj<TopHolding>({ name: str, isin: str, sector: 
 const slice: Schema<AllocationSlice> = obj<AllocationSlice>({ label: str, pct: str });
 const assetSlice: Schema<AssetTypeSlice> = obj<AssetTypeSlice>({ key: str, label: str, pct: str });
 const debtProfile: Schema<DebtProfileOut> = obj<DebtProfileOut>({
+  debt_type: optional(nullable(obj<{ key: string; label: string }>({ key: str, label: str }))),
   ytm: nstr, modified_duration: nstr, macaulay_duration: nstr, average_maturity: nstr,
   prc_rate_class: nullable(num), prc_credit_class: nullable(num), riskometer: nullable(num),
   basis: { check: (value, path) => {

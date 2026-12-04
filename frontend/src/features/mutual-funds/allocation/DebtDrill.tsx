@@ -6,7 +6,7 @@ const CREDIT_SLOTS = [
   "var(--c2)",
   "var(--c1)",
   "var(--c3)",
-  "var(--nt, var(--ui-text-muted))",
+  "var(--nt)",
   "var(--c6)",
   "var(--c4)",
   "var(--c5)",

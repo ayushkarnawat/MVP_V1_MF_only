@@ -7,6 +7,8 @@ import { SectionState } from "../components/SectionState";
 import {
   ageTagText,
   DEBT_CARD_TITLES,
+  DEBT_DETAIL_LABELS,
+  DEBT_INSTRUMENT_KIND_LABELS,
   DEBT_HOLDING_HEADERS,
   DEBT_REASON_COPY,
   debtHoldingsCountText,
@@ -22,33 +24,24 @@ export interface TopHoldingsProps {
   composition: FundSection<CompositionResponse>;
 }
 
-const INSTRUMENT_KIND_LABELS: Record<string, string> = {
-  gsec: "G-Sec",
-  bond: "Bond",
-  ncd: "NCD",
-  tbill: "T-bill",
-  cd: "CD",
-  cp: "CP",
-};
-
 function ratingChip(row: DebtBondRowOut): { label: string; className: string } {
   const base =
     "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold";
   if (row.rating_bucket === "sovereign" || row.rating === "SOV") {
     return {
-      label: row.rating ?? "SOV",
+      label: row.rating ?? DEBT_DETAIL_LABELS.sovereign,
       className: `${base} bg-[var(--info-bg)] text-[var(--info-text)]`,
     };
   }
   if (row.rating_bucket === "aa") {
     return {
-      label: row.rating ?? "AA",
+      label: row.rating ?? DEBT_DETAIL_LABELS.aa,
       className: `${base} bg-[var(--warn-bg)] text-[var(--warn-text)]`,
     };
   }
   if (row.rating == null || row.rating_bucket === "unrated") {
     return {
-      label: "NR",
+      label: DEBT_DETAIL_LABELS.unrated,
       className: `${base} border border-[var(--ui-divider)] bg-[var(--ui-card)] text-[var(--ui-text-muted)]`,
     };
   }
@@ -164,9 +157,9 @@ export function TopHoldings({ schemeId, composition }: TopHoldingsProps) {
                       {(data.bond_top10 ?? []).map((row) => {
                         const chip = ratingChip(row);
                         const kindLabel = row.instrument_kind
-                          ? INSTRUMENT_KIND_LABELS[row.instrument_kind] ??
+                          ? DEBT_INSTRUMENT_KIND_LABELS[row.instrument_kind] ??
                             row.instrument_kind
-                          : "—";
+                          : DEBT_DETAIL_LABELS.missing;
                         return (
                           <tr key={row.instrument_name}>
                             <td className="py-2 pr-3 font-semibold text-[var(--ui-text)]">
@@ -183,12 +176,12 @@ export function TopHoldings({ schemeId, composition }: TopHoldingsProps) {
                             <td className="py-2 pr-3 text-right tabular-nums text-[var(--ui-text)]">
                               {row.ytm != null
                                 ? formatPercent(row.ytm, { digits: 2 })
-                                : "—"}
+                                : DEBT_DETAIL_LABELS.missing}
                             </td>
                             <td className="py-2 pr-3 text-[var(--ui-text)]">
                               {row.maturity_date != null
                                 ? formatDate(row.maturity_date)
-                                : "—"}
+                                : DEBT_DETAIL_LABELS.missing}
                             </td>
                             <td className="py-2 text-right font-semibold tabular-nums text-[var(--ui-text)]">
                               {formatPercent(row.percentage, { digits: 1 })}

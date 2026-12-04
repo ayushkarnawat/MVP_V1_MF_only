@@ -70,7 +70,7 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
           summary={ctx.summary}
           score={score}
           refreshing={ctx.refreshing}
-          composition={composition}
+          composition={composition.status === "ready" ? composition.data : null}
         />
       )}
     >
@@ -155,6 +155,7 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
               className="order-2 min-w-0 xl:order-none"
             >
               <InvestmentDetails
+                composition={composition.status === "ready" ? composition.data : null}
                 summary={ctx.summary}
                 refreshing={ctx.refreshing}
               />
