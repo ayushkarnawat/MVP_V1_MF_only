@@ -522,6 +522,7 @@ class ScenarioFundResult(BaseModel):
     is_frozen: bool
     basis: str | None = None
     basis_note: str | None = None
+    basis_label: str | None = None
 
 
 class ScenarioMemberFundResult(BaseModel):
@@ -533,6 +534,7 @@ class ScenarioMemberFundResult(BaseModel):
     is_frozen: bool = False
     basis: str | None = None
     basis_note: str | None = None
+    basis_label: str | None = None
 
 
 class ScenarioMemberResult(BaseModel):
@@ -561,6 +563,29 @@ class ScenarioAssetClassRow(BaseModel):
     pct: str | None
 
 
+class DebtScenarioRow(BaseModel):
+    scheme_id: str
+    name: str
+    debt_type: str | None
+    modified_duration: str | None
+    value: str
+    move_pct: str
+    move_rupees: str
+    basis: Literal["duration", "assumption_no_duration"]
+
+
+class DebtScenarioTotal(BaseModel):
+    value: str
+    move_pct: str
+    move_rupees: str
+
+
+class CreditScenarioRow(BaseModel):
+    label: Literal["AAA & sovereign", "AA", "A & below"]
+    spread_pp: str
+    move_rupees: str
+
+
 class ScenarioResultRow(BaseModel):
     scenario: ScenarioSummaryRow
     portfolio_impact_pct: str | None   # Σ rupee impact ÷ covered_value (fix 6)
@@ -576,6 +601,10 @@ class ScenarioResultRow(BaseModel):
     assumptions_not_set: bool
     by_asset_class: list[ScenarioAssetClassRow] = []
     funds_data_available: bool = True
+    debt_rows: list[DebtScenarioRow] = []
+    debt_total: DebtScenarioTotal | None = None
+    rate_change_pp: str | None = None
+    credit_rows: list[CreditScenarioRow] = []
 
 
 class AssetAllocationClassFund(CoverageFund):

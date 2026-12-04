@@ -1,6 +1,7 @@
 # backend/app/api/scenarios.py
 import asyncio
 import uuid
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -54,9 +55,14 @@ def _list_scenarios(db: DbSession, curated: bool, enabled: bool | None) -> list[
 async def get_scenario_results(
     scenario_id: uuid.UUID,
     member_id: uuid.UUID | None = None,
+    rate_pp: Decimal | None = None,
     user: User = Depends(get_data_user),
     db: DbSession = Depends(get_db),
 ):
+    if rate_pp is not None and (not rate_pp.is_finite() or rate_pp not in (
+        Decimal("0.5"), Decimal("1"), Decimal("2"), Decimal("-1"),
+    )):
+        raise HTTPException(status_code=422, detail="rate_pp must be one of 0.5, 1, 2, -1.")
     scenario = db.get(Scenario, scenario_id)
     hidden = scenario is not None and scenario.scenario_type == "HYPOTHETICAL" and not hypotheticals_enabled(db)
     if scenario is None or hidden:
@@ -66,4 +72,4 @@ async def get_scenario_results(
     else:
         require_member(db, user.id, member_id)
         ids = [member_id]
-    return await _async_get_scenario_result_for_household(db, scenario, ids)
+    return await _async_get_scenario_result_for_household(db, scenario, ids, rate_pp=rate_pp)

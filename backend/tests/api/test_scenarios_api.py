@@ -15,6 +15,44 @@ from app.services.dashboard.schemas import HoldingRow
 from tests.api.test_analytics_route import _authed_headers_and_member
 
 
+@pytest.mark.parametrize("rate", ["0", "0.25", "-2", "1.5", "NaN", "infinity", "bad"])
+def test_rate_pp_outside_presets_is_422(client, monkeypatch, rate):
+    headers, _, _ = _authed_headers_and_member(client, "+919000000709")
+    scenario = _scenario("Approved rate scenario", scenario_type="HYPOTHETICAL")
+    sid = scenario.id
+    _seed(client, scenario)
+    monkeypatch.setattr(settings, "scenario_hypotheticals_enabled", True)
+    assert client.get(f"/scenarios/{sid}/results?rate_pp={rate}", headers=headers).status_code == 422
+
+
+@pytest.mark.parametrize("rate", ["0.5", "1", "2", "-1"])
+def test_rate_pp_route_forwards_decimal_to_engine(monkeypatch, rate):
+    from app.api.scenarios import get_scenario_results
+    from tests.services.analytics.test_scenario_engine import _p4_fixture, _holdings, _finish_immediate
+    from types import SimpleNamespace
+    from functools import partial
+    from app.services.analytics.scenario_engine import _async_get_scenario_result_for_household
+    db, scenario, member, debt, *_ = _p4_fixture()
+    monkeypatch.setattr("app.api.scenarios.hypotheticals_enabled", lambda db: True)
+    monkeypatch.setattr("app.api.scenarios.require_member", lambda *args: None)
+    monkeypatch.setattr("app.api.scenarios._async_get_scenario_result_for_household",
+                        partial(_async_get_scenario_result_for_household, on=date(2020, 2, 1)))
+    with patch("app.services.analytics.scenario_engine.compute_holdings", new=_holdings((debt, member, "1000"))):
+        result = _finish_immediate(get_scenario_results(scenario.id, member_id=member.id,
+            rate_pp=Decimal(rate), user=SimpleNamespace(id=uuid.uuid4()), db=db))
+    assert Decimal(result.rate_change_pp) == Decimal(rate)
+
+
+@pytest.mark.parametrize("rate", ["0", "0.25", "-2", "1.5"])
+def test_rate_pp_invalid_preset_route_rejects_before_engine(rate):
+    from fastapi import HTTPException
+    from app.api.scenarios import get_scenario_results
+    from tests.services.analytics.test_scenario_engine import _finish_immediate
+    with pytest.raises(HTTPException) as error:
+        _finish_immediate(get_scenario_results(uuid.uuid4(), rate_pp=Decimal(rate), user=None, db=None))
+    assert error.value.status_code == 422
+
+
 def _seed(client, *scenarios):
     override = app.dependency_overrides[get_db]
     with next(override()) as db:
