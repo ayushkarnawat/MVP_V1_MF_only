@@ -166,6 +166,7 @@ export function PerformanceChart({ schemeId, fundName, toggleSlot }: Performance
               name: peerMedian.label,
               color: "var(--c3)",
               values: seriesValues(peerMedian.points),
+              dashed: true,
               visible: true,
             },
           ]

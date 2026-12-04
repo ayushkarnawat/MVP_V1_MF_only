@@ -12,6 +12,7 @@ export interface LineSeries {
   values: number[];
   area?: boolean;
   visible?: boolean;
+  dashed?: boolean;
 }
 
 export interface SecondSeries {
@@ -535,6 +536,7 @@ function LineAreaChartSvg({
                   fill="none"
                   stroke={s.color}
                   strokeWidth={2}
+                  strokeDasharray={s.dashed ? "6 4" : undefined}
                 />
               </g>
             );
