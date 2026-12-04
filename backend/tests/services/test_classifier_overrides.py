@@ -92,8 +92,7 @@ def test_expired_latest_override_does_not_revive_an_older_version():
         assert overrides_for(db, on=ON+timedelta(days=1)) == {}
 
 
-@pytest.mark.xfail(strict=True, reason="Pending Codex-1 P0 override-argument fix merge")
-def test_classifier_override_argument_wins_pending_p0_merge():
+def test_classifier_override_argument_wins():
     with make_session() as db:
         s = scheme(db)
         setting(db, s)

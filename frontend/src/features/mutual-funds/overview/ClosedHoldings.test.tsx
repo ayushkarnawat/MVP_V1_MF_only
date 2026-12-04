@@ -12,6 +12,6 @@ it("lists matured plans with payout, gain and XIRR", () => {
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   const row = within(screen.getByTestId("debt-closed-row"));
   expect(row.getByText("Gamma FMP Series 288")).toBeInTheDocument();
-  expect(row.getByText("Matured 18 Jun 2026")).toBeInTheDocument();
+  expect(row.queryByText(/^Matured /)).not.toBeInTheDocument();
   expect(row.getByText("Paid out ₹5,61,240 · gain +₹61,240 · XIRR 7.3%")).toBeInTheDocument();
 });

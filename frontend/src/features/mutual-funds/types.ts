@@ -438,7 +438,7 @@ export interface AssetAllocationVariant {
   equity_outer: AssetAllocationOuter[];
   cap_allocation: CapAllocationSummary;
 }
-// P2 Task 6 plan contract; backend debt models are not present in this lane yet.
+// Captured allocation route contract (fixtures/wire/asset_allocation_debt.json).
 export interface DebtAllocationRow { key: string; label: string; percentage: string }
 export interface DebtTypeRow {
   key: string;
@@ -450,10 +450,8 @@ export interface DebtTypeRow {
 export interface DebtCoverage { funds_total: number; funds_looked_through: number }
 export interface DebtLookThrough {
   by_type: DebtTypeRow[];
-  // PROVISIONAL: backend P2 Tasks 4/6 must supply maturity buckets.
-  by_maturity?: DebtTypeRow[];
-  // PROVISIONAL: backend P2 Tasks 4/6 must supply AA-or-lower rows per fund.
-  credit_funds?: DebtCreditFundRow[];
+  by_maturity: DebtAllocationRow[];
+  credit_funds: DebtCreditFundRow[];
   by_rating: DebtAllocationRow[];
   weighted_ytm: string | null;
   weighted_modified_duration: string | null;
@@ -462,10 +460,11 @@ export interface DebtLookThrough {
 }
 // AL/04 AA-or-lower rows per fund.
 export interface DebtCreditFundRow {
+  scheme_id: string;
   scheme_name: string;
   debt_type: string;
-  aa_or_lower_value: string;
-  share_of_fund: string;
+  value: string;
+  percentage: string;
 }
 export interface AssetAllocationSummary {
   debt?: DebtLookThrough | null;

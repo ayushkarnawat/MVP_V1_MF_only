@@ -49,6 +49,8 @@ def _old_shape_and_checked_metadata(generated):
     for name, payload in generated.items():
         if payload.get("status") == "ready" and name.startswith("risk_"):
             added = {"risk_free_rate", "risk_free_source", "risk_free_label"}
+            # P3 Task 4: debt funds also carry modified_duration (conditional, additive).
+            added |= {"modified_duration"} & set(payload)
             assert set(payload) == set(expected[name]) | added
             assert payload["risk_free_source"] == "fallback"
             assert payload["risk_free_rate"] == "0.065"

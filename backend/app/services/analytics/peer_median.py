@@ -23,6 +23,20 @@ def peer_group_state(count: int, minimum: int) -> Literal["hidden", "small", "ok
     return "hidden" if count < minimum else "small" if count < 10 else "ok"
 
 
+def debt_thresholds(
+    db: Session, debt_type: DebtType, plan_type: SchemePlanType, metric: str,
+    *, minimum: int = 6,
+) -> tuple[Decimal, Decimal] | None:
+    row = db.scalars(select(DebtPeerStats).where(
+        DebtPeerStats.debt_type == debt_type.value,
+        DebtPeerStats.plan_type == plan_type.value,
+        DebtPeerStats.metric == metric,
+    ).order_by(DebtPeerStats.as_of.desc()).limit(1)).first()
+    if row is None or peer_group_state(row.funds, minimum) == "hidden":
+        return None
+    return row.p33, row.p67
+
+
 def peer_median_levels(db: Session, category: str, plan_type: SchemePlanType,
                        start: date, end: date) -> tuple[list[tuple[date, Decimal]], int]:
     category = canonical_category(category)

@@ -1,6 +1,7 @@
 {
   "beta": {
     "band": null,
+    "hidden_reason": "not_meaningful_for_type",
     "tone": null,
     "value": null
   },
@@ -11,6 +12,11 @@
     "tone": null,
     "value": "0.0000"
   },
+  "modified_duration": {
+    "band": null,
+    "tone": null,
+    "value": "3.1000"
+  },
   "points": 1096,
   "risk_free_label": "Configured fallback, 6.50%",
   "risk_free_rate": "0.065",
@@ -18,8 +24,9 @@
   "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
   "sharpe": {
     "band": null,
+    "hidden_reason": "not_meaningful_for_type",
     "tone": null,
-    "value": "-7920.6972"
+    "value": null
   },
   "status": "ready",
   "volatility": {

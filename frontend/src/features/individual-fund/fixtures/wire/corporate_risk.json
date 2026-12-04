@@ -11,6 +11,11 @@
     "tone": null,
     "value": "0.0000"
   },
+  "modified_duration": {
+    "band": null,
+    "tone": null,
+    "value": "3.1000"
+  },
   "points": 1096,
   "risk_free_label": "Configured fallback, 6.50%",
   "risk_free_rate": "0.065",
