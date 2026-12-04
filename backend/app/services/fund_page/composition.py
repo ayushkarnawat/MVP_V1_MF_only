@@ -167,13 +167,16 @@ def build_composition(
     classified = classify_fund(scheme.sebi_category, scheme.name)
     kind = "debt" if classified.asset_class in {AssetClass.DEBT, AssetClass.ARBITRAGE} else (
         "hybrid" if classified.asset_class == AssetClass.HYBRID else "equity")
+    profile = build_debt_profile(db, scheme, today) if kind != "equity" else None
     if batch is None:
         if kind == "debt":
+            if not any(profile.as_of.values()):
+                profile = None
             return CompositionResponse(
                 scheme_id=str(scheme.id), holdings_as_of=None, age_tag=None, stock_count=0,
                 top10=[], allocation=CompositionAllocationOut(market_cap=[], sector=[], asset_type=[]),
-                unclassified_pct="0.0000", kind=kind, debt_profile=None,
-                state_notes=debt_state_notes(scheme, None, [], None, today),
+                unclassified_pct="0.0000", kind=kind, debt_profile=profile,
+                state_notes=debt_state_notes(scheme, None, [], profile, today),
             )
         return Unavailable(reason="no_disclosure")
     rows = _rows(db, batch)
@@ -188,7 +191,6 @@ def build_composition(
         key=lambda row: (-row.pct_to_nav, row.instrument_name),
     )
     market_cap, unclassified = _market_cap_allocation(db, rows, batch.as_of_date)
-    profile = build_debt_profile(db, scheme, today) if kind != "equity" else None
     return CompositionResponse(
         scheme_id=str(scheme.id), holdings_as_of=batch.as_of_date,
         age_tag=_age_tag(db, scheme, batch, today), stock_count=len(equity),
