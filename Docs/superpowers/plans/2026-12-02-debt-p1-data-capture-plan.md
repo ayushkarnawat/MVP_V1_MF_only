@@ -117,7 +117,7 @@ Inherits the master plan's. Specific: the migration is additive (five nullable c
 
 ### Task 9: Computed fallback (Codex-BE)
 
-**Produces** in `debt_numbers.py`: `computed_debt_numbers(holdings: list[SchemeHolding], as_of: date) -> dict[str, Decimal]` returning `portfolio_ytm` (value-weighted over rows with a yield) and `average_maturity` in years (value-weighted over rows with a maturity date), only when at least 60% of the fund's value has the needed field (the 60% is a setting `debt.computed_min_coverage`, default 0.6, read with `get_setting`); stored with `method="computed"`.
+**Produces** in `debt_numbers.py`: `computed_debt_numbers(holdings: list[SchemeHolding], as_of: date) -> dict[str, Decimal]` returning `portfolio_ytm` (value-weighted over rows with a yield) and `average_maturity` in years (value-weighted over rows with a maturity date), only when at least 60% of the fund's value has the needed field (the 60% is a setting `debt.computed_min_coverage`, default 0.6, read with `get_setting` and registered once with `register_setting_spec("debt.computed_min_coverage", SettingSpec("decimal", 0, 1, "0.6"))`, guarded against `setting_spec_exists`); stored with `method="computed"`.
 
 - [ ] **Step 1: Write failing tests:** `test_weighted_ytm_over_rows_with_yield`, `test_average_maturity_years_from_dates`, `test_below_coverage_returns_empty`, `test_fortnightly_two_batches_use_newest`.
 - [ ] **Step 2 to 5:** run, implement, run, commit.
