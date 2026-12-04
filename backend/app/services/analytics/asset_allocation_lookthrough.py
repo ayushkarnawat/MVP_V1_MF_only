@@ -6,6 +6,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.models.enums import AssetType
+from app.services.fund_classification import AssetClass, classify_fund
 from app.services.analytics.cap_allocation import build_cap_allocation
 from app.services.analytics.lookthrough import get_disclosure_scope, get_lookthrough_table, build_lookthrough_table
 from app.services.analytics.schemas import (
@@ -30,11 +31,15 @@ async def compute_asset_allocation(
     scope = await get_disclosure_scope(db, household_member_ids)
     table = await get_lookthrough_table(db, household_member_ids)
     by_batch = {b.id: sid for sid, b in scope.selected.items()}
-    arbitrage = {sid for sid in scope.selected if scope.schemes[sid].sebi_category == "Arbitrage Fund"}
+    arbitrage = {sid for sid in scope.selected if classify_fund(
+        scope.schemes[sid].sebi_category, scope.schemes[sid].name,
+    ).asset_class is AssetClass.ARBITRAGE}
     equity_types = {kind for kind, cls in ASSET_CLASS_MAP.items() if cls == "equity"}
 
     def variant(as_cash):
         amounts = {key: ZERO for key in CLASS_KEYS}
+        if as_cash and arbitrage:
+            amounts["arbitrage"] = ZERO
         equity_rows = []
         by_fund = {key: {} for key in amounts}
         for row in scope.raw_rows:
@@ -52,9 +57,10 @@ async def compute_asset_allocation(
             if key == "equity":
                 equity_rows.append(row)
         if as_cash:
-            amounts["debt"] += sum((scope.values[sid] for sid in arbitrage), ZERO)
+            if arbitrage:
+                amounts["arbitrage"] = sum((scope.values[sid] for sid in arbitrage), ZERO)
             for sid in arbitrage:
-                by_fund["debt"][sid] = by_fund["debt"].get(sid, ZERO) + scope.values[sid]
+                by_fund["arbitrage"][sid] = scope.values[sid]
         equity_table = build_lookthrough_table(replace(scope, raw_rows=equity_rows))
         cap = build_cap_allocation(db, equity_table, equity_types)
         included_value = sum(amounts.values(), ZERO)

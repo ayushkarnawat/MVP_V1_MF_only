@@ -1,0 +1,24 @@
+heading_pattern	old_bucket	new_bucket	reason
+Hybrid Scheme - Equity Savings	Equity	Hybrid	N2: Equity Savings is Hybrid
+Hybrid Scheme - Equity Savings Fund	Equity	Hybrid	N2: Equity Savings is Hybrid
+Other Scheme - Index Funds	Other	Equity	Owner approved: domestic equity underlying
+Other Scheme - Other ETFs	Other	Equity	Owner approved: domestic equity underlying
+Exchange Traded Funds (ETFs) - Other ETF	Other	Equity	Owner approved: domestic equity underlying
+Fund of Funds Scheme (Domestic) - Fund of Funds Scheme (Domestic)	Other	Equity	Owner approved: domestic equity underlying
+Other Scheme - FoF Domestic	Other	Equity	Owner approved: domestic equity underlying
+ELSS	Other	Equity	Owner approved: domestic equity underlying
+Growth	Other	Equity	Owner approved: domestic equity underlying
+Other Scheme - Index Funds	Other	Debt	Owner approved: debt underlying
+Other Scheme - Other ETFs	Other	Debt	Owner approved: debt underlying
+Exchange Traded Funds (ETFs) - Other ETF	Other	Debt	Owner approved: debt underlying
+Fund of Funds Scheme (Domestic) - Fund of Funds Scheme (Domestic)	Other	Debt	Owner approved: debt underlying
+Other Scheme - FoF Domestic	Other	Debt	Owner approved: debt underlying
+Gilt	Other	Debt	Owner approved: debt underlying
+Solution Oriented Scheme - Retirement Fund	Other	Debt	Owner approved: debt underlying
+Fund of Funds Scheme (Domestic) - Fund of Funds Scheme (Domestic)	Other	Hybrid	Owner approved: hybrid underlying or plan fallback
+Other Scheme - FoF Domestic	Other	Hybrid	Owner approved: hybrid underlying or plan fallback
+Solution Oriented Scheme - Retirement Fund	Other	Hybrid	Owner approved: hybrid underlying or plan fallback
+Solution Oriented Scheme - Children's Fund	Other	Hybrid	Owner approved: hybrid underlying or plan fallback
+Children's Fund - Childrens' Fund	Other	Hybrid	Owner approved: hybrid underlying or plan fallback
+Life Cycle Funds - *	Other	Hybrid	Owner approved: hybrid underlying or plan fallback
+Income	Debt	Hybrid	Owner approved: Hybrid in plan name

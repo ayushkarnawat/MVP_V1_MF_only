@@ -1,0 +1,1 @@
+AMFI NAVAll downloaded 4 Dec 2026 from portal.amfiindia.com/spages/NAVAll.txt (file name keeps the plan's 2026-11-28 label; 14,492 rows in 101 headings, not the 14,486 of 28 Nov). Columns: category heading, scheme name, plan | option.
