@@ -21,7 +21,8 @@ Run what you can (`python -m pytest <touched test files> -o addopts="" -p no:cac
 | R-P5 | P5 special cases and tax class, Tasks 2 to 5 and 7 (segregation, status, not-counted, TDS, tax class, XIRR change) | Codex-4 | `batch/debt-p3-rt` | `C:\Users\Dell\lanes\unifolio-debt-p3-rt` |
 | R-P4 | P4 scenarios, Tasks 1 to 6 (rate scenarios, crisis windows, duration math, flag) | Codex-2 | `batch/debt-p2-align` | `C:\Users\Dell\lanes\unifolio-debt-p2-align` |
 | R-P2 | P2 screens back end, Tasks 1 to 7 (composition, look-through, ladder, coverage) | Codex-1 | `batch/debt-wire` | `C:\Users\Dell\lanes\unifolio-debt-wire` (after the segregation task is done; do not overlap) |
-Later, when lanes free up: R-P1 (data capture, all backend tasks) and R-P0 (classifier, Tasks 2 to 8).
+| R-P1 | P1 data capture, Tasks 2 to 10 (migration and models, rating normaliser, encoders, parser, footer block, writer and source priority, factsheet reader, computed fallback, alert lines) | Codex-2 | `batch/debt-p2-align` | `C:\Users\Dell\lanes\unifolio-debt-p2-align` |
+| R-P0 | P0 classifier, Tasks 2 to 8 (types and category table, wrappers and name fallback, look-through asset mix, aliases, callers and legacy parity, MF seam guards, arbitrage class, holdings row fields) | Codex-5 | `batch/debt-p3-t4` | `C:\Users\Dell\lanes\unifolio-debt-p3-t4` |
 
 ## Paste-ready prompt (change only the bracketed parts from the table)
 ```
