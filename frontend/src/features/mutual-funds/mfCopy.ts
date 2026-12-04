@@ -464,3 +464,20 @@ export function sparkTrend(points: HistoryPoint[]): "up" | "down" | "flat" {
   if (cmp < 0) return "down";
   return "flat";
 }
+
+export const YOUR_DEBT_COPY = {
+  title: "Your debt",
+  years: "yrs",
+  approximate: "≈",
+  unknown: "—",
+  maturityEmpty: "Maturity data is not available yet.",
+  subtitleComplete: (value: string, total: number, lookedThrough: number) =>
+    `${value} across ${total} funds · look-through of ${lookedThrough}`,
+  subtitle: (value: string, total: number, lookedThrough: number, missingFmp: number) =>
+    `${value} across ${total} funds · look-through of ${lookedThrough} (${missingFmp} FMP file missing)`,
+  views: ["Debt type", "Credit quality", "Maturity"],
+  tiles: ["Weighted YTM", "Weighted mod. duration", "AAA & sovereign", "If rates rise 1%"],
+  rateNote: "The rate estimate uses each fund's modified duration; it ignores convexity and credit moves and is not a forecast.",
+  drillTitle: "Your debt · Credit quality",
+  drillHeaders: ["AA and below, by fund", "Debt type", "Your money in AA or lower", "Share of fund"],
+} as const;

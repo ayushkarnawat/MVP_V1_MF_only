@@ -4,8 +4,13 @@ import { NoteThisButton } from "@/components/journal/NoteThisButton";
 import { fundPageApi } from "./api";
 import { FundPageFrame } from "./FundPageFrame";
 import { useFundPageScope, useFundSection } from "./useFundSection";
+import { CreditQualityBar } from "./overview/CreditQualityBar";
+import { DebtProfileBand } from "./overview/DebtProfileBand";
+import { DebtStateNotes } from "./overview/DebtStateNotes";
 import { FundAllocation } from "./overview/FundAllocation";
 import { InvestmentDetails } from "./overview/InvestmentDetails";
+import { MaturityLadder } from "./overview/MaturityLadder";
+import { NotScoredCard } from "./overview/NotScoredCard";
 import { CurrentReturnsChart } from "./overview/CurrentReturnsChart";
 import { PerformanceChart } from "./overview/PerformanceChart";
 import { ReturnsModeToggle } from "./overview/ReturnsModeToggle";
@@ -54,6 +59,7 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
     (signal) => fundPageApi.composition(schemeId, signal),
     [schemeId]
   );
+  const isDebt = composition.status === "ready" && composition.data?.kind === "debt";
 
   return (
     <FundPageFrame
@@ -64,6 +70,7 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
           summary={ctx.summary}
           score={score}
           refreshing={ctx.refreshing}
+          composition={composition.status === "ready" ? composition.data : null}
         />
       )}
     >
@@ -77,6 +84,9 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
               }}
             />
           </div>
+          {isDebt && composition.data ? (
+            <DebtStateNotes composition={composition.data} />
+          ) : null}
           {/* Narrow screen order: Performance, Details, Returns, Risk, Top 10, Allocation */}
           <div
             data-testid="overview-grid"
@@ -132,11 +142,20 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
             data-testid="overview-right"
             className="contents min-w-0 xl:block xl:space-y-5"
           >
+            {isDebt && composition.data ? (
+              <>
+                <DebtProfileBand composition={composition.data} />
+                <CreditQualityBar composition={composition.data} />
+                <MaturityLadder composition={composition.data} />
+                <NotScoredCard />
+              </>
+            ) : null}
             <div
               data-testid="slot-details"
               className="order-2 min-w-0 xl:order-none"
             >
               <InvestmentDetails
+                composition={composition.status === "ready" ? composition.data : null}
                 summary={ctx.summary}
                 refreshing={ctx.refreshing}
               />

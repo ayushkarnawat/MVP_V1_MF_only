@@ -9,6 +9,77 @@ import type {
 
 export const COMING_SOON = "Coming soon";
 
+export const DEBT_DETAIL_LABELS = {
+  score: "Unifolio score",
+  debtType: "Debt type",
+  category: "Category",
+  unknown: "Unknown",
+  unratedBonds: "Unrated bonds",
+  class: "Class",
+  years: "yrs",
+  missing: "—",
+  unrated: "NR",
+  sovereign: "SOV",
+  aa: "AA",
+};
+export const DEBT_PRC_RISK_WORDS = ["relatively low", "moderate", "relatively high"] as const;
+export const DEBT_RISKOMETER_WORDS = [
+  "Low", "Low to Moderate", "Moderate", "Moderately High", "High", "Very High",
+] as const;
+export const DEBT_INSTRUMENT_KIND_LABELS: Record<string, string> = {
+  gsec: "G-Sec", bond: "Bond", ncd: "NCD", tbill: "T-bill", cd: "CD", cp: "CP",
+};
+export const DEBT_CARD_TITLES = {
+  profile: "Debt profile",
+  credit: "Credit quality",
+  maturity: "Maturity ladder",
+  holdings: "Top holdings",
+};
+export const DEBT_LADDER_SUBTITLE = "When the fund's bonds pay back";
+export const DEBT_CREDIT_SUBTITLE = "Share of the fund";
+export const DEBT_PROFILE_LABELS = {
+  ytm: "Portfolio YTM",
+  modified_duration: "Mod. duration",
+  macaulay_duration: "Macaulay duration",
+  average_maturity: "Avg maturity",
+  prc: "Risk class (PRC)",
+  riskometer: "Riskometer",
+};
+export function debtPrcSentence(cell: string, rateRisk: string, creditRisk: string): string {
+  return `PRC ${cell}: ${rateRisk} interest-rate risk, ${creditRisk} credit risk allowed by the scheme rules (the limit, not what it holds now).`;
+}
+export const DEBT_NOT_SCORED_TITLE = "Not scored yet.";
+export const DEBT_NOT_SCORED_REASON =
+  "Our score covers diversified equity funds for now; parts like P/E and benchmark capture do not apply to bonds. A debt score is planned.";
+export const DEBT_ALLOCATION_TABS = [
+  { value: "allocation_rating", label: "Rating" },
+  { value: "allocation_instrument", label: "Instrument" },
+  { value: "allocation_maturity", label: "Maturity" },
+] as const;
+export const DEBT_HOLDING_HEADERS = ["Instrument", "Rating", "Type", "Yield", "Matures", "% of fund"] as const;
+export function debtHoldingsCountText(count: number): string {
+  return `All ${count} holdings`;
+}
+export const DEBT_BASIS_LABELS = {
+  file_footer: "From the fund house's portfolio file",
+  computed: "Computed",
+  factsheet: "Factsheet",
+};
+export const DEBT_STAT_LABELS = { ytm: "YTM", modified_duration: "Mod. duration" };
+export const DEBT_REASON_COPY = {
+  file_late: (month: string, house: string, batchDate: string) =>
+    `${month}'s file from ${house} is not in yet. Holdings and credit quality are from ${batchDate}.`,
+  no_footer: (basis: "factsheet" | "computed") =>
+    basis === "factsheet" ? "Duration and yield are from the factsheet" : "computed from the rows",
+  no_file_for_type: "We don't hold a portfolio file for this kind of fund yet.",
+  no_rating_in_file: 'These rows have no rating in the file. They are counted as "Unrated".',
+  price_unavailable: (lastNav: string) =>
+    `No price available. Last NAV ${lastNav}. Not counted in your totals.`,
+  low_confidence_class: "Debt \u00b7 from the name",
+};
+export const DEBT_UNKNOWN_PRC_REASON = "Alpha's files do not print the risk-class cell.";
+export const DEBT_PROVENANCE_TITLE = "Where each number comes from";
+
 export type TileId = "value" | "invested" | "gain" | "xirr" | "ter";
 
 export const TILE_TITLES: Record<TileId, string> = {

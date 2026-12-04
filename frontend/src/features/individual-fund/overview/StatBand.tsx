@@ -2,11 +2,12 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CLICK_ROW } from "@/lib/clickable";
+import { formatDecimal } from "@/lib/decimal";
 import { formatPercent, formatRupees } from "@/lib/format";
 import { useScope } from "@/shell/scope/ScopeContext";
-import type { SummaryResponse, ScoreResponse } from "../types";
+import type { CompositionResponse, SummaryResponse, ScoreResponse } from "../types";
 import type { FundSection } from "../useFundSection";
-import { TILE_TITLES, type TileId } from "../fundCopy";
+import { DEBT_DETAIL_LABELS, DEBT_STAT_LABELS, TILE_TITLES, type TileId } from "../fundCopy";
 import {
   changeDirection,
   formatSignedPercent,
@@ -22,9 +23,10 @@ export interface StatBandProps {
   summary: SummaryResponse;
   score: FundSection<ScoreResponse>;
   refreshing?: boolean;
+  composition?: CompositionResponse | null;
 }
 
-export function StatBand({ summary, score, refreshing }: StatBandProps) {
+export function StatBand({ summary, score, refreshing, composition }: StatBandProps) {
   const { selectedMember, setAggregate } = useScope();
   const [tile, setTile] = useState<TileId | null>(null);
 
@@ -101,11 +103,25 @@ export function StatBand({ summary, score, refreshing }: StatBandProps) {
       }
     };
 
+    const debtProfile =
+      composition?.kind === "debt"
+        ? composition.debt_profile
+        : null;
+    const debtYtm = debtProfile?.ytm ?? null;
+    const debtModDuration = debtProfile?.modified_duration ?? null;
+    const extraCols = (debtYtm !== null ? 1 : 0) + (debtModDuration !== null ? 1 : 0);
+    const mdColsClass =
+      extraCols === 2
+        ? "md:grid-cols-7"
+        : extraCols === 1
+          ? "md:grid-cols-6"
+          : "md:grid-cols-5";
+
     return (
       <div
         role="group"
         aria-label="Key figures"
-        className="grid grid-cols-2 divide-y divide-[var(--ui-divider)] md:grid-cols-5 md:divide-y-0 md:divide-x md:divide-[var(--ui-divider)]"
+        className={`grid grid-cols-2 divide-y divide-[var(--ui-divider)] ${mdColsClass} md:divide-y-0 md:divide-x md:divide-[var(--ui-divider)]`}
       >
         {/* 1. Value */}
         <div
@@ -256,6 +272,30 @@ export function StatBand({ summary, score, refreshing }: StatBandProps) {
             </span>
           ) : null}
         </div>
+
+        {/* 6. YTM (debt only) */}
+        {debtYtm !== null ? (
+          <div className="p-3">
+            <div className="text-xs text-[var(--ui-text-muted)]">
+              {DEBT_STAT_LABELS.ytm}
+            </div>
+            <span className="block text-[19px] font-bold font-display tabular-nums mt-1 text-[var(--info-text)]">
+              {formatPercent(debtYtm, { digits: 2 })}
+            </span>
+          </div>
+        ) : null}
+
+        {/* 7. Mod. duration (debt only) */}
+        {debtModDuration !== null ? (
+          <div className="p-3">
+            <div className="text-xs text-[var(--ui-text-muted)]">
+              {DEBT_STAT_LABELS.modified_duration}
+            </div>
+            <span className="block text-[19px] font-bold font-display tabular-nums mt-1 text-[var(--info-text)]">
+              {`${formatDecimal(debtModDuration)} ${DEBT_DETAIL_LABELS.years}`}
+            </span>
+          </div>
+        ) : null}
       </div>
     );
   };

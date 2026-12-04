@@ -8,6 +8,8 @@ import { SectionState } from "../components/SectionState";
 import { Segmented } from "../components/Segmented";
 import {
   ALLOCATION_TABS,
+  DEBT_ALLOCATION_TABS,
+  DEBT_REASON_COPY,
   allocationNote,
   marketCapLabel,
   type AllocationTab,
@@ -22,6 +24,8 @@ export interface FundAllocationProps {
   currentValue: string | null;
 }
 
+type DebtAllocationTab = (typeof DEBT_ALLOCATION_TABS)[number]["value"];
+
 const COLORS = [
   "var(--c2)",
   "var(--c3)",
@@ -32,15 +36,28 @@ const COLORS = [
   "var(--c1)",
 ];
 
+const DEBT_COLORS = [
+  "var(--c1)",
+  "var(--c2)",
+  "var(--c3)",
+  "var(--c4)",
+  "var(--c5)",
+  "var(--c6)",
+  "var(--c7)",
+] as const;
+
 export function FundAllocation({
   composition,
   currentValue,
 }: FundAllocationProps) {
   const [tab, setTab] = useState<AllocationTab>("market_cap");
+  const [debtTab, setDebtTab] =
+    useState<DebtAllocationTab>("allocation_rating");
   const [hovered, setHovered] = useState<number | null>(null);
   const [selected, setSelected] = useState<SelectedSlice | null>(null);
 
   const { data } = composition;
+  const isDebt = data?.kind === "debt";
 
   let rawRows: { key: string; label: string; pct: string }[] = [];
   if (data?.allocation) {
@@ -117,15 +134,25 @@ export function FundAllocation({
         >
           Fund Allocation
         </h3>
-        <Segmented<AllocationTab>
-          label="Allocation view"
-          options={ALLOCATION_TABS}
-          value={tab}
-          onChange={(nextTab) => {
-            setTab(nextTab);
-            setHovered(null);
-          }}
-        />
+        {isDebt ? (
+          <Segmented<DebtAllocationTab>
+            optionTestId="debt-fund-allocation-tab"
+            label="Allocation view"
+            options={DEBT_ALLOCATION_TABS}
+            value={debtTab}
+            onChange={setDebtTab}
+          />
+        ) : (
+          <Segmented<AllocationTab>
+            label="Allocation view"
+            options={ALLOCATION_TABS}
+            value={tab}
+            onChange={(nextTab) => {
+              setTab(nextTab);
+              setHovered(null);
+            }}
+          />
+        )}
       </div>
 
       <SectionState
@@ -134,7 +161,71 @@ export function FundAllocation({
         reason={composition.reason}
         onRetry={composition.retry}
       >
-        {data ? (
+        {data && isDebt ? (
+          (() => {
+            const debtRows =
+              debtTab === "allocation_rating"
+                ? (data.allocation_rating ?? [])
+                : debtTab === "allocation_instrument"
+                  ? (data.allocation_instrument ?? [])
+                  : (data.allocation_maturity ?? []);
+            const debtEmptyNote =
+              data.state_notes?.find(
+                (n) => n.card === debtTab || n.card === "composition"
+              )?.sentence ?? DEBT_REASON_COPY.no_file_for_type;
+
+            if (debtRows.length === 0) {
+              return (
+                <p
+                  data-testid="alloc-empty"
+                  className="py-2 text-sm text-[var(--ui-text-muted)]"
+                >
+                  {debtEmptyNote}
+                </p>
+              );
+            }
+
+            return (
+              <ul className="space-y-[11px]">
+                {debtRows.map((row, index) => {
+                  const colour = DEBT_COLORS[index % DEBT_COLORS.length];
+                  const barWidth = Math.min(
+                    100,
+                    Math.max(0, Number(row.percentage) * 2)
+                  );
+                  return (
+                    <li key={row.key}>
+                      <div className="mb-[5px] flex items-center justify-between text-xs">
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ background: colour }}
+                            aria-hidden="true"
+                          />
+                          <span className="font-semibold text-[var(--ui-text)]">
+                            {row.label}
+                          </span>
+                        </span>
+                        <span className="font-bold tabular-nums text-[var(--ui-text)]">
+                          {`${row.percentage}%`}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded bg-[var(--ui-card)]">
+                        <div
+                          className="h-full rounded"
+                          style={{
+                            width: `${barWidth}%`,
+                            background: colour,
+                          }}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            );
+          })()
+        ) : data ? (
           rawRows.length === 0 ? (
             <div className="space-y-3">
               <p

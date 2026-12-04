@@ -202,6 +202,42 @@ export interface AssetTypeSlice {
   pct: string;
 }
 
+export interface DebtProfileOut {
+  // PROVISIONAL: backend P2 Task 2 must supply the classified debt type.
+  debt_type?: { key: string; label: string } | null;
+  ytm: string | null;
+  modified_duration: string | null;
+  macaulay_duration: string | null;
+  average_maturity: string | null;
+  prc_rate_class: number | null;
+  prc_credit_class: number | null;
+  riskometer: number | null;
+  basis: Record<string, "file_footer" | "factsheet" | "computed" | null>;
+  as_of: Record<string, string | null>;
+}
+
+export interface AllocationRowOut {
+  key: string;
+  label: string;
+  percentage: string;
+}
+
+export interface DebtBondRowOut {
+  instrument_name: string;
+  rating: string | null;
+  rating_bucket: string | null;
+  instrument_kind: string | null;
+  ytm: string | null;
+  maturity_date: string | null;
+  percentage: string;
+}
+
+export interface StateNoteOut {
+  card: string;
+  reason: string;
+  sentence: string;
+}
+
 export interface CompositionResponse {
   status: "ready";
   scheme_id: string;
@@ -211,6 +247,14 @@ export interface CompositionResponse {
   top10: TopHolding[];
   allocation: { market_cap: AllocationSlice[]; sector: AllocationSlice[]; asset_type: AssetTypeSlice[] };
   unclassified_pct: string;
+  // Additive fields can be absent in the original equity wire samples.
+  kind?: "equity" | "debt" | "hybrid";
+  debt_profile?: DebtProfileOut | null;
+  allocation_rating?: AllocationRowOut[];
+  allocation_instrument?: AllocationRowOut[];
+  allocation_maturity?: AllocationRowOut[];
+  bond_top10?: DebtBondRowOut[];
+  state_notes?: StateNoteOut[];
 }
 
 export interface HoldingRowOut {

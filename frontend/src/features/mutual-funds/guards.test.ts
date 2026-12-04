@@ -25,6 +25,8 @@ describe("Mutual Funds front-end guards", () => {
       "allocation/AllocationPage.tsx",
       "allocation/AssetClassCard.tsx",
       "allocation/CategoryAmcCard.tsx",
+      "allocation/DebtCard.tsx",
+      "allocation/DebtDrill.tsx",
       "allocation/DrillPanel.tsx",
       "allocation/FundManagerCard.tsx",
       "allocation/MarketCapCard.tsx",

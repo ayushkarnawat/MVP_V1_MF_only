@@ -7,6 +7,7 @@ import { formatDate, formatRupees } from "@/lib/format";
 import { useScope } from "@/shell/scope/ScopeContext";
 import {
   COMING_SOON,
+  DEBT_DETAIL_LABELS,
   type TileId,
 } from "../fundCopy";
 import {
@@ -16,11 +17,12 @@ import {
   formatSignedRupees,
   formatXirr,
 } from "../fundFormat";
-import type { FolioInfo, SummaryResponse } from "../types";
+import type { CompositionResponse, FolioInfo, SummaryResponse } from "../types";
 import { TileDialog } from "./TileDialog";
 
 export interface InvestmentDetailsProps {
   summary: SummaryResponse;
+  composition?: CompositionResponse | null;
   refreshing?: boolean;
 }
 
@@ -51,6 +53,7 @@ function FolioRow({ folio, scope }: FolioRowProps) {
 export function InvestmentDetails({
   summary,
   refreshing,
+  composition,
 }: InvestmentDetailsProps) {
   const { selectedMember } = useScope();
   const [tile, setTile] = useState<TileId | null>(null);
@@ -194,6 +197,20 @@ export function InvestmentDetails({
         </p>
       ) : (
         <ul aria-label="Investment details" className="divide-y divide-[var(--ui-divider)]">
+          {(composition?.kind === "debt" || summary.scheme.category.startsWith("Debt Scheme")) ? (
+            <>
+              <li className="flex items-center justify-between py-2 text-sm">
+                <span className="text-[var(--ui-text-muted)]">{DEBT_DETAIL_LABELS.category}</span>
+                <span className="font-semibold text-[var(--ui-text)]">{summary.scheme.category}</span>
+              </li>
+              <li className="flex items-center justify-between py-2 text-sm">
+                <span className="text-[var(--ui-text-muted)]">{DEBT_DETAIL_LABELS.debtType}</span>
+                <span className="font-semibold text-[var(--ui-text)]">
+                  {composition?.debt_profile?.debt_type?.label ?? DEBT_DETAIL_LABELS.unknown}
+                </span>
+              </li>
+            </>
+          ) : null}
           {rows.map((row) => (
             <li key={row.id}>
               <div

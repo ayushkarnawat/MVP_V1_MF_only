@@ -5,6 +5,7 @@ import { useMfHoldings } from "../data/useMfDashboard";
 import { MutualFundsFrame } from "../frame/MutualFundsFrame";
 import { AssetClassCard } from "./AssetClassCard";
 import { CategoryAmcCard } from "./CategoryAmcCard";
+import { DebtCard } from "./DebtCard";
 import { FundManagerCard } from "./FundManagerCard";
 import { MarketCapCard } from "./MarketCapCard";
 
@@ -59,13 +60,22 @@ function AllocationBody() {
 
   return (
     <div data-testid="allocation-cards" className="flex flex-col gap-[18px]">
-      <div id="asset-allocation" data-testid="card-asset-class">
-        <AssetClassCard
-          anchor="allocation-asset-class"
-          state={asset.status}
-          data={asset.data}
-          onRetry={asset.retry}
-        />
+      <div
+        className={
+          asset.data?.debt
+            ? "grid grid-cols-1 items-start gap-[18px] lg:grid-cols-[1fr_1.25fr]"
+            : undefined
+        }
+      >
+        <div id="asset-allocation" data-testid="card-asset-class">
+          <AssetClassCard
+            anchor="allocation-asset-class"
+            state={asset.status}
+            data={asset.data}
+            onRetry={asset.retry}
+          />
+        </div>
+        <DebtCard data={asset.data?.debt ?? null} creditFunds={asset.data?.debt?.credit_funds} />
       </div>
       <div id="market-cap" data-testid="card-market-cap">
         <MarketCapCard
