@@ -66,4 +66,4 @@ Nothing in A to C changes any rate or threshold: the rates stay in the MF Tax & 
 
 Answers to A, B, C and D (approve, change which). Until A and B are approved, Tasks 2 and 5 of the build do not merge; until C is approved, Task 7 does not merge. The build itself can proceed meanwhile.
 
-*Signed off by: ____________  date: ______  (A ☐  B ☐  C ☐  D ☐)*
+*Owner accepted the recommendations in chat on 4 Dec 2026 (see `decisions.md`). A, B, C, D approved as drafted.*

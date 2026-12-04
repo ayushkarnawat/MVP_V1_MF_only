@@ -62,4 +62,4 @@ The example is a typical high-quality fund, so the credit move is small. A fund 
 - Question 3: who is the Reviewer who approves the rows in Admin?
 - Question 4: should the example fund above be a different one, to match a real fund you want to test with?
 
-*Signed off by: ____________  date: ______  (approved rows: yield changes ☐ spreads ☐)*
+*Owner accepted the recommendations in chat on 4 Dec 2026 (see `decisions.md`). Yield changes and spreads accepted as drafts for building; rows stay unapproved in Admin until the owner approves them after the finance advisers check the numbers.*
