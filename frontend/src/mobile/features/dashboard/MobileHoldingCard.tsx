@@ -2,6 +2,7 @@ import { PlanBadge } from "@/components/mf/PlanBadge";
 import { FundSignal } from "@/components/FundSignal";
 import { Badge } from "@/components/Badge";
 import { navPriceBadge } from "@/components/mf/navPriceBadge";
+import { APPROXIMATE_COPY } from "@/lib/approximateCopy";
 import { cn } from "@/lib/utils";
 import { ChevronRight } from "lucide-react";
 import type { HoldingRow } from "@/features/dashboard/types";
@@ -89,6 +90,16 @@ export function MobileHoldingCard({
 
         <div className="flex flex-col items-end">
           <span className="font-display text-sm font-bold text-[var(--color-ink)] tabular-nums type-data">
+            {holding.opening_lot && (
+              <span
+                data-testid="approx-marker"
+                title={APPROXIMATE_COPY.note}
+                aria-label={APPROXIMATE_COPY.note}
+                className="mr-1 text-[var(--color-text-secondary)]"
+              >
+                {APPROXIMATE_COPY.marker}
+              </span>
+            )}
             {navUnavailable ? "—" : `₹${formatCurrency(holding.current_value!)}`}
           </span>
           {!navUnavailable && unrealized !== null && returnPct !== null && (

@@ -8,6 +8,7 @@ import { AmcAllocationCard, FamilyMembersCard, QuickInsightsCard } from "../../.
 import { SynopsisBand } from "../../../features/mutual-funds/overview/SynopsisBand";
 import { soldFundsScope } from "../../../features/mutual-funds/overview/legacyLogic";
 import { buildOverviewInsights, monthlySipTotal, slugify } from "../../../features/mutual-funds/mfCopy";
+import { APPROXIMATE_COPY } from "../../../lib/approximateCopy";
 import { formatCompactRupees, formatRupees } from "../../../lib/format";
 import { useScope } from "../../../shell/scope/ScopeContext";
 import { usePrintSettled } from "../../usePrintSettled";
@@ -45,8 +46,17 @@ export function MutualFundsSectionPrint() {
     rates[fund.scheme_id] = fund.fund_xirr;
     meta[fund.scheme_id] = { xirr_as_of: fund.xirr_as_of, xirr_basis: fund.xirr_basis, since_purchase_return: fund.since_purchase_return, xirr_caution: fund.xirr_caution };
   }
+  const hasOpeningLot =
+    (holdings.holdings.data ?? []).some((row) => Boolean(row.opening_lot)) ||
+    (viewMode === "aggregate" &&
+      (holdings.consolidated.data ?? []).some((row) => Boolean(row.opening_lot)));
   return <PrintLayout>
     <HoldingsTable holdings={holdings.holdings} consolidated={viewMode === "aggregate" ? holdings.consolidated.data : null} xirrByScheme={rates} xirrMetaByScheme={meta} sort={null} onSort={noop} query="" chips={[]} onAnalyse={noop} onCompareDistributors={noop} />
+    {hasOpeningLot && (
+      <p data-testid="approx-note" className="mt-2 text-xs text-[var(--ui-text-muted)]">
+        {APPROXIMATE_COPY.note}
+      </p>
+    )}
     <SoldFundsSection summary={holdings.realized.data} memberId={soldFundsScope(viewMode, memberId)} />
   </PrintLayout>;
 }

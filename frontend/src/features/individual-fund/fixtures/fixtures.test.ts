@@ -11,7 +11,7 @@ import type {
   SummaryResponse, SummaryTiles, TopHolding, Unavailable,
 } from "../types";
 import { FIXTURE_NAMES, IDS, fixture } from "./index";
-import { type Schema, anything, arr, bool, either, lit, nullable, num, obj, optional, str } from "./schema";
+import { type Schema, arr, bool, either, lit, nullable, num, obj, optional, str } from "./schema";
 
 // The contract guard: every golden fixture (a byte-identical copy of the backend file) must match the contract types
 // field for field. When the backend regenerates a golden, this test is what tells us the backend and types.ts still agree.
@@ -29,7 +29,7 @@ const tiles: Schema<SummaryTiles> = obj<SummaryTiles>({
 });
 const details: Schema<SummaryDetails> = obj<SummaryDetails>({
   units: nstr, average_nav: nstr, current_nav: nstr, invested: nstr, current_value: nstr, gain: nstr, gain_pct: nstr,
-  xirr: nstr, first_investment: nstr, last_investment: nstr, opening_lot: anything, folios: arr(folio),
+  xirr: nstr, first_investment: nstr, last_investment: nstr, opening_lot: nullable(obj<NonNullable<SummaryDetails["opening_lot"]>>({ units: str, since: str, cost_source: lit("cas_cost", "nav_on_start", "manual") })), folios: arr(folio),
 });
 const summary: Schema<SummaryResponse> = obj<SummaryResponse>({
   status: lit("ready"), scope: str, held: bool, held_by_other_members: arr(memberRef), nav_as_of: str, nav_stale: bool,
