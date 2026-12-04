@@ -39,7 +39,9 @@ def _scenario(key: str) -> str:
 
 
 def _file(feature: str, name: str) -> str:
-    return f'frontend/src/features/{feature}/fixtures/wire/{name}.json'
+    # Admin lives under src/admin, not src/features (the admin isolation guard forbids the latter).
+    base = 'frontend/src/admin' if feature == 'admin' else f'frontend/src/features/{feature}'
+    return f'{base}/fixtures/wire/{name}.json'
 
 
 REQUESTS = {
