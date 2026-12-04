@@ -49,11 +49,21 @@ def find_unknown(literals: dict[str, list[str]], openapi_paths: list[str]) -> li
     return bad
 
 
+# A file that builds every URL as `${API_BASE_URL}/journal${path}` calls its literals relative to that
+# prefix ("/notes" means "/journal/notes"); the prefix is read from the file, not guessed.
+PREFIX = re.compile(r"API_BASE_URL\}(/[A-Za-z][\w-]*)\$\{[A-Za-z_]+\}")
+
+
 def scan(files: list[Path]) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     for f in files:
-        for m in LITERAL.finditer(f.read_text(encoding="utf-8")):
-            found.setdefault(normalise(m.group(2)), []).append(str(f.relative_to(ROOT)).replace("\\", "/"))
+        text = f.read_text(encoding="utf-8")
+        prefix = PREFIX.search(text)
+        for m in LITERAL.finditer(text):
+            path = normalise(m.group(2))
+            if prefix and not path.startswith(prefix.group(1) + "/") and path != prefix.group(1):
+                path = prefix.group(1) + path
+            found.setdefault(path, []).append(str(f.relative_to(ROOT)).replace("\\", "/"))
     return found
 
 

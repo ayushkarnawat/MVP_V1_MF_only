@@ -100,7 +100,7 @@ def test_fallback_keeps_todays_sharpe_when_series_empty(monkeypatch):
         assert "fallback" in response.risk_free_label.lower()
 
 
-@pytest.mark.parametrize("category", ["Equity Scheme - Flexi Cap Fund", "Debt Scheme - Liquid Fund"])
+@pytest.mark.parametrize("category", ["Equity Scheme - Flexi Cap Fund", "Debt Scheme - Corporate Bond Fund"])
 def test_equity_sharpe_changes_when_series_present(monkeypatch, category):
     monkeypatch.setattr(settings, "risk_free_rate", Decimal("0.065"))
     with make_session() as db:

@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[3]
 def test_wire_samples_are_current(tmp_path):
     assert write_fixture_set(ROOT, check=True) == len(REQUESTS)
     def sample(feature, name):
-        path = ROOT / f'frontend/src/features/{feature}/fixtures/wire/{name}.json'
+        base = 'frontend/src/admin' if feature == 'admin' else f'frontend/src/features/{feature}'
+        path = ROOT / f'{base}/fixtures/wire/{name}.json'
         return json.loads(path.read_text(encoding='utf-8'))
 
     holdings = sample('mutual-funds', 'holdings_debt')
