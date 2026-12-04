@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Separate admin Vite build (vite.admin.config.ts outDir), built by deploy.sh on the VM
+dist-admin

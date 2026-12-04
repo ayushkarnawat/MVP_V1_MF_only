@@ -80,6 +80,10 @@ def test_vault_jobs_match_recorded_cron_and_manual_rotation():
         assert (root / "backend" / job.argv[0]).is_file()
         if schedule == "@manual":
             assert name not in entries
+        elif name == "vault-inbox-worker":
+            # Commented out of the crontab (and unrecorded) until VAULT_INBOUND_QUEUE_URL is set.
+            assert job.requires_setting == "vault_inbound_queue_url"
+            assert name not in entries
         else:
             assert entries[name].schedule == schedule and entries[name].argv == job.argv
 

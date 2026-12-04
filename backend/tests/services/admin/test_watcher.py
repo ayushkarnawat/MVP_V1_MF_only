@@ -40,15 +40,100 @@ def job(db, **kwargs):
 def test_missed_run_alert_once_per_slot(db, watcher, monkeypatch):
     job(db)
     sent = []
-    monkeypatch.setattr(watcher, "send_alert", lambda name, expected_at: sent.append((name, expected_at)))
+    monkeypatch.setattr(watcher, "send_summary", lambda summaries: sent.append(list(summaries)))
     missed = watcher.find_missed(db, NOW)
     assert [(row.job, row.expected_at) for row in missed] == [("invented-job", SLOT)]
-    assert watcher.record_and_alert(db, missed, NOW) == 1
-    assert watcher.record_and_alert(db, watcher.find_missed(db, NOW), NOW) == 0
-    assert sent == [("invented-job", SLOT)]
+    outcome = watcher.record_and_alert(db, missed, NOW)
+    assert (outcome.recorded, outcome.emails_sent, outcome.send_failed) == (1, 1, False)
+    again = watcher.record_and_alert(db, watcher.find_missed(db, NOW), NOW)
+    assert (again.recorded, again.emails_sent) == (0, 0)
+    assert sent == [[watcher.MissedSummary("invented-job", 1, SLOT, SLOT)]]
     row = db.scalar(select(JobExecution))
     assert row.status == "missed" and row.triggered_by == "watcher"
     assert row.expected_at.replace(tzinfo=timezone.utc) == SLOT
+
+
+def test_storm_of_missed_slots_sends_exactly_one_summary_email(db, watcher, monkeypatch):
+    # Three frequent jobs down for the whole window: every slot is recorded, but one email lists them all.
+    now = datetime(2026, 12, 2, 6, 0, tzinfo=timezone.utc)
+    for name in ("job-a", "job-b", "job-c"):
+        job(db, name=name, schedule="*/5 * * * *", late_after_minutes=10, created_at=now - timedelta(hours=1, minutes=45))
+    sent = []
+    monkeypatch.setattr(watcher, "send_summary", lambda summaries: sent.append(list(summaries)))
+    missed = watcher.find_missed(db, now)
+    assert len(missed) == 60  # 3 jobs x 20 slots: 04:15 to 05:50 UTC, every 5 minutes, all late by 06:00
+    outcome = watcher.record_and_alert(db, missed, now)
+    assert outcome.recorded == 60 and outcome.emails_sent == 1
+    assert len(sent) == 1
+    summary = {row.job: row for row in sent[0]}
+    assert set(summary) == {"job-a", "job-b", "job-c"}
+    assert all(row.count == 20 for row in summary.values())
+    assert summary["job-a"].first == now - timedelta(hours=1, minutes=45)
+    assert summary["job-a"].last == now - timedelta(minutes=10)
+    assert db.query(JobExecution).filter_by(status="missed").count() == 60
+
+
+def test_lookback_is_capped_at_two_hours(db, watcher):
+    job(db, name="every-minute", schedule="* * * * *", late_after_minutes=5, created_at=NOW - timedelta(days=3))
+    missed = watcher.find_missed(db, NOW)
+    assert min(row.expected_at for row in missed) == NOW - timedelta(hours=2)
+    assert len(missed) == 116  # slots from now-2h to now-5min inclusive
+
+
+def test_lookback_starts_at_watcher_last_successful_run(db, watcher):
+    job(db, name="every-minute", schedule="* * * * *", late_after_minutes=5, created_at=NOW - timedelta(days=3))
+    last = NOW - timedelta(minutes=15)
+    db.add_all([
+        JobExecution(job="watch-missed-runs", started_at=last, ended_at=last, status="ok", triggered_by="cron"),
+        # A failed or still-running watcher does not move the window forward.
+        JobExecution(job="watch-missed-runs", started_at=NOW - timedelta(minutes=1), status="running", triggered_by="cron"),
+        JobExecution(job="watch-missed-runs", started_at=NOW - timedelta(minutes=5), status="failed", triggered_by="cron"),
+    ])
+    db.flush()
+    missed = watcher.find_missed(db, NOW)
+    # The last run could not yet judge slots inside its own lateness allowance, so those are re-checked.
+    assert min(row.expected_at for row in missed) == last - timedelta(minutes=6)
+    assert max(row.expected_at for row in missed) == NOW - timedelta(minutes=5)
+
+
+def test_registry_creation_still_bounds_the_lookback(db, watcher):
+    job(db, name="every-minute", schedule="* * * * *", late_after_minutes=5, created_at=NOW - timedelta(minutes=30))
+    assert min(row.expected_at for row in watcher.find_missed(db, NOW)) == NOW - timedelta(minutes=30)
+
+
+def test_send_failure_keeps_rows_and_does_not_raise(db, watcher, monkeypatch, capsys):
+    job(db, name="job-a", schedule="*/5 * * * *", late_after_minutes=5)
+
+    def broken(summaries):
+        raise RuntimeError("invented-private-ses-detail")
+    monkeypatch.setattr(watcher, "send_summary", broken)
+    outcome = watcher.record_and_alert(db, watcher.find_missed(db, NOW), NOW)
+    assert outcome.recorded > 0 and outcome.emails_sent == 0 and outcome.send_failed
+    assert db.query(JobExecution).filter_by(status="missed").count() == outcome.recorded
+    err = capsys.readouterr().err
+    assert "MISSED_RUN_EMAIL_ALERT" in err and "RuntimeError" in err and "invented-private" not in err
+    # The next run does not re-record or re-send the same slots.
+    monkeypatch.setattr(watcher, "send_summary", lambda summaries: pytest.fail("no new slots to report"))
+    assert watcher.record_and_alert(db, watcher.find_missed(db, NOW), NOW).recorded == 0
+
+
+def test_summary_email_lists_jobs_counts_and_slot_range(watcher, monkeypatch):
+    sent = []
+
+    class Provider:
+        def send_email(self, *, to, subject, body):
+            sent.append((to, subject, body))
+    import app.services.auth.email_provider as email_provider
+    monkeypatch.setattr(email_provider, "SesEmailProvider", Provider)
+    monkeypatch.setenv("OPS_ALERT_EMAIL", "ops@example.invalid")
+    monkeypatch.setattr(watcher.settings, "email_delivery_mode", "ses")
+    watcher.send_summary([watcher.MissedSummary("job-a", 20, SLOT - timedelta(hours=1), SLOT),
+                          watcher.MissedSummary("job-b", 1, SLOT, SLOT)])
+    assert len(sent) == 1
+    to, subject, body = sent[0]
+    assert to == "ops@example.invalid" and "2 jobs" in subject
+    assert "job-a: 20 missed runs" in body and "job-b: 1 missed run" in body
+    assert "05:00:00+05:30" in body and "06:00:00+05:30" in body
 
 
 def test_late_start_inside_expected_window_is_not_missed(db, watcher):

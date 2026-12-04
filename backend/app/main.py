@@ -13,6 +13,7 @@ from starlette.types import Receive, Scope, Send
 
 from app.api import analytics, auth, cas_imports, dashboard, fund_page, fund_xray, home, home_news, imports, legal, portfolio, portfolio_insights, scenarios, search
 from app.api import notifications, vault
+from app.api import contacts, folio_health, freshness, reminders
 from app.config import settings
 from app.api import export as report_export
 from app.api import reports
@@ -79,6 +80,13 @@ def _assert_pan_keys_configured() -> None:
 def _assert_vault_keys_configured() -> None:
     if settings.environment == "development":
         return
+    # Vault documents are long-lived customer files; local container disk loses them on every redeploy, so outside
+    # development the only accepted backend is S3 (unlike CAS files, which only warn below).
+    if settings.vault_storage_backend != "s3":
+        raise RuntimeError(
+            "Refusing to start: VAULT_STORAGE_BACKEND must be s3 outside development "
+            f"(got {settings.vault_storage_backend!r})."
+        )
     try:
         master = decode_key(settings.vault_master_key, "VAULT_MASTER_KEY")
         pepper = decode_key(settings.vault_hmac_pepper, "VAULT_HMAC_PEPPER")
@@ -157,6 +165,23 @@ def _initialize_admin_registry() -> None:
         sync_registry(db)
         ensure_watcher_registry(db)
         db.commit()
+    _seed_consent_drafts()
+
+
+def _seed_consent_drafts() -> None:
+    # The Vault consent drafts must exist for the owner to approve and publish them in
+    # Admin > Content, and nothing else creates them on a fresh database. Drafts only:
+    # nothing is approved or published here. Own transaction under the admin state lock
+    # (several workers start at once); a failure is logged by type and never blocks
+    # start-up of the customer app.
+    from app.services.admin.content import seed_consents_at_startup
+    try:
+        with SessionLocal() as db:
+            _lock_admin_state(db)
+            seed_consents_at_startup(db)
+            db.commit()
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).warning("admin consent seeding skipped: %s", type(exc).__name__)
 
 
 class CustomerCORSMiddleware(CORSMiddleware):
@@ -216,6 +241,10 @@ app.include_router(scenarios.router)
 app.include_router(legal.router)
 app.include_router(notifications.router)
 app.include_router(vault.router)
+app.include_router(contacts.router)
+app.include_router(folio_health.router)
+app.include_router(freshness.router)
+app.include_router(reminders.router)
 app.include_router(fund_page.router)
 app.include_router(search.router)
 app.include_router(admin_auth.router)

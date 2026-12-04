@@ -55,9 +55,9 @@ def test_second_run_same_month_is_deduped(db_session, family):
     assert notification.dedupe_key == f'monthly_reminder:{family[0].user_id}:2026-12'
 
 
-def test_runs_only_on_configured_day(db_session, family):
-    for day in (9, 11):
-        assert reminders.send_monthly_reminders(db_session, NOW.replace(day=day)).monthly_created == 0
+def test_runs_from_the_configured_day_on(db_session, family):
+    # Before the configured day: nothing. A day after it now catches up (see test_missed_day_...).
+    assert reminders.send_monthly_reminders(db_session, NOW.replace(day=9)).monthly_created == 0
     db_session.add(AppSetting(key='reminders.day_of_month', value=12, approved_by='test', effective_from=date(2026, 1, 1)))
     db_session.flush()
     clear_settings_cache()
@@ -73,7 +73,9 @@ def test_calendar_is_ist(db_session, family):
 def test_facts_hold_no_amounts_or_fund_names(db_session, family):
     reminders.send_monthly_reminders(db_session, NOW)
     facts = db_session.query(Notification).one().facts
-    assert set(facts) == {'head_first_name', 'month', 'due', 'no_statement', 'up_to_date', 'worth_noting', 'mfc_live'}
+    # member_names and dates are the email template's required facts (names and dates only).
+    assert set(facts) == {'head_first_name', 'month', 'due', 'no_statement', 'up_to_date', 'worth_noting', 'mfc_live',
+                          'member_names', 'dates'}
     assert not any(value in json.dumps(facts) for value in ['₹', 'Alpha', '5678', 'amount', 'units', 'folio', 'nav'])
 
 
@@ -165,4 +167,113 @@ def test_job_force_day_and_count_only_output(db_session, family, monkeypatch, ca
     assert job.main() == 0
     output = capsys.readouterr().out
     assert output.count("\n") == 1 and output.startswith("JOB_SUMMARY ")
-    assert json.loads(output.removeprefix("JOB_SUMMARY ")) == dict(accounts_checked=1, monthly_created=1, no_statement_created=0)
+    assert json.loads(output.removeprefix("JOB_SUMMARY ")) == dict(accounts_checked=1, monthly_created=1, no_statement_created=0, accounts_failed=0)
+
+
+class _Provider:
+    def __init__(self):
+        self.sent = []
+
+    def send_with_headers(self, to, subject, body, html_body=None, *, headers=None):
+        self.sent.append({'to': to, 'subject': subject, 'text': body})
+        return f'message-{len(self.sent)}'
+
+
+def test_real_monthly_reminder_email_renders_and_sends(db_session, family, monkeypatch):
+    """End to end with the facts the real sender builds: send_monthly_reminders -> notify -> run_outbox
+    -> render_email. Before the fix the template's required facts were missing and every send failed."""
+    from app.config import settings
+    from app.services.notifications.outbox import run_outbox
+    from app.services.notifications.templates import render_email
+
+    monkeypatch.setattr(settings, 'frontend_base_url', 'https://app.example.test')
+    monkeypatch.setattr(settings, 'export_api_origin', None)
+    monkeypatch.setattr(reminders, '_now', lambda: NOW)
+    asha = member(db_session, 'Asha Sharma')
+    asha.created_at = NOW - timedelta(days=10)
+    db_session.get(User, family[0].user_id).email = 'head@example.test'
+    db_session.flush()
+    assert reminders.send_monthly_reminders(db_session, NOW).monthly_created == 1
+    db_session.commit()
+    notification = db_session.query(Notification).filter_by(kind='monthly_reminder').one()
+    assert notification.facts['member_names'] == ['Priya Sharma', 'Asha Sharma']
+    assert notification.facts['dates'] == ['2026-10-31', '2026-11-30']
+    email = render_email('monthly_reminder', notification.facts, unsubscribe_url='https://app.example.test/u/x',
+                         manage_url='https://app.example.test/profile/settings/notifications', db=db_session)
+    assert 'Members: Priya Sharma, Asha Sharma.' in email.text and 'Dates: 2026-10-31, 2026-11-30.' in email.text
+    provider = _Provider()
+    result = run_outbox(db_session, now=NOW, provider=provider)
+    assert (result.sent, result.failed, result.retried) == (1, 0, 0)
+    assert provider.sent[0]['to'] == 'head@example.test'
+
+
+def test_due_member_without_last_date_is_named_without_a_date():
+    facts = reminders.ReminderFacts('Rahul', '2026-12', [dict(member_name='Priya', status='outdated', last_date=None,
+        days=None, last_route=None, offer_fetch=False)], [], [], [], False)
+    payload = reminders.reminder_payload(facts)
+    assert payload['member_names'] == ['Priya'] and payload['dates'] == []
+
+
+def _set_day(db_session, day):
+    db_session.add(AppSetting(key='reminders.day_of_month', value=day, approved_by='test', effective_from=date(2026, 1, 1)))
+    db_session.flush()
+    clear_settings_cache()
+
+
+def test_day_31_setting_runs_on_last_day_of_a_30_day_month(db_session, family):
+    _set_day(db_session, 31)
+    april = datetime(2027, 4, 29, 6, tzinfo=timezone.utc)  # April has 30 days
+    assert reminders.send_monthly_reminders(db_session, april).monthly_created == 0
+    assert reminders.send_monthly_reminders(db_session, april.replace(day=30)).monthly_created == 1
+
+
+def test_missed_day_is_caught_up_later_in_the_month_once(db_session, family):
+    # Default day is 10: a run on the 11th (the 10th's run did not happen) still sends, once.
+    assert reminders.send_monthly_reminders(db_session, NOW.replace(day=11)).monthly_created == 1
+    assert reminders.send_monthly_reminders(db_session, NOW.replace(day=12)).monthly_created == 0
+    assert db_session.query(Notification).filter_by(kind='monthly_reminder').count() == 1
+
+
+def test_one_failing_account_does_not_stop_the_others(db_session, family, monkeypatch, caplog):
+    other_user = User(phone_number='9000000002', created_at=NOW)
+    db_session.add(other_user)
+    db_session.flush()
+    other_head = member(db_session, 'Kiran Rao', user=other_user)
+    other_head.is_head = True
+    other_spouse = member(db_session, 'Meera Rao', user=other_user)
+    cover(db_session, other_head, date(2026, 10, 1))
+    cover(db_session, other_spouse, date(2026, 10, 1))
+    db_session.commit()
+    first_id = min(family[0].user_id, other_user.id)
+    real_build = reminders.build_reminder
+
+    def build(db, user_id, now):
+        facts = real_build(db, user_id, now)
+        if user_id == first_id:
+            # Write something first so the savepoint must roll it back.
+            db.add(Notification(account_id=user_id, kind='monthly_reminder', title='x', body='x', facts={},
+                                dedupe_key='partial', created_at=NOW))
+            db.flush()
+            raise RuntimeError('boom Priya Sharma')
+        return facts
+    monkeypatch.setattr(reminders, 'build_reminder', build)
+    result = reminders.send_monthly_reminders(db_session, NOW)
+    db_session.commit()
+    assert result.accounts_checked == 2 and result.monthly_created == 1 and result.accounts_failed == 1
+    rows = db_session.query(Notification).all()
+    assert [row.account_id for row in rows] == [max(family[0].user_id, other_user.id)]
+    assert 'RuntimeError' in caplog.text
+    assert 'Priya' not in caplog.text and 'boom' not in caplog.text and str(first_id) not in caplog.text
+
+
+def test_job_prints_an_alert_when_an_account_failed(db_session, family, monkeypatch, capsys):
+    from scripts.jobs import send_monthly_reminders as job
+
+    def fail(*args):
+        raise RuntimeError('boom')
+    monkeypatch.setattr(reminders, 'build_reminder', fail)
+    monkeypatch.setattr(job, 'SessionLocal', lambda: db_session)
+    monkeypatch.setattr('sys.argv', ['send_monthly_reminders', '--day', '2026-12-10'])
+    assert job.main() == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == 'MONTHLY_REMINDER_ALERT failed=1' and lines[1].startswith('JOB_SUMMARY ')

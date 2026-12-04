@@ -1,10 +1,11 @@
 import os
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -55,13 +56,48 @@ def _started(db: Session, row: JobRegistry, expected_at: datetime) -> bool:
     ).limit(1)) is not None
 
 
+@dataclass(frozen=True)
+class MissedSummary:
+    job: str
+    count: int
+    first: datetime
+    last: datetime
+
+
+@dataclass(frozen=True)
+class AlertOutcome:
+    recorded: int
+    emails_sent: int
+    send_failed: bool
+
+
+# Hard cap on how far back one run looks. The old 36-hour window turned an outage into one email per
+# missed slot of every frequent job (about 80 an hour, far past the SES sandbox's 200 a day); slots older
+# than this are simply not judged, which is the accepted trade-off.
+LOOKBACK_CAP = timedelta(hours=2)
+WATCHER_JOB = "watch-missed-runs"
+
+
+def _last_watcher_success(db: Session, now: datetime) -> datetime | None:
+    value = db.scalar(select(func.max(JobExecution.started_at)).where(
+        JobExecution.job == WATCHER_JOB, JobExecution.status.in_(["ok", "attention"]),
+        JobExecution.dry_run.is_(False), JobExecution.started_at < now))
+    return None if value is None else _utc(value)
+
+
 def find_missed(db: Session, now: datetime) -> list[MissedRun]:
     now = _utc(now)
     result = []
+    floor = now - LOOKBACK_CAP
+    last_success = _last_watcher_success(db, now)
     registry = db.scalars(select(JobRegistry).where(JobRegistry.enabled.is_(True), JobRegistry.recorded.is_(True))
                           .order_by(JobRegistry.name)).all()
     for row in registry:
-        start = max(now - timedelta(hours=36), _utc(row.created_at))
+        start = max(floor, _utc(row.created_at))
+        if last_success is not None:
+            # The previous successful run could only judge slots already past their lateness allowance, so
+            # step back by that allowance (plus a minute of slack) rather than starting exactly at its start.
+            start = max(start, last_success - timedelta(minutes=row.late_after_minutes + 1))
         for slot in fires_between(row.schedule, start, now + timedelta(microseconds=1)):
             expected_at = _utc(slot)
             if expected_at + timedelta(minutes=row.late_after_minutes) <= now and not _started(db, row, expected_at):
@@ -69,19 +105,34 @@ def find_missed(db: Session, now: datetime) -> list[MissedRun]:
     return sorted(result, key=lambda row: (row.expected_at, row.job))
 
 
-def send_alert(job: str, expected_at: datetime) -> None:
+def summarize(missed: Sequence[MissedRun]) -> list[MissedSummary]:
+    grouped: dict[str, list[datetime]] = {}
+    for item in missed:
+        grouped.setdefault(item.job, []).append(_utc(item.expected_at))
+    return [MissedSummary(job, len(slots), min(slots), max(slots)) for job, slots in sorted(grouped.items())]
+
+
+def send_summary(summaries: Sequence[MissedSummary]) -> None:
     # Keep the pure watcher independent of the SES client until delivery is needed.
     from app.services.auth.email_provider import SesEmailProvider
 
     address = os.environ.get("OPS_ALERT_EMAIL", "").strip()
     if not address or settings.email_delivery_mode != "ses":
         raise RuntimeError("Missed-run email delivery is not configured")
-    when = expected_at.astimezone(IST).isoformat(timespec="seconds")
-    SesEmailProvider().send_email(to=address, subject=f"Unifolio job did not start: {job}",
-                                 body=f"The scheduled run of {job} at {when} has no recorded execution.")
+
+    def when(value: datetime) -> str:
+        return value.astimezone(IST).isoformat(timespec="seconds")
+
+    subject = (f"Unifolio job did not start: {summaries[0].job}" if len(summaries) == 1
+               else f"Unifolio jobs did not start: {len(summaries)} jobs")
+    lines = [f"{row.job}: {row.count} missed run{'s' if row.count != 1 else ''}, first {when(row.first)}, last {when(row.last)}"
+             for row in summaries]
+    body = ("These scheduled runs have no recorded execution:\n\n" + "\n".join(lines)
+            + "\n\nEach slot is recorded as a missed run in Admin, Jobs.")
+    SesEmailProvider().send_email(to=address, subject=subject, body=body)
 
 
-def record_and_alert(db: Session, missed: Sequence[MissedRun], now: datetime) -> int:
+def record_and_alert(db: Session, missed: Sequence[MissedRun], now: datetime) -> AlertOutcome:
     now = _utc(now)
     created: list[MissedRun] = []
     try:
@@ -117,9 +168,17 @@ def record_and_alert(db: Session, missed: Sequence[MissedRun], now: datetime) ->
     except Exception:
         db.rollback()
         raise
-    for item in created:
-        send_alert(item.job, item.expected_at)
-    return len(created)
+    if not created:
+        return AlertOutcome(0, 0, False)
+    # One summary per run, never one email per slot. The rows are already committed, so a failed send
+    # loses nothing: they stay visible in Admin, and the job still exits 0 instead of triggering a
+    # "watch-missed-runs failed" email every 15 minutes. The *_ALERT token marks the run "attention".
+    try:
+        send_summary(summarize(created))
+    except Exception as exc:
+        print(f"MISSED_RUN_EMAIL_ALERT send_failed error={type(exc).__name__} recorded={len(created)}", file=sys.stderr)
+        return AlertOutcome(len(created), 0, True)
+    return AlertOutcome(len(created), 1, False)
 
 
 def read_crontab_snapshot(path: Path) -> tuple[str, datetime] | None:

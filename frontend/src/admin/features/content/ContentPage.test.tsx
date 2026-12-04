@@ -4,8 +4,74 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ContentPage } from "./ContentPage";
 import { contentConsents, contentOwner } from "./fixtures";
 import { contentCopy as copy } from "./contentCopy";
-import { publishContent, approveContent, testSend } from "./contentApi";
+import { publishContent, approveContent, testSend, pickInitialRow } from "./contentApi";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+function approvedVault() { return { ...contentConsents.selected, approved_by: "legal-alpha", status: "approved" as const, effective_label: "3 Dec 2026" }; }
+async function publishWithReason() {
+  fireEvent.click(screen.getByTestId("mf-ad-content-publish"));
+  fireEvent.change(screen.getByRole("textbox", { name: copy.NEW_reason }), { target: { value: "Release" } });
+  fireEvent.click(screen.getByRole("button", { name: copy.NEW_confirm }));
+}
+
+it("does not offer the old New consent version button (it recorded an approval)", () => {
+  show(); expect(screen.queryByRole("button", { name: copy.newConsent })).not.toBeInTheDocument();
+});
+
+it("rows loaded from the API are labelled, open on the Vault draft, and select by mouse and keyboard", async () => {
+  const rows = [
+    { ...contentConsents.rows[3], id: "mfc", label: "MF Central fetch" },
+    { ...contentConsents.rows[2], id: "fwd" },
+    { ...contentConsents.rows[1], id: "store" },
+  ];
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify(rows)));
+  render(<MemoryRouter><ContentPage me={contentOwner} /></MemoryRouter>);
+  const buttons = await screen.findAllByRole("button", { name: /Vault:|MF Central/ });
+  expect(buttons.map(b => b.textContent)).toEqual(["MF Central fetch", "Vault: forwarding statements by email", "Vault: storing documents"]);
+  expect(screen.getByText("Vault: forwarding statements by email · v1 draft", { exact: true })).toBeVisible();
+  expect(screen.queryByText(/undefined/)).not.toBeInTheDocument();
+  fireEvent.click(buttons[2]);
+  expect(screen.getByText("Vault: storing documents · v1 draft", { exact: true })).toBeVisible();
+  buttons[0].focus(); expect(buttons[0]).toHaveFocus(); expect(buttons[0].tagName).toBe("BUTTON");
+});
+
+it("prefers a worded Vault draft or approved row over an empty placeholder", () => {
+  const [, store, fwd, mfc] = contentConsents.rows;
+  expect(pickInitialRow([mfc, fwd, store])?.id).toBe(fwd.id);
+  expect(pickInitialRow([mfc, { ...store, status: "approved" }])?.id).toBe(store.id);
+  expect(pickInitialRow([mfc])?.id).toBe(mfc.id);
+  expect(pickInitialRow([])).toBeNull();
+});
+
+it("after publishing, the page shows Published and the action turns off", async () => {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (path: string) => { calls.push(path); return new Response(JSON.stringify({ ...approvedVault(), status: "published", version_label: "v1", published_at: "2026-12-04T10:00:00+05:30" })); });
+  show({ ...contentConsents, selected: approvedVault() });
+  await publishWithReason();
+  await waitFor(() => expect(screen.getByTestId("mf-ad-content-publish")).toHaveAttribute("aria-disabled", "true"));
+  expect(screen.getByTestId("mf-ad-content-publish")).toHaveTextContent(copy.NEW_published);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByTestId("mf-ad-content-publish"));
+  expect(calls).toHaveLength(1);
+});
+
+it("approval uses the returned row", async () => {
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify(approvedVault())));
+  show();
+  fireEvent.click(screen.getByRole("button", { name: copy.NEW_approve }));
+  fireEvent.change(screen.getByRole("textbox", { name: copy.NEW_reason }), { target: { value: "Legal OK" } });
+  fireEvent.click(screen.getByRole("button", { name: copy.NEW_confirm }));
+  await waitFor(() => expect(screen.getByTestId("mf-ad-content-publish")).not.toHaveAttribute("aria-disabled"));
+  expect(screen.getAllByText("3 Dec 2026").length).toBeGreaterThan(0);
+});
+
+it("a 422 not-publishable refusal reads as plain words", async () => {
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ detail: "Content is not publishable" }), { status: 422 }));
+  show({ ...contentConsents, selected: approvedVault() });
+  await publishWithReason();
+  expect(await screen.findByText(copy.NEW_notPublishable)).toBeVisible();
+  expect(screen.queryByText("Admin request failed (422)")).not.toBeInTheDocument();
+});
 function show(data = contentConsents) { return render(<MemoryRouter><ContentPage initialData={data} me={contentOwner} /></MemoryRouter>); }
 it("state 15 shows versioned consent copy and preserves the legal block", () => {
   show(); expect(screen.getByRole("heading", { name: copy.title })).toBeVisible(); expect(screen.getByText(copy.subtitle)).toBeVisible();

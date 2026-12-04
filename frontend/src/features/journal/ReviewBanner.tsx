@@ -32,7 +32,8 @@ export function ReviewBanner({ note, onChange }: ReviewBannerProps) {
   const [busy, setBusy] = useState(false);
 
   const schemeLink = note.links.find((l) => l.kind === "scheme")?.label;
-  const fundName = note.chips[0] ?? (schemeLink ? schemeLink.replace(/^Fund:\s*/, "") : "");
+  // The fund's own link label first: chips can also hold family-member or event chips.
+  const fundName = schemeLink ? schemeLink.replace(/^Fund:\s*/, "") : (note.chips?.[0] ?? "");
   const navPct = formatPct(note.snapshots?.nav_change_pct);
   const catPct = formatPct(note.snapshots?.category_change_pct);
 

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import type { ContentKind } from "../../lib/adminModulesTypes";
 import type { AdminMe } from "../../lib/adminTypes";
+import { AdminRequestError } from "../../lib/adminApi";
 import { Banner } from "../../ui/Banner";
 import { DataTable } from "../../ui/DataTable";
 import { Segmented } from "../../ui/Segmented";
@@ -9,6 +10,7 @@ import { VersionPanel, bodyToText } from "./VersionPanel";
 import {
   approveContent,
   fetchContent,
+  pickInitialRow,
   publishContent,
   testSend,
   type ContentData,
@@ -48,7 +50,7 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
       .then((nextRows) => {
         if (!active) return;
         setRows(nextRows);
-        setSelected(nextRows[0] ?? null);
+        setSelected(pickInitialRow(nextRows));
       })
       .catch((err) => {
         if (active) setLoadError(err instanceof Error ? err.message : copy.title);
@@ -86,19 +88,14 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
     setSubmitting(true);
     setReasonError(null);
     try {
-      if (dialogAction === "publish") {
-        const updated = await publishContent(selected.id, trimmed);
-        setSelected({ ...selected, ...updated });
-        setRows((prev) =>
-          prev.map((row) => (row.id === selected.id ? { ...row, ...updated } : row)),
-        );
-      } else if (dialogAction === "approve") {
-        await approveContent(selected.id, trimmed);
-        const updated: ContentRow = {
-          ...selected,
-          status: "approved",
-          approved_by: me?.id ?? "approved",
-        };
+      if (dialogAction === "publish" || dialogAction === "approve") {
+        // The backend returns the updated row; merging it moves the page to the new
+        // status at once (Publish then turns off), instead of keeping the old status.
+        const returned =
+          dialogAction === "publish"
+            ? await publishContent(selected.id, trimmed)
+            : await approveContent(selected.id, trimmed);
+        const updated: ContentRow = { ...selected, ...returned };
         setSelected(updated);
         setRows((prev) => prev.map((row) => (row.id === selected.id ? updated : row)));
       } else {
@@ -106,7 +103,11 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
       }
       closeReasonDialog();
     } catch (err) {
-      setReasonError(err instanceof Error ? err.message : copy.NEW_reason);
+      if (err instanceof AdminRequestError && err.status === 422 && err.detail === "Content is not publishable") {
+        setReasonError(copy.NEW_notPublishable);
+      } else {
+        setReasonError(err instanceof Error ? err.message : copy.NEW_reason);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -158,30 +159,9 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
           <h1 className="ad-c-h1">{copy.title}</h1>
           <div className="ad-c-sub">{copy.subtitle}</div>
         </div>
-        {canWrite ? (
-          <button
-            type="button"
-            className="ad-btn ad-btn-s"
-            data-clickable=""
-            data-effect="open-new-consent"
-            onClick={() => openReasonDialog("approve")}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="14"
-              height="14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            {copy.newConsent}
-          </button>
-        ) : null}
+        {/* "New consent version" is hidden until a real create-draft dialog exists:
+            it used to open the approval dialog and record an approval on the
+            selected row. */}
       </div>
 
       {loadError ? (

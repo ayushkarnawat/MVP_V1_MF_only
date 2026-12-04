@@ -28,13 +28,18 @@ class CodeRequest(BaseModel):
     code: str = Field(min_length=1, max_length=128)
 
 
+def _http(error: signin.SigninError) -> HTTPException:
+    headers = {"Retry-After": str(error.retry_after)} if error.retry_after is not None else None
+    return HTTPException(error.status_code, error.detail, headers=headers)
+
+
 @router.post("/email/request", status_code=202)
 def request_email(body: EmailRequest, request: Request, db: Session = Depends(get_db)) -> JSONResponse:
     try:
         token = signin.request_email(db, body.email, ip=get_client_ip(request),
                                      user_agent=request.headers.get("user-agent"), now=datetime.now(timezone.utc))
     except signin.SigninError as error:
-        raise HTTPException(error.status_code, error.detail) from None
+        raise _http(error) from None
     response = JSONResponse({"sent": True}, status_code=202)
     session.set_cookie(response, token)
     return response
@@ -46,7 +51,7 @@ def verify_email(body: CodeRequest, request: Request, db: Session = Depends(get_
         token = signin.verify_email(db, request.cookies.get(session.ADMIN_COOKIE, ""), body.code,
                                     ip=get_client_ip(request), now=datetime.now(timezone.utc))
     except signin.SigninError as error:
-        raise HTTPException(error.status_code, error.detail) from None
+        raise _http(error) from None
     response = Response(status_code=204)
     session.set_cookie(response, token)
     return response

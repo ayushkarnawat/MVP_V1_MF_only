@@ -1,9 +1,12 @@
 """Monthly family reminders, queued through the shared notification service."""
 
+import calendar
 import logging
+import sqlite3
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from typing import Any
 from typing import TypedDict
 
 from sqlalchemy.orm import Session
@@ -53,6 +56,7 @@ class ReminderRun:
     accounts_checked: int = 0
     monthly_created: int = 0
     no_statement_created: int = 0
+    accounts_failed: int = 0
 
 
 def _now() -> datetime:
@@ -101,29 +105,77 @@ def notify_no_statement(db: Session, user_id: uuid.UUID, member_id: uuid.UUID,
         dedupe_key=f'no_statement:{member_id}:{_ist_date(now):%Y-%m}', now=now)
 
 
+def reminder_payload(facts: ReminderFacts) -> dict[str, Any]:
+    """The stored facts: the dataclass plus the email template's required `member_names` and `dates`
+    (templates.py: monthly_reminder). Names and ISO dates only, never amounts. `due` and
+    `no_statement` stay as they are because still_due reads them."""
+    payload = asdict(facts)
+    rows = [*facts.due, *facts.no_statement]
+    payload['member_names'] = [row['member_name'] for row in rows]
+    # A due member can have no last date; it is named but adds no date.
+    payload['dates'] = [d for row in rows if (d := row.get('last_date') or row.get('added_on'))]
+    return payload
+
+
+def _run_day(db: Session, today) -> int:
+    # A configured day past the month's end (29 to 31) means the last day of a shorter month.
+    day = get_setting(db, 'reminders.day_of_month', 10, on=today)
+    return min(day, calendar.monthrange(today.year, today.month)[1])
+
+
 def send_monthly_reminders(db: Session, now: datetime, *, force: bool = False) -> ReminderRun:
     today = _ist_date(now)
-    if not force and today.day != get_setting(db, 'reminders.day_of_month', 10, on=today):
+    # From the run day to the month's end, not only on it: a missed run (VM down, job failed) is caught
+    # up the next day. Daily reruns are safe because notify() returns None for an existing
+    # `monthly_reminder:{user}:{YYYY-MM}` dedupe key (and no_statement uses its own monthly key).
+    if not force and today.day < _run_day(db, today):
         return ReminderRun()
-    accounts = monthly = no_statement = 0
+    accounts = monthly = no_statement = failed = 0
     missing_kind_logged = False
-    for user in db.query(User).filter(User.pending_deletion.is_(False)).order_by(User.id):
+    user_ids = [user_id for (user_id,) in db.query(User.id).filter(User.pending_deletion.is_(False)).order_by(User.id)]
+    # Same reason as in notifications.service.notify: sqlite3's legacy mode has not sent BEGIN for the
+    # SELECT above, so the first SAVEPOINT's release would commit on its own. Postgres is unaffected.
+    connection = db.connection()
+    if connection.dialect.name == 'sqlite':
+        driver = connection.connection.driver_connection
+        if isinstance(driver, sqlite3.Connection) and not driver.in_transaction:
+            connection.exec_driver_sql('BEGIN')
+    for user_id in user_ids:
         accounts += 1
-        facts = build_reminder(db, user.id, now)
-        if facts is None:
+        # One savepoint per account: a failure rolls back only this account's rows, the rest still go.
+        savepoint = db.begin_nested()
+        try:
+            created, created_no_statement, missing_kind = _remind_account(db, user_id, now, today)
+            savepoint.commit()
+        except Exception as exc:
+            savepoint.rollback()
+            # Exception type only: messages can carry member names or ids.
+            logger.error('Monthly reminder skipped for one account: %s', type(exc).__name__)
+            failed += 1
             continue
-        notification = notify(db, account_id=user.id, kind='monthly_reminder', facts=asdict(facts),
-            dedupe_key=f'monthly_reminder:{user.id}:{today:%Y-%m}', now=now)
-        monthly += notification is not None
-        if facts.no_statement:
-            if db.get(NotificationKind, 'no_statement_member') is None:
-                if not missing_kind_logged:
-                    logger.warning('Notification kind no_statement_member is not seeded; skipped')
-                    missing_kind_logged = True
-                continue
-            for member in db.query(HouseholdMember).filter_by(user_id=user.id):
-                no_statement += notify_no_statement(db, user.id, member.id, now) is not None
-    return ReminderRun(accounts, monthly, no_statement)
+        monthly += created
+        no_statement += created_no_statement
+        if missing_kind and not missing_kind_logged:
+            logger.warning('Notification kind no_statement_member is not seeded; skipped')
+            missing_kind_logged = True
+    return ReminderRun(accounts, monthly, no_statement, failed)
+
+
+def _remind_account(db: Session, user_id: uuid.UUID, now: datetime, today) -> tuple[int, int, bool]:
+    facts = build_reminder(db, user_id, now)
+    if facts is None:
+        return 0, 0, False
+    notification = notify(db, account_id=user_id, kind='monthly_reminder', facts=reminder_payload(facts),
+        dedupe_key=f'monthly_reminder:{user_id}:{today:%Y-%m}', now=now)
+    monthly = int(notification is not None)
+    if not facts.no_statement:
+        return monthly, 0, False
+    if db.get(NotificationKind, 'no_statement_member') is None:
+        return monthly, 0, True
+    no_statement = 0
+    for member in db.query(HouseholdMember).filter_by(user_id=user_id):
+        no_statement += notify_no_statement(db, user_id, member.id, now) is not None
+    return monthly, no_statement, False
 
 
 def still_due(db: Session, notification: Notification) -> bool:

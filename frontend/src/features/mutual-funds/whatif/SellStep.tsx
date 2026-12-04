@@ -1,4 +1,3 @@
-import { Plus } from "lucide-react";
 import { diffDecimalStrings, sumDecimalStrings } from "../../../lib/decimal";
 import { formatRupees } from "../../../lib/format";
 import { BlockedUnits } from "./BlockedUnits";
@@ -126,19 +125,8 @@ export function SellStep({
             )}
           </div>
 
-          <div>
-            <button
-              type="button"
-              data-testid="mf-wi-add-sell"
-              data-clickable=""
-              data-effect="open"
-              className="wi-lnk wi-add-sell"
-              onClick={() => {}}
-            >
-              <Plus size={14} aria-hidden="true" />
-              {WHAT_IF_COPY.anotherFund}
-            </button>
-          </div>
+          {/* "Sell from another fund too" (mf-wi-add-sell) is not rendered: selling from a second
+              fund is not built, and a button that does nothing must not be shown. */}
         </div>
 
         {primaryBlock && (

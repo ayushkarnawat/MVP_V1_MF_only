@@ -6,6 +6,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from sqlalchemy.orm import Session
 
+# Imported for its side effect: it registers the monthly_reminder relevance check (still_due).
+# Nothing else imports it in the cron container, and without it run_outbox would send a reminder
+# even after the member's statement arrived.
+import app.services.freshness_reminders  # noqa: F401
 from app.db.session import SessionLocal
 from app.services.notifications.outbox import run_outbox
 from scripts.job_summary import emit_summary

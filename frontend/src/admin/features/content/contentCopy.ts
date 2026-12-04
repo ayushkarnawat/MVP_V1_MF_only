@@ -17,4 +17,6 @@ export const contentCopy = {
   publish: "Publish (needs legal OK)", preview: "Preview as a user",
   // NEW: draft/approval/test-send reason dialogs are undrawn. Connect-email is deferred (Q50).
   NEW_reason: "Reason", NEW_confirm: "Confirm", NEW_cancel: "Cancel", NEW_testSend: "Send a test to me", NEW_approve: "Record approval",
+  NEW_notPublishable: "This version is already published or retired, so it cannot be published again.",
+  NEW_published: "Published",
 } as const;

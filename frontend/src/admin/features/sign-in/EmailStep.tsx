@@ -6,11 +6,12 @@ interface EmailStepProps {
   email: string;
   submitting: boolean;
   locked: boolean;
+  requestFailed?: boolean;
   onEmailChange: (value: string) => void;
   onSubmit: () => void;
 }
 
-export function EmailStep({ email, submitting, locked, onEmailChange, onSubmit }: EmailStepProps) {
+export function EmailStep({ email, submitting, locked, requestFailed = false, onEmailChange, onSubmit }: EmailStepProps) {
   const inputId = useId();
   const canSubmit = email.trim().length > 0 && !submitting && !locked;
 
@@ -35,6 +36,11 @@ export function EmailStep({ email, submitting, locked, onEmailChange, onSubmit }
           disabled={locked || submitting}
           onChange={(e) => onEmailChange(e.target.value)}
         />
+        {requestFailed && !locked && (
+          <div className="ad-signin-hint ad-signin-hint-error" role="alert" data-testid="mf-ad-signin-request-failed">
+            {copy.NEW_requestFailed}
+          </div>
+        )}
         {locked && (
           <div className="ad-signin-hint ad-signin-hint-error" role="alert" data-testid="mf-ad-signin-hint">
             {copy.NEW_locked}

@@ -35,6 +35,9 @@ def pg_session_factory():
         pool_size=5,
     )
     Base.metadata.create_all(engine)
+    # create_all has no migration seed rows; send_required_now needs notification_kinds('security_account').
+    from tests.conftest import seed_security_kind
+    seed_security_kind(engine)
     factory = sessionmaker(autoflush=False, bind=engine)
     try:
         yield factory
@@ -93,7 +96,7 @@ def test_forced_midway_failure_rolls_back_everything_on_real_postgres(
         db.close()
 
 
-def test_concurrent_second_swap_for_the_same_account_is_blocked(
+def test_concurrent_second_swap_for_the_same_account_fails_fast(
     pg_session_factory, monkeypatch
 ):
     setup = pg_session_factory()
@@ -143,19 +146,23 @@ def test_concurrent_second_swap_for_the_same_account_is_blocked(
     first.start()
     assert first_inside_transaction.wait(timeout=10)
     second.start()
-    second.join(timeout=0.25)
-    assert second.is_alive(), "the second real session did not wait for the row lock"
+    second.join(timeout=10)
+    # complete_head_change takes its locks with NOWAIT on purpose (a statement confirm takes the same locks in
+    # several orders, so waiting could deadlock): the second swap must fail fast, not wait, and write nothing.
+    assert not second.is_alive(), "the second swap must fail fast (NOWAIT), not wait on the row lock"
+    second_outcome = outcomes["second"]
+    assert isinstance(second_outcome, HeadChangeError)
+    assert (second_outcome.status_code, second_outcome.code, second_outcome.message) == (
+        409, head_change.SAVING_CODE, head_change.SAVING_MESSAGE)
     allow_first_to_finish.set()
     first.join(timeout=10)
-    second.join(timeout=10)
-
+    assert not first.is_alive()
     assert getattr(outcomes["first"], "status", None) == "completed"
-    assert isinstance(outcomes["second"], HeadChangeError)
-    assert (
-        outcomes["second"].status_code,
-        outcomes["second"].code,
-        outcomes["second"].message,
-    ) == (404, "request_not_found", "Head change request not found.")
+    check = pg_session_factory()
+    try:
+        assert check.get(HeadChangeRequest, request_id).status == "completed"
+    finally:
+        check.close()
 
 
 def _evidence():

@@ -54,10 +54,12 @@ export function EmailPage({ initialData, me }: EmailPageProps) {
 
   const kpiItems: KpiTileItem[] = tiles.map((tile, index) => ({
     key: tile.key,
-    label: copy.tileLabels[index] ?? tile.label,
+    // The tile's own label and note win: the copy's notes include a sample "0.4%"
+    // that must not replace the real bounce rate.
+    label: tile.label || copy.tileLabels[index],
     value: tile.value,
     tone: tile.tone,
-    note: copy.tileNotes[index] ?? tile.note,
+    note: tile.note || copy.tileNotes[index],
   }));
 
   const tableRows = rows.map((row) => {

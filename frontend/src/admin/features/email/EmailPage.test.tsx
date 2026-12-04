@@ -20,7 +20,18 @@ it("email writes require a reason and read adapters return the supplied tiles an
   const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
   await expect(setBanner({ text: "Synthetic notice", tone: "warn", starts_at: "2026-11-30T09:12:00+05:30", ends_at: "2026-12-01T09:12:00+05:30", reason: " " })).rejects.toThrow("Reason required");
   await expect(endBanner("banner-1", " ")).rejects.toThrow("Reason required"); await expect(suppressEmail("synthetic@example.test", " ")).rejects.toThrow("Reason required"); expect(fetch).not.toHaveBeenCalled();
-  fetch.mockImplementation(async (path: string) => new Response(JSON.stringify(path.includes("/log") ? emailMockup.rows : emailMockup.tiles)));
-  await expect(fetchEmailTiles()).resolves.toEqual(emailMockup.tiles); await expect(fetchEmailLog("next page")).resolves.toEqual(emailMockup.rows);
-  expect(fetch.mock.calls.map(call => call[0])).toEqual(["/admin/api/email", "/admin/api/email/log?cursor=next%20page"]);
+  // Backend shapes: /email/tiles is one object of counts; /email/log rows carry a came_back boolean.
+  fetch.mockImplementation(async (path: string) => new Response(JSON.stringify(path.includes("/log")
+    ? [{ at: "2026-11-30T03:32:00Z", to_masked: "r•••@example.test", email_label: "Monthly reminder", came_back: true },
+       { at: "2026-11-29T03:32:00Z", to_masked: "a•••@example.test", email_label: "Sign-in code", came_back: false }]
+    : { sent: 8412, delivered: 8300, bounced: 37, bounced_pct: "0.4" })));
+  await expect(fetchEmailTiles()).resolves.toEqual([
+    { key: "sent", label: "Sent (30 days)", value: "8,412", tone: "neutral", note: "codes, reminders, alerts" },
+    { key: "bounced", label: "Bounced", value: "37", tone: "warn", note: "0.4%" },
+  ]);
+  await expect(fetchEmailLog("next page")).resolves.toEqual([
+    { at: "2026-11-30T03:32:00Z", at_label: "30 Nov 09:02", to_masked: "r•••@example.test", email_label: "Monthly reminder", came_back: "Bounced or complaint", action_label: "" },
+    { at: "2026-11-29T03:32:00Z", at_label: "29 Nov 09:02", to_masked: "a•••@example.test", email_label: "Sign-in code", came_back: "Sent", action_label: "" },
+  ]);
+  expect(fetch.mock.calls.map(call => call[0])).toEqual(["/admin/api/email/tiles", "/admin/api/email/log?cursor=next%20page"]);
 });

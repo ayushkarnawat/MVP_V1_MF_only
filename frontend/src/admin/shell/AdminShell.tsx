@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { Outlet, useNavigate } from "react-router";
+import { Outlet, useLocation, useNavigate } from "react-router";
+import { AdminErrorBoundary } from "./AdminErrorBoundary";
 import { fetchMe, signOut } from "../features/today/todayApi";
 import { setOnSignedOut } from "../lib/adminApi";
 import type { AdminMe } from "../lib/adminTypes";
@@ -16,6 +17,7 @@ interface AdminShellProps {
 
 export function AdminShell({ initialMe, children }: AdminShellProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [me, setMe] = useState<AdminMe | undefined>(initialMe);
   const [secondsLeft, setSecondsLeft] = useState<number>(
     initialMe?.idle_seconds_left ?? 1800,
@@ -82,7 +84,9 @@ export function AdminShell({ initialMe, children }: AdminShellProps) {
             setSecondsLeft(next.idle_seconds_left);
           }}
         />
-        <main className="ad-content">{children ?? <Outlet />}</main>
+        <main className="ad-content">
+          <AdminErrorBoundary key={location.pathname}>{children ?? <Outlet />}</AdminErrorBoundary>
+        </main>
       </div>
     </div>
   );

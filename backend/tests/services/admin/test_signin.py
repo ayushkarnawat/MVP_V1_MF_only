@@ -106,12 +106,16 @@ def test_five_wrong_codes_lock_15_minutes_and_cannot_reset_by_resending(db, owne
         pending = request(db, now=NOW + timedelta(seconds=index))
         with pytest.raises(signin.SigninError) as error:
             signin.verify_email(db, pending, wrong, ip=IP, now=NOW + timedelta(seconds=index))
-        assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
+        # The fifth wrong code locks the account and says so (423), not "wrong code".
+        assert (error.value.status_code, error.value.detail) == ((423, "locked") if index == 4 else (401, "invalid_code"))
+    assert error.value.retry_after == 15 * 60
     assert owner.failed_attempts == 5 and owner.locked_until is not None
     with pytest.raises(signin.SigninError) as error:
         signin.verify_email(db, pending, correct, ip=IP, now=NOW + timedelta(seconds=5))
-    assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
-    request(db, now=NOW + timedelta(minutes=1))
+    assert (error.value.status_code, error.value.detail, error.value.retry_after) == (423, "locked", 15 * 60 - 1)
+    with pytest.raises(signin.SigninError) as error:
+        request(db, now=NOW + timedelta(minutes=1))
+    assert (error.value.status_code, error.value.retry_after) == (423, 14 * 60 + 4)
     assert len(sent) == 1
     actions = [row.action for row in db.scalars(select(AdminAuditLog).order_by(AdminAuditLog.id))]
     assert actions.count("signin.failed") == 5 and actions.count("signin.locked") == 1
@@ -151,7 +155,7 @@ def test_failure_count_survives_error_and_resend_across_db_sessions(db, owner, s
             pending = request(attempt, now=now)
             with pytest.raises(signin.SigninError) as error:
                 signin.verify_email(attempt, pending, wrong, ip=IP, now=now)
-            assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
+            assert (error.value.status_code, error.value.detail) == ((423, "locked") if index == 5 else (401, "invalid_code"))
         with Session(db.get_bind(), autoflush=False) as persisted:
             admin = persisted.scalar(select(AdminUser).where(AdminUser.email == EMAIL))
             assert admin.failed_attempts == index
@@ -232,6 +236,22 @@ def test_failed_delivery_returns_opaque_token_and_allows_retry(db, owner, sent, 
     assert len(retry) == 1
 
 
+def test_failed_delivery_is_recorded_by_type_without_the_address(db, owner, monkeypatch, caplog):
+    class FailingProvider:
+        def send_email(self, to, subject, body, html_body=None):
+            raise signin.EmailSendError("Invented delivery failure for invented.admin@example.test")
+
+    monkeypatch.setattr(signin, "get_email_provider", lambda: FailingProvider())
+    caplog.set_level("WARNING")
+    request(db)  # still returns a token (202), revealing nothing
+    rows = db.scalars(select(AdminAuditLog).where(AdminAuditLog.action == "signin.delivery_failed")).all()
+    assert len(rows) == 1 and rows[0].actor_id is None and "EmailSendError" in rows[0].reason
+    assert "EmailSendError" in caplog.text
+    recorded = str([(r.target, r.reason, r.after) for r in rows]) + caplog.text
+    assert EMAIL not in recorded and "Invented delivery failure" not in recorded
+    assert verify_chain(db).ok
+
+
 def test_correct_code_from_another_cookie_is_rejected(db, owner, sent):
     pending = request(db)
     with pytest.raises(signin.SigninError):
@@ -272,10 +292,10 @@ def test_other_ip_cannot_replace_pending_but_account_lock_applies_everywhere(db,
         wrong = "000000" if code(sent) != "000000" else "999999"
         with pytest.raises(signin.SigninError) as error:
             signin.verify_email(db, pending, wrong, ip=attacker_ip, now=NOW + timedelta(seconds=index))
-        assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
+        assert (error.value.status_code, error.value.detail) == ((423, "locked") if index == 4 else (401, "invalid_code"))
     with pytest.raises(signin.SigninError) as error:
         signin.verify_email(db, legitimate, legitimate_code, ip=IP, now=NOW + timedelta(seconds=6))
-    assert (error.value.status_code, error.value.detail) == (401, "invalid_code")
+    assert (error.value.status_code, error.value.detail) == (423, "locked")
 
 
 def test_pending_code_cannot_charge_another_ip(db, owner, sent):
@@ -362,7 +382,9 @@ def test_wrong_tries_across_addresses_lock_account_until_exact_expiry(db, owner,
     expiry = NOW + timedelta(minutes=15, seconds=4)
     assert session._utc(owner.locked_until) == expiry
     count = len(sent)
-    request(db, ip="198.51.100.10", now=expiry-timedelta(microseconds=1))
+    with pytest.raises(signin.SigninError) as error:
+        request(db, ip="198.51.100.10", now=expiry-timedelta(microseconds=1))
+    assert (error.value.status_code, error.value.retry_after) == (423, 1)
     assert len(sent) == count
     with pytest.raises(signin.SigninError):
         signin.verify_email(db, pending, code(sent), ip=ip, now=NOW+timedelta(seconds=5))

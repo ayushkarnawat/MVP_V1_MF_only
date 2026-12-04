@@ -4,7 +4,25 @@
 # single public HTTPS entry point this plan's AWS-setup email describes to
 # CloudPe. Mirrors AWS staging's subdomain split (staging / staging-api).
 
+# Security headers shared by every site (HSTS without includeSubDomains, so other unifolio.in hosts are
+# unaffected). The "?" form only fills a header the response does not already carry, so the backend's own
+# stricter values (for example Referrer-Policy: no-referrer on the unsubscribe page) still win; it also
+# defers the operation until the proxied response is written. No Content-Security-Policy yet: it must be
+# checked against the real bundles first (follow-up).
+(security_headers) {
+	header {
+		?Strict-Transport-Security "max-age=31536000"
+		?X-Content-Type-Options nosniff
+		?Referrer-Policy strict-origin-when-cross-origin
+	}
+}
+
+(no_framing) {
+	header ?X-Frame-Options DENY
+}
+
 {$LS_FRONTEND_DOMAIN:ls-staging.unifolio.in} {
+	import security_headers
 	root * /srv/frontend
 	encode gzip
 	try_files {path} /index.html
@@ -12,6 +30,14 @@
 }
 
 {$LS_API_DOMAIN:ls-staging-api.unifolio.in} {
+	import security_headers
+	import no_framing
+	# Largest legitimate request: a CAS PDF upload, which the app accepts up to 25 MB
+	# (import_/lifecycle_service.py MAX_FILE_SIZE_BYTES), plus multipart overhead. Vault uploads default to
+	# 10 MB (admin setting vault.upload_max_mb); raising that setting above about 29 MB also needs this raised.
+	request_body {
+		max_size 30MB
+	}
 	reverse_proxy backend:8000
 }
 
@@ -20,6 +46,7 @@
 # see Docs/superpowers/plans/2026-10-24-deploy-redesign-plan.md. Removed when
 # the redesign is merged into feat/leapswitch-staging.
 {$LS_REDESIGN_DOMAIN:ls-redesign.unifolio.in} {
+	import security_headers
 	root * /srv/frontend-redesign
 	encode gzip
 	header X-Robots-Tag "noindex, nofollow"
@@ -29,6 +56,8 @@
 
 # Closed admin entry: its API stays on this origin and its bundle is separate.
 admin.unifolio.in {
+    import security_headers
+    import no_framing
     encode gzip
     header X-Robots-Tag "noindex, nofollow"
     handle /admin/api/* {

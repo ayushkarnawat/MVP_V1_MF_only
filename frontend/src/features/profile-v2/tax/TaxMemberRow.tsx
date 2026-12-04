@@ -16,6 +16,8 @@ export interface TaxMemberRowProps {
   choices: TaxInfoResponse["choices"];
   onChange: (next: TaxProfileInput) => void;
   toneIndex?: number;
+  /** Set when a link (e.g. Tax & Gains "slab missing") asked for this member via ?member=. */
+  selected?: boolean;
 }
 
 function formatSlabPercent(rate: string): string {
@@ -42,6 +44,7 @@ export function TaxMemberRow({
   choices,
   onChange,
   toneIndex = 0,
+  selected = false,
 }: TaxMemberRowProps) {
   const [slabOpen, setSlabOpen] = useState(false);
   const slabContainerRef = useRef<HTMLDivElement>(null);
@@ -97,7 +100,12 @@ export function TaxMemberRow({
   };
 
   return (
-    <div data-testid="mf-ti-member-row" className="mf-ti-row space-y-3">
+    <div
+      data-testid="mf-ti-member-row"
+      data-member-id={member.member_id}
+      aria-current={selected ? "true" : undefined}
+      className="mf-ti-row space-y-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span

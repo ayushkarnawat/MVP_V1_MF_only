@@ -28,7 +28,10 @@ class AdminOriginMiddleware:
             if len(hosts) != 1 or hosts[0].lower() != urlsplit(settings.admin_origin).netloc.lower():
                 await JSONResponse({"detail": "Not Found"}, status_code=404)(scope, receive, private_send)
                 return
-            if scope["method"] in {"POST", "PUT", "PATCH", "DELETE"} and headers.getlist("origin") != [settings.admin_origin]:
+            # Browsers send Origin without a trailing slash; the start-up check accepts
+            # ADMIN_ORIGIN with one, so compare without it.
+            expected = settings.admin_origin[:-1] if settings.admin_origin.endswith("/") else settings.admin_origin
+            if scope["method"] in {"POST", "PUT", "PATCH", "DELETE"} and headers.getlist("origin") != [expected]:
                 await JSONResponse({"detail": "origin_denied"}, status_code=403)(scope, receive, private_send)
                 return
         reasons = headers.getlist("x-admin-reason")

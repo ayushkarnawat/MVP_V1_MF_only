@@ -14,7 +14,7 @@ def test_host_stats_alerts_only_on_first_consecutive_failure(tmp_path):
     scripts.mkdir()
     source = Path(__file__).resolve().parents[3] / "deploy/leapswitch/scripts/record-wrap.sh"
     shutil.copy(source, scripts / "record-wrap.sh")
-    (scripts / "lib-record.sh").write_text("record_start() { echo 1; }\nrecord_end() { cat >/dev/null; }\n")
+    (scripts / "lib-record.sh").write_text("take_job_lock() { return 0; }\nrecord_start() { echo 1; }\nrecord_end() { cat >/dev/null; }\n")
     (tmp_path / "docker").write_text('#!/bin/sh\ncat >/dev/null\necho alert >> alerts\n')
     (tmp_path / "docker").chmod(0o755)
     env = {**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"]}

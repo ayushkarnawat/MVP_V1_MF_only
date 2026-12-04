@@ -3,6 +3,7 @@ import { ReportProgress } from "../../components/reports/ReportProgress";
 import { REPORTS_COPY } from "../../components/reports/reportsCopy";
 import { useReportJob } from "../../lib/reports/useReportJob";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { PageLayout } from "../../shell/layout/PageLayout";
 import { useScope } from "../../shell/scope/ScopeContext";
 import { useNoteIntent } from "../../lib/journal/noteIntent";
@@ -84,6 +85,10 @@ export function JournalPage() {
   const [versions, setVersions] = useState<NoteVersion[]>([]);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  // A link such as What-If's "Save to journal" lands on ?note=<id>: open that note on the
+  // first load instead of the newest one. Consumed once, so later filter changes behave normally.
+  const [searchParams] = useSearchParams();
+  const requestedNoteRef = useRef<string | null>(searchParams.get("note"));
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const autosave = useAutosave({
@@ -129,8 +134,16 @@ export function JournalPage() {
         if (view === "all" && !query.trim() && !activeTypeKey && !activeTag) {
           setAllNotesSnapshot(loadedNotes);
         }
-        if (loadedNotes.length > 0) {
-          return getNote(loadedNotes[0].id).then((full) => {
+        const requested = requestedNoteRef.current;
+        requestedNoteRef.current = null;
+        const firstId = loadedNotes.length > 0 ? loadedNotes[0].id : null;
+        const openId = requested ?? firstId;
+        if (openId) {
+          const load = requested
+            // A stale or foreign link falls back to the newest note rather than an empty editor.
+            ? getNote(requested).catch(() => (firstId ? getNote(firstId) : null))
+            : getNote(openId);
+          return load.then((full) => {
             if (!active) return;
             setSelectedNote((prev) => (prev?.from_event_id ? prev : full));
             setChanges({});

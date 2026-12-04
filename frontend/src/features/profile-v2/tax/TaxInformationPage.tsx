@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { TaxMemberRow } from "./TaxMemberRow";
 import { fetchTaxProfiles, saveTaxProfile } from "./taxInfoApi";
 import { TAX_INFO_COPY } from "./taxInfoCopy";
@@ -24,6 +25,12 @@ export function TaxInformationPage() {
   const [savedNotice, setSavedNotice] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const requestRef = useRef(0);
+  // Tax & Gains links to /profile/tax?member=<id> when that member's slab is missing:
+  // bring that member's row into view and put focus in it once the page has loaded.
+  const [searchParams] = useSearchParams();
+  const requestedMemberId = searchParams.get("member");
+  const sectionRef = useRef<HTMLElement>(null);
+  const focusedRef = useRef(false);
 
   const load = useCallback(() => {
     const request = ++requestRef.current;
@@ -49,6 +56,16 @@ export function TaxInformationPage() {
       requestRef.current += 1;
     };
   }, [load]);
+
+  useEffect(() => {
+    if (status !== "ready" || !requestedMemberId || focusedRef.current) return;
+    const rows = sectionRef.current?.querySelectorAll<HTMLElement>("[data-member-id]") ?? [];
+    const row = Array.from(rows).find(el => el.dataset.memberId === requestedMemberId);
+    if (!row) return;
+    focusedRef.current = true;
+    row.scrollIntoView?.({ block: "center" });
+    row.querySelector<HTMLElement>("button, select, input")?.focus();
+  }, [status, requestedMemberId]);
 
   const handleMemberChange = (memberId: string, next: TaxProfileInput) => {
     setSavedNotice(false);
@@ -102,7 +119,7 @@ export function TaxInformationPage() {
   const hasNri = draftMembers.some(member => member.residency === "nri");
 
   return (
-    <section data-testid="mf-ti-page" className="mf-ti-card shadow-sm">
+    <section ref={sectionRef} data-testid="mf-ti-page" className="mf-ti-card shadow-sm">
       <h2 className="font-heading text-lg font-semibold text-[var(--ui-text)]">
         {TAX_INFO_COPY.title}
       </h2>
@@ -146,6 +163,7 @@ export function TaxInformationPage() {
                 member={member}
                 choices={choices}
                 toneIndex={index}
+                selected={member.member_id === requestedMemberId}
                 onChange={next => handleMemberChange(member.member_id, next)}
               />
             ))}

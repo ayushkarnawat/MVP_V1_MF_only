@@ -19,6 +19,7 @@ export async function requestBreakglass(id: string, body: BreakglassRequestBody)
   requireReason(body.reason); if (!body.ticket.trim()) throw new Error("Ticket required");
   return adminFetch(`/users/${encodeURIComponent(id)}/breakglass/request`, { method: "POST", body: JSON.stringify(body) });
 }
-export async function approveBreakglass(requestId: string, reason: string): Promise<void> { requireReason(reason); return adminFetch(`/users/breakglass/${encodeURIComponent(requestId)}/approve`, { method: "POST", body: JSON.stringify({ reason }) }); }
+// The backend checks the request belongs to this account, so the account id is part of the path.
+export async function approveBreakglass(accountId: string, requestId: string, reason: string): Promise<void> { requireReason(reason); return adminFetch(`/users/${encodeURIComponent(accountId)}/breakglass/${encodeURIComponent(requestId)}/approve`, { method: "POST", body: JSON.stringify({ reason }) }); }
 export async function openBreakglass(id: string, reason: string): Promise<Grant> { requireReason(reason); return adminFetch(`/users/${encodeURIComponent(id)}/breakglass/open`, { method: "POST", body: JSON.stringify({ reason }) }); }
 export function fetchBreakglassPortfolio(id: string): Promise<JsonObject> { return adminFetch(`/users/${encodeURIComponent(id)}/breakglass/portfolio`); }

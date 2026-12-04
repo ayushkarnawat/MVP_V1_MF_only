@@ -38,6 +38,11 @@ EOF
 chmod +x "$work/bin/docker"
 PATH="$work/bin:$PATH"
 export PATH
+# Keep job locks inside the disposable directory, never in the host's /run/lock.
+lock_dir="$work/locks"
+mkdir -p "$lock_dir"
+UNIFOLIO_LOCK_DIR="$lock_dir"
+export UNIFOLIO_LOCK_DIR
 fail=0
 check() {
     if [ "$1" = "$2" ]; then echo "ok - $3"; else echo "FAIL - $3"; fail=$((fail + 1)); fi
@@ -75,4 +80,35 @@ rc=$?
 check "$rc" 3 'host command exit preserved'
 check "$(cat "$END_LOG" 2>/dev/null)" host-output 'host command output recorded'
 check "$(tr '\n' ' ' <"$LOG")" 'start end alert ' 'host command recorded without a container job'
+
+# Per-job lock: a second run of the same job while the first still holds the lock is skipped, exits 0,
+# and records nothing; another job name is not blocked; the lock is free again after the run.
+if command -v flock >/dev/null 2>&1; then
+    RECORD_MODE=ok JOB_EXIT=0
+    flock "$lock_dir/unifolio-test-job.lock" sleep 3 &
+    holder=$!
+    sleep 1
+    run
+    check "$rc" 0 'locked run exits 0'
+    check "$(cat "$LOG")" '' 'locked run neither records nor runs the job'
+    grep -q 'skipped, the previous run still holds' "$work/output" || { echo 'FAIL - skip message'; fail=$((fail + 1)); }
+    : >"$LOG"
+    sh "$here/scripts/run-job.sh" other-job scripts/test-job.py >"$work/output" 2>&1
+    check "$?" 0 'a different job is not blocked by that lock'
+    check "$(tr '\n' ' ' <"$LOG")" 'start job end ' 'the different job ran and was recorded'
+    : >"$LOG"
+    sh "$here/scripts/record-wrap.sh" test-job sh -c 'echo wrapped' >"$work/output" 2>&1
+    check "$?" 0 'record-wrap also skips while the job lock is held'
+    check "$(cat "$LOG")" '' 'record-wrap skip records nothing'
+    # flock keeps the lock in its sleeping child, so wait for the holder to finish rather than killing it.
+    wait "$holder" 2>/dev/null
+    run
+    check "$(tr '\n' ' ' <"$LOG")" 'start job end ' 'lock released after the holder ends; the next run records'
+    sh "$here/scripts/record-wrap.sh" host-stats sh -c 'echo JOB_SUMMARY {}' >"$work/output" 2>&1
+    check "$?" 0 'record-wrap takes and releases its own lock'
+    flock -n "$lock_dir/unifolio-host-stats.lock" true
+    check "$?" 0 'record-wrap lock is free after its run'
+else
+    echo 'skip - flock not installed; lock tests not run'
+fi
 [ "$fail" -eq 0 ]

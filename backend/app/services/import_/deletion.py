@@ -16,6 +16,7 @@ from fastapi import BackgroundTasks
 
 from app.core.time_format import format_ist_date
 from app.models.analytics import AnalyticsSection
+from app.models.contacts import Contact
 from app.models.enums import ImportStatus, Relationship
 from app.models.folio import Folio, normalise_folio_key
 from app.models.folio_fact import FolioFact, FolioFactHistory
@@ -24,6 +25,7 @@ from app.models.reference import Scheme
 from app.models.source_difference import SourceDifference
 from app.models.imports import Import
 from app.models.member_history import HouseholdMemberNameChange
+from app.models.notifications import NotificationPreference
 from app.models.transaction import Transaction
 from app.models.transaction_import import TransactionImport
 from app.models.user import HouseholdMember
@@ -102,6 +104,14 @@ def _remove_member(db: Session, member: HouseholdMember) -> None:
     invalidate_member_snapshots(db, [member_id])
     db.query(AnalyticsSection).filter(AnalyticsSection.household_member_id == member_id).delete(
         synchronize_session=False
+    )
+    # These foreign keys have no ON DELETE rule (migrations 0057, 0062), so the member row would not
+    # delete. Same handling as member_merge, except a removed member's contact link is cleared, not moved.
+    db.query(NotificationPreference).filter(NotificationPreference.member_id == member_id).delete(
+        synchronize_session=False
+    )
+    db.query(Contact).filter(Contact.household_member_id == member_id).update(
+        {Contact.household_member_id: None}, synchronize_session="fetch",
     )
     member.detected_from_import_id = None
     db.flush()

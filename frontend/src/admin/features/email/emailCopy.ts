@@ -7,4 +7,5 @@ export const emailCopy = {
   NEW_editBanner: "Edit site banner", NEW_bannerText: "Banner text", NEW_tone: "Tone", NEW_starts: "Starts at", NEW_ends: "Ends at",
   NEW_reason: "Reason", NEW_save: "Save banner", NEW_end: "End banner", NEW_cancel: "Cancel",
   NEW_suppressions: "Email suppressions", NEW_email: "Email", NEW_suppress: "Stop email to this address",
+  NEW_sent: "Sent", NEW_cameBack: "Bounced or complaint",
 } as const;

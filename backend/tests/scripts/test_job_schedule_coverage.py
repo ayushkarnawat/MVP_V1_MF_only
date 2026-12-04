@@ -6,8 +6,11 @@ unscheduled this way). This test makes that a failure instead.
 """
 from pathlib import Path
 
+import pytest
+
+from app.config import settings
 from app.services.admin.cron import parse_crontab
-from app.services.admin.job_catalog import CATALOG
+from app.services.admin.job_catalog import CATALOG, is_recorded
 
 BACKEND = Path(__file__).resolve().parents[2]
 CRONTAB = BACKEND.parent / "deploy/leapswitch/crontab.leapswitch"
@@ -23,6 +26,19 @@ MANUAL_JOB_SCRIPTS = {
     # Vault key rotation; catalogued as @manual (admin "Run now" only).
     "scripts/jobs/vault_rewrap_keys.py",
 }
+
+# Scheduled only once a setting is configured: the crontab keeps the line commented out until then, and the
+# catalogue marks the job unrecorded (so it is neither watched nor reported as missing from the crontab).
+CONDITIONAL_JOB_SCRIPTS = {
+    # Polls the Vault inbound queue; a no-op while VAULT_INBOUND_QUEUE_URL is empty.
+    "scripts/jobs/vault_inbox_worker.py": "vault_inbound_queue_url",
+}
+
+
+@pytest.fixture(autouse=True)
+def _unconfigured_optional_jobs(monkeypatch):
+    for setting in CONDITIONAL_JOB_SCRIPTS.values():
+        monkeypatch.setattr(settings, setting, "")
 
 
 def _script(argv: tuple[str, ...]) -> Path | None:
@@ -41,7 +57,9 @@ def _entries():
 def test_every_job_script_is_scheduled_or_listed_as_manual():
     scheduled = {e.argv[0] for e in _entries() if e.argv[0].endswith(".py")}
     on_disk = {f"scripts/jobs/{p.name}" for p in (BACKEND / "scripts/jobs").glob("*.py") if p.name != "__init__.py"}
-    assert on_disk - scheduled - MANUAL_JOB_SCRIPTS == set()
+    assert on_disk - scheduled - MANUAL_JOB_SCRIPTS - set(CONDITIONAL_JOB_SCRIPTS) == set()
+    assert set(CONDITIONAL_JOB_SCRIPTS) <= on_disk
+    assert set(CONDITIONAL_JOB_SCRIPTS).isdisjoint(scheduled), "a conditional script is scheduled while its setting is empty"
     assert MANUAL_JOB_SCRIPTS <= on_disk, "manual list names a script that no longer exists"
     assert MANUAL_JOB_SCRIPTS.isdisjoint(scheduled), "a manual script is also scheduled; drop it from the list"
 
@@ -55,8 +73,15 @@ def test_every_script_the_crontab_or_catalog_runs_exists():
 
 def test_crontab_and_catalog_agree_on_every_scheduled_job():
     entries = {e.name: (e.schedule, e.argv) for e in _entries()}
-    catalog = {s.name: (s.schedule, s.argv) for s in CATALOG if s.schedule != "@manual"}
+    catalog = {s.name: (s.schedule, s.argv) for s in CATALOG if s.schedule != "@manual" and is_recorded(s)}
     assert entries == catalog
+
+
+def test_conditional_jobs_are_catalogued_against_their_setting():
+    for script, setting in CONDITIONAL_JOB_SCRIPTS.items():
+        spec = next(s for s in CATALOG if s.argv and s.argv[0] == script)
+        assert spec.requires_setting == setting
+        assert not is_recorded(spec)
 
 
 def test_notification_and_reminder_jobs_are_scheduled():

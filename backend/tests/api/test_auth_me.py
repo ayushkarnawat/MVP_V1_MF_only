@@ -195,7 +195,7 @@ def test_me_flags_reads_the_real_settings_reader_and_account_allow_list(client):
     allowed_token, allowed_id = _signup(client, "+919000000080")
     other_token, _ = _signup(client, "+919000000081")
     headers = {"Authorization": f"Bearer {allowed_token}"}
-    assert client.get("/auth/me", headers=headers).json()["flags"] == {"mfcentral": False}
+    assert client.get("/auth/me", headers=headers).json()["flags"] == {"mfcentral": False, "vault_forwarding": False}
     db = _db(client)
     try:
         db.add(FeatureFlag(
@@ -211,7 +211,8 @@ def test_me_flags_reads_the_real_settings_reader_and_account_allow_list(client):
         for token, expected in ((allowed_token, True), (other_token, False)):
             response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
             assert response.status_code == 200, response.text
-            assert response.json()["flags"] == {"mfcentral": expected}
+            # vault_forwarding is on for everyone in this environment, so both accounts see it.
+            assert response.json()["flags"] == {"mfcentral": expected, "vault_forwarding": True}
     finally:
         db.close()
         clear_settings_cache()
@@ -226,9 +227,9 @@ def test_me_flags_has_mfcentral_false_by_default(client, monkeypatch):
     token, user_id = _signup(client, "+919000000099")
     response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 200, response.text
-    assert response.json()["flags"] == {"mfcentral": False}
-    assert reader.call_args.args[1] == "mfcentral"
-    assert reader.call_args.kwargs == {"account_id": uuid.UUID(user_id)}
+    assert response.json()["flags"] == {"mfcentral": False, "vault_forwarding": False}
+    assert [call.args[1] for call in reader.call_args_list] == ["mfcentral", "vault_forwarding"]
+    assert all(call.kwargs == {"account_id": uuid.UUID(user_id)} for call in reader.call_args_list)
 
 
 def test_me_flags_true_for_an_allow_listed_account_only(client, monkeypatch):
@@ -238,14 +239,14 @@ def test_me_flags_true_for_an_allow_listed_account_only(client, monkeypatch):
     other_token, _ = _signup(client, "+919000000089")
 
     def reader(db, key, *, account_id=None):
-        assert key == "mfcentral"
-        return account_id == uuid.UUID(allowed_id)
+        assert key in {"mfcentral", "vault_forwarding"}
+        return key == "mfcentral" and account_id == uuid.UUID(allowed_id)
 
     monkeypatch.setattr(auth, "flag_enabled", reader, raising=False)
     for token, enabled in ((allowed_token, True), (other_token, False)):
         response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
         assert response.status_code == 200, response.text
-        assert response.json()["flags"] == {"mfcentral": enabled}
+        assert response.json()["flags"] == {"mfcentral": enabled, "vault_forwarding": False}
 
 
 def test_me_flags_never_lists_other_flags(client, monkeypatch):
@@ -257,8 +258,9 @@ def test_me_flags_never_lists_other_flags(client, monkeypatch):
     token, _ = _signup(client, "+919000000088")
     response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 200, response.text
-    assert set(response.json()["flags"]) == {"mfcentral"}
-    assert reader.call_count == 1 and reader.call_args.args[1] == "mfcentral"
+    # Only the allow-listed flags the customer app reads, never every flag.
+    assert set(response.json()["flags"]) == {"mfcentral", "vault_forwarding"}
+    assert reader.call_count == 2
 
 
 def test_me_does_not_hide_database_or_programming_errors(client, monkeypatch):
@@ -273,3 +275,20 @@ def test_me_does_not_hide_database_or_programming_errors(client, monkeypatch):
         monkeypatch.setattr(auth, "flag_enabled", failed_reader)
         with pytest.raises(type(error)):
             client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+
+
+def test_me_flags_reports_vault_forwarding_per_account(client, monkeypatch):
+    # VaultScreen shows the forwarding section only when /auth/me says vault_forwarding is on.
+    from app.api import auth
+
+    allowed_token, allowed_id = _signup(client, "+919000000077")
+    other_token, _ = _signup(client, "+919000000076")
+
+    def reader(db, key, *, account_id=None):
+        return key == "vault_forwarding" and account_id == uuid.UUID(allowed_id)
+
+    monkeypatch.setattr(auth, "flag_enabled", reader, raising=False)
+    for token, enabled in ((allowed_token, True), (other_token, False)):
+        response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+        assert response.status_code == 200, response.text
+        assert response.json()["flags"]["vault_forwarding"] is enabled

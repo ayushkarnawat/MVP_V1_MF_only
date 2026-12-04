@@ -303,3 +303,50 @@ def test_group_delete_never_selects_or_counts_a_preview(db_session):
     assert db_session.query(Import).one().id == uuid.UUID(sid)
     assert sid in _preview_sessions
     _preview_sessions.pop(sid)
+
+
+@pytest.mark.parametrize("with_imports", [False, True])
+def test_remove_member_clears_rows_whose_foreign_key_has_no_delete_rule(db_session, with_imports):
+    """notification_preferences.member_id and contacts.household_member_id point at household_members
+    with no ON DELETE rule (migrations 0057, 0062). SQLite enforces them here (conftest turns foreign
+    keys on), as Postgres does. mfc_hits is the test below."""
+    from sqlalchemy import select
+
+    from app.models.contacts import Contact
+    from app.models.notifications import NotificationPreference
+
+    w = _world(db_session)
+    user_id = w["user"].id
+    if with_imports:
+        target = w["complete"]
+    else:
+        target = HouseholdMember(user_id=user_id, name="Empty", relationship=Relationship.CHILD, created_at=NOW)
+        db_session.add(target)
+        db_session.flush()
+    target_id = target.id
+    db_session.add_all([
+        NotificationPreference(account_id=user_id, kind="report_ready", channel="email", on=False, member_id=target_id),
+        NotificationPreference(account_id=user_id, kind="report_ready", channel="email", on=True, member_id=w["me"].id),
+        Contact(user_id=user_id, household_member_id=target_id, role="distributor", name="Invented adviser"),
+    ])
+    db_session.commit()
+    result = delete_member_portfolio(db_session, user_id, target_id, remove_member=True, storage=FakeStorage())
+    assert result.removed_member_ids == [target_id]
+    assert db_session.get(HouseholdMember, target_id) is None
+    assert [p.member_id for p in db_session.scalars(select(NotificationPreference))] == [w["me"].id]
+    contact = db_session.scalars(select(Contact)).one()
+    assert contact.household_member_id is None and contact.name == "Invented adviser"
+
+
+@pytest.mark.xfail(strict=True, reason="Owner decision: what happens to a removed member's MF Central "
+                   "reservations. mfc_hits.member_id is NOT NULL with no ON DELETE rule (0059); deleting the "
+                   "rows would lower the family's monthly count and the platform budget count.")
+def test_remove_member_with_mf_central_reservations(db_session):
+    from app.models.mfc_hit import MfcHit
+
+    w = _world(db_session)
+    target_id = w["complete"].id
+    db_session.add(MfcHit(member_id=target_id, user_id=w["user"].id, request_ref="ref-1", reserved_at=NOW))
+    db_session.commit()
+    delete_member_portfolio(db_session, w["user"].id, target_id, remove_member=True, storage=FakeStorage())
+    assert db_session.get(HouseholdMember, target_id) is None

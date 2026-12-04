@@ -108,7 +108,6 @@ it("/profile/settings/notifications shows live settings in the Profile frame, tw
 describe("Coming soon pages inside the Profile frame (deep link and refresh, no prior navigation)", () => {
   it.each([
     ["/profile/connected-accounts", "Connected Accounts", "Connected Accounts"],
-    ["/profile/tax", "Tax Information", "Tax Information"],
     ["/profile/settings/preferences", "Preferences", "Settings"],
     ["/profile/settings/security", "Security", "Settings"],
   ])("%s shows the frame, the page heading %j and marks %j as current, twice in a row", async (path, heading, current) => {
@@ -332,8 +331,8 @@ describe("Navigation inside the frame", () => {
   });
 
   it("Logout in the list asks first and signs out only on confirm", async () => {
-    mount("/profile/tax");
-    await screen.findByRole("heading", { level: 2, name: "Tax Information" });
+    mount("/profile/connected-accounts");
+    await screen.findByRole("heading", { level: 2, name: "Connected Accounts" });
     fireEvent.click(within(navOf()).getByRole("button", { name: "Logout" }));
     expect(auth.logout).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Yes, log out" }));

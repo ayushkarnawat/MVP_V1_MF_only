@@ -704,7 +704,12 @@ def _me_response(user: User, db: DbSession) -> MeResponse:
     )
     pending_status = peek_pending_head_change(db, user)
     try:
-        flags = {"mfcentral": flag_enabled(db, "mfcentral", account_id=user.id)}
+        # An explicit allow-list of the flags the customer app reads, never every flag.
+        # vault_forwarding gates the Vault's forwarding section (VaultScreen) and /vault/inbox.
+        flags = {
+            "mfcentral": flag_enabled(db, "mfcentral", account_id=user.id),
+            "vault_forwarding": flag_enabled(db, "vault_forwarding", account_id=user.id),
+        }
     except FlagReadError:
         flags = {}
     return MeResponse(

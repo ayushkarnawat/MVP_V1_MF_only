@@ -20,7 +20,7 @@ export const settingsOps: AdminMe = { ...settingsOwner, id: "ops-alpha", role: "
 export const settingsSupport: AdminMe = { ...settingsOwner, id: "support-alpha", role: "support", permissions: [] };
 export const settingsReviewer: AdminMe = { ...settingsOwner, id: "reviewer-beacon", name: "Beacon", email: "beacon@example.test", role: "reviewer", permissions: ["taxrules.approve", "refdata.taxclass"] };
 export const taxRulesAwaitingCa: TaxRulesData = {
-  available: true, id: "v2", drafted_by: "ops-alpha", tax_year: "2026-27", status: "draft", case_count: 38, cases_pass: true,
+  available: true, id: "2026-27/2", drafted_by: "ops-alpha", tax_year: "2026-27", status: "draft", case_count: 38, cases_pass: true,
   rows: [
     ["Equity-oriented", "12 months", "20%", "12.5%", "₹1,25,000", "Same"],
     ["Debt / specified (from 1 Apr 2023)", "—", "Slab", "Slab", "—", "Same"],

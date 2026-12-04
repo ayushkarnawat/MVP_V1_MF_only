@@ -103,7 +103,10 @@ def run_outbox(db: Session, *, now: datetime | None = None, provider: EmailProvi
                 db.commit()
                 continue
             required = not kind.can_turn_off
-            if not required and db.scalar(select(EmailSuppression.id).where(EmailSuppression.address_hash == address_hash(user.email))) is not None:
+            # A bounce or complaint stops every kind except security mail, which must always try to
+            # reach the account (sign-in, contact change). Required operational kinds such as
+            # import_needs_you also respect it: they carry no secret and no account-safety duty.
+            if kind.key != "security_account" and db.scalar(select(EmailSuppression.id).where(EmailSuppression.address_hash == address_hash(user.email))) is not None:
                 delivery.status, delivery.error, delivery.next_attempt_at = "suppressed", None, None
                 counts["suppressed"] += 1
                 db.commit()
@@ -121,6 +124,13 @@ def run_outbox(db: Session, *, now: datetime | None = None, provider: EmailProvi
             delivery.error, delivery.next_attempt_at = None, None
             counts["sent"] += 1
         except Exception as exc:
+            # A database error leaves the session needing a rollback; committing without one raises
+            # PendingRollbackError, which would crash the job and leave this row 'sending' forever.
+            # Roll back (the claim above is already committed) and re-read the row before recording.
+            db.rollback()
+            delivery = db.get(NotificationDelivery, delivery_id, populate_existing=True)
+            if delivery is None or delivery.status != "sending":
+                continue
             delivery.attempts += 1
             delivery.error = type(exc).__name__
             if delivery.attempts >= 3:

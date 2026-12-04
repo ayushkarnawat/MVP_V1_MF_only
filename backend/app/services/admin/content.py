@@ -3,7 +3,8 @@ import hashlib
 from datetime import date, datetime, timezone
 from sqlalchemy import select, func
 from app.models.admin_modules import ContentVersion
-from app.services.admin.audit import audit
+from app.models.admin import AdminUser
+from app.services.admin.audit import audit, audit_system
 from app.services.admin.roles import has_permission
 
 def authorize(actor, permission="settings.draft"):
@@ -24,10 +25,18 @@ def draft(db, actor, *, kind, key, body, effective_from, reason, needs_legal_ok=
         from app.services.notifications.templates import DEFAULT_TEMPLATES
         if key not in DEFAULT_TEMPLATES:
             raise ValueError("Unknown notification kind")
+    return _insert(db, actor, created_by=actor.id, kind=kind, key=key, body=body,
+        effective_from=effective_from, reason=reason, needs_legal_ok=needs_legal_ok)
+
+
+def _insert(db, actor, *, created_by, kind, key, body, effective_from, reason, needs_legal_ok):
     version = (db.scalar(select(func.max(ContentVersion.version)).where(ContentVersion.kind == kind, ContentVersion.key == key)) or 0)+1
     row = ContentVersion(kind=kind, key=key, body=body, version=version, effective_from=effective_from,
-        created_by=actor.id, needs_legal_ok=needs_legal_ok or kind == "consent")
-    audit(db, actor, "content.draft", f"{kind}:{key}:{version}", reason=reason)
+        created_by=created_by, needs_legal_ok=needs_legal_ok or kind == "consent")
+    if actor is None:
+        audit_system(db, "content.draft", f"{kind}:{key}:{version}", reason=reason)
+    else:
+        audit(db, actor, "content.draft", f"{kind}:{key}:{version}", reason=reason)
     db.add(row)
     db.flush()
     return row
@@ -46,6 +55,7 @@ def approve(db, actor, row_id, *, reason):
     audit(db, actor, "content.approve", str(row.id), reason=reason)
     row.approved_by, row.status = actor.id, "approved"
     db.flush()
+    return row
 
 def publish(db, actor, row_id, *, reason):
     authorize(actor, "settings.approve")
@@ -57,6 +67,7 @@ def publish(db, actor, row_id, *, reason):
     audit(db, actor, "content.publish", str(row.id), reason=reason)
     row.status, row.published_at = "published", datetime.now(timezone.utc)
     db.flush()
+    return row
 
 def template(body):
     from app.services.notifications.templates import EmailTemplate
@@ -104,17 +115,49 @@ _LEGACY_VAULT_CONSENT_SHA256 = {
 }
 
 
-def seed_consents(db, actor):
-    for key in ("vault_storing", "vault_forwarding", "mfcentral_fetch"):
+def seed_consents(db, actor, *, created_by=None):
+    """Create missing consent drafts; never approve, publish or rewrite a row.
+
+    `actor=None` is the start-up path: there is no signed-in admin, so the audit
+    entry is written as the system actor and `created_by` (a NOT NULL column) must be
+    given. Only keys with real wording are seeded: the old empty-text
+    `mfcentral_fetch` placeholder could be approved and published by mistake, so it
+    is no longer created here. Returns the created rows.
+    """
+    if actor is not None:
+        authorize(actor)
+        created_by = actor.id
+    elif created_by is None:
+        raise ValueError("A creator is required for system seeding")
+    created = []
+    for key, text in VAULT_CONSENT_TEXT.items():
+        if not text.strip():
+            continue
         latest = db.scalar(select(ContentVersion).where(ContentVersion.kind == "consent", ContentVersion.key == key)
             .order_by(ContentVersion.version.desc()).limit(1))
         if latest is None:
-            body = {"text": VAULT_CONSENT_TEXT[key]} if key in VAULT_CONSENT_TEXT else {"text":"", "requires_legal_copy":True}
-            draft(db, actor, kind="consent", key=key, body=body,
-                effective_from=date.today(), needs_legal_ok=True, reason="Seed consent for legal review")
-        elif key in VAULT_CONSENT_TEXT and isinstance(latest.body, dict) and set(latest.body) == {"text"}:
-            text = latest.body["text"]
-            if isinstance(text, str) and hashlib.sha256(text.encode()).hexdigest() == _LEGACY_VAULT_CONSENT_SHA256[key]:
-                draft(db, actor, kind="consent", key=key, body={"text": VAULT_CONSENT_TEXT[key]},
+            created.append(_insert(db, actor, created_by=created_by, kind="consent", key=key, body={"text": text},
+                effective_from=date.today(), needs_legal_ok=True, reason="Seed consent for legal review"))
+        elif isinstance(latest.body, dict) and set(latest.body) == {"text"}:
+            old = latest.body["text"]
+            if isinstance(old, str) and hashlib.sha256(old.encode()).hexdigest() == _LEGACY_VAULT_CONSENT_SHA256[key]:
+                created.append(_insert(db, actor, created_by=created_by, kind="consent", key=key, body={"text": text},
                     effective_from=date(2026, 12, 3), needs_legal_ok=True,
-                    reason="Update Vault consent wording approved by owner on 3 Dec 2026")
+                    reason="Update Vault consent wording approved by owner on 3 Dec 2026"))
+    return created
+
+
+def seed_consents_at_startup(db):
+    """Start-up hook: idempotently create the Vault consent drafts.
+
+    content_versions.created_by is NOT NULL and references admin_users, and there is
+    no system admin row, so the drafts are attributed to the earliest owner (active, or
+    invited: the first owner is only 'active' after their first sign-in, and the drafts must already be there
+    when they sign in) while the audit entry records the system actor. With no owner at all, nothing
+    is seeded; the next start-up, or POST /admin/api/content/seed, does it.
+    """
+    creator = db.scalar(select(AdminUser.id).where(AdminUser.role == "owner", AdminUser.status.in_(("active", "invited")))
+        .order_by(AdminUser.created_at, AdminUser.id).limit(1))
+    if creator is None:
+        return []
+    return seed_consents(db, None, created_by=creator)

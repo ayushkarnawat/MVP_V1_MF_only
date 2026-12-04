@@ -15,7 +15,9 @@ from tests.api.test_vault_documents_routes import vault, consent, FIXTURES
 from tests.services.vault.test_inbox import inbound
 from tests.services.vault.test_inbound_worker import mail
 
-NOW = datetime(2026, 12, 3, tzinfo=timezone.utc)
+# Relative to the real clock: a fixed date made these fail once the real date passed it (the consent the test
+# records is stamped with the real time, and the faked clock then looked earlier than that consent).
+NOW = datetime.now(timezone.utc).replace(microsecond=0)
 
 
 @pytest.fixture

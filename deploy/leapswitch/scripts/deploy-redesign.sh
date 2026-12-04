@@ -71,7 +71,8 @@ docker run --rm \
 	-e "VITE_API_BASE_URL=https://${LS_API_DOMAIN}" \
 	-e "VITE_GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID}" \
 	-v "$(pwd)/../../frontend:/app" -w /app node:20-alpine sh -c \
-	"npm ci && npm run build"
+	"npm ci && npm run build && npm run build:admin"
+# build:admin writes frontend/dist-admin, served by caddy through ADMIN_FRONTEND_DIST (docker-compose.yml).
 
 if [ "$caddy" = 1 ]; then
 	docker compose up -d --no-deps caddy

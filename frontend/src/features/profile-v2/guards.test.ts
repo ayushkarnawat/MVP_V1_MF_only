@@ -157,7 +157,7 @@ describe("Profile route files (shell/routes)", () => {
     ["profile-settings-import-history", "features/profile-v2/pages/ImportHistoryPage"],
     ["profile-subscription", "features/profile-v2/pages/SubscriptionPage"],
     ["profile-connected-accounts", "features/profile-v2/pages/comingSoonPages"],
-    ["profile-tax", "features/profile-v2/pages/comingSoonPages"],
+    ["profile-tax", "features/profile-v2/tax/TaxInformationRoute"],
     ["profile-settings-notifications", "wrappers/NotificationsSettingsWrapper"],
     ["profile-settings-preferences", "features/profile-v2/pages/comingSoonPages"],
     ["profile-settings-security", "features/profile-v2/pages/comingSoonPages"],
@@ -170,7 +170,7 @@ describe("Profile route files (shell/routes)", () => {
 
   it("the Coming soon route files each pick their own named page from comingSoonPages", () => {
     const expected: Record<string, string> = {
-      "profile-connected-accounts": "ConnectedAccountsPage", "profile-tax": "TaxPage",
+      "profile-connected-accounts": "ConnectedAccountsPage",
       "profile-settings-preferences": "PreferencesPage", "profile-settings-security": "SecurityPage",
     };
     for (const [id, component] of Object.entries(expected)) expect(pageLine(id), id).toContain(`m.${component}`);

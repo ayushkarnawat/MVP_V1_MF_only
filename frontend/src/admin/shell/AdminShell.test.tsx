@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { AdminShell } from "./AdminShell";
+import { adminErrorCopy } from "./adminErrorCopy";
 import { meOwner, meSupport, TODAY_NOW } from "../features/today/fixtures";
 import { todayCopy as copy } from "../features/today/todayCopy";
 import { fetchMe, signOut, extendSession } from "../features/today/todayApi";
@@ -74,6 +75,23 @@ it("the session label counts down from the server value and never calls /me more
   expect(screen.getByTestId("mf-ad-session-left")).toHaveTextContent("Session ends in 23 min");
   expect(calls.length).toBeLessThanOrEqual(2);
   for (let index = 1; index < calls.length; index++) expect(calls[index] - calls[index - 1]).toBeGreaterThanOrEqual(60_000);
+});
+it("a page that crashes shows a plain message inside the shell, and another page still works", () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  function Broken(): never { throw new Error("render crash"); }
+  render(<MemoryRouter initialEntries={["/admin/jobs"]}><Routes>
+    <Route element={<AdminShell initialMe={meOwner} />}>
+      <Route path="/admin/jobs" element={<Broken />} />
+      <Route path="/admin" element={<h1>Today page</h1>} />
+    </Route>
+  </Routes></MemoryRouter>);
+  expect(screen.getByRole("alert")).toHaveTextContent(adminErrorCopy.message);
+  expect(screen.getByTestId("mf-ad-sidebar")).toBeVisible();
+  const today = screen.getAllByTestId("mf-ad-nav-item").find(link => link.getAttribute("data-module") === "today");
+  fireEvent.click(today as HTMLElement);
+  expect(screen.getByRole("heading", { name: "Today page" })).toBeVisible();
+  expect(screen.queryByText(adminErrorCopy.message)).not.toBeInTheDocument();
+  vi.restoreAllMocks();
 });
 it("shell API helpers use the admin cookie endpoints", async () => {
   const requests: string[] = [];

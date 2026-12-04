@@ -20,9 +20,34 @@ def test_watcher_cli_registers_watcher_and_emits_summary(monkeypatch, capsys):
     monkeypatch.setattr(watch_missed_runs, "SessionLocal", sessionmaker(bind=engine))
     assert watch_missed_runs.main() == 0
     output = capsys.readouterr().out
-    assert json.loads(output.removeprefix("JOB_SUMMARY ")) == {"missed": 0, "alerts_sent": 0}
+    assert json.loads(output.removeprefix("JOB_SUMMARY ")) == {"missed": 0, "recorded": 0, "alerts_sent": 0}
     with sessionmaker(bind=engine)() as db:
         assert db.get(JobRegistry, "watch-missed-runs") is not None
+    engine.dispose()
+
+
+def test_watcher_cli_exits_zero_when_the_summary_email_cannot_be_sent(monkeypatch, capsys):
+    from datetime import datetime, timedelta, timezone
+
+    from scripts.jobs import watch_missed_runs
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine, tables=[JobRegistry.__table__, JobExecution.__table__])
+    with sessionmaker(bind=engine)() as db:
+        db.add(JobRegistry(name="invented-job", group="test", display_name="Invented job", schedule="*/5 * * * *",
+                           owner="ops", expected_minutes=1, late_after_minutes=5, recorded=True, enabled=True,
+                           created_at=datetime.now(timezone.utc) - timedelta(hours=1)))
+        db.commit()
+    monkeypatch.delenv("OPS_ALERT_EMAIL", raising=False)  # delivery not configured: the send raises
+    monkeypatch.setattr(watch_missed_runs, "SessionLocal", sessionmaker(bind=engine))
+    assert watch_missed_runs.main() == 0
+    captured = capsys.readouterr()
+    summary = json.loads(next(line for line in captured.out.splitlines() if line.startswith("JOB_SUMMARY "))
+                         .removeprefix("JOB_SUMMARY "))
+    assert summary["recorded"] >= 10 and summary["alerts_sent"] == 0
+    assert "MISSED_RUN_EMAIL_ALERT send_failed error=RuntimeError" in captured.err
+    with sessionmaker(bind=engine)() as db:
+        assert db.query(JobExecution).filter_by(status="missed").count() == summary["recorded"]
     engine.dispose()
 
 

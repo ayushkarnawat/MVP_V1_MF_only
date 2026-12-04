@@ -18,8 +18,8 @@ def main() -> int:
             db.commit()
             now = datetime.now(timezone.utc)
             missed = find_missed(db, now)
-            sent = record_and_alert(db, missed, now)
-            emit_summary(missed=len(missed), alerts_sent=sent)
+            outcome = record_and_alert(db, missed, now)
+            emit_summary(missed=len(missed), recorded=outcome.recorded, alerts_sent=outcome.emails_sent)
     except Exception:
         print("Missed-run check failed.", file=sys.stderr)
         return 1

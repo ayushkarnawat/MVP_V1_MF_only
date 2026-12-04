@@ -13,4 +13,7 @@ export const taxRulesCopy = {
   // NEW: adapter and approval-dialog states are not drawn (C7).
   NEW_notAvailable: "Tax rules are not available yet.", NEW_reason: "Reason", NEW_confirm: "Confirm", NEW_cancel: "Cancel",
   NEW_ownDraft: "The person who drafted this version cannot approve it.", NEW_saved: "Review recorded.", NEW_error: "Could not record this review. Try again.",
+  // NEW: names for backend tax classes (same as the backend's labels in services/tax/rules_admin.py).
+  NEW_classLabels: { equity_oriented: "Equity-oriented", specified: "Specified mutual fund", other_debt: "Other debt", hybrid: "Hybrid", fof: "Fund of funds", gold: "Gold ETF", international: "International", other: "Other", income: "Income" } as Record<string, string>,
+  NEW_months: "months", NEW_none: "—",
 } as const;

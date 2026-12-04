@@ -100,6 +100,16 @@ def test_active_admin_and_matching_origin_are_accepted(api):
     assert client.post("/admin/api/jobs", headers={"Origin": "https://admin.unifolio.in"}).json() == {"ok": True}
 
 
+def test_trailing_slash_in_admin_origin_still_accepts_the_browser_origin(api, monkeypatch):
+    # The start-up check allows ADMIN_ORIGIN="https://host/"; browsers send no slash.
+    client, cookie, _ = api
+    monkeypatch.setattr(settings, "admin_origin", "https://admin.unifolio.in/")
+    client.cookies.set(ADMIN_COOKIE, cookie())
+    assert client.post("/admin/api/jobs", headers={"Origin": "https://admin.unifolio.in"}).json() == {"ok": True}
+    assert client.post("/admin/api/jobs", headers={"Origin": "https://evil.example.test"}).status_code == 403
+    assert client.post("/admin/api/jobs", headers={"Origin": "https://admin.unifolio.in/"}).status_code == 403
+
+
 def test_pending_session_rejected_everywhere(api):
     client, cookie, _ = api
     client.cookies.set(ADMIN_COOKIE, cookie(stage="email"))

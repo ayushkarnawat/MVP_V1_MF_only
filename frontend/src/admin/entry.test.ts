@@ -32,3 +32,12 @@ it("keeps all admin modules out of the customer build", async () => {
     }
   }
 }, 120_000);
+
+it("loads the shell colour tokens that the admin styles use, in the admin entry itself", () => {
+  const entry = readFileSync("src/admin/main.tsx", "utf8");
+  expect(entry).toMatch(/^import\s+"\.\.\/shell\/theme\/shell-tokens\.css";/m);
+  const tokens = readFileSync("src/shell/theme/shell-tokens.css", "utf8");
+  for (const name of ["--shell-accent", "--shell-border-input", "--shell-text-body"]) {
+    expect(tokens).toContain(`${name}:`);
+  }
+});

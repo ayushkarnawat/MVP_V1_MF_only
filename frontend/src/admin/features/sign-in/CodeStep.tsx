@@ -5,7 +5,7 @@ import { signInCopy as copy } from "./signInCopy";
 interface CodeStepProps {
   emailMasked: string;
   digits: string[];
-  error: "wrong-code" | "locked" | null;
+  error: "wrong-code" | "locked" | "request-failed" | null;
   submitting: boolean;
   focusTrigger: number;
   onDigitsChange: (nextDigits: string[]) => void;

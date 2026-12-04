@@ -81,3 +81,17 @@ def test_purge_job_prints_the_count_and_exits_zero(db_session, accounts, capsys)
     assert 'NOTIFICATIONS_PURGED count=1' in text
     assert 'JOB_SUMMARY {"purged":1}' in text.splitlines()
     assert db_session.scalars(select(Notification)).all() == []
+
+
+def test_purge_old_also_removes_old_audit_rows_without_a_notification(db_session, accounts):
+    from app.services.notifications.cleanup import purge_old
+    for days, key in ((91, 'old-otp'), (89, 'new-otp')):
+        db_session.add(NotificationDelivery(kind='security_account', channel='email', status='sent', attempts=1,
+                                            dedupe_key=key, created_at=NOW - timedelta(days=days)))
+    db_session.add(NotificationDelivery(account_id=accounts[0].id, kind='security_account', channel='email',
+                                        status='sent', attempts=1, dedupe_key='old-account',
+                                        created_at=NOW - timedelta(days=91)))
+    db_session.commit()
+    assert purge_old(db_session, now=NOW) == 0  # the count is still notifications purged
+    db_session.commit()
+    assert {row.dedupe_key for row in db_session.scalars(select(NotificationDelivery))} == {'new-otp'}

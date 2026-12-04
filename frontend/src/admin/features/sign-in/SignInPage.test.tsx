@@ -101,7 +101,7 @@ it("investor-account wording appears and no link to the customer app", () => {
 it("requesting an email code opens the code stage", async () => {
   let sentEmail: string | undefined;
   vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
-    if (path !== "/admin/api/email/request") throw new Error("Unexpected endpoint");
+    if (path !== "/admin/api/auth/email/request") throw new Error("Unexpected endpoint");
     sentEmail = (JSON.parse(String(init.body)) as { email: string }).email;
     return new Response(JSON.stringify({ sent: true }), { status: 202 });
   });
@@ -115,7 +115,7 @@ it("requesting an email code opens the code stage", async () => {
 it("a right email code ends signed in directly after the 204 response", async () => {
   let signedIn = false;
   vi.stubGlobal("fetch", async (path: string) => {
-    if (path !== "/admin/api/email/verify") throw new Error("Unexpected endpoint");
+    if (path !== "/admin/api/auth/email/verify") throw new Error("Unexpected endpoint");
     return new Response(null, { status: 204 });
   });
   show(stateCodeStep, () => { signedIn = true; });
@@ -140,8 +140,8 @@ it("sign-in API functions send only the amended email endpoints and sign-out", a
   await expect(verifyEmailCode(code)).resolves.toBeUndefined();
   await signOut();
   expect(requests).toEqual([
-    { path: "/admin/api/email/request", method: "POST", body: JSON.stringify({ email: stateEmailStep.email }) },
-    { path: "/admin/api/email/verify", method: "POST", body: JSON.stringify({ code }) },
+    { path: "/admin/api/auth/email/request", method: "POST", body: JSON.stringify({ email: stateEmailStep.email }) },
+    { path: "/admin/api/auth/email/verify", method: "POST", body: JSON.stringify({ code }) },
     { path: "/admin/api/sign-out", method: "POST", body: undefined },
   ]);
 });

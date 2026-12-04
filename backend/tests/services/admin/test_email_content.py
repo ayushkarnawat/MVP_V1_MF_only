@@ -37,7 +37,8 @@ def test_seed_consents_are_drafts(db_session, owner):
     content.seed_consents(db_session, owner)
     content.seed_consents(db_session, owner)
     rows = db_session.scalars(select(ContentVersion)).all()
-    assert {r.key for r in rows} == {"vault_storing", "vault_forwarding", "mfcentral_fetch"}
+    # No empty-text mfcentral_fetch placeholder: it could be published by mistake.
+    assert {r.key for r in rows} == {"vault_storing", "vault_forwarding"}
     assert all(r.needs_legal_ok and r.status == "draft" for r in rows)
 
 

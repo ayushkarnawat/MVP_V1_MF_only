@@ -58,8 +58,14 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 0  19 *  *  *              $RUN cas-file-expiry-daily         -m app.scripts.expire_cas_files
 15 3  *  *  *              $RUN auth-guard-cleanup            -m app.scripts.clean_auth_guard
 
-# Vault: inbox poll every minute; request expiry and held-file cleanup hourly.
-*  *  *  *  *              $RUN vault-inbox-worker          scripts/jobs/vault_inbox_worker.py
+# Vault: request expiry and held-file cleanup hourly. The inbox poll is OFF while
+# VAULT_INBOUND_QUEUE_URL is empty: the script is then a no-op, and the every-minute
+# line cost about 4,300 container starts a day for nothing. The catalogue marks it
+# unrecorded for as long as that setting is empty (job_catalog.py, requires_setting),
+# so the watcher does not flag it and the Admin drift view does not expect it. When
+# the queue URL is set in .env, the drift view starts reporting vault-inbox-worker as
+# missing from the crontab: restore it by removing the leading "# " from the next line.
+# *  *  *  *  *              $RUN vault-inbox-worker          scripts/jobs/vault_inbox_worker.py
 10 *  *  *  *              $RUN vault-hourly                scripts/jobs/vault_hourly.py
 
 # Contacts: weekly SEBI register copy and monthly escalation directory drafts.

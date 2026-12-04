@@ -15,3 +15,8 @@ it("shows the CAS-only pledge caveat without claiming units are unpledged", () =
   render(<SellStep {...sellStepBeacon} response={{ ...sellStepBeacon.response, facts: [PLEDGES_NOT_CHECKED] }} onDraftChange={vi.fn()} onNext={vi.fn()} />);
   expect(screen.getByText(PLEDGES_NOT_CHECKED)).toBeInTheDocument();
 });
+it("does not show the 'Sell from another fund too' button, which has no behaviour behind it", () => {
+  render(<SellStep {...sellStepBeacon} onDraftChange={vi.fn()} onNext={vi.fn()} />);
+  expect(screen.queryByTestId("mf-wi-add-sell")).not.toBeInTheDocument();
+  expect(screen.queryByText("Sell from another fund too")).not.toBeInTheDocument();
+});

@@ -33,7 +33,7 @@ export function SignInPage({ initialState = DEFAULT_STATE, onSignedIn }: SignInP
   const [email, setEmail] = useState(initialState.email);
   const [emailMasked, setEmailMasked] = useState(initialState.emailMasked);
   const [digits, setDigits] = useState<string[]>(initialState.digits);
-  const [error, setError] = useState<"wrong-code" | "locked" | null>(initialState.error);
+  const [error, setError] = useState<"wrong-code" | "locked" | "request-failed" | null>(initialState.error);
   const [submitting, setSubmitting] = useState(false);
   const [focusTrigger, setFocusTrigger] = useState(0);
 
@@ -50,6 +50,9 @@ export function SignInPage({ initialState = DEFAULT_STATE, onSignedIn }: SignInP
     } catch (err) {
       if (err instanceof AdminLockedError) {
         setError("locked");
+      } else {
+        // Without this the button looked dead whenever the request failed (wrong address, server error).
+        setError("request-failed");
       }
     } finally {
       setSubmitting(false);
@@ -142,6 +145,7 @@ export function SignInPage({ initialState = DEFAULT_STATE, onSignedIn }: SignInP
             email={email}
             submitting={submitting}
             locked={error === "locked"}
+            requestFailed={error === "request-failed"}
             onEmailChange={setEmail}
             onSubmit={handleRequestCode}
           />

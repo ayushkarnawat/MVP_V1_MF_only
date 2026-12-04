@@ -15,6 +15,8 @@
 
 Rules: one command at a time, show its output; stop at every STOP; GATE steps need the owner's yes; never print `.env` values; never run `clean-db.sh`, `restore.sh` or `rollback.sh` unasked.
 
+**Correction (4 Dec 2026, learned on this deploy):** if commands are sent as a script piped to ssh (`ssh host "bash -s" < script`), every `docker compose run` or `exec` line needs `</dev/null`, or it swallows the rest of the script as its input and the later lines silently never run (standing lesson 10).
+
 ## What this release changes
 Back end, front end, a new admin site at `admin.unifolio.in`, 15 database migrations (0055 to 0069), new settings and secrets, new scheduled jobs, one new object storage bucket.
 
@@ -74,8 +76,14 @@ sudo docker compose run --rm -T backend alembic heads
 ```
 Expected: `build_exit=0` and one head, `0069`.
 
+**Corrections (4 Dec 2026):**
+- **Pause cron first.** `docker compose build` moves `:latest` at once, so from here until step 8 every cron job runs the NEW image against the OLD schema. Before the build, comment out the job lines (the step 3 copy is the record): `sed -E 's/^([0-9*])/# PAUSED \1/' ~/crontab.before-mf.* | sudo crontab - && sudo crontab -l | grep -c '^# PAUSED'`. Step 11 installs the new file right after step 8. (Alternative: build to a temporary tag and retag after step 7b; not used here.)
+- **Rollback tag.** Building before `deploy.sh` used to make `deploy.sh` record the NEW image as `:previous` (it read `:latest`), so `rollback.sh` was a no-op. Fixed after `mf-rc`: `deploy.sh` now takes `:previous` from the running container and `rollback.sh` refuses a no-op. On code at `mf-rc` itself, after step 8 run `sudo docker tag leapswitch-backend:before-mf leapswitch-backend:previous` and check `sudo docker image inspect -f '{{.Id}}' leapswitch-backend:previous` equals `before-mf`'s id.
+
 ## Step 7a (V): rehearse on a copy of the database. GATE
 This uses two throw-away databases. **Never point any test at the staging database** (`DB_NAME` in `.env`). Check disk first (`df -h /`) and the database size; STOP if the copy would leave under 5 GB free.
+
+**Correction (4 Dec 2026):** the build in step 7 took free disk from 12 GB to 8.6 GB, under `deploy.sh`'s 10 GB floor. Before the copy, prune the build cache (safe; images, containers and volumes are untouched) and check again: `sudo docker builder prune -a -f && df -h / | tail -1` (standing lesson 12).
 ```bash
 cd /opt/unifolio-redesign/deploy/leapswitch
 sudo docker compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" mf_rehearsal && pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" mf_rehearsal'; echo copy_exit=$?
@@ -92,7 +100,7 @@ sudo docker compose run --rm -T -e DB_NAME=mf_pgtests -e ENVIRONMENT=development
   -v /opt/unifolio-redesign/backend/tests:/app/tests:ro -v /opt/unifolio-redesign/backend/pytest.ini:/app/pytest.ini:ro \
   backend sh -c 'TEST_DATABASE_URL="$DATABASE_URL" python -m pytest tests/functional_postgres -q -p no:cacheprovider'; echo pytest_exit=$?
 ```
-Never print `DATABASE_URL`. Report the counts and every failing test name. **STOP** on a failure or if tests were skipped for "Postgres unavailable". A failure that is clearly the container missing a repo file: report it and let the owner decide.
+Never print `DATABASE_URL`. Report the counts and every failing test name. (On 4 Dec, 6 failures here were the tests' own missing `notification_kinds` seed row `security_account`, not the release; fixed in the tests after `mf-rc`, standing lesson 11.) **STOP** on a failure or if tests were skipped for "Postgres unavailable". A failure that is clearly the container missing a repo file: report it and let the owner decide.
 
 Drop both throw-away databases (by these exact names only):
 ```bash
@@ -122,6 +130,8 @@ sudo docker compose ps --format '{{.Service}} {{.Status}}'
 ```
 The backend refuses to start if a secret is missing, short or repeated: read `sudo docker compose logs --tail 40 backend` and report the "Refusing to start" line.
 
+**Corrections (4 Dec 2026):** after `mf-rc`, `deploy.sh` and `deploy-redesign.sh` build the admin bundle themselves (`npm run build:admin`), so the separate `build:admin` line above is only needed on `mf-rc`; the `ls` check stays. After `mf-rc` the `caddy` service no longer gets the whole `.env`, only the three domain variables, so recreating `caddy` (the `--force-recreate caddy` above) is required on that deploy. Go straight on to step 11 once this step passes: the registry now lists the new jobs, and until their crontab lines exist the watcher sends one round of "did not start" emails.
+
 ## Step 9 (V): first admin Owner. GATE
 The owner gives the email address and name on the day.
 `sudo docker compose run --rm -T backend python scripts/admin_bootstrap.py create-owner --email '<owner email>' --name '<owner name>'`
@@ -144,6 +154,18 @@ sed 's#/opt/unifolio/#/opt/unifolio-redesign/#g' /opt/unifolio-redesign/deploy/l
 diff ~/crontab.before-mf.* ~/crontab.mf
 ```
 Show the diff. It should add only new jobs and path changes; STOP if a line present before is gone. After the yes: `sudo crontab ~/crontab.mf && sudo crontab -l | grep -c '\$RUN'`.
+
+**Corrections (4 Dec 2026):**
+1. Right after installing, take the snapshot the Admin drift view reads (otherwise it shows every new job missing until 09:00): `sudo sh /opt/unifolio-redesign/deploy/leapswitch/scripts/snapshot-crontab.sh`.
+2. After `mf-rc` the `vault-inbox-worker` line is commented out on purpose while `VAULT_INBOUND_QUEUE_URL` is empty; a diff showing it commented is expected.
+3. Run each new wrapped job once by hand **the way cron runs it** (as root, cron's bare environment, the script executed directly so a missing executable bit shows) and show its record in Admin, Jobs (standing lesson 15). At least:
+```bash
+S=/opt/unifolio-redesign/deploy/leapswitch/scripts
+sudo env -i PATH=/usr/bin:/bin HOME=/root $S/record-wrap.sh host-stats sh $S/host-stats.sh </dev/null; echo exit=$?
+sudo env -i PATH=/usr/bin:/bin HOME=/root $S/run-job.sh watch-missed-runs scripts/jobs/watch_missed_runs.py </dev/null; echo exit=$?
+sudo env -i PATH=/usr/bin:/bin HOME=/root $S/run-job.sh admin-audit-verify-daily scripts/jobs/verify_admin_audit.py </dev/null; echo exit=$?
+```
+Expected: `exit=0` each, a `JOB_SUMMARY` line, and a new row per job in Admin, Jobs (host-stats shows a non-empty version). Jobs that email users (`notification-outbox`, `monthly-reminders`) or take a dump (`backup`) run by hand only on the owner's yes; check the 01:00 backup record the next morning.
 
 ## Step 12: checks
 Terminal A:
@@ -186,6 +208,7 @@ Index funds, ETFs, aggressive hybrid and arbitrage funds show "We can't work out
 
 ## Rollback (only on the owner's yes)
 Code: `cd /opt/unifolio-redesign && git checkout -B leapswitch-redesign <baseline>`, restore `.env` from step 6's copy, `sudo docker tag leapswitch-backend:before-mf leapswitch-backend:latest`, `cd deploy/leapswitch && sudo sh ./scripts/deploy-redesign.sh && sudo docker compose up -d --force-recreate backend worker caddy`, reinstall `~/crontab.before-mf.*`.
+(After `mf-rc`, `rollback.sh` refuses when `:previous` is the image already running; tag the wanted image as `:previous` first.)
 Database: the older code is not proven to run on the new schema. If it does not, restoring step 4's dump is the owner's decision, and loses everything entered since.
 
 ## Record (filled by the executing Claude)

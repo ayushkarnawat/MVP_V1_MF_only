@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 from datetime import datetime, timedelta
@@ -18,11 +19,24 @@ from app.services.admin.crypto import hash_code, mask_email, mask_ip
 from app.services.auth.email_provider import EmailSendError, NoEmailProviderConfiguredError, get_email_provider
 
 
+logger = logging.getLogger(__name__)
+
+
 class SigninError(Exception):
-    def __init__(self, status_code: int, detail: str):
+    def __init__(self, status_code: int, detail: str, retry_after: int | None = None):
         self.status_code = status_code
         self.detail = detail
+        self.retry_after = retry_after
         super().__init__(detail)
+
+
+def _locked_error(admin: AdminUser, now: datetime) -> SigninError:
+    # 423 + Retry-After so the page can say "locked, try again in N minutes" instead of
+    # "wrong code" (orchestrator decision, 4 Dec 2026). Trade-off: five wrong codes on an
+    # address that is a real admin now answer differently from an unknown address, so a
+    # caller willing to lock an account can learn that it exists.
+    seconds = max(1, int((session._utc(admin.locked_until) - now).total_seconds()))
+    return SigninError(423, "locked", retry_after=seconds)
 
 
 def normalize_email(email: str) -> str:
@@ -144,8 +158,9 @@ def request_email(db: Session, email: str, *, ip: str | None, user_agent: str | 
         db.commit()
         return token
     if _account_locked(admin, now):
+        error = _locked_error(admin, now)
         db.commit()
-        return secrets.token_urlsafe(32)
+        raise error
     previous = db.scalar(select(AdminSession).where(AdminSession.admin_id == admin.id, AdminSession.stage == "email",
                                                     AdminSession.last_code_sent_at.is_not(None))
                          .order_by(AdminSession.last_code_sent_at.desc(), AdminSession.ended_at.is_(None).desc(),
@@ -176,12 +191,17 @@ def request_email(db: Session, email: str, *, ip: str | None, user_agent: str | 
         try:
             get_email_provider().send_email(to=email, subject="Your Unifolio admin sign-in code",
                                             body=f"Your admin sign-in code is {code}. It expires in 5 minutes.")
-        except (EmailSendError, NoEmailProviderConfiguredError):
+        except (EmailSendError, NoEmailProviderConfiguredError) as exc:
+            # Still 202 to the caller (account existence stays hidden), but leave a trace:
+            # exception type only, never the address or the provider's message.
+            logger.warning("admin sign-in code email not delivered: %s", type(exc).__name__)
             _lock(db)
             failed = db.get(AdminSession, row_id, populate_existing=True)
             failed.ended_at = now
             failed.end_reason = "delivery_failed"
             failed.last_code_sent_at = None
+            audit_system(db, "signin.delivery_failed", str(admin.id),
+                         reason=f"Code email not delivered ({type(exc).__name__})")
             db.commit()
     return token
 
@@ -203,8 +223,9 @@ def verify_email(db: Session, token: str, code: str, *, ip: str | None, now: dat
     row, admin = pair
     source = _source(db, admin, ip, now)
     if _account_locked(admin, now):
+        error = _locked_error(admin, now)
         db.commit()
-        raise SigninError(401, "invalid_code")
+        raise error
     valid_time = (row.code_expires_at is not None and now < session._utc(row.code_expires_at)
                   and session._within_limits(db, row, now))
     if not valid_time:
@@ -223,8 +244,9 @@ def verify_email(db: Session, token: str, code: str, *, ip: str | None, now: dat
             admin.locked_until = now + timedelta(minutes=15)
             source.locked_until = admin.locked_until
             audit_system(db, "signin.locked", mask_email(admin.email), reason=_reason(ip))
+        error = _locked_error(admin, now) if locked else SigninError(401, "invalid_code")
         db.commit()
-        raise SigninError(401, "invalid_code")
+        raise error
     source.failed_attempts = 0
     source.locked_until = None
     admin.status = "active"

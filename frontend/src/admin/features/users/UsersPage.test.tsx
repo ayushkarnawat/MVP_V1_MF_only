@@ -38,7 +38,12 @@ it("account actions and break-glass adapters reject a blank reason before making
   for (const action of ["resend-code", "unlock", "request-deletion", "restore-in-grace", "reissue-undo-link"] as const) await expect(userAction(accountMockup.account_id, action, " ")).rejects.toThrow("Reason required");
   await expect(addNote(accountMockup.account_id, "Synthetic support note", " ")).rejects.toThrow("Reason required");
   await expect(requestBreakglass(accountMockup.account_id, { ticket: "SUP-1184", minutes: 30, reason: " " })).rejects.toThrow("Reason required");
-  await expect(approveBreakglass("request-1", " ")).rejects.toThrow("Reason required"); await expect(openBreakglass(accountMockup.account_id, " ")).rejects.toThrow("Reason required"); expect(fetch).not.toHaveBeenCalled();
+  await expect(approveBreakglass(accountMockup.account_id, "request-1", " ")).rejects.toThrow("Reason required"); await expect(openBreakglass(accountMockup.account_id, " ")).rejects.toThrow("Reason required"); expect(fetch).not.toHaveBeenCalled();
+});
+it("break-glass approval uses the account-scoped backend route", async () => {
+  const fetch = vi.fn(async (_path: string, _init: RequestInit) => new Response(null, { status: 204 })); vi.stubGlobal("fetch", fetch);
+  await approveBreakglass("acct-1", "request-1", "Ticket checked");
+  expect(fetch.mock.calls[0][0]).toBe("/admin/api/users/acct-1/breakglass/request-1/approve");
 });
 it("search encodes the query and returns only masked hits", async () => {
   const fetch = vi.fn(async (_path: string, _init: RequestInit) => new Response(JSON.stringify([{ account_id: accountMockup.account_id, email_masked: accountMockup.email_masked, phone_last4: "0210", id_short: "7f3c…a91e" }]))); vi.stubGlobal("fetch", fetch);

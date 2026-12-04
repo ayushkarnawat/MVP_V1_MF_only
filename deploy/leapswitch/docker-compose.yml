@@ -120,7 +120,14 @@ services:
     ports:
       - "80:80"
       - "443:443"
-    env_file: .env
+    # Only what the Caddyfile reads ({$VAR} placeholders). The internet-facing proxy used to get the whole
+    # .env (env_file), i.e. every app secret (VAULT_MASTER_KEY, DB and object-storage credentials). The
+    # defaults repeat the Caddyfile's own, so an unset variable never becomes an empty site address.
+    # A change here needs the caddy container recreated: docker compose up -d --no-deps caddy
+    environment:
+      LS_FRONTEND_DOMAIN: ${LS_FRONTEND_DOMAIN:-ls-staging.unifolio.in}
+      LS_API_DOMAIN: ${LS_API_DOMAIN:-ls-staging-api.unifolio.in}
+      LS_REDESIGN_DOMAIN: ${LS_REDESIGN_DOMAIN:-ls-redesign.unifolio.in}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Absolute paths are set in .env on the VM (MAIN_/REDESIGN_FRONTEND_DIST) so

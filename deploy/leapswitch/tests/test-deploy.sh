@@ -24,9 +24,16 @@ case "$*" in
 	"compose run --rm -T backend python -") cat >"$LOG.registry-stdin"; exit "${FAKE_REGISTRY_RC:-0}" ;;
 	"compose run --rm -T backend python scripts/send_job_failure_alert.py"*) cat >"$LOG.stdin"; exit "${FAKE_MAIL_RC:-0}" ;;
 	"compose run --rm -T backend python scripts/jobs/"*) printf '%s\n' "${FAKE_JOB_OUT:-}"; exit "${FAKE_JOB_RC:-0}" ;;
-	"image inspect -f"*) [ -n "${FAKE_NO_IMAGE:-}" ] && exit 1; echo sha256:oldimage; exit 0 ;;
+	"image inspect -f {{.Id}} leapswitch-backend:previous") echo "${FAKE_PREVIOUS_IMAGE:-sha256:previmage}"; exit 0 ;;
+	"image inspect -f"*)
+		[ -n "${FAKE_NO_IMAGE:-}" ] && exit 1
+		# After a successful build :latest names the new image, unless the build reproduced the old one.
+		if [ -f "$LOG.built" ] && [ -z "${FAKE_SAME_IMAGE:-}" ]; then echo sha256:newimage; else echo sha256:oldimage; fi
+		exit 0 ;;
 	"image inspect"*) [ -n "${FAKE_NO_IMAGE:-}" ] && exit 1; exit 0 ;;
-	"compose build"*) [ -n "${FAKE_BUILD_FAIL:-}" ] && exit 1; exit 0 ;;
+	"compose build"*) [ -n "${FAKE_BUILD_FAIL:-}" ] && exit 1; : >"$LOG.built"; exit 0 ;;
+	"compose ps -q backend") [ -n "${FAKE_RUNNING_IMAGE:-}" ] && echo cid123; exit 0 ;;
+	"inspect -f {{.Image}} cid123") echo "$FAKE_RUNNING_IMAGE"; exit 0 ;;
 esac
 exit 0
 EOF
@@ -62,6 +69,7 @@ run() { # run <name> [args...]; leaves exit code in $rc and output in $LOG
 	shift
 	LOG="$work/$name.log"
 	: >"$LOG"
+	rm -f "$LOG.built"
 	export LOG
 	PATH="$work/bin:$PATH" DEPLOY_STATE_DIR="$state" \
 		sh "$repo/deploy/leapswitch/scripts/deploy.sh" "$@" </dev/null >>"$LOG" 2>&1
@@ -79,6 +87,7 @@ b=$(grep -n "compose build" "$work/first.log" | head -1 | cut -d: -f1)
 f=$(grep -n "docker run" "$work/first.log" | head -1 | cut -d: -f1)
 [ -n "$b" ] && [ -n "$f" ] && [ "$b" -lt "$f" ] && ok "backend built before the frontend goes live" || bad "build order"
 has "$work/first.log" "tag sha256:oldimage leapswitch-backend:previous" "old image tagged :previous"
+has "$work/first.log" "npm ci && npm run build && npm run build:admin" "frontend deploy also builds the admin bundle"
 has "$work/first.log" "builder prune --keep-storage 3GB -f" "cache capped after a build"
 [ "$(cat "$state/last-backend-commit")" = "$(head_sha)" ] && ok "HEAD recorded" || bad "HEAD recorded"
 
@@ -152,6 +161,35 @@ lacks "$work/buildfail.log" "compose up" "failed build never restarts containers
 has "$work/buildfail.log" "tag sha256:oldimage leapswitch-backend:latest" ":latest pointed back at the running image"
 [ "$(cat "$state/last-backend-commit")" = "$before" ] && ok "state not advanced by a failed build" || bad "state advanced on failure"
 
+# 8b. :previous comes from the RUNNING container, not from a hand-built :latest (MF release rollback defect)
+echo 3 >"$repo/backend/app.py"
+(cd "$repo" && git commit -q -am be4)
+FAKE_RUNNING_IMAGE=sha256:running run prebuilt
+has "$work/prebuilt.log" "tag sha256:running leapswitch-backend:previous" ":previous is the running image"
+lacks "$work/prebuilt.log" "tag sha256:oldimage leapswitch-backend:previous" ":previous is not the hand-built :latest"
+has "$work/prebuilt.log" "is not the image the backend is running" "a pre-built :latest is called out"
+FAKE_RUNNING_IMAGE=sha256:oldimage FAKE_SAME_IMAGE=1 run sameimage --rebuild-backend
+lacks "$work/sameimage.log" "tag sha256:oldimage leapswitch-backend:previous" ":previous untouched when the build reproduces the running image"
+has "$work/sameimage.log" "previous left as it was" "says :previous was left alone"
+FAKE_RUNNING_IMAGE=sha256:running FAKE_BUILD_FAIL=1 run prebuiltfail --rebuild-backend
+has "$work/prebuiltfail.log" "tag sha256:running leapswitch-backend:latest" "failed build points :latest back at the running image"
+
+# 8c. rollback.sh refuses a rollback that would change nothing
+rb() { # rb <name>; output in $work/<name>.log
+	LOG="$work/$1.log"
+	: >"$LOG"
+	export LOG
+	PATH="$work/bin:$PATH" sh "$repo/deploy/leapswitch/scripts/rollback.sh" </dev/null >>"$LOG" 2>&1
+	rc=$?
+}
+FAKE_RUNNING_IMAGE=sha256:previmage rb rbnoop
+[ "$rc" = 1 ] && ok "rollback refuses when :previous is already running" || bad "rollback no-op refused (rc=$rc)"
+lacks "$work/rbnoop.log" "tag leapswitch-backend:previous leapswitch-backend:latest" "no-op rollback changes no tag"
+FAKE_RUNNING_IMAGE=sha256:newimage rb rbok
+[ "$rc" = 0 ] && ok "rollback to a different image succeeds" || bad "rollback rc=$rc"
+has "$work/rbok.log" "tag leapswitch-backend:previous leapswitch-backend:latest" "rollback retags :latest"
+has "$work/rbok.log" "compose up -d" "rollback restarts the stack"
+
 # 9. disk alert (check-disk.sh)
 chk() { # chk <name> [args]; output in $work/<name>.log
 	name=$1
@@ -176,30 +214,60 @@ job() {
 	LOG="$work/$1.log"
 	: >"$LOG"
 	export LOG
-	PATH="$work/bin:$PATH" sh "$repo/deploy/leapswitch/scripts/run-job.sh" filings-book-value scripts/jobs/refresh_filings_book_value.py >>"$LOG" 2>&1
+	mkdir -p "$work/locks"
+	UNIFOLIO_LOCK_DIR="$work/locks" PATH="$work/bin:$PATH" sh "$repo/deploy/leapswitch/scripts/run-job.sh" filings-book-value scripts/jobs/refresh_filings_book_value.py >>"$LOG" 2>&1
 	rc=$?
 }
 FAKE_JOB_OUT="all fine" job cleanrun
 lacks "$work/cleanrun.log" "send_job_failure_alert" "clean run -> no email"
-FAKE_JOB_OUT="X_ALERT many_stocks_skipped skipped=9" job alertrun
-has "$work/alertrun.log" "send_job_failure_alert.py filings-book-value ATTENTION" "run with an _ALERT line -> one ATTENTION email"
-has "$work/alertrun.log.stdin" "X_ALERT many_stocks_skipped" "the alert line is in the email body"
+FAKE_JOB_OUT="WARNING:app.services.analytics.filings_book_value:FILINGS_BOOK_VALUE_ALERT many_stocks_skipped skipped=9" job alertrun
+has "$work/alertrun.log" "send_job_failure_alert.py filings-book-value ATTENTION" "run with a job-level _ALERT line -> one ATTENTION email"
+has "$work/alertrun.log.stdin" "FILINGS_BOOK_VALUE_ALERT many_stocks_skipped" "the alert line is in the email body"
 FAKE_JOB_OUT="SOURCE_MOVED source=nse from=a to=b" job movedrun
 has "$work/movedrun.log" "ATTENTION" "SOURCE_MOVED line -> ATTENTION email"
 FAKE_JOB_OUT="boom" FAKE_JOB_RC=1 job failrun
 has "$work/failrun.log" "send_job_failure_alert.py filings-book-value 1" "failed run -> failure email"
 lacks "$work/failrun.log" "ATTENTION" "failed run -> no second email"
 [ "$rc" = 1 ] && ok "failed job keeps its exit code" || bad "failed job exit code"
-FAKE_JOB_OUT="$(printf 'A_ALERT x\nB_ALERT y')" job tworun
+FAKE_JOB_OUT="$(printf 'NOTIFICATION_ALERT failed=2\nANALYTICS_RECOMPUTE_ALERT failed_households=1')" job tworun
 [ "$(grep -c 'send_job_failure_alert' "$work/tworun.log")" = 1 ] && ok "two alert lines -> still one email" || bad "one email"
 FAKE_JOB_OUT="ordinary output
-A_ALERT $(printf '%0500d' 0)
-$(seq 1 60 | sed 's/.*/B_ALERT matching/')" job cappedrun
+NOTIFICATION_ALERT $(printf '%0500d' 0)
+$(seq 1 60 | sed 's/.*/BENCHMARK_ALERT index=x reason=fetch_failed/')" job cappedrun
 lacks "$work/cappedrun.log.stdin" "ordinary output" "attention input has matching lines only"
 [ "$(wc -l <"$work/cappedrun.log.stdin")" -eq 50 ] && ok "attention input capped at 50 lines" || bad "attention line cap"
 [ "$(awk 'length > 400 {n++} END {print n+0}' "$work/cappedrun.log.stdin")" -eq 0 ] && ok "attention lines capped at 400 characters" || bad "attention character cap"
-FAKE_JOB_OUT="A_ALERT warning" FAKE_MAIL_RC=1 job mailfail
+FAKE_JOB_OUT="NOTIFICATION_ALERT failed=1" FAKE_MAIL_RC=1 job mailfail
 [ "$rc" = 0 ] && ok "attention send failure keeps job exit zero" || bad "attention changes job exit"
+
+# 10b. routine per-item lines do not email; the job-level lines of the same families still do
+for line in \
+	"WARNING:app.services.analytics.stock_fundamentals_client:STOCK_FUNDAMENTALS_ALERT pb_unavailable isin=INE000000000" \
+	"WARNING:x:STOCK_FUNDAMENTALS_ALERT bse_file_unusable reason=HTTPError" \
+	"WARNING:x:PORTFOLIO_DISCLOSURE_ALERT amc=ICICI Prudential Mutual Fund reason=manual_upload_pending detail=waiting=3" \
+	"WARNING:x:PORTFOLIO_DISCLOSURE_ALERT kind=market_cap period=2026-06 reason=unverified_period" \
+	"SOURCE_CHECK_ALERT source=amfi reason=moved" \
+	"MISSED_RUN_EMAIL_ALERT send_failed error=RuntimeError recorded=3" \
+	"SOMETHING_NEW_ALERT x"; do
+	FAKE_JOB_OUT="$line" job routine
+	lacks "$work/routine.log" "send_job_failure_alert" "no email for: $line"
+done
+for line in \
+	"WARNING:x:STOCK_FUNDAMENTALS_ALERT stock_refresh_incomplete" \
+	"ERROR:x:STOCK_FUNDAMENTALS_ALERT index_refresh_failed" \
+	"WARNING:x:PORTFOLIO_DISCLOSURE_ALERT amc=ALL reason=manual_upload_pending detail=HDFC=2" \
+	"WARNING:x:PORTFOLIO_DISCLOSURE_ALERT amc=ALL reason=monthly_zero_batch_summary detail=a" \
+	"WARNING:x:SOURCE_CHECK_ALERT mail_failed error=ClientError" \
+	"WARNING:x:FUND_MANAGER_ALERT amc=HDFC Mutual Fund reason=blocked detail=403" \
+	"NOTIFICATION_ALERT failed=4" \
+	"ANALYTICS_RECOMPUTE_ALERT failed_households=2" \
+	"WARNING:x:NSE_SYMBOL_FILL_ALERT fetch_failed HTTPError" \
+	"SEBI_REGISTER_SHORT_ALERT kind=ia count=1 last=900" \
+	"DIRECTORY_CHANGED_ALERT count=3" \
+	"SOURCE_EMPTY_ALERT source=amfi_directory"; do
+	FAKE_JOB_OUT="$line" job joblevel
+	has "$work/joblevel.log" "ATTENTION" "email for: $line"
+done
 
 echo
 echo "$pass passed, $fail failed"

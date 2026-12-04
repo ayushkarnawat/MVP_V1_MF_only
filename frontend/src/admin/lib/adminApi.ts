@@ -14,6 +14,18 @@ export class AdminLockedError extends Error {
   }
 }
 
+// Same message as before (callers compare it), plus the status and server detail so a
+// page can show readable text for a known refusal.
+export class AdminRequestError extends Error {
+  readonly status: number;
+  readonly detail?: string;
+  constructor(status: number, detail?: string) {
+    super(`Admin request failed (${status})`);
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
 let onSignedOut: () => void = () => {};
 export function setOnSignedOut(fn: () => void): void { onSignedOut = fn; }
 
@@ -47,7 +59,7 @@ export async function adminFetch<T>(path: string, init: RequestInit = {}): Promi
     const seconds = Number(response.headers.get("Retry-After") ?? "0");
     throw new AdminLockedError(Number.isFinite(seconds) && seconds >= 0 ? seconds : 0);
   }
-  if (!response.ok) throw new Error(`Admin request failed (${response.status})`);
+  if (!response.ok) throw new AdminRequestError(response.status, await readDetail(response));
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

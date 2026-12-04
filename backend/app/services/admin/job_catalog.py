@@ -5,6 +5,7 @@ from typing import Literal
 
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models.admin import JobRegistry
 
 
@@ -30,22 +31,39 @@ class JobSpec:
     params: Mapping[str, ParamSpec]
     recorded: bool
     run_now: bool
+    # Settings attribute that must be non-empty for the job to be scheduled. While it is empty the job is
+    # catalogued as unrecorded (not watched for missed runs, not expected in the crontab) and its crontab
+    # line stays commented out. Setting it flips the registry row to recorded on the next sync_registry
+    # (any recorded job start, the watcher, or app startup), after which the Admin drift view reports the
+    # job missing from the crontab until the commented line is restored.
+    requires_setting: str | None = None
 
 
-def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 15, display: str | None = None) -> JobSpec:
+def is_recorded(spec: JobSpec) -> bool:
+    if not spec.recorded:
+        return False
+    if spec.requires_setting is None:
+        return True
+    return bool(str(getattr(settings, spec.requires_setting, "") or "").strip())
+
+
+def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 15, display: str | None = None,
+         requires_setting: str | None = None) -> JobSpec:
     cams = name == "close-stuck-cams-requests"
     news = name in {"news-refresh", "news-refresh-catchup"}
     return JobSpec(name, "nav-daily" if name.startswith("nav-daily") else name,
                    display or name.replace("-", " ").capitalize(), schedule, "ops", expected, late, (*argv, "--apply") if cams else tuple(argv),
                    tuple(argv) if cams else (*argv, "--dry-run") if news else None,
                    MappingProxyType({"hours": ParamSpec("int", min=1, max=168)} if news else {}), True,
-                   name not in {"delete-expired-accounts-daily", "cas-file-expiry-daily", "auth-guard-cleanup", "backup", "host-stats", "analytics-recompute-family"})
+                   name not in {"delete-expired-accounts-daily", "cas-file-expiry-daily", "auth-guard-cleanup", "backup", "host-stats", "analytics-recompute-family"},
+                   requires_setting)
 
 
 CATALOG: tuple[JobSpec, ...] = (
     _job("journal-nightly", "30 2 * * *", "scripts/jobs/journal_nightly.py"),
     _job("tax-lot-reminders", "15 3 * * *", "scripts/tax_nightly.py"),
-    _job("vault-inbox-worker", "* * * * *", "scripts/jobs/vault_inbox_worker.py", expected=1, late=5),
+    _job("vault-inbox-worker", "* * * * *", "scripts/jobs/vault_inbox_worker.py", expected=1, late=5,
+         requires_setting="vault_inbound_queue_url"),
     _job("vault-hourly", "10 * * * *", "scripts/jobs/vault_hourly.py", expected=5),
     _job("vault-rewrap-keys", "@manual", "scripts/jobs/vault_rewrap_keys.py"),
     _job("sebi-register-weekly", "0 2 * * 0", "scripts/jobs/sebi_register_weekly.py"),
@@ -87,7 +105,8 @@ def sync_registry(db: Session) -> int:
     changed = 0
     for spec in CATALOG:
         row = db.get(JobRegistry, spec.name)
-        values = {key: getattr(spec, key) for key in ("group", "display_name", "schedule", "owner", "expected_minutes", "late_after_minutes", "recorded")}
+        values = {key: getattr(spec, key) for key in ("group", "display_name", "schedule", "owner", "expected_minutes", "late_after_minutes")}
+        values["recorded"] = is_recorded(spec)
         if row is None:
             db.add(JobRegistry(name=spec.name, **values))
             changed += 1

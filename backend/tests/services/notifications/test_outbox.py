@@ -130,8 +130,10 @@ def test_outbox_skips_account_without_email(db_session, queue, accounts):
     assert row.error == "no_address"
 
 
-@pytest.mark.parametrize("kind,expected", [("report_ready", "suppressed"), ("security_account", "sent")])
-def test_outbox_suppressed_address_gets_nothing_for_optional_kinds_only(db_session, queue, kind, expected):
+@pytest.mark.parametrize("kind,expected", [("report_ready", "suppressed"), ("security_account", "sent"),
+    # Required but not security mail also honours a bounce or complaint.
+    ("import_needs_you", "suppressed"), ("cas_forwarded", "suppressed"), ("vault_storage_full", "suppressed")])
+def test_outbox_suppressed_address_gets_nothing_except_security_mail(db_session, queue, kind, expected):
     row = queue(kind=kind)
     hashed = hmac.new(base64.b64decode(settings.pan_lookup_pepper), b"head@example.test", hashlib.sha256).hexdigest()
     db_session.add(EmailSuppression(address_hash=hashed, address_masked="h***@e***.test", reason="hard_bounce"))
@@ -205,3 +207,37 @@ def test_job_script_exits_zero_and_prints_one_summary_line(db_session, monkeypat
     summary = [line for line in text.splitlines() if line.startswith("JOB_SUMMARY ")]
     assert [json.loads(line.removeprefix("JOB_SUMMARY ")) for line in summary] == [
         {"sent": 1, "retried": 2, "failed": 1, "skipped": 0, "suppressed": 0, "deferred": 0}]
+
+
+def test_database_error_during_send_rolls_back_and_counts_the_attempt(db_session, queue):
+    """A DB error leaves the session needing a rollback. Before the fix the except block's commit raised
+    PendingRollbackError: the job crashed and the row stayed 'sending' with attempts unchanged, forever."""
+    row = queue()
+    row_id = row.id
+
+    def broken_check(db, notification):
+        db.add(EmailSuppression(address_hash=None, address_masked="x", reason="x"))
+        db.flush()  # NOT NULL violation: IntegrityError, session now needs rollback
+        return True
+    register_relevance_check("report_ready", broken_check)
+    for minute, attempts, status in ((0, 1, "pending"), (5, 2, "pending"), (35, 3, "failed")):
+        result = run_outbox(db_session, now=NOW + timedelta(minutes=minute), provider=Provider())
+        delivery = db_session.get(NotificationDelivery, row_id, populate_existing=True)
+        assert (delivery.attempts, delivery.status, delivery.error) == (attempts, status, "IntegrityError")
+        assert result.failed + result.retried == 1
+    assert db_session.scalars(select(EmailSuppression)).all() == []
+
+
+def test_job_module_registers_the_monthly_reminder_relevance_check():
+    """In the cron container nothing else imports freshness_reminders, so the job must. A fresh
+    interpreter is used because other tests in this process may already have imported it."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    code = ("import scripts.jobs.send_notifications\n"
+            "from app.services.notifications.service import _relevance_checks\n"
+            "assert 'monthly_reminder' in _relevance_checks, sorted(_relevance_checks)\n")
+    backend = Path(__file__).resolve().parents[3]
+    done = subprocess.run([sys.executable, "-c", code], cwd=backend, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr[-2000:]

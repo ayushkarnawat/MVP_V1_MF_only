@@ -40,6 +40,8 @@ def test_auth_guard_secret_startup_requirement(monkeypatch, environment, enabled
     monkeypatch.setitem(main.settings.__dict__, "export_pass_secret", "k3Jx9QvT7mPz2LwR8aYdN5cBf6HsU4eG")
     monkeypatch.setitem(main.settings.__dict__, "export_api_origin", "https://api.example.test")
     monkeypatch.setitem(main.settings.__dict__, "frontend_base_url", "https://app.example.test")
+    # Outside development the vault guard refuses local disk; this test is about the auth guard only.
+    monkeypatch.setitem(main.settings.__dict__, "vault_storage_backend", "s3")
     start = AsyncMock()
     stop = AsyncMock()
     monkeypatch.setattr(main, "start_browser", start)

@@ -8,8 +8,8 @@ it("uses the admin origin cookie, JSON and no cache or bearer header", async () 
     request = { path, init };
     return new Response(JSON.stringify({ ok: true }));
   });
-  expect(await adminFetch("/email/request", { method: "POST", body: JSON.stringify({ email: "alpha@example.test" }), headers: { Authorization: "Bearer synthetic", "X-Test": "yes" }, credentials: "include", cache: "force-cache" })).toEqual({ ok: true });
-  expect(request?.path).toBe("/admin/api/email/request");
+  expect(await adminFetch("/auth/email/request", { method: "POST", body: JSON.stringify({ email: "alpha@example.test" }), headers: { Authorization: "Bearer synthetic", "X-Test": "yes" }, credentials: "include", cache: "force-cache" })).toEqual({ ok: true });
+  expect(request?.path).toBe("/admin/api/auth/email/request");
   expect(request?.init?.credentials).toBe("same-origin");
   expect(request?.init?.cache).toBe("no-store");
   const headers = new Headers(request?.init?.headers);
@@ -26,8 +26,8 @@ it("signs out on 401", async () => {
 });
 it.each([423, 429])("exposes retry seconds on lock status %s", async status => {
   vi.stubGlobal("fetch", async () => new Response(null, { status, headers: { "Retry-After": "900" } }));
-  await expect(adminFetch("/email/verify")).rejects.toMatchObject({ retryAfterSeconds: 900 });
-  await expect(adminFetch("/email/verify")).rejects.toBeInstanceOf(AdminLockedError);
+  await expect(adminFetch("/auth/email/verify")).rejects.toMatchObject({ retryAfterSeconds: 900 });
+  await expect(adminFetch("/auth/email/verify")).rejects.toBeInstanceOf(AdminLockedError);
 });
 it("distinguishes permission errors", async () => {
   vi.stubGlobal("fetch", async () => new Response(null, { status: 403 }));

@@ -9,6 +9,8 @@ cd "$script_dir/.." || exit 1
 . "$script_dir/lib-record.sh"
 job_name="$1"
 shift
+# One run per job at a time (host-stats every 15 minutes must not pile up behind a slow Docker).
+take_job_lock "$job_name" || exit 0
 exec_id=$(record_start "$job_name") || exec_id=""
 output=$("$@" 2>&1)
 status=$?

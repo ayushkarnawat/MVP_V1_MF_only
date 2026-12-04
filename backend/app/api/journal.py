@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, object_session
 
 from app.api.home import get_now_ist
 from app.db.session import get_db
+from app.models.reference import Scheme
 from app.models.journal import JournalAttachment, JournalCollection, JournalNote, JournalNoteLink, JournalNoteType, PortfolioEvent
 from app.models.user import User
 from app.services.auth.session import get_data_user
@@ -34,9 +35,28 @@ def _note(db, note):
     result["body_doc"] = result.pop("body_json")
     result["snapshot"] = result.pop("snapshots")
     result.pop("body_text")
-    result["links"] = [{"kind": r.kind, "target_id": r.target_id} for r in db.scalars(
+    result["links"] = [_link(db, r) for r in db.scalars(
         select(JournalNoteLink).where(JournalNoteLink.note_id == note.id).order_by(JournalNoteLink.kind, JournalNoteLink.target_id))]
     return result
+
+
+def _link(db, row):
+    # Fund links carry the fund name, as the note list already does, so an opened note
+    # shows "Alpha Flexi Cap" rather than a scheme id. Other kinds have no label yet.
+    link = {"kind": row.kind, "target_id": row.target_id}
+    if row.kind == "scheme":
+        try:
+            scheme = db.get(Scheme, uuid.UUID(row.target_id))
+        except ValueError:
+            scheme = None
+        if scheme is not None:
+            link["label"] = scheme.name
+    return link
+
+
+def _type_out(row):
+    # Custom note type as the customer sees it: no owner id.
+    return {"id": row.id, "name": row.name, "colour": row.colour, "template": row.template, "archived_at": row.archived_at}
 
 
 class JournalRoute(APIRoute):
@@ -233,14 +253,14 @@ def restore_version(note_id: uuid.UUID, version: int, body: ExpectedVersion, db:
 
 @router.get("/journal/types")
 def list_types(db: Db, user: Account):
-    return {"builtins": types.BUILTIN_TYPES, "custom": [_row(row) for row in db.scalars(
+    return {"builtins": types.BUILTIN_TYPES, "custom": [_type_out(row) for row in db.scalars(
         select(JournalNoteType).where(JournalNoteType.user_id == user.id).order_by(JournalNoteType.name))],
         "counts": types.type_counts(db, user_id=user.id)}
 
 
 @router.post("/journal/types", status_code=201)
 def create_type(body: NewType, db: Db, user: Account):
-    return _write(db, lambda: _row(types.create_type(db, user_id=user.id, **body.model_dump())))
+    return _write(db, lambda: _type_out(types.create_type(db, user_id=user.id, **body.model_dump())))
 
 
 @router.put("/journal/types/{type_id}")
@@ -251,13 +271,13 @@ def change_type(type_id: uuid.UUID, body: ChangeType, db: Db, user: Account):
             row = types.rename_type(db, user_id=user.id, type_id=type_id, name=body.name)
         if "colour" in body.model_fields_set:
             row = types.recolour_type(db, user_id=user.id, type_id=type_id, colour=body.colour)
-        return _row(row)
+        return _type_out(row)
     return _write(db, change)
 
 
 @router.post("/journal/types/{type_id}/archive")
 def archive_type(type_id: uuid.UUID, db: Db, user: Account, now: Now):
-    return _write(db, lambda: _row(types.archive_type(db, user_id=user.id, type_id=type_id, now=now)))
+    return _write(db, lambda: _type_out(types.archive_type(db, user_id=user.id, type_id=type_id, now=now)))
 
 
 @router.post("/journal/types/{type_id}/merge")

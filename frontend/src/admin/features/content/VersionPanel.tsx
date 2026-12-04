@@ -35,10 +35,12 @@ export function VersionPanel({
   onTestSendClick,
 }: VersionPanelProps) {
   const needsLegal = selected.needs_legal_ok && !selected.approved_by;
-  const headingText =
-    selected.id === "vault-storing-v1"
-      ? copy.selectedTitle
-      : `${selected.label} · ${selected.version_label}`;
+  // Only drafts and approved versions can be published; once published (or retired)
+  // the action is off so a second click cannot produce a refusal.
+  const notPublishable = selected.status === "published" || selected.status === "retired";
+  const publishOff = needsLegal || notPublishable;
+  // Fall back to the key / version number so the heading never reads "undefined".
+  const headingText = `${selected.label || selected.key} · ${selected.version_label || `v${selected.version}`}`;
   const statusText = selected.status === "draft" ? copy.draft : selected.status;
 
   return (
@@ -83,17 +85,17 @@ export function VersionPanel({
         {canWrite ? (
           <button
             type="button"
-            className={`ad-btn${needsLegal ? " ad-btn-off" : ""}`}
-            aria-disabled={needsLegal ? "true" : undefined}
+            className={`ad-btn${publishOff ? " ad-btn-off" : ""}`}
+            aria-disabled={publishOff ? "true" : undefined}
             data-testid="mf-ad-content-publish"
             data-clickable=""
             data-effect="publish-content"
             onClick={() => {
-              if (needsLegal) return;
+              if (publishOff) return;
               onPublishClick();
             }}
           >
-            {copy.publish}
+            {selected.status === "published" ? copy.NEW_published : copy.publish}
           </button>
         ) : null}
 

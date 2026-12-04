@@ -13,6 +13,7 @@ def deployed(monkeypatch):
     monkeypatch.setattr(main.settings, "environment", "staging")
     monkeypatch.setattr(main.settings, "vault_master_key_previous", "")
     monkeypatch.setattr(main.settings, "vault_master_key_previous_version", 0)
+    monkeypatch.setattr(main.settings, "vault_storage_backend", "s3")
 
 
 @pytest.mark.parametrize("field", ["vault_master_key", "vault_hmac_pepper", "unsubscribe_secret", "vault_master_key_previous"])
@@ -48,6 +49,22 @@ def test_valid_vault_keys_and_development_bypass(monkeypatch, deployed):
     main._assert_vault_keys_configured()
     monkeypatch.setattr(main.settings, "environment", "development")
     monkeypatch.setattr(main.settings, "vault_master_key", "")
+    main._assert_vault_keys_configured()
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+@pytest.mark.parametrize("backend", ["local", "", "S3"])
+def test_deployed_vault_refuses_non_s3_storage(monkeypatch, deployed, environment, backend):
+    # Local disk loses every vault document on redeploy; only S3 is accepted outside development.
+    monkeypatch.setattr(main.settings, "environment", environment)
+    monkeypatch.setattr(main.settings, "vault_storage_backend", backend)
+    with pytest.raises(RuntimeError, match="VAULT_STORAGE_BACKEND must be s3"):
+        main._assert_vault_keys_configured()
+
+
+def test_development_allows_local_vault_storage(monkeypatch):
+    monkeypatch.setattr(main.settings, "environment", "development")
+    monkeypatch.setattr(main.settings, "vault_storage_backend", "local")
     main._assert_vault_keys_configured()
 
 

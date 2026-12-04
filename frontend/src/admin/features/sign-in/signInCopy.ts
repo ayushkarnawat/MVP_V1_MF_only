@@ -15,6 +15,7 @@ export const signInCopy = {
   NEW_codeLabel: "6-digit code from your email",
   NEW_codeHint: "Enter the code sent to your email. Five wrong tries lock the account for 15 minutes.",
   NEW_wrongCode: "That code is not right. Try again.",
+  NEW_requestFailed: "We could not send the code. Check the address and try again in a minute.",
   NEW_locked: "Five wrong tries have locked the account for 15 minutes. Try again later.",
   NEW_digitLabel: (digit: number) => `Digit ${digit} of 6`,
 } as const;

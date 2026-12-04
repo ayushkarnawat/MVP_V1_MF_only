@@ -22,6 +22,9 @@ def main() -> int:
     with SessionLocal() as db:
         result = send_monthly_reminders(db, now, force=args.force)
         db.commit()
+    if result.accounts_failed:
+        # run-job.sh mails ops for any *_ALERT line; the failed accounts are retried on the next daily run.
+        print(f'MONTHLY_REMINDER_ALERT failed={result.accounts_failed}')
     emit_summary(**asdict(result))
     return 0
 

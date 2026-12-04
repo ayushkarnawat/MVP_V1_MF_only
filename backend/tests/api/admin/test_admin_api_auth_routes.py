@@ -103,9 +103,13 @@ def test_lockout_and_rate_limit(api):
     wrong = "000000" if code != "000000" else "999999"
     for _ in range(4):
         assert client.post("/admin/api/auth/email/verify", json={"code": wrong}).status_code == 401
-    assert client.post("/admin/api/auth/email/verify", json={"code": wrong}).status_code == 401
-    assert client.post("/admin/api/auth/email/verify", json={"code": code}).status_code == 401
-    for _ in range(9):
+    fifth = client.post("/admin/api/auth/email/verify", json={"code": wrong})
+    assert fifth.status_code == 423 and 890 <= int(fifth.headers["Retry-After"]) <= 900
+    locked = client.post("/admin/api/auth/email/verify", json={"code": code})
+    assert locked.status_code == 423 and locked.json()["detail"] == "locked" and int(locked.headers["Retry-After"]) > 0
+    again = client.post("/admin/api/auth/email/request", json={"email": "invented.admin@example.test"})
+    assert again.status_code == 423 and int(again.headers["Retry-After"]) > 0
+    for _ in range(8):
         assert client.post("/admin/api/auth/email/request", json={"email": "unknown@example.test"}).status_code == 202
     assert client.post("/admin/api/auth/email/request", json={"email": "unknown@example.test"}).status_code == 429
 

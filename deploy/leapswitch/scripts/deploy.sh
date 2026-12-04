@@ -45,7 +45,16 @@ else
 fi
 
 if [ "$build" = 1 ]; then
-	old_id=$(docker image inspect -f '{{.Id}}' leapswitch-backend:latest 2>/dev/null || true)
+	latest_id=$(docker image inspect -f '{{.Id}}' leapswitch-backend:latest 2>/dev/null || true)
+	running_id=$(running_backend_image)
+	# :previous must be the image that was RUNNING, not whatever :latest says (see running_backend_image).
+	old_id=${running_id:-$latest_id}
+	if [ -n "$running_id" ] && [ -n "$latest_id" ] && [ "$running_id" != "$latest_id" ]; then
+		echo "NOTE: leapswitch-backend:latest ($latest_id) is not the image the backend is running ($running_id):"
+		echo "      something was built before this deploy. :previous will be the RUNNING image."
+	elif [ -z "$running_id" ]; then
+		echo "NOTE: no running backend container found; :previous will be taken from :latest ($latest_id)."
+	fi
 	if ! docker compose build backend; then
 		echo "backend build FAILED; the frontend and the running containers were not touched."
 		# A failed build can leave :latest on a half-unpacked image, which cron jobs and
@@ -58,9 +67,15 @@ if [ "$build" = 1 ]; then
 	fi
 	# The old image can already be gone after the build (seen twice on 3 Nov 2026: "No such image"). Do not stop the
 	# deploy for that, but say plainly that :previous was NOT moved, so nobody trusts it as the image just replaced.
-	if [ -n "$old_id" ]; then
+	new_id=$(docker image inspect -f '{{.Id}}' leapswitch-backend:latest 2>/dev/null || true)
+	if [ -n "$old_id" ] && [ "$old_id" = "$new_id" ]; then
+		# Same image as before (a cached rebuild, or no running container and :latest pre-built): moving
+		# :previous now would overwrite the real previous image with the current one.
+		echo "NOTE: the build produced the image already in use ($old_id); leapswitch-backend:previous left as it was."
+	elif [ -n "$old_id" ]; then
 		if docker image inspect "$old_id" >/dev/null 2>&1; then
 			docker tag "$old_id" leapswitch-backend:previous
+			echo "leapswitch-backend:previous -> $old_id"
 		else
 			echo "WARNING: the image that was running ($old_id) no longer exists; leapswitch-backend:previous was NOT updated."
 		fi
@@ -82,7 +97,9 @@ docker run --rm \
 	-e "VITE_API_BASE_URL=https://${LS_API_DOMAIN}" \
 	-e "VITE_GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID}" \
 	-v "$(pwd)/../../frontend:/app" -w /app node:20-alpine sh -c \
-	"npm ci && npm run build"
+	"npm ci && npm run build && npm run build:admin"
+# build:admin writes frontend/dist-admin (vite.admin.config.ts), which caddy serves through
+# ADMIN_FRONTEND_DIST (docker-compose.yml); point that at THIS checkout's frontend/dist-admin.
 
 docker compose up -d
 
