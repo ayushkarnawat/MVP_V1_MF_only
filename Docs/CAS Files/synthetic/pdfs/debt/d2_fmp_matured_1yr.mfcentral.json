@@ -1,0 +1,42 @@
+{
+ "source": "mf-central-mock",
+ "investor": "SANJAY MOHAN BHATT",
+ "from": "2025-10-01",
+ "to": "2026-10-05",
+ "schemes": [
+  {
+   "amc": "Unifund Mutual Fund",
+   "folio": "7202345",
+   "isin": "INF000D01AC7",
+   "scheme": "Unifund Fixed Maturity Plan - Series 71 - 183 Days - Direct Plan - Growth",
+   "opening_units": "0",
+   "closing_units": "0.000",
+   "transactions": [
+    {
+     "date": "2025-10-14",
+     "type": "PURCHASE",
+     "narration": "NFO Allotment - New Fund Offer",
+     "amount": "499975.00",
+     "units": "49997.500",
+     "nav": "10.0000"
+    },
+    {
+     "date": "2025-10-14",
+     "type": "STAMP_DUTY",
+     "narration": "*** Stamp Duty ***",
+     "amount": "25.00",
+     "units": null,
+     "nav": null
+    },
+    {
+     "date": "2026-04-15",
+     "type": "REDEMPTION",
+     "narration": "Redemption - Maturity",
+     "amount": "518224.09",
+     "units": "-49997.500",
+     "nav": "10.3650"
+    }
+   ]
+  }
+ ]
+}
