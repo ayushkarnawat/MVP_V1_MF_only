@@ -1,4 +1,4 @@
-# Session state — 2026-11-26
+# Session state — 2026-12-04
 
 Working notes for picking this project back up cold. Not a planning doc — see
 `Docs/superpowers/plans/` for those. This file tracks *where things stand*,
@@ -8,7 +8,11 @@ permanent, append-only record is `log.md` (session-by-session),
 Older "Latest"/"Previous" sections were dropped from here on 2026-11-03; their full detail lives in `log.md` and, for the UI
 redesign, in `Docs/orchestration/ui-redesign-decisions-register.md`.
 
-## Latest (2026-11-26): the QA-round patches 1 and 2 and the safe part of patch 3 are BUILT, REVIEWED AND MERGED on `patch/qa1`, `patch/qa2`, `patch/qa3`; the combined staging deploy guide is a DRAFT
+## Latest (2026-12-04): the MF new features release is DEPLOYED to staging (`mf-rc` = `35da28c8`, Alembic 0069) on the LeapSwitch VM behind `ls-redesign.unifolio.in`; first admin Owner created
+- **State:** steps 1 to 8 and 10 to 12 of `Docs/orchestration/2026-12-03-staging-deploy-guide-mf-release.md` done; step 9 done (Owner invited). `admin.unifolio.in` live. Record and the honest list of differences: `Docs/orchestration/2026-12-04-staging-deploy-record-mf-release.md`.
+- **Open:** the owner signs in to Admin and publishes the Vault consent text (steps in the combined QA checklist, MF section); the owner moves the secrets file `C:\Users\Ayush\unifolio-secrets\ls-redesign-mf-release-secrets-2026-12-04.env` into the password manager; six Postgres-only test failures (five: missing `security_account` seed row in the Postgres fixtures; one: stale lock-wait test) to fix before production; the QA round runs once, by the intern, after Debt Explorer and Scorer are also on staging (`2026-11-19-combined-qa-checklist.md`; the Debt and Scorer sections are placeholders).
+
+## Earlier (2026-11-26): the QA-round patches 1 and 2 and the safe part of patch 3 are BUILT, REVIEWED AND MERGED on `patch/qa1`, `patch/qa2`, `patch/qa3`; the combined staging deploy guide is a DRAFT
 - **State:** M4 is deployed on staging (`m4-rc`). The QA-round fixes are built: patch 1 (visual pass, Head of Family part A, D-12, summary bar, export timing log), patch 2 (Head of Family B, C, D and D-2), patch 3 safe part (look gate, contents-only print, lazy idle browser; the dialog's honest progress is with Antigravity, packet `2026-11-26-es-7-fe-packet.md`). Option B (owner, 26 Nov): deploy these together now; ES-5 (heavy sections) and ES-6 (cold-data warming) ship later as patch 3b after real-household profiling.
 - **Evidence:** patch 1 branch: front end 613 files / 7,275 tests, types and lint clean, build ok, backend areas green; patch 2 branch: front end 614 files / 7,308 tests, backend suite ran to 100% with no failures (PostgreSQL-only folder and one pre-existing scorer test excluded); Sonnet G2 and G3 reviews have no blockers; Codex G1 reviews: Head of Family lock fix PASS (third round), export timing log PASS, contents-only print PASS, lazy browser PASS, the clean-up script's review loop stopped by the owner after four rounds. `pypdf==5.1.0` was installed into the laptop backend environment (owner yes): the 10 old export test failures are gone.
 - **Open:** Antigravity's ES-7-FE view; patch 3 whole-branch review; merge `patch/qa3` into one candidate on `leapswitch-redesign`, tag `qa-rc`, fill the `AT FREEZE` items of the guide; the owner's confirmations (the starred new strings, the D-12 numbers on staging, the stacked waiting cards); the manager's deploy run; the owner's QA round (rows VP, D12, HA, HB, ES in `2026-11-19-combined-qa-checklist.md`).

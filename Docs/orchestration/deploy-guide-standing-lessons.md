@@ -34,3 +34,22 @@ Dry run first, then `--apply` only after the owner has seen the counts and said 
 
 ## 9. Browser-only behaviour is proven in a real browser BEFORE it is built, not by tests
 The CAMS tab did not open after Request on staging although every test passed (26 Nov 2026, found in the owner's screen recording). The tests run in a simulated browser (jsdom) that cannot open a real tab or a floating window, and the earlier "spike" was only partly run. A seven-case test page in the owner's real Chrome then showed the rule: **one click grants one permission, shared by "open a new tab" and "open a floating (Document Picture-in-Picture) window"**, so both cannot happen in one click. Rules for guides and plans: (a) anything that depends on real browser behaviour (new tabs, popups, floating windows, clipboard, permissions, focus) gets a small real-browser test page run by the owner **before** the build, with every case the design needs; (b) the deploy guide's QA rows name the **visible proof** (for example "a new CAMS tab is in the tab strip"), not only the screen the app ends on; (c) when the owner reports a problem with a screen recording, check the **first** thing in their words (here, "CAMS should open"), not only what is easiest to see; (d) Edge is not proof for Chrome or the other way round: test both.
+
+## 10. Scripts piped to ssh: `docker compose run`/`exec` swallow stdin (added 4 Dec 2026, MF release)
+When commands are sent as `ssh host "bash -s" < script`, any `docker compose run` or `exec` without `</dev/null` reads the rest of the script as its input and the later lines silently never run. Put `</dev/null` on every docker line in such a script.
+
+## 11. Postgres-only tests build tables with `create_all`, which has no migration seed rows (4 Dec 2026)
+Six Postgres tests failed because `notification_kinds` had no `security_account` row (migration 0057 seeds it; only the SQLite conftest calls `seed_security_kind`). Any test that creates its own schema on PostgreSQL must seed the reference rows its code needs. One further test expected a wait on a row lock but the code now refuses at once ("A statement is being saved"): update the test, not the code, after the owner agrees.
+
+## 12. Disk before a build and a rehearsal (4 Dec 2026)
+Free disk fell from 12 GB to 8.6 GB after the backend build, and the deploy script refuses under 10 GB. Plan for it: prune Docker build cache (`docker builder prune -a -f`, about 4 GB, safe) before the rehearsal copy; removing an image tag frees nothing when layers are shared.
+
+## 13. Secrets generated on the VM need an off-VM copy in the same deploy (4 Dec 2026)
+Copy the new secrets (never printed) to a locked folder outside the repo and make a root-only copy of the live `.env` on the VM; the "before" copy never contains new secrets. Losing `VAULT_MASTER_KEY` loses every Vault document.
+
+## 14. Name the system in the report (4 Dec 2026)
+Say "LeapSwitch VM behind ls-redesign" and list exactly what, if anything, was done on AWS (only DNS here). The word "staging" appears in the VM's hostname and API domain and caused confusion.
+
+
+## 15. After installing a crontab, prove each new job runs once (4 Dec 2026)
+Two jobs shipped broken: `record-wrap.sh` lacked the executable bit (cron: "Permission denied", so the wrapped nightly backup would not have run) and `host-stats.sh` used `docker compose exec`, which skips the entrypoint and talks to SQLite. Rules: (a) the guide's cron step ends with "run each new wrapped job once by hand the way cron runs it and show its Admin record"; (b) never use `docker compose exec` for app code that needs `DATABASE_URL`, use `run --rm -T`; (c) install the crontab right after the registry exists and before its first slot, or expect one round of "did not start" emails; (d) check the next 01:00 backup the morning after.
