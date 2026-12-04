@@ -21,8 +21,9 @@ Inherits the master plan's. Specific: eight debt types exactly as section 5 (Ove
 3. **Old behaviour preserved where nothing was wrong:** every AMFI row whose old and new 4-bucket answers differ must be in the reviewed intended-change list. [Task 6]
 4. **Same fund, two spellings** (Franklin's old Low Duration and the new Ultra Short to Short Term): one class and one peer group. [Tasks 2 and 5]
 5. **Speed:** classifying all 14,486 rows takes under 2 seconds and uses no database. [Task 2]
+6. **The MF code already built on today's rules:** its own tests (Mix, X-Ray top 3, tax class) must still pass or be changed on purpose, with the owner's yes. [Task 6b]
 
-**Waits for:** nothing. **Branches:** `batch/debt-p0`, `batch/debt-p0-be`, `batch/debt-p0-rt`, clone `ag/debt-p0` (master plan rules).
+**Waits for:** nothing. **Base:** tag `mf-rc2` (Alembic 0069; no migration here). **Branches:** `batch/debt-p0`, `batch/debt-p0-be`, `batch/debt-p0-rt`, clone `ag/debt-p0` (master plan rules).
 
 ## File Structure
 
@@ -34,6 +35,7 @@ Inherits the master plan's. Specific: eight debt types exactly as section 5 (Ove
 | `backend/app/services/analytics/scheme_universe.py:168` (modify) | `canonical_category` 2026 aliases |
 | `backend/app/services/analytics/asset_allocation_lookthrough.py:33, 60-85` (modify) | Arbitrage by class; own `arbitrage` slice in the cash-like variant |
 | Callers (modify, pass the scheme name): `services/dashboard/allocation.py:41`, `dashboard/holdings.py:278, 318`, `home/allocation.py:161`, `search/index.py:69`, `fund_page/benchmark_select.py:13`, `fund_page/risk.py:194`, `analytics/benchmark_selection.py:140, 147, 179` | One answer everywhere |
+| MF seams in `mf-rc2` (modify, Task 6b): `services/analytics/fund_xray.py` (`is_equity_oriented`, `bucket_class`, `XrayScheme.is_debt`); `services/dashboard/synopsis.py` (`mix_for_band`, only if the owner asks for the fifth slice); every other caller found by `rg "asset_class_bucket\|underlying_asset_class" backend/app` after cutting from `mf-rc2` | Same single answer in the built MF code |
 | `backend/app/services/dashboard/schemas.py:77, 109` (modify) | Row fields `debt_type`, `class_source`, `low_confidence` (additive) |
 | `backend/scripts/classification_report.py` (create) | Before and after report |
 | `backend/tests/fixtures/classification/amfi_rows_2026-11-28.tsv`, `golden_classes.tsv` (create) | Golden test data |
@@ -51,6 +53,7 @@ Inherits the master plan's. Specific: eight debt types exactly as section 5 (Ove
 | 4 | Look-through asset mix for generic funds | Codex-BE | S |
 | 5 | `canonical_category` aliases | Codex-BE | S |
 | 6 | Switch the callers; legacy parity | Codex-BE | M |
+| 6b | Plug into the built MF seams | Codex-BE | S |
 | 7 | Arbitrage by class; own slice | Codex-BE | M |
 | 8 | Holdings row fields | Codex-BE | S |
 | 9 | Front end: copy, fixtures, red tests | Codex-RT | S |
@@ -101,7 +104,7 @@ def classify_fund(sebi_category: str | None, scheme_name: str = "", *, mix: "Loo
 
 **Modify** `scheme_universe.py` `_CATEGORY_ALIASES` (additive): Low Duration to Ultra Short to Short Term; Floater to Floating Interest Rates; the new Sectoral Debt Fund; the Duration to Term renames not yet present.
 
-- [ ] **Step 1: Write failing tests** in `backend/tests/services/analytics/test_scheme_universe.py`: `test_low_duration_and_ultra_short_to_short_term_share_one_peer_group`, `test_floater_alias`, `test_existing_aliases_unchanged` (every key of the current alias table still maps as before).
+- [ ] **Step 1: Write failing tests** in `backend/tests/services/analytics/test_scheme_universe.py`: `test_low_duration_and_ultra_short_to_short_term_share_one_peer_group`, `test_floater_alias`, `test_existing_aliases_unchanged` (every key of the current alias table still maps as before), `test_adjacent_categories_never_merged` (Gilt and 10-year Gilt are two keys, Medium and Short Duration are two keys: only renames are aliased, never merges, as decided 3 Dec for Scorer V2).
 - [ ] **Step 2 to 5:** run, add aliases, run, commit.
 
 ### Task 6: Switch the callers; legacy parity (Codex-BE)
@@ -110,6 +113,13 @@ def classify_fund(sebi_category: str | None, scheme_name: str = "", *, mix: "Loo
 
 - [ ] **Step 1: Write failing tests:** `test_legacy_parity_every_amfi_row_matches_old_buckets_except_listed_changes` (loads the fixture; the allowed-differences list is a data file `intended_changes.tsv` built from the bold rows of spec section 4: Equity Savings Equity to Hybrid, debt index funds and ETFs Other to Debt, bare Gilt Other to Debt, Life Cycle Other to Hybrid, Children's and Retirement by look-through, Low Duration old heading Debt-long to Debt-short; any other difference fails and prints the fund), `test_callers_pass_scheme_name` (a debt index fund shows Debt in `holdings.py`, `home/allocation.py`, search and the benchmark picker), `test_no_module_outside_classifier_decides_debt` (guard: greps `backend/app` for `"debt" in category` outside the classifier and the two wrappers).
 - [ ] **Step 2 to 5:** run (fail), implement the wrappers and caller edits, run the existing tests of every touched module plus the new ones (Claude runs), commit.
+
+### Task 6b: Plug into the built MF seams (Codex-BE)
+
+The MF release shipped on today's rules (the 2 Dec stopgap). **Modify** `fund_xray.py`: `is_equity_oriented(scheme)` returns true only when `classify_fund(...).asset_class is AssetClass.EQUITY` (Q36; today it uses `is_equity_fund(category, net_domestic_equity_pct)`), and `bucket_class` / `XrayScheme.is_debt` read the classifier. `mix_for_band` is unchanged unless the owner decides the Mix gets an arbitrage slice (conflict 5 below).
+
+- [ ] **Step 1: Write failing tests** (extend the MF X-Ray tests in `backend/tests/services/analytics/`): `test_arbitrage_and_equity_savings_are_not_top3_candidates`, `test_aggressive_hybrid_is_not_equity_oriented`, `test_debt_fund_skipped_note_still_names_the_larger_debt_fund`, `test_top3_unchanged_for_pure_equity_households` (golden), `test_mix_for_band_unchanged`.
+- [ ] **Step 2:** run the X-Ray and synopsis tests (Claude runs); expect the new cases FAIL. **Step 3:** implement. **Step 4:** run all MF X-Ray, synopsis and tax-class tests; any MF test that changes is listed in the commit message and needs the owner's yes. **Step 5:** commit.
 
 ### Task 7: Arbitrage by class; own slice (Codex-BE)
 
@@ -156,6 +166,10 @@ def classify_fund(sebi_category: str | None, scheme_name: str = "", *, mix: "Loo
 - [ ] **Step 2:** run the full affected back-end and front-end sets, `npx tsc -b`, `npx oxlint`, `npm run build`, the guards; G1 review of Tasks 2 to 8; G2 and the fidelity gate for Task 10.
 - [ ] **Step 3:** attach the Task 11 report to the QA for the owner; merge into `batch/debt-candidate`.
 
+### Task 13: Wiring audit (Claude)
+
+- [ ] **Step 1:** on the candidate, prove: the holdings API carries `debt_type`, `class_source` and `low_confidence`; `rg` finds no module outside the classifier and its wrappers that decides debt; the arbitrage variant has the `arbitrage` class; the X-Ray top 3 and the Overview are unchanged for an equity-only household (golden); a Postgres run of the touched tests; no test uses a fixed current date; `check_wire.py` is clean.
+
 ## QA rows (for the one debt QA round)
 
 1. A family with an Equity Savings fund: the donut shows it under Hybrid, not Equity; Holdings chip reads `Hybrid`.
@@ -170,6 +184,9 @@ def classify_fund(sebi_category: str | None, scheme_name: str = "", *, mix: "Loo
 2. The "Classes changed" list (Q40) needs a record of the previous class; the spec says no new tables. The plan puts it in P3 as a small log table (a second migration); confirm.
 3. Class overrides (Q33) have no storage yet; P3 stores them as dated `app_settings` rows unless you prefer a table.
 4. The mockup draws Hybrid chips in the warn colour and Debt in the info colour; confirm those colour meanings are final (they are read from the mockup).
+5. **The built MF Mix** (`mix_for_band`) shows equity, debt, gold and others from the as-disclosed variant, with arbitrage inside equity; Q2 gives the Allocation card its own arbitrage slice, but the Overview mockup (`OV`) has four slices. Leave the Mix as built, or add a fifth slice (a design change)?
+6. **Q36 changes built behaviour:** X-Ray's top 3 today picks by net domestic equity share; Q36 says asset class Equity only. Two MF tests change; confirm.
+7. **Q35's premise changed by events:** 01, 07 and 08 were built first on today's rules (the 2 Dec stopgap), so their numbers change a second time when P0 merges, as Q35's second option warned.
 
 ## Self-review
 

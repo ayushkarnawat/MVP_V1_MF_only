@@ -10,6 +10,36 @@
 
 **Spec:** `Docs/orchestration/2026-11-28-debt-funds-plan.html` v3 (commit `fa6c54f3`; all 44 questions decided 2 Dec; sections 6 work items, 8 change map, 9 mockups, 10 tax rules, 11 to 13 fit, 14 phases, 16 decisions). The page wins over every plan's prose.
 
+## Baseline after the MF release (4 Dec 2026) and what it changes
+
+The MF new features program is **built and on staging**: tag `mf-rc2` (`0408153f`), Alembic head **0069** (the fix release changed no tables). The code is on `mf-candidate` and `mf-fix` on origin; `leapswitch-redesign` does not contain it yet. So: **every debt branch is cut from `mf-rc2`** (or the branch the owner names; Task M1 confirms), debt migrations take **0070 and up** from `Docs/orchestration/mf-migration-ledger.md` at merge, and the old pre-release plans' "MF is still being built" assumptions are gone. Do not touch `mf-rc2` or `mf-fix`. Reports say "the LeapSwitch VM behind `ls-redesign`" (the word "staging" alone caused confusion).
+
+**MF names verified in `mf-rc2` on 4 Dec (the plans use these, not the pre-build names):**
+
+| Need | Real name and place |
+|---|---|
+| Read a setting, a flag | `services/settings.py`: `get_setting(db, key, default, *, on=None)`, `flag_enabled(db, key, *, account_id=None)`, `clear_settings_cache()` |
+| Register a setting | `services/admin/settings_admin.py`: `SettingSpec(kind, min, max, default)` (kinds: int, decimal, time, bool, str, exit_load, month_day, percent_list, corporate_actions, domain_list, registrar_map), `register_setting_spec(key, spec)`, `register_setting_family(prefix, spec)`; both raise `setting_spec_exists` on a second registration |
+| Register a job | `services/admin/job_catalog.py`: one `_job(name, cron, *argv, expected=, late=, display=, requires_setting=)` line in `CATALOG`; scripts in `backend/scripts/jobs/`; the crontab line in `deploy/leapswitch/crontab.leapswitch`; wrapper `deploy/leapswitch/scripts/record-wrap.sh` |
+| Admin Today line | `services/admin/today.py`: `register_today_provider(key, order, fn(db, now))`; lines via `_line(kind, text, area, tone)` in `today_modules.py` |
+| Admin Reference data | `services/admin/reference.py`: `rows(db, actor, tab, status)`, `set_tax_class`, `register_tax_class_admin`; screen `frontend/src/admin/features/reference/ReferencePage.tsx` |
+| Outside address registry | `services/source_watch/registry.py`: `SourceEntry(name, url, expected_host, kind, used_by, users_sent_here, cadence, expected_status, json_keys, url_setting)` |
+| Tax class, TDS, lots | `services/tax/classes.py` (`TaxClass`, `tax_class_for(scheme, on)`), `models/enums.py` `TransactionType.TDS`, `services/tax/lots.py` (`build_lots`, `income_lines`), `Scheme.tax_class_override` |
+| Seams the classifier plugs into | `services/analytics/fund_xray.py` `is_equity_oriented(scheme)`, `services/dashboard/synopsis.py` `mix_for_band(summary)`, `services/tax/classes.py` `tax_class_for` |
+
+**Lessons from the MF release (report of 4 Dec, 13 problems; standing lessons 10 to 15) and where each plan applies them:**
+
+| Lesson | How it bit MF | Rule for debt | Where |
+|---|---|---|---|
+| Routes written but never mounted | Contacts, Folio health, Freshness and Reminders answered 404 on staging | Every new route has a mount test (no login gives 401, never 404) and its include line is a named step | P3 Task 10, wiring audits |
+| Screen and API disagree on paths and shapes | Admin "Send code" called the wrong path; Journal screens expected shapes the API never sent | Front-end fixtures are captured from the real routes (Task M5), never invented; `check_wire.py` compares every API path in the front end with the backend route table | every Codex-RT task |
+| Jobs that cannot run from cron | A wrapper without the executable bit; `docker compose exec` fell back to SQLite | Catalogue line, crontab line, wrapper permission test; jobs run with `run --rm -T` against Postgres; each new job is run once by hand the way cron runs it and its Admin record shown | P3, deploy guide |
+| Postgres-only tests lack migration seed rows | Six tests failed in the rehearsal | A test that builds its own schema seeds the reference rows it needs; Postgres-only tests are listed in the ledger and run on a Postgres copy before freeze | P1, P3, P5 |
+| Date rot | A Vault test used a fixed date | Tests inject the clock; no fixed "today" literal | all plans |
+| Placeholder routes left behind | `/profile/tax` still said "Coming soon" | The task that builds a screen removes the placeholder and tests the route | P3 Task 13 |
+| Deploy hygiene | Low disk, a no-op rollback image, secrets without an off-VM copy | The debt deploy guide copies standing lessons 1 to 15 and the new ones (Task M4) | M4 |
+| Wiring | Several things worked in tests and not on staging | Every plan ends with a Claude wiring audit on the release candidate | each plan's last task |
+
 ## Plan index (all in `Docs/superpowers/plans/`)
 
 | ID | Plan file | Work items | Size (spec) | Gate to start |
@@ -17,9 +47,9 @@
 | P0 | `2026-12-02-debt-p0-classifier-plan.md` | W1 | Codex 3-4 d, AG 1 d | none |
 | P1 | `2026-12-02-debt-p1-data-capture-plan.md` | W2 | Codex 5-7 d | P0 merged |
 | P2 | `2026-12-02-debt-p2-screens-plan.md` | W3, W4 | Codex 3 d, AG 6-8 d | P1 merged and one monthly run of data (Q8) |
-| P3 | `2026-12-02-debt-p3-yardsticks-risk-plan.md` | W5, W6 | Codex 5-7 d, AG 2-3 d | P0; MF Admin job registry; Q37 spike |
+| P3 | `2026-12-02-debt-p3-yardsticks-risk-plan.md` | W5, W6 and the app-wide risk-free series | Codex 5-7 d, AG 2-3 d | P0; the Q37 and RBI spike (P3 Task 1) |
 | P4 | `2026-12-02-debt-p4-scenarios-plan.md` | W7 | Codex 4-5 d, AG 2 d | P1 (duration, rating); product-owner sign-off of the spread table |
-| P5 | `2026-12-02-debt-p5-special-cases-tax-class-plan.md` | W8, W9 | Codex 6-8 d, AG 3 d | MF P2-a merged (TDS type, lots); finance sign-off (Q29) |
+| P5 | `2026-12-02-debt-p5-special-cases-tax-class-plan.md` | W8, W9 | Codex 6-8 d, AG 3 d | P0 and P3 merged; finance sign-off (Q29) (the MF tax engine and TDS type are already built) |
 W10 (debt score) is parked (Q25): the only work is the "Not scored yet" card inside P2. Q1: P0 to P5 are released together as one debt release; whether it joins the MF release is the owner's call.
 
 ## Decisions that bind the tasks (section 16 of the spec)
@@ -38,9 +68,9 @@ W10 (debt score) is parked (Q25): the only work is the "Not scored yet" card ins
 | Q29 | The product owner signs off the finance items (Q15, Q18, Q21, Q23, spec section 10); the CA is only the Reviewer role in the Admin panel |
 | Q30 | A debt-sleeve manager is listed as "Debt portion", never as the main manager of an equity index fund |
 | Q34 | MF P2-a builds the `tds` transaction type and the lot handling; P5 adds screens and chips only |
-| Q35, Q36 | P0 merges before MF 01, 07 and 08 are built on it; X-Ray's top 3 uses asset class Equity only |
-| Q37 to Q41 | Daily T-bill job registered in Admin (spike first); peer-median minimum 5 as an Admin setting; two Journal events and one reminder kind; dated debt settings and a "Classes changed" list; one migration ledger, numbered at merge |
-| Q42, Q43, Q44 | Lanes: AMC R1 takes the next free Codex lane first; P2's W3 merges before Explore Phase 1 ships; P0 adds the debt aliases to `canonical_category()` first, additive |
+| Q35, Q36 | W1 merges first. MF 01, 07 and 08 were built before it (on today's rules, the 2 Dec stopgap), so P0 and P5 plug the classifier into those three built seams and their tests change; X-Ray's top 3 uses asset class Equity only |
+| Q37 to Q41 | One app-wide risk-free series (`risk_free.series` default `tbill_91d`, `risk_free.max_age_days` default 7), a daily job plus a backfill from 2016 using RBI's weekly auctions (spike first; weekly fallback with 10 days); peer-median minimum **6**, a "small peer group" flag at 6 to 9, categories never merged; two Journal events and one reminder kind; dated debt settings and a "Classes changed" list; one migration ledger, numbers from 0070 assigned at merge |
+| Q42, Q43, Q44 | Lanes: the MF program is done so lanes are free; P2's W3 merges before Explore Phase 1 ships; P0 adds only the rename aliases to `canonical_category()` (additive); the sectoral reclassifier is dropped and Scorer V2.0 scores diversified equity only, so debt funds show "Not scored yet" |
 
 ## Global Constraints (inherit the MF master plan's, plus)
 
@@ -50,6 +80,7 @@ W10 (debt score) is parked (Q25): the only work is the "Not scored yet" card ins
 - Tax rules are not coded here beyond the class per scheme and date (spec section 10); the rule table and tax lots belong to MF P2-a.
 - Invented data only; the 15 fixture files under `backend/tests/fixtures/portfolio_disclosures/` and `factsheets/` are the real-shape samples.
 - Never `git add -A` (another session's changes sit in the checkout); explicit paths only. Do not edit any MF plan, MF script or MF mockup file.
+- Base is the tag `mf-rc2` (Alembic 0069); use the verified MF names in the Baseline section; apply the lessons table; tests inject the clock; every new route, job, setting, Today line and screen route is proven by a wiring audit on the candidate.
 
 ## Review Focus (cross-plan)
 
@@ -74,7 +105,7 @@ W10 (debt score) is parked (Q25): the only work is the "Not scored yet" card ins
 
 ## Lanes, branches, folders
 
-Integration branch per plan `batch/debt-p<N>` cut from the then-current program branch; Codex backend lanes `batch/debt-p<N>-be`, red-test lanes `-rt`; Antigravity clones `ag/<name>`. Folders under `C:\Users\Dell\lanes\unifolio-debt-p<N>[-<lane>]` and `C:\Users\Dell\ag-debt-p<N>`. Lane sharing follows the live board `Docs/orchestration/mf-codex-queue.md` and spec Q42; every prompt carries worker, folder to open, branch, new or reuse. Handoffs and packets are written by Claude at the start of each task (handoff template in `.claude/skills/model-orchestration/references/`).
+Integration branch per plan `batch/debt-p<N>` cut from the tag `mf-rc2` (or the branch the owner names, Task M1); Codex backend lanes `batch/debt-p<N>-be`, red-test lanes `-rt`; Antigravity clones `ag/<name>`. Folders under `C:\Users\Dell\lanes\unifolio-debt-p<N>[-<lane>]` and `C:\Users\Dell\ag-debt-p<N>`. The MF program is done, so the Codex and Antigravity lanes are free for debt; Explore Phase 1 follows W3 (Q43). Every prompt carries worker, folder to open, branch, new or reuse. Handoffs and packets are written by Claude at the start of each task (handoff template in `.claude/skills/model-orchestration/references/`).
 
 ## Antigravity reference (the debt mockups)
 
@@ -88,7 +119,7 @@ Integration branch per plan `batch/debt-p<N>` cut from the then-current program 
 
 ## Task M1: Wave start and lanes (Claude)
 
-- [ ] **Step 1:** `git fetch`; confirm the Alembic head against `Docs/orchestration/mf-migration-ledger.md`; cut each plan's branch from the program branch; add lane cases to `wave-fe-check.sh` for the new worktrees.
+- [ ] **Step 1:** `git fetch`; confirm with the owner which branch debt is cut from (default `mf-rc2`, head 0069); confirm the Alembic head against `Docs/orchestration/mf-migration-ledger.md`; cut each plan's branch from it; add lane cases to `wave-fe-check.sh` for the new worktrees.
 - [ ] **Step 2:** P0 starts first (Codex then AG-4 chips). P3 backend may start in parallel with P1 once its gates hold. P2 waits for P1 plus one monthly run; P4 and P5 wait for their gates.
 
 ## Task M2: Merge order, ledger and integration (Claude)
@@ -106,6 +137,12 @@ Integration branch per plan `batch/debt-p<N>` cut from the then-current program 
 
 - [ ] **Step 1:** write `Docs/orchestration/2026-12-xx-staging-deploy-guide-debt.md`: pre-checks, tag hash, the migration, back end, **stored-results rebuild**, front end, new cron lines (T-bill series, peer median) with their Admin registry rows, a first monthly portfolio run to fill the debt data (Q8), health, QA steps from every plan's "QA rows", rollback. Run by the manager's Claude; Claude writes the record.
 - [ ] **Step 2:** the P0 before and after report is attached to the QA for the owner's look.
+- [ ] **Step 3:** the guide copies `Docs/orchestration/deploy-guide-standing-lessons.md` (1 to 15 and later): disk of at least 10 GB and a build-cache prune before the rehearsal, a rehearsal of the migrations up, down, up on a copy, the `:previous` image check, the backup confirmed in the bucket, a detached run, each new job run once by hand as cron runs it, and the wiring proofs of every plan. The only new settings are `risk_free.series` and `risk_free.max_age_days` (Admin, not `.env`); no new secret.
+
+## Task M5: Wire samples and the wire check (Claude, once, before the first Codex-RT task)
+
+- [ ] **Step 1:** write `backend/scripts/dump_wire_samples.py`: runs the real routes of each debt plan against the synthetic households with the test client and writes each response as JSON under `frontend/src/**/fixtures/wire/`; front-end fixtures import these files, so no shape is invented (MF release problems 4 and 7).
+- [ ] **Step 2:** write `backend/scripts/check_wire.py`: reads every path string in the front-end `api.ts` files and fails when one is not in the FastAPI route table (`app.openapi()`); add `backend/tests/scripts/test_check_wire.py::test_known_bad_path_fails`. Run it at every merge.
 
 ## Not in this program
 

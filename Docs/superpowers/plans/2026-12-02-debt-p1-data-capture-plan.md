@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-Inherits the master plan's. Specific: the migration is additive (five nullable columns; two CHECK constraints widened, never narrowed) and unnumbered until merge; no backfill (Q8): data appears with the next monthly run; an unknown value is never stored as zero; Decimal only; precision `ytm` `Numeric(8,4)` as a percent (6.4200 means 6.42%); PRC stored as two numbers, riskometer 1 to 6 (Q7); rows without an ISIN (swaps, TREPS, receivables) are kept so a fund's lines still add to its total.
+Inherits the master plan's. Specific: the migration is additive (five nullable columns; two CHECK constraints widened, never narrowed) and unnumbered until merge; no backfill (Q8): data appears with the next monthly run; an unknown value is never stored as zero; Decimal only; precision `ytm` `Numeric(8,4)` as a percent (6.4200 means 6.42%); PRC stored as two numbers, riskometer 1 to 6 (Q7); rows without an ISIN (swaps, TREPS, receivables) are kept so a fund's lines still add to its total. Tests inject the clock and as-of dates; none depends on today's date.
 
 ## Review Focus
 
@@ -22,7 +22,7 @@ Inherits the master plan's. Specific: the migration is additive (five nullable c
 4. **A fund with a stale footer:** a footer from last month must not overwrite this month's computed values. [Task 7]
 5. **The old staging link:** it still writes only `pe` and `pb` and still reads `sector_raw`. [Task 2]
 
-**Waits for:** P0 merged (the classifier decides which funds are debt). **Branches:** `batch/debt-p1`, `batch/debt-p1-be`.
+**Waits for:** P0 merged (the classifier decides which funds are debt). **Base:** tag `mf-rc2` (Alembic 0069; this migration is numbered 0070 or later at merge from the ledger). **Branches:** `batch/debt-p1`, `batch/debt-p1-be`.
 
 ## File Structure
 
@@ -71,7 +71,7 @@ Inherits the master plan's. Specific: the migration is additive (five nullable c
 - [ ] **Step 1: Write failing tests:** `test_upgrade_adds_five_nullable_columns_and_keeps_rows`, `test_old_pe_pb_rows_still_insert_and_read`, `test_debt_metric_row_inserts_with_method_file_footer`, `test_unknown_metric_still_rejected`, `test_downgrade_removes_columns` (in `backend/tests/test_migrations.py`, same fixtures style as migration 0047's test).
 - [ ] **Step 2:** run `pytest backend/tests/test_migrations.py -k debt_p1 -v` (Claude runs; Codex tries once); expect FAIL, no such column.
 - [ ] **Step 3:** write the migration in the dialect-aware style of `0047_scheme_reported_valuation.py` (drop and recreate the two CHECK constraints; SQLite through batch mode); update the models and their `CheckConstraint` strings to match.
-- [ ] **Step 4:** run; expect PASS. **Step 5:** commit the migration, the model and the test.
+- [ ] **Step 4:** run; expect PASS. **Step 5:** commit the migration, the model and the test. Also update the head literal in `backend/tests/test_migrations.py` as the MF lanes did, add `backend/tests/functional_postgres/test_debt_p1_columns_pg.py` (applies the migration on Postgres and writes one footer row; seeds any reference row it needs), and list it in the ledger's Postgres-only section.
 
 ### Task 3: Rating normaliser (Codex-BE)
 
@@ -127,12 +127,13 @@ Inherits the master plan's. Specific: the migration is additive (five nullable c
 **Produces** `debt_file_alerts(previous_rows: list[SchemeHolding], new_rows: list[SchemeHolding], house: str) -> list[str]`: `"DEBT_FILE_NO_RATING_COLUMN house=<house>"` when the previous batch had rating values on debt rows and the new one has none; `"DEBT_FOOTER_MISSING_MANY house=<house> share=<pct>"` when more than half of a house's debt funds lack a footer. The disclosure job logs each line, so the MF N2 layer 2 emails them.
 
 - [ ] **Step 1: Write failing tests:** `test_alert_when_rating_column_disappears`, `test_no_alert_when_rating_still_present`, `test_footer_missing_alert_threshold`.
-- [ ] **Step 2 to 5:** run, implement, wire into the disclosure job's summary (the existing `*_ALERT` log path), run, commit.
+- [ ] **Step 2 to 5:** run, implement, wire into the disclosure job's summary (the existing `*_ALERT` log path), run, commit; extend `deploy/leapswitch/tests/test-run-job.sh` with a debt line to prove the MF alert layer emails it.
 
 ### Task 11: Verify, review, merge (Claude)
 
 - [ ] **Step 1:** run the full affected set (`backend/tests/services/analytics/`, `test_migrations.py`); G1 review; number the migration at merge from `Docs/orchestration/mf-migration-ledger.md` and add the ledger row.
 - [ ] **Step 2:** a dry run of the new parser over all fixture files; record coverage (files with ratings, with yield, with footer, factsheet houses read) in the plan's execution log; merge into `batch/debt-candidate`.
+- [ ] **Step 3: Wiring audit:** the migration applies up, down, up on a copy; the disclosure job writes the new columns on a real file; the alert line reaches the alert email path; the Postgres test passed; no test uses a fixed current date.
 
 ## QA rows
 

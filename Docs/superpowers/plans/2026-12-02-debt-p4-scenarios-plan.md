@@ -22,7 +22,7 @@ Inherits the master plan's. Specific: rate shock is `-modified_duration × rate 
 4. **Equity scenarios unchanged:** every historical and equity hypothetical number is identical to today's. [Task 4 parity test]
 5. **A wound-up fund (NAV 0)** in a window: not a return. [Task 5]
 
-**Waits for:** P1 merged (duration and rating data); P3's `overrides` not needed; the product owner's sign-off of the numbers before the flag is switched on (a release gate, not a build gate). **Branches:** `batch/debt-p4`, `-be`, `-rt`, clone `ag/debt-p4`.
+**Waits for:** P1 merged (duration and rating data); the product owner's sign-off of the numbers before the flag is switched on (a release gate, not a build gate). **Base:** tag `mf-rc2` (no migration planned; if one is needed it takes 0070 or later at merge). **Branches:** `batch/debt-p4`, `-be`, `-rt`, clone `ag/debt-p4`.
 
 ## File Structure
 
@@ -68,7 +68,7 @@ Inherits the master plan's. Specific: rate shock is `-modified_duration × rate 
 **Produces** in `scenario_assumptions.py`: `def get_rate_change_pp(db: Session, scenario_id: uuid.UUID, on: date | None = None) -> Decimal | None` and `def get_spread_pp(db: Session, scenario_id: uuid.UUID, on: date | None = None) -> dict[str, Decimal]`, reading the newest approved dated `app_settings` rows with keys `scenario.<scenario_id>.rate_change_pp` and `scenario.<scenario_id>.spread_pp.<rating_bucket>` (rating buckets from P1's `RatingBucket`); `def seed_draft_assumptions(db: Session, rows: list[tuple[uuid.UUID, str, Decimal]]) -> int` writes **unapproved** rows (`approved_by` null) from the Task 0 packet; a read of an unapproved row returns `None`.
 
 - [ ] **Step 1: Write failing tests:** `test_unapproved_rows_not_used`, `test_newest_effective_row_wins`, `test_missing_key_returns_none`, `test_seed_writes_draft_rows_only`.
-- [ ] **Step 2 to 5:** run, implement over the MF settings model (see the P1-0a plan's Produces; use its reader, do not query the table directly where a reader exists), run, commit.
+- [ ] **Step 2 to 5:** run, implement with `get_setting(db, key, default, *, on)` from `services/settings.py` (it reads approved rows only) and register the keys with `register_setting_family("scenario.", SettingSpec("decimal", Decimal("-100"), Decimal("100")))` from `services/admin/settings_admin.py`, guarded against `setting_spec_exists`; draft rows go in through the Admin settings writer's own path, not raw inserts; run, commit.
 
 ### Task 3: Hypothetical engine integration (Codex-BE)
 
@@ -100,7 +100,7 @@ Inherits the master plan's. Specific: rate shock is `-modified_duration × rate 
 
 ### Task 7: Front end foundation and red tests (Codex-RT)
 
-**Files:** types for `debt_rows`, `basis` and `rate_pp`; API (`rate_pp` query); copy; fixtures (`fixtures/debtScenario.ts`: the mockup's seven funds); red tests. **Strings (verbatim from `SC:2`):** `If interest rates rise`, `Estimate per fund: modified duration × rate change. Ignores convexity and credit moves.`, switch `+0.5%`, `+1%`, `+2%`, `−1%`; headers `Fund`, `Debt type`, `Mod. duration`, `Your value`, `Estimated move`, `In rupees`; total row `Your debt, total`; `If credit spreads widen` with rows `AAA & sovereign`, `AA`, `A & below` and `spread +0.25%`-style text from data; crisis card title from the scenario name; row notes `This fund's own NAV` and `Fund launched 2023 · Gilt peer median stand-in` (the second from data). **Owner-flagged:** the mockup's note `Spread assumptions per rating need sign-off (Q15).` is planning text and must not ship; the shipped note needs the owner's words (proposal: `Spread assumptions are estimates.`), and the label `assumption, no duration` is new.
+**Files:** types for `debt_rows`, `basis` and `rate_pp`; API (`rate_pp` query); copy; fixtures built from wire samples of the real route (master Task M5; `fixtures/debtScenario.ts` holds the mockup's seven funds); red tests. **Strings (verbatim from `SC:2`):** `If interest rates rise`, `Estimate per fund: modified duration × rate change. Ignores convexity and credit moves.`, switch `+0.5%`, `+1%`, `+2%`, `−1%`; headers `Fund`, `Debt type`, `Mod. duration`, `Your value`, `Estimated move`, `In rupees`; total row `Your debt, total`; `If credit spreads widen` with rows `AAA & sovereign`, `AA`, `A & below` and `spread +0.25%`-style text from data; crisis card title from the scenario name; row notes `This fund's own NAV` and `Fund launched 2023 · Gilt peer median stand-in` (the second from data). **Owner-flagged:** the mockup's note `Spread assumptions per rating need sign-off (Q15).` is planning text and must not ship; the shipped note needs the owner's words (proposal: `Spread assumptions are estimates.`), and the label `assumption, no duration` is new.
 
 - [ ] **Step 1: Write failing tests:** `HypotheticalResultView` `shows the rate table with total and negative moves in the negative colour` (`debt-scenario-rate-table`, `debt-scenario-row`, `debt-scenario-total`), `rate switch refetches with rate_pp` (`debt-scenario-rate-switch`), `fund with no duration shows the assumption label`, `credit card shows three rating rows` (`debt-scenario-credit-row`); `StandardResultView` `shows own NAV and stand-in labels per fund` (`debt-scenario-basis-note`); `a scenario with no approved assumptions shows today's view`.
 - [ ] **Step 2:** run `wave-fe-check.sh debt-p4-rt test src/features/scenarios src/features/planning`; expect FAIL. **Step 3:** commit.
@@ -113,7 +113,7 @@ Inherits the master plan's. Specific: rate shock is `-modified_duration × rate 
 
 ### Task 9: Gates and merge (Claude)
 
-- [ ] **Step 1:** G1 on Tasks 1 to 6; G2 and fidelity on Task 8; full affected sets, `tsc -b`, `oxlint`, `build`, guards. **Step 2:** the flag stays off in the deploy guide until the product owner approves the Task 0 numbers (the rows are approved in the Admin settings screen, maker and checker). **Step 3:** merge into `batch/debt-candidate`.
+- [ ] **Step 1:** G1 on Tasks 1 to 6; G2 and fidelity on Task 8; full affected sets, `tsc -b`, `oxlint`, `build`, guards. **Step 2:** the flag stays off in the deploy guide until the product owner approves the Task 0 numbers (the rows are approved in the Admin settings screen, maker and checker). **Step 3:** merge into `batch/debt-candidate`. **Step 4: Wiring audit:** the scenario result route answers `rate_pp` on the candidate; `hypotheticals_enabled` is the only reader of the flag in `api/scenarios.py`; the `scenario.` settings appear in Admin; a Postgres run of the scenario tests; no test uses a fixed current date; `check_wire.py` is clean.
 
 ## QA rows
 

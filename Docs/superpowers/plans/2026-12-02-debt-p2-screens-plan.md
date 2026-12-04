@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-Inherits the master plan's. Specific: old composition fields stay and an equity fund's response is unchanged (contract test); the rate estimate is labelled "an estimate, not a forecast" and uses modified duration only (Q16); a debt fund's score card reads exactly "Not scored yet" with the reason (Q25); weighted numbers are value-weighted over funds that have the number, with the coverage shown ("8 of 9 debt funds"); "Your debt" is hidden, not zero, for a member with no debt funds; the standard line and the "Data as on" strip appear as on every analytics screen; no new dependency; phone UI out of scope.
+Inherits the master plan's. Specific: old composition fields stay and an equity fund's response is unchanged (contract test); the rate estimate is labelled "an estimate, not a forecast" and uses modified duration only (Q16); a debt fund's score card reads "Not scored yet" with the 3 Dec wording above (Q25; Scorer V2.0 does not score debt); weighted numbers are value-weighted over funds that have the number, with the coverage shown ("8 of 9 debt funds"); "Your debt" is hidden, not zero, for a member with no debt funds; the standard line and the "Data as on" strip appear as on every analytics screen; no new dependency; phone UI out of scope. Front-end fixtures are wire samples captured from the real routes (master Task M5), never invented shapes, and every API path is checked by `check_wire.py` (MF release problems 4 and 7).
 
 ## Review Focus
 
@@ -22,7 +22,7 @@ Inherits the master plan's. Specific: old composition fields stay and an equity 
 4. **Equity pages unchanged:** the composition response for an equity fund is identical field for field. [Task 3]
 5. **A debt fund with no portfolio file at all** (FMP, ETF, FoF; about 9% covered): calm state with the reason, not an error. [Tasks 4, 8]
 
-**Waits for:** P1 merged and one monthly run of data (Q8); P0 merged. **Q43:** this plan merges before Explore Phase 1 ships. **Branches:** `batch/debt-p2`, `-be`, `-rt`, clones `ag/debt-p2-fund`, `ag/debt-p2-states`, `ag/debt-p2-alloc`.
+**Waits for:** P1 merged and one monthly run of data (Q8); P0 merged. **Base:** tag `mf-rc2`. **Q43:** this plan merges before Explore Phase 1 ships. **Branches:** `batch/debt-p2`, `-be`, `-rt`, clones `ag/debt-p2-fund`, `ag/debt-p2-states`, `ag/debt-p2-alloc`.
 
 ## File Structure
 
@@ -87,7 +87,7 @@ Inherits the master plan's. Specific: old composition fields stay and an equity 
 
 ### Task 5: Not-scored reason (Codex-BE)
 
-**Modify** the score route's response (`ScoreResponse`, find with `rg "class ScoreResponse" backend/app`): additive `not_scored_reason: str | None = None`, set to `"built_for_equity"` for debt and arbitrage funds; the existing score for equity funds is unchanged.
+**Modify** the score route's response (`ScoreResponse`, find with `rg "class ScoreResponse" backend/app`): additive `not_scored_reason: str | None = None`, set to `"diversified_equity_only"` for debt and arbitrage funds; the existing score for equity funds is unchanged.
 
 - [ ] **Step 1: Write failing tests:** `test_debt_fund_has_not_scored_reason`, `test_equity_fund_score_response_unchanged`.
 - [ ] **Step 2 to 5:** run, implement, run, commit.
@@ -110,7 +110,7 @@ Inherits the master plan's. Specific: old composition fields stay and an equity 
 
 **Files:** types (`individual-fund/types.ts`: the Task 1 shapes), API (`api.ts` reads the new fields), copy (`fundCopy.ts`: every string below), fixtures (`fixtures/debtFund.ts`: Alpha Corporate Bond Fund, Beacon Liquid Fund, one partial-data fund, one with no file; invented numbers of the mockup), red tests next to each component.
 
-**Strings (verbatim from `FP` and `UK`; marked new are owner-flagged):** card titles `Debt profile`, `Credit quality`, `Maturity ladder`, `Top holdings`; ladder subtitle `When the fund's bonds pay back`; credit subtitle `Share of the fund`; profile labels `Portfolio YTM`, `Mod. duration`, `Macaulay duration`, `Avg maturity`, `Risk class (PRC)`, `Riskometer`; the PRC line `PRC B-III: moderate interest-rate risk, relatively high credit risk allowed by the scheme rules (the limit, not what it holds now).` (shape with the cell and the two words from data); score card `Not scored yet.` with `Our score is built for equity funds; parts like P/E and benchmark capture do not apply to bonds. A debt score is planned.`; allocation tabs `Rating`, `Instrument`, `Maturity`; table headers `Instrument`, `Rating`, `Type`, `Yield`, `Matures`, `% of fund`; `All 64 holdings` (count from data); chips `Computed`, `Factsheet`; the six reason sentences of spec section 11; stat band cells `YTM` and `Mod. duration` (new).
+**Strings (verbatim from `FP` and `UK`; marked new are owner-flagged):** card titles `Debt profile`, `Credit quality`, `Maturity ladder`, `Top holdings`; ladder subtitle `When the fund's bonds pay back`; credit subtitle `Share of the fund`; profile labels `Portfolio YTM`, `Mod. duration`, `Macaulay duration`, `Avg maturity`, `Risk class (PRC)`, `Riskometer`; the PRC line `PRC B-III: moderate interest-rate risk, relatively high credit risk allowed by the scheme rules (the limit, not what it holds now).` (shape with the cell and the two words from data); score card `Not scored yet.` with `Our score covers diversified equity funds for now; parts like P/E and benchmark capture do not apply to bonds. A debt score is planned.` (changed 3 Dec for Scorer V2.0, which scores diversified equity funds only); allocation tabs `Rating`, `Instrument`, `Maturity`; table headers `Instrument`, `Rating`, `Type`, `Yield`, `Matures`, `% of fund`; `All 64 holdings` (count from data); chips `Computed`, `Factsheet`; the six reason sentences of spec section 11; stat band cells `YTM` and `Mod. duration` (new).
 
 - [ ] **Step 1: Write failing tests** (`fireEvent` only): `DebtProfileBand` `shows six cells with values and a basis chip per metric` (`debt-fund-profile-band`, `debt-fund-profile-cell`, `debt-fund-basis-chip`), `unknown cell shows its reason sentence`; `CreditQualityBar` `renders a stacked bar and legend that sum to 100` (`debt-fund-credit-bar`); `MaturityLadder` `uses day labels for a liquid fund` and `year labels otherwise` (`debt-fund-ladder-row`); `TopHoldings` `shows bond columns for a debt fund and equity columns otherwise` (`debt-fund-bond-table`); `FundAllocation` `shows Rating Instrument Maturity tabs for a debt fund`; `OverviewPage` `chooses debt cards by kind and leaves an equity fund unchanged`; `NotScoredCard` `shows Not scored yet and the reason`; `partial data state shows the late-file banner with the date` (`debt-fund-late-banner`).
 - [ ] **Step 2:** run `wave-fe-check.sh debt-p2-rt test src/features/individual-fund`; expect FAIL. **Step 3:** commit.
@@ -143,7 +143,7 @@ Inherits the master plan's. Specific: old composition fields stay and an equity 
 ### Task 13: Print check, gates and merge (Claude)
 
 - [ ] **Step 1:** confirm the new cards are in the Export print groups (`frontend/src/print/**`, `pageSections.ts`): print the fund page and the Allocation tab for a debt household; if a card is missing, write a small Antigravity packet for the print group (MF plans own section ids: coordinate, do not edit MF files).
-- [ ] **Step 2:** run the full affected sets, `tsc -b`, `oxlint`, `build`, guards (bump the file count); G1 on Tasks 1 to 7; G2 and fidelity on Tasks 9, 10, 12; merge into `batch/debt-candidate`.
+- [ ] **Step 2:** run the full affected sets, `tsc -b`, `oxlint`, `build`, guards (bump the file count); G1 on Tasks 1 to 7; G2 and fidelity on Tasks 9, 10, 12; merge into `batch/debt-candidate`. **Step 3: Wiring audit:** the composition and look-through routes answer with the new fields on the candidate (a real call, not a unit test); each new component is mounted on its page (a screenshot per state); the Export print groups include the new cards; `check_wire.py` is clean; no test uses a fixed current date.
 
 ## QA rows
 

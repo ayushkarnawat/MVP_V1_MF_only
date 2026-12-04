@@ -22,7 +22,7 @@ Inherits the master plan's. Specific: the side-pocket split follows the NAV rati
 4. **A matured fund that reappears:** a plan with no units shown as held, or a held plan hidden because its price is stale. [Tasks 3, 4]
 5. **The wrong class by date:** debt units bought before 1 April 2023 versus after. [Task 7]
 
-**Waits for:** MF P2-a merged (the `tds` type, `tax_class_for` seam, tax lots, `income_lines`); P0 merged; P3's overrides for the class override read; the product owner's finance sign-off (Task 0) before Tasks 2, 5 and 7 merge. **Branches:** `batch/debt-p5`, `-be`, `-rt`, clones `ag/debt-p5-holdings`, `ag/debt-p5-notes`.
+**Waits for:** P0 merged; P3's `overrides_for`; the product owner's finance sign-off (Task 0) before Tasks 2, 5 and 7 merge. The MF tax engine is already built (`mf-rc2`): `TransactionType.TDS`, `tax_class_for`, `build_lots`, `income_lines`. **Base:** tag `mf-rc2`; no migration planned (any takes 0070 or later at merge). **Branches:** `batch/debt-p5`, `-be`, `-rt`, clones `ag/debt-p5-holdings`, `ag/debt-p5-notes`.
 
 ## File Structure
 
@@ -30,12 +30,12 @@ Inherits the master plan's. Specific: the side-pocket split follows the NAV rati
 |---|---|
 | `backend/app/services/segregation.py` (create) | `split_cost`, `segregation_info` |
 | `backend/app/services/lot_rules.py` (modify: lines ~22-25 and the segregation branch) | Use the split for segregated units |
-| MF P2-a's `backend/app/services/tax/lots.py` (modify, by agreement) | The same split in tax lots |
+| `backend/app/services/tax/lots.py` (MF, in `mf-rc2`; modify by agreement) | The same split in tax lots |
 | `backend/app/services/dashboard/holdings.py` (modify: lines ~278, 318) and `schemas.py` | `status`, segregation block, `not_counted` |
 | `backend/app/services/fund_status.py` (create) | `parse_fmp_maturity`, `is_wound_up`, `fund_status` |
 | `backend/app/services/dashboard/xirr.py` (modify) | Gross payout in returns |
 | `backend/app/services/home/context.py:217`, `worth.py:420`, `allocation.py:330` (modify) | `not_counted` list |
-| `backend/app/services/tax/classes.py` (modify; MF P2-a's file) | `tax_class_for` body and `lot_tax_class` |
+| `backend/app/services/tax/classes.py` (MF, in `mf-rc2`; modify) | `tax_class_for` body and `lot_tax_class` |
 | `backend/tests/services/test_segregation.py`, `test_fund_status.py`, `backend/tests/services/dashboard/` (extend), `backend/tests/services/tax/test_tax_class_debt.py` | Tests |
 | `frontend/src/features/mutual-funds/overview/HoldingsTable.tsx`, `ClosedHoldings.tsx` (new), `SidePocketDrawer.tsx` (new), `NotCountedBanner.tsx` (new); Home allocation and worth components (modify); types, copy, fixtures | Screens |
 
@@ -87,7 +87,7 @@ Inherits the master plan's. Specific: the side-pocket split follows the NAV rati
 
 ### Task 5: TDS in returns (Codex-BE)
 
-**Modify** `dashboard/xirr.py`: a dividend payout's cash inflow is its amount plus the TDS row for the same folio, scheme and date (P2-a's `TransactionType.TDS`, units 0); TDS rows never enter units or lots. Verify against the Task 1 fixture that a CAS payout amount is net of TDS; if a statement already prints gross, the test names that statement and no TDS is added.
+**Modify** `dashboard/xirr.py`: a dividend payout's cash inflow is its amount plus the TDS row for the same folio, scheme and date (`TransactionType.TDS` in `models/enums.py`, built in the MF release; units 0); TDS rows never enter units or lots. Verify against the Task 1 fixture that a CAS payout amount is net of TDS; if a statement already prints gross, the test names that statement and no TDS is added.
 
 - [ ] **Step 1: Write failing tests:** `test_payout_plus_tds_is_gross_inflow` (800 payout and 80 TDS gives 880), `test_tds_row_does_not_change_units`, `test_payout_without_tds_unchanged`, `test_tds_once_across_routes` (CAS then MF Central, one TDS), `test_xirr_known_answer_with_tds`.
 - [ ] **Step 2 to 5:** run, implement, run, commit.
@@ -98,9 +98,9 @@ Inherits the master plan's. Specific: the side-pocket split follows the NAV rati
 
 ### Task 7: Tax class body and lot class (Codex-BE)
 
-**Modify** MF P2-a's `tax/classes.py`: `tax_class_for(scheme: Scheme, on: date) -> TaxClass` keeps its signature; its body reads the override (P3 `overrides_for`), else `classify_fund(...).tax_class`; add `def lot_tax_class(base: TaxClass, purchase_date: date | None) -> TaxClass` (for `specified` and `other_debt` bases: purchase on or after 2023-04-01 gives `specified`, before gives `other_debt`; `None` purchase date returns the base and the lot stays in the unknown-date list; other classes unchanged).
+**Modify** `tax/classes.py`: `tax_class_for(scheme: Scheme, on: date) -> TaxClass` keeps its signature. Today's body (`mf-rc2`) returns `OTHER` for index funds, ETFs, aggressive hybrid and arbitrage (its comment: "Decision F: these categories await the CA"), then honours `scheme.tax_class_override`, then maps Equity Savings to `EQUITY_ORIENTED`, FoFs to `FOF` or `INTERNATIONAL`, and Equity, Debt and Hybrid through `asset_class_bucket`. The new body reads `overrides_for` (P3), then `classify_fund(...).tax_class`, and gives the parked categories the section 10 answers (arbitrage, Equity Savings and aggressive hybrid equity-oriented; debt index funds and debt ETFs by their debt class) **only after the product owner signs them off (Task 0)**; add `def lot_tax_class(base: TaxClass, purchase_date: date | None) -> TaxClass` (for `specified` and `other_debt` bases: purchase on or after 2023-04-01 gives `specified`, before gives `other_debt`; `None` purchase date returns the base and the lot stays in the unknown-date list; other classes unchanged).
 
-- [ ] **Step 1: Write failing tests** (`backend/tests/services/tax/test_tax_class_debt.py`, table-driven from spec section 10): equity fund `equity_oriented`; arbitrage and Equity Savings `equity_oriented`; liquid, corporate bond, gilt, banking and PSU `specified`; debt unit bought 2023-03-31 `other_debt`, 2023-04-01 `specified`; FoF holding 70% debt funds (look-through) `specified`; gold ETF `gold`; international FoF `international`; conservative hybrid `hybrid`; override wins; `test_category_signature_unchanged` (the MF tests for `tax_class_for` still pass).
+- [ ] **Step 1: Write failing tests** (`backend/tests/services/tax/test_tax_class_debt.py`, table-driven from spec section 10): equity fund `equity_oriented`; arbitrage and Equity Savings `equity_oriented`; liquid, corporate bond, gilt, banking and PSU `specified`; debt unit bought 2023-03-31 `other_debt`, 2023-04-01 `specified`; FoF holding 70% debt funds (look-through) `specified`; gold ETF `gold`; international FoF `international`; conservative hybrid `hybrid`; override wins; `test_category_signature_unchanged`, `test_parked_decision_f_categories_follow_section_10` (the existing MF tests that assert `OTHER` for those categories change on purpose; list them in the commit message and get the owner's yes), `test_override_column_still_wins`.
 - [ ] **Step 2 to 5:** run, implement, run (including the MF tax tests), commit.
 
 ### Task 8: Front end foundation and red tests (Codex-RT)
@@ -124,7 +124,7 @@ Inherits the master plan's. Specific: the side-pocket split follows the NAV rati
 
 ### Task 11: Gates and merge (Claude)
 
-- [ ] **Step 1:** the product owner signs the Task 0 packet; full affected sets, `tsc -b`, `oxlint`, `build`, guards; G1 on Tasks 2 to 5 and 7; G2 and fidelity on Tasks 9 and 10; the named Opus gate on the finance items (side-pocket method, TDS, class table) once signed; merge into `batch/debt-candidate`.
+- [ ] **Step 1:** the product owner signs the Task 0 packet; full affected sets, `tsc -b`, `oxlint`, `build`, guards; G1 on Tasks 2 to 5 and 7; G2 and fidelity on Tasks 9 and 10; the named Opus gate on the finance items (side-pocket method, TDS, class table) once signed; merge into `batch/debt-candidate`. **Step 2: Wiring audit:** holdings rows carry `status`, `segregation` and `not_counted` on the candidate (a real call); the xirr change is exercised through a real route test; each new component is mounted (a screenshot per state); a Postgres run of the segregation and TDS tests; no test uses a fixed current date; `check_wire.py` is clean.
 
 ## QA rows
 
@@ -140,7 +140,7 @@ Inherits the master plan's. Specific: the side-pocket split follows the NAV rati
 1. **"Closed holdings" versus the existing "Sold funds" list.** The mockup draws a new Closed holdings card; the live Overview already has Sold funds. The plan extends Sold funds with matured plans; confirm the name and whether a separate card is wanted.
 2. **FMP maturity from a day count** (`(1,100 days)`) uses the first NAV date as the start, so it is approximate and labelled; the alternative is to show no date.
 3. **The Home "not counted" note has no mockup;** the spec asks for it, the mockup shows only the Overview banner. Claude's packet proposes the Home placement for your approval.
-4. **P2-a keeps segregated units at zero cost "for now"** (its Conflict 5); this plan changes that rule in `lot_rules.py` and the tax lots, so MF P2-a's golden tests for segregated units change and need the owner's yes.
+4. **The built MF code keeps segregated units at zero cost** (its Conflict 5) and its tests assert it; this plan changes that rule in `lot_rules.py` and `services/tax/lots.py`, so those MF tests change and need the owner's yes. Likewise the MF tests for the Decision F categories (Task 7).
 5. **Wound-up detection** reuses the Franklin freeze list plus NAV 0; other wound-up schemes are caught only by NAV 0.
 
 ## Self-review
