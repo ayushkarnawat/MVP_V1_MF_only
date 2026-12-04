@@ -25,7 +25,7 @@ The MF new features program is **built and on staging**: tag `mf-rc2` (`0408153f
 | Admin Reference data | `services/admin/reference.py`: `rows(db, actor, tab, status)`, `set_tax_class`, `register_tax_class_admin`; screen `frontend/src/admin/features/reference/ReferencePage.tsx` |
 | Outside address registry | `services/source_watch/registry.py`: `SourceEntry(name, url, expected_host, kind, used_by, users_sent_here, cadence, expected_status, json_keys, url_setting)` |
 | Tax class, TDS, lots | `services/tax/classes.py` (`TaxClass`, `tax_class_for(scheme, on)`), `models/enums.py` `TransactionType.TDS`, `services/tax/lots.py` (`build_lots`, `income_lines`), `Scheme.tax_class_override` |
-| Seams the classifier plugs into | `services/analytics/fund_xray.py` `is_equity_oriented(scheme)`, `services/dashboard/synopsis.py` `mix_for_band(summary)`, `services/tax/classes.py` `tax_class_for` |
+| Seams | `services/tax/classes.py` `tax_class_for` (the classifier plugs in, P5); `services/analytics/fund_xray.py` `is_equity_oriented(scheme)` and `services/dashboard/synopsis.py` `mix_for_band(summary)` stay as built (guard tests only) |
 
 **Lessons from the MF release (report of 4 Dec, 13 problems; standing lessons 10 to 15) and where each plan applies them:**
 
@@ -68,7 +68,7 @@ W10 (debt score) is parked (Q25): the only work is the "Not scored yet" card ins
 | Q29 | The product owner signs off the finance items (Q15, Q18, Q21, Q23, spec section 10); the CA is only the Reviewer role in the Admin panel |
 | Q30 | A debt-sleeve manager is listed as "Debt portion", never as the main manager of an equity index fund |
 | Q34 | MF P2-a builds the `tds` transaction type and the lot handling; P5 adds screens and chips only |
-| Q35, Q36 | W1 merges first. MF 01, 07 and 08 were built before it (on today's rules, the 2 Dec stopgap), so P0 and P5 plug the classifier into those three built seams and their tests change; X-Ray's top 3 uses asset class Equity only |
+| Q35, Q36 | W1 merges first. MF 01, 07 and 08 were built before it (the 2 Dec stopgap). Owner answers 4 Dec: X-Ray's top 3 stays as MF built it (Q36 superseded for X-Ray); the Overview Mix stays at four slices; the Decision F categories take their section 10 answers (product owner signed off); nothing may break |
 | Q37 to Q41 | One app-wide risk-free series (`risk_free.series` default `tbill_91d`, `risk_free.max_age_days` default 7), a daily job plus a backfill from 2016 using RBI's weekly auctions (spike first; weekly fallback with 10 days); peer-median minimum **6**, a "small peer group" flag at 6 to 9, categories never merged; two Journal events and one reminder kind; dated debt settings and a "Classes changed" list; one migration ledger, numbers from 0070 assigned at merge |
 | Q42, Q43, Q44 | Lanes: the MF program is done so lanes are free; P2's W3 merges before Explore Phase 1 ships; P0 adds only the rename aliases to `canonical_category()` (additive); the sectoral reclassifier is dropped and Scorer V2.0 scores diversified equity only, so debt funds show "Not scored yet" |
 
@@ -80,6 +80,7 @@ W10 (debt score) is parked (Q25): the only work is the "Not scored yet" card ins
 - Tax rules are not coded here beyond the class per scheme and date (spec section 10); the rule table and tax lots belong to MF P2-a.
 - Invented data only; the 15 fixture files under `backend/tests/fixtures/portfolio_disclosures/` and `factsheets/` are the real-shape samples.
 - Never `git add -A` (another session's changes sit in the checkout); explicit paths only. Do not edit any MF plan, MF script or MF mockup file.
+- Plugging into the built MF code must not break anything: every MF test stays green except tests a plan names for an intended change (and the owner has said yes to); any other failure stops the task.
 - Base is the tag `mf-rc2` (Alembic 0069); use the verified MF names in the Baseline section; apply the lessons table; tests inject the clock; every new route, job, setting, Today line and screen route is proven by a wiring audit on the candidate.
 
 ## Review Focus (cross-plan)

@@ -167,7 +167,7 @@ Inherits the master plan's (including the 4 Dec baseline and lessons). Specific:
 ## Conflicts to resolve with the owner
 
 1. **A second migration** (class log and band thresholds) although the spec says one; confirm.
-2. **Every fund's Sharpe changes** (the manager's decision: the series replaces the flat 6.5%). Claude reports before and after; confirm the size of the shift is acceptable.
+2. **Every fund's Sharpe changes** (the manager's decision, accepted by the owner on 4 Dec with the rule that nothing may break). Claude reports before and after; the fallback keeps today's numbers when the series is empty; no MF test may break.
 3. **The spike may force the weekly RBI fallback** (decided 3 Dec); then `risk_free.max_age_days` is 10 and "daily" in labels and QA reads "weekly".
 4. **Class overrides use a text setting** (`register_setting_family`, kind `str`) because the Admin settings kinds are a fixed list; a proper kind would change Admin code. Confirm or ask for the kind.
 5. **Admin "Debt files" (DA:2) not built** (pipelines screens deferred); the rating-column alert still emails.
