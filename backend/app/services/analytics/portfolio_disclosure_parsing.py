@@ -91,7 +91,7 @@ def market_value_multiplier(header_text: str) -> Decimal:
         if re.search(pattern, lowered):
             return Decimal(multiplier)
     for inner in re.findall(r"\(([^)]*)\)", lowered):
-        remainder = re.sub(r"\b(?:rounded|rupees|inr|rs)\b|₹|[., ]", "", inner)
+        remainder = re.sub(r"\b(?:rounded|rupees|inr|rs)\b|Ã¢â€šÂ¹|[., ]", "", inner)
         if remainder:
             raise ValueError(f"unrecognized market-value unit: {header_text!r}")
     # Also reject explicit unknown non-parenthetical scales.
@@ -156,6 +156,71 @@ class ParsedHolding:
 
 
 @dataclass(frozen=True)
+class DebtFooter:
+    portfolio_ytm: Decimal | None = None
+    modified_duration: Decimal | None = None
+    macaulay_duration: Decimal | None = None
+    average_maturity: Decimal | None = None
+    prc_cell: str | None = None
+    riskometer: str | None = None
+
+
+def read_debt_footer(rows: list[list]) -> DebtFooter | None:
+    """Read labelled fund metrics, retaining unknowns and converting days to years."""
+    header = find_header_row(rows)
+    if header is not None:
+        index, columns = header
+        positions = _parse_unscaled_rows(rows[index + 1:], columns, Decimal(1))
+        if positions:
+            last = positions[-1].instrument_name
+            index = next(i for i in range(index + 1, len(rows))
+                         if _row_label(rows[i], columns) == last)
+        rows = rows[index + 1:]
+    fields = {}
+    labels = (
+        ('portfolio_ytm', r'^(?:annualised |annualized )?(?:portfolio ytm|yield to maturity|ytm)\b'),
+        ('modified_duration', r'^modified duration\b'),
+        ('macaulay_duration', r'^macaulay duration\b'),
+        ('average_maturity', r'^(?:average maturity|residual maturity|residual \(average\) maturity)\b'),
+        ('prc_cell', r'^(?:potential risk class|prc)\b'),
+        ('riskometer', r'^(?:scheme )?risk[ -]?(?:o[ -]?)?meter\b'),
+    )
+    for row in rows:
+        for col, cell in enumerate(row):
+            text = _text(cell)
+            label = re.sub(r'^\s*(?:\([a-z0-9iv]+\)|[a-z0-9iv]+[.)])\s*', '', text, flags=re.I)
+            for field, pattern in labels:
+                match = re.match(pattern, label, re.I)
+                if not match or field in fields:
+                    continue
+                # A value may follow the label itself or sit past merged blank cells.
+                tail = label[match.end():]
+                candidates = [tail] + [_text(c) for c in row[col + 1:] if _text(c)]
+                if field in {'prc_cell', 'riskometer'}:
+                    pattern = (r'\b[ABC]\s*-\s*I{1,3}\b' if field == 'prc_cell' else
+                               r'\b(?:Very High|Low to Moderate|Moderately High|Moderate|High|Low)\b')
+                    for candidate in candidates:
+                        found = re.fullmatch(r'[: *#~]*(' + pattern + r')[: *#~]*', candidate, re.I)
+                        if found:
+                            fields[field] = found.group(1)
+                            break
+                    continue
+                for candidate in candidates:
+                    found = re.search(r'(?<![a-z0-9])([+-]?\d+(?:\.\d+)?)\s*(%|days?|years?|yrs?)?(?![a-z])', candidate, re.I)
+                    if not found:
+                        continue
+                    value = Decimal(found.group(1))
+                    if field == 'portfolio_ytm':
+                        if value < 1:
+                            value *= Decimal(100)
+                    elif re.search(r'\bdays?\b', candidate + ' ' + label, re.I):
+                        value /= Decimal(365)
+                    fields[field] = value
+                    break
+    return DebtFooter(**fields) if fields else None
+
+
+@dataclass(frozen=True)
 class ParsedSheet:
     sheet_name: str
     holdings: list[ParsedHolding]
@@ -163,6 +228,7 @@ class ParsedSheet:
     declared_total: Decimal | None = None
     scheme_title: str | None = None
     title_candidates: tuple[str, ...] = ()
+    footer: DebtFooter | None = None
 
 
 def _title_candidates(rows):
@@ -170,12 +236,12 @@ def _title_candidates(rows):
     for row in rows:
         for cell in row:
             text = _text(cell)
-            text = re.sub(r'^[A-Z]{1,4}\d{1,3}\s*[-–]\s*', '', text)
+            text = re.sub(r'^[A-Z]{1,4}\d{1,3}\s*[-Ã¢â‚¬â€œ]\s*', '', text)
             text = re.sub(r'^SCHEME\s*(?:NAME)?\s*:\s*', '', text, flags=re.I)
             statement = re.match(r'^MONTHLY PORTFOLIO STATEMENT OF\s+(.+?)\s+(?:AS ON|FOR)\b', text, re.I)
             if statement:
                 text = statement.group(1)
-            text = re.split(r'\s*(?:\(|[-–]\s*)?\bAn?\s+open[- ]ended\b', text, maxsplit=1, flags=re.I)[0].strip(' -–(')
+            text = re.split(r'\s*(?:\(|[-Ã¢â‚¬â€œ]\s*)?\bAn?\s+open[- ]ended\b', text, maxsplit=1, flags=re.I)[0].strip(' -Ã¢â‚¬â€œ(')
             text = re.split(r'\s*\(\s*(?:formerly|erstwhile|an?\b|ex\b\s*:?)', text, maxsplit=1, flags=re.I)[0].strip()
             text = re.split(r'\s+\b(?:AS ON|FOR THE (?:MONTH|PERIOD)|PORTFOLIO AS)\b', text, maxsplit=1, flags=re.I)[0].strip()
             if (not text or not re.search(r'[A-Za-z]', text)
@@ -378,23 +444,17 @@ def _read_xlsx_sheets(data):
             if ws.title.lower() in _NON_HOLDINGS or ws.title.lower().startswith("derivative") or "performance" in ws.title.lower():
                 continue
             rows = _SheetRows()
-            blocks = False
-            header_seen = False
             weight_col = None
             for cells in ws.iter_rows():
                 row = [c.value for c in cells]
                 rows.append(list(row))
                 header = find_header_row([row])
                 if header is not None:
-                    header_seen = True
                     weight_col = header[1]["pct_to_nav"]
                 elif weight_col is not None and weight_col < len(cells) and not any(_TERMINAL.match(_text(c)) for c in row):
                     value = _weight_decimal(row[weight_col])
                     if value is not None and value != 0:
                         rows.percent_weight_format |= _uses_percent_format(getattr(cells[weight_col], "number_format", "General"))
-                blocks = blocks or any(re.fullmatch(r"SCHEME CODE\d+STARTS", _text(c)) for c in row)
-                if header_seen and not blocks and any(_TERMINAL.match(_text(c)) for c in row):
-                    break
             yield ws.title, rows
     finally:
         wb.close()
@@ -490,7 +550,7 @@ def parse_workbook(data: bytes) -> list[ParsedSheet]:
                 total *= declared_scale
                 if not explicit_percent and declared_scale != scale and any(h.pct_to_nav for h in unscaled):
                     raise ValueError("declared total scale disagrees with row weights")
-            parsed.append(ParsedSheet(name, holdings, None, total, scheme_title, titles))
+            parsed.append(ParsedSheet(name, holdings, None, total, scheme_title, titles, read_debt_footer(rows)))
         except Exception as exc:
             parsed.append(ParsedSheet(name, holdings, f"{type(exc).__name__}: {exc}", total, scheme_title, titles))
     return parsed

@@ -253,7 +253,7 @@ def test_sniff_workbook_format_rejects_unknown():
 def test_market_value_multiplier_recognizes_units():
     assert market_value_multiplier("Market Value") == Decimal("1")
     assert market_value_multiplier("Market Value (Rs.)") == Decimal("1")
-    assert market_value_multiplier("Market Value (₹)") == Decimal("1")
+    assert market_value_multiplier("Market Value (Ã¢â€šÂ¹)") == Decimal("1")
     assert market_value_multiplier("Market Value (Rs. in Lakhs)") == Decimal("100000")
     assert market_value_multiplier("Market Value (Rs. in Crores)") == Decimal("10000000")
 
@@ -1207,3 +1207,80 @@ def test_run4c_dsp_former_name_description_cleaned():
     from app.services.analytics.portfolio_disclosure_parsing import _title_candidates
     assert _title_candidates([['DSP Liquid Fund (Ex DSP Liquidity Fund)']]) == ('DSP Liquid Fund',)
     assert _title_candidates([['DSP FMP Series - 270 - 1172 Days']]) == ('DSP FMP Series - 270 - 1172 Days',)
+
+
+# Task 6: footer values are independent of holding-column units.
+def _footer(rows):
+    from app.services.analytics.portfolio_disclosure_parsing import read_debt_footer
+    return read_debt_footer(rows)
+
+
+def test_no_footer_returns_none():
+    assert _footer([['Name of Instrument', 'Yield to Maturity (YTM)'], ['Bond', 7]]) is None
+
+
+def test_footer_read_for_canara_robeco_fixture():
+    sheet = parse_workbook((_FIXTURES / 'canara-robeco-liquid_asof_2026-09-30.xlsx').read_bytes())[0]
+    assert sheet.footer.portfolio_ytm == Decimal('6.42')
+    assert sheet.footer.modified_duration == Decimal('0.1619')
+    assert sheet.footer.macaulay_duration == Decimal('0.1722')
+    assert sheet.footer.average_maturity == Decimal('0.1625')
+
+
+def test_footer_read_for_unifi_fixture():
+    # Map has no Unifi entry; these zero-year values are printed in rows 100/101.
+    sheet = parse_workbook((_FIXTURES / 'unifi-liquid_asof_2026-09-30.xlsx').read_bytes())[0]
+    assert sheet.footer.macaulay_duration == Decimal('0.00')
+    assert sheet.footer.average_maturity == Decimal('0.00')
+
+
+def test_footer_labels_case_and_spacing_insensitive():
+    footer = _footer([['  mOdIfIeD   DuRaTiOn (years) ', None, '4.22'],
+                      ['Potential Risk Class', 'B-III'], ['Scheme Riskometer', 'Low to Moderate']])
+    assert footer.modified_duration == Decimal('4.22')
+    assert footer.prc_cell == 'B-III'
+    assert footer.riskometer == 'Low to Moderate'
+
+
+@pytest.mark.parametrize('label,value', [('Macaulay Duration', '1 Day'),
+    ('Residual Maturity (Average Maturity) (in Days)', '62.2')])
+def test_days_converted_to_years_when_unit_is_days(label, value):
+    footer = _footer([[label, value]])
+    actual = footer.macaulay_duration if label.startswith('Macaulay') else footer.average_maturity
+    assert actual == Decimal(value.split()[0]) / Decimal(365)
+
+
+@pytest.mark.parametrize('value', ['4.22 Years', '9 Years', '0.00 years'])
+def test_footer_value_with_unit_text(value):
+    assert _footer([['Average Maturity', value]]).average_maturity == Decimal(value.split()[0])
+
+
+def test_footer_label_and_value_in_one_cell():
+    assert _footer([['(8) Annualised Portfolio YTM : 5.06%']]).portfolio_ytm == Decimal('5.06')
+
+
+@pytest.mark.parametrize('house,code,expected', [('canara-robeco-liquid', 'LI', '6.42'),
+    ('lic-consolidated-debt', 'LDBOND', '7.25')])
+def test_footer_ytm_scale_independent_of_row_yield_scale(house, code, expected):
+    sheets = parse_workbook((_FIXTURES / f'{house}_asof_2026-09-30.xlsx').read_bytes())
+    assert next(s for s in sheets if s.sheet_name == code).footer.portfolio_ytm == Decimal(expected)
+
+
+@pytest.mark.parametrize('house', ['sundaram-fixed-income', 'lic-consolidated-debt', 'bandhan-debt-funds'])
+def test_footer_on_every_sheet_of_a_multi_sheet_file(house):
+    data = (_FIXTURES / f'{house}_asof_2026-09-30.xlsx').read_bytes()
+    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    try:
+        raw = {s.title: [list(r) for r in s.values] for s in wb}
+    finally:
+        wb.close()
+    for sheet in parse_workbook(data):
+        assert sheet.footer == _footer(raw[sheet.sheet_name])
+    sheets = {s.sheet_name: s for s in parse_workbook(data)}
+    if house == 'sundaram-fixed-income':
+        assert sheets['SFRLTP'].footer.average_maturity == Decimal('2.7859511935755363')
+        assert sheets['SFRSTP'].footer.portfolio_ytm == Decimal('7.589868706775871')
+    elif house == 'lic-consolidated-debt':
+        assert sheets['LDGETF'].footer.macaulay_duration == Decimal('6.95')
+    else:
+        assert all(s.footer is None for s in sheets.values())
