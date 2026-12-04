@@ -136,6 +136,16 @@ def _seed(db: Session, runtime: HomeFixtureRuntime) -> None:
         member = runtime.household.dev_id if key in {'credit', 'pocket'} or number % 2 else runtime.household.asha_id
         folio = add_folio(db, scheme, member, 'WIRE-CREDIT' if key in {'credit', 'pocket'} else f'WIRE-{key}')
         buy = add_purchase(db, folio, date(2019, 1, number + 1), Decimal('100'), Decimal('100'))
+        if key == 'liquid':
+            for suffix, kind, amount in (
+                ('dividend', TransactionType.DIVIDEND_PAYOUT, '800'),
+                ('tds', TransactionType.TDS, '80'),
+            ):
+                db.add(Transaction(
+                    id=uid(f'debt-wire-{suffix}'), folio_id=folio.id, import_id=buy.import_id,
+                    type=kind, date=date(2026, 7, 1), amount=Decimal(amount),
+                    units=Decimal('0'), nav=Decimal('0'),
+                ))
         if key == 'pocket':
             buy.type = TransactionType.SEGREGATION
             buy.date = date(2020, 4, 24)
