@@ -9,12 +9,15 @@ import io
 import re
 import zipfile
 from dataclasses import dataclass, replace
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 import openpyxl
 import xlrd
 
 from app.models.enums import AssetType
+from app.services.analytics.debt_instruments import instrument_kind, parse_maturity
+from app.services.analytics.debt_ratings import RatingBucket, normalise_rating
 
 _XLS_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 _XLSX_MAGIC = b"PK\x03\x04"
@@ -27,6 +30,8 @@ _HEADER_PATTERNS = {
     "instrument_name": re.compile(r"name of (the )?instrument|instrument name|company/issuer/instrument", re.I),
     "isin": re.compile(r"\bisin\b", re.I),
     "sector_raw": re.compile(r"industry|sector|rating", re.I),
+    "rating": re.compile(r"^rating\s*[$#*^~]*$", re.I),
+    "ytm": re.compile(r"^(?!.*\b(?:call|ytc)\b)(?:ytm\b|%?\s*yield\b)", re.I),
     "quantity": re.compile(r"\bquantity\b", re.I),
     "market_value": re.compile(r"(?:market|mkt)[ /-]*(?:fair[ /-]*)?val(?:ue)?", re.I),
     "pct_to_nav": re.compile(r"%\s*(?:to|of)?\s*(?:net\s*)?(?:asset|nav|aum)", re.I),
@@ -143,6 +148,76 @@ class ParsedHolding:
     quantity: Decimal | None
     market_value: Decimal
     pct_to_nav: Decimal
+    rating_raw: str | None = None
+    rating_bucket: RatingBucket | None = None
+    ytm: Decimal | None = None
+    maturity_date: date | None = None
+    instrument_kind: str | None = None
+
+
+@dataclass(frozen=True)
+class DebtFooter:
+    portfolio_ytm: Decimal | None = None
+    modified_duration: Decimal | None = None
+    macaulay_duration: Decimal | None = None
+    average_maturity: Decimal | None = None
+    prc_cell: str | None = None
+    riskometer: str | None = None
+
+
+def read_debt_footer(rows: list[list]) -> DebtFooter | None:
+    """Read labelled fund metrics, retaining unknowns and converting days to years."""
+    header = find_header_row(rows)
+    if header is not None:
+        index, columns = header
+        positions = _parse_unscaled_rows(rows[index + 1:], columns, Decimal(1))
+        if positions:
+            last = positions[-1].instrument_name
+            index = next(i for i in range(index + 1, len(rows))
+                         if _row_label(rows[i], columns) == last)
+        rows = rows[index + 1:]
+    fields = {}
+    labels = (
+        ('portfolio_ytm', r'^(?:annualised |annualized )?(?:portfolio ytm|yield to maturity|ytm)\b'),
+        ('modified_duration', r'^modified duration\b'),
+        ('macaulay_duration', r'^macaulay duration\b'),
+        ('average_maturity', r'^(?:average maturity|residual maturity|residual \(average\) maturity)\b'),
+        ('prc_cell', r'^(?:potential risk class|prc)\b'),
+        ('riskometer', r'^(?:scheme )?risk[ -]?(?:o[ -]?)?meter\b'),
+    )
+    for row in rows:
+        for col, cell in enumerate(row):
+            text = _text(cell)
+            label = re.sub(r'^\s*(?:\([a-z0-9iv]+\)|[a-z0-9iv]+[.)])\s*', '', text, flags=re.I)
+            for field, pattern in labels:
+                match = re.match(pattern, label, re.I)
+                if not match or field in fields:
+                    continue
+                # A value may follow the label itself or sit past merged blank cells.
+                tail = label[match.end():]
+                candidates = [tail] + [_text(c) for c in row[col + 1:] if _text(c)]
+                if field in {'prc_cell', 'riskometer'}:
+                    pattern = (r'\b[ABC]\s*-\s*I{1,3}\b' if field == 'prc_cell' else
+                               r'\b(?:Very High|Low to Moderate|Moderately High|Moderate|High|Low)\b')
+                    for candidate in candidates:
+                        found = re.fullmatch(r'[: *#~]*(' + pattern + r')[: *#~]*', candidate, re.I)
+                        if found:
+                            fields[field] = found.group(1)
+                            break
+                    continue
+                for candidate in candidates:
+                    found = re.search(r'(?<![a-z0-9])([+-]?\d+(?:\.\d+)?)\s*(%|days?|years?|yrs?)?(?![a-z])', candidate, re.I)
+                    if not found:
+                        continue
+                    value = Decimal(found.group(1))
+                    if field == 'portfolio_ytm':
+                        if value < 1:
+                            value *= Decimal(100)
+                    elif re.search(r'\bdays?\b', candidate + ' ' + label, re.I):
+                        value /= Decimal(365)
+                    fields[field] = value
+                    break
+    return DebtFooter(**fields) if fields else None
 
 
 @dataclass(frozen=True)
@@ -153,6 +228,7 @@ class ParsedSheet:
     declared_total: Decimal | None = None
     scheme_title: str | None = None
     title_candidates: tuple[str, ...] = ()
+    footer: DebtFooter | None = None
 
 
 def _title_candidates(rows):
@@ -258,6 +334,7 @@ _CONTRACT = re.compile(
 
 def _parse_unscaled_rows(rows: list[list], columns: dict[str, int], value_multiplier: Decimal, *, icici_summary_blocks=False) -> list[ParsedHolding]:
     current = AssetType.OTHER
+    section = None
     holdings = []
     for row_index, row in enumerate(rows):
         name = _row_label(row, columns)
@@ -292,12 +369,19 @@ def _parse_unscaled_rows(rows: list[list], columns: dict[str, int], value_multip
         )
         if aggregate:
             current = _section_asset_type(name, current)
+            if not re.match(r'^listed\s*/', _label(name), re.I):
+                section = name
             continue
         if category and not isin and not numeric_position:
             current = _section_asset_type(name, current)
+            if not re.match(r'^listed\s*/', _label(name), re.I):
+                section = name
             continue
         if market is None or pct is None:
-            current = _section_asset_type(name, current)
+            next_type = _section_asset_type(name, current)
+            if next_type != current:
+                section = name
+            current = next_type
             continue
         # Cash labels carry their own classification even inside an equity block.
         asset_type = current
@@ -305,15 +389,31 @@ def _parse_unscaled_rows(rows: list[list], columns: dict[str, int], value_multip
             asset_type = _section_asset_type(name, current)
         sector_col = columns.get("sector_raw")
         sector = str(row[sector_col]) if sector_col is not None and sector_col < len(row) and row[sector_col] not in (None, "") else None
-        if (isin is None and _CONTRACT.search(f"{name} {sector or ''}")) or (
+        if (isin is None and _CONTRACT.search(f"{name} {sector or ''}")
+            and (current not in {AssetType.DEBT, AssetType.CASH_EQUIVALENT}
+                 or re.search(r'\b(?:futures?|options?)\b', name, re.I))) or (
             quantity is not None and quantity < 0
             and current in {AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL}
         ):
             asset_type = AssetType.DERIVATIVE
         elif current is not AssetType.DERIVATIVE and re.search(r"\b(?:gold|silver)\b.*\bcommodity\b", name, re.I):
             asset_type = AssetType.GOLD_SILVER
-        holdings.append(ParsedHolding(name, isin, sector, asset_type,
-                                      quantity, market * value_multiplier, pct))
+        holding = ParsedHolding(name, isin, sector, asset_type,
+                                quantity, market * value_multiplier, pct)
+        if asset_type in {AssetType.DEBT, AssetType.CASH_EQUIVALENT}:
+            rating_col = columns.get('rating', columns.get('sector_raw'))
+            raw = row[rating_col] if rating_col is not None and rating_col < len(row) else None
+            rating = str(raw) if raw is not None and _text(raw) else None
+            kind_section = re.sub(r'\bdeposits\b', 'deposit', section or '', flags=re.I)
+            if isin is None and _section_asset_type(name, None) is AssetType.CASH_EQUIVALENT:
+                kind_section = 'cash'
+            holding = replace(holding, rating_raw=rating, rating_bucket=normalise_rating(rating),
+                              ytm=_to_decimal(_cell(row, columns, 'ytm')),
+                              maturity_date=parse_maturity(name), instrument_kind=instrument_kind(name, kind_section))
+        holdings.append(holding)
+    yields = [h.ytm for h in holdings if h.ytm is not None]
+    if yields and all(value < Decimal(1) for value in yields):
+        holdings = [replace(h, ytm=h.ytm * Decimal(100)) if h.ytm is not None else h for h in holdings]
     return holdings
 
 
@@ -344,23 +444,17 @@ def _read_xlsx_sheets(data):
             if ws.title.lower() in _NON_HOLDINGS or ws.title.lower().startswith("derivative") or "performance" in ws.title.lower():
                 continue
             rows = _SheetRows()
-            blocks = False
-            header_seen = False
             weight_col = None
             for cells in ws.iter_rows():
                 row = [c.value for c in cells]
                 rows.append(list(row))
                 header = find_header_row([row])
                 if header is not None:
-                    header_seen = True
                     weight_col = header[1]["pct_to_nav"]
                 elif weight_col is not None and weight_col < len(cells) and not any(_TERMINAL.match(_text(c)) for c in row):
                     value = _weight_decimal(row[weight_col])
                     if value is not None and value != 0:
                         rows.percent_weight_format |= _uses_percent_format(getattr(cells[weight_col], "number_format", "General"))
-                blocks = blocks or any(re.fullmatch(r"SCHEME CODE\d+STARTS", _text(c)) for c in row)
-                if header_seen and not blocks and any(_TERMINAL.match(_text(c)) for c in row):
-                    break
             yield ws.title, rows
     finally:
         wb.close()
@@ -456,7 +550,7 @@ def parse_workbook(data: bytes) -> list[ParsedSheet]:
                 total *= declared_scale
                 if not explicit_percent and declared_scale != scale and any(h.pct_to_nav for h in unscaled):
                     raise ValueError("declared total scale disagrees with row weights")
-            parsed.append(ParsedSheet(name, holdings, None, total, scheme_title, titles))
+            parsed.append(ParsedSheet(name, holdings, None, total, scheme_title, titles, read_debt_footer(rows)))
         except Exception as exc:
             parsed.append(ParsedSheet(name, holdings, f"{type(exc).__name__}: {exc}", total, scheme_title, titles))
     return parsed

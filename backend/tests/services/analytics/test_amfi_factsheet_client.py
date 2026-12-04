@@ -981,3 +981,47 @@ def test_pdf_extraction_closes_every_document_page_and_textpage(monkeypatch, ext
     monkeypatch.setattr(client.pdfium, "PdfDocument", tracking_document)
     assert len(getattr(client, extract)(buffer.getvalue())) == 3
     assert opened and all(getattr(obj, "raw", None) is None for obj in opened)
+
+
+def test_import_writes_factsheet_debt_rows(db_session):
+    from app.models.reference import SchemeReportedValuation
+    from app.services.analytics.amfi_factsheet_client import import_reported_valuation
+    from app.services.analytics.fund_debt_layouts import DebtReading
+
+    schemes = [_scheme("Abakkus Liquid Fund", plan=plan, amc="Abakkus Mutual Fund")
+               for plan in ("Direct Plan - Growth", "Regular Plan - Growth")]
+    db_session.add_all(schemes)
+    db_session.flush()
+    reading = DebtReading("Abakkus Liquid Fund", Decimal("6.13"), Decimal("0.13"),
+                          Decimal("0.14"), Decimal("0.15"), 12, "abakkus.pdf")
+    period = date(2026, 9, 1)
+    assert import_reported_valuation(db_session, "Abakkus Mutual Fund", [reading, reading], period) == (1, 0)
+    rows = list(db_session.new)
+    assert len(rows) == 8
+    assert {r.metric: r.value for r in rows} == {
+        "portfolio_ytm": Decimal("6.13"), "modified_duration": Decimal("0.13"),
+        "macaulay_duration": Decimal("0.14"), "average_maturity": Decimal("0.15")}
+    assert {r.scheme_id for r in rows} == {s.id for s in schemes}
+    assert all((r.method, r.basis, r.page, r.source_file, r.reference_period) ==
+               ("factsheet", "not_stated", 12, "abakkus.pdf", period) for r in rows)
+    db_session.flush()  # Requires P1 Task 2's widened metric/method constraints.
+    assert db_session.query(SchemeReportedValuation).count() == 8
+    assert import_reported_valuation(db_session, "Abakkus Mutual Fund", [reading], period) == (1, 0)
+    db_session.flush()
+    assert db_session.query(SchemeReportedValuation).count() == 8
+
+
+def test_import_leaves_pe_pb_logic_unchanged(db_session):
+    from app.models.reference import SchemeReportedValuation
+    from app.services.analytics.amfi_factsheet_client import import_reported_valuation
+    from app.services.analytics.fund_valuation_layouts import ValuationReading
+    db_session.add(_scheme("Invesco India Small Cap Fund"))
+    db_session.flush()
+    reading = ValuationReading("Invesco India Small Cap Fund", Decimal("37.78"),
+                               Decimal("4.84"), "forward", "trailing", "harmonic", 12, "invesco.pdf")
+    assert import_reported_valuation(db_session, "Test AMC", [reading], date(2026, 9, 1)) == (1, 0)
+    db_session.flush()
+    rows = {r.metric: r for r in db_session.query(SchemeReportedValuation).all()}
+    assert (rows["pe"].value, rows["pe"].basis) == (Decimal("37.78"), "forward")
+    assert (rows["pb"].value, rows["pb"].basis) == (Decimal("4.84"), "trailing")
+    assert all((r.method, r.page, r.source_file) == ("harmonic", 12, "invesco.pdf") for r in rows.values())

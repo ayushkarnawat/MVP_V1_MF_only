@@ -31,6 +31,7 @@ case "$*" in
     *)
         echo job >>"$LOG"
         echo 'JOB_SUMMARY {"navs":12}'
+        [ -z "${DEBT_LINE:-}" ] || echo "$DEBT_LINE"
         exit "${JOB_EXIT:-0}" ;;
 esac
 exit 0
@@ -60,6 +61,13 @@ check "$rc" 0 'successful job exit preserved'
 check "$(tr '\n' ' ' <"$LOG")" 'start job end ' 'recorder surrounds job'
 check "$(cat "$END_LOG" 2>/dev/null)" 'JOB_SUMMARY {"navs":12}' 'recorder receives job output'
 grep -q -- '--exit-code 0' "$END_ARGS" 2>/dev/null || fail=$((fail + 1))
+for DEBT_LINE in 'DEBT_FILE_NO_RATING_COLUMN house=Example' 'DEBT_FOOTER_MISSING_MANY house=Example share=75'; do
+    export DEBT_LINE
+    run
+    check "$rc" 0 'debt warning preserves successful exit'
+    check "$(tr '\n' ' ' <"$LOG")" 'start job end alert ' 'debt warning sends attention email'
+done
+unset DEBT_LINE
 for RECORD_MODE in fail empty; do
     JOB_EXIT=7
     run

@@ -188,10 +188,13 @@ class SchemeReportedValuation(Base):
     __table_args__ = (
         UniqueConstraint("scheme_id", "reference_period", "metric",
                          name="uq_scheme_reported_valuation_scheme_period_metric"),
-        CheckConstraint("metric IN ('pe', 'pb')", name="ck_scheme_reported_valuation_metric"),
+        CheckConstraint(
+            "metric IN ('pe', 'pb', 'portfolio_ytm', 'modified_duration', "
+            "'macaulay_duration', 'average_maturity', 'prc_rate_class', 'prc_credit_class', 'riskometer')",
+            name="ck_scheme_reported_valuation_metric"),
         CheckConstraint("basis IN ('trailing', 'forward', 'not_stated')",
                         name="ck_scheme_reported_valuation_basis"),
-        CheckConstraint("method IN ('harmonic', 'weighted_average', 'not_stated')",
+        CheckConstraint("method IN ('harmonic', 'weighted_average', 'not_stated', 'file_footer', 'factsheet', 'computed')",
                         name="ck_scheme_reported_valuation_method"),
         Index("ix_scheme_reported_valuation_reference_period", "reference_period"),
     )
@@ -342,6 +345,11 @@ class SchemeHolding(Base):
     quantity: Mapped[Decimal | None] = mapped_column(Numeric(20, 4), nullable=True)
     market_value: Mapped[Decimal] = mapped_column(Numeric(20, 2), nullable=False)
     pct_to_nav: Mapped[Decimal] = mapped_column(Numeric(6, 3), nullable=False)
+    rating_raw: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rating_bucket: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ytm: Mapped[Decimal | None] = mapped_column(Numeric(8, 4), nullable=True)
+    maturity_date: Mapped[date_ | None] = mapped_column(Date, nullable=True)
+    instrument_kind: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class StockMaster(Base):
