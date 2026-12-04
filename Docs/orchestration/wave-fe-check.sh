@@ -72,7 +72,13 @@ case "$lane" in
   es-pr) SRC="$WT/unifolio-es-pr/frontend" ;;   # PDF export speed: print page (batch/es-pr)
   hbcd) SRC="$WT/unifolio-hbcd/frontend" ;;   # Head of Family B, C, D and D-2: integration (batch/hbcd)
   hbcd-rt) SRC="$WT/unifolio-hbcd-rt/frontend" ;;   # Head of Family B, C, D: Codex foundation (batch/hbcd-rt)
-  es) SRC="$WT/unifolio-es/frontend" ;;   # PDF export speed: integration (batch/es)
+  es) SRC="$WT/unifolio-es/frontend" ;;
+  # Debt program (4 Dec 2026): lane worktrees live on C:
+  debt-p0-aux) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p0-aux/frontend" ;;   # P0 Codex front-end foundation
+  debt-p2-rt) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p2-rt/frontend" ;;
+  debt-p3-rt) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p3-rt/frontend" ;;
+  debt-p4-rt) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p4-rt/frontend" ;;
+  debt-p5-rt) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p5-rt/frontend" ;;   # PDF export speed: integration (batch/es)
   es-pr) SRC="$WT/unifolio-es-pr/frontend" ;;   # PDF export speed: print page refactors (batch/es-pr)
   # MF new features (1 Dec 2026): red-test lanes (Codex-3) and integration lanes; WT=/mnt/c/Users/Dell/lanes
   p1a-rt) SRC="$WT/unifolio-p1-a-rt/frontend" ;;
