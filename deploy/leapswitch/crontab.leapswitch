@@ -108,6 +108,9 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 # Tax lot reminders, daily in IST.
 15 3 * * * $RUN tax-lot-reminders scripts/tax_nightly.py
 # Daily checks of registered outside sources.
+10 6 * * * $RUN tbill-series-daily scripts/jobs/tbill_series_daily.py
+25 6 * * * $RUN peer-median-daily scripts/jobs/peer_median_daily.py
+20 6 * * * $RUN classify-funds-daily scripts/jobs/classify_funds_daily.py
 0 3 * * * $RUN check-sources-daily scripts/jobs/check_sources_daily.py
 
 # Notifications: outbox batch every 5 minutes, 90-day purge nightly, and the

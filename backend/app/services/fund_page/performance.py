@@ -11,10 +11,15 @@ from sqlalchemy.orm import Session
 
 from app.models.enums import BenchmarkReturnType
 from app.models.reference import BenchmarkIndexHistory, NavHistory, Scheme
+from app.services.analytics.peer_median import peer_group_state, peer_median_levels
+from app.services.analytics.scheme_universe import canonical_category
+from app.services.fund_classification import AssetClass, classify_fund
+from app.services.settings import get_setting
 from app.services.fund_page.benchmark_select import BENCHMARK_LABELS, benchmark_for_scheme
 from app.services.fund_page.schemas import (
     PerformancePoint,
     PerformanceResponse,
+    PeerMedianOut,
     PeriodReturnsOut,
     Unavailable,
     plain,
@@ -153,7 +158,28 @@ async def period_series(db: Session, scheme: Scheme, period: str, today: date) -
             benchmark_points = _pct_points(aligned)
             benchmark_return = benchmark_points[-1].pct
 
+    peer_median = None
+    if classify_fund(scheme.sebi_category, scheme.name).asset_class == AssetClass.DEBT:
+        category = canonical_category(scheme.sebi_category)
+        levels, count = ([], 0) if scheme.plan_type is None else peer_median_levels(
+            db, category, scheme.plan_type, fund_rows[0][0], end,
+        )
+        minimum = get_setting(db, "debt.peer_min_funds", 6, on=today)
+        state = peer_group_state(count, minimum)
+        category_label = category.removeprefix("Debt Scheme - ").removesuffix(" Fund")
+        plan_label = scheme.plan_type.value.title() if scheme.plan_type is not None else "Unknown plan"
+        peer_points = []
+        if state != "hidden":
+            peer_sampled = levels if period in _DAILY_PERIODS else _weekly(levels)
+            peer_points = _pct_points(_thin(peer_sampled, MAX_POINTS))
+        peer_median = PeerMedianOut(
+            label=f"Peer median · {category_label}, {plan_label}, {count} funds",
+            fund_count=count, state=state, points=peer_points,
+            hidden_reason="below_minimum" if state == "hidden" else None,
+        )
+
     return PerformanceResponse(
+        peer_median=peer_median,
         scheme_id=str(scheme.id),
         period=period,
         start=actual_start,

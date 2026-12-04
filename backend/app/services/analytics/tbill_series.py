@@ -1,0 +1,216 @@
+"""91-day T-bill auction yield (RBI), percent p.a. Source: RBI.
+
+Only reviewed press-release IDs are fetched. The starter list is not a complete
+history; supply a dated JSON list to the job/backfill as more IDs are captured.
+"""
+import asyncio
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from decimal import Decimal
+from html.parser import HTMLParser
+from pathlib import Path
+
+import httpx
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.orm import Session
+
+from app.models.enums import BenchmarkReturnType
+from app.models.reference import BenchmarkIndexHistory
+from app.services.admin.settings_admin import SETTING_SPECS, SettingSpec, register_setting_spec
+from app.services.source_watch.hooks import client_hooks
+
+RBI_AUCTION_URL = 'https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid={prid}'
+SOURCE = 'Source: RBI'
+LABEL = '91-day T-bill auction yield (RBI)'
+DEFAULT_RELEASES = ((date(2016, 5, 11), 36953), (date(2020, 7, 15), 50085), (date(2026, 3, 18), 62402))
+DEFAULT_CACHE = Path(__file__).resolve().parents[3] / '.cache/rbi_tbill'
+_SCALE = Decimal('.000001')
+
+for _key, _spec in (
+    ('risk_free.series', SettingSpec('str', default='tbill_91d')),
+    ('risk_free.max_age_days', SettingSpec('int', 1, 3650, 10)),
+):
+    if _key not in SETTING_SPECS:
+        register_setting_spec(_key, _spec)
+
+
+@dataclass
+class _AuctionTable:
+    rows: list[list[list[str]]] = field(default_factory=list)
+    cell: list[str] | None = None
+
+
+class _AuctionHTMLParser(HTMLParser):
+    """Collect visible text and table cells, preserving nested table boundaries."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.text: list[str] = []
+        self.tables: list[_AuctionTable] = []
+        self._stack: list[_AuctionTable] = []
+        self._hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ('script', 'style'):
+            self._hidden += 1
+        elif tag == 'table':
+            table = _AuctionTable()
+            self.tables.append(table)
+            self._stack.append(table)
+        elif self._stack:
+            table = self._stack[-1]
+            if tag == 'tr':
+                table.rows.append([])
+                table.cell = None
+            elif tag in ('td', 'th') and table.rows:
+                table.cell = []
+                table.rows[-1].append(table.cell)
+
+    def handle_endtag(self, tag):
+        if tag in ('script', 'style'):
+            self._hidden = max(0, self._hidden - 1)
+        elif self._stack:
+            if tag == 'table':
+                self._stack.pop()
+            elif tag in ('tr', 'td', 'th'):
+                self._stack[-1].cell = None
+
+    def handle_data(self, data):
+        if not self._hidden and (text := data.strip()):
+            self.text.append(text)
+            for table in self._stack:
+                if table.cell is not None:
+                    table.cell.append(text)
+
+
+def parse_rbi_auction(html: str) -> tuple[date, Decimal]:
+    parser = _AuctionHTMLParser()
+    parser.feed(html)
+    parser.close()
+    text = ' '.join(parser.text)
+    if not re.search(r'Treasury Bills\s*:\s*Full Auction Result', text, re.I):
+        raise ValueError('Not an RBI Treasury Bills full auction result')
+    match = re.search(r'Date of Auction\s*:\s*([A-Za-z]+ \d{1,2}, \d{4})', text, re.I)
+    if match is None:
+        match = re.search(r'Date\s*:\s*([A-Za-z]+ \d{1,2}, \d{4})', text)
+    if match is None:
+        raise ValueError('Missing RBI auction date')
+    for fmt in ('%B %d, %Y', '%b %d, %Y'):
+        try:
+            day = datetime.strptime(match[1], fmt).date()
+            break
+        except ValueError:
+            continue
+    else:
+        raise ValueError('Invalid RBI auction date')
+
+    tables = [[[' '.join(cell) for cell in row] for row in table.rows] for table in parser.tables]
+    weighted_row = next(((table, index, cell) for table in tables
+                         for index, row in enumerate(table) for cell in row
+                         if cell in ('Weighted Average Price/Yield', 'Weighted Average Price')), None)
+    if weighted_row is None:
+        raise ValueError('Missing weighted average row')
+    table, row_index, label = weighted_row
+    row = table[row_index]
+    tenors = [int(m[1]) for cells in table for cell in cells
+              if (m := re.fullmatch(r'(91|182|364)[ -]*Days?', cell, re.I))]
+    if not tenors:
+        if not re.search(r'91[ -]*Days Treasury Bills', text, re.I):
+            raise ValueError('Missing 91-day tenor')
+        tenors = [91]
+    if tenors.count(91) != 1:
+        raise ValueError('Ambiguous 91-day tenor')
+    column = tenors.index(91)
+    if label.endswith('/Yield'):
+        cells = table[row_index + 1] if row_index + 1 < len(table) else []
+        if len(cells) != len(tenors):
+            raise ValueError('Missing WAY tenor cells')
+        way = re.fullmatch(r'\(WAY:\s*([0-9]+(?:\.[0-9]+)?)\s*%\)', cells[column])
+        if way is None:
+            raise ValueError('Missing 91-day WAY')
+        rate = Decimal(way[1])
+    else:
+        if tenors != [91]:
+            raise ValueError('Price-only result must identify a single 91-day tenor')
+        price_text = row[-1].replace('₹', '').strip()
+        price = Decimal(price_text)
+        if not price.is_finite() or not 0 < price <= 100:
+            raise ValueError('Invalid weighted average price')
+        rate = (Decimal(100) / price - 1) * 365 / 91 * 100
+    if not rate.is_finite() or not 0 <= rate <= 100:
+        raise ValueError('Invalid RBI auction yield')
+    return day, rate.quantize(_SCALE)
+
+
+class RbiAuctionClient:
+    def __init__(self, *, releases: Sequence[tuple[date, int]] | None = None,
+                 cache_dir: Path = DEFAULT_CACHE, http: httpx.AsyncClient | None = None):
+        self.releases = tuple(DEFAULT_RELEASES if releases is None else releases)
+        if any(not isinstance(day, date) or type(prid) is not int or prid <= 0 for day, prid in self.releases):
+            raise ValueError('Expected dated positive press-release IDs')
+        if len({prid for _, prid in self.releases}) != len(self.releases):
+            raise ValueError('Duplicate press-release IDs')
+        self.cache_dir = Path(cache_dir)
+        self.http = http
+
+    async def fetch(self, since: date) -> list[tuple[date, Decimal]]:
+        if self.http is None:
+            async with httpx.AsyncClient(timeout=30, follow_redirects=False,
+                                        event_hooks=client_hooks("rbi_tbill_auctions")) as http:
+                return await self._fetch(http, since)
+        return await self._fetch(self.http, since)
+
+    async def _fetch(self, http: httpx.AsyncClient, since: date) -> list[tuple[date, Decimal]]:
+        rows = {}
+        for expected_day, prid in sorted(self.releases):
+            if expected_day < since:
+                continue
+            path = self.cache_dir / f'{prid}.html'
+            cached = path.exists()
+            if cached:
+                html = path.read_text(encoding='utf-8')
+            else:
+                # No automatic redirects/retries: every network read is explicitly paced.
+                await asyncio.sleep(1)
+                response = await http.get(RBI_AUCTION_URL.format(prid=prid), follow_redirects=False,
+                                          headers={'User-Agent': 'Unifolio/1.0 (RBI weekly T-bill research; Source: RBI)'})
+                response.raise_for_status()
+                html = response.text
+            day, rate = parse_rbi_auction(html)
+            if day != expected_day:
+                raise ValueError(f'RBI auction date mismatch for prid={prid}')
+            if day in rows and rows[day] != rate:
+                raise ValueError(f'Conflicting RBI auction yields on {day}')
+            rows[day] = rate
+            if not cached:
+                self.cache_dir.mkdir(parents=True, exist_ok=True)
+                path.write_text(html, encoding='utf-8')
+        return sorted(rows.items())
+
+
+class TbillClient(RbiAuctionClient):
+    """The selected app-wide source is RBI's weekly auction, not licensed FBIL."""
+
+
+def load_series(db: Session, series: str, rows: list[tuple[date, Decimal]]) -> int:
+    """Upsert exact observed dates; caller owns commit. Never fill gaps."""
+    dialect = db.get_bind().dialect.name
+    insert = {'postgresql': pg_insert, 'sqlite': sqlite_insert}.get(dialect)
+    if insert is None:
+        raise ValueError('Unsupported T-bill storage dialect')
+    changed = 0
+    for day, rate in dict(rows).items():
+        if not isinstance(rate, Decimal) or not rate.is_finite() or not 0 <= rate <= 100:
+            raise ValueError('T-bill yield must be a finite Decimal percent')
+        stmt = insert(BenchmarkIndexHistory).values(index_name=series, date=day,
+                                                  return_type=BenchmarkReturnType.PRICE, value=rate.quantize(_SCALE))
+        stmt = stmt.on_conflict_do_update(
+            index_elements=['index_name', 'date', 'return_type'], set_={'value': stmt.excluded.value},
+            where=BenchmarkIndexHistory.value != stmt.excluded.value)
+        changed += db.execute(stmt).rowcount
+    db.flush()
+    db.expire_all()
+    return changed

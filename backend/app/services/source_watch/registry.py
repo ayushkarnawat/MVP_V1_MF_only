@@ -54,6 +54,7 @@ IGNORED_HOSTS: dict[str, str] = {
 # the VM status/content-type pass; known HDFC/JM block statuses are retained.
 # JSON field expectations below come from the parsers, ready for verification.
 REGISTRY: tuple[SourceEntry, ...] = (
+    SourceEntry('rbi_tbill_auctions', 'https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62402', 'www.rbi.org.in', SourceKind.HTML, '91-day T-bill auction yield; Source: RBI', cadence='weekly'),
     SourceEntry('cams_soa_request_page', 'https://www.camsonline.com/Investors/Statements/Single-Folio-Account-Statement', 'www.camsonline.com', SourceKind.HTML, 'SOA request: last five transactions only', users_sent_here=True),
     SourceEntry('kfintech_soa_request_page', 'https://mfs.kfintech.com/investor/General/AccountStatement', 'mfs.kfintech.com', SourceKind.HTML, 'SOA request', users_sent_here=True),
     SourceEntry('amfi_members_pages', 'https://portal.amfiindia.com/amfiMembers.aspx', 'portal.amfiindia.com', SourceKind.HTML, 'Contacts fund-house directory', cadence='weekly'),

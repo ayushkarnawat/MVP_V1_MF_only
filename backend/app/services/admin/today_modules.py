@@ -63,6 +63,8 @@ def _system(db, now):
 
 
 def register_providers():
+    from app.services.admin.today_debt import register_provider
+    register_provider()
     for order, (key, provider) in enumerate((("sources", _sources), ("quality", _quality),
         ("privacy", _privacy), ("reference", _reference), ("mfcentral", _mfc),
         ("email", _email), ("system", _system)), 1):

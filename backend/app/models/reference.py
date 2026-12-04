@@ -51,6 +51,31 @@ class NavHistory(Base):
     nav: Mapped[Decimal] = mapped_column(Numeric(14, 4), nullable=False)  # 0038: Rs 10 lakh face-value units
 
 
+class DebtPeerStats(Base):
+    __tablename__ = "debt_peer_stats"
+
+    debt_type: Mapped[str] = mapped_column(Text, primary_key=True)
+    plan_type: Mapped[str] = mapped_column(Text, primary_key=True)
+    metric: Mapped[str] = mapped_column(Text, primary_key=True)
+    p33: Mapped[Decimal] = mapped_column(Numeric(14, 6), nullable=False)
+    p67: Mapped[Decimal] = mapped_column(Numeric(14, 6), nullable=False)
+    funds: Mapped[int] = mapped_column(Integer, nullable=False)
+    as_of: Mapped[date_] = mapped_column(Date, nullable=False)
+
+
+class FundClassLog(Base):
+    __tablename__ = "fund_class_log"
+    __table_args__ = (Index("ix_fund_class_log_scheme_id_seen_on", "scheme_id", "seen_on"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    scheme_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schemes.id"), nullable=False)
+    asset_class: Mapped[str] = mapped_column(Text, nullable=False)
+    debt_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tax_class: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    seen_on: Mapped[date_] = mapped_column(Date, nullable=False)
+
+
 class SchemeTer(Base):
     __tablename__ = "scheme_ter"
 

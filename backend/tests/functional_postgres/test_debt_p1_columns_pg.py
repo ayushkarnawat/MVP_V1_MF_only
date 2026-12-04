@@ -33,7 +33,7 @@ def test_debt_p1_columns_and_footer_row():
                 metadata.create_all(conn)
                 with Operations.context(MigrationContext.configure(conn)):
                     for name in ("0039_disclosure_batches_and_scheme_holdings",
-                                 "0047_scheme_reported_valuation", "debt_p1_columns"):
+                                 "0047_scheme_reported_valuation", "0070_debt_p1_columns"):
                         path = Path(__file__).resolve().parents[2] / f"alembic/versions/{name}.py"
                         spec = importlib.util.spec_from_file_location(name, path)
                         migration = importlib.util.module_from_spec(spec)

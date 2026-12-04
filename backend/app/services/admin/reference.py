@@ -49,8 +49,29 @@ _ENTRY_FIELDS = ("id", "kind", "ref_key", "name", "email", "phone", "url", "sour
                  "status", "fetched_value", "fetched_at", "verified_by", "verified_on")
 
 
-def rows(db: Session, actor: AdminUser, tab: str, *, status: str | None = None) -> list[dict[str, Any]]:
-    _access(db, actor, "refdata.taxclass" if tab == "tax_class_overrides" else "refdata.edit")
+def rows(db: Session, actor: AdminUser, tab: str, *, status: str | None = None,
+         since: date | None = None, on: date | None = None) -> list[dict[str, Any]]:
+    _access(db, actor, "refdata.taxclass" if tab in {"tax_class_overrides", "class_overrides"} else "refdata.edit")
+    if tab == "classes_changed":
+        from app.services.admin.cron import IST
+        from app.services.admin.today_debt import classes_changed
+        return classes_changed(db, since=since, on=on if on is not None else datetime.now(IST).date())
+    if tab == "class_overrides":
+        from app.services.classifier_overrides import PREFIX
+        result = []
+        for row in db.scalars(select(AppSetting).where(
+            AppSetting.key.startswith(PREFIX), AppSetting.approved_by.is_not(None),
+        ).order_by(AppSetting.key, AppSetting.effective_from.desc(), AppSetting.id.desc())):
+            try:
+                scheme_id = uuid.UUID(row.key.removeprefix(PREFIX))
+            except ValueError:
+                continue
+            scheme = db.get(Scheme, scheme_id)
+            if scheme is not None:
+                result.append({"id": row.id, "scheme_id": scheme_id, "name": scheme.name,
+                               "value": row.value, "effective_from": row.effective_from,
+                               "approved_by": row.approved_by, "reason": row.reason})
+        return result
     if tab == "escalation":
         try:
             return [_view(row, _ENTRY_FIELDS) for row in directory_queue.list_queue(db, status=status)]
