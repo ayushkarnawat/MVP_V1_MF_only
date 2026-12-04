@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
@@ -71,30 +72,49 @@ class LookThroughMix:
 
 
 def look_through_mix(db: Session, scheme_id: uuid.UUID, *, on: date | None = None) -> LookThroughMix | None:
-    """Read disclosed NAV shares from this scheme's newest batch, without rebasing."""
-    from app.models.enums import AssetType
+    """Read the newest finished disclosure, without rebasing."""
+    return look_through_mixes(db, [scheme_id], on=on).get(scheme_id)
+
+
+def look_through_mixes(
+    db: Session, scheme_ids: Iterable[uuid.UUID], *, on: date | None = None,
+) -> dict[uuid.UUID, LookThroughMix]:
+    """Load every requested scheme's newest eligible batch in one query."""
+    from sqlalchemy import func
+    from app.models.enums import AssetType, DisclosureBatchStatus
     from app.models.reference import DisclosureBatch, SchemeHolding
 
-    query = db.query(DisclosureBatch).filter(DisclosureBatch.scheme_id == scheme_id)
+    ids = set(scheme_ids)
+    if not ids:
+        return {}
+    query = db.query(
+        DisclosureBatch.id, DisclosureBatch.scheme_id, DisclosureBatch.as_of_date,
+        func.row_number().over(partition_by=DisclosureBatch.scheme_id,
+                               order_by=DisclosureBatch.as_of_date.desc()).label('rank'),
+    ).filter(DisclosureBatch.scheme_id.in_(ids),
+             DisclosureBatch.status == DisclosureBatchStatus.WRITTEN)
     if on is not None:
         query = query.filter(DisclosureBatch.as_of_date <= on)
-    batch = (
-        query
-        .order_by(DisclosureBatch.as_of_date.desc())
-        .first()
-    )
-    if batch is None:
-        return None
-    equity = domestic = debt = Decimal("0")
-    for row in db.query(SchemeHolding).filter(SchemeHolding.batch_id == batch.id):
-        if row.asset_type in {AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL}:
-            equity += row.pct_to_nav
-            if row.asset_type == AssetType.EQUITY_DOMESTIC:
-                domestic += row.pct_to_nav
-        elif row.asset_type in {AssetType.DEBT, AssetType.CASH_EQUIVALENT}:
-            debt += row.pct_to_nav
-    # AssetType has no arbitrage share; derivative rows do not establish one.
-    return LookThroughMix(equity, debt, Decimal("0"), batch.as_of_date, domestic)
+    newest = query.subquery()
+    rows = db.query(newest.c.scheme_id, newest.c.as_of_date,
+                    SchemeHolding.asset_type, SchemeHolding.pct_to_nav).outerjoin(
+        SchemeHolding, SchemeHolding.batch_id == newest.c.id,
+    ).filter(newest.c.rank == 1)
+    mixes: dict[uuid.UUID, LookThroughMix] = {}
+    for sid, as_of, kind, pct in rows:
+        if pct is None or pct <= 0 or kind not in {
+            AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL,
+            AssetType.DEBT, AssetType.CASH_EQUIVALENT,
+        }:
+            continue
+        mix = mixes.get(sid, LookThroughMix(Decimal('0'), Decimal('0'), Decimal('0'), as_of, Decimal('0')))
+        mixes[sid] = replace(
+            mix,
+            equity_pct=mix.equity_pct + (pct if kind in {AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL} else 0),
+            debt_pct=mix.debt_pct + (pct if kind in {AssetType.DEBT, AssetType.CASH_EQUIVALENT} else 0),
+            equity_domestic_pct=mix.equity_domestic_pct + (pct if kind == AssetType.EQUITY_DOMESTIC else 0),
+        )
+    return mixes
 
 
 _DEBT_CATEGORIES: dict[DebtType | None, tuple[str, ...]] = {
@@ -275,7 +295,7 @@ def _classify_fund(
 
 def _legacy_heading_fallback(fc: FundClass, sebi_category: str | None) -> FundClass:
     """Keep legacy keyword compatibility outside the strict classifier."""
-    if canonical_category(sebi_category or "") in _CATEGORY_RULES:
+    if fc.source is not ClassSource.UNKNOWN_HEADING:
         return fc
     heading = (sebi_category or "").lower()
     if "equity" in heading:
@@ -290,7 +310,6 @@ def _legacy_heading_fallback(fc: FundClass, sebi_category: str | None) -> FundCl
 
 
 def legacy_bucket(fc: FundClass, sebi_category: str | None = None) -> Literal["Equity", "Debt", "Hybrid", "Other"]:
-    fc = _legacy_heading_fallback(fc, sebi_category)
     if fc.asset_class is AssetClass.EQUITY:
         return "Equity"
     if fc.asset_class is AssetClass.DEBT:

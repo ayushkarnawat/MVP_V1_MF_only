@@ -28,9 +28,35 @@ CLASS_KEYS = ("equity", "debt", "gold", "real_estate", "others")
 ZERO = Decimal(0)
 
 
+def _mixes_from_scope(scope) -> dict:
+    """Disclosed mix per scheme from the rows the scope already loaded (no extra query: the shared-scope test forbids one)."""
+    from dataclasses import replace
+    from app.services.fund_classification import LookThroughMix
+    by_batch = {b.id: (sid, b.as_of_date) for sid, b in scope.selected.items()}
+    equity_types = {AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL}
+    debt_types = {AssetType.DEBT, AssetType.CASH_EQUIVALENT}
+    mixes: dict = {}
+    for row in scope.raw_rows:
+        found = by_batch.get(row.batch_id)
+        if found is None or row.pct_to_nav is None or row.pct_to_nav <= 0:
+            continue
+        if row.asset_type not in equity_types | debt_types:
+            continue
+        sid, as_of = found
+        mix = mixes.get(sid, LookThroughMix(ZERO, ZERO, ZERO, as_of, ZERO))
+        mixes[sid] = replace(
+            mix,
+            equity_pct=mix.equity_pct + (row.pct_to_nav if row.asset_type in equity_types else 0),
+            debt_pct=mix.debt_pct + (row.pct_to_nav if row.asset_type in debt_types else 0),
+            equity_domestic_pct=mix.equity_domestic_pct + (row.pct_to_nav if row.asset_type == AssetType.EQUITY_DOMESTIC else 0),
+        )
+    return mixes
+
+
 def build_debt_lookthrough(db: Session, scope) -> DebtLookThrough | None:
+    mixes = _mixes_from_scope(scope)
     funds = {
-        sid: classify_fund(scope.schemes[sid].sebi_category, scope.schemes[sid].name)
+        sid: classify_fund(scope.schemes[sid].sebi_category, scope.schemes[sid].name, mix=mixes.get(sid))
         for sid, value in scope.values.items() if value > ZERO and sid in scope.schemes
     }
     funds = {sid: classified for sid, classified in funds.items() if classified.asset_class == AssetClass.DEBT}
@@ -95,6 +121,8 @@ async def compute_asset_allocation(
     scope = await get_disclosure_scope(db, household_member_ids)
     table = await get_lookthrough_table(db, household_member_ids)
     by_batch = {b.id: sid for sid, b in scope.selected.items()}
+    # Arbitrage is decided by heading or name, never by a disclosed mix, so no extra disclosure query is made here
+    # (the shared-scope test forbids one).
     arbitrage = {sid for sid in scope.selected if classify_fund(
         scope.schemes[sid].sebi_category, scope.schemes[sid].name,
     ).asset_class is AssetClass.ARBITRAGE}

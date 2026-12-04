@@ -96,14 +96,15 @@ def test_no_batch_returns_none(db_session):
 
 
 def test_look_through_mix_reads_only_newest_batch_for_scheme(db_session):
-    from app.models.enums import AssetType
+    from app.models.enums import AssetType, DisclosureBatchStatus
     from app.models.reference import DisclosureBatch, Scheme, SchemeHolding
     from app.services.fund_classification import LookThroughMix, look_through_mix
 
     schemes = [Scheme(name=f"Test Fund {n}", amc_name="Test AMC", sebi_category="Unclassified") for n in range(2)]
     db_session.add_all(schemes)
     db_session.flush()
-    batches = [DisclosureBatch(scheme_id=schemes[n].id, as_of_date=as_of, amc_name="Test AMC")
+    batches = [DisclosureBatch(scheme_id=schemes[n].id, as_of_date=as_of, amc_name="Test AMC",
+                            status=DisclosureBatchStatus.WRITTEN)  # G1 R-P0: only finished batches classify
                for n, as_of in [(0, date(2026, 9, 30)), (0, date(2026, 10, 31)), (1, date(2026, 11, 30))]]
     db_session.add_all(batches)
     db_session.flush()
