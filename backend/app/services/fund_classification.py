@@ -103,7 +103,7 @@ _DEBT_CATEGORIES: dict[DebtType | None, tuple[str, ...]] = {
     ),
     DebtType.GOVERNMENT: ("Gilt Fund", "10-year Constant Maturity Gilt Fund"),
     DebtType.CREDIT_RISK: ("Credit Risk Fund",),
-    DebtType.FIXED_MATURITY: ("Fixed Term Plan",),
+    DebtType.FIXED_MATURITY: ("Fixed Term Plan", "Fixed Maturity Plans"),
     None: ("Sectoral Fund", "Sectoral Debt Fund", "Other Debt Scheme"),
 }
 

@@ -141,6 +141,7 @@ _SECTION4 = [
     ("Debt Scheme - Credit Risk Fund", "debt", "credit_risk", "specified"),
     ("Debt Scheme - Sectoral Fund", "debt", None, "specified"),
     ("Debt Scheme - Fixed Term Plan", "debt", "fixed_maturity", "specified"),
+    ("Debt Scheme - Fixed Maturity Plans", "debt", "fixed_maturity", "specified"),
     ("Index Funds - Debt Funds", "debt", "target_maturity", "specified"),
     ("Other Scheme - Index Funds", "other", None, "other"),
     ("Exchange Traded Funds (ETFs) - Debt ETF", "debt", None, "specified"),
@@ -200,6 +201,14 @@ def test_fmp_and_close_ended_income_are_fixed_maturity(category, name):
     result = classify_fund(category, name)
     assert result.asset_class is AssetClass.DEBT
     assert result.debt_type is DebtType.FIXED_MATURITY
+
+
+def test_fixed_maturity_plans_heading_does_not_alert(caplog):
+    result = classify_fund("Debt Scheme - Fixed Maturity Plans", "Invented FMP Series 312")
+    assert result == FundClass(
+        AssetClass.DEBT, DebtType.FIXED_MATURITY, "specified", ClassSource.CATEGORY, False,
+    )
+    assert not any("CLASS_UNKNOWN_HEADING" in record.getMessage() for record in caplog.records)
 
 
 def test_arbitrage_is_own_class_taxed_equity_oriented():

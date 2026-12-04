@@ -15,25 +15,25 @@
       "funds": [],
       "household_member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
       "member_name": "Dev Rao",
-      "pct": "-7.76",
-      "rupee_impact": "-9238.21"
+      "pct": "-7.85",
+      "rupee_impact": "-9345.63"
     }
   ],
   "covered_value": "240014.33",
   "credit_rows": [
     {
       "label": "AAA & sovereign",
-      "move_rupees": "-215.44",
+      "move_rupees": "-251.32",
       "spread_pp": "0.0714"
     },
     {
       "label": "AA",
-      "move_rupees": "-172.35",
+      "move_rupees": "-201.06",
       "spread_pp": "0.4000"
     },
     {
       "label": "A & below",
-      "move_rupees": "-1508.10",
+      "move_rupees": "-1759.26",
       "spread_pp": "1.7500"
     }
   ],
@@ -80,6 +80,16 @@
     },
     {
       "basis": "duration",
+      "debt_type": "fixed_maturity",
+      "modified_duration": "3.1000",
+      "move_pct": "-4.46",
+      "move_rupees": "-1033.38",
+      "name": "Invented FMP (31 Mar 2028)",
+      "scheme_id": "daeaf162-2e1d-589f-b428-cbab9bc7311f",
+      "value": "23149.09"
+    },
+    {
+      "basis": "duration",
       "debt_type": "medium_long",
       "modified_duration": "3.1000",
       "move_pct": "-4.46",
@@ -101,8 +111,8 @@
   ],
   "debt_total": {
     "move_pct": "-4.46",
-    "move_rupees": "-6204.74",
-    "value": "138994.99"
+    "move_rupees": "-7238.11",
+    "value": "162144.08"
   },
   "funds_data_available": true,
   "hypothetical_assumptions": [
@@ -134,9 +144,9 @@
   ],
   "no_data_funds": 0,
   "phases": [],
-  "portfolio_impact_pct": "-7.44",
+  "portfolio_impact_pct": "-7.49",
   "rate_change_pp": "1",
-  "rupee_impact": "-17866.41",
+  "rupee_impact": "-17973.82",
   "scenario": {
     "description": "Synthetic approved assumptions.",
     "display_rank": 1,

@@ -763,13 +763,13 @@
             {
               "funds": [
                 {
-                  "percentage": "17.30302653354628105660498986",
+                  "percentage": "14.83269694459396852478363687",
                   "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
                   "scheme_name": "Invented Credit Risk Fund - Segregated Portfolio 1",
                   "value": "24050.3400000"
                 },
                 {
-                  "percentage": "16.97588524593584272353989162",
+                  "percentage": "14.55226117413599065719821532",
                   "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
                   "scheme_name": "Invented Credit Risk Fund",
                   "value": "23595.6300000"
@@ -777,13 +777,27 @@
               ],
               "key": "credit_risk",
               "label": "Credit risk",
-              "percentage": "34.27891177948212378014488148",
+              "percentage": "29.38495811872995918198185219",
               "value": "47645.9700000"
             },
             {
               "funds": [
                 {
-                  "percentage": "16.33914287126464054567722189",
+                  "percentage": "14.27686413219650079114821830",
+                  "scheme_id": "daeaf162-2e1d-589f-b428-cbab9bc7311f",
+                  "scheme_name": "Invented FMP (31 Mar 2028)",
+                  "value": "23149.0900000"
+                }
+              ],
+              "key": "fixed_maturity",
+              "label": "Fixed maturity",
+              "percentage": "14.27686413219650079114821830",
+              "value": "23149.0900000"
+            },
+            {
+              "funds": [
+                {
+                  "percentage": "14.00642564316871759980382879",
                   "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
                   "scheme_name": "Invented Gilt Fund",
                   "value": "22710.5900000"
@@ -791,13 +805,13 @@
               ],
               "key": "government",
               "label": "Government",
-              "percentage": "16.33914287126464054567722189",
+              "percentage": "14.00642564316871759980382879",
               "value": "22710.5900000"
             },
             {
               "funds": [
                 {
-                  "percentage": "16.02934753259811738538201988",
+                  "percentage": "13.74085936409149196196370537",
                   "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
                   "scheme_name": "Invented Corporate Bond Fund",
                   "value": "22279.9900000"
@@ -805,13 +819,13 @@
               ],
               "key": "medium_long",
               "label": "Medium and long term",
-              "percentage": "16.02934753259811738538201988",
+              "percentage": "13.74085936409149196196370537",
               "value": "22279.9900000"
             },
             {
               "funds": [
                 {
-                  "percentage": "15.72513512897119529272242115",
+                  "percentage": "13.48007895200367475642650660",
                   "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
                   "scheme_name": "Invented Liquid Fund",
                   "value": "21857.1500000"
@@ -819,13 +833,13 @@
               ],
               "key": "overnight_liquid",
               "label": "Overnight and liquid",
-              "percentage": "15.72513512897119529272242115",
+              "percentage": "13.48007895200367475642650660",
               "value": "21857.1500000"
             },
             {
               "funds": [
                 {
-                  "percentage": "17.62746268768392299607345560",
+                  "percentage": "15.11081378980965570867588875",
                   "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
                   "scheme_name": "Invented Wound Up Fund",
                   "value": "24501.2900000"
@@ -833,13 +847,13 @@
               ],
               "key": "short_term",
               "label": "Short term",
-              "percentage": "17.62746268768392299607345560",
+              "percentage": "15.11081378980965570867588875",
               "value": "24501.2900000"
             }
           ],
           "coverage": {
-            "funds_looked_through": 6,
-            "funds_total": 6
+            "funds_looked_through": 7,
+            "funds_total": 7
           },
           "credit_funds": [
             {
@@ -864,6 +878,13 @@
               "value": "4719.1260000000"
             },
             {
+              "debt_type": "fixed_maturity",
+              "percentage": "20.000",
+              "scheme_id": "daeaf162-2e1d-589f-b428-cbab9bc7311f",
+              "scheme_name": "Invented FMP (31 Mar 2028)",
+              "value": "4629.8180000000"
+            },
+            {
               "debt_type": "government",
               "percentage": "20.000",
               "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
@@ -885,7 +906,7 @@
               "value": "4371.4300000000"
             }
           ],
-          "rate_shock_1pct": "-4308.84469000000",
+          "rate_shock_1pct": "-5026.46648000000",
           "weighted_modified_duration": "3.1000",
           "weighted_ytm": "6.7500"
         },
