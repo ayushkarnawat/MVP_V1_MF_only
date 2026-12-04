@@ -16,7 +16,8 @@ from sqlalchemy.orm import Session
 from app.models.enums import DisclosureBatchStatus as Status
 from app.models.reference import DisclosureBatch, Scheme
 from app.services.analytics.amfi_factsheet_client import build_families
-from app.services.analytics.portfolio_disclosure_client import _filename_as_of_date, _latest_month_end, _plan_matches, LocatedFile
+from app.services.analytics.portfolio_disclosure_client import _alert, _filename_as_of_date, _latest_month_end, _plan_matches, LocatedFile
+from app.services.analytics.debt_file_alerts import debt_house_alerts
 from app.services.analytics.portfolio_disclosure_parsing import extract_zip_members, parse_workbook, read_index_sheet, sniff_workbook_format
 from app.services.analytics.portfolio_disclosure_resolvers import AMC_DISCLOSURE_RESOLVERS, DisclosureResolverKind
 from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch
@@ -104,6 +105,10 @@ def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes
                     family, method, confidence = match
                     written += write_disclosure_batch(db, family, disclosed, amc_name,
                         'manual:'+filename, sheet.holdings, method, confidence,
-                        declared_total=sheet.declared_total)
+                        declared_total=sheet.declared_total, footer=sheet.footer)
                     matched += 1
+    if written:
+        for period in sorted({item[2] for item in prepared}):
+            for line in debt_house_alerts(db, amc_name, period):
+                _alert("ALL", "debt_columns", line)
     return {'matched': matched, 'unmatched': unmatched, 'schemes_written': written}

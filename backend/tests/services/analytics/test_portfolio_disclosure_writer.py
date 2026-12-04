@@ -209,3 +209,99 @@ def test_fix_l3_failed_reparse_replaces_written_rows_and_updates_amc(db_session)
     assert batch.amc_name == "Correct AMC"
     assert batch.status is DisclosureBatchStatus.FAILED
     assert db_session.query(SchemeHolding).filter_by(batch_id=batch.id).count() == 1
+
+
+def _debt_write(db, *, footer=None, period=date(2026, 9, 30), family=None):
+    from dataclasses import replace
+    from app.services.analytics.debt_ratings import RatingBucket
+    family = family or _family(db, base="Example Corporate Bond Fund", n_plans=2)
+    for scheme in family.schemes:
+        scheme.sebi_category = "Debt Scheme - Corporate Bond Fund"
+    holding = replace(_HOLDINGS[0], asset_type=AssetType.DEBT, pct_to_nav=Decimal(100),
+                      rating_raw="CRISIL AAA", rating_bucket=RatingBucket.AAA_A1PLUS,
+                      ytm=Decimal("6.42"), maturity_date=date(2030, 5, 10), instrument_kind="bond")
+    write_disclosure_batch(db, family, period, family.amc_name, "https://example.test/debt.xlsx",
+                           [holding], "EXACT", Decimal(1), footer=footer)
+    return family
+
+
+def test_holding_columns_written(db_session):
+    _debt_write(db_session)
+    for row in db_session.query(SchemeHolding):
+        assert (row.rating_raw, row.rating_bucket, row.ytm, row.maturity_date, row.instrument_kind) == (
+            "CRISIL AAA", "aaa_a1plus", Decimal("6.4200"), date(2030, 5, 10), "bond")
+
+
+def test_footer_metrics_written_with_method_file_footer(db_session):
+    from app.models.reference import SchemeReportedValuation
+    from app.services.analytics.portfolio_disclosure_parsing import DebtFooter
+    _debt_write(db_session, footer=DebtFooter(portfolio_ytm=Decimal("6.42"),
+        modified_duration=Decimal("2.5"), macaulay_duration=Decimal("2.7"), average_maturity=Decimal(3)))
+    rows = db_session.query(SchemeReportedValuation).all()
+    assert len(rows) == 8
+    assert {r.metric for r in rows} == {"portfolio_ytm", "modified_duration", "macaulay_duration", "average_maturity"}
+    assert all((r.method, r.basis, r.page, r.reference_period, r.source_file) == (
+        "file_footer", "not_stated", 0, date(2026, 9, 30), "https://example.test/debt.xlsx") for r in rows)
+
+
+def test_prc_written_as_two_numbers(db_session):
+    from app.models.reference import SchemeReportedValuation
+    from app.services.analytics.portfolio_disclosure_parsing import DebtFooter
+    _debt_write(db_session, footer=DebtFooter(prc_cell="B-III", riskometer="Moderately High"))
+    assert {r.metric: r.value for r in db_session.query(SchemeReportedValuation)} == {
+        "prc_rate_class": Decimal(3), "prc_credit_class": Decimal(2), "riskometer": Decimal(4)}
+
+
+def test_factsheet_value_does_not_overwrite_footer(db_session):
+    from app.models.reference import SchemeReportedValuation
+    from app.services.analytics.amfi_factsheet_client import import_reported_valuation
+    from app.services.analytics.fund_debt_layouts import DebtReading
+    from app.services.analytics.portfolio_disclosure_parsing import DebtFooter
+    family = _debt_write(db_session, footer=DebtFooter(portfolio_ytm=Decimal("6.42")))
+    reading = DebtReading(heading=family.base_name, ytm=Decimal(7), modified_duration=None,
+        macaulay_duration=None, average_maturity=None, page=2, source_file="factsheet.pdf")
+    import_reported_valuation(db_session, family.amc_name, [reading], date(2026, 9, 30))
+    assert all(r.value == Decimal("6.42") and r.method == "file_footer"
+               for r in db_session.query(SchemeReportedValuation))
+
+
+def test_footer_overwrites_computed(db_session):
+    from app.models.reference import SchemeReportedValuation
+    from app.services.analytics.portfolio_disclosure_parsing import DebtFooter
+    family = _debt_write(db_session)
+    for scheme in family.schemes:
+        db_session.add(SchemeReportedValuation(scheme_id=scheme.id, reference_period=date(2026, 9, 30),
+            metric="portfolio_ytm", value=Decimal(7), basis="not_stated", method="computed", source_file="rows", page=0))
+    _debt_write(db_session, family=family, footer=DebtFooter(portfolio_ytm=Decimal("6.42")))
+    assert all(r.value == Decimal("6.42") and r.method == "file_footer"
+               for r in db_session.query(SchemeReportedValuation))
+
+
+def test_rewriting_same_batch_is_idempotent(db_session):
+    from app.models.reference import SchemeReportedValuation
+    from app.services.analytics.portfolio_disclosure_parsing import DebtFooter
+    footer = DebtFooter(portfolio_ytm=Decimal("6.42"))
+    family = _debt_write(db_session, footer=footer)
+    _debt_write(db_session, family=family, footer=footer)
+    assert db_session.query(SchemeReportedValuation).count() == 2
+    assert db_session.query(SchemeHolding).count() == 2
+    # A newer batch without a footer must not carry September's values forward.
+    _debt_write(db_session, family=family, period=date(2026, 10, 31))
+    assert db_session.query(SchemeReportedValuation).filter_by(reference_period=date(2026, 10, 31)).count() == 0
+
+
+def test_equity_batch_writes_no_debt_rows(db_session):
+    from app.models.reference import SchemeReportedValuation
+    from app.services.analytics.portfolio_disclosure_parsing import DebtFooter
+    family = _family(db_session)
+    write_disclosure_batch(db_session, family, date(2026, 9, 30), family.amc_name,
+        "equity.xlsx", _HOLDINGS, "EXACT", Decimal(1), footer=DebtFooter(portfolio_ytm=Decimal(6)))
+    assert db_session.query(SchemeReportedValuation).count() == 0
+
+
+def test_reparse_without_footer_removes_old_footer_values(db_session):
+    from app.models.reference import SchemeReportedValuation
+    from app.services.analytics.portfolio_disclosure_parsing import DebtFooter
+    family = _debt_write(db_session, footer=DebtFooter(portfolio_ytm=Decimal(6)))
+    _debt_write(db_session, family=family)
+    assert db_session.query(SchemeReportedValuation).count() == 0

@@ -44,6 +44,7 @@ from app.services.analytics.portfolio_disclosure_resolvers import (
     AMC_DISCLOSURE_RESOLVERS, DisclosureFileShape, DisclosureResolverEntry, DisclosureResolverKind,
 )
 from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch
+from app.services.analytics.debt_file_alerts import debt_house_alerts
 from app.services.analytics.portfolio_disclosure_retention import archive_failed_file
 
 logger = logging.getLogger(__name__)
@@ -1373,7 +1374,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                         family, method, confidence = match
                                         written_this_file += write_disclosure_batch(db, family, file.as_of_date,
                                             amc_name, file.source_url, sheet.holdings, method, confidence,
-                                            parse_errors=parse_errors, declared_total=sheet.declared_total)
+                                            parse_errors=parse_errors, declared_total=sheet.declared_total,
+                                            footer=sheet.footer)
                                         batches = db.query(DisclosureBatch).filter(
                                             DisclosureBatch.scheme_id.in_([scheme.id for scheme in family.schemes]),
                                             DisclosureBatch.as_of_date == file.as_of_date).all()
@@ -1412,6 +1414,9 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                             and newest < target and _alert_due(effective_today)):
                         _alert(amc_name, 'stale_wayback_capture', f'newest={newest}')
                     await commit_off_loop(db)
+                    if written_this_amc and newest:
+                        for line in debt_house_alerts(db, amc_name, newest):
+                            _alert("ALL", "debt_columns", line)
                     schemes_written += written_this_amc
                     if failed:
                         amcs_failed += 1
