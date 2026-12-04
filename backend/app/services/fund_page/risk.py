@@ -7,10 +7,10 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import settings
 from app.models.enums import BenchmarkReturnType
 from app.models.reference import BenchmarkIndexHistory, NavHistory, Scheme
 from app.services.analytics.risk_metrics import years_ago
+from app.services.analytics.risk_free import risk_free_for_period
 from app.services.dashboard.allocation_labels import asset_class_bucket
 from app.services.fund_page.benchmark_select import benchmark_for_scheme
 from app.services.fund_page.performance import latest_nav_date
@@ -185,10 +185,11 @@ def compute_risk(
     volatility = volatility_fraction * Decimal("100")
     drawdown = max_drawdown(rows)
     annual_return = cagr(rows)
+    risk_free = risk_free_for_period(db, start, end)
     sharpe = (
         None
         if annual_return is None or volatility_fraction == 0
-        else (annual_return - settings.risk_free_rate) / volatility_fraction
+        else (annual_return - risk_free.rate) / volatility_fraction
     )
     beta_value, beta_reason = _shared_beta(db, scheme, rows, start, end)
     fund_class = asset_class_bucket(scheme.sebi_category)
@@ -199,7 +200,9 @@ def compute_risk(
         window_end=end,
         points=len(returns),
         life_window=life_window,
-        risk_free_rate=format(settings.risk_free_rate, "f"),
+        risk_free_rate=format(risk_free.rate, "f"),
+        risk_free_source=risk_free.source,
+        risk_free_label=risk_free.label,
         volatility=_metric("volatility", volatility, fund_class),
         max_drawdown=_metric("max_drawdown", drawdown, fund_class),
         sharpe=_metric("sharpe", sharpe, fund_class),

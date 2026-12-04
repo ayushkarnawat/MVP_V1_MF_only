@@ -167,6 +167,8 @@ class RiskResponse(FundModel):
     points: int
     life_window: bool
     risk_free_rate: str
+    risk_free_source: Literal["series", "fallback"] = "fallback"
+    risk_free_label: str = ""
     volatility: RiskMetricOut
     max_drawdown: RiskMetricOut
     sharpe: RiskMetricOut
