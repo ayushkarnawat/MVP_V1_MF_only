@@ -253,7 +253,7 @@ def test_sniff_workbook_format_rejects_unknown():
 def test_market_value_multiplier_recognizes_units():
     assert market_value_multiplier("Market Value") == Decimal("1")
     assert market_value_multiplier("Market Value (Rs.)") == Decimal("1")
-    assert market_value_multiplier("Market Value (Ã¢â€šÂ¹)") == Decimal("1")
+    assert market_value_multiplier("Market Value (₹)") == Decimal("1")
     assert market_value_multiplier("Market Value (Rs. in Lakhs)") == Decimal("100000")
     assert market_value_multiplier("Market Value (Rs. in Crores)") == Decimal("10000000")
 

@@ -91,7 +91,7 @@ def market_value_multiplier(header_text: str) -> Decimal:
         if re.search(pattern, lowered):
             return Decimal(multiplier)
     for inner in re.findall(r"\(([^)]*)\)", lowered):
-        remainder = re.sub(r"\b(?:rounded|rupees|inr|rs)\b|Ã¢â€šÂ¹|[., ]", "", inner)
+        remainder = re.sub(r"\b(?:rounded|rupees|inr|rs)\b|₹|[., ]", "", inner)
         if remainder:
             raise ValueError(f"unrecognized market-value unit: {header_text!r}")
     # Also reject explicit unknown non-parenthetical scales.
@@ -236,12 +236,12 @@ def _title_candidates(rows):
     for row in rows:
         for cell in row:
             text = _text(cell)
-            text = re.sub(r'^[A-Z]{1,4}\d{1,3}\s*[-Ã¢â‚¬â€œ]\s*', '', text)
+            text = re.sub(r'^[A-Z]{1,4}\d{1,3}\s*[-–]\s*', '', text)
             text = re.sub(r'^SCHEME\s*(?:NAME)?\s*:\s*', '', text, flags=re.I)
             statement = re.match(r'^MONTHLY PORTFOLIO STATEMENT OF\s+(.+?)\s+(?:AS ON|FOR)\b', text, re.I)
             if statement:
                 text = statement.group(1)
-            text = re.split(r'\s*(?:\(|[-Ã¢â‚¬â€œ]\s*)?\bAn?\s+open[- ]ended\b', text, maxsplit=1, flags=re.I)[0].strip(' -Ã¢â‚¬â€œ(')
+            text = re.split(r'\s*(?:\(|[-–]\s*)?\bAn?\s+open[- ]ended\b', text, maxsplit=1, flags=re.I)[0].strip(' -–(')
             text = re.split(r'\s*\(\s*(?:formerly|erstwhile|an?\b|ex\b\s*:?)', text, maxsplit=1, flags=re.I)[0].strip()
             text = re.split(r'\s+\b(?:AS ON|FOR THE (?:MONTH|PERIOD)|PORTFOLIO AS)\b', text, maxsplit=1, flags=re.I)[0].strip()
             if (not text or not re.search(r'[A-Za-z]', text)
