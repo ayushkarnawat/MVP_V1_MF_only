@@ -29,7 +29,7 @@ def actor(db, role="owner"):
 
 
 def log(db, scheme, on, asset_class="debt", debt_type="medium_long"):
-    row = FundClassLog(id=uuid.uuid7(), scheme_id=scheme.id, seen_on=on, asset_class=asset_class,
+    row = FundClassLog(id=uuid.uuid4(), scheme_id=scheme.id, seen_on=on, asset_class=asset_class,
                        debt_type=debt_type, tax_class="specified", source="category")
     db.add(row)
     db.flush()

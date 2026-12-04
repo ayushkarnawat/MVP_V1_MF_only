@@ -43,7 +43,7 @@ def run(db: Session, *, today: date, now: datetime | None = None) -> int:
             if newest is not None and current == (newest.asset_class, newest.debt_type, newest.tax_class, newest.source):
                 continue
             # Time-ordered UUIDs preserve append order for same-day changes.
-            row = FundClassLog(id=uuid.uuid7(), scheme_id=scheme.id, seen_on=today, seen_at=seen_at)
+            row = FundClassLog(id=uuid.uuid4(), scheme_id=scheme.id, seen_on=today, seen_at=seen_at)
             db.add(row)
             row.asset_class, row.debt_type, row.tax_class, row.source = current
             changed += 1
