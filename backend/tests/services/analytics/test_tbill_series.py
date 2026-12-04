@@ -1,10 +1,12 @@
 import importlib
+import asyncio
 import sys
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
+import httpx
 
 from app.models.enums import BenchmarkReturnType
 from app.models.reference import BenchmarkIndexHistory
@@ -135,3 +137,225 @@ def test_job_refuses_sqlite_before_fetch(db_session, monkeypatch):
     monkeypatch.setattr(job, 'SessionLocal', lambda: db_session)
     monkeypatch.setattr(job, 'backfill', lambda *a, **kw: pytest.fail('must reject before network'))
     assert job.main([]) == 1
+
+
+LISTINGS = ROOT / 'backend/tests/fixtures/rbi'
+
+
+def listing(name):
+    return (LISTINGS / f'press_listing_{name}.html').read_text(encoding='utf-8')
+
+
+def auction(day='March 18, 2026', rate='5.3'):
+    return (f'Treasury Bills: Full Auction Result Date of Auction: {day}'
+            '<table><tr><td>91 Days</td></tr><tr><td>Weighted Average Price/Yield</td></tr>'
+            f'<tr><td>(WAY: {rate}%)</td></tr></table>')
+
+
+@pytest.fixture
+def no_pacing(monkeypatch):
+    waits = []
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(asyncio, 'sleep', sleep)
+    return waits
+
+
+def test_parse_listing_returns_the_four_march_releases():
+    from app.services.analytics.rbi_release_discovery import parse_listing
+    assert parse_listing(listing('2026_03')) == [62325, 62363, 62402, 62440]
+    assert parse_listing('<a href="BS_PressReleaseDisplay.aspx?prid=7"> treasury Bills: '
+                         '<b>Full</b> Auction Result </a>' * 2) == [7]
+
+
+def test_parse_form_finds_the_three_hidden_fields():
+    from app.services.analytics.rbi_release_discovery import parse_form
+    fields = parse_form(listing('recent'))
+    assert set(fields) == {'__VIEWSTATE', '__VIEWSTATEGENERATOR', '__EVENTVALIDATION'}
+    assert all(fields.values())
+    assert parse_form(''.join(f'<input type="hidden" name="{key}" value="a&amp;b">'
+                              for key in fields)) == dict.fromkeys(fields, 'a&b')
+    with pytest.raises(ValueError):
+        parse_form('<html></html>')
+
+
+def test_discover_posts_one_request_per_month_with_the_filter_fields(no_pacing):
+    from urllib.parse import parse_qs
+    from app.services.analytics.rbi_release_discovery import discover_prids, parse_form
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return httpx.Response(200, text=listing('recent' if request.method == 'GET' else '2026_03'))
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond), follow_redirects=True) as http:
+            return await discover_prids(http, date(2025, 12, 31), date(2026, 2, 1))
+
+    assert asyncio.run(run()) == [62325, 62363, 62402, 62440]
+    assert [r.method for r in requests] == ['GET', 'POST', 'POST', 'POST']
+    forms = [parse_qs(r.content.decode(), keep_blank_values=True) for r in requests[1:]]
+    assert [(f['hdnYear'], f['hdnMonth']) for f in forms] == [(['2025'], ['12']), (['2026'], ['1']), (['2026'], ['2'])]
+    for form in forms:
+        assert form['UsrFontCntr$btn'] == ['']
+        for key, value in parse_form(listing('recent')).items():
+            assert form[key] == [value]
+    assert all(r.headers['User-Agent'].startswith('Unifolio/1.0') for r in requests)
+    assert no_pacing == [1] * 4
+
+
+@pytest.mark.parametrize('status', [201, 302, 503])
+def test_discovery_failure_raises_not_skips(no_pacing, status):
+    from app.services.analytics.rbi_release_discovery import discover_prids
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return httpx.Response(200, text=listing('recent')) if request.method == 'GET' else httpx.Response(status, headers={'Location': '/elsewhere'})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond), follow_redirects=True) as http:
+            await discover_prids(http, date(2026, 3, 1), date(2026, 4, 1))
+
+    with pytest.raises(httpx.HTTPStatusError):
+        asyncio.run(run())
+    assert len(requests) == 2
+
+
+def test_client_takes_the_date_from_the_page_when_none_is_given(tmp_path, no_pacing):
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return httpx.Response(200, text=auction())
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            client = tbill.RbiAuctionClient(releases=[(date(2026, 3, 18), 62402)],
+                                           prids=[62402, 7], cache_dir=tmp_path, http=http)
+            rows = await client.fetch(date(2026, 3, 1))
+            assert await client.fetch(date(2026, 3, 1)) == rows
+            return rows
+
+    assert asyncio.run(run()) == [(date(2026, 3, 18), Decimal('5.300000'))]
+    assert len(requests) == 2
+    assert no_pacing == [1, 1]
+
+
+def test_unparsable_release_is_skipped_and_counted(tmp_path, no_pacing, caplog):
+    pages = {1: '<html>Not an auction</html>', 2: auction().replace('WAY:', 'YTM:'), 3: auction()}
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+                lambda r: httpx.Response(200, text=pages[int(r.url.params['prid'])]))) as http:
+            client = tbill.RbiAuctionClient(releases=[], prids=[1, 2, 3], cache_dir=tmp_path, http=http)
+            assert await client.fetch(date(2026, 3, 1)) == [(date(2026, 3, 18), Decimal('5.300000'))]
+            assert client.skipped_count == 2
+
+    asyncio.run(run())
+    assert caplog.text.count('TBILL_PARSE_SKIP prid=') == 2
+
+
+def test_daily_job_merges_discovered_with_defaults_and_is_idempotent(db_session, tmp_path, no_pacing):
+    from scripts.jobs import tbill_series_daily as job
+    from urllib.parse import parse_qs
+    requests = []
+    pages = {36953: auction('May 11, 2016'), 50085: auction('July 15, 2020'),
+             62325: auction('March 4, 2026'), 62363: auction('March 11, 2026'),
+             62402: auction(), 62440: auction('March 25, 2026')}
+
+    def respond(request):
+        requests.append(request)
+        if request.method == 'POST':
+            return httpx.Response(200, text=listing('2026_03'))
+        return httpx.Response(200, text=pages[int(request.url.params['prid'])]
+                              if request.url.params else listing('recent'))
+
+    client = tbill.RbiAuctionClient(cache_dir=tmp_path, http=httpx.AsyncClient(transport=httpx.MockTransport(respond)))
+    assert job.run(db_session, today=date(2026, 3, 25), client=client) == 0
+    assert job.run(db_session, today=date(2026, 3, 25), client=client) == 0
+    asyncio.run(client.http.aclose())
+    assert db_session.query(BenchmarkIndexHistory).count() == 6
+    posts = [parse_qs(r.content.decode()) for r in requests if r.method == 'POST']
+    assert [p['hdnMonth'] for p in posts] == [['2'], ['3'], ['2'], ['3']]
+    assert sum(bool(r.url.params) for r in requests) == 6
+
+
+def test_backfill_discover_flag(db_session, tmp_path, no_pacing, monkeypatch, caplog):
+    from scripts import tbill_backfill
+    import json
+    import logging
+    caplog.set_level(logging.INFO)
+    args = tbill_backfill.arguments(['--discover', '--since', '2025-12-01', '--cache-dir', str(tmp_path)])
+    assert args.discover
+    months = []
+
+    def respond(request):
+        if request.method == 'POST':
+            months.append(request.content.decode())
+            return httpx.Response(200, text='<a href="BS_PressReleaseDisplay.aspx?prid=7">Treasury Bills: Full Auction Result</a>')
+        return httpx.Response(200, text=auction() if request.url.params else listing('recent'))
+
+    client = tbill.RbiAuctionClient(releases=[], cache_dir=tmp_path, http=httpx.AsyncClient(transport=httpx.MockTransport(respond)))
+    assert tbill_backfill.backfill(db_session, args.since, client=client, on=date(2026, 3, 18), discovery_start=args.since) == 1
+    asyncio.run(client.http.aclose())
+    assert len(months) == 4
+    assert 'year=2025' in caplog.text and 'year=2026' in caplog.text
+    prids = tmp_path / 'prids.json'
+    prids.write_text(json.dumps([{'date': '2026-03-18', 'prid': 7}]), encoding='utf-8')
+    assert tbill_backfill.client_for(tbill_backfill.arguments(['--prids-file', str(prids)])).releases == ((date(2026, 3, 18), 7),)
+
+
+def test_backfill_main_passes_discover_start(monkeypatch):
+    from scripts import tbill_backfill
+    seen = []
+
+    class Database:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def get_bind(self):
+            from types import SimpleNamespace
+            return SimpleNamespace(dialect=SimpleNamespace(name='postgresql'))
+
+        def commit(self):
+            pass
+
+        def rollback(self):
+            pytest.fail('unexpected rollback')
+
+    monkeypatch.setattr(tbill_backfill, 'SessionLocal', Database)
+    monkeypatch.setattr(tbill_backfill, 'backfill', lambda db, since, **kwargs: seen.append(kwargs) or 0)
+    assert tbill_backfill.main(['--discover', '--since', '2026-01-01']) == 0
+    assert seen[0]['discovery_start'] == date(2026, 1, 1)
+    assert tbill_backfill.main([]) == 0
+    assert seen[1]['discovery_start'] is None
+
+
+def test_daily_job_alerts_when_discovery_empty(db_session, tmp_path, no_pacing, caplog):
+    from scripts.jobs import tbill_series_daily as job
+    client = tbill.RbiAuctionClient(releases=[], cache_dir=tmp_path, http=httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda r: httpx.Response(200, text=listing('recent')
+                                      if r.method == 'GET' else '<html></html>'))))
+    assert job.run(db_session, today=date(2026, 1, 8), client=client) == 0
+    asyncio.run(client.http.aclose())
+    assert 'BENCHMARK_ALERT TBILL_DISCOVERY_EMPTY' in caplog.text
+    assert 'TBILL_SERIES_STALE days=missing' in caplog.text
+
+
+@pytest.mark.parametrize('dated', [False, True])
+def test_client_keeps_conflict_and_dated_mismatch_errors(tmp_path, no_pacing, dated):
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+                lambda r: httpx.Response(200, text=auction(rate=r.url.params['prid'])))) as http:
+            client = tbill.RbiAuctionClient(releases=[(date(2026, 3, 11), 1)] if dated else [],
+                                           prids=[1, 2], http=http, cache_dir=tmp_path)
+            with pytest.raises(ValueError, match='date mismatch' if dated else 'Conflicting'):
+                await client.fetch(date(2026, 3, 1))
+
+    asyncio.run(run())

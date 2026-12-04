@@ -4,11 +4,12 @@ Only reviewed press-release IDs are fetched. The starter list is not a complete
 history; supply a dated JSON list to the job/backfill as more IDs are captured.
 """
 import asyncio
+import logging
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -28,6 +29,7 @@ LABEL = '91-day T-bill auction yield (RBI)'
 DEFAULT_RELEASES = ((date(2016, 5, 11), 36953), (date(2020, 7, 15), 50085), (date(2026, 3, 18), 62402))
 DEFAULT_CACHE = Path(__file__).resolve().parents[3] / '.cache/rbi_tbill'
 _SCALE = Decimal('.000001')
+logger = logging.getLogger(__name__)
 
 for _key, _spec in (
     ('risk_free.series', SettingSpec('str', default='tbill_91d')),
@@ -147,12 +149,17 @@ def parse_rbi_auction(html: str) -> tuple[date, Decimal]:
 
 class RbiAuctionClient:
     def __init__(self, *, releases: Sequence[tuple[date, int]] | None = None,
+                 prids: Sequence[int] = (),
                  cache_dir: Path = DEFAULT_CACHE, http: httpx.AsyncClient | None = None):
         self.releases = tuple(DEFAULT_RELEASES if releases is None else releases)
         if any(not isinstance(day, date) or type(prid) is not int or prid <= 0 for day, prid in self.releases):
             raise ValueError('Expected dated positive press-release IDs')
         if len({prid for _, prid in self.releases}) != len(self.releases):
             raise ValueError('Duplicate press-release IDs')
+        if any(type(prid) is not int or prid <= 0 for prid in prids):
+            raise ValueError('Expected positive press-release IDs')
+        self.prids = tuple(sorted(set(prids)))
+        self.skipped_count = 0
         self.cache_dir = Path(cache_dir)
         self.http = http
 
@@ -165,8 +172,12 @@ class RbiAuctionClient:
 
     async def _fetch(self, http: httpx.AsyncClient, since: date) -> list[tuple[date, Decimal]]:
         rows = {}
-        for expected_day, prid in sorted(self.releases):
-            if expected_day < since:
+        self.skipped_count = 0
+        releases: dict[int, date | None] = {prid: day for day, prid in sorted(self.releases)}
+        for prid in self.prids:
+            releases.setdefault(prid, None)
+        for prid, expected_day in releases.items():
+            if expected_day is not None and expected_day < since:
                 continue
             path = self.cache_dir / f'{prid}.html'
             cached = path.exists()
@@ -179,15 +190,22 @@ class RbiAuctionClient:
                                           headers={'User-Agent': 'Unifolio/1.0 (RBI weekly T-bill research; Source: RBI)'})
                 response.raise_for_status()
                 html = response.text
-            day, rate = parse_rbi_auction(html)
-            if day != expected_day:
-                raise ValueError(f'RBI auction date mismatch for prid={prid}')
-            if day in rows and rows[day] != rate:
-                raise ValueError(f'Conflicting RBI auction yields on {day}')
-            rows[day] = rate
             if not cached:
                 self.cache_dir.mkdir(parents=True, exist_ok=True)
                 path.write_text(html, encoding='utf-8')
+            try:
+                day, rate = parse_rbi_auction(html)
+            except (ValueError, InvalidOperation) as exc:
+                self.skipped_count += 1
+                logger.warning('TBILL_PARSE_SKIP prid=%s reason=%s count=%s', prid, exc, self.skipped_count)
+                continue
+            if expected_day is not None and day != expected_day:
+                raise ValueError(f'RBI auction date mismatch for prid={prid}')
+            if day < since:
+                continue
+            if day in rows and rows[day] != rate:
+                raise ValueError(f'Conflicting RBI auction yields on {day}')
+            rows[day] = rate
         return sorted(rows.items())
 
 
