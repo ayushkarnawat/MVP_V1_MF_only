@@ -43,6 +43,7 @@ The stacked bar has an accessible name listing the segments; the ladder rows are
 **Forbidden:** every test file, `fundCopy.ts`, `types.ts`, `api.ts`, `fixtures/**`, `backend/**`, `FundPageFrame.tsx`, `FundAllocation.tsx`, `InvestmentDetails.tsx`, any existing string.
 
 ## 10. Red tests (already written by Codex in Task 8, do not edit)
+The three card files (`DebtProfileBand.tsx`, `CreditQualityBar.tsx`, `MaturityLadder.tsx`) already exist as EMPTY files: write the component into each and export it by the exact name the matching `*.test.tsx` imports (read each test for its props and test ids). The tests for this packet are `DebtProfileBand.test.tsx`, `CreditQualityBar.test.tsx`, `MaturityLadder.test.tsx`, `TopHoldings.debt.test.tsx` and `OverviewPage.debt.test.tsx`. The stat band's two new cells have no red test: build them as section 3A says and Claude checks them by screenshot.
 In `StatBand.test.tsx`, `TopHoldings.test.tsx`, `OverviewPage.test.tsx` and the three new component test files next to your new components: the cases for `DebtProfileBand`, `CreditQualityBar`, `MaturityLadder`, the bond table and "chooses debt cards by kind and leaves an equity fund unchanged". Older tests that assert the old layout must not break; if one will, list it.
 
 ## 11. Report block
