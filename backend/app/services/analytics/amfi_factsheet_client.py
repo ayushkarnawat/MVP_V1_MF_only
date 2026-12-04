@@ -40,6 +40,7 @@ from app.services.analytics.fund_manager_layouts import SchemePage, LAYOUTS, Wor
 from app.services.analytics.benchmark_layouts import NEEDS_BOXES as BENCHMARK_NEEDS_BOXES, read_benchmarks
 from app.services.analytics.fund_manager_resolvers import AMC_RESOLVERS, ResolverEntry, ResolverKind
 from app.services.analytics.fund_valuation_layouts import NEEDS_BOXES, ValuationReading, read_valuation
+from app.services.analytics.fund_debt_layouts import DebtReading, read_debt_numbers
 
 MATCH_METHOD_ISIN = "ISIN"
 MATCH_METHOD_EXACT = "EXACT"
@@ -691,21 +692,32 @@ def import_benchmarks(db: Session, amc: str, readings, verified_on: date) -> tup
 
 
 def import_reported_valuation(
-    db: Session, amc: str, readings: list[ValuationReading], reference_period: date,
+    db: Session, amc: str, readings: list[ValuationReading | DebtReading], reference_period: date,
 ) -> tuple[int, int]:
     """Upsert reported metrics without committing; the caller owns the AMC transaction."""
-    if not readings:
+    if not any(isinstance(reading, ValuationReading) for reading in readings):
         previous = (reference_period.replace(day=1) - timedelta(days=1)).replace(day=1)
         had_values = (db.query(SchemeReportedValuation.id)
                       .join(Scheme, Scheme.id == SchemeReportedValuation.scheme_id)
                       .filter(Scheme.amc_name == amc,
-                              SchemeReportedValuation.reference_period == previous).first())
+                              SchemeReportedValuation.reference_period == previous,
+                              SchemeReportedValuation.metric.in_(("pe", "pb"))).first())
         if had_values:
             _alert(amc, "valuation_missing", "No reported P/E or P/B values; last month had values")
+    if not readings:
         return 0, 0
     families = build_families(db.query(Scheme).filter(Scheme.amc_name == amc).all())
     matched, unmatched, pending = set(), 0, {}
     for reading in readings:
+        if isinstance(reading, DebtReading):
+            metrics = (("portfolio_ytm", reading.ytm, "not_stated"),
+                       ("modified_duration", reading.modified_duration, "not_stated"),
+                       ("macaulay_duration", reading.macaulay_duration, "not_stated"),
+                       ("average_maturity", reading.average_maturity, "not_stated"))
+            reading_method = "factsheet"
+        else:
+            metrics = (("pe", reading.pe, reading.pe_basis), ("pb", reading.pb, reading.pb_basis))
+            reading_method = reading.method
         results = match_scheme_families(SchemePage(reading.heading, []), families)
         # Reported figures must never be attached to a similar but different
         # scheme: keep the shared matcher's exact aliases/variant handling,
@@ -717,7 +729,7 @@ def import_reported_valuation(
             continue
         for family, _, _ in results:
             for scheme in family.schemes:
-                for metric, value, basis in (("pe", reading.pe, reading.pe_basis), ("pb", reading.pb, reading.pb_basis)):
+                for metric, value, basis in metrics:
                     if value is None:
                         continue
                     key = (scheme.id, reference_period, metric)
@@ -730,7 +742,9 @@ def import_reported_valuation(
                             row = SchemeReportedValuation(scheme_id=scheme.id, reference_period=reference_period, metric=metric)
                             db.add(row)
                         pending[key] = row
-                    row.value, row.basis, row.method = value, basis, reading.method
+                    if isinstance(reading, DebtReading) and row.method == "file_footer":
+                        continue
+                    row.value, row.basis, row.method = value, basis, reading_method
                     row.source_file, row.page = reading.source_file, reading.page
                     row.parsed_at = datetime.now(timezone.utc)
             matched.add((family.amc_name, family.base_name))
@@ -1064,6 +1078,7 @@ async def refresh_fund_managers(db: Session) -> FundManagerRefreshResult:
                     continue
                 matched, unmatched = import_pages(db, amc_name, pages, reader, reference_period)
                 readings = read_valuation(entry.layout, pages, getattr(pages, "words", None))
+                readings += read_debt_numbers(entry.layout, pages, getattr(pages, "words", None))
                 import_reported_valuation(db, amc_name, readings, reference_period)
                 import_benchmarks(db, amc_name, read_benchmarks(entry.layout, pages, getattr(pages, "words", None)), today)
                 await commit_off_loop(db)  # per AMC: a later AMC failing never undoes this one
