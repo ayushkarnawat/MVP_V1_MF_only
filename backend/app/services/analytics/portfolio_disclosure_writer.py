@@ -14,6 +14,7 @@ from app.models.enums import AssetType, DisclosureBatchStatus
 from app.models.reference import DisclosureBatch, SchemeHolding, SchemeReportedValuation
 from app.services.analytics.debt_instruments import prc_cell_to_numbers, riskometer_to_number
 from app.services.analytics.amfi_factsheet_client import FundFamily
+from app.services.analytics.debt_numbers import computed_debt_numbers
 from app.services.analytics.portfolio_disclosure_parsing import DebtFooter, ParsedHolding, SUM_CHECK_MIN, SUM_CHECK_MAX
 from app.services.fund_classification import AssetClass, classify_fund
 
@@ -110,7 +111,9 @@ def write_disclosure_batch(
         else:
             db.query(SchemeHolding).filter_by(batch_id=batch.id).delete()
             db.query(SchemeReportedValuation).filter_by(
-                scheme_id=scheme.id, reference_period=as_of_date, method="file_footer").delete()
+                scheme_id=scheme.id, reference_period=as_of_date).filter(
+                SchemeReportedValuation.method.in_(("file_footer", "computed"))).delete(
+                synchronize_session=False)
         batch.source_url = source_url
         batch.amc_name = amc_name
         batch.match_method = match_method
@@ -128,8 +131,9 @@ def write_disclosure_batch(
                 rating_raw=holding.rating_raw, rating_bucket=holding.rating_bucket, ytm=holding.ytm,
                 maturity_date=holding.maturity_date, instrument_kind=holding.instrument_kind,
             ))
-        if (status is DisclosureBatchStatus.WRITTEN and footer is not None
-                and classify_fund(scheme.sebi_category, scheme.name).asset_class in {AssetClass.DEBT, AssetClass.HYBRID}):
+        is_debt_family = (status is DisclosureBatchStatus.WRITTEN
+                          and classify_fund(scheme.sebi_category, scheme.name).asset_class in {AssetClass.DEBT, AssetClass.HYBRID})
+        if is_debt_family and footer is not None:
             metrics = {key: getattr(footer, key) for key in (
                 "portfolio_ytm", "modified_duration", "macaulay_duration", "average_maturity")}
             prc = prc_cell_to_numbers(footer.prc_cell) if footer.prc_cell else None
@@ -141,6 +145,28 @@ def write_disclosure_batch(
             for metric, value in metrics.items():
                 if value is not None:
                     upsert_debt_metric(db, scheme.id, as_of_date, metric, value, "file_footer", source_url)
+        if is_debt_family:
+            _write_computed_metrics(db, scheme.id, batch, as_of_date, source_url)
         written += 1
     db.flush()
     return written
+
+
+def _write_computed_metrics(db: Session, scheme_id: uuid.UUID, batch: DisclosureBatch,
+                            as_of_date: date, source_url: str) -> None:
+    """Computed fallback (lowest source priority): only for the scheme's newest WRITTEN
+    batch, so an older re-parse never stamps a stale period; the writer's priority rule
+    keeps a footer or factsheet value for the same scheme, period and metric."""
+    db.flush()
+    newest = (
+        db.query(DisclosureBatch.as_of_date)
+        .filter_by(scheme_id=scheme_id, status=DisclosureBatchStatus.WRITTEN)
+        .order_by(DisclosureBatch.as_of_date.desc()).limit(1).scalar()
+    )
+    if newest != as_of_date:
+        return
+    holdings = db.query(SchemeHolding).filter_by(batch_id=batch.id).all()
+    holdings = [h for h in holdings if h.market_value is not None]
+    for metric, value in computed_debt_numbers(db, holdings, as_of_date).items():
+        upsert_debt_metric(db, scheme_id, as_of_date, metric, value.quantize(Decimal("0.0001")),
+                           "computed", source_url)

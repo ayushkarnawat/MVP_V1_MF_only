@@ -1219,6 +1219,40 @@ def test_no_footer_returns_none():
     assert _footer([['Name of Instrument', 'Yield to Maturity (YTM)'], ['Bond', 7]]) is None
 
 
+@pytest.mark.parametrize('value', ['NA (see note 1)', '-', 'N.A.', '6.42 (see note 1)'])
+def test_footer_rejects_incomplete_numeric_cells(value):
+    footer = _footer([['Portfolio YTM', value], ['Modified Duration', '1.9']])
+    assert footer.portfolio_ytm is None
+    assert footer.modified_duration == Decimal('1.9')
+
+
+def test_footer_stops_at_the_next_metric_label():
+    footer = _footer([['Portfolio YTM', '', 'Modified Duration', '1.9']])
+    assert footer.portfolio_ytm is None
+    assert footer.modified_duration == Decimal('1.9')
+
+
+def test_footer_with_only_missing_value_keeps_unknown():
+    footer = _footer([['Portfolio YTM', 'NA (see note 1)']])
+    assert footer is not None and footer.portfolio_ytm is None
+
+
+@pytest.mark.parametrize('filename,sheet_name,metric,expected', [
+    ('mirae-asset-liquid_asof_2026-09-30.xlsx', 'MACMF', 'portfolio_ytm', Decimal('6.49')),
+    ('mirae-asset-liquid_asof_2026-09-30.xlsx', 'MACMF', 'average_maturity', Decimal('62.2') / Decimal(365)),
+    ('icici-prudential-overnight-fund_asof_2026-09-30.xlsx', 'OVERNITE', 'average_maturity', Decimal(0)),
+    ('helios-overnight_asof_2026-09-30.xls', 'HOF', 'portfolio_ytm', Decimal('5.13')),
+    ('helios-overnight_asof_2026-09-30.xls', 'HOF', 'average_maturity', Decimal(1) / Decimal(365)),
+    ('pgim-india-liquid_asof_2026-09-30.xlsx', 'Liquid', 'portfolio_ytm', Decimal('6.19')),
+    ('choice-overnight_asof_2026-09-30.xlsx', 'Sheet', 'portfolio_ytm', Decimal('5.06')),
+    ('monarch-overnight-monthly_asof_2026-09-30.xls', 'MNOVNFD', 'portfolio_ytm', Decimal('5.25')),
+])
+def test_fixture_map_footer_answers(filename, sheet_name, metric, expected):
+    sheets = parse_workbook((_FIXTURES / filename).read_bytes())
+    footer = next(sheet.footer for sheet in sheets if sheet.sheet_name == sheet_name)
+    assert getattr(footer, metric) == expected
+
+
 def test_footer_read_for_canara_robeco_fixture():
     sheet = parse_workbook((_FIXTURES / 'canara-robeco-liquid_asof_2026-09-30.xlsx').read_bytes())[0]
     assert sheet.footer.portfolio_ytm == Decimal('6.42')
