@@ -82,8 +82,8 @@ def test_compute_allocation_empty_when_no_holdings():
 def test_compute_allocation_sorts_both_breakdowns_by_value_descending():
     db = _session()
     member = _household_member(db)
-    smaller = _scheme(db, amc_name="First AMC", sebi_category="Equity Scheme")
-    larger = _scheme(db, amc_name="Second AMC", sebi_category="Debt Scheme")
+    smaller = _scheme(db, amc_name="First AMC", sebi_category="Equity Scheme - Flexi Cap Fund")
+    larger = _scheme(db, amc_name="Second AMC", sebi_category="Debt Scheme - Corporate Bond Fund")
     _folio_with_purchase(db, member, smaller, Decimal("100.00"), Decimal("1.000"), Decimal("100.0000"))
     _folio_with_purchase(db, member, larger, Decimal("300.00"), Decimal("1.000"), Decimal("300.0000"))
 

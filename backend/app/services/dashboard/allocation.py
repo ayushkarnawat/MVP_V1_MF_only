@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session
 from app.models.reference import Scheme
 from app.services.dashboard.holdings import compute_holdings
 from app.services.dashboard.schemas import AllocationBucket, AllocationSummary
-from app.services.dashboard.allocation_labels import asset_class_bucket
 
 
 async def compute_allocation(db: Session, household_member_ids: list[uuid.UUID]) -> AllocationSummary:
@@ -38,7 +37,7 @@ async def compute_allocation(db: Session, household_member_ids: list[uuid.UUID])
         value = Decimal(holding.current_value)
         by_amc[holding.amc_name] += value
         scheme = schemes.get(uuid.UUID(holding.scheme_id))
-        by_class[asset_class_bucket(scheme.sebi_category if scheme else "", scheme.name if scheme else holding.scheme_name)] += value
+        by_class[holding.asset_class] += value
 
     def _to_buckets(grouped: dict[str, Decimal]) -> list[AllocationBucket]:
         buckets = []

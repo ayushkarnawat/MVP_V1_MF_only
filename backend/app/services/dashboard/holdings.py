@@ -40,7 +40,7 @@ def _scheme_maturities(
     ).group_by(NavHistory.scheme_id).all()) if schemes else {}
     return {sid: parse_fmp_maturity(scheme.name, first_dates.get(sid)) for sid, scheme in schemes.items()}
 
-from app.services.fund_classification import classify_fund
+from app.services.fund_classification import classify_fund, legacy_bucket, look_through_mixes
 
 # Single source of the lot rules (Phase 3 review): see app/services/lot_rules.py.
 _LOT_ADDING_TYPES = LOT_ADDING_TYPES
@@ -374,8 +374,9 @@ async def compute_holdings(
     maturities = _scheme_maturities(db, {s.id: s for _, s, _, _, _, _ in computed}, on_date)
     stale_days = stale_nav_days(db)
     rows: list[HoldingRow] = []
+    mixes = look_through_mixes(db, (s.id for _, s, _, _, _, _ in computed), on=on_date)
     for member_id, scheme, plan_type, total_units, total_cost, total_realized in computed:
-        fund_class = classify_fund(scheme.sebi_category, scheme.name)
+        fund_class = classify_fund(scheme.sebi_category, scheme.name, mix=mixes.get(scheme.id))
         classification = dict(
             debt_type=fund_class.debt_type.value if fund_class.debt_type else None,
             class_source=fund_class.source.value, low_confidence=fund_class.low_confidence,
@@ -415,7 +416,7 @@ async def compute_holdings(
                     scheme_id=str(scheme.id),
                     scheme_name=scheme.name,
                     amc_name=scheme.amc_name,
-                    asset_class=asset_class_bucket(scheme.sebi_category, scheme.name),
+                    asset_class=legacy_bucket(fund_class),
                     **classification,
                     household_member_id=str(member_id),
                     household_member_name=members[member_id].name,
@@ -459,7 +460,7 @@ async def compute_holdings(
                 scheme_id=str(scheme.id),
                 scheme_name=scheme.name,
                 amc_name=scheme.amc_name,
-                asset_class=asset_class_bucket(scheme.sebi_category, scheme.name),
+                asset_class=legacy_bucket(fund_class),
                 **classification,
                 household_member_id=str(member_id),
                 household_member_name=members[member_id].name,
