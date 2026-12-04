@@ -1,5 +1,5 @@
 import { formatPercent, formatRupees } from "../../../lib/format";
-import { YOUR_DEBT_COPY } from "../mfCopy";
+import { DEBT_TYPE_LABELS, YOUR_DEBT_COPY } from "../mfCopy";
 import type { DebtCreditFundRow, DebtLookThrough } from "../types";
 
 const CREDIT_SLOTS = [
@@ -19,7 +19,7 @@ export interface DebtDrillProps {
   showTitle?: boolean;
 }
 
-export function DebtDrill({ data, funds, showTitle = true }: DebtDrillProps) {
+export function DebtDrill({ data, funds = data.credit_funds, showTitle = true }: DebtDrillProps) {
   const ratings = data.by_rating;
   const barSummary = ratings
     .map(r => `${r.label} ${formatPercent(r.percentage, { digits: 0 })}`)
@@ -100,7 +100,7 @@ export function DebtDrill({ data, funds, showTitle = true }: DebtDrillProps) {
             <tbody>
               {funds.map(fund => (
                 <tr
-                  key={fund.scheme_name}
+                  key={fund.scheme_id}
                   className="border-b border-[var(--ui-divider)] last:border-b-0"
                 >
                   <td className="py-2.5 pr-3 font-semibold text-[var(--ui-text)]">
@@ -108,14 +108,14 @@ export function DebtDrill({ data, funds, showTitle = true }: DebtDrillProps) {
                   </td>
                   <td className="px-3 py-2.5">
                     <span className="inline-flex items-center rounded-full bg-[var(--ui-card)] px-2 py-0.5 text-[11px] font-medium text-[var(--ui-text-muted)]">
-                      {fund.debt_type}
+                      {fund.debt_type in DEBT_TYPE_LABELS ? DEBT_TYPE_LABELS[fund.debt_type as keyof typeof DEBT_TYPE_LABELS] : fund.debt_type}
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums text-[var(--ui-text)]">
-                    {formatRupees(fund.aa_or_lower_value)}
+                    {formatRupees(fund.value)}
                   </td>
                   <td className="py-2.5 pl-3 text-right tabular-nums text-[var(--ui-text)]">
-                    {formatPercent(fund.share_of_fund, { digits: 0 })}
+                    {formatPercent(fund.percentage, { digits: 0 })}
                   </td>
                 </tr>
               ))}
