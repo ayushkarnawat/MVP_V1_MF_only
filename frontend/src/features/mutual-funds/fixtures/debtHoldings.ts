@@ -1,6 +1,7 @@
-// Provisional P5 Task 4 shapes, not captured route output. Backend asks are in the CODEX REPORT.
+// Invented display values with the captured holdings route keys.
 import type { HoldingRow, NotCountedFund, RealizedFund, SegregationBlock } from "../types";
 import { classificationHoldings } from "./classification";
+import wire from "./wire/holdings_debt.json";
 
 export function debtSegregation(): SegregationBlock {
   return {
@@ -12,13 +13,14 @@ export function debtSegregation(): SegregationBlock {
 
 export function debtHoldings(): HoldingRow[] {
   const rows: HoldingRow[] = classificationHoldings().map(row => ({
-    ...row, scheme_id: row.scheme_id.replace("CLASS-", "P5-"),
+    ...wire.holdings[0], ...row, scheme_id: row.scheme_id.replace("CLASS-", "P5-"),
     household_member_id: "p5-member", household_member_name: "Asha",
     status: "held", maturity_date: null, maturity_approximate: false, segregation: null,
   }));
   rows[3] = { ...rows[3], maturity_date: "2029-04-30", maturity_approximate: true };
   rows[4] = { ...rows[4], maturity_date: "2027-03-12" };
   const base = {
+    ...wire.holdings[0],
     household_member_id: "p5-member", household_member_name: "Asha", plan_type: "direct",
     plan_verified: true, units_held: "1000.000", average_nav: "212.48606",
     current_nav: "118.4500", current_nav_date: "2020-04-23", asset_class: "Debt",
@@ -44,7 +46,7 @@ export function debtClosedFunds(): RealizedFund[] {
   return [{
     scheme_id: "P5-CLOSED", scheme_name: "Gamma FMP Series 288", household_member_id: "p5-member",
     household_member_name: "Asha", plan_type: "direct", realized_gain: "61240.00", fully_sold: true,
-    closed_reason: "matured", maturity_date: "2026-06-18", payout: "561240.00", gain: "61240.00", xirr: "0.0730",
+    closed_reason: "matured", payout: "561240.00", gain: "61240.00", xirr: "0.0730",
   }];
 }
 

@@ -184,7 +184,7 @@ export function DebtCard({ data, creditFunds }: DebtCardProps) {
                     <span className="font-semibold text-[var(--ui-text)]">{row.label}</span>
                   </span>
                   <span className="font-bold tabular-nums text-[var(--ui-text)]">
-                    {formatDebtCompactRupees(row.value)} · {formatPercent(row.percentage, { digits: 0 })}
+                    {"value" in row && typeof row.value === "string" && <>{formatDebtCompactRupees(row.value)} · </>}{formatPercent(row.percentage, { digits: 0 })}
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--ui-divider)]">
@@ -203,7 +203,7 @@ export function DebtCard({ data, creditFunds }: DebtCardProps) {
         <p className="text-sm text-[var(--ui-text-muted)]">{YOUR_DEBT_COPY.maturityEmpty}</p>
       )}
 
-      {isCredit && <DebtDrill data={data} funds={creditFunds} showTitle={false} />}
+      {isCredit && <DebtDrill data={data} funds={creditFunds ?? data.credit_funds} showTitle={false} />}
 
       <p className="mt-4 text-xs text-[var(--ui-text-muted)]">{YOUR_DEBT_COPY.rateNote}</p>
     </section>

@@ -1,6 +1,7 @@
 import type { DebtCreditFundRow, DebtLookThrough } from "../types";
+import wire from "./wire/asset_allocation_debt.json";
 
-// Invented AL mockup values; provisional Task 6 plan shape, not a captured route response.
+// Invented AL mockup values with the captured allocation route keys.
 const sample: DebtLookThrough = {
   by_type: [
     { key: "overnight_liquid", label: "Overnight & liquid", value: "1420000", percentage: "33", funds: [
@@ -25,6 +26,8 @@ const sample: DebtLookThrough = {
       { scheme_id: "00000000-0000-4000-8000-000000000009", scheme_name: "Juniper Gilt", value: "170000", percentage: "100" },
     ] },
   ],
+  by_maturity: structuredClone(wire.sections.asset_allocation.payload.debt.by_maturity),
+  credit_funds: yourDebtCreditFunds(),
   by_rating: [
     { key: "sovereign", label: "Sovereign", percentage: "31" },
     { key: "aaa_a1plus", label: "AAA & A1+", percentage: "57" },
@@ -39,10 +42,11 @@ const sample: DebtLookThrough = {
 };
 export const yourDebt = (): DebtLookThrough => structuredClone(sample);
 
-// Separate AL/04 display sample: Task 6 does not specify per-fund credit exposures.
-// AL/04's drill numbers do not reconcile to AL/02's aggregate; do not treat this as wire data.
-export const yourDebtCreditFunds = (): DebtCreditFundRow[] => [
-  { scheme_name: "Alpha Corporate Bond", debt_type: "Medium & long", aa_or_lower_value: "84300", share_of_fund: "11" },
-  { scheme_name: "Crest Credit Risk", debt_type: "Credit risk", aa_or_lower_value: "162900", share_of_fund: "58" },
-  { scheme_name: "Delta Short Term", debt_type: "Short term", aa_or_lower_value: "41200", share_of_fund: "6" },
-];
+// Separate AL/04 display values, with the captured credit row keys.
+export function yourDebtCreditFunds(): DebtCreditFundRow[] {
+  return [
+    { scheme_id: "00000000-0000-4000-8000-000000000006", scheme_name: "Alpha Corporate Bond", debt_type: "medium_long", value: "84300", percentage: "11" },
+    { scheme_id: "00000000-0000-4000-8000-000000000010", scheme_name: "Crest Credit Risk", debt_type: "credit_risk", value: "162900", percentage: "58" },
+    { scheme_id: "00000000-0000-4000-8000-000000000005", scheme_name: "Delta Short Term", debt_type: "short_term", value: "41200", percentage: "6" },
+  ];
+}
