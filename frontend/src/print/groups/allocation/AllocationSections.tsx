@@ -1,3 +1,4 @@
+import { DebtCard } from "../../../features/mutual-funds/allocation/DebtCard";
 import { FundManagerCard } from "../../../features/mutual-funds/allocation/FundManagerCard";
 import { SectionCard } from "../../../features/mutual-funds/common/SectionCard";
 import { useMfAnalytics } from "../../../features/mutual-funds/data/analyticsStore";
@@ -52,6 +53,11 @@ export function AllocationSectionPrint({ id }: { id: AllocationPrintId }) {
         {id === "allocation-market-cap" && (cap.data ? <MarketCapPrint data={cap.data} /> : <p className="text-xs text-[var(--ui-text-muted)]">No market-cap allocation data available</p>)}
         {id === "allocation-category-amc" && (allocation.data ? <CategoryAmcPrint data={allocation.data} /> : <p className="text-xs text-[var(--ui-text-muted)]">No allocation data available for this selection</p>)}
       </SectionCard>}
+    {id === "allocation-asset-class" && asset.data?.debt && (
+      <div data-testid="print-debt-card" className="mt-4">
+        <DebtCard data={asset.data.debt} creditFunds={asset.data.debt.credit_funds} />
+      </div>
+    )}
     {printMode?.dataDates && dates.length > 0 && <footer data-testid="allocation-print-dates" className="mt-4 flex flex-wrap gap-2 text-xs text-[var(--ui-text-muted)]">
       {dates.map(entry => {
         const text = formatDataDate(entry.kind, entry.iso);

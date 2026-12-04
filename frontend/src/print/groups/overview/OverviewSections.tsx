@@ -3,7 +3,9 @@ import { SoldFundsSection } from "../../../components/mf/SoldFundsSection";
 import { getAllocation, getPortfolioSynopsis, getSips } from "../../../features/mutual-funds/api";
 import { useMfAnalytics } from "../../../features/mutual-funds/data/analyticsStore";
 import { useMfHistory, useMfHoldings, useMfSection } from "../../../features/mutual-funds/data/useMfDashboard";
+import { ClosedHoldings } from "../../../features/mutual-funds/overview/ClosedHoldings";
 import { HoldingsTable, type SchemeXirrMeta } from "../../../features/mutual-funds/overview/HoldingsTable";
+import { NotCountedBanner } from "../../../features/mutual-funds/overview/NotCountedBanner";
 import { AmcAllocationCard, FamilyMembersCard, QuickInsightsCard } from "../../../features/mutual-funds/overview/OverviewCards";
 import { SynopsisBand } from "../../../features/mutual-funds/overview/SynopsisBand";
 import { soldFundsScope } from "../../../features/mutual-funds/overview/legacyLogic";
@@ -50,14 +52,29 @@ export function MutualFundsSectionPrint() {
     (holdings.holdings.data ?? []).some((row) => Boolean(row.opening_lot)) ||
     (viewMode === "aggregate" &&
       (holdings.consolidated.data ?? []).some((row) => Boolean(row.opening_lot)));
+  const closedScope = soldFundsScope(viewMode, memberId);
+  const closedFunds = holdings.realized.data?.funds ?? [];
+  const hasClosedHoldings = closedFunds.some(
+    (f) => Boolean(f.closed_reason) && (!closedScope || f.household_member_id === closedScope),
+  );
   return <PrintLayout>
+    {holdings.notCounted.data && holdings.notCounted.data.length > 0 && (
+      <div data-testid="print-not-counted" className="mb-4">
+        <NotCountedBanner funds={holdings.notCounted.data} onWhy={noop} />
+      </div>
+    )}
     <HoldingsTable holdings={holdings.holdings} consolidated={viewMode === "aggregate" ? holdings.consolidated.data : null} xirrByScheme={rates} xirrMetaByScheme={meta} sort={null} onSort={noop} query="" chips={[]} onAnalyse={noop} onCompareDistributors={noop} />
     {hasOpeningLot && (
       <p data-testid="approx-note" className="mt-2 text-xs text-[var(--ui-text-muted)]">
         {APPROXIMATE_COPY.note}
       </p>
     )}
-    <SoldFundsSection summary={holdings.realized.data} memberId={soldFundsScope(viewMode, memberId)} />
+    <SoldFundsSection summary={holdings.realized.data} memberId={closedScope} />
+    {hasClosedHoldings && (
+      <div data-testid="print-closed-holdings" className="mt-4">
+        <ClosedHoldings funds={closedFunds} memberId={closedScope} />
+      </div>
+    )}
   </PrintLayout>;
 }
 export function AmcSectionPrint() {

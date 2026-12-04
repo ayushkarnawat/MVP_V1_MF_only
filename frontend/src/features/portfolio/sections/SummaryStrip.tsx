@@ -17,6 +17,7 @@ import disclaimerStyles from "@/components/summary-bar/summaryBar.module.css";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDataDate } from "@/lib/dataDates";
 import { toPercentString } from "@/lib/decimal";
+import { APPROXIMATE_COPY } from "@/lib/approximateCopy";
 import { formatPercent, formatRupees } from "@/lib/format";
 import { RETURNS_CAPTION, resolveFigures, XIRR_CAPTION } from "@/lib/xirrDisplay";
 import { sparkPoints, sparkTrend } from "../portfolioCopy";
@@ -316,6 +317,12 @@ export function SummaryStrip({
           />
         }
       />
+
+      {data.has_opening_lot === true && (
+        <p data-testid="summary-opening-note" className="mt-1.5 text-xs text-[var(--ui-text-muted)]">
+          {APPROXIMATE_COPY.note}
+        </p>
+      )}
 
       {disclaimer !== null && (
         <Modal
