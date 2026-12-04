@@ -6,6 +6,7 @@ import { resetFolioVisibilityForTests } from "@/lib/folioVisibility";
 import { buildRegistry } from "@/shell/registry/buildRegistry";
 import { renderInShell } from "@/shell/testing";
 import * as fx from "../fixtures";
+import { classificationHoldings } from "../fixtures/classification";
 import { formatXirr, type SortState } from "../mfCopy";
 import { expectInteractivity, failedLoad, loaded, loadingLoad } from "../testing";
 import { HoldingsTable } from "./HoldingsTable";
@@ -29,6 +30,34 @@ function table(over: TableOverrides = {}, routes = buildRegistry()) {
 }
 const rowIds = () => screen.getAllByTestId(/^row-/).map(row => row.getAttribute("data-testid")!.slice(4));
 const row = (key: string) => screen.getByTestId(`row-${key}`);
+
+describe("debt classification", () => {
+  it("renders class chip and type text for a debt index fund", () => {
+    table({ holdings: loaded(classificationHoldings()) });
+    const fund = within(row("CLASS-DELTA:m1"));
+    expect(fund.getByTestId("debt-holdings-class-chip")).toHaveTextContent(/^Debt$/);
+    expect(fund.getByTestId("debt-holdings-type-text")).toHaveTextContent(/^Target maturity$/);
+  });
+
+  it("shows Hybrid chip with warn colour class for Equity Savings", () => {
+    table({ holdings: loaded(classificationHoldings()) });
+    const chip = within(row("CLASS-ECHO:m1")).getByTestId("debt-holdings-class-chip");
+    expect(chip).toHaveTextContent(/^Hybrid$/);
+    expect(chip).toHaveClass("bg-[var(--warn-bg)]", "text-[var(--warn-text)]");
+  });
+
+  it("low confidence chip has the name title", () => {
+    table({ holdings: loaded(classificationHoldings()) });
+    expect(within(row("CLASS-GAMMA:m1")).getByTestId("debt-holdings-class-chip"))
+      .toHaveAttribute("title", "Decided from the fund's name");
+  });
+
+  it("old Category column no longer shown", () => {
+    table({ holdings: loaded(classificationHoldings()) });
+    expect(screen.getByRole("columnheader", { name: "Class · type" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Category" })).not.toBeInTheDocument();
+  });
+});
 
 describe("HoldingsTable", () => {
   it("links each holdings row to What-If with the fund preselected", () => {

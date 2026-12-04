@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fb from "../fixtures/mfB";
+import { classificationAllocation } from "../fixtures/classification";
 import { expectInteractivity } from "../testing";
 import type { AssetAllocationSummary } from "../types";
 import { renderInShell as render } from "@/shell/testing";
@@ -18,6 +19,39 @@ afterEach(() => {
 const mount = (data: AssetAllocationSummary | null = fb.assetAllocation(), state: "loading" | "ready" | "failed" | "error" = "ready", onRetry = vi.fn()) =>
   render(<AssetClassCard state={state} data={data} onRetry={onRetry} />);
 const legend = () => within(screen.getByRole("list", { name: "Look-through asset breakdown" }));
+
+describe("debt classification", () => {
+  it("defaults to the cash-like variant when arbitrage funds exist", () => {
+    mount(classificationAllocation());
+    const toggle = screen.getByTestId("arbitrage-toggle");
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAccessibleName("Show arbitrage as disclosed equity");
+    expect(screen.getByTestId("debt-alloc-arbitrage-slice")).toBeInTheDocument();
+    expect(legend().getByRole("button", { name: /Arbitrage \(cash-like\)/ })).toHaveTextContent("5.0%");
+    expect(legend().getByRole("button", { name: /Equity/ })).toHaveTextContent("55.0%");
+  });
+
+  it("checking the switch shows the as-disclosed variant and removes the slice", () => {
+    mount(classificationAllocation());
+    const toggle = screen.getByTestId("arbitrage-toggle");
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(screen.queryByTestId("debt-alloc-arbitrage-slice")).not.toBeInTheDocument();
+    expect(legend().queryByRole("button", { name: /Arbitrage \(cash-like\)/ })).not.toBeInTheDocument();
+    expect(legend().getByRole("button", { name: /Equity/ })).toHaveTextContent("58.0%");
+    expect(legend().getByRole("button", { name: /Debt/ })).toHaveTextContent("35.0%");
+  });
+
+  it("no arbitrage funds shows no switch and no slice", () => {
+    const data = classificationAllocation();
+    data.arbitrage_funds = [];
+    data.arbitrage_as_cash = structuredClone(data.as_disclosed);
+    mount(data);
+    expect(screen.queryByTestId("arbitrage-toggle")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("debt-alloc-arbitrage-slice")).not.toBeInTheDocument();
+    expect(legend().queryByRole("button", { name: /Arbitrage \(cash-like\)/ })).not.toBeInTheDocument();
+  });
+});
 
 describe("content", () => {
   it("shows the heading, the info mark, the dates, the explanation, the centre and the five classes with one-place percentages", () => {
