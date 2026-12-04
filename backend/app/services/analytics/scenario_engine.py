@@ -49,7 +49,7 @@ from app.services.dashboard.holdings import compute_holdings
 from app.services.fund_classification import AssetClass, classify_fund
 from app.services.fund_page.debt_composition import build_debt_profile
 from app.services.analytics.debt_ratings import RatingBucket
-from app.services.analytics.debt_scenario import fund_move, credit_shock_move
+from app.services.analytics.debt_scenario import rate_shock_move, credit_shock_move
 from app.services.analytics.scenario_assumptions import get_rate_change_pp, get_spread_pp
 from app.services.analytics.schemas import DebtScenarioRow, DebtScenarioTotal, CreditScenarioRow
 from app.models.enums import AssetType, DisclosureBatchStatus
@@ -111,7 +111,7 @@ def _debt_stand_ins(db: Session, scenario: Scenario, schemes: list[Scheme], real
     first_dates = dict(db.query(NavHistory.scheme_id, func.min(NavHistory.date)).filter(
         NavHistory.scheme_id.in_(ids)).group_by(NavHistory.scheme_id).all()) if ids else {}
     zero_ids = {sid for (sid,) in db.query(NavHistory.scheme_id).filter(
-        NavHistory.scheme_id.in_(ids), NavHistory.nav <= 0,
+        NavHistory.scheme_id.in_(ids), NavHistory.nav == 0,
         NavHistory.date >= scenario.start_date - timedelta(days=5),
         NavHistory.date <= (scenario.end_date or date.today()) + timedelta(days=5),
     ).distinct().all()} if ids else set()
@@ -216,9 +216,16 @@ def compute_scenario_results(db: Session, scenario: Scenario) -> None:
             if sid in rows:
                 navs[sid][boundary] = rows[sid]
 
+    zero_ids = {sid for (sid,) in db.query(NavHistory.scheme_id).filter(
+        NavHistory.scheme_id.in_(scheme_ids), NavHistory.nav == 0,
+        NavHistory.date >= pre_start - timedelta(days=5),
+        NavHistory.date <= end + timedelta(days=5),
+    ).distinct().all()}
     real_pct_by_scheme: dict[uuid.UUID, Decimal] = {}
     frozen_keys = {_freeze_key(n) for n in (scenario.had_redemption_freeze_schemes or [])}
     for scheme in all_schemes:
+        if scheme.id in zero_ids:
+            continue
         per_scheme = navs.get(scheme.id, {})
         start_nav = per_scheme.get("start")
         end_nav = per_scheme.get("end")
@@ -466,6 +473,7 @@ async def _async_get_scenario_result_for_household(
         credit_values = {label: Decimal("0") for label, _ in credit_groups}
         credit_spreads = credit_values.copy()
         credit_moves = credit_values.copy()
+        credit_available = True
         for holding in holdings:
             if holding.current_value is not None:
                 total_value += Decimal(holding.current_value)
@@ -487,6 +495,8 @@ async def _async_get_scenario_result_for_household(
                         DisclosureBatch.as_of_date <= cutoff,
                     ).order_by(DisclosureBatch.as_of_date.desc()).first()
                     bonds = db.query(SchemeHolding).filter_by(batch_id=batch.id).all() if batch else []
+                    if not bonds:
+                        credit_available = False
                     mix = dict.fromkeys(spreads, Decimal("0"))
                     share = Decimal("0")
                     for bond in bonds:
@@ -502,7 +512,9 @@ async def _async_get_scenario_result_for_household(
                         mix = {key: weight * 100 / share for key, weight in mix.items()}
                         profile = build_debt_profile(db, scheme, cutoff)
                         duration = profile.modified_duration
-                        move = fund_move(duration, rate, mix, spreads)
+                        move = rate_shock_move(duration, rate) if duration is not None else None
+                        if duration is None:
+                            credit_available = False
                         basis = "duration" if move is not None else "assumption_no_duration"
                         if move is None:
                             if assumption is None:
@@ -589,7 +601,8 @@ async def _async_get_scenario_result_for_household(
             credit_rows=[CreditScenarioRow(label=label,
                 spread_pp=str((credit_spreads[label] / credit_values[label]).quantize(Decimal("0.0001")))
                     if credit_values[label] else str(spreads[keys[0]]),
-                move_rupees=str(credit_moves[label].quantize(Decimal("0.01"))))
+                move_rupees=str(credit_moves[label].quantize(Decimal("0.01"))) if credit_available else None,
+                available=credit_available)
                 for label, keys in credit_groups] if debt_rows else [],
         )
 
