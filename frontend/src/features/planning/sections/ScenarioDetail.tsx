@@ -1,7 +1,10 @@
 import { Info, Snowflake } from "lucide-react";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import { DebtScenarioCards } from "@/components/DebtScenarioCards";
+import type { RateChangePP } from "@/lib/debtScenarioTypes";
 import { formatDateRange } from "@/lib/dateRange";
 import { compareDecimalStrings } from "@/lib/decimal";
+import { getScenarioResult } from "../api";
 import { AssetClassChart } from "../components/AssetClassChart";
 import { BenchmarkChart } from "../components/BenchmarkChart";
 import { MemberRows } from "../components/MemberRows";
@@ -33,6 +36,7 @@ export interface ScenarioDetailProps {
   refreshing: boolean;
   onImport: () => void;
   onLearnMore: () => void;
+  onRateChange?: (ratePp: RateChangePP) => void;
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
@@ -81,11 +85,64 @@ export function ScenarioDetail({
   refreshing,
   onImport,
   onLearnMore,
+  onRateChange,
   headingRef,
 }: ScenarioDetailProps) {
-  const shape = resolveShape(result.scenario);
-  if (shape === "hypothetical") {
+  const [rateOverride, setRateOverride] = useState<{ base: ScenarioResult; data: ScenarioResult } | null>(null);
+  const [rateRefreshing, setRateRefreshing] = useState(false);
+  const rateAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      rateAbortRef.current?.abort();
+    };
+  }, [result]);
+
+  const activeResult = rateOverride && rateOverride.base === result ? rateOverride.data : result;
+  const effectiveMemberId = resultMemberId ?? selectedMemberId;
+  const shape = resolveShape(activeResult.scenario);
+  const hasDebtRows = Boolean(activeResult.debt_rows && activeResult.debt_rows.length > 0);
+
+  if (shape === "hypothetical" && !hasDebtRows) {
     return null;
+  }
+
+  if (shape === "hypothetical") {
+    const handleRateChange = (ratePp: RateChangePP) => {
+      if (onRateChange) {
+        onRateChange(ratePp);
+        return;
+      }
+      rateAbortRef.current?.abort();
+      const controller = new AbortController();
+      rateAbortRef.current = controller;
+      setRateRefreshing(true);
+      getScenarioResult(
+        activeResult.scenario.scenario_id,
+        controller.signal,
+        effectiveMemberId === "family" ? undefined : effectiveMemberId,
+        ratePp,
+      )
+        .then(next => {
+          if (controller.signal.aborted) return;
+          setRateOverride({ base: result, data: next });
+          setRateRefreshing(false);
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          setRateRefreshing(false);
+        });
+    };
+
+    return (
+      <div data-testid="scenario-detail" className="min-w-0 space-y-4">
+        <DebtScenarioCards
+          result={activeResult}
+          onRateChange={handleRateChange}
+          refreshing={refreshing || rateRefreshing}
+        />
+      </div>
+    );
   }
 
   const noHoldings =
@@ -94,7 +151,6 @@ export function ScenarioDetail({
 
   const pre2006 = result.funds_data_available === false;
   const dates = formatDateRange(result.scenario.start_date, result.scenario.end_date, result.scenario.is_ongoing);
-  const effectiveMemberId = resultMemberId ?? selectedMemberId;
 
   return (
     <div data-testid="scenario-detail" className="min-w-0 space-y-4">
@@ -178,6 +234,7 @@ export function ScenarioDetail({
             )}
           </Numbers>
           <MemberRows result={result} selectedMemberId={effectiveMemberId} />
+          <DebtScenarioCards result={result} showCrisisTitle={false} />
         </>
       ) : shape === "multi_phase" ? (
         <>
@@ -237,6 +294,7 @@ export function ScenarioDetail({
             </div>
           </Numbers>
           <MemberRows result={result} selectedMemberId={effectiveMemberId} />
+          <DebtScenarioCards result={result} showCrisisTitle={false} />
         </>
       ) : (
         <>
@@ -258,6 +316,7 @@ export function ScenarioDetail({
             </div>
           </Numbers>
           <MemberRows result={result} selectedMemberId={effectiveMemberId} />
+          <DebtScenarioCards result={result} showCrisisTitle={false} />
         </>
       )}
     </div>

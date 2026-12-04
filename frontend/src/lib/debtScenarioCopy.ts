@@ -8,6 +8,7 @@ export const DEBT_SCENARIO_COPY = {
   creditTitle: "If credit spreads widen",
   noDuration: "assumption, no duration",
   ownNav: "This fund's own NAV",
+  spread: "spread",
 } as const;
 
 export const DEBT_RATE_PRESETS: readonly { value: RateChangePP; label: string }[] = [
