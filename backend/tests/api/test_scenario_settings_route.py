@@ -69,7 +69,9 @@ def test_scenario_settings_post_approval_reaches_result_route(monkeypatch):
             else:
                 aa = next(row for row in result['credit_rows'] if row['label'] == 'AA')
                 assert Decimal(aa['spread_pp']) == Decimal(value)
-                assert result['rupee_impact'] != baseline['rupee_impact']
+                # The rate table stays rate-only; the credit line carries the spread's own rupee move.
+                before = next(row for row in baseline['credit_rows'] if row['label'] == 'AA')
+                assert aa['available'] and aa['move_rupees'] != before['move_rupees']
             baseline = result
     finally:
         runtime.close()

@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.enums import TransactionType
@@ -16,8 +17,8 @@ def test_tds_changes_holdings_route_xirr_and_matches_service():
         member_id = runtime.household.asha_id
         path = f'/household-members/{member_id}/holdings'
         with Session(runtime.base.engine) as db:
-            tds = db.get(Transaction, uid('debt-wire-tds'))
-            payout = db.get(Transaction, uid('debt-wire-dividend'))
+            tds = db.scalar(select(Transaction).where(Transaction.id == uid('debt-wire-tds')))
+            payout = db.scalar(select(Transaction).where(Transaction.id == uid('debt-wire-dividend')))
             assert tds is not None and payout is not None
             assert tds.type == TransactionType.TDS
             assert payout.type == TransactionType.DIVIDEND_PAYOUT
@@ -34,7 +35,7 @@ def test_tds_changes_holdings_route_xirr_and_matches_service():
             expected = calculate_dashboard_xirr(db, [member_id], holdings)
             assert gross['lifetime_xirr'] == expected.lifetime_xirr
             assert gross['current_holdings_xirr'] == expected.current_holdings_xirr
-            db.delete(db.get(Transaction, uid('debt-wire-tds')))
+            db.delete(db.scalar(select(Transaction).where(Transaction.id == uid('debt-wire-tds'))))
             db.commit()
 
         net_response = runtime.client.get(path)
