@@ -16,6 +16,10 @@ has() { grep -q -- "$2" "$1" && ok "$3" || bad "$3"; }
 lacks() { grep -q -- "$2" "$1" && bad "$3" || ok "$3"; }
 
 # --- fake binaries -----------------------------------------------------------
+[ -x "$here/scripts/run-job.sh" ] && ok "T-bill cron wrapper executable" || bad "T-bill cron wrapper executable"
+has "$here/scripts/run-job.sh" "compose run --rm -T backend python" "T-bill wrapper uses run --rm -T"
+lacks "$here/scripts/run-job.sh" "compose exec" "T-bill wrapper never uses compose exec"
+has "$here/crontab.leapswitch" '\$RUN tbill-series-daily scripts/jobs/tbill_series_daily.py' "T-bill job is scheduled"
 mkdir -p "$work/bin"
 cat >"$work/bin/docker" <<'EOF'
 #!/bin/sh
@@ -225,6 +229,9 @@ has "$work/alertrun.log" "send_job_failure_alert.py filings-book-value ATTENTION
 has "$work/alertrun.log.stdin" "FILINGS_BOOK_VALUE_ALERT many_stocks_skipped" "the alert line is in the email body"
 FAKE_JOB_OUT="SOURCE_MOVED source=nse from=a to=b" job movedrun
 has "$work/movedrun.log" "ATTENTION" "SOURCE_MOVED line -> ATTENTION email"
+FAKE_JOB_OUT="BENCHMARK_ALERT TBILL_SERIES_STALE days=11 series=tbill_91d Source: RBI" job tbillstale
+has "$work/tbillstale.log" "ATTENTION" "stale T-bill series -> ATTENTION email"
+has "$work/tbillstale.log.stdin" "TBILL_SERIES_STALE days=11" "T-bill age included in email"
 FAKE_JOB_OUT="boom" FAKE_JOB_RC=1 job failrun
 has "$work/failrun.log" "send_job_failure_alert.py filings-book-value 1" "failed run -> failure email"
 lacks "$work/failrun.log" "ATTENTION" "failed run -> no second email"

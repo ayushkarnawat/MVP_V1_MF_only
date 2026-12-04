@@ -33,6 +33,7 @@ from app.services.tax.rules_admin import register as register_tax_admin
 from app.services.analytics.pdf_export import start_browser, stop_browser
 from app.services.export.browser_pool import close_pool
 from app.services.tax import reminders as tax_reminders  # registers the journal generator and setting
+from app.services.analytics import tbill_series  # registers the shared risk-free settings
 from app.services.import_.crypto import decode_key
 from app.services.import_.file_storage import LocalFileStorage, default_file_storage
 

@@ -60,6 +60,7 @@ def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 1
 
 
 CATALOG: tuple[JobSpec, ...] = (
+    _job("tbill-series-daily", "10 6 * * *", "scripts/jobs/tbill_series_daily.py", expected=5),
     _job("journal-nightly", "30 2 * * *", "scripts/jobs/journal_nightly.py"),
     _job("tax-lot-reminders", "15 3 * * *", "scripts/tax_nightly.py"),
     _job("vault-inbox-worker", "* * * * *", "scripts/jobs/vault_inbox_worker.py", expected=1, late=5,
