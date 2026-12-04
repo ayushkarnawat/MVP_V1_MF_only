@@ -181,7 +181,7 @@ def read_debt_footer(rows: list[list]) -> DebtFooter | None:
         ('portfolio_ytm', r'^(?:annualised |annualized )?(?:portfolio ytm|yield to maturity|ytm)\b'),
         ('modified_duration', r'^modified duration\b'),
         ('macaulay_duration', r'^macaulay duration\b'),
-        ('average_maturity', r'^(?:average maturity|residual maturity|residual \(average\) maturity)\b'),
+        ('average_maturity', r'^(?:average maturity|residual maturity(?: / average maturity period for debt portion of the portfolio)?|residual \(average\) maturity)\b'),
         ('prc_cell', r'^(?:potential risk class|prc)\b'),
         ('riskometer', r'^(?:scheme )?risk[ -]?(?:o[ -]?)?meter\b'),
     )
@@ -195,7 +195,16 @@ def read_debt_footer(rows: list[list]) -> DebtFooter | None:
                     continue
                 # A value may follow the label itself or sit past merged blank cells.
                 tail = label[match.end():]
-                candidates = [tail] + [_text(c) for c in row[col + 1:] if _text(c)]
+                tail = re.sub(r'\((?:ytm|average maturity|(?:in )?(?:years?|days?|yrs?|%))\)', '', tail, flags=re.I)
+                tail = re.sub(r'^\s*(?:of the portfolio\s*)?(?:years?|days?|yrs?)?\b', '', tail, flags=re.I).strip(' :*#~%')
+                candidates = [tail]
+                for following in row[col + 1:]:
+                    following = _text(following)
+                    next_label = re.sub(r'^\s*(?:\([a-z0-9iv]+\)|[a-z0-9iv]+[.)])\s*', '', following, flags=re.I)
+                    if any(re.match(pattern, next_label, re.I) for _, pattern in labels):
+                        break
+                    if following:
+                        candidates.append(following)
                 if field in {'prc_cell', 'riskometer'}:
                     pattern = (r'\b[ABC]\s*-\s*I{1,3}\b' if field == 'prc_cell' else
                                r'\b(?:Very High|Low to Moderate|Moderately High|Moderate|High|Low)\b')
@@ -206,9 +215,13 @@ def read_debt_footer(rows: list[list]) -> DebtFooter | None:
                             break
                     continue
                 for candidate in candidates:
-                    found = re.search(r'(?<![a-z0-9])([+-]?\d+(?:\.\d+)?)\s*(%|days?|years?|yrs?)?(?![a-z])', candidate, re.I)
-                    if not found:
+                    candidate = candidate.strip()
+                    if not candidate:
                         continue
+                    fields[field] = None
+                    found = re.fullmatch(r'([+-]?\d+(?:\.\d+)?)\s*(%|days?|years?|yrs?)?', candidate, re.I)
+                    if not found:
+                        break
                     value = Decimal(found.group(1))
                     if field == 'portfolio_ytm':
                         if value < 1:

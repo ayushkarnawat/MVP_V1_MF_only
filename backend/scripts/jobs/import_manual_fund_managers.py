@@ -22,6 +22,7 @@ from app.services.analytics.amfi_factsheet_client import FactsheetPages, _latest
 from app.services.analytics.fund_manager_layouts import LAYOUTS
 from app.services.analytics.benchmark_layouts import NEEDS_BOXES as BENCHMARK_NEEDS_BOXES, read_benchmarks
 from app.services.analytics.fund_valuation_layouts import NEEDS_BOXES, read_valuation
+from app.services.analytics.fund_debt_layouts import read_debt_numbers
 from app.services.analytics.fund_manager_resolvers import AMC_RESOLVERS, ResolverKind
 
 
@@ -74,11 +75,13 @@ def run(db, amc_name: str, pdfs: list[Path], today: date,
                                page_numbers=[number for pages in pages_per_file for number in pages.page_numbers])
     matched, unmatched = import_pages(db, amc_name, all_pages, reader, today.replace(day=1), manual=True)
     readings = read_valuation(entry.layout, all_pages, all_pages.words)
+    readings += read_debt_numbers(entry.layout, all_pages, all_pages.words)
     # A manager-overridden old file keeps its own month, so its ratios age out under the 75-day rule
     # instead of being relabelled as this month's.
     dated = [file_date for _, file_date in file_dates if file_date is not None]
     valuation_month = min(dated).replace(day=1) if needs_warning and dated else today.replace(day=1)
-    import_reported_valuation(db, amc_name, readings, valuation_month)
+    import_reported_valuation(db, amc_name, readings, valuation_month,
+                              debt_periods={filename: file_date for filename, file_date in file_dates if file_date is not None})
     import_benchmarks(db, amc_name, read_benchmarks(entry.layout, all_pages, all_pages.words), today)
     db.commit()
     for filename, file_date in file_dates:

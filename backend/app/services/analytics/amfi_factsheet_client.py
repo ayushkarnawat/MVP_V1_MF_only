@@ -545,6 +545,24 @@ def _latest_as_on(pages: list[str], today: date | None = None) -> date | None:
     return max(found) if found else None
 
 
+def debt_factsheet_periods(pages: list[str], today: date, as_on_pattern: str | None = None) -> dict[str, date]:
+    by_file: dict[str, list[str]] = {}
+    sources = pages.source_files if isinstance(pages, FactsheetPages) else [""] * len(pages)
+    for source, page in zip(sources, pages):
+        by_file.setdefault(source, []).append(page)
+    periods = {}
+    for source, texts in by_file.items():
+        if as_on_pattern is None:
+            period = _latest_as_on(texts, today)
+        else:
+            dates = [_parse_managing_since(match.group(1)) for text in texts
+                     for match in re.finditer(as_on_pattern, text, re.I)]
+            period = max((value for value in dates if value is not None and value <= today + timedelta(days=7)), default=None)
+        if period is not None:
+            periods[source] = period
+    return periods
+
+
 def _read_schemes(reader, text: str, words: list[Word] | None = None) -> list[SchemePage]:
     # Some text-only manager layouts now carry boxes for the valuation reader.
     # Pass geometry only to readers whose interface accepts it.
@@ -693,6 +711,7 @@ def import_benchmarks(db: Session, amc: str, readings, verified_on: date) -> tup
 
 def import_reported_valuation(
     db: Session, amc: str, readings: list[ValuationReading | DebtReading], reference_period: date,
+    *, debt_periods: dict[str, date] | None = None,
 ) -> tuple[int, int]:
     """Upsert reported metrics without committing; the caller owns the AMC transaction."""
     if not any(isinstance(reading, ValuationReading) for reading in readings):
@@ -709,7 +728,12 @@ def import_reported_valuation(
     families = build_families(db.query(Scheme).filter(Scheme.amc_name == amc).all())
     matched, unmatched, pending = set(), 0, {}
     for reading in readings:
+        period = reference_period
         if isinstance(reading, DebtReading):
+            if debt_periods is not None:
+                period = debt_periods.get(reading.source_file)
+                if period is None:
+                    continue
             metrics = (("portfolio_ytm", reading.ytm, "not_stated"),
                        ("modified_duration", reading.modified_duration, "not_stated"),
                        ("macaulay_duration", reading.macaulay_duration, "not_stated"),
@@ -732,14 +756,14 @@ def import_reported_valuation(
                 for metric, value, basis in metrics:
                     if value is None:
                         continue
-                    key = (scheme.id, reference_period, metric)
+                    key = (scheme.id, period, metric)
                     row = pending.get(key)
                     if row is None:
                         row = db.query(SchemeReportedValuation).filter_by(
-                            scheme_id=scheme.id, reference_period=reference_period, metric=metric,
+                            scheme_id=scheme.id, reference_period=period, metric=metric,
                         ).one_or_none()
                         if row is None:
-                            row = SchemeReportedValuation(scheme_id=scheme.id, reference_period=reference_period, metric=metric)
+                            row = SchemeReportedValuation(scheme_id=scheme.id, reference_period=period, metric=metric)
                             db.add(row)
                         pending[key] = row
                     if isinstance(reading, DebtReading) and row.method == "file_footer":
@@ -1079,7 +1103,8 @@ async def refresh_fund_managers(db: Session) -> FundManagerRefreshResult:
                 matched, unmatched = import_pages(db, amc_name, pages, reader, reference_period)
                 readings = read_valuation(entry.layout, pages, getattr(pages, "words", None))
                 readings += read_debt_numbers(entry.layout, pages, getattr(pages, "words", None))
-                import_reported_valuation(db, amc_name, readings, reference_period)
+                import_reported_valuation(db, amc_name, readings, reference_period,
+                                          debt_periods=debt_factsheet_periods(pages, today, entry.as_on_pattern))
                 import_benchmarks(db, amc_name, read_benchmarks(entry.layout, pages, getattr(pages, "words", None)), today)
                 await commit_off_loop(db)  # per AMC: a later AMC failing never undoes this one
                 last = _families_matched_last_month(db, amc_name, reference_period)

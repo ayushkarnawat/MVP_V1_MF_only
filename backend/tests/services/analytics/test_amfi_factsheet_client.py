@@ -1025,3 +1025,62 @@ def test_import_leaves_pe_pb_logic_unchanged(db_session):
     assert (rows["pe"].value, rows["pe"].basis) == (Decimal("37.78"), "forward")
     assert (rows["pb"].value, rows["pb"].basis) == (Decimal("4.84"), "trailing")
     assert all((r.method, r.page, r.source_file) == ("harmonic", 12, "invesco.pdf") for r in rows.values())
+
+
+def test_debt_factsheet_periods_follow_each_files_own_caption():
+    from app.services.analytics import amfi_factsheet_client as client
+    pages = client.FactsheetPages(
+        ['As on September 30, 2026', 'As on August 31, 2026'], [[], []],
+        source_files=['debt.pdf', 'equity.pdf'])
+    assert client.debt_factsheet_periods(pages, date(2026, 10, 5)) == {
+        'debt.pdf': date(2026, 9, 30), 'equity.pdf': date(2026, 8, 31)}
+
+
+def test_debt_factsheet_import_uses_reporting_period_not_import_month(db_session):
+    from app.models.reference import SchemeReportedValuation
+    from app.services.analytics import amfi_factsheet_client as client
+    from app.services.analytics.fund_debt_layouts import DebtReading
+    from app.services.analytics.portfolio_disclosure_writer import upsert_debt_metric
+    scheme = _scheme('Abakkus Liquid Fund', amc='Abakkus Mutual Fund')
+    db_session.add(scheme)
+    db_session.flush()
+    upsert_debt_metric(db_session, scheme.id, date(2026, 9, 30), 'portfolio_ytm',
+                      Decimal('6.42'), 'file_footer', 'disclosure.xlsx')
+    db_session.flush()
+    reading = DebtReading('Abakkus Liquid Fund', Decimal(7), None, None, None, 1, 'debt.pdf')
+    client.import_reported_valuation(db_session, scheme.amc_name, [reading], date(2026, 10, 1),
+                                    debt_periods={'debt.pdf': date(2026, 9, 30)})
+    row = db_session.query(SchemeReportedValuation).one()
+    assert (row.value, row.reference_period, row.method) == (Decimal('6.42'), date(2026, 9, 30), 'file_footer')
+
+
+def test_refresh_debt_metrics_keep_reporting_period_and_footer(db_session, monkeypatch):
+    from app.models.reference import SchemeReportedValuation
+    from app.services.analytics import amfi_factsheet_client as client
+    from app.services.analytics.fund_manager_resolvers import ResolverEntry, ResolverKind
+    from app.services.analytics.portfolio_disclosure_writer import upsert_debt_metric
+
+    class October(date):
+        @classmethod
+        def today(cls):
+            return date(2026, 10, 5)
+
+    monkeypatch.setattr(client, 'date', October)
+    scheme = _scheme('Abakkus Liquid Fund', amc='Abakkus Mutual Fund')
+    db_session.add(scheme)
+    db_session.flush()
+    upsert_debt_metric(db_session, scheme.id, date(2026, 9, 30), 'portfolio_ytm',
+                      Decimal('6.42'), 'file_footer', 'disclosure.xlsx')
+    db_session.flush()
+    pages = client.FactsheetPages(['Abakkus Liquid Fund\nAs on September 30, 2026\nYTM: 7%'], [[]],
+                                 source_files=['debt.pdf'])
+    monkeypatch.setattr(client, 'AMC_RESOLVERS', {scheme.amc_name: ResolverEntry(
+        ResolverKind.STATIC_LINK, 'Abakkus', layout='abakkus')})
+    monkeypatch.setattr(client, '_fetch_amfi_directory', AsyncMock(return_value={}))
+    monkeypatch.setattr(client, '_resolve_and_read', AsyncMock(return_value=(pages, 'ok')))
+    monkeypatch.setattr(client, 'import_pages', lambda *args: (1, 0))
+    _http(monkeypatch, lambda request: (_ for _ in ()).throw(AssertionError('network forbidden')))
+    result = asyncio.run(client.refresh_fund_managers(db_session))
+    assert result.amcs_processed == 1 and result.amcs_failed == 0
+    row = db_session.query(SchemeReportedValuation).one()
+    assert (row.value, row.reference_period, row.method) == (Decimal('6.42'), date(2026, 9, 30), 'file_footer')
