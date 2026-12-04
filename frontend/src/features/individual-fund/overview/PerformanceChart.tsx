@@ -24,10 +24,16 @@ import {
   seriesValues,
   shortCategory,
 } from "../fundFormat";
+import { DebtPeerLegend } from "./DebtPeerLegend";
+import { DebtPrintedReturnsTable } from "./DebtPrintedReturnsTable";
 import type {
+  CategoryReturnsResponse,
   CategorySeriesResponse,
+  InceptionReturnsResponse,
   PerformancePeriod,
-  PerformanceResponse,
+  PerformanceWireResponse,
+  ReturnsResponse,
+  Unavailable,
 } from "../types";
 
 export interface PerformanceChartProps {
@@ -45,7 +51,7 @@ export function PerformanceChart({ schemeId, fundName, toggleSlot }: Performance
     category: false,
   });
 
-  const perf = useFundSection<PerformanceResponse>(
+  const perf = useFundSection<PerformanceWireResponse>(
     (signal) => fundPageApi.performance(schemeId, period, signal),
     [schemeId, period]
   );
@@ -55,17 +61,35 @@ export function PerformanceChart({ schemeId, fundName, toggleSlot }: Performance
     [schemeId, period]
   );
 
-  const lastReadyRef = useRef<{ schemeId: string; data: PerformanceResponse } | null>(null);
+  const lastReadyRef = useRef<{ schemeId: string; data: PerformanceWireResponse } | null>(null);
   if (perf.status === "ready" && perf.data) {
     lastReadyRef.current = { schemeId, data: perf.data };
   }
 
-  const shown: PerformanceResponse | null =
+  const shown: PerformanceWireResponse | null =
     perf.status === "ready" && perf.data
       ? perf.data
       : perf.status === "loading" && lastReadyRef.current?.schemeId === schemeId
         ? lastReadyRef.current.data
         : null;
+
+  const hasPeerMedian = shown?.peer_median != null;
+
+  const returns = useFundSection<ReturnsResponse>(
+    (signal) =>
+      hasPeerMedian && typeof fundPageApi.returns === "function"
+        ? fundPageApi.returns(schemeId, "inception", "combined", signal)
+        : Promise.resolve({ status: "unavailable", reason: "no_history" } satisfies Unavailable),
+    [schemeId, hasPeerMedian]
+  );
+
+  const categoryReturns = useFundSection<CategoryReturnsResponse>(
+    (signal) =>
+      hasPeerMedian && typeof fundPageApi.categoryReturns === "function"
+        ? fundPageApi.categoryReturns(schemeId, signal)
+        : Promise.resolve({ status: "unavailable", reason: "peers_unavailable" } satisfies Unavailable),
+    [schemeId, hasPeerMedian]
+  );
 
   const sectionStatus = shown ? "ready" : perf.status;
 
@@ -78,7 +102,10 @@ export function PerformanceChart({ schemeId, fundName, toggleSlot }: Performance
     label: shown?.benchmark_source != null && shown.period === p ? `${p} · ${formatDate(shown.start)}` : p,
   }));
 
-  const renderBody = (data: PerformanceResponse) => {
+  const renderBody = (data: PerformanceWireResponse) => {
+    const peerMedian = data.peer_median ?? null;
+    const showPeerMedian =
+      peerMedian !== null && (peerMedian.state === "ok" || peerMedian.state === "small");
     const isCategoryReady = category.status === "ready" && category.data !== null;
     const categoryReady = isCategoryReady ? category.data : null;
     const categoryName = categoryReady
@@ -129,6 +156,17 @@ export function PerformanceChart({ schemeId, fundName, toggleSlot }: Performance
               color: "var(--ui-text-muted)",
               values: alignToDates(categoryReady.points, data.fund.map((point) => point.date)),
               visible: !hidden.category,
+            },
+          ]
+        : []),
+      ...(showPeerMedian
+        ? [
+            {
+              key: "peer_median",
+              name: peerMedian.label,
+              color: "var(--c3)",
+              values: seriesValues(peerMedian.points),
+              visible: true,
             },
           ]
         : []),
@@ -286,6 +324,8 @@ export function PerformanceChart({ schemeId, fundName, toggleSlot }: Performance
               </button>
             </li>
           )}
+
+          {showPeerMedian ? <DebtPeerLegend peerMedian={peerMedian} /> : null}
         </ul>
 
         <div
@@ -322,6 +362,20 @@ export function PerformanceChart({ schemeId, fundName, toggleSlot }: Performance
             )}
           </div>
         )}
+
+        {peerMedian !== null ? (
+          <DebtPrintedReturnsTable
+            returnsData={
+              returns.status === "ready" && returns.data?.mode === "inception"
+                ? (returns.data as InceptionReturnsResponse)
+                : null
+            }
+            categoryReturnsData={
+              categoryReturns.status === "ready" ? categoryReturns.data : null
+            }
+            benchmarkName={data.declared_benchmark_name ?? data.benchmark_label}
+          />
+        ) : null}
       </div>
     );
   };
