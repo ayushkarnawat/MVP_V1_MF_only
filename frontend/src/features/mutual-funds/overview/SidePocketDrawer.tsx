@@ -116,7 +116,7 @@ export function SidePocketDrawer({ open, onClose, schemeName, segregation }: Sid
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={DEBT_HOLDINGS_COPY.close}
             data-clickable=""
             data-effect="close"
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--ui-text-muted)] hover:bg-[var(--ui-row-hover)] hover:text-[var(--ui-text)]"

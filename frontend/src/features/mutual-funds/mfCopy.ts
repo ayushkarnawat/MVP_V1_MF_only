@@ -7,6 +7,7 @@ export const DEBT_HOLDINGS_COPY = {
   matures: (date: string) => `Matures ${date}`,
   woundUp: "Wound up",
   sidePocket: "Side pocket",
+  close: "Close",
   noPrice: "No price",
   sideRow: "└ Side pocket (Segregated - 1)",
   closedTitle: "Closed holdings",
