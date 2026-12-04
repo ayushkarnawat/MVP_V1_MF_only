@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DEBT_SCENARIO_COPY } from "@/lib/debtScenarioCopy";
 import { compareDecimalStrings, formatDecimal } from "@/lib/decimal";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ScenarioFund, ScenarioResult } from "./types";
@@ -42,8 +43,12 @@ export function Hero({ result, cumulative = false }: { result: ScenarioResult; c
 export function FundRow({ fund, freeze = false }: { fund: ScenarioFund; freeze?: boolean }) {
   const basis = fund.proxy_basis ?? "Historical fund average";
   const label = basis.startsWith("sebi_category_average:") ? "Category average estimate" : "Asset-class average estimate";
+  const crisisNote = fund.basis === "own_nav" ? (fund.basis_label ?? DEBT_SCENARIO_COPY.ownNav) : fund.basis_label;
   return <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] py-3 text-sm">
-    <span className="min-w-0 break-words font-medium">{fund.scheme_name}</span>
+    <div className="min-w-0">
+      <span className="min-w-0 break-words font-medium">{fund.scheme_name}</span>
+      {crisisNote && <p data-testid="debt-scenario-basis-note" className="text-xs text-[var(--color-text-secondary)]">{crisisNote}</p>}
+    </div>
     <div className="flex flex-wrap items-center gap-2">
       {fund.is_frozen ? <span className="font-semibold text-[var(--color-freeze)]">Redemptions frozen ~20mo</span> : <>
         {fund.pct === null ? <span className="text-[var(--color-text-secondary)]">{NO_DATA}</span> : fund.is_proxied ? <>
