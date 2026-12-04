@@ -140,8 +140,7 @@ def _parse_nav_all(text: str) -> list[UniverseRow]:
 
 # AMFI's NAVAll.txt headings are supplied per AMC, so one SEBI category appears under
 # several spellings (9 Oct: 101 headings for ~80 categories). Peers are matched on this
-# canonical form. Explicit lists, no fuzzy matching; headings whose mapping would be a
-# guess (e.g. "Ultra Short to Short Term Fund", "Floating Interest Rates Fund") are left as is.
+# canonical form. Explicit rename lists, no fuzzy matching or adjacent-category merges.
 _PREFIX_ALIASES = {
     "Equity Schemes": "Equity Scheme",
     "Hybrid Schemes": "Hybrid Scheme",
@@ -159,6 +158,8 @@ _CATEGORY_ALIASES = {
     "Hybrid Scheme - Multi Asset Allocation Fund": "Hybrid Scheme - Multi Asset Allocation",
     "Debt Scheme - Banking and PSU Debt Fund": "Debt Scheme - Banking and PSU Fund",
     "Debt Scheme - Dynamic Term Fund": "Debt Scheme - Dynamic Bond",
+    "Debt Scheme - Low Duration Fund": "Debt Scheme - Ultra Short to Short Term Fund",
+    "Debt Scheme - Floater Fund": "Debt Scheme - Floating Interest Rates Fund",
     "Debt Scheme - Ultra Short Term Fund": "Debt Scheme - Ultra Short Duration Fund",
     "Debt Scheme - Short Term Fund": "Debt Scheme - Short Duration Fund",
     "Debt Scheme - Medium Term Fund": "Debt Scheme - Medium Duration Fund",

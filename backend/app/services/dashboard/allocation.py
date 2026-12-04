@@ -30,15 +30,15 @@ async def compute_allocation(db: Session, household_member_ids: list[uuid.UUID])
     # code for a one-query saving. It is one batch query for every scheme in
     # this holding set, not one query per holding row.
     scheme_ids = {uuid.UUID(h.scheme_id) for h in valued_holdings}
-    categories = {s.id: s.sebi_category for s in db.query(Scheme).filter(Scheme.id.in_(scheme_ids)).all()} if scheme_ids else {}
+    schemes = {s.id: s for s in db.query(Scheme).filter(Scheme.id.in_(scheme_ids)).all()} if scheme_ids else {}
 
     by_class: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
     by_amc: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
     for holding in valued_holdings:
         value = Decimal(holding.current_value)
         by_amc[holding.amc_name] += value
-        category = categories.get(uuid.UUID(holding.scheme_id), "")
-        by_class[asset_class_bucket(category)] += value
+        scheme = schemes.get(uuid.UUID(holding.scheme_id))
+        by_class[asset_class_bucket(scheme.sebi_category if scheme else "", scheme.name if scheme else holding.scheme_name)] += value
 
     def _to_buckets(grouped: dict[str, Decimal]) -> list[AllocationBucket]:
         buckets = []

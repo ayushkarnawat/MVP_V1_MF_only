@@ -192,7 +192,7 @@ def compute_risk(
         else (annual_return - risk_free.rate) / volatility_fraction
     )
     beta_value, beta_reason = _shared_beta(db, scheme, rows, start, end)
-    fund_class = asset_class_bucket(scheme.sebi_category)
+    fund_class = asset_class_bucket(scheme.sebi_category, scheme.name)
 
     return RiskResponse(
         scheme_id=str(scheme.id),

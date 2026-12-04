@@ -157,8 +157,8 @@ def parse_stored_allocation(
     )
 
 
-def bucket_class(sebi_category: str) -> Literal["equity", "debt", "gold", "others"]:
-    bucket = asset_class_bucket(sebi_category)
+def bucket_class(sebi_category: str, scheme_name: str = "") -> Literal["equity", "debt", "gold", "others"]:
+    bucket = asset_class_bucket(sebi_category, scheme_name)
     if bucket == "Equity":
         return "equity"
     if bucket == "Debt":
@@ -371,7 +371,7 @@ async def load_allocation(
         )
         buckets = {key: Decimal("0.00") for key in LIVE_KEYS}
         for row, value in valued_rows:
-            key = bucket_class(categories.get(uuid.UUID(row.scheme_id), "") or "")
+            key = bucket_class(categories.get(uuid.UUID(row.scheme_id), "") or "", row.scheme_name)
             buckets[key] += value
             funds.setdefault(key, []).append(ClassFund(
                 scheme_id=row.scheme_id, name=row.scheme_name, value=value,
