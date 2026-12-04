@@ -5,11 +5,11 @@ from __future__ import annotations
 import logging
 import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from app.services.analytics.scheme_universe import canonical_category
 
@@ -56,6 +56,7 @@ class FundClass:
     tax_class: str
     source: ClassSource
     low_confidence: bool
+    scenario_class: str | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -170,7 +171,7 @@ _GENERIC_CATEGORIES = {
 }
 _FIXED_MATURITY_NAME = re.compile(r"\b(?:fmp|series)\b", re.IGNORECASE)
 
-# Copied from scenario_asset_class; that module retains its rules until Task 6.
+# Shared name rules for the category and scenario projections.
 _SILVER = re.compile(r"\bsilver\b")
 _GOLD = re.compile(r"\bgold\b")
 _OVERSEAS = re.compile(
@@ -235,7 +236,7 @@ def _classify_name(heading: str, scheme_name: str) -> FundClass:
     return FundClass(*rule, ClassSource.NAME, True)
 
 
-def classify_fund(
+def _classify_fund(
     sebi_category: str | None,
     scheme_name: str = "",
     *,
@@ -262,3 +263,92 @@ def classify_fund(
     if heading == "Income" and _FIXED_MATURITY_NAME.search(scheme_name):
         return FundClass(AssetClass.DEBT, DebtType.FIXED_MATURITY, tax_class, ClassSource.NAME, True)
     return FundClass(asset_class, debt_type, tax_class, ClassSource.CATEGORY, heading in _GENERIC_CATEGORIES)
+
+
+def _legacy_heading_fallback(fc: FundClass, sebi_category: str | None) -> FundClass:
+    """Keep legacy keyword compatibility outside the strict classifier."""
+    if canonical_category(sebi_category or "") in _CATEGORY_RULES:
+        return fc
+    heading = (sebi_category or "").lower()
+    if "equity" in heading:
+        rule = (AssetClass.EQUITY, None, "equity_oriented")
+    elif any(marker in heading for marker in ("debt", "income", "liquid", "money market")):
+        rule = (AssetClass.DEBT, None, "specified")
+    elif "hybrid" in heading:
+        rule = (AssetClass.HYBRID, None, "hybrid")
+    else:
+        return fc
+    return replace(fc, asset_class=rule[0], debt_type=rule[1], tax_class=rule[2], low_confidence=True)
+
+
+def legacy_bucket(fc: FundClass, sebi_category: str | None = None) -> Literal["Equity", "Debt", "Hybrid", "Other"]:
+    fc = _legacy_heading_fallback(fc, sebi_category)
+    if fc.asset_class is AssetClass.EQUITY:
+        return "Equity"
+    if fc.asset_class is AssetClass.DEBT:
+        return "Debt"
+    if fc.asset_class in {AssetClass.HYBRID, AssetClass.ARBITRAGE}:
+        return "Hybrid"
+    return "Other"
+
+
+def scenario_bucket(fc: FundClass, sebi_category: str | None = None) -> str:
+    if fc.scenario_class is not None:
+        return fc.scenario_class
+    fc = _legacy_heading_fallback(fc, sebi_category)
+    heading = (sebi_category or "").lower()
+    if fc.source is ClassSource.UNKNOWN_HEADING and "gold" in heading:
+        return "Gold"
+    if fc.source is ClassSource.UNKNOWN_HEADING and fc.asset_class is AssetClass.EQUITY and any(
+        marker in heading for marker in ("etf", "index fund", "fund of funds", "fof")
+    ):
+        return "Index/ETF"
+    if fc.asset_class is AssetClass.ARBITRAGE:
+        return "Debt-short"
+    if fc.asset_class is AssetClass.DEBT:
+        return "Debt-short" if fc.debt_type in {
+            DebtType.OVERNIGHT_LIQUID, DebtType.MONEY_MARKET, DebtType.SHORT_TERM,
+        } else "Debt-long"
+    return {
+        AssetClass.EQUITY: "Equity", AssetClass.HYBRID: "Hybrid",
+        AssetClass.GOLD: "Gold", AssetClass.SILVER: "Silver",
+        AssetClass.OVERSEAS: "Overseas", AssetClass.OTHER: "Other",
+    }[fc.asset_class]
+
+
+def classify_fund(
+    sebi_category: str | None,
+    scheme_name: str = "",
+    *,
+    mix: LookThroughMix | None = None,
+    override: FundClass | None = None,
+) -> FundClass:
+    fc = _classify_fund(sebi_category, scheme_name, mix=mix, override=override)
+    heading = canonical_category(sebi_category or "").lower()
+    # Preserve the scenario's overseas decision independently of the category.
+    name = scheme_name.lower()
+    overseas_name = re.sub(r"\bmsci\s+india(?:\s+domestic\s*&\s*world)?\b", "", name)
+    wrappers = ("etf", "index fund", "fund of funds", "fof")
+    if "arbitrage" not in heading and (
+        _OVERSEAS.search(overseas_name)
+        or (any(marker in heading for marker in wrappers) and "overseas" in heading)
+    ):
+        return replace(fc, scenario_class="Overseas")
+    # Generic passive wrappers retain the scenario's default equity projection.
+    if fc.asset_class is AssetClass.OTHER and heading in {
+        "other scheme - index funds", "other scheme - other etfs",
+        "exchange traded funds (etfs) - other etf",
+    }:
+        return replace(fc, scenario_class="Index/ETF")
+    # The legacy scenario contract distinguishes wrappers and duration headings
+    # more finely than AssetClass / DebtType. Carry that projection with the class.
+    if fc.asset_class is AssetClass.EQUITY and any(
+        marker in heading for marker in ("etf", "index fund", "fund of funds", "fof")
+    ):
+        return replace(fc, scenario_class="Index/ETF")
+    if fc.asset_class is AssetClass.DEBT and fc.source is ClassSource.CATEGORY:
+        short = any(marker in heading for marker in (
+            "liquid", "overnight", "money market", "ultra short",
+        ))
+        return replace(fc, scenario_class="Debt-short" if short else "Debt-long")
+    return fc
