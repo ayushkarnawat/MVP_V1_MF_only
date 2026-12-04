@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type {
+  AllocationRowOut, DebtBondRowOut, DebtProfileOut, StateNoteOut,
   AllocationSlice, AssetTypeSlice, CategoryReturnsResponse, CategorySeriesResponse, CompareCommonHolding, CompareFund,
   CompareMarketCap, CompareUniqueHolding, CompositionResponse, CurrentCells, CurrentReturnsResponse, EvidenceItem,
   ExpenseRatio, Fact, FolioInfo, FolioNumberResponse, HoldingRowOut, HoldingsListResponse, ImpactAmount, InceptionCells,
@@ -70,10 +71,30 @@ const risk: Schema<RiskResponse> = obj<RiskResponse>({
 const top: Schema<TopHolding> = obj<TopHolding>({ name: str, isin: str, sector: str, weight: str });
 const slice: Schema<AllocationSlice> = obj<AllocationSlice>({ label: str, pct: str });
 const assetSlice: Schema<AssetTypeSlice> = obj<AssetTypeSlice>({ key: str, label: str, pct: str });
+const debtProfile: Schema<DebtProfileOut> = obj<DebtProfileOut>({
+  ytm: nstr, modified_duration: nstr, macaulay_duration: nstr, average_maturity: nstr,
+  prc_rate_class: nullable(num), prc_credit_class: nullable(num), riskometer: nullable(num),
+  basis: { check: (value, path) => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return [`${path}: expected object`];
+    return Object.entries(value).flatMap(([key, entry]) => nullable(lit("file_footer", "factsheet", "computed")).check(entry, `${path}.${key}`));
+  } },
+  as_of: { check: (value, path) => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return [`${path}: expected object`];
+    return Object.entries(value).flatMap(([key, entry]) => nstr.check(entry, `${path}.${key}`));
+  } },
+});
+const debtAllocation: Schema<AllocationRowOut> = obj<AllocationRowOut>({ key: str, label: str, percentage: str });
+const debtBond: Schema<DebtBondRowOut> = obj<DebtBondRowOut>({
+  instrument_name: str, rating: nstr, rating_bucket: nstr, instrument_kind: nstr, ytm: nstr, maturity_date: nstr, percentage: str,
+});
+const stateNote: Schema<StateNoteOut> = obj<StateNoteOut>({ card: str, reason: str, sentence: str });
 const composition: Schema<CompositionResponse> = obj<CompositionResponse>({
   status: lit("ready"), scheme_id: str, holdings_as_of: str, age_tag: nstr, stock_count: num, top10: arr(top),
   allocation: obj<CompositionResponse["allocation"]>({ market_cap: arr(slice), sector: arr(slice), asset_type: arr(assetSlice) }),
   unclassified_pct: str,
+  kind: optional(lit("equity", "debt", "hybrid")), debt_profile: optional(nullable(debtProfile)),
+  allocation_rating: optional(arr(debtAllocation)), allocation_instrument: optional(arr(debtAllocation)),
+  allocation_maturity: optional(arr(debtAllocation)), bond_top10: optional(arr(debtBond)), state_notes: optional(arr(stateNote)),
 });
 const holdingRow: Schema<HoldingRowOut> = obj<HoldingRowOut>({ name: str, isin: nstr, sector: str, asset_type: str, weight: str });
 const holdings: Schema<HoldingsListResponse> = obj<HoldingsListResponse>({
