@@ -71,7 +71,7 @@ Inherits the master plan's (including the 4 Dec baseline and lessons). Specific:
 ### Task 1: Source spike (Claude with the owner)
 
 - [ ] **Step 1:** find (a) a published daily 91-day T-bill yield and (b) RBI's weekly 91-day auction results back to January 2016; fetch one sample of each with the repo's HTTP helpers; record in `Docs/orchestration/debt-p3-tbill-source.md`: address, format, publishing time, history length, terms of use, robot-fetch allowed or not.
-- [ ] **Step 2:** if no daily source passes access and terms, the same job loads RBI's weekly result each week and `risk_free.max_age_days` starts at 10 (decided 3 Dec); never a typed rate. Commit the note; Task 2 uses it.
+- [ ] **Step 2:** if no daily source passes access and terms, the same job loads RBI's weekly result each week and `risk_free.max_age_days` starts at 10 (decided 3 Dec); never a typed rate. Commit the note; Task 2 uses it. **Outcome (4 Dec): FBIL's terms require a paid direct subscription for any commercial use, so the weekly RBI auction path is the plan** (`Docs/orchestration/debt-p3-tbill-source.md`); Task 2 starts only after Claude has saved three sample RBI pages as fixtures.
 
 ### Task 2: Client, job, backfill, settings, registration (Codex-BE)
 
