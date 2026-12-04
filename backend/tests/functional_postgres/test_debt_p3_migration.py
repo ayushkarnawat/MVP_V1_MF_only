@@ -2,7 +2,7 @@
 import importlib.util
 import os
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -52,12 +52,14 @@ def test_debt_p3_migration_constraints_and_old_rows():
                     connection.execute(peer.insert().values(**row))
                 log = FundClassLog.__table__
                 row = dict(asset_class="DEBT", debt_type=None, tax_class="specified_mf",
-                           source="category", seen_on=date(2026, 11, 30))
+                           source="category", seen_on=date(2026, 11, 30),
+                           seen_at=datetime(2026, 11, 30, 7, tzinfo=timezone.utc))
                 for missing in (None, uuid.uuid4()):
                     with pytest.raises(IntegrityError), connection.begin_nested():
                         connection.execute(log.insert().values(scheme_id=missing, **row))
                 connection.execute(log.insert().values(scheme_id=scheme_id, **row))
                 assert connection.execute(log.select()).one().scheme_id == scheme_id
+                assert connection.execute(log.select()).one().seen_at == row["seen_at"]
                 with Operations.context(MigrationContext.configure(connection)):
                     migration.downgrade()
                     assert inspect(connection).get_table_names() == ["schemes"]

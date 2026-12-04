@@ -180,6 +180,9 @@ def test_debt_p3_tables_created_and_old_rows_untouched(debt_p3_database):
         "debt_type", "plan_type", "metric",
     ]
     assert inspector.get_foreign_keys("fund_class_log")[0]["referred_table"] == "schemes"
+    seen_at = {c["name"]: c for c in inspector.get_columns("fund_class_log")}["seen_at"]
+    assert seen_at["nullable"] is True
+    assert FundClassLog.__table__.c.seen_at.type.timezone is True
     assert [i["column_names"] for i in inspector.get_indexes("fund_class_log")] == [["scheme_id", "seen_on"]]
     table = DebtPeerStats.__table__
     row = dict(debt_type="GILT", plan_type="direct", metric="volatility",

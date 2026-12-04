@@ -1,12 +1,14 @@
 from datetime import date, timedelta
 from decimal import Decimal as D
 from pathlib import Path
+import json
 import socket
 
 import pytest
 from sqlalchemy import select
 
 from app.models.enums import BenchmarkReturnType, SchemePlanType
+from app.models.app_settings import AppSetting
 from app.models.reference import BenchmarkIndexHistory, DebtPeerStats, NavHistory
 from app.services.analytics.peer_median import (
     compute_debt_thresholds, peer_group_state, peer_median_levels, store_peer_median,
@@ -127,3 +129,22 @@ def test_catalog_and_crontab_lines_exist():
     cron = (Path(__file__).resolve().parents[4]/"deploy/leapswitch/crontab.leapswitch").read_text()
     assert f"{job.schedule} $RUN peer-median-daily scripts/jobs/peer_median_daily.py" in cron
     assert setting_spec("debt.peer_min_funds").default == 6
+
+
+def test_peer_selection_and_job_use_approved_dated_overrides():
+    from scripts.jobs.peer_median_daily import run
+    with make_session() as db:
+        scheme = fund(db, "override", ["100", "101", "102"], category="Equity Scheme - Flexi Cap Fund")
+        fund(db, "unapproved-peer", ["100", "180", "200"], category=scheme.sebi_category)
+        db.add(AppSetting(key=f"classifier.override.{scheme.id}", effective_from=START+timedelta(days=2),
+                          approved_by="reviewer", value=json.dumps({
+                              "asset_class": "debt", "debt_type": "medium_long",
+                              "tax_class": "specified", "reason": "Reviewed",
+                          })))
+        db.flush()
+        assert compute_debt_thresholds(db, DebtType.MEDIUM_LONG, DIRECT, START+timedelta(days=1)) == 0
+        assert compute_debt_thresholds(db, DebtType.MEDIUM_LONG, DIRECT, START+timedelta(days=2)) == 1
+        levels, count = peer_median_levels(db, scheme.sebi_category, DIRECT, START, START+timedelta(days=2))
+        assert count == 1 and levels[-1][1] == D(102)
+        assert run(db, today=START+timedelta(days=2)) == 0
+        assert list(db.scalars(select(BenchmarkIndexHistory)))

@@ -171,6 +171,7 @@ class RiskMetricOut(FundModel):
 
 class RiskResponse(FundModel):
     status: Literal["ready"] = "ready"
+    debt_type: str | None = None
     scheme_id: str
     window_start: date
     window_end: date

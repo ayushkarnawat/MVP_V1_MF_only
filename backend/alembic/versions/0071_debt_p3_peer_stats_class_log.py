@@ -32,6 +32,7 @@ def upgrade():
         sa.Column("tax_class", sa.Text(), nullable=False),
         sa.Column("source", sa.Text(), nullable=False),
         sa.Column("seen_on", sa.Date(), nullable=False),
+        sa.Column("seen_at", sa.DateTime(timezone=True), nullable=True),
     )
     op.create_index("ix_fund_class_log_scheme_id_seen_on", "fund_class_log", ["scheme_id", "seen_on"])
 

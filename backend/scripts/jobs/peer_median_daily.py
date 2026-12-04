@@ -15,6 +15,7 @@ from app.models.reference import NavHistory, Scheme
 from app.services.analytics.peer_median import compute_debt_thresholds, store_peer_median
 from app.services.analytics.scheme_universe import canonical_category
 from app.services.fund_classification import AssetClass, classify_fund
+from app.services.classifier_overrides import overrides_for
 
 logger = logging.getLogger(__name__)
 
@@ -22,8 +23,9 @@ logger = logging.getLogger(__name__)
 def run(db: Session, *, today: date) -> int:
     try:
         groups, types = set(), set()
+        overrides = overrides_for(db, on=today)
         for scheme in db.scalars(select(Scheme).where(Scheme.plan_type.is_not(None))):
-            fc = classify_fund(scheme.sebi_category, scheme.name)
+            fc = classify_fund(scheme.sebi_category, scheme.name, override=overrides.get(scheme.id))
             if fc.asset_class != AssetClass.DEBT:
                 continue
             groups.add((canonical_category(scheme.sebi_category), scheme.plan_type))

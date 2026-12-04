@@ -1,5 +1,5 @@
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -149,3 +149,12 @@ def test_job_in_catalog_and_crontab():
     cron = (Path(__file__).resolve().parents[3]/"deploy/leapswitch/crontab.leapswitch").read_text()
     assert f"{job.schedule} $RUN classify-funds-daily scripts/jobs/classify_funds_daily.py" in cron
     assert setting_spec("classifier.override.example").kind == "str"
+
+
+def test_class_log_stores_injected_run_timestamp():
+    at = datetime(2026, 2, 10, 7, tzinfo=timezone.utc)
+    with make_session() as db:
+        scheme(db)
+        assert run(db, today=ON, now=at) == 0
+        row = db.scalar(select(FundClassLog))
+        assert row.seen_at.replace(tzinfo=timezone.utc) == at

@@ -1,8 +1,10 @@
+import json
 from datetime import timedelta
 from decimal import Decimal as D
 
 import pytest
 
+from app.models.app_settings import AppSetting
 from app.models.enums import SchemePlanType
 from app.models.reference import DebtPeerStats, SchemeReportedValuation
 from app.services.fund_classification import DebtType
@@ -85,3 +87,54 @@ def test_no_thresholds_means_no_band_not_a_guess():
         response = compute_risk(db, scheme, TODAY)
         assert response.volatility.value is not None and response.volatility.band is None
         assert response.max_drawdown.value is not None and response.max_drawdown.band is None
+
+
+def test_approved_dated_override_reaches_risk_and_debt_type():
+    with make_session() as db:
+        scheme = add_scheme(db, "override", "Equity Scheme - Flexi Cap Fund", SchemePlanType.DIRECT, "OVERRIDE")
+        add_nav_factors(db, scheme, TODAY - timedelta(days=500), [D("1.001"), D("0.999")] * 250)
+        db.add(SchemeReportedValuation(
+            scheme_id=scheme.id, reference_period=TODAY, metric="modified_duration",
+            value=D("3.25"), method="factsheet", basis="not_stated", source_file="fixture", page=1,
+        ))
+        for metric in ("volatility", "max_drawdown"):
+            db.add(DebtPeerStats(debt_type="medium_long", plan_type="direct", metric=metric,
+                                p33=D(0), p67=D(4), funds=6, as_of=TODAY))
+        db.add(AppSetting(key=f"classifier.override.{scheme.id}", effective_from=TODAY,
+                          approved_by="reviewer", value=json.dumps({
+                              "asset_class": "debt", "debt_type": "medium_long",
+                              "tax_class": "specified", "reason": "Reviewed",
+                          })))
+        db.add(AppSetting(key=f"classifier.override.{scheme.id}", effective_from=TODAY+timedelta(days=1),
+                          approved_by="reviewer", value=json.dumps({
+                              "asset_class": "equity", "debt_type": None,
+                              "tax_class": "equity_oriented", "reason": "Future review",
+                          })))
+        db.flush()
+        response = compute_risk(db, scheme, TODAY)
+        assert response.modified_duration is not None
+        assert response.modified_duration.value == "3.2500"
+        assert response.volatility.band == response.max_drawdown.band == "Typical"
+        assert response.sharpe.band is None and response.beta.value is None
+        assert response.model_dump(mode="json")["debt_type"] == "medium_long"
+        earlier = compute_risk(db, scheme, TODAY-timedelta(days=1))
+        assert earlier.modified_duration is None
+        assert earlier.model_dump(mode="json")["debt_type"] is None
+
+
+def test_equity_override_of_debt_category_uses_equity_risk_bands():
+    with make_session() as db:
+        scheme = add_scheme(db, "equity-override", "Debt Scheme - Medium Duration Fund",
+                            SchemePlanType.DIRECT, "EQUITY-OVERRIDE")
+        add_nav_factors(db, scheme, TODAY-timedelta(days=500), [D("1.001"), D("0.999")] * 250)
+        db.add(AppSetting(key=f"classifier.override.{scheme.id}", effective_from=TODAY,
+                          approved_by="reviewer", value=json.dumps({
+                              "asset_class": "equity", "debt_type": None,
+                              "tax_class": "equity_oriented", "reason": "Reviewed",
+                          })))
+        db.flush()
+        response = compute_risk(db, scheme, TODAY)
+        assert response.modified_duration is None
+        assert response.volatility.band == "Low"
+        assert response.sharpe.band in {"Weak", "Fair", "Good"}
+        assert response.model_dump(mode="json")["debt_type"] is None

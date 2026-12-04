@@ -12,8 +12,8 @@ from app.models.reference import BenchmarkIndexHistory, NavHistory, Scheme
 from app.services.analytics.risk_metrics import years_ago
 from app.services.analytics.risk_free import risk_free_for_period
 from app.services.analytics.peer_median import debt_thresholds
-from app.services.dashboard.allocation_labels import asset_class_bucket
-from app.services.fund_classification import AssetClass, DebtType, classify_fund
+from app.services.classifier_overrides import overrides_for
+from app.services.fund_classification import AssetClass, DebtType, classify_fund, legacy_bucket
 from app.services.fund_page.benchmark_select import benchmark_for_scheme
 from app.services.fund_page.debt_composition import build_debt_profile
 from app.services.fund_page.performance import latest_nav_date
@@ -199,8 +199,9 @@ def compute_risk(
         if annual_return is None or volatility_fraction == 0
         else (annual_return - risk_free.rate) / volatility_fraction
     )
-    fund_class = asset_class_bucket(scheme.sebi_category, scheme.name)
-    classification = classify_fund(scheme.sebi_category, scheme.name)
+    classification = classify_fund(scheme.sebi_category, scheme.name,
+                                   override=overrides_for(db, on=today).get(scheme.id))
+    fund_class = legacy_bucket(classification, scheme.sebi_category)
     is_debt = classification.asset_class == AssetClass.DEBT
     debt_type = classification.debt_type if is_debt else None
     volatility_thresholds = drawdown_thresholds = None
@@ -236,4 +237,5 @@ def compute_risk(
         beta=beta_metric,
         beta_reason=beta_reason,
         modified_duration=duration,
+        debt_type=debt_type,
     )

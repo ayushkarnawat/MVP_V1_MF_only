@@ -14,6 +14,7 @@ from app.models.reference import BenchmarkIndexHistory, NavHistory, Scheme
 from app.services.analytics.peer_median import peer_group_state, peer_median_levels
 from app.services.analytics.scheme_universe import canonical_category
 from app.services.fund_classification import AssetClass, classify_fund
+from app.services.classifier_overrides import overrides_for
 from app.services.settings import get_setting
 from app.services.fund_page.benchmark_select import BENCHMARK_LABELS, benchmark_for_scheme
 from app.services.fund_page.schemas import (
@@ -159,10 +160,11 @@ async def period_series(db: Session, scheme: Scheme, period: str, today: date) -
             benchmark_return = benchmark_points[-1].pct
 
     peer_median = None
-    if classify_fund(scheme.sebi_category, scheme.name).asset_class == AssetClass.DEBT:
+    if classify_fund(scheme.sebi_category, scheme.name,
+                     override=overrides_for(db, on=today).get(scheme.id)).asset_class == AssetClass.DEBT:
         category = canonical_category(scheme.sebi_category)
         levels, count = ([], 0) if scheme.plan_type is None else peer_median_levels(
-            db, category, scheme.plan_type, fund_rows[0][0], end,
+            db, category, scheme.plan_type, fund_rows[0][0], end, on=today,
         )
         minimum = get_setting(db, "debt.peer_min_funds", 6, on=today)
         state = peer_group_state(count, minimum)
