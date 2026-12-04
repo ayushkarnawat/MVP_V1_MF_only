@@ -38,10 +38,12 @@ function formatBasisChip(
 function headerBasisLine(composition: CompositionResponse): string | null {
   const dp = composition.debt_profile;
   if (!dp) return null;
-  const keys = Object.keys(dp.basis);
-  const firstKey = keys.find((k) => dp.basis[k] != null);
-  const basis = firstKey ? dp.basis[firstKey] : null;
-  const asOf = (firstKey ? dp.as_of[firstKey] : null) ?? composition.holdings_as_of;
+  const dpBasis = dp.basis ?? {};
+  const dpAsOf = dp.as_of ?? {};
+  const keys = Object.keys(dpBasis);
+  const firstKey = keys.find((k) => dpBasis[k] != null);
+  const basis = firstKey ? dpBasis[firstKey] : null;
+  const asOf = (firstKey ? dpAsOf[firstKey] : null) ?? composition.holdings_as_of;
   if (!basis) return null;
   const label = DEBT_BASIS_LABELS[basis];
   const dateStr = formatDate(asOf);
@@ -63,6 +65,8 @@ function noteSentence(
 
 export function DebtProfileBand({ composition }: DebtProfileBandProps) {
   const dp = composition.debt_profile;
+  const dpBasis = dp?.basis ?? {};
+  const dpAsOf = dp?.as_of ?? {};
 
   if (!dp) {
     return (
@@ -202,12 +206,12 @@ export function DebtProfileBand({ composition }: DebtProfileBandProps) {
         {cells.map((cell) => {
           const basis =
             cell.key === "prc"
-              ? (dp.basis.prc_rate_class ?? dp.basis.prc_credit_class)
-              : dp.basis[cell.basisKey];
+              ? (dpBasis.prc_rate_class ?? dpBasis.prc_credit_class)
+              : dpBasis[cell.basisKey];
           const asOf =
             cell.key === "prc"
-              ? (dp.as_of.prc_rate_class ?? dp.as_of.prc_credit_class)
-              : dp.as_of[cell.basisKey];
+              ? (dpAsOf.prc_rate_class ?? dpAsOf.prc_credit_class)
+              : dpAsOf[cell.basisKey];
           const chipText = formatBasisChip(basis, asOf);
           const missingReason =
             cell.value === null

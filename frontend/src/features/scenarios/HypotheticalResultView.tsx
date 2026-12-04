@@ -6,13 +6,15 @@ import type { ScenarioResult } from "./types";
 export function HypotheticalResultView({
   result,
   onRateChange,
+  refreshing,
 }: {
   result: ScenarioResult;
   onRateChange?: (ratePp: RateChangePP) => void;
+  refreshing?: boolean;
 }) {
   if (result.assumptions_not_set) return <section className="rounded-xl border-2 border-dashed border-[var(--color-hypo)] p-6"><p className="font-semibold">We haven't set an assumption for this scenario yet — check back soon.</p></section>;
   if (result.debt_rows && result.debt_rows.length > 0) {
-    return <DebtScenarioCards result={result} onRateChange={onRateChange} />;
+    return <DebtScenarioCards result={result} onRateChange={onRateChange} refreshing={refreshing} />;
   }
   return <section className="space-y-6">
     <div className="rounded-xl border-2 border-solid border-[var(--color-hypo)] p-4"><p className="font-semibold leading-relaxed">This is a hypothetical scenario based on a stated assumption, not a historical replay. No market event has happened — these numbers are Unifolio's own judgment call about a possible future, not fact.</p></div>

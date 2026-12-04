@@ -23,4 +23,15 @@ describe("TopHoldings debt contract", () => {
     expect(screen.getByTestId("top-row-1")).toHaveTextContent("Golden Stock 4");
     expect(screen.getByTestId("top-row-1")).toHaveTextContent("Healthcare");
   });
+
+  it("renders two debt holdings with the same instrument name without a key warning", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const data = structuredClone(debtFunds.corporate.composition);
+    const first = data.bond_top10![0];
+    data.bond_top10 = [first, { ...first }];
+    render(<TopHoldings schemeId={data.scheme_id} composition={{ status: "ready", data, reason: null, error: null, retry: vi.fn() }} />);
+    expect(within(screen.getByTestId("debt-fund-bond-table")).getAllByRole("row")).toHaveLength(3);
+    expect(spy.mock.calls.some(call => String(call[0]).includes("same key"))).toBe(false);
+    spy.mockRestore();
+  });
 });

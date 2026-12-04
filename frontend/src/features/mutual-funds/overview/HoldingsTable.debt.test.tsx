@@ -36,6 +36,26 @@ describe("P5 holdings status", () => {
     expect(side.previousElementSibling).toBe(screen.getByTestId("row-P5-FRANKLIN:p5-member"));
   });
 
+  it("shows the fund name on an orphan side pocket (parent not in the table)", () => {
+    const rows = debtHoldings();
+    const pocket = rows.find(r => r.scheme_id === "P5-POCKET")!;
+    table([{ ...pocket, scheme_name: "Zeta Pocket Fund" }]);
+    const side = screen.getByTestId("debt-holdings-side-row");
+    expect(side).toHaveTextContent("Zeta Pocket Fund");
+    expect(side).toHaveTextContent("Side pocket");
+  });
+
+  it("numbers two pockets of the same fund by their segregation date", () => {
+    const rows = debtHoldings();
+    const pocket = rows.find(r => r.scheme_id === "P5-POCKET")!;
+    const parent = rows.find(r => r.scheme_id === "P5-FRANKLIN")!;
+    const second = { ...pocket, scheme_id: "P5-POCKET-2", segregation: { ...pocket.segregation!, date: "2021-01-01" } };
+    table([parent, second, pocket]);
+    const sides = screen.getAllByTestId("debt-holdings-side-row");
+    expect(sides[0]).toHaveTextContent("Segregated - 1");
+    expect(sides[1]).toHaveTextContent("Segregated - 2");
+  });
+
   it("no status column when no row has a status", () => {
     table(debtHoldings().slice(0, 3).map(({ status: _status, maturity_date: _date,
       maturity_approximate: _approximate, segregation: _segregation, ...row }) => row));

@@ -32,7 +32,7 @@ type DebtRiskMetric = RiskMetric & { hidden_reason?: string | null };
 type DebtRiskWireData = RiskWireResponse & {
   debt_type?: string | null;
   modified_duration?: DebtRiskMetric;
-  beta: DebtRiskMetric;
+  beta?: DebtRiskMetric;
   sharpe: DebtRiskMetric;
 };
 
@@ -104,7 +104,7 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
                   modalInfo: null,
                 },
               ]
-            : debtData.beta.value !== null || debtData.beta_reason !== "no_benchmark"
+            : debtData.beta && (debtData.beta.value !== null || debtData.beta_reason !== "no_benchmark")
               ? [
                   {
                     key: "beta" as const,
@@ -118,8 +118,9 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
       : RISK_ROWS.filter((row) => {
           if (
             row.key === "beta" &&
-            debtData.beta.value === null &&
-            debtData.beta_reason === "no_benchmark"
+            (!debtData.beta ||
+              (debtData.beta.value === null &&
+                debtData.beta_reason === "no_benchmark"))
           ) {
             return false;
           }
@@ -187,8 +188,7 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
               <div className="divide-y divide-[var(--ui-divider)]">
                 {displayRows.map((row) => {
                   const metric = row.metric;
-                  const formatKey: RiskKey =
-                    row.key === "modified_duration" ? "beta" : row.key;
+                  const formatKey = row.key;
                   const isHidden =
                     metric.hidden_reason === "not_meaningful_for_type";
 

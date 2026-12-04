@@ -23,6 +23,7 @@ export function ScenariosScreen() {
   const [resultError, setResultError] = useState<string | null>(null);
   const [listAttempt, setListAttempt] = useState(0);
   const [resultAttempt, setResultAttempt] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const [ratePp, setRatePp] = useState<RateChangePP | undefined>(undefined);
 
   useEffect(() => {
@@ -43,14 +44,16 @@ export function ScenariosScreen() {
   useEffect(() => {
     if (selectedId === null) return;
     const controller = new AbortController();
-    setResult(null);
+    // Keep the previous result mounted while refetching (select() clears it on a scenario change),
+    // so the rate buttons keep focus; replace only on success.
     setResultError(null);
+    setRefreshing(true);
     getScenarioResult(selectedId, controller.signal, ratePp)
-      .then((response) => { if (!controller.signal.aborted) setResult(response); })
+      .then((response) => { if (!controller.signal.aborted) { setResult(response); setRefreshing(false); } })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setResultError(error instanceof Error ? error.message : "Request failed");
+        if (!controller.signal.aborted) { setResultError(error instanceof Error ? error.message : "Request failed"); setRefreshing(false); }
       });
-    return () => controller.abort();
+    return () => { controller.abort(); setRefreshing(false); };
   }, [selectedId, resultAttempt, ratePp]);
 
   // The clicked control unmounts on a view change; move focus to the heading, not <body>.
@@ -73,7 +76,7 @@ export function ScenariosScreen() {
         {shape === "standard" && <StandardResultView result={result} />}
         {shape === "multi_phase" && <MultiPhaseResultView result={result} />}
         {shape === "redemption_freeze" && <RedemptionFreezeResultView result={result} />}
-        {shape === "hypothetical" && <HypotheticalResultView result={result} onRateChange={setRatePp} />}
+        {shape === "hypothetical" && <HypotheticalResultView result={result} onRateChange={setRatePp} refreshing={refreshing} />}
       </> : <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading scenario result…</p>}
     </> : listError ? errorCard(listError, () => setListAttempt(value => value + 1)) : <ScenarioPicker curated={curated} all={all} isLoading={loading} onSelectScenario={select} />}
   </div>;

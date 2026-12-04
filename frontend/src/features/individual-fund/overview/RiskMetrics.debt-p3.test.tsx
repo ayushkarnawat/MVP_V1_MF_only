@@ -31,6 +31,26 @@ describe("RiskMetrics debt", () => {
     expect(screen.queryByTestId("risk-row-beta")).not.toBeInTheDocument();
   });
 
+  it("formats duration in years with a duration bar scale, not beta's", async () => {
+    render(<RiskMetrics schemeId={corporateRisk.scheme_id} />);
+    const row = await screen.findByTestId("risk-row-modified_duration");
+    expect(screen.getByTestId("risk-modified_duration-value")).toHaveTextContent("3.10 yrs");
+    // 3.10 years on a 10-year scale is 31%; beta's 1.5 scale would clamp it to 100%.
+    expect(screen.getByTestId("risk-modified_duration-bar").style.width).toBe("31%");
+    expect(row).toBeInTheDocument();
+  });
+
+  it("does not throw when a debt risk response has no beta", async () => {
+    const risk = structuredClone(corporateRisk) as unknown as Record<string, unknown>;
+    delete risk.beta;
+    delete risk.modified_duration;
+    risk.debt_type = "medium_long";
+    api.risk.mockResolvedValue(risk);
+    render(<RiskMetrics schemeId={corporateRisk.scheme_id} />);
+    expect(await screen.findByTestId("risk-row-volatility")).toBeInTheDocument();
+    expect(screen.queryByTestId("risk-row-beta")).not.toBeInTheDocument();
+  });
+
   it("shows band chips", async () => {
     // The captured risk route has null bands; vary existing fields to exercise populated bands.
     const risk = structuredClone(corporateRisk);

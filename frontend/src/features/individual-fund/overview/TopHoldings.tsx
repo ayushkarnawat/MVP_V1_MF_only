@@ -154,14 +154,14 @@ export function TopHoldings({ schemeId, composition }: TopHoldingsProps) {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--ui-divider)]">
-                      {(data.bond_top10 ?? []).map((row) => {
+                      {(data.bond_top10 ?? []).map((row, rowIndex) => {
                         const chip = ratingChip(row);
                         const kindLabel = row.instrument_kind
                           ? DEBT_INSTRUMENT_KIND_LABELS[row.instrument_kind] ??
                             row.instrument_kind
                           : DEBT_DETAIL_LABELS.missing;
                         return (
-                          <tr key={row.instrument_name}>
+                          <tr key={`${rowIndex}:${row.instrument_name}:${row.maturity_date ?? ""}`}>
                             <td className="py-2 pr-3 font-semibold text-[var(--ui-text)]">
                               {row.instrument_name}
                             </td>

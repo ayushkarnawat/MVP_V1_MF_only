@@ -180,6 +180,13 @@ function HoldingsTableContent({
       }
     }
   }
+  // Pocket number = rank by segregation date among the same parent's pockets.
+  const pocketNumber = new Map<string, number>();
+  for (const list of sideRowsByParent.values()) {
+    list
+      .sort((a, b) => (a.segregation?.date ?? "").localeCompare(b.segregation?.date ?? ""))
+      .forEach((r, i) => pocketNumber.set(`${r.scheme_id}:${r.household_member_id}`, i + 1));
+  }
   const orderedRows: HoldingRow[] = [];
   for (const r of sortedRows) {
     const key = `${r.scheme_id}:${r.household_member_id}`;
@@ -364,10 +371,13 @@ function HoldingsTableContent({
                     className={printMode ? "" : "cursor-pointer hover:bg-[var(--ui-row-hover)]"}
                   >
                     <td className={printMode ? "py-3 px-1" : "py-3 pr-4"}>
-                      {isSidePocket ? (
+                      {isSidePocket && sideRowKeys.has(`${row.scheme_id}:${row.household_member_id}`) ? (
                         <div className="flex items-center pl-4">
                           <span className="font-medium text-[var(--ui-text-muted)]">
-                            {printMode ? DEBT_HOLDINGS_COPY.sideRow : <FundLink schemeId={row.scheme_id}>{DEBT_HOLDINGS_COPY.sideRow}</FundLink>}
+                            {(() => {
+                              const label = DEBT_HOLDINGS_COPY.sideRow(pocketNumber.get(`${row.scheme_id}:${row.household_member_id}`) ?? 1);
+                              return printMode ? label : <FundLink schemeId={row.scheme_id}>{label}</FundLink>;
+                            })()}
                           </span>
                         </div>
                       ) : (

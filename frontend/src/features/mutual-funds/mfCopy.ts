@@ -9,7 +9,8 @@ export const DEBT_HOLDINGS_COPY = {
   sidePocket: "Side pocket",
   close: "Close",
   noPrice: "No price",
-  sideRow: "└ Side pocket (Segregated - 1)",
+  // n is the pocket's order among the same fund's pockets (by segregation date), not a fixed 1.
+  sideRow: (n: number) => `└ Side pocket (Segregated - ${n})`,
   closedTitle: "Closed holdings",
   matured: (date: string) => `Matured ${date}`,
   closedPayout: (payout: string, gain: string, xirr: string) => `Paid out ${payout} · gain ${gain} · XIRR ${xirr}`,
