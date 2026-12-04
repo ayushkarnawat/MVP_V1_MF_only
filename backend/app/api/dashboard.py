@@ -204,6 +204,7 @@ async def get_member_holdings(
     holdings = await compute_holdings(db, [member_id])
     xirr_summary = calculate_dashboard_xirr(db, [member_id], holdings)
     return MemberHoldingsResponse(
+        has_opening_lot=xirr_summary.has_opening_lot,
         realized_summary=compute_realized_summary(db, [member_id]),
         holdings=holdings,
         lifetime_xirr=xirr_summary.lifetime_xirr,

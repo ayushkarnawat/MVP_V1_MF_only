@@ -15,7 +15,7 @@ from collections.abc import Callable
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from app.models.enums import TransactionType
+from app.models.enums import TransactionOrigin, TransactionType
 from app.models.transaction import Transaction
 
 if TYPE_CHECKING:
@@ -33,6 +33,11 @@ LOT_SELLING_TYPES = {TransactionType.REDEMPTION, TransactionType.SWITCH_OUT}
 # Every type that removes units. Callers also use it to sort same-day rows after
 # the adding ones. GIFT_OUT and REVERSAL remove units without a realised gain.
 LOT_CONSUMING_TYPES = LOT_SELLING_TYPES | {TransactionType.GIFT_OUT, TransactionType.REVERSAL}
+
+
+def is_opening_lot(transaction: Transaction) -> bool:
+    """CAS opening history has an unknown purchase date; manual rows do not."""
+    return transaction.origin == TransactionOrigin.CAS_OPENING
 
 
 def is_conversion_description(description: str | None) -> bool:

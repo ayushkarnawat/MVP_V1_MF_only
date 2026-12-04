@@ -48,5 +48,6 @@
   "lifetime_since_purchase": "0.0505",
   "current_holdings_since_purchase": "0.0505",
   "lifetime_xirr_caution": "young",
-  "current_holdings_xirr_caution": "young"
+  "current_holdings_xirr_caution": "young",
+  "has_opening_lot": false
 }

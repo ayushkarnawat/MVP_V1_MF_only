@@ -38,6 +38,7 @@ class PortfolioSummary:
     lifetime_xirr_caution: XirrCaution | None = None
     current_holdings_xirr_caution: XirrCaution | None = None
     not_counted: list[NotCountedFund] = field(default_factory=list)
+    has_opening_lot: bool = False
 
 
 def compute_portfolio_summary(
@@ -61,6 +62,7 @@ def compute_portfolio_summary(
         if total_invested != 0 else None
     )
     return PortfolioSummary(
+        has_opening_lot=xirr_summary.has_opening_lot or any(row.opening_lot is not None for row in valued),
         not_counted=not_counted_funds(holdings),
         total_value=total_value,
         total_invested=total_invested,

@@ -18,8 +18,8 @@ from typing import TypedDict
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
-from app.models.enums import CostSource, PlanType, SchemeSource, TransactionOrigin, TransactionType
-from app.services.lot_rules import LOT_ADDING_TYPES, LOT_CONSUMING_TYPES, LOT_SELLING_TYPES, apply_lot_rules, cost_per_unit
+from app.models.enums import CostSource, PlanType, SchemeSource, TransactionType
+from app.services.lot_rules import LOT_ADDING_TYPES, LOT_CONSUMING_TYPES, LOT_SELLING_TYPES, apply_lot_rules, cost_per_unit, is_opening_lot
 from app.core.decimal_utils import quantize_amount
 from app.models.folio import Folio
 from app.models.reference import NavHistory, Scheme
@@ -339,7 +339,7 @@ async def compute_holdings(
             total_units += units_held
             total_cost += cost_basis
             total_realized += realized_gain
-            openings.extend(t for t in transactions if t.origin == TransactionOrigin.CAS_OPENING)
+            openings.extend(t for t in transactions if is_opening_lot(t))
 
         folio_details[(member_id, scheme_id, plan_type)] = details
         if openings:
