@@ -6,7 +6,12 @@ import { Banner } from "../../ui/Banner";
 import { DataTable } from "../../ui/DataTable";
 import { ReasonField } from "../../ui/ReasonField";
 import { Segmented } from "../../ui/Segmented";
+import { ClassesChangedTable } from "./ClassesChangedTable";
+import { ClassOverridesTable } from "./ClassOverridesTable";
+import type { ClassChangedRow, ClassOverrideRow } from "./debtTypes";
 import {
+  fetchClassesChanged,
+  fetchClassOverrides,
   fetchReference,
   keepOldReference,
   verifyReference,
@@ -16,12 +21,18 @@ import { referenceCopy as copy } from "./referenceCopy";
 import { StatusChip, VerifyPanel } from "./VerifyPanel";
 import "./referencePage.css";
 
-const ALL_TABS: { value: ReferenceTab; label: string }[] = [
+type DebtReferenceTab = "class_overrides" | "classes_changed" | "unknown_headings";
+type AnyReferenceTab = ReferenceTab | DebtReferenceTab;
+
+const ALL_TABS: { value: AnyReferenceTab; label: string }[] = [
   { value: "escalation", label: copy.segments[0] },
   { value: "exit_loads", label: copy.segments[1] },
   { value: "tax_class_overrides", label: copy.segments[2] },
   { value: "sebi_registers", label: copy.segments[3] },
   { value: "arn_cache", label: copy.segments[4] },
+  { value: "class_overrides", label: copy.debtTabs[0] },
+  { value: "classes_changed", label: copy.debtTabs[1] },
+  { value: "unknown_headings", label: copy.debtTabs[2] },
 ];
 
 export interface ReferencePageProps {
@@ -37,12 +48,12 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
   const segments = isReviewer
     ? ALL_TABS.filter((item) => item.value === "tax_class_overrides")
     : ALL_TABS;
-  const fallbackTab: ReferenceTab = isReviewer
+  const fallbackTab: AnyReferenceTab = isReviewer
     ? "tax_class_overrides"
     : initialData?.tab ?? segments[0].value;
   const routeTab = segments.find((item) => item.value === params.tab)?.value;
 
-  const [activeTab, setActiveTab] = useState<ReferenceTab>(routeTab ?? fallbackTab);
+  const [activeTab, setActiveTab] = useState<AnyReferenceTab>(routeTab ?? fallbackTab);
   const [data, setData] = useState<ReferenceData | null>(() => {
     if (!initialData) return null;
     if (isReviewer && initialData.tab !== "tax_class_overrides") {
@@ -57,11 +68,15 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
     }
     return initialData;
   });
+  const [classesChangedRows, setClassesChangedRows] = useState<ClassChangedRow[]>([]);
+  const [classOverrideRows, setClassOverrideRows] = useState<ClassOverrideRow[]>([]);
+  const [debtLoading, setDebtLoading] = useState(false);
   const [selectedId, setSelectedId] = useState<string>(initialData?.selected_id ?? "");
   const [dialogAction, setDialogAction] = useState<"verify" | "keep-old" | null>(null);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const dialogTitleId = useId();
@@ -78,6 +93,49 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
   useEffect(() => {
     if (initialData) return;
     let active = true;
+    setErrorMessage(null);
+
+    if (activeTab === "classes_changed") {
+      setDebtLoading(true);
+      fetchClassesChanged()
+        .then((res) => {
+          if (active) setClassesChangedRows(res);
+        })
+        .catch(() => {
+          if (active) setErrorMessage(copy.NEW_error);
+        })
+        .finally(() => {
+          if (active) setDebtLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
+
+    if (activeTab === "class_overrides") {
+      setDebtLoading(true);
+      fetchClassOverrides()
+        .then((res) => {
+          if (active) setClassOverrideRows(res);
+        })
+        .catch(() => {
+          if (active) setErrorMessage(copy.NEW_error);
+        })
+        .finally(() => {
+          if (active) setDebtLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
+
+    if (activeTab === "unknown_headings") {
+      setDebtLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
     fetchReference(activeTab)
       .then((res) => {
         if (!active) return;
@@ -92,7 +150,7 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
     };
   }, [initialData, activeTab]);
 
-  function handleTabChange(nextTab: ReferenceTab) {
+  function handleTabChange(nextTab: AnyReferenceTab) {
     setActiveTab(nextTab);
     navigate(`/admin/reference/${nextTab}`);
   }
@@ -233,24 +291,42 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
         </div>
       ) : null}
 
-      <div className={showVerifyPanel ? "ad-ref-grid" : "ad-ref-grid-single"}>
-        <DataTable
-          compact
-          heads={[...copy.headers]}
-          rows={tableRows}
-          rowTestIds={rows.map(() => "mf-ad-reference-row")}
-          empty={<div className="ad-ref-empty">{copy.NEW_empty}</div>}
-        />
+      {errorMessage ? (
+        <div className="ad-ref-status">
+          <Banner tone="neg" role="alert">
+            {errorMessage}
+          </Banner>
+        </div>
+      ) : null}
 
-        {showVerifyPanel && selectedRow && data ? (
-          <VerifyPanel
-            entry={selectedRow}
-            data={data}
-            canWrite={canEdit}
-            onAction={openDialog}
+      {activeTab === "classes_changed" ? (
+        <ClassesChangedTable rows={classesChangedRows} loading={debtLoading} />
+      ) : activeTab === "class_overrides" ? (
+        <ClassOverridesTable rows={classOverrideRows} loading={debtLoading} />
+      ) : activeTab === "unknown_headings" ? (
+        <div className="ad-card">
+          <div className="ad-ref-empty">{copy.NEW_empty}</div>
+        </div>
+      ) : (
+        <div className={showVerifyPanel ? "ad-ref-grid" : "ad-ref-grid-single"}>
+          <DataTable
+            compact
+            heads={[...copy.headers]}
+            rows={tableRows}
+            rowTestIds={rows.map(() => "mf-ad-reference-row")}
+            empty={<div className="ad-ref-empty">{copy.NEW_empty}</div>}
           />
-        ) : null}
-      </div>
+
+          {showVerifyPanel && selectedRow && data ? (
+            <VerifyPanel
+              entry={selectedRow}
+              data={data}
+              canWrite={canEdit}
+              onAction={openDialog}
+            />
+          ) : null}
+        </div>
+      )}
 
       {dialogAction ? (
         <>
