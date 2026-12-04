@@ -20,3 +20,7 @@
 ## Owner decisions needed
 - **Yes to the RBI weekly path** (recommended), instead of paying for an FBIL subscription.
 - Yes to reading RBI's website by script at that polite rate, with attribution.
+
+**Owner decision (4 Dec): YES to the RBI weekly path and to reading RBI by script at one request per second with attribution.** Next: Claude saves three sample pages (2016, 2020, 2026) as fixtures; Task 2 starts after.
+
+**Fixtures saved (4 Dec), in the P3 lane `backend/tests/fixtures/rbi_tbill/`:** `2016-05-11-prid36953.html`, `2020-07-15-prid50085.html`, `2026-03-18-prid62402.html` (fetched at one request per second). **Layout finding for Task 2:** the 2026 and 2020 pages carry "Weighted Average Price/Yield" with `(WAY: x%)` for 91, 182 and 364 days; the **2016 page has a single 91-day column and only "Weighted Average Price ₹ 98.32" (no WAY)**, so the parser must fall back to yield = (100/price - 1) x 365/91 (6.853 % for 98.32, matching that page's cut-off YTM of 6.8536 %). Add a test for each layout. Press-release dates appear as "Date of Auction : May 11, 2016" in 2016; read the dates from the other two pages when writing the parser. Still to find: how the loader lists prids for a date range (archive form post or RSS); Task 2 can start with fetch-by-prid and a stored list of prids.
