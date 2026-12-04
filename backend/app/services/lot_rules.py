@@ -13,9 +13,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from app.models.enums import TransactionType
 from app.models.transaction import Transaction
+
+if TYPE_CHECKING:
+    from app.services.segregation import SplitCost
 
 LOT_ADDING_TYPES = {
     TransactionType.PURCHASE, TransactionType.PURCHASE_SIP, TransactionType.SWITCH_IN,
@@ -54,6 +58,38 @@ def cost_per_unit(units: Decimal, nav: Decimal, amount: Decimal | None, stamp_du
 def paid_amount(transaction: Transaction) -> Decimal:
     """Money that actually moved: a purchase's amount plus its stamp duty (7 Oct)."""
     return transaction.amount + (transaction.stamp_duty or Decimal("0"))
+
+
+def split_segregated_lots(parent: list[list], pocket_units: Decimal,
+                          split: SplitCost | None) -> list[tuple[list, Decimal, Decimal]] | None:
+    """Scale the parent book and return (source slot, units, moved cost).
+
+    Slot four, when present, is the exact remaining cost. Later fields belong
+    to the caller; dates and provenance are copied by its lot factory.
+    """
+    costs = [slot[3] if len(slot) > 3 else slot[0] * slot[1] for slot in parent]
+    total = sum(costs, Decimal('0'))
+    units = sum((slot[0] for slot in parent), Decimal('0'))
+    if not units or pocket_units <= 0:
+        return None
+    main_cost = split.main_cost if split else total
+    result = []
+    allocated_cost = allocated_units = Decimal('0')
+    for i, (slot, cost) in enumerate(zip(parent, costs)):
+        # Scale each original lot by the same ratio; the last parent lot
+        # absorbs Decimal division residue so the aggregate stays exact.
+        kept = cost * main_cost / total if total else Decimal('0')
+        if i == len(parent) - 1:
+            kept = main_cost - allocated_cost
+        moved = cost - kept
+        assigned = pocket_units - allocated_units if i == len(parent) - 1 else pocket_units * slot[0] / units
+        allocated_units += assigned
+        allocated_cost += kept
+        slot[1] = kept / slot[0]
+        if len(slot) > 3:
+            slot[3] = kept
+        result.append((slot, assigned, moved))
+    return result
 
 
 def _take_fifo(lots: list[list], units: Decimal) -> list[tuple[list, Decimal]]:
