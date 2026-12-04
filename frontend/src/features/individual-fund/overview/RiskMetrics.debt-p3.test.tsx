@@ -13,8 +13,8 @@ beforeEach(() => {
 });
 
 describe("RiskMetrics debt", () => {
-  // Enable after Claude regenerates liquid_risk.json with sharpe.hidden_reason = "not_meaningful_for_type".
-  it.todo("hides Sharpe with the reason for a liquid fund", async () => {
+
+  it("hides Sharpe with the reason for a liquid fund", async () => {
     expect(liquidRisk.sharpe.hidden_reason).toBe("not_meaningful_for_type");
     api.risk.mockResolvedValue(structuredClone(liquidRisk));
     api.composition.mockResolvedValue(structuredClone(liquidComposition));
