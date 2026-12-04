@@ -103,6 +103,8 @@ Inherits the master plan's (including the 4 Dec baseline and lessons). Specific:
 
 ### Task 6: Peer median, thresholds, job (Codex-BE)
 
+**Needs P0 merged into the lane first** (the debt-only selection and the grouping use `classify_fund`); Codex-5 does Task 3 before it.
+
 **Produces** in `peer_median.py`: `def peer_median_levels(db: Session, category: str, plan_type: SchemePlanType, start: date, end: date) -> tuple[list[tuple[date, Decimal]], int]` (median of daily NAV returns per date over funds in the exact `canonical_category` and plan type, compounded to a level from 100; second value the fund count; a fund with no NAV that day is skipped that day); `def peer_group_state(count: int, minimum: int) -> Literal["hidden","small","ok"]` (`hidden` below `minimum`, `small` from `minimum` to 9, `ok` above); `store_peer_median(...)` (index rows `peer_median:<canonical category>:<plan>`); `compute_debt_thresholds(db, debt_type, plan_type, as_of)` (p33 and p67 of volatility and max drawdown to `debt_peer_stats`); job `peer_median_daily.py`; setting `debt.peer_min_funds` (`SettingSpec("int", 1, 1000, 6)`).
 
 - [ ] **Step 1: Write failing tests** (`test_peer_median.py`): `test_median_known_answer_six_funds`, `test_categories_are_never_merged` (Gilt and 10-year Gilt are two groups; Medium and Short Duration are two groups), `test_five_funds_hidden_six_small_ten_ok`, `test_plan_types_never_mixed`, `test_fund_with_short_history_joins_when_it_starts`, `test_thresholds_are_thirds_of_the_spread`, `test_job_idempotent`, `test_no_outside_calls`, `test_catalog_and_crontab_lines_exist`.
