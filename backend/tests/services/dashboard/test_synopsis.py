@@ -14,6 +14,32 @@ D = Decimal
 AS_OF = date(2026, 11, 25)
 
 
+def _seam_mix():
+    from app.services.analytics.schemas import AssetAllocationClass, AssetAllocationSummary, AssetAllocationVariant
+    return AssetAllocationSummary.model_construct(
+        as_disclosed=AssetAllocationVariant.model_construct(classes=[
+            AssetAllocationClass(key=key, value=D(value), percentage=D(value))
+            for key, value in [("equity", "60"), ("debt", "20"), ("gold", "10"), ("others", "10")]
+        ]),
+        arbitrage_as_cash=AssetAllocationVariant.model_construct(classes=[
+            AssetAllocationClass.model_construct(key="arbitrage", value=D("100"), percentage=D("100"))
+        ]),
+        holdings_as_of=AS_OF,
+    )
+
+
+def test_mix_for_band_unchanged_arbitrage_stays_in_equity():
+    mix = mix_for_band(_seam_mix())
+    assert [(item.key, item.value, item.pct) for item in mix.items] == [
+        ("equity", D("60.00"), D("60.0000")), ("debt", D("20.00"), D("20.0000")),
+        ("gold", D("10.00"), D("10.0000")), ("others", D("10.00"), D("10.0000")),
+    ]
+
+
+def test_mix_has_four_slices():
+    assert [item.key for item in mix_for_band(_seam_mix()).items] == ["equity", "debt", "gold", "others"]
+
+
 def row(scheme="s1", value="100", *, member="m1", name=None, amc="Alpha MF", folios=None, no_nav=False, units="10"):
     return HoldingRow(
         scheme_id=scheme, scheme_name=name or scheme, amc_name=amc,
