@@ -88,7 +88,7 @@ describe("content", () => {
     expect(screen.getByText("Cash is included under Debt")).toBeInTheDocument();
     expect(screen.getByTestId("donut-centre-label")).toHaveTextContent("Covered value");
     expect(screen.getByTestId("donut-centre-value")).toHaveTextContent("₹42.50 L");
-    expect(legend().getAllByRole("button").map(button => button.textContent)).toEqual(["Equity70.0%", "Debt25.0%", "Gold5.0%", "Real Estate (REITs and InvITs)0.0%"]);
+    expect(legend().getAllByRole("button").map(button => button.textContent)).toEqual(["Equity70.0%", "Debt17.0%", "Gold5.0%", "Real Estate (REITs and InvITs)0.0%", "Arbitrage (cash-like)8.0%"]);
     expect(screen.getByTestId("largest-asset-class")).toHaveTextContent("Largest asset class: Equity (70.0%)");
   });
   it("shows the full coverage banner: share, each reason, the age note and the derivative share", () => {
@@ -163,7 +163,7 @@ describe("arbitrage funds as cash-like", () => {
 describe("the single donut", () => {
   it("draws class arcs without an outer ring", () => {
     mount();
-    expect(screen.getAllByTestId(/^inner-/).map(arc => arc.getAttribute("data-testid"))).toEqual(["inner-equity", "inner-debt", "inner-gold", "inner-real_estate"]);
+    expect(screen.getAllByTestId(/^inner-/).map(arc => arc.getAttribute("data-testid"))).toEqual(["inner-equity", "inner-debt", "inner-gold", "inner-real_estate", "inner-arbitrage"]);
     expect(screen.queryAllByTestId(/^outer-/)).toHaveLength(0);
   });
   it("dims other class arcs on hover and restores them", () => {
@@ -212,7 +212,7 @@ describe("the drill panel", () => {
     mount();
     fireEvent.click(legend().getByRole("button", { name: /Debt/ }));
     expect(screen.getByRole("region", { name: "Debt detail" })).toBeInTheDocument();
-    expect(screen.getByTestId("drill-class-total")).toHaveTextContent("Debt total: ₹10,62,500 · 25.0%");
+    expect(screen.getByTestId("drill-class-total")).toHaveTextContent("Debt total: ₹7,22,500 · 17.0%");
     expect(screen.queryByTestId("drill-cap-large")).not.toBeInTheDocument();
     expect(screen.getByTestId("drill-gap-note")).toHaveTextContent("A fund-by-fund breakdown isn't available for this class yet; the look-through produces one total for it.");
   });
@@ -233,11 +233,11 @@ describe("chart type", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Bar Chart" }));
     expect(screen.queryByRole("img", { name: "Asset class chart" })).not.toBeInTheDocument();
     const bars = within(screen.getByRole("list", { name: "Look-through asset breakdown" }));
-    expect(bars.getAllByRole("button").map(button => button.textContent)).toEqual(["Equity70.0%", "Debt25.0%", "Gold5.0%", "Real Estate (REITs and InvITs)0.0%"]);
+    expect(bars.getAllByRole("button").map(button => button.textContent)).toEqual(["Equity70.0%", "Debt17.0%", "Gold5.0%", "Real Estate (REITs and InvITs)0.0%", "Arbitrage (cash-like)8.0%"]);
     expect(bars.getByRole("button", { name: /Debt/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("bar-equity")).toHaveStyle({ width: "70%" });
     expect(screen.getByRole("region", { name: "Debt detail" })).toBeInTheDocument();
-    expect(screen.getByTestId("drill-class-total")).toHaveTextContent("Debt total: ₹10,62,500 · 25.0%");
+    expect(screen.getByTestId("drill-class-total")).toHaveTextContent("Debt total: ₹7,22,500 · 17.0%");
     fireEvent.click(screen.getByRole("radio", { name: "Donut" }));
     expect(screen.getByTestId("inner-debt")).toHaveAttribute("aria-pressed", "true");
   });

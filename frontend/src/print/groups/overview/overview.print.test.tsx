@@ -113,7 +113,7 @@ it("printed_table_has_returns_and_xirr_columns_and_the_chip", async () => {
   const totals = holdingTotals(fx.holdings()); expect(screen.getByTestId("foot-invested")).toHaveTextContent(formatRupees(totals.invested)); expect(screen.getByTestId("foot-value")).toHaveTextContent(formatRupees(totals.value));
   expect(screen.getByTestId("foot-gain")).toHaveTextContent(formatSignedRupees(totals.unrealised));
   const cells = within(screen.getByTestId("row-S-KOTAK:m1"));
-  expect(screen.getAllByRole("columnheader").map(h => h.textContent?.trim())).toEqual(["Fund", "Category", "Invested", "Value", "Gain/Loss", "Returns", "XIRR", "Today's change"]);
+  expect(screen.getAllByRole("columnheader").map(h => h.textContent?.trim())).toEqual(["Fund", "Class · type", "Invested", "Value", "Gain/Loss", "Returns", "XIRR", "Today's change"]);
   expect(cells.getByTestId("returns").textContent).toBe(formatXirr("0.20"));
   expect(cells.getByTestId("xirr")).toHaveTextContent(formatXirr("0.418"));
   expect(within(cells.getByTestId("xirr")).getByTestId("xirr-caution").textContent).toBe(CAUTION_CHIP.young.text);

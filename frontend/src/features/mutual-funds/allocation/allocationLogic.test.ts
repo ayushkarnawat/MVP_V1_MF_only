@@ -52,7 +52,7 @@ describe("asset class slices", () => {
   });
   it("follows the arbitrage variant", () => {
     const asCash = fb.assetAllocation().arbitrage_as_cash;
-    expect(assetSlices(asCash).map(slice => slice.pct)).toEqual(["70.00", "25.00", "5.00", "0.00", "0.00"]);
+    expect(assetSlices(asCash).map(slice => slice.pct)).toEqual(["70.00", "17.00", "5.00", "0.00", "0.00", "8.00"]);
     expect(outerArcs(asCash).find(arc => arc.key === "other")?.pct).toBe("2.00");
   });
 });

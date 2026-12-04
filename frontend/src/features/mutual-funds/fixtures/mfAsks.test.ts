@@ -36,9 +36,12 @@ describe("the ledger fixture", () => {
 
 describe("the asset class fixture", () => {
   const data = fa.assetAllocationWithFunds();
-  it("has funds on all five classes of both variants whose values add up to the class value", () => {
-    for (const variant of [data.as_disclosed, data.arbitrage_as_cash]) {
-      expect(variant.classes.map(cls => cls.key)).toEqual(["equity", "debt", "gold", "real_estate", "others"]);
+  it("has funds on every class of both variants whose values add up to the class value", () => {
+    for (const [variant, keys] of [
+      [data.as_disclosed, ["equity", "debt", "gold", "real_estate", "others"]],
+      [data.arbitrage_as_cash, ["equity", "debt", "gold", "real_estate", "others", "arbitrage"]],
+    ] as const) {
+      expect(variant.classes.map(cls => cls.key)).toEqual(keys);
       for (const cls of variant.classes) {
         expect(cls.funds).toBeDefined();
         expect(sum(cls.funds!.map(fund => fund.value))).toBe(scaled(cls.value));
@@ -58,11 +61,12 @@ describe("the asset class fixture", () => {
       }
     }
   });
-  it("moves HDFC Arbitrage from equity into Debt when arbitrage counts as cash", () => {
+  it("moves HDFC Arbitrage from equity into its own slice when arbitrage counts as cash-like", () => {
     expect(data.as_disclosed.classes[0].funds!.map(fund => fund.scheme_id)).toEqual(["S-KOTAK", "S-JM", "S-HDFC", "S-HDARB", "S-SBI"]);
     expect(data.arbitrage_as_cash.classes[0].funds!.map(fund => fund.scheme_id)).toEqual(["S-KOTAK", "S-JM", "S-HDFC", "S-SBI"]);
     expect(data.as_disclosed.classes[1].funds!.map(fund => fund.scheme_id)).toEqual(["S-HDOV", "S-SBI", "S-KOTAK"]);
-    expect(data.arbitrage_as_cash.classes[1].funds!.map(fund => fund.scheme_id)).toEqual(["S-HDOV", "S-HDARB", "S-SBI", "S-KOTAK"]);
+    expect(data.arbitrage_as_cash.classes[1].funds!.map(fund => fund.scheme_id)).toEqual(["S-HDOV", "S-SBI", "S-KOTAK"]);
+    expect(data.arbitrage_as_cash.classes.find(cls => cls.key === "arbitrage")!.funds).toEqual([{ scheme_id: "S-HDARB", scheme_name: "HDFC Arbitrage Fund", value: "340000.00", percentage: "100" }]);
   });
 });
 
