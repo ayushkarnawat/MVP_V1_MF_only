@@ -121,7 +121,16 @@ class PeriodReturnsOut(FundModel):
     benchmark: str | None
 
 
+class PeerMedianOut(FundModel):
+    label: str
+    fund_count: int
+    state: Literal["ok", "small", "hidden"]
+    points: list[PerformancePoint]
+    hidden_reason: str | None = None
+
+
 class PerformanceResponse(FundModel):
+    peer_median: PeerMedianOut | None = None
     benchmark_source: str | None = None
     declared_benchmark_name: str | None = None
     benchmark_note: str | None = None

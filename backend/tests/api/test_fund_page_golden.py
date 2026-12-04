@@ -62,7 +62,7 @@ def _old_shape_and_checked_metadata(generated):
         if name.startswith("returns_"):
             added.add("printed_as_of")
             assert payload["printed_as_of"] is None
-        assert set(payload) == set(expected[name]) | added
+        assert set(payload) == set(expected[name]) | added | ({"peer_median"} if name.startswith("performance_") else set())
         source = "none" if name == "performance_1y_debt_no_benchmark.json" else "category"
         assert payload["benchmark_source"] == source
         assert payload["declared_benchmark_name"] is None

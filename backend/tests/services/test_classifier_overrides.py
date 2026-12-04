@@ -1,0 +1,152 @@
+import json
+from datetime import date, timedelta
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+
+from app.models.app_settings import AppSetting
+from app.models.reference import FundClassLog
+from app.services.classifier_overrides import overrides_for
+from app.services.fund_classification import AssetClass, ClassSource, DebtType, classify_fund
+from scripts.jobs.classify_funds_daily import run
+from tests.services.fund_page.factories import add_scheme, make_session
+from app.models.enums import SchemePlanType
+
+ON = date(2026, 2, 10)
+VALUE = {"asset_class": "debt", "debt_type": "medium_long", "tax_class": "specified", "reason": "Reviewed treatment"}
+
+
+def scheme(db, key="a", category="Equity Scheme - Flexi Cap Fund"):
+    return add_scheme(db, key, category, SchemePlanType.DIRECT, key)
+
+
+def setting(db, s, value=VALUE, *, on=ON, approved="reviewer"):
+    row = AppSetting(key=f"classifier.override.{s.id}", value=json.dumps(value),
+                     effective_from=on, approved_by=approved)
+    db.add(row)
+    db.flush()
+    return row
+
+
+def test_override_wins_and_sets_source_override():
+    with make_session() as db:
+        s = scheme(db)
+        setting(db, s)
+        fc = overrides_for(db, on=ON)[s.id]
+        assert (fc.asset_class, fc.debt_type, fc.tax_class, fc.source) == (
+            AssetClass.DEBT, DebtType.MEDIUM_LONG, "specified", ClassSource.OVERRIDE)
+        assert run(db, today=ON) == 0
+        log = db.scalar(select(FundClassLog))
+        assert (log.asset_class, log.source) == ("debt", "override")
+
+
+def test_unapproved_future_and_superseded_override_ignored():
+    with make_session() as db:
+        a, b, c = [scheme(db, key) for key in ("a", "b", "c")]
+        setting(db, a, approved=None)
+        setting(db, b, on=ON+timedelta(days=1))
+        setting(db, c, on=ON-timedelta(days=1))
+        setting(db, c, {**VALUE, "tax_class": "other_debt"})
+        result = overrides_for(db, on=ON)
+        assert set(result) == {c.id}
+        assert result[c.id].tax_class == "other_debt"
+
+
+def test_invalid_override_text_ignored_with_alert(caplog):
+    with make_session() as db:
+        a, b = scheme(db), scheme(db, "b")
+        setting(db, a, {**VALUE, "asset_class": "oops"})
+        row = setting(db, b)
+        row.value = "not JSON"
+        db.flush()
+        assert overrides_for(db, on=ON) == {}
+        assert caplog.text.count("CLASS_OVERRIDE_INVALID") == 2
+
+
+def test_unapproved_or_expired_override_ignored():
+    with make_session() as db:
+        unapproved, expired, current, indefinite = [scheme(db, key) for key in ("u", "e", "c", "i")]
+        setting(db, unapproved, approved=None)
+        setting(db, expired, {**VALUE, "until": (ON-timedelta(days=1)).isoformat()})
+        setting(db, current, {**VALUE, "until": ON.isoformat()})
+        setting(db, indefinite)
+        assert set(overrides_for(db, on=ON)) == {current.id, indefinite.id}
+        assert set(overrides_for(db, on=ON+timedelta(days=1))) == {indefinite.id}
+
+
+@pytest.mark.parametrize("until", ["2026-02-30", "20260210", "2026-2-10", "tomorrow", "", None, 20260210])
+def test_invalid_until_ignored_with_alert(caplog, until):
+    with make_session() as db:
+        s = scheme(db)
+        setting(db, s, {**VALUE, "until": until})
+        assert overrides_for(db, on=ON) == {}
+        assert caplog.text.count("CLASS_OVERRIDE_INVALID") == 1
+
+
+def test_expired_latest_override_does_not_revive_an_older_version():
+    with make_session() as db:
+        s = scheme(db)
+        setting(db, s, on=ON-timedelta(days=2))
+        setting(db, s, {**VALUE, "until": ON.isoformat()}, on=ON-timedelta(days=1))
+        assert overrides_for(db, on=ON+timedelta(days=1)) == {}
+
+
+@pytest.mark.xfail(strict=True, reason="Pending Codex-1 P0 override-argument fix merge")
+def test_classifier_override_argument_wins_pending_p0_merge():
+    with make_session() as db:
+        s = scheme(db)
+        setting(db, s)
+        override = overrides_for(db, on=ON)[s.id]
+        assert classify_fund(s.sebi_category, s.name, override=override) == override
+
+
+def test_tax_class_override_column_still_wins_for_tax_class():
+    with make_session() as db:
+        s = scheme(db)
+        s.tax_class_override = "other_debt"
+        setting(db, s)
+        assert overrides_for(db, on=ON)[s.id].tax_class == "other_debt"
+        assert run(db, today=ON) == 0
+        log = db.scalar(select(FundClassLog))
+        assert (log.tax_class, log.asset_class) == ("other_debt", "debt")
+
+
+def test_log_row_written_only_on_change():
+    with make_session() as db:
+        s = scheme(db)
+        assert run(db, today=ON) == 0
+        assert run(db, today=ON+timedelta(days=1)) == 0
+        assert len(list(db.scalars(select(FundClassLog)))) == 1
+        s.tax_class_override = "other_debt"
+        db.flush()
+        assert run(db, today=ON+timedelta(days=1)) == 0
+        assert len(list(db.scalars(select(FundClassLog)))) == 2
+
+
+def test_unknown_heading_alert_once(caplog):
+    with make_session() as db:
+        scheme(db, "a", "Invented new heading")
+        scheme(db, "b", "Invented new heading")
+        assert run(db, today=ON) == 0
+        assert caplog.text.count("CLASS_UNKNOWN_HEADING") == 1
+
+
+def test_same_day_changes_append_and_rerun_reads_the_latest():
+    with make_session() as db:
+        s = scheme(db)
+        assert run(db, today=ON) == 0
+        s.tax_class_override = "other_debt"
+        db.flush()
+        assert run(db, today=ON) == 0
+        assert run(db, today=ON) == 0
+        assert len(list(db.scalars(select(FundClassLog)))) == 2
+
+
+def test_job_in_catalog_and_crontab():
+    from app.services.admin.job_catalog import CATALOG
+    from app.services.admin.settings_admin import setting_spec
+    job = next(j for j in CATALOG if j.name == "classify-funds-daily")
+    cron = (Path(__file__).resolve().parents[3]/"deploy/leapswitch/crontab.leapswitch").read_text()
+    assert f"{job.schedule} $RUN classify-funds-daily scripts/jobs/classify_funds_daily.py" in cron
+    assert setting_spec("classifier.override.example").kind == "str"
