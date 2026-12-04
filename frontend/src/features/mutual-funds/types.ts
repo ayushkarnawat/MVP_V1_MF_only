@@ -453,6 +453,7 @@ export interface DebtTypeRow {
   funds: AssetAllocationClassFund[];
 }
 export interface DebtCoverage { funds_total: number; funds_looked_through: number }
+export interface DebtMetricCoverage { funds_total: number; funds_with_metric: number; value_pct: string }
 export interface DebtLookThrough {
   by_type: DebtTypeRow[];
   by_maturity: DebtAllocationRow[];
@@ -461,6 +462,8 @@ export interface DebtLookThrough {
   weighted_ytm: string | null;
   weighted_modified_duration: string | null;
   rate_shock_1pct: string | null;
+  ytm_coverage?: DebtMetricCoverage;
+  duration_coverage?: DebtMetricCoverage;
   coverage: DebtCoverage;
 }
 // AL/04 AA-or-lower rows per fund.

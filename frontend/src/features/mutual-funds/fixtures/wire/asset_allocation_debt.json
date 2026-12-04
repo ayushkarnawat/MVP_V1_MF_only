@@ -906,9 +906,19 @@
               "value": "4371.4300000000"
             }
           ],
+          "duration_coverage": {
+            "funds_total": 7,
+            "funds_with_metric": 7,
+            "value_pct": "100"
+          },
           "rate_shock_1pct": "-5026.46648000000",
           "weighted_modified_duration": "3.1000",
-          "weighted_ytm": "6.7500"
+          "weighted_ytm": "6.7500",
+          "ytm_coverage": {
+            "funds_total": 7,
+            "funds_with_metric": 7,
+            "value_pct": "100"
+          }
         },
         "excluded_share": "0E+7",
         "hide_headlines": false,
