@@ -11,11 +11,15 @@ from app.models.enums import BenchmarkReturnType
 from app.models.reference import BenchmarkIndexHistory, NavHistory, Scheme
 from app.services.analytics.risk_metrics import years_ago
 from app.services.analytics.risk_free import risk_free_for_period
+from app.services.analytics.peer_median import debt_thresholds
 from app.services.dashboard.allocation_labels import asset_class_bucket
+from app.services.fund_classification import AssetClass, DebtType, classify_fund
 from app.services.fund_page.benchmark_select import benchmark_for_scheme
+from app.services.fund_page.debt_composition import build_debt_profile
 from app.services.fund_page.performance import latest_nav_date
 from app.services.fund_page.risk_bands import band_for
 from app.services.fund_page.schemas import RiskMetricOut, RiskResponse, Unavailable, plain
+from app.services.settings import get_setting
 
 PriceRow = tuple[date, Decimal]
 
@@ -116,10 +120,14 @@ def _first_nav_date(db: Session, scheme_id: uuid.UUID, end: date) -> date | None
     return row[0] if row is not None else None
 
 
-def _metric(metric: str, value: Decimal | None, fund_class: str) -> RiskMetricOut:
+def _metric(
+    metric: str, value: Decimal | None, fund_class: str,
+    debt_type: DebtType | None = None,
+    thresholds: tuple[Decimal, Decimal] | None = None,
+) -> RiskMetricOut:
     if value is None:
         return RiskMetricOut(value=None, band=None, tone=None)
-    band = band_for(metric, value, fund_class)
+    band = band_for(metric, value, fund_class, debt_type, thresholds)
     return RiskMetricOut(
         value=plain(value, 4),
         band=band[0] if band is not None else None,
@@ -191,8 +199,27 @@ def compute_risk(
         if annual_return is None or volatility_fraction == 0
         else (annual_return - risk_free.rate) / volatility_fraction
     )
-    beta_value, beta_reason = _shared_beta(db, scheme, rows, start, end)
     fund_class = asset_class_bucket(scheme.sebi_category, scheme.name)
+    classification = classify_fund(scheme.sebi_category, scheme.name)
+    is_debt = classification.asset_class == AssetClass.DEBT
+    debt_type = classification.debt_type if is_debt else None
+    volatility_thresholds = drawdown_thresholds = None
+    duration = None
+    if is_debt:
+        fund_class = "Debt"
+        minimum = get_setting(db, "debt.peer_min_funds", 6, on=today)
+        if debt_type is not None:
+            volatility_thresholds = debt_thresholds(db, debt_type, scheme.plan_type, "volatility", minimum=minimum)
+            drawdown_thresholds = debt_thresholds(db, debt_type, scheme.plan_type, "max_drawdown", minimum=minimum)
+        duration = _metric("modified_duration", build_debt_profile(db, scheme, today).modified_duration, fund_class)
+        beta_value, beta_reason = None, "no_benchmark"
+    else:
+        beta_value, beta_reason = _shared_beta(db, scheme, rows, start, end)
+    sharpe_metric = _metric("sharpe", sharpe, fund_class)
+    beta_metric = _metric("beta", beta_value, fund_class)
+    if debt_type in {DebtType.OVERNIGHT_LIQUID, DebtType.MONEY_MARKET}:
+        sharpe_metric = RiskMetricOut(value=None, band=None, tone=None, hidden_reason="not_meaningful_for_type")
+        beta_metric = RiskMetricOut(value=None, band=None, tone=None, hidden_reason="not_meaningful_for_type")
 
     return RiskResponse(
         scheme_id=str(scheme.id),
@@ -203,9 +230,10 @@ def compute_risk(
         risk_free_rate=format(risk_free.rate, "f"),
         risk_free_source=risk_free.source,
         risk_free_label=risk_free.label,
-        volatility=_metric("volatility", volatility, fund_class),
-        max_drawdown=_metric("max_drawdown", drawdown, fund_class),
-        sharpe=_metric("sharpe", sharpe, fund_class),
-        beta=_metric("beta", beta_value, fund_class),
+        volatility=_metric("volatility", volatility, fund_class, debt_type, volatility_thresholds),
+        max_drawdown=_metric("max_drawdown", drawdown, fund_class, debt_type, drawdown_thresholds),
+        sharpe=sharpe_metric,
+        beta=beta_metric,
         beta_reason=beta_reason,
+        modified_duration=duration,
     )

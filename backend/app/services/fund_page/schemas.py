@@ -166,6 +166,7 @@ class RiskMetricOut(FundModel):
     value: str | None
     band: str | None
     tone: str | None
+    hidden_reason: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class RiskResponse(FundModel):
@@ -183,6 +184,7 @@ class RiskResponse(FundModel):
     sharpe: RiskMetricOut
     beta: RiskMetricOut
     beta_reason: Literal["insufficient_shared_dates", "no_benchmark"] | None
+    modified_duration: RiskMetricOut | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class CompositionHoldingOut(FundModel):
