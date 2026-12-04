@@ -6,6 +6,9 @@ import openpyxl
 import pytest
 import xlwt
 
+from datetime import date
+from app.services.analytics.debt_ratings import RatingBucket
+
 from app.services.analytics.portfolio_disclosure_parsing import (
     find_header_row, market_value_multiplier, parse_sheet_rows, parse_workbook,
     sniff_workbook_format,
@@ -80,6 +83,166 @@ def _xls_bytes(sheets: dict[str, list[list]]) -> bytes:
 def test_sniff_workbook_format_detects_both():
     assert sniff_workbook_format(_xlsx_bytes({"S1": [["a"]]})) == "xlsx"
     assert sniff_workbook_format(_xls_bytes({"S1": [["a"]]})) == "xls"
+
+
+@pytest.mark.parametrize('header', [
+    'YTM', 'YTM %', 'YTM (%)*', 'YTM~', 'Yield', 'Yield %', '% Yield',
+    'Yield to Maturity (YTM)', 'Yield of the instrument', '% Yield ## (annualised)',
+])
+def test_ytm_header_variants_find_the_column(header):
+    _, columns = find_header_row([_HOLDING_ROWS[0] + [header]])
+    assert columns['ytm'] == 6
+
+
+@pytest.mark.parametrize('header', ['Yield to Call @', 'YTC %', 'Yield to call date %'])
+def test_yield_to_call_column_never_used_as_ytm(header):
+    for headers in ([header], [header, 'Yield of the instrument'], ['YTM', header]):
+        _, columns = find_header_row([_HOLDING_ROWS[0] + headers])
+        assert columns.get('ytm') == (None if len(headers) == 1 else 6 + headers.index(
+            'YTM' if 'YTM' in headers else 'Yield of the instrument'))
+
+
+def _debt_rows(rows, extra_headers=('YTM',), section='Debt Instruments'):
+    header = _HOLDING_ROWS[0] + list(extra_headers)
+    _, columns = find_header_row([header])
+    return parse_sheet_rows([[section], *rows], columns, Decimal(1))
+
+
+def test_yield_fraction_column_is_scaled_to_percent():
+    holdings = _debt_rows([
+        ['Bond', 'IN0020250018', 'CRISIL AAA', 1, 50, 50, '0.0642'],
+        ['Bond two', 'IN0020250018', 'CRISIL AAA', 1, 50, 50, '0.052'],
+        ['Grand Total', '', '', '', 100, 100, '7.25'],
+        ['Annualised Portfolio YTM', '', '', '', '', '', '8.00'],
+    ])
+    assert [h.ytm for h in holdings] == [Decimal('6.4200'), Decimal('5.2')]
+
+
+def test_yield_percent_column_kept():
+    holdings = _debt_rows([
+        ['Bond', 'IN0020250018', '', 1, 50, 50, '6.42'],
+        ['Bond two', 'IN0020250018', '', 1, 50, 50, '0.5'],
+    ])
+    assert [h.ytm for h in holdings] == [Decimal('6.4200'), Decimal('0.5')]
+
+
+@pytest.mark.parametrize('value', [None, '', 'NA', 'NaN', '#VALUE!'])
+def test_unknown_yield_is_none_not_zero(value):
+    assert _debt_rows([['Bond', 'IN0020250018', '', 1, 100, 100, value]])[0].ytm is None
+
+
+@pytest.mark.parametrize('dedicated', [False, True])
+def test_debt_row_rating_goes_to_rating_raw_and_bucket(dedicated):
+    rating = '  CRISIL AAA  '
+    row = ['7.68% IRFC (24/11/2026)', 'IN0020250018', 'Banks' if dedicated else rating, 1, 100, 100]
+    holding = _debt_rows([row + ([rating] if dedicated else [])],
+                         ('Rating',) if dedicated else ())[0]
+    assert holding.rating_raw == rating
+    assert holding.rating_bucket is RatingBucket.AAA_A1PLUS
+    assert holding.sector_raw == row[2]
+    assert holding.maturity_date == date(2026, 11, 24)
+    assert holding.instrument_kind == 'bond'
+
+
+@pytest.mark.parametrize('name,section,kind', [
+    ('Reliance Retail Ventures', 'Commercial Papers', 'cp'),
+    ('Punjab National Bank', 'Certificate of Deposits', 'cd'),
+    ('91 Days Tbill (MD 08/10/2026)', 'Money Market Instruments', 'tbill'),
+    ('CD 12-Dec-2026', 'Money Market Instruments', 'cd'),
+])
+def test_money_market_rows_get_instrument_kind_not_cash(name, section, kind):
+    h = _debt_rows([['Money Market Instruments'], [section],
+                    [name, '', 'CRISIL A1+', 1, 100, 100]], (), section='Debt Instruments')[0]
+    assert h.asset_type is AssetType.CASH_EQUIVALENT
+    assert h.instrument_kind == kind
+    assert h.rating_bucket is RatingBucket.AAA_A1PLUS
+
+
+def test_rows_without_isin_kept_as_other_instruments():
+    rows = [_HOLDING_ROWS[0], ['Debt Instruments'],
+            ['Unlisted instrument', '', '', 1, 40, 40], ['IRS'],
+            ['Interest rate swap', '', '', 1, 10, 10],
+            ['Money Market Instruments'], ['TREPS', '', '', 1, 40, 40],
+            ['Net Receivables / (Payables)', '', '', '', 10, 10]]
+    sheet = parse_workbook(_xlsx_bytes({'Debt': rows}))[0]
+    assert len(sheet.holdings) == 4
+    assert all(h.isin is None for h in sheet.holdings)
+    assert [h.instrument_kind for h in sheet.holdings] == ['other_debt', None, 'treps', 'cash']
+    assert sum(h.pct_to_nav for h in sheet.holdings) == Decimal(100)
+
+
+def test_cash_row_does_not_inherit_previous_certificate_section():
+    h = _debt_rows([['Certificate of Deposit'],
+                    ['Bank', 'IN0020250018', 'CRISIL A1+', 1, 90, 90],
+                    ['Net Current Assets', '', '', '', 10, 10]], (),
+                   section='Money Market Instruments')[-1]
+    assert h.asset_type is AssetType.CASH_EQUIVALENT
+    assert h.instrument_kind == 'cash'
+
+
+def test_equity_fund_rows_identical_to_before():
+    import hashlib
+    import json
+    from dataclasses import asdict
+    sheets = parse_workbook((_FIXTURES / 'canara-robeco-small-cap_asof_2026-09-30.xlsx').read_bytes())
+    legacy_fields = ('instrument_name', 'isin', 'sector_raw', 'asset_type', 'quantity', 'market_value', 'pct_to_nav')
+    legacy = [[{k: asdict(h)[k] for k in legacy_fields} for h in s.holdings] for s in sheets]
+    # Captured from the pre-Task-5 parser on this checked-in equity workbook.
+    assert hashlib.sha256(json.dumps(legacy, default=str, sort_keys=True).encode()).hexdigest() == (
+        'cb1298f87a75708987c42e2d11995e2948e617d702220fd42c2aafe04d98ee17')
+    for s in sheets:
+        assert s.error is None
+        for h in s.holdings:
+            if h.asset_type is AssetType.EQUITY_DOMESTIC:
+                assert (h.rating_raw, h.rating_bucket, h.ytm, h.maturity_date, h.instrument_kind) == (None,) * 5
+
+
+@pytest.mark.parametrize('stem,sheet_name,bonds', [
+    ('bandhan-debt-funds', 'Bandhan ON', [('Canara Bank', 'CRISIL A1+', '5.1928', None),
+        ('91 Days Tbill (MD 08/10/2026)', 'SOVEREIGN', '5.2', date(2026, 10, 8))]),
+    ('bandhan-debt-funds', 'Bandhan LF', [('5.74% GOI (MD 15/11/2026)', 'SOVEREIGN', '5.3348', date(2026, 11, 15))]),
+    ('canara-robeco-liquid', 'LI', [('7.68% Indian Railway Finance Corporation', 'CRISIL AAA', '6.38', date(2026, 11, 24)),
+        ('HDFC Bank Ltd (14/12/2026)', 'CARE A1+', '6.32', date(2026, 12, 14))]),
+    ('mirae-asset-liquid', 'MACMF', [('7.55% REC Ltd. (MD 31/10/2026)', 'CRISIL AAA', '6.325', date(2026, 10, 31))]),
+    ('lic-consolidated-debt', 'LDBOND', [('7.48% National Bk for Agriculture & Rural', 'CRISIL AAA', '7.79', None),
+        ('7.3% Government of India', 'SOVEREIGN', '7.797', None)]),
+    ('franklin-templeton-long-term', 'FILTF', [('7.50% Tamil Nadu SDL (24-Apr-2031)', 'SOVEREIGN', '7.568006125', date(2031, 4, 24))]),
+    ('icici-prudential-overnight-fund', 'OVERNITE', [('364 Days Treasury Bills', 'SOV', '5.2', None),
+        ('91 Days Treasury Bills', 'SOV', '5.2', None)]),
+    ('sundaram-fixed-income', 'SFRLTP', [('Indian Railway Finance Corporation Ltd', 'ICRA AAA', '7.695', date(2029, 7, 31)),
+        ('LIC Housing Finance Ltd - 7.7% - 16/05', 'CRISIL AAA', '7.875', date(2028, 5, 16))]),
+    ('pgim-india-liquid', 'Liquid', [('8.15% Tata Steel Ltd.', 'CARE AA+', '5.935', None),
+        ('8.95% Bharti Telecom Ltd.', 'CRISIL AAA', '7.1976', None)]),
+])
+def test_fixture_known_bonds(stem, sheet_name, bonds):
+    filename = next(_FIXTURES.glob(stem + '_asof_*')).name
+    sheet = _parsed_fixture(filename, filename)[sheet_name]
+    assert sheet.error is None
+    for prefix, rating, ytm, maturity in bonds:
+        h = next(h for h in sheet.holdings if h.instrument_name.startswith(prefix))
+        assert h.rating_raw == rating
+        assert h.rating_bucket is (RatingBucket.SOVEREIGN if rating in {'SOV', 'SOVEREIGN'}
+                                   else RatingBucket.AA if rating == 'CARE AA+' else RatingBucket.AAA_A1PLUS)
+        assert h.ytm == Decimal(ytm)
+        assert h.maturity_date == maturity
+
+
+@pytest.mark.parametrize('stem,sheet_name,prefix,kind,ytm', [
+    ('helios-overnight', 'HOF', 'TREPS', 'treps', '5.12971'),
+    ('baroda-bnp-paribas-overnight-yr51', 'YR51', '91 Days Tbill', 'tbill', '5.2'),
+    ('choice-overnight', 'Sheet', 'TREPS', 'treps', '5.11'),
+    ('monarch-overnight-monthly', 'MNOVNFD', '5.30% Reverse Repo', 'treps', '5.30'),
+])
+def test_fixture_overnight_known_instruments(stem, sheet_name, prefix, kind, ytm):
+    filename = next(_FIXTURES.glob(stem + '_asof_*')).name
+    sheet = _parsed_fixture(filename, filename)[sheet_name]
+    assert sheet.error is None
+    h = next(h for h in sheet.holdings if h.instrument_name.startswith(prefix))
+    assert h.instrument_kind == kind
+    assert h.ytm == Decimal(ytm)
+    if kind == 'treps':
+        assert h.rating_raw is None
+        assert h.rating_bucket is RatingBucket.UNRATED
 
 
 def test_sniff_workbook_format_rejects_unknown():

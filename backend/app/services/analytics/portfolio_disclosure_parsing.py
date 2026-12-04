@@ -9,12 +9,15 @@ import io
 import re
 import zipfile
 from dataclasses import dataclass, replace
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 import openpyxl
 import xlrd
 
 from app.models.enums import AssetType
+from app.services.analytics.debt_instruments import instrument_kind, parse_maturity
+from app.services.analytics.debt_ratings import RatingBucket, normalise_rating
 
 _XLS_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 _XLSX_MAGIC = b"PK\x03\x04"
@@ -27,6 +30,8 @@ _HEADER_PATTERNS = {
     "instrument_name": re.compile(r"name of (the )?instrument|instrument name|company/issuer/instrument", re.I),
     "isin": re.compile(r"\bisin\b", re.I),
     "sector_raw": re.compile(r"industry|sector|rating", re.I),
+    "rating": re.compile(r"^rating\s*[$#*^~]*$", re.I),
+    "ytm": re.compile(r"^(?!.*\b(?:call|ytc)\b)(?:ytm\b|%?\s*yield\b)", re.I),
     "quantity": re.compile(r"\bquantity\b", re.I),
     "market_value": re.compile(r"(?:market|mkt)[ /-]*(?:fair[ /-]*)?val(?:ue)?", re.I),
     "pct_to_nav": re.compile(r"%\s*(?:to|of)?\s*(?:net\s*)?(?:asset|nav|aum)", re.I),
@@ -143,6 +148,11 @@ class ParsedHolding:
     quantity: Decimal | None
     market_value: Decimal
     pct_to_nav: Decimal
+    rating_raw: str | None = None
+    rating_bucket: RatingBucket | None = None
+    ytm: Decimal | None = None
+    maturity_date: date | None = None
+    instrument_kind: str | None = None
 
 
 @dataclass(frozen=True)
@@ -258,6 +268,7 @@ _CONTRACT = re.compile(
 
 def _parse_unscaled_rows(rows: list[list], columns: dict[str, int], value_multiplier: Decimal, *, icici_summary_blocks=False) -> list[ParsedHolding]:
     current = AssetType.OTHER
+    section = None
     holdings = []
     for row_index, row in enumerate(rows):
         name = _row_label(row, columns)
@@ -292,12 +303,19 @@ def _parse_unscaled_rows(rows: list[list], columns: dict[str, int], value_multip
         )
         if aggregate:
             current = _section_asset_type(name, current)
+            if not re.match(r'^listed\s*/', _label(name), re.I):
+                section = name
             continue
         if category and not isin and not numeric_position:
             current = _section_asset_type(name, current)
+            if not re.match(r'^listed\s*/', _label(name), re.I):
+                section = name
             continue
         if market is None or pct is None:
-            current = _section_asset_type(name, current)
+            next_type = _section_asset_type(name, current)
+            if next_type != current:
+                section = name
+            current = next_type
             continue
         # Cash labels carry their own classification even inside an equity block.
         asset_type = current
@@ -305,15 +323,31 @@ def _parse_unscaled_rows(rows: list[list], columns: dict[str, int], value_multip
             asset_type = _section_asset_type(name, current)
         sector_col = columns.get("sector_raw")
         sector = str(row[sector_col]) if sector_col is not None and sector_col < len(row) and row[sector_col] not in (None, "") else None
-        if (isin is None and _CONTRACT.search(f"{name} {sector or ''}")) or (
+        if (isin is None and _CONTRACT.search(f"{name} {sector or ''}")
+            and (current not in {AssetType.DEBT, AssetType.CASH_EQUIVALENT}
+                 or re.search(r'\b(?:futures?|options?)\b', name, re.I))) or (
             quantity is not None and quantity < 0
             and current in {AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL}
         ):
             asset_type = AssetType.DERIVATIVE
         elif current is not AssetType.DERIVATIVE and re.search(r"\b(?:gold|silver)\b.*\bcommodity\b", name, re.I):
             asset_type = AssetType.GOLD_SILVER
-        holdings.append(ParsedHolding(name, isin, sector, asset_type,
-                                      quantity, market * value_multiplier, pct))
+        holding = ParsedHolding(name, isin, sector, asset_type,
+                                quantity, market * value_multiplier, pct)
+        if asset_type in {AssetType.DEBT, AssetType.CASH_EQUIVALENT}:
+            rating_col = columns.get('rating', columns.get('sector_raw'))
+            raw = row[rating_col] if rating_col is not None and rating_col < len(row) else None
+            rating = str(raw) if raw is not None and _text(raw) else None
+            kind_section = re.sub(r'\bdeposits\b', 'deposit', section or '', flags=re.I)
+            if isin is None and _section_asset_type(name, None) is AssetType.CASH_EQUIVALENT:
+                kind_section = 'cash'
+            holding = replace(holding, rating_raw=rating, rating_bucket=normalise_rating(rating),
+                              ytm=_to_decimal(_cell(row, columns, 'ytm')),
+                              maturity_date=parse_maturity(name), instrument_kind=instrument_kind(name, kind_section))
+        holdings.append(holding)
+    yields = [h.ytm for h in holdings if h.ytm is not None]
+    if yields and all(value < Decimal(1) for value in yields):
+        holdings = [replace(h, ytm=h.ytm * Decimal(100)) if h.ytm is not None else h for h in holdings]
     return holdings
 
 
