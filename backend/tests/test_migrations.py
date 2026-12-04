@@ -4,7 +4,124 @@ from pathlib import Path
 
 import pytest
 
-HEAD_REVISION = "0069"
+HEAD_REVISION = "debt_p1"
+
+
+DEBT_P1_COLUMNS = {"rating_raw", "rating_bucket", "ytm", "maturity_date", "instrument_kind"}
+DEBT_P1_METRICS = (
+    "portfolio_ytm", "modified_duration", "macaulay_duration", "average_maturity",
+    "prc_rate_class", "prc_credit_class", "riskometer",
+)
+
+
+@pytest.fixture
+def debt_p1_db(tmp_path, monkeypatch):
+    from sqlalchemy import create_engine, text
+
+    path = tmp_path / "debt-p1.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
+    result = _alembic("upgrade", "0069")
+    assert result.returncode == 0, result.stderr
+    engine = create_engine(f"sqlite:///{path}")
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO schemes (id, name, amc_name, sebi_category) "
+                          "VALUES (:id, 'Synthetic Fund', 'Synthetic AMC', 'Debt')"),
+                     {"id": "1" * 32})
+        conn.execute(text("INSERT INTO disclosure_batches "
+                          "(id, scheme_id, as_of_date, amc_name, status) "
+                          "VALUES (:id, :scheme, '2026-09-30', 'Synthetic AMC', 'written')"),
+                     {"id": "2" * 32, "scheme": "1" * 32})
+        conn.execute(text("INSERT INTO scheme_holdings "
+                          "(id, batch_id, instrument_name, sector_raw, asset_type, market_value, pct_to_nav) "
+                          "VALUES (:id, :batch, 'Synthetic Bond', 'CRISIL AAA', 'debt', 100, 100)"),
+                     {"id": "3" * 32, "batch": "2" * 32})
+        for metric in ("pe", "pb"):
+            _debt_p1_insert_metric(conn, metric, "harmonic")
+    result = _alembic("upgrade", "head")
+    assert result.returncode == 0, result.stderr
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+
+
+def _debt_p1_insert_metric(conn, metric, method):
+    import uuid
+    from sqlalchemy import text
+
+    conn.execute(text("INSERT INTO scheme_reported_valuation "
+                      "(id, scheme_id, reference_period, metric, value, basis, method, source_file, page, parsed_at) "
+                      "VALUES (:id, :scheme, '2026-09-30', :metric, '6.4200', 'not_stated', "
+                      ":method, 'synthetic.xlsx', 0, '2026-10-01 00:00:00')"),
+                 {"id": uuid.uuid4().hex, "scheme": "1" * 32, "metric": metric, "method": method})
+
+
+class Test_debt_p1:
+    def test_upgrade_adds_five_nullable_columns_and_keeps_rows(self, debt_p1_db):
+        from sqlalchemy import inspect, text
+        from app.models.reference import SchemeHolding, SchemeReportedValuation
+
+        columns = {c["name"]: c for c in inspect(debt_p1_db).get_columns("scheme_holdings")}
+        for name in DEBT_P1_COLUMNS:
+            assert name in columns
+            assert columns[name]["nullable"] is True
+            assert str(columns[name]["type"]) == str(SchemeHolding.__table__.c[name].type)
+        assert (columns["ytm"]["type"].precision, columns["ytm"]["type"].scale) == (8, 4)
+        with debt_p1_db.connect() as conn:
+            row = conn.execute(text("SELECT * FROM scheme_holdings")).mappings().one()
+            assert row["sector_raw"] == "CRISIL AAA"
+            assert all(row[name] is None for name in DEBT_P1_COLUMNS)
+        model_checks = {c.name: str(c.sqltext) for c in SchemeReportedValuation.__table__.constraints
+                        if hasattr(c, "sqltext")}
+        assert {c["name"]: c["sqltext"] for c in inspect(debt_p1_db).get_check_constraints(
+            "scheme_reported_valuation")} == model_checks
+
+    def test_old_pe_pb_rows_still_insert_and_read(self, debt_p1_db):
+        from sqlalchemy import text
+
+        with debt_p1_db.begin() as conn:
+            assert conn.execute(text("SELECT metric FROM scheme_reported_valuation ORDER BY metric")).scalars().all() == ["pb", "pe"]
+            conn.execute(text("DELETE FROM scheme_reported_valuation"))
+            for metric in ("pe", "pb"):
+                _debt_p1_insert_metric(conn, metric, "weighted_average")
+            assert conn.execute(text("SELECT count(*) FROM scheme_reported_valuation")).scalar_one() == 2
+
+    @pytest.mark.parametrize("metric", DEBT_P1_METRICS)
+    @pytest.mark.parametrize("method", ("file_footer", "factsheet", "computed"))
+    def test_debt_metric_row_inserts_with_method_file_footer(self, debt_p1_db, metric, method):
+        from decimal import Decimal
+        from sqlalchemy import select
+        from app.models.reference import SchemeReportedValuation
+
+        table = SchemeReportedValuation.__table__
+        with debt_p1_db.begin() as conn:
+            _debt_p1_insert_metric(conn, metric, method)
+            row = conn.execute(select(table).where(table.c.metric == metric)).one()
+            assert (row.value, row.basis, row.method, row.page) == (Decimal("6.4200"), "not_stated", method, 0)
+
+    def test_unknown_metric_still_rejected(self, debt_p1_db):
+        from sqlalchemy.exc import IntegrityError
+
+        with debt_p1_db.begin() as conn:
+            with pytest.raises(IntegrityError), conn.begin_nested():
+                _debt_p1_insert_metric(conn, "unknown_metric", "file_footer")
+            with pytest.raises(IntegrityError), conn.begin_nested():
+                _debt_p1_insert_metric(conn, "portfolio_ytm", "unknown_method")
+
+    def test_downgrade_removes_columns(self, debt_p1_db):
+        from sqlalchemy import inspect, text
+
+        result = _alembic("downgrade", "0069")
+        assert result.returncode == 0, result.stderr
+        assert not DEBT_P1_COLUMNS & {c["name"] for c in inspect(debt_p1_db).get_columns("scheme_holdings")}
+        with debt_p1_db.begin() as conn:
+            assert conn.execute(text("SELECT sector_raw FROM scheme_holdings")).scalar_one() == "CRISIL AAA"
+            assert conn.execute(text("SELECT count(*) FROM scheme_reported_valuation")).scalar_one() == 2
+            from sqlalchemy.exc import IntegrityError
+            with pytest.raises(IntegrityError), conn.begin_nested():
+                _debt_p1_insert_metric(conn, "portfolio_ytm", "file_footer")
+        result = _alembic("upgrade", "head")
+        assert result.returncode == 0, result.stderr
 
 
 def test_mf_migrations_form_single_numbered_chain():
