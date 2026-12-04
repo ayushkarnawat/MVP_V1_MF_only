@@ -132,6 +132,70 @@ _GENERIC_CATEGORIES = {
 }
 _FIXED_MATURITY_NAME = re.compile(r"\b(?:fmp|series)\b", re.IGNORECASE)
 
+# Copied from scenario_asset_class; that module retains its rules until Task 6.
+_SILVER = re.compile(r"\bsilver\b")
+_GOLD = re.compile(r"\bgold\b")
+_OVERSEAS = re.compile(
+    r"\b(nasdaq|s&p|hang seng|msci|nyse|fang\+?|global|world|international|overseas|china|japan|taiwan|us|asia|europe|developed markets?|emerging markets?)\b"
+)
+_DEBT_SHORT = re.compile(r"\b(liquid|overnight|1d rate|money market|arbitrage)\b")
+_DEBT = re.compile(r"\b(gilt|g-sec|gsec|sdl|bonds?|crisil ibx|ibx|target maturity|t-bill|treasury|debt)\b")
+_EQUITY_HINT = re.compile(r"\b(equity|nifty|bse|sensex|etf)\b")
+_HYBRID = re.compile(r"\b(multi asset|multi-asset|balanced|hybrid|asset allocation)\b")
+_TARGET_MATURITY = re.compile(r"\b(?:target maturity|crisil[ -]ibx|ibx|bharat bond)\b")
+_GOVERNMENT = re.compile(r"\b(?:gilt|g-sec|gsec|sdl|treasury|t-bill)\b")
+_INCOME = re.compile(r"\bincome\b")
+_ARBITRAGE = re.compile(r"\barbitrage\b")
+_FOF = re.compile(r"\b(?:fof|fund of funds)\b")
+_COARSE_CATEGORIES = {"", "debt", "equity", "unclassified"}
+_PLAN_CATEGORIES = {
+    "Solution Oriented Scheme - Children's Fund", "Children's Fund - Childrens' Fund",
+    "Solution Oriented Scheme - Retirement Fund",
+    *(f"Life Cycle Funds - Life Cycle Fund with Maturity of {years} Years" for years in (5, 10, 15, 30)),
+}
+
+
+def _classify_name(heading: str, scheme_name: str) -> FundClass:
+    name = " ".join(scheme_name.lower().split())
+    name = re.sub(r"\b1d[ -]+rate\b", "1d rate", name)
+    is_fof = bool(_FOF.search(heading.lower()) or _FOF.search(name))
+    overseas_name = re.sub(r"\bmsci\s+india(?:\s+domestic\s*&\s*world)?\b", "", name)
+    if is_fof and _ARBITRAGE.search(name) and (_DEBT.search(name) or _INCOME.search(name)):
+        # The name cannot tell us the relative debt/arbitrage weights.
+        rule = (AssetClass.DEBT, None, "fof")
+    elif _SILVER.search(name):
+        rule = (AssetClass.SILVER, None, "gold")
+    elif _GOLD.search(name):
+        rule = (AssetClass.GOLD, None, "gold")
+    elif _OVERSEAS.search(overseas_name):
+        rule = (AssetClass.OVERSEAS, None, "international")
+    elif _TARGET_MATURITY.search(name):
+        rule = (AssetClass.DEBT, DebtType.TARGET_MATURITY, "specified")
+    elif _ARBITRAGE.search(name):
+        rule = (AssetClass.ARBITRAGE, None, "equity_oriented")
+    elif _DEBT_SHORT.search(name):
+        debt_type = DebtType.MONEY_MARKET if "money market" in name else DebtType.OVERNIGHT_LIQUID
+        rule = (AssetClass.DEBT, debt_type, "specified")
+    elif _FIXED_MATURITY_NAME.search(name) and ("fmp" in name or _INCOME.search(name) or _DEBT.search(name)):
+        rule = (AssetClass.DEBT, DebtType.FIXED_MATURITY, "specified")
+    elif _GOVERNMENT.search(name):
+        rule = (AssetClass.DEBT, DebtType.GOVERNMENT, "specified")
+    elif _DEBT.search(name) or _INCOME.search(name):
+        debt_type = DebtType.TARGET_MATURITY if "index" in name or heading == "Other Scheme - Index Funds" else None
+        rule = (AssetClass.DEBT, debt_type, "specified")
+    elif heading in _PLAN_CATEGORIES:
+        tax_class = "equity_oriented" if _EQUITY_HINT.search(name) else "hybrid"
+        rule = (AssetClass.HYBRID, None, tax_class)
+    elif _HYBRID.search(name):
+        rule = (AssetClass.HYBRID, None, "hybrid")
+    elif _EQUITY_HINT.search(name) or re.search(r"\bmsci\s+india\b", name):
+        rule = (AssetClass.EQUITY, None, "equity_oriented")
+    elif heading in _GENERIC_CATEGORIES:
+        rule = _CATEGORY_RULES[heading]
+    else:
+        rule = (AssetClass.OTHER, None, "fof" if is_fof else "other")
+    return FundClass(*rule, ClassSource.NAME, True)
+
 
 def classify_fund(
     sebi_category: str | None,
@@ -140,8 +204,10 @@ def classify_fund(
     mix: LookThroughMix | None = None,
     override: FundClass | None = None,
 ) -> FundClass:
-    """Return category rules; name fallback and look-through follow in P0 Tasks 3/4."""
+    """Use specific category rules, or a low-confidence name answer for generic funds."""
     heading = canonical_category(sebi_category or "")
+    if scheme_name.strip() and (heading in _GENERIC_CATEGORIES or heading.lower() in _COARSE_CATEGORIES):
+        return _classify_name(heading, scheme_name)
     rule = _CATEGORY_RULES.get(heading)
     if rule is None:
         logger.warning("CLASS_UNKNOWN_HEADING heading=%r", sebi_category)

@@ -161,3 +161,99 @@ def test_classify_14486_rows_under_two_seconds():
     elapsed = perf_counter() - start
     assert len(results) == len(rows)
     assert elapsed < 2, f"{len(rows)} rows took {elapsed:.3f}s"
+
+
+@pytest.mark.parametrize("heading", [
+    "Other Scheme - Index Funds", "Other Scheme - Other  ETFs",
+    "Other Scheme - FoF Domestic", "Exchange Traded Funds (ETFs) - Debt ETF",
+    "Fund of Funds Scheme (Domestic) - Fund of Funds Scheme (Domestic)",
+])
+@pytest.mark.parametrize("name", [
+    "Delta CRISIL-IBX Gilt Apr 2029 Index Fund",
+    "Delta Target Maturity Apr 2029 Fund", "Delta BHARAT Bond ETF FoF",
+])
+def test_debt_index_fund_under_generic_heading_is_debt_target_maturity(heading, name):
+    assert classify_fund(heading, name) == FundClass(
+        AssetClass.DEBT, DebtType.TARGET_MATURITY, "specified", ClassSource.NAME, True,
+    )
+
+
+def test_nifty_psu_bank_etf_stays_equity():
+    assert classify_fund("Other Scheme - Other ETFs", "Delta Nifty PSU Bank ETF") == FundClass(
+        AssetClass.EQUITY, None, "equity_oriented", ClassSource.NAME, True,
+    )
+
+
+@pytest.mark.parametrize("name", ["Beacon Liquid ETF", "Beacon Overnight ETF", "Beacon 1D-rate ETF"])
+def test_liquid_etf_is_overnight_liquid(name):
+    assert classify_fund("Other Scheme - Other ETFs", name) == FundClass(
+        AssetClass.DEBT, DebtType.OVERNIGHT_LIQUID, "specified", ClassSource.NAME, True,
+    )
+
+
+@pytest.mark.parametrize("name", ["Delta Gilt ETF", "Delta G-Sec ETF"])
+def test_gilt_etf_is_government(name):
+    assert classify_fund("Other Scheme - Other ETFs", name) == FundClass(
+        AssetClass.DEBT, DebtType.GOVERNMENT, "specified", ClassSource.NAME, True,
+    )
+
+
+@pytest.mark.parametrize("name", ["Delta Income Plus Arbitrage FoF", "Delta Debt and Arbitrage Fund of Funds"])
+def test_income_plus_arbitrage_fof_is_debt_low_confidence(name):
+    assert classify_fund("Other Scheme - FoF Domestic", name) == FundClass(
+        AssetClass.DEBT, None, "fof", ClassSource.NAME, True,
+    )
+
+
+def test_domestic_fof_with_no_hint_is_other_low_confidence():
+    assert classify_fund("Other Scheme - FoF Domestic", "Delta Opportunities FoF") == FundClass(
+        AssetClass.OTHER, None, "fof", ClassSource.NAME, True,
+    )
+
+
+@pytest.mark.parametrize("heading", ["DEBT", "EQUITY", "Unclassified", None, ""])
+@pytest.mark.parametrize("name,asset,debt,tax", [
+    ("Beacon Liquid Fund", AssetClass.DEBT, DebtType.OVERNIGHT_LIQUID, "specified"),
+    ("Delta Nifty Index Fund", AssetClass.EQUITY, None, "equity_oriented"),
+    ("Delta Opportunities Fund", AssetClass.OTHER, None, "other"),
+])
+def test_unclassified_coarse_type_uses_name_and_is_low_confidence(heading, name, asset, debt, tax):
+    assert classify_fund(heading, name) == FundClass(asset, debt, tax, ClassSource.NAME, True)
+
+
+def test_children_fund_without_mix_is_hybrid_low_confidence_by_plan_name():
+    assert classify_fund("Solution Oriented Scheme - Children's Fund", "Delta Children's Balanced Plan") == FundClass(
+        AssetClass.HYBRID, None, "hybrid", ClassSource.NAME, True,
+    )
+
+
+@pytest.mark.parametrize("heading,name,asset,debt,tax", [
+    ("Other Scheme - Other ETFs", "Delta Gold ETF", AssetClass.GOLD, None, "gold"),
+    ("Other Scheme - FoF Domestic", "Delta Silver FoF", AssetClass.SILVER, None, "gold"),
+    ("Other Scheme - Index Funds", "Delta Nasdaq Index Fund", AssetClass.OVERSEAS, None, "international"),
+    ("Other Scheme - Index Funds", "Delta MSCI India Index Fund", AssetClass.EQUITY, None, "equity_oriented"),
+    ("Other Scheme - Other ETFs", "Delta Money Market ETF", AssetClass.DEBT, DebtType.MONEY_MARKET, "specified"),
+    ("Solution Oriented Scheme - Retirement Fund", "Delta Retirement Income Plan", AssetClass.DEBT, None, "specified"),
+    ("Solution Oriented Scheme - Children's Fund", "Delta Children's Equity Plan", AssetClass.HYBRID, None, "equity_oriented"),
+])
+def test_generic_heading_name_rules(heading, name, asset, debt, tax):
+    assert classify_fund(heading, name) == FundClass(asset, debt, tax, ClassSource.NAME, True)
+
+
+def test_specific_category_is_not_overridden_by_name():
+    assert classify_fund("Debt Scheme - Liquid Fund", "Delta Gold Bond Fund") == FundClass(
+        AssetClass.DEBT, DebtType.OVERNIGHT_LIQUID, "specified", ClassSource.CATEGORY, False,
+    )
+
+
+def test_unknown_new_heading_does_not_silently_use_name(caplog):
+    result = classify_fund("Debt Scheme - Unseen Future Fund", "Delta Liquid Fund")
+    assert result.source is ClassSource.UNKNOWN_HEADING
+    assert result.asset_class is AssetClass.OTHER
+    assert len(caplog.records) == 1
+
+
+def test_bare_income_without_fmp_and_bare_gilt_stay_debt():
+    assert classify_fund("Income", "Delta Income Plan").asset_class is AssetClass.DEBT
+    assert classify_fund("Income", "Delta Income Plan").debt_type is None
+    assert classify_fund("Gilt", "Delta Government Fund").debt_type is DebtType.GOVERNMENT
