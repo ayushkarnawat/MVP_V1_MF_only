@@ -1,4 +1,8 @@
 export const referenceCopy = {
+  debtClassesTitle: "Funds whose class changed since the last run",
+  debtTabs: ["Overrides", "Classes changed", "Unknown headings"],
+  debtHeaders: ["Fund", "AMFI heading", "Before", "Now", "Action"],
+  debtOverrideNote: "An override is recorded with a reason and the approver; the CA reviews tax-class overrides.",
   title: "Reference data", subtitle: "Escalation directory. Rows are fetched from the official lists; a person checks each against its source before users see it.",
   refetch: "Re-fetch sources", addRow: "Add row", segments: ["Escalation · 9 to verify", "Exit loads · 312", "Tax-class overrides · 14", "SEBI registers", "ARN cache"],
   headers: ["Kind", "Name", "Fetched value", "Source", "Status"],

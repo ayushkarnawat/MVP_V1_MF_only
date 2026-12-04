@@ -9,6 +9,40 @@ import type {
 
 export const COMING_SOON = "Coming soon";
 
+export const DEBT_RISK_COPY = {
+  title: "Risk metrics",
+  mediumLongBands: "3Y \u00b7 bands vs Medium & long funds",
+  liquidBands: "3Y \u00b7 bands vs Overnight & liquid funds",
+  volatility: "Volatility",
+  maxDrawdown: "Max drawdown",
+  sharpe: "Sharpe ratio",
+  modifiedDuration: "Mod. duration",
+  low: "Low",
+  typical: "Typical",
+  hiddenSharpe: "Not meaningful for a liquid fund",
+  typicalDuration: "Typical for Medium & long",
+} as const;
+
+export const DEBT_PEER_COPY = {
+  notAnIndex: "not an index",
+  smallGroup: "Small peer group",
+  fundRow: "This fund",
+  peerRow: "Peer median",
+  printedColumns: ["1Y", "3Y", "5Y"],
+} as const;
+
+export function riskFreeRateLine(label: string): string {
+  return `Risk-free rate: ${label}`;
+}
+
+export function debtBenchmarkNote(benchmark: string): string {
+  return `The fund's official benchmark (${benchmark}) is not available to us as a daily series. Its returns as printed by the fund house are below.`;
+}
+
+export function debtPrintedAsOf(dateLabel: string): string {
+  return `as printed, ${dateLabel}`;
+}
+
 export const DEBT_DETAIL_LABELS = {
   score: "Unifolio score",
   debtType: "Debt type",

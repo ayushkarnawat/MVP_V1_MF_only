@@ -128,6 +128,23 @@ export interface PerformanceResponse extends BenchmarkDetails {
   period_returns: { fund: string | null; benchmark: string | null };
 }
 
+export interface PeerMedianOut {
+  label: string;
+  fund_count: number;
+  state: "ok" | "small" | "hidden";
+  points: SeriesPoint[];
+  hidden_reason: string | null;
+}
+
+// Keep the original golden contract intact; old equity fixtures predate peer_median.
+export interface PerformanceWireResponse extends PerformanceResponse {
+  peer_median?: PeerMedianOut | null;
+}
+
+export interface DebtPerformanceResponse extends PerformanceWireResponse {
+  peer_median: PeerMedianOut | null;
+}
+
 // ---- 4. returns ----------------------------------------------------------------------------------------
 
 export type InceptionColumn = "1M" | "3M" | "6M" | "1Y" | "3Y" | "5Y" | "since_inception";
@@ -180,6 +197,18 @@ export interface RiskResponse {
   sharpe: RiskMetric;
   beta: RiskMetric;
   beta_reason: string | null;
+}
+
+export interface RiskWireResponse extends RiskResponse {
+  risk_free_source?: "series" | "fallback";
+  risk_free_label?: string;
+  // Pending Task 4: the current committed risk samples do not have this field.
+  sharpe: RiskMetric & { hidden_reason?: string | null };
+}
+
+export interface DebtRiskResponse extends RiskWireResponse {
+  risk_free_source: "series" | "fallback";
+  risk_free_label: string;
 }
 
 // ---- 6 and 7. composition and all holdings ----------------------------------------------------------------
