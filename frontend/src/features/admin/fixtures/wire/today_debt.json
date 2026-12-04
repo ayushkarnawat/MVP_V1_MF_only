@@ -1,0 +1,110 @@
+{
+  "data_this_month": [],
+  "generated_at": "2026-12-04T12:00:00Z",
+  "needs_a_person": {
+    "count": 9,
+    "lines": [
+      {
+        "kind_label": "Missed-run watcher",
+        "link": "/admin/jobs",
+        "link_label": "Jobs & schedules →",
+        "text": "The missed-run watcher has not been registered",
+        "tone": "warn"
+      },
+      {
+        "kind_label": "System",
+        "link": "/admin/system",
+        "link_label": "Review →",
+        "text": "Backup needs attention",
+        "tone": "warn"
+      },
+      {
+        "kind_label": "System",
+        "link": "/admin/system",
+        "link_label": "Review →",
+        "text": "Disk needs attention",
+        "tone": "warn"
+      },
+      {
+        "kind_label": "System",
+        "link": "/admin/system",
+        "link_label": "Review →",
+        "text": "Memory needs attention",
+        "tone": "warn"
+      },
+      {
+        "kind_label": "System",
+        "link": "/admin/system",
+        "link_label": "Review →",
+        "text": "Required settings are missing",
+        "tone": "warn"
+      },
+      {
+        "kind_label": "System",
+        "link": "/admin/system",
+        "link_label": "Review →",
+        "text": "Schedules need attention",
+        "tone": "warn"
+      },
+      {
+        "kind_label": "Debt files",
+        "link": "/admin/pipelines",
+        "link_label": "Review →",
+        "text": "Debt files read without a rating column: 1 house (Invented Wire Mutual Fund)",
+        "tone": "warn"
+      },
+      {
+        "kind_label": "Risk-free series",
+        "link": "/admin/jobs",
+        "link_label": "Review →",
+        "text": "91-day T-bill series is older than its limit: no stored observations",
+        "tone": "neg"
+      },
+      {
+        "kind_label": "Fund classes",
+        "link": "/admin/reference",
+        "link_label": "Review →",
+        "text": "Funds whose class changed since the last run: 1 fund",
+        "tone": "info"
+      }
+    ]
+  },
+  "recent_runs": [],
+  "tiles": [
+    {
+      "key": "jobs",
+      "label": "Jobs today",
+      "note": "",
+      "tone": "neutral",
+      "value": "0 of 0"
+    },
+    {
+      "key": "sources",
+      "label": "Outside sources",
+      "note": "Changed sources",
+      "tone": "pos",
+      "value": "0"
+    },
+    {
+      "key": "quality",
+      "label": "Data quality",
+      "note": "0 held folios",
+      "tone": "pos",
+      "value": "0"
+    },
+    {
+      "key": "mfcentral",
+      "label": "MF Central hits",
+      "note": "0% used",
+      "tone": "neutral",
+      "value": "0 of 12000"
+    },
+    {
+      "key": "email",
+      "label": "Emails sent, 30 days",
+      "note": "0.0% bounced",
+      "tone": "neutral",
+      "value": "0"
+    }
+  ]
+}

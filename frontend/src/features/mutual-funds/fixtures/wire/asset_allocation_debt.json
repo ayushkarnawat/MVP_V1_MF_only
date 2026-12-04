@@ -1,0 +1,900 @@
+{
+  "recomputing": false,
+  "scope": "combined",
+  "sections": {
+    "asset_allocation": {
+      "computed_at": "2026-12-04T12:00:00",
+      "failed_at": null,
+      "payload": {
+        "arbitrage_as_cash": {
+          "cap_allocation": {
+            "buckets": [
+              {
+                "key": "LARGE",
+                "percentage_classified": "0.00",
+                "percentage_equity": "0E+10",
+                "percentage_total": "0E+7",
+                "row_count": 0,
+                "rows": [],
+                "value": "0"
+              },
+              {
+                "key": "MID",
+                "percentage_classified": "0.00",
+                "percentage_equity": "0E+10",
+                "percentage_total": "0E+7",
+                "row_count": 0,
+                "rows": [],
+                "value": "0"
+              },
+              {
+                "key": "SMALL",
+                "percentage_classified": "0.00",
+                "percentage_equity": "0E+10",
+                "percentage_total": "0E+7",
+                "row_count": 0,
+                "rows": [],
+                "value": "0"
+              },
+              {
+                "key": "OTHER",
+                "percentage_classified": "0.00",
+                "percentage_equity": "100",
+                "percentage_total": "21.83424214712513207023930613",
+                "row_count": 0,
+                "rows": [],
+                "value": "52405.3100000000"
+              }
+            ],
+            "classification_as_of": null,
+            "coverage": {
+              "covered_value_pct": "100",
+              "funds": [
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "2db5d481-e652-5c0b-8400-c77928bb5c38",
+                  "scheme_name": "Invented Arbitrage Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
+                  "scheme_name": "Invented Liquid Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "543c73aa-ef31-50b1-9da2-34396326a4b8",
+                  "scheme_name": "Invented Flexi Cap Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
+                  "scheme_name": "Invented Gilt Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
+                  "scheme_name": "Invented Wound Up Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "736fe665-775f-5bd7-9f55-5c0301921db9",
+                  "scheme_name": "Invented Large Cap Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
+                  "scheme_name": "Invented Credit Risk Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "daeaf162-2e1d-589f-b428-cbab9bc7311f",
+                  "scheme_name": "Invented FMP (31 Mar 2028)"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+                  "scheme_name": "Invented Corporate Bond Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
+                  "scheme_name": "Invented Credit Risk Fund - Segregated Portfolio 1"
+                }
+              ],
+              "missing_value_schemes": [
+                {
+                  "scheme_id": "3b89e7c2-700a-544d-b80d-8ec01ec360f2",
+                  "scheme_name": "Invented Unpriced Fund"
+                }
+              ],
+              "not_available_from_amc": [],
+              "not_published_yet": []
+            },
+            "excluded_share": "0E+7",
+            "hide_headlines": false,
+            "holdings_as_of": "2026-11-30",
+            "nav_as_of": "2026-11-30",
+            "other": {
+              "non_equity_count": 0,
+              "non_equity_rows": [],
+              "non_equity_value": "0",
+              "unclassified_equity_count": 2,
+              "unclassified_equity_rows": [
+                {
+                  "asset_type": "equity_domestic",
+                  "contributing_funds": [
+                    {
+                      "age_tag": null,
+                      "cadence": "monthly",
+                      "fund_weight_pct": "11.02081279896912821830263218",
+                      "holdings_as_of": "2026-11-30",
+                      "scheme_id": "543c73aa-ef31-50b1-9da2-34396326a4b8",
+                      "scheme_name": "Invented Flexi Cap Fund",
+                      "stock_weight_pct": "100.000"
+                    }
+                  ],
+                  "exposure_pct": "11.02081279896912821830263218",
+                  "exposure_value": "26451.5300000000",
+                  "instrument_name": "Invented instrument 10-0",
+                  "isin": "ZZ0000100000",
+                  "sector_raw": null
+                },
+                {
+                  "asset_type": "equity_domestic",
+                  "contributing_funds": [
+                    {
+                      "age_tag": null,
+                      "cadence": "monthly",
+                      "fund_weight_pct": "10.81342934815600385193667395",
+                      "holdings_as_of": "2026-11-30",
+                      "scheme_id": "736fe665-775f-5bd7-9f55-5c0301921db9",
+                      "scheme_name": "Invented Large Cap Fund",
+                      "stock_weight_pct": "100.000"
+                    }
+                  ],
+                  "exposure_pct": "10.81342934815600385193667395",
+                  "exposure_value": "25953.7800000000",
+                  "instrument_name": "Invented instrument 9-0",
+                  "isin": "ZZ0000090000",
+                  "sector_raw": null
+                }
+              ],
+              "unclassified_equity_value": "52405.3100000000"
+            },
+            "total_equity_value": "52405.3100000000",
+            "total_portfolio_value": "240014.3300000",
+            "unclassified_share_pct": "100.00"
+          },
+          "classes": [
+            {
+              "funds": [
+                {
+                  "percentage": "50.47490416524585008656565527",
+                  "scheme_id": "543c73aa-ef31-50b1-9da2-34396326a4b8",
+                  "scheme_name": "Invented Flexi Cap Fund",
+                  "value": "26451.5300000000"
+                },
+                {
+                  "percentage": "49.52509583475414991343434473",
+                  "scheme_id": "736fe665-775f-5bd7-9f55-5c0301921db9",
+                  "scheme_name": "Invented Large Cap Fund",
+                  "value": "25953.7800000000"
+                }
+              ],
+              "key": "equity",
+              "percentage": "21.83424214712513207023930613",
+              "value": "52405.3100000000"
+            },
+            {
+              "funds": [
+                {
+                  "percentage": "15.11081378980965570867588875",
+                  "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
+                  "scheme_name": "Invented Wound Up Fund",
+                  "value": "24501.2900000000"
+                },
+                {
+                  "percentage": "14.83269694459396852478363687",
+                  "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
+                  "scheme_name": "Invented Credit Risk Fund - Segregated Portfolio 1",
+                  "value": "24050.3400000000"
+                },
+                {
+                  "percentage": "14.55226117413599065719821532",
+                  "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
+                  "scheme_name": "Invented Credit Risk Fund",
+                  "value": "23595.6300000000"
+                },
+                {
+                  "percentage": "14.27686413219650079114821830",
+                  "scheme_id": "daeaf162-2e1d-589f-b428-cbab9bc7311f",
+                  "scheme_name": "Invented FMP (31 Mar 2028)",
+                  "value": "23149.0900000000"
+                },
+                {
+                  "percentage": "14.00642564316871759980382879",
+                  "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
+                  "scheme_name": "Invented Gilt Fund",
+                  "value": "22710.5900000000"
+                },
+                {
+                  "percentage": "13.74085936409149196196370537",
+                  "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+                  "scheme_name": "Invented Corporate Bond Fund",
+                  "value": "22279.9900000000"
+                },
+                {
+                  "percentage": "13.48007895200367475642650660",
+                  "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
+                  "scheme_name": "Invented Liquid Fund",
+                  "value": "21857.1500000000"
+                }
+              ],
+              "key": "debt",
+              "percentage": "67.55599967718594135608486377",
+              "value": "162144.0800000000"
+            },
+            {
+              "funds": [],
+              "key": "gold",
+              "percentage": "0E+10",
+              "value": "0"
+            },
+            {
+              "funds": [],
+              "key": "real_estate",
+              "percentage": "0E+10",
+              "value": "0"
+            },
+            {
+              "funds": [],
+              "key": "others",
+              "percentage": "0E+10",
+              "value": "0"
+            },
+            {
+              "funds": [
+                {
+                  "percentage": "100",
+                  "scheme_id": "2db5d481-e652-5c0b-8400-c77928bb5c38",
+                  "scheme_name": "Invented Arbitrage Fund",
+                  "value": "25464.9400000"
+                }
+              ],
+              "key": "arbitrage",
+              "percentage": "10.60975817568892657367583011",
+              "value": "25464.9400000"
+            }
+          ],
+          "equity_outer": [
+            {
+              "key": "LARGE",
+              "percentage": "0E+7",
+              "value": "0"
+            },
+            {
+              "key": "MID",
+              "percentage": "0E+7",
+              "value": "0"
+            },
+            {
+              "key": "SMALL",
+              "percentage": "0E+7",
+              "value": "0"
+            },
+            {
+              "key": "OTHER",
+              "percentage": "21.83424214712513207023930613",
+              "value": "52405.3100000000"
+            }
+          ]
+        },
+        "arbitrage_funds": [
+          {
+            "scheme_id": "2db5d481-e652-5c0b-8400-c77928bb5c38",
+            "scheme_name": "Invented Arbitrage Fund"
+          }
+        ],
+        "as_disclosed": {
+          "cap_allocation": {
+            "buckets": [
+              {
+                "key": "LARGE",
+                "percentage_classified": "0.00",
+                "percentage_equity": "0E+10",
+                "percentage_total": "0E+7",
+                "row_count": 0,
+                "rows": [],
+                "value": "0"
+              },
+              {
+                "key": "MID",
+                "percentage_classified": "0.00",
+                "percentage_equity": "0E+10",
+                "percentage_total": "0E+7",
+                "row_count": 0,
+                "rows": [],
+                "value": "0"
+              },
+              {
+                "key": "SMALL",
+                "percentage_classified": "0.00",
+                "percentage_equity": "0E+10",
+                "percentage_total": "0E+7",
+                "row_count": 0,
+                "rows": [],
+                "value": "0"
+              },
+              {
+                "key": "OTHER",
+                "percentage_classified": "0.00",
+                "percentage_equity": "100",
+                "percentage_total": "32.44400032281405864391513623",
+                "row_count": 0,
+                "rows": [],
+                "value": "77870.2500000000"
+              }
+            ],
+            "classification_as_of": null,
+            "coverage": {
+              "covered_value_pct": "100",
+              "funds": [
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "2db5d481-e652-5c0b-8400-c77928bb5c38",
+                  "scheme_name": "Invented Arbitrage Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
+                  "scheme_name": "Invented Liquid Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "543c73aa-ef31-50b1-9da2-34396326a4b8",
+                  "scheme_name": "Invented Flexi Cap Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
+                  "scheme_name": "Invented Gilt Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
+                  "scheme_name": "Invented Wound Up Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "736fe665-775f-5bd7-9f55-5c0301921db9",
+                  "scheme_name": "Invented Large Cap Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
+                  "scheme_name": "Invented Credit Risk Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "daeaf162-2e1d-589f-b428-cbab9bc7311f",
+                  "scheme_name": "Invented FMP (31 Mar 2028)"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+                  "scheme_name": "Invented Corporate Bond Fund"
+                },
+                {
+                  "age_tag": null,
+                  "cadence": "monthly",
+                  "holdings_as_of": "2026-11-30",
+                  "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
+                  "scheme_name": "Invented Credit Risk Fund - Segregated Portfolio 1"
+                }
+              ],
+              "missing_value_schemes": [
+                {
+                  "scheme_id": "3b89e7c2-700a-544d-b80d-8ec01ec360f2",
+                  "scheme_name": "Invented Unpriced Fund"
+                }
+              ],
+              "not_available_from_amc": [],
+              "not_published_yet": []
+            },
+            "excluded_share": "0E+7",
+            "hide_headlines": false,
+            "holdings_as_of": "2026-11-30",
+            "nav_as_of": "2026-11-30",
+            "other": {
+              "non_equity_count": 0,
+              "non_equity_rows": [],
+              "non_equity_value": "0",
+              "unclassified_equity_count": 3,
+              "unclassified_equity_rows": [
+                {
+                  "asset_type": "equity_domestic",
+                  "contributing_funds": [
+                    {
+                      "age_tag": null,
+                      "cadence": "monthly",
+                      "fund_weight_pct": "11.02081279896912821830263218",
+                      "holdings_as_of": "2026-11-30",
+                      "scheme_id": "543c73aa-ef31-50b1-9da2-34396326a4b8",
+                      "scheme_name": "Invented Flexi Cap Fund",
+                      "stock_weight_pct": "100.000"
+                    }
+                  ],
+                  "exposure_pct": "11.02081279896912821830263218",
+                  "exposure_value": "26451.5300000000",
+                  "instrument_name": "Invented instrument 10-0",
+                  "isin": "ZZ0000100000",
+                  "sector_raw": null
+                },
+                {
+                  "asset_type": "equity_domestic",
+                  "contributing_funds": [
+                    {
+                      "age_tag": null,
+                      "cadence": "monthly",
+                      "fund_weight_pct": "10.81342934815600385193667395",
+                      "holdings_as_of": "2026-11-30",
+                      "scheme_id": "736fe665-775f-5bd7-9f55-5c0301921db9",
+                      "scheme_name": "Invented Large Cap Fund",
+                      "stock_weight_pct": "100.000"
+                    }
+                  ],
+                  "exposure_pct": "10.81342934815600385193667395",
+                  "exposure_value": "25953.7800000000",
+                  "instrument_name": "Invented instrument 9-0",
+                  "isin": "ZZ0000090000",
+                  "sector_raw": null
+                },
+                {
+                  "asset_type": "equity_domestic",
+                  "contributing_funds": [
+                    {
+                      "age_tag": null,
+                      "cadence": "monthly",
+                      "fund_weight_pct": "10.60975817568892657367583011",
+                      "holdings_as_of": "2026-11-30",
+                      "scheme_id": "2db5d481-e652-5c0b-8400-c77928bb5c38",
+                      "scheme_name": "Invented Arbitrage Fund",
+                      "stock_weight_pct": "100.000"
+                    }
+                  ],
+                  "exposure_pct": "10.60975817568892657367583011",
+                  "exposure_value": "25464.9400000000",
+                  "instrument_name": "Invented instrument 8-0",
+                  "isin": "ZZ0000080000",
+                  "sector_raw": null
+                }
+              ],
+              "unclassified_equity_value": "77870.2500000000"
+            },
+            "total_equity_value": "77870.2500000000",
+            "total_portfolio_value": "240014.3300000",
+            "unclassified_share_pct": "100.00"
+          },
+          "classes": [
+            {
+              "funds": [
+                {
+                  "percentage": "33.96872361396040207909952774",
+                  "scheme_id": "543c73aa-ef31-50b1-9da2-34396326a4b8",
+                  "scheme_name": "Invented Flexi Cap Fund",
+                  "value": "26451.5300000000"
+                },
+                {
+                  "percentage": "33.32951929652209926127115298",
+                  "scheme_id": "736fe665-775f-5bd7-9f55-5c0301921db9",
+                  "scheme_name": "Invented Large Cap Fund",
+                  "value": "25953.7800000000"
+                },
+                {
+                  "percentage": "32.70175708951749865962931928",
+                  "scheme_id": "2db5d481-e652-5c0b-8400-c77928bb5c38",
+                  "scheme_name": "Invented Arbitrage Fund",
+                  "value": "25464.9400000000"
+                }
+              ],
+              "key": "equity",
+              "percentage": "32.44400032281405864391513623",
+              "value": "77870.2500000000"
+            },
+            {
+              "funds": [
+                {
+                  "percentage": "15.11081378980965570867588875",
+                  "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
+                  "scheme_name": "Invented Wound Up Fund",
+                  "value": "24501.2900000000"
+                },
+                {
+                  "percentage": "14.83269694459396852478363687",
+                  "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
+                  "scheme_name": "Invented Credit Risk Fund - Segregated Portfolio 1",
+                  "value": "24050.3400000000"
+                },
+                {
+                  "percentage": "14.55226117413599065719821532",
+                  "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
+                  "scheme_name": "Invented Credit Risk Fund",
+                  "value": "23595.6300000000"
+                },
+                {
+                  "percentage": "14.27686413219650079114821830",
+                  "scheme_id": "daeaf162-2e1d-589f-b428-cbab9bc7311f",
+                  "scheme_name": "Invented FMP (31 Mar 2028)",
+                  "value": "23149.0900000000"
+                },
+                {
+                  "percentage": "14.00642564316871759980382879",
+                  "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
+                  "scheme_name": "Invented Gilt Fund",
+                  "value": "22710.5900000000"
+                },
+                {
+                  "percentage": "13.74085936409149196196370537",
+                  "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+                  "scheme_name": "Invented Corporate Bond Fund",
+                  "value": "22279.9900000000"
+                },
+                {
+                  "percentage": "13.48007895200367475642650660",
+                  "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
+                  "scheme_name": "Invented Liquid Fund",
+                  "value": "21857.1500000000"
+                }
+              ],
+              "key": "debt",
+              "percentage": "67.55599967718594135608486377",
+              "value": "162144.0800000000"
+            },
+            {
+              "funds": [],
+              "key": "gold",
+              "percentage": "0E+10",
+              "value": "0"
+            },
+            {
+              "funds": [],
+              "key": "real_estate",
+              "percentage": "0E+10",
+              "value": "0"
+            },
+            {
+              "funds": [],
+              "key": "others",
+              "percentage": "0E+10",
+              "value": "0"
+            }
+          ],
+          "equity_outer": [
+            {
+              "key": "LARGE",
+              "percentage": "0E+7",
+              "value": "0"
+            },
+            {
+              "key": "MID",
+              "percentage": "0E+7",
+              "value": "0"
+            },
+            {
+              "key": "SMALL",
+              "percentage": "0E+7",
+              "value": "0"
+            },
+            {
+              "key": "OTHER",
+              "percentage": "32.44400032281405864391513623",
+              "value": "77870.2500000000"
+            }
+          ]
+        },
+        "coverage": {
+          "covered_value_pct": "100",
+          "funds": [
+            {
+              "age_tag": null,
+              "cadence": "monthly",
+              "holdings_as_of": "2026-11-30",
+              "scheme_id": "2db5d481-e652-5c0b-8400-c77928bb5c38",
+              "scheme_name": "Invented Arbitrage Fund"
+            },
+            {
+              "age_tag": null,
+              "cadence": "monthly",
+              "holdings_as_of": "2026-11-30",
+              "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
+              "scheme_name": "Invented Liquid Fund"
+            },
+            {
+              "age_tag": null,
+              "cadence": "monthly",
+              "holdings_as_of": "2026-11-30",
+              "scheme_id": "543c73aa-ef31-50b1-9da2-34396326a4b8",
+              "scheme_name": "Invented Flexi Cap Fund"
+            },
+            {
+              "age_tag": null,
+              "cadence": "monthly",
+              "holdings_as_of": "2026-11-30",
+              "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
+              "scheme_name": "Invented Gilt Fund"
+            },
+            {
+              "age_tag": null,
+              "cadence": "monthly",
+              "holdings_as_of": "2026-11-30",
+              "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
+              "scheme_name": "Invented Wound Up Fund"
+            },
+            {
+              "age_tag": null,
+              "cadence": "monthly",
+              "holdings_as_of": "2026-11-30",
+              "scheme_id": "736fe665-775f-5bd7-9f55-5c0301921db9",
+              "scheme_name": "Invented Large Cap Fund"
+            },
+            {
+              "age_tag": null,
+              "cadence": "monthly",
+              "holdings_as_of": "2026-11-30",
+              "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
+              "scheme_name": "Invented Credit Risk Fund"
+            },
+            {
+              "age_tag": null,
+              "cadence": "monthly",
+              "holdings_as_of": "2026-11-30",
+              "scheme_id": "daeaf162-2e1d-589f-b428-cbab9bc7311f",
+              "scheme_name": "Invented FMP (31 Mar 2028)"
+            },
+            {
+              "age_tag": null,
+              "cadence": "monthly",
+              "holdings_as_of": "2026-11-30",
+              "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+              "scheme_name": "Invented Corporate Bond Fund"
+            },
+            {
+              "age_tag": null,
+              "cadence": "monthly",
+              "holdings_as_of": "2026-11-30",
+              "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
+              "scheme_name": "Invented Credit Risk Fund - Segregated Portfolio 1"
+            }
+          ],
+          "missing_value_schemes": [
+            {
+              "scheme_id": "3b89e7c2-700a-544d-b80d-8ec01ec360f2",
+              "scheme_name": "Invented Unpriced Fund"
+            }
+          ],
+          "not_available_from_amc": [],
+          "not_published_yet": []
+        },
+        "covered_value": "240014.3300000",
+        "debt": {
+          "by_maturity": [
+            {
+              "key": "under_1",
+              "label": "Under 1",
+              "percentage": "20.000"
+            },
+            {
+              "key": "1_to_3",
+              "label": "1 to 3",
+              "percentage": "60.000"
+            },
+            {
+              "key": "3_to_5",
+              "label": "3 to 5",
+              "percentage": "20.000"
+            }
+          ],
+          "by_rating": [
+            {
+              "key": "sovereign",
+              "label": "Sovereign",
+              "percentage": "20.000"
+            },
+            {
+              "key": "aaa_a1plus",
+              "label": "AAA and A1+",
+              "percentage": "50.000"
+            },
+            {
+              "key": "aa",
+              "label": "AA",
+              "percentage": "10.000"
+            },
+            {
+              "key": "a_and_below",
+              "label": "A and below",
+              "percentage": "10.000"
+            },
+            {
+              "key": "unrated",
+              "label": "Unrated",
+              "percentage": "10.000"
+            }
+          ],
+          "by_type": [
+            {
+              "funds": [
+                {
+                  "percentage": "17.30302653354628105660498986",
+                  "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
+                  "scheme_name": "Invented Credit Risk Fund - Segregated Portfolio 1",
+                  "value": "24050.3400000"
+                },
+                {
+                  "percentage": "16.97588524593584272353989162",
+                  "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
+                  "scheme_name": "Invented Credit Risk Fund",
+                  "value": "23595.6300000"
+                }
+              ],
+              "key": "credit_risk",
+              "label": "Credit risk",
+              "percentage": "34.27891177948212378014488148",
+              "value": "47645.9700000"
+            },
+            {
+              "funds": [
+                {
+                  "percentage": "16.33914287126464054567722189",
+                  "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
+                  "scheme_name": "Invented Gilt Fund",
+                  "value": "22710.5900000"
+                }
+              ],
+              "key": "government",
+              "label": "Government",
+              "percentage": "16.33914287126464054567722189",
+              "value": "22710.5900000"
+            },
+            {
+              "funds": [
+                {
+                  "percentage": "16.02934753259811738538201988",
+                  "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+                  "scheme_name": "Invented Corporate Bond Fund",
+                  "value": "22279.9900000"
+                }
+              ],
+              "key": "medium_long",
+              "label": "Medium and long term",
+              "percentage": "16.02934753259811738538201988",
+              "value": "22279.9900000"
+            },
+            {
+              "funds": [
+                {
+                  "percentage": "15.72513512897119529272242115",
+                  "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
+                  "scheme_name": "Invented Liquid Fund",
+                  "value": "21857.1500000"
+                }
+              ],
+              "key": "overnight_liquid",
+              "label": "Overnight and liquid",
+              "percentage": "15.72513512897119529272242115",
+              "value": "21857.1500000"
+            },
+            {
+              "funds": [
+                {
+                  "percentage": "17.62746268768392299607345560",
+                  "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
+                  "scheme_name": "Invented Wound Up Fund",
+                  "value": "24501.2900000"
+                }
+              ],
+              "key": "short_term",
+              "label": "Short term",
+              "percentage": "17.62746268768392299607345560",
+              "value": "24501.2900000"
+            }
+          ],
+          "coverage": {
+            "funds_looked_through": 6,
+            "funds_total": 6
+          },
+          "credit_funds": [
+            {
+              "debt_type": "short_term",
+              "percentage": "20.000",
+              "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
+              "scheme_name": "Invented Wound Up Fund",
+              "value": "4900.2580000000"
+            },
+            {
+              "debt_type": "credit_risk",
+              "percentage": "20.000",
+              "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
+              "scheme_name": "Invented Credit Risk Fund - Segregated Portfolio 1",
+              "value": "4810.0680000000"
+            },
+            {
+              "debt_type": "credit_risk",
+              "percentage": "20.000",
+              "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
+              "scheme_name": "Invented Credit Risk Fund",
+              "value": "4719.1260000000"
+            },
+            {
+              "debt_type": "government",
+              "percentage": "20.000",
+              "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
+              "scheme_name": "Invented Gilt Fund",
+              "value": "4542.1180000000"
+            },
+            {
+              "debt_type": "medium_long",
+              "percentage": "20.000",
+              "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+              "scheme_name": "Invented Corporate Bond Fund",
+              "value": "4455.9980000000"
+            },
+            {
+              "debt_type": "overnight_liquid",
+              "percentage": "20.000",
+              "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
+              "scheme_name": "Invented Liquid Fund",
+              "value": "4371.4300000000"
+            }
+          ],
+          "rate_shock_1pct": "-4308.84469000000",
+          "weighted_modified_duration": "3.1000",
+          "weighted_ytm": "6.7500"
+        },
+        "excluded_share": "0E+7",
+        "hide_headlines": false,
+        "holdings_as_of": "2026-11-30",
+        "nav_as_of": "2026-11-30",
+        "total_portfolio_value": "240014.3300000"
+      }
+    }
+  }
+}
