@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session as DbSession
 from app.db.session import get_db
 from app.services.auth.session import get_data_user
-from app.config import settings
+from app.services.analytics.scenario_flags import hypotheticals_enabled
 from app.models.reference import Scenario
 from app.models.user import User
 from app.services.analytics.scenario_engine import (
@@ -27,20 +27,23 @@ async def list_scenarios(
     user: User = Depends(get_data_user),
     db: DbSession = Depends(get_db),
 ):
-    return await asyncio.to_thread(_list_scenarios, db, curated, settings.scenario_hypotheticals_enabled)
+    return await asyncio.to_thread(_list_scenarios, db, curated, None)
 
 
-def _list_scenarios(db: DbSession, curated: bool, hypotheticals_enabled: bool) -> list[ScenarioSummaryRow]:
+def _list_scenarios(db: DbSession, curated: bool, enabled: bool | None) -> list[ScenarioSummaryRow]:
     query = db.query(Scenario).filter(Scenario.parent_scenario_id.is_(None))
-    # Release gate (decisions.md 2026-10-08): hypothetical % values stay hidden until a
-    # markets-literate review; flip SCENARIO_HYPOTHETICALS_ENABLED only after it.
-    if not hypotheticals_enabled:
+    # Release gate: keep hypothetical values hidden until the owner approves
+    # the assumptions and the Admin flag is approved.
+    if enabled is False:
         query = query.filter(Scenario.scenario_type != "HYPOTHETICAL")
     if curated:
         query = query.filter(Scenario.display_rank.isnot(None)).order_by(Scenario.display_rank)
     else:
         query = query.order_by(Scenario.name)
     scenarios = query.all()
+    if enabled is None and any(s.scenario_type == "HYPOTHETICAL" for s in scenarios):
+        if not hypotheticals_enabled(db):
+            scenarios = [s for s in scenarios if s.scenario_type != "HYPOTHETICAL"]
     parent_ids = {parent_id for (parent_id,) in db.query(Scenario.parent_scenario_id).filter(
         Scenario.parent_scenario_id.in_([s.id for s in scenarios])
     ).distinct().all()}
@@ -55,7 +58,7 @@ async def get_scenario_results(
     db: DbSession = Depends(get_db),
 ):
     scenario = db.get(Scenario, scenario_id)
-    hidden = scenario is not None and scenario.scenario_type == "HYPOTHETICAL" and not settings.scenario_hypotheticals_enabled
+    hidden = scenario is not None and scenario.scenario_type == "HYPOTHETICAL" and not hypotheticals_enabled(db)
     if scenario is None or hidden:
         raise HTTPException(status_code=404, detail="Scenario not found.")
     if member_id is None:
