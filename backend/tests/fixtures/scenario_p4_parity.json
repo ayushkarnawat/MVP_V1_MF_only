@@ -1,0 +1,3977 @@
+{
+  "historical": {
+    "2003-07 India bull run": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "2003-07 India bull run",
+        "description": "Sensex ~6-7x. Tests secular-rally compounding.",
+        "scenario_type": "BULL_RUN",
+        "start_date": "2003-04-01",
+        "end_date": "2008-01-31",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "2004 election result": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "2004 election result",
+        "description": "Sensex -15.52% intraday, Nifty -17.47%; circuit breaker triggered twice.",
+        "scenario_type": "POLICY_RATE",
+        "start_date": "2004-05-17",
+        "end_date": "2004-05-17",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "2019 pre-COVID slowdown": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "2019 pre-COVID slowdown",
+        "description": "Carried over from the original library.",
+        "scenario_type": "CRASH",
+        "start_date": "2019-06-01",
+        "end_date": "2019-11-30",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "2022 global tightening": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "2022 global tightening",
+        "description": "Russia-Ukraine + Fed hikes + record FPI outflows. Nifty ~-18.4% (18,604 to 15,183).",
+        "scenario_type": "CRASH",
+        "start_date": "2021-10-01",
+        "end_date": "2022-06-30",
+        "is_ongoing": false,
+        "display_rank": 2,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "2023 - Sep 2024 broad rally": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "2023 - Sep 2024 broad rally",
+        "description": "Midcap/smallcap + SIP-boom phase.",
+        "scenario_type": "BULL_RUN",
+        "start_date": "2023-01-01",
+        "end_date": "2024-09-27",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "2024 election result": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "2024 election result",
+        "description": "Sensex -5.74%, Nifty -5.93%; fresh ATHs again within 2-3 trading days.",
+        "scenario_type": "POLICY_RATE",
+        "start_date": "2024-06-04",
+        "end_date": "2024-06-04",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Adani-Hindenburg (2023)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Adani-Hindenburg (2023)",
+        "description": "Single-group collapse.",
+        "scenario_type": "CRASH",
+        "start_date": "2023-01-01",
+        "end_date": "2023-02-28",
+        "is_ongoing": false,
+        "display_rank": 6,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Budget 2018 LTCG reintroduction": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Budget 2018 LTCG reintroduction",
+        "description": "Tax-policy shock, tests tax-drag modelling.",
+        "scenario_type": "POLICY_RATE",
+        "start_date": "2018-02-01",
+        "end_date": "2018-02-02",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "COVID crash": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "COVID crash",
+        "description": "Nifty ~-38% in ~45 trading days (20 Jan 2020 ATH 12,430 to 23 Mar 2020 low 7,511).",
+        "scenario_type": "CRASH",
+        "start_date": "2020-01-20",
+        "end_date": "2020-03-31",
+        "is_ongoing": false,
+        "display_rank": 1,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "China crash / yuan devaluation": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "China crash / yuan devaluation",
+        "description": "EM risk-off.",
+        "scenario_type": "CRASH",
+        "start_date": "2015-08-01",
+        "end_date": "2016-01-31",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Demonetisation (2016)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Demonetisation (2016)",
+        "description": "Domestic cash shock -- real estate, small caps, NBFCs hit hardest.",
+        "scenario_type": "CRASH",
+        "start_date": "2016-11-01",
+        "end_date": "2017-01-31",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Dot-com bust": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Dot-com bust",
+        "description": "Tests IT/tech concentration.",
+        "scenario_type": "CRASH",
+        "start_date": "2000-03-01",
+        "end_date": "2002-10-31",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Eurozone debt crisis (2011)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Eurozone debt crisis (2011)",
+        "description": "Slow grind down, weak rupee.",
+        "scenario_type": "CRASH",
+        "start_date": "2010-11-01",
+        "end_date": "2011-12-31",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Franklin Templeton wind-up (2020)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Franklin Templeton wind-up (2020)",
+        "description": "Debt fund liquidity freeze, kept separate from COVID to test illiquid debt specifically.",
+        "scenario_type": "CRASH",
+        "start_date": "2020-04-01",
+        "end_date": "2020-06-30",
+        "is_ongoing": false,
+        "display_rank": 5,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": [
+          "Franklin India Low Duration Fund",
+          "Franklin India Ultra Short Bond Fund",
+          "Franklin India Short Term Income Plan",
+          "Franklin India Credit Risk Fund",
+          "Franklin India Dynamic Accrual Fund",
+          "Franklin India Income Opportunities Fund"
+        ],
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Global Financial Crisis (2008)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Global Financial Crisis (2008)",
+        "description": "Sensex ~-60% peak-to-trough; crude spiked beforehand.",
+        "scenario_type": "CRASH",
+        "start_date": "2008-01-01",
+        "end_date": "2008-10-31",
+        "is_ongoing": false,
+        "display_rank": 3,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Gold and silver rally (2024-26)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Gold and silver rally (2024-26)",
+        "description": "Gold +23% (2024), +60%+ (2025), fresh ATH 29 Jan 2026. Still ongoing.",
+        "scenario_type": "BULL_RUN",
+        "start_date": "2024-01-01",
+        "end_date": null,
+        "is_ongoing": true,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "IL&FS / NBFC crisis (2018)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "IL&FS / NBFC crisis (2018)",
+        "description": "Credit event (27-28 Aug 2018 CP default, 21-24 Sep sector sell-off) + small/midcap drawdown after.",
+        "scenario_type": "CRASH",
+        "start_date": "2018-08-01",
+        "end_date": "2018-11-30",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Oct 2024 - Mar 2025 correction": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Oct 2024 - Mar 2025 correction",
+        "description": "Nifty ~-10.4% off its 27 Sep 2024 ATH (26,277), -6.2% in Oct alone.",
+        "scenario_type": "CRASH",
+        "start_date": "2024-09-01",
+        "end_date": "2025-03-31",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Post-COVID bull run": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Post-COVID bull run",
+        "description": "Nifty ~+140-145% (7,511 to ~18,600). Small caps and new-age IPOs ran far ahead.",
+        "scenario_type": "BULL_RUN",
+        "start_date": "2020-03-23",
+        "end_date": "2021-10-31",
+        "is_ongoing": false,
+        "display_rank": 4,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Post-GFC rebound": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Post-GFC rebound",
+        "description": "V-shaped recovery, rewards staying invested.",
+        "scenario_type": "BULL_RUN",
+        "start_date": "2009-03-01",
+        "end_date": "2010-11-30",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "RBI hiking cycle (2022-23)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "RBI hiking cycle (2022-23)",
+        "description": "Repo 4.0% -> 6.5% over 6 MPC hikes. Tests debt-fund mark-to-market losses.",
+        "scenario_type": "POLICY_RATE",
+        "start_date": "2022-05-04",
+        "end_date": "2023-02-08",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Rate cut cycle (2025)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Rate cut cycle (2025)",
+        "description": "Reverse case: duration funds win. Repo 6.5%->5.25%. Concluded, reversed to a hike 7 Oct 2026.",
+        "scenario_type": "POLICY_RATE",
+        "start_date": "2025-02-07",
+        "end_date": "2025-12-05",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "SVB / Credit Suisse (2023)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "SVB / Credit Suisse (2023)",
+        "description": "Global banking scare, mild India impact.",
+        "scenario_type": "CRASH",
+        "start_date": "2023-03-01",
+        "end_date": "2023-03-31",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Taper tantrum (2013)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Taper tantrum (2013)",
+        "description": "Rupee ~55->68, bond yields spiked. Tests debt funds/INR exposure.",
+        "scenario_type": "CRASH",
+        "start_date": "2013-05-01",
+        "end_date": "2013-09-30",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "Trump tariff shock (2025)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Trump tariff shock (2025)",
+        "description": "\"Liberation Day\" tariffs announced 2 Apr; deepest crash 6-7 Apr; fully recovered by 15 Apr.",
+        "scenario_type": "CRASH",
+        "start_date": "2025-04-02",
+        "end_date": "2025-04-15",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "US-Iran war (2026)": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "US-Iran war (2026)",
+        "description": "Multi-phase -- see phases. Verify current status again before treating as closed.",
+        "scenario_type": "CRASH",
+        "start_date": "2026-02-28",
+        "end_date": null,
+        "is_ongoing": true,
+        "display_rank": 7,
+        "parent_scenario_id": "<id>",
+        "has_phases": true,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [
+        {
+          "label": "Shock",
+          "order": 1,
+          "start_date": "2026-02-28",
+          "end_date": "2026-04-02",
+          "is_ongoing": false,
+          "pct": "-0.17"
+        },
+        {
+          "label": "Partial recovery",
+          "order": 2,
+          "start_date": "2026-04-02",
+          "end_date": "2026-07-08",
+          "is_ongoing": false,
+          "pct": "-0.17"
+        },
+        {
+          "label": "Relapse",
+          "order": 3,
+          "start_date": "2026-07-08",
+          "end_date": null,
+          "is_ongoing": true,
+          "pct": "-0.17"
+        }
+      ],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "US-Iran war -- Partial recovery": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "US-Iran war -- Partial recovery",
+        "description": "Markets rallied sharply 12 Jun when Trump declared the war over.",
+        "scenario_type": "CRASH",
+        "start_date": "2026-04-02",
+        "end_date": "2026-07-08",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "US-Iran war -- Relapse": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "US-Iran war -- Relapse",
+        "description": "Nifty fell >2% on 8 Jul when the interim deal was called off; rupee past 95.50. Still unresolved.",
+        "scenario_type": "CRASH",
+        "start_date": "2026-07-08",
+        "end_date": null,
+        "is_ongoing": true,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    },
+    "US-Iran war -- Shock": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "US-Iran war -- Shock",
+        "description": "Sensex/Nifty ~-12% by 2 Apr; US crude +27% to ~$115 in early March.",
+        "scenario_type": "CRASH",
+        "start_date": "2026-02-28",
+        "end_date": "2026-04-02",
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-0.17",
+      "rupee_impact": "-10.00",
+      "covered_value": "6000.00",
+      "total_value": "6000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Flexi Cap Fund",
+          "pct": "-20.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Corporate Bond Fund",
+          "pct": "2.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV"
+        },
+        {
+          "scheme_id": "<id>",
+          "scheme_name": "HDFC Gold ETF",
+          "pct": "5.00",
+          "is_proxied": false,
+          "proxy_basis": null,
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null
+        }
+      ],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-10.00",
+          "pct": "-0.17",
+          "funds": [
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Flexi Cap Fund",
+              "rupee_impact": "-200.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Corporate Bond Fund",
+              "rupee_impact": "40.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": "own_nav",
+              "basis_note": "This fund's own NAV"
+            },
+            {
+              "scheme_id": "<id>",
+              "scheme_name": "HDFC Gold ETF",
+              "rupee_impact": "150.00",
+              "is_proxied": false,
+              "proxy_basis": null,
+              "is_frozen": false,
+              "basis": null,
+              "basis_note": null
+            }
+          ]
+        }
+      ],
+      "hypothetical_assumptions": [],
+      "assumptions_not_set": false,
+      "by_asset_class": [
+        {
+          "bucket": "Equity",
+          "rupee_impact": "-200.00",
+          "covered_value": "1000.00",
+          "pct": "-20.00"
+        },
+        {
+          "bucket": "Debt",
+          "rupee_impact": "40.00",
+          "covered_value": "2000.00",
+          "pct": "2.00"
+        },
+        {
+          "bucket": "Gold and Silver",
+          "rupee_impact": "150.00",
+          "covered_value": "3000.00",
+          "pct": "5.00"
+        }
+      ],
+      "funds_data_available": true
+    }
+  },
+  "equity_hypotheticals": {
+    "AI/tech valuation bust": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "AI/tech valuation bust",
+        "description": "US tech -40%, spillover to Indian IT.",
+        "scenario_type": "HYPOTHETICAL",
+        "start_date": null,
+        "end_date": null,
+        "is_ongoing": false,
+        "display_rank": 8,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-22.00",
+      "rupee_impact": "-220.00",
+      "covered_value": "1000.00",
+      "total_value": "1000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-220.00",
+          "pct": "-22.00",
+          "funds": []
+        }
+      ],
+      "hypothetical_assumptions": [
+        {
+          "asset_class": "Debt-long",
+          "assumed_pct_change": "-2.00",
+          "assumption_note": "Minor mark-to-market drag from a broader risk-off move."
+        },
+        {
+          "asset_class": "Debt-short",
+          "assumed_pct_change": "0.00",
+          "assumption_note": "No real linkage -- this is an equity-specific valuation shock."
+        },
+        {
+          "asset_class": "Equity",
+          "assumed_pct_change": "-22.00",
+          "assumption_note": "Assumes Indian equity falls ~55% as much as a 40% US tech crash, via IT-sector spillover."
+        },
+        {
+          "asset_class": "Gold",
+          "assumed_pct_change": "5.00",
+          "assumption_note": "Modest safe-haven bid, smaller than a macro/oil shock."
+        },
+        {
+          "asset_class": "Hybrid",
+          "assumed_pct_change": "-14.00",
+          "assumption_note": "0.6 x Equity (-22.0) + 0.4 x Debt-long (-2.0), computed not eyeballed."
+        },
+        {
+          "asset_class": "Index/ETF",
+          "assumed_pct_change": "-22.00",
+          "assumption_note": "Same as Equity."
+        },
+        {
+          "asset_class": "Other",
+          "assumed_pct_change": "-18.00",
+          "assumption_note": "Residual bucket, follows the broader risk-off move."
+        },
+        {
+          "asset_class": "Overseas",
+          "assumed_pct_change": "-35.00",
+          "assumption_note": "This IS a US-tech-concentrated shock -- close to the full US-market hit."
+        },
+        {
+          "asset_class": "Silver",
+          "assumed_pct_change": "-5.00",
+          "assumption_note": "Electronics and solar demand weakens; a smaller haven bid than gold."
+        }
+      ],
+      "assumptions_not_set": false,
+      "by_asset_class": [],
+      "funds_data_available": true
+    },
+    "Indian equity \"lost decade\"": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Indian equity \"lost decade\"",
+        "description": "Prolonged sideways market, tests SIP discipline.",
+        "scenario_type": "HYPOTHETICAL",
+        "start_date": null,
+        "end_date": null,
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-8.00",
+      "rupee_impact": "-80.00",
+      "covered_value": "1000.00",
+      "total_value": "1000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-80.00",
+          "pct": "-8.00",
+          "funds": []
+        }
+      ],
+      "hypothetical_assumptions": [
+        {
+          "asset_class": "Debt-long",
+          "assumed_pct_change": "3.00",
+          "assumption_note": "Positive -- debt keeps accruing normally regardless of equity stagnation."
+        },
+        {
+          "asset_class": "Debt-short",
+          "assumed_pct_change": "2.00",
+          "assumption_note": "Accrues normally, slightly muted versus long debt."
+        },
+        {
+          "asset_class": "Equity",
+          "assumed_pct_change": "-8.00",
+          "assumption_note": "A prolonged sideways/low-return market, not a single trough. Known limitation: applied instantaneously like every other hypothetical, not amortized over years."
+        },
+        {
+          "asset_class": "Gold",
+          "assumed_pct_change": "2.00",
+          "assumption_note": "Mixed historically, kept modest rather than assumed reliably positive."
+        },
+        {
+          "asset_class": "Hybrid",
+          "assumed_pct_change": "-3.60",
+          "assumption_note": "0.6 x Equity (-8.0) + 0.4 x Debt-long (+3.0), computed not eyeballed."
+        },
+        {
+          "asset_class": "Index/ETF",
+          "assumed_pct_change": "-8.00",
+          "assumption_note": "Same as Equity."
+        },
+        {
+          "asset_class": "Other",
+          "assumed_pct_change": "-5.00",
+          "assumption_note": "Residual bucket, least confident number in this row."
+        },
+        {
+          "asset_class": "Overseas",
+          "assumed_pct_change": "3.00",
+          "assumption_note": "Overseas diversification is the thing that helps in a domestic-equity-stagnation scenario."
+        },
+        {
+          "asset_class": "Silver",
+          "assumed_pct_change": "2.00",
+          "assumption_note": "No India-specific link; modest, like gold."
+        }
+      ],
+      "assumptions_not_set": false,
+      "by_asset_class": [],
+      "funds_data_available": true
+    },
+    "Rupee sharp depreciation": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Rupee sharp depreciation",
+        "description": "Rupee past 105.",
+        "scenario_type": "HYPOTHETICAL",
+        "start_date": null,
+        "end_date": null,
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-12.00",
+      "rupee_impact": "-120.00",
+      "covered_value": "1000.00",
+      "total_value": "1000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-120.00",
+          "pct": "-12.00",
+          "funds": []
+        }
+      ],
+      "hypothetical_assumptions": [
+        {
+          "asset_class": "Debt-long",
+          "assumed_pct_change": "-6.00",
+          "assumption_note": "RBI likely hikes/holds hard to defend the currency, same mechanism as Taper Tantrum."
+        },
+        {
+          "asset_class": "Debt-short",
+          "assumed_pct_change": "-2.00",
+          "assumption_note": "Mild -- RBI defends the currency with some front-end rate action."
+        },
+        {
+          "asset_class": "Equity",
+          "assumed_pct_change": "-12.00",
+          "assumption_note": "Anchored to Taper Tantrum (2013): FII outflows and import-cost inflation hurt the broad market."
+        },
+        {
+          "asset_class": "Gold",
+          "assumed_pct_change": "10.00",
+          "assumption_note": "Gold is dollar-denominated, INR price rises mechanically when the rupee weakens."
+        },
+        {
+          "asset_class": "Hybrid",
+          "assumed_pct_change": "-9.60",
+          "assumption_note": "0.6 x Equity (-12.0) + 0.4 x Debt-long (-6.0), computed not eyeballed."
+        },
+        {
+          "asset_class": "Index/ETF",
+          "assumed_pct_change": "-12.00",
+          "assumption_note": "Same as Equity."
+        },
+        {
+          "asset_class": "Other",
+          "assumed_pct_change": "-5.00",
+          "assumption_note": "Residual bucket, modest negative."
+        },
+        {
+          "asset_class": "Overseas",
+          "assumed_pct_change": "8.00",
+          "assumption_note": "Foreign-currency-denominated assets gain in INR terms purely from currency translation."
+        },
+        {
+          "asset_class": "Silver",
+          "assumed_pct_change": "10.00",
+          "assumption_note": "Priced in dollars: the same currency translation as gold."
+        }
+      ],
+      "assumptions_not_set": false,
+      "by_asset_class": [],
+      "funds_data_available": true
+    },
+    "Strait of Hormuz closure": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "Strait of Hormuz closure",
+        "description": "Crude above $150.",
+        "scenario_type": "HYPOTHETICAL",
+        "start_date": null,
+        "end_date": null,
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-25.00",
+      "rupee_impact": "-250.00",
+      "covered_value": "1000.00",
+      "total_value": "1000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-250.00",
+          "pct": "-25.00",
+          "funds": []
+        }
+      ],
+      "hypothetical_assumptions": [
+        {
+          "asset_class": "Debt-long",
+          "assumed_pct_change": "-4.00",
+          "assumption_note": "RBI likely hikes/holds hard to defend the rupee against imported inflation."
+        },
+        {
+          "asset_class": "Debt-short",
+          "assumed_pct_change": "-1.00",
+          "assumption_note": "Liquid/overnight/money-market/ultra-short funds carry almost no duration risk."
+        },
+        {
+          "asset_class": "Equity",
+          "assumed_pct_change": "-25.00",
+          "assumption_note": "Anchored to 2022 global tightening (-18.4%) scaled up ~35% for a full chokepoint closure disrupting ~20% of global oil supply."
+        },
+        {
+          "asset_class": "Gold",
+          "assumed_pct_change": "8.00",
+          "assumption_note": "Oil-shock safe-haven demand plus a weaker rupee tailwind."
+        },
+        {
+          "asset_class": "Hybrid",
+          "assumed_pct_change": "-16.60",
+          "assumption_note": "0.6 x Equity (-25.0) + 0.4 x Debt-long (-4.0), computed not eyeballed."
+        },
+        {
+          "asset_class": "Index/ETF",
+          "assumed_pct_change": "-25.00",
+          "assumption_note": "Same as Equity -- a Nifty/Sensex index fund is passive equity exposure, not a distinct risk."
+        },
+        {
+          "asset_class": "Other",
+          "assumed_pct_change": "-15.00",
+          "assumption_note": "Residual bucket, follows the broad domestic market moderately."
+        },
+        {
+          "asset_class": "Overseas",
+          "assumed_pct_change": "-10.00",
+          "assumption_note": "Global equity also falls, but a diversified overseas fund is less exposed than India to India-specific oil-import pain."
+        },
+        {
+          "asset_class": "Silver",
+          "assumed_pct_change": "4.00",
+          "assumption_note": "Safe-haven bid, cut by the industrial slowdown an oil shock brings."
+        }
+      ],
+      "assumptions_not_set": false,
+      "by_asset_class": [],
+      "funds_data_available": true
+    },
+    "US recession + Fed pivot": {
+      "scenario": {
+        "scenario_id": "<id>",
+        "name": "US recession + Fed pivot",
+        "description": "US GDP contracts, Fed cuts rates aggressively.",
+        "scenario_type": "HYPOTHETICAL",
+        "start_date": null,
+        "end_date": null,
+        "is_ongoing": false,
+        "display_rank": null,
+        "parent_scenario_id": "<id>",
+        "has_phases": false,
+        "had_redemption_freeze_schemes": null,
+        "quick_market_pct": null,
+        "quick_equity_pct": null,
+        "quick_debt_pct": null,
+        "quick_weight_quarter": null
+      },
+      "portfolio_impact_pct": "-15.00",
+      "rupee_impact": "-150.00",
+      "covered_value": "1000.00",
+      "total_value": "1000.00",
+      "no_data_funds": 0,
+      "benchmarks": [],
+      "phases": [],
+      "by_fund": [],
+      "by_member": [
+        {
+          "household_member_id": "<id>",
+          "member_name": "Test Member",
+          "rupee_impact": "-150.00",
+          "pct": "-15.00",
+          "funds": []
+        }
+      ],
+      "hypothetical_assumptions": [
+        {
+          "asset_class": "Debt-long",
+          "assumed_pct_change": "4.00",
+          "assumption_note": "A Fed pivot to rate cuts is a tailwind for duration/debt funds."
+        },
+        {
+          "asset_class": "Debt-short",
+          "assumed_pct_change": "1.00",
+          "assumption_note": "Barely moves, mild positive drift from rate-cut expectations."
+        },
+        {
+          "asset_class": "Equity",
+          "assumed_pct_change": "-15.00",
+          "assumption_note": "A US recession dampens global growth/FII flows, but India's domestic-consumption story partially decouples."
+        },
+        {
+          "asset_class": "Gold",
+          "assumed_pct_change": "6.00",
+          "assumption_note": "A Fed pivot to lower real rates is historically bullish for gold."
+        },
+        {
+          "asset_class": "Hybrid",
+          "assumed_pct_change": "-7.40",
+          "assumption_note": "0.6 x Equity (-15.0) + 0.4 x Debt-long (+4.0), computed not eyeballed."
+        },
+        {
+          "asset_class": "Index/ETF",
+          "assumed_pct_change": "-15.00",
+          "assumption_note": "Same as Equity."
+        },
+        {
+          "asset_class": "Other",
+          "assumed_pct_change": "-10.00",
+          "assumption_note": "Residual bucket, moderate drag."
+        },
+        {
+          "asset_class": "Overseas",
+          "assumed_pct_change": "-18.00",
+          "assumption_note": "This shock originates IN the US market -- direct hit, not diluted spillover."
+        },
+        {
+          "asset_class": "Silver",
+          "assumed_pct_change": "0.00",
+          "assumption_note": "Lower real rates help; a US recession hits industrial demand. Roughly cancels."
+        }
+      ],
+      "assumptions_not_set": false,
+      "by_asset_class": [],
+      "funds_data_available": true
+    }
+  }
+}

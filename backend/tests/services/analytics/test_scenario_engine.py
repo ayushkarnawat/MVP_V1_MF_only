@@ -67,6 +67,375 @@ import pytest
 from app.services.analytics.scenario_engine import compute_scenario_results
 
 
+def _p4_fixture(*, duration="3", approved=True, omit=None):
+    from app.models.app_settings import AppSetting
+    from app.models.enums import AssetType, DisclosureBatchStatus
+    from app.models.reference import DisclosureBatch, SchemeHolding, SchemeReportedValuation
+    from app.services.settings import clear_settings_cache
+    clear_settings_cache()
+    db = _session()
+    scenario = Scenario(name="Rate shock", description="d", scenario_type="HYPOTHETICAL")
+    debt = Scheme(name="HDFC Corporate Bond Fund", amc_name="HDFC", sebi_category="Debt Scheme - Corporate Bond Fund")
+    equity = Scheme(name="HDFC Flexi Cap Fund", amc_name="HDFC", sebi_category="Equity Scheme - Flexi Cap Fund")
+    gold = Scheme(name="HDFC Gold ETF", amc_name="HDFC", sebi_category="Other Scheme - Other ETFs")
+    db.add_all([scenario, debt, equity, gold]); db.commit()
+    member = _household_member(db)
+    for bucket, pct in (("Debt-long", "-4"), ("Equity", "-20"), ("Gold", "5"), ("Hybrid", "-10")):
+        db.add(ScenarioHypotheticalAssumption(scenario_id=scenario.id, asset_class=bucket,
+               assumed_pct_change=Decimal(pct), assumption_note="Existing estimate"))
+    for suffix, value in (("rate_change_pp", "1"), ("spread_pp.sovereign", "0"),
+                          ("spread_pp.aaa_a1plus", "0.1"), ("spread_pp.aa", "0.4"),
+                          ("spread_pp.a_and_below", "1.5"), ("spread_pp.unrated", "2")):
+        if suffix != omit:
+            db.add(AppSetting(key=f"scenario.{scenario.id}.{suffix}", value=value,
+                   effective_from=date(2020, 1, 1), approved_by="reviewer" if approved else None))
+    if duration is not None:
+        db.add(SchemeReportedValuation(scheme_id=debt.id, metric="modified_duration",
+               value=Decimal(duration), reference_period=date(2020, 1, 1), method="factsheet",
+               basis="not_stated", source_file="fixture", page=1))
+    batch = DisclosureBatch(scheme_id=debt.id, amc_name="HDFC", as_of_date=date(2020, 1, 1), status=DisclosureBatchStatus.WRITTEN)
+    db.add(batch); db.flush()
+    for bucket, share in (("sovereign", "20"), ("aaa_a1plus", "50"), ("aa", "10"), ("a_and_below", "10"), ("unrated", "10")):
+        db.add(SchemeHolding(batch_id=batch.id, instrument_name=bucket, asset_type=AssetType.DEBT,
+               market_value=Decimal("1"), pct_to_nav=Decimal(share), rating_bucket=bucket))
+    db.commit()
+    return db, scenario, member, debt, equity, gold
+
+
+def _p4_result(db, scenario, member, *rows, **kwargs):
+    with patch("app.services.analytics.scenario_engine.compute_holdings", new=_holdings(*rows)):
+        return _finish_immediate(_async_get_scenario_result_for_household(
+            db, scenario, [member.id], on=date(2020, 2, 1), **kwargs))
+
+
+def test_debt_fund_move_uses_duration_and_scenario_rate():
+    db, scenario, member, debt, *_ = _p4_fixture()
+    result = _p4_result(db, scenario, member, (debt, member, "1000"))
+    row = result.debt_rows[0]
+    assert (row.move_pct, row.move_rupees, row.basis) == ("-4.32", "-43.20", "duration")
+    assert (row.scheme_id, row.name, row.debt_type, row.modified_duration, row.value) == (
+        str(debt.id), debt.name, "medium_long", "3.0000", "1000.00")
+    assert result.rate_change_pp == "1"
+    assert [r.label for r in result.credit_rows] == ["AAA & sovereign", "AA", "A & below"]
+    assert [r.move_rupees for r in result.credit_rows] == ["-1.50", "-1.20", "-10.50"]
+    assert result.credit_rows[0].spread_pp == "0.0714"
+
+
+def test_fund_without_duration_uses_bucket_assumption_and_label():
+    db, scenario, member, debt, *_ = _p4_fixture(duration=None)
+    result = _p4_result(db, scenario, member, (debt, member, "1000"))
+    row = result.debt_rows[0]
+    assert (row.modified_duration, row.move_pct, row.move_rupees, row.basis) == (None, "-4.00", "-40.00", "assumption_no_duration")
+
+
+def test_total_row_is_value_weighted():
+    db, scenario, member, debt, *_ = _p4_fixture()
+    missing = Scheme(name="ICICI Prudential Corporate Bond Fund", amc_name="ICICI", sebi_category=debt.sebi_category)
+    db.add(missing); db.commit()
+    result = _p4_result(db, scenario, member, (debt, member, "1000"), (missing, member, "3000"), (debt, member, "1000"))
+    assert len(result.debt_rows) == 2
+    assert result.debt_total.model_dump() == {"value": "5000.00", "move_pct": "-4.13", "move_rupees": "-206.40"}
+    assert result.rupee_impact == "-206.40"
+
+
+def test_equity_and_gold_rows_unchanged():
+    db, scenario, member, debt, equity, gold = _p4_fixture()
+    result = _p4_result(db, scenario, member, (debt, member, "1000"), (equity, member, "2000"), (gold, member, "3000"))
+    assert result.rupee_impact == "-293.20"
+    assert result.by_member[0].rupee_impact == "-293.20"
+    assert result.covered_value == "6000.00"
+    assert [r.name for r in result.debt_rows] == [debt.name]
+
+
+@pytest.mark.parametrize("approved,omit", [(False, None), (True, "rate_change_pp"), (True, "spread_pp.unrated")])
+def test_scenario_without_approved_rate_change_falls_back_to_old_assumptions(approved, omit):
+    db, scenario, member, debt, *_ = _p4_fixture(approved=approved, omit=omit)
+    result = _p4_result(db, scenario, member, (debt, member, "1000"))
+    assert result.rupee_impact == "-40.00"
+    assert result.debt_rows == [] and result.credit_rows == []
+    assert result.debt_total is None and result.rate_change_pp is None
+
+
+def test_hybrid_changes_only_disclosed_debt_sleeve():
+    db, scenario, member, debt, *_ = _p4_fixture()
+    from app.models.reference import SchemeHolding
+    debt.sebi_category = "Hybrid Scheme - Aggressive Hybrid Fund"
+    debt.name = "HDFC Hybrid Equity Fund"
+    # 40% debt: rating weights remain shares of the whole fund.
+    for row in db.query(SchemeHolding).all():
+        row.pct_to_nav *= Decimal("0.4")
+    db.commit()
+    result = _p4_result(db, scenario, member, (debt, member, "1000"))
+    assert result.debt_rows[0].value == "400.00"
+    assert result.debt_rows[0].move_rupees == "-17.28"
+    assert result.rupee_impact == "-77.28"  # legacy -10% on remaining 600
+
+
+def test_zero_duration_produces_zero_not_fallback():
+    db, scenario, member, debt, *_ = _p4_fixture(duration="0")
+    result = _p4_result(db, scenario, member, (debt, member, "1000"))
+    assert Decimal(result.debt_rows[0].move_pct) == 0
+    assert result.debt_rows[0].basis == "duration"
+
+
+def test_historical_funds_expose_basis_label_without_removing_basis_note():
+    db, scenario, fund = _crisis_debt_fixture()
+    _add_navs(db, fund, [(date(2023, 1, 2), "100")])
+    compute_scenario_results(db, scenario)
+    member = _household_member(db)
+    result = _p4_result(db, scenario, member, (fund, member, "1000"))
+    assert result.by_fund[0].basis_label == "Fund launched 2023 \u00b7 Gilt peer median stand-in"
+    assert result.by_fund[0].basis_label == result.by_fund[0].basis_note
+    assert result.by_member[0].funds[0].basis_label == result.by_fund[0].basis_label
+
+
+@pytest.mark.parametrize("rate,expected", [("0.5", "-28.20"), ("1", "-43.20"), ("2", "-73.20"), ("-1", "16.80")])
+def test_rate_pp_overrides_for_debt_rows_only(rate, expected):
+    db, scenario, member, debt, equity, gold = _p4_fixture()
+    result = _p4_result(db, scenario, member, (debt, member, "1000"),
+                        (equity, member, "2000"), (gold, member, "3000"), rate_pp=Decimal(rate))
+    assert result.debt_rows[0].move_rupees == expected
+    assert Decimal(result.rupee_impact) - Decimal(expected) == Decimal("-250")
+    assert result.rate_change_pp == rate
+    assert [r.move_rupees for r in result.credit_rows] == ["-1.50", "-1.20", "-10.50"]
+
+
+def test_rate_pp_cannot_bypass_missing_approved_settings():
+    db, scenario, member, debt, *_ = _p4_fixture(approved=False)
+    result = _p4_result(db, scenario, member, (debt, member, "1000"), rate_pp=Decimal("2"))
+    assert result.rupee_impact == "-40.00" and result.debt_rows == []
+
+
+def test_disclosed_hybrid_equity_keeps_equity_assumption():
+    from app.models.enums import AssetType
+    from app.models.reference import SchemeHolding
+    db, scenario, member, debt, *_ = _p4_fixture()
+    debt.sebi_category = "Hybrid Scheme - Aggressive Hybrid Fund"
+    debt.name = "HDFC Hybrid Equity Fund"
+    bonds = db.query(SchemeHolding).all()
+    for bond in bonds:
+        bond.pct_to_nav *= Decimal("0.4")
+    db.add(SchemeHolding(batch_id=bonds[0].batch_id, instrument_name="Disclosed equity",
+        asset_type=AssetType.EQUITY_DOMESTIC, market_value=Decimal("600"), pct_to_nav=Decimal("60")))
+    db.commit()
+    result = _p4_result(db, scenario, member, (debt, member, "1000"))
+    assert result.rupee_impact == "-137.28"  # 600 * -20% plus debt -17.28
+
+
+def test_duration_estimate_does_not_require_legacy_debt_bucket():
+    db, scenario, member, debt, *_ = _p4_fixture()
+    db.query(ScenarioHypotheticalAssumption).filter_by(scenario_id=scenario.id, asset_class="Debt-long").delete()
+    db.commit()
+    result = _p4_result(db, scenario, member, (debt, member, "1000"))
+    assert result.rupee_impact == "-43.20"
+    assert result.no_data_funds == 0
+    assert result.debt_rows[0].basis == "duration"
+
+
+def _p4_library_payloads(engine_fn=None, **kwargs):
+    import runpy
+    from pathlib import Path
+    from app.services.settings import clear_settings_cache
+    clear_settings_cache()
+    db = _session()
+    seed = runpy.run_path(str(Path(__file__).resolve().parents[3] / "alembic/versions/0037_seed_scenario_library.py"))
+    with patch.object(seed["op"], "get_bind", return_value=db.connection()):
+        seed["upgrade"]()
+    db.commit()
+    funds = [Scheme(name=name, amc_name="HDFC", sebi_category=category) for name, category in (
+        ("HDFC Flexi Cap Fund", "Equity Scheme - Flexi Cap Fund"),
+        ("HDFC Corporate Bond Fund", "Debt Scheme - Corporate Bond Fund"),
+        ("HDFC Gold ETF", "Other Scheme - Other ETFs"))]
+    db.add_all(funds); db.commit()
+    member = _household_member(db)
+    scenarios = db.query(Scenario).order_by(Scenario.name).all()
+    for scenario in scenarios:
+        if scenario.scenario_type != "HYPOTHETICAL":
+            for fund, pct in zip(funds, ("-20", "2", "5")):
+                db.add(ScenarioSchemeResult(scenario_id=scenario.id, scheme_id=fund.id,
+                    pct_change=Decimal(pct), is_proxied=False))
+    db.commit()
+    function = engine_fn or _async_get_scenario_result_for_household
+    payloads = {"historical": {}, "equity_hypotheticals": {}}
+    def normalize(obj):
+        if isinstance(obj, list):
+            return [normalize(x) for x in obj]
+        if isinstance(obj, dict):
+            return {k: ("<id>" if k.endswith("_id") or k == "id" else normalize(v)) for k, v in obj.items()
+                    if k not in {"debt_rows", "debt_total", "credit_rows", "rate_change_pp", "basis_label"}}
+        return obj
+    for scenario in scenarios:
+        historical = scenario.scenario_type != "HYPOTHETICAL"
+        rows = list(zip(funds, [member] * 3, ("1000", "2000", "3000"))) if historical else [(funds[0], member, "1000")]
+        class Clock(date):
+            @classmethod
+            def today(cls):
+                return cls(2026, 11, 1)
+        # Freeze both serving and settings clocks; baseline has no `on` parameter.
+        with patch("app.services.analytics.scenario_engine.date", Clock), patch(
+            "app.services.analytics.scenario_engine.compute_holdings", new=_holdings(*rows)):
+            result = _finish_immediate(function(db, scenario, [member.id], **kwargs))
+        payloads["historical" if historical else "equity_hypotheticals"][scenario.name] = normalize(result.model_dump())
+    db.close()
+    return payloads
+
+
+def test_every_historical_scenario_result_identical_to_stored_golden():
+    import json
+    from pathlib import Path
+    expected = json.loads((Path(__file__).parents[2] / "fixtures/scenario_p4_parity.json").read_text(encoding="utf-8"))
+    assert _p4_library_payloads()["historical"] == expected["historical"]
+    assert _p4_library_payloads(rate_pp=Decimal("2"))["historical"] == expected["historical"]
+
+
+def test_equity_hypotheticals_identical_to_stored_golden():
+    import json
+    from pathlib import Path
+    expected = json.loads((Path(__file__).parents[2] / "fixtures/scenario_p4_parity.json").read_text(encoding="utf-8"))
+    assert _p4_library_payloads()["equity_hypotheticals"] == expected["equity_hypotheticals"]
+    assert _p4_library_payloads(rate_pp=Decimal("2"))["equity_hypotheticals"] == expected["equity_hypotheticals"]
+
+
+def _crisis_debt_fixture():
+    db = _session()
+    scenario = Scenario(name="Debt crisis", description="d", start_date=date(2018, 8, 1), end_date=date(2018, 11, 30))
+    fund = Scheme(name="New Gilt - Growth", amc_name="AMC", sebi_category="Debt Scheme - Gilt Fund")
+    db.add_all([scenario, fund]); db.commit()
+    # Skewed returns distinguish the category median (2) from its mean (8).
+    for n, move in enumerate(("1", "2", "21")):
+        peer = Scheme(name=f"Gilt {n} - Growth", amc_name="AMC", sebi_category=fund.sebi_category)
+        db.add(peer); db.commit()
+        _add_navs(db, peer, [(date(2006, 4, 3), "100"), (date(2018, 7, 31), "100"),
+                            (scenario.end_date, str(Decimal("100") + Decimal(move)))])
+    return db, scenario, fund
+
+
+@pytest.mark.parametrize("start_offset,end_offset,expected", [(0, 0, "5.00"), (-5, 5, "5.00"), (-6, 0, None), (0, 6, None)])
+def test_debt_own_nav_requires_both_boundaries_within_five_days(start_offset, end_offset, expected):
+    db, scenario, fund = _crisis_debt_fixture()
+    _add_navs(db, fund, [(date(2006, 4, 3), "100"),
+                        (scenario.start_date + timedelta(days=start_offset), "100"),
+                        (scenario.end_date + timedelta(days=end_offset), "105")])
+    compute_scenario_results(db, scenario)
+    row = db.query(ScenarioSchemeResult).filter_by(scheme_id=fund.id).one()
+    assert row.pct_change == (Decimal(expected) if expected else None)
+    member = _household_member(db)
+    with patch("app.services.analytics.scenario_engine.compute_holdings", new=_holdings((fund, member, "1000"))):
+        result = _finish_immediate(_async_get_scenario_result_for_household(db, scenario, [member.id]))
+    assert result.by_fund[0].basis == ("own_nav" if expected else "unavailable")
+    if expected:
+        assert result.by_fund[0].basis_note == "This fund's own NAV"
+
+
+@pytest.mark.parametrize("first", [date(2006, 4, 1), date(2006, 4, 30), date(2006, 5, 1), date(2018, 8, 1), None])
+def test_debt_incomplete_history_does_not_take_stand_in(first):
+    db, scenario, fund = _crisis_debt_fixture()
+    if first:
+        _add_navs(db, fund, [(first, "100")])
+    compute_scenario_results(db, scenario)
+    assert db.query(ScenarioSchemeResult).filter_by(scheme_id=fund.id).one().pct_change is None
+
+
+def test_debt_stand_in_label_names_launch_year_and_category_and_uses_median():
+    db, scenario, fund = _crisis_debt_fixture()
+    _add_navs(db, fund, [(date(2023, 1, 2), "100")])
+    compute_scenario_results(db, scenario)
+    member = _household_member(db)
+    with patch("app.services.analytics.scenario_engine.compute_holdings", new=_holdings((fund, member, "1000"))):
+        result = _finish_immediate(_async_get_scenario_result_for_household(db, scenario, [member.id]))
+    row = result.by_fund[0]
+    assert row.pct == "2.00"
+    assert row.basis == "category_median"
+    assert row.basis_note == "Fund launched 2023 \u00b7 Gilt peer median stand-in"
+    assert result.by_member[0].funds[0].basis_note == row.basis_note
+    assert result.rupee_impact == "20.00"
+
+
+@pytest.mark.parametrize("zero_boundary", ["start", "end"])
+def test_debt_zero_nav_is_not_a_return_or_peer(zero_boundary):
+    db, scenario, fund = _crisis_debt_fixture()
+    _add_navs(db, fund, [(scenario.start_date - timedelta(days=1), "0" if zero_boundary == "start" else "100"),
+                        (scenario.end_date, "0" if zero_boundary == "end" else "100")])
+    compute_scenario_results(db, scenario)
+    assert db.query(ScenarioSchemeResult).filter_by(scheme_id=fund.id).one().pct_change is None
+
+
+@pytest.mark.parametrize("launch", [date(2006, 4, 30), date(2006, 5, 1)])
+def test_debt_amfi_inception_cutoff_controls_launch_label(launch):
+    db, scenario, fund = _crisis_debt_fixture()
+    scenario.start_date = date(2005, 1, 1)
+    db.commit()
+    for peer in db.query(Scheme).filter(Scheme.id != fund.id).all():
+        _add_navs(db, peer, [(date(2004, 12, 31), "100")])
+    _add_navs(db, fund, [(launch, "100")])
+    compute_scenario_results(db, scenario)
+    from app.services.analytics.scenario_engine import _held_results
+    row = _held_results(db, scenario.id, {fund.id: fund})[fund.id]
+    assert row.pct_change == (Decimal("2.00") if launch.month == 5 else None)
+
+
+@pytest.mark.parametrize("launch,expected", [(date(2023, 1, 2), Decimal("2.00")), (date(2006, 4, 30), None), (None, None)])
+def test_debt_missing_precompute_uses_only_real_category_peers(launch, expected):
+    from app.services.analytics.scenario_engine import _held_results
+    db, scenario, fund = _crisis_debt_fixture()
+    compute_scenario_results(db, scenario)
+    db.query(ScenarioSchemeResult).filter_by(scheme_id=fund.id).delete(); db.commit()
+    if launch:
+        _add_navs(db, fund, [(launch, "100")])
+    row = _held_results(db, scenario.id, {fund.id: fund})[fund.id]
+    assert row.pct_change == expected
+    if expected is not None:
+        assert row.proxy_basis.startswith("category_median:")
+    else:
+        assert row.proxy_basis == "no_comparable_data"
+
+
+@pytest.mark.parametrize("missing", ["start", "end"])
+def test_debt_older_fund_with_one_missing_boundary_stays_unavailable(missing):
+    db, scenario, fund = _crisis_debt_fixture()
+    rows = [(date(2006, 4, 30), "100")]
+    rows.append((scenario.end_date, "105") if missing == "start" else (scenario.start_date, "100"))
+    _add_navs(db, fund, rows)
+    compute_scenario_results(db, scenario)
+    member = _household_member(db)
+    with patch("app.services.analytics.scenario_engine.compute_holdings", new=_holdings((fund, member, "1000"))):
+        result = _finish_immediate(_async_get_scenario_result_for_household(db, scenario, [member.id]))
+    assert result.by_fund[0].pct is None
+    assert result.by_fund[0].basis == "unavailable"
+    assert "launched" not in result.by_fund[0].basis_note
+    assert result.covered_value == "0.00"
+    assert result.no_data_funds == 1
+
+
+def test_debt_stand_in_never_uses_another_category():
+    db, scenario, fund = _crisis_debt_fixture()
+    fund.sebi_category = "Debt Scheme - Liquid Fund"
+    _add_navs(db, fund, [(date(2023, 1, 2), "100")])
+    compute_scenario_results(db, scenario)
+    assert db.query(ScenarioSchemeResult).filter_by(scheme_id=fund.id).one().pct_change is None
+
+
+@pytest.mark.parametrize("name", [
+    "Franklin India Low Duration Fund", "Franklin India Ultra Short Bond Fund",
+    "Franklin India Short Term Income Plan", "Franklin India Credit Risk Fund",
+    "Franklin India Dynamic Accrual Fund", "Franklin India Income Opportunities Fund",
+])
+def test_debt_franklin_frozen_schemes_still_frozen(name):
+    db, scenario, fund = _crisis_debt_fixture()
+    fund.name = fund.base_name = name
+    fund.amc_name = "Franklin Templeton Mutual Fund"
+    scenario.had_redemption_freeze_schemes = [name]
+    _add_navs(db, fund, [(scenario.start_date, "100"), (scenario.end_date, "99")])
+    compute_scenario_results(db, scenario)
+    member = _household_member(db)
+    with patch("app.services.analytics.scenario_engine.compute_holdings", new=_holdings((fund, member, "1000"))):
+        result = _finish_immediate(_async_get_scenario_result_for_household(db, scenario, [member.id]))
+    assert result.by_fund[0].is_frozen
+    assert result.by_fund[0].pct is None
+    assert result.by_fund[0].basis == "frozen"
+    assert result.covered_value == "0.00"
+
+
 def _add_navs(db, scheme, rows):
     db.add_all([NavHistory(scheme_id=scheme.id, date=day, nav=Decimal(value)) for day, value in rows])
     db.commit()

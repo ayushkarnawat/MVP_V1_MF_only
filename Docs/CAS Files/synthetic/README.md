@@ -34,6 +34,17 @@ HDFC Flexi Cap shows ₹3.88 less invested than the statement over 74 pre-July-2
 purchase without stamp duty is costed units × NAV (units rounded to 3 decimals, NAV ~₹2,150), not the amount paid
 (the 7 Oct cost rule). Not a file problem.
 
+## Debt special cases (`pdfs/debt/`, added 2026-12-04, P5 Task 1)
+
+Invented funds and people; each case has the encrypted CAS (`*.pdf`) and the same events as an MF Central mock (`*.mfcentral.json`, layout invented until a real MF Central sample exists). Generator: `gen_debt_special.py` (adds files and `truth.json` entries only; the `expected` block in each entry holds the known answer).
+
+| File | What it exercises |
+|---|---|
+| `d1_side_pocket_1yr.pdf` | Side pocket created 23 Jan 2026 on a cost of ₹2,50,000 (main NAV 38.12, pocket NAV 6.73): the statement shows the pocket at zero cost, the expected split is ₹2,12,486.06 / ₹37,513.94 |
+| `d2_fmp_matured_1yr.pdf` | A 183-day FMP bought (14 Oct 2025) and matured (15 Apr 2026) inside the statement: closes at zero units, gain ₹18,224.09 |
+| `d3_idcw_tds_1yr.pdf` | IDCW payout with a TDS line (26 Dec 2025: ₹7,999.60 net, ₹799.96 TDS, gross ₹8,799.56) and a later payout with no TDS |
+| `d4_wound_up_1yr.pdf` | A wound-up scheme paying three recoveries as redemptions; the remaining units stay held at the last NAV (₹4.1250) |
+
 ## Regression personas (`pdfs/regression/`)
 
 Investors, PANs, folios and amounts are fictitious; fund names, ISINs, RTA codes and

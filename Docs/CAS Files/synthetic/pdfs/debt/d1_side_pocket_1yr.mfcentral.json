@@ -1,0 +1,35 @@
+{
+ "source": "mf-central-mock",
+ "investor": "MEERA ASHOK DESHPANDE",
+ "from": "2025-10-01",
+ "to": "2026-10-05",
+ "schemes": [
+  {
+   "amc": "Unifund Mutual Fund",
+   "folio": "7101234 / 5",
+   "isin": "INF000D01AA1",
+   "scheme": "Unifund Credit Opportunities Fund - Direct Plan - Growth",
+   "opening_units": "5573.857",
+   "closing_units": "5573.857",
+   "transactions": []
+  },
+  {
+   "amc": "Unifund Mutual Fund",
+   "folio": "7101234 / 5",
+   "isin": "INF000D01AB9",
+   "scheme": "Unifund Credit Opportunities Fund - Direct Plan - Segregated Portfolio 1 (9.10% Example Finance Ltd-15jan27) - Growth",
+   "opening_units": "0",
+   "closing_units": "5573.857",
+   "transactions": [
+    {
+     "date": "2026-01-23",
+     "type": "SEGREGATION",
+     "narration": "Segregated Portfolio Units Allotted",
+     "amount": "37512.06",
+     "units": "5573.857",
+     "nav": "6.7300"
+    }
+   ]
+  }
+ ]
+}

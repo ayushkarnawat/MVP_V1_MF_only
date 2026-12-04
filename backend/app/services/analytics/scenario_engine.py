@@ -17,6 +17,7 @@ import re
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from statistics import median
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -45,6 +46,14 @@ from app.services.analytics.schemas import (
 from app.models.enums import LEGACY_BENCHMARK_INDICES, BenchmarkIndex, BenchmarkReturnType
 from app.models.reference import BenchmarkIndexHistory, SchemeAaum
 from app.services.dashboard.holdings import compute_holdings
+from app.services.fund_classification import AssetClass, classify_fund
+from app.services.fund_page.debt_composition import build_debt_profile
+from app.services.analytics.debt_ratings import RatingBucket
+from app.services.analytics.debt_scenario import fund_move, credit_shock_move
+from app.services.analytics.scenario_assumptions import get_rate_change_pp, get_spread_pp
+from app.services.analytics.schemas import DebtScenarioRow, DebtScenarioTotal, CreditScenarioRow
+from app.models.enums import AssetType, DisclosureBatchStatus
+from app.models.reference import DisclosureBatch, SchemeHolding
 
 
 logger = logging.getLogger(__name__)
@@ -86,6 +95,48 @@ def _proxy_group(scheme: Scheme) -> str:
     return f"{category}|{underlying_asset_class(category, scheme.name)}"
 
 
+def _is_debt(scheme: Scheme) -> bool:
+    return display_group(underlying_asset_class(scheme.sebi_category or "", scheme.name)) == "Debt"
+
+
+def _debt_stand_ins(db: Session, scenario: Scenario, schemes: list[Scheme], real_pcts: dict[uuid.UUID, Decimal]) -> dict[uuid.UUID, ScenarioSchemeResult]:
+    # AMFI history starts in April 2006. An earliest stored NAV after 30 Apr
+    # 2006 is the launch date; on/before that cutoff the fund predates the data
+    # and gets no launch label. Own NAV needs BOTH boundaries within 5 days
+    # (start on/before, end on/after). Missing history is not proof of a later
+    # launch: only a launch strictly after the window start permits a category
+    # median stand-in. Unknown launch or incomplete older history stays unavailable.
+    debt = [s for s in schemes if _is_debt(s)]
+    ids = [s.id for s in debt]
+    first_dates = dict(db.query(NavHistory.scheme_id, func.min(NavHistory.date)).filter(
+        NavHistory.scheme_id.in_(ids)).group_by(NavHistory.scheme_id).all()) if ids else {}
+    zero_ids = {sid for (sid,) in db.query(NavHistory.scheme_id).filter(
+        NavHistory.scheme_id.in_(ids), NavHistory.nav <= 0,
+        NavHistory.date >= scenario.start_date - timedelta(days=5),
+        NavHistory.date <= (scenario.end_date or date.today()) + timedelta(days=5),
+    ).distinct().all()} if ids else set()
+    peers: dict[str, list[Decimal]] = {}
+    for scheme in _fund_series(debt, real_pcts):
+        peers.setdefault(canonical_category(scheme.sebi_category or ""), []).append(real_pcts[scheme.id])
+    frozen_keys = {_freeze_key(n) for n in (scenario.had_redemption_freeze_schemes or [])}
+    results = {}
+    for scheme in debt:
+        if scheme.id in real_pcts:
+            continue
+        first = first_dates.get(scheme.id)
+        launch = first if first and first > date(2006, 4, 30) else None
+        category = canonical_category(scheme.sebi_category or "")
+        values = peers.get(category, [])
+        pct, basis = None, "no_comparable_data"
+        if launch and launch > scenario.start_date and values and scheme.id not in zero_ids and not _is_frozen(scheme, frozen_keys):
+            pct = median(values).quantize(Decimal("0.01"))
+            name = re.sub(r"^Debt Scheme\s*-\s*|\s+Fund$", "", category)
+            basis = f"category_median:Fund launched {launch.year} \u00b7 {name} peer median stand-in"
+        results[scheme.id] = ScenarioSchemeResult(scenario_id=scenario.id, scheme_id=scheme.id,
+            pct_change=pct, is_proxied=True, proxy_basis=basis)
+    return results
+
+
 def _held_results(db: Session, scenario_id: uuid.UUID, schemes: dict[uuid.UUID, Scheme]) -> dict[uuid.UUID, ScenarioSchemeResult]:
     results = {r.scheme_id: r for r in db.query(ScenarioSchemeResult).filter(
         ScenarioSchemeResult.scenario_id == scenario_id, ScenarioSchemeResult.scheme_id.in_(schemes)
@@ -93,6 +144,14 @@ def _held_results(db: Session, scenario_id: uuid.UUID, schemes: dict[uuid.UUID, 
     missing = schemes.keys() - results.keys()
     if not missing:
         return results
+    missing_debt = {sid for sid in missing if _is_debt(schemes[sid])}
+    if missing_debt:
+        scenario = db.get(Scenario, scenario_id)
+        real_rows = db.query(ScenarioSchemeResult).filter_by(scenario_id=scenario_id, is_proxied=False).all()
+        real_pcts = {r.scheme_id: r.pct_change for r in real_rows if r.pct_change is not None}
+        peers = db.query(Scheme).filter(Scheme.id.in_(list(real_pcts))).all()
+        results.update(_debt_stand_ins(db, scenario, [*peers, *(schemes[sid] for sid in missing_debt)], real_pcts))
+        missing -= missing_debt
     averages = {a.sebi_category: a for a in db.query(ScenarioCategoryAverage).filter_by(scenario_id=scenario_id).all()}
     for sid in missing:
         scheme = schemes[sid]
@@ -141,13 +200,31 @@ def compute_scenario_results(db: Session, scenario: Scenario) -> None:
     pre_start = scenario.start_date
     end = scenario.end_date or date.today()
     navs = _bulk_nav_for_scenario(db, scheme_ids, pre_start, end)
+    debt_ids = [s.id for s in all_schemes if _is_debt(s)]
+    # Debt crisis windows use bounded surrounding prices; equity keeps its
+    # previous-close convention, including one-day and adjacent-phase events.
+    for boundary, target in (("start", pre_start), ("end", end)):
+        dates = db.query(NavHistory.scheme_id, (func.max(NavHistory.date) if boundary == "start" else func.min(NavHistory.date)).label("day")).filter(
+            NavHistory.scheme_id.in_(debt_ids),
+            NavHistory.date >= target - timedelta(days=5) if boundary == "start" else NavHistory.date >= target,
+            NavHistory.date <= target if boundary == "start" else NavHistory.date <= target + timedelta(days=5),
+        ).group_by(NavHistory.scheme_id).subquery()
+        rows = dict(db.query(NavHistory.scheme_id, NavHistory.nav).join(dates,
+            (NavHistory.scheme_id == dates.c.scheme_id) & (NavHistory.date == dates.c.day)).all())
+        for sid in debt_ids:
+            navs.setdefault(sid, {}).pop(boundary, None)
+            if sid in rows:
+                navs[sid][boundary] = rows[sid]
 
     real_pct_by_scheme: dict[uuid.UUID, Decimal] = {}
+    frozen_keys = {_freeze_key(n) for n in (scenario.had_redemption_freeze_schemes or [])}
     for scheme in all_schemes:
         per_scheme = navs.get(scheme.id, {})
         start_nav = per_scheme.get("start")
         end_nav = per_scheme.get("end")
         if start_nav is None or end_nav is None or start_nav == 0:
+            continue
+        if _is_debt(scheme) and (start_nav <= 0 or end_nav <= 0 or _is_frozen(scheme, frozen_keys)):
             continue
         pct = (end_nav - start_nav) / start_nav * 100
         if abs(pct) > Decimal("1000"):
@@ -186,8 +263,12 @@ def compute_scenario_results(db: Session, scenario: Scenario) -> None:
         for bucket, values in asset_class_totals.items()
     }
 
+    debt_stand_ins = _debt_stand_ins(db, scenario, all_schemes, real_pct_by_scheme)
     for scheme in all_schemes:
         if scheme.id in real_pct_by_scheme:
+            continue
+        if scheme.id in debt_stand_ins:
+            db.add(debt_stand_ins[scheme.id])
             continue
         category = scheme.sebi_category or ""
         group = _proxy_group(scheme)
@@ -333,8 +414,25 @@ def _is_frozen(scheme: Scheme, frozen_keys: set[str]) -> bool:
     return _freeze_key(base) in frozen_keys
 
 
+def _crisis_basis(scheme: Scheme, result: ScenarioSchemeResult | None, frozen: bool) -> dict[str, str]:
+    if not _is_debt(scheme):
+        return {}
+    if frozen:
+        basis, label = "frozen", "Frozen, no % given"
+    elif result is None or result.pct_change is None:
+        basis, label = "unavailable", "NAV history unavailable for this window"
+    elif (result.proxy_basis or "").startswith("category_median:"):
+        basis, label = "category_median", result.proxy_basis.split(":", 1)[1]
+    elif not result.is_proxied:
+        basis, label = "own_nav", "This fund's own NAV"
+    else:
+        return {}
+    return {"basis": basis, "basis_note": label, "basis_label": label}
+
+
 async def _async_get_scenario_result_for_household(
-    db: Session, scenario: Scenario, household_member_ids: list[uuid.UUID]
+    db: Session, scenario: Scenario, household_member_ids: list[uuid.UUID], *,
+    on: date | None = None, rate_pp: Decimal | None = None,
 ) -> ScenarioResultRow:
     summary = get_scenario_summary(db, scenario)
     from app.models.user import HouseholdMember
@@ -356,6 +454,18 @@ async def _async_get_scenario_result_for_household(
         by_member_covered: dict[uuid.UUID, Decimal] = {mid: Decimal("0") for mid in household_member_ids}
         total_impact = covered_value = total_value = Decimal("0")
         no_data_funds = 0
+        on = on or date.today()
+        rate = get_rate_change_pp(db, scenario.id, on=on)
+        spreads = get_spread_pp(db, scenario.id, on=on)
+        debt_enabled = rate is not None and set(spreads) == {bucket.value for bucket in RatingBucket}
+        if debt_enabled and rate_pp is not None:
+            rate = rate_pp
+        debt_rows: dict[str, DebtScenarioRow] = {}
+        credit_groups = (("AAA & sovereign", ("sovereign", "aaa_a1plus")),
+                         ("AA", ("aa",)), ("A & below", ("a_and_below", "unrated")))
+        credit_values = {label: Decimal("0") for label, _ in credit_groups}
+        credit_spreads = credit_values.copy()
+        credit_moves = credit_values.copy()
         for holding in holdings:
             if holding.current_value is not None:
                 total_value += Decimal(holding.current_value)
@@ -364,16 +474,92 @@ async def _async_get_scenario_result_for_household(
             scheme = db.get(Scheme, uuid.UUID(holding.scheme_id))
             bucket = underlying_asset_class(scheme.sebi_category or "", scheme.name) if scheme else "Other"
             assumption = assumption_by_class.get(bucket)
-            if assumption is None:
+            impact = Decimal(holding.current_value) * assumption.assumed_pct_change / 100 if assumption else None
+            if debt_enabled and scheme is not None:
+                classified = classify_fund(scheme.sebi_category, scheme.name)
+                if classified.asset_class in {AssetClass.DEBT, AssetClass.HYBRID}:
+                    value = Decimal(holding.current_value)
+                    # A disclosure may not postdate the NAV used to value this holding.
+                    cutoff = min(on, holding.current_nav_date) if holding.current_nav_date else on
+                    batch = db.query(DisclosureBatch).filter(
+                        DisclosureBatch.scheme_id == scheme.id,
+                        DisclosureBatch.status == DisclosureBatchStatus.WRITTEN,
+                        DisclosureBatch.as_of_date <= cutoff,
+                    ).order_by(DisclosureBatch.as_of_date.desc()).first()
+                    bonds = db.query(SchemeHolding).filter_by(batch_id=batch.id).all() if batch else []
+                    mix = dict.fromkeys(spreads, Decimal("0"))
+                    share = Decimal("0")
+                    for bond in bonds:
+                        if bond.asset_type in {AssetType.DEBT, AssetType.CASH_EQUIVALENT}:
+                            share += bond.pct_to_nav
+                        if bond.asset_type == AssetType.DEBT:
+                            key = bond.rating_bucket if bond.rating_bucket in mix else "unrated"
+                            mix[key] += bond.pct_to_nav
+                    if classified.asset_class == AssetClass.DEBT:
+                        share = Decimal("100")
+                    if share > 0:
+                        sleeve = value * share / 100
+                        mix = {key: weight * 100 / share for key, weight in mix.items()}
+                        profile = build_debt_profile(db, scheme, cutoff)
+                        duration = profile.modified_duration
+                        move = fund_move(duration, rate, mix, spreads)
+                        basis = "duration" if move is not None else "assumption_no_duration"
+                        if move is None:
+                            if assumption is None:
+                                no_data_funds += 1
+                                continue
+                            move = assumption.assumed_pct_change
+                        sleeve_impact = sleeve * move / 100
+                        if sleeve != value and assumption is None:
+                            no_data_funds += 1
+                            continue
+                        impact = sleeve_impact
+                        if sleeve != value:
+                            impact += (value - sleeve) * assumption.assumed_pct_change / 100
+                            # Known equity retains its existing shock. Only undisclosed
+                            # remainder keeps the legacy blended Hybrid assumption.
+                            if duration is not None:
+                                for asset_type, bucket in ((AssetType.EQUITY_DOMESTIC, "Equity"),
+                                                           (AssetType.EQUITY_INTERNATIONAL, "Overseas")):
+                                    equity_assumption = assumption_by_class.get(bucket)
+                                    if equity_assumption is not None:
+                                        equity_share = sum((bond.pct_to_nav for bond in bonds
+                                                            if bond.asset_type == asset_type), Decimal("0"))
+                                        impact += value * equity_share / 100 * (
+                                            equity_assumption.assumed_pct_change - assumption.assumed_pct_change) / 100
+                        sid = holding.scheme_id
+                        previous = debt_rows.get(sid)
+                        debt_rows[sid] = DebtScenarioRow(
+                            scheme_id=sid, name=scheme.name,
+                            debt_type=classified.debt_type.value if classified.debt_type else None,
+                            modified_duration=str(duration) if duration is not None else None,
+                            value=str(sleeve + (Decimal(previous.value) if previous else 0)),
+                            move_pct=str(move),
+                            move_rupees=str(sleeve_impact + (Decimal(previous.move_rupees) if previous else 0)),
+                            basis=basis,
+                        )
+                        if duration is not None:
+                            for label, keys in credit_groups:
+                                for key in keys:
+                                    exposure = sleeve * mix[key] / 100
+                                    credit_values[label] += exposure
+                                    credit_spreads[label] += exposure * spreads[key]
+                                    credit_moves[label] += exposure * credit_shock_move(duration, spreads[key]) / 100
+            if impact is None:
                 no_data_funds += 1
                 continue
-            impact = Decimal(holding.current_value) * assumption.assumed_pct_change / 100
             member_id = uuid.UUID(holding.household_member_id)
             by_member[member_id] = by_member.get(member_id, Decimal("0")) + impact
             by_member_covered[member_id] = by_member_covered.get(member_id, Decimal("0")) + Decimal(holding.current_value)
             total_impact += impact
             covered_value += Decimal(holding.current_value)
 
+        debt_value = sum((Decimal(row.value) for row in debt_rows.values()), Decimal("0"))
+        debt_impact = sum((Decimal(row.move_rupees) for row in debt_rows.values()), Decimal("0"))
+        for row in debt_rows.values():
+            row.value = str(Decimal(row.value).quantize(Decimal("0.01")))
+            row.move_pct = str(Decimal(row.move_pct).quantize(Decimal("0.01")))
+            row.move_rupees = str(Decimal(row.move_rupees).quantize(Decimal("0.01")))
         return ScenarioResultRow(
             scenario=summary,
             portfolio_impact_pct=_pct_str((total_impact / covered_value * 100).quantize(Decimal("0.01"))) if covered_value else None,
@@ -395,6 +581,16 @@ async def _async_get_scenario_result_for_household(
                 for a in assumptions
             ],
             assumptions_not_set=False,
+            debt_rows=list(debt_rows.values()),
+            debt_total=DebtScenarioTotal(value=str(debt_value.quantize(Decimal("0.01"))),
+                move_pct=str((debt_impact / debt_value * 100).quantize(Decimal("0.01"))),
+                move_rupees=str(debt_impact.quantize(Decimal("0.01")))) if debt_value else None,
+            rate_change_pp=str(rate) if debt_rows else None,
+            credit_rows=[CreditScenarioRow(label=label,
+                spread_pp=str((credit_spreads[label] / credit_values[label]).quantize(Decimal("0.0001")))
+                    if credit_values[label] else str(spreads[keys[0]]),
+                move_rupees=str(credit_moves[label].quantize(Decimal("0.01"))))
+                for label, keys in credit_groups] if debt_rows else [],
         )
 
     serving_scenario = _current_phase(db, scenario) if summary.has_phases else scenario
@@ -453,6 +649,7 @@ async def _async_get_scenario_result_for_household(
             scheme_id=holding.scheme_id, scheme_name=holding.scheme_name,
             pct=_pct_str(None if is_frozen else (scheme_result.pct_change if scheme_result else None)), is_proxied=scheme_result.is_proxied if scheme_result else False,
             proxy_basis=scheme_result.proxy_basis if scheme_result else None, is_frozen=is_frozen,
+            **_crisis_basis(held_schemes[scheme_id], scheme_result, is_frozen),
         )
         by_member_funds[member_id].append(
             ScenarioMemberFundResult(
@@ -461,6 +658,7 @@ async def _async_get_scenario_result_for_household(
                 is_proxied=scheme_result.is_proxied if scheme_result else False,
                 proxy_basis=scheme_result.proxy_basis if scheme_result else None,
                 is_frozen=is_frozen,
+                **_crisis_basis(held_schemes[scheme_id], headline_result, is_frozen),
             )
         )
 
@@ -513,7 +711,7 @@ async def _async_get_scenario_result_for_household(
 
 
 def get_scenario_result_for_household(
-    db: Session, scenario: Scenario, household_member_ids: list[uuid.UUID]
+    db: Session, scenario: Scenario, household_member_ids: list[uuid.UUID], *, rate_pp: Decimal | None = None
 ) -> ScenarioResultRow:
     """Sync-callable wrapper -- `compute_holdings` is async (it awaits
     `warm_nav_history` internally for stale-NAV cases), but this function's
@@ -521,7 +719,7 @@ def get_scenario_result_for_household(
     path directly (e.g. this module's own tests, and the FastAPI route in
     Task 7) should call `_async_get_scenario_result_for_household` instead."""
     import asyncio
-    return asyncio.run(_async_get_scenario_result_for_household(db, scenario, household_member_ids))
+    return asyncio.run(_async_get_scenario_result_for_household(db, scenario, household_member_ids, rate_pp=rate_pp))
 
 
 def _benchmark_levels(db: Session, index: BenchmarkIndex, start: date, end: date) -> tuple[Decimal | None, Decimal | None]:

@@ -4053,5 +4053,129 @@
    }
   ],
   "total_value": "25418899.13"
+ },
+ "d1_side_pocket_1yr.pdf": {
+  "persona": "d1",
+  "window": "1yr",
+  "from": "2025-10-01",
+  "investor": "MEERA ASHOK DESHPANDE",
+  "funds": [
+   {
+    "member": "MEERA ASHOK DESHPANDE",
+    "folio": "7101234 / 5",
+    "isin": "INF000D01AA1",
+    "fund": "Unifund Credit Opportunities Fund - Direct Plan - Growth",
+    "open": "5573.857",
+    "close": "5573.857",
+    "value": "214036.11",
+    "cost": "250000.00",
+    "rows": 0
+   },
+   {
+    "member": "MEERA ASHOK DESHPANDE",
+    "folio": "7101234 / 5",
+    "isin": "INF000D01AB9",
+    "fund": "Unifund Credit Opportunities Fund - Direct Plan - Segregated Portfolio 1 (9.10% Example Finance Ltd-15jan27) - Growth",
+    "open": "0",
+    "close": "5573.857",
+    "value": "38515.35",
+    "cost": "0.00",
+    "rows": 1
+   }
+  ],
+  "total_value": "252551.46",
+  "expected": {
+   "expected_split": {
+    "original_cost": "250000.00",
+    "main_nav": "38.12",
+    "pocket_nav": "6.73",
+    "main_cost": "212486.06",
+    "pocket_cost": "37513.94"
+   }
+  }
+ },
+ "d2_fmp_matured_1yr.pdf": {
+  "persona": "d2",
+  "window": "1yr",
+  "from": "2025-10-01",
+  "investor": "SANJAY MOHAN BHATT",
+  "funds": [
+   {
+    "member": "SANJAY MOHAN BHATT",
+    "folio": "7202345",
+    "isin": "INF000D01AC7",
+    "fund": "Unifund Fixed Maturity Plan - Series 71 - 183 Days - Direct Plan - Growth",
+    "open": "0",
+    "close": "0.000",
+    "value": "0.00",
+    "cost": "0.00",
+    "rows": 3
+   }
+  ],
+  "total_value": "0.00",
+  "expected": {
+   "expected_gain": "18224.09",
+   "maturity": "2026-04-15",
+   "note": "cost 5,00,000 incl. 25.00 stamp duty"
+  }
+ },
+ "d3_idcw_tds_1yr.pdf": {
+  "persona": "d3",
+  "window": "1yr",
+  "from": "2025-10-01",
+  "investor": "KAVITA RAJESH PILLAI",
+  "funds": [
+   {
+    "member": "KAVITA RAJESH PILLAI",
+    "folio": "7303456",
+    "isin": "INF000D01AD5",
+    "fund": "Unifund Corporate Bond Fund - Direct Plan - IDCW Payout",
+    "open": "39998.000",
+    "close": "39998.000",
+    "value": "864756.76",
+    "cost": "860000.00",
+    "rows": 3
+   }
+  ],
+  "total_value": "864756.76",
+  "expected": {
+   "expected_gross_inflows": [
+    {
+     "date": "2025-12-26",
+     "net": "7999.60",
+     "tds": "799.96",
+     "gross": "8799.56"
+    },
+    {
+     "date": "2026-03-26",
+     "net": "1999.90",
+     "tds": "0.00",
+     "gross": "1999.90"
+    }
+   ]
+  }
+ },
+ "d4_wound_up_1yr.pdf": {
+  "persona": "d4",
+  "window": "1yr",
+  "from": "2025-10-01",
+  "investor": "HARISH GOPAL NAIR",
+  "funds": [
+   {
+    "member": "HARISH GOPAL NAIR",
+    "folio": "7404567",
+    "isin": "INF000D01AE3",
+    "fund": "Unifund Short Term Opportunities Fund - Direct Plan - Growth (Winding Up)",
+    "open": "64516.129",
+    "close": "37016.129",
+    "value": "152691.53",
+    "cost": "459000.00",
+    "rows": 3
+   }
+  ],
+  "total_value": "152691.53",
+  "expected": {
+   "note": "three recovery redemptions; the remaining units stay held at the last NAV (4.1250)"
+  }
  }
 }
