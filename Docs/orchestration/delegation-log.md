@@ -1003,3 +1003,4 @@ fix" rule.
 - 2026-12-02 round 66: AG work committed; P3 rulings.
 - 2026-12-02 session paused; handoff written (2026-12-02-mf-orchestrator-handoff.md).
 - 2026-12-03 handoff cancelled; round 81.
+- 2026-12-04 DEBT wave 1 set up: five Codex lanes cut from tag mf-rc2 (unifolio-debt-p0-be, -p0-aux, -p1-be-a, -p1-be-b, -p3-be), handoffs and prompts in Docs/orchestration/2026-12-04-debt-*; worker=Codex, reviewer and committer=Claude; first tasks P0 T2, P0 T5, P1 T2, P1 T3, P3 T5.
