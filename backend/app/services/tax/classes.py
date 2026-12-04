@@ -1,9 +1,14 @@
 """Replaceable category classifier; the dated signature is the debt-plan seam."""
 from datetime import date
+from decimal import Decimal
 from enum import StrEnum
 
+from sqlalchemy.orm import object_session
+
 from app.models.reference import Scheme
+from app.services.classifier_overrides import overrides_for
 from app.services.dashboard.allocation_labels import asset_class_bucket
+from app.services.fund_classification import ClassSource, classify_fund, look_through_mix
 
 
 class TaxClass(StrEnum):
@@ -18,8 +23,34 @@ class TaxClass(StrEnum):
 
 
 def tax_class_for(scheme: Scheme, on: date) -> TaxClass:
+    db = object_session(scheme) if isinstance(scheme, Scheme) else None
+    overrides = overrides_for(db, on=on) if db is not None else {}
+    override = overrides.get(scheme.id) if db is not None else None
+    mix = look_through_mix(db, scheme.id) if db is not None and override is None else None
+    category = scheme.sebi_category
+    # This legacy spelling is one of the explicitly approved Decision F changes.
+    if category == 'Hybrid Scheme - Arbitrage':
+        category = 'Hybrid Scheme - Arbitrage Fund'
+    classification = classify_fund(category, getattr(scheme, 'name', ''), mix=mix, override=override)
+    if classification.source is ClassSource.UNKNOWN_HEADING:
+        return _legacy_tax_class_for(scheme)
+    if scheme.tax_class_override:
+        return TaxClass(scheme.tax_class_override)
+    is_fof = 'fof' in category.lower() or 'fund of fund' in category.lower()
+    if (override is None and is_fof and mix is not None
+            and classification.tax_class == 'specified' and mix.debt_pct < Decimal('70')):
+        return TaxClass.FOF
+    return TaxClass(classification.tax_class)
+
+
+def lot_tax_class(base: TaxClass, purchase_date: date | None) -> TaxClass:
+    if base in {TaxClass.SPECIFIED, TaxClass.OTHER_DEBT} and purchase_date is not None:
+        return TaxClass.SPECIFIED if purchase_date >= date(2023, 4, 1) else TaxClass.OTHER_DEBT
+    return base
+
+
+def _legacy_tax_class_for(scheme: Scheme) -> TaxClass:
     category = scheme.sebi_category.lower()
-    # Decision F: these categories await the CA, including existing overrides.
     if any(term in category for term in ('index fund', 'etf', 'aggressive hybrid', 'arbitrage')):
         return TaxClass.OTHER
     if scheme.tax_class_override:

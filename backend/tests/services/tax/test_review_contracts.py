@@ -127,7 +127,19 @@ def test_decision_f_defers_uncertain_categories(whatif_book, category):
     b = whatif_book
     scheme, folio = b.fund('CA pending fund', category)
     b.add(folio, '2024-01-01', '100', '5000')
+    expected = {
+        'Other Scheme - Gold ETF': 'gold',
+        'Hybrid Scheme - Aggressive Hybrid Fund': 'equity_oriented',
+        'Hybrid Scheme - Arbitrage Fund': 'equity_oriented',
+    }.get(category)
+    if expected is not None:
+        b.setting(scheme, {'none': True})
     out = run_whatif(b.db, request(b, sells=[dict(scheme_id=scheme.id, by='units', value='50')]))
+    if expected is not None:
+        assert out.unavailable_funds == []
+        assert out.stage == 'costs' and out.costs is not None
+        assert build_lots(b.db, member_id=b.member.id, scheme_id=scheme.id, as_of=ON)[0].tax_class == expected
+        return
     assert out.unavailable_funds[0].text == TAX_MISSING
     assert out.costs is None and out.result is None
 
