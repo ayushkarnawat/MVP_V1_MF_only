@@ -77,6 +77,10 @@ describe("holdings bundle", () => {
     mocks.cachedFetch.mockResolvedValue(ok({ members: [], holdings: [] }));
     expect(await getHoldingsBundle(AGG)).toEqual({ holdings: [], members: [], xirr: { lifetime: null, current: null, disclaimers: { lifetime: null, current: null } }, realized: null, notCounted: [] });
   });
+  it("carries the opening-balance flag when the response has it", async () => {
+    mocks.cachedFetch.mockResolvedValue(ok({ members: [], holdings: [], has_opening_lot: true }));
+    expect((await getHoldingsBundle(AGG)).xirr.has_opening_lot).toBe(true);
+  });
   it("passes the abort signal and omits the header without a token", async () => {
     mocks.token = null;
     mocks.cachedFetch.mockResolvedValue(ok(fx.aggregateHoldings()));

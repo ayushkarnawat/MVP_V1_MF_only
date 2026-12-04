@@ -92,6 +92,7 @@ export async function getHoldingsBundle(scope: MfScopeArg, signal?: AbortSignal)
       ...(body.current_holdings_since_purchase !== undefined
         ? { current_holdings_since_purchase: body.current_holdings_since_purchase ?? null }
         : {}),
+      ...(body.has_opening_lot !== undefined ? { has_opening_lot: Boolean(body.has_opening_lot) } : {}),
       disclaimers: {
         lifetime: body.lifetime_xirr_disclaimer ?? null,
         current: body.current_holdings_xirr_disclaimer ?? null,

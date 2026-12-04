@@ -186,6 +186,8 @@ export interface AggregateHoldingsResponse {
   current_holdings_since_purchase?: string | null;
   lifetime_xirr_disclaimer?: XirrDisclaimer | null;
   current_holdings_xirr_disclaimer?: XirrDisclaimer | null;
+  /** True when any lot in these figures is an opening-balance lot. */
+  has_opening_lot?: boolean;
   realized_summary?: RealizedSummary;
 }
 export interface MemberHoldingsResponse {
@@ -202,6 +204,8 @@ export interface MemberHoldingsResponse {
   current_holdings_since_purchase?: string | null;
   lifetime_xirr_disclaimer?: XirrDisclaimer | null;
   current_holdings_xirr_disclaimer?: XirrDisclaimer | null;
+  /** True when any lot in these figures is an opening-balance lot. */
+  has_opening_lot?: boolean;
   realized_summary?: RealizedSummary;
 }
 export interface AggregateAllocationResponse { members: FamilyMemberStatus[]; allocation: AllocationSummary }
@@ -850,6 +854,7 @@ export interface XirrBundle {
   lifetime_since_purchase?: string | null;
   current_holdings_since_purchase?: string | null;
   disclaimers: { lifetime: XirrDisclaimer | null; current: XirrDisclaimer | null };
+  has_opening_lot?: boolean;
 }
 export interface Slice { key: string; label: string; value: string; pct: string; color: string }
 
