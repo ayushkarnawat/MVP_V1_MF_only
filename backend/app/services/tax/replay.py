@@ -15,7 +15,7 @@ from app.services.lot_rules import (
     is_conversion_description,
     split_segregated_lots,
 )
-from app.services.tax.classes import TaxClass
+from app.services.tax.classes import TaxClass, lot_tax_class
 from app.services.tax.rules import NoTaxRule, TaxRule
 from app.services.segregation import SegregationEvent, split_cost
 
@@ -255,6 +255,7 @@ def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
             cls = tax_class(row.scheme_id, on) if callable(tax_class) else tax_class
             for i, (slot, taken, cost) in enumerate(pieces):
                 original = slot[2]
+                part_class = lot_tax_class(cls, original.purchase_date)
                 value = row.amount - allocated if i == len(pieces) - 1 else row.amount * taken / units
                 allocated += value
                 try:
@@ -263,7 +264,7 @@ def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
                     if not allow_missing_rules:
                         raise
                     parts.append(RealisedPart(original.purchase_date, taken, cost, original.cost_known,
-                        value, None, None, None, 'unknown', False, '', cls, False))
+                        value, None, None, None, 'unknown', False, '', part_class, False))
                     continue
                 gf = grandfather_for_lot(original, taken, gf_nav, rule)
                 eligible = _grandfather_applies(original.purchase_date, rule)
@@ -278,7 +279,7 @@ def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
                 parts.append(RealisedPart(original.purchase_date, taken, cost, original.cost_known,
                                           value, gf, taxable_cost,
                                           value - taxable_cost if taxable_cost is not None else None,
-                                          term, slab, rule.version, cls))
+                                          term, slab, rule.version, part_class))
             sales.append(ReplaySale(row.txn_id, row.folio_id, row.scheme_id, on, row.type,
                                     units, row.amount, parts))
     lots = [replace(slot[2], units=slot[0], cost=slot[3])

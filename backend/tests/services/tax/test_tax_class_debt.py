@@ -91,7 +91,8 @@ def test_unknown_parked_heading_keeps_legacy_override_behavior():
     assert tax_class_for(scheme, ON) is TaxClass.OTHER
 
 
-@pytest.mark.parametrize('debt_pct, expected', [('69.999', TaxClass.FOF),
+@pytest.mark.parametrize('debt_pct, expected', [('64.999', TaxClass.FOF),
+                                             ('65', TaxClass.SPECIFIED), ('65.001', TaxClass.SPECIFIED),
                                              ('70', TaxClass.SPECIFIED), ('100', TaxClass.SPECIFIED)])
 def test_debt_fof_look_through_and_lot_dates(db_session, debt_pct, expected):
     scheme = Scheme(name='Alpha Equity FoF', amc_name='Alpha', sebi_category='Other Scheme - FoF Domestic')

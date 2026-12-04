@@ -26,7 +26,7 @@ def tax_class_for(scheme: Scheme, on: date) -> TaxClass:
     db = object_session(scheme) if isinstance(scheme, Scheme) else None
     overrides = overrides_for(db, on=on) if db is not None else {}
     override = overrides.get(scheme.id) if db is not None else None
-    mix = look_through_mix(db, scheme.id) if db is not None and override is None else None
+    mix = look_through_mix(db, scheme.id, on=on) if db is not None and override is None else None
     category = scheme.sebi_category
     # This legacy spelling is one of the explicitly approved Decision F changes.
     if category == 'Hybrid Scheme - Arbitrage':
@@ -38,7 +38,7 @@ def tax_class_for(scheme: Scheme, on: date) -> TaxClass:
         return TaxClass(scheme.tax_class_override)
     is_fof = 'fof' in category.lower() or 'fund of fund' in category.lower()
     if (override is None and is_fof and mix is not None
-            and classification.tax_class == 'specified' and mix.debt_pct < Decimal('70')):
+            and classification.tax_class in {'specified', 'hybrid'} and mix.debt_pct < Decimal('65')):
         return TaxClass.FOF
     return TaxClass(classification.tax_class)
 
