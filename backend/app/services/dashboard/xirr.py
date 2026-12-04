@@ -19,7 +19,7 @@ from app.services.lot_rules import LOT_CONSUMING_TYPES, apply_lot_rules, cost_pe
 # #3: a gift isn't cash, but for returns a gift received is money put in at
 # its value and a gift given is money taken out, so neither distorts XIRR.
 _XIRR_DEBIT_TYPES = _DEBIT_TYPES | {TransactionType.GIFT_IN}
-_RELEVANT_TYPES = _XIRR_DEBIT_TYPES | _CREDIT_TYPES | {TransactionType.GIFT_OUT}
+_RELEVANT_TYPES = _XIRR_DEBIT_TYPES | _CREDIT_TYPES | {TransactionType.GIFT_OUT, TransactionType.TDS}
 _FUND_DEBIT_TYPES = _XIRR_DEBIT_TYPES | {TransactionType.SWITCH_IN}
 _FUND_RELEVANT_TYPES = _RELEVANT_TYPES | {TransactionType.SWITCH_IN, TransactionType.SWITCH_OUT}
 # The disclaimer's lineage replay needs every lot-adding row, including the
@@ -96,9 +96,19 @@ def portfolio_cash_flows(
     price_date: date | None = None,
 ) -> list[tuple[date, Decimal]]:
     """Build signed flows, optionally counting only each row's dated share for the disclaimer."""
+    # Folios identify both member and scheme. Imports share one persisted TDS
+    # row, so querying transactions (without provenance joins) counts it once.
+    tds_by_payout: dict[tuple[uuid.UUID, date], Decimal] = defaultdict(lambda: Decimal("0"))
+    for transaction in transactions:
+        if transaction.type == TransactionType.TDS:
+            tds_by_payout[transaction.folio_id, transaction.date] += transaction.amount
     flows = []
     for transaction in transactions:
+        if transaction.type == TransactionType.TDS:
+            continue
         amount = _signed_amount(transaction, extra_debit_types)
+        if transaction.type == TransactionType.DIVIDEND_PAYOUT:
+            amount += tds_by_payout.pop((transaction.folio_id, transaction.date), Decimal("0"))
         if dated_share is not None and id(transaction) in dated_share:
             amount *= dated_share[id(transaction)]
             if amount == 0:

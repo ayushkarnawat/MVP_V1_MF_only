@@ -18,6 +18,7 @@ from app.models.reference import Scheme
 from app.models.transaction import Transaction
 from app.models.transaction_import import TransactionImport
 from app.services.lot_rules import LOT_CONSUMING_TYPES
+from app.services.segregation import segregation_events
 from app.services.tax.classes import TaxClass, tax_class_for
 from app.services.tax.grandfather import grandfather_nav
 from app.services.tax.replay import (LotRow, RealisedPart, Term, grandfather_for_lot,
@@ -122,9 +123,11 @@ def build_lots(db: Session, *, member_id: UUID, scheme_id: UUID | None = None,
     on = as_of if as_of is not None else datetime.now(ZoneInfo('Asia/Kolkata')).date()
     rows, schemes = _load(db, [member_id], on)
     classes, rules, navs = _readers(db, schemes)
-    lots, _, warnings = replay(rows[member_id], tax_class=classes, rules=rules, gf_nav=navs, include_sales=False)
+    lots, _, warnings = replay(rows[member_id], tax_class=classes, rules=rules, gf_nav=navs, include_sales=False,
+                              segregations=segregation_events(db, rows[member_id]))
     result = []
     for lot in lots:
+        lot_warnings = warnings + (['segregation_approximate'] if lot.origin == 'segregation_approximate' else [])
         # Filter after replay so transfers from another scheme retain their history.
         if scheme_id is not None and lot.scheme_id != scheme_id:
             continue
@@ -134,14 +137,14 @@ def build_lots(db: Session, *, member_id: UUID, scheme_id: UUID | None = None,
         except NoTaxRule:
             result.append(TaxLot(lot.folio_id, lot.scheme_id, lot.purchase_date, lot.units, lot.cost,
                 'unknown', None, lot.import_ids, member_id, cls, lot.cost_known, lot.origin,
-                None, False, '', False, tuple(warnings)))
+                None, False, '', False, tuple(lot_warnings)))
             continue
         term = term_on(lot.purchase_date, on, rule)
         result.append(TaxLot(lot.folio_id, lot.scheme_id, lot.purchase_date, lot.units, lot.cost, term,
             grandfather_for_lot(lot, lot.units, navs, rule),
             lot.import_ids, member_id, cls, lot.cost_known, lot.origin,
             long_term_on(lot.purchase_date, rule),
-            (rule.ltcg_rate if term == 'long' else rule.stcg_rate) is None, rule.version, True, tuple(warnings)))
+            (rule.ltcg_rate if term == 'long' else rule.stcg_rate) is None, rule.version, True, tuple(lot_warnings)))
     return result
 
 
@@ -152,7 +155,8 @@ def realised_sales(db: Session, *, member_ids: Sequence[UUID], from_date: date,
     result = []
     for member_id, member_rows in rows.items():
         _, sales, _ = replay(member_rows, tax_class=classes, rules=rules, gf_nav=navs,
-                             realised_from=from_date, allow_missing_rules=True)
+                             realised_from=from_date, allow_missing_rules=True,
+                             segregations=segregation_events(db, member_rows))
         for sale in sales:
             if sale.sale_date < from_date:
                 continue
@@ -203,7 +207,8 @@ def replay_warnings(db: Session, member_id: UUID, on: date, *, realised_from: da
     member_rows = rows[member_id]
     start = realised_from if realised_from is not None else date(on.year if on.month >= 4 else on.year - 1, 4, 1)
     diagnostics = replay(member_rows, tax_class=classes, rules=rules, gf_nav=navs,
-                         realised_from=start, allow_missing_rules=True)[2]
+                         realised_from=start, allow_missing_rules=True,
+                         segregations=segregation_events(db, member_rows))[2]
     by_txn = {str(row.txn_id): row for row in member_rows}
     by_scheme = {str(key): scheme for key, scheme in schemes.items()}
     messages = []
