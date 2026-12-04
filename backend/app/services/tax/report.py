@@ -16,7 +16,7 @@ from app.models.reference import Scheme
 from app.models.tax import TaxRuleRow, TaxRuleStatus
 from app.models.user import HouseholdMember
 from app.services.dashboard.nav import get_navs_on_or_before
-from app.services.tax.classes import TaxClass
+from app.services.tax.classes import TaxClass, tax_class_for
 from app.services.tax.availability import UnavailableFund
 from app.services.tax.estimate import MemberEstimate, ZERO, _estimate
 from app.services.tax.lots import IncomeLine, build_lots, income_lines, realised_sales, replay_warnings
@@ -178,7 +178,7 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
                     scheme.amc_name, scheme.isin, part.purchase_date, sale.sale_date, part.units,
                     part.cost if part.cost_known and part.purchase_date else None, part.sale_value,
                     part.grandfathered_value is not None, part.grandfathered_value, part.cost_for_tax,
-                    part.term, part.gain, long_term_on(part.purchase_date,rule) if rule else None, part.rule_version,sale.tax_class)
+                    part.term, part.gain, long_term_on(part.purchase_date,rule) if rule else None, part.rule_version,part.tax_class or sale.tax_class)
                 if part.rule_version:
                     versions.add(part.rule_version)
                 if not part.rule_available:
@@ -196,7 +196,7 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
             scheme = schemes[lot.scheme_id]
             price = prices.get(lot.scheme_id)
             value = lot.units * price[0] if price else None
-            rule = rule_for(db, lot.tax_class, on, bought_on=lot.purchase_date) if lot.rule_available else None
+            rule = rule_for(db, tax_class_for(scheme, on), on, bought_on=lot.purchase_date) if lot.rule_available else None
             if rule is None:
                 unavailable_fund(mid, scheme)
             gf_missing = (rule is not None and rule.grandfather_date is not None and lot.purchase_date is not None

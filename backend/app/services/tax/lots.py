@@ -19,7 +19,7 @@ from app.models.transaction import Transaction
 from app.models.transaction_import import TransactionImport
 from app.services.lot_rules import LOT_CONSUMING_TYPES
 from app.services.segregation import segregation_events
-from app.services.tax.classes import TaxClass, tax_class_for
+from app.services.tax.classes import TaxClass, lot_tax_class, tax_class_for
 from app.services.tax.grandfather import grandfather_nav
 from app.services.tax.replay import (LotRow, RealisedPart, Term, grandfather_for_lot,
                                      long_term_on, replay, term_on)
@@ -131,9 +131,11 @@ def build_lots(db: Session, *, member_id: UUID, scheme_id: UUID | None = None,
         # Filter after replay so transfers from another scheme retain their history.
         if scheme_id is not None and lot.scheme_id != scheme_id:
             continue
-        cls = classes(lot.scheme_id, on)
+        base = classes(lot.scheme_id, on)
+        cls = lot_tax_class(base, lot.purchase_date)
         try:
-            rule = rules(cls, on, lot.purchase_date)
+            # Released rules keep both purchase windows under the scheme class.
+            rule = rules(base, on, lot.purchase_date)
         except NoTaxRule:
             result.append(TaxLot(lot.folio_id, lot.scheme_id, lot.purchase_date, lot.units, lot.cost,
                 'unknown', None, lot.import_ids, member_id, cls, lot.cost_known, lot.origin,

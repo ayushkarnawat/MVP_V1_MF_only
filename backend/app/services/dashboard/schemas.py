@@ -76,8 +76,9 @@ class SegregationBlock(BaseModel):
     pocket_nav: str | None
     main_cost: str
     pocket_cost: str
-    main_share_pct: str
-    parent_scheme_id: str
+    main_share_pct: str | None = None
+    parent_scheme_id: str | None = None
+    approximate: bool = False
 
 
 class NotCountedFund(BaseModel):

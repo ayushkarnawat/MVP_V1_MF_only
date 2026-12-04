@@ -65,29 +65,36 @@ class LookThroughMix:
     debt_pct: Decimal
     arbitrage_pct: Decimal
     as_of: date
+    # Legacy mix callers supply total equity alone. Stored disclosures always
+    # provide the domestic share separately, without changing total allocation.
+    equity_domestic_pct: Decimal | None = field(default=None, compare=False)
 
 
-def look_through_mix(db: Session, scheme_id: uuid.UUID) -> LookThroughMix | None:
+def look_through_mix(db: Session, scheme_id: uuid.UUID, *, on: date | None = None) -> LookThroughMix | None:
     """Read disclosed NAV shares from this scheme's newest batch, without rebasing."""
     from app.models.enums import AssetType
     from app.models.reference import DisclosureBatch, SchemeHolding
 
+    query = db.query(DisclosureBatch).filter(DisclosureBatch.scheme_id == scheme_id)
+    if on is not None:
+        query = query.filter(DisclosureBatch.as_of_date <= on)
     batch = (
-        db.query(DisclosureBatch)
-        .filter(DisclosureBatch.scheme_id == scheme_id)
+        query
         .order_by(DisclosureBatch.as_of_date.desc())
         .first()
     )
     if batch is None:
         return None
-    equity = debt = Decimal("0")
+    equity = domestic = debt = Decimal("0")
     for row in db.query(SchemeHolding).filter(SchemeHolding.batch_id == batch.id):
         if row.asset_type in {AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL}:
             equity += row.pct_to_nav
+            if row.asset_type == AssetType.EQUITY_DOMESTIC:
+                domestic += row.pct_to_nav
         elif row.asset_type in {AssetType.DEBT, AssetType.CASH_EQUIVALENT}:
             debt += row.pct_to_nav
     # AssetType has no arbitrage share; derivative rows do not establish one.
-    return LookThroughMix(equity, debt, Decimal("0"), batch.as_of_date)
+    return LookThroughMix(equity, debt, Decimal("0"), batch.as_of_date, domestic)
 
 
 _DEBT_CATEGORIES: dict[DebtType | None, tuple[str, ...]] = {
@@ -247,7 +254,8 @@ def _classify_fund(
     heading = canonical_category(sebi_category or "")
     if mix is not None and heading in _GENERIC_CATEGORIES:
         if mix.equity_pct >= Decimal("65"):
-            rule = (AssetClass.HYBRID, None, "equity_oriented")
+            domestic = mix.equity_pct if mix.equity_domestic_pct is None else mix.equity_domestic_pct
+            rule = (AssetClass.HYBRID, None, "equity_oriented" if domestic >= Decimal("65") else "hybrid")
         elif mix.debt_pct >= Decimal("65"):
             rule = (AssetClass.DEBT, None, "specified")
         else:

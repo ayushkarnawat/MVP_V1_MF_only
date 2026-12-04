@@ -390,7 +390,8 @@ async def compute_holdings(
                 info = segregation_info(db, folio.id)
                 if info is not None:
                     lifecycle["segregation"] = SegregationBlock(**{
-                        key: (getattr(info, key) if key == "date" else
+                        key: (getattr(info, key, False) if key == "approximate" else
+                              getattr(info, key) if key == "date" else
                               None if getattr(info, key) is None else str(getattr(info, key)))
                         for key in SegregationBlock.model_fields
                     })
