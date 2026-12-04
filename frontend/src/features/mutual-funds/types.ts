@@ -29,6 +29,9 @@ export interface HoldingRow {
   scheme_name: string;
   amc_name?: string;
   asset_class?: string;
+  debt_type?: string | null;
+  class_source?: string;
+  low_confidence?: boolean;
   household_member_id: string;
   household_member_name: string;
   plan_type: PlanType;
@@ -64,6 +67,9 @@ export interface ConsolidatedHolding {
   scheme_name: string;
   amc_name: string;
   asset_class: string;
+  debt_type?: string | null;
+  class_source?: string;
+  low_confidence?: boolean;
   plan_type: PlanType;
   plan_verified: boolean;
   sebi_category: string | null;
@@ -385,7 +391,7 @@ export interface CapAllocationSummary {
   hide_headlines: boolean;
   excluded_share: string;
 }
-export type AssetClassKey = "equity" | "debt" | "gold" | "cash_like" | "real_estate" | "others";
+export type AssetClassKey = "equity" | "debt" | "arbitrage" | "gold" | "cash_like" | "real_estate" | "others";
 /** ASKS-FE-M (C160): a fund inside one asset class. `percentage` is the share of that class (positive parts only), not of the portfolio. */
 export interface AssetAllocationClassFund { scheme_id: string; scheme_name: string; value: string; percentage: string }
 export interface AssetAllocationClass {

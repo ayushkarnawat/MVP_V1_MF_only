@@ -38,6 +38,10 @@ describe("the Asset Class drill on the page", () => {
     const list = within(screen.getByRole("list", { name: "Contributing funds" }));
     expect(list.getAllByRole("listitem").map(item => item.getAttribute("data-testid"))).toEqual(["drill-fund-S-HDOV", "drill-fund-S-SBI", "drill-fund-S-KOTAK"]);
     expect(screen.getByTestId("drill-fund-value-S-HDOV")).toHaveTextContent("₹5,52,500 · 76.5% of Debt");
+    expect(screen.getByTestId("arbitrage-toggle")).not.toBeChecked();
+    expect(screen.queryByTestId("drill-fund-S-HDARB")).not.toBeInTheDocument();
+    fireEvent.click(legend.getByRole("button", { name: /Arbitrage \(cash-like\)/ }));
+    expect(screen.getByTestId("drill-fund-value-S-HDARB")).toHaveTextContent("₹3,40,000 · 100.0% of Arbitrage (cash-like)");
     expect(mocks.getAnalyticsScope).toHaveBeenCalledTimes(1);
   });
 });

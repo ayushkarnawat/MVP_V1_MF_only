@@ -2,6 +2,30 @@ import { compareDecimalStrings, diffDecimalStrings, sumDecimalStrings, toPercent
 import { formatPercent, formatRupees } from "../../lib/format";
 import type { AllocationSummary, HistoryPoint, HoldingRow, LookthroughCoverage, SipRow } from "./types";
 
+export const CLASSIFICATION_COPY = {
+  columnHeader: "Class · type",
+  arbitrageSlice: "Arbitrage (cash-like)",
+  arbitrageToggle: "Show arbitrage as disclosed equity",
+  arbitrageNoteDefault: (names: string, count: number) => count === 1
+    ? `${names} is shown as its own Arbitrage (cash-like) slice. Tick the box to count it as equity, as the fund discloses it.`
+    : `${names} are shown as their own Arbitrage (cash-like) slice. Tick the box to count them as equity, as the funds disclose it.`,
+  arbitrageNoteAsDisclosed: (names: string, count: number) => count === 1
+    ? `${names} is counted as equity, as the fund discloses it. Untick the box to show it as Arbitrage (cash-like).`
+    : `${names} are counted as equity, as the funds disclose it. Untick the box to show them as Arbitrage (cash-like).`,
+  lowConfidenceTitle: "Decided from the fund's name",
+} as const;
+
+export const DEBT_TYPE_LABELS = {
+  overnight_liquid: "Overnight & liquid",
+  money_market: "Money market",
+  short_term: "Short term",
+  medium_long: "Medium & long",
+  government: "Government",
+  credit_risk: "Credit risk",
+  target_maturity: "Target maturity",
+  fixed_maturity: "Fixed maturity",
+} as const;
+
 export function changeDirection(value: string | null | undefined): "up" | "down" | "flat" {
   if (value == null) return "flat";
   const trimmed = value.trim();

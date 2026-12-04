@@ -17,6 +17,8 @@ import { AppLink } from "../../../shell/nav/AppLink";
 import { useAppNavigate } from "../../../shell/nav/useAppNavigate";
 import { FundLink } from "../common/FundLink";
 import {
+  CLASSIFICATION_COPY,
+  DEBT_TYPE_LABELS,
   changeDirection,
   formatSignedPercent,
   formatSignedRupees,
@@ -211,7 +213,7 @@ function HoldingsTableContent({
               <tr className="border-b border-[var(--ui-divider)] text-xs font-medium text-[var(--ui-text-muted)]">
                 {/* Print widths: with the two extra columns the six figure columns need about 11.7% each (about 71 px of text at an A4 content width) so a rupee amount such as ₹12,00,000 does not run into its neighbour. */}
                 <th className={printMode ? "py-3 px-1 font-medium" : "py-3 pr-4 font-medium"} style={printMode ? { width: "20%" } : undefined}>Fund</th>
-                <th className={printMode ? "py-3 px-1 font-medium" : "py-3 px-4 font-medium"} style={printMode ? { width: "10%" } : undefined}>Category</th>
+                <th className={printMode ? "py-3 px-1 font-medium" : "py-3 px-4 font-medium"} style={printMode ? { width: "10%" } : undefined}>{CLASSIFICATION_COPY.columnHeader}</th>
                 {sortColumns.map(col => {
                   const isSorted = sort?.key === col.key;
                   const isRightAligned = !printMode && (col.key === "returns" || col.key === "xirr");
@@ -244,6 +246,20 @@ function HoldingsTableContent({
             <tbody className="divide-y divide-[var(--ui-divider)]">
               {sortedRows.map(row => {
                 const todayPct = todayChangePct(row);
+                const rawClass = (row.asset_class ?? "").trim();
+                const classLabel = rawClass ? rawClass[0].toUpperCase() + rawClass.slice(1) : "Other";
+                const chipTone =
+                  classLabel === "Debt"
+                    ? "bg-[var(--info-bg)] text-[var(--info-text)]"
+                    : classLabel === "Hybrid"
+                      ? "bg-[var(--warn-bg)] text-[var(--warn-text)]"
+                      : "border border-[var(--ui-divider)] bg-[var(--ui-card)] text-[var(--ui-text-muted)]";
+                const debtTypeLabel =
+                  row.debt_type && row.debt_type in DEBT_TYPE_LABELS
+                    ? DEBT_TYPE_LABELS[row.debt_type as keyof typeof DEBT_TYPE_LABELS]
+                    : null;
+                const fallbackType = row.sebi_category ? categoryLabel(row.sebi_category) : null;
+                const typeText = debtTypeLabel ?? (fallbackType && fallbackType !== "—" ? fallbackType : null);
                 return (
                   <tr
                     key={`${row.scheme_id}:${row.household_member_id}`}
@@ -295,7 +311,23 @@ function HoldingsTableContent({
                       </div>
                     </td>
                     <td data-testid="category" className={`py-3 ${printMode ? "px-1" : "px-4"} text-[var(--ui-text-muted)]`}>
-                      {categoryLabel(row.sebi_category)}
+                      <div className="flex items-center gap-[6px]">
+                        <span
+                          data-testid="debt-holdings-class-chip"
+                          title={row.low_confidence ? CLASSIFICATION_COPY.lowConfidenceTitle : undefined}
+                          className={`inline-flex items-center rounded-full px-[10px] py-[2px] text-[12px] font-semibold ${chipTone}`}
+                        >
+                          {classLabel}
+                        </span>
+                        {typeText && (
+                          <span
+                            data-testid="debt-holdings-type-text"
+                            className="text-[11.5px] text-[var(--shell-text-body)]"
+                          >
+                            {typeText}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td data-testid="invested" className={`py-3 ${printMode ? "px-1" : "px-4"} font-medium text-[var(--ui-text)]`}>
                       {formatRupees(row.amount_invested)}
