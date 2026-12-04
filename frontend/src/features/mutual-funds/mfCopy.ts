@@ -6,6 +6,12 @@ export const CLASSIFICATION_COPY = {
   columnHeader: "Class · type",
   arbitrageSlice: "Arbitrage (cash-like)",
   arbitrageToggle: "Show arbitrage as disclosed equity",
+  arbitrageNoteDefault: (names: string, count: number) => count === 1
+    ? `${names} is shown as its own Arbitrage (cash-like) slice. Tick the box to count it as equity, as the fund discloses it.`
+    : `${names} are shown as their own Arbitrage (cash-like) slice. Tick the box to count them as equity, as the funds disclose it.`,
+  arbitrageNoteAsDisclosed: (names: string, count: number) => count === 1
+    ? `${names} is counted as equity, as the fund discloses it. Untick the box to show it as Arbitrage (cash-like).`
+    : `${names} are counted as equity, as the funds disclose it. Untick the box to show them as Arbitrage (cash-like).`,
   lowConfidenceTitle: "Decided from the fund's name",
 } as const;
 

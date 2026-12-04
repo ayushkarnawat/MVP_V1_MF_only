@@ -116,7 +116,7 @@ export function AssetClassCard({
             )}
             <p data-testid="arbitrage-note" className="text-xs text-[var(--ui-text-muted)]">
               {data.arbitrage_funds.length > 0
-                ? `Applies to ${data.arbitrage_funds.map(f => f.scheme_name).join(", ")}. Entire fund value moves to Debt; Equity Savings is unchanged.`
+                ? (showAsDisclosed ? CLASSIFICATION_COPY.arbitrageNoteAsDisclosed : CLASSIFICATION_COPY.arbitrageNoteDefault)(data.arbitrage_funds.map(f => f.scheme_name).join(", "), data.arbitrage_funds.length)
                 : "No covered Arbitrage Fund holdings for this selection."}
             </p>
           </div>

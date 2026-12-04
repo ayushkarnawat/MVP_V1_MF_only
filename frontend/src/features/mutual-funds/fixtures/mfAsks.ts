@@ -56,6 +56,7 @@ const AXI = "Axis International Fund of Fund";
 
 // As disclosed. Equity 3315000.00 = 1190000.00 + 892500.00 + 595000.00 + 340000.00 + 297500.00.
 const DISCLOSED_FUNDS: Record<AssetAllocationClass["key"], AssetAllocationClassFund[]> = {
+  arbitrage: [],
   equity: [
     f("S-KOTAK", KOTAK, "1190000.00", "35.89743589743589743589743590"),
     f("S-JM", JM, "892500.00", "26.92307692307692307692307692"),
@@ -76,6 +77,7 @@ const DISCLOSED_FUNDS: Record<AssetAllocationClass["key"], AssetAllocationClassF
 // With arbitrage as cash: the 340000.00 of HDFC Arbitrage moves from equity (2975000.00 = 1190000 + 892500 + 595000 + 297500,
 // shares exactly 40, 30, 20 and 10 %) to cash-like (467500.00 = 340000 + 76500 + 51000).
 const AS_CASH_FUNDS: Record<AssetAllocationClass["key"], AssetAllocationClassFund[]> = {
+  arbitrage: [],
   equity: [
     f("S-KOTAK", KOTAK, "1190000.00", "40.0"),
     f("S-JM", JM, "892500.00", "30.0"),

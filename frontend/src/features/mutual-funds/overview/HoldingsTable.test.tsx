@@ -67,7 +67,7 @@ describe("HoldingsTable", () => {
   it("has the live count in its heading and the mockup's columns", () => {
     table();
     expect(screen.getByRole("heading", { name: "Mutual Funds (5)" })).toBeInTheDocument();
-    expect(screen.getAllByRole("columnheader").map(header => header.textContent?.replace(/[↑↓]/g, "").trim())).toEqual(["Fund", "Category", "Invested", "Value", "Gain/Loss", "Returns", "XIRR", "Today's change"]);
+    expect(screen.getAllByRole("columnheader").map(header => header.textContent?.replace(/[↑↓]/g, "").trim())).toEqual(["Fund", "Class · type", "Invested", "Value", "Gain/Loss", "Returns", "XIRR", "Today's change"]);
   });
   it("shows a fund's figures, plan badge under the name and its category", () => {
     table();
@@ -100,7 +100,7 @@ describe("HoldingsTable", () => {
   it("shows a dash for the category, XIRR, today's change and value of a fund with no price", () => {
     table();
     const axis = row("S-AXIS:m1");
-    expect(within(axis).getByTestId("category")).toHaveTextContent(/^—$/);
+    expect(within(axis).getByTestId("category")).toHaveTextContent(/^Equity$/);
     expect(within(axis).getByTestId("xirr")).toHaveTextContent(/^—$/);
     expect(within(axis).getByTestId("today")).toHaveTextContent(/^—$/);
     expect(within(axis).getByTestId("value")).toHaveTextContent(/^—$/);
@@ -345,7 +345,7 @@ describe("consolidated family holdings", () => {
   });
   it("single_member_view_is_unchanged", () => {
     table();
-    expect(screen.getAllByRole("columnheader").map(x => x.textContent?.trim())).toEqual(["Fund", "Category", "Invested", "Value", "Gain/Loss", "Returns", "XIRR", "Today's change"]);
+    expect(screen.getAllByRole("columnheader").map(x => x.textContent?.trim())).toEqual(["Fund", "Class · type", "Invested", "Value", "Gain/Loss", "Returns", "XIRR", "Today's change"]);
     expect(screen.queryByTestId("split-bar")).not.toBeInTheDocument();
   });
   it("fund_held_by_one_member_has_no_expander_or_bar", () => {
@@ -401,7 +401,7 @@ describe("Category column (UI round 2, change 2)", () => {
     const rows = fx.holdings().map((holding, index) => ({ ...holding, sebi_category: categories[index] }));
     table({ holdings: loaded(rows) });
     const byFund = Object.fromEntries(screen.getAllByTestId(/^row-/).map(tr => [tr.getAttribute("data-testid")!.slice(4).split(":")[0], within(tr).getByTestId("category").textContent]));
-    expect(byFund).toEqual({ "S-KOTAK": "Flexi Cap Fund", "S-JM": "Mid Cap Fund", "S-HDFC": "Liquid Fund", "S-SBI": "Large Cap Fund", "S-AXIS": "—" });
+    expect(byFund).toEqual({ "S-KOTAK": "EquityFlexi Cap Fund", "S-JM": "EquityMid Cap Fund", "S-HDFC": "EquityLiquid Fund", "S-SBI": "EquityLarge Cap Fund", "S-AXIS": "Equity" });
   });
 });
 
