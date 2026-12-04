@@ -13,9 +13,11 @@ from app.models.enums import TransactionType
 from app.services.lot_rules import (
     LOT_ADDING_TYPES, LOT_CONSUMING_TYPES, LOT_SELLING_TYPES, apply_lot_rules, cost_per_unit,
     is_conversion_description,
+    split_segregated_lots,
 )
 from app.services.tax.classes import TaxClass
 from app.services.tax.rules import NoTaxRule, TaxRule
+from app.services.segregation import SegregationEvent, split_cost
 
 ZERO = Decimal('0')
 Term = Literal['short', 'long', 'unknown']
@@ -125,7 +127,8 @@ def _imports(*groups: tuple[UUID, ...]) -> tuple[UUID, ...]:
 
 def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
            gf_nav: NavLookup, realised_from: date | None = None,
-           include_sales: bool = True, allow_missing_rules: bool = False) -> tuple[list[ReplayLot], list[ReplaySale], list[str]]:
+           include_sales: bool = True, allow_missing_rules: bool = False,
+           segregations: Mapping[UUID, SegregationEvent] | None = None) -> tuple[list[ReplayLot], list[ReplaySale], list[str]]:
     # lot_rules owns units; the fourth slot carries the exact remaining cost.
     books: dict[tuple[UUID, UUID], list[list]] = defaultdict(list)
     sales: list[ReplaySale] = []
@@ -135,9 +138,32 @@ def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
         dates[row.date].append(row)
 
     def add(row: LotRow, *, unknown: bool = False) -> None:
+        if row.type == TransactionType.SEGREGATION:
+            event = segregations.get(row.txn_id) if segregations else None
+            parent = books[event.parent_folio_id, event.parent_scheme_id] if event else []
+            split = split_cost(sum((slot[3] for slot in parent), ZERO), event.main_nav, event.pocket_nav) if event else None
+            parts = split_segregated_lots(parent, abs(row.units), split)
+            if parts is not None:
+                for slot, units, cost in parts:
+                    original = slot[2]
+                    lot = replace(original, folio_id=row.folio_id, scheme_id=row.scheme_id,
+                        units=units, cost=cost, import_ids=_imports(original.import_ids, row.import_ids),
+                        cost_known=original.cost_known and split is not None,
+                        origin=original.origin if split is not None else 'segregation_approximate',
+                        unit_history=tuple((day, sid, ratio * slot[0] / units)
+                            for day, sid, ratio in original.unit_history) +
+                            ((row.date, row.scheme_id, Decimal(1)),))
+                    books[row.folio_id, row.scheme_id].append([units, cost / units, lot, cost])
+                return
+            # Without the matching parent or both event-date NAVs, retain the
+            # old zero-cost fallback but never claim a known acquisition date.
+            lot = ReplayLot(row.folio_id, row.scheme_id, None, abs(row.units), ZERO,
+                            False, 'segregation_approximate', row.import_ids)
+            books[row.folio_id, row.scheme_id].append([abs(row.units), ZERO, lot, ZERO])
+            return
         opening = unknown or row.type in (TransactionType.OPENING_BALANCE, TransactionType.GIFT_IN)
         cpu = cost_per_unit(abs(row.units), row.nav, row.amount, row.stamp_duty)
-        if row.type in (TransactionType.BONUS, TransactionType.SEGREGATION):
+        if row.type == TransactionType.BONUS:
             cpu = ZERO
         cost = abs(row.units) * cpu
         if row.stamp_duty and row.units and row.type not in (TransactionType.BONUS, TransactionType.SEGREGATION):
@@ -166,7 +192,8 @@ def replay(rows: Sequence[LotRow], *, tax_class: ClassLookup, rules: RuleLookup,
         return priced
 
     for on, day_rows in sorted(dates.items()):
-        ordered = sorted(day_rows, key=lambda r: (r.type in LOT_CONSUMING_TYPES, r.txn_id))
+        ordered = sorted(day_rows, key=lambda r: (2 if r.type in LOT_CONSUMING_TYPES
+                         else 1 if r.type == TransactionType.SEGREGATION else 0, r.txn_id))
         conversions = [r for r in ordered if r.type in (TransactionType.SWITCH_IN, TransactionType.SWITCH_OUT)
                        and is_conversion_description(r.description)]
         outs = [r for r in conversions if r.type == TransactionType.SWITCH_OUT]

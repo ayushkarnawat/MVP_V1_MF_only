@@ -15,19 +15,31 @@ from datetime import date, timedelta
 from decimal import Decimal, ROUND_FLOOR
 from typing import TypedDict
 
-from sqlalchemy import case
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.models.enums import CostSource, PlanType, SchemeSource, TransactionOrigin, TransactionType
 from app.services.lot_rules import LOT_ADDING_TYPES, LOT_CONSUMING_TYPES, LOT_SELLING_TYPES, apply_lot_rules, cost_per_unit
 from app.core.decimal_utils import quantize_amount
 from app.models.folio import Folio
-from app.models.reference import Scheme
+from app.models.reference import NavHistory, Scheme
 from app.models.transaction import Transaction
 from app.models.user import HouseholdMember
 from app.services.dashboard.nav import get_nav_on_or_before, get_navs_on_or_before, get_previous_nav_from_cache
-from app.services.dashboard.schemas import HoldingRow, OpeningLotInfo, RealizedFund, RealizedSummary, FolioSlice, ConsolidatedHolding, ConsolidatedHoldingChild, XirrBasis, XirrCaution
+from app.services.dashboard.schemas import HoldingRow, OpeningLotInfo, RealizedFund, RealizedSummary, FolioSlice, ConsolidatedHolding, ConsolidatedHoldingChild, SegregationBlock, XirrBasis, XirrCaution
 from app.services.dashboard.allocation_labels import asset_class_bucket
+from app.services.fund_status import fund_status, parse_fmp_maturity, stale_nav_days
+from app.services.segregation import segregation_info
+
+
+def _scheme_maturities(
+    db: Session, schemes: dict[uuid.UUID, Scheme], today: date,
+) -> dict[uuid.UUID, tuple[date | None, bool]]:
+    first_dates = dict(db.query(NavHistory.scheme_id, func.min(NavHistory.date)).filter(
+        NavHistory.scheme_id.in_(schemes), NavHistory.date <= today,
+    ).group_by(NavHistory.scheme_id).all()) if schemes else {}
+    return {sid: parse_fmp_maturity(scheme.name, first_dates.get(sid)) for sid, scheme in schemes.items()}
+
 from app.services.fund_classification import classify_fund
 
 # Single source of the lot rules (Phase 3 review): see app/services/lot_rules.py.
@@ -96,11 +108,91 @@ class FifoState:
     def __init__(self) -> None:
         self.lots: list[list] = []
         self.realized_gain = Decimal("0")
+        self.approximate = False
+        self.segregations = {}
+
+    @staticmethod
+    def _new_lot(units: Decimal, nav: Decimal, bought: date | None, cost: Decimal) -> list:
+        from decimal import localcontext
+
+        # Preserve exact cost while keeping its scale at least as fine as
+        # units: 5000.000 / 100.000 is 50, whereas 5000.00 gives 5E+1.
+        exponent = min(cost.as_tuple().exponent, units.as_tuple().exponent, 0)
+        with localcontext() as context:
+            context.prec = max(context.prec, len(cost.as_tuple().digits) + cost.as_tuple().exponent - exponent)
+            cost = cost.quantize(Decimal((0, (1,), exponent)))
+        return [units, nav, bought, cost]
 
     def apply(self, txn: Transaction) -> None:
-        pieces = apply_lot_rules(self.lots, txn.type, txn.units, cost_per_unit(txn.units, txn.nav, txn.amount, txn.stamp_duty), lambda u, n: [u, n])
+        for slot in self.lots:
+            if len(slot) == 2:
+                slot.extend([None, slot[0] * slot[1]])
+        cpu = cost_per_unit(txn.units, txn.nav, txn.amount, txn.stamp_duty)
+        bought = None if txn.type in (TransactionType.OPENING_BALANCE, TransactionType.GIFT_IN) else txn.date
+        if txn.type == TransactionType.SEGREGATION:
+            cpu = Decimal('0')
+            bought = None
+            self.approximate = True
+        before = [(slot, slot[0], slot[3]) for slot in self.lots]
+        pieces = apply_lot_rules(self.lots, txn.type, txn.units, cpu,
+            lambda u, n: self._new_lot(u, n, bought, txn.amount + txn.stamp_duty if txn.stamp_duty else u * n))
+        costs = {id(slot): (units, cost) for slot, units, cost in before}
         if txn.type in LOT_SELLING_TYPES:
-            self.realized_gain += sum((take * (txn.nav - lot[1]) for lot, take in pieces), Decimal("0"))
+            self.realized_gain += sum((take * txn.nav - costs[id(lot)][1] * take / costs[id(lot)][0]
+                                       for lot, take in pieces), Decimal("0"))
+        for slot, units, cost in before:
+            if slot[0] != units:
+                slot[3] = cost * slot[0] / units
+
+    @classmethod
+    def replay(cls, db: Session, folios: list[Folio], by_folio: dict[uuid.UUID, list[Transaction]],
+               *, as_of: date | None = None) -> dict[uuid.UUID, FifoState]:
+        from app.services.lot_rules import split_segregated_lots
+        from app.services.segregation import SegregationInfo, segregation_events, split_cost
+
+        # Include sibling schemes even for a scheme-filtered dashboard request.
+        keys = {(f.household_member_id, f.folio_key) for f in folios}
+        all_folios = db.query(Folio).filter(Folio.household_member_id.in_(
+            {f.household_member_id for f in folios})).all() if folios else []
+        related = [f for f in all_folios if (f.household_member_id, f.folio_key) in keys]
+        all_rows = dict(by_folio)
+        missing = {f.id for f in related} - {f.id for f in folios}
+        if missing:
+            for row in db.query(Transaction).filter(Transaction.folio_id.in_(missing)).all():
+                all_rows.setdefault(row.folio_id, []).append(row)
+        states = {f.id: cls() for f in related}
+        rows = [row for f in related for row in all_rows.get(f.id, [])
+                if as_of is None or row.date <= as_of]
+        events = segregation_events(db, rows)
+        rows.sort(key=lambda row: (row.date, 2 if row.type in LOT_CONSUMING_TYPES
+                                  else 1 if row.type == TransactionType.SEGREGATION else 0, row.id))
+        for row in rows:
+            state = states[row.folio_id]
+            event = events.get(row.id)
+            if row.type != TransactionType.SEGREGATION:
+                state.apply(row)
+                continue
+            parent = states[event.parent_folio_id] if event else None
+            original = parent.cost if parent else Decimal('0')
+            split = split_cost(original, event.main_nav, event.pocket_nav) if event else None
+            parts = split_segregated_lots(parent.lots, row.units, split) if event else None
+            approximate = split is None or parts is None
+            if parts is None:
+                state.apply(row)
+                if parent:
+                    parent.approximate = True
+            else:
+                for source, units, cost in parts:
+                    state.lots.append(cls._new_lot(units, cost / units, source[2], cost))
+                state.approximate |= parent.approximate or approximate
+                parent.approximate |= approximate
+            state.segregations[row.id] = SegregationInfo(row.date, original,
+                event.main_nav if event else None, event.pocket_nav if event else None,
+                split.main_cost if not approximate else original,
+                split.pocket_cost if not approximate else Decimal('0'),
+                split.main_share * 100 if not approximate else None,
+                event.parent_scheme_id if event else None, approximate or state.approximate)
+        return states
 
     @property
     def units(self) -> Decimal:
@@ -108,13 +200,14 @@ class FifoState:
 
     @property
     def cost(self) -> Decimal:
-        return sum((lot[0] * lot[1] for lot in self.lots), Decimal("0"))
+        return sum((lot[3] if len(lot) > 3 else lot[0] * lot[1] for lot in self.lots), Decimal("0"))
 
 
-def _process_folio_lots(transactions: list[Transaction]) -> tuple[Decimal, Decimal, Decimal]:
-    state = FifoState()
-    for txn in transactions:
-        state.apply(txn)
+def _process_folio_lots(transactions: list[Transaction], *, state: FifoState | None = None) -> tuple[Decimal, Decimal, Decimal]:
+    if state is None:
+        state = FifoState()
+        for txn in transactions:
+            state.apply(txn)
     return state.units, state.cost, state.realized_gain
 
 
@@ -153,19 +246,40 @@ def _load_folio_transactions(
 
 
 def compute_realized_summary(db: Session, household_member_ids: list[uuid.UUID]) -> RealizedSummary:
+    from app.services.dashboard.xirr import _FUND_RELEVANT_TYPES, portfolio_xirr, xirr_string
+
     folios, by_folio = _load_folio_transactions(db, household_member_ids)
+    states = FifoState.replay(db, folios, by_folio)
     members = {m.id: m for m in db.query(HouseholdMember).filter(HouseholdMember.id.in_(household_member_ids)).all()} if household_member_ids else {}
     schemes = {s.id: s for s in db.query(Scheme).filter(Scheme.id.in_({f.scheme_id for f in folios})).all()} if folios else {}
     groups = defaultdict(lambda: [Decimal("0"), Decimal("0")])
+    transactions = defaultdict(list)
     for folio in folios:
-        units, _, gain = _process_folio_lots(by_folio.get(folio.id, []))
+        units, _, gain = _process_folio_lots(by_folio.get(folio.id, []), state=states[folio.id])
         key = (folio.household_member_id, folio.scheme_id, folio.plan_type)
         groups[key][0] += units
         groups[key][1] += gain
-    funds = [RealizedFund(scheme_id=str(sid), scheme_name=schemes[sid].name,
-               household_member_id=str(mid), household_member_name=members[mid].name,
-               plan_type=plan, realized_gain=str(quantize_amount(gain)), fully_sold=units == 0)
-             for (mid, sid, plan), (units, gain) in groups.items() if gain != 0]
+        transactions[key].extend(by_folio.get(folio.id, []))
+    today = date.today()
+    maturities = _scheme_maturities(db, schemes, today)
+    funds = []
+    for (mid, sid, plan), (units, gain) in groups.items():
+        maturity, _ = maturities[sid]
+        matured = fund_status(schemes[sid], units, None, None, maturity, today) == "matured"
+        if not transactions[(mid, sid, plan)] or (gain == 0 and not matured):
+            continue
+        fields = {}
+        if matured:
+            txns = transactions[(mid, sid, plan)]
+            payout = sum((t.amount for t in txns if t.type == TransactionType.REDEMPTION), Decimal("0"))
+            flows = [t for t in txns if t.type in _FUND_RELEVANT_TYPES]
+            fields = dict(closed_reason="matured", payout=str(quantize_amount(payout)),
+                          gain=str(quantize_amount(gain)),
+                          xirr=xirr_string(portfolio_xirr(flows, Decimal("0"),
+                              frozenset({TransactionType.SWITCH_IN}), price_date=max(t.date for t in txns))))
+        funds.append(RealizedFund(scheme_id=str(sid), scheme_name=schemes[sid].name,
+                     household_member_id=str(mid), household_member_name=members[mid].name,
+                     plan_type=plan, realized_gain=str(quantize_amount(gain)), fully_sold=units == 0, **fields))
     return RealizedSummary(total=str(quantize_amount(sum((gain for units, gain in groups.values()), Decimal("0")))), funds=funds)
 
 
@@ -197,6 +311,7 @@ async def compute_holdings(
         for m in db.query(HouseholdMember).filter(HouseholdMember.id.in_(household_member_ids)).all()
     }
     folios, transactions_by_folio = _load_folio_transactions(db, household_member_ids, scheme_ids=scheme_ids)
+    states = FifoState.replay(db, folios, transactions_by_folio)
 
     grouped: dict[tuple[uuid.UUID, uuid.UUID, PlanType], list[Folio]] = defaultdict(list)
     for folio in folios:
@@ -218,7 +333,7 @@ async def compute_holdings(
         details = []
         for folio in member_folios:
             transactions = transactions_by_folio.get(folio.id, [])
-            units_held, cost_basis, realized_gain = _process_folio_lots(transactions)
+            units_held, cost_basis, realized_gain = _process_folio_lots(transactions, state=states[folio.id])
             if units_held > 0:
                 details.append((folio, units_held, cost_basis))
             total_units += units_held
@@ -256,6 +371,8 @@ async def compute_holdings(
     else:
         nav_results = await get_navs_on_or_before(db, scheme_date_pairs, **nav_kwargs)
 
+    maturities = _scheme_maturities(db, {s.id: s for _, s, _, _, _, _ in computed}, on_date)
+    stale_days = stale_nav_days(db)
     rows: list[HoldingRow] = []
     for member_id, scheme, plan_type, total_units, total_cost, total_realized in computed:
         fund_class = classify_fund(scheme.sebi_category, scheme.name)
@@ -264,19 +381,35 @@ async def compute_holdings(
             class_source=fund_class.source.value, low_confidence=fund_class.low_confidence,
         )
         nav_result = nav_results[scheme.id]
+        maturity, approximate = maturities[scheme.id]
+        status = fund_status(scheme, total_units, nav_result[0] if nav_result else None,
+                             nav_result[1] if nav_result else None, maturity, on_date, stale_days)
+        lifecycle = dict(status=status, maturity_date=maturity, maturity_approximate=approximate)
+        if status == "side_pocket":
+            for folio in grouped[(member_id, scheme.id, plan_type)]:
+                info = segregation_info(db, folio.id)
+                if info is not None:
+                    lifecycle["segregation"] = SegregationBlock(**{
+                        key: (getattr(info, key) if key == "date" else
+                              None if getattr(info, key) is None else str(getattr(info, key)))
+                        for key in SegregationBlock.model_fields
+                    })
+                    break
+        priced = nav_result is not None and status != "no_price"
         average_nav = (total_cost / total_units) if total_units else None
         slices = []
         details = folio_details[(member_id, scheme.id, plan_type)]
         invested_slices = _allocate_paisa([cost for _, _, cost in details])
-        value_slices = None if nav_result is None else _allocate_paisa([units * nav_result[0] for _, units, _ in details])
+        value_slices = _allocate_paisa([units * nav_result[0] for _, units, _ in details]) if priced else None
         for index, (folio, units, cost) in enumerate(details):
             invested = invested_slices[index]
             value = value_slices[index] if value_slices is not None else None
             slices.append(FolioSlice(folio_id=str(folio.id), folio_masked="XXXX" + folio.folio_number[-4:], folio_number=folio.folio_number,
                 units=str(units), invested=str(invested), value=str(value) if value is not None else None))
-        if nav_result is None:
+        if not priced:
             rows.append(
                 HoldingRow(
+                    **lifecycle,
                     folios=slices,
                     scheme_id=str(scheme.id),
                     scheme_name=scheme.name,
@@ -289,8 +422,10 @@ async def compute_holdings(
                     plan_verified=plan_verifications[(member_id, scheme.id, plan_type)],
                     units_held=str(total_units),
                     average_nav=str(average_nav) if average_nav is not None else None,
-                    current_nav=None,
-                    current_nav_date=None,
+                    current_nav=str(nav_result[0]) if nav_result else None,
+                    current_nav_date=nav_result[1] if nav_result else None,
+                    stale_nav=nav_result is not None and nav_result[1] < on_date - timedelta(days=4),
+                    price_from_statement=scheme.source == SchemeSource.CAS_ONLY,
                     amount_invested=str(total_cost),
                     current_value=None,
                     current_profit_total=None,
@@ -318,6 +453,7 @@ async def compute_holdings(
 
         rows.append(
             HoldingRow(
+                **lifecycle,
                 folios=slices,
                 scheme_id=str(scheme.id),
                 scheme_name=scheme.name,
@@ -432,6 +568,8 @@ def consolidate_holdings(
         first = children[0]
         dates = [c.current_nav_date for c in children if c.current_nav_date is not None]
         result.append(ConsolidatedHolding(
+            status=first.status, maturity_date=first.maturity_date,
+            maturity_approximate=first.maturity_approximate, segregation=first.segregation,
             scheme_id=sid, scheme_name=first.scheme_name, amc_name=first.amc_name, asset_class=first.asset_class,
             debt_type=first.debt_type, class_source=first.class_source, low_confidence=first.low_confidence,
             plan_type=plan, plan_verified=all(c.plan_verified for c in children), sebi_category=first.sebi_category,

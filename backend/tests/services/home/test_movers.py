@@ -510,6 +510,7 @@ def test_decimals_are_strings_exact():
     body = adapter.dump_python(response, mode="json")
 
     assert adapter.dump_python(legacy, mode="json") == _card_fixture()
+    assert body["not_counted"] == []
     assert body["net_change"] == "12.00"
     assert body["net_pct"] == "0.2308"
     assert body["previous_value"] == "5200.00"

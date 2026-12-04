@@ -16,7 +16,7 @@ from app.services.dashboard.aggregate import get_member_statuses
 from app.services.dashboard.holdings import compute_holdings
 from app.services.dashboard.household_members import list_household_members
 from app.services.dashboard.member_details import require_member
-from app.services.dashboard.schemas import HoldingRow
+from app.services.dashboard.schemas import HoldingRow, NotCountedFund, not_counted_funds
 from app.services.home.movers import FundInput, Movers, compute_movers, load_sector_weights
 from app.services.home.schemas import MemberOut, MissingFund
 from app.services.home.series import (
@@ -43,6 +43,7 @@ class HomeInputs:
     nav_as_of: date | None
     partial: bool
     missing_funds: tuple[MissingFund, ...]
+    not_counted: tuple[NotCountedFund, ...] = ()
 
 
 def resolve_scope(
@@ -139,6 +140,8 @@ async def load_home_inputs(
     holdings = tuple(
         await compute_holdings(db, list(ctx.member_ids), allow_stale_today=True, stored_only=True)
     )
+    not_counted = tuple(not_counted_funds(holdings))
+    excluded_ids = {uuid.UUID(row.scheme_id) for row in holdings if getattr(row, "status", "held") == "no_price"}
     by_scheme: dict[uuid.UUID, HoldingRow] = {}
     for row in holdings:
         by_scheme.setdefault(uuid.UUID(row.scheme_id), row)
@@ -165,6 +168,7 @@ async def load_home_inputs(
     active_scheme_ids = {
         scheme_id for scheme_id, points in units.items() if _active_in_window(points, nav_start)
     } | held_scheme_ids
+    active_scheme_ids -= excluded_ids
     others = {
         scheme_id: schemes_not_held[scheme_id]
         for scheme_id in active_scheme_ids - held_scheme_ids if scheme_id in schemes_not_held
@@ -230,8 +234,9 @@ async def load_home_inputs(
         ),
         key=lambda item: (item.name, item.scheme_id),
     ))
-    partial = bool(missing_funds) or movers.partial or series.partial
+    partial = bool(not_counted) or bool(missing_funds) or movers.partial or series.partial
     return HomeInputs(
+        not_counted=not_counted,
         holdings=holdings,
         funds=tuple(funds),
         movers=movers,

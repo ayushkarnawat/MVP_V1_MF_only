@@ -59,7 +59,7 @@ def test_price_and_surcharge_metadata_survive_http(api, whatif_book):
 
 def test_unsupported_fund_returns_approved_text_over_http(api, whatif_book):
     b = whatif_book
-    scheme, folio = b.fund('Pending CA', 'Hybrid Scheme - Aggressive Hybrid Fund')
+    scheme, folio = b.fund('Pending CA', 'Other Scheme - Index Funds')
     b.add(folio, '2024-01-01', '100', '5000')
     req = request(b, sells=[dict(scheme_id=scheme.id, by='units', value='50')])
     response = api.post('/what-if', json=req.model_dump(mode='json'))

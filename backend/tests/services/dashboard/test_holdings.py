@@ -525,6 +525,10 @@ def test_existing_holding_fields_unchanged():
     assert list(dumped)[-1] == "sebi_category"
     dumped.pop("sebi_category")
     assert dumped == {
+        "status": "held",
+        "maturity_date": None,
+        "maturity_approximate": False,
+        "segregation": None,
         "stale_nav": False,
         "price_from_statement": False,
         "scheme_id": str(scheme.id),

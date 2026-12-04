@@ -6,6 +6,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 
+from app.services.dashboard.schemas import NotCountedFund
+
 
 PlainDecimal = Annotated[
     Decimal,
@@ -27,6 +29,7 @@ class MissingFund(HomeModel):
 
 
 class Envelope(HomeModel):
+    not_counted: list[NotCountedFund] = Field(default_factory=list)
     scope: Literal["aggregate", "member"]
     member_id: str | None
     nav_as_of: date | None

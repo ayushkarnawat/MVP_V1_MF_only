@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timezone
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Literal
@@ -15,6 +15,7 @@ from app.services.dashboard.allocation_labels import asset_class_bucket
 from app.services.dashboard.holdings import compute_holdings
 from app.services.home.movers import spread_cents
 from app.services.home.stored import load_fresh_sections, scope_key_for
+from app.services.dashboard.schemas import NotCountedFund, not_counted_funds
 
 
 ALLOCATION_CLASSES: tuple[tuple[str, str, Literal["live", "coming_soon"]], ...] = (
@@ -89,6 +90,7 @@ class Allocation:
     mix_as_of: date | None
     mix_computed_at: datetime | None
     members: tuple[MemberShare, ...] | None
+    not_counted: tuple[NotCountedFund, ...] = ()
 
 
 def _zero(value: Decimal) -> Decimal:
@@ -324,6 +326,7 @@ async def load_allocation(
     rows = await compute_holdings(
         db, list(household_member_ids), allow_stale_today=True, stored_only=True
     )
+    not_counted = tuple(not_counted_funds(rows))
     valued_rows = [
         (row, quantize_amount(Decimal(row.current_value)))
         for row in rows
@@ -344,9 +347,9 @@ async def load_allocation(
         ]
 
     if total_value == 0:
-        return build_allocation(
+        return replace(build_allocation(
             total_value=Decimal("0.00"), mix=None, buckets=None, members=member_values
-        )
+        ), not_counted=not_counted)
 
     scope_key = scope_key_for(scope, household_member_ids)
     sections = load_fresh_sections(
@@ -359,6 +362,9 @@ async def load_allocation(
     mix = None
     if section := sections.get("asset_allocation"):
         mix = parse_stored_allocation(section.payload, section.computed_at)
+    if not_counted:
+        # A cached mix may still contain the excluded fund; rebuild from valued rows.
+        mix = None
 
     buckets = None
     funds: dict[str, list[ClassFund]] = {}
@@ -377,10 +383,10 @@ async def load_allocation(
                 scheme_id=row.scheme_id, name=row.scheme_name, value=value,
                 share_of_class=Decimal("0.00"),
             ))
-    return build_allocation(
+    return replace(build_allocation(
         total_value=total_value,
         mix=mix,
         buckets=buckets,
         members=member_values,
         funds=funds,
-    )
+    ), not_counted=not_counted)

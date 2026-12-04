@@ -9,8 +9,8 @@ from app.services.tax.classes import TaxClass, tax_class_for
 @pytest.mark.parametrize('category, expected', [
     ('Equity Scheme - Flexi Cap', 'equity_oriented'),
     ('Debt Scheme - Gilt Fund', 'specified'),
-    ('Hybrid Scheme - Arbitrage', 'other'),
-    ('Other Scheme - Gold ETF', 'other'),
+    ('Hybrid Scheme - Arbitrage', 'equity_oriented'),
+    ('Other Scheme - Gold ETF', 'gold'),
     ('Other Scheme - FoF Overseas', 'international'),
     ('Other Scheme - FoF Domestic', 'fof'),
     ('Unclassified', 'other'),
