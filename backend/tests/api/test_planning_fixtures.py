@@ -19,6 +19,7 @@ RESULT_KEYS = {
     "total_value", "no_data_funds", "benchmarks", "phases", "by_fund",
     "by_member", "hypothetical_assumptions", "assumptions_not_set",
     "by_asset_class", "funds_data_available",
+    "debt_rows", "debt_total", "credit_rows", "rate_change_pp",
 }
 SCENARIO_KEYS = {
     "scenario_id", "name", "description", "scenario_type", "start_date",
@@ -169,7 +170,7 @@ def test_planning_fixture_semantics():
         for row in payload["by_fund"]:
             assert set(row) == {
                 "scheme_id", "scheme_name", "pct", "is_proxied",
-                "proxy_basis", "is_frozen",
+                "proxy_basis", "is_frozen", "basis", "basis_note", "basis_label",
             }
         for row in payload["by_member"]:
             assert set(row) == {
@@ -178,7 +179,7 @@ def test_planning_fixture_semantics():
             for fund in row["funds"]:
                 assert set(fund) == {
                     "scheme_id", "scheme_name", "rupee_impact", "is_proxied",
-                    "proxy_basis", "is_frozen",
+                    "proxy_basis", "is_frozen", "basis", "basis_note", "basis_label",
                 }
 
 

@@ -61,7 +61,7 @@ def test_tax_document_keeps_approved_incomplete_tax_explanations(tax_book):
     b.position(b.rahul, 'Supported', date(2026, 1, 1), date(2026, 9, 1))
     assert 'Surcharge is not included.' in tax_document(b).model_dump_json()
     b.position(b.rahul, 'Pending CA', date(2024, 1, 1), date(2026, 9, 1),
-               category='Hybrid Scheme - Arbitrage Fund')
+               category='Other Scheme - Index Funds')
     assert "We can't work out tax for this fund yet." in tax_document(b).model_dump_json()
 
 
@@ -70,7 +70,7 @@ def test_tax_document_withholds_incomplete_summary(tax_book):
     b = tax_book
     b.position(b.rahul, 'Supported', date(2026, 1, 1), date(2026, 9, 1))
     b.position(b.rahul, 'Pending CA', date(2024, 1, 1), date(2026, 9, 1),
-               category='Hybrid Scheme - Arbitrage Fund')
+               category='Other Scheme - Index Funds')
     doc = tax_document(b)
     summary = next(block for block in doc.parts[0].blocks if isinstance(block, KvBlock))
     assert dict(summary.items)['Realised short-term'] == ''

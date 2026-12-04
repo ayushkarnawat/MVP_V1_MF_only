@@ -28,7 +28,7 @@ def test_today_adapters_are_idempotent_and_pipelines_stay_absent(db_session, mon
     monkeypatch.setattr(today, '_PROVIDERS', {'jobs': today._PROVIDERS['jobs']})
     register_providers()
     register_providers()
-    assert list(today._PROVIDERS) == ['jobs', 'sources', 'quality', 'privacy', 'reference', 'mfcentral', 'email', 'system']
+    assert list(today._PROVIDERS) == ['jobs', 'debt', 'sources', 'quality', 'privacy', 'reference', 'mfcentral', 'email', 'system']
     result = today.today(db_session, datetime(2026, 12, 2, tzinfo=timezone.utc))
     assert [t.key for t in result.tiles] == ['jobs', 'sources', 'quality', 'mfcentral', 'email']
     assert all(t.note != 'Could not be read' for t in result.tiles)

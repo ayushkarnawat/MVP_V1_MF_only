@@ -75,7 +75,7 @@ describe("holdings bundle", () => {
   });
   it("treats absent XIRR, disclaimer and realised fields as null", async () => {
     mocks.cachedFetch.mockResolvedValue(ok({ members: [], holdings: [] }));
-    expect(await getHoldingsBundle(AGG)).toEqual({ holdings: [], members: [], xirr: { lifetime: null, current: null, disclaimers: { lifetime: null, current: null } }, realized: null });
+    expect(await getHoldingsBundle(AGG)).toEqual({ holdings: [], members: [], xirr: { lifetime: null, current: null, disclaimers: { lifetime: null, current: null } }, realized: null, notCounted: [] });
   });
   it("passes the abort signal and omits the header without a token", async () => {
     mocks.token = null;
