@@ -583,7 +583,8 @@ class DebtScenarioTotal(BaseModel):
 class CreditScenarioRow(BaseModel):
     label: Literal["AAA & sovereign", "AA", "A & below"]
     spread_pp: str
-    move_rupees: str
+    move_rupees: str | None
+    available: bool = True
 
 
 class ScenarioResultRow(BaseModel):

@@ -112,13 +112,57 @@ def test_debt_fund_move_uses_duration_and_scenario_rate():
     db, scenario, member, debt, *_ = _p4_fixture()
     result = _p4_result(db, scenario, member, (debt, member, "1000"))
     row = result.debt_rows[0]
-    assert (row.move_pct, row.move_rupees, row.basis) == ("-4.32", "-43.20", "duration")
+    assert (row.move_pct, row.move_rupees, row.basis) == ("-3.00", "-30.00", "duration")
     assert (row.scheme_id, row.name, row.debt_type, row.modified_duration, row.value) == (
         str(debt.id), debt.name, "medium_long", "3.0000", "1000.00")
     assert result.rate_change_pp == "1"
     assert [r.label for r in result.credit_rows] == ["AAA & sovereign", "AA", "A & below"]
     assert [r.move_rupees for r in result.credit_rows] == ["-1.50", "-1.20", "-10.50"]
     assert result.credit_rows[0].spread_pp == "0.0714"
+
+
+@pytest.mark.parametrize("rate,expected", [("1", "-30.00"), ("2", "-60.00")])
+def test_rate_table_and_total_exclude_credit_losses(rate, expected):
+    db, scenario, member, debt, *_ = _p4_fixture()
+    result = _p4_result(db, scenario, member, (debt, member, "1000"), rate_pp=Decimal(rate))
+    assert result.debt_rows[0].move_rupees == expected
+    assert result.debt_rows[0].move_pct == f"-{3 * int(rate)}.00"
+    assert result.debt_total.move_rupees == expected
+    assert result.debt_total.move_pct == result.debt_rows[0].move_pct
+    assert [row.move_rupees for row in result.credit_rows] == ["-1.50", "-1.20", "-10.50"]
+
+
+@pytest.mark.parametrize("missing", ["duration", "holdings"])
+def test_missing_credit_inputs_are_unavailable(missing):
+    from app.models.reference import SchemeHolding
+    db, scenario, member, debt, *_ = _p4_fixture(duration=None if missing == "duration" else "3")
+    if missing == "holdings":
+        db.query(SchemeHolding).delete()
+        db.commit()
+    result = _p4_result(db, scenario, member, (debt, member, "1000"))
+    assert len(result.credit_rows) == 3
+    assert all(row.move_rupees is None and row.available is False for row in result.credit_rows)
+    assert all(row["move_rupees"] is None and row["available"] is False
+               for row in result.model_dump(mode="json")["credit_rows"])
+
+
+def test_verified_zero_credit_exposure_is_available():
+    from app.models.reference import SchemeHolding
+    db, scenario, member, debt, *_ = _p4_fixture()
+    for bond in db.query(SchemeHolding).all():
+        bond.rating_bucket = "sovereign"
+    db.commit()
+    result = _p4_result(db, scenario, member, (debt, member, "1000"))
+    assert all(row.move_rupees == "0.00" and row.available is True for row in result.credit_rows)
+
+
+def test_missing_credit_inputs_do_not_show_partial_household_totals():
+    db, scenario, member, debt, *_ = _p4_fixture()
+    missing = Scheme(name="ICICI Prudential Corporate Bond Fund", amc_name="ICICI", sebi_category=debt.sebi_category)
+    db.add(missing)
+    db.commit()
+    result = _p4_result(db, scenario, member, (debt, member, "1000"), (missing, member, "1000"))
+    assert all(row.move_rupees is None and row.available is False for row in result.credit_rows)
 
 
 def test_fund_without_duration_uses_bucket_assumption_and_label():
@@ -134,15 +178,15 @@ def test_total_row_is_value_weighted():
     db.add(missing); db.commit()
     result = _p4_result(db, scenario, member, (debt, member, "1000"), (missing, member, "3000"), (debt, member, "1000"))
     assert len(result.debt_rows) == 2
-    assert result.debt_total.model_dump() == {"value": "5000.00", "move_pct": "-4.13", "move_rupees": "-206.40"}
-    assert result.rupee_impact == "-206.40"
+    assert result.debt_total.model_dump() == {"value": "5000.00", "move_pct": "-3.60", "move_rupees": "-180.00"}
+    assert result.rupee_impact == "-180.00"
 
 
 def test_equity_and_gold_rows_unchanged():
     db, scenario, member, debt, equity, gold = _p4_fixture()
     result = _p4_result(db, scenario, member, (debt, member, "1000"), (equity, member, "2000"), (gold, member, "3000"))
-    assert result.rupee_impact == "-293.20"
-    assert result.by_member[0].rupee_impact == "-293.20"
+    assert result.rupee_impact == "-280.00"
+    assert result.by_member[0].rupee_impact == "-280.00"
     assert result.covered_value == "6000.00"
     assert [r.name for r in result.debt_rows] == [debt.name]
 
@@ -167,8 +211,8 @@ def test_hybrid_changes_only_disclosed_debt_sleeve():
     db.commit()
     result = _p4_result(db, scenario, member, (debt, member, "1000"))
     assert result.debt_rows[0].value == "400.00"
-    assert result.debt_rows[0].move_rupees == "-17.28"
-    assert result.rupee_impact == "-77.28"  # legacy -10% on remaining 600
+    assert result.debt_rows[0].move_rupees == "-12.00"
+    assert result.rupee_impact == "-72.00"  # legacy -10% on remaining 600
 
 
 def test_zero_duration_produces_zero_not_fallback():
@@ -189,7 +233,7 @@ def test_historical_funds_expose_basis_label_without_removing_basis_note():
     assert result.by_member[0].funds[0].basis_label == result.by_fund[0].basis_label
 
 
-@pytest.mark.parametrize("rate,expected", [("0.5", "-28.20"), ("1", "-43.20"), ("2", "-73.20"), ("-1", "16.80")])
+@pytest.mark.parametrize("rate,expected", [("0.5", "-15.00"), ("1", "-30.00"), ("2", "-60.00"), ("-1", "30.00")])
 def test_rate_pp_overrides_for_debt_rows_only(rate, expected):
     db, scenario, member, debt, equity, gold = _p4_fixture()
     result = _p4_result(db, scenario, member, (debt, member, "1000"),
@@ -219,7 +263,7 @@ def test_disclosed_hybrid_equity_keeps_equity_assumption():
         asset_type=AssetType.EQUITY_DOMESTIC, market_value=Decimal("600"), pct_to_nav=Decimal("60")))
     db.commit()
     result = _p4_result(db, scenario, member, (debt, member, "1000"))
-    assert result.rupee_impact == "-137.28"  # 600 * -20% plus debt -17.28
+    assert result.rupee_impact == "-132.00"  # 600 * -20% plus debt -12.00
 
 
 def test_duration_estimate_does_not_require_legacy_debt_bucket():
@@ -227,7 +271,7 @@ def test_duration_estimate_does_not_require_legacy_debt_bucket():
     db.query(ScenarioHypotheticalAssumption).filter_by(scenario_id=scenario.id, asset_class="Debt-long").delete()
     db.commit()
     result = _p4_result(db, scenario, member, (debt, member, "1000"))
-    assert result.rupee_impact == "-43.20"
+    assert result.rupee_impact == "-30.00"
     assert result.no_data_funds == 0
     assert result.debt_rows[0].basis == "duration"
 
@@ -358,6 +402,25 @@ def test_debt_zero_nav_is_not_a_return_or_peer(zero_boundary):
                         (scenario.end_date, "0" if zero_boundary == "end" else "100")])
     compute_scenario_results(db, scenario)
     assert db.query(ScenarioSchemeResult).filter_by(scheme_id=fund.id).one().pct_change is None
+
+
+def test_interior_zero_nav_is_unavailable_and_excluded_from_peer_median():
+    db, scenario, fund = _crisis_debt_fixture()
+    _add_navs(db, fund, [(scenario.start_date, "100"), (date(2018, 9, 1), "0"),
+                        (scenario.end_date, "105")])
+    late = Scheme(name="Later Gilt - Growth", amc_name="AMC", sebi_category=fund.sebi_category)
+    db.add(late)
+    db.commit()
+    _add_navs(db, late, [(date(2023, 1, 2), "100")])
+    compute_scenario_results(db, scenario)
+    assert db.query(ScenarioSchemeResult).filter_by(scheme_id=fund.id).one().pct_change is None
+    assert db.query(ScenarioSchemeResult).filter_by(scheme_id=late.id).one().pct_change == Decimal("2.00")
+    category = db.query(ScenarioCategoryAverage).filter_by(scenario_id=scenario.id).one()
+    assert category.scheme_count == 3
+    member = _household_member(db)
+    result = _p4_result(db, scenario, member, (fund, member, "1000"))
+    assert result.by_fund[0].pct is None
+    assert result.by_fund[0].basis == "unavailable"
 
 
 @pytest.mark.parametrize("launch", [date(2006, 4, 30), date(2006, 5, 1)])
