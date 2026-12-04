@@ -35,6 +35,7 @@ def _envelope(ctx: ScopeContext, inputs: HomeInputs, now_ist: datetime) -> dict:
         "nav_as_of": inputs.nav_as_of,
         "partial": inputs.partial,
         "missing_funds": list(inputs.missing_funds),
+        "not_counted": list(inputs.not_counted),
         "computed_at": now_ist.astimezone(timezone.utc),
     }
 
@@ -74,7 +75,7 @@ async def _summary(db: Session, user: User, member_id: uuid.UUID | None, now_ist
     realized_summary = compute_realized_summary(db, list(ctx.member_ids))
     summary = compute_portfolio_summary(inputs.holdings, xirr_summary, realized_summary, inputs.movers)
     return PortfolioSummaryResponse(
-        **_envelope(ctx, inputs, now_ist), members=_members(ctx), **summary.__dict__,
+        **(_envelope(ctx, inputs, now_ist) | summary.__dict__), members=_members(ctx),
     )
 
 

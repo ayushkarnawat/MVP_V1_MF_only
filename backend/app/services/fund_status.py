@@ -26,6 +26,7 @@ _MONTHS = {name: index for index, name in enumerate(
 _NAMED_DATE = re.compile(r"\b(?:(\d{1,2})\s+)?(Jan\w*|Feb\w*|Mar\w*|Apr\w*|May|Jun\w*|Jul\w*|Aug\w*|Sep\w*|Oct\w*|Nov\w*|Dec\w*)\s+(\d{4})\b", re.I)
 _CLOSE_ENDED = re.compile(r"\b(?:FMP|fixed\s+maturity|close[\s-]*ended|interval)\b", re.I)
 _SIDE_POCKET = re.compile(r"\b(?:segregated\s*(?:portfolio\s*)?-?\s*\d+|side[\s-]*pocket)\b", re.I)
+_WOUND_UP = re.compile(r"\b(?:wound|winding)\s+up\b", re.I)
 
 
 def parse_fmp_maturity(name: str, first_nav_date: date | None) -> tuple[date | None, bool]:
@@ -47,6 +48,8 @@ def parse_fmp_maturity(name: str, first_nav_date: date | None) -> tuple[date | N
 
 def is_wound_up(scheme: Scheme, last_nav: Decimal | None) -> bool:
     if last_nav == Decimal("0"):
+        return True
+    if _WOUND_UP.search(scheme.name):
         return True
     base = scheme.base_name or scheme.name.split(" - ")[0]
     normalized = " ".join(_PORTFOLIO_COUNT.sub("", base).lower().replace("-", " ").split())

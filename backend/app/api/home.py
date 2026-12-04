@@ -89,6 +89,7 @@ def _envelope(ctx: ScopeContext, inputs: HomeInputs, now_ist: datetime) -> dict:
         "nav_as_of": inputs.nav_as_of,
         "partial": inputs.partial,
         "missing_funds": list(inputs.missing_funds),
+        "not_counted": list(inputs.not_counted),
         "computed_at": now_ist.astimezone(timezone.utc),
     }
 

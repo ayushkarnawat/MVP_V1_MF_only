@@ -18,6 +18,7 @@ from app.models.reference import DisclosureBatch, Scheme, SchemeHolding, SchemeT
 from app.services.dashboard.schemas import HoldingRow
 from app.services.home.stored import load_fresh_sections, scope_key_for
 from app.services.home.worth_config import DEFAULT_THRESHOLDS, WorthThresholds
+from app.services.dashboard.schemas import NotCountedFund, not_counted_funds
 
 
 PERCENT_PLACES = Decimal("0.01")
@@ -72,6 +73,7 @@ class WorthFacts:
     funds: tuple[FundFacts, ...]
     concentration: ConcentrationFacts | None
     unavailable: tuple[str, ...]
+    not_counted: tuple[NotCountedFund, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -414,13 +416,14 @@ def load_worth_facts(
     household_member_ids: Sequence[uuid.UUID],
     holdings: Sequence[HoldingRow],
 ) -> WorthFacts:
+    not_counted = tuple(not_counted_funds(holdings))
     valued_rows = [
         (row, quantize_amount(Decimal(row.current_value)))
         for row in holdings
         if not row.nav_unavailable and row.current_value is not None
     ]
     if not valued_rows:
-        return WorthFacts((), None, STORED_SECTION_NAMES)
+        return WorthFacts((), None, STORED_SECTION_NAMES, not_counted)
 
     grouped = {}
     for row, value in valued_rows:
@@ -494,7 +497,9 @@ def load_worth_facts(
         ))
 
     concentration = None
-    if section := sections.get("stock_holdings"):
+    if not_counted:
+        unavailable.add("stock_holdings")
+    elif section := sections.get("stock_holdings"):
         payload = section.payload
         try:
             rows = payload.get("rows", [])[:5]
@@ -549,4 +554,5 @@ def load_worth_facts(
         tuple(funds),
         concentration,
         tuple(name for name in STORED_SECTION_NAMES if name in unavailable),
+        not_counted,
     )

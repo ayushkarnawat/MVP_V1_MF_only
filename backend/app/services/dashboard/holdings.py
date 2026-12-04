@@ -15,19 +15,35 @@ from datetime import date, timedelta
 from decimal import Decimal, ROUND_FLOOR
 from typing import TypedDict
 
-from sqlalchemy import case
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.models.enums import CostSource, PlanType, SchemeSource, TransactionOrigin, TransactionType
 from app.services.lot_rules import LOT_ADDING_TYPES, LOT_CONSUMING_TYPES, LOT_SELLING_TYPES, apply_lot_rules, cost_per_unit
 from app.core.decimal_utils import quantize_amount
 from app.models.folio import Folio
-from app.models.reference import Scheme
+from app.models.reference import NavHistory, Scheme
 from app.models.transaction import Transaction
 from app.models.user import HouseholdMember
 from app.services.dashboard.nav import get_nav_on_or_before, get_navs_on_or_before, get_previous_nav_from_cache
-from app.services.dashboard.schemas import HoldingRow, OpeningLotInfo, RealizedFund, RealizedSummary, FolioSlice, ConsolidatedHolding, ConsolidatedHoldingChild, XirrBasis, XirrCaution
+from app.services.dashboard.schemas import HoldingRow, OpeningLotInfo, RealizedFund, RealizedSummary, FolioSlice, ConsolidatedHolding, ConsolidatedHoldingChild, SegregationBlock, XirrBasis, XirrCaution
 from app.services.dashboard.allocation_labels import asset_class_bucket
+from app.services.fund_status import fund_status, parse_fmp_maturity, stale_nav_days
+
+
+def segregation_info(db: Session, pocket_folio_id: uuid.UUID) -> SegregationBlock | None:
+    """Task 2 integration seam; the orchestrator wires the provider at merge."""
+    return None
+
+
+def _scheme_maturities(
+    db: Session, schemes: dict[uuid.UUID, Scheme], today: date,
+) -> dict[uuid.UUID, tuple[date | None, bool]]:
+    first_dates = dict(db.query(NavHistory.scheme_id, func.min(NavHistory.date)).filter(
+        NavHistory.scheme_id.in_(schemes), NavHistory.date <= today,
+    ).group_by(NavHistory.scheme_id).all()) if schemes else {}
+    return {sid: parse_fmp_maturity(scheme.name, first_dates.get(sid)) for sid, scheme in schemes.items()}
+
 
 # Single source of the lot rules (Phase 3 review): see app/services/lot_rules.py.
 _LOT_ADDING_TYPES = LOT_ADDING_TYPES
@@ -152,19 +168,39 @@ def _load_folio_transactions(
 
 
 def compute_realized_summary(db: Session, household_member_ids: list[uuid.UUID]) -> RealizedSummary:
+    from app.services.dashboard.xirr import _FUND_RELEVANT_TYPES, portfolio_xirr, xirr_string
+
     folios, by_folio = _load_folio_transactions(db, household_member_ids)
     members = {m.id: m for m in db.query(HouseholdMember).filter(HouseholdMember.id.in_(household_member_ids)).all()} if household_member_ids else {}
     schemes = {s.id: s for s in db.query(Scheme).filter(Scheme.id.in_({f.scheme_id for f in folios})).all()} if folios else {}
     groups = defaultdict(lambda: [Decimal("0"), Decimal("0")])
+    transactions = defaultdict(list)
     for folio in folios:
         units, _, gain = _process_folio_lots(by_folio.get(folio.id, []))
         key = (folio.household_member_id, folio.scheme_id, folio.plan_type)
         groups[key][0] += units
         groups[key][1] += gain
-    funds = [RealizedFund(scheme_id=str(sid), scheme_name=schemes[sid].name,
-               household_member_id=str(mid), household_member_name=members[mid].name,
-               plan_type=plan, realized_gain=str(quantize_amount(gain)), fully_sold=units == 0)
-             for (mid, sid, plan), (units, gain) in groups.items() if gain != 0]
+        transactions[key].extend(by_folio.get(folio.id, []))
+    today = date.today()
+    maturities = _scheme_maturities(db, schemes, today)
+    funds = []
+    for (mid, sid, plan), (units, gain) in groups.items():
+        maturity, _ = maturities[sid]
+        matured = fund_status(schemes[sid], units, None, None, maturity, today) == "matured"
+        if not transactions[(mid, sid, plan)] or (gain == 0 and not matured):
+            continue
+        fields = {}
+        if matured:
+            txns = transactions[(mid, sid, plan)]
+            payout = sum((t.amount for t in txns if t.type == TransactionType.REDEMPTION), Decimal("0"))
+            flows = [t for t in txns if t.type in _FUND_RELEVANT_TYPES]
+            fields = dict(closed_reason="matured", payout=str(quantize_amount(payout)),
+                          gain=str(quantize_amount(gain)),
+                          xirr=xirr_string(portfolio_xirr(flows, Decimal("0"),
+                              frozenset({TransactionType.SWITCH_IN}), price_date=max(t.date for t in txns))))
+        funds.append(RealizedFund(scheme_id=str(sid), scheme_name=schemes[sid].name,
+                     household_member_id=str(mid), household_member_name=members[mid].name,
+                     plan_type=plan, realized_gain=str(quantize_amount(gain)), fully_sold=units == 0, **fields))
     return RealizedSummary(total=str(quantize_amount(sum((gain for units, gain in groups.values()), Decimal("0")))), funds=funds)
 
 
@@ -255,22 +291,40 @@ async def compute_holdings(
     else:
         nav_results = await get_navs_on_or_before(db, scheme_date_pairs, **nav_kwargs)
 
+    maturities = _scheme_maturities(db, {s.id: s for _, s, _, _, _, _ in computed}, on_date)
+    stale_days = stale_nav_days(db)
     rows: list[HoldingRow] = []
     for member_id, scheme, plan_type, total_units, total_cost, total_realized in computed:
         nav_result = nav_results[scheme.id]
+        maturity, approximate = maturities[scheme.id]
+        status = fund_status(scheme, total_units, nav_result[0] if nav_result else None,
+                             nav_result[1] if nav_result else None, maturity, on_date, stale_days)
+        lifecycle = dict(status=status, maturity_date=maturity, maturity_approximate=approximate)
+        if status == "side_pocket":
+            for folio in grouped[(member_id, scheme.id, plan_type)]:
+                info = segregation_info(db, folio.id)
+                if info is not None:
+                    lifecycle["segregation"] = SegregationBlock(**{
+                        key: (getattr(info, key) if key == "date" else
+                              None if getattr(info, key) is None else str(getattr(info, key)))
+                        for key in SegregationBlock.model_fields
+                    })
+                    break
+        priced = nav_result is not None and status != "no_price"
         average_nav = (total_cost / total_units) if total_units else None
         slices = []
         details = folio_details[(member_id, scheme.id, plan_type)]
         invested_slices = _allocate_paisa([cost for _, _, cost in details])
-        value_slices = None if nav_result is None else _allocate_paisa([units * nav_result[0] for _, units, _ in details])
+        value_slices = _allocate_paisa([units * nav_result[0] for _, units, _ in details]) if priced else None
         for index, (folio, units, cost) in enumerate(details):
             invested = invested_slices[index]
             value = value_slices[index] if value_slices is not None else None
             slices.append(FolioSlice(folio_id=str(folio.id), folio_masked="XXXX" + folio.folio_number[-4:], folio_number=folio.folio_number,
                 units=str(units), invested=str(invested), value=str(value) if value is not None else None))
-        if nav_result is None:
+        if not priced:
             rows.append(
                 HoldingRow(
+                    **lifecycle,
                     folios=slices,
                     scheme_id=str(scheme.id),
                     scheme_name=scheme.name,
@@ -282,8 +336,10 @@ async def compute_holdings(
                     plan_verified=plan_verifications[(member_id, scheme.id, plan_type)],
                     units_held=str(total_units),
                     average_nav=str(average_nav) if average_nav is not None else None,
-                    current_nav=None,
-                    current_nav_date=None,
+                    current_nav=str(nav_result[0]) if nav_result else None,
+                    current_nav_date=nav_result[1] if nav_result else None,
+                    stale_nav=nav_result is not None and nav_result[1] < on_date - timedelta(days=4),
+                    price_from_statement=scheme.source == SchemeSource.CAS_ONLY,
                     amount_invested=str(total_cost),
                     current_value=None,
                     current_profit_total=None,
@@ -311,6 +367,7 @@ async def compute_holdings(
 
         rows.append(
             HoldingRow(
+                **lifecycle,
                 folios=slices,
                 scheme_id=str(scheme.id),
                 scheme_name=scheme.name,
@@ -424,6 +481,8 @@ def consolidate_holdings(
         first = children[0]
         dates = [c.current_nav_date for c in children if c.current_nav_date is not None]
         result.append(ConsolidatedHolding(
+            status=first.status, maturity_date=first.maturity_date,
+            maturity_approximate=first.maturity_approximate, segregation=first.segregation,
             scheme_id=sid, scheme_name=first.scheme_name, amc_name=first.amc_name, asset_class=first.asset_class,
             plan_type=plan, plan_verified=all(c.plan_verified for c in children), sebi_category=first.sebi_category,
             units_held=format(units, "f"), average_price=format(Decimal(invested) / units, "f") if units and invested is not None else None,

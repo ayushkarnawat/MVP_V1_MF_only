@@ -37,6 +37,26 @@ def test_zero_nav_is_wound_up():
 
 
 @pytest.mark.parametrize("name", [
+    "Gamma Credit Fund (Wound Up)",
+    "Gamma Credit Fund - WOUND UP",
+    "Gamma Credit Fund (Winding Up)",
+    "Gamma Credit Fund - wInDiNg Up",
+])
+@pytest.mark.parametrize("last_nav", [None, Decimal("10")])
+def test_name_marker_is_wound_up(name, last_nav):
+    marked = scheme(name)
+    marked.base_name = "Gamma Credit Fund"
+    assert is_wound_up(marked, last_nav)
+    assert fund_status(marked, Decimal("10"), last_nav, date(2026, 6, 1), None,
+                       date(2026, 7, 1)) == "wound_up"
+
+
+@pytest.mark.parametrize("name", ["Gamma Unwound Up Fund", "Gamma Winding Upper Fund"])
+def test_name_marker_requires_whole_words(name):
+    assert not is_wound_up(scheme(name), Decimal("10"))
+
+
+@pytest.mark.parametrize("name", [
     "Franklin India Low Duration Fund",
     "Franklin India Ultra Short Bond Fund",
     "Franklin India Short-Term Income Plan (no. of segregated portfolios- 3)",

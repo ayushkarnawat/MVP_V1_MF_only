@@ -70,7 +70,7 @@ def _paths(household):
 
 def test_aggregate_shape_and_values(seeded):
     body = seeded.client.get(_paths(seeded.household)["aggregate"]).json()
-    assert list(body)[:6] == ["scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at"]
+    assert list(body)[:7] == ["not_counted", "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at"]
     assert body["scope"] == "aggregate" and body["member_id"] is None
     assert [m["name"] for m in body["members"]] == ["ASHA RAO", "Dev Rao"]
     assert body["empty"] is False and body["empty_reason"] is None

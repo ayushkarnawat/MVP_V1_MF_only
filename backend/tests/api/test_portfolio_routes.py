@@ -47,7 +47,7 @@ def test_portfolio_allocation_response_has_exact_contract_and_plain_decimal_json
         ],
     )
     assert list(response.model_fields) == [
-        "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
+        "not_counted", "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
         "members", "buckets",
     ]
     dumped = response.model_dump(mode="json")
@@ -72,7 +72,7 @@ def test_portfolio_summary_response_has_exact_contract_and_plain_decimal_json():
         lifetime_xirr_disclaimer=None, current_holdings_xirr_disclaimer=None,
     )
     assert list(response.model_fields) == [
-        "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
+        "not_counted", "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
         "members", "total_value", "total_invested", "unrealized_gain", "unrealized_pct",
         "realized_gain", "today_gain", "today_pct", "previous_nav_date",
         "lifetime_xirr", "current_holdings_xirr",
@@ -95,7 +95,7 @@ def test_portfolio_value_series_response_has_exact_contract_and_plain_decimal_js
         empty=False, points=[PointOut(date=date(2026, 10, 23), value=Decimal("5212.00"))],
     )
     assert list(response.model_fields) == [
-        "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
+        "not_counted", "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
         "members", "days", "start", "end", "empty", "points",
     ]
     dumped = response.model_dump(mode="json")
@@ -159,8 +159,8 @@ def test_all_six_portfolio_routes_return_200_with_exact_envelope(portfolio_clien
         response = client.get(path)
         assert response.status_code == 200, (path, response.text)
         body = response.json()
-        assert list(body)[:6] == [
-            "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
+        assert list(body)[:7] == [
+            "not_counted", "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
         ]
 
 
