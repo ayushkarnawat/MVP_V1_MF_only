@@ -29,11 +29,7 @@ from app.services.dashboard.nav import get_nav_on_or_before, get_navs_on_or_befo
 from app.services.dashboard.schemas import HoldingRow, OpeningLotInfo, RealizedFund, RealizedSummary, FolioSlice, ConsolidatedHolding, ConsolidatedHoldingChild, SegregationBlock, XirrBasis, XirrCaution
 from app.services.dashboard.allocation_labels import asset_class_bucket
 from app.services.fund_status import fund_status, parse_fmp_maturity, stale_nav_days
-
-
-def segregation_info(db: Session, pocket_folio_id: uuid.UUID) -> SegregationBlock | None:
-    """Task 2 integration seam; the orchestrator wires the provider at merge."""
-    return None
+from app.services.segregation import segregation_info
 
 
 def _scheme_maturities(
