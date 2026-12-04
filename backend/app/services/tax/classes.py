@@ -7,8 +7,9 @@ from sqlalchemy.orm import object_session
 
 from app.models.reference import Scheme
 from app.services.classifier_overrides import overrides_for
-from app.services.dashboard.allocation_labels import asset_class_bucket
-from app.services.fund_classification import ClassSource, classify_fund, look_through_mix
+from app.services.fund_classification import (
+    ClassSource, _legacy_heading_fallback, classify_fund, legacy_bucket, look_through_mix,
+)
 
 
 class TaxClass(StrEnum):
@@ -40,6 +41,10 @@ def tax_class_for(scheme: Scheme, on: date) -> TaxClass:
     if (override is None and is_fof and mix is not None
             and classification.tax_class in {'specified', 'hybrid'} and mix.debt_pct < Decimal('65')):
         return TaxClass.FOF
+    # A fund of funds is specified from 65% debt (ordinary funds only above it), so settle the boundary here.
+    if (override is None and is_fof and mix is not None and classification.tax_class == 'hybrid'
+            and mix.equity_pct < Decimal('65') and mix.debt_pct >= Decimal('65')):
+        return TaxClass.SPECIFIED
     return TaxClass(classification.tax_class)
 
 
@@ -62,4 +67,11 @@ def _legacy_tax_class_for(scheme: Scheme) -> TaxClass:
             return TaxClass.INTERNATIONAL
         return TaxClass.FOF
     return {'Equity': TaxClass.EQUITY_ORIENTED, 'Debt': TaxClass.SPECIFIED,
-            'Hybrid': TaxClass.HYBRID}.get(asset_class_bucket(scheme.sebi_category, getattr(scheme, "name", "")), TaxClass.OTHER)
+            'Hybrid': TaxClass.HYBRID}.get(_legacy_tax_bucket(scheme), TaxClass.OTHER)
+
+
+def _legacy_tax_bucket(scheme: Scheme) -> str:
+    # Tax keeps the old keyword guess for unrecognised headings; the dashboard bucket no longer does.
+    name = getattr(scheme, 'name', '')
+    fc = _legacy_heading_fallback(classify_fund(scheme.sebi_category, name), scheme.sebi_category)
+    return legacy_bucket(fc, scheme.sebi_category)

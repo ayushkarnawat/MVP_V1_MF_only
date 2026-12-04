@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 
 from app.models.app_settings import AppSetting
-from app.models.enums import AssetType
+from app.models.enums import AssetType, DisclosureBatchStatus
 from app.models.reference import DisclosureBatch, Scheme, SchemeHolding
 from app.services.fund_classification import ClassSource, classify_fund
 from app.services.tax import classes
@@ -98,7 +98,8 @@ def test_debt_fof_look_through_and_lot_dates(db_session, debt_pct, expected):
     scheme = Scheme(name='Alpha Equity FoF', amc_name='Alpha', sebi_category='Other Scheme - FoF Domestic')
     db_session.add(scheme)
     db_session.flush()
-    batch = DisclosureBatch(scheme_id=scheme.id, as_of_date=date(2026, 10, 31), amc_name='Alpha')
+    batch = DisclosureBatch(scheme_id=scheme.id, as_of_date=date(2026, 10, 31), amc_name='Alpha',
+                            status=DisclosureBatchStatus.WRITTEN)
     db_session.add(batch)
     db_session.flush()
     db_session.add(SchemeHolding(batch_id=batch.id, instrument_name='Alpha Debt Fund',

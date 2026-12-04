@@ -4,7 +4,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from app.models.enums import AssetType, ImportStatus, TransactionType as T
+from app.models.enums import AssetType, DisclosureBatchStatus, ImportStatus, TransactionType as T
 from app.models.folio import Folio
 from app.models.imports import Import
 from app.models.reference import DisclosureBatch, NavHistory, Scheme, SchemeHolding
@@ -43,7 +43,8 @@ def test_unknown_segregation_split_serializes(pocket_book, unmatched):
 
 
 def disclosure(db, scheme, on, *shares):
-    batch = DisclosureBatch(scheme_id=scheme.id, as_of_date=on, amc_name='Invented AMC')
+    batch = DisclosureBatch(scheme_id=scheme.id, as_of_date=on, amc_name='Invented AMC',
+                            status=DisclosureBatchStatus.WRITTEN)
     db.add(batch)
     db.flush()
     db.add_all([SchemeHolding(batch_id=batch.id, instrument_name='Invented Instrument',

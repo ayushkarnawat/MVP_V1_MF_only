@@ -65,7 +65,7 @@ def test_retirement_fund_with_equity_mix_is_hybrid_equity_oriented_via_look_thro
 
 
 def test_retirement_income_plan_with_debt_mix_is_debt_via_look_through():
-    result = classify_fund("Solution Oriented Scheme - Retirement Fund", "Test Equity Plan", mix=_mix("35", "65"))
+    result = classify_fund("Solution Oriented Scheme - Retirement Fund", "Test Equity Plan", mix=_mix("34", "66"))
     assert result == FundClass(AssetClass.DEBT, None, "specified", ClassSource.LOOK_THROUGH, False)
 
 
@@ -377,3 +377,15 @@ def test_bare_income_without_fmp_and_bare_gilt_stay_debt():
     assert classify_fund("Income", "Delta Income Plan").asset_class is AssetClass.DEBT
     assert classify_fund("Income", "Delta Income Plan").debt_type is None
     assert classify_fund("Gilt", "Delta Government Fund").debt_type is DebtType.GOVERNMENT
+
+
+def test_ordinary_fund_is_specified_only_above_65_percent_debt():
+    """G1 re-review: spec 10 says "more than 65%" debt for an ordinary fund (a fund of funds uses 65 or more)."""
+    from app.services.fund_classification import LookThroughMix, classify_fund
+
+    def tax(debt):
+        mix = LookThroughMix(Decimal("35"), Decimal(debt), Decimal("0"), date(2026, 10, 31), Decimal("35"))
+        return classify_fund("Solution Oriented Scheme - Retirement Fund", "Delta Retirement Plan", mix=mix)
+
+    assert tax("65").tax_class == "hybrid"
+    assert tax("65.001").tax_class == "specified"

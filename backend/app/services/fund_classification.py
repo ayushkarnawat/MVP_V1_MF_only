@@ -276,7 +276,7 @@ def _classify_fund(
         if mix.equity_pct >= Decimal("65"):
             domestic = mix.equity_pct if mix.equity_domestic_pct is None else mix.equity_domestic_pct
             rule = (AssetClass.HYBRID, None, "equity_oriented" if domestic >= Decimal("65") else "hybrid")
-        elif mix.debt_pct >= Decimal("65"):
+        elif mix.debt_pct > Decimal("65"):
             rule = (AssetClass.DEBT, None, "specified")
         else:
             rule = (AssetClass.HYBRID, None, "hybrid")
