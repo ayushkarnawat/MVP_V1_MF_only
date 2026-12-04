@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { Badge } from "@/components/Badge";
 import { DataDateLabel } from "@/components/DataDateLabel";
 import { FolioNumber } from "@/components/mf/FolioNumber";
 import { Skeleton } from "@/components/ui/skeleton";
+import { APPROXIMATE_COPY } from "@/lib/approximateCopy";
 import { CLICK_ROW, DISABLED } from "@/lib/clickable";
 import { formatDate, formatRupees } from "@/lib/format";
 import { useScope } from "@/shell/scope/ScopeContext";
@@ -107,7 +109,25 @@ export function InvestmentDetails({
       id: "invested",
       label: "Invested amount",
       tile: "invested",
-      value: formatRupees(details.invested),
+      value: details.opening_lot ? (
+        <span className="flex flex-col items-end">
+          <span>{formatRupees(details.invested)}</span>
+          {details.opening_lot.cost_source === "nav_on_start" ? (
+            <span data-testid="approx-badge" className="mt-0.5">
+              <Badge variant="warning">{APPROXIMATE_COPY.badge}</Badge>
+            </span>
+          ) : (
+            <span
+              data-testid="approx-note"
+              className="block text-xs font-normal text-[var(--ui-text-muted)]"
+            >
+              {APPROXIMATE_COPY.note}
+            </span>
+          )}
+        </span>
+      ) : (
+        formatRupees(details.invested)
+      ),
     },
     {
       id: "value",

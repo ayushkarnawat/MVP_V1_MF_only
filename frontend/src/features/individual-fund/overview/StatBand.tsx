@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { Badge } from "@/components/Badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { APPROXIMATE_COPY } from "@/lib/approximateCopy";
 import { CLICK_ROW } from "@/lib/clickable";
 import { formatDecimal } from "@/lib/decimal";
 import { formatPercent, formatRupees } from "@/lib/format";
@@ -179,6 +181,20 @@ export function StatBand({ summary, score, refreshing, composition }: StatBandPr
           >
             {formatRupees(tiles.invested)}
           </span>
+          {summary.details.opening_lot ? (
+            summary.details.opening_lot.cost_source === "nav_on_start" ? (
+              <span data-testid="approx-badge" className="block mt-0.5">
+                <Badge variant="warning">{APPROXIMATE_COPY.badge}</Badge>
+              </span>
+            ) : (
+              <span
+                data-testid="approx-note"
+                className="block text-xs mt-0.5 text-[var(--ui-text-muted)]"
+              >
+                {APPROXIMATE_COPY.note}
+              </span>
+            )
+          ) : null}
         </div>
 
         {/* 3. Gain */}

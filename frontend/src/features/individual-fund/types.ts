@@ -80,7 +80,7 @@ export interface SummaryDetails {
   xirr: string | null;
   first_investment: string | null;
   last_investment: string | null;
-  opening_lot: unknown;
+  opening_lot: { units: string; since: string; cost_source: "cas_cost" | "nav_on_start" | "manual" } | null;
   folios: FolioInfo[];
 }
 
