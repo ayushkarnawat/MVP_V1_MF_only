@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.services.analytics.schemas import FundScoreRow
 
@@ -198,6 +198,40 @@ class CompositionAllocationOut(FundModel):
     asset_type: list[AssetAllocationBucketOut]
 
 
+class DebtProfileOut(FundModel):
+    ytm: Decimal | None
+    modified_duration: Decimal | None
+    macaulay_duration: Decimal | None
+    average_maturity: Decimal | None
+    prc_rate_class: int | None
+    prc_credit_class: int | None
+    riskometer: int | None
+    basis: dict[str, Literal["file_footer", "factsheet", "computed"] | None]
+    as_of: dict[str, date | None]
+
+
+class AllocationRowOut(FundModel):
+    key: str
+    label: str
+    percentage: Decimal
+
+
+class DebtBondRowOut(FundModel):
+    instrument_name: str
+    rating: str | None
+    rating_bucket: str | None
+    instrument_kind: str | None
+    ytm: Decimal | None
+    maturity_date: date | None
+    percentage: Decimal
+
+
+class StateNoteOut(FundModel):
+    card: str
+    reason: str
+    sentence: str
+
+
 class CompositionResponse(FundModel):
     status: Literal["ready"] = "ready"
     scheme_id: str
@@ -207,6 +241,13 @@ class CompositionResponse(FundModel):
     top10: list[CompositionHoldingOut]
     allocation: CompositionAllocationOut
     unclassified_pct: str
+    kind: Literal["equity", "debt", "hybrid"] = "equity"
+    debt_profile: DebtProfileOut | None = None
+    allocation_rating: list[AllocationRowOut] = Field(default_factory=list)
+    allocation_instrument: list[AllocationRowOut] = Field(default_factory=list)
+    allocation_maturity: list[AllocationRowOut] = Field(default_factory=list)
+    bond_top10: list[DebtBondRowOut] = Field(default_factory=list)
+    state_notes: list[StateNoteOut] = Field(default_factory=list)
 
 
 class HoldingRowOut(CompositionHoldingOut):

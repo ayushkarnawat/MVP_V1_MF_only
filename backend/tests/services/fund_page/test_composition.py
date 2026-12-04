@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -79,6 +81,84 @@ def _seed_complete(db, *, as_of: date = date(2026, 9, 30)):
     )
     db.flush()
     return scheme, batch
+
+
+def test_composition_response_old_fields_unchanged_for_equity_fund(db):
+    from app.services.fund_page.composition import build_composition
+
+    golden = json.loads(
+        (Path(__file__).parent / "fixtures/equity_composition_golden.json").read_text(
+            encoding="utf-8",
+        ),
+    )
+    scheme, _batch = _seed_complete(db)
+    response = build_composition(db, scheme, TODAY).model_dump(mode="json")
+
+    assert {key: response[key] for key in golden} == golden
+
+
+def test_new_fields_default_empty():
+    from app.services.fund_page.schemas import CompositionResponse
+
+    golden = json.loads(
+        (Path(__file__).parent / "fixtures/equity_composition_golden.json").read_text(
+            encoding="utf-8",
+        ),
+    )
+    response = CompositionResponse.model_validate(golden).model_dump(mode="json")
+
+    assert {key: value for key, value in response.items() if key not in golden} == {
+        "kind": "equity",
+        "debt_profile": None,
+        "allocation_rating": [],
+        "allocation_instrument": [],
+        "allocation_maturity": [],
+        "bond_top10": [],
+        "state_notes": [],
+    }
+
+
+def test_debt_response_models_serialize_decimal_and_date_values():
+    from app.services.fund_page.schemas import (
+        AllocationRowOut,
+        DebtBondRowOut,
+        DebtProfileOut,
+        StateNoteOut,
+    )
+
+    profile = DebtProfileOut(
+        ytm=Decimal("7.25"), modified_duration=Decimal("1.90"),
+        macaulay_duration=None, average_maturity=None,
+        prc_rate_class=2, prc_credit_class=3, riskometer=2,
+        basis={"ytm": "computed", "modified_duration": "factsheet", "average_maturity": None},
+        as_of={"ytm": date(2026, 9, 30), "average_maturity": None},
+    )
+    assert profile.model_dump(mode="json") == {
+        "ytm": "7.25", "modified_duration": "1.90",
+        "macaulay_duration": None, "average_maturity": None,
+        "prc_rate_class": 2, "prc_credit_class": 3, "riskometer": 2,
+        "basis": {"ytm": "computed", "modified_duration": "factsheet", "average_maturity": None},
+        "as_of": {"ytm": "2026-09-30", "average_maturity": None},
+    }
+    assert AllocationRowOut(
+        key="sovereign", label="Sovereign", percentage=Decimal("60.25"),
+    ).model_dump(mode="json") == {
+        "key": "sovereign", "label": "Sovereign", "percentage": "60.25",
+    }
+    assert DebtBondRowOut(
+        instrument_name="Example bond", rating=None, rating_bucket=None,
+        instrument_kind=None, ytm=None, maturity_date=date(2028, 9, 30),
+        percentage=Decimal("5.1250"),
+    ).model_dump(mode="json") == {
+        "instrument_name": "Example bond", "rating": None, "rating_bucket": None,
+        "instrument_kind": None, "ytm": None, "maturity_date": "2028-09-30",
+        "percentage": "5.1250",
+    }
+    assert StateNoteOut(
+        card="debt_profile", reason="no_footer", sentence="Example reason.",
+    ).model_dump(mode="json") == {
+        "card": "debt_profile", "reason": "no_footer", "sentence": "Example reason.",
+    }
 
 
 def test_top10_equity_only_ordered_by_weight(db):
