@@ -266,7 +266,7 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
                   : `${formatDate(debtData.window_start)} to ${formatDate(debtData.window_end)}, ${debtData.points} daily points. Risk-free rate ${formatPercent(toPercentString(debtData.risk_free_rate), { digits: 1 })}.`}
               </p>
 
-              {risk.data.life_window ? (
+              {debtData.life_window ? (
                 <p
                   data-testid="risk-life-note"
                   className="text-xs text-[var(--ui-text-muted)]"
@@ -291,27 +291,27 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
                     <div className="flex justify-between gap-3 py-2 text-sm">
                       <dt className="text-[var(--ui-text-muted)]">Value</dt>
                       <dd className="font-semibold text-[var(--ui-text)]">
-                        {formatRiskValue(open.key, risk.data[open.key].value)}
+                        {formatRiskValue(open.key, debtData[open.key].value)}
                       </dd>
                     </div>
-                    {risk.data[open.key].band !== null ? (
+                    {debtData[open.key].band !== null ? (
                       <div className="flex justify-between gap-3 py-2 text-sm">
                         <dt className="text-[var(--ui-text-muted)]">Band</dt>
                         <dd className="font-semibold text-[var(--ui-text)]">
-                          {risk.data[open.key].band}
+                          {debtData[open.key].band}
                         </dd>
                       </div>
                     ) : null}
                     <div className="flex justify-between gap-3 py-2 text-sm">
                       <dt className="text-[var(--ui-text-muted)]">Window</dt>
                       <dd className="font-semibold text-[var(--ui-text)]">
-                        {`${formatDate(risk.data.window_start)} to ${formatDate(risk.data.window_end)}`}
+                        {`${formatDate(debtData.window_start)} to ${formatDate(debtData.window_end)}`}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-3 py-2 text-sm">
                       <dt className="text-[var(--ui-text-muted)]">Daily points</dt>
                       <dd className="font-semibold text-[var(--ui-text)]">
-                        {String(risk.data.points)}
+                        {String(debtData.points)}
                       </dd>
                     </div>
                   </dl>
