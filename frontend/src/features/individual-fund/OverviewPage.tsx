@@ -6,9 +6,11 @@ import { FundPageFrame } from "./FundPageFrame";
 import { useFundPageScope, useFundSection } from "./useFundSection";
 import { CreditQualityBar } from "./overview/CreditQualityBar";
 import { DebtProfileBand } from "./overview/DebtProfileBand";
+import { DebtStateNotes } from "./overview/DebtStateNotes";
 import { FundAllocation } from "./overview/FundAllocation";
 import { InvestmentDetails } from "./overview/InvestmentDetails";
 import { MaturityLadder } from "./overview/MaturityLadder";
+import { NotScoredCard } from "./overview/NotScoredCard";
 import { CurrentReturnsChart } from "./overview/CurrentReturnsChart";
 import { PerformanceChart } from "./overview/PerformanceChart";
 import { ReturnsModeToggle } from "./overview/ReturnsModeToggle";
@@ -82,6 +84,9 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
               }}
             />
           </div>
+          {isDebt && composition.data ? (
+            <DebtStateNotes composition={composition.data} />
+          ) : null}
           {/* Narrow screen order: Performance, Details, Returns, Risk, Top 10, Allocation */}
           <div
             data-testid="overview-grid"
@@ -142,6 +147,7 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
                 <DebtProfileBand composition={composition.data} />
                 <CreditQualityBar composition={composition.data} />
                 <MaturityLadder composition={composition.data} />
+                <NotScoredCard />
               </>
             ) : null}
             <div
