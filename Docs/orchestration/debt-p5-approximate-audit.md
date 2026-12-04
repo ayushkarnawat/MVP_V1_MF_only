@@ -33,3 +33,6 @@ The backend already sends `opening_lot` on holdings rows and on the fund page su
 - **Out of this release:** nothing is dropped; a placement not approved stays a recorded gap.
 
 Allowed-file list for the Task 10 second packet follows the owner's choices above.
+
+## 5. Owner decisions (4 Dec, "go with your recommendations")
+A1, A2, A7 as proposed; A3 (print the same note), A5 (one muted line under the totals when the data says any holding has an opening lot) and A6 (the `≈` marker before the invested value, with an accessible name) as recommended. All use the one existing wording (`frontend/src/lib/approximateCopy.ts`). A4 stays a recorded gap (needs a backend `opening_cost_estimated` flag on realised rows); it is not in this release unless the owner asks. Packet: `2026-12-04-debt-p5-t10b-packet.md`.
