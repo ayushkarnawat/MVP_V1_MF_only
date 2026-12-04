@@ -2,6 +2,33 @@ import { compareDecimalStrings, diffDecimalStrings, sumDecimalStrings, toPercent
 import { formatPercent, formatRupees } from "../../lib/format";
 import type { AllocationSummary, HistoryPoint, HoldingRow, LookthroughCoverage, SipRow } from "./types";
 
+export const DEBT_HOLDINGS_COPY = {
+  statusColumn: "Status",
+  matures: (date: string) => `Matures ${date}`,
+  woundUp: "Wound up",
+  sidePocket: "Side pocket",
+  noPrice: "No price",
+  sideRow: "└ Side pocket (Segregated - 1)",
+  closedTitle: "Closed holdings",
+  matured: (date: string) => `Matured ${date}`,
+  closedPayout: (payout: string, gain: string, xirr: string) => `Paid out ${payout} · gain ${gain} · XIRR ${xirr}`,
+  drawerTitle: "Side pocket: how the cost was split",
+  drawerSubtitle: (name: string, date: string) => `${name} · segregated ${date}`,
+  splitExplanation: "When a fund moves a bad bond into a side pocket, your units are split in two. Your original cost is split between them by their prices on that day.",
+  originalCost: "Original cost",
+  mainNav: (date: string) => `Main fund NAV on ${date}`,
+  pocketNav: (date: string) => `Side pocket NAV on ${date}`,
+  mainCost: (share: string) => `Cost kept by main fund (${share}%)`,
+  pocketCost: (share: string) => `Cost moved to side pocket (${share}%)`,
+  holdingPeriod: "Holding period for both starts on your original purchase date. Recoveries paid from the side pocket are shown as redemptions.",
+  method: "The method follows section 49(2AG) of the Income-tax Act.",
+  notCounted: (count: number) => count === 1 ? "1 fund is not counted in your totals." : `${count} funds are not counted in your totals.`,
+  // The backend sends a reason CODE (today only "no_price"); the banner maps it here, never shows the code.
+  notCountedReasons: { no_price: "has no price" } as Record<string, string>,
+  notCountedDetail: (name: string, reason: string, lastNav: string) => `${name} ${reason}. Last NAV ${lastNav}.`,
+  why: "Why?",
+} as const;
+
 export const CLASSIFICATION_COPY = {
   columnHeader: "Class · type",
   arbitrageSlice: "Arbitrage (cash-like)",

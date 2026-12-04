@@ -13,8 +13,16 @@ export interface HomeScopeArg {
 }
 
 export interface MissingFund { scheme_id: string; name: string }
+// P5 Task 4: same entry on Home and holdings; copied to keep feature boundaries.
+export interface NotCountedFund {
+  scheme_id: string;
+  name: string;
+  last_nav_date: string | null;
+  reason: string;
+}
 
 export interface Envelope {
+  not_counted?: NotCountedFund[];
   scope: HomeScopeKind;
   member_id: string | null;
   nav_as_of: string | null;
