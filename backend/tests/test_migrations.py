@@ -4,7 +4,100 @@ from pathlib import Path
 
 import pytest
 
-HEAD_REVISION = "0069"
+HEAD_REVISION = "debt_p3_peer_stats_class_log"
+
+
+@pytest.fixture
+def debt_p3_database(monkeypatch):
+    import importlib.util
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import Column, MetaData, Table, Uuid, create_engine, text
+
+    path = BACKEND_DIR / "alembic/versions/debt_p3_peer_stats_class_log.py"
+    spec = importlib.util.spec_from_file_location("debt_p3_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    assert migration.revision == HEAD_REVISION
+    assert migration.down_revision == "0069"
+    assert "# NUMBERED AT MERGE" in path.read_text(encoding="utf-8")
+    engine = create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("PRAGMA foreign_keys=ON"))
+            Table("schemes", MetaData(), Column("id", Uuid, primary_key=True)).create(connection)
+            connection.execute(text("CREATE TABLE debt_p3_sentinel (value TEXT)"))
+            connection.execute(text("INSERT INTO debt_p3_sentinel VALUES ('preserved')"))
+            monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
+            yield connection, migration
+    finally:
+        engine.dispose()
+
+
+def test_debt_p3_tables_created_and_old_rows_untouched(debt_p3_database):
+    from datetime import date
+    from decimal import Decimal
+
+    from sqlalchemy import inspect, select, text
+    from sqlalchemy.exc import IntegrityError
+    from app.models.reference import DebtPeerStats, FundClassLog
+
+    connection, migration = debt_p3_database
+    before = connection.execute(text("SELECT type,name,sql FROM sqlite_master ORDER BY type,name")).all()
+    migration.upgrade()
+    inspector = inspect(connection)
+    assert set(inspector.get_table_names()) == {
+        "schemes", "debt_p3_sentinel", "debt_peer_stats", "fund_class_log",
+    }
+    for model in (DebtPeerStats, FundClassLog):
+        table = model.__table__
+        columns = {c["name"]: c for c in inspector.get_columns(table.name)}
+        assert set(columns) == set(table.columns.keys())
+        for column in table.columns:
+            assert columns[column.name]["nullable"] == column.nullable
+            assert str(columns[column.name]["type"]) == str(column.type.compile(connection.dialect))
+        assert inspector.get_pk_constraint(table.name)["constrained_columns"] == list(table.primary_key.columns.keys())
+    assert inspector.get_pk_constraint("debt_peer_stats")["constrained_columns"] == [
+        "debt_type", "plan_type", "metric",
+    ]
+    assert inspector.get_foreign_keys("fund_class_log")[0]["referred_table"] == "schemes"
+    assert [i["column_names"] for i in inspector.get_indexes("fund_class_log")] == [["scheme_id", "seen_on"]]
+    table = DebtPeerStats.__table__
+    row = dict(debt_type="GILT", plan_type="direct", metric="volatility",
+               p33=Decimal("1.123456"), p67=Decimal("2.654321"), funds=6, as_of=date(2026, 11, 30))
+    connection.execute(table.insert().values(**row))
+    stored = connection.execute(select(table)).one()
+    assert stored.p33 == row["p33"] and stored.p67 == row["p67"]
+    with pytest.raises(IntegrityError), connection.begin_nested():
+        connection.execute(table.insert().values(**row))
+    migration.downgrade()
+    assert connection.execute(text("SELECT type,name,sql FROM sqlite_master ORDER BY type,name")).all() == before
+    assert connection.execute(text("SELECT value FROM debt_p3_sentinel")).scalar_one() == "preserved"
+
+
+def test_class_log_requires_scheme(debt_p3_database):
+    import uuid
+    from datetime import date
+
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+    from app.models.reference import FundClassLog
+
+    connection, migration = debt_p3_database
+    migration.upgrade()
+    table = FundClassLog.__table__
+    scheme_id = uuid.uuid4()
+    row = dict(asset_class="DEBT", debt_type=None, tax_class="specified_mf",
+               source="category", seen_on=date(2026, 11, 30))
+    for missing in (None, scheme_id):
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(table.insert().values(scheme_id=missing, **row))
+    connection.execute(text("INSERT INTO schemes (id) VALUES (:id)"), {"id": scheme_id.hex})
+    connection.execute(table.insert().values(scheme_id=scheme_id, **row))
+    stored = connection.execute(table.select()).one()
+    assert isinstance(stored.id, uuid.UUID)
+    assert stored.scheme_id == scheme_id and stored.debt_type is None
 
 
 def test_mf_migrations_form_single_numbered_chain():

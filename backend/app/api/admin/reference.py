@@ -38,8 +38,9 @@ def _call(action):
 
 @router.get("/{tab}")
 def list_reference(tab: str, status: str | None = None, format: Literal["json", "csv"] = "json",
+                   since: date | None = None,
                    actor: AdminUser = Depends(require_admin(ANY_ADMIN)), db: Session = Depends(get_db)):
-    result = _call(lambda: reference.rows(db, actor, tab, status=status))
+    result = _call(lambda: reference.rows(db, actor, tab, status=status, since=since))
     if format == "csv":
         encoded = jsonable_encoder(result)
         columns = list(dict.fromkeys(key for row in encoded for key in row))
