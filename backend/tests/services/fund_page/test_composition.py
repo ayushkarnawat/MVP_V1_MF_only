@@ -134,6 +134,7 @@ def test_debt_response_models_serialize_decimal_and_date_values():
         as_of={"ytm": date(2026, 9, 30), "average_maturity": None},
     )
     assert profile.model_dump(mode="json") == {
+        "debt_type": None,
         "ytm": "7.25", "modified_duration": "1.90",
         "macaulay_duration": None, "average_maturity": None,
         "prc_rate_class": 2, "prc_credit_class": 3, "riskometer": 2,

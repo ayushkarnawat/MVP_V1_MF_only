@@ -9,12 +9,17 @@ from sqlalchemy.orm import Session
 from app.models.enums import AssetType, DisclosureBatchStatus, MarketCapBucket
 from app.models.reference import DisclosureBatch, NavHistory, Scheme, SchemeHolding, StockMaster
 from app.services.analytics.cap_allocation import classify_isins
+from app.services.fund_classification import AssetClass, classify_fund
+from app.services.fund_page.debt_composition import (
+    build_debt_profile, rating_allocation, instrument_allocation, maturity_allocation, debt_state_notes,
+)
 from app.services.fund_page.schemas import (
     AllocationBucketOut,
     AssetAllocationBucketOut,
     CompositionAllocationOut,
     CompositionHoldingOut,
     CompositionResponse,
+    DebtBondRowOut,
     HoldingRowOut,
     HoldingsListResponse,
     Unavailable,
@@ -159,22 +164,52 @@ def build_composition(
     db: Session, scheme: Scheme, today: date,
 ) -> CompositionResponse | Unavailable:
     batch = _latest_batch(db, scheme, today)
+    classified = classify_fund(scheme.sebi_category, scheme.name)
+    kind = "debt" if classified.asset_class in {AssetClass.DEBT, AssetClass.ARBITRAGE} else (
+        "hybrid" if classified.asset_class == AssetClass.HYBRID else "equity")
     if batch is None:
+        if kind == "debt":
+            return CompositionResponse(
+                scheme_id=str(scheme.id), holdings_as_of=None, age_tag=None, stock_count=0,
+                top10=[], allocation=CompositionAllocationOut(market_cap=[], sector=[], asset_type=[]),
+                unclassified_pct="0.0000", kind=kind, debt_profile=None,
+                state_notes=debt_state_notes(scheme, None, [], None, today),
+            )
         return Unavailable(reason="no_disclosure")
     rows = _rows(db, batch)
     stock_sectors = _stock_sectors(db, rows)
     equity = _sorted([row for row in rows if row.asset_type in _EQUITY])
+    asset_class = classify_fund(scheme.sebi_category, scheme.name).asset_class
+    kind = "debt" if asset_class in {AssetClass.DEBT, AssetClass.ARBITRAGE} else (
+        "hybrid" if asset_class == AssetClass.HYBRID else "equity"
+    )
+    debt_rows = sorted(
+        (row for row in rows if row.asset_type == AssetType.DEBT),
+        key=lambda row: (-row.pct_to_nav, row.instrument_name),
+    )
     market_cap, unclassified = _market_cap_allocation(db, rows, batch.as_of_date)
+    profile = build_debt_profile(db, scheme, today) if kind != "equity" else None
     return CompositionResponse(
         scheme_id=str(scheme.id), holdings_as_of=batch.as_of_date,
         age_tag=_age_tag(db, scheme, batch, today), stock_count=len(equity),
         top10=[_composition_row(row, stock_sectors) for row in equity[:10]],
         allocation=CompositionAllocationOut(
-            market_cap=market_cap,
-            sector=_sector_allocation(rows, stock_sectors),
+            market_cap=market_cap if kind != "debt" else [],
+            sector=_sector_allocation(rows, stock_sectors) if kind != "debt" else [],
             asset_type=_asset_allocation(rows),
         ),
         unclassified_pct=plain(unclassified, 4),
+        kind=kind,
+        debt_profile=profile,
+        allocation_rating=rating_allocation(rows) if profile else [],
+        allocation_instrument=instrument_allocation(rows) if profile else [],
+        allocation_maturity=maturity_allocation(rows, batch.as_of_date, classified.debt_type) if profile else [],
+        state_notes=debt_state_notes(scheme, batch, rows, profile, today) if profile else [],
+        bond_top10=[DebtBondRowOut(
+            instrument_name=row.instrument_name, rating=row.rating_raw,
+            rating_bucket=row.rating_bucket, instrument_kind=row.instrument_kind,
+            ytm=row.ytm, maturity_date=row.maturity_date, percentage=row.pct_to_nav,
+        ) for row in debt_rows[:10]] if kind != "equity" else [],
     )
 
 
