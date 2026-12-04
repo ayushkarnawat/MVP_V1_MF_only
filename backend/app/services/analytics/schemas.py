@@ -653,6 +653,12 @@ class DebtCoverage(BaseModel):
     funds_looked_through: int
 
 
+class DebtMetricCoverage(BaseModel):
+    funds_total: int = 0
+    funds_with_metric: int = 0
+    value_pct: Decimal = Decimal("0")
+
+
 class DebtCreditFund(CoverageFund):
     debt_type: str
     value: Decimal
@@ -666,6 +672,8 @@ class DebtLookThrough(BaseModel):
     credit_funds: list[DebtCreditFund] = Field(default_factory=list)
     weighted_ytm: Decimal | None = None
     weighted_modified_duration: Decimal | None = None
+    ytm_coverage: DebtMetricCoverage = Field(default_factory=DebtMetricCoverage)
+    duration_coverage: DebtMetricCoverage = Field(default_factory=DebtMetricCoverage)
     rate_shock_1pct: Decimal | None = None
     coverage: DebtCoverage
 

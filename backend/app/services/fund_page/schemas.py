@@ -266,7 +266,7 @@ class CompositionResponse(FundModel):
     @model_validator(mode="after")
     def validate_missing_holdings_date(self):
         if self.holdings_as_of is None and not (
-            self.kind == "debt" and self.debt_profile is None and not self.bond_top10
+            self.kind == "debt" and not self.bond_top10
             and not self.top10 and self.stock_count == 0
             and any(note.reason == "no_file_for_type" for note in self.state_notes)
         ):

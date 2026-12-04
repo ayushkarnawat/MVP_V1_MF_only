@@ -14,7 +14,7 @@ from app.services.analytics.lookthrough import get_disclosure_scope, get_lookthr
 from app.services.analytics.schemas import (
     AssetAllocationClass, AssetAllocationClassFund, AssetAllocationOuter, AssetAllocationVariant,
     AssetAllocationSummary, CoverageFund,
-    AllocationRowOut, DebtLookThrough, DebtCoverage, DebtTypeRow, DebtCreditFund,
+    AllocationRowOut, DebtLookThrough, DebtCoverage, DebtMetricCoverage, DebtTypeRow, DebtCreditFund,
 )
 
 # Cash is part of Debt; unclassified and positive derivative positions are Others.
@@ -40,15 +40,18 @@ def build_debt_lookthrough(db: Session, scope) -> DebtLookThrough | None:
     types, ratings, maturities, credit_funds = {}, {}, {}, []
     numerators = {"ytm": ZERO, "modified_duration": ZERO}
     denominators = {"ytm": ZERO, "modified_duration": ZERO}
+    metric_counts = dict.fromkeys(numerators, 0)
     for sid, classified in funds.items():
         value = scope.values[sid]
-        if scope.nav_as_of is not None:
-            profile = build_debt_profile(db, scope.schemes[sid], scope.nav_as_of)
+        cutoff = scope.nav_dates.get(sid)
+        if cutoff is not None:
+            profile = build_debt_profile(db, scope.schemes[sid], cutoff)
             for metric in numerators:
                 number = getattr(profile, metric)
                 if number is not None:
                     numerators[metric] += value * number
                     denominators[metric] += value
+                    metric_counts[metric] += 1
         key = classified.debt_type.value if classified.debt_type else "unknown"
         types.setdefault(key, []).append(AssetAllocationClassFund(
             scheme_id=sid, scheme_name=scope.schemes[sid].name,
@@ -74,9 +77,14 @@ def build_debt_lookthrough(db: Session, scope) -> DebtLookThrough | None:
                 for key, (label, value) in totals.items()]
     weighted = {metric: numerators[metric] / denominator if denominator else None
                 for metric, denominator in denominators.items()}
+    metric_coverage = {metric: DebtMetricCoverage(
+        funds_total=len(funds), funds_with_metric=metric_counts[metric],
+        value_pct=denominator / total * 100,
+    ) for metric, denominator in denominators.items()}
     duration = weighted["modified_duration"]
     return DebtLookThrough(
         weighted_ytm=weighted["ytm"], weighted_modified_duration=duration,
+        ytm_coverage=metric_coverage["ytm"], duration_coverage=metric_coverage["modified_duration"],
         rate_shock_1pct=-(duration / 100) * total if duration is not None else None,
         by_type=[DebtTypeRow(key=key, label=DEBT_LABELS.get(key, "Unknown"),
             value=sum((fund.value for fund in members), ZERO),

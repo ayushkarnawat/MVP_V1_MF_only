@@ -110,6 +110,11 @@ def debt_state_notes(scheme, batch, rows, profile, today, *, last_nav=None):
         notes.append(StateNoteOut(card=card, reason=reason, sentence=sentence))
     if batch is None:
         add("holdings", "no_file_for_type", debt_copy.NO_FILE)
+    if profile:
+        for metric in ("ytm", "modified_duration", "macaulay_duration", "average_maturity"):
+            if getattr(profile, metric) is None:
+                add(metric, "no_footer", debt_copy.NO_FOOTER)
+    if batch is None:
         return notes
     expected = today.replace(day=1) - timedelta(days=1)
     if batch.as_of_date < expected:
