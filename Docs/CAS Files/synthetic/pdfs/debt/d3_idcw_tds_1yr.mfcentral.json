@@ -1,0 +1,42 @@
+{
+ "source": "mf-central-mock",
+ "investor": "KAVITA RAJESH PILLAI",
+ "from": "2025-10-01",
+ "to": "2026-10-05",
+ "schemes": [
+  {
+   "amc": "Unifund Mutual Fund",
+   "folio": "7303456",
+   "isin": "INF000D01AD5",
+   "scheme": "Unifund Corporate Bond Fund - Direct Plan - IDCW Payout",
+   "opening_units": "39998.000",
+   "closing_units": "39998.000",
+   "transactions": [
+    {
+     "date": "2025-12-26",
+     "type": "DIVIDEND_PAYOUT",
+     "narration": "IDCW Paid @ Rs.0.20 per unit",
+     "amount": "7999.60",
+     "units": null,
+     "nav": null
+    },
+    {
+     "date": "2025-12-26",
+     "type": "TDS",
+     "narration": "*** TDS ***",
+     "amount": "799.96",
+     "units": null,
+     "nav": null
+    },
+    {
+     "date": "2026-03-26",
+     "type": "DIVIDEND_PAYOUT",
+     "narration": "IDCW Paid @ Rs.0.05 per unit",
+     "amount": "1999.90",
+     "units": null,
+     "nav": null
+    }
+   ]
+  }
+ ]
+}
