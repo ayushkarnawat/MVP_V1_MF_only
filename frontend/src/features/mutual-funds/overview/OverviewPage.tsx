@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { DistributorComparisonModal } from "../../../components/mf/DistributorComparisonModal";
 import { PostImportNotice } from "../../../components/mf/PostImportNotice";
@@ -29,6 +29,8 @@ import { CoverageGapGate } from "./CoverageGapGate";
 import { HoldingsTable, type SchemeXirrMeta } from "./HoldingsTable";
 import { soldFundsScope } from "./legacyLogic";
 import { NoStatementsPrompt } from "./NoStatementsPrompt";
+import { NotCountedBanner } from "./NotCountedBanner";
+import type { Load, NotCountedFund } from "../types";
 import { filterHoldingRows } from "./overviewSearch";
 import {
   AmcAllocationCard,
@@ -120,6 +122,7 @@ function OverviewBody({
   const { openMira } = useMfFrame();
   const [params, setParams] = useSearchParams();
   const [distributorsOpen, setDistributorsOpen] = useState(false);
+  const holdingsRef = useRef<HTMLDivElement>(null);
 
   const noStatements =
     viewMode === "member" && selectedMember?.profile?.has_statements === false;
@@ -284,6 +287,8 @@ function OverviewBody({
     : null;
   const eitherLoading =
     dash.holdings.status === "loading" || dash.allocation.status === "loading";
+  const notCountedFunds =
+    (dash as { notCounted?: Load<NotCountedFund[]> }).notCounted?.data ?? null;
 
   return (
     <div className="flex flex-col gap-[18px]">
@@ -306,18 +311,29 @@ function OverviewBody({
       />
       <OverviewWealthGraph holdingsReady={dash.holdings.status === "data" && dash.holdings.data !== null} />
       <SipTimeline sips={dash.sips} query={query} chips={chips} />
-      <HoldingsTable
-        holdings={dash.holdings}
-        consolidated={consolidated}
-        xirrByScheme={xirrByScheme}
-        xirrMetaByScheme={xirrMetaByScheme}
-        sort={sort}
-        onSort={onSort}
-        query={query}
-        chips={chips}
-        onAnalyse={openMira}
-        onCompareDistributors={() => setDistributorsOpen(true)}
+      <NotCountedBanner
+        funds={notCountedFunds}
+        onWhy={() => {
+          holdingsRef.current?.scrollIntoView({
+            behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+            block: "start",
+          });
+        }}
       />
+      <div ref={holdingsRef}>
+        <HoldingsTable
+          holdings={dash.holdings}
+          consolidated={consolidated}
+          xirrByScheme={xirrByScheme}
+          xirrMetaByScheme={xirrMetaByScheme}
+          sort={sort}
+          onSort={onSort}
+          query={query}
+          chips={chips}
+          onAnalyse={openMira}
+          onCompareDistributors={() => setDistributorsOpen(true)}
+        />
+      </div>
       <div data-legacy="sold-funds" className="contents">
         <SoldFundsSection summary={dash.realized.data} memberId={soldFundsScope(viewMode, memberId)} />
       </div>
