@@ -26,6 +26,7 @@ import {
   type SortState,
 } from "../mfCopy";
 import { CoverageGapGate } from "./CoverageGapGate";
+import { ClosedHoldings } from "./ClosedHoldings";
 import { HoldingsTable, type SchemeXirrMeta } from "./HoldingsTable";
 import { soldFundsScope } from "./legacyLogic";
 import { NoStatementsPrompt } from "./NoStatementsPrompt";
@@ -321,6 +322,7 @@ function OverviewBody({
       <div data-legacy="sold-funds" className="contents">
         <SoldFundsSection summary={dash.realized.data} memberId={soldFundsScope(viewMode, memberId)} />
       </div>
+      <ClosedHoldings funds={dash.realized.data?.funds ?? []} memberId={soldFundsScope(viewMode, memberId)} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <AmcAllocationCard allocation={dash.allocation} holdings={dash.holdings} />
         <FamilyMembersCard holdings={dash.holdings} members={dash.members} />

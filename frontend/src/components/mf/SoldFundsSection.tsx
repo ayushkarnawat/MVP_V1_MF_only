@@ -12,7 +12,7 @@ export function SoldFundsSection({ summary, memberId }: { summary: RealizedSumma
   const [open, setOpen] = useState(false);
   const printMode = usePrintMode();
   const funds = (summary?.funds ?? []).filter(
-    (f) => f.fully_sold && (!memberId || f.household_member_id === memberId),
+    (f) => f.fully_sold && !("closed_reason" in f && f.closed_reason) && (!memberId || f.household_member_id === memberId),
   );
   if (funds.length === 0) return null;
   return (

@@ -6,7 +6,7 @@ import { SchemeLogo } from "../../../components/SchemeLogo";
 import { XirrCautionChip } from "../../../components/XirrCautionChip";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { categoryLabel } from "@/lib/categoryLabel";
-import { formatRupees } from "../../../lib/format";
+import { formatDate, formatRupees } from "../../../lib/format";
 import { usePrintMode } from "../../../lib/printMode";
 import {
   CAUTION_CHIP,
@@ -18,12 +18,14 @@ import { useAppNavigate } from "../../../shell/nav/useAppNavigate";
 import { FundLink } from "../common/FundLink";
 import {
   CLASSIFICATION_COPY,
+  DEBT_HOLDINGS_COPY,
   DEBT_TYPE_LABELS,
   changeDirection,
   formatSignedPercent,
   formatSignedRupees,
   formatXirr,
   holdingTotals,
+  monthLabel,
   nextSort,
   sortHoldings,
   todayChangePct,
@@ -31,8 +33,9 @@ import {
   type SortState,
 } from "../mfCopy";
 import type { SearchChip } from "../../../components/search/usePageSearchState";
-import type { ConsolidatedHolding, ConsolidatedHoldingChild, HoldingRow, Load } from "../types";
+import type { ConsolidatedHolding, ConsolidatedHoldingChild, HoldingRow, Load, SegregationBlock } from "../types";
 import { filterHoldingRows } from "./overviewSearch";
+import { SidePocketDrawer } from "./SidePocketDrawer";
 
 export interface SchemeXirrMeta {
   xirr_as_of?: string | null;
@@ -111,8 +114,9 @@ function HoldingsTableContent({
   openFund,
 }: HoldingsTableProps & { openFund: (schemeId: string) => void }) {
   const printMode = usePrintMode();
+  const [activePocket, setActivePocket] = useState<{ schemeName: string; segregation: SegregationBlock } | null>(null);
   // The row is a convenience target; the name is the real link. A click that landed on a link is that link's to handle, so the row never navigates a second time.
-  const fromLink = (e: MouseEvent) => (e.target as HTMLElement).closest("a, [role=link]") !== null;
+  const fromLink = (e: MouseEvent) => (e.target as HTMLElement).closest("a, [role=link], button") !== null;
   if (holdings.status === "loading") {
     return (
       <section
@@ -163,6 +167,28 @@ function HoldingsTableContent({
   }
 
   const sortedRows = sortHoldings(filteredRows, sort, xirrByScheme, returnsByScheme);
+  const sideRowsByParent = new Map<string, HoldingRow[]>();
+  const sideRowKeys = new Set<string>();
+  for (const r of sortedRows) {
+    if (r.status === "side_pocket" && r.segregation?.parent_scheme_id) {
+      const parentKey = `${r.segregation.parent_scheme_id}:${r.household_member_id}`;
+      if (sortedRows.some(p => `${p.scheme_id}:${p.household_member_id}` === parentKey)) {
+        const list = sideRowsByParent.get(parentKey) ?? [];
+        list.push(r);
+        sideRowsByParent.set(parentKey, list);
+        sideRowKeys.add(`${r.scheme_id}:${r.household_member_id}`);
+      }
+    }
+  }
+  const orderedRows: HoldingRow[] = [];
+  for (const r of sortedRows) {
+    const key = `${r.scheme_id}:${r.household_member_id}`;
+    if (sideRowKeys.has(key)) continue;
+    orderedRows.push(r);
+    const children = sideRowsByParent.get(key);
+    if (children) orderedRows.push(...children);
+  }
+  const hasStatusColumn = orderedRows.some(r => r.status != null);
   const totals = holdingTotals(filteredRows);
 
   const sortColumns: Array<{ key: SortKey; label: string; title?: string }> = [
@@ -241,10 +267,15 @@ function HoldingsTableContent({
                     </th>
                   );
                 })}
+                {hasStatusColumn && (
+                  <th className={printMode ? "py-3 px-1 font-medium" : "py-3 px-4 font-medium"}>
+                    {DEBT_HOLDINGS_COPY.statusColumn}
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--ui-divider)]">
-              {sortedRows.map(row => {
+              {orderedRows.map(row => {
                 const todayPct = todayChangePct(row);
                 const rawClass = (row.asset_class ?? "").trim();
                 const classLabel = rawClass ? rawClass[0].toUpperCase() + rawClass.slice(1) : "Other";
@@ -260,10 +291,66 @@ function HoldingsTableContent({
                     : null;
                 const fallbackType = row.sebi_category ? categoryLabel(row.sebi_category) : null;
                 const typeText = debtTypeLabel ?? (fallbackType && fallbackType !== "—" ? fallbackType : null);
+                const isSidePocket = row.status === "side_pocket";
+                const statusChip = (() => {
+                  if (row.status === "wound_up") {
+                    return (
+                      <span
+                        data-testid="debt-holdings-status-chip"
+                        className="inline-flex items-center rounded-full bg-[var(--neg-bg)] px-[10px] py-[2px] text-[12px] font-semibold text-[var(--neg-text)]"
+                      >
+                        {DEBT_HOLDINGS_COPY.woundUp}
+                      </span>
+                    );
+                  }
+                  if (row.status === "side_pocket") {
+                    return (
+                      <button
+                        type="button"
+                        data-testid="debt-holdings-status-chip"
+                        data-clickable=""
+                        data-effect="open"
+                        onClick={e => {
+                          e.stopPropagation();
+                          if (row.segregation) {
+                            setActivePocket({ schemeName: row.scheme_name, segregation: row.segregation });
+                          }
+                        }}
+                        className="inline-flex items-center rounded-full bg-[var(--neg-bg)] px-[10px] py-[2px] text-[12px] font-semibold text-[var(--neg-text)] hover:opacity-90"
+                      >
+                        {DEBT_HOLDINGS_COPY.sidePocket}
+                      </button>
+                    );
+                  }
+                  if (row.status === "no_price") {
+                    return (
+                      <span
+                        data-testid="debt-holdings-status-chip"
+                        className="inline-flex items-center rounded-full border border-[var(--ui-divider)] bg-[var(--ui-card)] px-[10px] py-[2px] text-[12px] font-semibold text-[var(--ui-text-muted)]"
+                      >
+                        {DEBT_HOLDINGS_COPY.noPrice}
+                      </span>
+                    );
+                  }
+                  if (row.maturity_date) {
+                    const dateText = row.maturity_approximate
+                      ? monthLabel(row.maturity_date)
+                      : formatDate(row.maturity_date);
+                    return (
+                      <span
+                        data-testid="debt-holdings-status-chip"
+                        className="inline-flex items-center rounded-full border border-[var(--ui-divider)] bg-[var(--ui-card)] px-[10px] py-[2px] text-[12px] font-semibold text-[var(--ui-text-muted)]"
+                      >
+                        {DEBT_HOLDINGS_COPY.matures(dateText)}
+                      </span>
+                    );
+                  }
+                  return null;
+                })();
                 return (
                   <tr
                     key={`${row.scheme_id}:${row.household_member_id}`}
-                    data-testid={`row-${row.scheme_id}:${row.household_member_id}`}
+                    data-testid={isSidePocket ? "debt-holdings-side-row" : `row-${row.scheme_id}:${row.household_member_id}`}
                     tabIndex={printMode ? undefined : 0}
                     data-clickable={printMode ? undefined : ""}
                     data-effect={printMode ? undefined : "navigate"}
@@ -277,38 +364,46 @@ function HoldingsTableContent({
                     className={printMode ? "" : "cursor-pointer hover:bg-[var(--ui-row-hover)]"}
                   >
                     <td className={printMode ? "py-3 px-1" : "py-3 pr-4"}>
-                      <div className="flex items-center gap-3">
-                        {!printMode && <span data-testid="fund-logo" className="shrink-0">
-                          <SchemeLogo
-                            amcName={row.amc_name}
-                            schemeName={row.scheme_name}
-                            size="sm"
-                          />
-                        </span>}
-                        <div className="flex flex-col min-w-0">
-                          <span
-                            title={printMode ? undefined : row.scheme_name}
-                            className={printMode ? "font-medium text-[var(--ui-text)] break-words" : "font-medium text-[var(--ui-text)] truncate max-w-xs"}
-                          >
-                            {printMode ? row.scheme_name : <FundLink schemeId={row.scheme_id}>{row.scheme_name}</FundLink>}
+                      {isSidePocket ? (
+                        <div className="flex items-center pl-4">
+                          <span className="font-medium text-[var(--ui-text-muted)]">
+                            {printMode ? DEBT_HOLDINGS_COPY.sideRow : <FundLink schemeId={row.scheme_id}>{DEBT_HOLDINGS_COPY.sideRow}</FundLink>}
                           </span>
-                          {!printMode && row.scheme_id && <AppLink to={paths.mutualFunds.whatIf({ sell: row.scheme_id })}
-                            className="hidden sm:block text-xs text-[var(--ui-text-muted)] hover:underline">What if I sell some?</AppLink>}
-                          {row.amc_name && (
-                            <span className={`text-xs text-[var(--ui-text-muted)]${printMode ? " break-words" : " truncate"}`}>
-                              {row.amc_name}
-                            </span>
-                          )}
-                          {(row.plan_type === "direct" || row.plan_type === "regular") && (
-                            <span
-                              data-testid="plan-badge"
-                              className="mt-0.5 inline-block text-[11px] font-semibold text-[var(--ui-text-muted)]"
-                            >
-                              {row.plan_type === "direct" ? "Direct" : "Regular"}
-                            </span>
-                          )}
                         </div>
-                      </div>
+                      ) : (
+                        <div className="flex items-center gap-3">
+                          {!printMode && <span data-testid="fund-logo" className="shrink-0">
+                            <SchemeLogo
+                              amcName={row.amc_name}
+                              schemeName={row.scheme_name}
+                              size="sm"
+                            />
+                          </span>}
+                          <div className="flex flex-col min-w-0">
+                            <span
+                              title={printMode ? undefined : row.scheme_name}
+                              className={printMode ? "font-medium text-[var(--ui-text)] break-words" : "font-medium text-[var(--ui-text)] truncate max-w-xs"}
+                            >
+                              {printMode ? row.scheme_name : <FundLink schemeId={row.scheme_id}>{row.scheme_name}</FundLink>}
+                            </span>
+                            {!printMode && row.scheme_id && <AppLink to={paths.mutualFunds.whatIf({ sell: row.scheme_id })}
+                              className="hidden sm:block text-xs text-[var(--ui-text-muted)] hover:underline">What if I sell some?</AppLink>}
+                            {row.amc_name && (
+                              <span className={`text-xs text-[var(--ui-text-muted)]${printMode ? " break-words" : " truncate"}`}>
+                                {row.amc_name}
+                              </span>
+                            )}
+                            {(row.plan_type === "direct" || row.plan_type === "regular") && (
+                              <span
+                                data-testid="plan-badge"
+                                className="mt-0.5 inline-block text-[11px] font-semibold text-[var(--ui-text-muted)]"
+                              >
+                                {row.plan_type === "direct" ? "Direct" : "Regular"}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </td>
                     <td data-testid="category" className={`py-3 ${printMode ? "px-1" : "px-4"} text-[var(--ui-text-muted)]`}>
                       <div className="flex items-center gap-[6px]">
@@ -375,6 +470,14 @@ function HoldingsTableContent({
                         "—"
                       )}
                     </td>
+                    {hasStatusColumn && (
+                      <td
+                        data-testid={isSidePocket ? `row-${row.scheme_id}:${row.household_member_id}` : undefined}
+                        className={`py-3 ${printMode ? "px-1" : "px-4"}`}
+                      >
+                        {statusChip}
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -395,10 +498,19 @@ function HoldingsTableContent({
                 <td className={printMode ? "py-3 px-1" : "py-3 px-4"}></td>
                 <td className={printMode ? "py-3 px-1" : "py-3 px-4"}></td>
                 <td className={printMode ? "py-3 px-1" : "py-3 px-4"}></td>
+                {hasStatusColumn && <td className={printMode ? "py-3 px-1" : "py-3 px-4"}></td>}
               </tr>
             </tfoot>
           </table>
         </div>
+      )}
+      {!printMode && (
+        <SidePocketDrawer
+          open={activePocket !== null}
+          onClose={() => setActivePocket(null)}
+          schemeName={activePocket?.schemeName ?? ""}
+          segregation={activePocket?.segregation ?? null}
+        />
       )}
     </section>
   );
