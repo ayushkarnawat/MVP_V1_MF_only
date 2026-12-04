@@ -30,6 +30,7 @@ export interface RiskMetricsProps {
 type DebtRiskKey = RiskKey | "modified_duration";
 type DebtRiskMetric = RiskMetric & { hidden_reason?: string | null };
 type DebtRiskWireData = RiskWireResponse & {
+  debt_type?: string | null;
   modified_duration?: DebtRiskMetric;
   beta: DebtRiskMetric;
   sharpe: DebtRiskMetric;
@@ -64,6 +65,14 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
       (debtData.modified_duration !== undefined ||
         debtData.risk_free_label !== undefined)
   );
+  const riskBandsSubtitle = !isDebt
+    ? null
+    : debtData?.debt_type === "overnight_liquid" ||
+        debtData?.debt_type === "money_market"
+      ? DEBT_RISK_COPY.liquidBands
+      : debtData?.debt_type === "medium_long"
+        ? DEBT_RISK_COPY.mediumLongBands
+        : null;
 
   const displayRows: DisplayRiskRow[] = debtData
     ? isDebt
@@ -130,12 +139,22 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
     >
       <div className="flex items-center justify-between pb-3">
         {isDebt ? (
-          <h3
-            id="risk-title"
-            className="text-base font-semibold text-[var(--ui-text)]"
-          >
-            {DEBT_RISK_COPY.title}
-          </h3>
+          <div>
+            <h3
+              id="risk-title"
+              className="text-base font-semibold text-[var(--ui-text)]"
+            >
+              {DEBT_RISK_COPY.title}
+            </h3>
+            {riskBandsSubtitle ? (
+              <p
+                data-testid="risk-bands-subtitle"
+                className="text-xs text-[var(--ui-text-muted)]"
+              >
+                {riskBandsSubtitle}
+              </p>
+            ) : null}
+          </div>
         ) : (
           <h3
             id="risk-title"
