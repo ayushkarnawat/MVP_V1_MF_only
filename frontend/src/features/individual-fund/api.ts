@@ -11,12 +11,12 @@ import type {
   OverlapCompareResponse,
   OverlapResponse,
   PerformancePeriod,
-  PerformanceResponse,
+  PerformanceWireResponse,
   PeriodReturnsPeriod,
   PeriodReturnsResponse,
   ReturnsMode,
   ReturnsResponse,
-  RiskResponse,
+  RiskWireResponse,
   RollingResponse,
   RollingWindow,
   ScatterResponse,
@@ -87,8 +87,8 @@ export const fundPageApi = {
     schemeId: string,
     period: PerformancePeriod,
     signal?: AbortSignal
-  ): Promise<PerformanceResponse | Unavailable> {
-    return get<PerformanceResponse | Unavailable>(
+  ): Promise<PerformanceWireResponse | Unavailable> {
+    return get<PerformanceWireResponse | Unavailable>(
       fundPagePath(schemeId, "performance", { period }),
       signal
     );
@@ -106,8 +106,8 @@ export const fundPageApi = {
     );
   },
 
-  risk(schemeId: string, signal?: AbortSignal): Promise<RiskResponse | Unavailable> {
-    return get<RiskResponse | Unavailable>(fundPagePath(schemeId, "risk"), signal);
+  risk(schemeId: string, signal?: AbortSignal): Promise<RiskWireResponse | Unavailable> {
+    return get<RiskWireResponse | Unavailable>(fundPagePath(schemeId, "risk"), signal);
   },
 
   composition(schemeId: string, signal?: AbortSignal): Promise<CompositionResponse | Unavailable> {

@@ -1,4 +1,6 @@
 export const todayCopy = {
+  debtKinds: ["Debt files", "Risk-free series", "Fund classes"],
+  debtClassesTitle: "Funds whose class changed since the last run",
   shellTitle: "Unifolio Admin",
   sidebarBrand: "Unifolio",
   adminBadge: "Admin",
