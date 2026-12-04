@@ -62,6 +62,7 @@ class PortfolioSummaryResponse(Envelope):
     current_holdings_since_purchase: str | None = None
     lifetime_xirr_caution: XirrCaution | None = None
     current_holdings_xirr_caution: XirrCaution | None = None
+    has_opening_lot: bool = False
 
 
 class PortfolioValueSeriesResponse(Envelope):

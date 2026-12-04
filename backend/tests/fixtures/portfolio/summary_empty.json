@@ -36,5 +36,6 @@
   "lifetime_since_purchase": null,
   "current_holdings_since_purchase": null,
   "lifetime_xirr_caution": null,
-  "current_holdings_xirr_caution": null
+  "current_holdings_xirr_caution": null,
+  "has_opening_lot": false
 }

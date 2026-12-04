@@ -340,6 +340,7 @@ class RealizedSummary(BaseModel):
 
 
 class HoldingsResponse(BaseModel):
+    has_opening_lot: bool = False
     holdings: list[HoldingRow]
     not_counted: list[NotCountedFund] = Field(default_factory=list)
 

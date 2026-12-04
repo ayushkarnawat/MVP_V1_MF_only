@@ -10,11 +10,11 @@ from sqlalchemy.orm import Session
 
 from app.models.folio import Folio
 from app.models.transaction import Transaction
-from app.models.enums import TransactionOrigin, TransactionType
+from app.models.enums import TransactionType
 from app.services.analytics.xirr import xirr
 from app.services.dashboard.cash_flow import _CREDIT_TYPES, _DEBIT_TYPES
 from app.services.dashboard.schemas import HoldingRow, XirrBasis, XirrCaution, XirrDisclaimerOut
-from app.services.lot_rules import LOT_CONSUMING_TYPES, apply_lot_rules, cost_per_unit, paid_amount
+from app.services.lot_rules import LOT_CONSUMING_TYPES, apply_lot_rules, cost_per_unit, is_opening_lot, paid_amount
 
 # #3: a gift isn't cash, but for returns a gift received is money put in at
 # its value and a gift given is money taken out, so neither distorts XIRR.
@@ -70,6 +70,7 @@ class DashboardXirrSummary:
     current_holdings_since_purchase: str | None = None
     lifetime_xirr_caution: XirrCaution | None = None
     current_holdings_xirr_caution: XirrCaution | None = None
+    has_opening_lot: bool = False
 
 
 @dataclass(frozen=True)
@@ -198,7 +199,7 @@ def _replay_opening_lineage(
     # buys (as holdings.py does) or a statement-start-day redemption would
     # find no lots and be silently lost. sorted() is stable, so ties keep SQL order.
     for txn in sorted(folio_transactions, key=lambda t: (t.date, t.type in LOT_CONSUMING_TYPES)):
-        is_opening = txn.origin == TransactionOrigin.CAS_OPENING
+        is_opening = is_opening_lot(txn)
         opening_before = sum((lot[0] for lot in lots if lot[2]), Decimal("0"))
         apply_lot_rules(lots, txn.type, txn.units, cost_per_unit(txn.units, txn.nav, txn.amount, txn.stamp_duty),
                          lambda u, n: [u, n, is_opening])
@@ -281,7 +282,7 @@ def _build_disclaimer(
     # _opening_lineage). A MANUAL opening balance carries a user-entered date,
     # so it stays a real flow -- dropping its cost while its units remain in
     # the terminal value would overstate alt_xirr.
-    alt_flows = [t for t in relevant if t.origin != TransactionOrigin.CAS_OPENING]
+    alt_flows = [t for t in relevant if not is_opening_lot(t)]
     # Sale proceeds follow the same rule as cost and value: the part of a sale
     # FIFO took from the opening lot belongs to undated units, so only the
     # dated share stays in (PR review). Dividend payouts are not scaled -- they
@@ -375,6 +376,7 @@ def calculate_dashboard_xirr(
     lineage_by_scheme, opening_sold_share = _opening_lineage_by_scheme(transaction_rows)
 
     return DashboardXirrSummary(
+        has_opening_lot=any(is_opening_lot(t) for t in lifetime_transactions),
         lifetime_xirr=xirr_string(lifetime.rate),
         current_holdings_xirr=xirr_string(current.rate),
         as_of=price_date,
