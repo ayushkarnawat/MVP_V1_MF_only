@@ -47,6 +47,15 @@ def _old_shape_and_checked_metadata(generated):
     from app.services.analytics.benchmark_notes import benchmark_note
     expected = _committed()
     for name, payload in generated.items():
+        if payload.get("status") == "ready" and name.startswith("risk_"):
+            added = {"risk_free_rate", "risk_free_source", "risk_free_label"}
+            assert set(payload) == set(expected[name]) | added
+            assert payload["risk_free_source"] == "fallback"
+            assert payload["risk_free_rate"] == "0.065"
+            assert payload["risk_free_label"] == "Configured fallback, 6.50%"
+            added -= set(expected[name])
+            generated[name] = {key: value for key, value in payload.items() if key not in added}
+            continue
         if payload.get("status") != "ready" or not name.startswith(("performance_", "returns_")):
             continue
         added = {"benchmark_source", "declared_benchmark_name", "benchmark_note"}
