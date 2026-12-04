@@ -22,7 +22,7 @@ Inherits the master plan's. Specific: old composition fields stay and an equity 
 4. **Equity pages unchanged:** the composition response for an equity fund is identical field for field. [Task 3]
 5. **A debt fund with no portfolio file at all** (FMP, ETF, FoF; about 9% covered): calm state with the reason, not an error. [Tasks 4, 8]
 
-**Waits for:** P1 merged and one monthly run of data (Q8); P0 merged. **Base:** tag `mf-rc2`. **Q43:** this plan merges before Explore Phase 1 ships. **Branches:** `batch/debt-p2`, `-be`, `-rt`, clones `ag/debt-p2-fund`, `ag/debt-p2-states`, `ag/debt-p2-alloc`.
+**Waits for:** P1 merged and P0 merged. It is built on wire samples and fixtures (Q1 releases everything together and Q8 fills data from the first monthly run after the release, so there is no real data to wait for; a wait would stall the build). **Base:** tag `mf-rc2`. **Q43:** this plan merges before Explore Phase 1 ships. **Branches:** `batch/debt-p2`, `-be`, `-rt`, clones `ag/debt-p2-fund`, `ag/debt-p2-states`, `ag/debt-p2-alloc`.
 
 ## File Structure
 
@@ -146,6 +146,8 @@ Inherits the master plan's. Specific: old composition fields stay and an equity 
 - [ ] **Step 2:** run the full affected sets, `tsc -b`, `oxlint`, `build`, guards (bump the file count); G1 on Tasks 1 to 7; G2 and fidelity on Tasks 9, 10, 12; merge into `batch/debt-candidate`. **Step 3: Wiring audit:** the composition and look-through routes answer with the new fields on the candidate (a real call, not a unit test); each new component is mounted on its page (a screenshot per state); the Export print groups include the new cards; `check_wire.py` is clean; no test uses a fixed current date.
 
 ## QA rows
+
+Rows 1 and 2 need real bond data: run them after the first monthly portfolio run following the release (Q8). Before it, QA checks the "no file yet" and "file late" states and the equity pages.
 
 1. A corporate bond fund and a liquid fund: YTM and duration in the stat band; Debt profile, Credit quality, Maturity ladder, bond top holdings; the liquid fund uses days.
 2. A fund whose October file is late: the banner names 30 Sep and each number says where it comes from.

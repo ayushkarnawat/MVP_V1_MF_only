@@ -745,7 +745,7 @@ flowchart TD
 <tr><td>W1, the classifier (P0)</td><td>MF 01's Mix, 07's tax class, 08's top 3 (Q35); Explore's category tiles</td></tr>
 <tr><td>MF IN: the shared importer rules and T10 (done, <code>mf-rc2</code>)</td><td>W8's TDS and side-pocket rows on both routes (Q34)</td></tr>
 <tr><td>MF AD: job recording, flags and settings (done, <code>mf-rc2</code>)</td><td>W5 and W6 jobs, the debt settings and flag (section 13)</td></tr>
-<tr><td>W2 data for one monthly run</td><td>W3, W4 screens; W6 durations; W7 rate shock; the debt score later</td></tr>
+<tr><td>W2 merged (P1)</td><td>W3, W4 screens; W6 durations; W7 rate shock; built on fixtures (Q1 releases together, Q8 fills data from the first monthly run after the release); real-data QA follows that run</td></tr>
 <tr><td>The finance sign-off (Q18, Q21, Q23 decided; Q29: the product owner signs off, section 16)</td><td>W8's tax-facing parts, W9, W7's spread table (the Reviewer role for the table is the CA, Q40)</td></tr>
 <tr><td>W3, the debt fund page</td><td>Explore Phase 1's page for a debt fund you do not hold (Q43: W3 first, the two can be built in parallel)</td></tr>
 <tr><td>The AMC plan's file fixes (R1, before 1 Jan)</td><td>W2's coverage of what it can read</td></tr>
@@ -794,7 +794,7 @@ flowchart TD
 <div class="grid2">
 <div class="phase"><h3>P0 · Classifier fixes <span class="pill r">bugs</span></h3><p class="small">W1 · Codex 3-4 d · Antigravity 1 d (chips, arbitrage switch shows)</p><p>One classifier, 2026 aliases, arbitrage match, Equity Savings, debt wrappers, golden AMFI test. Can ship on its own; changes numbers users see today, so a before/after report per test family goes with it.</p></div>
 <div class="phase"><h3>P1 · Debt data capture</h3><p class="small">W2 · Codex 5-7 d · one migration (number: Q41)</p><p>Parser reads rating, YTM, maturity, instrument kind, footer block; factsheet fallback; fixtures for all 15 files plus every AMC that has a debt file. Data starts filling from the next monthly run (Q8).</p></div>
-<div class="phase"><h3>P2 · Debt screens</h3><p class="small">W3, W4 · Codex 3 d (API) · Antigravity 6-8 d</p><p>Debt fund page and the Your debt card. Needs P1 data for at least one month.</p></div>
+<div class="phase"><h3>P2 · Debt screens</h3><p class="small">W3, W4 · Codex 3 d (API) · Antigravity 6-8 d</p><p>Debt fund page and the Your debt card. Needs P1 merged; built on fixtures. Real data appears after the first monthly run following the release (Q1, Q8), and real-data QA waits for it.</p></div>
 <div class="phase"><h3>P3 · Yardsticks and risk</h3><p class="small">W5, W6 · Codex 5-7 d · Antigravity 2-3 d</p><p>Peer median, 1D Rate check, T-bill series, debt bands. AMFI spike and licence quote run alongside (owner tasks).</p></div>
 <div class="phase"><h3>P4 · Scenarios</h3><p class="small">W7 · Codex 4-5 d · Antigravity 2 d</p><p>Duration and spread formulas, own-NAV crisis windows. Release flag stays off until the remaining assumptions are reviewed.</p></div>
 <div class="phase"><h3>P5 · Special cases and tax class</h3><p class="small">W8, W9 · Codex 6-8 d · Antigravity 3 d</p><p>Side pockets, FMPs, wound-up, TDS, no-price note, approximate labels; tax class handed to item 07. Needs CA answers first.</p></div>
@@ -880,7 +880,7 @@ flowchart TD
 <tr><td><b>AG-1</b></td><td>MF A, Add family member (P1-a)</td><td>MF 01 band (after W1)</td><td>MF Tax &amp; Gains tab</td></tr>
 <tr><td><b>AG-2</b></td><td>MF 08 X-Ray in Holdings (P1-c)</td><td>MF 02 Journal editor</td><td>MF Vault screens</td></tr>
 <tr><td><b>AG-3</b></td><td>MF AD shell and Today (P1-ad)</td><td>MF AD module screens</td><td>Explore Phase 1 screens</td></tr>
-<tr><td><b>AG-4</b></td><td>Debt P0: chips and the arbitrage switch (when W1 merges); until then the MF bell and notifications page</td><td>Debt W3 and W4 screens (after one month of W2 data)</td><td>Debt W5 to W8 screens</td></tr>
+<tr><td><b>AG-4</b></td><td>Debt P0: chips and the arbitrage switch (when W1 merges); until then the MF bell and notifications page</td><td>Debt W3 and W4 screens (after P1 merges; built on fixtures, real data after the first monthly run post-release)</td><td>Debt W5 to W8 screens</td></tr>
 </tbody></table></div>
 <p class="small">Q42 decided: the AMC plan's R1 takes the next free Codex lane first. The MF program is now built and staged, so the Codex and Antigravity lanes are free for debt; the AMC Ops console screen (AD2-4) was deferred on 2 Dec. Explore sits in wave 3 only because its questions are open; if they are answered early it can take a freed lane sooner. Wave boundaries move with the gates, not the calendar.</p>
 </section>

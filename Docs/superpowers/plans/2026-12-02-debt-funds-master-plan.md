@@ -46,10 +46,11 @@ The MF new features program is **built and on staging**: tag `mf-rc2` (`0408153f
 |---|---|---|---|---|
 | P0 | `2026-12-02-debt-p0-classifier-plan.md` | W1 | Codex 3-4 d, AG 1 d | none |
 | P1 | `2026-12-02-debt-p1-data-capture-plan.md` | W2 | Codex 5-7 d | P0 merged |
-| P2 | `2026-12-02-debt-p2-screens-plan.md` | W3, W4 | Codex 3 d, AG 6-8 d | P1 merged and one monthly run of data (Q8) |
+| P2 | `2026-12-02-debt-p2-screens-plan.md` | W3, W4 | Codex 3 d, AG 6-8 d | P1 merged (built and tested on fixtures; real data only appears after the release, see the note below) |
 | P3 | `2026-12-02-debt-p3-yardsticks-risk-plan.md` | W5, W6 and the app-wide risk-free series | Codex 5-7 d, AG 2-3 d | P0; the Q37 and RBI spike (P3 Task 1) |
 | P4 | `2026-12-02-debt-p4-scenarios-plan.md` | W7 | Codex 4-5 d, AG 2 d | P1 (duration, rating); product-owner sign-off of the spread table |
 | P5 | `2026-12-02-debt-p5-special-cases-tax-class-plan.md` | W8, W9 | Codex 6-8 d, AG 3 d | P0 and P3 merged; finance sign-off (Q29) (the MF tax engine and TDS type are already built) |
+**Data and QA (Q1, Q8):** there is no real debt data on the VM until the release is deployed and the first monthly portfolio run has happened. So P2 to P5 are built and accepted on fixtures and wire samples, and every QA row that needs real bond data is run after that first run; before it, QA checks the "no file yet" and "file late" states.
 W10 (debt score) is parked (Q25): the only work is the "Not scored yet" card inside P2. Q1: P0 to P5 are released together as one debt release; whether it joins the MF release is the owner's call.
 
 ## Decisions that bind the tasks (section 16 of the spec)
@@ -121,7 +122,7 @@ Integration branch per plan `batch/debt-p<N>` cut from the tag `mf-rc2` (or the 
 ## Task M1: Wave start and lanes (Claude)
 
 - [ ] **Step 1:** `git fetch`; confirm with the owner which branch debt is cut from (default `mf-rc2`, head 0069); confirm the Alembic head against `Docs/orchestration/mf-migration-ledger.md`; cut each plan's branch from it; add lane cases to `wave-fe-check.sh` for the new worktrees.
-- [ ] **Step 2:** P0 starts first (Codex then AG-4 chips). P3 backend may start in parallel with P1 once its gates hold. P2 waits for P1 plus one monthly run; P4 and P5 wait for their gates.
+- [ ] **Step 2:** P0 starts first (Codex then AG-4 chips). P3 backend may start in parallel with P1 once its gates hold. P2 waits for P1 merged only (it is built on wire samples and fixtures; Q1 releases everything together and Q8 fills data from the first monthly run after the release, so waiting for data would stall the build); P4 and P5 wait for their gates.
 
 ## Task M2: Merge order, ledger and integration (Claude)
 
