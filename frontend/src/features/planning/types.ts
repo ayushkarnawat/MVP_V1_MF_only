@@ -1,3 +1,5 @@
+import type { CrisisDebtFields, DebtScenarioFields } from "@/lib/debtScenarioTypes";
+
 // The Planning (market scenarios) response contract. Orchestrator-owned: never edit.
 // Source: Docs/orchestration/ui-redesign-PB-planning-backend-handoff.md, Appendix A (end state of
 // GET /scenarios and GET /scenarios/{id}/results[?member_id=]). Money and percentages are decimal
@@ -33,7 +35,7 @@ export interface ScenarioPhase {
   pct: string | null;
 }
 
-export interface ScenarioFund {
+export interface ScenarioFund extends CrisisDebtFields {
   scheme_id: string;
   scheme_name: string;
   pct: string | null;
@@ -79,7 +81,7 @@ export interface ScenarioAssetClass {
   pct: string | null;
 }
 
-export interface ScenarioResult {
+export interface ScenarioResult extends DebtScenarioFields {
   scenario: ScenarioSummary;
   portfolio_impact_pct: string | null;
   rupee_impact: string | null;
