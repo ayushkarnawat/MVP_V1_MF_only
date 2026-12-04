@@ -23,6 +23,42 @@ def _mix(equity="0", debt="0", arbitrage="0"):
     return LookThroughMix(Decimal(equity), Decimal(debt), Decimal(arbitrage), date(2026, 10, 31))
 
 
+@pytest.mark.parametrize("heading,name,mix", [
+    ("Debt Scheme - Liquid Fund", "Beacon Liquid Fund", None),
+    ("Other Scheme - Index Funds", "Delta Overseas Index Fund", None),
+    ("Solution Oriented Scheme - Retirement Fund", "Echo Retirement Fund", _mix("90", "10")),
+    ("Unknown new heading", "Alpha Fund", None),
+])
+def test_override_wins(heading, name, mix):
+    override = FundClass(AssetClass.EQUITY, None, "other_debt", ClassSource.NAME, False, "Gold")
+    result = classify_fund(heading, name, mix=mix, override=override)
+    assert result == FundClass(AssetClass.EQUITY, None, "other_debt", ClassSource.OVERRIDE, False)
+    assert result.scenario_class == "Gold"
+    assert override.source is ClassSource.NAME
+
+
+def test_no_override_unchanged():
+    result = classify_fund("Debt Scheme - Liquid Fund", "Beacon Liquid Fund", override=None)
+    assert result == FundClass(AssetClass.DEBT, DebtType.OVERNIGHT_LIQUID, "specified", ClassSource.CATEGORY, False)
+    unknown = classify_fund("Unknown debt heading", "Beacon Liquid Fund")
+    assert unknown == FundClass(AssetClass.OTHER, None, "other", ClassSource.UNKNOWN_HEADING, True)
+
+
+def test_tax_class_override_column_wins_for_tax_class_alone():
+    from types import SimpleNamespace
+    from app.services.tax.classes import TaxClass, tax_class_for
+
+    scheme = SimpleNamespace(sebi_category="Debt Scheme - Liquid Fund", name="Beacon Liquid Fund",
+                             tax_class_override="equity_oriented")
+    before = classify_fund(scheme.sebi_category, scheme.name)
+    assert tax_class_for(scheme, date(2026, 12, 1)) is TaxClass.EQUITY_ORIENTED
+    assert classify_fund(scheme.sebi_category, scheme.name) == before
+    assert before.asset_class is AssetClass.DEBT
+    assert before.debt_type is DebtType.OVERNIGHT_LIQUID
+    assert before.source is ClassSource.CATEGORY
+    assert before.tax_class == "specified"
+
+
 def test_retirement_fund_with_equity_mix_is_hybrid_equity_oriented_via_look_through():
     result = classify_fund("Solution Oriented Scheme - Retirement Fund", "Test Income Plan", mix=_mix("65", "35"))
     assert result == FundClass(AssetClass.HYBRID, None, "equity_oriented", ClassSource.LOOK_THROUGH, False)

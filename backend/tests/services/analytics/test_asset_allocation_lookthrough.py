@@ -64,17 +64,18 @@ def test_asset_allocation_covered_denominator_batch_selection_and_exclusions(db_
 
 def test_asset_arbitrage_whole_value_toggle_only_exact_category(db_session, monkeypatch):
     schemes = [_scheme(db_session) for _ in range(3)]
-    for scheme, category in zip(schemes, ("Arbitrage Fund", "Equity Savings Fund", "Hybrid Scheme - Arbitrage Fund")):
+    for scheme, category in zip(schemes, ("Hybrid Schemes - Arbitrage Fund", "Hybrid Scheme - Equity Savings", "Hybrid Scheme - Arbitrage Fund")):
         scheme.sebi_category = category
         _batch(db_session, scheme, [("Stock", "EQ", "60", AssetType.EQUITY_DOMESTIC),
             ("Cash", None, "20", AssetType.CASH_EQUIVALENT), ("Fund units", None, "20", AssetType.OTHER),
             ("Future", "EQ", "-60", AssetType.DERIVATIVE)])
     result = _compute(db_session, monkeypatch, [_holding(s, v) for s, v in zip(schemes, ("500", "300", "200"))])
     assert _values(result.as_disclosed)["equity"] == Decimal("60")
-    assert _values(result.arbitrage_as_cash)["equity"] == Decimal("30")
-    assert _values(result.arbitrage_as_cash)["debt"] == Decimal("60")
-    assert [f.scheme_id for f in result.arbitrage_funds] == [schemes[0].id]
-    assert sum((b.value for b in result.arbitrage_as_cash.equity_outer), Decimal(0)) == Decimal("300")
+    assert _values(result.arbitrage_as_cash)["equity"] == Decimal("18")
+    assert _values(result.arbitrage_as_cash)["debt"] == Decimal("6")
+    assert _values(result.arbitrage_as_cash)["arbitrage"] == Decimal("70")
+    assert {f.scheme_id for f in result.arbitrage_funds} == {schemes[0].id, schemes[2].id}
+    assert sum((b.value for b in result.arbitrage_as_cash.equity_outer), Decimal(0)) == Decimal("180")
 
 
 def test_asset_outer_ring_reuses_effective_cap_lookup_and_maps_all_types(db_session, monkeypatch):
@@ -129,7 +130,7 @@ def test_asset_real_arbitrage_sheet_and_empty_scope(db_session, monkeypatch):
     assert empty.covered_value == 0 and empty.hide_headlines
     assert all(c.value == 0 for c in empty.as_disclosed.classes)
     scheme = _scheme(db_session)
-    scheme.sebi_category = "Arbitrage Fund"
+    scheme.sebi_category = "Hybrid Scheme - Arbitrage Fund"
     path = Path(__file__).resolve().parents[2] / "fixtures/portfolio_disclosures/zerodha-arbitrage_asof_2026-09-30.xlsx"
     sheet = next(s for s in parse_workbook(path.read_bytes()) if s.holdings)
     write_disclosure_batch(db_session, build_families([scheme])[0], date(2026, 9, 30), scheme.amc_name,
@@ -138,7 +139,7 @@ def test_asset_real_arbitrage_sheet_and_empty_scope(db_session, monkeypatch):
     assert _values(result.as_disclosed)["equity"] == Decimal("68.470") / Decimal("99.998") * 100
     # Short legs total -68.87%; the +12.88% derivative legs now belong to Others.
     assert result.excluded_share == Decimal("-68.870")
-    assert _values(result.arbitrage_as_cash) == {"equity": Decimal(0), "debt": Decimal("100"), "gold": Decimal(0), "real_estate": Decimal(0), "others": Decimal(0)}
+    assert _values(result.arbitrage_as_cash) == {"equity": Decimal(0), "debt": Decimal(0), "gold": Decimal(0), "real_estate": Decimal(0), "others": Decimal(0), "arbitrage": Decimal("100")}
 
 
 def test_asset_section_registered_and_serialized(db_session, monkeypatch):
@@ -178,10 +179,10 @@ def test_asset_classes_list_their_funds_with_value_and_share_of_class(db_session
 
 def test_arbitrage_as_cash_variant_moves_the_whole_fund_into_debt(db_session, monkeypatch):
     scheme = _scheme(db_session)
-    scheme.sebi_category = "Arbitrage Fund"
+    scheme.sebi_category = "Hybrid Scheme - Arbitrage Fund"
     _batch(db_session, scheme, [("Stock", "EQ", "60", AssetType.EQUITY_DOMESTIC), ("Cash", None, "40", AssetType.CASH_EQUIVALENT)])
     result = _compute(db_session, monkeypatch, [_holding(scheme, "500")])
-    cash = {r.key: r for r in result.arbitrage_as_cash.classes}["debt"]
+    cash = {r.key: r for r in result.arbitrage_as_cash.classes}["arbitrage"]
     assert [(f.scheme_id, f.value, f.percentage) for f in cash.funds] == [(scheme.id, Decimal("500"), Decimal("100"))]
     assert {r.key: r for r in result.arbitrage_as_cash.classes}["equity"].funds == []
 
@@ -263,10 +264,10 @@ def test_five_classes_sum_to_100_within_rounding(db_session, monkeypatch):
 
 def test_arbitrage_as_cash_toggle_still_moves_the_whole_fund(db_session, monkeypatch):
     scheme = _scheme(db_session)
-    scheme.sebi_category = "Arbitrage Fund"
+    scheme.sebi_category = "Hybrid Scheme - Arbitrage Fund"
     _batch(db_session, scheme, [("Stock", "EQ", "60", AssetType.EQUITY_DOMESTIC), ("Cash", None, "40", AssetType.CASH_EQUIVALENT), ("Short future", None, "-60", AssetType.DERIVATIVE)])
     result = _compute(db_session, monkeypatch, [_holding(scheme, "1000")])
-    debt = next(row for row in result.arbitrage_as_cash.classes if row.key == "debt")
+    debt = next(row for row in result.arbitrage_as_cash.classes if row.key == "arbitrage")
     assert debt.value == Decimal("1000") and debt.percentage == Decimal("100")
     assert [(fund.scheme_id, fund.value) for fund in debt.funds] == [(scheme.id, Decimal("1000"))]
     assert _values(result.arbitrage_as_cash)["equity"] == 0
@@ -275,7 +276,7 @@ def test_arbitrage_as_cash_toggle_still_moves_the_whole_fund(db_session, monkeyp
 
 def test_golden_contributing_funds_hybrid_index_arbitrage(db_session, monkeypatch):
     hybrid, index, arbitrage = [_scheme(db_session) for _ in range(3)]
-    hybrid.sebi_category, index.sebi_category, arbitrage.sebi_category = "Aggressive Hybrid Fund", "Index Fund", "Arbitrage Fund"
+    hybrid.sebi_category, index.sebi_category, arbitrage.sebi_category = "Aggressive Hybrid Fund", "Index Fund", "Hybrid Scheme - Arbitrage Fund"
     _batch(db_session, hybrid, [("Stock", "EQ", "60", AssetType.EQUITY_DOMESTIC), ("Bond", "B", "20", AssetType.DEBT), ("Cash", None, "10", AssetType.CASH_EQUIVALENT), ("REIT", "R", "5", AssetType.REIT_INVIT), ("Unknown", None, "5", AssetType.OTHER)])
     _batch(db_session, index, [("Index stock", "EQ", "90", AssetType.EQUITY_DOMESTIC), ("Cash", None, "5", AssetType.CASH_EQUIVALENT), ("Gold", "G", "5", AssetType.GOLD_SILVER)])
     _batch(db_session, arbitrage, [("Stock", "EQ", "60", AssetType.EQUITY_DOMESTIC), ("Cash", None, "40", AssetType.CASH_EQUIVALENT), ("Short future", None, "-60", AssetType.DERIVATIVE)])
@@ -284,14 +285,64 @@ def test_golden_contributing_funds_hybrid_index_arbitrage(db_session, monkeypatc
     # Index (300) -> equity270, cash/debt15, gold15. Arbitrage (100) -> equity60,
     # cash/debt40; its -60 future is a -60 memo amount, never deducted from a class.
     # Totals: equity690, debt235, gold15, real estate30, Others30 = 1000; ignored share -6%.
-    # Toggle: replace arbitrage equity60+debt40 with whole-fund debt100 -> equity630, debt235-40+100=295.
     disclosed = {row.key: row for row in result.as_disclosed.classes}
     assert {key: row.value for key, row in disclosed.items()} == {"equity": Decimal("690"), "debt": Decimal("235"), "gold": Decimal("15"), "real_estate": Decimal("30"), "others": Decimal("30")}
     assert result.excluded_share == Decimal("-6")
     assert [(fund.scheme_id, fund.value) for fund in disclosed["debt"].funds] == [(hybrid.id, Decimal("180")), (arbitrage.id, Decimal("40")), (index.id, Decimal("15"))]
     assert disclosed["debt"].funds[0].percentage == Decimal("180") / Decimal("235") * 100
     assert [(fund.scheme_id, fund.value) for fund in disclosed["others"].funds] == [(hybrid.id, Decimal("30"))]
-    assert {row.key: row.value for row in result.arbitrage_as_cash.classes} == {"equity": Decimal("630"), "debt": Decimal("295"), "gold": Decimal("15"), "real_estate": Decimal("30"), "others": Decimal("30")}
+    assert {row.key: row.value for row in result.arbitrage_as_cash.classes} == {"equity": Decimal("630"), "debt": Decimal("195"), "gold": Decimal("15"), "real_estate": Decimal("30"), "others": Decimal("30"), "arbitrage": Decimal("100")}
+
+
+@pytest.mark.parametrize("heading", ["Hybrid Scheme - Arbitrage Fund", "Hybrid Schemes - Arbitrage Fund"])
+def test_real_amfi_arbitrage_heading_matches(db_session, monkeypatch, heading):
+    scheme = _scheme(db_session)
+    scheme.sebi_category = heading
+    _batch(db_session, scheme, [("Stock", "EQ", "60", AssetType.EQUITY_DOMESTIC), ("Cash", None, "40", AssetType.CASH_EQUIVALENT)])
+    result = _compute(db_session, monkeypatch, [_holding(scheme, "500")])
+    assert [fund.scheme_id for fund in result.arbitrage_funds] == [scheme.id]
+    assert _values(result.arbitrage_as_cash)["arbitrage"] == Decimal("100")
+
+
+def test_cash_like_variant_has_own_arbitrage_class_and_debt_unchanged(db_session, monkeypatch):
+    arbitrage, bond = [_scheme(db_session) for _ in range(2)]
+    arbitrage.sebi_category = "Hybrid Scheme - Arbitrage Fund"
+    _batch(db_session, arbitrage, [("Stock", "EQ", "60", AssetType.EQUITY_DOMESTIC), ("Cash", None, "40", AssetType.CASH_EQUIVALENT)])
+    _batch(db_session, bond, [("Bond", "B", "100", AssetType.DEBT)])
+    result = _compute(db_session, monkeypatch, [_holding(arbitrage, "500"), _holding(bond, "300")])
+    cash = {row.key: row for row in result.arbitrage_as_cash.classes}
+    assert cash["arbitrage"].value == Decimal("500")
+    assert cash["debt"].value == Decimal("300")
+    assert cash["equity"].value == 0
+    assert [(fund.scheme_id, fund.value) for fund in cash["debt"].funds] == [(bond.id, Decimal("300"))]
+    assert sum(row.value for row in cash.values()) == Decimal("800")
+    assert sum(row.percentage for row in cash.values()) == Decimal("100")
+
+
+def test_as_disclosed_variant_unchanged(db_session, monkeypatch):
+    scheme = _scheme(db_session)
+    scheme.sebi_category = "Hybrid Scheme - Arbitrage Fund"
+    _batch(db_session, scheme, [("Stock", "EQ", "60", AssetType.EQUITY_DOMESTIC), ("Cash", None, "40", AssetType.CASH_EQUIVALENT)])
+    result = _compute(db_session, monkeypatch, [_holding(scheme, "500")])
+    assert _values(result.as_disclosed) == {"equity": Decimal("60"), "debt": Decimal("40"), "gold": Decimal(0), "real_estate": Decimal(0), "others": Decimal(0)}
+
+
+def test_no_arbitrage_funds_variants_equal(db_session, monkeypatch):
+    scheme = _scheme(db_session)
+    _batch(db_session, scheme, [("Stock", "EQ", "100", AssetType.EQUITY_DOMESTIC)])
+    result = _compute(db_session, monkeypatch, [_holding(scheme, "500")])
+    assert result.arbitrage_as_cash == result.as_disclosed
+    assert not result.arbitrage_funds
+
+
+def test_variant_values_sum_to_included_value(db_session, monkeypatch):
+    scheme = _scheme(db_session)
+    scheme.sebi_category = "Hybrid Scheme - Arbitrage Fund"
+    _batch(db_session, scheme, [("Stock", "EQ", "60", AssetType.EQUITY_DOMESTIC), ("Cash", None, "40", AssetType.CASH_EQUIVALENT)])
+    result = _compute(db_session, monkeypatch, [_holding(scheme, "500")])
+    for variant in (result.as_disclosed, result.arbitrage_as_cash):
+        assert sum(row.value for row in variant.classes) == result.covered_value
+        assert sum(row.percentage for row in variant.classes) == Decimal("100")
 
 
 def test_negative_unclassified_rows_do_not_make_others_negative(db_session, monkeypatch):

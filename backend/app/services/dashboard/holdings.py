@@ -28,6 +28,7 @@ from app.models.user import HouseholdMember
 from app.services.dashboard.nav import get_nav_on_or_before, get_navs_on_or_before, get_previous_nav_from_cache
 from app.services.dashboard.schemas import HoldingRow, OpeningLotInfo, RealizedFund, RealizedSummary, FolioSlice, ConsolidatedHolding, ConsolidatedHoldingChild, XirrBasis, XirrCaution
 from app.services.dashboard.allocation_labels import asset_class_bucket
+from app.services.fund_classification import classify_fund
 
 # Single source of the lot rules (Phase 3 review): see app/services/lot_rules.py.
 _LOT_ADDING_TYPES = LOT_ADDING_TYPES
@@ -257,6 +258,11 @@ async def compute_holdings(
 
     rows: list[HoldingRow] = []
     for member_id, scheme, plan_type, total_units, total_cost, total_realized in computed:
+        fund_class = classify_fund(scheme.sebi_category, scheme.name)
+        classification = dict(
+            debt_type=fund_class.debt_type.value if fund_class.debt_type else None,
+            class_source=fund_class.source.value, low_confidence=fund_class.low_confidence,
+        )
         nav_result = nav_results[scheme.id]
         average_nav = (total_cost / total_units) if total_units else None
         slices = []
@@ -276,6 +282,7 @@ async def compute_holdings(
                     scheme_name=scheme.name,
                     amc_name=scheme.amc_name,
                     asset_class=asset_class_bucket(scheme.sebi_category, scheme.name),
+                    **classification,
                     household_member_id=str(member_id),
                     household_member_name=members[member_id].name,
                     plan_type=plan_type,
@@ -316,6 +323,7 @@ async def compute_holdings(
                 scheme_name=scheme.name,
                 amc_name=scheme.amc_name,
                 asset_class=asset_class_bucket(scheme.sebi_category, scheme.name),
+                **classification,
                 household_member_id=str(member_id),
                 household_member_name=members[member_id].name,
                 plan_type=plan_type,
@@ -425,6 +433,7 @@ def consolidate_holdings(
         dates = [c.current_nav_date for c in children if c.current_nav_date is not None]
         result.append(ConsolidatedHolding(
             scheme_id=sid, scheme_name=first.scheme_name, amc_name=first.amc_name, asset_class=first.asset_class,
+            debt_type=first.debt_type, class_source=first.class_source, low_confidence=first.low_confidence,
             plan_type=plan, plan_verified=all(c.plan_verified for c in children), sebi_category=first.sebi_category,
             units_held=format(units, "f"), average_price=format(Decimal(invested) / units, "f") if units and invested is not None else None,
             amount_invested=invested, current_value=summed("current_value"), realized_gain=summed("realized_gain"),

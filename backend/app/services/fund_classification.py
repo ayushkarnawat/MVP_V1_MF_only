@@ -323,6 +323,8 @@ def classify_fund(
     mix: LookThroughMix | None = None,
     override: FundClass | None = None,
 ) -> FundClass:
+    if override is not None:
+        return replace(override, source=ClassSource.OVERRIDE)
     fc = _classify_fund(sebi_category, scheme_name, mix=mix, override=override)
     heading = canonical_category(sebi_category or "").lower()
     # Preserve the scenario's overseas decision independently of the category.
