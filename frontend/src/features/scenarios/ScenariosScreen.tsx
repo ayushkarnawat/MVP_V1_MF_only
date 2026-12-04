@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatDateRange } from "@/lib/dateRange";
+import type { RateChangePP } from "@/lib/debtScenarioTypes";
 import { getScenarioResult, listScenarios } from "./api";
 import { HypotheticalResultView } from "./HypotheticalResultView";
 import { MultiPhaseResultView } from "./MultiPhaseResultView";
@@ -22,6 +23,7 @@ export function ScenariosScreen() {
   const [resultError, setResultError] = useState<string | null>(null);
   const [listAttempt, setListAttempt] = useState(0);
   const [resultAttempt, setResultAttempt] = useState(0);
+  const [ratePp, setRatePp] = useState<RateChangePP | undefined>(undefined);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,16 +45,16 @@ export function ScenariosScreen() {
     const controller = new AbortController();
     setResult(null);
     setResultError(null);
-    getScenarioResult(selectedId, controller.signal)
+    getScenarioResult(selectedId, controller.signal, ratePp)
       .then((response) => { if (!controller.signal.aborted) setResult(response); })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) setResultError(error instanceof Error ? error.message : "Request failed");
       });
     return () => controller.abort();
-  }, [selectedId, resultAttempt]);
+  }, [selectedId, resultAttempt, ratePp]);
 
   // The clicked control unmounts on a view change; move focus to the heading, not <body>.
-  const select = (id: string | null) => { setResult(null); setResultError(null); setSelectedId(id); headingRef.current?.focus(); };
+  const select = (id: string | null) => { setRatePp(undefined); setResult(null); setResultError(null); setSelectedId(id); headingRef.current?.focus(); };
   const errorCard = (message: string, retry: () => void) => <div role="alert" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm">
     <p>Scenarios aren't available right now.</p>
     <p className="mt-2 text-[var(--color-text-secondary)]">{message}</p>
@@ -71,7 +73,7 @@ export function ScenariosScreen() {
         {shape === "standard" && <StandardResultView result={result} />}
         {shape === "multi_phase" && <MultiPhaseResultView result={result} />}
         {shape === "redemption_freeze" && <RedemptionFreezeResultView result={result} />}
-        {shape === "hypothetical" && <HypotheticalResultView result={result} />}
+        {shape === "hypothetical" && <HypotheticalResultView result={result} onRateChange={setRatePp} />}
       </> : <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading scenario result…</p>}
     </> : listError ? errorCard(listError, () => setListAttempt(value => value + 1)) : <ScenarioPicker curated={curated} all={all} isLoading={loading} onSelectScenario={select} />}
   </div>;

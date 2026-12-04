@@ -63,7 +63,7 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
   const isDebt = Boolean(
     debtData &&
       (debtData.modified_duration !== undefined ||
-        debtData.risk_free_label !== undefined)
+        debtData.debt_type != null)
   );
   const riskBandsSubtitle = !isDebt
     ? null

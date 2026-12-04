@@ -95,6 +95,8 @@ export function ScenarioDetail({
   useEffect(() => {
     return () => {
       rateAbortRef.current?.abort();
+      // An aborted request returns early, so it can never clear the flag itself.
+      setRateRefreshing(false);
     };
   }, [result]);
 

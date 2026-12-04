@@ -73,7 +73,7 @@ export function PerformanceChart({ schemeId, fundName, toggleSlot }: Performance
         ? lastReadyRef.current.data
         : null;
 
-  const hasPeerMedian = shown?.peer_median != null;
+  const hasPeerMedian = shown?.peer_median != null && shown.peer_median.state !== "hidden";
 
   const returns = useFundSection<ReturnsResponse>(
     (signal) =>
@@ -364,7 +364,7 @@ export function PerformanceChart({ schemeId, fundName, toggleSlot }: Performance
           </div>
         )}
 
-        {peerMedian !== null ? (
+        {peerMedian !== null && (peerMedian.state === "ok" || peerMedian.state === "small") ? (
           <DebtPrintedReturnsTable
             returnsData={
               returns.status === "ready" && returns.data?.mode === "inception"

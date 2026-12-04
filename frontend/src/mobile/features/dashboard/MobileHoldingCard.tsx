@@ -93,6 +93,7 @@ export function MobileHoldingCard({
             {holding.opening_lot && (
               <span
                 data-testid="approx-marker"
+                role="img"
                 title={APPROXIMATE_COPY.note}
                 aria-label={APPROXIMATE_COPY.note}
                 className="mr-1 text-[var(--color-text-secondary)]"
