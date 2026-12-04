@@ -31,4 +31,4 @@ def tax_class_for(scheme: Scheme, on: date) -> TaxClass:
             return TaxClass.INTERNATIONAL
         return TaxClass.FOF
     return {'Equity': TaxClass.EQUITY_ORIENTED, 'Debt': TaxClass.SPECIFIED,
-            'Hybrid': TaxClass.HYBRID}.get(asset_class_bucket(scheme.sebi_category), TaxClass.OTHER)
+            'Hybrid': TaxClass.HYBRID}.get(asset_class_bucket(scheme.sebi_category, getattr(scheme, "name", "")), TaxClass.OTHER)
