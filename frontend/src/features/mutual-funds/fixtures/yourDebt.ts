@@ -38,6 +38,8 @@ const sample: DebtLookThrough = {
   weighted_ytm: "7.02",
   weighted_modified_duration: "1.9",
   rate_shock_1pct: "-81700",
+  ytm_coverage: { funds_total: 9, funds_with_metric: 8, value_pct: "92.5" },
+  duration_coverage: { funds_total: 9, funds_with_metric: 8, value_pct: "92.5" },
   coverage: { funds_total: 9, funds_looked_through: 8 },
 };
 export const yourDebt = (): DebtLookThrough => structuredClone(sample);
