@@ -16,8 +16,8 @@ export function debtHoldings(): HoldingRow[] {
     household_member_id: "p5-member", household_member_name: "Asha",
     status: "held", maturity_date: null, maturity_approximate: false, segregation: null,
   }));
-  rows[3] = { ...rows[3], maturity_date: "2029-04-30" };
-  rows[4] = { ...rows[4], maturity_date: "2027-03-12", maturity_approximate: true };
+  rows[3] = { ...rows[3], maturity_date: "2029-04-30", maturity_approximate: true };
+  rows[4] = { ...rows[4], maturity_date: "2027-03-12" };
   const base = {
     household_member_id: "p5-member", household_member_name: "Asha", plan_type: "direct",
     plan_verified: true, units_held: "1000.000", average_nav: "212.48606",
