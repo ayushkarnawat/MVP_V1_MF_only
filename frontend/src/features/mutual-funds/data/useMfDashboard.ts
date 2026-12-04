@@ -7,6 +7,7 @@ import type {
   FamilyMemberStatus,
   HistoryPoint,
   HoldingRow,
+  NotCountedFund,
   ConsolidatedHolding,
   Load,
   MfScopeArg,
@@ -90,6 +91,7 @@ export interface MfHoldings {
   xirr: Load<XirrBundle>;
   realized: Load<RealizedSummary | null>;
   members: Load<FamilyMemberStatus[]>;
+  notCounted: Load<NotCountedFund[]>;
 }
 
 export function useMfHoldings(): MfHoldings {
@@ -109,6 +111,7 @@ export function useMfHoldings(): MfHoldings {
     xirr: { status, retry, data: data?.xirr ?? null },
     realized: { status, retry, data: data?.realized ?? null },
     members: { status, retry, data: data?.members ?? null },
+    notCounted: { status, retry, data: data?.notCounted ?? null },
   };
 }
 

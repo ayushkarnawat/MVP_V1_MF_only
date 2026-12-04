@@ -31,7 +31,6 @@ import { HoldingsTable, type SchemeXirrMeta } from "./HoldingsTable";
 import { soldFundsScope } from "./legacyLogic";
 import { NoStatementsPrompt } from "./NoStatementsPrompt";
 import { NotCountedBanner } from "./NotCountedBanner";
-import type { Load, NotCountedFund } from "../types";
 import { filterHoldingRows } from "./overviewSearch";
 import {
   AmcAllocationCard,
@@ -288,8 +287,7 @@ function OverviewBody({
     : null;
   const eitherLoading =
     dash.holdings.status === "loading" || dash.allocation.status === "loading";
-  const notCountedFunds =
-    (dash as { notCounted?: Load<NotCountedFund[]> }).notCounted?.data ?? null;
+  const notCountedFunds = dash.notCounted.data;
 
   return (
     <div className="flex flex-col gap-[18px]">

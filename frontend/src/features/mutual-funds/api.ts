@@ -11,6 +11,7 @@ import type {
   FamilyMemberStatus,
   HistoryPoint,
   HoldingRow,
+  NotCountedFund,
   ConsolidatedHolding,
   MfScopeArg,
   MonthDetail,
@@ -58,6 +59,7 @@ export interface HoldingsBundle {
   members: FamilyMemberStatus[];
   xirr: XirrBundle;
   realized: RealizedSummary | null;
+  notCounted: NotCountedFund[];
 }
 
 export async function getHoldingsBundle(scope: MfScopeArg, signal?: AbortSignal): Promise<HoldingsBundle> {
@@ -67,6 +69,7 @@ export async function getHoldingsBundle(scope: MfScopeArg, signal?: AbortSignal)
     ...(scope.viewMode === "aggregate" && body.consolidated != null ? { consolidated: body.consolidated } : {}),
     holdings: body.holdings ?? [],
     members: body.members ?? [],
+    notCounted: body.not_counted ?? [],
     xirr: {
       lifetime: body.lifetime_xirr ?? null,
       current: body.current_holdings_xirr ?? null,
