@@ -22,7 +22,31 @@ export interface FolioSlice {
   value: string | null;
 }
 export interface OpeningLotInfo { units: string; since: string; cost_source: "cas_cost" | "nav_on_start" | "manual" }
-export interface HoldingRow {
+// P5 Task 4 contract, pending captured route samples. Optional additions preserve older payloads.
+export type HoldingStatus = "held" | "matured" | "wound_up" | "side_pocket" | "no_price";
+export interface SegregationBlock {
+  date: string;
+  original_cost: string;
+  main_nav: string | null;
+  pocket_nav: string | null;
+  main_cost: string | null;
+  pocket_cost: string | null;
+  main_share_pct: string | null;
+  parent_scheme_id: string;
+}
+export interface NotCountedFund {
+  scheme_id: string;
+  name: string;
+  last_nav_date: string | null;
+  reason: string;
+}
+export interface HoldingStatusFields {
+  status?: HoldingStatus;
+  maturity_date?: string | null;
+  maturity_approximate?: boolean;
+  segregation?: SegregationBlock | null;
+}
+export interface HoldingRow extends HoldingStatusFields {
   folios?: FolioSlice[];
   opening_lot?: OpeningLotInfo | null;
   scheme_id: string;
@@ -62,7 +86,7 @@ export interface ConsolidatedHoldingChild extends Omit<HoldingRow, "average_nav"
   xirr_caution?: XirrCaution | null;
   since_purchase_return?: string | null;
 }
-export interface ConsolidatedHolding {
+export interface ConsolidatedHolding extends HoldingStatusFields {
   scheme_id: string;
   scheme_name: string;
   amc_name: string;
@@ -126,6 +150,11 @@ export interface SipMonthlyRow {
 }
 
 export interface RealizedFund {
+  closed_reason?: "matured" | null;
+  maturity_date?: string | null;
+  payout?: string | null;
+  gain?: string | null;
+  xirr?: string | null;
   scheme_id: string;
   scheme_name: string;
   household_member_id: string;
@@ -141,6 +170,7 @@ export interface FamilyMemberStatus { id: string; name: string; has_data: boolea
 export interface XirrDisclaimer { alt_xirr: string | null; opening_cost_share: string }
 
 export interface AggregateHoldingsResponse {
+  not_counted?: NotCountedFund[];
   consolidated?: ConsolidatedHolding[] | null;
   members: FamilyMemberStatus[];
   holdings: HoldingRow[];
@@ -158,6 +188,7 @@ export interface AggregateHoldingsResponse {
   realized_summary?: RealizedSummary;
 }
 export interface MemberHoldingsResponse {
+  not_counted?: NotCountedFund[];
   holdings: HoldingRow[];
   lifetime_xirr: string | null;
   current_holdings_xirr: string | null;
