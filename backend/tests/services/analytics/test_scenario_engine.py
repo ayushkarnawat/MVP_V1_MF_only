@@ -67,6 +67,146 @@ import pytest
 from app.services.analytics.scenario_engine import compute_scenario_results
 
 
+def _crisis_debt_fixture():
+    db = _session()
+    scenario = Scenario(name="Debt crisis", description="d", start_date=date(2018, 8, 1), end_date=date(2018, 11, 30))
+    fund = Scheme(name="New Gilt - Growth", amc_name="AMC", sebi_category="Debt Scheme - Gilt Fund")
+    db.add_all([scenario, fund]); db.commit()
+    # Skewed returns distinguish the category median (2) from its mean (8).
+    for n, move in enumerate(("1", "2", "21")):
+        peer = Scheme(name=f"Gilt {n} - Growth", amc_name="AMC", sebi_category=fund.sebi_category)
+        db.add(peer); db.commit()
+        _add_navs(db, peer, [(date(2006, 4, 3), "100"), (date(2018, 7, 31), "100"),
+                            (scenario.end_date, str(Decimal("100") + Decimal(move)))])
+    return db, scenario, fund
+
+
+@pytest.mark.parametrize("start_offset,end_offset,expected", [(0, 0, "5.00"), (-5, 5, "5.00"), (-6, 0, None), (0, 6, None)])
+def test_debt_own_nav_requires_both_boundaries_within_five_days(start_offset, end_offset, expected):
+    db, scenario, fund = _crisis_debt_fixture()
+    _add_navs(db, fund, [(date(2006, 4, 3), "100"),
+                        (scenario.start_date + timedelta(days=start_offset), "100"),
+                        (scenario.end_date + timedelta(days=end_offset), "105")])
+    compute_scenario_results(db, scenario)
+    row = db.query(ScenarioSchemeResult).filter_by(scheme_id=fund.id).one()
+    assert row.pct_change == (Decimal(expected) if expected else None)
+    member = _household_member(db)
+    with patch("app.services.analytics.scenario_engine.compute_holdings", new=_holdings((fund, member, "1000"))):
+        result = _finish_immediate(_async_get_scenario_result_for_household(db, scenario, [member.id]))
+    assert result.by_fund[0].basis == ("own_nav" if expected else "unavailable")
+    if expected:
+        assert result.by_fund[0].basis_note == "This fund's own NAV"
+
+
+@pytest.mark.parametrize("first", [date(2006, 4, 1), date(2006, 4, 30), date(2006, 5, 1), date(2018, 8, 1), None])
+def test_debt_incomplete_history_does_not_take_stand_in(first):
+    db, scenario, fund = _crisis_debt_fixture()
+    if first:
+        _add_navs(db, fund, [(first, "100")])
+    compute_scenario_results(db, scenario)
+    assert db.query(ScenarioSchemeResult).filter_by(scheme_id=fund.id).one().pct_change is None
+
+
+def test_debt_stand_in_label_names_launch_year_and_category_and_uses_median():
+    db, scenario, fund = _crisis_debt_fixture()
+    _add_navs(db, fund, [(date(2023, 1, 2), "100")])
+    compute_scenario_results(db, scenario)
+    member = _household_member(db)
+    with patch("app.services.analytics.scenario_engine.compute_holdings", new=_holdings((fund, member, "1000"))):
+        result = _finish_immediate(_async_get_scenario_result_for_household(db, scenario, [member.id]))
+    row = result.by_fund[0]
+    assert row.pct == "2.00"
+    assert row.basis == "category_median"
+    assert row.basis_note == "Fund launched 2023 \u00b7 Gilt peer median stand-in"
+    assert result.by_member[0].funds[0].basis_note == row.basis_note
+    assert result.rupee_impact == "20.00"
+
+
+@pytest.mark.parametrize("zero_boundary", ["start", "end"])
+def test_debt_zero_nav_is_not_a_return_or_peer(zero_boundary):
+    db, scenario, fund = _crisis_debt_fixture()
+    _add_navs(db, fund, [(scenario.start_date - timedelta(days=1), "0" if zero_boundary == "start" else "100"),
+                        (scenario.end_date, "0" if zero_boundary == "end" else "100")])
+    compute_scenario_results(db, scenario)
+    assert db.query(ScenarioSchemeResult).filter_by(scheme_id=fund.id).one().pct_change is None
+
+
+@pytest.mark.parametrize("launch", [date(2006, 4, 30), date(2006, 5, 1)])
+def test_debt_amfi_inception_cutoff_controls_launch_label(launch):
+    db, scenario, fund = _crisis_debt_fixture()
+    scenario.start_date = date(2005, 1, 1)
+    db.commit()
+    for peer in db.query(Scheme).filter(Scheme.id != fund.id).all():
+        _add_navs(db, peer, [(date(2004, 12, 31), "100")])
+    _add_navs(db, fund, [(launch, "100")])
+    compute_scenario_results(db, scenario)
+    from app.services.analytics.scenario_engine import _held_results
+    row = _held_results(db, scenario.id, {fund.id: fund})[fund.id]
+    assert row.pct_change == (Decimal("2.00") if launch.month == 5 else None)
+
+
+@pytest.mark.parametrize("launch,expected", [(date(2023, 1, 2), Decimal("2.00")), (date(2006, 4, 30), None), (None, None)])
+def test_debt_missing_precompute_uses_only_real_category_peers(launch, expected):
+    from app.services.analytics.scenario_engine import _held_results
+    db, scenario, fund = _crisis_debt_fixture()
+    compute_scenario_results(db, scenario)
+    db.query(ScenarioSchemeResult).filter_by(scheme_id=fund.id).delete(); db.commit()
+    if launch:
+        _add_navs(db, fund, [(launch, "100")])
+    row = _held_results(db, scenario.id, {fund.id: fund})[fund.id]
+    assert row.pct_change == expected
+    if expected is not None:
+        assert row.proxy_basis.startswith("category_median:")
+    else:
+        assert row.proxy_basis == "no_comparable_data"
+
+
+@pytest.mark.parametrize("missing", ["start", "end"])
+def test_debt_older_fund_with_one_missing_boundary_stays_unavailable(missing):
+    db, scenario, fund = _crisis_debt_fixture()
+    rows = [(date(2006, 4, 30), "100")]
+    rows.append((scenario.end_date, "105") if missing == "start" else (scenario.start_date, "100"))
+    _add_navs(db, fund, rows)
+    compute_scenario_results(db, scenario)
+    member = _household_member(db)
+    with patch("app.services.analytics.scenario_engine.compute_holdings", new=_holdings((fund, member, "1000"))):
+        result = _finish_immediate(_async_get_scenario_result_for_household(db, scenario, [member.id]))
+    assert result.by_fund[0].pct is None
+    assert result.by_fund[0].basis == "unavailable"
+    assert "launched" not in result.by_fund[0].basis_note
+    assert result.covered_value == "0.00"
+    assert result.no_data_funds == 1
+
+
+def test_debt_stand_in_never_uses_another_category():
+    db, scenario, fund = _crisis_debt_fixture()
+    fund.sebi_category = "Debt Scheme - Liquid Fund"
+    _add_navs(db, fund, [(date(2023, 1, 2), "100")])
+    compute_scenario_results(db, scenario)
+    assert db.query(ScenarioSchemeResult).filter_by(scheme_id=fund.id).one().pct_change is None
+
+
+@pytest.mark.parametrize("name", [
+    "Franklin India Low Duration Fund", "Franklin India Ultra Short Bond Fund",
+    "Franklin India Short Term Income Plan", "Franklin India Credit Risk Fund",
+    "Franklin India Dynamic Accrual Fund", "Franklin India Income Opportunities Fund",
+])
+def test_debt_franklin_frozen_schemes_still_frozen(name):
+    db, scenario, fund = _crisis_debt_fixture()
+    fund.name = fund.base_name = name
+    fund.amc_name = "Franklin Templeton Mutual Fund"
+    scenario.had_redemption_freeze_schemes = [name]
+    _add_navs(db, fund, [(scenario.start_date, "100"), (scenario.end_date, "99")])
+    compute_scenario_results(db, scenario)
+    member = _household_member(db)
+    with patch("app.services.analytics.scenario_engine.compute_holdings", new=_holdings((fund, member, "1000"))):
+        result = _finish_immediate(_async_get_scenario_result_for_household(db, scenario, [member.id]))
+    assert result.by_fund[0].is_frozen
+    assert result.by_fund[0].pct is None
+    assert result.by_fund[0].basis == "frozen"
+    assert result.covered_value == "0.00"
+
+
 def _add_navs(db, scheme, rows):
     db.add_all([NavHistory(scheme_id=scheme.id, date=day, nav=Decimal(value)) for day, value in rows])
     db.commit()

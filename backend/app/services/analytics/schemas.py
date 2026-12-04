@@ -520,6 +520,8 @@ class ScenarioFundResult(BaseModel):
     is_proxied: bool
     proxy_basis: str | None
     is_frozen: bool
+    basis: str | None = None
+    basis_note: str | None = None
 
 
 class ScenarioMemberFundResult(BaseModel):
@@ -529,6 +531,8 @@ class ScenarioMemberFundResult(BaseModel):
     is_proxied: bool = False
     proxy_basis: str | None = None
     is_frozen: bool = False
+    basis: str | None = None
+    basis_note: str | None = None
 
 
 class ScenarioMemberResult(BaseModel):
