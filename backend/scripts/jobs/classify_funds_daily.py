@@ -3,7 +3,7 @@ import logging
 import sys
 import uuid
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -20,8 +20,9 @@ from app.services.fund_classification import ClassSource, classify_fund
 logger = logging.getLogger(__name__)
 
 
-def run(db: Session, *, today: date) -> int:
+def run(db: Session, *, today: date, now: datetime | None = None) -> int:
     try:
+        seen_at = now if now is not None else datetime.now(timezone.utc)
         overrides = overrides_for(db, on=today)
         unknown, changed = {}, 0
         for scheme in db.scalars(select(Scheme).order_by(Scheme.id)):
@@ -42,7 +43,7 @@ def run(db: Session, *, today: date) -> int:
             if newest is not None and current == (newest.asset_class, newest.debt_type, newest.tax_class, newest.source):
                 continue
             # Time-ordered UUIDs preserve append order for same-day changes.
-            row = FundClassLog(id=uuid.uuid7(), scheme_id=scheme.id, seen_on=today)
+            row = FundClassLog(id=uuid.uuid7(), scheme_id=scheme.id, seen_on=today, seen_at=seen_at)
             db.add(row)
             row.asset_class, row.debt_type, row.tax_class, row.source = current
             changed += 1

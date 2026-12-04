@@ -74,6 +74,7 @@ class FundClassLog(Base):
     tax_class: Mapped[str] = mapped_column(Text, nullable=False)
     source: Mapped[str] = mapped_column(Text, nullable=False)
     seen_on: Mapped[date_] = mapped_column(Date, nullable=False)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class SchemeTer(Base):

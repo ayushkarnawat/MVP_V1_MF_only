@@ -139,6 +139,25 @@ def test_future_run_does_not_hide_changes_in_a_past_view():
         assert len(classes_changed(db, on=ON)) == 1
 
 
+def test_later_unchanged_run_on_same_day_clears_classes_changed():
+    from app.services.admin.today_debt import classes_changed
+    with make_session() as db:
+        scheme = fund(db, "same-day")
+        log(db, scheme, ON-timedelta(days=1), "equity", None)
+        changed = log(db, scheme, ON)
+        changed.seen_at = NOW+timedelta(seconds=30)
+        sync_registry(db)
+        db.add(JobExecution(job="classify-funds-daily", started_at=NOW,
+                           ended_at=NOW+timedelta(minutes=1), status="ok", triggered_by="cron"))
+        db.flush()
+        assert len(classes_changed(db, on=ON)) == 1
+        db.add(JobExecution(job="classify-funds-daily", started_at=NOW+timedelta(hours=1),
+                           ended_at=NOW+timedelta(hours=1, minutes=1), status="ok", triggered_by="cron"))
+        db.flush()
+        assert classes_changed(db, on=ON) == []
+        assert len(classes_changed(db, since=ON, on=ON)) == 1
+
+
 def test_class_overrides_tab_lists_approved_rows():
     with make_session() as db:
         owner, scheme = actor(db), fund(db, "a")

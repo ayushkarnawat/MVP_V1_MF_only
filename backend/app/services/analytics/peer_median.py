@@ -14,6 +14,7 @@ from app.services.admin.settings_admin import SETTING_SPECS, SettingSpec, regist
 from app.services.analytics.scheme_universe import canonical_category
 from app.services.analytics.risk_metrics import years_ago
 from app.services.fund_classification import AssetClass, DebtType, classify_fund
+from app.services.classifier_overrides import overrides_for
 
 if "debt.peer_min_funds" not in SETTING_SPECS:
     register_setting_spec("debt.peer_min_funds", SettingSpec("int", 1, 1000, 6))
@@ -38,10 +39,12 @@ def debt_thresholds(
 
 
 def peer_median_levels(db: Session, category: str, plan_type: SchemePlanType,
-                       start: date, end: date) -> tuple[list[tuple[date, Decimal]], int]:
+                       start: date, end: date, *, on: date | None = None) -> tuple[list[tuple[date, Decimal]], int]:
     category = canonical_category(category)
+    overrides = overrides_for(db, on=on if on is not None else end)
     ids = [s.id for s in db.scalars(select(Scheme).where(Scheme.plan_type == plan_type))
-           if canonical_category(s.sebi_category) == category]
+           if canonical_category(s.sebi_category) == category
+           and classify_fund(s.sebi_category, s.name, override=overrides.get(s.id)).asset_class == AssetClass.DEBT]
     if not ids:
         return [], 0
     by_day = defaultdict(dict)
@@ -90,8 +93,9 @@ def compute_debt_thresholds(db: Session, debt_type: DebtType, plan_type: SchemeP
     # Local import keeps the fund-page response and the peer reader independent.
     from app.services.fund_page.risk import daily_returns, max_drawdown, sample_std
 
+    overrides = overrides_for(db, on=as_of)
     ids = [s.id for s in db.scalars(select(Scheme).where(Scheme.plan_type == plan_type))
-           if (fc := classify_fund(s.sebi_category, s.name)).asset_class == AssetClass.DEBT
+           if (fc := classify_fund(s.sebi_category, s.name, override=overrides.get(s.id))).asset_class == AssetClass.DEBT
            and fc.debt_type == debt_type]
     history = defaultdict(list)
     if ids:

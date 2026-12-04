@@ -1,4 +1,5 @@
 import asyncio
+import json
 from datetime import timedelta
 
 import pytest
@@ -61,3 +62,18 @@ def test_dated_minimum_is_read_as_of_requested_day():
                           effective_from=END+timedelta(days=1), approved_by="reviewer"))
         db.flush()
         assert response(db, 6).peer_median.state == "hidden"
+
+
+def test_approved_override_enables_debt_peer_response_as_of_requested_day():
+    with make_session() as db:
+        scheme = fund(db, "override", ["100", "102", "104.04"], category="Equity Scheme - Flexi Cap Fund")
+        db.add(AppSetting(key=f"classifier.override.{scheme.id}", effective_from=END,
+                          approved_by="reviewer", value=json.dumps({
+                              "asset_class": "debt", "debt_type": "medium_long",
+                              "tax_class": "specified", "reason": "Reviewed",
+                          })))
+        db.flush()
+        result = asyncio.run(period_series(db, scheme, "1M", END))
+        assert result.peer_median is not None
+        assert result.peer_median.fund_count == 1
+        assert asyncio.run(period_series(db, scheme, "1M", END-timedelta(days=1))).peer_median is None

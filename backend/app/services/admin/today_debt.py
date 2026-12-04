@@ -3,7 +3,7 @@ import uuid
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models.admin import JobExecution
@@ -21,11 +21,7 @@ def _class(row: FundClassLog) -> dict[str, str | None]:
 
 
 def classes_changed(db: Session, *, since: date | None = None, on: date) -> list[dict[str, Any]]:
-    history: dict[uuid.UUID, list[FundClassLog]] = {}
-    for row in db.scalars(select(FundClassLog).where(FundClassLog.seen_on <= on).order_by(
-        FundClassLog.scheme_id, FundClassLog.seen_on.desc(), FundClassLog.id.desc(),
-    )):
-        history.setdefault(row.scheme_id, []).append(row)
+    run = None
     if since is None:
         cutoff = datetime.combine(on+timedelta(days=1), time.min, tzinfo=IST)
         run = db.scalar(select(JobExecution).where(
@@ -34,10 +30,21 @@ def classes_changed(db: Session, *, since: date | None = None, on: date) -> list
             JobExecution.ended_at.is_not(None),
             JobExecution.ended_at < cutoff,
         ).order_by(JobExecution.started_at.desc(), JobExecution.id.desc()).limit(1))
+    query = select(FundClassLog).where(FundClassLog.seen_on <= on)
+    if run is not None:
+        query = query.where(or_(FundClassLog.seen_at.is_(None), FundClassLog.seen_at <= run.ended_at))
+    history: dict[uuid.UUID, list[FundClassLog]] = {}
+    for row in db.scalars(query.order_by(
+        FundClassLog.scheme_id, FundClassLog.seen_on.desc(), FundClassLog.seen_at.desc(), FundClassLog.id.desc(),
+    )):
+        history.setdefault(row.scheme_id, []).append(row)
+    if since is None:
         since = (_utc(run.started_at).astimezone(IST).date() if run is not None else
                  max((rows[0].seen_on for rows in history.values()), default=on))
     result = []
     for scheme_id, rows in history.items():
+        if run is not None and (rows[0].seen_at is None or _utc(rows[0].seen_at) < _utc(run.started_at)):
+            continue
         if len(rows) < 2 or rows[0].seen_on < since or _class(rows[0]) == _class(rows[1]):
             continue
         scheme = db.get(Scheme, scheme_id)
