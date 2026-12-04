@@ -604,7 +604,44 @@ class AssetAllocationVariant(BaseModel):
     cap_allocation: CapAllocationSummary
 
 
+class AllocationRowOut(BaseModel):
+    key: str
+    label: str
+    percentage: Decimal
+
+
+class DebtTypeRow(BaseModel):
+    key: str
+    label: str
+    value: Decimal
+    percentage: Decimal
+    funds: list[AssetAllocationClassFund]
+
+
+class DebtCoverage(BaseModel):
+    funds_total: int
+    funds_looked_through: int
+
+
+class DebtCreditFund(CoverageFund):
+    debt_type: str
+    value: Decimal
+    percentage: Decimal
+
+
+class DebtLookThrough(BaseModel):
+    by_type: list[DebtTypeRow]
+    by_rating: list[AllocationRowOut]
+    by_maturity: list[AllocationRowOut] = Field(default_factory=list)
+    credit_funds: list[DebtCreditFund] = Field(default_factory=list)
+    weighted_ytm: Decimal | None = None
+    weighted_modified_duration: Decimal | None = None
+    rate_shock_1pct: Decimal | None = None
+    coverage: DebtCoverage
+
+
 class AssetAllocationSummary(BaseModel):
+    debt: DebtLookThrough | None = None
     as_disclosed: AssetAllocationVariant
     arbitrage_as_cash: AssetAllocationVariant
     total_portfolio_value: Decimal
