@@ -1,5 +1,8 @@
 import csv
+import uuid
 from dataclasses import FrozenInstanceError
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from time import perf_counter
 
@@ -12,6 +15,77 @@ from app.services.fund_classification import (
     FundClass,
     classify_fund,
 )
+
+
+def _mix(equity="0", debt="0", arbitrage="0"):
+    from app.services.fund_classification import LookThroughMix
+
+    return LookThroughMix(Decimal(equity), Decimal(debt), Decimal(arbitrage), date(2026, 10, 31))
+
+
+def test_retirement_fund_with_equity_mix_is_hybrid_equity_oriented_via_look_through():
+    result = classify_fund("Solution Oriented Scheme - Retirement Fund", "Test Income Plan", mix=_mix("65", "35"))
+    assert result == FundClass(AssetClass.HYBRID, None, "equity_oriented", ClassSource.LOOK_THROUGH, False)
+
+
+def test_retirement_income_plan_with_debt_mix_is_debt_via_look_through():
+    result = classify_fund("Solution Oriented Scheme - Retirement Fund", "Test Equity Plan", mix=_mix("35", "65"))
+    assert result == FundClass(AssetClass.DEBT, None, "specified", ClassSource.LOOK_THROUGH, False)
+
+
+@pytest.mark.parametrize("heading", [
+    "Solution Oriented Scheme - Children's Fund",
+    "Children's Fund - Childrens' Fund",
+    "Life Cycle Funds - Life Cycle Fund with Maturity of 10 Years",
+    "Debt Scheme - Sectoral Debt Fund",
+    "Debt Scheme - Other Debt Scheme",
+    "Other Scheme - FoF Domestic",
+    "Other Scheme - Index Funds",
+    "Other Scheme - Other ETFs",
+])
+def test_generic_headings_use_mix_before_name(heading):
+    result = classify_fund(heading, "Test Liquid Fund", mix=_mix("64.999", "20", "15.001"))
+    assert result == FundClass(AssetClass.HYBRID, None, "hybrid", ClassSource.LOOK_THROUGH, False)
+
+
+def test_mix_ignored_for_specific_headings():
+    assert classify_fund("Debt Scheme - Liquid Fund", mix=_mix("100")) == classify_fund("Debt Scheme - Liquid Fund")
+    assert classify_fund("New unknown heading", mix=_mix("100")) == classify_fund("New unknown heading")
+
+
+def test_no_batch_returns_none(db_session):
+    from app.services.fund_classification import look_through_mix
+
+    assert look_through_mix(db_session, uuid.uuid4()) is None
+
+
+def test_look_through_mix_reads_only_newest_batch_for_scheme(db_session):
+    from app.models.enums import AssetType
+    from app.models.reference import DisclosureBatch, Scheme, SchemeHolding
+    from app.services.fund_classification import LookThroughMix, look_through_mix
+
+    schemes = [Scheme(name=f"Test Fund {n}", amc_name="Test AMC", sebi_category="Unclassified") for n in range(2)]
+    db_session.add_all(schemes)
+    db_session.flush()
+    batches = [DisclosureBatch(scheme_id=schemes[n].id, as_of_date=as_of, amc_name="Test AMC")
+               for n, as_of in [(0, date(2026, 9, 30)), (0, date(2026, 10, 31)), (1, date(2026, 11, 30))]]
+    db_session.add_all(batches)
+    db_session.flush()
+    rows = [(batches[0], AssetType.EQUITY_DOMESTIC, "100"),
+            (batches[2], AssetType.DEBT, "100"),
+            (batches[1], AssetType.EQUITY_DOMESTIC, "60.125"),
+            (batches[1], AssetType.EQUITY_INTERNATIONAL, "4.875"),
+            (batches[1], AssetType.DEBT, "20.001"),
+            (batches[1], AssetType.CASH_EQUIVALENT, "5.999"),
+            (batches[1], AssetType.DERIVATIVE, "-60.125"),
+            (batches[1], AssetType.OTHER, "9")]
+    db_session.add_all([SchemeHolding(batch_id=batch.id, instrument_name="Test Instrument",
+                                     asset_type=kind, market_value=Decimal("1"), pct_to_nav=Decimal(pct))
+                        for batch, kind, pct in rows])
+    db_session.flush()
+    assert look_through_mix(db_session, schemes[0].id) == LookThroughMix(
+        Decimal("65.000"), Decimal("26.000"), Decimal("0"), date(2026, 10, 31),
+    )
 
 
 # Section 4's category answers; generic wrappers have no underlying-name hint here.

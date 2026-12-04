@@ -4,10 +4,17 @@ from __future__ import annotations
 
 import logging
 import re
+import uuid
 from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from app.services.analytics.scheme_universe import canonical_category
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +56,37 @@ class FundClass:
     tax_class: str
     source: ClassSource
     low_confidence: bool
+
+
+@dataclass(frozen=True)
+class LookThroughMix:
+    equity_pct: Decimal
+    debt_pct: Decimal
+    arbitrage_pct: Decimal
+    as_of: date
+
+
+def look_through_mix(db: Session, scheme_id: uuid.UUID) -> LookThroughMix | None:
+    """Read disclosed NAV shares from this scheme's newest batch, without rebasing."""
+    from app.models.enums import AssetType
+    from app.models.reference import DisclosureBatch, SchemeHolding
+
+    batch = (
+        db.query(DisclosureBatch)
+        .filter(DisclosureBatch.scheme_id == scheme_id)
+        .order_by(DisclosureBatch.as_of_date.desc())
+        .first()
+    )
+    if batch is None:
+        return None
+    equity = debt = Decimal("0")
+    for row in db.query(SchemeHolding).filter(SchemeHolding.batch_id == batch.id):
+        if row.asset_type in {AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL}:
+            equity += row.pct_to_nav
+        elif row.asset_type in {AssetType.DEBT, AssetType.CASH_EQUIVALENT}:
+            debt += row.pct_to_nav
+    # AssetType has no arbitrage share; derivative rows do not establish one.
+    return LookThroughMix(equity, debt, Decimal("0"), batch.as_of_date)
 
 
 _DEBT_CATEGORIES: dict[DebtType | None, tuple[str, ...]] = {
@@ -206,6 +244,14 @@ def classify_fund(
 ) -> FundClass:
     """Use specific category rules, or a low-confidence name answer for generic funds."""
     heading = canonical_category(sebi_category or "")
+    if mix is not None and heading in _GENERIC_CATEGORIES:
+        if mix.equity_pct >= Decimal("65"):
+            rule = (AssetClass.HYBRID, None, "equity_oriented")
+        elif mix.debt_pct >= Decimal("65"):
+            rule = (AssetClass.DEBT, None, "specified")
+        else:
+            rule = (AssetClass.HYBRID, None, "hybrid")
+        return FundClass(*rule, ClassSource.LOOK_THROUGH, False)
     if scheme_name.strip() and (heading in _GENERIC_CATEGORIES or heading.lower() in _COARSE_CATEGORIES):
         return _classify_name(heading, scheme_name)
     rule = _CATEGORY_RULES.get(heading)
