@@ -1,0 +1,32 @@
+{
+  "beta": {
+    "band": null,
+    "tone": null,
+    "value": null
+  },
+  "beta_reason": "no_benchmark",
+  "life_window": false,
+  "max_drawdown": {
+    "band": null,
+    "tone": null,
+    "value": "0.0000"
+  },
+  "points": 1096,
+  "risk_free_label": "Configured fallback, 6.50%",
+  "risk_free_rate": "0.065",
+  "risk_free_source": "fallback",
+  "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
+  "sharpe": {
+    "band": null,
+    "tone": null,
+    "value": "-7920.6972"
+  },
+  "status": "ready",
+  "volatility": {
+    "band": null,
+    "tone": null,
+    "value": "0.0003"
+  },
+  "window_end": "2026-12-04",
+  "window_start": "2023-12-04"
+}

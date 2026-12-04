@@ -1,0 +1,158 @@
+{
+  "assumptions_not_set": false,
+  "benchmarks": [],
+  "by_asset_class": [],
+  "by_fund": [],
+  "by_member": [
+    {
+      "funds": [],
+      "household_member_id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
+      "member_name": "ASHA RAO",
+      "pct": "-3.59",
+      "rupee_impact": "-4345.92"
+    },
+    {
+      "funds": [],
+      "household_member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "member_name": "Dev Rao",
+      "pct": "-4.12",
+      "rupee_impact": "-4902.80"
+    }
+  ],
+  "covered_value": "240014.33",
+  "credit_rows": [
+    {
+      "label": "AAA & sovereign",
+      "move_rupees": "-215.44",
+      "spread_pp": "0.0714"
+    },
+    {
+      "label": "AA",
+      "move_rupees": "-172.35",
+      "spread_pp": "0.4000"
+    },
+    {
+      "label": "A & below",
+      "move_rupees": "-1508.10",
+      "spread_pp": "1.7500"
+    }
+  ],
+  "debt_rows": [
+    {
+      "basis": "duration",
+      "debt_type": "overnight_liquid",
+      "modified_duration": "3.1000",
+      "move_pct": "1.74",
+      "move_rupees": "379.44",
+      "name": "Invented Liquid Fund",
+      "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
+      "value": "21857.15"
+    },
+    {
+      "basis": "duration",
+      "debt_type": "government",
+      "modified_duration": "3.1000",
+      "move_pct": "1.74",
+      "move_rupees": "394.26",
+      "name": "Invented Gilt Fund",
+      "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
+      "value": "22710.59"
+    },
+    {
+      "basis": "duration",
+      "debt_type": "short_term",
+      "modified_duration": "3.1000",
+      "move_pct": "1.74",
+      "move_rupees": "425.34",
+      "name": "Invented Wound Up Fund",
+      "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
+      "value": "24501.29"
+    },
+    {
+      "basis": "duration",
+      "debt_type": "credit_risk",
+      "modified_duration": "3.1000",
+      "move_pct": "1.74",
+      "move_rupees": "409.62",
+      "name": "Invented Credit Risk Fund",
+      "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
+      "value": "23595.63"
+    },
+    {
+      "basis": "duration",
+      "debt_type": "medium_long",
+      "modified_duration": "3.1000",
+      "move_pct": "1.74",
+      "move_rupees": "386.78",
+      "name": "Invented Corporate Bond Fund",
+      "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+      "value": "22279.99"
+    },
+    {
+      "basis": "duration",
+      "debt_type": "credit_risk",
+      "modified_duration": "3.1000",
+      "move_pct": "1.74",
+      "move_rupees": "417.51",
+      "name": "Invented Credit Risk Fund - Segregated Portfolio 1",
+      "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
+      "value": "24050.34"
+    }
+  ],
+  "debt_total": {
+    "move_pct": "1.74",
+    "move_rupees": "2412.95",
+    "value": "138994.99"
+  },
+  "funds_data_available": true,
+  "hypothetical_assumptions": [
+    {
+      "asset_class": "Debt-long",
+      "assumed_pct_change": "-4.00",
+      "assumption_note": "Invented fixture assumption"
+    },
+    {
+      "asset_class": "Debt-short",
+      "assumed_pct_change": "-1.00",
+      "assumption_note": "Invented fixture assumption"
+    },
+    {
+      "asset_class": "Equity",
+      "assumed_pct_change": "-20.00",
+      "assumption_note": "Invented fixture assumption"
+    },
+    {
+      "asset_class": "Hybrid",
+      "assumed_pct_change": "-10.00",
+      "assumption_note": "Invented fixture assumption"
+    },
+    {
+      "asset_class": "Other",
+      "assumed_pct_change": "-5.00",
+      "assumption_note": "Invented fixture assumption"
+    }
+  ],
+  "no_data_funds": 0,
+  "phases": [],
+  "portfolio_impact_pct": "-3.85",
+  "rate_change_pp": "-1",
+  "rupee_impact": "-9248.72",
+  "scenario": {
+    "description": "Synthetic approved assumptions.",
+    "display_rank": 1,
+    "end_date": null,
+    "had_redemption_freeze_schemes": null,
+    "has_phases": false,
+    "is_ongoing": false,
+    "name": "Invented rate and spread shock",
+    "parent_scenario_id": null,
+    "quick_debt_pct": null,
+    "quick_equity_pct": null,
+    "quick_market_pct": null,
+    "quick_weight_quarter": null,
+    "scenario_id": "28ab1499-6985-5251-bd70-3c9b9358afad",
+    "scenario_type": "HYPOTHETICAL",
+    "start_date": null
+  },
+  "total_value": "240014.33"
+}

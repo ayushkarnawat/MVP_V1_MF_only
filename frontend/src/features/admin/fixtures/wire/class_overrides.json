@@ -1,0 +1,11 @@
+[
+  {
+    "approved_by": "c12a567e-a420-5c80-8c47-c83ad36a8bd6",
+    "effective_from": "2007-01-01",
+    "id": 7,
+    "name": "Invented Corporate Bond Fund",
+    "reason": "Synthetic wire override",
+    "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+    "value": "{\"asset_class\": \"debt\", \"debt_type\": \"medium_long\", \"tax_class\": \"specified\", \"reason\": \"Synthetic wire override\"}"
+  }
+]
