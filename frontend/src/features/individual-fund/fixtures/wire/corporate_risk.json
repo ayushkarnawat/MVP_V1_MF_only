@@ -5,6 +5,7 @@
     "value": null
   },
   "beta_reason": "no_benchmark",
+  "debt_type": "medium_long",
   "life_window": false,
   "max_drawdown": {
     "band": null,

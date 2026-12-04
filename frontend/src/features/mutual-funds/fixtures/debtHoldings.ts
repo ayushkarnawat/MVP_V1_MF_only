@@ -7,7 +7,7 @@ export function debtSegregation(): SegregationBlock {
   return {
     date: "2020-04-24", original_cost: "250000.00", main_nav: "38.12", pocket_nav: "6.73",
     main_cost: "212486.06", pocket_cost: "37513.94", main_share_pct: "84.99442586399108",
-    parent_scheme_id: "P5-FRANKLIN",
+    parent_scheme_id: "P5-FRANKLIN", approximate: false,
   };
 }
 

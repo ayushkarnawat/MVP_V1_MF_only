@@ -8,30 +8,33 @@
       "funds": [],
       "household_member_id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
       "member_name": "ASHA RAO",
-      "pct": "-3.59",
-      "rupee_impact": "-4345.92"
+      "pct": "-2.81",
+      "rupee_impact": "-3403.82"
     },
     {
       "funds": [],
       "household_member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
       "member_name": "Dev Rao",
-      "pct": "-3.00",
-      "rupee_impact": "-3574.97"
+      "pct": "-1.94",
+      "rupee_impact": "-2305.43"
     }
   ],
   "covered_value": "240014.33",
   "credit_rows": [
     {
+      "available": true,
       "label": "AAA & sovereign",
       "move_rupees": "-251.32",
       "spread_pp": "0.0714"
     },
     {
+      "available": true,
       "label": "AA",
       "move_rupees": "-201.06",
       "spread_pp": "0.4000"
     },
     {
+      "available": true,
       "label": "A & below",
       "move_rupees": "-1759.26",
       "spread_pp": "1.7500"
@@ -42,8 +45,8 @@
       "basis": "duration",
       "debt_type": "overnight_liquid",
       "modified_duration": "3.1000",
-      "move_pct": "1.74",
-      "move_rupees": "379.44",
+      "move_pct": "3.10",
+      "move_rupees": "677.57",
       "name": "Invented Liquid Fund",
       "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
       "value": "21857.15"
@@ -52,8 +55,8 @@
       "basis": "duration",
       "debt_type": "government",
       "modified_duration": "3.1000",
-      "move_pct": "1.74",
-      "move_rupees": "394.26",
+      "move_pct": "3.10",
+      "move_rupees": "704.03",
       "name": "Invented Gilt Fund",
       "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
       "value": "22710.59"
@@ -62,8 +65,8 @@
       "basis": "duration",
       "debt_type": "short_term",
       "modified_duration": "3.1000",
-      "move_pct": "1.74",
-      "move_rupees": "425.34",
+      "move_pct": "3.10",
+      "move_rupees": "759.54",
       "name": "Invented Wound Up Fund",
       "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
       "value": "24501.29"
@@ -72,8 +75,8 @@
       "basis": "duration",
       "debt_type": "credit_risk",
       "modified_duration": "3.1000",
-      "move_pct": "1.74",
-      "move_rupees": "409.62",
+      "move_pct": "3.10",
+      "move_rupees": "731.46",
       "name": "Invented Credit Risk Fund",
       "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
       "value": "23595.63"
@@ -82,8 +85,8 @@
       "basis": "duration",
       "debt_type": "fixed_maturity",
       "modified_duration": "3.1000",
-      "move_pct": "1.74",
-      "move_rupees": "401.87",
+      "move_pct": "3.10",
+      "move_rupees": "717.62",
       "name": "Invented FMP (31 Mar 2028)",
       "scheme_id": "daeaf162-2e1d-589f-b428-cbab9bc7311f",
       "value": "23149.09"
@@ -92,8 +95,8 @@
       "basis": "duration",
       "debt_type": "medium_long",
       "modified_duration": "3.1000",
-      "move_pct": "1.74",
-      "move_rupees": "386.78",
+      "move_pct": "3.10",
+      "move_rupees": "690.68",
       "name": "Invented Corporate Bond Fund",
       "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
       "value": "22279.99"
@@ -102,16 +105,16 @@
       "basis": "duration",
       "debt_type": "credit_risk",
       "modified_duration": "3.1000",
-      "move_pct": "1.74",
-      "move_rupees": "417.51",
+      "move_pct": "3.10",
+      "move_rupees": "745.56",
       "name": "Invented Credit Risk Fund - Segregated Portfolio 1",
       "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
       "value": "24050.34"
     }
   ],
   "debt_total": {
-    "move_pct": "1.74",
-    "move_rupees": "2814.82",
+    "move_pct": "3.10",
+    "move_rupees": "5026.47",
     "value": "162144.08"
   },
   "funds_data_available": true,
@@ -144,9 +147,9 @@
   ],
   "no_data_funds": 0,
   "phases": [],
-  "portfolio_impact_pct": "-3.30",
+  "portfolio_impact_pct": "-2.38",
   "rate_change_pp": "-1",
-  "rupee_impact": "-7920.89",
+  "rupee_impact": "-5709.24",
   "scenario": {
     "description": "Synthetic approved assumptions.",
     "display_rank": 1,

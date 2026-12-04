@@ -32,7 +32,8 @@ export interface SegregationBlock {
   main_cost: string | null;
   pocket_cost: string | null;
   main_share_pct: string | null;
-  parent_scheme_id: string;
+  parent_scheme_id: string | null;
+  approximate?: boolean;
 }
 export interface NotCountedFund {
   scheme_id: string;

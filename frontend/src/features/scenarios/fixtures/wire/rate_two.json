@@ -8,30 +8,33 @@
       "funds": [],
       "household_member_id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
       "member_name": "ASHA RAO",
-      "pct": "-8.90",
-      "rupee_impact": "-10769.34"
+      "pct": "-8.12",
+      "rupee_impact": "-9827.24"
     },
     {
       "funds": [],
       "household_member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
       "member_name": "Dev Rao",
-      "pct": "-10.28",
-      "rupee_impact": "-12230.95"
+      "pct": "-9.21",
+      "rupee_impact": "-10961.41"
     }
   ],
   "covered_value": "240014.33",
   "credit_rows": [
     {
+      "available": true,
       "label": "AAA & sovereign",
       "move_rupees": "-251.32",
       "spread_pp": "0.0714"
     },
     {
+      "available": true,
       "label": "AA",
       "move_rupees": "-201.06",
       "spread_pp": "0.4000"
     },
     {
+      "available": true,
       "label": "A & below",
       "move_rupees": "-1759.26",
       "spread_pp": "1.7500"
@@ -42,8 +45,8 @@
       "basis": "duration",
       "debt_type": "overnight_liquid",
       "modified_duration": "3.1000",
-      "move_pct": "-7.56",
-      "move_rupees": "-1653.27",
+      "move_pct": "-6.20",
+      "move_rupees": "-1355.14",
       "name": "Invented Liquid Fund",
       "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
       "value": "21857.15"
@@ -52,8 +55,8 @@
       "basis": "duration",
       "debt_type": "government",
       "modified_duration": "3.1000",
-      "move_pct": "-7.56",
-      "move_rupees": "-1717.83",
+      "move_pct": "-6.20",
+      "move_rupees": "-1408.06",
       "name": "Invented Gilt Fund",
       "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
       "value": "22710.59"
@@ -62,8 +65,8 @@
       "basis": "duration",
       "debt_type": "short_term",
       "modified_duration": "3.1000",
-      "move_pct": "-7.56",
-      "move_rupees": "-1853.28",
+      "move_pct": "-6.20",
+      "move_rupees": "-1519.08",
       "name": "Invented Wound Up Fund",
       "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
       "value": "24501.29"
@@ -72,8 +75,8 @@
       "basis": "duration",
       "debt_type": "credit_risk",
       "modified_duration": "3.1000",
-      "move_pct": "-7.56",
-      "move_rupees": "-1784.77",
+      "move_pct": "-6.20",
+      "move_rupees": "-1462.93",
       "name": "Invented Credit Risk Fund",
       "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
       "value": "23595.63"
@@ -82,8 +85,8 @@
       "basis": "duration",
       "debt_type": "fixed_maturity",
       "modified_duration": "3.1000",
-      "move_pct": "-7.56",
-      "move_rupees": "-1751.00",
+      "move_pct": "-6.20",
+      "move_rupees": "-1435.24",
       "name": "Invented FMP (31 Mar 2028)",
       "scheme_id": "daeaf162-2e1d-589f-b428-cbab9bc7311f",
       "value": "23149.09"
@@ -92,8 +95,8 @@
       "basis": "duration",
       "debt_type": "medium_long",
       "modified_duration": "3.1000",
-      "move_pct": "-7.56",
-      "move_rupees": "-1685.26",
+      "move_pct": "-6.20",
+      "move_rupees": "-1381.36",
       "name": "Invented Corporate Bond Fund",
       "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
       "value": "22279.99"
@@ -102,16 +105,16 @@
       "basis": "duration",
       "debt_type": "credit_risk",
       "modified_duration": "3.1000",
-      "move_pct": "-7.56",
-      "move_rupees": "-1819.17",
+      "move_pct": "-6.20",
+      "move_rupees": "-1491.12",
       "name": "Invented Credit Risk Fund - Segregated Portfolio 1",
       "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
       "value": "24050.34"
     }
   ],
   "debt_total": {
-    "move_pct": "-7.56",
-    "move_rupees": "-12264.58",
+    "move_pct": "-6.20",
+    "move_rupees": "-10052.93",
     "value": "162144.08"
   },
   "funds_data_available": true,
@@ -144,9 +147,9 @@
   ],
   "no_data_funds": 0,
   "phases": [],
-  "portfolio_impact_pct": "-9.58",
+  "portfolio_impact_pct": "-8.66",
   "rate_change_pp": "2",
-  "rupee_impact": "-23000.29",
+  "rupee_impact": "-20788.64",
   "scenario": {
     "description": "Synthetic approved assumptions.",
     "display_rank": 1,

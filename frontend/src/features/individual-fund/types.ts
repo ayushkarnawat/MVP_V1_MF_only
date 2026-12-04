@@ -207,6 +207,7 @@ export interface RiskWireResponse extends RiskResponse {
 }
 
 export interface DebtRiskResponse extends RiskWireResponse {
+  debt_type?: string | null;
   risk_free_source: "series" | "fallback";
   risk_free_label: string;
 }

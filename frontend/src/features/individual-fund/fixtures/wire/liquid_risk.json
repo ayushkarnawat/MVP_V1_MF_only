@@ -6,6 +6,7 @@
     "value": null
   },
   "beta_reason": "no_benchmark",
+  "debt_type": "overnight_liquid",
   "life_window": false,
   "max_drawdown": {
     "band": null,

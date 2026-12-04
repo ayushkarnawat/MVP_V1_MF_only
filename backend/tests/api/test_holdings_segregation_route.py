@@ -24,8 +24,9 @@ def test_side_pocket_carries_segregation_and_preserves_cost(holdings_payload):
     split = pocket["segregation"]
     assert set(split) == {
         "date", "original_cost", "main_nav", "pocket_nav", "main_cost",
-        "pocket_cost", "main_share_pct", "parent_scheme_id",
+        "pocket_cost", "main_share_pct", "parent_scheme_id", "approximate",
     }
+    assert split["approximate"] is False
     assert split["date"] == "2020-04-24"
     assert split["parent_scheme_id"] == main["scheme_id"]
     for key in ("original_cost", "main_nav", "pocket_nav", "main_cost", "pocket_cost", "main_share_pct"):

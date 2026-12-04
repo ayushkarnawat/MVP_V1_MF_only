@@ -32,6 +32,7 @@ export interface CreditScenarioRow {
   label: string;
   spread_pp: string;
   move_rupees: string | null;
+  available?: boolean;
 }
 
 export interface DebtScenarioFields {
