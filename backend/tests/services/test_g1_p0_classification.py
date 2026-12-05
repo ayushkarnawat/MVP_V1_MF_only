@@ -59,7 +59,7 @@ def test_allocation_uses_disclosure_class(db_session):
     from app.models.reference import SchemeHolding
     rows = db_session.query(SchemeHolding).filter(SchemeHolding.batch_id == batch.id).all()
     scope = SimpleNamespace(values={scheme.id: Decimal('1000')}, schemes={scheme.id: scheme},
-                            nav_as_of=date(2026, 10, 13), selected={scheme.id: batch}, raw_rows=rows)
+                            nav_as_of=date(2026, 10, 13), selected={scheme.id: batch}, raw_rows=rows, nav_dates={})
     result = build_debt_lookthrough(db_session, scope)
     assert result is not None and result.coverage.funds_total == 1
 

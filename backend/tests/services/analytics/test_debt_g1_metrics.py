@@ -35,7 +35,7 @@ def scope(db):
         for fund in funds}
     return funds, SimpleNamespace(values=dict(zip((f.id for f in funds),
         (Decimal("100"), Decimal("900")))), schemes={f.id: f for f in funds},
-        selected=batches, nav_as_of=date(2026, 10, 31),
+        selected=batches, raw_rows=[], nav_as_of=date(2026, 10, 31),
         nav_dates={f.id: date(2026, 10, 31) for f in funds})
 
 

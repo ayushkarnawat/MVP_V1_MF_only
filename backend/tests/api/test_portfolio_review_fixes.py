@@ -332,7 +332,13 @@ def test_summary_and_allocation_skip_the_disclosure_weights_query(suffix):
     finally:
         runtime.close()
     assert statements
-    assert not [s for s in statements if "disclosure" in s.lower() or "scheme_holdings" in s.lower()]
+    # The classifier's look_through_mixes is one batched, rank-limited query (asset_type + pct_to_nav only) that the
+    # routes need to classify funds; it is not the heavy per-holding weights query this test guards against.
+    heavy = [s for s in statements if ("disclosure" in s.lower() or "scheme_holdings" in s.lower())
+             and "anon_1.rank" not in s.lower()]
+    mixes = [s for s in statements if "anon_1.rank" in s.lower() and "scheme_holdings" in s.lower()]
+    assert not heavy
+    assert len(mixes) <= 1
 
 
 def test_value_series_builder_does_not_read_transactions_and_matches_the_full_wealth_series():

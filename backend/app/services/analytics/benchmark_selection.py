@@ -24,7 +24,7 @@ from typing import Callable
 from app.services.analytics.benchmark_names import canonical_index_name, normalise_benchmark_name
 from app.services.analytics.benchmark_notes import benchmark_note
 from app.services.analytics.scenario_asset_class import underlying_asset_class
-from app.services.dashboard.allocation_labels import asset_class_bucket
+from app.services.fund_classification import _legacy_heading_fallback, classify_fund, legacy_bucket
 
 # Same words as frontend/src/lib/benchmarkDisplay.ts (a test compares the two files).
 SOURCE_LABELS: dict[str, str] = {
@@ -149,7 +149,10 @@ def _category_index_applies(category: str, scheme_name: str, row: CategoryRow) -
 
 def category_row(category: str, scheme_name: str = "") -> CategoryRow | None:
     lower = category.lower()
-    bucket = asset_class_bucket(category, "")
+    # Legacy statement headings ("Equity Scheme - Mid cap", bare "EQUITY") are unknown to the strict classifier;
+    # keep their old keyword bucket here so they still get a category index.
+    fc = classify_fund(category, "")
+    bucket = legacy_bucket(_legacy_heading_fallback(fc, category), category)
     for row in CATEGORY_INDEX:
         if row.bucket == bucket and all(t in lower for t in row.tokens) and not any(t in lower for t in row.not_tokens):
             return row
