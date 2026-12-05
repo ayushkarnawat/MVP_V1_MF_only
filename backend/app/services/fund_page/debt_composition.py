@@ -37,7 +37,9 @@ def build_debt_profile(db: Session, scheme: Scheme, as_of: date) -> DebtProfileO
         SchemeReportedValuation.metric.in_(METRICS.values()),
         SchemeReportedValuation.method.in_(METHOD_ORDER),
     ).all()
-    rows.sort(key=lambda row: (-row.reference_period.toordinal(), METHOD_ORDER[row.method]))
+    # Month first, so a stray mid-month 'as on' date in a factsheet cannot outrank the same month's footer.
+    rows.sort(key=lambda row: (-(row.reference_period.year*12 + row.reference_period.month),
+                               METHOD_ORDER[row.method], -row.reference_period.toordinal()))
     selected = {}
     for row in rows:
         selected.setdefault(row.metric, row)

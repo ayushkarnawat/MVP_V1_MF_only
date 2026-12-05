@@ -216,6 +216,8 @@ def build_debt_fixture(*, variant: str = 'base') -> DebtFixtureRuntime:
         for module in ('app.services.dashboard.holdings', 'app.services.dashboard.nav',
                        'app.services.analytics.scenario_engine'):
             patches.enter_context(patch(f'{module}.date', FixedDate))
+        # holdings reads the India date through this helper, not date.today()
+        patches.enter_context(patch('app.services.dashboard.holdings.today_ist', lambda: FIXED_NOW.date()))
         for module in ('app.api.admin.today', 'app.services.admin.reference',
                        'app.services.settings', 'app.services.classifier_overrides',
                        'app.services.admin.settings_admin', 'app.services.admin.audit',

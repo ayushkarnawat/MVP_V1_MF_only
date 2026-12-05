@@ -148,3 +148,31 @@ def test_peer_selection_and_job_use_approved_dated_overrides():
         assert count == 1 and levels[-1][1] == D(102)
         assert run(db, today=START+timedelta(days=2)) == 0
         assert list(db.scalars(select(BenchmarkIndexHistory)))
+
+
+def _named(db, key, name, values, base_name=None):
+    scheme = add_scheme(db, key, CORPORATE, DIRECT, key, name=name)
+    scheme.base_name = base_name
+    db.add_all([NavHistory(scheme_id=scheme.id, date=START + timedelta(days=i), nav=D(v))
+                for i, v in enumerate(values)])
+    db.flush()
+    return scheme
+
+
+def test_idcw_and_bonus_rows_do_not_count_or_move_the_median():
+    with make_session() as db:
+        # One fund with three option rows: only its Growth row may count.
+        _named(db, "g", "Alpha Bond Fund - Direct Plan - Growth", ["100", "102"], "Alpha Bond Fund")
+        _named(db, "i", "Alpha Bond Fund - Direct Plan - IDCW", ["100", "150"], "Alpha Bond Fund")
+        _named(db, "b", "Alpha Bond Fund - Direct Plan - Bonus", ["100", "160"], "Alpha Bond Fund")
+        levels, count = peer_median_levels(db, CORPORATE, DIRECT, START, START+timedelta(days=1))
+        assert count == 1 and levels[-1][1] == D(102)
+
+
+def test_thresholds_count_distinct_funds_not_option_rows():
+    with make_session() as db:
+        for i, values in enumerate((["100", "101", "100"], ["100", "104", "99"], ["100", "130", "90"])):
+            _named(db, f"g{i}", f"Fund{i} - Direct Plan - Growth", values, f"Fund{i}")
+            _named(db, f"i{i}", f"Fund{i} - Direct Plan - IDCW", values, f"Fund{i}")
+        compute_debt_thresholds(db, DebtType.MEDIUM_LONG, DIRECT, START+timedelta(days=2))
+        assert {r.funds for r in db.scalars(select(DebtPeerStats))} == {3}

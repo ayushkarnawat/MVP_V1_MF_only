@@ -47,6 +47,10 @@ class ProfileChoices:
 
 def _row_for(db: Session, tax_class: str, on: date, bought_on: date | None = None) -> TaxRuleRow:
     bought = bought_on if bought_on is not None else on
+    # 'other_debt' is a per-lot display class (debt bought before 1 Apr 2023); the seeded rules keep
+    # both purchase windows under 'specified' (bought_from/bought_before), so look it up there.
+    if tax_class == 'other_debt':
+        tax_class = 'specified'
     row = db.scalars(select(TaxRuleRow).where(
         TaxRuleRow.tax_class == tax_class,
         TaxRuleRow.status.in_((TaxRuleStatus.ACTIVE, TaxRuleStatus.RETIRED)),

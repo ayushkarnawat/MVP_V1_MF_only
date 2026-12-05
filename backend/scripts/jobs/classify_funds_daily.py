@@ -37,12 +37,12 @@ def run(db: Session, *, today: date, now: datetime | None = None) -> int:
                 fc = replace(fc, tax_class=scheme.tax_class_override)
             newest = db.scalar(select(FundClassLog).where(
                 FundClassLog.scheme_id == scheme.id, FundClassLog.seen_on <= today,
-            ).order_by(FundClassLog.seen_on.desc(), FundClassLog.id.desc()).limit(1))
+            ).order_by(FundClassLog.seen_on.desc(), FundClassLog.seen_at.desc(), FundClassLog.id.desc()).limit(1))
             current = (fc.asset_class.value, fc.debt_type.value if fc.debt_type else None,
                        fc.tax_class, fc.source.value)
             if newest is not None and current == (newest.asset_class, newest.debt_type, newest.tax_class, newest.source):
                 continue
-            # Time-ordered UUIDs preserve append order for same-day changes.
+            # Ids are random, so same-day order is carried by seen_at (readers sort seen_on, seen_at, id).
             row = FundClassLog(id=uuid.uuid4(), scheme_id=scheme.id, seen_on=today, seen_at=seen_at)
             db.add(row)
             row.asset_class, row.debt_type, row.tax_class, row.source = current

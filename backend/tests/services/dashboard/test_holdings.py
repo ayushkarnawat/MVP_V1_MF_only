@@ -1387,3 +1387,25 @@ def test_holdings_day_is_the_india_date_when_utc_is_still_yesterday(monkeypatch)
         assert peek_cached_holdings([member_id]) == ["sentinel"]
     finally:
         invalidate_holdings_cache(member_id)
+
+
+def test_coarse_cas_heading_with_no_name_hint_keeps_its_legacy_bucket():
+    import asyncio
+
+    db = _session()
+    member = _household_member(db)
+    scheme = _scheme(db)
+    scheme.source = SchemeSource.CAS_ONLY
+    scheme.sebi_category = "EQUITY"
+    scheme.name = "XYZ Bluechip Fund - Direct Growth"
+    db.commit()
+    folio = _folio(db, member, scheme)
+    _persisted_txn(db, folio, TransactionType.PURCHASE, date(2024, 1, 1), Decimal("100"), Decimal("10"), Decimal("10"))
+
+    with patch(
+        "app.services.dashboard.holdings.get_navs_on_or_before",
+        new=_mock_nav_batch((Decimal("12"), date.today())),
+    ), patch("app.services.dashboard.holdings.get_previous_nav_from_cache", return_value=None):
+        [row] = asyncio.run(compute_holdings(db, [member.id]))
+
+    assert row.asset_class == "Equity"

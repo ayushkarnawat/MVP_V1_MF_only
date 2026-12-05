@@ -157,3 +157,15 @@ def test_reason_sentences_and_late_date(db):
     assert notes["file_late"] == "October's file from Alpha Mutual Fund is not in yet. Holdings and credit quality are from 30 Sep 2026."
     assert "no_rating_in_file" in notes
     assert any(note.card == "maturity" for note in result.state_notes)
+
+
+def test_footer_beats_factsheet_for_the_same_month_even_if_factsheet_day_is_later(db):
+    from app.services.fund_page.debt_composition import build_debt_profile
+    fund = scheme(db)
+    metric(db, fund, "portfolio_ytm", "file_footer", "6", period=date(2026, 9, 10))
+    metric(db, fund, "portfolio_ytm", "factsheet", "7", period=date(2026, 9, 28))
+    profile = build_debt_profile(db, fund, date(2026, 10, 31))
+    assert profile.ytm == Decimal("6") and profile.basis["ytm"] == "file_footer"
+    # A genuinely later month still wins.
+    metric(db, fund, "portfolio_ytm", "factsheet", "8", period=date(2026, 10, 5))
+    assert build_debt_profile(db, fund, date(2026, 10, 31)).ytm == Decimal("8")

@@ -253,3 +253,14 @@ def test_report_builders_registered(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         report_kind('what_if')
     assert exc.value.status_code == 503
+
+
+def test_tax_doc_pre_apr_2023_debt_lot_does_not_raise(tax_book):
+    # A debt lot bought before 1 Apr 2023 carries the per-lot class 'other_debt', which has no
+    # seeded rule rows; the rule is looked up under 'specified' by the purchase window.
+    b = tax_book
+    b.position(b.rahul, 'Corp Bond Fund', date(2021, 5, 10), date(2026, 6, 1),
+               units='100', cost='10000', value='13000', category='Debt Scheme - Corporate Bond Fund')
+    document = tax_document(b)
+    assert document.title == 'Capital Gains & Tax Report'
+    assert 'Corp Bond Fund' in document.model_dump_json()

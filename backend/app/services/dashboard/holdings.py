@@ -41,7 +41,7 @@ def _scheme_maturities(
     ).group_by(NavHistory.scheme_id).all()) if schemes else {}
     return {sid: parse_fmp_maturity(scheme.name, first_dates.get(sid)) for sid, scheme in schemes.items()}
 
-from app.services.fund_classification import classify_fund, legacy_bucket, look_through_mixes
+from app.services.fund_classification import _legacy_heading_fallback, classify_fund, legacy_bucket, look_through_mixes
 
 # Single source of the lot rules (Phase 3 review): see app/services/lot_rules.py.
 _LOT_ADDING_TYPES = LOT_ADDING_TYPES
@@ -378,6 +378,8 @@ async def compute_holdings(
     mixes = look_through_mixes(db, (s.id for _, s, _, _, _, _ in computed), on=on_date)
     for member_id, scheme, plan_type, total_units, total_cost, total_realized in computed:
         fund_class = classify_fund(scheme.sebi_category, scheme.name, mix=mixes.get(scheme.id))
+        # A coarse CAS heading ('EQUITY') with a name that gives no hint still buckets by heading, as tax does.
+        asset_bucket = legacy_bucket(_legacy_heading_fallback(fund_class, scheme.sebi_category))
         classification = dict(
             debt_type=fund_class.debt_type.value if fund_class.debt_type else None,
             class_source=fund_class.source.value, low_confidence=fund_class.low_confidence,
@@ -417,7 +419,7 @@ async def compute_holdings(
                     scheme_id=str(scheme.id),
                     scheme_name=scheme.name,
                     amc_name=scheme.amc_name,
-                    asset_class=legacy_bucket(fund_class),
+                    asset_class=asset_bucket,
                     **classification,
                     household_member_id=str(member_id),
                     household_member_name=members[member_id].name,
@@ -461,7 +463,7 @@ async def compute_holdings(
                 scheme_id=str(scheme.id),
                 scheme_name=scheme.name,
                 amc_name=scheme.amc_name,
-                asset_class=legacy_bucket(fund_class),
+                asset_class=asset_bucket,
                 **classification,
                 household_member_id=str(member_id),
                 household_member_name=members[member_id].name,

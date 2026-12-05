@@ -158,3 +158,21 @@ def test_class_log_stores_injected_run_timestamp():
         assert run(db, today=ON, now=at) == 0
         row = db.scalar(select(FundClassLog))
         assert row.seen_at.replace(tzinfo=timezone.utc) == at
+
+
+def test_newest_same_day_row_is_chosen_by_seen_at_not_random_id(monkeypatch):
+    import uuid
+    from scripts.jobs import classify_funds_daily as job
+    # Random ids can sort either way; make the later row's id sort lower to prove seen_at decides.
+    ids = iter([uuid.UUID(int=2**100), uuid.UUID(int=1)])
+    monkeypatch.setattr(job.uuid, "uuid4", lambda: next(ids))
+    with make_session() as db:
+        s = scheme(db)
+        assert run(db, today=ON, now=datetime(2026, 2, 10, 1, tzinfo=timezone.utc)) == 0
+        s.tax_class_override = "other_debt"
+        db.flush()
+        assert run(db, today=ON, now=datetime(2026, 2, 10, 2, tzinfo=timezone.utc)) == 0
+        # Unchanged since the second row: no third row.
+        monkeypatch.setattr(job.uuid, "uuid4", lambda: uuid.UUID(int=3))
+        assert run(db, today=ON, now=datetime(2026, 2, 10, 3, tzinfo=timezone.utc)) == 0
+        assert len(list(db.scalars(select(FundClassLog)))) == 2

@@ -52,8 +52,10 @@ def test_specified_variant_and_other_debt(seeded):
     assert rule_for(seeded, TaxClass.SPECIFIED, sale, bought_on=date(2023, 3, 31)).long_term_months == 24
     assert rule_for(seeded, TaxClass.SPECIFIED, sale, bought_on=date(2023, 4, 1)).slab_based
     assert rule_for(seeded, TaxClass.SPECIFIED, sale).long_term_months is None
-    with pytest.raises(NoTaxRule):
-        rule_for(seeded, TaxClass.OTHER_DEBT, sale)
+    # other_debt is a per-lot display class; its rule is the 'specified' row for the purchase window.
+    old = rule_for(seeded, TaxClass.OTHER_DEBT, sale, bought_on=date(2021, 5, 10))
+    assert old.tax_class == TaxClass.SPECIFIED and old.long_term_months == 24
+    assert rule_for(seeded, 'other_debt', sale, bought_on=date(2023, 4, 1)).slab_based
 
 
 def test_profile_choices_are_decimal(seeded):

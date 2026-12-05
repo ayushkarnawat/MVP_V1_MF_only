@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.models.enums import BenchmarkReturnType, SchemePlanType
 from app.models.reference import BenchmarkIndexHistory, DebtPeerStats, NavHistory, Scheme
 from app.services.admin.settings_admin import SETTING_SPECS, SettingSpec, register_setting_spec
-from app.services.analytics.scheme_universe import canonical_category
+from app.services.analytics.scheme_universe import _is_growth_option, canonical_category
 from app.services.analytics.risk_metrics import years_ago
 from app.services.fund_classification import AssetClass, DebtType, classify_fund
 from app.services.classifier_overrides import overrides_for
@@ -38,13 +38,29 @@ def debt_thresholds(
     return row.p33, row.p67
 
 
+def _growth_representatives(schemes) -> list:
+    """One Growth series per fund. IDCW/bonus NAVs drop at each payout and would distort the level and the
+    fund count, so they are left out, the same rule `get_category_peers` applies (reused, not duplicated)."""
+    funds: dict[tuple[str, str], list] = {}
+    for s in schemes:
+        base = " ".join((s.base_name or s.name.split(" - ", 1)[0]).lower().split())
+        funds.setdefault((s.amc_name, base), []).append(s)
+    reps = []
+    for (_, base), members in funds.items():
+        growth = [s for s in members if _is_growth_option(s, None, base)]
+        if growth:
+            reps.append(min(growth, key=lambda s: s.amfi_code or ""))
+    return reps
+
+
 def peer_median_levels(db: Session, category: str, plan_type: SchemePlanType,
                        start: date, end: date, *, on: date | None = None) -> tuple[list[tuple[date, Decimal]], int]:
     category = canonical_category(category)
     overrides = overrides_for(db, on=on if on is not None else end)
-    ids = [s.id for s in db.scalars(select(Scheme).where(Scheme.plan_type == plan_type))
-           if canonical_category(s.sebi_category) == category
-           and classify_fund(s.sebi_category, s.name, override=overrides.get(s.id)).asset_class == AssetClass.DEBT]
+    ids = [s.id for s in _growth_representatives(
+        s for s in db.scalars(select(Scheme).where(Scheme.plan_type == plan_type))
+        if canonical_category(s.sebi_category) == category
+        and classify_fund(s.sebi_category, s.name, override=overrides.get(s.id)).asset_class == AssetClass.DEBT)]
     if not ids:
         return [], 0
     by_day = defaultdict(dict)
@@ -94,9 +110,12 @@ def compute_debt_thresholds(db: Session, debt_type: DebtType, plan_type: SchemeP
     from app.services.fund_page.risk import daily_returns, max_drawdown, sample_std
 
     overrides = overrides_for(db, on=as_of)
-    ids = [s.id for s in db.scalars(select(Scheme).where(Scheme.plan_type == plan_type))
-           if (fc := classify_fund(s.sebi_category, s.name, override=overrides.get(s.id))).asset_class == AssetClass.DEBT
-           and fc.debt_type == debt_type]
+    def is_type(s: Scheme) -> bool:
+        fc = classify_fund(s.sebi_category, s.name, override=overrides.get(s.id))
+        return fc.asset_class == AssetClass.DEBT and fc.debt_type == debt_type
+
+    ids = [s.id for s in _growth_representatives(
+        s for s in db.scalars(select(Scheme).where(Scheme.plan_type == plan_type)) if is_type(s))]
     history = defaultdict(list)
     if ids:
         for sid, day, nav in db.execute(select(NavHistory.scheme_id, NavHistory.date, NavHistory.nav).where(

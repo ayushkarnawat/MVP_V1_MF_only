@@ -209,7 +209,8 @@ def compute_risk(
     if is_debt:
         fund_class = "Debt"
         minimum = get_setting(db, "debt.peer_min_funds", 6, on=today)
-        if debt_type is not None:
+        # An unknown plan type has no peer group (performance.py skips it the same way).
+        if debt_type is not None and scheme.plan_type is not None:
             volatility_thresholds = debt_thresholds(db, debt_type, scheme.plan_type, "volatility", minimum=minimum)
             drawdown_thresholds = debt_thresholds(db, debt_type, scheme.plan_type, "max_drawdown", minimum=minimum)
         duration = _metric("modified_duration", build_debt_profile(db, scheme, today).modified_duration, fund_class)

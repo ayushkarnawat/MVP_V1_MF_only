@@ -221,3 +221,14 @@ def test_decimal_values_are_strings():
     assert isinstance(response.volatility.value, str)
     assert isinstance(response.max_drawdown.value, str)
     assert isinstance(response.sharpe.value, str)
+
+
+def test_debt_fund_with_unknown_plan_type_does_not_raise():
+    db = make_session()
+    scheme = add_scheme(db, "risk-debt-noplan", "Debt Scheme - Liquid Fund", None, "AMFIRISKNOPLAN")
+    add_nav_factors(db, scheme, TODAY - timedelta(days=500), _alternating(500))
+
+    response = compute_risk(db, scheme, TODAY)
+
+    assert response.volatility.value is not None
+    assert response.volatility.band is None
