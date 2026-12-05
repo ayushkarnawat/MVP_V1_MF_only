@@ -1,3 +1,4 @@
+import { formatPercent } from "@/lib/format";
 import {
   DEBT_CARD_TITLES,
   DEBT_CREDIT_SUBTITLE,
@@ -52,7 +53,7 @@ export function CreditQualityBar({ composition }: CreditQualityBarProps) {
   }
 
   const barSummary = rows
-    .map((row) => `${row.label} ${row.percentage}%`)
+    .map((row) => `${row.label} ${formatPercent(row.percentage, { digits: 0 })}`)
     .join(", ");
 
   return (
@@ -101,7 +102,7 @@ export function CreditQualityBar({ composition }: CreditQualityBarProps) {
               aria-hidden="true"
             />
             <span>{row.label}</span>
-            <b className="font-semibold tabular-nums">{`${row.percentage}%`}</b>
+            <b className="font-semibold tabular-nums">{formatPercent(row.percentage, { digits: 0 })}</b>
           </span>
         ))}
       </div>

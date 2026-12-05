@@ -1,3 +1,4 @@
+import { formatPercent } from "@/lib/format";
 import {
   DEBT_CARD_TITLES,
   DEBT_LADDER_SUBTITLE,
@@ -76,7 +77,7 @@ export function MaturityLadder({ composition }: MaturityLadderProps) {
                   </span>
                 </span>
                 <span className="font-bold tabular-nums text-[var(--ui-text)]">
-                  {`${row.percentage}%`}
+                  {formatPercent(row.percentage, { digits: 0 })}
                 </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded bg-[var(--ui-card)]">

@@ -10,7 +10,7 @@ describe("DebtCard", () => {
     expect(card.getByText("Your debt")).toBeInTheDocument();
     const tiles = card.getAllByTestId("debt-card-tile");
     expect(tiles).toHaveLength(4);
-    [["Weighted YTM", "7.02%"], ["Weighted mod. duration", "1.9 yrs"],
+    [["Weighted YTM", "7.02%"], ["Weighted mod. duration", "1.90 yrs"],
       ["AAA & sovereign", "88%"], ["If rates rise 1%", "81,700"]].forEach(([label, value], index) => {
       expect(tiles[index]).toHaveTextContent(label);
       expect(tiles[index]).toHaveTextContent(value);

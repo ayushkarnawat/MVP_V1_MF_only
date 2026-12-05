@@ -24,3 +24,13 @@ describe("MaturityLadder", () => {
     expect(screen.queryByText("Under 30 days")).toBeNull();
   });
 });
+
+describe("MaturityLadder rounding", () => {
+  it("rounds percentages to whole numbers", () => {
+    const composition = structuredClone(debtFunds.corporate.composition);
+    composition.allocation_maturity![0].percentage = "14.4000";
+    render(<MaturityLadder composition={composition} />);
+    expect(screen.getAllByTestId("debt-fund-ladder-row")[0]).toHaveTextContent("14%");
+    expect(screen.getAllByTestId("debt-fund-ladder-row")[0]).not.toHaveTextContent("14.4");
+  });
+});

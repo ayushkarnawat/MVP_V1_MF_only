@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { sumDecimalStrings } from "../../../lib/decimal";
+import { formatDecimal, sumDecimalStrings } from "../../../lib/decimal";
 import { formatPercent, formatRupees } from "../../../lib/format";
 import { YOUR_DEBT_COPY } from "../mfCopy";
 import type { DebtCreditFundRow, DebtLookThrough } from "../types";
@@ -94,7 +94,7 @@ export function DebtCard({ data, creditFunds }: DebtCardProps) {
     },
     {
       label: YOUR_DEBT_COPY.tiles[1],
-      value: data.weighted_modified_duration != null ? `${data.weighted_modified_duration} ${YOUR_DEBT_COPY.years}` : YOUR_DEBT_COPY.unknown,
+      value: data.weighted_modified_duration != null ? `${formatDecimal(data.weighted_modified_duration)} ${YOUR_DEBT_COPY.years}` : YOUR_DEBT_COPY.unknown,
     },
     {
       label: YOUR_DEBT_COPY.tiles[2],

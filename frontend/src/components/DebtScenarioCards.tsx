@@ -5,7 +5,8 @@ import {
   DEBT_SCENARIO_TYPE_LABELS,
 } from "@/lib/debtScenarioCopy";
 import type { CrisisDebtFields, DebtScenarioFields, RateChangePP } from "@/lib/debtScenarioTypes";
-import { compareDecimalStrings } from "@/lib/decimal";
+import { DEBT_DETAIL_LABELS } from "@/features/individual-fund/fundCopy";
+import { compareDecimalStrings, formatDecimal } from "@/lib/decimal";
 import { formatCompactRupees, formatPercent, formatRupees } from "@/lib/format";
 
 export interface DebtScenarioFundLike extends CrisisDebtFields {
@@ -57,12 +58,15 @@ function signedRupees(value: string | null | undefined): string {
   return `+${formatted}`;
 }
 
+function formatYears(value: string | null | undefined): string {
+  if (!isNumericString(value)) return "—";
+  return `${formatDecimal(value)} ${DEBT_DETAIL_LABELS.years}`;
+}
+
 function formatSpread(spreadPp: string): string {
-  const trimmed = spreadPp.trim();
-  if (!trimmed) return "—";
-  if (trimmed.startsWith("-")) return `−${trimmed.slice(1)}%`;
-  if (trimmed.startsWith("+")) return `${trimmed}%`;
-  return `+${trimmed}%`;
+  if (!isNumericString(spreadPp)) return "—";
+  const formatted = formatPercent(spreadPp, { digits: 2, signed: true });
+  return formatted === "—" ? "—" : formatted.replaceAll("-", "−");
 }
 
 function isActiveRate(current: string | null | undefined, preset: RateChangePP): boolean {
@@ -171,7 +175,7 @@ export function DebtScenarioCards({
                       )}
                     </td>
                     <td className="px-2.5 py-2.5 text-right tabular-nums text-[var(--ui-text)]">
-                      {row.modified_duration ?? "—"}
+                      {formatYears(row.modified_duration)}
                     </td>
                     <td className="px-2.5 py-2.5 text-right tabular-nums text-[var(--ui-text)]">
                       {formatCompactRupees(row.value)}
@@ -206,7 +210,7 @@ export function DebtScenarioCards({
                   </td>
                   <td className="px-2.5 py-2.5" />
                   <td className="px-2.5 py-2.5 text-right tabular-nums text-[var(--ui-text)]">
-                    {result.debt_total.modified_duration ?? "—"}
+                    {formatYears(result.debt_total.modified_duration)}
                   </td>
                   <td className="px-2.5 py-2.5 text-right tabular-nums text-[var(--ui-text)]">
                     {formatCompactRupees(result.debt_total.value)}

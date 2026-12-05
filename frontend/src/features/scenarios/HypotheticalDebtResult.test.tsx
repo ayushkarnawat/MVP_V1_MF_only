@@ -25,6 +25,19 @@ describe("debt hypothetical results", () => {
     expect(total).toHaveTextContent(/81,700/);
   });
 
+  it("shows duration in years to two decimals and credit spreads to two decimals", () => {
+    const result = debtScenario();
+    result.debt_rows![1] = { ...result.debt_rows![1], modified_duration: "3.1000" };
+    result.debt_total = { ...result.debt_total!, modified_duration: "1.9000" };
+    result.credit_rows = result.credit_rows!.map((row, i) => ({ ...row, spread_pp: ["0.0714", "1.7500", "3.0"][i] }));
+    render(<HypotheticalResultView result={result} />);
+    expect(screen.getAllByTestId("debt-scenario-row")[1]).toHaveTextContent("3.10 yrs");
+    expect(screen.getByTestId("debt-scenario-total")).toHaveTextContent("1.90 yrs");
+    const rows = screen.getAllByTestId("debt-scenario-credit-row");
+    expect(rows[0]).toHaveTextContent("spread +0.07%");
+    expect(rows[1]).toHaveTextContent("spread +1.75%");
+  });
+
   it("fund with no duration shows the assumption label", () => {
     render(<HypotheticalResultView result={noDurationScenario()} />);
     const row = screen.getAllByTestId("debt-scenario-row").find(element => element.textContent?.includes("Alpha Corporate Bond"));
@@ -42,8 +55,8 @@ describe("debt hypothetical results", () => {
       expect(rows[index]).toHaveTextContent(label);
     }
     expect(rows[0]).toHaveTextContent("spread +0.25%");
-    expect(rows[1]).toHaveTextContent("spread +1.0%");
-    expect(rows[2]).toHaveTextContent("spread +3.0%");
+    expect(rows[1]).toHaveTextContent("spread +1.00%");
+    expect(rows[2]).toHaveTextContent("spread +3.00%");
     expect(screen.queryByText(/need sign-off|Q15/)).not.toBeInTheDocument();
   });
 

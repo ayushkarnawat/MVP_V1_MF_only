@@ -17,4 +17,11 @@ describe("CreditQualityBar", () => {
     }
     for (const share of shares) expect(screen.getByText(`${share}%`)).toBeInTheDocument();
   });
+
+  it("rounds legend percentages to whole numbers", () => {
+    const composition = structuredClone(debtFunds.corporate.composition);
+    composition.allocation_rating![0].percentage = "22.4000";
+    render(<CreditQualityBar composition={composition} />);
+    expect(screen.getByText("22%")).toBeInTheDocument();
+  });
 });
