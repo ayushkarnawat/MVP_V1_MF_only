@@ -276,7 +276,8 @@ def _classify_fund(
         if mix.equity_pct >= Decimal("65"):
             domestic = mix.equity_pct if mix.equity_domestic_pct is None else mix.equity_domestic_pct
             rule = (AssetClass.HYBRID, None, "equity_oriented" if domestic >= Decimal("65") else "hybrid")
-        elif mix.debt_pct > Decimal("65"):
+        elif mix.debt_pct > Decimal("65") or (mix.debt_pct == Decimal("65") and _FOF.search(heading.lower())):
+            # A fund of funds is specified from 65% debt, an ordinary fund only above it (tax/classes.py agrees).
             rule = (AssetClass.DEBT, None, "specified")
         else:
             rule = (AssetClass.HYBRID, None, "hybrid")
@@ -295,9 +296,13 @@ def _classify_fund(
 
 def _legacy_heading_fallback(fc: FundClass, sebi_category: str | None) -> FundClass:
     """Keep legacy keyword compatibility outside the strict classifier."""
-    if fc.source is not ClassSource.UNKNOWN_HEADING:
-        return fc
     heading = (sebi_category or "").lower()
+    # A coarse legacy heading ("Equity") whose fund name gave no hint is classified Other by name; treat it like an
+    # unknown heading here so the heading keyword still decides, as it does when no name is supplied.
+    name_gave_nothing = (fc.source is ClassSource.NAME and fc.asset_class is AssetClass.OTHER
+                         and heading in _COARSE_CATEGORIES and heading not in {"", "unclassified"})
+    if fc.source is not ClassSource.UNKNOWN_HEADING and not name_gave_nothing:
+        return fc
     if "equity" in heading:
         rule = (AssetClass.EQUITY, None, "equity_oriented")
     elif any(marker in heading for marker in ("debt", "income", "liquid", "money market")):

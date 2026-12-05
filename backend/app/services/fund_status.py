@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
@@ -25,6 +26,9 @@ _MONTHS = {name: index for index, name in enumerate(
 )}
 _NAMED_DATE = re.compile(r"\b(?:(\d{1,2})\s+)?(Jan\w*|Feb\w*|Mar\w*|Apr\w*|May|Jun\w*|Jul\w*|Aug\w*|Sep\w*|Oct\w*|Nov\w*|Dec\w*)\s+(\d{4})\b", re.I)
 _CLOSE_ENDED = re.compile(r"\b(?:FMP|fixed\s+maturity|close[\s-]*ended|interval)\b", re.I)
+# Only these can mature: a plain fund whose name has a month and year ("... Jun 2028 Index Fund") is not
+# closed by that date. Checked against the name and the SEBI heading.
+_FIXED_MATURITY = re.compile(r"\b(?:FMP|fixed\s+maturity|target\s+maturity|fixed\s+term)\b", re.I)
 _SIDE_POCKET = re.compile(r"\b(?:segregated\s*(?:portfolio\s*)?-?\s*\d+|side[\s-]*pocket)\b", re.I)
 _WOUND_UP = re.compile(r"\b(?:wound|winding)\s+up\b", re.I)
 
@@ -34,7 +38,10 @@ def parse_fmp_maturity(name: str, first_nav_date: date | None) -> tuple[date | N
     if match:
         day, month, year = match.groups()
         try:
-            return date(int(year), _MONTHS[month[:3].lower()], int(day or 1)), False
+            month_number = _MONTHS[month[:3].lower()]
+            # Month and year only: the LAST day, so a fund sold in full during that month is not marked matured early.
+            last_day = monthrange(int(year), month_number)[1] if day is None else int(day)
+            return date(int(year), month_number, last_day), False
         except ValueError:
             return None, False
     days = re.search(r"\b(\d[\d,]*)\s+days\b", name, re.I)
@@ -61,7 +68,8 @@ def fund_status(
     last_nav_date: date | None, maturity: date | None, today: date,
     stale_nav_days: int = 30,
 ) -> Literal["held", "matured", "wound_up", "side_pocket", "no_price"]:
-    if units == 0 and maturity is not None and maturity <= today:
+    if (units == 0 and maturity is not None and maturity <= today
+            and _FIXED_MATURITY.search(f"{scheme.name} {scheme.sebi_category}")):
         return "matured"
     if _SIDE_POCKET.search(scheme.name):
         return "side_pocket"

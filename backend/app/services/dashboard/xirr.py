@@ -88,6 +88,32 @@ def _signed_amount(
     return -paid_amount(transaction) if transaction.type in (_XIRR_DEBIT_TYPES | extra_debit_types) else paid_amount(transaction)
 
 
+def net_signed_flows(
+    transactions: list[Transaction],
+    extra_debit_types: frozenset[TransactionType] = frozenset(),
+) -> list[tuple[Transaction, Decimal]]:
+    """Each cash-flow row with its signed amount; the single TDS rule for every XIRR path.
+
+    A TDS row is netted into the same-folio same-date DIVIDEND_PAYOUT (which is
+    recorded gross); a TDS with no payout to net against contributes no flow.
+    """
+    # Folios identify both member and scheme. Imports share one persisted TDS
+    # row, so querying transactions (without provenance joins) counts it once.
+    tds_by_payout: dict[tuple[uuid.UUID, date], Decimal] = defaultdict(lambda: Decimal("0"))
+    for transaction in transactions:
+        if transaction.type == TransactionType.TDS:
+            tds_by_payout[transaction.folio_id, transaction.date] += transaction.amount
+    rows: list[tuple[Transaction, Decimal]] = []
+    for transaction in transactions:
+        if transaction.type == TransactionType.TDS:
+            continue
+        amount = _signed_amount(transaction, extra_debit_types)
+        if transaction.type == TransactionType.DIVIDEND_PAYOUT:
+            amount += tds_by_payout.pop((transaction.folio_id, transaction.date), Decimal("0"))
+        rows.append((transaction, amount))
+    return rows
+
+
 def portfolio_cash_flows(
     transactions: list[Transaction],
     current_value: Decimal,
@@ -97,19 +123,8 @@ def portfolio_cash_flows(
     price_date: date | None = None,
 ) -> list[tuple[date, Decimal]]:
     """Build signed flows, optionally counting only each row's dated share for the disclaimer."""
-    # Folios identify both member and scheme. Imports share one persisted TDS
-    # row, so querying transactions (without provenance joins) counts it once.
-    tds_by_payout: dict[tuple[uuid.UUID, date], Decimal] = defaultdict(lambda: Decimal("0"))
-    for transaction in transactions:
-        if transaction.type == TransactionType.TDS:
-            tds_by_payout[transaction.folio_id, transaction.date] += transaction.amount
     flows = []
-    for transaction in transactions:
-        if transaction.type == TransactionType.TDS:
-            continue
-        amount = _signed_amount(transaction, extra_debit_types)
-        if transaction.type == TransactionType.DIVIDEND_PAYOUT:
-            amount += tds_by_payout.pop((transaction.folio_id, transaction.date), Decimal("0"))
+    for transaction, amount in net_signed_flows(transactions, extra_debit_types):
         if dated_share is not None and id(transaction) in dated_share:
             amount *= dated_share[id(transaction)]
             if amount == 0:

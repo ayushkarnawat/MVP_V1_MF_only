@@ -1367,3 +1367,23 @@ def test_average_price_is_plain_decimal_text_never_exponent_form():
     [parent] = _consolidate([row])
     assert parent.average_price == "50"
     assert parent.children[0].average_nav == "50"
+
+
+def test_holdings_day_is_the_india_date_when_utc_is_still_yesterday(monkeypatch):
+    """19:00 UTC on 4 Mar is 00:30 IST on 5 Mar: the holdings cache day must be the Indian day, not the host's."""
+    from app.services.dashboard import held_nav_refresh
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2031, 3, 4, 19, 0, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(held_nav_refresh, "datetime", FrozenDatetime)
+    member_id = uuid.uuid4()
+    key = ((member_id,), date(2031, 3, 5), None, False)
+    with _holdings_cache_lock:
+        _holdings_cache[key] = _HoldingsCacheEntry(rows=["sentinel"], cached_at=time.monotonic())
+    try:
+        assert peek_cached_holdings([member_id]) == ["sentinel"]
+    finally:
+        invalidate_holdings_cache(member_id)

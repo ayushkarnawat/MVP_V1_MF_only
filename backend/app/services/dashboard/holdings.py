@@ -28,6 +28,7 @@ from app.models.user import HouseholdMember
 from app.services.dashboard.nav import get_nav_on_or_before, get_navs_on_or_before, get_previous_nav_from_cache
 from app.services.dashboard.schemas import HoldingRow, OpeningLotInfo, RealizedFund, RealizedSummary, FolioSlice, ConsolidatedHolding, ConsolidatedHoldingChild, SegregationBlock, XirrBasis, XirrCaution
 from app.services.dashboard.allocation_labels import asset_class_bucket
+from app.services.dashboard.held_nav_refresh import today_ist
 from app.services.fund_status import fund_status, parse_fmp_maturity, stale_nav_days
 from app.services.segregation import segregation_info
 
@@ -94,7 +95,7 @@ def invalidate_holdings_cache(household_member_id: uuid.UUID) -> None:
 
 def peek_cached_holdings(household_member_ids: list[uuid.UUID]) -> list[HoldingRow] | None:
     """Read today's cache without computing, evicting or extending it."""
-    cache_key = (tuple(sorted(household_member_ids)), date.today(), None, False)
+    cache_key = (tuple(sorted(household_member_ids)), today_ist(), None, False)
     with _holdings_cache_lock:
         entry = _holdings_cache.get(cache_key)
         if entry is None or _holdings_cache_clock() - entry.cached_at > _HOLDINGS_CACHE_TTL_SECONDS:
@@ -260,7 +261,7 @@ def compute_realized_summary(db: Session, household_member_ids: list[uuid.UUID])
         groups[key][0] += units
         groups[key][1] += gain
         transactions[key].extend(by_folio.get(folio.id, []))
-    today = date.today()
+    today = today_ist()
     maturities = _scheme_maturities(db, schemes, today)
     funds = []
     for (mid, sid, plan), (units, gain) in groups.items():
@@ -294,7 +295,7 @@ async def compute_holdings(
     scheme_ids = frozenset(scheme_ids) if scheme_ids is not None else None  # hashable even if a caller passes a set or list
     # `stored_only` (read-only callers: the Home API) never fetches or writes a price, so its result must not
     # serve, or be served by, a call that is allowed to fetch.
-    cache_key = (tuple(sorted(household_member_ids)), date.today(), scheme_ids, allow_stale_today)
+    cache_key = (tuple(sorted(household_member_ids)), today_ist(), scheme_ids, allow_stale_today)
     if stored_only:
         cache_key += (True,)
     with _holdings_cache_lock:
@@ -354,7 +355,7 @@ async def compute_holdings(
 
         computed.append((member_id, scheme, plan_type, total_units, total_cost, total_realized))
 
-    on_date = date.today()
+    on_date = today_ist()
     # Forward the flag only when it is on, so every existing caller and test double sees the exact call it saw before.
     nav_kwargs = {"allow_stale_today": True} if allow_stale_today else {}
     if stored_only:
@@ -470,7 +471,7 @@ async def compute_holdings(
                 average_nav=str(average_nav) if average_nav is not None else None,
                 current_nav=str(current_nav),
                 current_nav_date=current_nav_date,
-                stale_nav=current_nav_date < date.today() - timedelta(days=4),
+                stale_nav=current_nav_date < today_ist() - timedelta(days=4),
                 price_from_statement=scheme.source == SchemeSource.CAS_ONLY,
                 amount_invested=str(total_cost),
                 current_value=str(current_value),

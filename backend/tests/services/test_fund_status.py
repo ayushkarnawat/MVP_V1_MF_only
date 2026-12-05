@@ -15,7 +15,7 @@ def scheme(name="Gamma FMP Series 312", category="Income"):
 
 @pytest.mark.parametrize(("name", "expected"), [
     ("Gamma FMP (12 Mar 2027)", date(2027, 3, 12)),
-    ("Gamma FMP Mar 2027", date(2027, 3, 1)),
+    ("Gamma FMP Mar 2027", date(2027, 3, 31)),
 ])
 def test_maturity_from_date_in_name(name, expected):
     assert parse_fmp_maturity(name, None) == (expected, False)
@@ -91,3 +91,30 @@ def test_status_side_pocket_for_segregated_scheme():
 def test_stale_nav_days_defaults_to_30(db_session):
     assert stale_nav_days(db_session) == 30
     assert stale_nav_days(db_session) == 30
+
+
+def test_month_year_only_maturity_is_the_last_day_of_the_month():
+    assert parse_fmp_maturity("Gamma FMP Feb 2028", None) == (date(2028, 2, 29), False)
+    assert parse_fmp_maturity("Gamma FMP (12 Mar 2027)", None) == (date(2027, 3, 12), False)
+
+
+def test_fund_sold_in_full_during_the_maturity_month_is_not_matured_early():
+    maturity, _ = parse_fmp_maturity("Gamma FMP Mar 2027", None)
+    sold_out = scheme("Gamma FMP Mar 2027")
+    assert fund_status(sold_out, Decimal("0"), None, None, maturity, date(2027, 3, 15)) != "matured"
+    assert fund_status(sold_out, Decimal("0"), None, None, maturity, date(2027, 4, 1)) == "matured"
+
+
+@pytest.mark.parametrize("name", [
+    "Gamma FMP Series 312 Jun 2028", "Gamma Fixed Maturity Plan Jun 2028",
+    "Gamma Target Maturity Jun 2028 Fund", "Gamma Fixed Term Plan Jun 2028",
+])
+def test_fixed_maturity_names_can_be_matured(name):
+    maturity, _ = parse_fmp_maturity(name, None)
+    assert fund_status(scheme(name), Decimal("0"), None, None, maturity, date(2028, 7, 1)) == "matured"
+
+
+def test_plain_fund_with_a_month_and_year_in_its_name_is_never_matured():
+    plain = scheme("Gamma Nifty Index Fund Jun 2028", category="Other Scheme - Index Funds")
+    maturity, _ = parse_fmp_maturity(plain.name, None)
+    assert fund_status(plain, Decimal("0"), None, None, maturity, date(2028, 7, 1)) != "matured"

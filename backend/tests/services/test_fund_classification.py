@@ -389,3 +389,19 @@ def test_ordinary_fund_is_specified_only_above_65_percent_debt():
 
     assert tax("65").tax_class == "hybrid"
     assert tax("65.001").tax_class == "specified"
+
+
+def test_fund_of_funds_at_exactly_65_percent_debt_is_debt_specified():
+    """A fund of funds is specified from 65% debt (ordinary funds only above it); tax already said so."""
+    from app.services.fund_classification import LookThroughMix, classify_fund
+
+    def classify(heading, debt):
+        mix = LookThroughMix(Decimal("35"), Decimal(debt), Decimal("0"), date(2026, 10, 31), Decimal("35"))
+        return classify_fund(heading, "Delta Allocation Fund", mix=mix)
+
+    fof = classify("Other Scheme - FoF Domestic", "65")
+    assert (fof.asset_class, fof.tax_class) == (AssetClass.DEBT, "specified")
+    assert classify("Other Scheme - FoF Domestic", "64.999").tax_class == "hybrid"
+    ordinary = classify("Other Scheme - Index Funds", "65")
+    assert (ordinary.asset_class, ordinary.tax_class) == (AssetClass.HYBRID, "hybrid")
+    assert classify("Other Scheme - Index Funds", "65.001").tax_class == "specified"
