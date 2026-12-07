@@ -1,4 +1,5 @@
-// Sources: approved OD-6; mockups S1, S2, S4, S4b, S22 and S25.
+// Sources: approved OD-6; mockups S1, S2, S4, S4b, S8, S14, S22, S24 and S25.
+// fitMessages.truncated follows H1-5; OD-6 has no approved sentence for this code.
 export const exploreCopy = {
   searchPlaceholder: "Search a fund, fund house or ISIN…",
   yourFunds: "Your funds",
@@ -30,6 +31,70 @@ export const exploreCopy = {
   consentDecline: "Not now",
   disclosureCaveat: "Based on the stocks each fund held in its latest monthly disclosure, which can be several weeks old.",
   overlapCaveat: "Overlap shows how much of this fund is in stocks you already own through your funds. A high number is not good or bad by itself; it shows how similar your holdings would be.",
+  states: {
+    staleNotice: "Prices as of {date}. Today’s update has not arrived yet.",
+    why: "Why?",
+    staleHelp: "Lists stay usable. Every figure keeps its own “as of” date.",
+    unlock: "ONE STEP TO UNLOCK",
+    holdingsTitle: "Top 10 holdings",
+    holdingsUnavailable: "Holdings not available yet",
+    sectionUnavailable: "This fund house’s holdings file is not available to us yet. Other sections on this page are not affected.",
+    limitedData: "Limited data",
+    expenseMissing: "Expense ratio not available.",
+    managerMissing: "Manager details not available yet.",
+    holdingsAsOf: "Holdings as of {date}.",
+    underThreeYears: "Under 3 years",
+    tooNew: "Too new to show a 3 or 5 year return. Showing {years} year.",
+    underOneYear: "Funds under one year show no return figure."
+  },
+  fitMessages: {
+    stillAnalysing: "Your portfolio is still being analysed.",
+    heldVia: "{count} of your funds",
+    noDisclosure: "This fund house has not published holdings we can read.",
+    truncated: "Overlap is based on {counted} of {total} portfolio stocks. This number is a floor, not an exact value."
+  },
+  calculator: {
+    title: "What if I had invested?",
+    sip: "SIP",
+    lumpsum: "Lumpsum",
+    amount: "Monthly amount",
+    period: "Period",
+    sipDate: "SIP date",
+    stepUp: "Raise my SIP by",
+    growth: "Growth of your investment",
+    share: "Copy link to this result",
+    save: "✎ Save to Journal",
+    whatIf: "Try in What-If",
+    assumptions: "Actual past prices of this plan and option. Units bought on the SIP date or the next working day. No tax, exit load or stamp duty taken off. Past performance may or may not be sustained in future.",
+    tile: "₹5,000 a month since launch",
+    open: "open calculator",
+    fund: "Fund",
+    benchmark: "Benchmark",
+    category: "Category avg",
+    sliderAmount: "Amount",
+    threeYears: "3Y",
+    fiveYears: "5Y",
+    yourValue: "Your value",
+    sameMoney: "Same money in",
+    moneyPutIn: "Money put in",
+    noFall: "No fall of more than 5% in this period."
+  },
+  fund: {
+    glance: "Fund at a glance",
+    nav: "NAV",
+    size: "Fund size",
+    cost: "Expense ratio",
+    return3y: "3 year return",
+    range: "52W high / low",
+    score: "Unifolio Fund Score",
+    rank: "Category rank",
+    reportCard: "Fund report card",
+    whatChanged: "What changed this month",
+    simpleWords: "In simple words.",
+    riskometer: "Riskometer",
+    minimumSip: "Min SIP",
+    note: "✎ Note"
+  },
   tabs: {
     overview: "Overview", portfolio: "Portfolio", performance: "Performance", risk: "Risk",
     aumFlows: "AUM & Flows", fundManager: "Fund Manager", expenses: "Expenses", news: "News", schemeDetails: "Scheme Details",
