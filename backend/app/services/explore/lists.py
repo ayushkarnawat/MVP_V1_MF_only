@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.models.reference import ExploreFundMetrics as Metrics
 from app.models.user import HouseholdMember
+from app.services.explore.category_explainers import Explainer, explainer_for
 from app.services.explore.category_groups import CATEGORY_GROUPS, CategoryGroup, group_for
 from app.services.explore.held import _held_members, held_by, held_scheme_ids
 from app.services.fund_page.schemas import plain
@@ -86,6 +87,10 @@ class FundList(Envelope):
     total: int = 0
     page: int = 1
     size: int = 25
+
+
+class CategoryFundList(FundList):
+    explainer: Explainer | None = None
 
 
 class Summary(BaseModel):
@@ -259,8 +264,13 @@ def _funds(db: Session, user_id: UUID, kind: str, key: str, *, plan: Plan = "dir
                     total=snapshot.total, page=page, size=size)
 
 
-def category_funds(db: Session, user_id: UUID, category_key: str, *, now: datetime, **kwargs) -> FundList:
-    return _funds(db, user_id, "category", category_key, now=now, **kwargs)
+def category_funds(db: Session, user_id: UUID, category_key: str, *, now: datetime, **kwargs) -> CategoryFundList:
+    funds = _funds(db, user_id, "category", category_key, now=now, **kwargs)
+    raw = db.scalar(select(Metrics.category_raw).where(
+        Metrics.category_key == category_key, Metrics.category_raw.is_not(None))
+        .order_by(Metrics.scheme_id).limit(1))
+    return CategoryFundList(**funds.model_dump(),
+                            explainer=explainer_for(db, category_key, raw, on=now.date()))
 
 
 def amc_funds(db: Session, user_id: UUID, amc_key: str, *, now: datetime, **kwargs) -> FundList:
