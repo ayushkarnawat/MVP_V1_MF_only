@@ -1,4 +1,5 @@
 # Explore: drafts for the owner to approve (OD-4 and OD-6), 7 Dec 2026
+**APPROVED by the owner on 7 Dec 2026 (all choices as drafted).**
 
 Written by Claude so the owner can review while Codex builds round 1. Nothing here blocks round 1. **OD-4 must be approved before Task X2-9; the OD-6 wording before Task X1-6.** Reply "approved", or change any line; the approved text goes into the plans as the exact strings.
 
