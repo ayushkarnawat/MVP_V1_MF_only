@@ -48,7 +48,7 @@ Master plan items 1, 2, 4 and 5 are owned here: X1-14 and X1-17 (held versus not
 ## Backend tasks (Codex)
 
 ### Task X1-1: Migration for `option_kind`, `family_key`, `search_key`
-**Files:** Create `<unnumbered>_x1_scheme_search_columns.py`; Modify `backend/app/models/reference.py` (`Scheme`), `backend/scripts/jobs/scheme_master_daily.py` (fills the three columns for new and changed rows); Create `backend/scripts/backfill_scheme_search_columns.py`. Test `backend/tests/test_migrations.py`, `backend/tests/scripts/test_backfill_scheme_search_columns.py`.
+**Files:** Create `<unnumbered>_x1_scheme_search_columns.py`; Modify `backend/app/models/reference.py` (`Scheme`), `backend/scripts/jobs/refresh_scheme_master_daily.py` (fills the three columns for new and changed rows); Create `backend/scripts/backfill_scheme_search_columns.py`. Test `backend/tests/test_migrations.py`, `backend/tests/scripts/test_backfill_scheme_search_columns.py`.
 **Interfaces:** Produces nullable columns `schemes.option_kind` (String, one of `growth, idcw_payout, idcw_reinvest, bonus, other`), `schemes.family_key`, `schemes.search_key`, each indexed (`family_key`, and a prefix-friendly index on `search_key`); Postgres only: `pg_trgm` index on `search_key` behind a dialect guard.
 - [ ] **Step 1: red tests.** Migration round trip on SQLite; `test_backfill_fills_all_live_rows`; `test_backfill_is_idempotent`; `test_scheme_master_job_fills_columns_for_a_new_scheme`.
 - [ ] **Steps 2 to 5:** run, implement, pass, commit. Postgres trigram test goes to the ledger's Postgres-only list.
