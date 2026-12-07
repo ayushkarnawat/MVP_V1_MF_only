@@ -14,6 +14,15 @@ from app.db.base import Base
 from app.models.enums import MarketCapBucket, AssetType, DisclosureBatchStatus, ArnStatus, BenchmarkReturnType, PlanNameVariant, SchemeSource, SchemePlanType, enum_column
 
 
+class SectorMap(Base):
+    __tablename__ = "sector_map"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    raw_sector: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    canonical_sector: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="unmapped", server_default="unmapped")
+
+
 class Scheme(Base):
     __tablename__ = "schemes"
     __table_args__ = (Index("ix_schemes_amc_base", "amc_name", "base_name"),)

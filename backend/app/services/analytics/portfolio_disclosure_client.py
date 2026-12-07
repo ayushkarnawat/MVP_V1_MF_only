@@ -12,6 +12,7 @@ import html
 import ast
 import json
 import logging
+import os
 import re
 import time
 import urllib.parse
@@ -24,6 +25,7 @@ from contextvars import ContextVar
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from pathlib import PureWindowsPath
 
 import httpx
 
@@ -46,11 +48,13 @@ from app.services.analytics.portfolio_disclosure_resolvers import (
 from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch
 from app.services.analytics.debt_file_alerts import debt_house_alerts
 from app.services.analytics.portfolio_disclosure_retention import archive_failed_file
+from app.services.import_.file_storage import build_s3_client
 
 logger = logging.getLogger(__name__)
 _HTTP_TIMEOUT = 90.0
 _DISCOVERY_ONLY = ContextVar('portfolio_disclosure_discovery_only', default=False)
 _RUN_TODAY = ContextVar('portfolio_disclosure_run_today', default=None)
+_RAW_ARCHIVE_DISABLED = False
 _ALERT_DAYS = (10, 20)
 _HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"}
 _MAX_WORKBOOK_BYTES = 60 * 1024 * 1024
@@ -81,6 +85,31 @@ class PortfolioDisclosureRefreshResult:
     amcs_not_onboarded: int = 0
     schemes_written: int = 0
     seconds: float = 0.0  # elapsed time only; never a financial value
+
+
+def save_raw_disclosure(amc_key: str, month: date, filename: str, content: bytes) -> bool:
+    global _RAW_ARCHIVE_DISABLED
+    if _RAW_ARCHIVE_DISABLED:
+        return False
+    try:
+        bucket = os.environ.get('PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET')
+        if not bucket:
+            _RAW_ARCHIVE_DISABLED = True
+            return False
+        slug = re.sub(r'[^a-z0-9]+', '-', amc_key.lower()).strip('-') or 'unknown'
+        name = PureWindowsPath(filename).name
+        if name in {'', '.', '..'}:
+            name = 'disclosure.bin'
+        if len(name) > 200:
+            suffix = PureWindowsPath(name).suffix
+            name = name[:200 - len(suffix)] + suffix if len(suffix) < 200 else name[:200]
+        key = f'portfolio-disclosures/{slug}/{month:%Y-%m}/{name}'
+        build_s3_client().put_object(Bucket=bucket, Key=key, Body=content)
+        return True
+    except Exception as exc:
+        _RAW_ARCHIVE_DISABLED = True
+        logger.warning('raw portfolio disclosure archive failed: %s', exc)
+        return False
 
 
 def _filename_as_of_date(url: str) -> date | None:
@@ -1305,6 +1334,8 @@ def _parse_file(file: LocatedFile, amc_name: str):
 
 
 async def refresh_portfolio_disclosures(db: Session, today: date | None = None) -> PortfolioDisclosureRefreshResult:
+    global _RAW_ARCHIVE_DISABLED
+    _RAW_ARCHIVE_DISABLED = False
     started = time.perf_counter()
     effective_today = today or date.today()
     target = _latest_month_end(today) if today is not None else _latest_month_end()
@@ -1346,6 +1377,13 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                             failed_newest = max(failed_newest or file.as_of_date, file.as_of_date)
                             del file
                             continue
+                        await asyncio.to_thread(
+                            save_raw_disclosure,
+                            re.sub(r'[^a-z0-9]+', '-', amc_name.lower()).strip('-'),
+                            file.as_of_date,
+                            urllib.parse.unquote(urllib.parse.urlsplit(file.source_url).path.rsplit('/', 1)[-1]),
+                            file.data,
+                        )
                         if file.as_of_date < target and _alert_due(effective_today):
                             _alert(amc_name, 'stale_fallback', f'target={target} used={file.as_of_date}')
                         file_failed = False
