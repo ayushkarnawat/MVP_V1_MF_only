@@ -16,6 +16,9 @@ def upgrade() -> None:
     if bind.dialect.name != "postgresql":
         return
     # Prevent inserts between the default-row checks and attaching partitions.
+    # Fail cleanly (nothing created, safe to re-run) instead of queueing every NAV and
+    # transaction read behind a lock that an open transaction is holding (Opus review, 7 Dec).
+    op.execute("SET LOCAL lock_timeout = '5s'")
     op.execute("LOCK TABLE nav_history, transactions IN ACCESS EXCLUSIVE MODE")
     for table in _TABLES:
         count = bind.scalar(text(
@@ -46,6 +49,9 @@ def downgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name != "postgresql":
         return
+    # Fail cleanly (nothing created, safe to re-run) instead of queueing every NAV and
+    # transaction read behind a lock that an open transaction is holding (Opus review, 7 Dec).
+    op.execute("SET LOCAL lock_timeout = '5s'")
     op.execute("LOCK TABLE nav_history, transactions IN ACCESS EXCLUSIVE MODE")
     # Check every partition before dropping any, including on a caught exception.
     for table in _TABLES:
