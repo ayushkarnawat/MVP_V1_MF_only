@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1440"><title>S24 SIP and lumpsum calculator</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;0,9..40,800;1,9..40,500&family=Manrope:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="../_plan.css"><style>body{margin:0;background:#E9E9E9;padding:16px}</style></head><body><div class="m-cap"><span class="tag new">NEW</span><b>SIP and lumpsum calculator</b><span class="c">Defaults from the brief: &#8377;5,000 a month since launch; &#8377;1 lakh lumpsum</span></div><div class="m-wrap"><div class="m-app h780"><div style="display:flex;gap:10px;min-width:0"><div class="m-side"><span class="">Home</span><span class="">Portfolio</span><span class="on nw">Explore</span><span class="">Liabilities</span><span class="">Planning</span><span style="margin-top:auto;height:60px"></span><span class="off">Profile</span><span class="off">Help &amp; Support</span></div><div style="flex:1;min-width:0"><div class="m-topbar"><span class="m-in sp" style="flex:1;max-width:240px;display:flex;gap:6px;align-items:center"><span class="m-sic"></span>Ask Mira</span><span class="m-btn ol">+ Add data</span><span class="m-sel">Family Combined &#9662;</span><span class="m-ico">&#9790;</span></div><div style="margin-top:12px"><div class="m-crumb">Explore &rsaquo; Flexi Cap &rsaquo; <b>Meridian Flexi Cap Fund</b></div><div class="m-title"><div class="l"><i class="lg xl" style="background:#2563EB">ME</i><div><h1 style="font-size:16px">Meridian Flexi Cap Fund</h1><div class="m-tags"><span class="m-pill">Direct</span><span class="m-pill">Growth</span><span class="m-pill">Flexi Cap</span><span class="m-pill">Meridian Mutual Fund</span><span class="m-pill nw" style="background:var(--a-posbg);color:var(--a-postext)">&#10003; You already hold this fund</span></div></div></div><div style="display:flex;gap:6px"><span class="m-btn ol nw">&#9733; In watchlist</span><span class="m-btn ol">+ Compare (1 of 3)</span><span class="m-btn ol nw">&#9998; Note</span></div></div><div class="m-tabs"><div class="m-tl"><span class="m-tp">Overview</span><span class="m-tp">Portfolio</span><span class="m-tp on">Performance</span><span class="m-tp">Risk</span><span class="m-tp">AUM &amp; Flows</span><span class="m-tp">Fund Manager</span><span class="m-tp">Expenses</span><span class="m-tp">News</span><span class="m-tp">Scheme Details</span></div></div>
+<div class="m-two" style="grid-template-columns:minmax(0,0.9fr) minmax(0,1.6fr);gap:10px">
+<div class="m-card nw" id="c24"><div class="m-ch"><h3>What if I had invested?</h3><span class="m-sub">real past prices</span></div>
+<div class="m-seg" style="margin-bottom:10px"><span class="on" data-m="sip">SIP</span><span data-m="lump">Lumpsum</span></div>
+<div style="font-size:10.5px;color:var(--a-mut)" id="c24-albl">Monthly amount</div>
+<div style="display:flex;align-items:center;gap:8px"><b style="font:700 18px 'DM Sans'" id="c24-amt">&#8377;5,000</b></div>
+<input type="range" id="c24-r" min="500" max="100000" step="500" value="5000" style="width:100%;accent-color:#22C55E" aria-label="Amount">
+<div style="display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 10px" id="c24-chips"></div>
+<div style="font-size:10.5px;color:var(--a-mut)">Period</div>
+<div style="display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 10px" id="c24-per"></div>
+<div id="c24-sipopts"><div style="display:flex;gap:10px;align-items:center;font-size:10.5px;margin-bottom:6px"><span style="color:var(--a-mut)">SIP date</span><span class="m-sel">5th of the month &#9662;</span><span class="m-sel">Monthly &#9662;</span></div>
+<label style="display:flex;gap:6px;align-items:center;font-size:10.5px"><input type="checkbox" id="c24-step"> Raise my SIP by <b>10%</b> every year</label></div>
+<p class="m-note" style="margin-top:10px">Actual past prices of this plan and option. Units bought on the SIP date or the next working day. No tax, exit load or stamp duty taken off. Past performance may or may not be sustained in future.</p>
+</div>
+<div><div class="m-tiles4" id="c24-res"></div>
+<div class="m-card" style="margin-top:8px"><div class="m-ch"><h3>Growth of your investment</h3><span class="m-sub" id="c24-legend"></span></div>
+<svg id="c24-svg" viewBox="0 0 520 180" style="width:100%;height:190px" aria-label="Growth chart"></svg>
+<p style="font-size:10.5px;margin:4px 0 0" id="c24-insight"></p></div>
+<div style="display:flex;gap:6px;margin-top:8px"><span class="m-btn ol">Copy link to this result</span><span class="m-btn ol">&#9998; Save to Journal</span><span class="m-btn ol">Try in What-If</span></div>
+</div></div></div></div></div></div></div><p class="m-disc">Fund names and prices are made up. In the app each fund house shows its official logo. Mutual fund investments are subject to market risks, read all scheme related documents carefully.</p><ol><li>Inputs on one card: SIP or Lumpsum, amount (slider and quick chips), period presets, SIP date and frequency, optional yearly step-up.</li><li>Four answers that update as you drag: invested, value today, gain, XIRR or CAGR.</li><li>The chart adds the same money in the benchmark and the money put in; one plain insight line about the biggest fall on the way.</li><li>Assumptions in plain words and the disclaimer under every result. Share, save to Journal, try in What-If.</li></ol><script>/*c24*/(function(){
+var root=document.getElementById('c24');if(!root)return;
+function rng(s){return function(){s=(s*16807)%2147483647;return (s-1)/2147483646;};}
+var r=rng(7),N=[],B=[],C=[],n=100,b=100,c=100,y0=2013;
+for(var i=0;i<167;i++){var y=y0+Math.floor(i/12),m=i%12;var shock=(y===2020&&m===2)?-0.24:(y===2020&&m===1)?-0.07:(y===2022&&m<6)?-0.02:0;
+var e=(r()-0.5)*0.09;n*=1+0.0125+e+shock;b*=1+0.0105+e*0.85+shock*0.95;c*=1+0.0112+e*0.9+shock;N.push(n);B.push(b);C.push(c);}
+var L=N.length,mode='sip',amt=5000,per='Max',step=false;
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function lbl(i){return MON[i%12]+' '+(y0+Math.floor(i/12));}
+function inr(v){v=Math.round(v);if(v>=1e7)return '₹'+(v/1e7).toFixed(2)+' Cr';if(v>=1e5)return '₹'+(v/1e5).toFixed(2)+' L';return '₹'+v.toLocaleString('en-IN');}
+function xirr(fl){var rr=0.12;for(var k=0;k<60;k++){var f=0,d=0;fl.forEach(function(x){var t=x[0]/12;f+=x[1]/Math.pow(1+rr,t);d+=-t*x[1]/Math.pow(1+rr,t+1);});var nr=rr-f/d;if(!isFinite(nr))break;if(Math.abs(nr-rr)<1e-7){rr=nr;break;}rr=Math.max(-0.95,nr);}return rr;}
+function run(series,start){var units=0,inv=0,flows=[],vals=[],invs=[],a=amt;
+ for(var i=start;i<L;i++){if(mode==='sip'){if(step&&i>start&&(i-start)%12===0)a=Math.round(a*1.1);units+=a/series[i];inv+=a;flows.push([i-start,-a]);}
+  else if(i===start){units=amt/series[i];inv=amt;flows.push([0,-amt]);}
+  vals.push(units*series[i]);invs.push(inv);}
+ var v=units*series[L-1];flows.push([L-1-start,v]);return {v:v,inv:inv,vals:vals,invs:invs,flows:flows};}
+function render(){var yrs={'3Y':3,'5Y':5,'10Y':10,'15Y':15,'Max':99}[per];var start=Math.max(0,L-1-yrs*12);var f=run(N,start),bm=run(B,start);
+ var years=(L-1-start)/12;var rate=mode==='sip'?xirr(f.flows):Math.pow(f.v/f.inv,1/years)-1;var gain=f.v-f.inv;
+ document.getElementById('c24-amt').textContent=inr(amt);document.getElementById('c24-albl').textContent=mode==='sip'?'Monthly amount':'One-time amount';
+ document.getElementById('c24-sipopts').style.display=mode==='sip'?'':'none';
+ var t=function(l,v,s,cl){return '<div class="m-tile"><small>'+l+'</small><b class="'+(cl||'')+'">'+v+'</b><small>'+s+'</small></div>';};
+ document.getElementById('c24-res').innerHTML=t('Invested',inr(f.inv),mode==='sip'?(L-start)+' instalments':'on '+lbl(start))+t('Value today',inr(f.v),'as of '+lbl(L-1))+t('Gain',(gain>=0?'+':'−')+inr(Math.abs(gain)),(gain/f.inv*100).toFixed(1)+'% on money put in',gain>=0?'m-pos':'')+t(mode==='sip'?'XIRR':'CAGR',(rate*100).toFixed(1)+'%','a year, since '+lbl(start));
+ var mx=Math.max.apply(null,f.vals.concat(bm.vals)),W=520,H=170,nn=f.vals.length;function pts(a){return a.map(function(v,i){return (i/(nn-1)*W).toFixed(1)+','+(H-v/mx*(H-10)).toFixed(1);}).join(' ');}
+ document.getElementById('c24-svg').innerHTML='<polyline fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="4 3" points="'+pts(f.invs)+'"/><polyline fill="none" stroke="#A78BFA" stroke-width="1.5" points="'+pts(bm.vals)+'"/><polyline fill="none" stroke="#22C55E" stroke-width="2.5" points="'+pts(f.vals)+'"/><text x="2" y="'+(H+9)+'" font-size="9" fill="#888">'+lbl(start)+'</text><text x="'+(W-48)+'" y="'+(H+9)+'" font-size="9" fill="#888">'+lbl(L-1)+'</text>';
+ document.getElementById('c24-legend').innerHTML='<b style="color:#22C55E">━</b> Your value &nbsp;<b style="color:#A78BFA">━</b> Same money in Nifty 500 TRI ('+inr(bm.v)+') &nbsp;<b style="color:#94A3B8">┄</b> Money put in';
+ var pk=0,dd=0,at=start;for(var i=start;i<L;i++){if(N[i]>pk)pk=N[i];var d=N[i]/pk-1;if(d<dd){dd=d;at=i;}}
+ document.getElementById('c24-insight').innerHTML=dd<-0.05?'The fund’s biggest fall in this period: <b>'+(dd*100).toFixed(0)+'%</b> by '+lbl(at)+'. Staying invested through it is part of the result above.':'No fall of more than 5% in this period.';
+ [].forEach.call(root.querySelectorAll('[data-m]'),function(s){s.className=s.getAttribute('data-m')===mode?'on':'';});
+ [].forEach.call(document.querySelectorAll('#c24-per span'),function(s){s.className='m-pill'+(s.textContent===per?' on':'');});}
+var per0=['3Y','5Y','10Y','15Y','Max'];document.getElementById('c24-per').innerHTML=per0.map(function(p){return '<span class="m-pill" style="cursor:pointer">'+p+'</span>';}).join('');
+function chips(){var cs=mode==='sip'?[1000,5000,10000,25000]:[50000,100000,500000];document.getElementById('c24-chips').innerHTML=cs.map(function(v){return '<span class="m-fchip" style="cursor:pointer" data-v="'+v+'">'+inr(v)+'</span>';}).join('');
+ var rg=document.getElementById('c24-r');rg.max=mode==='sip'?100000:2000000;rg.step=mode==='sip'?500:10000;}
+root.addEventListener('click',function(e){var t=e.target;if(t.getAttribute('data-m')){mode=t.getAttribute('data-m');amt=mode==='sip'?5000:100000;chips();document.getElementById('c24-r').value=amt;render();}
+ if(t.getAttribute('data-v')){amt=+t.getAttribute('data-v');document.getElementById('c24-r').value=amt;render();}
+ if(t.parentNode&&t.parentNode.id==='c24-per'){per=t.textContent;render();}});
+document.getElementById('c24-r').addEventListener('input',function(e){amt=+e.target.value;render();});
+document.getElementById('c24-step').addEventListener('change',function(e){step=e.target.checked;render();});
+chips();render();})();</script></body></html>
