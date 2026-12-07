@@ -3,9 +3,10 @@ import { exploreCopy } from "./exploreCopy";
 
 describe("exploreCopy", () => {
   it("locks every static string to the approved OD-6 and S1/S2/S4/S4b/S22/S25 copy", () => {
-    const { noFunds, noHeldFunds, states: _states, fitMessages: _fitMessages, calculator: _calculator, fund: _fund, variant: _variant, ...strings } = exploreCopy;
+    const { noFunds, noHeldFunds, states: _states, fitMessages: _fitMessages, fitCard: _fitCard, calculator: _calculator, fund: _fund, variant: _variant, ...strings } = exploreCopy;
     expect(_states).toBeDefined();
     expect(_fitMessages).toBeDefined();
+    expect(_fitCard).toBeDefined();
     expect(_calculator).toBeDefined();
     expect(_fund).toBeDefined();
     expect(_variant).toBeDefined();
@@ -214,4 +215,21 @@ it("pins bonus exactly (not in S10, awaiting Claude's yes)", () => {
 
 it("pins other exactly (not in S10, awaiting Claude's yes)", () => {
   expect(exploreCopy.variant.other).toBe("Other");
+});
+
+it("pins each fit card string to S4 and S4b", () => {
+  expect(exploreCopy.fitCard.lookThroughAsOf).toBe("Look-through as of {date}");
+  expect(exploreCopy.fitCard.overlapByStock).toBe("overlap by stock");
+  expect(exploreCopy.fitCard.shares).toBe("Shares");
+  expect(exploreCopy.fitCard.sharesWith).toBe("with");
+  expect(exploreCopy.fitCard.stocksOne).toBe("{count} stock");
+  expect(exploreCopy.fitCard.stocksMany).toBe("{count} stocks");
+  expect(exploreCopy.fitCard.descriptive).toBe("Descriptive only: it shows what you already own, not what to do.");
+  expect(exploreCopy.fitCard.sharedStock).toBe("Shared stock");
+  expect(exploreCopy.fitCard.inThisFund).toBe("In this fund");
+  expect(exploreCopy.fitCard.inYourPortfolio).toBe("In your portfolio");
+  expect(exploreCopy.fitCard.heldViaHeader).toBe("Held via");
+  expect(exploreCopy.fitCard.chipAtLeast).toBe("At least");
+  expect(exploreCopy.fitCard.chipSuffix).toBe("of its stocks overlap with the rest of your funds.");
+  expect(exploreCopy.fitCard.consentFailed).toBe("We could not save your choice. Please try again.");
 });
