@@ -15,9 +15,9 @@ Head on 1 Dec 2026: **0054** (`0054_auth_request_guard.py`).
 | Debt P3 | `0071_debt_p3_peer_stats_class_log.py` (revision `0071`, numbered 4 Dec in batch/debt-candidate) | `43cde23e` (batch/debt-p3-be, Task 5) | **0071**, down_revision `0070` | new `debt_peer_stats`, `fund_class_log` | passed (Claude, 4 Dec) |
 | Explore X0-1 | `0072_x0_partitions.py` (numbered 7 Dec in batch/x0) | `25339f41` (batch/x0-partitions) | **0072**, down_revision `0071` | Postgres-only partitions `nav_history_2027/2028`, `transactions_2027/2028`; no table or column | additive; stops if the default partition holds 2027 rows |
 | Explore X0-2 | `0073_x0_holdings_history.py` (numbered 7 Dec in batch/x0) | `5c58ec85` (batch/x0-history) | **0073**, down_revision `0072` | new `scheme_holdings_history` (mirrors `scheme_holdings` incl. 0070 debt columns) | additive |
-| Explore X0-6 | `x0_sector_map.py` (batch/x0-rawsector) | at merge | at merge | new `sector_map` | additive |
-| Explore X0-7 | `x0_scheme_facts.py` (batch/x0-facts) | at merge | at merge | new `scheme_facts` | additive |
-| Explore X1-1 | `x1_scheme_search_columns.py` (batch/x1-searchcols) | at merge | at merge | nullable `schemes.option_kind`, `family_key`, `search_key`; Postgres trigram index | additive |
+| Explore X0-6 | `0074_x0_sector_map.py` (numbered 7 Dec in batch/x0) | `9332be89` (batch/x0) | **0074**, down_revision `0073` | new `sector_map` | additive |
+| Explore X0-7 | `0075_x0_scheme_facts.py` (numbered 7 Dec in batch/x0) | `92d44f00` (batch/x0) | **0075**, down_revision `0074` | new `scheme_facts` | additive |
+| Explore X1-1 | `0076_x1_scheme_search_columns.py` (numbered 7 Dec in batch/x1) | `42ce34bd` (batch/x1) | **0076**, down_revision `0075` | nullable `schemes.option_kind`, `family_key`, `search_key`; Postgres trigram index | additive |
 Note: each lane edits `backend/tests/test_migrations.py`'s head literal to its own unnumbered revision; Claude rewrites it once at each numbering. Debt numbering done 4 Dec (candidate `729b2189`): `HEAD_REVISION = "0071"`; the single-chain test now covers 0055 to 0071.
 
 ## Postgres-only tests (owner, 1 Dec: run on staging, not locally)
