@@ -176,14 +176,23 @@ def _seed_consent_drafts() -> None:
     # nothing is approved or published here. Own transaction under the admin state lock
     # (several workers start at once); a failure is logged by type and never blocks
     # start-up of the customer app.
-    from app.services.admin.content import seed_consents_at_startup
     try:
+        from app.services.admin.content import seed_consents_at_startup
         with SessionLocal() as db:
             _lock_admin_state(db)
             seed_consents_at_startup(db)
             db.commit()
     except Exception as exc:  # noqa: BLE001
         logging.getLogger(__name__).warning("admin consent seeding skipped: %s", type(exc).__name__)
+
+    try:
+        from app.services.explore.fit import seed_fit_consent
+        with SessionLocal() as db:
+            _lock_admin_state(db)
+            seed_fit_consent(db)
+            db.commit()
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).warning("explore fit consent seeding skipped: %s", type(exc).__name__)
 
 
 class CustomerCORSMiddleware(CORSMiddleware):

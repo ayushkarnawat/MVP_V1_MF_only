@@ -182,6 +182,7 @@ class ConsentDocumentType(str, enum.Enum):
     PAN_DISCLAIMER = "pan_disclaimer"
     VAULT_STORING = "vault_storing"
     VAULT_FORWARDING = "vault_forwarding"
+    EXPLORE_PORTFOLIO_FIT = "explore_portfolio_fit"
 
 
 class ConsentAction(str, enum.Enum):
@@ -196,6 +197,7 @@ class ConsentPurpose(str, enum.Enum):
     CAS_PAN_PROCESSING = "cas_pan_processing"
     VAULT_STORING = "vault_storing"
     VAULT_FORWARDING = "vault_forwarding"
+    EXPLORE_PORTFOLIO_FIT = "explore_portfolio_fit"
 
 
 class SchemeSource(str, enum.Enum):
