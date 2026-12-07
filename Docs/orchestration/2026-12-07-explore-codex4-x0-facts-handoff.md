@@ -9,7 +9,7 @@ Task X0-7 (bundle H0-4).
 
 ## What the plan leaves to you (decisions made here)
 - `extract_facts` is a pure function over text; the three fixture documents are committed text excerpts you write from the **format** of real SID, KIM and factsheet wording (invented fund names and numbers, no real document copied).
-- The job reads files the fund-manager factsheet job already fetches: find where it stores them (`backend/scripts/jobs/fund_managers_monthly.py` and its helpers) and read from there; a fund house with no file gets `extraction_status = 'no_source'`. Do not add a crawler.
+- The job reads files the fund-manager factsheet job already fetches: find where it stores them (`backend/scripts/jobs/refresh_fund_managers_monthly.py` and its helpers) and read from there; a fund house with no file gets `extraction_status = 'no_source'`. Do not add a crawler.
 - Do not touch the by-hand exit-load setting; X4 switches its readers.
 - Job `scheme-facts-extract`, Sunday 03:00 (`0 3 * * 0`), registered with one `_job(...)` line and one crontab line.
 
