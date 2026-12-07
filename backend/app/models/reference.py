@@ -52,6 +52,25 @@ class Scheme(Base):
     ter_linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class SchemeFacts(Base):
+    __tablename__ = "scheme_facts"
+
+    scheme_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schemes.id"), primary_key=True)
+    launch_date: Mapped[date_ | None] = mapped_column(Date)
+    objective: Mapped[str | None] = mapped_column(Text)
+    min_lumpsum: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
+    min_sip: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
+    lock_in_months: Mapped[int | None] = mapped_column(Integer)
+    exit_load: Mapped[list[dict[str, str | int | None]] | None] = mapped_column(JSON)
+    redemption_days: Mapped[int | None] = mapped_column(Integer)
+    riskometer: Mapped[str | None] = mapped_column(Text)
+    benchmark_name: Mapped[str | None] = mapped_column(Text)
+    manager_quals: Mapped[list[dict[str, str]] | None] = mapped_column(JSON)
+    source_url: Mapped[str | None] = mapped_column(Text)
+    as_of: Mapped[date_ | None] = mapped_column(Date)
+    extraction_status: Mapped[str] = mapped_column(Text, nullable=False, default="no_source", server_default="no_source")
+
+
 class NavHistory(Base):
     __tablename__ = "nav_history"
 
