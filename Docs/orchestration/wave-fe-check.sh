@@ -98,6 +98,7 @@ case "$lane" in
   ex-fe-frame) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-fe-frame/frontend" ;;   # X1-14
   ex-x1) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1/frontend" ;;   # batch/x1 integration
   ex-fe-b) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-fe-b/frontend" ;;   # X1-13 part b
+  ag-explore-*) SRC="/mnt/c/Users/Dell/${lane}/frontend" ;;   # Antigravity folders ag-explore-<wave>-<lane> next to the lanes folder
   fe-*) SRC="$WT/unifolio-${lane}/frontend" ;;   # per-plan frontend integration worktrees (fe-b, fe-c1, fe-c3, fe-ad1, fe-ad2, fe-a)
   ag-*) SRC="$AG/${lane}/frontend" ;;
   *) echo "unknown lane $lane" >&2; exit 2 ;;
