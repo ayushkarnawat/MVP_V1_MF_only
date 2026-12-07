@@ -1,6 +1,6 @@
 # Antigravity packet X1-20: Variant switch (plan and option) on the fund page header
 
-**DRAFT** (7 Dec 2026). The API field is now built and merged (H1-12: `variants` on the summary, FE type `FundVariant`, fixtures carry it). Still to do before sending: red tests for this card (handoff H1-RT4, not written yet) and the owner's yes on the open point in section 6.
+**READY** (7 Dec 2026). The API field is merged (H1-12: `variants` on the summary, FE type `FundVariant`), the red tests of H1-RT4 are merged into `batch/x1`, and the owner accepted the open points on 7 Dec 2026. Labels "Bonus" and "Other" are not in S10: they are pinned in `exploreCopy.variant` by the red tests; build them as given.
 
 ## Header
 - Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-explore-x1-variant`. Branch: `ag/x1-variant`. New folder and project. Cut from `batch/explore-candidate after X1 is merged (until then `batch/x1`)`.
