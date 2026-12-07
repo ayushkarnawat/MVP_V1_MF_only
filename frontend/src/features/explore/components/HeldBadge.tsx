@@ -1,8 +1,6 @@
 import { exploreCopy } from "../exploreCopy";
 
-export interface HeldBadgeProps {
-  held: boolean;
-}
+import type { HeldBadgeProps } from "./HeldBadge.props";
 
 export function HeldBadge({ held }: HeldBadgeProps) {
   if (!held) return null;

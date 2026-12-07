@@ -1,11 +1,10 @@
 import { SchemeLogo } from "@/components/SchemeLogo";
 import { planPill, shortCategory } from "@/features/individual-fund/fundFormat";
-import type { FundRow } from "../types";
+import type { FundResultRowProps as BaseProps } from "./FundResultRow.props";
 import { HeldBadge } from "./HeldBadge";
 
-export interface FundResultRowProps {
-  row: FundRow;
-  selected: boolean;
+// BaseProps (the card's contract) is the shared part; the extras are wiring from SearchGroups.
+export interface FundResultRowProps extends BaseProps {
   id?: string;
   onSelect?: (schemeId: string) => void;
   onMouseMove?: () => void;

@@ -7,37 +7,8 @@ import { exploreCopy } from "../exploreCopy";
 import type { SearchResult } from "../types";
 import { useDebouncedValue } from "../useDebouncedValue";
 import type { FundSearchBoxProps } from "./FundSearchBox.props";
-import { SearchGroups } from "./SearchGroups";
+import { buildOptionList, SearchGroups } from "./SearchGroups";
 import "./FundSearchBox.css";
-
-interface NavigableOption {
-  id: string;
-  schemeId?: string;
-  disabled: boolean;
-}
-
-function buildOptionList(result: SearchResult | null, prefix: string): NavigableOption[] {
-  if (!result) return [];
-  let index = 0;
-  const nextId = () => `${prefix}-opt-${index++}`;
-  const list: NavigableOption[] = [];
-  for (const row of result.your_funds) {
-    list.push({ id: nextId(), schemeId: row.scheme_id, disabled: false });
-  }
-  for (const row of result.all_funds) {
-    list.push({ id: nextId(), schemeId: row.scheme_id, disabled: false });
-  }
-  for (const _row of result.managers) {
-    list.push({ id: nextId(), disabled: true });
-  }
-  for (const _row of result.stocks) {
-    list.push({ id: nextId(), disabled: true });
-  }
-  for (const _row of result.fund_houses) {
-    list.push({ id: nextId(), disabled: true });
-  }
-  return list;
-}
 
 export function FundSearchBox({
   initialQuery = "",
@@ -50,22 +21,33 @@ export function FundSearchBox({
   const go = onNavigate ?? navigate;
 
   const [query, setQuery] = useState(initialQuery);
-  const [open, setOpen] = useState(initialQuery.trim().length > 0);
+  // Closed until the user focuses or types: an initialQuery on /explore/search must not pop the list open by itself.
+  const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [result, setResult] = useState<SearchResult | null>(null);
   const [error, setError] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
+  const [fetchTick, setFetchTick] = useState(0);
 
   const debouncedQuery = useDebouncedValue(query, 250);
   const abortRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef(0);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  // True while focus is inside the widget; a late response may only open the list then.
+  const engagedRef = useRef(false);
+  // Set when typing aborted an in-flight request, so it can be re-sent if the user returns to
+  // the already-debounced text before the debounce fires again.
+  const needsRefetchRef = useRef(false);
 
   const trimmed = query.trim();
   const isShort = trimmed.length > 0 && trimmed.length < 2;
 
   // Abort any in-flight request immediately when the user types or clears.
   useEffect(() => {
-    abortRef.current?.abort();
+    if (abortRef.current) {
+      abortRef.current.abort();
+      needsRefetchRef.current = true;
+    }
     abortRef.current = null;
     if (trimmed.length < 2) {
       requestSeqRef.current += 1;
@@ -78,6 +60,7 @@ export function FundSearchBox({
     const q = debouncedQuery.trim();
     if (q.length < 2) return;
 
+    needsRefetchRef.current = false;
     const controller = new AbortController();
     abortRef.current = controller;
     const seq = ++requestSeqRef.current;
@@ -89,7 +72,7 @@ export function FundSearchBox({
         setResult(data);
         setError(false);
         setActiveIndex(-1);
-        setOpen(true);
+        if (engagedRef.current) setOpen(true);
       })
       .catch((err: unknown) => {
         if (
@@ -101,13 +84,27 @@ export function FundSearchBox({
         }
         setResult(null);
         setError(true);
-        setOpen(true);
+        if (engagedRef.current) setOpen(true);
+      })
+      .finally(() => {
+        if (abortRef.current === controller) abortRef.current = null;
       });
 
     return () => {
       controller.abort();
     };
-  }, [debouncedQuery, retryTick]);
+  }, [debouncedQuery, retryTick, fetchTick]);
+
+  // Declared after the fetch effect on purpose: when both fire in one commit, the fetch effect
+  // clears the flag first and no duplicate request is sent.
+  // Type 'ab', wait, type 'abc' (aborts the 'ab' request), backspace to 'ab' within the debounce:
+  // debouncedQuery never changes, so the fetch effect above would never re-run without this.
+  useEffect(() => {
+    if (needsRefetchRef.current && trimmed.length >= 2 && trimmed === debouncedQuery.trim()) {
+      needsRefetchRef.current = false;
+      setFetchTick((tick) => tick + 1);
+    }
+  }, [query, debouncedQuery, trimmed]);
 
   const options = buildOptionList(result, id);
   const hasOptions = options.length > 0;
@@ -119,6 +116,13 @@ export function FundSearchBox({
 
   const activeOption =
     activeIndex >= 0 && activeIndex < options.length ? options[activeIndex] : undefined;
+
+  const activeOptionId = activeOption?.id;
+  useEffect(() => {
+    if (!activeOptionId) return;
+    // scrollIntoView is missing in jsdom.
+    document.getElementById(activeOptionId)?.scrollIntoView?.({ block: "nearest" });
+  }, [activeOptionId]);
 
   function selectFund(schemeId: string) {
     setOpen(false);
@@ -182,6 +186,8 @@ export function FundSearchBox({
     setError(false);
     setOpen(false);
     setActiveIndex(-1);
+    // The clear button unmounts with the text; hand focus back to the input.
+    inputRef.current?.focus();
   }
 
   return (
@@ -189,6 +195,7 @@ export function FundSearchBox({
       className="ex-search-root"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
+          engagedRef.current = false;
           setOpen(false);
           setActiveIndex(-1);
         }
@@ -196,6 +203,7 @@ export function FundSearchBox({
     >
       <div className="ex-search-box-wrap">
         <input
+          ref={inputRef}
           type="text"
           role="combobox"
           data-testid="ex-search-box"
@@ -212,10 +220,12 @@ export function FundSearchBox({
             showDropdown && activeOption ? activeOption.id : undefined
           }
           onFocus={() => {
+            engagedRef.current = true;
             if (trimmed.length > 0) setOpen(true);
           }}
           onChange={(event) => {
             const next = event.target.value;
+            engagedRef.current = true;
             setQuery(next);
             setActiveIndex(-1);
             setOpen(next.trim().length > 0);
@@ -227,7 +237,7 @@ export function FundSearchBox({
             type="button"
             data-testid="ex-search-clear"
             className="ex-search-clear"
-            aria-label={exploreCopy.closeHint}
+            aria-label={exploreCopy.clearSearch}
             onClick={handleClear}
           >
             ×
@@ -235,7 +245,7 @@ export function FundSearchBox({
         )}
       </div>
 
-      <div aria-live="polite" className="ex-sr-only">
+      <div aria-live="polite" className="sr-only">
         {result !== null ? String(result.total_matches) : ""}
       </div>
 
@@ -245,6 +255,8 @@ export function FundSearchBox({
           role="listbox"
           data-testid="ex-search-dropdown"
           className="ex-search-dropdown"
+          // Clicks on headings, messages, the footer or the scrollbar must not blur the input.
+          onMouseDown={(event) => event.preventDefault()}
         >
           {isShort && (
             <div data-testid="ex-search-hint" className="ex-search-message">
