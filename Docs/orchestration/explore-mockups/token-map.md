@@ -46,7 +46,7 @@ Fonts: DM Sans for headings and numbers (`--font-display`), Manrope for body (`-
 
 Weights in the drawings: 700 for headings and key numbers, 600 for sub-headings and chips, 500 for labels. Use the matching `--type-*-weight` of the token chosen above; where a drawing's weight differs from the token's, the packet states the weight as a named difference.
 
-**To confirm in M2 step 3** (not assumed): the 1.3 factor against three real `.tree.json` files. If the factor is not close to 1.3 the fidelity gate compares proportions (the ratio of a heading to the body, the gaps to the font size), and this table is corrected.
+**Measured 7 Dec (M2 step 3, rendered trees of S1, S4, S24, S25, all 42 states render):** the factor is **not** a constant 1.3. Small text is scaled about 1.4 to 1.5 (drawing caption 9 to 9.5 px becomes the live 13 px caption; drawing body 10 to 11.5 px becomes the live 15 px body), shell chrome about 1.3 (Ask Mira and Home 10 to 10.5 px against the shell's 13 to 14 px), and headings only about 1.1 to 1.25 (the fund title 16 px becomes `--type-h2-size` 18 px; the home headline 20 px becomes `--type-h1-size` 24 px; the big number 24 px becomes `--type-display-size` 32 px or `--type-data-large-size` 20 px by role). So **the gate and the packets use the role table above, never "drawing size x 1.3"**; the fidelity gate compares proportions (a heading to the body text, the gaps to the font size) as the plan says. Fonts could not load offline when rendering (system fallback is used), so only sizes, boxes and colours are trusted from the trees, never line breaks.
 
 ## Radius, space, shadow
 
