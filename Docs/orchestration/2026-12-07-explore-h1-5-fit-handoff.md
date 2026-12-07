@@ -24,3 +24,11 @@ Task X1-6 only.
 
 ## Report
 End with the CODEX REPORT block (status words DONE / PARTIAL / BLOCKED; "For Claude to run:"; "Decisions"; Postgres-only tests for the ledger; drift found).
+
+## Added after the first report (7 Dec 2026): answers to your three open questions and two path fixes
+1. **Wording:** `Docs/orchestration/2026-12-07-explore-od4-od6-drafts-for-owner.md` is now in your base (it was missing). The owner approved it; the consent line and the two caveats are final.
+2. **Truncated look-through:** decided. Use the stored `stock_holdings` section only (never recompute; `LOOKTHROUGH_MAX_ROWS = 100` in `app/services/analytics/lookthrough.py`). When the stored section has `truncated: true`, the result still returns an overlap, computed over the stored rows, plus `partial: true`, `portfolio_stocks_counted` and `portfolio_stocks_total` (from `total_stock_count`), and the caveat code `portfolio_list_truncated`: the number is a floor, not an exact value. Add a test for it (a portfolio with 130 equity rows). Claude records this decision with the owner.
+3. **Enum migration:** permitted. Copy `alembic/versions/0068_vault.py` exactly (Postgres-only guard; `ALTER TYPE consentpurpose ADD VALUE IF NOT EXISTS 'explore_portfolio_fit'`, and `consentdocumenttype` if that enum also needs the value as in 0068). One **unnumbered** migration `x1_fit_consent.py`, `down_revision = "0076"`, comment `# NUMBERED AT MERGE`; the downgrade is a no-op (an enum value cannot be dropped), say so in a comment. Add the Python enum member and register the consent text the way 0068/0069 do.
+4. **Paths:** `_latest_ter_for_scheme` is in `app.services.analytics.ter`; `_latest_cached_on_or_before` and `warm_nav_history` are in `app.services.dashboard.nav` (the not-held fund page imports them from there). `packet_ref.py` is now in your base too (not needed by this task).
+5. The foundation documents moved to `Docs/PRDs/`; read them there.
+Status words: a missing document is fixed, not a block. Continue with the task.
