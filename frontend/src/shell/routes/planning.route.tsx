@@ -7,7 +7,7 @@ const route: ShellRoute = {
   label: "Planning",
   icon: Target,
   section: "main",
-  order: 4,
+  order: 5,
   layout: "app",
   scope: "none",
   status: "live",
