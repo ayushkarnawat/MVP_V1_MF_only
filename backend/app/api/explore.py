@@ -7,6 +7,8 @@ lanes ever edit the same line of main.py. Mounted once in app/main.py.
 from fastapi import APIRouter
 from app.api import explore_compare
 from app.api import explore_screener
+from app.api import explore_scenarios
+from app.api import explore_stock_funds
 from app.api import (
     explore_calc, explore_fit, explore_fit_consent, explore_home, explore_lists, explore_overview, explore_search,
     explore_watchlist,
@@ -23,3 +25,5 @@ router.include_router(explore_home.router)
 router.include_router(explore_lists.router)
 router.include_router(explore_screener.router)
 router.include_router(explore_compare.router)
+router.include_router(explore_stock_funds.router)
+router.include_router(explore_scenarios.router)
