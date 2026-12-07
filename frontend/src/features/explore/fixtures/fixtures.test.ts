@@ -1,14 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
-import { calcSeriesSchema, fitSchema, overviewSchema, searchSchema } from "../types";
+import { calcSeriesSchema, fitSchema, homeFactsSchema, overviewSchema, searchSchema } from "../types";
 import { summarySchema } from "../types";
 
 // vitest runs from the frontend folder; the jsdom environment has no file: import.meta.url.
 const ROOT = process.cwd();
 const SUMMARY = resolve(ROOT, "src/features/individual-fund/fixtures/summary_not_held.json");
 
-for (const [name, schema] of Object.entries({ search: searchSchema, portfolio_fit: fitSchema, overview: overviewSchema, calc_series: calcSeriesSchema })) {
+for (const [name, schema] of Object.entries({ home: homeFactsSchema, search: searchSchema, portfolio_fit: fitSchema, overview: overviewSchema, calc_series: calcSeriesSchema })) {
   const local = resolve(ROOT, `src/features/explore/fixtures/${name}.json`);
   it(`${name} satisfies its wire contract`, () => {
     expect(schema.check(JSON.parse(readFileSync(local, "utf8")), name)).toEqual([]);
@@ -26,6 +26,17 @@ for (const name of ["search_empty", "search_only_not_held", "search_with_manager
     expect(searchSchema.check(JSON.parse(readFileSync(local, "utf8")), name)).toEqual([]);
   });
 }
+
+it("accepts absent latest prices and rejects invalid home counts and dates", () => {
+  const home = JSON.parse(readFileSync(resolve(ROOT, "src/features/explore/fixtures/home.json"), "utf8"));
+  expect(homeFactsSchema.check({ ...home, latest_price_date: null }, "home")).toEqual([]);
+  for (const patch of [
+    { fund_houses: -1 }, { categories: 1.5 }, { fund_houses: "55" },
+    { latest_price_date: "2026-02-31" }, { as_of: null }, { computed_at: "yesterday" },
+  ]) {
+    expect(homeFactsSchema.check({ ...home, ...patch }, "home").length).toBeGreaterThan(0);
+  }
+});
 
 it("reuses the individual-fund not-held fixture", () => {
   const value = JSON.parse(readFileSync(SUMMARY, "utf8"));
