@@ -26,6 +26,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from pathlib import PureWindowsPath
+from typing import Literal
 
 import httpx
 
@@ -88,6 +89,19 @@ class PortfolioDisclosureRefreshResult:
 
 
 def save_raw_disclosure(amc_key: str, month: date, filename: str, content: bytes) -> bool:
+    return _save_archive('portfolio-disclosures', amc_key, month, filename, content)
+
+
+def save_scheme_document(
+    amc_key: str, kind: Literal["factsheet"], month: date, filename: str, content: bytes,
+) -> bool:
+    return _save_archive('scheme-docs', amc_key, month, filename, content, kind=kind)
+
+
+def _save_archive(
+    prefix: str, amc_key: str, month: date, filename: str, content: bytes,
+    *, kind: Literal["factsheet"] | None = None,
+) -> bool:
     global _RAW_ARCHIVE_DISABLED
     if _RAW_ARCHIVE_DISABLED:
         return False
@@ -103,12 +117,13 @@ def save_raw_disclosure(amc_key: str, month: date, filename: str, content: bytes
         if len(name) > 200:
             suffix = PureWindowsPath(name).suffix
             name = name[:200 - len(suffix)] + suffix if len(suffix) < 200 else name[:200]
-        key = f'portfolio-disclosures/{slug}/{month:%Y-%m}/{name}'
+        folder = f'{prefix}/{slug}' + (f'/{kind}' if kind else '')
+        key = f'{folder}/{month:%Y-%m}/{name}'
         build_s3_client().put_object(Bucket=bucket, Key=key, Body=content)
         return True
     except Exception as exc:
         _RAW_ARCHIVE_DISABLED = True
-        logger.warning('raw portfolio disclosure archive failed: %s', exc)
+        logger.warning('%s archive failed: %s', kind or 'raw disclosure', exc)
         return False
 
 
