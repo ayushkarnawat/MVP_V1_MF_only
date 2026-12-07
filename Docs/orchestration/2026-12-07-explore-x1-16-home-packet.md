@@ -1,6 +1,6 @@
 # Antigravity packet X1-16: Explore home, with and without a portfolio (release 1 regions)
 
-**DRAFT** (7 Dec 2026). Not ready to send. It needs (1) the Codex foundation merged (X1-13 a and b), (2) the red tests of handoff H1-RT2, (3) the search card X1-15 merged (the home banner embeds `FundSearchBox`), (4) an answer to the **API gap** in section 5, and (5) the owner's yes on the points in section 6.
+**DRAFT** (7 Dec 2026). Not ready to send. Merged: the foundation, the red tests of H1-RT2 and `GET /explore/home` (fund houses, categories, latest price date: the counters). Still needed: (1) the search card X1-15 merged (the home banner embeds `FundSearchBox`), (2) backend task H1-13 (`GET /explore/home/portfolio`: the numbers inside "Your portfolio, for context") and the red-test updates it carries, (3) the owner's yes on the learn-links point in section 6.
 
 ## Header
 - Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-explore-x1-home`. Branch: `ag/x1-home`. New folder and project. Cut from `batch/explore-candidate after X1 is merged (until then `batch/x1`)`.
@@ -395,7 +395,7 @@ All strings by key in `exploreCopy.ts`. Strings in the mockup that belong to not
 
 ## 5. DOM, test ids, buttons, roles
 
-Files (under `frontend/src/features/explore/`): `ExplorePage.tsx` (page, uses `PageLayout`; chooses PortfolioSection or StatementPrompt by `hasPortfolio`), `components/PortfolioSection.tsx` `{ summary: PortfolioSummary }`, `components/StatementPrompt.tsx` `{ onUpload: () => void }` (opens the existing import flow through the existing hook; do not build a new upload). Test ids: `ex-home-page`, `ex-home-banner`, `ex-home-counters`, `ex-home-portfolio`, `ex-home-prompt`, `ex-home-learn-link`.
+Files (under `frontend/src/features/explore/`): `ExplorePage.tsx` (page, uses `PageLayout`; chooses PortfolioSection or StatementPrompt by `hasPortfolio`), `components/PortfolioSection.tsx` `{ portfolio: HomePortfolio }`, `components/StatementPrompt.tsx` `{ onUpload: () => void }` (opens the existing import flow through the existing hook; do not build a new upload). Test ids: `ex-home-page`, `ex-home-banner`, `ex-home-counters`, `ex-home-portfolio`, `ex-home-prompt`, `ex-home-learn-link`.
 
 ## 6. States table
 
@@ -405,7 +405,7 @@ Files (under `frontend/src/features/explore/`): `ExplorePage.tsx` (page, uses `P
 | no portfolio yet | `hasPortfolio: false` | banner, counters, the statement prompt first under the search, learn links | S1b |
 | loading and error | the section's data pending or failed | `SectionState` loading and error for the portfolio section only; the banner always shows | S8 shared states (build with the screen) |
 
-Open points for the owner: (1) **API gap:** the plan has no endpoint for the three counters (fund houses, SEBI categories, latest price date) and none says where the portfolio section reads from ("stored sections, no recompute"). Proposal: a tiny `GET /explore/home` facts endpoint (counts from the live schemes, latest stored price date) as a new backend task before this packet goes out; the portfolio section reuses the existing portfolio summary hook (Codex names it in H1-RT2). (2) The learn links (category guides, glossary) have no destination pages yet: they render as inert links until the guides exist (no mockup for them).
+Decided 7 Dec 2026: (1) The counters read `GET /explore/home` (built and merged; hook `useExploreSection`, type `HomeFacts`). The portfolio section reads `GET /explore/home/portfolio` (task H1-13: funds held, categories, largest category, allocation bars, categories not held; statuses `ready`, `no_portfolio`, `not_ready`); `PortfolioSection` takes `{ portfolio: HomePortfolio }` (ready only) and the page shows `StatementPrompt` for `no_portfolio` and the "still being analysed" line for `not_ready`. The prop in section 5 below that says `summary: PortfolioSummary` is replaced by this. (2) The learn links (category guides, glossary) have no destination pages yet: they render as inert links (`aria-disabled`) until the guides exist (no mockup for them).
 
 ## 7. Tokens
 
