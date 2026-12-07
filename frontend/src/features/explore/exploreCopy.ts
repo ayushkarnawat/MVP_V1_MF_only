@@ -140,3 +140,11 @@ export const exploreHomeCopy = {
     { title: "What overlap means", kind: "Glossary" },
   ],
 } as const;
+
+// TODO(copy): no mockup shows these words; plain navigation labels for the shared pagination control.
+export const exploreListCopy = {
+  paginationLabel: "Pagination",
+  previous: "Previous",
+  next: "Next",
+  pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
+} as const;

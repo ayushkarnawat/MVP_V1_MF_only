@@ -38,6 +38,9 @@ const cases = [
   [() => paths.mutualFunds.fundInsights("INF123"), "/portfolio/mutual-funds/funds/INF123/insights", "portfolio-mutual-funds-fund-insights"],
   [() => paths.explore.root(), "/explore", "explore"],
   [() => paths.explore.search(), "/explore/search", "explore-search"],
+  [() => paths.explore.category("flexi_cap"), "/explore/categories/flexi_cap", "explore-category"],
+  [() => paths.explore.amc("example_mutual_fund"), "/explore/amcs/example_mutual_fund", "explore-amc"],
+  [() => paths.explore.watchlist(), "/explore/watchlist", "explore-watchlist"],
   [() => paths.explore.fund("SYN123"), "/explore/funds/SYN123", "explore-fund"],
   [() => paths.liabilities(), "/liabilities", "liabilities"],
   [() => paths.planning(), "/planning", "planning"],
@@ -103,4 +106,11 @@ it("encodes Explore scheme ids as one path segment", () => {
   const path = paths.explore.fund("SYN /?#%");
   expect(path).toBe("/explore/funds/SYN%20%2F%3F%23%25");
   expect(resolveRoute(path, buildRegistry())?.id).toBe("explore-fund");
+});
+
+
+it("encodes Explore category keys as one path segment", () => {
+  const path = paths.explore.category("a /?#%");
+  expect(path).toBe("/explore/categories/a%20%2F%3F%23%25");
+  expect(resolveRoute(path, buildRegistry())?.id).toBe("explore-category");
 });
