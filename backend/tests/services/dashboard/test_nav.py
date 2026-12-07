@@ -407,19 +407,20 @@ def test_get_navs_fetches_network_legs_concurrently_then_caches_sequentially():
     assert db.query(NavHistory).count() == 2
 
 
-def test_warm_nav_history_skips_scheme_with_a_fresh_nav_history_row():
+def test_warm_nav_history_skips_scheme_with_deep_nav_history():
     import asyncio
     from app.models.reference import NavHistory
 
     db = _session()
     scheme = _scheme(db)
-    db.add(NavHistory(scheme_id=scheme.id, date=date.today(), nav=Decimal("50.0000")))
+    db.add_all([NavHistory(scheme_id=scheme.id, date=date(2026, 12, 7) - timedelta(days=i),
+                           nav=Decimal("50.0000")) for i in range(60)])
     db.commit()
 
-    fetch = AsyncMock(return_value=[(date.today(), Decimal("51.0000"))])
+    fetch = AsyncMock(return_value=[(date(2026, 12, 7), Decimal("51.0000"))])
 
     with patch("app.services.dashboard.nav._fetch_nav_history", new=fetch):
-        asyncio.run(warm_nav_history(db, [scheme]))
+        asyncio.run(warm_nav_history(db, [scheme], today=date(2026, 12, 7), min_depth=60))
 
     fetch.assert_not_awaited()
 

@@ -10,11 +10,13 @@ so a future mfapi.in format/availability regression (see planning doc's
 2026-08 AMFI column-format incident) surfaces loudly instead of silently
 corrupting the backfill.
 """
+import argparse
 import asyncio
 import logging
 import sys
 import time
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 from typing import TypeVar
 
@@ -24,7 +26,8 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.models.reference import NavHistory, Scheme
-from app.services.dashboard.nav import warm_nav_history
+from app.services.dashboard.nav import DEFAULT_BACKFILL_MIN_DEPTH, history_deep_scheme_ids, warm_nav_history
+from app.services.settings import get_setting
 
 logger = logging.getLogger(__name__)
 
@@ -40,45 +43,39 @@ def chunk_schemes(schemes: list[T], batch_size: int) -> Iterator[list[T]]:
         yield schemes[i : i + batch_size]
 
 
-def schemes_needing_backfill(db: Session) -> list[Scheme]:
-    already_warmed = db.query(NavHistory.scheme_id).distinct().subquery()
-    return (
+def schemes_needing_backfill(db: Session, *, today: date | None = None) -> list[Scheme]:
+    candidates = (
         db.query(Scheme)
-        .filter(Scheme.is_active.is_(True), Scheme.amfi_code.isnot(None), Scheme.amfi_code != "",
-                ~Scheme.id.in_(db.query(already_warmed.c.scheme_id)))
+        .filter(Scheme.is_active.is_(True), Scheme.amfi_code.isnot(None), Scheme.amfi_code != "")
         .order_by(Scheme.id)
         .all()
     )
+    deep = history_deep_scheme_ids(db, [s.id for s in candidates], today=today)
+    return [s for s in candidates if s.id not in deep]
 
 
-async def main_async(db: Session) -> None:
-    targets = schemes_needing_backfill(db)
+async def main_async(db: Session, *, today: date | None = None) -> None:
+    min_depth = get_setting(db, "explore.backfill_min_depth", DEFAULT_BACKFILL_MIN_DEPTH, on=today)
+    targets = schemes_needing_backfill(db, today=today)
     batches = list(chunk_schemes(targets, _BATCH_SIZE))
     total = len(targets)
     done = 0
     start = time.monotonic()
 
     for batch_num, batch in enumerate(batches, start=1):
-        before_count = db.query(NavHistory.scheme_id).filter(
-            NavHistory.scheme_id.in_([s.id for s in batch])
-        ).distinct().count()
         try:
-            await warm_nav_history(db, batch)
+            attempted, failures = await warm_nav_history(db, batch, today=today, min_depth=min_depth, concurrency=20)
         except Exception:
             logger.exception("backfill_scheme_nav_history: batch %d/%d raised, aborting", batch_num, len(batches))
             raise
-        after_count = db.query(NavHistory.scheme_id).filter(
-            NavHistory.scheme_id.in_([s.id for s in batch])
-        ).distinct().count()
-        newly_warmed = after_count - before_count
-        failure_rate = 1 - (newly_warmed / len(batch)) if batch else 0
+        failure_rate = failures / attempted if attempted else 0
         done += len(batch)
         elapsed = time.monotonic() - start
         logger.info(
             "backfill_scheme_nav_history: batch %d/%d, %d/%d schemes done (%.1f%%), "
             "%d failures this batch, elapsed=%.0fs",
             batch_num, len(batches), done, total, 100 * done / total if total else 100,
-            len(batch) - newly_warmed, elapsed,
+            failures, elapsed,
         )
         if failure_rate > _FAILURE_RATE_ABORT_THRESHOLD:
             logger.error(
@@ -92,10 +89,19 @@ async def main_async(db: Session) -> None:
     logger.info("backfill_scheme_nav_history: complete, %d/%d schemes backfilled", done, total)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None, *, today: date | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Backfill scheme NAV history.")
+    parser.add_argument("--dry-run", action="store_true", help="List funds needing history without writing.")
+    args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO)
     with SessionLocal() as db:
-        asyncio.run(main_async(db))
+        if args.dry_run:
+            targets = schemes_needing_backfill(db, today=today)
+            print(f"Needs backfill: {len(targets)}")
+            for scheme in targets:
+                print(f"{scheme.id}\t{scheme.amfi_code}\t{scheme.name}")
+            return
+        asyncio.run(main_async(db, today=today))
 
 
 if __name__ == "__main__":
