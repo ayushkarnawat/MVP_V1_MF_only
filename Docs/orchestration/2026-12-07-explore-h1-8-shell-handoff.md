@@ -13,6 +13,7 @@ Task X1-12 only. Front end only; you cannot run the front-end checks, Claude run
 - Hidden child routes: `explore-search` and `explore-fund` (`/explore/funds/:schemeId`); the pages are lazy placeholders (`PlaceholderPage`) in this task; the real pages arrive with their cards. No visible copy beyond the row label "Explore".
 - The sidebar must stay in main mode under `/explore/...` (a red test).
 - Shell files need both reviewers (Ayush and Aditi): Claude arranges that; you only build.
+- Exact module values and the order shift (Liabilities 3 to 4, Planning 4 to 5) are in `Docs/orchestration/2026-12-07-nav-shell-contract-v1.9-explore-note.md`; follow it. The contract is at v1.8 today, this is v1.9.
 - Do not touch any other route file, the theme or the layout; the contract note (v1.7 to v1.8) is Claude's (Task M1 step 4).
 
 ## Report

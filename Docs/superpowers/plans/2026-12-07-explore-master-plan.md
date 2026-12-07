@@ -92,7 +92,7 @@ Out of this build (owner, 1 Dec): PDF report, "Ask about this fund", compare bey
 - [ ] **Step 1:** ask the owner for the base branch (recommended `debt-rc`); cut `batch/explore-candidate` from it; record the commit in this plan's tracking note.
 - [ ] **Step 2:** add Explore rows to `mf-migration-ledger.md` (unnumbered files: X0-1, X0-2, X0-6, X1-1, X2-1, X2-3, X2-4, X4-1; each with its additive check).
 - [ ] **Step 3:** confirm the two settings Explore registers: `explore.score_visible` (bool, default false), and a flag family `explore.rank_visible.<page>` for `home`, `category`, `screener`, `compare`, `fund_page` (default false each).
-- [ ] **Step 4:** write the Explore PRD note and the shell contract change note (v1.7 to v1.8: a new main row "Explore", routes, the held-funds `ComparePage` reconciliation of section 12.7) as docs; owner reviews. Commit.
+- [ ] **Step 4:** write the Explore PRD note and the shell contract change note (v1.8 to v1.9: a new main row "Explore", routes, the held-funds `ComparePage` reconciliation of section 12.7) as docs; owner reviews. Commit.
 
 ### Task M2: Mockup reference tools (Codex, small)
 **Files:** `Docs/orchestration/explore-mockups/extract.py` (built 7 Dec, committed), `.../packet_ref.py` (new), `.../render.mjs` (new, copy of the MF render script), `.../token-map.md` (new, Claude).
