@@ -104,7 +104,9 @@ def build(card: dict) -> str:
     return "\n".join(parts)
 
 
-CARDS = json.loads((HERE / "packet_cards.json").read_text(encoding="utf-8"))
+CARDS = {}
+for _f in sorted(HERE.glob("packet_cards*.json")):  # packet_cards.json (X1) plus packet_cards_x2*.json, x3, x4
+    CARDS.update(json.loads(_f.read_text(encoding="utf-8")))
 
 if __name__ == "__main__":
     key = sys.argv[1]

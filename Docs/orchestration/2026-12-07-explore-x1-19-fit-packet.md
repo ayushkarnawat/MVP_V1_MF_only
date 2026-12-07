@@ -1,6 +1,6 @@
 # Antigravity packet X1-19: Fit with your portfolio (card, chip and the consent step)
 
-**DRAFT** (7 Dec 2026). Not ready to send. It needs (1) the Codex foundation merged (X1-13 parts a and b), (2) the red tests of handoff H1-RT3, (3) **the owner's approval of the consent step composition (section 6, point 1): no mockup shows it**, (4) the shell consent flow named (section 6, point 2).
+**READY** (7 Dec 2026). The owner accepted the open points on 7 Dec 2026, including the consent step composition and the third caveat sentence (section 6). The foundation and the red tests of H1-RT3 are merged into `batch/x1`.
 
 ## Header
 - Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-explore-x1-fit`. Branch: `ag/x1-fit`. New folder and project. Cut from `batch/explore-candidate after X1 is merged (until then `batch/x1`)`.
