@@ -4,6 +4,7 @@ import { renderInShell } from "@/shell/testing";
 import * as navigation from "@/shell/nav/useAppNavigate";
 import { fixture } from "@/features/home/fixtures";
 import type { SummaryResponse } from "@/features/home/types";
+import type { SearchResult } from "./types";
 import { useHomeSection } from "@/features/home/useHomeSection";
 import * as homeApi from "@/features/home/api";
 import * as sectionState from "@/features/individual-fund/components/SectionState";
@@ -30,7 +31,7 @@ beforeEach(() => {
   vi.mocked(useHomeSection).mockReset().mockReturnValue({ status: "data", data: summary(), error: null, retry });
   vi.mocked(useExploreSection).mockReset().mockReturnValue({ status: "ready", data: home, error: null, reason: null, retry });
   vi.spyOn(homeApi, "getHomeSummary").mockResolvedValue(summary());
-  vi.spyOn(api, "searchFunds").mockResolvedValue(search);
+  vi.spyOn(api, "searchFunds").mockResolvedValue(search as SearchResult);
   vi.spyOn(sectionState, "SectionState");
 });
 
