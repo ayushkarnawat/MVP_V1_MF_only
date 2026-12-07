@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from unittest.mock import AsyncMock
 
 import pytest
@@ -11,7 +12,9 @@ from app.services.analytics.schemas import FundScoreRow
 from app.services.fund_page.scope import ScopeContext
 from tests.services.fund_page.factories import (
     TODAY,
+    add_folio,
     add_import,
+    add_purchase,
     add_scheme,
     add_user_household,
     make_session,
@@ -51,6 +54,8 @@ def _setup(db):
     scheme = add_scheme(
         db, "score", "Equity Scheme - Flexi Cap Fund", SchemePlanType.DIRECT, "SCORE",
     )
+    folio = add_folio(db, scheme, household.asha_id, "SYN-SCORE-001")
+    add_purchase(db, folio, date(2025, 1, 1), Decimal("10"), Decimal("10"))
     ctx = ScopeContext([household.asha_id, household.dev_id], "combined", True)
     return household, scheme, ctx
 
