@@ -35,6 +35,7 @@ from app.services.analytics.pdf_export import start_browser, stop_browser
 from app.services.export.browser_pool import close_pool
 from app.services.tax import reminders as tax_reminders  # registers the journal generator and setting
 from app.services.analytics import tbill_series  # registers the shared risk-free settings
+from app.services.explore import settings as explore_settings  # registers Explore settings
 from app.services.import_.crypto import decode_key
 from app.services.import_.file_storage import LocalFileStorage, default_file_storage
 
