@@ -1,0 +1,25 @@
+import { render, screen } from "@testing-library/react";
+import { expect, it } from "vitest";
+import { formatNav } from "@/features/individual-fund/fundFormat";
+import { formatDate } from "../exploreFormat";
+import { exploreCopy as copy } from "../exploreCopy";
+import overview from "../fixtures/overview.json";
+import { FundFactsBand } from "./FundFactsBand";
+
+it("shows public fund facts with their own dates and no personal holdings", () => {
+  render(<FundFactsBand facts={overview.facts} asOf={overview.as_of} />);
+  const band = screen.getByTestId("ex-fund-facts");
+  for (const label of [copy.fund.nav, copy.fund.size, copy.fund.cost, copy.fund.return3y]) expect(band).toHaveTextContent(label);
+  expect(band).toHaveTextContent(formatNav(overview.facts.nav));
+  expect(band).toHaveTextContent(formatDate(overview.facts.nav_date));
+  expect(band).toHaveTextContent(/0\.65%/);
+  expect(band).toHaveTextContent(/26\.0%/);
+  expect(band).toHaveTextContent(copy.fund.range);
+  expect(band).toHaveTextContent(formatNav(overview.facts.low_52_week));
+  expect(band).toHaveTextContent(formatNav(overview.facts.high_52_week));
+  expect(screen.queryByTestId("tile-value")).not.toBeInTheDocument();
+});
+it("uses the too-new note when the three year return is missing", () => {
+  render(<FundFactsBand facts={{ ...overview.facts, return_3y_pct: null, first_price_date: "2025-11-30" }} asOf={overview.as_of} />);
+  expect(screen.getByTestId("ex-state-too-new")).toHaveTextContent(copy.states.tooNew.replace("{years}", "1"));
+});

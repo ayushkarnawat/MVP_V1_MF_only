@@ -1,4 +1,4 @@
-import { type Schema, arr, bool, either, lit, nullable, obj, str } from "../individual-fund/fixtures/schema";
+import { type Schema, arr, bool, either, lit, nullable, obj, optional, str } from "../individual-fund/fixtures/schema";
 import type { SummaryResponse } from "../individual-fund/types";
 
 export type { SummaryResponse } from "../individual-fund/types";
@@ -121,4 +121,6 @@ export const summarySchema = obj<SummaryResponse>({ status: lit("ready"), scope:
   details: obj({ units: money, average_nav: money, current_nav: money, invested: money, current_value: money,
     gain: money, gain_pct: money, xirr: money, first_investment: nullable(date), last_investment: nullable(date),
     opening_lot: nullable(obj({ units: decimal, since: date, cost_source: lit("cas_cost", "nav_on_start", "manual") })),
-    folios: arr(obj({ folio_id: uuid, member_id: uuid, member_name: str, folio_masked: str, folio_number: str })) }) });
+    folios: arr(obj({ folio_id: uuid, member_id: uuid, member_name: str, folio_masked: str, folio_number: str })) }),
+  variants: optional(arr(obj({ scheme_id: str, plan: nullable(lit("direct", "regular")),
+    option: lit("growth", "idcw_payout", "idcw_reinvest", "bonus", "other"), held: bool }))) });

@@ -102,6 +102,7 @@ def test_held_by_other_member_shape_unchanged(fund):
     assert payload == {
         "status": "ready", "scope": str(household.dev_id), "held": False,
         "held_by_other_members": [{"id": str(household.asha_id), "name": "ASHA RAO"}],
+        "variants": [{"scheme_id": str(scheme.id), "plan": "direct", "option": "other", "held": False}],
         "nav_as_of": "2026-10-23", "nav_stale": False, "has_history": True,
         "scheme": {"id": str(scheme.id), "name": "Unheld Fund", "plan": "Direct",
                    "category": "Equity Scheme - Flexi Cap Fund", "amc_name": "Test AMC"},
