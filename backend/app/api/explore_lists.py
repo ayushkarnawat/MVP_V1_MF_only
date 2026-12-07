@@ -25,7 +25,7 @@ def categories(plan: lists.Plan = "direct", measure: lists.Measure = "ret_3y", s
     return lists.categories(db, user.id, plan=plan, measure=measure, scope=scope, now=now)
 
 
-@router.get("/categories/{key}/funds", response_model=lists.FundList)
+@router.get("/categories/{key}/funds", response_model=lists.CategoryFundList)
 def category_funds(key: str, group: str | None = None, params: ListParams = Depends(), user: User = Depends(get_data_user),
                    db: Session = Depends(get_db), now: datetime = Depends(lists.utc_now)):
     return lists.category_funds(db, user.id, key, group=group, now=now, **params.values)
