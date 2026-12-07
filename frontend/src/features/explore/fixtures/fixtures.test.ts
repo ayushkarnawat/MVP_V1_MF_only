@@ -20,6 +20,13 @@ for (const [name, schema] of Object.entries({ search: searchSchema, portfolio_fi
   });
 }
 
+for (const name of ["search_empty", "search_only_not_held", "search_with_managers_stocks"]) {
+  it(`${name} satisfies its wire contract`, () => {
+    const local = resolve(ROOT, `src/features/explore/fixtures/${name}.json`);
+    expect(searchSchema.check(JSON.parse(readFileSync(local, "utf8")), name)).toEqual([]);
+  });
+}
+
 it("reuses the individual-fund not-held fixture", () => {
   const value = JSON.parse(readFileSync(SUMMARY, "utf8"));
   expect(summarySchema.check(value, "summary")).toEqual([]);
