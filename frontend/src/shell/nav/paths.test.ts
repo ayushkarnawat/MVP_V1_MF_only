@@ -36,6 +36,9 @@ const cases = [
   [() => paths.mutualFunds.compare("INF123", "INF456"), "/portfolio/mutual-funds/overlap/compare/INF123/INF456", "portfolio-mutual-funds-overlap-compare"],
   [() => paths.mutualFunds.fundOverlap("INF123"), "/portfolio/mutual-funds/funds/INF123/overlap", "portfolio-mutual-funds-fund-overlap"],
   [() => paths.mutualFunds.fundInsights("INF123"), "/portfolio/mutual-funds/funds/INF123/insights", "portfolio-mutual-funds-fund-insights"],
+  [() => paths.explore.root(), "/explore", "explore"],
+  [() => paths.explore.search(), "/explore/search", "explore-search"],
+  [() => paths.explore.fund("SYN123"), "/explore/funds/SYN123", "explore-fund"],
   [() => paths.liabilities(), "/liabilities", "liabilities"],
   [() => paths.planning(), "/planning", "planning"],
   [() => paths.scenarios(), "/planning", "planning"],
@@ -94,4 +97,10 @@ it("encodes Contacts view and fund house as query values", () => {
   expect(url.searchParams.get("amc")).toBe(amc);
   expect([...url.searchParams.keys()].sort()).toEqual(["amc", "view"]);
   expect(new URL(paths.contacts("fund-houses"), url).searchParams.get("view")).toBe("fund-houses");
+});
+
+it("encodes Explore scheme ids as one path segment", () => {
+  const path = paths.explore.fund("SYN /?#%");
+  expect(path).toBe("/explore/funds/SYN%20%2F%3F%23%25");
+  expect(resolveRoute(path, buildRegistry())?.id).toBe("explore-fund");
 });

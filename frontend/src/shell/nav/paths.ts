@@ -36,6 +36,11 @@ export const paths = {
   gold: () => "/portfolio/gold",
   realEstate: () => "/portfolio/real-estate",
   others: () => "/portfolio/others",
+  explore: {
+    root: () => "/explore",
+    search: () => "/explore/search",
+    fund: (schemeId: string) => `/explore/funds/${encodeURIComponent(schemeId)}`,
+  },
   liabilities: () => "/liabilities",
   planning: () => "/planning",
   scenarios: () => "/planning",
