@@ -25,6 +25,7 @@
 | H0-4 | X0-7 scheme facts | alone |
 | H0-5 | X0-3 read helper, X0-5 backfill runner | both need H0-2's table |
 | H0-6 | M2 mockup tools | tooling |
+| H0-7 | X0-7b keep the factsheet PDFs (added 7 Dec: the monthly job keeps no files) | needs X0-4 and X0-7 merged; first free Codex slot from R3 |
 | H1-1 | X1-2 normaliser, X1-1 columns and backfill | the backfill calls the normaliser |
 | H1-2 | X1-3 held set | alone (measured first) |
 | H1-3 | X1-4 not-held branch | alone |
