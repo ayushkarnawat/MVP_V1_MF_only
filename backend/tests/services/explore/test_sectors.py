@@ -101,7 +101,7 @@ def test_admin_tab_lists_unmapped_only(db_session):
 
 
 def test_sector_map_migration_round_trip():
-    path = Path(__file__).resolve().parents[3] / "alembic/versions/x0_rawsector_x0_sector_map.py"
+    path = Path(__file__).resolve().parents[3] / "alembic/versions/0074_x0_sector_map.py"
     spec = importlib.util.spec_from_file_location("sector_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)

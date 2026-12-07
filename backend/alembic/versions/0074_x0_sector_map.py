@@ -2,9 +2,8 @@
 from alembic import op
 import sqlalchemy as sa
 
-# NUMBERED AT MERGE
-revision = "x0_rawsector_sector_map"
-down_revision = "0071"
+revision = "0074"
+down_revision = "0073"
 branch_labels = None
 depends_on = None
 
