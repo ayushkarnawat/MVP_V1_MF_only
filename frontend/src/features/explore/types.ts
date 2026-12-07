@@ -124,3 +124,77 @@ export const summarySchema = obj<SummaryResponse>({ status: lit("ready"), scope:
     folios: arr(obj({ folio_id: uuid, member_id: uuid, member_name: str, folio_masked: str, folio_number: str })) }),
   variants: optional(arr(obj({ scheme_id: str, plan: nullable(lit("direct", "regular")),
     option: lit("growth", "idcw_payout", "idcw_reinvest", "bonus", "other"), held: bool }))) });
+
+export type ExplorePlan = "direct" | "regular";
+export type ExploreMeasure = "ret_3y" | "ret_1y" | "ret_5y" | "risk_adjusted";
+export interface ListQuery {
+  plan?: ExplorePlan; sort?: string; dir?: "asc" | "desc";
+  page?: number; size?: number; scope?: string;
+}
+export interface ListFundRow {
+  scheme_id: string; name: string; amc_name: string; category_key: string | null;
+  plan_type: string | null; option_kind: OptionKind | null;
+  nav: string | null; nav_date: string | null;
+  ret_1y: string | null; ret_3y: string | null; ret_5y: string | null;
+  aum: string | null; ter: string | null; sharpe_3y: string | null;
+  rank: number | null; score: string | null; held: boolean;
+  held_by_other_members: string[]; data_flags: string[];
+}
+export interface ListEnvelope {
+  as_of: string | null; computed_at: string | null; category: string | null;
+  plan: ExplorePlan; stale: boolean;
+}
+export interface FundList extends ListEnvelope { rows: ListFundRow[]; total: number; page: number; size: number }
+export interface CategoryExplainer {
+  key: string; title: string; invests: string; drivers: string; risks: string;
+  horizon: string; costs: string; body: string; version: number; reviewed_on: string;
+}
+export interface CategoryFundList extends FundList { explainer?: CategoryExplainer | null }
+export interface ListSummary {
+  key: string; name: string; fund_count: number; average_ret_3y: string | null;
+  total_aum: string | null; data_flags: string[];
+}
+export interface AmcDirectory extends ListEnvelope { rows: ListSummary[] }
+export interface CategorySummary extends ListSummary {
+  group: string; criterion: ExploreMeasure; top_funds: ListFundRow[];
+  notes: ("young_fund" | "index_fund")[];
+}
+export interface CategoryGroup { key: string; name: string; categories: string[] }
+export interface CategoriesResult extends ListEnvelope {
+  rows: CategorySummary[]; groups: CategoryGroup[]; unknown_categories: string[];
+}
+export interface WatchlistItem { scheme_id: string; added_at: string; alerts: boolean }
+export interface WatchlistRow extends WatchlistItem {
+  name: string; amc_name: string; category: string | null; plan: ExplorePlan | null;
+  nav: string | null; nav_date: string | null; return_1y_pct: string | null;
+  return_3y_pct: string | null; cost: string | null; what_changed: string[]; data_flags: string[];
+}
+export interface WatchlistResult { as_of: string; computed_at: string; rows: WatchlistRow[] }
+
+const integer: Schema<number> = { check: (value, path) => typeof value === "number" && Number.isInteger(value) ? [] : [`${path}: expected integer`] };
+const plan = lit<ExplorePlan>("direct", "regular");
+const measure = lit<ExploreMeasure>("ret_3y", "ret_1y", "ret_5y", "risk_adjusted");
+const listRow = obj<ListFundRow>({
+  scheme_id: uuid, name: str, amc_name: str, category_key: nullable(str), plan_type: nullable(str),
+  option_kind: nullable(lit<OptionKind>("growth", "idcw_payout", "idcw_reinvest", "bonus", "other")),
+  nav: money, nav_date: nullable(date), ret_1y: money, ret_3y: money, ret_5y: money,
+  aum: money, ter: money, sharpe_3y: money, rank: nullable(integer), score: money,
+  held: bool, held_by_other_members: arr(str), data_flags: arr(str),
+});
+const envelope = { as_of: nullable(date), computed_at: nullable(timestamp), category: nullable(str), plan, stale: bool };
+const fundList = { ...envelope, rows: arr(listRow), total: integer, page: integer, size: integer };
+const explainer = obj<CategoryExplainer>({ key: str, title: str, invests: str, drivers: str, risks: str,
+  horizon: str, costs: str, body: str, version: integer, reviewed_on: date });
+const listSummary = { key: str, name: str, fund_count: integer, average_ret_3y: money, total_aum: money, data_flags: arr(str) };
+export const categoryFundsSchema = obj<CategoryFundList>({ ...fundList, explainer: optional(nullable(explainer)) });
+export const amcFundsSchema = obj<FundList>(fundList);
+export const amcsSchema = obj<AmcDirectory>({ ...envelope, rows: arr(obj<ListSummary>(listSummary)) });
+export const categoriesSchema = obj<CategoriesResult>({ ...envelope,
+  rows: arr(obj<CategorySummary>({ ...listSummary, group: str, criterion: measure, top_funds: arr(listRow), notes: arr(lit("young_fund", "index_fund")) })),
+  groups: arr(obj<CategoryGroup>({ key: str, name: str, categories: arr(str) })), unknown_categories: arr(str),
+});
+export const watchlistSchema = obj<WatchlistResult>({ as_of: date, computed_at: timestamp,
+  rows: arr(obj<WatchlistRow>({ scheme_id: uuid, added_at: timestamp, alerts: bool, name: str, amc_name: str,
+    category: nullable(str), plan: nullable(plan), nav: money, nav_date: nullable(date), return_1y_pct: money,
+    return_3y_pct: money, cost: money, what_changed: arr(str), data_flags: arr(str) })),
+});

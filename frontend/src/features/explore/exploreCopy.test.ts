@@ -161,3 +161,12 @@ it("pins fund page labels to S4 and S25", () => {
 });
 
 it("pins the held via count to S4", () => { expect(exploreCopy.fitMessages.heldVia.replace("{count}", "3")).toBe("3 of your funds"); });
+
+
+it("pins the shared pagination copy exactly", async () => {
+  const { exploreListCopy } = await import("./exploreCopy");
+  expect(exploreListCopy.paginationLabel).toBe("Pagination");
+  expect(exploreListCopy.previous).toBe("Previous");
+  expect(exploreListCopy.next).toBe("Next");
+  expect(exploreListCopy.pageOf(2, 5)).toBe("Page 2 of 5");
+});
