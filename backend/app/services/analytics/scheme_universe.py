@@ -26,11 +26,13 @@ from pathlib import Path
 import httpx
 
 from app.services.source_watch.hooks import client_hooks
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.session import commit_off_loop
-from app.models.reference import Scheme
+from app.models.reference import NavHistory, Scheme
 from app.models.enums import SchemePlanType
+from app.services.explore.peer_rule import PoolRow
 
 NAV_ALL_URL = "https://portal.amfiindia.com/spages/NAVAll.txt"
 DEFAULT_CACHE_DIR = Path(__file__).resolve().parent.parent.parent.parent / ".cache" / "amfi_navall"
@@ -377,3 +379,30 @@ async def get_category_universe(db: Session, sebi_category: str) -> list[Scheme]
 
 async def get_category_peers(db: Session, sebi_category: str, plan_type: SchemePlanType | None) -> CategoryPeers:
     return await scheme_universe_client.get_category_peers(db, sebi_category, plan_type)
+
+
+def load_pool(db: Session, category_key: str, plan_type: str) -> list[PoolRow]:
+    """Read a category/plan pool and its stored price bounds without session writes."""
+    columns = (
+        Scheme.id, Scheme.amfi_code, Scheme.family_key, Scheme.plan_type,
+        Scheme.option_kind, Scheme.name,
+    )
+    statement = (
+        select(*columns, func.min(NavHistory.date), func.max(NavHistory.date))
+        .outerjoin(NavHistory, NavHistory.scheme_id == Scheme.id)
+        .where(Scheme.sebi_category == category_key, Scheme.plan_type == plan_type)
+        .group_by(*columns)
+        .order_by(Scheme.id)
+    )
+    with db.no_autoflush:
+        rows = db.execute(statement).all()
+    return [
+        PoolRow(
+            scheme_id=scheme_id, amfi_code=amfi_code, fund_key=family_key or str(scheme_id),
+            plan_type=plan.value, option_kind=option_kind or "other", nav_date=last,
+            history_days=(last - first).days if first is not None and last is not None else 0,
+            # Match Explore search's Institutional/Retail class exclusion.
+            is_legacy_class=any(word in name.lower() for word in ("institutional", "retail")),
+        )
+        for scheme_id, amfi_code, family_key, plan, option_kind, name, first, last in rows
+    ]
