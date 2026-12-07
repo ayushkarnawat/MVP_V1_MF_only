@@ -18,6 +18,9 @@ Head on 1 Dec 2026: **0054** (`0054_auth_request_guard.py`).
 | Explore X0-6 | `0074_x0_sector_map.py` (numbered 7 Dec in batch/x0) | `9332be89` (batch/x0) | **0074**, down_revision `0073` | new `sector_map` | additive |
 | Explore X0-7 | `0075_x0_scheme_facts.py` (numbered 7 Dec in batch/x0) | `92d44f00` (batch/x0) | **0075**, down_revision `0074` | new `scheme_facts` | additive |
 | Explore X1-1 | `0076_x1_scheme_search_columns.py` (numbered 7 Dec in batch/x1) | `42ce34bd` (batch/x1) | **0076**, down_revision `0075` | nullable `schemes.option_kind`, `family_key`, `search_key`; Postgres trigram index | additive |
+| Explore X1-6 | `0077_x1_fit_consent.py` (numbered 7 Dec in batch/x1) | `03732d53` (batch/x1) | **0077**, down_revision `0076` | `ALTER TYPE consentpurpose` and `consentdocumenttype` ADD VALUE IF NOT EXISTS `explore_portfolio_fit` | additive, Postgres only (no-op on SQLite), no-op downgrade |
+| Explore X2-1 | `0078_x2_explore_fund_metrics.py` (numbered 7 Dec in batch/x2) | `51be629e`, fix `10c9d5ca` (batch/x2) | **0078**, down_revision `0077` | new `explore_fund_metrics` (empty; written by J2 later) | additive |
+| Explore X2-3 | `0079_x2_fund_score_v2.py` (numbered 7 Dec in batch/x2) | `51be629e` (batch/x2) | **0079**, down_revision `0078` | new `fund_score_v2` (empty, no writer yet) | additive |
 Note: each lane edits `backend/tests/test_migrations.py`'s head literal to its own unnumbered revision; Claude rewrites it once at each numbering. Debt numbering done 4 Dec (candidate `729b2189`): `HEAD_REVISION = "0071"`; the single-chain test now covers 0055 to 0071.
 
 ## Postgres-only tests (owner, 1 Dec: run on staging, not locally)
