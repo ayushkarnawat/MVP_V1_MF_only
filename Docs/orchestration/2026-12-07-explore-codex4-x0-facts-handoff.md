@@ -9,7 +9,7 @@ Task X0-7 (bundle H0-4).
 
 ## What the plan leaves to you (decisions made here)
 - `extract_facts` is a pure function over text; the three fixture documents are committed text excerpts you write from the **format** of real SID, KIM and factsheet wording (invented fund names and numbers, no real document copied).
-- The job reads files the fund-manager factsheet job already fetches: find where it stores them (`backend/scripts/jobs/refresh_fund_managers_monthly.py` and its helpers) and read from there; a fund house with no file gets `extraction_status = 'no_source'`. Do not add a crawler.
+- Storage contract (decided 7 Dec after your report): the job reads documents through a `DocumentSource` interface; the real one lists and reads `scheme-docs/<amc_key>/<kind>/<yyyy-mm>/<filename>` in the bucket named by `PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET` using `build_s3_client` from `app/services/import_/file_storage.py` (as `portfolio_disclosure_retention.py` does); tests use a fake source. Do not touch the fund-manager job or `amfi_factsheet_client`: keeping its PDFs is Task X0-7b, later. A fund with no document gets `extraction_status = 'no_source'`; an empty or missing bucket setting makes the whole run a quiet no-op that logs once.
 - Do not touch the by-hand exit-load setting; X4 switches its readers.
 - Job `scheme-facts-extract`, Sunday 03:00 (`0 3 * * 0`), registered with one `_job(...)` line and one crontab line.
 
