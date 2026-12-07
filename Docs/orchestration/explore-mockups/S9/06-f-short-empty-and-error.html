@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1440"><title>S9 f. Short, empty and error</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;0,9..40,800;1,9..40,500&family=Manrope:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="../_plan.css"><style>body{margin:0;background:#E9E9E9;padding:16px}</style></head><body><div class="m-cap"><span class="tag done">NEW</span><b>f. Short, empty and error</b><span class="c">Three small states in one drawing</span></div><div class="m-wrap"><div class="m-app h420"><div class="m-sbox focus nw" style="min-width:100%;padding:8px 11px;font-size:11px;position:relative"><span class="m-sic"></span><span class="st">m<span class="m-car"></span></span><div class="m-dd left" style="width:100%"><div class="msg">Type at least 2 letters, or paste an ISIN such as INF&hellip;</div></div></div><div class="m-sbox nw" style="min-width:100%;padding:8px 11px;font-size:11px;position:relative;margin-top:120px"><span class="m-sic"></span><span class="st">zzq</span><div class="m-dd left" style="width:100%"><div class="msg"><b>No funds match &ldquo;zzq&rdquo;.</b><br>Try the fund house name, the fund name, or an ISIN.</div></div></div><div class="m-sbox nw" style="min-width:100%;padding:8px 11px;font-size:11px;position:relative;margin-top:96px"><span class="m-sic"></span><span class="st">flexi</span><div class="m-dd left" style="width:100%"><div class="msg"><b>Search is unavailable.</b> Try again. You can keep typing.</div></div></div></div></div><p class="m-disc">Fund names are made up. In the main web app each fund house shows its official logo instead of these initials; the logos cannot be used in this document.</p></div></div>
+  <h4>How the Explore search bar works</h4>
+  <div class="reply"><b class="t">Plain words.</b> Every Explore page has a search box at the top. On a list page (a category, a fund house, the screener) typing narrows the list you are looking at, and the dropdown also offers funds from the whole market. On the home page and on a fund page it searches the whole market. Pressing Enter on a list page keeps the filter in the address, so Back and reload keep it.</div>
+  <div class="scroll"><table>
+    <thead><tr><th>Page</th><th>Placeholder</th><th>&ldquo;On this page&rdquo; does</th><th>Other groups</th><th>Phase</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Explore home</td><td>Search a fund, fund house or ISIN&hellip;</td><td>Nothing to filter, so the first group is Funds.</td><td>Funds, Categories, Fund houses, Learn, Ask Mira</td><td>1 (funds only); categories and houses in 2</td></tr>
+      <tr><td class="k">Fund page</td><td>Search another fund&hellip;</td><td>Jumps to another fund and keeps the breadcrumb.</td><td>Funds, Fund houses; &ldquo;Add to compare&rdquo; as a row action</td><td>1</td></tr>
+      <tr><td class="k">Category page</td><td>Search in Flexi Cap&hellip;</td><td>Filters the list by name and fund house; shows &ldquo;1 of 44 match&rdquo;.</td><td>Other funds, Fund houses</td><td>2</td></tr>
+      <tr><td class="k">Fund house page</td><td>Search in Harbor funds&hellip;</td><td>Filters that house&rsquo;s list.</td><td>Other funds</td><td>2</td></tr>
+      <tr><td class="k">Screener</td><td>Search within these results&hellip;</td><td>Filters the result list on top of the chosen filters.</td><td>Other funds</td><td>3</td></tr>
+      <tr><td class="k">Compare</td><td>Add a fund&hellip;</td><td>Not a filter: picking a row adds it (up to three).</td><td>Funds only</td><td>3</td></tr>
+    </tbody>
+  </table></div>
+  <h4>Rules and behaviour</h4>
+  <ul>
+    <li><b>One row per fund family</b>, never one per plan and option (E2). Direct and Regular, Growth and IDCW are chosen on the fund page.</li>
+    <li><b>Matching:</b> every typed word must start a word of the stored search key; ISIN (<code>INF</code> plus 9 characters) and AMFI code are exact shortcuts. Order: exact name, prefix, word match, then similarity if the Postgres trigram index is added (Q15 sub-choice).</li>
+    <li><b>Typing:</b> a 200 ms pause before a request and at least 2 characters (my proposal, to confirm in the spec). The frontend has no debounce today, so a small hook is part of Phase 1. <b>Keys:</b> <code>/</code> focuses the box, up and down move, Enter opens, Esc closes.</li>
+    <li><b>Held funds</b> carry the &ldquo;You hold this&rdquo; tag (Q5), shown the same way as the badge on a fund page. No &ldquo;best&rdquo;, &ldquo;top&rdquo; or &ldquo;recommended&rdquo; anywhere in results.</li>
+    <li><b>Logos:</b> every fund and fund house row uses <code>SchemeLogo</code>, as the notes under each drawing say.</li>
+    <li><b>What a click does is named by the tag on the right</b> (open, browse, read, Add, You hold this), as in the Search Plan.</li>
+    <li><b>States:</b> too short, no match, search unavailable, and a focused empty box with recent funds (drawings d to f). Typing keeps working when the service fails.</li>
+  </ul>
+  <h4>Build plan</h4>
+  <div class="scroll"><table>
+    <thead><tr><th>Piece</th><th>What it is</th><th>Lane</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Shared component and normaliser</td><td>One search bar component and one matcher module, written for the Search Plan and reused here (Q15 B). If the Search Plan has not built them by the time Explore starts, Explore builds them in the shape that plan describes, and the search session reuses them.</td><td>Antigravity (frontend)</td></tr>
+      <tr><td class="k"><code>GET /explore/search</code></td><td>Already in section 7: grouped results, held flag, ISIN and AMFI code shortcuts. Phase 1 reads the scheme table directly; Phase 2 reads the stored search key.</td><td>Codex (backend)</td></tr>
+      <tr><td class="k"><code>q</code> on list endpoints</td><td>The category, fund house and screener endpoints accept <code>q</code> and filter on the same stored key. A category is at most 290 rows, so this is one indexed read.</td><td>Codex (backend)</td></tr>
+      <tr><td class="k">Page wiring</td><td>A small config per page: placeholder, what &ldquo;On this page&rdquo; does, which groups, and whether the query lives in the address.</td><td>Antigravity (frontend)</td></tr>
+      <tr><td class="k">Tests</td><td>Fake-timer test for the debounce, keyboard test for the dropdown, one test per page config, the copy test, a fixture for each state, and a check that no result contains the banned advice words.</td><td>Both</td></tr>
+    </tbody>
+  </table></div>
+  <div class="warn"><b class="t">Dependencies and open points.</b> This relies on Q15 (shared endpoint and normaliser) and on the Search Plan&rsquo;s component, which is still being planned. The 200 ms and 2-character values are my proposals, not measured. Whether the address keeps the query on every page, or only on list pages as drawn in c, is for you to confirm when you review these mockups.</div>
+
+  </body></html>

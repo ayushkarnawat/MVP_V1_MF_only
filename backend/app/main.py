@@ -28,6 +28,7 @@ from app.services.admin.job_catalog import sync_registry
 from app.services.admin.run_now import _lock as _lock_admin_state
 from app.services.admin.watcher import ensure_watcher_registry
 from app.api import journal
+from app.api import explore as explore_api
 from app.api import tax_gains, tax_profiles, what_if
 from app.services.tax.rules_admin import register as register_tax_admin
 from app.services.analytics.pdf_export import start_browser, stop_browser
@@ -271,6 +272,7 @@ app.include_router(admin_users.router)
 app.include_router(admin_search.router)
 app.include_router(admin_privacy.router)
 app.include_router(site_banner.router)
+app.include_router(explore_api.router)
 # Keep the auth-prefixed endpoint and the red-lane shell's sign-out URL.
 app.add_api_route("/admin/api/sign-out", admin_auth.sign_out, methods=["POST"], status_code=204)
 
