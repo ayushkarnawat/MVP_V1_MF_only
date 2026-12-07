@@ -1427,6 +1427,30 @@ def test_run4_unmatched_aggregated_and_zero_summary(db_session,monkeypatch,mock_
     assert client.monthly_zero_batch_summary(db_session,date(2026,10,3))==['Example Mutual Fund','ITI Mutual Fund']
 
 
+def test_successful_refresh_saves_raw_before_parsing(db_session, monkeypatch, mock_http):
+    import threading
+    event_loop_thread = threading.get_ident()
+    seed(db_session)
+    url = 'https://example.test/portfolio-30-Sep-26.xlsx'
+    content = workbook()
+    saved = []
+    def save(*args):
+        assert threading.get_ident() != event_loop_thread
+        saved.append(args)
+        return False
+    monkeypatch.setattr(client, 'save_raw_disclosure', save)
+    original = client._parse_file
+    def parse(file, amc):
+        assert saved == [('example-mutual-fund', date(2026, 9, 30), 'portfolio-30-Sep-26.xlsx', content)]
+        return original(file, amc)
+    monkeypatch.setattr(client, '_parse_file', parse)
+    result, _ = run_refresh(db_session, monkeypatch, mock_http, {
+        'https://example.test/list': httpx.Response(200, text=f'<a href="{url}">all</a>'),
+        url: httpx.Response(200, content=content),
+    }, today=date(2026, 10, 3))
+    assert saved and result.schemes_written == 1
+
+
 def test_run4_single_fallback_alert_and_failed_archive(db_session,monkeypatch,mock_http,caplog):
     seed(db_session)
     old='https://example.test/portfolio-31-Aug-26.xlsx'
