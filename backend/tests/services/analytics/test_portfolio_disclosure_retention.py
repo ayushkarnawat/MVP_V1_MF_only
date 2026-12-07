@@ -129,3 +129,143 @@ def test_prune_cutoff_crosses_the_year_boundary(db_session):
 
 def test_retention_months_constant_is_six():
     assert retention.RETAIN_MONTHS == 6
+
+
+
+def _history_batches(db):
+    scheme = Scheme(id=uuid.uuid4(), name="Archive fixture", amc_name="Test", sebi_category="Debt")
+    db.add(scheme)
+    db.flush()
+    batches = []
+    for month, last in [(3, 31), (4, 30), (5, 31), (6, 30), (7, 31), (8, 31), (9, 30)]:
+        batch = DisclosureBatch(scheme_id=scheme.id, as_of_date=date(2026, month, last),
+                                amc_name="Test", status=Status.WRITTEN)
+        db.add(batch)
+        db.flush()
+        batches.append(batch)
+    for i in range(3):
+        db.add(SchemeHolding(
+            batch_id=batches[0].id, instrument_name=f"Bond {i}", isin=f"TEST{i:08d}",
+            sector_raw="Finance", asset_type=AssetType.CASH_EQUIVALENT,
+            quantity=Decimal("12.3456"), market_value=Decimal("123.45"),
+            pct_to_nav=Decimal("1.234"), rating_raw="AAA", rating_bucket="AAA",
+            ytm=Decimal("7.1234"), maturity_date=date(2030, 3, 31), instrument_kind="bond",
+        ))
+    db.flush()
+    return batches
+
+
+def test_prune_archives_before_delete(db_session):
+    from app.models.reference import SchemeHoldingHistory
+
+    batches = _history_batches(db_session)
+    assert retention.prune_old_batches(db_session, date(2026, 10, 14)) == 1
+    assert db_session.query(DisclosureBatch).filter_by(id=batches[0].id).count() == 0
+    assert db_session.query(SchemeHolding).count() == 0
+    rows = db_session.query(SchemeHoldingHistory).order_by(SchemeHoldingHistory.name).all()
+    assert len(rows) == 3
+    assert [row.name for row in rows] == [f"Bond {i}" for i in range(3)]
+    for i, row in enumerate(rows):
+        assert row.scheme_id == batches[0].scheme_id
+        assert row.month == date(2026, 3, 1)
+        assert row.isin == f"TEST{i:08d}"
+        assert row.sector == "Finance"
+        assert row.weight_pct == Decimal("1.234")
+        assert row.shares == Decimal("12.3456")
+        assert row.market_value == Decimal("123.45")
+
+
+def test_prune_keeps_newest_six_months_in_main(db_session):
+    batches = _history_batches(db_session)
+    retention.prune_old_batches(db_session, date(2026, 10, 14))
+    assert {b.as_of_date for b in db_session.query(DisclosureBatch)} == {
+        b.as_of_date for b in batches[1:]
+    }
+
+
+def test_prune_is_idempotent(db_session):
+    from app.models.reference import SchemeHoldingHistory
+
+    batches = _history_batches(db_session)
+    # A previous archive attempt wrote one row but did not delete its source.
+    holding = db_session.query(SchemeHolding).order_by(SchemeHolding.instrument_name).first()
+    db_session.add(SchemeHoldingHistory(
+        scheme_id=batches[0].scheme_id, month=date(2026, 3, 1), isin=holding.isin,
+        name=holding.instrument_name, sector=holding.sector_raw,
+        weight_pct=holding.pct_to_nav, shares=holding.quantity, market_value=holding.market_value,
+    ))
+    db_session.flush()
+    assert retention.prune_old_batches(db_session, date(2026, 10, 14)) == 1
+    assert db_session.query(SchemeHoldingHistory).count() == 3
+    assert retention.prune_old_batches(db_session, date(2026, 10, 14)) == 0
+    assert db_session.query(SchemeHoldingHistory).count() == 3
+
+
+def test_prune_is_idempotent_for_null_isin_rows(db_session):
+    from app.models.reference import SchemeHoldingHistory
+
+    batches = _history_batches(db_session)
+    holding = db_session.query(SchemeHolding).order_by(SchemeHolding.instrument_name).first()
+    holding.isin = None
+    db_session.flush()
+    # An earlier attempt archived this exact source row (same id) but did not delete it.
+    db_session.add(SchemeHoldingHistory(
+        id=holding.id, scheme_id=batches[0].scheme_id, month=date(2026, 3, 1), isin=None,
+        name=holding.instrument_name, sector=holding.sector_raw,
+        weight_pct=holding.pct_to_nav, shares=holding.quantity, market_value=holding.market_value,
+    ))
+    db_session.flush()
+    assert retention.prune_old_batches(db_session, date(2026, 10, 14)) == 1
+    assert db_session.query(SchemeHoldingHistory).count() == 3
+
+
+def test_collision_is_logged_not_silent(db_session, caplog):
+    from app.models.reference import SchemeHoldingHistory
+
+    batches = _history_batches(db_session)
+    holding = db_session.query(SchemeHolding).order_by(SchemeHolding.instrument_name).first()
+    # A different source row already holds this (scheme, month, isin, name): first copy wins.
+    db_session.add(SchemeHoldingHistory(
+        scheme_id=batches[0].scheme_id, month=date(2026, 3, 1), isin=holding.isin,
+        name=holding.instrument_name, weight_pct=Decimal("1"), market_value=Decimal("1"),
+    ))
+    db_session.flush()
+    with caplog.at_level("WARNING"):
+        retention.prune_old_batches(db_session, date(2026, 10, 14))
+    assert any("not copied" in r.message for r in caplog.records)
+
+
+def test_archive_failure_aborts_delete(db_session, monkeypatch):
+    import pytest
+    from sqlalchemy import event
+
+    batches = _history_batches(db_session)
+    db_session.commit()
+    old_id = batches[0].id
+    engine = db_session.get_bind()
+    def fail_archive(conn, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("INSERT") and "scheme_holdings_history" in statement:
+            raise RuntimeError("archive insert failed")
+    event.listen(engine, "before_cursor_execute", fail_archive)
+    try:
+        with pytest.raises(RuntimeError, match="archive insert failed"):
+            retention.prune_old_batches(db_session, date(2026, 10, 14))
+        assert db_session.query(DisclosureBatch).filter_by(id=old_id).count() == 1
+        assert db_session.query(SchemeHolding).count() == 3
+        db_session.rollback()
+        assert db_session.query(DisclosureBatch).filter_by(id=old_id).count() == 1
+    finally:
+        event.remove(engine, "before_cursor_execute", fail_archive)
+
+
+def test_debt_columns_copied(db_session):
+    from app.models.reference import SchemeHoldingHistory
+
+    _history_batches(db_session)
+    retention.prune_old_batches(db_session, date(2026, 10, 14))
+    for row in db_session.query(SchemeHoldingHistory):
+        assert row.rating_raw == "AAA"
+        assert row.rating_bucket == "AAA"
+        assert row.ytm == Decimal("7.1234")
+        assert row.maturity_date == date(2030, 3, 31)
+        assert row.instrument_kind == "bond"
