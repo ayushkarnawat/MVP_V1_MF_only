@@ -11,9 +11,9 @@ import { paths } from "@/shell/nav/paths";
 import { useScope } from "@/shell/scope/ScopeContext";
 import { fundPageApi } from "./api";
 import { useFundPageScope, useFundSection } from "./useFundSection";
-import { COMING_SOON } from "./fundCopy";
+import { COMING_SOON, FUND_FRAME_COPY } from "./fundCopy";
 import { planPill, shortCategory } from "./fundFormat";
-import type { SummaryResponse } from "./types";
+import type { FundPageMode, SummaryResponse } from "./types";
 
 export type FundTab = "overview" | "overlap" | "insights";
 
@@ -25,6 +25,8 @@ export interface FundPageContext {
 }
 
 export interface FundPageFrameProps {
+  mode?: FundPageMode;
+  basePath?: string;
   schemeId: string;
   tab: FundTab;
   aboveTabs?: (ctx: FundPageContext) => ReactNode;
@@ -33,10 +35,16 @@ export interface FundPageFrameProps {
 
 export function FundPageFrame({
   schemeId,
+  mode = "portfolio",
+  basePath,
   tab,
   aboveTabs,
   children,
 }: FundPageFrameProps) {
+  const fundPath = basePath ?? (mode === "explore"
+    ? paths.explore.fund(schemeId)
+    : paths.mutualFunds.fund(schemeId));
+  const rootPath = mode === "explore" ? paths.explore.root() : paths.mutualFunds.root();
   const scope = useFundPageScope();
   const { userId } = useScope();
 
@@ -66,14 +74,16 @@ export function FundPageFrame({
     <nav aria-label="Breadcrumb">
       <ol className="flex items-center gap-2 text-sm text-[var(--ui-text-muted)]">
         <li>
-          <AppLink to={paths.portfolio()}>Investments</AppLink>
+          <AppLink to={mode === "explore" ? rootPath : paths.portfolio()}>
+            {mode === "explore" ? FUND_FRAME_COPY.explore : "Investments"}
+          </AppLink>
         </li>
-        <li aria-hidden="true">
-          <ChevronRight size={14} />
-        </li>
-        <li>
-          <AppLink to={paths.mutualFunds.root()}>Mutual Funds</AppLink>
-        </li>
+        {mode === "portfolio" && (
+          <>
+            <li aria-hidden="true"><ChevronRight size={14} /></li>
+            <li><AppLink to={paths.mutualFunds.root()}>Mutual Funds</AppLink></li>
+          </>
+        )}
       </ol>
     </nav>
   );
@@ -92,15 +102,14 @@ export function FundPageFrame({
               Fund not found
             </h1>
             <p className="text-sm text-[var(--ui-text-muted)]">
-              We couldn't find this fund in your portfolio. It may have been
-              removed, or the link may be wrong.
+              {mode === "explore" ? FUND_FRAME_COPY.exploreNotFound : "We couldn't find this fund in your portfolio. It may have been removed, or the link may be wrong."}
             </p>
             <div className="pt-2">
               <AppLink
-                to={paths.mutualFunds.root()}
+                to={rootPath}
                 className="text-sm font-semibold text-[var(--c2)] hover:underline"
               >
-                Back to Mutual Funds
+                {mode === "explore" ? FUND_FRAME_COPY.backToExplore : "Back to Mutual Funds"}
               </AppLink>
             </div>
           </div>
@@ -170,14 +179,16 @@ export function FundPageFrame({
       <nav aria-label="Breadcrumb">
         <ol className="flex items-center gap-2 text-sm text-[var(--ui-text-muted)]">
           <li>
-            <AppLink to={paths.portfolio()}>Investments</AppLink>
+            <AppLink to={mode === "explore" ? rootPath : paths.portfolio()}>
+              {mode === "explore" ? FUND_FRAME_COPY.explore : "Investments"}
+            </AppLink>
           </li>
-          <li aria-hidden="true">
-            <ChevronRight size={14} />
-          </li>
-          <li>
-            <AppLink to={paths.mutualFunds.root()}>Mutual Funds</AppLink>
-          </li>
+          {mode === "portfolio" && (
+            <>
+              <li aria-hidden="true"><ChevronRight size={14} /></li>
+              <li><AppLink to={paths.mutualFunds.root()}>Mutual Funds</AppLink></li>
+            </>
+          )}
           <li aria-hidden="true">
             <ChevronRight size={14} />
           </li>
@@ -190,7 +201,7 @@ export function FundPageFrame({
           ) : (
             <>
               <li>
-                <AppLink to={paths.mutualFunds.fund(schemeId)}>
+                <AppLink to={fundPath}>
                   {scheme.name}
                 </AppLink>
               </li>
@@ -259,26 +270,30 @@ export function FundPageFrame({
             jumpOnly
             userId={userId ?? null}
           />
-          <button
-            type="button"
-            aria-disabled="true"
-            title={COMING_SOON}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${DISABLED}`}
-          >
-            <Plus size={14} aria-hidden="true" />
-            <span>Add Investment</span>
-          </button>
-          <Popover.Root>
-            <Popover.Trigger asChild>
-              <button type="button" aria-label="More" data-clickable="" data-effect="open"
-                className="inline-flex items-center justify-center rounded-lg p-1.5">
-                <Ellipsis size={14} aria-hidden="true" />
+          {mode === "portfolio" && (
+            <>
+              <button
+                type="button"
+                aria-disabled="true"
+                title={COMING_SOON}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${DISABLED}`}
+              >
+                <Plus size={14} aria-hidden="true" />
+                <span>Add Investment</span>
               </button>
-            </Popover.Trigger>
-            <Popover.Portal><Popover.Content align="end" sideOffset={6} className="z-50 rounded-lg border border-[var(--ui-divider)] bg-[var(--ui-card)] p-3 text-sm shadow-lg">
-              <AppLink to={paths.mutualFunds.whatIf({ sell: schemeId })}>What if I sell some?</AppLink>
-            </Popover.Content></Popover.Portal>
-          </Popover.Root>
+              <Popover.Root>
+                <Popover.Trigger asChild>
+                  <button type="button" aria-label="More" data-clickable="" data-effect="open"
+                    className="inline-flex items-center justify-center rounded-lg p-1.5">
+                    <Ellipsis size={14} aria-hidden="true" />
+                  </button>
+                </Popover.Trigger>
+                <Popover.Portal><Popover.Content align="end" sideOffset={6} className="z-50 rounded-lg border border-[var(--ui-divider)] bg-[var(--ui-card)] p-3 text-sm shadow-lg">
+                  <AppLink to={paths.mutualFunds.whatIf({ sell: schemeId })}>What if I sell some?</AppLink>
+                </Popover.Content></Popover.Portal>
+              </Popover.Root>
+            </>
+          )}
         </div>
       </header>
 
@@ -289,21 +304,21 @@ export function FundPageFrame({
       <nav aria-label="Fund sections" className="border-b border-[var(--ui-divider)]">
         <div className="flex gap-6 text-sm font-medium">
           <AppLink
-            to={paths.mutualFunds.fund(schemeId)}
+            to={fundPath}
             className="pb-3 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)] transition-colors border-b-2 border-transparent"
             activeClassName="text-[var(--ui-text)] !border-[var(--ui-focus)]"
           >
             Overview
           </AppLink>
           <AppLink
-            to={paths.mutualFunds.fundOverlap(schemeId)}
+            to={mode === "explore" || basePath ? `${fundPath}/overlap` : paths.mutualFunds.fundOverlap(schemeId)}
             className="pb-3 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)] transition-colors border-b-2 border-transparent"
             activeClassName="text-[var(--ui-text)] !border-[var(--ui-focus)]"
           >
             Overlap
           </AppLink>
           <AppLink
-            to={paths.mutualFunds.fundInsights(schemeId)}
+            to={mode === "explore" || basePath ? `${fundPath}/insights` : paths.mutualFunds.fundInsights(schemeId)}
             className="pb-3 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)] transition-colors border-b-2 border-transparent"
             activeClassName="text-[var(--ui-text)] !border-[var(--ui-focus)]"
           >

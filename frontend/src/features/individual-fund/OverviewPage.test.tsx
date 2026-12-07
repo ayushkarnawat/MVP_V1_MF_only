@@ -212,7 +212,7 @@ describe("OverviewPage", () => {
   });
 
   it("test_not_held_member_shows_fund_level_cards: the tiles say who holds it, the chart and the table stay", async () => {
-    api.summary.mockImplementation(() => Promise.resolve(fixture<SummaryResponse>("summary_not_held")));
+    api.summary.mockImplementation(() => Promise.resolve(fixture<SummaryResponse>("summary_other_member")));
     mount({ scope: { members, viewMode: "member", memberId: IDS.dev } });
     expect(await screen.findByTestId("not-held")).toHaveTextContent("Not held by Dev Rao");
     expect(await screen.findByTestId("line-chart")).toBeInTheDocument();
@@ -325,7 +325,7 @@ describe("OverviewPage", () => {
   });
 
   it("test_not_held_member_shows_fund_level_cards (right column): the details say who does not hold it, the risk, holdings and allocation stay, and the centre reads 100%", async () => {
-    api.summary.mockImplementation(() => Promise.resolve(fixture<SummaryResponse>("summary_not_held")));
+    api.summary.mockImplementation(() => Promise.resolve(fixture<SummaryResponse>("summary_other_member")));
     mount({ scope: { members, viewMode: "member", memberId: IDS.dev } });
     expect(await screen.findByTestId("details-not-held")).toHaveTextContent("Not held by Dev Rao.");
     expect(await screen.findByTestId("risk-volatility-value")).toHaveTextContent("0.0%");
@@ -473,4 +473,14 @@ it("Journal wiring: fund page prefills its exact scheme link", async () => {
   await screen.findByRole("heading", { level: 1, name: NAME });
   fireEvent.click(screen.getByTestId("mf-02-note-this"));
   expect(openNote).toHaveBeenLastCalledWith(expect.objectContaining({ source: "fund_page", links: [{ kind: "scheme", targetId: IDS.scheme, label: NAME }] }));
+});
+
+it("explore_overview_hides_investment_details_and_actual_returns", async () => {
+  api.summary.mockResolvedValue(fixture<SummaryResponse>("summary_not_held"));
+  renderInShell(<OverviewPage schemeId={IDS.scheme} mode="explore" basePath={`/explore/funds/${IDS.scheme}`} />);
+  await screen.findByTestId("overview-grid");
+  expect(screen.queryByTestId("slot-details")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Actual XIRR" })).toBeNull();
+  expect(api.returns.mock.calls.every(call => call[1] === "inception")).toBe(true);
+  expect(api.score).not.toHaveBeenCalled();
 });

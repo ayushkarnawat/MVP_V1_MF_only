@@ -1,22 +1,17 @@
 {
   "status": "ready",
-  "scope": "c4083fcb-1e9f-50d6-b023-a1a17a1972d1",
+  "scope": "combined",
   "held": false,
-  "held_by_other_members": [
-    {
-      "id": "80008f0b-4cf4-5e83-b15a-b3122e6abbf2",
-      "name": "ASHA RAO"
-    }
-  ],
+  "held_by_other_members": [],
   "nav_as_of": "2026-10-23",
   "nav_stale": false,
   "has_history": true,
   "scheme": {
-    "id": "2c652f6f-008c-58a5-90a5-d1f2e331823f",
-    "name": "Alpha Flexi Cap Fund - Direct Plan",
+    "id": "bc09bbbc-dcaf-53c8-bef0-8b267131469f",
+    "name": "Unheld Fund",
     "plan": "Direct",
     "category": "Equity Scheme - Flexi Cap Fund",
-    "amc_name": "Alpha AMC"
+    "amc_name": "Test AMC"
   },
   "tiles": {
     "current_value": null,
@@ -25,11 +20,7 @@
     "total_gain": null,
     "total_gain_pct": null,
     "xirr": null,
-    "expense_ratio": {
-      "value": "0.70",
-      "reference_period": "2026-09-30",
-      "plan": "Direct"
-    }
+    "expense_ratio": null
   },
   "details": {
     "units": null,
