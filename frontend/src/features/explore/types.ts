@@ -15,6 +15,10 @@ export interface SearchResult {
   managers: NameGroup[]; stocks: StockGroup[]; total_matches: number;
   hint: "type_more" | null; as_of: string | null; computed_at: string;
 }
+export interface HomeFacts {
+  fund_houses: number; categories: number; latest_price_date: string | null;
+  as_of: string; computed_at: string;
+}
 export interface HeldVia { scheme_id: string; scheme_name: string }
 export interface SharedStock {
   isin: string; name: string; weight_in_fund: string; weight_in_portfolio: string;
@@ -83,6 +87,8 @@ const timestamp = matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[
 const uuid = matching(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);
 const money = nullable(decimal);
 const count: Schema<number> = { check: (value, path) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? [] : [`${path}: expected count`] };
+export const homeFactsSchema = obj<HomeFacts>({ fund_houses: count, categories: count,
+  latest_price_date: nullable(date), as_of: date, computed_at: timestamp });
 const fundRow = obj<FundRow>({ scheme_id: uuid, name: str, amc_name: str, category: str,
   plan: nullable(lit("direct", "regular")), option: nullable(lit("growth", "idcw_payout", "idcw_reinvest", "bonus", "other")),
   held: bool, nav: money, nav_date: nullable(date), data_flags: arr(str) });

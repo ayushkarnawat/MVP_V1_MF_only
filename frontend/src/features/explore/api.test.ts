@@ -1,9 +1,23 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiError, invalidateApiCache } from "@/lib/apiClient";
 import * as session from "../auth/session";
-import { getCalcSeries, getFitConsent, getFundOverview, getPortfolioFit, postFitConsent, searchFunds } from "./api";
+import { getCalcSeries, getExploreHome, getFitConsent, getFundOverview, getPortfolioFit, postFitConsent, searchFunds } from "./api";
+import home from "./fixtures/home.json";
 
 afterEach(() => { invalidateApiCache(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it("gets home facts from the authenticated route and forwards cancellation", async () => {
+  vi.spyOn(session, "getToken").mockReturnValue("test-token");
+  const fetcher = vi.fn().mockResolvedValue(Response.json(home));
+  vi.stubGlobal("fetch", fetcher);
+  const signal = new AbortController().signal;
+  expect(await getExploreHome(signal)).toEqual(home);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  const [url, options] = fetcher.mock.calls[0];
+  expect(new URL(url).pathname + new URL(url).search).toBe("/explore/home");
+  expect(options.headers.get("Authorization")).toBe("Bearer test-token");
+  expect(options.signal).toBe(signal);
+});
 
 it("uses the six mounted routes, authentication, encoded parameters and search cancellation", async () => {
   vi.spyOn(session, "getToken").mockReturnValue("test-token");
