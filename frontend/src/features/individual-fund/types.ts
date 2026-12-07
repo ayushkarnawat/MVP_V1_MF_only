@@ -87,6 +87,14 @@ export interface SummaryDetails {
   folios: FolioInfo[];
 }
 
+// One entry per live scheme of the same fund family (H1-12); `plan` is null when the stored plan is unknown.
+export interface FundVariant {
+  scheme_id: string;
+  plan: "direct" | "regular" | null;
+  option: "growth" | "idcw_payout" | "idcw_reinvest" | "bonus" | "other";
+  held: boolean;
+}
+
 export interface SummaryResponse {
   status: "ready";
   scope: string;
@@ -95,6 +103,7 @@ export interface SummaryResponse {
   nav_as_of: string;
   nav_stale: boolean;
   has_history: boolean;
+  variants?: FundVariant[];
   scheme: SchemeInfo;
   tiles: SummaryTiles;
   details: SummaryDetails;

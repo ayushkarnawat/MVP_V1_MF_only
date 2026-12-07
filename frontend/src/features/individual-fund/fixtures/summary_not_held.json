@@ -35,5 +35,13 @@
     "last_investment": null,
     "opening_lot": null,
     "folios": []
-  }
+  },
+  "variants": [
+    {
+      "scheme_id": "bc09bbbc-dcaf-53c8-bef0-8b267131469f",
+      "plan": "direct",
+      "option": "other",
+      "held": false
+    }
+  ]
 }

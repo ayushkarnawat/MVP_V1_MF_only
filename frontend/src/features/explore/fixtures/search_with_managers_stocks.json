@@ -1,0 +1,37 @@
+{
+  "your_funds": [
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000002",
+      "name": "Meridian Flexi Cap Fund",
+      "amc_name": "Meridian Mutual Fund",
+      "category": "Flexi Cap",
+      "plan": "direct",
+      "option": "growth",
+      "held": true,
+      "nav": "24.5000",
+      "nav_date": "2026-12-07",
+      "data_flags": []
+    }
+  ],
+  "all_funds": [
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000001",
+      "name": "Amber Equity Fund - Direct Plan - Growth",
+      "amc_name": "Example Mutual Fund",
+      "category": "Flexi Cap",
+      "plan": "direct",
+      "option": "growth",
+      "held": false,
+      "nav": "12.3456",
+      "nav_date": "2026-12-07",
+      "data_flags": []
+    }
+  ],
+  "fund_houses": [{ "name": "Meridian Mutual Fund", "fund_count": 38 }],
+  "managers": [{ "name": "Example Manager", "fund_count": 3 }],
+  "stocks": [{ "name": "Sample Bank Ltd", "fund_count": 214, "isin": "INE000000001" }],
+  "total_matches": 5,
+  "hint": null,
+  "as_of": "2026-12-07",
+  "computed_at": "2026-12-07T12:00:00Z"
+}

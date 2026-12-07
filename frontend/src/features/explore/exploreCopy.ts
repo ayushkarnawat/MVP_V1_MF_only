@@ -14,7 +14,10 @@ export const exploreCopy = {
   noFunds: (query: string) => `No funds match “${query}”.`,
   noHeldFunds: (query: string) => `You do not hold any funds matching “${query}”.`,
   searchEmptyHelp: "Try the fund house name, the fund name, or an ISIN such as INF…",
-  // TODO(copy): S2 and S22 contain no approved short-query/type-more hint.
+  typeMore: "Type at least 2 letters to search.",
+  searchError: "Search is unavailable.",
+  searchErrorHelp: "You can keep typing.",
+  searchRetry: "Try again.",
   variantHint: "One row per fund. The plan is chosen on the fund page.",
   moveHint: "↑↓ move",
   openHint: "Enter open",
@@ -99,4 +102,26 @@ export const exploreCopy = {
     overview: "Overview", portfolio: "Portfolio", performance: "Performance", risk: "Risk",
     aumFlows: "AUM & Flows", fundManager: "Fund Manager", expenses: "Expenses", news: "News", schemeDetails: "Scheme Details",
   },
+} as const;
+
+// TODO(copy): home copy transcribed from S1/1 and the available S1b/1 text.
+export const exploreHomeCopy = {
+  eyebrow: "EXPLORE",
+  headline: "See the whole market, not just your own funds.",
+  subline: "Search any mutual fund, browse by category or fund house, and see how each one fits what you already own.",
+  fundHouses: "fund houses",
+  categories: "SEBI categories",
+  daily: "Daily",
+  pricesAsOf: (date: string) => `prices, as of ${date}`,
+  unlock: "ONE STEP TO UNLOCK",
+  fundsHeld: "Funds held",
+  portfolioCategories: "Categories",
+  largestCategory: "Largest category",
+  missingCategories: "Categories you do not hold yet:",
+  familyCombined: "Family Combined",
+  learnLinks: [
+    { title: "What is a Flexi Cap fund?", kind: "Category guide" },
+    { title: "How to read the expense ratio", kind: "Glossary" },
+    { title: "What overlap means", kind: "Glossary" },
+  ],
 } as const;

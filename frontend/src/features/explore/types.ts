@@ -1,4 +1,4 @@
-import { type Schema, arr, bool, either, lit, nullable, obj, str } from "../individual-fund/fixtures/schema";
+import { type Schema, arr, bool, either, lit, nullable, obj, optional, str } from "../individual-fund/fixtures/schema";
 import type { SummaryResponse } from "../individual-fund/types";
 
 export type { SummaryResponse } from "../individual-fund/types";
@@ -14,6 +14,10 @@ export interface SearchResult {
   your_funds: FundRow[]; all_funds: FundRow[]; fund_houses: NameGroup[];
   managers: NameGroup[]; stocks: StockGroup[]; total_matches: number;
   hint: "type_more" | null; as_of: string | null; computed_at: string;
+}
+export interface HomeFacts {
+  fund_houses: number; categories: number; latest_price_date: string | null;
+  as_of: string; computed_at: string;
 }
 export interface HeldVia { scheme_id: string; scheme_name: string }
 export interface SharedStock {
@@ -83,6 +87,8 @@ const timestamp = matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[
 const uuid = matching(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);
 const money = nullable(decimal);
 const count: Schema<number> = { check: (value, path) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? [] : [`${path}: expected count`] };
+export const homeFactsSchema = obj<HomeFacts>({ fund_houses: count, categories: count,
+  latest_price_date: nullable(date), as_of: date, computed_at: timestamp });
 const fundRow = obj<FundRow>({ scheme_id: uuid, name: str, amc_name: str, category: str,
   plan: nullable(lit("direct", "regular")), option: nullable(lit("growth", "idcw_payout", "idcw_reinvest", "bonus", "other")),
   held: bool, nav: money, nav_date: nullable(date), data_flags: arr(str) });
@@ -115,4 +121,6 @@ export const summarySchema = obj<SummaryResponse>({ status: lit("ready"), scope:
   details: obj({ units: money, average_nav: money, current_nav: money, invested: money, current_value: money,
     gain: money, gain_pct: money, xirr: money, first_investment: nullable(date), last_investment: nullable(date),
     opening_lot: nullable(obj({ units: decimal, since: date, cost_source: lit("cas_cost", "nav_on_start", "manual") })),
-    folios: arr(obj({ folio_id: uuid, member_id: uuid, member_name: str, folio_masked: str, folio_number: str })) }) });
+    folios: arr(obj({ folio_id: uuid, member_id: uuid, member_name: str, folio_masked: str, folio_number: str })) }),
+  variants: optional(arr(obj({ scheme_id: str, plan: nullable(lit("direct", "regular")),
+    option: lit("growth", "idcw_payout", "idcw_reinvest", "bonus", "other"), held: bool }))) });
