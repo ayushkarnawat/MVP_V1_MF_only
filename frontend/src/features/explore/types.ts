@@ -1,0 +1,118 @@
+import { type Schema, arr, bool, either, lit, nullable, obj, str } from "../individual-fund/fixtures/schema";
+import type { SummaryResponse } from "../individual-fund/types";
+
+export type { SummaryResponse } from "../individual-fund/types";
+export type OptionKind = "growth" | "idcw_payout" | "idcw_reinvest" | "bonus" | "other";
+export interface FundRow {
+  scheme_id: string; name: string; amc_name: string; category: string;
+  plan: "direct" | "regular" | null; option: OptionKind | null; held: boolean;
+  nav: string | null; nav_date: string | null; data_flags: string[];
+}
+export interface NameGroup { name: string; fund_count: number }
+export interface StockGroup extends NameGroup { isin: string }
+export interface SearchResult {
+  your_funds: FundRow[]; all_funds: FundRow[]; fund_houses: NameGroup[];
+  managers: NameGroup[]; stocks: StockGroup[]; total_matches: number;
+  hint: "type_more" | null; as_of: string | null; computed_at: string;
+}
+export interface HeldVia { scheme_id: string; scheme_name: string }
+export interface SharedStock {
+  isin: string; name: string; weight_in_fund: string; weight_in_portfolio: string;
+  shared: string; held_via: HeldVia[];
+}
+export type FitCaveat = "disclosure_may_be_weeks_old" | "overlap_not_good_or_bad" | "portfolio_list_truncated";
+export interface FitResult {
+  overlap_pct: string; basis: string; shared_stocks: SharedStock[]; as_of: string;
+  computed_at: string; caveats: FitCaveat[]; partial: boolean;
+  portfolio_stocks_counted: number; portfolio_stocks_total: number;
+}
+export interface FitUnavailable {
+  status: "unavailable";
+  reason: "consent_required" | "no_portfolio" | "no_lookthrough" | "no_disclosure";
+  as_of: string | null; computed_at: string;
+}
+export interface FitConsent {
+  document_type: "explore_portfolio_fit"; document_version: string; content: string; accepted: boolean;
+}
+export interface NotComputed { status: "unavailable"; reason: "not_computed_yet" }
+export interface OverviewResult {
+  scheme_id: string; as_of: string; computed_at: string;
+  facts: {
+    nav: string | null; nav_date: string | null; size: string | null; cost: string | null;
+    return_3y_pct: string | null; low_52_week: string | null; high_52_week: string | null;
+    first_price_date: string | null;
+  };
+  report_card: NotComputed; what_changed: NotComputed;
+}
+export interface SeriesPoint { date: string; value: string | null; data_flags: ("stale")[] }
+export interface CalcSeriesResult {
+  scheme_id: string; as_of: string; computed_at: string; category: string; plan: string | null;
+  first_price_date: string | null; longest_period_months: number; fund: SeriesPoint[];
+  benchmark: SeriesPoint[] | null; category_average: SeriesPoint[] | null;
+  category_average_reason: "not_available" | null;
+}
+/** Join the aligned comparison series by date before replay; absent prices stay null. */
+export interface PricePoint {
+  date: string; value: string | null; benchmarkValue?: string | null; categoryValue?: string | null;
+}
+export interface CalcInput {
+  mode: "sip" | "lumpsum"; amount: string; startMonth: string; dayOfMonth: number;
+  frequency: "monthly" | "quarterly"; stepUpPct?: string;
+}
+export interface GrowthPoint {
+  date: string; invested: string; value: string; benchmarkValue: string | null; categoryValue: string | null;
+}
+export interface CalcResult {
+  invested: string; value: string | null; gain: string | null;
+  /** Annualised fraction, as with the existing fund-page XIRR. */
+  xirrOrCagr: string | null;
+  biggestFall: { pct: string; month: string | null; recoveredMonth: string | null };
+  instalments: number; benchmarkValue: string | null; categoryValue: string | null;
+  growthSeries: GrowthPoint[]; actualStartMonth: string | null; startAdjusted: boolean;
+}
+
+const matching = (pattern: RegExp): Schema<string> => ({ check: (value, path) =>
+  typeof value === "string" && pattern.test(value) ? [] : [`${path}: invalid string`] });
+const decimal = matching(/^-?\d+(?:\.\d+)?$/);
+const date: Schema<string> = { check: (value, path) => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return [`${path}: expected ISO date`];
+  const parsed = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 10) === value ? [] : [`${path}: invalid date`];
+} };
+const timestamp = matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/);
+const uuid = matching(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);
+const money = nullable(decimal);
+const count: Schema<number> = { check: (value, path) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? [] : [`${path}: expected count`] };
+const fundRow = obj<FundRow>({ scheme_id: uuid, name: str, amc_name: str, category: str,
+  plan: nullable(lit("direct", "regular")), option: nullable(lit("growth", "idcw_payout", "idcw_reinvest", "bonus", "other")),
+  held: bool, nav: money, nav_date: nullable(date), data_flags: arr(str) });
+const group = obj<NameGroup>({ name: str, fund_count: count });
+export const searchSchema = obj<SearchResult>({ your_funds: arr(fundRow), all_funds: arr(fundRow), fund_houses: arr(group),
+  managers: arr(group), stocks: arr(obj<StockGroup>({ name: str, fund_count: count, isin: str })),
+  total_matches: count, hint: nullable(lit("type_more")), as_of: nullable(date), computed_at: timestamp });
+const fitReady = obj<FitResult>({ overlap_pct: decimal, basis: str,
+  shared_stocks: arr(obj<SharedStock>({ isin: str, name: str, weight_in_fund: decimal, weight_in_portfolio: decimal,
+    shared: decimal, held_via: arr(obj<HeldVia>({ scheme_id: uuid, scheme_name: str })) })),
+  as_of: date, computed_at: timestamp, caveats: arr(lit("disclosure_may_be_weeks_old", "overlap_not_good_or_bad", "portfolio_list_truncated")),
+  partial: bool, portfolio_stocks_counted: count, portfolio_stocks_total: count });
+export const fitSchema = either(fitReady, obj<FitUnavailable>({ status: lit("unavailable"),
+  reason: lit("consent_required", "no_portfolio", "no_lookthrough", "no_disclosure"), as_of: nullable(date), computed_at: timestamp }));
+export const fitConsentSchema = obj<FitConsent>({ document_type: lit("explore_portfolio_fit"), document_version: str, content: str, accepted: bool });
+const notComputed = obj<NotComputed>({ status: lit("unavailable"), reason: lit("not_computed_yet") });
+export const overviewSchema = obj<OverviewResult>({ scheme_id: uuid, as_of: date, computed_at: timestamp,
+  facts: obj<OverviewResult["facts"]>({ nav: money, nav_date: nullable(date), size: money, cost: money,
+    return_3y_pct: money, low_52_week: money, high_52_week: money, first_price_date: nullable(date) }),
+  report_card: notComputed, what_changed: notComputed });
+const point = obj<SeriesPoint>({ date, value: money, data_flags: arr(lit("stale")) });
+export const calcSeriesSchema = obj<CalcSeriesResult>({ scheme_id: uuid, as_of: date, computed_at: timestamp,
+  category: str, plan: nullable(str), first_price_date: nullable(date), longest_period_months: count,
+  fund: arr(point), benchmark: nullable(arr(point)), category_average: nullable(arr(point)), category_average_reason: nullable(lit("not_available")) });
+export const summarySchema = obj<SummaryResponse>({ status: lit("ready"), scope: str, held: bool,
+  held_by_other_members: arr(obj({ id: uuid, name: str })), nav_as_of: date, nav_stale: bool, has_history: bool,
+  scheme: obj({ id: uuid, name: str, plan: str, category: str, amc_name: str }),
+  tiles: obj({ current_value: money, share_of_portfolio_pct: money, invested: money, total_gain: money,
+    total_gain_pct: money, xirr: money, expense_ratio: nullable(obj({ value: decimal, reference_period: str, plan: str })) }),
+  details: obj({ units: money, average_nav: money, current_nav: money, invested: money, current_value: money,
+    gain: money, gain_pct: money, xirr: money, first_investment: nullable(date), last_investment: nullable(date),
+    opening_lot: nullable(obj({ units: decimal, since: date, cost_source: lit("cas_cost", "nav_on_start", "manual") })),
+    folios: arr(obj({ folio_id: uuid, member_id: uuid, member_name: str, folio_masked: str, folio_number: str })) }) });

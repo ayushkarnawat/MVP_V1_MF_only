@@ -1,0 +1,108 @@
+[
+  {
+    "name": "monthly SIP",
+    "input": {
+      "mode": "sip",
+      "amount": "1000",
+      "startMonth": "2026-01",
+      "dayOfMonth": 1,
+      "frequency": "monthly"
+    },
+    "expected": {
+      "invested": "3000",
+      "value": "3750.000000000000000000000000",
+      "gain": "750.000000000000000000000000",
+      "xirrOrCagr": "2.879342950153143937290913456",
+      "benchmarkValue": null,
+      "categoryValue": null,
+      "instalments": 3,
+      "actualStartMonth": "2026-01",
+      "startAdjusted": false
+    }
+  },
+  {
+    "name": "quarterly SIP",
+    "input": {
+      "mode": "sip",
+      "amount": "1000",
+      "startMonth": "2026-01",
+      "dayOfMonth": 1,
+      "frequency": "quarterly"
+    },
+    "expected": {
+      "invested": "1000",
+      "value": "1500.0000",
+      "gain": "500.0000",
+      "xirrOrCagr": "4.274387305587649470090143921",
+      "benchmarkValue": null,
+      "categoryValue": null,
+      "instalments": 1,
+      "actualStartMonth": "2026-01",
+      "startAdjusted": false
+    }
+  },
+  {
+    "name": "step-up",
+    "input": {
+      "mode": "sip",
+      "amount": "1000",
+      "startMonth": "2026-01",
+      "dayOfMonth": 1,
+      "frequency": "monthly",
+      "stepUpPct": "10"
+    },
+    "expected": {
+      "invested": "3000",
+      "value": "3750.000000000000000000000000",
+      "gain": "750.000000000000000000000000",
+      "xirrOrCagr": "2.879342950153143937290913456",
+      "benchmarkValue": null,
+      "categoryValue": null,
+      "instalments": 3,
+      "actualStartMonth": "2026-01",
+      "startAdjusted": false
+    }
+  },
+  {
+    "name": "lump sum",
+    "input": {
+      "mode": "lumpsum",
+      "amount": "100000",
+      "startMonth": "2026-01",
+      "dayOfMonth": 1,
+      "frequency": "monthly"
+    },
+    "expected": {
+      "invested": "100000",
+      "value": "150000.0000",
+      "gain": "50000.0000",
+      "xirrOrCagr": "4.274387305587649470090143921",
+      "benchmarkValue": null,
+      "categoryValue": null,
+      "instalments": 1,
+      "actualStartMonth": "2026-01",
+      "startAdjusted": false
+    }
+  },
+  {
+    "name": "young fund",
+    "input": {
+      "mode": "sip",
+      "amount": "1000",
+      "startMonth": "2020-01",
+      "dayOfMonth": 1,
+      "frequency": "monthly"
+    },
+    "expected": {
+      "invested": "3000",
+      "value": "3750.000000000000000000000000",
+      "gain": "750.000000000000000000000000",
+      "xirrOrCagr": "2.879342950153143937290913456",
+      "benchmarkValue": null,
+      "categoryValue": null,
+      "instalments": 3,
+      "actualStartMonth": "2026-01",
+      "startAdjusted": true
+    }
+  }
+]
