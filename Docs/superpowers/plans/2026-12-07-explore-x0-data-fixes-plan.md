@@ -80,7 +80,7 @@ Master plan "Global Constraints" apply. Specific to X0: no change to any number 
 - [ ] **Steps 2 to 5:** run, implement, pass, commit. This task does not touch the by-hand exit-load setting; X4 switches What-If and Tax to read `scheme_facts`.
 
 ### Task X0-7b: Keep the factsheet PDFs the monthly job already downloads
-**Files:** Modify `backend/app/services/fund_managers/amfi_factsheet_client.py` (the one place `_download_pdf` returns bytes; about line 515; confirm the path first) with a single best-effort call; reuse the storage helper of Task X0-4; Test beside it.
+**Files:** Modify `backend/app/services/analytics/amfi_factsheet_client.py` (the one place `_download_pdf` returns bytes; about line 515; confirm the path first) with a single best-effort call; reuse the storage helper of Task X0-4; Test beside it.
 **Interfaces:** after a PDF passes the size and header checks, call `save_scheme_document(amc_key: str, kind: Literal["factsheet"], month: date, filename: str, content: bytes) -> bool` (same never-raises, skip-when-no-bucket rules as `save_raw_disclosure`; key `scheme-docs/<amc>/factsheet/<yyyy-mm>/<filename>`). No change to what the job parses, stores or commits.
 - [ ] **Step 1: red tests.** `test_download_saves_factsheet_under_key`; `test_save_failure_does_not_change_parse_result`; `test_no_bucket_configured_skips_quietly`. **Steps 2 to 5:** run, implement, pass, commit. SID and KIM documents are not fetched by any job; they enter the same prefix by hand (like the ten hand-import houses) and the guide says so. Depends on X0-4 and X0-7 being merged.
 
