@@ -21,6 +21,8 @@ KEYS = [
     "registrar_request_update", "report_ready", "journal_review_due", "folio_health_change",
     "tax_lot_turning_long_term", "xray_changes", "vault_storage_full", "product_notice", "security_account",
     "no_statement_member",
+    "watchlist_manager_change", "watchlist_cost_change", "watchlist_exit_load_change",
+    "watchlist_big_portfolio_change", "watchlist_month_published",
 ]
 
 
@@ -28,9 +30,9 @@ def kind(key):
     return next(item for item in KIND_SEED if item.key == key)
 
 
-def test_seed_has_exactly_the_14_contract_keys():
+def test_seed_has_exactly_the_contract_keys():
     assert [item.key for item in KIND_SEED] == KEYS
-    assert [item.sort_order for item in KIND_SEED] == list(range(1, 15))
+    assert [item.sort_order for item in KIND_SEED] == list(range(1, len(KEYS) + 1))
     assert all(item.label and item.template_key for item in KIND_SEED)
 
 
@@ -192,7 +194,8 @@ def test_seed_rows_are_inserted_by_the_migration(tmp_path):
             }
             rows = connection.execute(select(NotificationKind.__table__).order_by(NotificationKind.sort_order)).mappings().all()
             assert "no_statement_member" in {row["key"] for row in rows}
-            assert [dict(row) for row in rows] == [asdict(item) for item in KIND_SEED]
+            # 0057 seeds the original catalogue; X2 adds its five kinds later.
+            assert [dict(row) for row in rows] == [asdict(item) for item in KIND_SEED[:14]]
             # The migrated preference table must also prevent duplicate NULL-member defaults.
             preferences = NotificationPreference.__table__
             values = {"id": uuid.UUID(int=1), "account_id": uuid.UUID(int=10), "kind": "monthly_reminder", "channel": "email", "on": True}

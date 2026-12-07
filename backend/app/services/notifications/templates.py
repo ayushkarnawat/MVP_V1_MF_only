@@ -44,6 +44,11 @@ _LINES = {
     "vault_storage_full": "Your Vault storage is nearly full.",
     "product_notice": "An update from Unifolio is available.",
     "security_account": "Your account has an update.",
+    "watchlist_manager_change": "A fund on your watchlist has a manager change.",
+    "watchlist_cost_change": "A fund on your watchlist has a cost change.",
+    "watchlist_exit_load_change": "A fund on your watchlist has an exit load change.",
+    "watchlist_big_portfolio_change": "A fund on your watchlist has a portfolio change.",
+    "watchlist_month_published": "A new month is available for a fund on your watchlist.",
 }
 DEFAULT_TEMPLATES: dict[str, EmailTemplate] = {
     kind.key: EmailTemplate(kind.label, kind.label, (_LINES[kind.key],), "/notifications",

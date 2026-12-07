@@ -42,4 +42,9 @@ KIND_SEED: tuple[KindDef, ...] = (
     _kind(12, "product_notice", "Product notices", email=False, can_turn_off=False, mode="none"),
     _kind(13, "security_account", "Security and account", in_app=False, can_turn_off=False, mode="immediate"),
     _kind(14, "no_statement_member", "Members with no statement yet", mode="digest"),
+    _kind(15, "watchlist_manager_change", "Watchlist fund manager changed", default_email=False, mode="digest"),
+    _kind(16, "watchlist_cost_change", "Watchlist fund cost changed", default_email=False, mode="digest"),
+    _kind(17, "watchlist_exit_load_change", "Watchlist exit load changed", default_email=False, mode="digest"),
+    _kind(18, "watchlist_big_portfolio_change", "Watchlist fund portfolio changed", default_email=False, mode="digest"),
+    _kind(19, "watchlist_month_published", "Watchlist fund month published", default_email=False, mode="digest"),
 )

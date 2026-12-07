@@ -43,6 +43,16 @@ class User(Base):
     )
 
 
+class UserWatchlist(Base):
+    __tablename__ = "user_watchlist"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    scheme_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schemes.id"), primary_key=True)
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False,
+                                             server_default=text("CURRENT_TIMESTAMP"))
+    alerts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+
+
 class HouseholdMember(Base):
     __tablename__ = "household_members"
     # unique=True: enforces the "one PAN, one household member, system-wide"
