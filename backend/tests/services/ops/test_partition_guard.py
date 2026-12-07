@@ -62,7 +62,7 @@ def test_guard_query_failure_alerts_and_fails(caplog):
 
 
 def test_partition_migration_is_noop_on_sqlite():
-    path = Path(__file__).resolve().parents[3] / "alembic/versions/x0_partitions.py"
+    path = Path(__file__).resolve().parents[3] / "alembic/versions/0072_x0_partitions.py"
     spec = importlib.util.spec_from_file_location("x0_partitions", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)

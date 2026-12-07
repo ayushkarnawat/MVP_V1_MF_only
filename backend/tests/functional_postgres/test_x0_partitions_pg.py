@@ -43,7 +43,7 @@ def partitions():
                     initial = load_migration("0001_initial_schema")
                     initial._create_nav_history_postgres()
                     initial._create_transactions_postgres()
-                    yield conn, load_migration("x0_partitions")
+                    yield conn, load_migration("0072_x0_partitions")
             finally:
                 transaction.rollback()
     finally:

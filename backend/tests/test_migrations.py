@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-HEAD_REVISION = "0071"
+HEAD_REVISION = "0073"
 
 
 DEBT_P1_COLUMNS = {"rating_raw", "rating_bucket", "ytm", "maturity_date", "instrument_kind"}
@@ -58,7 +58,7 @@ def debt_p3_database(monkeypatch):
     spec = importlib.util.spec_from_file_location("debt_p3_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    assert migration.revision == HEAD_REVISION
+    assert migration.revision == "0071"
     assert migration.down_revision == "0070"
     assert "NUMBERED AT MERGE" not in path.read_text(encoding="utf-8")
     engine = create_engine("sqlite://")

@@ -2,8 +2,7 @@
 from alembic import op
 from sqlalchemy import text
 
-# NUMBERED AT MERGE
-revision = "x0_partitions"
+revision = "0072"
 down_revision = "0071"
 branch_labels = None
 depends_on = None

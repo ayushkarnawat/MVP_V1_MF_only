@@ -26,11 +26,11 @@ def test_history_model_contract():
 def test_history_migration_sqlite_round_trip():
     from app.models.reference import SchemeHoldingHistory
 
-    path = Path(__file__).resolve().parents[2] / "alembic/versions/x0_holdings_history.py"
+    path = Path(__file__).resolve().parents[2] / "alembic/versions/0073_x0_holdings_history.py"
     spec = importlib.util.spec_from_file_location("history_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    assert migration.down_revision == "0071"
+    assert migration.down_revision == "0072"
     engine = create_engine("sqlite://")
     metadata = MetaData()
     Table("schemes", metadata, Column("id", Uuid, primary_key=True))
