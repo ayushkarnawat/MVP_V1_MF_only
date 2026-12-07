@@ -82,5 +82,181 @@
   "files": "Allowed to create: `frontend/src/features/explore/ExplorePage.tsx`, `components/PortfolioSection.tsx`, `components/StatementPrompt.tsx`, and the one edit of the lazy import in `frontend/src/shell/routes/explore.route.tsx` is **not** yours: Claude changes the route after review. Allowed: only the files named in this section. Forbidden: everything else, in particular `backend/**`, `frontend/src/shell/**`, `frontend/src/features/individual-fund/**` (another card owns it), `exploreCopy.ts` and the other Codex foundation files (read-only for you: a string or helper you need and cannot find is reported, not added), the red-test files, and any existing screen. A file you need outside the list is reported, not edited.",
   "commands": "Only `wave-fe-check.sh ag-explore-x1-home test src/features/explore`, `types`, `lint src/features/explore`, and `build` at the end. No other command.",
   "prompt": "You are the front-end builder for Unifolio Explore (Antigravity). Open the folder C:\\Users\\Dell\\ag-explore-x1-home (branch ag/x1-home). Read this packet top to bottom, then the red tests listed in section 10. Show the tests failing, build only the allowed files until they pass, run only the commands in section 12, and end with the ANTIGRAVITY REPORT block from section 13. Build only the regions named in section 3; the mockup wins over every sentence in the packet; if it and an owner decision disagree, or a field or string is missing, stop and report. Do not edit any file outside section 11. No literal colours, sizes, radii or spacing: tokens only."
+ },
+ "x1-17-fund": {
+  "id": "X1-17",
+  "title": "Explore fund page: header, facts band, Overview tab",
+  "date": "7 Dec 2026",
+  "lane": "x1-fund",
+  "branch": "x1-fund",
+  "new_or_reuse": "New folder and project",
+  "cut_from": "batch/explore-candidate after X1 is merged (until then `batch/x1`)",
+  "draft_note": "Not ready to send. It needs (1) the Codex foundation merged (X1-13 parts a and b), (2) the red tests of handoff H1-RT3, (3) the fund page frame from X1-14 merged (it is), and (4) the owner's yes on the open points in section 6 (several items in the S25 mockup have no data in release 1).",
+  "parent": "Plan card X1-17 (`Docs/superpowers/plans/2026-12-07-explore-x1-search-fund-page-plan.md`), test id prefix `ex-fund-`. Backend: Tasks X1-4 (not-held summary), X1-10 (`GET /explore/funds/{id}/overview`). Frame: Task X1-14 (`FundPageFrame` with `mode=\"explore\"`). Owner decisions OD-1 (tabs hidden until ready), OD-2 (report card and what-changed hidden).",
+  "states": [
+   [
+    "S25",
+    1
+   ],
+   [
+    "S4",
+    1
+   ],
+   [
+    "S4",
+    2
+   ]
+  ],
+  "route": "`/explore/funds/:schemeId` (`paths.explore.fund(id)`), Overview tab",
+  "regions": "Build ONLY: the fund header (logo tile, name, plan and option pills, category, fund house, the held badge, the Note control; the star and compare-count controls are optional props that render nothing until X2 and X3), the nine-tab strip showing **only tabs whose `ready` is true** (Overview, Portfolio, Performance, Risk; OD-1), and on the Overview tab: the fund-at-a-glance facts band (NAV with its as-of date, fund size, expense ratio, 3 year return, 52 week high and low, \"launched about\"), the held tiles above it when the fund is held (S4 state 2: reuse the existing `StatBand` from `features/individual-fund/overview`, import it, do not copy it), and two named slots that other cards fill: `fitSlot` (X1-19) and `calcSlot` (X1-18). **Do not build and render nothing for:** the Unifolio score and rank (flag off), the fund report card and \"what changed this month\" (OD-2: their payload says `unavailable, not_computed_yet`), the \"In simple words\" paragraph (needs the category explainers of X2), minimum SIP, category rank, riskometer and the benchmark beats-it line (no field in the release 1 payload; X4 adds them).",
+  "strings_note": "All strings by key in `exploreCopy.ts` (read-only for you). The numbers, names and dates in the mockup are illustrative: they come from props or the API, never from copy. A string the mockup shows that has no key is reported under \"strings flagged NEW\" and left out of the code; the red-test handoff adds approved keys.",
+  "dom": "Files and props (under `frontend/src/features/explore/`): `ExploreFundPage.tsx` (route component: reads `schemeId`, loads the not-held-capable summary through the existing individual-fund summary hook and the overview through `useExploreSection<OverviewResponse>`; renders `FundPageFrame mode=\"explore\"` and the active tab), `components/FundHeader.tsx` `{ summary: FundSummary; held: boolean; onNote?: () => void; star?: ReactNode; compare?: ReactNode }`, `components/FundFactsBand.tsx` `{ facts: OverviewFacts; asOf: string }`, `components/OverviewTab.tsx` `{ summary; overview; fitSlot: ReactNode; calcSlot: ReactNode }`. Test ids: `ex-fund-page`, `ex-fund-header`, `ex-fund-held-badge`, `ex-fund-tabs`, `ex-fund-facts`, `ex-fund-fit-slot`, `ex-fund-calc-slot`.",
+  "states_table": "| State | Trigger (fixture) | What shows | Reference |\n|---|---|---|---|\n| not held | `summary_not_held.json`, `overview.json` | header with \"Not in your portfolio\", facts band, both slots | S4 state 1, S25 |\n| held | a held summary fixture | header with the held badge, the existing holding tiles above the facts band | S4 state 2 |\n| overview loading or failed | overview pending or failed | `SectionState` in the facts band only; header and tabs always show | S8 d |\n| hidden regions | default flags | no score, rank, report card or what-changed element in the DOM (a test proves it) | S25 |\n| young fund | `facts.return_3y_pct` null | the 3 year tile shows the \"too new\" note (X1-21 component) | S8 f |\n\nOpen points for the owner: (1) The mockup shows items with no data in release 1 (listed in section 3); they are left out, not faked. (2) **Note** control: no destination exists in release 1; it renders only when `onNote` is passed, and the page passes nothing yet. (3) The held view reuses the portfolio tiles exactly as the frame renders them (X1-14); no second design.",
+  "layout_note": "Header and tab strip full width of the content column; the facts band is a grid of tiles with equal gaps, wrapping at narrow widths; the slots stack below it in the order fit then calculator. Read the exact boxes below at 1440; at 1280 and 1536 tiles reflow, the gaps stay.",
+  "a11y": "Every control is a real button or link with a visible label or `aria-label`; focus ring is the live token `--ui-focus`; the tab order follows the visual order; reduced motion removes transitions; contrast comes from the tokens. A region whose data is `unavailable` renders its state component, never an empty box. The tab strip is a `tablist` with `tab` roles and arrow-key navigation; only the active panel is in the tab order.",
+  "tests": "Red tests (Codex, handoff H1-RT3, branch `batch/x1-rt3`): `ExploreFundPage.test.tsx`, `components/FundHeader.test.tsx`, `FundFactsBand.test.tsx`, `OverviewTab.test.tsx`. Fixtures from the merged goldens (`overview.json`, `summary_not_held.json`) plus a hand-written held summary. One test proves the hidden regions are absent from the DOM; one proves only ready tabs render.",
+  "files": "Allowed to create: `frontend/src/features/explore/ExploreFundPage.tsx`, `components/FundHeader.tsx`, `components/FundFactsBand.tsx`, `components/OverviewTab.tsx`. Allowed: only the files named in this section. Forbidden: everything else, in particular `backend/**`, `frontend/src/shell/**` (Claude flips the route live after review), `frontend/src/features/individual-fund/**` (read it, import from it, never edit it), `exploreCopy.ts` and the other Codex foundation files (read-only: a string or helper you need and cannot find is reported, not added), the red-test files, and any existing screen. A file you need outside the list is reported, not edited.",
+  "commands": "Only `wave-fe-check.sh ag-explore-x1-fund test src/features/explore`, `types`, `lint src/features/explore`, and `build` at the end. No other command.",
+  "prompt": "You are the front-end builder for Unifolio Explore (Antigravity). Open the folder C:\\Users\\Dell\\ag-explore-x1-fund (branch ag/x1-fund). Read this packet top to bottom, then the red tests listed in section 10. Show the tests failing, build only the allowed files until they pass, run only the commands in section 12, and end with the ANTIGRAVITY REPORT block from section 13. Build only the regions named in section 3; the mockup wins over every sentence in the packet; if it and an owner decision disagree, or a field or string is missing, stop and report. Do not edit any file outside section 11. No literal colours, sizes, radii or spacing: tokens only."
+ },
+ "x1-18-calc": {
+  "id": "X1-18",
+  "title": "SIP and lumpsum calculator (card, chart and Overview tile)",
+  "date": "7 Dec 2026",
+  "lane": "x1-calc",
+  "branch": "x1-calc",
+  "new_or_reuse": "New folder and project",
+  "cut_from": "batch/explore-candidate after X1 is merged (until then `batch/x1`)",
+  "draft_note": "Not ready to send. It needs (1) the Codex foundation merged (X1-13 parts a and b), (2) the red tests of handoff H1-RT3, and (3) the owner's yes on the open points in section 6.",
+  "parent": "Plan card X1-18 (`Docs/superpowers/plans/2026-12-07-explore-x1-search-fund-page-plan.md`), test id prefix `ex-calc-`. Backend: Task X1-11 (`GET /explore/funds/{id}/calc-series`). Maths: the front end replay engine `calc/replay.ts` (X1-13 part b, merged); this card adds no maths.",
+  "states": [
+   [
+    "S24",
+    1
+   ],
+   [
+    "S14",
+    1
+   ]
+  ],
+  "route": "Performance tab of `/explore/funds/:schemeId`, plus the tile on the Overview tab",
+  "regions": "Build ONLY: the calculator card (note 1: SIP or lumpsum switch, amount with slider and quick chips, period presets, SIP date and frequency, optional yearly step-up), the four answers that update as you drag (note 2: invested, value today, gain, XIRR or CAGR), the growth chart with the fund, the benchmark and the money put in plus the one plain line about the biggest fall (note 3), and the assumptions text and disclaimer under every result (note 4). Also the Overview tile: \"₹5,000 a month since launch\" with the result and an \"open calculator\" link (S25). From S14 build only the part that already exists in the app: the returns table and the NAV chart are **reused from `features/individual-fund`** by the page, not rebuilt here. **Do not build:** rolling returns, 10 year view, the category line when `category_average` is null (the chart simply omits that series), \"Copy link to this result\", \"Save to Journal\" and \"Try in What-If\" (they render only if the optional props `onShare`, `onSaveToJournal`, `onTryWhatIf` are passed; the page passes none in release 1).",
+  "strings_note": "All strings by key in `exploreCopy.ts` (read-only for you). The numbers, names and dates in the mockup are illustrative: they come from props or the API, never from copy. A string the mockup shows that has no key is reported under \"strings flagged NEW\" and left out of the code; the red-test handoff adds approved keys.",
+  "dom": "Files and props (under `frontend/src/features/explore/`): `components/CalculatorCard.tsx` `{ series: CalcSeries; initial?: Partial<CalcInput>; onShare?; onSaveToJournal?; onTryWhatIf? }` (calls `replay(series.fund, input)` from `calc/replay.ts`; no network after the series is loaded), `components/CalcResultChart.tsx` `{ result: CalcResult }`, `components/CalcTile.tsx` `{ series: CalcSeries; onOpen: () => void }` (default SIP ₹5,000 monthly since launch). Defaults from the brief: ₹5,000 a month since launch; ₹1 lakh lumpsum. Test ids: `ex-calc-card`, `ex-calc-mode`, `ex-calc-amount`, `ex-calc-period`, `ex-calc-result-invested`, `ex-calc-result-value`, `ex-calc-result-gain`, `ex-calc-result-return`, `ex-calc-chart`, `ex-calc-insight`, `ex-calc-disclaimer`, `ex-calc-tile`.",
+  "states_table": "| State | Trigger (fixture) | What shows | Reference |\n|---|---|---|---|\n| SIP default | `calc_series.json`, default input | card with SIP defaults, four answers, chart, insight, disclaimer | S24 |\n| lumpsum | mode switched | amount default ₹1 lakh, no SIP date or step-up controls | S24 |\n| step-up | step-up on | invested grows yearly; the golden replay numbers | S24 |\n| young fund | `longest_period_months` smaller than a preset | presets longer than the fund are disabled with the \"too new\" note | S8 f |\n| no benchmark | `benchmark` values null | chart without the benchmark line, no error | S24 |\n| series loading or failed | pending or failed | `SectionState`; the Overview tile shows nothing | S8 d |\n\nOpen points for the owner: (1) The S14 returns table and chart are reused as built; confirm that is what \"returns table and chart only\" means. (2) Share, Journal and What-If controls are props only in release 1 (X3-7 adds the What-If link).",
+  "layout_note": "Two columns at 1440 (inputs left, answers and chart right), stacked under 1024. The sliders and chips share a row. Read the exact boxes below.",
+  "a11y": "Every control is a real button or link with a visible label or `aria-label`; focus ring is the live token `--ui-focus`; the tab order follows the visual order; reduced motion removes transitions; contrast comes from the tokens. A region whose data is `unavailable` renders its state component, never an empty box. Sliders are `input type=range` with an accessible name and a live value; the four answers are in an `aria-live=polite` region that announces on change, throttled; chips are buttons with `aria-pressed`.",
+  "tests": "Red tests (Codex, handoff H1-RT3): `CalculatorCard.test.tsx`, `CalcResultChart.test.tsx`, `CalcTile.test.tsx`. The numbers come from `calc/replay.golden.json`. One test counts fetches and fails if any occurs after the first series load; one asserts a slider change updates the answers in under 50 ms (fake timers and a performance mark).",
+  "files": "Allowed to create: `frontend/src/features/explore/components/CalculatorCard.tsx`, `CalcResultChart.tsx`, `CalcTile.tsx`. Allowed: only the files named in this section. Forbidden: everything else, in particular `backend/**`, `frontend/src/shell/**` (Claude flips the route live after review), `frontend/src/features/individual-fund/**` (read it, import from it, never edit it), `exploreCopy.ts` and the other Codex foundation files (read-only: a string or helper you need and cannot find is reported, not added), the red-test files, and any existing screen. A file you need outside the list is reported, not edited.",
+  "commands": "Only `wave-fe-check.sh ag-explore-x1-calc test src/features/explore`, `types`, `lint src/features/explore`, and `build` at the end. No other command.",
+  "prompt": "You are the front-end builder for Unifolio Explore (Antigravity). Open the folder C:\\Users\\Dell\\ag-explore-x1-calc (branch ag/x1-calc). Read this packet top to bottom, then the red tests listed in section 10. Show the tests failing, build only the allowed files until they pass, run only the commands in section 12, and end with the ANTIGRAVITY REPORT block from section 13. Build only the regions named in section 3; the mockup wins over every sentence in the packet; if it and an owner decision disagree, or a field or string is missing, stop and report. Do not edit any file outside section 11. No literal colours, sizes, radii or spacing: tokens only."
+ },
+ "x1-19-fit": {
+  "id": "X1-19",
+  "title": "Fit with your portfolio (card, chip and the consent step)",
+  "date": "7 Dec 2026",
+  "lane": "x1-fit",
+  "branch": "x1-fit",
+  "new_or_reuse": "New folder and project",
+  "cut_from": "batch/explore-candidate after X1 is merged (until then `batch/x1`)",
+  "draft_note": "Not ready to send. It needs (1) the Codex foundation merged (X1-13 parts a and b), (2) the red tests of handoff H1-RT3, (3) **the owner's approval of the consent step composition (section 6, point 1): no mockup shows it**, (4) the shell consent flow named (section 6, point 2).",
+  "parent": "Plan card X1-19 (`Docs/superpowers/plans/2026-12-07-explore-x1-search-fund-page-plan.md`), test id prefix `ex-fit-`. Backend: Task X1-6 (`GET /explore/funds/{id}/portfolio-fit`, `GET and POST /explore/portfolio-fit/consent`). Owner decisions OD-6 (consent line and two caveats, approved) and the truncated look-through decision (7 Dec).",
+  "states": [
+   [
+    "S4b",
+    1
+   ],
+   [
+    "S4",
+    1
+   ],
+   [
+    "S25",
+    1
+   ]
+  ],
+  "route": "the \"Fit with your portfolio\" card on the Overview tab of `/explore/funds/:schemeId`",
+  "regions": "Build ONLY: the card as drawn in S4 and S25 (overlap ring or percentage, \"shared stocks\" table with In this fund, In your portfolio and Held via, the look-through date line, the descriptive-only sentence) and its locked state from S4b (blurred decorative picture plus the prompt \"See how this fund fits what you own\" and the \"Add your statement\" button), plus `OverlapChip` (the small \"18% of its stocks overlap with the rest of your funds\" line used on the held view and in S25). The **consent step** is the S4b locked card with the OD-6 consent line in place of the prompt and a button pair (give consent, not now): this is a composition, not a mockup, and the owner approves it before the packet goes out. Caveats from the payload (`disclosure_may_be_weeks_old`, `overlap_not_good_or_bad`, `portfolio_list_truncated`) show under the table with the approved sentences from `exploreCopy.ts`; `partial: true` adds the truncated note and the counts.",
+  "strings_note": "All strings by key in `exploreCopy.ts` (read-only for you). The numbers, names and dates in the mockup are illustrative: they come from props or the API, never from copy. A string the mockup shows that has no key is reported under \"strings flagged NEW\" and left out of the code; the red-test handoff adds approved keys.",
+  "dom": "Files and props (under `frontend/src/features/explore/`): `components/PortfolioFitCard.tsx` `{ schemeId: string; scope: string; onAddStatement: () => void }` (loads through `useExploreSection`, owns the consent POST through `api.ts`), `components/OverlapChip.tsx` `{ overlapPct: string; partial?: boolean }`. The card renders into the `fitSlot` of `OverviewTab`. Test ids: `ex-fit-card`, `ex-fit-ring`, `ex-fit-table`, `ex-fit-row`, `ex-fit-caveat`, `ex-fit-locked`, `ex-fit-consent`, `ex-fit-consent-give`, `ex-fit-consent-later`, `ex-fit-chip`.",
+  "states_table": "| State | Trigger (fixture) | What shows | Reference |\n|---|---|---|---|\n| result | `portfolio_fit.json` | ring, shared-stock rows, date line, caveats | S4, S25 |\n| consent needed | `unavailable`, `consent_required` | consent step (composed, OD-6 line) | composed from S4b |\n| no portfolio | `unavailable`, `no_portfolio` | S4b locked card with \"Add your statement\" | S4b |\n| still analysing | `unavailable`, `no_lookthrough` | \"Your portfolio is still being analysed.\" | S4b note 2 |\n| no disclosure | `unavailable`, `no_disclosure` | the fund-house-has-not-published line | S4b note 2 |\n| partial | `partial: true` | result plus the truncated note with the counts | decision of 7 Dec |\n| request failed | network error | `SectionState` error with retry | S8 d |\n\nOpen points for the owner: (1) the consent step composition above (approve or change); (2) after \"give consent\" the card reloads the fit in place, with no page reload; (3) the exact sentences for `no_lookthrough` and `no_disclosure` are read from the S4b notes and may need your wording.",
+  "layout_note": "The card is a full-width card under the facts band; the ring sits left of the table at 1440 and above it under 1024. Read the exact boxes below.",
+  "a11y": "Every control is a real button or link with a visible label or `aria-label`; focus ring is the live token `--ui-focus`; the tab order follows the visual order; reduced motion removes transitions; contrast comes from the tokens. A region whose data is `unavailable` renders its state component, never an empty box. The consent buttons are real buttons; the locked state is a labelled region and the blurred picture is `aria-hidden`; focus moves to the card heading after consent succeeds.",
+  "tests": "Red tests (Codex, handoff H1-RT3): `PortfolioFitCard.test.tsx`, `OverlapChip.test.tsx`. Every reason code and `partial` come from fixtures; one test asserts the consent POST body and that no portfolio request fires before consent; one asserts no \"good\" or \"bad\" words appear (descriptive only).",
+  "files": "Allowed to create: `frontend/src/features/explore/components/PortfolioFitCard.tsx`, `OverlapChip.tsx`. Allowed: only the files named in this section. Forbidden: everything else, in particular `backend/**`, `frontend/src/shell/**` (Claude flips the route live after review), `frontend/src/features/individual-fund/**` (read it, import from it, never edit it), `exploreCopy.ts` and the other Codex foundation files (read-only: a string or helper you need and cannot find is reported, not added), the red-test files, and any existing screen. A file you need outside the list is reported, not edited.",
+  "commands": "Only `wave-fe-check.sh ag-explore-x1-fit test src/features/explore`, `types`, `lint src/features/explore`, and `build` at the end. No other command.",
+  "prompt": "You are the front-end builder for Unifolio Explore (Antigravity). Open the folder C:\\Users\\Dell\\ag-explore-x1-fit (branch ag/x1-fit). Read this packet top to bottom, then the red tests listed in section 10. Show the tests failing, build only the allowed files until they pass, run only the commands in section 12, and end with the ANTIGRAVITY REPORT block from section 13. Build only the regions named in section 3; the mockup wins over every sentence in the packet; if it and an owner decision disagree, or a field or string is missing, stop and report. Do not edit any file outside section 11. No literal colours, sizes, radii or spacing: tokens only."
+ },
+ "x1-20-variants": {
+  "id": "X1-20",
+  "title": "Variant switch (plan and option) on the fund page header",
+  "date": "7 Dec 2026",
+  "lane": "x1-variant",
+  "branch": "x1-variant",
+  "new_or_reuse": "New folder and project",
+  "cut_from": "batch/explore-candidate after X1 is merged (until then `batch/x1`)",
+  "draft_note": "**Blocked.** Not ready to send. It needs (1) the Codex foundation merged (X1-13 parts a and b), (2) the red tests of H1-RT3, and (3) an API field that lists a fund's variants (section 6, point 1): a small backend task, proposed as H1-12, that adds `variants` to the not-held summary payload.",
+  "parent": "Plan card X1-20 (`Docs/superpowers/plans/2026-12-07-explore-x1-search-fund-page-plan.md`), test id prefix `ex-variant-`. Data: the funds' `family_key` and `option_kind` columns (X1-1). **No endpoint returns the sibling variants of a fund yet.**",
+  "states": [
+   [
+    "S10",
+    1
+   ]
+  ],
+  "route": "the fund page header on `/explore/funds/:schemeId` (the list-row variants are X2)",
+  "regions": "Build ONLY the top half of S10: the \"Choose a variant\" control with the Plan switch (Direct, Regular), the Option switch (Growth, IDCW payout, IDCW reinvest), the \"You hold the Regular plan\" line when one variant is held, and the note that payout and bonus options use the unit price and are not ranked. **Do not build** the \"in a list: one row per fund\" half (X2).",
+  "strings_note": "All strings by key in `exploreCopy.ts` (read-only for you). The numbers, names and dates in the mockup are illustrative: they come from props or the API, never from copy. A string the mockup shows that has no key is reported under \"strings flagged NEW\" and left out of the code; the red-test handoff adds approved keys.",
+  "dom": "Files and props (under `frontend/src/features/explore/`): `components/VariantSwitch.tsx` `{ variants: Variant[]; current: string; onSelect: (schemeId: string) => void }` where `Variant = { scheme_id: string; plan: \"direct\" | \"regular\"; option: \"growth\" | \"idcw_payout\" | \"idcw_reinvest\" | \"bonus\" | \"other\"; held: boolean }` (field names to be confirmed against the backend field when it exists). Test ids: `ex-variant-switch`, `ex-variant-plan`, `ex-variant-option`, `ex-variant-held-note`, `ex-variant-unranked-note`.",
+  "states_table": "| State | Trigger (fixture) | What shows | Reference |\n|---|---|---|---|\n| four variants | all four combinations | both switches, current selected | S10 |\n| only one plan | a fund with Direct only | the Plan switch is disabled with the one choice shown | S10 |\n| a variant held | `held: true` on one | the held line names the held plan | S10 |\n| IDCW selected | current option is IDCW | the unranked note appears | S10 |\n\nOpen points for the owner: (1) the missing API field above. Without it this card cannot be built or tested; the proposal is to add it before this packet goes out.",
+  "layout_note": "A single card under the header with the two switches side by side and the note below. Read the exact boxes below.",
+  "a11y": "Every control is a real button or link with a visible label or `aria-label`; focus ring is the live token `--ui-focus`; the tab order follows the visual order; reduced motion removes transitions; contrast comes from the tokens. A region whose data is `unavailable` renders its state component, never an empty box. Each switch is a `radiogroup` with `radio` roles; a disabled choice has `aria-disabled` and a visible reason; selecting calls `onSelect` and moves focus nowhere surprising.",
+  "tests": "Red tests (Codex, handoff H1-RT3): `VariantSwitch.test.tsx`. Fixtures hand-written until the backend field exists.",
+  "files": "Allowed to create: `frontend/src/features/explore/components/VariantSwitch.tsx`. Allowed: only the files named in this section. Forbidden: everything else, in particular `backend/**`, `frontend/src/shell/**` (Claude flips the route live after review), `frontend/src/features/individual-fund/**` (read it, import from it, never edit it), `exploreCopy.ts` and the other Codex foundation files (read-only: a string or helper you need and cannot find is reported, not added), the red-test files, and any existing screen. A file you need outside the list is reported, not edited.",
+  "commands": "Only `wave-fe-check.sh ag-explore-x1-variant test src/features/explore`, `types`, `lint src/features/explore`, and `build` at the end. No other command.",
+  "prompt": "You are the front-end builder for Unifolio Explore (Antigravity). Open the folder C:\\Users\\Dell\\ag-explore-x1-variant (branch ag/x1-variant). Read this packet top to bottom, then the red tests listed in section 10. Show the tests failing, build only the allowed files until they pass, run only the commands in section 12, and end with the ANTIGRAVITY REPORT block from section 13. Build only the regions named in section 3; the mockup wins over every sentence in the packet; if it and an owner decision disagree, or a field or string is missing, stop and report. Do not edit any file outside section 11. No literal colours, sizes, radii or spacing: tokens only."
+ },
+ "x1-21-states": {
+  "id": "X1-21",
+  "title": "Shared states: stale prices, too-new fund, section unavailable, limited data",
+  "date": "7 Dec 2026",
+  "lane": "x1-states",
+  "branch": "x1-states",
+  "new_or_reuse": "New folder and project",
+  "cut_from": "batch/explore-candidate after X1 is merged (until then `batch/x1`)",
+  "draft_note": "Not ready to send. It needs (1) the Codex foundation merged (X1-13 parts a and b), (2) the red tests of H1-RT3, which also **add the missing strings to `exploreCopy.ts`** (you cannot), and (3) the owner's yes on the open point in section 6.",
+  "parent": "Plan card X1-21 (`Docs/superpowers/plans/2026-12-07-explore-x1-search-fund-page-plan.md`), test id prefix `ex-state-`. Uses the existing `SectionState` and the foundation `EmptyState`; adds only what is missing. S8 a (empty filter result) belongs to X3 and is not built here.",
+  "states": [
+   [
+    "S8",
+    2
+   ],
+   [
+    "S8",
+    3
+   ],
+   [
+    "S8",
+    4
+   ],
+   [
+    "S8",
+    5
+   ],
+   [
+    "S8",
+    6
+   ]
+  ],
+  "route": "any Explore page that shows prices, a section or a fund list row",
+  "regions": "Build ONLY: the stale-prices notice (S8 b), the \"ONE STEP TO UNLOCK\" prompt as a bold block (S8 c; reuse `StatementPrompt` from the home card if merged, otherwise this card's own version with the same props, and say which), the section-cannot-load block (S8 d, built on `SectionState`), the limited-data tip on a list row (S8 e) and the fund-too-new note (S8 f).",
+  "strings_note": "All strings by key in `exploreCopy.ts` (read-only for you). The numbers, names and dates in the mockup are illustrative: they come from props or the API, never from copy. A string the mockup shows that has no key is reported under \"strings flagged NEW\" and left out of the code; the red-test handoff adds approved keys.",
+  "dom": "Files and props (under `frontend/src/features/explore/components/`): `StaleNotice.tsx` `{ asOf: string; scopeLabel?: string }`, `SectionUnavailable.tsx` `{ title: string; reason?: string }`, `LimitedDataTip.tsx` `{ missing: string[] }`, `FundTooNewNote.tsx` `{ yearsShown: number }`. Test ids: `ex-state-stale`, `ex-state-unlock`, `ex-state-unavailable`, `ex-state-limited`, `ex-state-too-new`.",
+  "states_table": "| State | Trigger (fixture) | What shows | Reference |\n|---|---|---|---|\n| stale | `asOf` older than 4 days | the notice with the date and the \"Why?\" control | S8 b |\n| no portfolio | no portfolio | the bold unlock block | S8 c |\n| section cannot load | a section reports `unavailable` | title and the other-sections-unaffected line | S8 d |\n| limited data | missing fields listed | the dark tooltip with the missing items | S8 e |\n| fund too new | younger than 3 years | the note with the years shown | S8 f |\n\nOpen points for the owner: (1) the \"Why?\" control has no destination page in release 1; it renders as an inert link (`aria-disabled`).",
+  "layout_note": "Each state is a block that takes the width of its container; the tooltip is anchored to its row and flips to stay on screen. Read the exact boxes below.",
+  "a11y": "Every control is a real button or link with a visible label or `aria-label`; focus ring is the live token `--ui-focus`; the tab order follows the visual order; reduced motion removes transitions; contrast comes from the tokens. A region whose data is `unavailable` renders its state component, never an empty box. The tooltip opens on focus and hover and closes on Esc; the stale notice is `role=status`; the unlock block is a labelled region with a real button.",
+  "tests": "Red tests (Codex, handoff H1-RT3): `StaleNotice.test.tsx`, `SectionUnavailable.test.tsx`, `LimitedDataTip.test.tsx`, `FundTooNewNote.test.tsx`; the same handoff adds the strings to `exploreCopy.ts` with exact-match tests.",
+  "files": "Allowed to create: `frontend/src/features/explore/components/StaleNotice.tsx`, `SectionUnavailable.tsx`, `LimitedDataTip.tsx`, `FundTooNewNote.tsx`. Allowed: only the files named in this section. Forbidden: everything else, in particular `backend/**`, `frontend/src/shell/**` (Claude flips the route live after review), `frontend/src/features/individual-fund/**` (read it, import from it, never edit it), `exploreCopy.ts` and the other Codex foundation files (read-only: a string or helper you need and cannot find is reported, not added), the red-test files, and any existing screen. A file you need outside the list is reported, not edited.",
+  "commands": "Only `wave-fe-check.sh ag-explore-x1-states test src/features/explore`, `types`, `lint src/features/explore`, and `build` at the end. No other command.",
+  "prompt": "You are the front-end builder for Unifolio Explore (Antigravity). Open the folder C:\\Users\\Dell\\ag-explore-x1-states (branch ag/x1-states). Read this packet top to bottom, then the red tests listed in section 10. Show the tests failing, build only the allowed files until they pass, run only the commands in section 12, and end with the ANTIGRAVITY REPORT block from section 13. Build only the regions named in section 3; the mockup wins over every sentence in the packet; if it and an owner decision disagree, or a field or string is missing, stop and report. Do not edit any file outside section 11. No literal colours, sizes, radii or spacing: tokens only."
  }
 }
