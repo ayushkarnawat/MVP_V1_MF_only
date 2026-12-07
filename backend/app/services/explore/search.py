@@ -6,11 +6,11 @@ from decimal import Decimal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Numeric, String, and_, cast, func, literal, or_, select, text
+from sqlalchemy import Numeric, String, and_, cast, func, inspect, literal, or_, select, text, union_all
 from sqlalchemy.orm import Session, aliased
 
 from app.models.enums import DisclosureBatchStatus, SchemePlanType
-from app.models.reference import DisclosureBatch, NavHistory, Scheme, SchemeFundManager, SchemeHolding, StockMaster
+from app.models.reference import DisclosureBatch, ExploreFundMetrics, NavHistory, Scheme, SchemeFundManager, SchemeHolding, StockMaster
 from app.services.explore.held import held_scheme_ids
 from app.services.explore.normalise import normalise_name
 from app.services.explore.schemas import FundRow, NameGroup, SearchResult, StockGroup
@@ -116,18 +116,38 @@ def _other_groups(db: Session, tokens: list[str], limit: int):
     return house_rows, manager_rows, [StockGroup(isin=isin, name=name, fund_count=count) for isin, name, count in stocks]
 
 
-def _search_statement(dialect: str, raw: str, key: str, tokens: list[str]):
+def _key_matches(dialect: str, key: str, tokens: list[str], column):
+    similarity = literal(Decimal("0"), type_=Numeric(8, 6))
+    condition = _token_match(column, tokens)
+    if dialect == "postgresql":
+        similarity = func.word_similarity(key, column).cast(Numeric(8, 6))
+        condition = or_(condition, literal(key).bool_op("<%")(column))
+    return similarity, condition
+
+
+def _search_statement(dialect: str, raw: str, key: str, tokens: list[str], *, use_metrics: bool = False):
     similarity = literal(Decimal("0"), type_=Numeric(8, 6))
     if re.fullmatch(r"INF[0-9A-Z]{9}", raw.upper()):
         condition = or_(Scheme.isin == raw.upper(), Scheme.isin_reinvest == raw.upper())
     elif re.fullmatch(r"[0-9]+", raw):
         condition = Scheme.amfi_code == raw
     else:
-        condition = _token_match(Scheme.search_key, tokens)
-        if dialect == "postgresql":
-            similarity = func.word_similarity(key, Scheme.search_key).cast(Numeric(8, 6))
-            condition = or_(condition, literal(key).bool_op("<%")(Scheme.search_key))
-    return select(Scheme, similarity.label("similarity")).where(_eligible(), condition)
+        similarity, condition = _key_matches(dialect, key, tokens, Scheme.search_key)
+        if use_metrics:
+            metrics = ExploreFundMetrics
+            stored_similarity, stored_condition = _key_matches(dialect, key, tokens, metrics.search_key)
+            stored = select(metrics.scheme_id.label("id"), stored_similarity.label("similarity"),
+                            metrics.search_key.label("matched_search_key")).where(stored_condition)
+            # Per fund, not per pool: a fund added after J2's last write (no metrics row yet) stays
+            # searchable through its scheme key. A primary-key lookup, so it is cheap.
+            has_metrics = select(metrics.scheme_id).where(metrics.scheme_id == Scheme.id).correlate(Scheme).exists()
+            fallback = select(Scheme.id, similarity.label("similarity"),
+                              Scheme.search_key.label("matched_search_key")).where(~has_metrics, condition)
+            candidates = union_all(stored, fallback).subquery()
+            return select(Scheme, candidates.c.similarity, candidates.c.matched_search_key).join(
+                candidates, candidates.c.id == Scheme.id).where(_eligible())
+    return select(Scheme, similarity.label("similarity"),
+                  Scheme.search_key.label("matched_search_key")).where(_eligible(), condition)
 
 
 def search_funds(db: Session, user_id: UUID, q: str, limit: int = 8, *, now: datetime | None = None) -> SearchResult:
@@ -145,7 +165,9 @@ def search_funds(db: Session, user_id: UUID, q: str, limit: int = 8, *, now: dat
     dialect = db.get_bind().dialect.name
     if dialect == "postgresql" and not (shortcut or numeric):
         db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.3"))
-    statement = _search_statement(dialect, raw, key, tokens)
+    # Also supports X1-only reference databases before the X2 migration is applied.
+    use_metrics = inspect(db.connection()).has_table(ExploreFundMetrics.__tablename__)
+    statement = _search_statement(dialect, raw, key, tokens, use_metrics=use_metrics)
     matched = db.execute(statement).all()
     families: dict[str, list[Scheme]] = defaultdict(list)
     if matched:
@@ -157,17 +179,18 @@ def search_funds(db: Session, user_id: UUID, q: str, limit: int = 8, *, now: dat
         for scheme in db.scalars(expansion):
             families[_family(scheme)].append(scheme)
     held = held_scheme_ids(db, user_id)
-    fuzzy = {scheme.id: score for scheme, score in matched}
+    fuzzy = {scheme.id: score for scheme, score, _ in matched}
+    search_keys = {scheme.id: stored_key for scheme, _, stored_key in matched}
 
     def rank(scheme: Scheme):
-        search = scheme.search_key or ""
+        search = search_keys.get(scheme.id) or ""
         tier = (0 if normalise_name(scheme.name) == key else 1 if search.startswith(key)
                 else 2 if _matches(search, tokens) else 3)
         return tier, not scheme.is_active, -(fuzzy.get(scheme.id) or Decimal("0")), scheme.name.casefold(), str(scheme.id)
 
     best_match: dict[str, Scheme] = {}
     best_rank = {}
-    for scheme, _ in matched:
+    for scheme, _, _ in matched:
         family = _family(scheme)
         scheme_rank = rank(scheme)
         if family not in best_rank or scheme_rank < best_rank[family]:

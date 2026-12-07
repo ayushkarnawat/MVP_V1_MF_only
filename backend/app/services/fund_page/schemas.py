@@ -302,6 +302,26 @@ class ManagerResponse(FundModel):
     managers: list[ManagerOut]
 
 
+class ExploreScoreResponse(FundModel):
+    status: Literal["ready"] = "ready"
+    scheme_id: str
+    scheme_name: str
+    source: Literal["stored"] = "stored"
+    computed_at: datetime
+    score: str
+    band: str | None
+    return_percentile: str | None
+    consistency_percentile: str | None
+    downside_risk_percentile: str | None
+    risk_adjusted_percentile: str | None
+    upside_participation_percentile: str | None
+    valuation_percentile: str | None
+    cost_efficiency_percentile: str | None
+    flags: list[str]
+    score_as_of: date | None
+    not_scored_reason: str | None
+
+
 class ScoreResponse(FundScoreRow):
     not_scored_reason: str | None = Field(default=None, exclude_if=lambda value: value is None)
     status: Literal["ready"] = "ready"
