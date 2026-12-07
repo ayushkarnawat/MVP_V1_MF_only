@@ -382,6 +382,8 @@ class SchemeHoldingHistory(Base):
     __tablename__ = "scheme_holdings_history"
     __table_args__ = (
         Index("ix_scheme_holdings_history_scheme_month", "scheme_id", "month"),
+        Index("ix_scheme_holdings_history_run_id", "run_id", postgresql_where=text("run_id IS NOT NULL"),
+              sqlite_where=text("run_id IS NOT NULL")),
         UniqueConstraint("scheme_id", "month", "isin", "name", name="uq_scheme_holdings_history_row"),
     )
 
@@ -399,6 +401,9 @@ class SchemeHoldingHistory(Base):
     ytm: Mapped[Decimal | None] = mapped_column(Numeric(8, 4), nullable=True)
     maturity_date: Mapped[date_ | None] = mapped_column(Date, nullable=True)
     instrument_kind: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Set only by the 36-month backfill runner (Task X0-5), so one run can be undone; NULL for rows
+    # archived by the retention prune. Not a foreign key: a run id is an opaque label.
+    run_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
 
 
 class StockMaster(Base):

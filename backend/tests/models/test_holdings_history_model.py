@@ -12,9 +12,9 @@ def test_history_model_contract():
     table = SchemeHoldingHistory.__table__
     assert set(table.columns.keys()) == {
         "id", "scheme_id", "month", "isin", "name", "sector", "weight_pct", "shares",
-        "market_value", "rating_raw", "rating_bucket", "ytm", "maturity_date", "instrument_kind",
+        "market_value", "rating_raw", "rating_bucket", "ytm", "maturity_date", "instrument_kind", "run_id",
     }
-    assert [tuple(c.name for c in index.columns) for index in table.indexes] == [("scheme_id", "month")]
+    assert sorted(tuple(c.name for c in index.columns) for index in table.indexes) == [("run_id",), ("scheme_id", "month")]
     assert any(isinstance(c, UniqueConstraint) and tuple(c.columns.keys()) ==
                ("scheme_id", "month", "isin", "name") for c in table.constraints)
     assert {fk.target_fullname for fk in table.foreign_keys} == {"schemes.id"}
@@ -41,8 +41,8 @@ def test_history_migration_sqlite_round_trip():
             inspector = inspect(connection)
             assert {c["name"] for c in inspector.get_columns("scheme_holdings_history")} == set(
                 SchemeHoldingHistory.__table__.columns.keys())
-            assert [tuple(i["column_names"]) for i in inspector.get_indexes("scheme_holdings_history")] == [
-                ("scheme_id", "month")]
+            assert sorted(tuple(i["column_names"]) for i in inspector.get_indexes("scheme_holdings_history")) == [
+                ("run_id",), ("scheme_id", "month")]
             assert [tuple(c["column_names"]) for c in inspector.get_unique_constraints("scheme_holdings_history")] == [
                 ("scheme_id", "month", "isin", "name")]
             migration.downgrade()
