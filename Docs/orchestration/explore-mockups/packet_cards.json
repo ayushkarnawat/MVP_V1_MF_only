@@ -1,0 +1,86 @@
+{
+ "x1-15-search": {
+  "id": "X1-15",
+  "title": "Explore search (the dropdown on every Explore page)",
+  "date": "7 Dec 2026",
+  "lane": "x1-search",
+  "branch": "x1-search",
+  "new_or_reuse": "New folder and project",
+  "cut_from": "batch/explore-candidate after X1 is merged (until then `batch/x1`)",
+  "draft_note": "Not ready to send: it needs (1) the Codex foundation merged (X1-13 parts a and b: `exploreCopy.ts`, `Combobox`, `useDebouncedValue`, `api.ts`, `types.ts`, fixtures), (2) the red tests of handoff H1-RT1, (3) the search golden `backend/tests/golden/explore/search.json` merged (X1-5), and (4) the owner's yes on the three open points in section 6.",
+  "parent": "Plan `Docs/superpowers/plans/2026-12-07-explore-x1-search-fund-page-plan.md`, card X1-15, test id prefix `ex-search-`. Backend: Task X1-5 (`GET /explore/search`). Owner decisions: OD-1 to OD-7 in `decisions.md` (7 Dec). Manager and stock groups are off in the first release (the API returns them empty); the front end renders a group only when it has rows.",
+  "states": [
+   [
+    "S2",
+    1
+   ],
+   [
+    "S2",
+    2
+   ],
+   [
+    "S2",
+    3
+   ],
+   [
+    "S22",
+    1
+   ],
+   [
+    "S9",
+    1
+   ],
+   [
+    "S9",
+    5
+   ],
+   [
+    "S9",
+    6
+   ]
+  ],
+  "route": "the dropdown under the search box on every Explore page (`/explore`, `/explore/funds/:schemeId`, `/explore/search`); choosing a fund opens `/explore/funds/:schemeId` (`paths.explore.fund(id)`)",
+  "regions": "The mockup notes below each state are the region list: they are copied verbatim by the generator in the block for each state. Build only the dropdown, the search box states and their copy; the page around them belongs to other cards.",
+  "strings_note": "Every string is in `frontend/src/features/explore/exploreCopy.ts` (Codex, X1-13 part a), by key. The packet lists no new copy. A string you see in the mockup that has no key there is flagged NEW in your report and left out; you never type a literal in a component. Group headings: Your funds, All funds, Fund houses, Fund managers, Stocks. Row right-hand tags: \"You hold this\" and \"open\".",
+  "dom": "Files and props (all under `frontend/src/features/explore/components/`): `FundSearchBox.tsx` `{ initialQuery?: string; autoFocus?: boolean; onNavigate?: (path: string) => void }` (wraps Combobox, `useDebouncedValue(q, 250)`, calls `searchFunds(q)` from `api.ts`); `SearchGroups.tsx` `{ groups: SearchResponse; onSelectFund: (id: string) => void }`; `FundResultRow.tsx` `{ row: FundRow; selected: boolean }` (uses `SchemeLogo`, `planPill`, `shortCategory`); `HeldBadge.tsx` `{ held: boolean }`. Test ids: `ex-search-box`, `ex-search-clear`, `ex-search-dropdown`, `ex-search-group-<key>`, `ex-search-row`, `ex-search-empty`, `ex-search-hint`, `ex-search-error`, `ex-held-badge`. Roles: `combobox` on the input, `listbox` on the dropdown, `option` on rows, `aria-activedescendant`, `aria-expanded`.",
+  "states_table": "| State | Trigger (fixture) | What shows | Reference |\n|---|---|---|---|\n| results in groups | `search.json` with your_funds and all_funds rows | Your funds group, All funds group, held badge on held rows | S2 state 1 |\n| no results | response with all groups empty and total_matches 0 | the empty text, no rows | S2 state 2 |\n| only a fund not held | your_funds empty, one all_funds row | no Your funds heading | S2 state 3 |\n| managers and stocks | response with manager and stock rows (flag-on fixture) | two extra groups | S22 state 1 |\n| focused, nothing typed | input focused, empty | the focus ring and placeholder only | S9 state 5 |\n| short, empty, error | q shorter than 2 (hint `type_more`), empty, and a failed request | the hint, the empty text, the error text with a retry | S9 state 6 |\n| typing on the home | typing \"flexi\" | same dropdown under the home banner | S9 state 1 |\n\nOpen points for the owner (Claude asks before this packet goes out): (1) Fund house, manager and stock rows have no destination page in release 1 (no mockup, built later): they render but are inert (`aria-disabled`) until X2 and X3. (2) Enter with no row selected goes to the hidden `/explore/search?q=` placeholder page. (3) The held badge text is \"You hold this\" for the family-held case; the member-specific text \"held by <member>\" comes from the API field `held_by`, not from the client.",
+  "layout_note": "Container and dropdown widths come from the boxes below at 1440. The dropdown is as wide as the search box and sits directly under it (the mockup's `m-dd left` with `width:100%`); it scrolls inside, never the page; it is not sticky. At 1280 and 1536 the box keeps its width rule (fills its banner column) and the dropdown follows it.",
+  "a11y": "Arrow Up and Down move the selected row (wraps), Enter opens the selected fund, Esc closes and keeps the text, Home and End go to the first and last row, Tab leaves the control; selected row is announced through `aria-activedescendant`; the count of results is in a polite live region. Focus ring is the live token `--ui-focus`; Esc closes the dropdown and keeps the typed text; reduced motion removes any transition; contrast comes from the tokens.",
+  "tests": "Red tests (Codex, handoff H1-RT1, branch `batch/x1-rt1`): `FundSearchBox.test.tsx`, `SearchGroups.test.tsx`, `FundResultRow.test.tsx`, `HeldBadge.test.tsx` under `frontend/src/features/explore/components/` (paths to be confirmed when committed). Fixtures: `frontend/src/features/explore/fixtures/search.json` (copied by Codex from the backend golden) plus one empty-response fixture. You show the tests failing, never edit them, then build until they pass.",
+  "files": "Allowed to create: `frontend/src/features/explore/components/FundSearchBox.tsx`, `SearchGroups.tsx`, `FundResultRow.tsx`, `HeldBadge.tsx`, and one style file `FundSearchBox.css` if the repo's features use per-feature CSS (follow the individual-fund feature). Allowed: only the files named in this section. Forbidden: everything else, in particular `backend/**`, `frontend/src/shell/**`, `frontend/src/features/individual-fund/**` (another card owns it), `exploreCopy.ts` and the other Codex foundation files (read-only for you: a string or helper you need and cannot find is reported, not added), the red-test files, and any existing screen. A file you need outside the list is reported, not edited.",
+  "commands": "Only `wave-fe-check.sh ag-explore-x1-search test src/features/explore/components`, then the same with `types`, `lint src/features/explore`, and `build` at the end. No other command. (On the owner's laptop the script needs `export UNIFOLIO_AG_ROOT=/mnt/c/Users/Dell`.) Claude runs the backend and API tests.",
+  "prompt": "You are the front-end builder for Unifolio Explore (Antigravity). Open the folder C:\\Users\\Dell\\ag-explore-x1-search (branch ag/x1-search). Read this packet top to bottom, then the red tests listed in section 10. Show the tests failing, build only the allowed files until they pass, run only the commands in section 12, and end with the ANTIGRAVITY REPORT block from section 13. The mockup wins over every sentence in the packet; if it and an owner decision disagree, or a field or string is missing, stop and report. Do not edit any file outside section 11. No literal colours, sizes, radii or spacing: tokens only."
+ },
+ "x1-16-home": {
+  "id": "X1-16",
+  "title": "Explore home, with and without a portfolio (release 1 regions)",
+  "date": "7 Dec 2026",
+  "lane": "x1-home",
+  "branch": "x1-home",
+  "new_or_reuse": "New folder and project",
+  "cut_from": "batch/explore-candidate after X1 is merged (until then `batch/x1`)",
+  "draft_note": "Not ready to send. It needs (1) the Codex foundation merged (X1-13 a and b), (2) the red tests of handoff H1-RT2, (3) the search card X1-15 merged (the home banner embeds `FundSearchBox`), (4) an answer to the **API gap** in section 5, and (5) the owner's yes on the points in section 6.",
+  "parent": "Plan card X1-16 (`...x1-search-fund-page-plan.md`), test id prefix `ex-home-`. X2 replaces this page with S26 (category tiles), so build only the regions listed here and keep them as separate components. S1b (no portfolio yet) is the same page with the statement prompt first under the search.",
+  "states": [
+   [
+    "S1",
+    1
+   ],
+   [
+    "S1b",
+    1
+   ]
+  ],
+  "route": "`/explore` (the placeholder route from X1-12 is replaced by this page's lazy import)",
+  "regions": "Build ONLY: note 1 (search banner with the headline, sub-line and `FundSearchBox`), the three counters under it (fund houses, SEBI categories, daily prices as of <date>), note 5 (Your portfolio, for context) and note 4 (Learn links). **Do not build** notes 2 and 3 (category tiles, fund houses and quick lists): they arrive with X2 and S26. S1b: the same banner, with the statement prompt (\"ONE STEP TO UNLOCK\") in the place of the portfolio section.",
+  "strings_note": "All strings by key in `exploreCopy.ts`. Strings in the mockup that belong to notes 2 and 3 are not built and need no key. The numbers in the mockup (55, 40, 6 Nov 2026, the fund names and values) are illustrative: they come from props or the API, never from copy.",
+  "dom": "Files (under `frontend/src/features/explore/`): `ExplorePage.tsx` (page, uses `PageLayout`; chooses PortfolioSection or StatementPrompt by `hasPortfolio`), `components/PortfolioSection.tsx` `{ summary: PortfolioSummary }`, `components/StatementPrompt.tsx` `{ onUpload: () => void }` (opens the existing import flow through the existing hook; do not build a new upload). Test ids: `ex-home-page`, `ex-home-banner`, `ex-home-counters`, `ex-home-portfolio`, `ex-home-prompt`, `ex-home-learn-link`.",
+  "states_table": "| State | Trigger (fixture) | What shows | Reference |\n|---|---|---|---|\n| with portfolio | `hasPortfolio: true`, a portfolio summary fixture | banner, counters, portfolio section, learn links | S1 |\n| no portfolio yet | `hasPortfolio: false` | banner, counters, the statement prompt first under the search, learn links | S1b |\n| loading and error | the section's data pending or failed | `SectionState` loading and error for the portfolio section only; the banner always shows | S8 shared states (build with the screen) |\n\nOpen points for the owner: (1) **API gap:** the plan has no endpoint for the three counters (fund houses, SEBI categories, latest price date) and none says where the portfolio section reads from (\"stored sections, no recompute\"). Proposal: a tiny `GET /explore/home` facts endpoint (counts from the live schemes, latest stored price date) as a new backend task before this packet goes out; the portfolio section reuses the existing portfolio summary hook (Codex names it in H1-RT2). (2) The learn links (category guides, glossary) have no destination pages yet: they render as inert links until the guides exist (no mockup for them).",
+  "layout_note": "Banner full width of the content column; the three counters sit under the search box in a row; the portfolio section is a card below. Read the exact boxes below at 1440; at 1280 and 1536 the content column flexes and the banner text wraps, the cards keep their gaps.",
+  "a11y": "The search box is the first focus stop on the page; the portfolio section is a labelled region (`aria-labelledby` its heading); the statement prompt is a button. Focus ring is the live token `--ui-focus`; Esc closes the dropdown and keeps the typed text; reduced motion removes any transition; contrast comes from the tokens.",
+  "tests": "Red tests (Codex, handoff H1-RT2, branch `batch/x1-rt2`): `ExplorePage.test.tsx`, `PortfolioSection.test.tsx`, `StatementPrompt.test.tsx` (paths to be confirmed). Fixtures: `portfolio_summary.json` and the home facts fixture, copied from the backend goldens by Codex.",
+  "files": "Allowed to create: `frontend/src/features/explore/ExplorePage.tsx`, `components/PortfolioSection.tsx`, `components/StatementPrompt.tsx`, and the one edit of the lazy import in `frontend/src/shell/routes/explore.route.tsx` is **not** yours: Claude changes the route after review. Allowed: only the files named in this section. Forbidden: everything else, in particular `backend/**`, `frontend/src/shell/**`, `frontend/src/features/individual-fund/**` (another card owns it), `exploreCopy.ts` and the other Codex foundation files (read-only for you: a string or helper you need and cannot find is reported, not added), the red-test files, and any existing screen. A file you need outside the list is reported, not edited.",
+  "commands": "Only `wave-fe-check.sh ag-explore-x1-home test src/features/explore`, `types`, `lint src/features/explore`, and `build` at the end. No other command.",
+  "prompt": "You are the front-end builder for Unifolio Explore (Antigravity). Open the folder C:\\Users\\Dell\\ag-explore-x1-home (branch ag/x1-home). Read this packet top to bottom, then the red tests listed in section 10. Show the tests failing, build only the allowed files until they pass, run only the commands in section 12, and end with the ANTIGRAVITY REPORT block from section 13. Build only the regions named in section 3; the mockup wins over every sentence in the packet; if it and an owner decision disagree, or a field or string is missing, stop and report. Do not edit any file outside section 11. No literal colours, sizes, radii or spacing: tokens only."
+ }
+}
