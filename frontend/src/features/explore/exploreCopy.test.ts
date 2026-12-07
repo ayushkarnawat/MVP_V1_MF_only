@@ -3,11 +3,12 @@ import { exploreCopy } from "./exploreCopy";
 
 describe("exploreCopy", () => {
   it("locks every static string to the approved OD-6 and S1/S2/S4/S4b/S22/S25 copy", () => {
-    const { noFunds, noHeldFunds, states: _states, fitMessages: _fitMessages, calculator: _calculator, fund: _fund, ...strings } = exploreCopy;
+    const { noFunds, noHeldFunds, states: _states, fitMessages: _fitMessages, calculator: _calculator, fund: _fund, variant: _variant, ...strings } = exploreCopy;
     expect(_states).toBeDefined();
     expect(_fitMessages).toBeDefined();
     expect(_calculator).toBeDefined();
     expect(_fund).toBeDefined();
+    expect(_variant).toBeDefined();
     expect(strings).toEqual({
       searchPlaceholder: "Search a fund, fund house or ISIN…",
       yourFunds: "Your funds",
@@ -161,3 +162,55 @@ it("pins fund page labels to S4 and S25", () => {
 });
 
 it("pins the held via count to S4", () => { expect(exploreCopy.fitMessages.heldVia.replace("{count}", "3")).toBe("3 of your funds"); });
+
+it("pins S10 title exactly", () => {
+  expect(exploreCopy.variant.title).toBe("Choose a variant");
+});
+
+it("pins S10 count exactly", () => {
+  expect(exploreCopy.variant.count.replace("{count}", "4")).toBe("4 variants of this fund");
+});
+
+it("pins S10 plan exactly", () => {
+  expect(exploreCopy.variant.plan).toBe("Plan");
+});
+
+it("pins S10 direct exactly", () => {
+  expect(exploreCopy.variant.direct).toBe("Direct");
+});
+
+it("pins S10 regular exactly", () => {
+  expect(exploreCopy.variant.regular).toBe("Regular");
+});
+
+it("pins S10 held exactly", () => {
+  expect(exploreCopy.variant.held.replace("{plan}", "Regular")).toBe("You hold the Regular plan");
+});
+
+it("pins S10 option exactly", () => {
+  expect(exploreCopy.variant.option).toBe("Option");
+});
+
+it("pins S10 growth exactly", () => {
+  expect(exploreCopy.variant.growth).toBe("Growth");
+});
+
+it("pins S10 idcwPayout exactly", () => {
+  expect(exploreCopy.variant.idcwPayout).toBe("IDCW payout");
+});
+
+it("pins S10 idcwReinvest exactly", () => {
+  expect(exploreCopy.variant.idcwReinvest).toBe("IDCW reinvest");
+});
+
+it("pins S10 unranked exactly", () => {
+  expect(exploreCopy.variant.unranked).toBe("Payout (IDCW) and bonus options use the unit price, which does not include payouts. Their returns are shown with this note and they are not ranked.");
+});
+
+it("pins bonus exactly (not in S10, awaiting Claude's yes)", () => {
+  expect(exploreCopy.variant.bonus).toBe("Bonus");
+});
+
+it("pins other exactly (not in S10, awaiting Claude's yes)", () => {
+  expect(exploreCopy.variant.other).toBe("Other");
+});

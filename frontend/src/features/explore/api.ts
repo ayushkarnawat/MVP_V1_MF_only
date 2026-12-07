@@ -1,6 +1,6 @@
 import { API_BASE_URL, ApiError, cachedFetch, invalidateApiCache, parseErrorDetail } from "@/lib/apiClient";
 import { getToken } from "../auth/session";
-import type { CalcSeriesResult, FitConsent, FitResult, FitUnavailable, HomeFacts, OverviewResult, SearchResult } from "./types";
+import type { CalcSeriesResult, FitConsent, FitResult, FitUnavailable, HomeFacts, HomePortfolio, OverviewResult, SearchResult } from "./types";
 
 async function request(path: string, options: RequestInit = {}): Promise<Response> {
   const headers = new Headers(options.headers);
@@ -20,6 +20,9 @@ export function searchFunds(q: string, signal?: AbortSignal): Promise<SearchResu
 }
 export function getExploreHome(signal?: AbortSignal): Promise<HomeFacts> {
   return get("/explore/home", { signal });
+}
+export function getHomePortfolio(scope = "family", signal?: AbortSignal): Promise<HomePortfolio> {
+  return get(`/explore/home/portfolio?${new URLSearchParams({ scope })}`, { signal });
 }
 export function getPortfolioFit(schemeId: string, scope: string): Promise<FitResult | FitUnavailable> {
   // Fit is consent-sensitive; an old accepted result must not survive withdrawal.

@@ -1,0 +1,22 @@
+{
+  "ready": {
+    "status": "ready",
+    "scope_label": "Family Combined",
+    "funds_held": 7,
+    "categories": 7,
+    "largest_category": { "label": "Flexi Cap Fund", "share_pct": "30.00" },
+    "allocation": [
+      { "label": "Flexi Cap Fund", "share_pct": "30.00" },
+      { "label": "Large Cap Fund", "share_pct": "20.00" },
+      { "label": "ELSS", "share_pct": "15.00" },
+      { "label": "Index Fund", "share_pct": "12.00" },
+      { "label": "Hybrid", "share_pct": "10.00" },
+      { "label": "Other", "share_pct": "13.00" }
+    ],
+    "not_held_categories": ["Mid Cap Fund", "Corporate Bond Fund", "Liquid Fund", "Multi Cap Fund"],
+    "as_of": null,
+    "computed_at": "2026-12-07T06:00:00Z"
+  },
+  "no_portfolio": { "status": "no_portfolio", "scope_label": "Family Combined", "computed_at": "2026-12-07T06:00:00Z" },
+  "not_ready": { "status": "not_ready", "scope_label": "Family Combined", "computed_at": "2026-12-07T06:00:00Z" }
+}
