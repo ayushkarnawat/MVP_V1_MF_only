@@ -72,7 +72,15 @@ case "$lane" in
   es-pr) SRC="$WT/unifolio-es-pr/frontend" ;;   # PDF export speed: print page (batch/es-pr)
   hbcd) SRC="$WT/unifolio-hbcd/frontend" ;;   # Head of Family B, C, D and D-2: integration (batch/hbcd)
   hbcd-rt) SRC="$WT/unifolio-hbcd-rt/frontend" ;;   # Head of Family B, C, D: Codex foundation (batch/hbcd-rt)
-  es) SRC="$WT/unifolio-es/frontend" ;;   # PDF export speed: integration (batch/es)
+  es) SRC="$WT/unifolio-es/frontend" ;;
+  # Debt program (4 Dec 2026): lane worktrees live on C:
+  debt-p0-aux) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p0-aux/frontend" ;;   # P0 Codex front-end foundation
+  debt-p2-align) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p2-align/frontend" ;;
+  debt-cand) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-candidate/frontend" ;;   # merged debt candidate
+  debt-p2-rt) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p2-rt/frontend" ;;
+  debt-p3-rt) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p3-rt/frontend" ;;
+  debt-p4-rt) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p4-rt/frontend" ;;
+  debt-p5-rt) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p5-rt/frontend" ;;   # PDF export speed: integration (batch/es)
   es-pr) SRC="$WT/unifolio-es-pr/frontend" ;;   # PDF export speed: print page refactors (batch/es-pr)
   # MF new features (1 Dec 2026): red-test lanes (Codex-3) and integration lanes; WT=/mnt/c/Users/Dell/lanes
   p1a-rt) SRC="$WT/unifolio-p1-a-rt/frontend" ;;
@@ -80,7 +88,14 @@ case "$lane" in
   p1c1-rt) SRC="$WT/unifolio-p1-c1-rt/frontend" ;;
   p1b-rt) SRC="$WT/unifolio-p1-b-rt/frontend" ;;
   p1c3-rt) SRC="$WT/unifolio-p1-c3-rt/frontend" ;;
+  p1ad2-rt) SRC="$WT/unifolio-p1-ad-2-rt/frontend" ;;
+  p1c2) SRC="$WT/unifolio-p1-c2/frontend" ;;
+  p1c2-rt) SRC="$WT/unifolio-p1-c2-rt/frontend" ;;
   p10b-rt) SRC="$WT/unifolio-p1-0b-rt/frontend" ;;
+  # Explore (7 Dec 2026): lane worktrees live on C:
+  ex-shell) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-shell/frontend" ;;   # X1-12 shell row and routes
+  ex-x1) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1/frontend" ;;   # batch/x1 integration
+  fe-*) SRC="$WT/unifolio-${lane}/frontend" ;;   # per-plan frontend integration worktrees (fe-b, fe-c1, fe-c3, fe-ad1, fe-ad2, fe-a)
   ag-*) SRC="$AG/${lane}/frontend" ;;
   *) echo "unknown lane $lane" >&2; exit 2 ;;
 esac
