@@ -92,6 +92,9 @@ case "$lane" in
   p1c2) SRC="$WT/unifolio-p1-c2/frontend" ;;
   p1c2-rt) SRC="$WT/unifolio-p1-c2-rt/frontend" ;;
   p10b-rt) SRC="$WT/unifolio-p1-0b-rt/frontend" ;;
+  # Explore (7 Dec 2026): lane worktrees live on C:
+  ex-shell) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-shell/frontend" ;;   # X1-12 shell row and routes
+  ex-x1) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1/frontend" ;;   # batch/x1 integration
   fe-*) SRC="$WT/unifolio-${lane}/frontend" ;;   # per-plan frontend integration worktrees (fe-b, fe-c1, fe-c3, fe-ad1, fe-ad2, fe-a)
   ag-*) SRC="$AG/${lane}/frontend" ;;
   *) echo "unknown lane $lane" >&2; exit 2 ;;
