@@ -115,7 +115,9 @@ def test_download_failure_exits_nonzero_logs_the_traceback_and_writes_nothing(db
     monkeypatch.setattr(job, "SessionLocal", lambda: nullcontext(db_session))
     assert job.main([], today=TODAY, downloader=download) == 1
     download.assert_called_once_with()
-    assert capsys.readouterr().err == "explore-nav-topup failed: ReadError; no partial AMFI file was inserted\n"
+    record = next(r for r in caplog.records if "explore-nav-topup failed" in r.getMessage())
+    assert record.exc_info is not None and record.exc_info[0] is httpx.ReadError  # the failure email can be diagnosed
+    assert "may already be stored" in record.getMessage()
     assert db_session.query(NavHistory).count() == 0
 
 
