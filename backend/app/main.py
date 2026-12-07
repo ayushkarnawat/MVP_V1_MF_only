@@ -35,6 +35,7 @@ from app.services.analytics.pdf_export import start_browser, stop_browser
 from app.services.export.browser_pool import close_pool
 from app.services.tax import reminders as tax_reminders  # registers the journal generator and setting
 from app.services.analytics import tbill_series  # registers the shared risk-free settings
+from app.services.explore import settings as explore_settings  # registers Explore settings
 from app.services.import_.crypto import decode_key
 from app.services.import_.file_storage import LocalFileStorage, default_file_storage
 
@@ -176,14 +177,23 @@ def _seed_consent_drafts() -> None:
     # nothing is approved or published here. Own transaction under the admin state lock
     # (several workers start at once); a failure is logged by type and never blocks
     # start-up of the customer app.
-    from app.services.admin.content import seed_consents_at_startup
     try:
+        from app.services.admin.content import seed_consents_at_startup
         with SessionLocal() as db:
             _lock_admin_state(db)
             seed_consents_at_startup(db)
             db.commit()
     except Exception as exc:  # noqa: BLE001
         logging.getLogger(__name__).warning("admin consent seeding skipped: %s", type(exc).__name__)
+
+    try:
+        from app.services.explore.fit import seed_fit_consent
+        with SessionLocal() as db:
+            _lock_admin_state(db)
+            seed_fit_consent(db)
+            db.commit()
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).warning("explore fit consent seeding skipped: %s", type(exc).__name__)
 
 
 class CustomerCORSMiddleware(CORSMiddleware):
