@@ -101,6 +101,7 @@ case "$lane" in
   ex-rt1) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-rt1/frontend" ;;   # H1-RT1 search red tests
   ex-rt2) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-rt2/frontend" ;;   # H1-RT2 home red tests
   ex-rt3) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-rt3/frontend" ;;   # H1-RT3 fund page red tests
+  ex-homepf) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-homepf/frontend" ;;
   ex-rt4) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-rt4/frontend" ;;
   ex-x2) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x2/frontend" ;;
   ex-x2-fe) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x2-fe/frontend" ;;
