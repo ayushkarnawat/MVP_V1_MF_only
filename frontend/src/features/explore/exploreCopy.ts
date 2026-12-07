@@ -22,6 +22,7 @@ export const exploreCopy = {
   moveHint: "↑↓ move",
   openHint: "Enter open",
   closeHint: "Esc close",
+  clearSearch: "Clear search",
   portfolioContext: "Your portfolio, for context",
   learn: "Learn",
   fitTitle: "Fit with your portfolio",
