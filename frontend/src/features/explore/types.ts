@@ -19,6 +19,24 @@ export interface HomeFacts {
   fund_houses: number; categories: number; latest_price_date: string | null;
   as_of: string; computed_at: string;
 }
+export interface HomeCategoryShare { label: string; share_pct: string }
+export interface HomePortfolioReady {
+  status: "ready";
+  scope_label: string;
+  funds_held: number;
+  categories: number;
+  largest_category: HomeCategoryShare | null;
+  allocation: HomeCategoryShare[];
+  not_held_categories: string[];
+  as_of: string | null;
+  computed_at: string;
+}
+export interface HomePortfolioPending {
+  status: "no_portfolio" | "not_ready";
+  scope_label: string;
+  computed_at: string;
+}
+export type HomePortfolio = HomePortfolioReady | HomePortfolioPending;
 export interface HeldVia { scheme_id: string; scheme_name: string }
 export interface SharedStock {
   isin: string; name: string; weight_in_fund: string; weight_in_portfolio: string;

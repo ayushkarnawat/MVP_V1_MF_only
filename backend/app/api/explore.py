@@ -6,6 +6,7 @@ lanes ever edit the same line of main.py. Mounted once in app/main.py.
 """
 from fastapi import APIRouter
 from app.api import explore_calc, explore_fit, explore_fit_consent, explore_home, explore_overview, explore_search
+from app.api import explore_home_portfolio
 
 router = APIRouter(prefix="/explore", tags=["explore"])
 router.include_router(explore_search.router)
@@ -14,3 +15,4 @@ router.include_router(explore_fit_consent.router)
 router.include_router(explore_overview.router)
 router.include_router(explore_calc.router)
 router.include_router(explore_home.router)
+router.include_router(explore_home_portfolio.router)

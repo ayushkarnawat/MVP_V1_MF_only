@@ -2,11 +2,9 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { renderInShell } from "@/shell/testing";
 import * as navigation from "@/shell/nav/useAppNavigate";
-import { fixture } from "@/features/home/fixtures";
-import type { SummaryResponse } from "@/features/home/types";
-import type { SearchResult } from "./types";
-import { useHomeSection } from "@/features/home/useHomeSection";
-import * as homeApi from "@/features/home/api";
+import type { HomePortfolioReady, HomePortfolioPending, SearchResult } from "./types";
+import { useHomePortfolio } from "./useHomePortfolio";
+import portfolioFixtures from "./fixtures/home_portfolio.json";
 import * as sectionState from "@/features/individual-fund/components/SectionState";
 import * as api from "./api";
 import ExplorePage from "./ExplorePage";
@@ -16,11 +14,11 @@ import home from "./fixtures/home.json";
 import search from "./fixtures/search.json";
 import { useExploreSection } from "./useExploreSection";
 
-vi.mock("@/features/home/useHomeSection", () => ({ useHomeSection: vi.fn() }));
+vi.mock("./useHomePortfolio", () => ({ useHomePortfolio: vi.fn() }));
 vi.mock("./useExploreSection", () => ({ useExploreSection: vi.fn() }));
 
-const summary = () => fixture<SummaryResponse>("summary_family");
 const retry = vi.fn();
+const portfolio = portfolioFixtures as { ready: HomePortfolioReady; no_portfolio: HomePortfolioPending; not_ready: HomePortfolioPending };
 const navigate = vi.fn();
 
 beforeEach(() => {
@@ -28,9 +26,8 @@ beforeEach(() => {
   retry.mockClear();
   navigate.mockClear();
   vi.spyOn(navigation, "useAppNavigate").mockReturnValue(navigate);
-  vi.mocked(useHomeSection).mockReset().mockReturnValue({ status: "data", data: summary(), error: null, retry });
+  vi.mocked(useHomePortfolio).mockReset().mockReturnValue({ status: "ready", data: portfolio.ready, error: null, reason: null, retry });
   vi.mocked(useExploreSection).mockReset().mockReturnValue({ status: "ready", data: home, error: null, reason: null, retry });
-  vi.spyOn(homeApi, "getHomeSummary").mockResolvedValue(summary());
   vi.spyOn(api, "searchFunds").mockResolvedValue(search as SearchResult);
   vi.spyOn(sectionState, "SectionState");
 });
@@ -71,7 +68,7 @@ it("shows the banner counters portfolio and learn links when holdings exist", ()
 });
 
 it("puts the statement prompt in the first section after the search banner when holdings are absent", () => {
-  vi.mocked(useHomeSection).mockReturnValue({ status: "data", data: fixture<SummaryResponse>("summary_empty"), error: null, retry });
+  vi.mocked(useHomePortfolio).mockReturnValue({ status: "ready", data: portfolio.no_portfolio, error: null, reason: null, retry });
   renderPage();
   bannerAndSearch();
   counters();
@@ -85,15 +82,16 @@ it("puts the statement prompt in the first section after the search banner when 
   expect(screen.queryByTestId("ex-home-portfolio")).toBeNull();
 });
 
-it("reads the scoped stored Home summary through the existing hook", async () => {
+it("reads scoped stored portfolio through useHomePortfolio", () => {
   renderPage();
-  expect(useHomeSection).toHaveBeenCalled();
-  const [load, deps] = vi.mocked(useHomeSection).mock.calls[0];
-  const signal = new AbortController().signal;
-  await load(signal);
-  expect(homeApi.getHomeSummary).toHaveBeenCalledWith({ viewMode: "aggregate", memberId: null }, signal);
-  expect(deps).toContain("aggregate");
+  expect(useHomePortfolio).toHaveBeenCalledWith("family");
   expect(useExploreSection).toHaveBeenCalledWith("/explore/home");
+});
+
+it("uses the selected member scope for the stored portfolio", () => {
+  const memberId = "00000000-0000-0000-0000-000000000201";
+  renderInShell(<ExplorePage />, { path: "/explore", scope: { viewMode: "member", memberId } });
+  expect(useHomePortfolio).toHaveBeenCalledWith(memberId);
 });
 
 it("makes the search the first focus stop", () => {
@@ -109,7 +107,7 @@ it("makes the search the first focus stop", () => {
 });
 
 it("shows the shared loading state only inside the portfolio section", () => {
-  vi.mocked(useHomeSection).mockReturnValue({ status: "loading", data: null, error: null, retry });
+  vi.mocked(useHomePortfolio).mockReturnValue({ status: "loading", data: null, error: null, reason: null, retry });
   renderPage();
   bannerAndSearch();
   counters();
@@ -122,7 +120,7 @@ it("shows the shared loading state only inside the portfolio section", () => {
 });
 
 it("keeps the banner and counters visible when the portfolio section fails and retries that section", () => {
-  vi.mocked(useHomeSection).mockReturnValue({ status: "error", data: null, error: new Error("summary unavailable"), retry });
+  vi.mocked(useHomePortfolio).mockReturnValue({ status: "error", data: null, error: new Error("portfolio unavailable"), reason: null, retry });
   renderPage();
   bannerAndSearch();
   counters();
@@ -191,7 +189,7 @@ it("renders all learn links as inert links without navigation", () => {
 });
 
 it("opens the existing import flow from the empty portfolio prompt", () => {
-  vi.mocked(useHomeSection).mockReturnValue({ status: "data", data: fixture<SummaryResponse>("summary_empty"), error: null, retry });
+  vi.mocked(useHomePortfolio).mockReturnValue({ status: "ready", data: portfolio.no_portfolio, error: null, reason: null, retry });
   const openImport = vi.fn();
   renderPage(openImport);
   fireEvent.click(screen.getByRole("button", { name: new RegExp(exploreHomeCopy.unlock) }));
@@ -202,7 +200,18 @@ it("contains no score rank or report card text in either portfolio state", () =>
   const rendered = renderPage();
   expect(screen.getByTestId("ex-home-page")).not.toHaveTextContent(/\b(?:scores?|ranks?)\b|report[ -]?card/i);
   rendered.unmount();
-  vi.mocked(useHomeSection).mockReturnValue({ status: "data", data: fixture<SummaryResponse>("summary_empty"), error: null, retry });
+  vi.mocked(useHomePortfolio).mockReturnValue({ status: "ready", data: portfolio.no_portfolio, error: null, reason: null, retry });
   renderPage();
+  expect(screen.getByTestId("ex-home-page")).not.toHaveTextContent(/\b(?:scores?|ranks?)\b|report[ -]?card/i);
+});
+
+it("shows the still analysing line without a portfolio section or statement prompt", () => {
+  vi.mocked(useHomePortfolio).mockReturnValue({ status: "ready", data: portfolio.not_ready, error: null, reason: null, retry });
+  renderPage();
+  bannerAndSearch();
+  counters();
+  expect(screen.getByText(exploreCopy.fitMessages.stillAnalysing)).toBeVisible();
+  expect(screen.queryByTestId("ex-home-portfolio")).toBeNull();
+  expect(screen.queryByTestId("ex-home-prompt")).toBeNull();
   expect(screen.getByTestId("ex-home-page")).not.toHaveTextContent(/\b(?:scores?|ranks?)\b|report[ -]?card/i);
 });
