@@ -26,9 +26,11 @@ from app.services.source_watch.hooks import client_hooks
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from app.db.session import commit_off_loop
 from app.models.reference import NavHistory, Scheme
+from app.services.settings import get_setting
 
 MFAPI_BASE = "https://api.mfapi.in"
 
@@ -50,6 +52,7 @@ logger = logging.getLogger(__name__)
 # failure — bounded to at most one wasted retry per household per day, not
 # worth a dedicated attempts-tracking table at this call frequency.
 _NAV_FRESHNESS_WINDOW_DAYS = 3
+DEFAULT_BACKFILL_MIN_DEPTH = 60
 _NAV_HISTORY_CONCURRENCY = 8
 _NAV_HISTORY_RETRY_DELAY_SECONDS = 1
 
@@ -195,8 +198,25 @@ def _fresh_scheme_ids(db: Session, scheme_ids: Iterable[uuid.UUID]) -> set[uuid.
     return {row[0] for row in rows}
 
 
+def history_deep_scheme_ids(
+    db: Session, scheme_ids: Iterable[uuid.UUID], *, min_depth: int | None = None,
+    today: date | None = None,
+) -> set[uuid.UUID]:
+    ids = list(scheme_ids)
+    if not ids:
+        return set()
+    depth = min_depth if min_depth is not None else get_setting(
+        db, "explore.backfill_min_depth", DEFAULT_BACKFILL_MIN_DEPTH, on=today)
+    rows = (db.query(NavHistory.scheme_id).filter(NavHistory.scheme_id.in_(ids))
+            .group_by(NavHistory.scheme_id)
+            .having(func.count(NavHistory.date) >= depth).all())
+    return {row[0] for row in rows}
+
+
 async def warm_nav_history(
     db: Session, schemes: Iterable[Scheme], *, fresh_ids: set[uuid.UUID] | None = None,
+    today: date | None = None, min_depth: int | None = None,
+    concurrency: int = _NAV_HISTORY_CONCURRENCY,
 ) -> tuple[int, int]:
     """Concurrently fetch and cache full NAV history for a batch of
     schemes, deduplicated by scheme id. Lets a subsequent sequential
@@ -208,15 +228,18 @@ async def warm_nav_history(
     effort: a scheme whose fetch fails is simply left unwarmed, same
     degrade-gracefully posture as `get_nav_on_or_before`.
 
-    Skips schemes with a row within `_NAV_FRESHNESS_WINDOW_DAYS` of today.
-    Pass `fresh_ids` from before a latest-price update so the new row does
-    not mask a stale history. Returns (schemes attempted, failed fetches)."""
+    By default, skips schemes with a recent stored price and uses 8 slots.
+    `min_depth` opts into skipping by history length instead of recency;
+    backfill callers pass their configured depth and concurrency=20.
+    Explicit `fresh_ids` preserves the caller's selection.
+    Returns (schemes attempted, failed fetches)."""
     unique = {scheme.id: scheme for scheme in schemes if scheme.amfi_code is not None}
 
     if fresh_ids is None:
-        fresh_ids = _fresh_scheme_ids(db, unique)
+        fresh_ids = (_fresh_scheme_ids(db, unique) if min_depth is None else
+                     history_deep_scheme_ids(db, unique, min_depth=min_depth, today=today))
     to_fetch = {scheme_id: scheme for scheme_id, scheme in unique.items() if scheme_id not in fresh_ids}
-    slots = asyncio.Semaphore(_NAV_HISTORY_CONCURRENCY)
+    slots = asyncio.Semaphore(concurrency)
 
     def retry_delay(retry_after: str | None) -> float:
         if retry_after:
@@ -233,18 +256,20 @@ async def warm_nav_history(
         return _NAV_HISTORY_RETRY_DELAY_SECONDS
 
     async def fetch(scheme: Scheme) -> tuple[Scheme, list[tuple[date, Decimal]] | None]:
-        async with slots:
+        for attempt in range(2):
             try:
-                try:
+                async with slots:
                     return scheme, await _fetch_nav_history(scheme.amfi_code)
-                except httpx.HTTPStatusError as exc:
-                    if exc.response.status_code != 429:
-                        raise
-                    await asyncio.sleep(retry_delay(exc.response.headers.get("Retry-After")))
-                    return scheme, await _fetch_nav_history(scheme.amfi_code)
-            except (httpx.HTTPError, ValueError, KeyError, ArithmeticError, TypeError, AttributeError):
-                # A failed request or unreadable payload leaves this scheme unwarmed.
-                return scheme, None
+            except (httpx.HTTPError, ValueError, KeyError, ArithmeticError, TypeError, AttributeError) as exc:
+                retryable = isinstance(exc, httpx.TransportError)
+                if isinstance(exc, httpx.HTTPStatusError):
+                    retryable = exc.response.status_code == 429 or 500 <= exc.response.status_code < 600
+                if attempt or not retryable:
+                    return scheme, None
+                retry_after = exc.response.headers.get("Retry-After") if isinstance(exc, httpx.HTTPStatusError) else None
+                # Back off outside the semaphore so unrelated funds can progress.
+                await asyncio.sleep(retry_delay(retry_after))
+        return scheme, None
 
     # Instrumented 2026-08-20 to root-cause a reported regression (Category
     # Ranking/Scorer got slower, not faster, after the commit-batching and
