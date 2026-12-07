@@ -1,0 +1,39 @@
+{
+  "status": "ready",
+  "scope": "combined",
+  "held": false,
+  "held_by_other_members": [],
+  "nav_as_of": "2026-10-23",
+  "nav_stale": false,
+  "has_history": true,
+  "scheme": {
+    "id": "bc09bbbc-dcaf-53c8-bef0-8b267131469f",
+    "name": "Unheld Fund",
+    "plan": "Direct",
+    "category": "Equity Scheme - Flexi Cap Fund",
+    "amc_name": "Test AMC"
+  },
+  "tiles": {
+    "current_value": null,
+    "share_of_portfolio_pct": null,
+    "invested": null,
+    "total_gain": null,
+    "total_gain_pct": null,
+    "xirr": null,
+    "expense_ratio": null
+  },
+  "details": {
+    "units": null,
+    "average_nav": null,
+    "current_nav": null,
+    "invested": null,
+    "current_value": null,
+    "gain": null,
+    "gain_pct": null,
+    "xirr": null,
+    "first_investment": null,
+    "last_investment": null,
+    "opening_lot": null,
+    "folios": []
+  }
+}

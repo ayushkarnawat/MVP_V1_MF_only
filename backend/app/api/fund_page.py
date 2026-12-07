@@ -191,7 +191,7 @@ async def manager(
     return build_manager(db, scheme, now.date())
 
 
-@router.get("/{scheme_id}/score", response_model=ScoreResponse)
+@router.get("/{scheme_id}/score", response_model=ScoreResponse | Unavailable)
 async def score(
     scheme_id: uuid.UUID,
     scope: str = "combined",

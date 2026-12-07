@@ -4,7 +4,6 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.decimal_utils import quantize_amount, quantize_nav
@@ -13,9 +12,9 @@ from app.models.folio import Folio
 from app.models.reference import Scheme
 from app.models.user import HouseholdMember
 from app.services.analytics.ter import _latest_ter_for_scheme
-from app.services.dashboard.holdings import compute_holdings, invalidate_holdings_cache, peek_cached_holdings
+from app.services.dashboard.holdings import FifoState, _load_folio_transactions, compute_holdings, invalidate_holdings_cache, peek_cached_holdings
 from app.services.dashboard.household_members import list_household_members
-from app.services.dashboard.nav import _fresh_scheme_ids, warm_nav_history
+from app.services.dashboard.nav import _fresh_scheme_ids, _latest_cached_on_or_before, warm_nav_history
 from app.services.dashboard.xirr import _FUND_DEBIT_TYPES, latest_holding_price_date, portfolio_xirr, xirr_string
 from app.services.fund_page.folios import mask_folio
 from app.services.fund_page.schemas import (
@@ -33,7 +32,39 @@ from app.services.fund_page.scope import ScopeContext
 from app.services.fund_page.sections import scheme_flows, stored_section
 from app.services.home.movers import STALE_FEED_DAYS
 
-_SOLD_OUT_OF_HOUSEHOLD = "Scheme not held by this household."
+def _household_holds_scheme(db: Session, scheme: Scheme, member_ids: list[uuid.UUID]) -> bool:
+    # Reuse the holdings replay, including segregated lots, without fetching prices.
+    folios, transactions = _load_folio_transactions(db, member_ids, scheme_ids=frozenset({scheme.id}))
+    states = FifoState.replay(db, folios, transactions)
+    return any(states[folio.id].units > 0 for folio in folios)
+
+
+def _not_held_summary(db: Session, scheme: Scheme, ctx: ScopeContext, today: date) -> SummaryResponse:
+    price = _latest_cached_on_or_before(db, scheme.id, today)
+    ter = _latest_ter_for_scheme(db, scheme.id)
+    return SummaryResponse(
+        scope=ctx.scope_key, held=False, held_by_other_members=[],
+        nav_as_of=price.date if price is not None else None,
+        nav_stale=bool(price is not None and (today - price.date).days > STALE_FEED_DAYS),
+        has_history=price is not None,
+        scheme=SchemeInfoOut(
+            id=str(scheme.id), name=scheme.name, plan=_plan_label(scheme.plan_type),
+            category=scheme.sebi_category, amc_name=scheme.amc_name,
+        ),
+        tiles=TilesOut(
+            current_value=None, share_of_portfolio_pct=None, invested=None,
+            total_gain=None, total_gain_pct=None, xirr=None,
+            expense_ratio=(
+                ExpenseRatioOut(value=plain(ter[0], 2), reference_period=ter[1], plan=_plan_label(scheme.plan_type))
+                if ter is not None else None
+            ),
+        ),
+        details=DetailsOut(
+            units=None, average_nav=None, current_nav=None, invested=None, current_value=None,
+            gain=None, gain_pct=None, xirr=None, first_investment=None, last_investment=None,
+            opening_lot=None, folios=[],
+        ),
+    )
 
 
 async def ensure_recent_nav(db: Session, scheme: Scheme, member_ids: list[uuid.UUID]) -> None:
@@ -90,6 +121,8 @@ def _share_of_portfolio(
 
 async def build_summary(db: Session, scheme: Scheme, ctx: ScopeContext, user_id: uuid.UUID, today: date) -> SummaryResponse:
     all_member_ids = [member.id for member in list_household_members(db, user_id)]
+    if not _household_holds_scheme(db, scheme, all_member_ids):
+        return _not_held_summary(db, scheme, ctx, today)
     await ensure_recent_nav(db, scheme, all_member_ids)
 
     # One call, filtered by this scheme, over the whole household (never the
@@ -101,7 +134,7 @@ async def build_summary(db: Session, scheme: Scheme, ctx: ScopeContext, user_id:
         db, all_member_ids, scheme_ids=frozenset({scheme.id}), allow_stale_today=True, stored_only=True,
     )
     if not all_rows:
-        raise HTTPException(status_code=404, detail=_SOLD_OUT_OF_HOUSEHOLD)
+        return _not_held_summary(db, scheme, ctx, today)
 
     ctx_member_ids = {str(member_id) for member_id in ctx.member_ids}
     ctx_rows = [row for row in all_rows if row.household_member_id in ctx_member_ids]
