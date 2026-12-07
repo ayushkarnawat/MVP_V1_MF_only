@@ -106,7 +106,8 @@ def test_initialize_admin_registry_seeds_consents(monkeypatch, engine):
     main._initialize_admin_registry()
     with Session(engine) as db:
         keys = sorted(r.key for r in db.scalars(select(ContentVersion)).all())
-    assert keys == ["vault_forwarding", "vault_storing"]
+    # Explore seeds its own consent and explainer rows (explore_*); this test is about the Vault consents.
+    assert [k for k in keys if not k.startswith("explore_")] == ["vault_forwarding", "vault_storing"]
 
 
 def test_list_returns_readable_labels_and_filters_by_kind(api, engine):

@@ -39,6 +39,9 @@ export const paths = {
   explore: {
     root: () => "/explore",
     search: () => "/explore/search",
+    category: (categoryKey: string) => `/explore/categories/${encodeURIComponent(categoryKey)}`,
+    amc: (amcKey: string) => `/explore/amcs/${encodeURIComponent(amcKey)}`,
+    watchlist: () => "/explore/watchlist",
     fund: (schemeId: string) => `/explore/funds/${encodeURIComponent(schemeId)}`,
   },
   liabilities: () => "/liabilities",

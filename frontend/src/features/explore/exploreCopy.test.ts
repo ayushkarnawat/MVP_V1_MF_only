@@ -3,11 +3,13 @@ import { exploreCopy } from "./exploreCopy";
 
 describe("exploreCopy", () => {
   it("locks every static string to the approved OD-6 and S1/S2/S4/S4b/S22/S25 copy", () => {
-    const { noFunds, noHeldFunds, states: _states, fitMessages: _fitMessages, calculator: _calculator, fund: _fund, ...strings } = exploreCopy;
+    const { noFunds, noHeldFunds, states: _states, fitMessages: _fitMessages, fitCard: _fitCard, calculator: _calculator, fund: _fund, variant: _variant, ...strings } = exploreCopy;
     expect(_states).toBeDefined();
     expect(_fitMessages).toBeDefined();
+    expect(_fitCard).toBeDefined();
     expect(_calculator).toBeDefined();
     expect(_fund).toBeDefined();
+    expect(_variant).toBeDefined();
     expect(strings).toEqual({
       searchPlaceholder: "Search a fund, fund house or ISIN…",
       yourFunds: "Your funds",
@@ -24,6 +26,7 @@ describe("exploreCopy", () => {
       moveHint: "↑↓ move",
       openHint: "Enter open",
       closeHint: "Esc close",
+      clearSearch: "Clear search",
       portfolioContext: "Your portfolio, for context",
       learn: "Learn",
       fitTitle: "Fit with your portfolio",
@@ -161,3 +164,80 @@ it("pins fund page labels to S4 and S25", () => {
 });
 
 it("pins the held via count to S4", () => { expect(exploreCopy.fitMessages.heldVia.replace("{count}", "3")).toBe("3 of your funds"); });
+
+it("pins S10 title exactly", () => {
+  expect(exploreCopy.variant.title).toBe("Choose a variant");
+});
+
+it("pins S10 count exactly", () => {
+  expect(exploreCopy.variant.count.replace("{count}", "4")).toBe("4 variants of this fund");
+});
+
+it("pins S10 plan exactly", () => {
+  expect(exploreCopy.variant.plan).toBe("Plan");
+});
+
+it("pins S10 direct exactly", () => {
+  expect(exploreCopy.variant.direct).toBe("Direct");
+});
+
+it("pins S10 regular exactly", () => {
+  expect(exploreCopy.variant.regular).toBe("Regular");
+});
+
+it("pins S10 held exactly", () => {
+  expect(exploreCopy.variant.held.replace("{plan}", "Regular")).toBe("You hold the Regular plan");
+});
+
+it("pins S10 option exactly", () => {
+  expect(exploreCopy.variant.option).toBe("Option");
+});
+
+it("pins S10 growth exactly", () => {
+  expect(exploreCopy.variant.growth).toBe("Growth");
+});
+
+it("pins S10 idcwPayout exactly", () => {
+  expect(exploreCopy.variant.idcwPayout).toBe("IDCW payout");
+});
+
+it("pins S10 idcwReinvest exactly", () => {
+  expect(exploreCopy.variant.idcwReinvest).toBe("IDCW reinvest");
+});
+
+it("pins S10 unranked exactly", () => {
+  expect(exploreCopy.variant.unranked).toBe("Payout (IDCW) and bonus options use the unit price, which does not include payouts. Their returns are shown with this note and they are not ranked.");
+});
+
+it("pins bonus exactly (not in S10, awaiting Claude's yes)", () => {
+  expect(exploreCopy.variant.bonus).toBe("Bonus");
+});
+
+it("pins other exactly (not in S10, awaiting Claude's yes)", () => {
+  expect(exploreCopy.variant.other).toBe("Other");
+});
+
+it("pins the shared pagination copy exactly", async () => {
+  const { exploreListCopy } = await import("./exploreCopy");
+  expect(exploreListCopy.paginationLabel).toBe("Pagination");
+  expect(exploreListCopy.previous).toBe("Previous");
+  expect(exploreListCopy.next).toBe("Next");
+  expect(exploreListCopy.pageOf(2, 5)).toBe("Page 2 of 5");
+});
+
+it("pins each fit card string to S4 and S4b", () => {
+  expect(exploreCopy.fitCard.lookThroughAsOf).toBe("Look-through as of {date}");
+  expect(exploreCopy.fitCard.overlapByStock).toBe("overlap by stock");
+  expect(exploreCopy.fitCard.shares).toBe("Shares");
+  expect(exploreCopy.fitCard.sharesWith).toBe("with");
+  expect(exploreCopy.fitCard.stocksOne).toBe("{count} stock");
+  expect(exploreCopy.fitCard.stocksMany).toBe("{count} stocks");
+  expect(exploreCopy.fitCard.descriptive).toBe("Descriptive only: it shows what you already own, not what to do.");
+  expect(exploreCopy.fitCard.sharedStock).toBe("Shared stock");
+  expect(exploreCopy.fitCard.inThisFund).toBe("In this fund");
+  expect(exploreCopy.fitCard.inYourPortfolio).toBe("In your portfolio");
+  expect(exploreCopy.fitCard.heldViaHeader).toBe("Held via");
+  expect(exploreCopy.fitCard.chipAtLeast).toBe("At least");
+  expect(exploreCopy.fitCard.chipSuffix).toBe("of its stocks overlap with the rest of your funds.");
+  expect(exploreCopy.fitCard.consentFailed).toBe("We could not save your choice. Please try again.");
+});

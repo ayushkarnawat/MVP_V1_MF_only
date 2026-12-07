@@ -28,7 +28,7 @@ it("starts with a monthly five thousand SIP since launch and shows all four answ
   expect(screen.getByTestId("ex-calc-period")).toBeInTheDocument();
   expect(screen.getByTestId("ex-calc-amount")).toHaveTextContent(formatRupees("5000"));
   expect(screen.getByRole("slider", { name: copy.calculator.sliderAmount })).toHaveValue("5000");
-  expect(screen.getByRole("button", { name: copy.calculator.sip, exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: copy.calculator.sip })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByTestId("ex-calc-result-invested")).toHaveTextContent(formatRupees("15000"));
   expect(screen.getByTestId("ex-calc-result-value")).toHaveTextContent(formatRupees("18750"));
   expect(screen.getByTestId("ex-calc-result-gain")).toHaveTextContent(formatSignedRupees("3750"));
@@ -41,7 +41,7 @@ it("starts with a monthly five thousand SIP since launch and shows all four answ
 });
 it("switches to a one lakh lumpsum and hides SIP-only controls", () => {
   render(<CalculatorCard series={series} initial={monthly.input as CalcInput} />);
-  fireEvent.click(screen.getByRole("button", { name: copy.calculator.lumpsum, exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: copy.calculator.lumpsum }));
   expect(screen.getByTestId("ex-calc-amount")).toHaveTextContent(formatRupees("100000"));
   expect(screen.getByRole("slider", { name: copy.calculator.sliderAmount })).toHaveValue("100000");
   answers(golden[3].expected);
@@ -59,7 +59,7 @@ it("raises the SIP contribution after an annual anniversary", () => {
 });
 it("disables presets longer than a young fund and explains the missing history", () => {
   render(<CalculatorCard series={series} />);
-  for (const name of [copy.calculator.threeYears, copy.calculator.fiveYears]) expect(screen.getByRole("button", { name, exact: true })).toBeDisabled();
+  for (const name of [copy.calculator.threeYears, copy.calculator.fiveYears]) expect(screen.getByRole("button", { name })).toBeDisabled();
   expect(screen.getByTestId("ex-state-too-new")).toHaveTextContent(copy.states.underOneYear);
 });
 it("keeps the result and omits the benchmark when comparison prices are null", () => {
@@ -76,8 +76,8 @@ it("makes no network request after the first series load when inputs change", as
   expect(fetcher).toHaveBeenCalledTimes(1);
   render(<CalculatorCard series={loaded} initial={monthly.input as CalcInput} />);
   fireEvent.change(screen.getByRole("slider", { name: copy.calculator.sliderAmount }), { target: { value: "2000" } });
-  fireEvent.click(screen.getByRole("button", { name: copy.calculator.lumpsum, exact: true }));
-  fireEvent.click(screen.getByRole("button", { name: copy.calculator.sip, exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: copy.calculator.lumpsum }));
+  fireEvent.click(screen.getByRole("button", { name: copy.calculator.sip }));
   await act(async () => {});
   expect(fetcher).toHaveBeenCalledTimes(1);
 });

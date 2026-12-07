@@ -13,6 +13,7 @@ from app.api import (
     explore_calc, explore_fit, explore_fit_consent, explore_home, explore_lists, explore_overview, explore_search,
     explore_watchlist,
 )
+from app.api import explore_home_portfolio
 
 router = APIRouter(prefix="/explore", tags=["explore"])
 router.include_router(explore_search.router)
@@ -27,3 +28,4 @@ router.include_router(explore_screener.router)
 router.include_router(explore_compare.router)
 router.include_router(explore_stock_funds.router)
 router.include_router(explore_scenarios.router)
+router.include_router(explore_home_portfolio.router)

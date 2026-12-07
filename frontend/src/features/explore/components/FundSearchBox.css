@@ -1,0 +1,185 @@
+.ex-search-root {
+  position: relative;
+  width: 100%;
+  font-family: var(--font-body);
+  color: var(--ui-text);
+}
+
+.ex-search-box-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--ui-card);
+  border: 1px solid var(--ui-disabled-border);
+  transition: border-color var(--motion-fast), background-color var(--motion-fast);
+}
+
+.ex-search-box-wrap:focus-within {
+  background-color: var(--ui-elevated);
+  border-color: var(--ui-focus);
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 0;
+}
+
+.ex-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--ui-text);
+  font-family: var(--font-body);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line-height);
+  outline: none;
+}
+
+.ex-search-input::placeholder {
+  color: var(--ui-text-muted);
+}
+
+.ex-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--ui-text-muted);
+  cursor: pointer;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: var(--type-body-size);
+  line-height: 1;
+}
+
+.ex-search-clear:hover {
+  background-color: var(--ui-row-hover);
+  color: var(--ui-text);
+}
+
+.ex-search-clear:focus-visible {
+  outline: 2px solid var(--ui-focus);
+}
+
+.ex-search-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  margin-top: var(--space-1);
+  width: 100%;
+  background-color: var(--ui-elevated);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+  z-index: 20;
+}
+
+.ex-search-group-heading {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-h2-weight);
+  color: var(--ui-text-muted);
+}
+
+.ex-search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  transition: background-color var(--motion-fast);
+}
+
+.ex-search-row:hover,
+.ex-search-row.is-selected {
+  background-color: var(--ui-row-hover);
+}
+
+.ex-search-row.is-inert {
+  cursor: default;
+}
+
+.ex-search-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.ex-search-row-name {
+  font-size: var(--type-body-medium-size);
+  font-weight: var(--type-body-medium-weight);
+  color: var(--ui-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-search-row-meta {
+  font-size: var(--type-caption-size);
+  color: var(--ui-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-held-badge {
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 999px;
+  background-color: var(--pos-bg);
+  color: var(--pos-text);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  white-space: nowrap;
+}
+
+.ex-search-message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  font-size: var(--type-caption-size);
+  color: var(--ui-text-muted);
+}
+
+.ex-search-message-title {
+  font-size: var(--type-body-medium-size);
+  font-weight: var(--type-h2-weight);
+  color: var(--ui-text);
+}
+
+.ex-search-retry {
+  align-self: flex-start;
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--ui-border);
+  background-color: var(--ui-card);
+  color: var(--ui-text);
+  font-size: var(--type-caption-size);
+  cursor: pointer;
+}
+
+.ex-search-retry:hover {
+  background-color: var(--ui-row-hover);
+}
+
+.ex-search-retry:focus-visible {
+  outline: 2px solid var(--ui-focus);
+}
+
+.ex-search-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--ui-divider);
+  font-size: var(--type-caption-size);
+  color: var(--ui-text-muted);
+}

@@ -22,6 +22,7 @@ export const exploreCopy = {
   moveHint: "↑↓ move",
   openHint: "Enter open",
   closeHint: "Esc close",
+  clearSearch: "Clear search",
   portfolioContext: "Your portfolio, for context",
   learn: "Learn",
   fitTitle: "Fit with your portfolio",
@@ -55,6 +56,24 @@ export const exploreCopy = {
     heldVia: "{count} of your funds",
     noDisclosure: "This fund house has not published holdings we can read.",
     truncated: "Overlap is based on {counted} of {total} portfolio stocks. This number is a floor, not an exact value."
+  },
+  // Strings of PortfolioFitCard and OverlapChip; text from mockups S4, S4b and S25.
+  fitCard: {
+    lookThroughAsOf: "Look-through as of {date}",
+    overlapByStock: "overlap by stock",
+    shares: "Shares",
+    sharesWith: "with",
+    stocksOne: "{count} stock",
+    stocksMany: "{count} stocks",
+    descriptive: "Descriptive only: it shows what you already own, not what to do.",
+    sharedStock: "Shared stock",
+    inThisFund: "In this fund",
+    inYourPortfolio: "In your portfolio",
+    heldViaHeader: "Held via",
+    chipAtLeast: "At least",
+    chipSuffix: "of its stocks overlap with the rest of your funds.",
+    // No approved sentence exists (OD-6); wording needs owner sign-off.
+    consentFailed: "We could not save your choice. Please try again."
   },
   calculator: {
     title: "What if I had invested?",
@@ -98,6 +117,21 @@ export const exploreCopy = {
     minimumSip: "Min SIP",
     note: "✎ Note"
   },
+  variant: {
+    title: "Choose a variant",
+    count: "{count} variants of this fund",
+    plan: "Plan",
+    direct: "Direct",
+    regular: "Regular",
+    held: "You hold the {plan} plan",
+    option: "Option",
+    growth: "Growth",
+    idcwPayout: "IDCW payout",
+    idcwReinvest: "IDCW reinvest",
+    unranked: "Payout (IDCW) and bonus options use the unit price, which does not include payouts. Their returns are shown with this note and they are not ranked.",
+    bonus: "Bonus",
+    other: "Other"
+  },
   tabs: {
     overview: "Overview", portfolio: "Portfolio", performance: "Performance", risk: "Risk",
     aumFlows: "AUM & Flows", fundManager: "Fund Manager", expenses: "Expenses", news: "News", schemeDetails: "Scheme Details",
@@ -124,4 +158,12 @@ export const exploreHomeCopy = {
     { title: "How to read the expense ratio", kind: "Glossary" },
     { title: "What overlap means", kind: "Glossary" },
   ],
+} as const;
+
+// TODO(copy): no mockup shows these words; plain navigation labels for the shared pagination control.
+export const exploreListCopy = {
+  paginationLabel: "Pagination",
+  previous: "Previous",
+  next: "Next",
+  pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
 } as const;

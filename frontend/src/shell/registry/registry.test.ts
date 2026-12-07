@@ -44,6 +44,9 @@ const urlMap = [
   ["portfolio-mutual-funds-fund-insights", "/portfolio/mutual-funds/funds/:schemeId/insights"],
   ["explore", "/explore"],
   ["explore-search", "/explore/search"],
+  ["explore-category", "/explore/categories/:categoryKey"],
+  ["explore-amc", "/explore/amcs/:amcKey"],
+  ["explore-watchlist", "/explore/watchlist"],
   ["explore-fund", "/explore/funds/:schemeId"],
   ["liabilities", "/liabilities"],
   ["planning", "/planning"],
@@ -116,6 +119,9 @@ describe("contract v1.9 registry", () => {
     for (const [path, id] of [
       [paths.explore.root(), "explore"],
       [paths.explore.search(), "explore-search"],
+      [paths.explore.category("flexi_cap"), "explore-category"],
+      [paths.explore.amc("example_mutual_fund"), "explore-amc"],
+      [paths.explore.watchlist(), "explore-watchlist"],
       [paths.explore.fund("SYN123"), "explore-fund"],
     ]) {
       expect(resolveRoute(path, routes)?.id).toBe(id);
@@ -127,7 +133,7 @@ describe("contract v1.9 registry", () => {
     const routes = buildRegistry();
     expect(new Set(routes.map(route => route.id)).size).toBe(routes.length);
     const { default: PlaceholderPage } = await import("../layout/PlaceholderPage");
-    for (const id of ["explore", "explore-search", "explore-fund"]) {
+    for (const id of ["explore", "explore-search", "explore-fund", "explore-category", "explore-amc", "explore-watchlist"]) {
       const route = routes.find(route => route.id === id);
       expect(route).toBeDefined();
       expect(route).toMatchObject({ layout: "app", scope: "family-or-member", status: "placeholder" });
@@ -138,7 +144,7 @@ describe("contract v1.9 registry", () => {
   });
 
   it("test_sidebar_stays_in_main_mode_under_explore", () => {
-    for (const path of ["/explore", "/explore/search", "/explore/funds/SYN123"]) {
+    for (const path of ["/explore", "/explore/search", "/explore/funds/SYN123", "/explore/categories/flexi_cap", "/explore/amcs/example_mutual_fund", "/explore/watchlist"]) {
       expect(modeOf(path)).toBe("main");
       const view = render(createElement(MemoryRouter, { initialEntries: [path] },
         createElement(Sidebar, { pathname: path })));

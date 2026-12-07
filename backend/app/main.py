@@ -195,6 +195,15 @@ def _seed_consent_drafts() -> None:
     except Exception as exc:  # noqa: BLE001
         logging.getLogger(__name__).warning("explore fit consent seeding skipped: %s", type(exc).__name__)
 
+    try:
+        from app.services.explore.category_explainers import seed_category_explainers
+        with SessionLocal() as db:
+            _lock_admin_state(db)
+            seed_category_explainers(db)
+            db.commit()
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).warning("explore category explainer seeding skipped: %s", type(exc).__name__)
+
 
 class CustomerCORSMiddleware(CORSMiddleware):
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
