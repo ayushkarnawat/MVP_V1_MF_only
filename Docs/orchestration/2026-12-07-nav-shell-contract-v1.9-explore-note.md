@@ -1,4 +1,4 @@
-# Navigation shell contract: v1.9 change note for Explore (draft for the owner, 7 Dec 2026)
+# Navigation shell contract: v1.9 change note for Explore (APPROVED by the owner on 7 Dec 2026, option A)
 
 Task M1 step 4 of `Docs/superpowers/plans/2026-12-07-explore-master-plan.md`. The master plan called this "v1.7 to v1.8"; the contract file `2026-10-22-nav-shell-contract-v1.md` is already at v1.8 (Batch K, 23 Nov), so this is **v1.9**. Shell files need both reviewers (section 9 of the contract). Nothing here is built until the owner says; the shell task is H1-8 (Task X1-12).
 

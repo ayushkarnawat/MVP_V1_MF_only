@@ -18,3 +18,8 @@ Task X1-12 only. Front end only; you cannot run the front-end checks, Claude run
 
 ## Report
 End with the CODEX REPORT block from `wave-common-rules.md`: files changed (from your own edits; git may be unavailable), tests written and run (or BLOCKED with the one-line error), Postgres-only tests for the ledger, open questions, drift found.
+
+## Added after the first report (7 Dec 2026)
+- `frontend/src/shell/nav/paths.test.ts` is in your allowed files: its exhaustive coverage test needs the Explore cases added (`paths.explore.root()`, search, fund). Decided by Claude; the plan's Files list is updated.
+- `Compass` is confirmed in the installed lucide-react (0.475.0): `dist/esm/icons/compass.js` exists.
+- If any other test file outside the list fails only because the registry grew, fix that test and list it under Decisions; that is DONE, not BLOCKED.
