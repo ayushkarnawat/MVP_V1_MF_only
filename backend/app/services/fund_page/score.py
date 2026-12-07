@@ -9,9 +9,11 @@ from app.models.reference import Scheme
 from app.services.analytics.schemas import FundScoreRow
 from app.services.analytics.scorer import compute_fund_score
 from app.services.fund_classification import AssetClass, classify_fund
-from app.services.fund_page.schemas import ScoreResponse
+from app.services.dashboard.household_members import list_household_members
+from app.services.fund_page.schemas import ScoreResponse, Unavailable
 from app.services.fund_page.scope import ScopeContext
 from app.services.fund_page.sections import stored_section
+from app.services.fund_page.summary import _household_holds_scheme
 
 
 async def build_score(
@@ -21,7 +23,10 @@ async def build_score(
     user_id: uuid.UUID,
     today: date,
     now: datetime,
-) -> ScoreResponse:
+) -> ScoreResponse | Unavailable:
+    member_ids = [member.id for member in list_household_members(db, user_id)]
+    if not _household_holds_scheme(db, scheme, member_ids):
+        return Unavailable(reason="score_off")
     if classify_fund(scheme.sebi_category, scheme.name).asset_class in {AssetClass.DEBT, AssetClass.ARBITRAGE}:
         return ScoreResponse(
             scheme_id=str(scheme.id), scheme_name=scheme.name,
