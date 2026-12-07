@@ -9,7 +9,7 @@ import type {
   OverlapCompareResponse, OverlapDistribution, OverlapFundRef, OverlapResponse, OverlapSector, OverlapSectorStock,
   OverlapTopFund, PerformanceResponse, PeriodBucket, PeriodReturnsResponse, RiskMetric, RiskResponse, RollingPoint,
   RollingResponse, SchemeInfo, ScatterPointOut, ScatterResponse, ScoreResponse, SeriesPoint, SummaryDetails,
-  SummaryResponse, SummaryTiles, TopHolding, Unavailable,
+  FundVariant, SummaryResponse, SummaryTiles, TopHolding, Unavailable,
 } from "../types";
 import { FIXTURE_NAMES, IDS, fixture } from "./index";
 import { type Schema, arr, bool, either, lit, nullable, num, obj, optional, str } from "./schema";
@@ -32,9 +32,13 @@ const details: Schema<SummaryDetails> = obj<SummaryDetails>({
   units: nstr, average_nav: nstr, current_nav: nstr, invested: nstr, current_value: nstr, gain: nstr, gain_pct: nstr,
   xirr: nstr, first_investment: nstr, last_investment: nstr, opening_lot: nullable(obj<NonNullable<SummaryDetails["opening_lot"]>>({ units: str, since: str, cost_source: lit("cas_cost", "nav_on_start", "manual") })), folios: arr(folio),
 });
+const fundVariant = obj<FundVariant>({
+  scheme_id: str, plan: nullable(lit("direct", "regular")),
+  option: lit("growth", "idcw_payout", "idcw_reinvest", "bonus", "other"), held: bool,
+});
 const summary: Schema<SummaryResponse> = obj<SummaryResponse>({
   status: lit("ready"), scope: str, held: bool, held_by_other_members: arr(memberRef), nav_as_of: str, nav_stale: bool,
-  has_history: bool, scheme, tiles, details,
+  has_history: bool, variants: optional(arr(fundVariant)), scheme, tiles, details,
 });
 const folioNumber: Schema<FolioNumberResponse> = obj<FolioNumberResponse>({ status: lit("ready"), folio_id: str, folio_number: str });
 const periods = lit("1M", "3M", "6M", "1Y", "3Y", "5Y", "All");
