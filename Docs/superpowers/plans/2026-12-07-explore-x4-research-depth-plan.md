@@ -36,7 +36,7 @@ A fund with 4 months of holdings asked for 36 ("History from Oct 2026", months g
 | X4-14 | Score card data and methodology page text | Codex-BE and Claude | M |
 | X4-15 | Front-end foundation: tabs on, month picker, terms, api, fixtures | Codex-FE | L |
 | X4-16 to X4-26 | Antigravity cards (table below) | Antigravity | 11 cards |
-| X4-27 | Deploy guide, VM run, gate | Claude and manager | M |
+| X4-27 | Integration gate and carry-over list | Claude | S |
 
 ## Backend tasks (Codex)
 
@@ -102,9 +102,10 @@ Common as X1 (folder `C:\Users\Dell\ag-explore-x4-<lane>`, branch `ag/x4-<lane>`
 
 Acceptance beyond the standard: every mockup tooltip text equals `exploreTerms`; every chart gets a plain-words caption; colour never alone; states from fixtures for: ready, too new, no disclosure, unavailable, stale, month not held.
 
-### Task X4-27: Deploy guide, VM run, gate
-- [ ] **Step 1:** guide `...-staging-deploy-guide-explore-x4.md` (tag `explore-x4-rc`; migrations before code; crontab for `valuation-monthly`; run the stock P/E backfill dry run then commit; start the 36-month holdings backfill per house; Postgres tests).
-- [ ] **Step 2: Opus review** of the metric library was done in X4-1; whole-release review is Sonnet. **Step 3: gate (master plan, X4).** T1 to T6 and the 9.4 example pass; every tab shows data or a reason for one household fund and one never-held fund; the month picker greys months we do not hold; fidelity gate on every card; the owner approves the screenshots and any new string. **Step 4:** record in `decisions.md`, `session.md`, ledger. The score stays off: turning it on is Scorer V2's release and the owner's sign-off, with counsel before the commercial launch.
+### Task X4-27: Integration gate and carry-over list (Claude; nothing is deployed per wave)
+- [ ] **Step 1: integration gate on the developer machine, before this wave merges into `batch/explore-candidate`:** T1 to T6 and the section 9.4 example pass; every tab shows data or a stated reason from fixtures for a held and a never-held fund; the month picker greys months we do not hold; the fidelity gate on every card; the owner approves the screenshots and any new string; the whole-release Sonnet review. The score stays off: turning it on is Scorer V2's release and the owner's sign-off, with counsel before the commercial launch.
+- [ ] **Step 2: merge.** `--no-ff` into `batch/explore-candidate`; number this wave's migrations from `mf-migration-ledger.md` and check each is additive; run the affected back-end and front-end sets, `npx tsc -b`, `npx oxlint`, `npm run build` and the guards; Sonnet whole-branch review; record in `decisions.md`, `session.md` and the ledger.
+- [ ] **Step 3: carried to the one combined staging guide (master plan Task M4, written only when the owner asks; the manager's Claude runs it on the LeapSwitch VM behind `ls-redesign` after everything is built):** migrations before code; crontab for `valuation-monthly` (diff, then yes); the stock P/E backfill dry run, then commit; start the 36-month holdings backfill per house (dry run, commit, undo available); P/E coverage counts; the Postgres-only tests.
 
 ## Self-review record
 

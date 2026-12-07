@@ -43,7 +43,7 @@ Master plan item 3 is owned here (X2-2). Added: **a pool under 6 funds** (Contra
 | X2-19 | Score chip and score and rank columns, off by default | Antigravity | M |
 | X2-20 | List-row variants (S10) | Antigravity | S |
 | X2-21 | Stale and limited-data states in lists (S8) | Antigravity | S |
-| X2-22 | Deploy guide, VM run, gate, Opus gate | Claude and manager | M |
+| X2-22 | Integration gate (Opus review of J2) and carry-over list | Claude | S |
 
 ## Backend tasks (Codex)
 
@@ -129,9 +129,10 @@ Common as X1 (folder `C:\Users\Dell\ag-explore-x2-<lane>`, branch `ag/x2-<lane>`
 
 Per-card acceptance beyond the standard: every row shows the `SchemeLogo`; a held fund shows the badge on every row; the criterion is printed in each "Top 5" heading; ranks and scores are absent in the default fixture and present only in the named flag-on fixture (test); page size 25.
 
-### Task X2-22: Deploy guide, VM run, gate, Opus gate
-- [ ] **Step 1:** guide `...-staging-deploy-guide-explore-x2.md`: tag `explore-x2-rc`; migration before code; crontab diff for J2 and J4; first J2 run by hand with timing and peak memory; five nights observed; Postgres-only tests.
-- [ ] **Step 2: Opus review** of J2 and the pool rules (named whole-release gate). **Step 3: gate (master plan, X2).** J2 under 15 minutes and 1 GB for five nights; category page under 300 ms; 20-fund spot check; ranks and scores verified hidden; fidelity gate on every card; the owner approves screenshots and the seven-group mapping. **Step 4:** record in `decisions.md`, `session.md`, ledger.
+### Task X2-22: Integration gate and carry-over list (Claude; nothing is deployed per wave)
+- [ ] **Step 1: integration gate on the developer machine, before this wave merges into `batch/explore-candidate`:** the Opus review of J2 and the pool rules is closed; the 20-fund spot check (table values equal fund-page values) on the fixture set; ranks and scores verified hidden by default; every list test green; the fidelity gate on every card; the owner approves the screenshots and the seven-group mapping.
+- [ ] **Step 2: merge.** `--no-ff` into `batch/explore-candidate`; number this wave's migrations from `mf-migration-ledger.md` and check each is additive; run the affected back-end and front-end sets, `npx tsc -b`, `npx oxlint`, `npm run build` and the guards; Sonnet whole-branch review; record in `decisions.md`, `session.md` and the ledger.
+- [ ] **Step 3: carried to the one combined staging guide (master plan Task M4, written only when the owner asks; the manager's Claude runs it on the LeapSwitch VM behind `ls-redesign` after everything is built):** migration then code; first J2 run by hand with timing and peak memory (target under 15 minutes and 1 GB), then five nights observed; a category page opens in under 300 ms on the VM; crontab diff for J2 and J4; the Postgres-only tests of J2 and the trigram index.
 
 ## Self-review record
 

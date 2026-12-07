@@ -62,7 +62,9 @@ MF new features: built, on the LeapSwitch VM behind `ls-redesign` (`mf-rc2`, Ale
 
 Release numbers follow the owner's default order in plan section 0G, which wins over section 13's older "Phase 1 to 6" grouping (for example the watchlist is release 2, not Phase 5).
 
-## Open items for the owner (answer before the task named; each has a default the plans already use)
+## Owner decisions (7 Dec 2026: OD-1 to OD-6 "go with the defaults"; OD-7 option C)
+
+All seven are decided and recorded in `decisions.md`; the table keeps the reasoning. Tripwire for OD-7: the single deploy must be frozen and handed to the manager in time for the partitions to be live before 2 Jan 2027, 06:00 IST. If the candidate is not frozen by about 24 Dec, Claude tells the owner at once and proposes the early X0-1 release; this is not decided here.
 
 | # | Item | Why it matters | Default used | Needed before |
 |---|---|---|---|---|
@@ -72,6 +74,7 @@ Release numbers follow the owner's default order in plan section 0G, which wins 
 | OD-4 | The written mapping of SEBI categories to the brief's seven groups (X2-9) | Home tabs and "Top 5" lists depend on it | Claude drafts; owner approves | X2-9 |
 | OD-5 | Composed screens with no mockup: fund-house page, similar funds, stock lookup, scenarios block, category explainer block (and the score card if the Scorer V2 page cannot be extracted) | A packet may not invent a look | Composition from named mockup regions, owner approves in the packet's section 2 | each packet |
 | OD-6 | Wording for the fit card's consent line (X1-6) and the depth rule `explore.backfill_min_depth` default 60 (X1-7) | Both are my proposals, not yet decided | As stated | X1-6, X1-7 |
+| OD-7 | **Decided C (7 Dec): everything in the one deploy.** Timing conflict. One combined deploy at the end vs the 1 Dec decision that the 2027 partitions deploy by about 20 Dec (hard limit 2 Jan 2027, 06:00 IST) and that holdings stop being deleted | After 1 Jan, new price rows land in the default partition and the 2027 partition can no longer be created without moving rows; every day without the history table loses another month of holdings | (Recommended A, an early X0 release; the owner chose C because the build will finish by 2 Jan) | decided |
 
 Out of this build (owner, 1 Dec): PDF report, "Ask about this fund", compare beyond 3 (Q23, Q25).
 
@@ -79,7 +82,7 @@ Out of this build (owner, 1 Dec): PDF report, "Ask about this fund", compare bey
 
 **Antigravity task cycle:** Claude writes the packet from the standard (reference files, strings, ids, tokens, states, allowed files) and generates its reference sections with `explore-mockups/packet_ref.py` (Task M2); Antigravity builds against the Codex red tests; Antigravity runs **no commands** unless the packet allows `wave-fe-check.sh`; Claude runs tests, types, lint and the **fidelity gate** (look gate), sends back exact differences (at most two correction packets per screen), then the owner approves the screenshots. Shell files need both reviewers.
 
-**Lanes and branches:** release candidate `batch/explore-candidate` (cut per Task M1); one branch per lane `batch/x<release>-<lane>`; Antigravity clones `C:\Users\Dell\ag-explore-<lane>` on `ag/x<release>-<lane>`; migrations written unnumbered (`# NUMBERED AT MERGE`), Claude numbers them from the ledger. Backend packets are merged first so Antigravity always builds against a real payload.
+**Lanes and branches (as MF and debt):** program branch `batch/explore-candidate` (cut per Task M1); one integration branch per wave `batch/x<N>`; Codex lanes `batch/x<N>-be` and red-test lanes `batch/x<N>-rt`; worktrees `C:\Users\Dell\lanes\unifolio-explore-x<N>[-<lane>]`; Antigravity clones `C:\Users\Dell\ag-explore-x<N>` on `ag/x<N>-<card>`; each wave merges `--no-ff` into the candidate after its integration gate; migrations written unnumbered (`# NUMBERED AT MERGE`), Claude numbers them from the ledger. Backend packets are merged first so Antigravity always builds against a real payload.
 
 **Model use (token discipline):** Codex is the default worker; Sonnet runs G1 and mid-release reviews; Opus runs only the whole-release gate named at the end of each plan (X0: partitions migration; X2: J2 and the pool rules; X4: metric library). Nothing is delegated that Claude can settle in one read.
 
@@ -100,13 +103,17 @@ Out of this build (owner, 1 Dec): PDF report, "Ask about this fund", compare bey
 ### Task M3: The fidelity gate (Claude, per screen)
 Runs after every Antigravity screen, as the MF standard describes: render the built screen at 1440x810, 1280x600 and 1536x730 for every state in the packet, beside the reference PNG and `.tree.json`; output an exact list (selector, expected, found); send back until empty; a named difference is accepted only by the owner. The mockups are the light reference; dark is checked by tokens (every value maps to a token that has a dark value) and by eye against the live app's dark theme.
 
-## Release gates (to leave each release; the manager runs them on the VM)
+## Gates: two kinds (one combined deploy at the end)
 
-- **X0:** partitions exist through 2028 on the VM and a test row for 2027 lands in the right partition; `scheme_holdings_history` receives the month that crosses the 6-month line; raw files are in the bucket.
-- **X1:** search returns the right fund in the first five results for 30 sample names (typos, IDCW spellings, ISINs); any live fund opens with every section loading or a stated reason; overlap on ten synthetic households equals a hand check and the consent line is live before the fit card; J1 ran five nights with newest price date equal to AMFI's; cold fund-page timings recorded.
-- **X2:** J2 finishes in under 15 minutes with peak memory under 1 GB, five nights; every category page opens in under 300 ms from the table; 20 funds spot-checked, table values equal fund-page values (Q16); J2 did not start before the one-off price gap repair; ranks and scores hidden by default and verified hidden.
-- **X3:** each feature behind its own route; any can be dropped without touching the rest.
-- **X4:** metric library passes Pratik's T1 to T6 and the section 9.4 example; every tab shows data or a stated reason for a household fund and a never-held fund; month picker greys months we do not hold with the reason.
+**Nothing is deployed per release.** Like the MF and debt programs, each wave merges into `batch/explore-candidate` after its **integration gate** (developer machine: tests, types, lint, build, guards, the fidelity gate, the named reviews); the owner's manager stages everything **once**, after the whole Explore plan is built, from one guide (Task M4). Checks that need the VM or real data are not release blockers per wave; they are **post-deploy checks** carried in each wave's last task ("Integration gate and carry-over list") into that one guide. The wave plans list both.
+
+Post-deploy checks the guide must carry (summary): X0: Postgres-only tests, a 2027 row in the 2027 partition, the raw-file bucket, crontab lines; X1: the 30-name search sample on the real scheme list, the one-off price gap repair then `explore.gap_repair_done`, J1 for five nights, cold fund-page timings; X2: first J2 run (under 15 minutes, under 1 GB) and five nights, category page under 300 ms; X3: J2's added runtime; X4: valuation backfill, the 36-month holdings backfill, coverage counts. Because J2 refuses to run until the gap repair is done and J1 needs five nights, **the guide ends with observation days after the deploy**, as the debt guide did with its first monthly run.
+
+## Task M4: One Explore deploy guide and the freeze (Claude; only when the owner says)
+
+- [ ] **Step 1:** when every wave has merged and the owner says so, write `Docs/orchestration/2026-12-xx-staging-deploy-guide-explore.md` in the debt guide's format (`2026-12-05-staging-deploy-guide-debt.md`) and `deploy-guide-standing-lessons.md`: pre-checks, tag hash, new settings (Admin, not `.env`, plus `PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET`), backup, migrations rehearsed up, down, up on a copy, back end, **stored-results rebuild**, front end, the new cron lines with their Admin registry rows, each new job run once by hand as cron runs it, the Postgres-only tests from the ledger (step 7a), the gap repair, the carried post-deploy checks, QA rows from every plan, rollback.
+- [ ] **Step 2: freeze:** merge `batch/explore-candidate` into `leapswitch-redesign`, tag `explore-rc`, push; commit the guide; give the owner the prompt for the manager's Claude (project folder, branch, tag, guide path). Claude writes the deploy record from the manager's report.
+- [ ] **Step 3:** one QA round after Explore (and, as the owner decides, with the other pending QA checklists).
 
 ## Self-review record (to fill at the end of each plan)
 

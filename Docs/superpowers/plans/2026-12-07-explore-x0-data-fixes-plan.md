@@ -33,7 +33,7 @@ Master plan "Global Constraints" apply. Specific to X0: no change to any number 
 | X0-5 | 36-month holdings backfill runner | Codex-BE | M |
 | X0-6 | Sector normaliser (reference data) | Codex-BE | S |
 | X0-7 | `scheme_facts` table and the extraction runner | Codex-BE | M |
-| X0-8 | Deploy guide, VM run, gate | Claude and manager | S |
+| X0-8 | Integration gate and carry-over list | Claude | S |
 
 ### Task X0-1: Partitions 2027 and 2028 and the December guard
 **Files:** Create `backend/alembic/versions/<unnumbered>_x0_partitions.py` (`# NUMBERED AT MERGE`); `backend/scripts/jobs/partition_guard.py`; `backend/app/services/ops/partition_guard.py`. Modify `backend/app/services/admin/job_catalog.py` (one `_job` line), `deploy/leapswitch/crontab.leapswitch` (one line), `backend/tests/test_migrations.py` (head literal, by Claude at numbering). Tests: `backend/tests/functional_postgres/test_x0_partitions_pg.py`, `backend/tests/services/ops/test_partition_guard.py`.
@@ -79,9 +79,10 @@ Master plan "Global Constraints" apply. Specific to X0: no change to any number 
 - [ ] **Step 1: red tests.** `test_exit_load_one_percent_within_a_year` ("1% if redeemed within 1 year" gives `[{"days_max": 365, "pct": "1.00"}]`); `test_nil_exit_load`; `test_launch_date_and_minimums_parsed`; `test_unknown_fields_stay_none_not_guessed`; `test_no_source_status`.
 - [ ] **Steps 2 to 5:** run, implement, pass, commit. This task does not touch the by-hand exit-load setting; X4 switches What-If and Tax to read `scheme_facts`.
 
-### Task X0-8: Deploy guide, VM run and gate (Claude with the manager)
-- [ ] **Step 1:** write `Docs/orchestration/<date>-staging-deploy-guide-explore-x0.md` in the debt guide's format: tag `explore-x0-rc`, backup first, run the migrations (partitions, history, sector map, facts), set `PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET`, install the two crontab lines with the diff-then-yes check, run the Postgres-only tests of X0-1, run one prune and show the history rows, run the backfill with `--dry-run` for one house, run `scheme-facts-extract` once.
-- [ ] **Step 2: gate (master plan, X0).** Insert a 2027-dated test row and show its partition; show the history month; show a raw file in the bucket. **Step 3:** the owner confirms; update `decisions.md`, `session.md`, the ledger. Deploy order is migration before code (lesson from 3 Nov).
+### Task X0-8: Integration gate and carry-over list (Claude; nothing is deployed per wave)
+- [ ] **Step 1: integration gate on the developer machine, before this wave merges into `batch/explore-candidate`:** migration round trip up, down, up on SQLite; the SQLite no-op of the partition migration; every X0 test green; the archive test shows a pruned month in history; the Opus review of H0-1 is closed.
+- [ ] **Step 2: merge.** `--no-ff` into `batch/explore-candidate`; number this wave's migrations from `mf-migration-ledger.md` and check each is additive; run the affected back-end and front-end sets, `npx tsc -b`, `npx oxlint`, `npm run build` and the guards; Sonnet whole-branch review; record in `decisions.md`, `session.md` and the ledger.
+- [ ] **Step 3: carried to the one combined staging guide (master plan Task M4, written only when the owner asks; the manager's Claude runs it on the LeapSwitch VM behind `ls-redesign` after everything is built):** the Postgres-only tests of X0-1 and X0-2 (ledger list); a 2027-dated test row lands in `nav_history_2027`; set `PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET` and show a raw file in the bucket; install the `partition-guard-yearly` and `scheme-facts-extract` crontab lines (diff, then yes); run each job once by hand as cron runs it; the backfill `--dry-run` for one house; migration before code. **Timing: the owner chose one combined deploy (OD-7 C); the partitions must be live before 2 Jan 2027, 06:00 IST, so the guide and the freeze are the critical path, with a tripwire at about 24 Dec (master plan).**
 
 ## Self-review record
 

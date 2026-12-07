@@ -31,7 +31,7 @@ Compare with a fund that has no holdings file (overlap shown as unavailable with
 | X3-9 | Compare page and tray (S6, S9 d, S23 strip) | Antigravity | L |
 | X3-10 | Similar funds block and stock lookup page | Antigravity | M |
 | X3-11 | Scenarios block | Antigravity | S |
-| X3-12 | Deploy guide, VM run, gate | Claude and manager | S |
+| X3-12 | Integration gate and carry-over list | Claude | S |
 
 ## Backend tasks (Codex)
 
@@ -81,8 +81,10 @@ Built only if X1's five-night check or later logs show J1 missing nights. Weekly
 
 Acceptance beyond the standard: the tray says "3 of 3" at the limit and disables further adds; compare rows are returns, risk, cost, size, overlap between each pair and with the portfolio, "You hold"; the fund-house mark is `SchemeLogo`.
 
-### Task X3-12: Deploy guide, VM run, gate
-- [ ] **Step 1:** guide `...-staging-deploy-guide-explore-x3.md` (tag `explore-x3-rc`; no migration; J2's extra runtime recorded). **Step 2: gate (master plan, X3).** Each feature on its own route; fidelity gate on S5, S6; compare under 100 ms; owner approves the two composed screens. **Step 3:** record in `decisions.md`, `session.md`, ledger.
+### Task X3-12: Integration gate and carry-over list (Claude; nothing is deployed per wave)
+- [ ] **Step 1: integration gate on the developer machine, before this wave merges into `batch/explore-candidate`:** compare under 100 ms on the fixture; each feature on its own route; the fidelity gate on S5 and S6; the owner approves the two composed screens.
+- [ ] **Step 2: merge.** `--no-ff` into `batch/explore-candidate`; number this wave's migrations from `mf-migration-ledger.md` and check each is additive; run the affected back-end and front-end sets, `npx tsc -b`, `npx oxlint`, `npm run build` and the guards; Sonnet whole-branch review; record in `decisions.md`, `session.md` and the ledger.
+- [ ] **Step 3: carried to the one combined staging guide (master plan Task M4, written only when the owner asks; the manager's Claude runs it on the LeapSwitch VM behind `ls-redesign` after everything is built):** no migration; J2's added runtime for similar funds recorded on the VM; J3 only if J1 is seen to miss nights.
 
 ## Self-review record
 

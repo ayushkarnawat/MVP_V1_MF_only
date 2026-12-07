@@ -43,7 +43,7 @@ Master plan items 1, 2, 4 and 5 are owned here: X1-14 and X1-17 (held versus not
 | X1-19 | Fit card, locked state, permanent portfolio section (S4b) | Antigravity | M |
 | X1-20 | Plan and option switch (S10, the switch) | Antigravity | S |
 | X1-21 | Shared states as used in X1 (S8) | Antigravity | S |
-| X1-22 | Deploy guide, VM run, gate, Opus-free review | Claude and manager | M |
+| X1-22 | Integration gate and carry-over list | Claude | S |
 
 ## Backend tasks (Codex)
 
@@ -91,7 +91,7 @@ Master plan items 1, 2, 4 and 5 are owned here: X1-14 and X1-17 (held versus not
 - [ ] **Steps 2 to 5:** run, implement, pass, commit.
 
 ### Task X1-8: One-off price gap repair
-**Files:** `backend/scripts/backfill_scheme_nav_history.py` (from X1-7), run recorded in the deploy guide.
+**Files:** `backend/scripts/backfill_scheme_nav_history.py` (from X1-7), run is a step in the combined staging guide.
 - [ ] **Step 1:** dry run lists the funds that need history (expected about 128 diversified-equity Growth rows with no price after 8 Oct to 23 Nov). **Step 2:** the manager runs it on the VM at the X1 deploy (X1-22). **Step 3:** set `explore.gap_repair_done` to true in Admin Settings; X2's J2 refuses to start while it is false.
 
 ### Task X1-9: Register Explore settings and flags
@@ -141,9 +141,10 @@ Common: worker Antigravity; folder `C:\Users\Dell\ag-explore-x1-<lane>`; branch 
 
 Per-card acceptance beyond the standard: every state in the card's mockups reachable from a named fixture; the score, rank and report-card regions render nothing while their flags or `ready` are off (a test proves it); calculator sliders respond in under 50 ms with no network call after the first load (a test counts fetches).
 
-### Task X1-22: Deploy guide, VM run, gate
-- [ ] **Step 1:** write `Docs/orchestration/<date>-staging-deploy-guide-explore-x1.md` (tag `explore-x1-rc`; backup; migration before code; install the J1 crontab line; run the backfill of search columns; run the X1-8 gap repair; set `explore.gap_repair_done`; Postgres-only tests; owner's private-window checks).
-- [ ] **Step 2: gate (master plan, X1).** The 30-name search sample (first five), ten synthetic households' overlap against the hand check, J1 five nights, cold fund-page timings; fidelity gate on every card (Task M3); the owner approves screenshots. **Step 3:** record in `decisions.md`, `session.md`, ledger.
+### Task X1-22: Integration gate and carry-over list (Claude; nothing is deployed per wave)
+- [ ] **Step 1: integration gate on the developer machine, before this wave merges into `batch/explore-candidate`:** ten synthetic households' overlap equals the hand check; the search sample test (30 names, expected fund in the first five) passes on the committed scheme-name fixture; J1 tests; the fidelity gate (master plan Task M3) on every card and the owner approves the screenshots; the two `selectedMember` regressions are green; the held-set measurement from Step 1 of X1-3 is recorded.
+- [ ] **Step 2: merge.** `--no-ff` into `batch/explore-candidate`; number this wave's migrations from `mf-migration-ledger.md` and check each is additive; run the affected back-end and front-end sets, `npx tsc -b`, `npx oxlint`, `npm run build` and the guards; Sonnet whole-branch review; record in `decisions.md`, `session.md` and the ledger.
+- [ ] **Step 3: carried to the one combined staging guide (master plan Task M4, written only when the owner asks; the manager's Claude runs it on the LeapSwitch VM behind `ls-redesign` after everything is built):** migration then code; run the search-column backfill; run the X1-8 gap repair, then set `explore.gap_repair_done` in Admin Settings; install the J1 crontab line; the 30-name sample on the real scheme list; J1 observed for five nights with newest price date equal to AMFI's; cold fund-page timings; the Postgres-only tests; the owner's private-window checks.
 
 ## Self-review record
 
