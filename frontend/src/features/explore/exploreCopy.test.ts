@@ -213,6 +213,7 @@ it("pins bonus exactly (not in S10, awaiting Claude's yes)", () => {
 
 it("pins other exactly (not in S10, awaiting Claude's yes)", () => {
   expect(exploreCopy.variant.other).toBe("Other");
+});
 
 it("pins the shared pagination copy exactly", async () => {
   const { exploreListCopy } = await import("./exploreCopy");
