@@ -130,7 +130,8 @@ def test_no_q_cached_repeat_keeps_one_reference_statement(db_session):
     with statements(db_session) as seen:
         second = funds(db_session)
     assert first == second
-    assert len([s for s in seen if "FROM explore_fund_metrics" in s]) == 1
+    # +1: the category explainer (H2-7) looks up the raw category on every request, after the row cache.
+    assert len([s for s in seen if "FROM explore_fund_metrics" in s]) == 2
 
 
 @pytest.mark.parametrize("value,band,tone", [("11.9999", "Low", "pos"),
@@ -259,7 +260,7 @@ def test_variants_empty_without_family_key_and_no_extra_query(db_session):
     with statements(db_session) as seen:
         result = funds(db_session)
     assert result.rows[0].variants == []
-    assert sum("FROM explore_fund_metrics" in s for s in seen) == 2
+    assert sum("FROM explore_fund_metrics" in s for s in seen) == 3  # +1 explainer raw-category lookup (H2-7)
 
 
 def test_variants_one_query_for_a_full_page(db_session):
@@ -269,7 +270,7 @@ def test_variants_one_query_for_a_full_page(db_session):
     with statements(db_session) as seen:
         result = funds(db_session)
     assert len(result.rows) == 25 and all(len(r.variants) == 1 for r in result.rows)
-    assert sum("FROM explore_fund_metrics" in s for s in seen) == 3
+    assert sum("FROM explore_fund_metrics" in s for s in seen) == 4  # +1 explainer raw-category lookup (H2-7)
     assert sum("explore_fund_metrics.family_key IN" in s for s in seen) == 1
 
 

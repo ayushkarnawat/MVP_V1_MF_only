@@ -151,5 +151,17 @@
   ],
   "total": 3,
   "page": 1,
-  "size": 25
+  "size": 25,
+  "explainer": {
+    "key": "flexi-cap",
+    "title": "Flexi Cap Fund",
+    "invests": "At least 65% in shares, across companies of any size, with no fixed split between large, mid and small.",
+    "drivers": "Returns depend on the manager's choice of company sizes and stocks.",
+    "risks": "Share prices can fall sharply and stay low for years, so the value can be well below what you put in for long stretches. The mix of company sizes can change over time.",
+    "horizon": "Usually held for five years or more.",
+    "costs": "Actively managed, so the yearly fee is higher than for an index fund; the Direct plan charges less than the Regular plan.",
+    "body": "At least 65% in shares, across companies of any size, with no fixed split between large, mid and small. Returns depend on the manager's choice of company sizes and stocks. Share prices can fall sharply and stay low for years, so the value can be well below what you put in for long stretches. The mix of company sizes can change over time. Usually held for five years or more. Actively managed, so the yearly fee is higher than for an index fund; the Direct plan charges less than the Regular plan.",
+    "version": 1,
+    "reviewed_on": "2026-12-07"
+  }
 }
