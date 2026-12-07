@@ -139,7 +139,7 @@ def test_migration_round_trip_sqlite():
     spec = importlib.util.spec_from_file_location("x2_metrics_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    assert migration.down_revision == "0076"
+    assert migration.down_revision == "0077"
     engine = create_engine("sqlite://")
     event.listen(engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"))
     try:

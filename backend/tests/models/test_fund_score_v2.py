@@ -88,7 +88,7 @@ def test_migration_round_trip():
     spec = importlib.util.spec_from_file_location("score_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    assert migration.down_revision == "0076"
+    assert migration.down_revision == "0078"
     engine = create_engine("sqlite:///:memory:")
     Scheme.__table__.create(engine)
     with engine.begin() as connection:
