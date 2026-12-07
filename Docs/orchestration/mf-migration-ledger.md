@@ -13,6 +13,11 @@ Head on 1 Dec 2026: **0054** (`0054_auth_request_guard.py`).
 | P1-b | `p1b_folio_health_and_reminder_columns.py` | batch/p1-b-be (Task 1; uncommitted with Task 2) | at merge | nullable folio and member columns | passed (3 tests) |
 | Debt P1 | `0070_debt_p1_columns.py` (revision `0070`, numbered 4 Dec in batch/debt-candidate) | `e7bb37f7` (batch/debt-p1-be-a, Task 2) | **0070**, down_revision `0069` | nullable debt columns on `scheme_holdings` (rating, yield, maturity, instrument kind and one more); widened valuation metric and method CHECKs; downgrade refuses to drop stored debt metrics | passed (Claude, 4 Dec: migration tests; `test_p1_c3_migration_is_additive_on_sqlite` also fails on the base, environment) |
 | Debt P3 | `0071_debt_p3_peer_stats_class_log.py` (revision `0071`, numbered 4 Dec in batch/debt-candidate) | `43cde23e` (batch/debt-p3-be, Task 5) | **0071**, down_revision `0070` | new `debt_peer_stats`, `fund_class_log` | passed (Claude, 4 Dec) |
+| Explore X0-1 | `x0_partitions.py` (batch/x0-partitions) | at merge | at merge | Postgres-only partitions `nav_history_2027/2028`, `transactions_2027/2028`; no table or column | additive; stops if the default partition holds 2027 rows |
+| Explore X0-2 | `x0_holdings_history.py` (batch/x0-history) | at merge | at merge | new `scheme_holdings_history` (mirrors `scheme_holdings` incl. 0070 debt columns) | additive |
+| Explore X0-6 | `x0_sector_map.py` (batch/x0-rawsector) | at merge | at merge | new `sector_map` | additive |
+| Explore X0-7 | `x0_scheme_facts.py` (batch/x0-facts) | at merge | at merge | new `scheme_facts` | additive |
+| Explore X1-1 | `x1_scheme_search_columns.py` (batch/x1-searchcols) | at merge | at merge | nullable `schemes.option_kind`, `family_key`, `search_key`; Postgres trigram index | additive |
 Note: each lane edits `backend/tests/test_migrations.py`'s head literal to its own unnumbered revision; Claude rewrites it once at each numbering. Debt numbering done 4 Dec (candidate `729b2189`): `HEAD_REVISION = "0071"`; the single-chain test now covers 0055 to 0071.
 
 ## Postgres-only tests (owner, 1 Dec: run on staging, not locally)

@@ -1004,3 +1004,4 @@ fix" rule.
 - 2026-12-02 session paused; handoff written (2026-12-02-mf-orchestrator-handoff.md).
 - 2026-12-03 handoff cancelled; round 81.
 - 2026-12-04 DEBT wave 1 set up: five Codex lanes cut from tag mf-rc2 (unifolio-debt-p0-be, -p0-aux, -p1-be-a, -p1-be-b, -p3-be), handoffs and prompts in Docs/orchestration/2026-12-04-debt-*; worker=Codex, reviewer and committer=Claude; first tasks P0 T2, P0 T5, P1 T2, P1 T3, P3 T5.
+- 2026-12-07 EXPLORE wave 1 round 1 set up: five Codex lanes cut from batch/explore-candidate (= tag debt-rc + Explore docs): unifolio-explore-x0-partitions, -x0-history, -x0-rawsector, -x0-facts, -x1-searchcols; handoffs and prompts in Docs/orchestration/2026-12-07-explore-*; worker=Codex, reviewer and committer=Claude; first tasks X0-1, X0-2, X0-4+X0-6, X0-7, X1-2+X1-1. Antigravity idle until round 5.
