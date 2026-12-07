@@ -84,7 +84,7 @@ Master plan item 3 is owned here (X2-2). Added: **a pool under 6 funds** (Contra
 - [ ] **Step 1: red tests.** `test_fresh_returns_empty`; `test_old_metrics_flagged`; `test_old_price_flagged`; `test_job_scheduled_after_j2`. Steps 2 to 5 as usual.
 
 ### Task X2-8: Category, fund-house and categories endpoints
-**Files:** Create `backend/app/services/explore/lists.py`; extend `api/explore.py`; Test `backend/tests/api/test_explore_lists.py`; goldens `categories.json`, `category_funds.json`, `amcs.json`, `amc_funds.json`.
+**Files:** Create `backend/app/services/explore/lists.py`; Create `backend/app/api/explore_lists.py` (sub-router, one include line in `api/explore.py`); Test `backend/tests/api/test_explore_lists.py`; goldens `categories.json`, `category_funds.json`, `amcs.json`, `amc_funds.json`.
 **Interfaces:** `GET /explore/categories`, `GET /explore/categories/{key}/funds?plan=&sort=&dir=&page=&size=`, `GET /explore/amcs`, `GET /explore/amcs/{key}/funds`. Envelope (E1): `as_of`, `computed_at`, `category`, `plan`, per-row `data_flags`, `stale: bool` when older than 36 hours; sort on an allow-list of columns with a stable tiebreak on `scheme_id`; page size 25 to 50; the held flag is added after the cached read (E4); `rank` and `score` are `null` unless the matching `explore.rank_visible.<page>` or `explore.score_visible` flag is on.
 - [ ] **Step 1: red tests.** `test_sort_allow_list_rejects_free_text`; `test_stable_tiebreak`; `test_held_flag_added_after_cache`; `test_rank_null_when_flag_off`; `test_score_null_when_flag_off`; `test_stale_flag_over_36_hours`; `test_limited_data_funds_listed_with_flag` (Q8); `test_side_pockets_hidden`; `test_idcw_and_bonus_not_ranked`; `test_mount_requires_login`.
 - [ ] **Steps 2 to 5:** run, implement, pass, commit.
