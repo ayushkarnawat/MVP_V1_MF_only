@@ -111,7 +111,7 @@ Master plan items 1, 2, 4 and 5 are owned here: X1-14 and X1-17 (held versus not
 ## Front-end foundation (Codex, then Antigravity builds on it)
 
 ### Task X1-12: Shell (both reviewers)
-**Files:** Create `frontend/src/shell/routes/explore.route.tsx` (`/explore`, main section, family-or-member scope, `Compass` icon, between Portfolio and Liabilities), and hidden child routes `explore-search`, `explore-fund` (`/explore/funds/:schemeId`) (the other children are added by their release); Modify `frontend/src/shell/nav/paths.ts`, `frontend/src/shell/registry/registry.test.ts`; contract note v1.8 (from Task M1).
+**Files:** Create `frontend/src/shell/routes/explore.route.tsx` (`/explore`, main section, family-or-member scope, `Compass` icon, between Portfolio and Liabilities), and hidden child routes `explore-search`, `explore-fund` (`/explore/funds/:schemeId`) (the other children are added by their release); Modify `frontend/src/shell/nav/paths.ts`, `frontend/src/shell/registry/registry.test.ts`; contract note v1.9 (from Task M1).
 - [ ] **Step 1: red tests.** `test_explore_row_between_portfolio_and_liabilities`; `test_explore_paths_resolve`; `test_unique_ids_and_lazy_pages`; `test_sidebar_stays_in_main_mode_under_explore`; update the registry test's exact URL map and the main labels. **Steps 2 to 5:** run via `wave-fe-check.sh`, implement, commit. Needs Ayush and Aditi both.
 
 ### Task X1-13: Foundation
