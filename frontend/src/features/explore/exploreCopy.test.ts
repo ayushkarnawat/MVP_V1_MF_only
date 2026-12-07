@@ -32,6 +32,10 @@ describe("exploreCopy", () => {
       consentDecline: "Not now",
       disclosureCaveat: "Based on the stocks each fund held in its latest monthly disclosure, which can be several weeks old.",
       overlapCaveat: "Overlap shows how much of this fund is in stocks you already own through your funds. A high number is not good or bad by itself; it shows how similar your holdings would be.",
+      typeMore: "Type at least 2 letters to search.",
+      searchError: "Search is unavailable.",
+      searchErrorHelp: "You can keep typing.",
+      searchRetry: "Try again.",
       tabs: {
         overview: "Overview", portfolio: "Portfolio", performance: "Performance", risk: "Risk",
         aumFlows: "AUM & Flows", fundManager: "Fund Manager", expenses: "Expenses", news: "News", schemeDetails: "Scheme Details",

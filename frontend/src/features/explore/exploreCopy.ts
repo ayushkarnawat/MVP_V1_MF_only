@@ -13,7 +13,10 @@ export const exploreCopy = {
   noFunds: (query: string) => `No funds match “${query}”.`,
   noHeldFunds: (query: string) => `You do not hold any funds matching “${query}”.`,
   searchEmptyHelp: "Try the fund house name, the fund name, or an ISIN such as INF…",
-  // TODO(copy): S2 and S22 contain no approved short-query/type-more hint.
+  typeMore: "Type at least 2 letters to search.",
+  searchError: "Search is unavailable.",
+  searchErrorHelp: "You can keep typing.",
+  searchRetry: "Try again.",
   variantHint: "One row per fund. The plan is chosen on the fund page.",
   moveHint: "↑↓ move",
   openHint: "Enter open",
