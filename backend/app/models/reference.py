@@ -378,6 +378,29 @@ class SchemeHolding(Base):
     instrument_kind: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
+class SchemeHoldingHistory(Base):
+    __tablename__ = "scheme_holdings_history"
+    __table_args__ = (
+        Index("ix_scheme_holdings_history_scheme_month", "scheme_id", "month"),
+        UniqueConstraint("scheme_id", "month", "isin", "name", name="uq_scheme_holdings_history_row"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    scheme_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schemes.id"), nullable=False)
+    month: Mapped[date_] = mapped_column(Date, nullable=False)
+    isin: Mapped[str | None] = mapped_column(String, nullable=True)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    sector: Mapped[str | None] = mapped_column(String, nullable=True)
+    weight_pct: Mapped[Decimal] = mapped_column(Numeric(6, 3), nullable=False)
+    shares: Mapped[Decimal | None] = mapped_column(Numeric(20, 4), nullable=True)
+    market_value: Mapped[Decimal] = mapped_column(Numeric(20, 2), nullable=False)
+    rating_raw: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rating_bucket: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ytm: Mapped[Decimal | None] = mapped_column(Numeric(8, 4), nullable=True)
+    maturity_date: Mapped[date_ | None] = mapped_column(Date, nullable=True)
+    instrument_kind: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 class StockMaster(Base):
     __tablename__ = "stock_master"
 
