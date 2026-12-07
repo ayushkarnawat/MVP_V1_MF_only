@@ -92,11 +92,19 @@ class OtherMemberOut(FundModel):
     name: str
 
 
+class VariantOut(FundModel):
+    scheme_id: str
+    plan: Literal["direct", "regular"] | None
+    option: Literal["growth", "idcw_payout", "idcw_reinvest", "bonus", "other"]
+    held: bool
+
+
 class SummaryResponse(FundModel):
     status: Literal["ready"] = "ready"
     scope: str
     held: bool
     held_by_other_members: list[OtherMemberOut]
+    variants: list[VariantOut] = Field(default_factory=list)
     nav_as_of: date | None
     nav_stale: bool
     has_history: bool

@@ -16,6 +16,7 @@ from app.services.dashboard.holdings import FifoState, _load_folio_transactions,
 from app.services.dashboard.household_members import list_household_members
 from app.services.dashboard.nav import _fresh_scheme_ids, _latest_cached_on_or_before, warm_nav_history
 from app.services.dashboard.xirr import _FUND_DEBIT_TYPES, latest_holding_price_date, portfolio_xirr, xirr_string
+from app.services.explore.held import held_by
 from app.services.fund_page.folios import mask_folio
 from app.services.fund_page.schemas import (
     DetailsOut,
@@ -26,11 +27,29 @@ from app.services.fund_page.schemas import (
     SchemeInfoOut,
     SummaryResponse,
     TilesOut,
+    VariantOut,
     plain,
 )
 from app.services.fund_page.scope import ScopeContext
 from app.services.fund_page.sections import scheme_flows, stored_section
 from app.services.home.movers import STALE_FEED_DAYS
+
+
+def _scheme_variants(
+    db: Session, scheme: Scheme, user_id: uuid.UUID | None = None, *, held: bool = False,
+) -> list[VariantOut]:
+    family = Scheme.family_key == scheme.family_key if scheme.family_key is not None else Scheme.id == scheme.id
+    schemes = db.query(Scheme).filter(family, Scheme.is_active.is_(True)).all()
+    schemes.sort(key=lambda row: (
+        {"direct": 0, "regular": 1}.get(row.plan_type.value if row.plan_type else None, 2),
+        row.option_kind != "growth", str(row.id),
+    ))
+    holders = held_by(db, user_id, [row.id for row in schemes]) if held and user_id is not None else {}
+    return [VariantOut(
+        scheme_id=str(row.id), plan=row.plan_type.value if row.plan_type is not None else None,
+        option=row.option_kind or "other", held=row.id in holders,
+    ) for row in schemes]
+
 
 def _household_holds_scheme(db: Session, scheme: Scheme, member_ids: list[uuid.UUID]) -> bool:
     # Reuse the holdings replay, including segregated lots, without fetching prices.
@@ -44,6 +63,7 @@ def _not_held_summary(db: Session, scheme: Scheme, ctx: ScopeContext, today: dat
     ter = _latest_ter_for_scheme(db, scheme.id)
     return SummaryResponse(
         scope=ctx.scope_key, held=False, held_by_other_members=[],
+        variants=_scheme_variants(db, scheme),
         nav_as_of=price.date if price is not None else None,
         nav_stale=bool(price is not None and (today - price.date).days > STALE_FEED_DAYS),
         has_history=price is not None,
@@ -138,6 +158,7 @@ async def build_summary(db: Session, scheme: Scheme, ctx: ScopeContext, user_id:
 
     ctx_member_ids = {str(member_id) for member_id in ctx.member_ids}
     ctx_rows = [row for row in all_rows if row.household_member_id in ctx_member_ids]
+    variants = _scheme_variants(db, scheme, user_id, held=bool(ctx_rows))
 
     others: dict[str, str] = {}
     for row in all_rows:
@@ -175,6 +196,7 @@ async def build_summary(db: Session, scheme: Scheme, ctx: ScopeContext, user_id:
         )
         return SummaryResponse(
             scope=ctx.scope_key, held=False, held_by_other_members=held_by_other_members,
+            variants=variants,
             nav_as_of=nav_as_of, nav_stale=nav_stale, has_history=has_history,
             scheme=scheme_info, tiles=tiles, details=details,
         )
@@ -244,6 +266,7 @@ async def build_summary(db: Session, scheme: Scheme, ctx: ScopeContext, user_id:
     )
     return SummaryResponse(
         scope=ctx.scope_key, held=True, held_by_other_members=held_by_other_members,
+        variants=variants,
         nav_as_of=nav_as_of, nav_stale=nav_stale, has_history=has_history,
         scheme=scheme_info, tiles=tiles, details=details,
     )
