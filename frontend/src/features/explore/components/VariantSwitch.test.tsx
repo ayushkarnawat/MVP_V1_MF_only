@@ -21,20 +21,20 @@ it("shows four variants in fixed plan and option order and selects sibling ids",
   const onSelect = vi.fn();
   render(<VariantSwitch variants={four} current={directGrowth} onSelect={onSelect} />);
   const card = screen.getByTestId("ex-variant-switch");
-  expect(within(card).getByRole("heading", { name: copy.variant.title, exact: true })).toBeInTheDocument();
+  expect(within(card).getByRole("heading", { name: copy.variant.title })).toBeInTheDocument();
   expect(within(card).getByText(copy.variant.count.replace("{count}", "4"), { exact: true })).toBeInTheDocument();
-  const plan = within(card).getByRole("radiogroup", { name: copy.variant.plan, exact: true });
+  const plan = within(card).getByRole("radiogroup", { name: copy.variant.plan });
   expect(plan).toBe(screen.getByTestId("ex-variant-plan"));
-  const direct = within(plan).getByRole("radio", { name: copy.variant.direct, exact: true });
-  const regular = within(plan).getByRole("radio", { name: copy.variant.regular, exact: true });
+  const direct = within(plan).getByRole("radio", { name: copy.variant.direct });
+  const regular = within(plan).getByRole("radio", { name: copy.variant.regular });
   expect(within(plan).getAllByRole("radio")).toEqual([direct, regular]);
   expect(direct).toBeChecked();
   expect(regular).not.toBeChecked();
-  const option = within(card).getByRole("radiogroup", { name: copy.variant.option, exact: true });
+  const option = within(card).getByRole("radiogroup", { name: copy.variant.option });
   expect(option).toBe(screen.getByTestId("ex-variant-option"));
-  const growth = within(option).getByRole("radio", { name: copy.variant.growth, exact: true });
-  const payout = within(option).getByRole("radio", { name: copy.variant.idcwPayout, exact: true });
-  const reinvest = within(option).getByRole("radio", { name: copy.variant.idcwReinvest, exact: true });
+  const growth = within(option).getByRole("radio", { name: copy.variant.growth });
+  const payout = within(option).getByRole("radio", { name: copy.variant.idcwPayout });
+  const reinvest = within(option).getByRole("radio", { name: copy.variant.idcwReinvest });
   expect(within(option).getAllByRole("radio")).toEqual([growth, payout, reinvest]);
   expect(growth).toBeChecked();
   expect(payout).not.toBeChecked();
@@ -53,21 +53,21 @@ it("shows four variants in fixed plan and option order and selects sibling ids",
 it("disables the only plan while keeping both options available and no held note", () => {
   const onSelect = vi.fn();
   render(<VariantSwitch variants={directOnly} current="00000000-0000-0000-0000-0000000000b1" onSelect={onSelect} />);
-  const plan = screen.getByRole("radiogroup", { name: copy.variant.plan, exact: true });
+  const plan = screen.getByRole("radiogroup", { name: copy.variant.plan });
   expect(plan).toBe(screen.getByTestId("ex-variant-plan"));
   expect(plan).toHaveAttribute("aria-disabled", "true");
-  const direct = within(plan).getByRole("radio", { name: copy.variant.direct, exact: true });
+  const direct = within(plan).getByRole("radio", { name: copy.variant.direct });
   expect(within(plan).getAllByRole("radio")).toEqual([direct]);
   expect(direct).toBeChecked();
-  expect(screen.queryByRole("radio", { name: copy.variant.regular, exact: true })).not.toBeInTheDocument();
+  expect(screen.queryByRole("radio", { name: copy.variant.regular })).not.toBeInTheDocument();
   fireEvent.click(direct);
   expect(onSelect).not.toHaveBeenCalled();
-  const option = screen.getByRole("radiogroup", { name: copy.variant.option, exact: true });
+  const option = screen.getByRole("radiogroup", { name: copy.variant.option });
   expect(option).toBe(screen.getByTestId("ex-variant-option"));
   expect(option).not.toHaveAttribute("aria-disabled", "true");
   expect(within(option).getAllByRole("radio")).toEqual([
-    within(option).getByRole("radio", { name: copy.variant.growth, exact: true }),
-    within(option).getByRole("radio", { name: copy.variant.idcwPayout, exact: true }),
+    within(option).getByRole("radio", { name: copy.variant.growth }),
+    within(option).getByRole("radio", { name: copy.variant.idcwPayout }),
   ]);
   expect(screen.queryByTestId("ex-variant-held-note")).not.toBeInTheDocument();
 });
@@ -84,29 +84,29 @@ it("shows the unranked note when IDCW payout is selected", () => {
   render(<VariantSwitch variants={four} current={directPayout} onSelect={vi.fn()} />);
   expect(screen.getByTestId("ex-variant-unranked-note")).toBeInTheDocument();
   expect(screen.getByTestId("ex-variant-unranked-note").textContent).toBe(copy.variant.unranked);
-  expect(within(screen.getByRole("radiogroup", { name: copy.variant.option, exact: true })).getByRole("radio", { name: copy.variant.idcwPayout, exact: true })).toBeChecked();
-  expect(within(screen.getByRole("radiogroup", { name: copy.variant.plan, exact: true })).getByRole("radio", { name: copy.variant.direct, exact: true })).toBeChecked();
+  expect(within(screen.getByRole("radiogroup", { name: copy.variant.option })).getByRole("radio", { name: copy.variant.idcwPayout })).toBeChecked();
+  expect(within(screen.getByRole("radiogroup", { name: copy.variant.plan })).getByRole("radio", { name: copy.variant.direct })).toBeChecked();
 });
 
 it("never guesses an unknown plan (packet section 5)", () => {
   const onSelect = vi.fn();
   const { rerender } = render(<VariantSwitch variants={nullPlan} current="00000000-0000-0000-0000-0000000000c3" onSelect={onSelect} />);
-  const plan = screen.getByRole("radiogroup", { name: copy.variant.plan, exact: true });
+  const plan = screen.getByRole("radiogroup", { name: copy.variant.plan });
   expect(plan).toBe(screen.getByTestId("ex-variant-plan"));
-  const direct = within(plan).getByRole("radio", { name: copy.variant.direct, exact: true });
-  const regular = within(plan).getByRole("radio", { name: copy.variant.regular, exact: true });
+  const direct = within(plan).getByRole("radio", { name: copy.variant.direct });
+  const regular = within(plan).getByRole("radio", { name: copy.variant.regular });
   expect(within(plan).getAllByRole("radio")).toEqual([direct, regular]);
   expect(direct).not.toBeChecked();
   expect(regular).not.toBeChecked();
-  expect(within(screen.getByRole("radiogroup", { name: copy.variant.option, exact: true })).getByRole("radio", { name: copy.variant.idcwPayout, exact: true })).toBeChecked();
+  expect(within(screen.getByRole("radiogroup", { name: copy.variant.option })).getByRole("radio", { name: copy.variant.idcwPayout })).toBeChecked();
   expect(screen.queryByTestId("ex-variant-held-note")).not.toBeInTheDocument();
   rerender(<VariantSwitch variants={nullPlan} current="00000000-0000-0000-0000-0000000000c1" onSelect={onSelect} />);
-  expect(within(screen.getByRole("radiogroup", { name: copy.variant.plan, exact: true })).getByRole("radio", { name: copy.variant.direct, exact: true })).toBeChecked();
+  expect(within(screen.getByRole("radiogroup", { name: copy.variant.plan })).getByRole("radio", { name: copy.variant.direct })).toBeChecked();
 });
 
 it("shows bonus as unranked (packet section 6 text: payout and bonus options)", () => {
   render(<VariantSwitch variants={bonus} current="00000000-0000-0000-0000-0000000000d2" onSelect={vi.fn()} />);
-  expect(within(screen.getByRole("radiogroup", { name: copy.variant.option, exact: true })).getByRole("radio", { name: copy.variant.bonus, exact: true })).toBeChecked();
+  expect(within(screen.getByRole("radiogroup", { name: copy.variant.option })).getByRole("radio", { name: copy.variant.bonus })).toBeChecked();
   expect(screen.getByTestId("ex-variant-unranked-note").textContent).toBe(copy.variant.unranked);
 });
 
