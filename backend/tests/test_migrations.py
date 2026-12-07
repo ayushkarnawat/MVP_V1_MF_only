@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-HEAD_REVISION = "0075"
+HEAD_REVISION = "0076"
 
 
 DEBT_P1_COLUMNS = {"rating_raw", "rating_bucket", "ytm", "maturity_date", "instrument_kind"}
@@ -2490,3 +2490,51 @@ def test_p2a_schema_seed_and_roundtrip():
             module.downgrade()
         assert set(inspect(conn).get_table_names()) == {"schemes", "household_members", "admin_users", "transactions"}
         assert {c["name"] for c in inspect(conn).get_columns("schemes")} == {"id", "name"}
+
+
+@pytest.fixture
+def x1_search_columns_migration():
+    import importlib.util
+
+    path = BACKEND_DIR / "alembic/versions/0076_x1_scheme_search_columns.py"
+    spec = importlib.util.spec_from_file_location("x1_search_columns", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    return migration
+
+
+def test_x1_scheme_search_columns_sqlite_roundtrip(x1_search_columns_migration):
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.exc import IntegrityError
+    from app.models.reference import Scheme
+
+    migration = x1_search_columns_migration
+    assert migration.down_revision == "0075"
+    engine = create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE TABLE schemes (id TEXT PRIMARY KEY, name TEXT)"))
+            connection.execute(text("INSERT INTO schemes VALUES ('synthetic', 'Preserved')"))
+            with Operations.context(MigrationContext.configure(connection)):
+                for _ in range(2):
+                    migration.upgrade()
+                    columns = {c["name"]: c for c in inspect(connection).get_columns("schemes")}
+                    for name in ("option_kind", "family_key", "search_key"):
+                        assert columns[name]["nullable"]
+                        assert str(columns[name]["type"]) == str(Scheme.__table__.c[name].type)
+                    indexes = {i["name"]: i["column_names"] for i in inspect(connection).get_indexes("schemes")}
+                    for name in ("option_kind", "family_key", "search_key"):
+                        assert indexes[f"ix_schemes_{name}"] == [name]
+                    assert "ix_schemes_search_key_trgm" not in indexes
+                    assert connection.execute(text("SELECT option_kind FROM schemes")).scalar_one() is None
+                    for kind in ("growth", "idcw_payout", "idcw_reinvest", "bonus", "other"):
+                        connection.execute(text("UPDATE schemes SET option_kind=:kind"), {"kind": kind})
+                    with pytest.raises(IntegrityError), connection.begin_nested():
+                        connection.execute(text("UPDATE schemes SET option_kind='invalid'"))
+                    migration.downgrade()
+                    assert {c["name"] for c in inspect(connection).get_columns("schemes")} == {"id", "name"}
+                    assert connection.execute(text("SELECT name FROM schemes")).scalar_one() == "Preserved"
+    finally:
+        engine.dispose()

@@ -25,13 +25,21 @@ class SectorMap(Base):
 
 class Scheme(Base):
     __tablename__ = "schemes"
-    __table_args__ = (Index("ix_schemes_amc_base", "amc_name", "base_name"),)
+    __table_args__ = (
+        Index("ix_schemes_amc_base", "amc_name", "base_name"),
+        Index("ix_schemes_search_key", "search_key", postgresql_ops={"search_key": "text_pattern_ops"}),
+        CheckConstraint("option_kind IN ('growth', 'idcw_payout', 'idcw_reinvest', 'bonus', 'other')",
+                        name="ck_schemes_option_kind"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     amfi_code: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
     isin: Mapped[str | None] = mapped_column(String, index=True)
     isin_reinvest: Mapped[str | None] = mapped_column(String, index=True)
     base_name: Mapped[str | None] = mapped_column(String)
+    option_kind: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    family_key: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    search_key: Mapped[str | None] = mapped_column(String, nullable=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
     amc_name: Mapped[str] = mapped_column(String, nullable=False)
     sebi_category: Mapped[str] = mapped_column(String, nullable=False)
