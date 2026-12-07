@@ -3,7 +3,11 @@ import { exploreCopy } from "./exploreCopy";
 
 describe("exploreCopy", () => {
   it("locks every static string to the approved OD-6 and S1/S2/S4/S4b/S22/S25 copy", () => {
-    const { noFunds, noHeldFunds, ...strings } = exploreCopy;
+    const { noFunds, noHeldFunds, states: _states, fitMessages: _fitMessages, calculator: _calculator, fund: _fund, ...strings } = exploreCopy;
+    expect(_states).toBeDefined();
+    expect(_fitMessages).toBeDefined();
+    expect(_calculator).toBeDefined();
+    expect(_fund).toBeDefined();
     expect(strings).toEqual({
       searchPlaceholder: "Search a fund, fund house or ISIN…",
       yourFunds: "Your funds",
@@ -45,3 +49,115 @@ describe("exploreCopy", () => {
     expect(noHeldFunds("nw flexi")).toBe("You do not hold any funds matching “nw flexi”.");
   });
 });
+
+it("pins S8 staleNotice exactly", () => {
+  expect(exploreCopy.states.staleNotice.replace("{date}", "4 Nov 2026")).toBe("Prices as of 4 Nov 2026. Today’s update has not arrived yet.");
+});
+
+it("pins S8 why exactly", () => {
+  expect(exploreCopy.states.why).toBe("Why?");
+});
+
+it("pins S8 staleHelp exactly", () => {
+  expect(exploreCopy.states.staleHelp).toBe("Lists stay usable. Every figure keeps its own “as of” date.");
+});
+
+it("pins S8 unlock exactly", () => {
+  expect(exploreCopy.states.unlock).toBe("ONE STEP TO UNLOCK");
+});
+
+it("pins S8 holdingsTitle exactly", () => {
+  expect(exploreCopy.states.holdingsTitle).toBe("Top 10 holdings");
+});
+
+it("pins S8 holdingsUnavailable exactly", () => {
+  expect(exploreCopy.states.holdingsUnavailable).toBe("Holdings not available yet");
+});
+
+it("pins S8 sectionUnavailable exactly", () => {
+  expect(exploreCopy.states.sectionUnavailable).toBe("This fund house’s holdings file is not available to us yet. Other sections on this page are not affected.");
+});
+
+it("pins S8 limitedData exactly", () => {
+  expect(exploreCopy.states.limitedData).toBe("Limited data");
+});
+
+it("pins S8 expenseMissing exactly", () => {
+  expect(exploreCopy.states.expenseMissing).toBe("Expense ratio not available.");
+});
+
+it("pins S8 managerMissing exactly", () => {
+  expect(exploreCopy.states.managerMissing).toBe("Manager details not available yet.");
+});
+
+it("pins S8 holdingsAsOf exactly", () => {
+  expect(exploreCopy.states.holdingsAsOf.replace("{date}", "31 Aug")).toBe("Holdings as of 31 Aug.");
+});
+
+it("pins S8 underThreeYears exactly", () => {
+  expect(exploreCopy.states.underThreeYears).toBe("Under 3 years");
+});
+
+it("pins S8 tooNew exactly", () => {
+  expect(exploreCopy.states.tooNew.replace("{years}", "1")).toBe("Too new to show a 3 or 5 year return. Showing 1 year.");
+});
+
+it("pins S8 underOneYear exactly", () => {
+  expect(exploreCopy.states.underOneYear).toBe("Funds under one year show no return figure.");
+});
+
+it("pins fit stillAnalysing exactly", () => { expect(exploreCopy.fitMessages.stillAnalysing).toBe("Your portfolio is still being analysed."); });
+
+it("pins fit noDisclosure exactly", () => { expect(exploreCopy.fitMessages.noDisclosure).toBe("This fund house has not published holdings we can read."); });
+
+it("pins fit truncated exactly", () => { expect(exploreCopy.fitMessages.truncated).toBe("Overlap is based on {counted} of {total} portfolio stocks. This number is a floor, not an exact value."); });
+
+it("pins calculator labels and assumptions to S24 and S25", () => {
+  expect(exploreCopy.calculator).toEqual({
+    title: "What if I had invested?",
+    sip: "SIP",
+    lumpsum: "Lumpsum",
+    amount: "Monthly amount",
+    period: "Period",
+    sipDate: "SIP date",
+    stepUp: "Raise my SIP by",
+    growth: "Growth of your investment",
+    share: "Copy link to this result",
+    save: "✎ Save to Journal",
+    whatIf: "Try in What-If",
+    assumptions: "Actual past prices of this plan and option. Units bought on the SIP date or the next working day. No tax, exit load or stamp duty taken off. Past performance may or may not be sustained in future.",
+    tile: "₹5,000 a month since launch",
+    open: "open calculator",
+    fund: "Fund",
+    benchmark: "Benchmark",
+    category: "Category avg",
+    sliderAmount: "Amount",
+    threeYears: "3Y",
+    fiveYears: "5Y",
+    yourValue: "Your value",
+    sameMoney: "Same money in",
+    moneyPutIn: "Money put in",
+    noFall: "No fall of more than 5% in this period."
+});
+});
+
+it("pins fund page labels to S4 and S25", () => {
+  expect(exploreCopy.fund).toEqual({
+    glance: "Fund at a glance",
+    nav: "NAV",
+    size: "Fund size",
+    cost: "Expense ratio",
+    return3y: "3 year return",
+    range: "52W high / low",
+    score: "Unifolio Fund Score",
+    rank: "Category rank",
+    reportCard: "Fund report card",
+    whatChanged: "What changed this month",
+    simpleWords: "In simple words.",
+    riskometer: "Riskometer",
+    minimumSip: "Min SIP",
+    note: "✎ Note"
+});
+});
+
+it("pins the held via count to S4", () => { expect(exploreCopy.fitMessages.heldVia.replace("{count}", "3")).toBe("3 of your funds"); });
