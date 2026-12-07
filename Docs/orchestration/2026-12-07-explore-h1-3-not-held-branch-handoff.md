@@ -11,6 +11,7 @@ Task X1-4 only.
 - Read `backend/app/services/fund_page/summary.py` around line 103 (the 404 for a fund nobody holds) and `score.py` first. The change is a new branch, not a rewrite: the held path and its 35 golden tests stay byte-for-byte unchanged; run the fund-page golden tests that your sandbox can run and report the counts.
 - The one test that asserts the 404 is rewritten (the plan names it); change no other test.
 - The new golden `backend/tests/golden/fund_page/summary_not_held.json`: write it from the real payload your code produces for an invented fund, and say in the report that Claude regenerates and checks it with TestClient.
+- Scope widened 7 Dec after your report: you may edit `backend/app/api/fund_page.py` (the `score` route only) and `build_score`'s return annotation; do not edit `schemas.py` (use the existing `Unavailable`, `SummaryResponse.held`, nullable tiles and nullable `expense_ratio`). Drop the "too new" test from this task. Not-held summary: `held: false`, `held_by_other_members: []`, all personal tiles/details null, folios `[]`, `expense_ratio` null when no cost row.
 - Price from the stored table only; the live price fetcher is patched in the test and must not be called. Expense ratio from the latest cost row; if none, the field is null and the payload carries a reason code, never zero.
 - `score` for a not-held fund returns exactly `{"status": "unavailable", "reason": "score_off"}` and the test proves no commit happened (a spy on the session's commit).
 
