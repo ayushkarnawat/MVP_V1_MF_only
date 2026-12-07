@@ -1,6 +1,6 @@
 # Antigravity packet X1-17: Explore fund page: header, facts band, Overview tab
 
-**DRAFT** (7 Dec 2026). Not ready to send. It needs (1) the Codex foundation merged (X1-13 parts a and b), (2) the red tests of handoff H1-RT3, (3) the fund page frame from X1-14 merged (it is), and (4) the owner's yes on the open points in section 6 (several items in the S25 mockup have no data in release 1).
+**READY** (7 Dec 2026). The owner accepted the open points on 7 Dec 2026 (section 6). The Codex foundation, the fund page frame and the red tests of H1-RT3 are merged into `batch/x1`.
 
 ## Header
 - Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-explore-x1-fund`. Branch: `ag/x1-fund`. New folder and project. Cut from `batch/explore-candidate after X1 is merged (until then `batch/x1`)`.

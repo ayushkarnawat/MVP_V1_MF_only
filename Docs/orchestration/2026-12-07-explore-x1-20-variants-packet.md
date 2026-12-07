@@ -1,6 +1,6 @@
 # Antigravity packet X1-20: Variant switch (plan and option) on the fund page header
 
-**DRAFT** (7 Dec 2026). **Blocked.** Not ready to send. It needs (1) the Codex foundation merged (X1-13 parts a and b), (2) the red tests of H1-RT3, and (3) an API field that lists a fund's variants (section 6, point 1): a small backend task, proposed as H1-12, that adds `variants` to the not-held summary payload.
+**DRAFT** (7 Dec 2026). The API field is now built and merged (H1-12: `variants` on the summary, FE type `FundVariant`, fixtures carry it). Still to do before sending: red tests for this card (handoff H1-RT4, not written yet) and the owner's yes on the open point in section 6.
 
 ## Header
 - Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-explore-x1-variant`. Branch: `ag/x1-variant`. New folder and project. Cut from `batch/explore-candidate after X1 is merged (until then `batch/x1`)`.
@@ -233,7 +233,7 @@ All strings by key in `exploreCopy.ts` (read-only for you). The numbers, names a
 
 ## 5. DOM, test ids, buttons, roles
 
-Files and props (under `frontend/src/features/explore/`): `components/VariantSwitch.tsx` `{ variants: Variant[]; current: string; onSelect: (schemeId: string) => void }` where `Variant = { scheme_id: string; plan: "direct" | "regular"; option: "growth" | "idcw_payout" | "idcw_reinvest" | "bonus" | "other"; held: boolean }` (field names to be confirmed against the backend field when it exists). Test ids: `ex-variant-switch`, `ex-variant-plan`, `ex-variant-option`, `ex-variant-held-note`, `ex-variant-unranked-note`.
+Files and props (under `frontend/src/features/explore/`): `components/VariantSwitch.tsx` `{ variants: Variant[]; current: string; onSelect: (schemeId: string) => void }` where `Variant = { scheme_id: string; plan: "direct" | "regular" | null; option: "growth" | "idcw_payout" | "idcw_reinvest" | "bonus" | "other"; held: boolean }` (field names confirmed against the merged backend field `variants` on the fund page summary; `plan` is null for a scheme whose plan is unknown: show it under neither plan switch value and never guess). Test ids: `ex-variant-switch`, `ex-variant-plan`, `ex-variant-option`, `ex-variant-held-note`, `ex-variant-unranked-note`.
 
 ## 6. States table
 
@@ -244,7 +244,7 @@ Files and props (under `frontend/src/features/explore/`): `components/VariantSwi
 | a variant held | `held: true` on one | the held line names the held plan | S10 |
 | IDCW selected | current option is IDCW | the unranked note appears | S10 |
 
-Open points for the owner: (1) the missing API field above. Without it this card cannot be built or tested; the proposal is to add it before this packet goes out.
+Open points for the owner: (1) the API field is built (`variants` on the summary; see the status line). (2) Release 1 shows variants of one family only; a fund with a null family shows no switch.
 
 ## 7. Tokens
 
