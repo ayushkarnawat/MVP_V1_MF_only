@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
 import type {
   AllocationRowOut, DebtBondRowOut, DebtProfileOut, StateNoteOut,
@@ -174,7 +175,7 @@ const compare: Schema<OverlapCompareResponse> = obj<OverlapCompareResponse>({
 });
 
 const SCHEMAS: Record<string, Schema<unknown>> = {
-  summary_family: summary, summary_member: summary, summary_not_held: summary, summary_cas_only: summary,
+  summary_family: summary, summary_member: summary, summary_not_held: summary, summary_other_member: summary, summary_cas_only: summary,
   folio_number: folioNumber,
   performance_1y_equity: performance, performance_1y_debt_no_benchmark: performance, performance_all_young_fund: performance,
   returns_inception: inceptionReturns, returns_current: currentReturns, returns_current_not_held: unavailable,
@@ -191,8 +192,8 @@ const SCHEMAS: Record<string, Schema<unknown>> = {
 };
 
 describe("Individual Fund golden fixtures", () => {
-  it("has the 35 files of the backend golden folder (Appendix A.3), the three Overlap-tab files included", () => {
-    expect(FIXTURE_NAMES).toHaveLength(35);
+  it("has the original 35 goldens plus the household not-held golden", () => {
+    expect(FIXTURE_NAMES).toHaveLength(36);
     expect(FIXTURE_NAMES).toEqual(Object.keys(SCHEMAS).sort());
     expect(FIXTURE_NAMES).toEqual(expect.arrayContaining(["overlap_fund", "overlap_unavailable", "overlap_compare"]));
   });
@@ -284,7 +285,7 @@ describe("Individual Fund golden fixtures", () => {
   });
 
   it("the not-held summary has every personal field null but keeps the scheme and the expense ratio", () => {
-    const body = fixture<SummaryResponse>("summary_not_held");
+    const body = fixture<SummaryResponse>("summary_other_member");
     expect(body.held).toBe(false);
     expect(body.scope).toBe(IDS.dev);
     expect(body.held_by_other_members).toEqual([{ id: IDS.asha, name: "ASHA RAO" }]);
@@ -386,4 +387,20 @@ it("accepts optional benchmark metadata while keeping old fixture contracts", ()
   expect(performance.check({ ...fixture<PerformanceResponse>("performance_1y_equity"),
     benchmark_source: "closest", declared_benchmark_name: "BSE 500 TRI", benchmark_note: "Backend note.",
   }, "performance")).toEqual([]);
+});
+
+it("household_not_held_golden_parses_as_summary", () => {
+  const body = fixture<SummaryResponse>("summary_not_held");
+  expect(summary.check(body, "summary_not_held")).toEqual([]);
+  expect(body.scope).toBe("combined");
+  expect(body.held).toBe(false);
+  expect(body.held_by_other_members).toEqual([]);
+  expect(Object.values(body.tiles).every(value => value === null)).toBe(true);
+});
+
+const backendGoldenPath = "../backend/tests/golden/fund_page/summary_not_held.json";
+// Frontend-only checkouts omit the backend golden; Claude runs this in a full checkout.
+it.skipIf(!existsSync(backendGoldenPath))("household_not_held_fixture_is_a_byte_copy_of_backend_golden", () => {
+  expect(readFileSync("src/features/individual-fund/fixtures/summary_not_held.json"))
+    .toEqual(readFileSync(backendGoldenPath));
 });

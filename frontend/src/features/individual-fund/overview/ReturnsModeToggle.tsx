@@ -1,4 +1,4 @@
-import type { ReturnsMode } from "../types";
+import type { FundPageMode, ReturnsMode } from "../types";
 import { Segmented, type SegmentedOption } from "../components/Segmented";
 
 const MODE_OPTIONS: readonly SegmentedOption<ReturnsMode>[] = [
@@ -16,10 +16,11 @@ const MODE_OPTIONS: readonly SegmentedOption<ReturnsMode>[] = [
 
 export interface ReturnsModeToggleProps {
   mode: ReturnsMode;
+  pageMode?: FundPageMode;
   onChange: (mode: ReturnsMode) => void;
 }
 
 /** The one place the returns basis options are defined. The values stay the API's mode names. */
-export function ReturnsModeToggle({ mode, onChange }: ReturnsModeToggleProps) {
-  return <Segmented label="Returns basis" options={MODE_OPTIONS} value={mode} onChange={onChange} />;
+export function ReturnsModeToggle({ mode, pageMode = "portfolio", onChange }: ReturnsModeToggleProps) {
+  return <Segmented label="Returns basis" options={pageMode === "explore" ? MODE_OPTIONS.slice(0, 1) : MODE_OPTIONS} value={pageMode === "explore" ? "inception" : mode} onChange={onChange} />;
 }
