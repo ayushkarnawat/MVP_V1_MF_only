@@ -1,8 +1,21 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiError, invalidateApiCache } from "@/lib/apiClient";
 import * as session from "../auth/session";
-import { getCalcSeries, getExploreHome, getFitConsent, getFundOverview, getPortfolioFit, postFitConsent, searchFunds } from "./api";
+import { getCalcSeries, getExploreHome, getHomePortfolio, getFitConsent, getFundOverview, getPortfolioFit, postFitConsent, searchFunds } from "./api";
 import home from "./fixtures/home.json";
+import portfolio from "./fixtures/home_portfolio.json";
+
+it("gets scoped home portfolio with authentication and cancellation", async () => {
+  vi.spyOn(session, "getToken").mockReturnValue("test-token");
+  const fetcher = vi.fn().mockResolvedValue(Response.json(portfolio.ready));
+  vi.stubGlobal("fetch", fetcher);
+  const signal = new AbortController().signal;
+  expect(await getHomePortfolio("member & one", signal)).toEqual(portfolio.ready);
+  const [url, options] = fetcher.mock.calls[0];
+  expect(new URL(url).pathname + new URL(url).search).toBe("/explore/home/portfolio?scope=member+%26+one");
+  expect(options.headers.get("Authorization")).toBe("Bearer test-token");
+  expect(options.signal).toBe(signal);
+});
 
 afterEach(() => { invalidateApiCache(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 

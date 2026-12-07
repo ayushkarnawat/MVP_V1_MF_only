@@ -1,5 +1,5 @@
-import type { SummaryResponse as PortfolioSummary } from "@/features/home/types";
+import type { HomePortfolioReady } from "../types";
 
 export interface PortfolioSectionProps {
-  summary: PortfolioSummary;
+  portfolio: HomePortfolioReady;
 }
