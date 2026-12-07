@@ -35,6 +35,7 @@ from app.services.fund_page.schemas import (
     CategoryReturnsResponse,
     CategorySeriesResponse,
     CompositionResponse,
+    ExploreScoreResponse,
     FolioNumberResponse,
     FundComparisonResponse,
     FundOverlapResponse,
@@ -191,7 +192,7 @@ async def manager(
     return build_manager(db, scheme, now.date())
 
 
-@router.get("/{scheme_id}/score", response_model=ScoreResponse | Unavailable)
+@router.get("/{scheme_id}/score", response_model=ScoreResponse | ExploreScoreResponse | Unavailable)
 async def score(
     scheme_id: uuid.UUID,
     scope: str = "combined",
