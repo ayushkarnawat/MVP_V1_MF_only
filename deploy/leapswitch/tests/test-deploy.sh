@@ -20,6 +20,7 @@ lacks() { grep -q -- "$2" "$1" && bad "$3" || ok "$3"; }
 has "$here/scripts/run-job.sh" "compose run --rm -T backend python" "T-bill wrapper uses run --rm -T"
 lacks "$here/scripts/run-job.sh" "compose exec" "T-bill wrapper never uses compose exec"
 has "$here/crontab.leapswitch" '\$RUN tbill-series-daily scripts/jobs/tbill_series_daily.py' "T-bill job is scheduled"
+has "$here/crontab.leapswitch" '30 7 \* 12 \* \$RUN partition-guard-yearly scripts/jobs/partition_guard.py' "partition guard is scheduled in December"
 mkdir -p "$work/bin"
 cat >"$work/bin/docker" <<'EOF'
 #!/bin/sh
