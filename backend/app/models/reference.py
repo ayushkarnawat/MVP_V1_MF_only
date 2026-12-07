@@ -170,6 +170,45 @@ class ExploreFundMetrics(Base):
     formula_version: Mapped[str] = mapped_column(Text, nullable=False)
 
 
+class FundScoreV2(Base):
+    __tablename__ = "fund_score_v2"
+    __table_args__ = (
+        CheckConstraint("status IN ('DRAFT', 'PUBLISHED', 'HELD')", name="ck_fund_score_v2_status"),
+        CheckConstraint("tier IN ('FULL', 'PROVISIONAL')", name="ck_fund_score_v2_tier"),
+    )
+
+    scheme_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schemes.id"), primary_key=True)
+    as_of: Mapped[date_] = mapped_column(Date, primary_key=True)
+    amfi_code: Mapped[str] = mapped_column(String, nullable=False)
+    plan_type: Mapped[str] = mapped_column(String, nullable=False)
+    sebi_category: Mapped[str] = mapped_column(String, nullable=False)
+    tier: Mapped[str] = mapped_column(Text, nullable=False)
+    median: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    hit: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    capture: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    ir: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    sortino: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    relpe: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    ter: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    p_median: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    p_hit: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    p_capture: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    p_ir: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    p_sortino: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    s_pe: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    p_ter: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    score: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
+    band: Mapped[str | None] = mapped_column(Text)
+    rank: Mapped[int | None] = mapped_column(Integer)
+    peer_count: Mapped[int | None] = mapped_column(Integer)
+    flags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    display_only: Mapped[dict[str, str | None]] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="DRAFT", server_default="DRAFT")
+    methodology_version: Mapped[str] = mapped_column(Text, nullable=False)
+    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False,
+                                                default=lambda: datetime.now(timezone.utc), server_default=text("CURRENT_TIMESTAMP"))
+
+
 class SchemeFacts(Base):
     __tablename__ = "scheme_facts"
 

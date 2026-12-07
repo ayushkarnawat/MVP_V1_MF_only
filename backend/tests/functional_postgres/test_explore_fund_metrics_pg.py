@@ -14,7 +14,7 @@ def test_metrics_postgres_trigram_and_prefix_indexes():
     url = os.environ.get("TEST_DATABASE_URL")
     if not url:
         pytest.skip("TEST_DATABASE_URL unset")
-    path = Path(__file__).resolve().parents[2] / "alembic/versions/x2_explore_fund_metrics.py"
+    path = Path(__file__).resolve().parents[2] / "alembic/versions/0078_x2_explore_fund_metrics.py"
     spec = importlib.util.spec_from_file_location("x2_metrics_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
