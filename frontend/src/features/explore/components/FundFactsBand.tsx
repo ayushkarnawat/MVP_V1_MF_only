@@ -31,25 +31,27 @@ export function FundFactsBand({ facts, asOf }: FundFactsBandProps) {
   const costValue = facts.cost != null ? formatPercent(facts.cost, { digits: 2 }) : "—";
   const return3yValue =
     facts.return_3y_pct != null ? formatPercent(facts.return_3y_pct, { digits: 1 }) : null;
+  const return3yNumber = facts.return_3y_pct != null ? Number(facts.return_3y_pct) : NaN;
+  const return3yTone: "pos" | "neg" | undefined =
+    return3yNumber > 0 ? "pos" : return3yNumber < 0 ? "neg" : undefined;
   const rangeValue =
     facts.high_52_week != null || facts.low_52_week != null
       ? `${formatNav(facts.high_52_week)} / ${formatNav(facts.low_52_week)}`
       : "—";
-  const launchedValue = facts.first_price_date ? formatDate(facts.first_price_date) : "—";
   const yearsShown = fullYearsBetween(facts.first_price_date, asOf);
 
-  const tiles = [
+  const tiles: Array<{ key: string; label: string; value: string; sub: string; tone?: "pos" | "neg" }> = [
     { key: "nav", label: copy.fund.nav, value: navValue, sub: navDate },
-    { key: "size", label: copy.fund.size, value: sizeValue, sub: formatDate(asOf) },
+    { key: "size", label: copy.fund.size, value: sizeValue, sub: "" },
     { key: "cost", label: copy.fund.cost, value: costValue, sub: "" },
     {
       key: "return3y",
       label: copy.fund.return3y,
       value: return3yValue ?? "—",
       sub: "",
-      positive: return3yValue !== null,
+      tone: return3yTone,
     },
-    { key: "range", label: copy.fund.range, value: rangeValue, sub: launchedValue },
+    { key: "range", label: copy.fund.range, value: rangeValue, sub: "" },
   ];
 
   return (
@@ -126,7 +128,12 @@ export function FundFactsBand({ facts, asOf }: FundFactsBandProps) {
                 fontSize: "var(--type-data-large-size)",
                 fontWeight: "var(--type-display-weight)",
                 lineHeight: "var(--type-data-large-line-height)",
-                color: tile.positive ? "var(--pos-text)" : "var(--ui-text)",
+                color:
+                  tile.tone === "pos"
+                    ? "var(--pos-text)"
+                    : tile.tone === "neg"
+                      ? "var(--neg-text)"
+                      : "var(--ui-text)",
                 fontVariantNumeric: "tabular-nums",
               }}
             >

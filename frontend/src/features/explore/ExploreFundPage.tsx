@@ -42,6 +42,7 @@ export function ExploreFundPage() {
     <div data-testid="ex-fund-page">
       <FundPageFrame
         mode="explore"
+        chrome="none"
         schemeId={schemeId}
         tab="overview"
         aboveTabs={(ctx) => (
@@ -53,7 +54,6 @@ export function ExploreFundPage() {
             <div
               data-testid="ex-fund-tabs"
               role="tablist"
-              aria-label={copy.fund.glance}
               style={{
                 display: "flex",
                 flexWrap: "wrap",
@@ -100,44 +100,43 @@ export function ExploreFundPage() {
               })}
             </div>
 
-            {activeTab === "overview" ? (
+            {READY_TABS.map((tab) => (
               <div
-                id="ex-fund-panel-overview"
+                key={tab.key}
+                id={`ex-fund-panel-${tab.key}`}
                 role="tabpanel"
-                aria-labelledby="ex-fund-tab-overview"
+                aria-labelledby={`ex-fund-tab-${tab.key}`}
+                hidden={activeTab !== tab.key}
               >
-                <SectionState
-                  status={overview.status}
-                  label={copy.fund.glance}
-                  reason={overview.reason}
-                  onRetry={overview.retry}
-                >
-                  {overview.data && (
-                    <OverviewTab
-                      summary={ctx.summary}
-                      overview={overview.data}
-                      fitSlot={null}
-                      calcSlot={
-                        <SectionState
-                          status={calcSeries.status}
-                          label={copy.calculator.title}
-                          reason={calcSeries.reason}
-                          onRetry={calcSeries.retry}
-                        >
-                          {null}
-                        </SectionState>
-                      }
-                    />
-                  )}
-                </SectionState>
+                {/* Release 1 builds content for Overview only; the other ready tabs render an empty panel. */}
+                {tab.key === "overview" && (
+                  <SectionState
+                    status={overview.status}
+                    label={copy.fund.glance}
+                    reason={overview.reason}
+                    onRetry={overview.retry}
+                  >
+                    {overview.data && (
+                      <OverviewTab
+                        summary={ctx.summary}
+                        overview={overview.data}
+                        fitSlot={null}
+                        calcSlot={
+                          <SectionState
+                            status={calcSeries.status}
+                            label={copy.calculator.title}
+                            reason={calcSeries.reason}
+                            onRetry={calcSeries.retry}
+                          >
+                            {null}
+                          </SectionState>
+                        }
+                      />
+                    )}
+                  </SectionState>
+                )}
               </div>
-            ) : (
-              <div
-                id={`ex-fund-panel-${activeTab}`}
-                role="tabpanel"
-                aria-labelledby={`ex-fund-tab-${activeTab}`}
-              />
-            )}
+            ))}
           </div>
         )}
       </FundPageFrame>
