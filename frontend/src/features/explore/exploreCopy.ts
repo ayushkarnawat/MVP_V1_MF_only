@@ -98,6 +98,21 @@ export const exploreCopy = {
     minimumSip: "Min SIP",
     note: "✎ Note"
   },
+  variant: {
+    title: "Choose a variant",
+    count: "{count} variants of this fund",
+    plan: "Plan",
+    direct: "Direct",
+    regular: "Regular",
+    held: "You hold the {plan} plan",
+    option: "Option",
+    growth: "Growth",
+    idcwPayout: "IDCW payout",
+    idcwReinvest: "IDCW reinvest",
+    unranked: "Payout (IDCW) and bonus options use the unit price, which does not include payouts. Their returns are shown with this note and they are not ranked.",
+    bonus: "Bonus",
+    other: "Other"
+  },
   tabs: {
     overview: "Overview", portfolio: "Portfolio", performance: "Performance", risk: "Risk",
     aumFlows: "AUM & Flows", fundManager: "Fund Manager", expenses: "Expenses", news: "News", schemeDetails: "Scheme Details",

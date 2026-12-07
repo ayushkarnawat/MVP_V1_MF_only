@@ -1,0 +1,5 @@
+[
+  { "scheme_id": "00000000-0000-0000-0000-0000000000c1", "plan": "direct", "option": "growth", "held": false },
+  { "scheme_id": "00000000-0000-0000-0000-0000000000c2", "plan": "regular", "option": "growth", "held": false },
+  { "scheme_id": "00000000-0000-0000-0000-0000000000c3", "plan": null, "option": "idcw_payout", "held": false }
+]
