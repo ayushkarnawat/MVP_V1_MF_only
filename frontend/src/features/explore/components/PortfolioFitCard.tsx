@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
+import { useFundSection } from "@/features/individual-fund/useFundSection";
 import { formatDate, formatPercent } from "@/lib/format";
-import { getFitConsent, postFitConsent } from "../api";
+import { getFitConsent, getPortfolioFit, postFitConsent } from "../api";
 import { exploreCopy as copy } from "../exploreCopy";
 import type { FitResult } from "../types";
-import { useExploreSection } from "../useExploreSection";
 
 export interface PortfolioFitCardProps {
   schemeId: string;
@@ -14,8 +14,17 @@ export interface PortfolioFitCardProps {
 
 type ConsentState =
   | { status: "loading" }
-  | { status: "ready"; accepted: boolean; content: string }
+  | { status: "ready"; accepted: boolean }
   | { status: "error"; error: unknown };
+
+function fillCount(template: string, value: number | string, token = "{count}"): string {
+  return template.replace(token, String(value));
+}
+
+// Fixed decorative placeholder (S4b): bars only, no invented figures or names.
+function PlaceholderBar({ width, height = "var(--space-3)" }: { width: string; height?: string }) {
+  return <div style={{ width, height, borderRadius: "var(--radius-sm)", background: "var(--ui-divider)" }} />;
+}
 
 function BlurredFitPreview() {
   return (
@@ -27,58 +36,21 @@ function BlurredFitPreview() {
         inset: 0,
         padding: "var(--space-4)",
         display: "grid",
+        alignContent: "start",
         gap: "var(--space-3)",
-        color: "var(--ui-text)",
-        fontFamily: "var(--font-body)",
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "var(--space-2)" }}>
-        <span style={{ fontFamily: "var(--font-display)", fontSize: "var(--type-h2-size)", fontWeight: "var(--type-h2-weight)" }}>
-          {copy.fitTitle}
-        </span>
-        <span style={{ fontSize: "var(--type-caption-size)", color: "var(--ui-text-muted)" }}>
-          Look-through as of 31 Oct 2026
-        </span>
-      </div>
+      <PlaceholderBar width="40%" height="var(--space-4)" />
       <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "center" }}>
-        <div
-          className="tnum"
-          style={{
-            fontFamily: "var(--font-display)",
-            fontSize: "var(--type-display-size)",
-            fontWeight: "var(--type-display-weight)",
-          }}
-        >
-          62%
-        </div>
-        <div style={{ flex: 1, display: "grid", gap: "var(--space-1)" }}>
-          <strong style={{ fontSize: "var(--type-caption-size)" }}>Overlap by stock</strong>
-          <span style={{ fontSize: "var(--type-caption-size)", color: "var(--ui-text-muted)" }}>
-            11 stocks shared with 4 of your funds.
-          </span>
+        <PlaceholderBar width="var(--space-12)" height="var(--space-8)" />
+        <div style={{ flex: 1, display: "grid", gap: "var(--space-2)" }}>
+          <PlaceholderBar width="50%" />
+          <PlaceholderBar width="80%" />
         </div>
       </div>
-      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--type-caption-size)" }}>
-        <thead>
-          <tr style={{ color: "var(--ui-text-muted)", textAlign: "left" }}>
-            <th style={{ paddingBlock: "var(--space-1)" }}>Shared stock</th>
-            <th style={{ paddingBlock: "var(--space-1)", textAlign: "right" }}>In this fund</th>
-            <th style={{ paddingBlock: "var(--space-1)", textAlign: "right" }}>In yours</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td style={{ paddingBlock: "var(--space-1)" }}>Northwind Bank</td>
-            <td style={{ paddingBlock: "var(--space-1)", textAlign: "right" }}>8.2%</td>
-            <td style={{ paddingBlock: "var(--space-1)", textAlign: "right" }}>6.1%</td>
-          </tr>
-          <tr>
-            <td style={{ paddingBlock: "var(--space-1)" }}>Cedar Tech</td>
-            <td style={{ paddingBlock: "var(--space-1)", textAlign: "right" }}>6.4%</td>
-            <td style={{ paddingBlock: "var(--space-1)", textAlign: "right" }}>4.0%</td>
-          </tr>
-        </tbody>
-      </table>
+      <PlaceholderBar width="100%" />
+      <PlaceholderBar width="100%" />
+      <PlaceholderBar width="100%" />
     </div>
   );
 }
@@ -123,7 +95,7 @@ function LockedFitCard({ onAddStatement }: { onAddStatement: () => void }) {
         >
           {copy.states.unlock}
         </span>
-        <h3
+        <h2
           style={{
             margin: 0,
             fontFamily: "var(--font-display)",
@@ -133,7 +105,7 @@ function LockedFitCard({ onAddStatement }: { onAddStatement: () => void }) {
           }}
         >
           {copy.fitLockedTitle}
-        </h3>
+        </h2>
         <p
           className="max-w-md"
           style={{
@@ -152,7 +124,7 @@ function LockedFitCard({ onAddStatement }: { onAddStatement: () => void }) {
           style={{
             marginTop: "var(--space-2)",
             padding: "var(--space-2) var(--space-4)",
-            borderRadius: "999px",
+            borderRadius: "var(--radius-lg)",
             border: "none",
             background: "var(--pos)",
             color: "var(--ui-elevated)",
@@ -171,13 +143,13 @@ function LockedFitCard({ onAddStatement }: { onAddStatement: () => void }) {
 }
 
 function ConsentStepCard({
-  description,
   submitting,
+  failed,
   onGive,
   onDecline,
 }: {
-  description: string;
   submitting: boolean;
+  failed: boolean;
   onGive: () => void;
   onDecline: () => void;
 }) {
@@ -220,7 +192,7 @@ function ConsentStepCard({
         >
           {copy.states.unlock}
         </span>
-        <h3
+        <h2
           style={{
             margin: 0,
             fontFamily: "var(--font-display)",
@@ -230,7 +202,7 @@ function ConsentStepCard({
           }}
         >
           {copy.consentTitle}
-        </h3>
+        </h2>
         <p
           className="max-w-lg"
           style={{
@@ -240,8 +212,21 @@ function ConsentStepCard({
             color: "var(--ui-text-muted)",
           }}
         >
-          {description}
+          {copy.consentDescription}
         </p>
+        {failed && (
+          <p
+            role="alert"
+            style={{
+              margin: 0,
+              fontSize: "var(--type-caption-size)",
+              lineHeight: "var(--type-caption-line-height)",
+              color: "var(--ui-text-muted)",
+            }}
+          >
+            {copy.fitCard.consentFailed}
+          </p>
+        )}
         <div
           style={{
             marginTop: "var(--space-2)",
@@ -259,7 +244,7 @@ function ConsentStepCard({
             className="focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none hover:opacity-90"
             style={{
               padding: "var(--space-2) var(--space-4)",
-              borderRadius: "999px",
+              borderRadius: "var(--radius-lg)",
               border: "none",
               background: "var(--pos)",
               color: "var(--ui-elevated)",
@@ -280,7 +265,7 @@ function ConsentStepCard({
             className="border border-[var(--ui-border)] focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none hover:bg-[var(--ui-row-hover)]"
             style={{
               padding: "var(--space-2) var(--space-4)",
-              borderRadius: "999px",
+              borderRadius: "var(--radius-lg)",
               background: "var(--ui-elevated)",
               color: "var(--ui-text)",
               fontFamily: "var(--font-body)",
@@ -351,8 +336,8 @@ function PortfolioFitContent({
   shouldFocusHeadingRef: MutableRefObject<boolean>;
   onConsentRequired: () => void;
 }) {
-  const path = `/explore/funds/${encodeURIComponent(schemeId)}/portfolio-fit?${new URLSearchParams({ scope })}`;
-  const fit = useExploreSection<FitResult>(path);
+  // Fit is consent-sensitive: getPortfolioFit sends no-store, so a result cannot outlive consent withdrawal.
+  const fit = useFundSection<FitResult>(() => getPortfolioFit(schemeId, scope), [schemeId, scope]);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -444,7 +429,7 @@ function PortfolioFitContent({
             color: "var(--ui-text-muted)",
           }}
         >
-          Look-through as of {formatDate(data.as_of)}
+          {fillCount(copy.fitCard.lookThroughAsOf, formatDate(data.as_of), "{date}")}
         </span>
       </div>
 
@@ -478,7 +463,7 @@ function PortfolioFitContent({
               color: "var(--ui-text-muted)",
             }}
           >
-            overlap by stock
+            {copy.fitCard.overlapByStock}
           </p>
         </div>
 
@@ -488,7 +473,7 @@ function PortfolioFitContent({
             style={{
               width: "100%",
               height: "var(--space-2)",
-              borderRadius: "999px",
+              borderRadius: "var(--radius-lg)",
               background: "var(--ui-card)",
               overflow: "hidden",
             }}
@@ -498,7 +483,7 @@ function PortfolioFitContent({
               style={{
                 width: `${pctValue}%`,
                 height: "100%",
-                borderRadius: "999px",
+                borderRadius: "var(--radius-lg)",
                 background: "var(--pos)",
                 transition: "width var(--motion-reveal)",
               }}
@@ -512,15 +497,15 @@ function PortfolioFitContent({
               color: "var(--ui-text-muted)",
             }}
           >
-            Shares{" "}
+            {copy.fitCard.shares}{" "}
             <strong style={{ color: "var(--ui-text)" }}>
-              {data.shared_stocks.length} {data.shared_stocks.length === 1 ? "stock" : "stocks"}
+              {fillCount(data.shared_stocks.length === 1 ? copy.fitCard.stocksOne : copy.fitCard.stocksMany, data.shared_stocks.length)}
             </strong>{" "}
-            with{" "}
+            {copy.fitCard.sharesWith}{" "}
             <strong style={{ color: "var(--ui-text)" }}>
-              {uniqueFunds.size} of your funds
+              {fillCount(copy.fitMessages.heldVia, uniqueFunds.size)}
             </strong>
-            . Descriptive only: it shows what you already own, not what to do.
+            .{" "}{copy.fitCard.descriptive}
           </p>
         </div>
       </div>
@@ -536,22 +521,23 @@ function PortfolioFitContent({
               lineHeight: "var(--type-caption-line-height)",
             }}
           >
+            <caption className="sr-only">{copy.fitTitle}</caption>
             <thead>
               <tr
                 className="border-b border-[var(--ui-divider)]"
                 style={{ color: "var(--ui-text-muted)", textAlign: "left" }}
               >
-                <th style={{ padding: "var(--space-2) var(--space-2) var(--space-2) 0", fontWeight: "var(--type-body-medium-weight)" }}>
-                  Shared stock
+                <th scope="col" style={{ padding: "var(--space-2) var(--space-2) var(--space-2) 0", fontWeight: "var(--type-body-medium-weight)" }}>
+                  {copy.fitCard.sharedStock}
                 </th>
-                <th style={{ padding: "var(--space-2)", textAlign: "right", fontWeight: "var(--type-body-medium-weight)" }}>
-                  In this fund
+                <th scope="col" style={{ padding: "var(--space-2)", textAlign: "right", fontWeight: "var(--type-body-medium-weight)" }}>
+                  {copy.fitCard.inThisFund}
                 </th>
-                <th style={{ padding: "var(--space-2)", textAlign: "right", fontWeight: "var(--type-body-medium-weight)" }}>
-                  In your portfolio
+                <th scope="col" style={{ padding: "var(--space-2)", textAlign: "right", fontWeight: "var(--type-body-medium-weight)" }}>
+                  {copy.fitCard.inYourPortfolio}
                 </th>
-                <th style={{ padding: "var(--space-2) 0 var(--space-2) var(--space-2)", fontWeight: "var(--type-body-medium-weight)" }}>
-                  Held via
+                <th scope="col" style={{ padding: "var(--space-2) 0 var(--space-2) var(--space-2)", fontWeight: "var(--type-body-medium-weight)" }}>
+                  {copy.fitCard.heldViaHeader}
                 </th>
               </tr>
             </thead>
@@ -572,7 +558,7 @@ function PortfolioFitContent({
                     {formatPercent(stock.weight_in_portfolio)}
                   </td>
                   <td style={{ padding: "var(--space-2) 0 var(--space-2) var(--space-2)", color: "var(--ui-text-muted)" }}>
-                    {copy.fitMessages.heldVia.replace("{count}", String(stock.held_via.length))}
+                    {fillCount(copy.fitMessages.heldVia, stock.held_via.length)}
                   </td>
                 </tr>
               ))}
@@ -631,52 +617,62 @@ function PortfolioFitContent({
 export function PortfolioFitCard({ schemeId, scope, onAddStatement }: PortfolioFitCardProps) {
   const [consentState, setConsentState] = useState<ConsentState>({ status: "loading" });
   const [declined, setDeclined] = useState(false);
+  const [prevSchemeId, setPrevSchemeId] = useState(schemeId);
   const [submittingConsent, setSubmittingConsent] = useState(false);
+  const [consentFailed, setConsentFailed] = useState(false);
   const shouldFocusHeadingRef = useRef(false);
+  // Bumped on every load and on unmount: a response is applied only if it still holds the latest id.
+  const consentRequestRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  // A "Not now" belongs to one fund; a different fund asks again.
+  if (schemeId !== prevSchemeId) {
+    setPrevSchemeId(schemeId);
+    setDeclined(false);
+  }
 
   const loadConsent = useCallback(() => {
-    let active = true;
+    const requestId = ++consentRequestRef.current;
     setConsentState({ status: "loading" });
     getFitConsent()
       .then((res) => {
-        if (!active) return;
-        setConsentState({ status: "ready", accepted: res.accepted, content: res.content });
+        if (requestId !== consentRequestRef.current) return;
+        setConsentState({ status: "ready", accepted: res.accepted });
       })
       .catch((error: unknown) => {
-        if (!active) return;
+        if (requestId !== consentRequestRef.current) return;
         setConsentState({ status: "error", error });
       });
-    return () => {
-      active = false;
-    };
   }, []);
 
-  useEffect(() => loadConsent(), [loadConsent]);
+  useEffect(() => {
+    mountedRef.current = true;
+    loadConsent();
+    return () => {
+      mountedRef.current = false;
+      consentRequestRef.current += 1;
+    };
+  }, [loadConsent]);
 
   const handleGiveConsent = async () => {
     setSubmittingConsent(true);
+    setConsentFailed(false);
     try {
       await postFitConsent("give");
+      if (!mountedRef.current) return;
       shouldFocusHeadingRef.current = true;
       setDeclined(false);
-      setConsentState((prev) => ({
-        status: "ready",
-        accepted: true,
-        content: prev.status === "ready" ? prev.content : copy.consentDescription,
-      }));
-    } catch (error: unknown) {
-      setConsentState({ status: "error", error });
+      setConsentState({ status: "ready", accepted: true });
+    } catch {
+      // A failed save stays on the consent card; it is not a failed Fit load.
+      if (mountedRef.current) setConsentFailed(true);
     } finally {
-      setSubmittingConsent(false);
+      if (mountedRef.current) setSubmittingConsent(false);
     }
   };
 
   const handleConsentRequired = useCallback(() => {
-    setConsentState((prev) => ({
-      status: "ready",
-      accepted: false,
-      content: prev.status === "ready" ? prev.content : copy.consentDescription,
-    }));
+    setConsentState({ status: "ready", accepted: false });
   }, []);
 
   if (declined) {
@@ -694,8 +690,8 @@ export function PortfolioFitCard({ schemeId, scope, onAddStatement }: PortfolioF
   if (!consentState.accepted) {
     return (
       <ConsentStepCard
-        description={consentState.content || copy.consentDescription}
         submitting={submittingConsent}
+        failed={consentFailed}
         onGive={handleGiveConsent}
         onDecline={() => setDeclined(true)}
       />

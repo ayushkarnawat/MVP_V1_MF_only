@@ -1,3 +1,5 @@
+import { exploreCopy as copy } from "../exploreCopy";
+
 export interface OverlapChipProps {
   overlapPct: string;
   partial?: boolean;
@@ -15,7 +17,7 @@ export function OverlapChip({ overlapPct, partial = false }: OverlapChipProps) {
         color: "var(--ui-text-muted)",
       }}
     >
-      {partial ? "At least " : null}
+      {partial ? <>{copy.fitCard.chipAtLeast}{" "}</> : null}
       <strong
         className="tnum"
         style={{
@@ -26,7 +28,7 @@ export function OverlapChip({ overlapPct, partial = false }: OverlapChipProps) {
       >
         {overlapPct}%
       </strong>{" "}
-      of its stocks overlap with the rest of your funds.
+      {copy.fitCard.chipSuffix}
     </p>
   );
 }
