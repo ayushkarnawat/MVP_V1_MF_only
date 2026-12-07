@@ -1,6 +1,6 @@
 # Antigravity packet X1-21: Shared states: stale prices, too-new fund, section unavailable, limited data
 
-**DRAFT** (7 Dec 2026). Not ready to send. It needs (1) the Codex foundation merged (X1-13 parts a and b), (2) the red tests of H1-RT3, which also **add the missing strings to `exploreCopy.ts`** (you cannot), and (3) the owner's yes on the open point in section 6.
+**READY** (7 Dec 2026). The owner accepted the open point on 7 Dec 2026 (section 6). The foundation and the red tests of H1-RT3, which add the missing strings, are merged into `batch/x1`.
 
 ## Header
 - Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-explore-x1-states`. Branch: `ag/x1-states`. New folder and project. Cut from `batch/explore-candidate after X1 is merged (until then `batch/x1`)`.

@@ -1,6 +1,6 @@
 # Antigravity packet X1-15: Explore search (the dropdown on every Explore page)
 
-**DRAFT** (7 Dec 2026). Not ready to send: it needs (1) the Codex foundation merged (X1-13 parts a and b: `exploreCopy.ts`, `Combobox`, `useDebouncedValue`, `api.ts`, `types.ts`, fixtures), (2) the red tests of handoff H1-RT1, (3) the search golden `backend/tests/golden/explore/search.json` merged (X1-5), and (4) the owner's yes on the three open points in section 6.
+**READY** (7 Dec 2026). Foundation (X1-13 a and b), the red tests of H1-RT1, the search API and golden (X1-5, with `variants` and the fit/held work) are merged into `batch/x1`. The owner closed the three open points on 7 Dec (section 6).
 
 ## Header
 - Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-explore-x1-search`. Branch: `ag/x1-search`. New folder and project. Cut from `batch/explore-candidate after X1 is merged (until then `batch/x1`)`.
@@ -517,7 +517,7 @@ Files and props (all under `frontend/src/features/explore/components/`): `FundSe
 | short, empty, error | q shorter than 2 (hint `type_more`), empty, and a failed request | the hint, the empty text, the error text with a retry | S9 state 6 |
 | typing on the home | typing "flexi" | same dropdown under the home banner | S9 state 1 |
 
-Open points for the owner (Claude asks before this packet goes out): (1) Fund house, manager and stock rows have no destination page in release 1 (no mockup, built later): they render but are inert (`aria-disabled`) until X2 and X3. (2) Enter with no row selected goes to the hidden `/explore/search?q=` placeholder page. (3) The held badge text is "You hold this" for the family-held case; the member-specific text "held by <member>" comes from the API field `held_by`, not from the client.
+Decided by the owner on 7 Dec 2026 (decisions.md): (1) Fund house, manager and stock rows have no destination page in release 1: they render but are inert (`aria-disabled`) until X2 and X3. (2) Enter with no row selected goes to the hidden `/explore/search?q=` placeholder page. (3) The held badge says "You hold this" only; there is no `held_by` field, so the member-specific "held by <member>" text in the mockup is NOT built (drop it, report it as a named difference). (4) The hint text is `exploreCopy.typeMore` ("Type at least 2 letters to search."), not the mockup's longer sentence; the mockup's ISIN wording is not built.
 
 ## 7. Tokens
 

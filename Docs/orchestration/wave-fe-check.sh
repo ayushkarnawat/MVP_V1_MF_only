@@ -98,6 +98,15 @@ case "$lane" in
   ex-fe-frame) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-fe-frame/frontend" ;;   # X1-14
   ex-x1) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1/frontend" ;;   # batch/x1 integration
   ex-fe-b) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-fe-b/frontend" ;;   # X1-13 part b
+  ex-rt1) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-rt1/frontend" ;;   # H1-RT1 search red tests
+  ex-rt2) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-rt2/frontend" ;;   # H1-RT2 home red tests
+  ex-rt3) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-rt3/frontend" ;;   # H1-RT3 fund page red tests
+  ex-rt4) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-rt4/frontend" ;;
+  ex-x2) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x2/frontend" ;;
+  ex-x2-fe) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x2-fe/frontend" ;;
+  ex-x2-rt1) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x2-rt1/frontend" ;;
+  ex-x2-rt2) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x2-rt2/frontend" ;;
+  ex-x3) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3/frontend" ;;
   ag-explore-*) SRC="/mnt/c/Users/Dell/${lane}/frontend" ;;   # Antigravity folders ag-explore-<wave>-<lane> next to the lanes folder
   fe-*) SRC="$WT/unifolio-${lane}/frontend" ;;   # per-plan frontend integration worktrees (fe-b, fe-c1, fe-c3, fe-ad1, fe-ad2, fe-a)
   ag-*) SRC="$AG/${lane}/frontend" ;;

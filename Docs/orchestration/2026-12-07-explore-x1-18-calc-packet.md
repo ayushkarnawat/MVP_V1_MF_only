@@ -1,6 +1,6 @@
 # Antigravity packet X1-18: SIP and lumpsum calculator (card, chart and Overview tile)
 
-**DRAFT** (7 Dec 2026). Not ready to send. It needs (1) the Codex foundation merged (X1-13 parts a and b), (2) the red tests of handoff H1-RT3, and (3) the owner's yes on the open points in section 6.
+**READY** (7 Dec 2026). The owner accepted the open points on 7 Dec 2026 (section 6). The foundation and the red tests of H1-RT3 are merged into `batch/x1`.
 
 ## Header
 - Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-explore-x1-calc`. Branch: `ag/x1-calc`. New folder and project. Cut from `batch/explore-candidate after X1 is merged (until then `batch/x1`)`.
