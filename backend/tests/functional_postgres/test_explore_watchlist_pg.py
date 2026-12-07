@@ -25,7 +25,7 @@ def test_concurrent_put_and_migration_round_trip():
     from app.services.explore.watchlist import put_watchlist
     engine = create_engine(url)
     schema = "watchlist_test_" + uuid4().hex
-    spec = importlib.util.spec_from_file_location("watch_migration", Path(__file__).parents[2] / "alembic/versions/x2_user_watchlist.py")
+    spec = importlib.util.spec_from_file_location("watch_migration", Path(__file__).parents[2] / "alembic/versions/0080_x2_user_watchlist.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     barrier = Barrier(2)

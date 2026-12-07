@@ -216,7 +216,7 @@ def test_historical_or_unrelated_event_does_not_alert(watch_db):
 
 def test_migration_sqlite_round_trip_and_false_default():
     from app.models.user import UserWatchlist
-    spec = importlib.util.spec_from_file_location("watch_migration", Path(__file__).parents[3] / "alembic/versions/x2_user_watchlist.py")
+    spec = importlib.util.spec_from_file_location("watch_migration", Path(__file__).parents[3] / "alembic/versions/0080_x2_user_watchlist.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert module.down_revision == "0079"
@@ -251,7 +251,7 @@ def test_downgrade_with_delivered_notification(watch_db):
     delivery = watch_db.scalar(select(NotificationDelivery))
     watch_db.add(EmailEvent(provider_id="example-delivery", delivery_id=delivery.id, kind="delivered", at=NOW))
     watch_db.flush()
-    spec = importlib.util.spec_from_file_location("watch_migration", Path(__file__).parents[3] / "alembic/versions/x2_user_watchlist.py")
+    spec = importlib.util.spec_from_file_location("watch_migration", Path(__file__).parents[3] / "alembic/versions/0080_x2_user_watchlist.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     with Operations.context(MigrationContext.configure(watch_db.connection())):
