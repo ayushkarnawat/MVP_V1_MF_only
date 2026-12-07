@@ -75,6 +75,7 @@ case "$lane" in
   es) SRC="$WT/unifolio-es/frontend" ;;
   # Debt program (4 Dec 2026): lane worktrees live on C:
   debt-p0-aux) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p0-aux/frontend" ;;   # P0 Codex front-end foundation
+  debt-p2-align) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p2-align/frontend" ;;
   debt-cand) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-candidate/frontend" ;;   # merged debt candidate
   debt-p2-rt) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p2-rt/frontend" ;;
   debt-p3-rt) SRC="/mnt/c/Users/Dell/lanes/unifolio-debt-p3-rt/frontend" ;;
