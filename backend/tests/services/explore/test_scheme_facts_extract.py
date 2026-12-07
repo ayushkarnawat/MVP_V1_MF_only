@@ -172,7 +172,7 @@ def test_s3_source_lists_pages_and_closes_body(monkeypatch):
 
 
 def test_migration_round_trip():
-    path = Path(__file__).parents[3] / "alembic/versions/x0_facts_x0_scheme_facts.py"
+    path = Path(__file__).parents[3] / "alembic/versions/0075_x0_scheme_facts.py"
     spec = importlib.util.spec_from_file_location("facts_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
