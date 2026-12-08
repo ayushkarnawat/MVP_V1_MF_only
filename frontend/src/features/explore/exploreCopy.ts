@@ -143,6 +143,8 @@ export const exploreHomeCopy = {
   eyebrow: "EXPLORE",
   headline: "See the whole market, not just your own funds.",
   subline: "Search any mutual fund, browse by category or fund house, and see how each one fits what you already own.",
+  // Accessible name only (never drawn): labels the counters group.
+  countersLabel: "Explore at a glance",
   fundHouses: "fund houses",
   categories: "SEBI categories",
   daily: "Daily",
@@ -153,6 +155,11 @@ export const exploreHomeCopy = {
   largestCategory: "Largest category",
   missingCategories: "Categories you do not hold yet:",
   familyCombined: "Family Combined",
+  footer: (date: string) => `Prices as of ${date}. Past performance may not be indicative of future results. Not investment advice.`,
+  // Legend entry ("Equity 60%") and the stat-tile value ("Equity · 60%") differ only by the separator.
+  categoryShare: (label: string, pct: string | number) => `${label} ${pct}%`,
+  largestCategoryShare: (label: string, pct: string | number) => `${label} · ${pct}%`,
+  notHeldLink: (name: string) => `${name} →`,
   learnLinks: [
     { title: "What is a Flexi Cap fund?", kind: "Category guide" },
     { title: "How to read the expense ratio", kind: "Glossary" },
