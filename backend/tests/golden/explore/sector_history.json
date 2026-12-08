@@ -1,0 +1,52 @@
+{
+  "status": "ready",
+  "scheme_id": "00000000-0000-0000-0000-0000000004c1",
+  "as_of": "2026-12-08",
+  "computed_at": "2026-12-08T12:00:00Z",
+  "requested_months": 12,
+  "months_returned": 4,
+  "limited": true,
+  "history_from": "2026-07-01",
+  "months": [
+    {
+      "month": "2026-07-01", "source": "history",
+      "asset_mix": {"equity": "90.0000", "debt": "6.0000", "cash": "4.0000", "other": "0.0000"},
+      "market_cap": {"large": "70.0000", "mid": "20.0000", "small": "0.0000", "other": "10.0000"},
+      "sectors": [{"sector": "Banking", "weight": "40.0000"}, {"sector": "IT", "weight": "30.0000"}, {"sector": "FMCG", "weight": "20.0000"}]
+    },
+    {
+      "month": "2026-08-01", "source": "history",
+      "asset_mix": {"equity": "90.0000", "debt": "6.0000", "cash": "4.0000", "other": "0.0000"},
+      "market_cap": {"large": "72.0000", "mid": "18.0000", "small": "0.0000", "other": "10.0000"},
+      "sectors": [{"sector": "Banking", "weight": "41.0000"}, {"sector": "IT", "weight": "31.0000"}, {"sector": "FMCG", "weight": "18.0000"}]
+    },
+    {
+      "month": "2026-09-01", "source": "main",
+      "asset_mix": {"equity": "90.0000", "debt": "6.0000", "cash": "4.0000", "other": "0.0000"},
+      "market_cap": {"large": "74.0000", "mid": "16.0000", "small": "0.0000", "other": "10.0000"},
+      "sectors": [{"sector": "Banking", "weight": "42.0000"}, {"sector": "IT", "weight": "32.0000"}, {"sector": "FMCG", "weight": "16.0000"}]
+    },
+    {
+      "month": "2026-10-01", "source": "main",
+      "asset_mix": {"equity": "90.0000", "debt": "6.0000", "cash": "4.0000", "other": "0.0000"},
+      "market_cap": {"large": "76.0000", "mid": "14.0000", "small": "0.0000", "other": "10.0000"},
+      "sectors": [{"sector": "Banking", "weight": "43.0000"}, {"sector": "IT", "weight": "33.0000"}, {"sector": "FMCG", "weight": "14.0000"}]
+    }
+  ],
+  "rotation": {
+    "months": ["2026-08-01", "2026-09-01", "2026-10-01"],
+    "sectors": [
+      {"sector": "Banking", "changes": ["1.0000", "1.0000", "1.0000"]},
+      {"sector": "IT", "changes": ["1.0000", "1.0000", "1.0000"]},
+      {"sector": "FMCG", "changes": ["-2.0000", "-2.0000", "-2.0000"]}
+    ]
+  },
+  "vs_category": {
+    "status": "ready", "as_of_month": "2026-10-01", "pool_size": 6,
+    "sectors": [
+      {"sector": "Banking", "weight": "43.0000", "category_average": "23.8333", "difference": "19.1667"},
+      {"sector": "IT", "weight": "33.0000", "category_average": "30.5000", "difference": "2.5000"},
+      {"sector": "FMCG", "weight": "14.0000", "category_average": "35.6667", "difference": "-21.6667"}
+    ]
+  }
+}
