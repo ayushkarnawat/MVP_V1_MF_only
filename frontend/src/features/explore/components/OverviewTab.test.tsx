@@ -41,6 +41,7 @@ it("reuses held tiles above the public facts band", () => {
 });
 it("keeps score, rank, report card, what changed and unsupported facts out of the DOM", () => {
   const { container } = renderInShell(<OverviewTab summary={held as SummaryResponse} overview={overview as OverviewResult} fitSlot={null} calcSlot={null} />);
-  for (const text of [copy.fund.score, copy.fund.rank, copy.fund.reportCard, copy.fund.whatChanged, copy.fund.simpleWords, copy.fund.riskometer, copy.fund.minimumSip]) expect(screen.queryByText(text, { exact: false })).not.toBeInTheDocument();
-  expect(container.querySelector('[data-testid*="score"], [data-testid*="rank"], [data-testid*="report-card"], [data-testid*="what-changed"], [data-testid*="riskometer"]')).toBeNull();
+  for (const text of [copy.fund.score, copy.fund.rank, copy.fund.reportCard, copy.fund.whatChanged, copy.fund.simpleWords]) expect(screen.queryByText(text, { exact: false })).not.toBeInTheDocument();
+  expect(container.querySelector('[data-testid*="score"], [data-testid*="rank"], [data-testid*="report-card"], [data-testid*="what-changed"]')).toBeNull();
+  // Riskometer and Min SIP are glance tiles now (owner decision 14, 8 Dec), so they are no longer kept out.
 });
