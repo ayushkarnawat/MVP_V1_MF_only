@@ -112,6 +112,7 @@ case "$lane" in
   ex-x3-rt1) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-rt1/frontend" ;;
   ex-x3-rt2) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-rt2/frontend" ;;
   ex-x3-sim) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-sim/frontend" ;;
+  ex-x4fe) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x4-fe/frontend" ;;
   ex-x4) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x4/frontend" ;;
   ag-explore-*) SRC="/mnt/c/Users/Dell/${lane}/frontend" ;;   # Antigravity folders ag-explore-<wave>-<lane> next to the lanes folder
   fe-*) SRC="$WT/unifolio-${lane}/frontend" ;;   # per-plan frontend integration worktrees (fe-b, fe-c1, fe-c3, fe-ad1, fe-ad2, fe-a)
