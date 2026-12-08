@@ -285,7 +285,7 @@ export const exploreWatchlistCopy = {
   off: "Off",
   noChanges: "No changes",
   inWatchlist: "★ In your watchlist",
-  // NEW: owner approval pending (X2 part B)
+  // NEW: owner-approved 8 Dec (X2 part B)
   fundSingular: "{count} fund",
   add: "☆ Add to watchlist",
   addLabel: "Add {fund} to watchlist",
