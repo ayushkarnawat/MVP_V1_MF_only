@@ -18,7 +18,7 @@ The score does not know your goals, your time horizon, your tax position or how 
 
 Each part below is shown with its weight out of 100.
 
-- Rolling returns (weight 20): how the fund grew over many overlapping 12-month, 36-month and 60-month periods, rather than over one chosen start date. Recent periods count more than old ones, and the middle value of the periods is used so that one unusual period does not decide the result.
+- Rolling returns (weight 20): how the fund grew over many overlapping 12-month, 36-month and 60-month periods, rather than over one chosen start date. Recent periods count more than old ones: a period's weight halves for every 36 months of age. The weighted middle value of the periods (the weighted median) is used, so that one unusual period does not decide the result.
 
 - Beats benchmark (weight 15): in what share of those same periods the fund's return was above the return of its benchmark index. A fund that is level with its benchmark in a period does not count as ahead.
 
@@ -28,7 +28,7 @@ Each part below is shown with its weight out of 100.
 
 - Sortino (weight 15): the fund's return above a risk-free rate, set against how large and how frequent its falls were. Only falls count as risk here; rises do not.
 
-- Valuation (weight 10): how the fund's share holdings are priced compared with its benchmark, using the average price-to-earnings (P/E) ratio over the latest three months for both. A fund whose P/E is up to 1.30 times its benchmark's gets 100 on this part. A fund at 1.80 times or more gets 0. In between, the number falls steadily. Unlike the other parts, this one is not a ranking, and a low P/E is not rewarded.
+- Valuation (weight 10): how the fund's share holdings are priced compared with its benchmark, using the fund's price-to-earnings (P/E) ratio divided by its benchmark's P/E ratio. A fund whose P/E is up to 1.30 times its benchmark's gets 100 on this part. A fund at 1.80 times or more gets 0. In between, the number falls steadily. Unlike the other parts, this one is not a ranking, and a low P/E is not rewarded.
 
 - Cost (weight 5): the fund's total expense ratio, the yearly fee charged by the fund, compared with funds in the same category and plan. A lower fee gives a higher number on this part.
 
@@ -44,7 +44,7 @@ The seven part numbers are then multiplied by their weights and added up to give
 
 A fund is compared only with funds that share its SEBI category and its plan. A Large Cap fund is never compared with a Mid Cap fund, and Direct plans are never compared with Regular plans.
 
-Where a fund family offers both a Growth and an IDCW (income distribution) option in the same plan, the IDCW option shows the score of the Growth option, and the page says so. Each fund and plan counts once in the peer group.
+Where a fund family offers both a Growth and an IDCW (income distribution) option in the same plan, the IDCW option (and a bonus option) shows the score of the Growth option, and the page says so. Each fund and plan counts once in the peer group.
 
 Only funds that are live and have enough data are counted as peers. The size of the peer group matters:
 
@@ -78,13 +78,13 @@ If one part of the score cannot be worked out for a fund, we do not quietly esti
 
 If the parts that are missing carry more than 25 out of 100 of the total weight, the fund is not given a score at all.
 
-A fund needs about three years of price history for a full score. Where a shorter-history fund is shown with a provisional score, the label says so. A provisional score uses only the 12-month and 36-month periods, and a provisional score is never ranked.
+A fund needs about three years of price history for a full score. A fund with a shorter history may be given a provisional score instead. Where a provisional score is shown, the label says so. A provisional score is never ranked and is not counted in the list of peer scores.
 
 ## When a fund is not scored
 
-A fund may show "not scored" for one of these reasons: its plan could not be identified; its category is not one the score covers, such as the liquid fund category; its peer group has fewer than 6 funds; it has less than three years of price history; or no score has been published for it yet.
+A fund may show "not scored" for one of these reasons: its plan could not be identified; its category is not one the score covers, such as the liquid fund category; its peer group has fewer than 6 funds; it has less than three years of price history and no provisional score has been published for it; or no score has been published for it yet.
 
-If a new monthly score is held back for checking, the page continues to show the last published score and tells you the date from which the newer score is on hold.
+If a new monthly score is held back for checking, the page continues to show the last published score and tells you the date of the newer score that is on hold.
 
 ## How often it updates
 
