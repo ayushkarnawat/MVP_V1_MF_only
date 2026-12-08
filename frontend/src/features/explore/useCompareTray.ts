@@ -68,3 +68,5 @@ export function resetCompareTrayForTests(options: { rereadStorage?: boolean } = 
   }
   listeners.forEach(listener => listener());
 }
+/** Logout hook: nothing the signed-out person picked may reach the next sign-in (memory and sessionStorage). */
+export function clearCompareTray(): void { clear(); }

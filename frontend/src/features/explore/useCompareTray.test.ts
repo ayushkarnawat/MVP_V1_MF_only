@@ -95,3 +95,12 @@ it("keeps snapshot identity and does not notify on an absent remove", () => {
   act(() => result.current.remove("absent"));
   expect(result.current).toBe(previous); expect(render).toHaveBeenCalledTimes(calls);
 });
+it("clearCompareTray empties the store and removes the stored key", async () => {
+  const { clearCompareTray } = await import("./useCompareTray");
+  const { result } = renderHook(useCompareTray);
+  act(() => result.current.replace(["a", "b"]));
+  expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+  act(() => clearCompareTray());
+  expect(result.current.ids).toEqual([]);
+  expect(window.sessionStorage.getItem(KEY)).toBeNull();
+});

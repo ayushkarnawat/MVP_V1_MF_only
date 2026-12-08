@@ -2,23 +2,12 @@ import { Fragment } from "react";
 import { SchemeLogo } from "@/components/SchemeLogo";
 import { formatDate, formatPercent, formatRupees } from "@/lib/format";
 import { exploreCompareCopy as copy, exploreCopy } from "../exploreCopy";
+import { lakhToCrore } from "../exploreFormat";
 import type { CompareFund, PairOverlap } from "../types";
 import type { CompareTableProps } from "./CompareTable.props";
 
 function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
-}
-
-function lakhToCrore(value: string | null | undefined): string | null {
-  if (value == null) return null;
-  const trimmed = value.trim();
-  if (!/^-?\d+(?:\.\d+)?$/.test(trimmed)) return null;
-  const isNegative = trimmed.startsWith("-");
-  const unsigned = isNegative ? trimmed.slice(1) : trimmed;
-  const [whole, fraction = ""] = unsigned.split(".");
-  const digits = whole.padStart(3, "0");
-  const shifted = `${digits.slice(0, -2)}.${digits.slice(-2)}${fraction}`;
-  return isNegative ? `-${shifted}` : shifted;
 }
 
 function planLabel(planType: string | null): string | null {

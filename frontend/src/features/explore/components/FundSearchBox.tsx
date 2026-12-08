@@ -142,6 +142,12 @@ export function FundSearchBox({
     go(paths.explore.fund(schemeId));
   }
 
+  function selectStock(isin: string) {
+    setOpen(false);
+    setActiveIndex(-1);
+    go(paths.explore.stock(isin));
+  }
+
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     const { key } = event;
     if (key === "Tab") {
@@ -162,6 +168,8 @@ export function FundSearchBox({
       if (activeOption) {
         if (!activeOption.disabled && activeOption.schemeId) {
           selectFund(activeOption.schemeId);
+        } else if (!activeOption.disabled && activeOption.isin) {
+          selectStock(activeOption.isin);
         }
         return;
       }
@@ -319,6 +327,7 @@ export function FundSearchBox({
               <SearchGroups
                 groups={result}
                 onSelectFund={selectFund}
+                onSelectStock={selectStock}
                 activeId={activeOption?.id}
                 optionIdPrefix={id}
                 onHoverOption={(optionId) => {

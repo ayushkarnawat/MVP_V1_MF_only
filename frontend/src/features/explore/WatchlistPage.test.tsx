@@ -121,3 +121,7 @@ it("S27: Compare selected opens the compare page with the tray's funds", async (
   fireEvent.click(link);
   expect(await screen.findByTestId("compare-landed")).toBeInTheDocument();
 });
+it("names the watchlist table after the page heading", () => {
+  mount();
+  expect(screen.getByTestId("ex-watch-table")).toHaveAccessibleName(screen.getByTestId("ex-watch-title").textContent ?? "");
+});

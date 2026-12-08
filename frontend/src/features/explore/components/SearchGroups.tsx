@@ -10,23 +10,26 @@ export interface SearchGroupsProps extends BaseProps {
   activeId?: string;
   optionIdPrefix?: string;
   onHoverOption?: (id: string) => void;
+  onSelectStock?: (isin: string) => void;
 }
 
 export interface NavigableOption {
   id: string;
   schemeId?: string;
+  isin?: string;
   disabled: boolean;
 }
 
-// The one place that fixes option order and ids: fund groups first, then the inert groups.
+// The one place that fixes option order and ids: fund groups first, then stocks, then the inert groups.
+// Stock rows open the stock page; fund-house rows stay inert until the backend gives them a route key.
 // FundSearchBox navigates this list; SearchGroups renders rows with the same ids.
 export function buildOptionList(result: SearchResult | null, prefix: string): NavigableOption[] {
   if (!result) return [];
-  const rows: { schemeId?: string; disabled: boolean }[] = [
+  const rows: { schemeId?: string; isin?: string; disabled: boolean }[] = [
     ...result.your_funds.map((row) => ({ schemeId: row.scheme_id, disabled: false })),
     ...result.all_funds.map((row) => ({ schemeId: row.scheme_id, disabled: false })),
     ...result.managers.map(() => ({ disabled: true })),
-    ...result.stocks.map(() => ({ disabled: true })),
+    ...result.stocks.map((row) => ({ isin: row.isin, disabled: false })),
     ...result.fund_houses.map(() => ({ disabled: true })),
   ];
   return rows.map((row, index) => ({ id: `${prefix}-opt-${index}`, ...row }));
@@ -38,6 +41,7 @@ export function SearchGroups({
   activeId,
   optionIdPrefix,
   onHoverOption,
+  onSelectStock,
 }: SearchGroupsProps) {
   const fallbackId = useId();
   const prefix = optionIdPrefix ?? fallbackId;
@@ -95,14 +99,16 @@ export function SearchGroups({
         {rows.map((row) => {
           const id = nextId();
           const selected = activeId === id;
+          const isin = groupKey === "stocks" ? (row as StockGroup).isin : undefined;
           return (
             <div
               key={`${groupKey}-${row.name}`}
               id={id}
               role="option"
-              aria-disabled="true"
+              aria-disabled={isin ? undefined : "true"}
               aria-selected={selected}
-              className={`ex-search-row is-inert${selected ? " is-selected" : ""}`}
+              className={`ex-search-row${isin ? "" : " is-inert"}${selected ? " is-selected" : ""}`}
+              onClick={isin ? () => onSelectStock?.(isin) : undefined}
               onMouseDown={(event) => event.preventDefault()}
               onMouseMove={() => onHoverOption?.(id)}
             >

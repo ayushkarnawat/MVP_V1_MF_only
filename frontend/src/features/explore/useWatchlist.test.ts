@@ -146,3 +146,10 @@ it("drops the cached list when the last subscriber unmounts so the next mount re
   expect(result.current.has(four.rows[0].scheme_id)).toBe(false);
   expect(result.current.has(four.rows[1].scheme_id)).toBe(true);
 });
+it("reads with the member scope in member view", async () => {
+  const { ScopeContext } = await import("@/shell/scope/ScopeContext");
+  const wrapper = ({ children }: { children: React.ReactNode }) => React.createElement(ScopeContext.Provider, { value: { viewMode: "member", memberId: "m-1" } as never }, children);
+  const mounted = renderHook(() => useWatchlist(), { wrapper });
+  await waitFor(() => expect(mounted.result.current.status).toBe("ready"));
+  expect(wire.fetch.mock.calls[0][0]).toContain("/explore/watchlist?scope=m-1");
+});

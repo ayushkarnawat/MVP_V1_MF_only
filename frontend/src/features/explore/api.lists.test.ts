@@ -102,3 +102,10 @@ it.each([404, 422])("raises ApiError with status %s", async status => {
   expect(error).toBeInstanceOf(ApiError);
   expect(error).toMatchObject({ status });
 });
+it("sends scope on the watchlist read only for a member", async () => {
+  const fetcher = vi.fn().mockImplementation(async () => Response.json({ rows: [] }));
+  vi.stubGlobal("fetch", fetcher);
+  await getWatchlist(undefined, "m-1");
+  await getWatchlist(undefined, "family");
+  expect(fetcher.mock.calls.map(([url]) => new URL(url).pathname + new URL(url).search)).toEqual(["/explore/watchlist?scope=m-1", "/explore/watchlist"]);
+});

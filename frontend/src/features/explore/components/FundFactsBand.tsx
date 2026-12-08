@@ -1,7 +1,7 @@
 import { formatNav } from "@/features/individual-fund/fundFormat";
 import { formatPercent } from "@/lib/format";
-import { exploreCopy as copy, exploreGlanceCopy, explorePerformanceCopy } from "../exploreCopy";
-import { formatDate, formatPoints, formatRupees } from "../exploreFormat";
+import { exploreCompareCopy, exploreCopy as copy, exploreGlanceCopy, explorePerformanceCopy } from "../exploreCopy";
+import { formatDate, formatPoints, formatRupees, lakhToCrore } from "../exploreFormat";
 import type {
   GlanceBenchmark,
   GlanceBenchmarkUnavailable,
@@ -49,6 +49,8 @@ const BENCHMARK_UNAVAILABLE_REASONS: Record<GlanceBenchmarkUnavailable["reason"]
   benchmark_history_short: explorePerformanceCopy.benchmarkReasons.benchmark_history_short,
   history_under_3_years: exploreGlanceCopy.benchmarkReasons.history_under_3_years,
   no_prices: explorePerformanceCopy.unavailable.no_prices,
+  benchmark_stale: explorePerformanceCopy.benchmarkReasons.benchmark_stale,
+  price_data_invalid: explorePerformanceCopy.unavailable.no_prices,
 };
 
 function benchmarkSub(benchmark: GlanceBenchmark | GlanceBenchmarkUnavailable): string {
@@ -98,7 +100,9 @@ function fullYearsBetween(startIso: string | null, endIso: string): number {
 export function FundFactsBand({ facts, asOf, glance }: FundFactsBandProps) {
   const navValue = formatNav(facts.nav);
   const navDate = facts.nav_date ? formatDate(facts.nav_date) : "—";
-  const sizeValue = facts.size != null ? formatRupees(facts.size) : "—";
+  const sizeCrore = lakhToCrore(facts.size);
+  const sizeValue =
+    sizeCrore !== null ? fill(exploreCompareCopy.sizeCr, { amount: formatRupees(sizeCrore) }) : "—";
   const costValue = facts.cost != null ? formatPercent(facts.cost, { digits: 2 }) : "—";
   const return3yValue =
     facts.return_3y_pct != null ? formatPercent(facts.return_3y_pct, { digits: 1 }) : null;
@@ -292,7 +296,7 @@ export function FundFactsBand({ facts, asOf, glance }: FundFactsBandProps) {
           }}
         >
           {yearsShown >= 1
-            ? copy.states.tooNew.replace("{years}", String(yearsShown))
+            ? (yearsShown === 1 ? copy.states.tooNew : copy.states.tooNewPlural).replace("{years}", String(yearsShown))
             : copy.states.underOneYear}
         </p>
       )}

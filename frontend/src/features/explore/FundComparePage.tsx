@@ -11,6 +11,7 @@ import { EmptyState } from "./components/EmptyState";
 import { SectionUnavailable } from "./components/SectionUnavailable";
 import { exploreCompareCopy as copy } from "./exploreCopy";
 import type { CompareResult } from "./types";
+import { useExploreScope } from "./useExploreScope";
 import type { FundComparePageProps } from "./FundComparePage.props";
 
 type LoadState =
@@ -35,6 +36,7 @@ export default function FundComparePage(_props: FundComparePageProps) {
     [location.search]
   );
   const idsKey = ids.join(",");
+  const scope = useExploreScope();
   const isFull = ids.length >= COMPARE_MAX;
 
   const [addOpen, setAddOpen] = useState(false);
@@ -75,7 +77,7 @@ export default function FundComparePage(_props: FundComparePageProps) {
     const controller = new AbortController();
     setState({ status: "loading" });
 
-    getCompare(ids, undefined, controller.signal)
+    getCompare(ids, scope === "family" ? undefined : { scope }, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
         setState({ status: "ready", data, idsKey });
@@ -108,7 +110,7 @@ export default function FundComparePage(_props: FundComparePageProps) {
       controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idsKey, retryTick]);
+  }, [idsKey, scope, retryTick]);
 
   useEffect(() => {
     const pending = pendingFocusRef.current;

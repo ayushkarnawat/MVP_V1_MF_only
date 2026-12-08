@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { getCompare } from "../api";
 import { exploreCompareCopy as copy } from "../exploreCopy";
 import { useCompareTray } from "../useCompareTray";
+import { useExploreScope } from "../useExploreScope";
 import type { CompareTrayProps } from "./CompareTray.props";
 
 function fill(template: string, values: Record<string, string>): string {
@@ -24,12 +25,13 @@ export function CompareTray(_props: CompareTrayProps) {
   }
 
   const idsKey = tray.ids.join(",");
+  const scope = useExploreScope();
 
   useEffect(() => {
     if (tray.ids.length === 0) return;
 
     const controller = new AbortController();
-    getCompare(tray.ids, undefined, controller.signal)
+    getCompare(tray.ids, scope === "family" ? undefined : { scope }, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
         const next: Record<string, string> = {};
@@ -51,7 +53,7 @@ export function CompareTray(_props: CompareTrayProps) {
       controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idsKey]);
+  }, [idsKey, scope]);
 
   useEffect(() => {
     const target = pendingFocusRef.current;

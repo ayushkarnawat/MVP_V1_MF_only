@@ -323,7 +323,7 @@ export function CalculatorCard({
           >
             {series.longest_period_months < 12
               ? copy.states.underOneYear
-              : copy.states.tooNew.replace("{years}", String(availableYears))}
+              : (availableYears === 1 ? copy.states.tooNew : copy.states.tooNewPlural).replace("{years}", String(availableYears))}
           </p>
         )}
 

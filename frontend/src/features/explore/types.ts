@@ -1535,7 +1535,7 @@ export type RiskometerWord = "Low" | "Low to Moderate" | "Moderate" | "Moderatel
 export interface GlanceRank { status: "ready"; rank: number; peers: number; basis: "ret_3y" }
 export interface GlanceRankUnavailable { status: "unavailable"; reason: "not_ranked" | "history_under_3_years" }
 export interface GlanceBenchmark { status: "ready"; label: string; fund_pct: string; benchmark_pct: string; difference_pts: string }
-export interface GlanceBenchmarkUnavailable { status: "unavailable"; reason: "no_prices" | "history_under_3_years" | "no_category_benchmark" | "benchmark_history_short" }
+export interface GlanceBenchmarkUnavailable { status: "unavailable"; reason: "no_prices" | "history_under_3_years" | "no_category_benchmark" | "benchmark_history_short" | "benchmark_stale" | "price_data_invalid" }
 export interface OverviewGlance {
   category_rank: GlanceRank | GlanceRankUnavailable | null;
   riskometer: RiskometerWord | null; riskometer_as_of: string | null;
@@ -1551,7 +1551,7 @@ export const glanceSchema = obj<OverviewGlance>({
   riskometer_as_of: nullable(date), min_sip: nullable(decimal), min_lumpsum: nullable(decimal),
   benchmark: either(
     obj<GlanceBenchmark>({ status: lit("ready"), label: str, fund_pct: decimal, benchmark_pct: decimal, difference_pts: decimal }),
-    obj<GlanceBenchmarkUnavailable>({ status: lit("unavailable"), reason: lit("no_prices", "history_under_3_years", "no_category_benchmark", "benchmark_history_short") }),
+    obj<GlanceBenchmarkUnavailable>({ status: lit("unavailable"), reason: lit("no_prices", "history_under_3_years", "no_category_benchmark", "benchmark_history_short", "benchmark_stale", "price_data_invalid") }),
   ),
 });
 

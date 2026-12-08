@@ -1,5 +1,7 @@
 import { useId, useState } from "react";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
+import { Link } from "react-router";
+import { paths } from "@/shell/nav/paths";
 import { useAppNavigate } from "@/shell/nav/useAppNavigate";
 import { useImport, useScope } from "@/shell/scope/ScopeContext";
 import { CategoryCard } from "./components/CategoryCard";
@@ -40,7 +42,7 @@ export function ExplorePage() {
   const facts = useExploreSection<HomeFacts>("/explore/home");
   const portfolio = useHomePortfolio(scope);
   const categories = useExploreSection<CategoriesResult>(
-    `/explore/categories?plan=direct&measure=${measure}`,
+    `/explore/categories?plan=direct&measure=${measure}${scope === "family" ? "" : `&scope=${encodeURIComponent(scope)}`}`,
   );
   const watchlist = useExploreSection<WatchlistResult>("/explore/watchlist");
 
@@ -308,27 +310,13 @@ export function ExplorePage() {
                     }}
                   />
                 </div>
-                <button
-                  type="button"
+                <Link
+                  to={paths.explore.watchlist()}
                   data-testid="ex-home-watchlist"
-                  onClick={() => navigate("/explore/watchlist")}
-                  className="focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)] hover:bg-[var(--ui-row-hover)]"
-                  style={{
-                    marginLeft: "auto",
-                    padding: "var(--space-2) var(--space-3)",
-                    borderRadius: "var(--radius-sm)",
-                    border: "1px solid var(--ui-border)",
-                    background: "var(--ui-elevated)",
-                    color: "var(--ui-text)",
-                    fontFamily: "var(--type-body-medium-font)",
-                    fontSize: "var(--type-body-size)",
-                    fontWeight: "var(--type-h2-weight)",
-                    whiteSpace: "nowrap",
-                    cursor: "pointer",
-                  }}
+                  className="ml-auto whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] font-[var(--type-h2-weight)] text-[length:var(--type-body-size)] text-[var(--ui-text)] hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)]"
                 >
                   {watchlistLabel}
-                </button>
+                </Link>
               </div>
 
               {visibleRows.length === 0 ? (

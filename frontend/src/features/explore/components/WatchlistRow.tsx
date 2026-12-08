@@ -1,4 +1,6 @@
 import { SchemeLogo } from "@/components/SchemeLogo";
+import { AppLink } from "@/shell/nav/AppLink";
+import { paths } from "@/shell/nav/paths";
 import { formatPercent } from "@/lib/format";
 import {
   changeDirection,
@@ -82,7 +84,12 @@ export function WatchlistRow({
                 color: "var(--ui-text)",
               }}
             >
-              {row.name}
+              <AppLink
+                to={paths.explore.fund(row.scheme_id)}
+                className="text-[var(--ui-text)] focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)] hover:underline"
+              >
+                {row.name}
+              </AppLink>
             </div>
             {(subline || row.held) && (
               <div
@@ -143,19 +150,9 @@ export function WatchlistRow({
 
       <td style={numCellStyle}>{costDisplay}</td>
 
-      <td
-        data-testid="ex-watch-changed"
-        style={{
-          ...cellStyle,
-          color:
-            row.what_changed.length === 0
-              ? "var(--ui-text-muted)"
-              : "var(--ui-text)",
-        }}
-      >
-        {row.what_changed.length === 0
-          ? copy.noChanges
-          : row.what_changed.map((line, index) => <div key={index}>{line}</div>)}
+      {/* The backend is retiring these lines (field stays, empty): an empty list renders nothing. */}
+      <td data-testid="ex-watch-changed" style={{ ...cellStyle, color: "var(--ui-text)" }}>
+        {row.what_changed?.map((line, index) => <div key={index}>{line}</div>)}
       </td>
 
       <td style={numCellStyle}>
