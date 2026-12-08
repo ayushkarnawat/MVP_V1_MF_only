@@ -19,6 +19,7 @@ from app.api import explore_expenses
 from app.api import explore_holdings_changes
 from app.api import explore_rolling_stats
 from app.api import explore_risk
+from app.api import explore_aum_flows
 
 router = APIRouter(prefix="/explore", tags=["explore"])
 router.include_router(explore_scheme_details.router)
@@ -39,3 +40,4 @@ router.include_router(explore_expenses.router)
 router.include_router(explore_holdings_changes.router)
 router.include_router(explore_rolling_stats.router)
 router.include_router(explore_risk.router)
+router.include_router(explore_aum_flows.router)
