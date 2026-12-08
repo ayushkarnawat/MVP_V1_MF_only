@@ -11,7 +11,6 @@ import type { AumFlows } from "../types";
 import { monthLabel } from "./MonthPicker";
 import { FlowsChart } from "./FlowsChart";
 
-const fill = (template: string, values: Record<string, string | number>) => template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key]));
 function checked<T>(schema: Schema<T>, value: unknown): T {
   const errors = schema.check(value, "$");
   if (errors.length) throw new Error(errors.join("\n"));
@@ -29,20 +28,22 @@ it("F5 captions the quarterly chart, labels estimated flow and keeps oldest-firs
   fireEvent.click(within(figure).getByRole("button", { name: (n: string) => n.includes(copy.legendFlow) }));
   expect(await screen.findByText(exploreTerms.flows)).toBeInTheDocument();
 });
-it("F6 names each segment by cause, period and signed crore value", () => {
+it("F6 gives screen readers a table of market movement and estimated flow per period, outside the image", () => {
   const value = data(); renderInShell(<FlowsChart series={value.series} basis={value.basis} />);
-  const periods = screen.getAllByTestId("ex-aum-flow-period");
+  const table = screen.getByTestId("ex-aum-flows-table");
+  expect(table.closest('[role="img"]')).toBeNull();
+  expect(within(table).getAllByRole("columnheader").map(el => el.textContent)).toEqual([copy.columns.period[value.basis], copy.legendMarket, copy.legendFlow]);
+  const rows = within(table).getAllByRole("row").slice(1);
+  expect(rows).toHaveLength(value.series.length);
   value.series.forEach((point, i) => {
+    const cells = within(rows[i]).getAllByRole("cell");
+    expect(within(rows[i]).getByRole("rowheader")).toHaveTextContent(monthLabel(point.period));
     if (point.flow === null) return;
-    expect(within(periods[i]).getByTestId("ex-aum-seg-market")).toHaveAttribute("aria-label", fill(copy.segment, {
-      label: copy.legendMarket, period: monthLabel(point.period), value: formatCroreFromRupees(point.market_move, { signed: true }),
-    }));
-    expect(within(periods[i]).getByTestId("ex-aum-seg-flow")).toHaveAttribute("aria-label", fill(copy.segment, {
-      label: copy.legendFlow, period: monthLabel(point.period), value: formatCroreFromRupees(point.flow, { signed: true }),
-    }));
+    expect(cells[0]).toHaveTextContent(formatCroreFromRupees(point.market_move, { signed: true }));
+    expect(cells[1]).toHaveTextContent(formatCroreFromRupees(point.flow, { signed: true }));
   });
-  screen.getAllByTestId("ex-aum-seg-flow").forEach(el => expect(el.getAttribute("aria-label")).toContain(copy.legendFlow));
-  screen.getByTestId("ex-aum-flows").querySelectorAll("[data-tone]").forEach(el => expect(el.textContent).toMatch(/[+\-▲▼=≠]/));
+  screen.getAllByTestId("ex-aum-seg-flow").forEach(el => expect(el).not.toHaveAttribute("aria-label"));
+  expect(screen.getByTestId("ex-aum-flows").querySelector('[role="img"] [tabindex]')).toBeNull();
 });
 it("F7 explains each missing estimate without drawing either segment for that period", () => {
   for (const reason of ["first_point", "no_price_history", "gap_over_quarter", "no_price_near_period_end"] as const) {
@@ -53,6 +54,7 @@ it("F7 explains each missing estimate without drawing either segment for that pe
     const period = screen.getAllByTestId("ex-aum-flow-period")[0];
     expect(period).toHaveAttribute("data-flow-reason", reason);
     expect(period).toHaveTextContent(copy.flowReasons[reason]);
+    expect(within(screen.getByTestId("ex-aum-flows-table")).getAllByRole("cell")[0]).toHaveTextContent(copy.flowReasons[reason]);
     expect(within(period).queryByTestId("ex-aum-seg-market")).not.toBeInTheDocument();
     expect(within(period).queryByTestId("ex-aum-seg-flow")).not.toBeInTheDocument(); cleanup();
   }

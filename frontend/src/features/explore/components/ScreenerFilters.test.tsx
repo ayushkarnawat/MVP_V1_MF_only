@@ -19,11 +19,13 @@ it("renders every labelled control with current values and null sliders at the o
   expect(screen.getByRole("button", { name: "Direct" })).toHaveAttribute("aria-pressed", "true");
   for (const [label, value] of [["Fund size", "0"], ["Expense ratio", "2.5"], ["3Y return", "0"]]) expect(screen.getByRole("slider", { name: label })).toHaveValue(value);
   expect(screen.getAllByRole("status").map(output => output.textContent)).toEqual(["Any", "Any", "Any"]);
+  for (const label of ["Fund size", "Expense ratio", "3Y return"]) expect(screen.getByRole("slider", { name: label })).toHaveAttribute("aria-valuetext", "Any");
   rerender(<ScreenerFilters value={{ ...defaults, category: "flexi_cap", amc: "meridian", plan: "regular", historyMin: 3, risk: "high", sizeMin: "1000", costMax: "1.0", ret3yMin: "15" }} onChange={onChange} categories={categories} amcs={amcs} />);
   for (const [label, value] of [["Category", "flexi_cap"], ["Fund house", "meridian"], ["History", "3"], ["Risk", "high"]]) expect(screen.getByRole("combobox", { name: label })).toHaveValue(value);
   for (const [label, value] of [["Fund size", "1000"], ["Expense ratio", "1.0"], ["3Y return", "15"]]) expect(screen.getByRole("slider", { name: label })).toHaveValue(value);
   expect(screen.getByRole("button", { name: "Regular" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getAllByRole("status").map(output => output.textContent)).toEqual(["₹1,000 Cr and above", "up to 1.0%", "15% and above"]);
+  expect(["Fund size", "Expense ratio", "3Y return"].map(label => screen.getByRole("slider", { name: label }).getAttribute("aria-valuetext"))).toEqual(["₹1,000 Cr and above", "up to 1.0%", "15% and above"]);
 });
 it("emits category and fund house choices and null for Any", () => {
   const { onChange } = setup({ ...defaults, category: "flexi_cap", amc: "meridian" });

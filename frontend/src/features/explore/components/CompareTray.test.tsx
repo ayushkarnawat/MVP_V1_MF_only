@@ -50,3 +50,21 @@ it("uses Selected fund on a name failure and still allows removal and comparison
   await waitFor(() => expect(screen.getAllByTestId("ex-compare-tray-chip")).toHaveLength(2));
   expect(screen.getByRole("link", { name: (n: string) => n === copy.trayGo })).toHaveAttribute("href", `/explore/compare?ids=${ids.slice(1).join(",")}`);
 });
+it("keeps focus after removing a chip: next chip, else previous, then the page heading when empty", async () => {
+  seed(ids); renderInShell(<><h1>Page</h1><CompareTray /></>);
+  const chips = () => screen.getAllByTestId("ex-compare-tray-chip");
+  fireEvent.click((await screen.findAllByTestId("ex-compare-tray-chip"))[1]);
+  await waitFor(() => expect(chips()).toHaveLength(2));
+  expect(document.activeElement).toBe(chips()[1]);
+  fireEvent.click(chips()[1]);
+  await waitFor(() => expect(chips()).toHaveLength(1));
+  expect(document.activeElement).toBe(chips()[0]);
+  fireEvent.click(chips()[0]);
+  await waitFor(() => expect(screen.queryByTestId("ex-compare-tray")).not.toBeInTheDocument());
+  expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+});
+it("does not add a heading before the page h1", async () => {
+  seed(ids); renderInShell(<CompareTray />);
+  await screen.findAllByTestId("ex-compare-tray-chip");
+  expect(screen.queryByRole("heading")).toBeNull();
+});

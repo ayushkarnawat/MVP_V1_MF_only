@@ -66,6 +66,8 @@ export const exploreCopy = {
   searchError: "Search is unavailable.",
   searchErrorHelp: "You can keep typing.",
   searchRetry: "Try again.",
+  searchResultsCount: "{count} results",
+  searchResultsCountOne: "1 result",
   variantHint: "One row per fund. The plan is chosen on the fund page.",
   moveHint: "↑↓ move",
   openHint: "Enter open",
@@ -182,6 +184,7 @@ export const exploreCopy = {
     unavailable: "The calculator could not use this fund’s price history. Other sections on this page are not affected."
   },
   fund: {
+    tabsLabel: "Fund sections",
     glance: "Fund at a glance",
     nav: "NAV",
     size: "Fund size",

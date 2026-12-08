@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderInShell } from "@/shell/testing";
@@ -114,4 +114,14 @@ it("F13 mounts the calculator tile in the Overview calc slot and opens the calcu
   const panel = document.getElementById("ex-fund-panel-performance")!;
   expect(panel).toBeVisible();
   expect(await within(panel).findByTestId("ex-calc-card")).toBeInTheDocument();
+});
+it("B5 moves focus to the calculator heading after Open calculator, and names the tab list", async () => {
+  mount();
+  const slot = await screen.findByTestId("ex-fund-calc-slot");
+  const tile = await within(slot).findByTestId("ex-calc-tile");
+  expect(screen.getByRole("tablist", { name: copy.fund.tabsLabel })).toBeInTheDocument();
+  fireEvent.click(within(tile).getByRole("button", { name: copy.calculator.open }));
+  const panel = document.getElementById("ex-fund-panel-performance")!;
+  const heading = await within(panel).findByRole("heading", { name: copy.calculator.title });
+  await waitFor(() => expect(document.activeElement).toBe(heading));
 });

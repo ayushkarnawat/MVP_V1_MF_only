@@ -204,7 +204,11 @@ export function CalculatorCard({
     >
       <div className="rounded-[var(--radius-lg)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-[var(--space-4)]">
         <div className="mb-[var(--space-3)] flex items-center justify-between gap-[var(--space-2)]">
-          <h2 className="font-[family-name:var(--font-display)] text-[length:var(--type-h2-size)] font-[var(--type-h2-weight)] leading-[var(--type-h2-line-height)] text-[var(--ui-text)]">
+          <h2
+            id="ex-calc-heading"
+            tabIndex={-1}
+            className="font-[family-name:var(--font-display)] text-[length:var(--type-h2-size)] font-[var(--type-h2-weight)] leading-[var(--type-h2-line-height)] text-[var(--ui-text)] focus:outline-none"
+          >
             {copy.calculator.title}
           </h2>
           <span className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]">

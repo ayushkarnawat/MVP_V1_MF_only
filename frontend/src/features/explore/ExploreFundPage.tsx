@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { FundPageFrame } from "@/features/individual-fund/FundPageFrame";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
@@ -37,6 +37,7 @@ export function ExploreFundPage() {
   const { schemeId = "" } = useParams<{ schemeId: string }>();
   const [activeTab, setActiveTab] = useState<FundTab["key"]>("overview");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const focusCalcRef = useRef(false);
   const navigate = useNavigate();
   const { viewMode, memberId } = useScope();
   const { openImport } = useImport();
@@ -47,6 +48,16 @@ export function ExploreFundPage() {
   const encodedId = encodeURIComponent(schemeId);
   const overview = useExploreSection<OverviewResult>(`/explore/funds/${encodedId}/overview`);
   const calcSeries = useExploreSection<CalcSeriesResult>(`/explore/funds/${encodedId}/calc-series`);
+
+  // "Open calculator" switches tabs; the Overview panel then hides, so move focus to the calculator heading.
+  useEffect(() => {
+    if (!focusCalcRef.current || activeTab !== "performance") return;
+    const heading = document.getElementById("ex-calc-heading");
+    if (!heading) return;
+    focusCalcRef.current = false;
+    heading.scrollIntoView?.({ block: "start" });
+    heading.focus();
+  }, [activeTab, calcSeries.data]);
 
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex: number | null = null;
@@ -97,6 +108,7 @@ export function ExploreFundPage() {
             <div
               data-testid="ex-fund-tabs"
               role="tablist"
+              aria-label={copy.fund.tabsLabel}
               style={{
                 display: "flex",
                 flexWrap: "wrap",
@@ -150,6 +162,7 @@ export function ExploreFundPage() {
                 role="tabpanel"
                 aria-labelledby={`ex-fund-tab-${tab.key}`}
                 hidden={activeTab !== tab.key}
+                style={{ display: activeTab === tab.key ? "grid" : "none", gap: "var(--space-4)" }}
               >
                 {/* Release 1 builds content for Overview only; the other ready tabs render an empty panel. */}
                 {tab.key === "portfolio" && <HoldingsTracker schemeId={schemeId} />}
@@ -178,7 +191,7 @@ export function ExploreFundPage() {
                             >
                               {/* X1-18: the Overview shows the tile; the full calculator sits on the Performance tab. */}
                               {calcSeries.data && (
-                                <CalcTile series={calcSeries.data} onOpen={() => setActiveTab("performance")} />
+                                <CalcTile series={calcSeries.data} onOpen={() => { focusCalcRef.current = true; setActiveTab("performance"); }} />
                               )}
                             </SectionState>
                           }
