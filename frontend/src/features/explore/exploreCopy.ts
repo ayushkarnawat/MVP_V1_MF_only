@@ -329,6 +329,8 @@ export const exploreWatchlistCopy = {
   asOf: "as of {date}",
   section: "watchlist",
   footnote: "",
+  // NEW: owner-approved 8 Dec (decision 15, S27)
+  compareSelected: "Compare selected ({count} of 3)",
 } as const;
 
 export const exploreHomeV3Copy = {
