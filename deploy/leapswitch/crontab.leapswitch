@@ -46,6 +46,7 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 10 14 *  *  *              $NAV_DIGEST >> /var/log/unifolio-nav.log 2>&1
 15 6  *  *  *              $RUN scheme-master-daily           scripts/jobs/refresh_scheme_master_daily.py
 17 6  *  *  *              $RUN explore-nav-topup             scripts/jobs/explore_nav_topup.py
+45 6  *  *  *              $RUN explore-metrics               scripts/jobs/explore_metrics.py
 30 8  *  *  *              $RUN explore-freshness             scripts/jobs/explore_freshness_check.py
 0  6  *  *  *              $RUN benchmark-daily               scripts/jobs/refresh_benchmark_daily.py
 20 6  *  *  *              $RUN ter-daily                     scripts/jobs/refresh_ter_daily.py
