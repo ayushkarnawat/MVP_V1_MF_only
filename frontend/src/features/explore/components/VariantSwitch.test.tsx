@@ -115,3 +115,73 @@ it("renders nothing without a family (packet open point 2)", () => {
   expect(container).toBeEmptyDOMElement();
   expect(screen.queryByTestId("ex-variant-switch")).not.toBeInTheDocument();
 });
+
+it("keeps only the checked radio in the tab order (roving tabindex)", () => {
+  render(<VariantSwitch variants={four} current={directGrowth} onSelect={vi.fn()} />);
+  const plan = screen.getByTestId("ex-variant-plan");
+  expect(within(plan).getByRole("radio", { name: copy.variant.direct })).toHaveAttribute("tabindex", "0");
+  expect(within(plan).getByRole("radio", { name: copy.variant.regular })).toHaveAttribute("tabindex", "-1");
+  const option = screen.getByTestId("ex-variant-option");
+  expect(within(option).getByRole("radio", { name: copy.variant.growth })).toHaveAttribute("tabindex", "0");
+  expect(within(option).getByRole("radio", { name: copy.variant.idcwPayout })).toHaveAttribute("tabindex", "-1");
+  expect(within(option).getByRole("radio", { name: copy.variant.idcwReinvest })).toHaveAttribute("tabindex", "-1");
+});
+
+it("puts the first radio in the tab order when none is checked (unknown plan)", () => {
+  render(<VariantSwitch variants={nullPlan} current="00000000-0000-0000-0000-0000000000c3" onSelect={vi.fn()} />);
+  const plan = screen.getByTestId("ex-variant-plan");
+  expect(within(plan).getByRole("radio", { name: copy.variant.direct })).toHaveAttribute("tabindex", "0");
+  expect(within(plan).getByRole("radio", { name: copy.variant.regular })).toHaveAttribute("tabindex", "-1");
+});
+
+it("moves focus to the newly selected radio after an arrow key", () => {
+  const onSelect = vi.fn();
+  render(<VariantSwitch variants={four} current={directGrowth} onSelect={onSelect} />);
+  const plan = screen.getByTestId("ex-variant-plan");
+  const direct = within(plan).getByRole("radio", { name: copy.variant.direct });
+  const regular = within(plan).getByRole("radio", { name: copy.variant.regular });
+  direct.focus();
+  fireEvent.keyDown(direct, { key: "ArrowRight" });
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(regularGrowth);
+  expect(regular).toHaveFocus();
+  const option = screen.getByTestId("ex-variant-option");
+  const growth = within(option).getByRole("radio", { name: copy.variant.growth });
+  const reinvest = within(option).getByRole("radio", { name: copy.variant.idcwReinvest });
+  growth.focus();
+  fireEvent.keyDown(growth, { key: "ArrowLeft" });
+  expect(reinvest).toHaveFocus();
+});
+
+it("names every held plan when both Direct and Regular are held", () => {
+  const bothHeld = four.map(variant => ({ ...variant, held: variant.scheme_id === directGrowth || variant.scheme_id === regularGrowth }));
+  render(<VariantSwitch variants={bothHeld} current={directGrowth} onSelect={vi.fn()} />);
+  const note = screen.getByTestId("ex-variant-held-note");
+  expect(note).toHaveTextContent(copy.variant.held.replace("{plan}", copy.variant.direct));
+  expect(note).toHaveTextContent(copy.variant.held.replace("{plan}", copy.variant.regular));
+});
+
+it("lets a null-plan page move to the family's only known plan", () => {
+  const onSelect = vi.fn();
+  const oneKnownPlan: Variant[] = [
+    { scheme_id: "00000000-0000-0000-0000-0000000000e1", plan: "direct", option: "growth", held: false },
+    { scheme_id: "00000000-0000-0000-0000-0000000000e2", plan: null, option: "idcw_payout", held: false },
+  ];
+  const { rerender } = render(<VariantSwitch variants={oneKnownPlan} current="00000000-0000-0000-0000-0000000000e2" onSelect={onSelect} />);
+  const plan = screen.getByTestId("ex-variant-plan");
+  expect(plan).not.toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(within(plan).getByRole("radio", { name: copy.variant.direct }));
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith("00000000-0000-0000-0000-0000000000e1");
+  // From the Direct page there is nowhere to go, so the switch is disabled again.
+  rerender(<VariantSwitch variants={oneKnownPlan} current="00000000-0000-0000-0000-0000000000e1" onSelect={onSelect} />);
+  expect(screen.getByTestId("ex-variant-plan")).toHaveAttribute("aria-disabled", "true");
+});
+
+it("disables the plan switch for a single-variant family", () => {
+  render(<VariantSwitch variants={[four[0]]} current={directGrowth} onSelect={vi.fn()} />);
+  expect(screen.getByTestId("ex-variant-plan")).toHaveAttribute("aria-disabled", "true");
+});
+
+it("sizes the card heading with the same token as SectionUnavailable", () => {
+  render(<VariantSwitch variants={four} current={directGrowth} onSelect={vi.fn()} />);
+  expect(screen.getByRole("heading", { name: copy.variant.title })).toHaveStyle({ fontSize: "var(--type-h2-size)" });
+});

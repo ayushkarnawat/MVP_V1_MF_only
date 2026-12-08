@@ -18,7 +18,10 @@ from app.models.reference import ExploreFundMetrics as Metrics
 from app.models.user import HouseholdMember
 from app.services.explore.category_explainers import Explainer, explainer_for
 from app.services.explore.category_groups import CATEGORY_GROUPS, CategoryGroup, group_for
-from app.services.explore.held import _held_members, held_by, held_scheme_ids
+from app.services.explore.held import _held_members, held_by, held_scheme_ids, resolve_scope
+from app.services.classifier_overrides import overrides_for
+from app.services.fund_classification import classify_fund, legacy_bucket
+from app.services.fund_page.risk_bands import band_for
 from app.services.fund_page.schemas import plain
 from app.services.settings import get_setting
 
@@ -32,6 +35,7 @@ SORT_COLUMNS = {
 }
 
 
+# Returns, TER and stored volatility use percent points, never fractions.
 class Row(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     scheme_id: UUID
@@ -59,7 +63,44 @@ class Row(BaseModel):
         return plain(value, 4 if info.field_name in ("nav", "aum", "ter") else 6) if value is not None else None
 
 
+class Variant(BaseModel):
+    scheme_id: UUID
+    name: str
+    amc_name: str
+    plan: Plan | None
+    option: Literal["growth", "idcw_payout", "idcw_reinvest", "bonus", "other"]
+    ret_1y: Decimal | None
+    ret_3y: Decimal | None
+    held: bool
+    rank_scope: Literal["this_list", "other_plan", "not_ranked"]
+
+    @field_serializer("ret_1y", "ret_3y", when_used="json")
+    def decimal_string(self, value):
+        return plain(value, 6) if value is not None else None
+
+
+class ListRow(Row):
+    holdings_as_of: date | None = None
+    risk_band: Literal["Low", "Moderate", "High"] | None = None
+    risk_tone: Literal["pos", "warn", "neg"] | None = None
+    variants: list[Variant] = Field(default_factory=list)
+
+
+class Sibling(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    scheme_id: UUID
+    name: str
+    amc_name: str
+    plan_type: str | None
+    option_kind: str | None
+    ret_1y: Decimal | None
+    ret_3y: Decimal | None
+
+
 class StoredRow(Row):
+    family_key: str | None = None
+    volatility_3y: Decimal | None = None
+    holdings_as_of: date | None = None
     category_raw: str | None = None
     is_index_fund: bool
     eligibility: str
@@ -83,7 +124,7 @@ class Envelope(BaseModel):
 
 
 class FundList(Envelope):
-    rows: list[Row] = Field(default_factory=list)
+    rows: list[ListRow] = Field(default_factory=list)
     total: int = 0
     page: int = 1
     size: int = 25
@@ -111,6 +152,7 @@ class Directory(Envelope):
 
 
 class CategorySummary(Summary):
+    held_count: int = 0
     group: str = "other"
     criterion: Measure = "ret_3y"
     top_funds: list[Row] = Field(default_factory=list)
@@ -124,6 +166,7 @@ class Categories(Envelope):
 
 
 class Snapshot(BaseModel):
+    siblings: dict[str, list[Sibling]] = Field(default_factory=dict)
     rows: list[StoredRow]
     total: int
     as_of: date | None
@@ -146,10 +189,10 @@ def _utc(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
-def _visible(plan: str):
+def _visible(plan: str | None = None):
     flags = func.lower(func.coalesce(cast(Metrics.flags, String), ""))
     name = func.lower(Metrics.name)
-    return (Metrics.is_live.is_(True), Metrics.plan_type == plan,
+    return (Metrics.is_live.is_(True), *((Metrics.plan_type == plan,) if plan is not None else ()),
             ~name.like("%segregated%"), ~name.like("%side_pocket%"),
             ~flags.like("%segregated%"), ~flags.like("%side_pocket%"),
             ~Metrics.eligibility.in_(("side_pocket", "segregated", "is_segregated")))
@@ -161,7 +204,7 @@ def _validate(plan: str, sort: str, dir: str, page: int, size: int) -> None:
 
 
 def _read(db: Session, kind: str, key: str | None, plan: str, sort: str = "ret_3y",
-          dir: str = "desc", page: int = 1, size: int | None = 25, group: str | None = None) -> Snapshot:
+          dir: str = "desc", page: int = 1, size: int | None = 25, group: str | None = None, q: str | None = None) -> Snapshot:
     where = list(_visible(plan))
     if kind == "category":
         where.append(Metrics.category_key == key)
@@ -179,12 +222,18 @@ def _read(db: Session, kind: str, key: str | None, plan: str, sort: str = "ret_3
                           .select_from(Metrics).where(*where)).one()
     cache_key = (kind, key, plan, sort, dir, page, size, group, tuple(metadata))
     tick = monotonic()
-    with _cache_lock:
-        cache = _cache.setdefault(db.get_bind(), OrderedDict())
-        cached = cache.get(cache_key)
-        if cached is not None and tick - cached[0] < 60:
-            cache.move_to_end(cache_key)
-            return cached[1].model_copy(deep=True)
+    if q is None:
+        with _cache_lock:
+            cache = _cache.setdefault(db.get_bind(), OrderedDict())
+            cached = cache.get(cache_key)
+            if cached is not None and tick - cached[0] < 60:
+                cache.move_to_end(cache_key)
+                return cached[1].model_copy(deep=True)
+    total = metadata[0]
+    if q is not None:
+        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        where.append(func.lower(Metrics.name).like(f"%{escaped}%", escape="\\"))
+        total = db.scalar(select(func.count()).select_from(Metrics).where(*where))
     column = SORT_COLUMNS[sort]
     if sort in ("rank", "score"):
         eligible = and_(Metrics.option_kind == "growth", Metrics.eligibility == "ok",
@@ -197,13 +246,22 @@ def _read(db: Session, kind: str, key: str | None, plan: str, sort: str = "ret_3
     if size is not None:
         query = query.offset((page - 1) * size).limit(size)
     result = Snapshot(rows=[StoredRow.model_validate(row) for row in db.scalars(query)],
-                      total=metadata[0], as_of=metadata[1],
+                      total=total, as_of=metadata[1],
                       computed_at=_utc(metadata[2]) if metadata[2] else None)
-    with _cache_lock:
-        cache = _cache.setdefault(db.get_bind(), OrderedDict())
-        cache[cache_key] = (tick, result.model_copy(deep=True))
-        while len(cache) > 128:
-            cache.popitem(last=False)
+    if size is not None:
+        families = {row.family_key for row in result.rows if row.family_key is not None}
+        if families:
+            query = select(Metrics.family_key, Metrics.scheme_id, Metrics.name, Metrics.amc_name,
+                           Metrics.plan_type, Metrics.option_kind, Metrics.ret_1y, Metrics.ret_3y).where(
+                               Metrics.family_key.in_(families), *_visible())
+            for sibling in db.execute(query):
+                result.siblings.setdefault(sibling.family_key, []).append(Sibling.model_validate(sibling))
+    if q is None:
+        with _cache_lock:
+            cache = _cache.setdefault(db.get_bind(), OrderedDict())
+            cache[cache_key] = (tick, result.model_copy(deep=True))
+            while len(cache) > 128:
+                cache.popitem(last=False)
     return result
 
 
@@ -217,22 +275,32 @@ def _data_flags(row: StoredRow) -> list[str]:
                              ([row.eligibility] if row.eligibility != "ok" else [])))
 
 
+def _member_for(db: Session, user_id: UUID, scope: str) -> HouseholdMember | None:
+    return resolve_scope(db, user_id, scope)
+
+
+def _scope_held(db: Session, user_id: UUID, scope: str) -> frozenset[UUID]:
+    member = _member_for(db, user_id, scope)
+    if member is None:
+        return held_scheme_ids(db, user_id)
+    members = _held_members(user_id).subquery()
+    return frozenset(db.scalars(select(members.c.scheme_id).where(members.c.member_id == member.id)))
+
+
 def _decorate(db: Session, user_id: UUID, rows: list[StoredRow], now: datetime,
-              page_key: str, scope: str) -> list[Row]:
-    member = None
-    if scope != "family":
-        try:
-            member = db.get(HouseholdMember, UUID(scope))
-        except ValueError:
-            raise HTTPException(400, 'scope must be "family" or a household member id.') from None
-        if member is None or member.user_id != user_id:
-            raise HTTPException(404, "Household member not found.")
+              page_key: str, scope: str, *, held: frozenset[UUID] | None = None,
+              siblings: dict[str, list[Sibling]] | None = None) -> list[Row]:
+    member = _member_for(db, user_id, scope)
     ids = [row.scheme_id for row in rows]
-    held = held_scheme_ids(db, user_id)
     names = held_by(db, user_id, ids) if member else {}
-    if member:
-        members = _held_members(user_id, ids).subquery()
-        held = frozenset(db.scalars(select(members.c.scheme_id).where(members.c.member_id == member.id)))
+    if held is None:
+        if member:
+            sibling_ids = [s.scheme_id for family in (siblings or {}).values() for s in family]
+            members = _held_members(user_id, ids + sibling_ids).subquery()
+            held = frozenset(db.scalars(select(members.c.scheme_id).where(members.c.member_id == member.id)))
+        else:
+            held = held_scheme_ids(db, user_id)
+    overrides = overrides_for(db, on=now.date()) if siblings is not None else {}
     # AMC lists use the category rank flag because settings.py has no AMC key.
     rank_visible = get_setting(db, f"explore.rank_visible.{page_key}", False, on=now.date())
     score_visible = get_setting(db, "explore.score_visible", False, on=now.date())
@@ -246,21 +314,50 @@ def _decorate(db: Session, user_id: UUID, rows: list[StoredRow], now: datetime,
                     score=stored.score if score_visible and eligible else None,
                     held=stored.scheme_id in held, data_flags=_data_flags(stored),
                     held_by_other_members=names.get(stored.scheme_id, []) if stored.scheme_id not in held else [])
-        result.append(Row(**data))
+        if siblings is None:
+            result.append(Row(**data))
+            continue
+        band = None
+        if stored.volatility_3y is not None:
+            fund_class = legacy_bucket(classify_fund(stored.category_raw, stored.name,
+                                       override=overrides.get(stored.scheme_id)))
+            if fund_class == "Equity":
+                band = band_for("volatility", stored.volatility_3y, fund_class)
+        variants = []
+        for sibling in siblings.get(stored.family_key, []):
+            if sibling.scheme_id == stored.scheme_id:
+                continue
+            plan = sibling.plan_type if sibling.plan_type in ("direct", "regular") else None
+            option = sibling.option_kind or "other"
+            rank_scope = ("not_ranked" if option != "growth" or plan is None else
+                          "this_list" if plan == stored.plan_type else "other_plan")
+            variants.append(Variant(scheme_id=sibling.scheme_id, name=sibling.name, amc_name=sibling.amc_name,
+                plan=plan, option=option, ret_1y=sibling.ret_1y, ret_3y=sibling.ret_3y,
+                held=sibling.scheme_id in held, rank_scope=rank_scope))
+        variants.sort(key=lambda v: (v.option != "growth", {"direct": 0, "regular": 1}.get(v.plan, 2),
+                                     v.option, str(v.scheme_id)))
+        result.append(ListRow(**data, holdings_as_of=stored.holdings_as_of,
+                              risk_band=band[0] if band else None, risk_tone=band[1] if band else None,
+                              variants=variants))
     return result
 
 
 def _funds(db: Session, user_id: UUID, kind: str, key: str, *, plan: Plan = "direct",
            sort: str = "ret_3y", dir: str = "desc", page: int = 1, size: int = 25,
-           scope: str = "family", group: str | None = None, now: datetime) -> FundList:
+           scope: str = "family", group: str | None = None, q: str | None = None, now: datetime) -> FundList:
     _validate(plan, sort, dir, page, size)
+    if q is not None:
+        q = q.strip()
+        if kind != "category" or not 2 <= len(q) <= 60:
+            raise HTTPException(422, "Invalid list parameters.")
+        q = " ".join(q.split()).lower()
     if sort in ("rank", "score"):
         setting = "explore.rank_visible.category" if sort == "rank" else "explore.score_visible"
         if not get_setting(db, setting, False, on=now.date()):
             raise HTTPException(422, "Sort is unavailable.")
-    snapshot = _read(db, kind, key, plan, sort, dir, page, size, group)
+    snapshot = _read(db, kind, key, plan, sort, dir, page, size, group, q)
     return FundList(**_envelope(snapshot, plan, now, key if kind == "category" else None),
-                    rows=_decorate(db, user_id, snapshot.rows, now, "category", scope),
+                    rows=_decorate(db, user_id, snapshot.rows, now, "category", scope, siblings=snapshot.siblings),
                     total=snapshot.total, page=page, size=size)
 
 
@@ -353,8 +450,18 @@ def categories(db: Session, user_id: UUID, *, plan: Plan = "direct", now: dateti
         top, notes = _top_selection(funds, measure, 5)
         summaries.append(CategorySummary(**summary.model_dump(), group=group, criterion=measure, notes=notes))
         selections.append(top)
-    # One household read for the whole home, after all cached reference reads.
-    decorated = iter(_decorate(db, user_id, [r for selected in selections for r in selected], now, "home", scope))
+    # Count held families across all plans and options after the cached reference read.
+    held = _scope_held(db, user_id, scope)
+    held_funds: dict[str, set[str | UUID]] = {}
+    if held:
+        query = select(Metrics.category_key, Metrics.family_key, Metrics.scheme_id).where(
+            Metrics.scheme_id.in_(held), *_visible())
+        for category_key, family_key, scheme_id in db.execute(query):
+            if category_key is not None:
+                held_funds.setdefault(category_key, set()).add(family_key if family_key is not None else scheme_id)
+    for summary in summaries:
+        summary.held_count = len(held_funds.get(summary.key, ()))
+    decorated = iter(_decorate(db, user_id, [r for selected in selections for r in selected], now, "home", scope, held=held))
     for summary, selected in zip(summaries, selections):
         summary.top_funds = [next(decorated) for _ in selected]
     return Categories(**_envelope(snapshot, plan, now), rows=summaries, unknown_categories=sorted(unknown))
