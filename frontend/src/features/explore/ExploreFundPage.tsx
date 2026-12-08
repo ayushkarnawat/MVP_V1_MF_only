@@ -7,6 +7,7 @@ import { FundHeader } from "./components/FundHeader";
 import { HoldingsTracker } from "./components/HoldingsTracker";
 import { OverviewTab } from "./components/OverviewTab";
 import { ScenarioTable } from "./components/ScenarioTable";
+import { UpdatesList } from "./components/UpdatesList";
 import { exploreCopy as copy } from "./exploreCopy";
 import { fundTabs, type FundTab } from "./fundTabs";
 import type { CalcSeriesResult, OverviewResult } from "./types";
@@ -142,6 +143,9 @@ export function ExploreFundPage() {
                 )}
                 {tab.key === "performance" && (
                   <ScenarioTable schemeId={schemeId} />
+                )}
+                {tab.key === "news" && activeTab === "news" && (
+                  <UpdatesList schemeId={schemeId} />
                 )}
               </div>
             ))}
