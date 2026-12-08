@@ -47,7 +47,7 @@ export async function postFitConsent(action: "give" | "withdraw" = "give"): Prom
 
 function listQuery(query?: ListQuery & { group?: string; measure?: ExploreMeasure }): string {
   const params = new URLSearchParams();
-  for (const key of ["group", "plan", "measure", "sort", "dir", "page", "size", "scope"] as const) {
+  for (const key of ["group", "plan", "measure", "sort", "dir", "page", "size", "scope", "q"] as const) {
     const value = query?.[key];
     if (value !== undefined) params.set(key, String(value));
   }
