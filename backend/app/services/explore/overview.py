@@ -12,7 +12,7 @@ from app.models.reference import NavHistory, Scheme, SchemeAaum
 from app.services.analytics.risk_metrics import years_ago
 from app.services.explore.report_card import (
     Unavailable, ReportCard, NumbersWithContext, WhatChanged,
-    report_card, numbers_with_context, what_changed,
+    resolve, report_card_for, numbers_with_context_for, what_changed,
 )
 from app.services.fund_page.returns import _return_pct
 from app.services.fund_page.summary import _latest_cached_on_or_before, _latest_ter_for_scheme
@@ -62,11 +62,12 @@ def overview(db: Session, user_id: UUID, scheme_id: UUID, *, now: datetime | Non
             if base is not None and base.nav > 0 and latest.nav >= 0:
                 value = _return_pct((base.date, base.nav), (latest.date, latest.nav), annualised=True)
                 return_3y = Decimal(value) if value is not None else None
+    resolved = resolve(db, scheme_id)
     return OverviewResult(
         scheme_id=scheme_id, as_of=now.date(), computed_at=now,
-        report_card=report_card(db, scheme_id, now=now),
+        report_card=report_card_for(db, scheme_id, resolved, now=now),
         what_changed=what_changed(db, scheme_id, None, now=now),
-        numbers_with_context=numbers_with_context(db, scheme_id, now=now),
+        numbers_with_context=numbers_with_context_for(db, resolved, now=now),
         facts=Facts(
             nav=latest.nav if latest else None, nav_date=latest.date if latest else None,
             size=aaum.aaum_value if aaum else None, cost=ter[0] if ter else None,

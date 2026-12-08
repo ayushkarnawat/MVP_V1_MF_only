@@ -149,12 +149,6 @@ def stage_index_month(db: Session, archive: ValuationArchive, month: date, *, no
 def compute_fund_pe_month(db: Session, month: date, *, now: datetime, dry_run: bool) -> FundPeCounts:
     month = month_start(month)
     counts = FundPeCounts()
-    stock_rows = db.execute(select(StockValuationMonthly.isin, StockValuationMonthly.pe).where(
-        StockValuationMonthly.month == month)).all()
-    if not stock_rows:
-        counts.stock_file_missing = True
-        return counts
-    stock_pe = {isin: pe for isin, pe in stock_rows if pe is not None}
     next_month = date(month.year + month.month // 12, month.month % 12 + 1, 1)
     main = select(DisclosureBatch.scheme_id).where(
         DisclosureBatch.status == DisclosureBatchStatus.WRITTEN,
@@ -162,7 +156,17 @@ def compute_fund_pe_month(db: Session, month: date, *, now: datetime, dry_run: b
         select(SchemeHolding.id).where(SchemeHolding.batch_id == DisclosureBatch.id).exists(),
     )
     history = select(SchemeHoldingHistory.scheme_id).where(SchemeHoldingHistory.month == month)
-    for scheme_id in db.scalars(main.union(history)):
+    ids = list(db.scalars(main.union(history)))
+    # no fund to compute is not a missing file (H4-16, 8 Dec)
+    if not ids:
+        return counts
+    stock_rows = db.execute(select(StockValuationMonthly.isin, StockValuationMonthly.pe).where(
+        StockValuationMonthly.month == month)).all()
+    if not stock_rows:
+        counts.stock_file_missing = True
+        return counts
+    stock_pe = {isin: pe for isin, pe in stock_rows if pe is not None}
+    for scheme_id in ids:
         counts.funds_seen += 1
         rows = holdings_for_month(db, scheme_id, month)
         equity = equity_rows(rows) if rows else []

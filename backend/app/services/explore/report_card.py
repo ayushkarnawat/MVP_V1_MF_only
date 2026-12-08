@@ -1,4 +1,5 @@
 """Read-only report tags, stored metric context and reference-data changes."""
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
@@ -8,12 +9,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.reference import Scheme, SchemeFacts, SchemeFundManager, SchemeTer
+from app.models.reference import ExploreFundMetrics, Scheme, SchemeFacts, SchemeFundManager, SchemeTer
 from app.services.metrics import library
 from app.services.analytics.holdings_history import months_available
 from app.services.explore.benchmarks import benchmark_for
 from app.services.explore.holdings_changes import holdings_changes
-from app.services.explore.peer_pool import pool_for, resolve_subject
+from app.services.explore.peer_pool import Subject, pool_for, resolve_subject
 from app.services.explore.peer_rule import PeerFlag, peer_flag
 from app.services.explore.pool_monthly import load_pool_monthly
 from app.services.fund_page.schemas import plain
@@ -212,13 +213,30 @@ def _consistency(db, subject, pool, now):
     return ConsistencyTag(**tag.model_dump(), wins=wins, total=total)
 
 
-def report_card(db: Session, scheme_id: UUID, *, now: datetime) -> ReportCard | Unavailable:
+@dataclass(frozen=True)
+class Resolved:
+    subject: Subject
+    pool: list[ExploreFundMetrics]
+
+
+def resolve(db: Session, scheme_id: UUID) -> Resolved | None:
     with db.no_autoflush:
         subject = resolve_subject(db, scheme_id)
         if subject is None:
+            return None
+        return Resolved(subject, pool_for(db, subject.basis))
+
+
+def report_card(db: Session, scheme_id: UUID, *, now: datetime) -> ReportCard | Unavailable:
+    return report_card_for(db, scheme_id, resolve(db, scheme_id), now=now)
+
+
+def report_card_for(db: Session, scheme_id: UUID, resolved: Resolved | None, *, now: datetime) -> ReportCard | Unavailable:
+    with db.no_autoflush:
+        if resolved is None:
             return Unavailable()
+        subject, pool = resolved.subject, resolved.pool
         basis = subject.basis
-        pool = pool_for(db, basis)
         flag = peer_flag(len(pool), db=db, on=now.date())
         if flag == "not_ranked":
             return Unavailable(reason="pool_under_minimum")
@@ -238,11 +256,14 @@ def report_card(db: Session, scheme_id: UUID, *, now: datetime) -> ReportCard | 
 
 
 def numbers_with_context(db: Session, scheme_id: UUID, *, now: datetime) -> NumbersWithContext | Unavailable:
+    return numbers_with_context_for(db, resolve(db, scheme_id), now=now)
+
+
+def numbers_with_context_for(db: Session, resolved: Resolved | None, *, now: datetime) -> NumbersWithContext | Unavailable:
     with db.no_autoflush:
-        subject = resolve_subject(db, scheme_id)
-        if subject is None:
+        if resolved is None:
             return Unavailable()
-        pool = pool_for(db, subject.basis)
+        subject, pool = resolved.subject, resolved.pool
         if peer_flag(len(pool), db=db, on=now.date()) == "not_ranked":
             return Unavailable(reason="pool_under_minimum")
         items = []

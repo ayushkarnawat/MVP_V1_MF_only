@@ -33,11 +33,12 @@ def band_for(score: Decimal) -> str:
     return next((band for band, floor in BAND_FLOORS if rounded >= floor), BAND_LOWEST)
 
 
-def rank_scores(scores: Mapping[str, Decimal]) -> dict[str, int]:
-    result: dict[str, int] = {}
+def rank_scores(scores: Mapping[str, Decimal | None]) -> dict[str, int | None]:
+    result: dict[str, int | None] = {key: None for key in scores}
     previous: Decimal | None = None
     rank = 0
-    for position, (key, score) in enumerate(sorted(scores.items(), key=lambda pair: pair[1], reverse=True), 1):
+    scored = [(key, score) for key, score in scores.items() if score is not None]
+    for position, (key, score) in enumerate(sorted(scored, key=lambda pair: pair[1], reverse=True), 1):
         if score != previous:
             rank = position
         result[key] = rank
