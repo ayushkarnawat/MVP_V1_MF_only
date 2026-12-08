@@ -132,39 +132,46 @@ def test_no_float_and_no_write(fund, monkeypatch):
 
 
 def test_diff_equals_xray_function(fund):
-    from app.services.analytics.disclosure_diff import RawLine, Thresholds, collapse_lines, diff_funds
+    from app.services.analytics.disclosure_diff import RawLine, Thresholds, collapse_lines, diff_funds, display_name
     from app.services.analytics.fund_xray import _read_settings
     from app.services.analytics.holdings_history import holdings_for_month
     from app.services.explore.holding_lines import equity_rows
     from app.services.fund_page.schemas import plain
     # Independently collapse the fixture files; its sole master entry matches the printed name/sector.
+    # Explore keeps "Ltd" as the source writes it (owner decision 8 Dec), so collapse in that mode.
     def lines(month):
         return collapse_lines([RawLine(r.isin, r.name, r.sector, AssetType.EQUITY_DOMESTIC, r.weight_pct)
-                               for r in equity_rows(holdings_for_month(fund, SID, month))], {})
+                               for r in equity_rows(holdings_for_month(fund, SID, month))], {},
+                              keep_suffix=True)
     limits, actions = _read_settings(fund, NOW.date())
-    diff = diff_funds(lines(date(2026, 9, 1)), lines(date(2026, 10, 1)),
+    before, after = lines(date(2026, 9, 1)), lines(date(2026, 10, 1))
+    diff = diff_funds(before, after,
                       Thresholds(limits.change_pct, limits.highlight_pct, limits.highlight_sector_pct), actions)
     result = payload(fund)
     actual = {row["key"]: row for row in result["rows"] if row["kind"] != "unchanged"}
     assert actual.keys() == {row.key for row in diff.rows}
     for row in diff.rows:
         got = actual[row.key]
+        # x-ray's diff names are stripped; Explore restores the source name, so both must agree once normalised
+        assert display_name(got["name"]) == row.name
+        assert (got["was_name"] and display_name(got["was_name"])) == row.was_name
+        source = after.get(row.key) or before[row.key]
         assert (got["isin"], got["name"], got["sector"], got["previous"], got["weight"],
                 got["change"], got["kind"], got["highlighted"], got["was_name"]) == (
-            row.isin, row.name, row.sector, plain(row.previous, 4) if row.previous is not None else None,
+            row.isin, source.name, row.sector, plain(row.previous, 4) if row.previous is not None else None,
             plain(row.current, 4) if row.current is not None else None, plain(row.delta, 4),
-            row.kind.value, row.highlighted, row.was_name)
+            row.kind.value, row.highlighted, before[row.key].name if row.was_name is not None else None)
     counts = result["counts"]
     assert (counts["new"], counts["exited"], counts["increased"] + counts["decreased"], counts["unchanged"]) == (
         diff.new_count, diff.exited_count, diff.moved_count, diff.unchanged_count)
 
 
 def test_unchanged_rows_added_below_threshold(fund):
-    rows = {row["name"]: row for row in payload(fund)["rows"]}
-    assert rows["Sample Foods"]["kind"] == "unchanged"
-    assert rows["Sample Foods"]["change"] == "0.0200"
-    assert rows["Steady Cement"]["change"] == "0.0000"
-    assert not rows["Sample Foods"]["highlighted"]
+    rows = {row["name"]: row for row in payload(fund)["rows"]}  # Explore names keep "Ltd"
+    assert rows["Sample Foods Ltd"]["kind"] == "unchanged"
+    assert rows["Sample Foods Ltd"]["change"] == "0.0200"
+    assert rows["Steady Cement Ltd"]["change"] == "0.0000"
+    assert not rows["Sample Foods Ltd"]["highlighted"]
 
 
 def test_new_and_exited_highlighted(fund):
@@ -178,7 +185,7 @@ def test_rename_detected_like_xray(fund):
     fund.flush()
     row = payload(fund)["rows"][0]
     assert (row["kind"], row["name"], row["was_name"], row["change"]) == (
-        "renamed", "Sample Bank", "Old Bank", "0.5200")
+        "renamed", "Sample Bank Ltd", "Old Bank Ltd", "0.5200")
 
 
 def test_older_month_from_archive_table_compares_with_main(fund):
@@ -240,7 +247,7 @@ def test_debt_and_cash_rows_ignored(fund):
 
 
 def test_biggest_increase_includes_new(fund):
-    assert payload(fund)["summary"]["biggest_increase"] == {"name": "Demo Motors", "delta": "2.0500"}
+    assert payload(fund)["summary"]["biggest_increase"] == {"name": "Demo Motors Ltd", "delta": "2.0500"}
 
 
 def test_thresholds_read_from_settings(fund):

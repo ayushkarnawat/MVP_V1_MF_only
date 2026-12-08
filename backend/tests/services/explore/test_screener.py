@@ -18,7 +18,7 @@ GOLDEN = Path(__file__).parents[2] / "golden/explore/screener.json"
 def samples(db_session):
     data = [
         dict(category_raw="Equity Scheme - Flexi Cap Fund"),
-        dict(category_key="large_cap", category_raw="Large Cap", amc_name="Other Mutual Fund", ret_3y=Decimal("8"), ter=Decimal("1.2"), aum=Decimal("5000"), history_days=1800),
+        dict(category_key="large_cap", category_raw="Equity Scheme - Large Cap Fund", amc_name="Other Mutual Fund", ret_3y=Decimal("8"), ter=Decimal("1.2"), aum=Decimal("5000"), history_days=1800),
         dict(category_raw="Equity Scheme - Flexi Cap Fund", amc_name="Other Mutual Fund", ret_3y=Decimal("15"), ter=Decimal("0.9"), aum=Decimal("300"), history_days=400),
         dict(plan_type="regular", ret_3y=Decimal("11"), ter=Decimal("1.8"), aum=Decimal("150")),
         dict(ret_3y=None, ter=None, aum=None, history_days=200, eligibility="insufficient_history", flags=["limited_data"]),
@@ -79,7 +79,7 @@ def test_history_min_excludes_young_funds(db_session, samples):
 
 def test_risk_band_boundaries(db_session):
     for n, value in enumerate(["12", "18", "11.999999", "18.000001"], 1):
-        add(db_session, n, volatility_3y=Decimal(value))
+        add(db_session, n, volatility_3y=Decimal(value), category_raw="Equity Scheme - Flexi Cap Fund")
     for risk, expected in [("moderate", [1, 2]), ("low", [3]), ("high", [4])]:
         assert [r.scheme_id.int for r in run(db_session, risk=risk).rows] == expected
 

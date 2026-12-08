@@ -41,6 +41,7 @@ from app.services.settings import get_setting
 
 logger = logging.getLogger(__name__)
 JOB_NAME = "explore-metrics"
+FAILED_RUN_NAME = "explore-metrics-failed"
 LOCK_KEY = 710206
 FORMULA_VERSION = "fund-page-v1"
 _SQLITE_LOCKS: dict[object, Lock] = {}
@@ -107,7 +108,7 @@ def _prices(db: Session, pool: list[PoolRow], today: date):
     anchors.append(select(NavHistory.scheme_id, func.min(NavHistory.date).label("day"))
                    .where(NavHistory.scheme_id.in_(ids), NavHistory.date <= today).group_by(NavHistory.scheme_id))
     boundaries = union_all(*anchors).subquery()
-    start = min((months_back(end, 36) for end in ends.values()), default=today)
+    start = case({identifier: months_back(end, 36) for identifier, end in ends.items()}, value=NavHistory.scheme_id)
     statement = select(NavHistory.scheme_id, NavHistory.date, NavHistory.nav).where(
         NavHistory.scheme_id.in_(ids), NavHistory.date <= today,
         or_(NavHistory.date >= start,
@@ -357,6 +358,17 @@ def compute_pool(db: Session, category: str, plan: str | None, schemes: dict[UUI
     return result
 
 
+def _record_failed_night(db: Session, stamp: datetime) -> None:
+    # job_runs has no status column; a failed night gets its own row, whose last_success_at
+    # holds when that failed run happened (owner decision 8 Dec evening, item 7). No migration.
+    run = db.get(JobRun, FAILED_RUN_NAME)
+    if run is None:
+        db.add(JobRun(job_name=FAILED_RUN_NAME, last_success_at=stamp))
+    else:
+        run.last_success_at = stamp
+    db.commit()
+
+
 def run_explore_metrics(db: Session, today: date, *, now: datetime | None = None) -> MetricsRunReport:
     """Refuse unsafe inputs; isolate failures so earlier pools remain committed."""
     stamp = now or datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc)
@@ -365,11 +377,13 @@ def run_explore_metrics(db: Session, today: date, *, now: datetime | None = None
             logger.warning("explore-metrics: another run holds the lock")
             return MetricsRunReport()
         if not get_setting(db, "explore.gap_repair_done", False, on=today):
-            logger.warning("explore-metrics: refused; explore.gap_repair_done is not true")
+            logger.warning("EXPLORE_METRICS_ALERT refused=gap_repair_not_done; explore.gap_repair_done is not true")
+            _record_failed_night(db, stamp)
             return MetricsRunReport()
         newest = db.scalar(select(func.max(NavHistory.date)).where(NavHistory.date <= today))
         if newest is None or newest < today-timedelta(days=4):
-            logger.warning("explore-metrics: refused; newest stored price is missing or older than 4 days")
+            logger.warning("EXPLORE_METRICS_ALERT refused=stale_prices; newest stored price is missing or older than 4 days")
+            _record_failed_night(db, stamp)
             return MetricsRunReport()
         # Scalar snapshots prevent expire_all() from causing an implicit SELECT per scheme.
         records = db.execute(select(*Scheme.__table__.c).where(Scheme.is_active.is_(True))).mappings().all()
@@ -415,6 +429,7 @@ def run_explore_metrics(db: Session, today: date, *, now: datetime | None = None
         db.execute(update(ExploreFundMetrics).where(ExploreFundMetrics.scheme_id.not_in(live_ids)).values(is_live=False))
         if failed:
             logger.warning("EXPLORE_METRICS_ALERT pools_failed=%d pools_total=%d", failed, len(pools))
+            _record_failed_night(db, stamp)
         else:
             run = db.get(JobRun, JOB_NAME)
             if run is None:

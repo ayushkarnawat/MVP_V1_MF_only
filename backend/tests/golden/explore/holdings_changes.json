@@ -27,7 +27,7 @@
     "top5_weight": "24.6300",
     "top10_weight": "26.1300",
     "biggest_increase": {
-      "name": "Demo Motors",
+      "name": "Demo Motors Ltd",
       "delta": "2.0500"
     }
   },
@@ -35,7 +35,7 @@
     {
       "key": "INE0EX000011",
       "isin": "INE0EX000011",
-      "name": "Sample Bank",
+      "name": "Sample Bank Ltd",
       "sector": "Banking",
       "weight": "8.4200",
       "previous": "7.9000",
@@ -48,7 +48,7 @@
     {
       "key": "INE0EX000012",
       "isin": "INE0EX000012",
-      "name": "Example Software",
+      "name": "Example Software Ltd",
       "sector": "IT",
       "weight": "6.1000",
       "previous": "6.8500",
@@ -61,7 +61,7 @@
     {
       "key": "INE0EX000015",
       "isin": "INE0EX000015",
-      "name": "Sample Pharma",
+      "name": "Sample Pharma Ltd",
       "sector": "Healthcare",
       "weight": "4.7600",
       "previous": "4.1000",
@@ -74,7 +74,7 @@
     {
       "key": "INE0EX000013",
       "isin": "INE0EX000013",
-      "name": "Sample Foods",
+      "name": "Sample Foods Ltd",
       "sector": "FMCG",
       "weight": "3.3000",
       "previous": "3.2800",
@@ -87,7 +87,7 @@
     {
       "key": "INE0EX000016",
       "isin": "INE0EX000016",
-      "name": "Demo Motors",
+      "name": "Demo Motors Ltd",
       "sector": "Auto",
       "weight": "2.0500",
       "previous": null,
@@ -100,7 +100,7 @@
     {
       "key": "INE0EX000017",
       "isin": "INE0EX000017",
-      "name": "Steady Cement",
+      "name": "Steady Cement Ltd",
       "sector": "Cement",
       "weight": "1.5000",
       "previous": "1.5000",
@@ -113,7 +113,7 @@
     {
       "key": "INE0EX000014",
       "isin": "INE0EX000014",
-      "name": "Sample Metals",
+      "name": "Sample Metals Ltd",
       "sector": "Metals",
       "weight": null,
       "previous": "1.4000",

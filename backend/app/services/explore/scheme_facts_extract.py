@@ -2,7 +2,7 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import logging
 import os
 import re
@@ -112,7 +112,7 @@ def extract_facts(doc_text: str, kind: Kind) -> SchemeFacts:
                     slabs = []
                     break
                 days = int(duration) * multiplier
-                slabs.append({"days_max": days, "pct": format(pct, ".2f")})
+                slabs.append({"days_max": days, "pct": format(pct.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f")})
         effective = _date(field("Effective Date"))
         if effective:
             for slab in slabs:

@@ -89,17 +89,18 @@ def test_explore_has_no_float_usage():
     assert [v for path in files for v in _violations(path)] == []
 
 
-def test_delete_only_own_rows(watch_db):
+def test_delete_is_idempotent_and_only_own_rows(watch_db):
     from app.services.explore.watchlist import delete_watchlist
     from app.models.user import UserWatchlist
     add(watch_db)
-    with pytest.raises(HTTPException) as error:
-        delete_watchlist(watch_db, OTHER, SID)
-    assert error.value.status_code == 404
+    delete_watchlist(watch_db, OTHER, SID)
     assert watch_db.get(UserWatchlist, (UID, SID)) is not None
     add(watch_db, OTHER)
     delete_watchlist(watch_db, OTHER, SID)
     assert watch_db.get(UserWatchlist, (UID, SID)) is not None
+    delete_watchlist(watch_db, UID, SID)
+    delete_watchlist(watch_db, UID, SID)
+    assert watch_db.get(UserWatchlist, (UID, SID)) is None
 
 
 def test_unknown_scheme_is_404(watch_db):

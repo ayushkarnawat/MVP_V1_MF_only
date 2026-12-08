@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from pydantic import BaseModel
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.news import FundNewsItem
@@ -115,8 +115,14 @@ def _update(code: UpdateCode, day: date, facts: dict[str, str | int], kind: News
 
 
 def _manager_updates(db: Session, scheme: Scheme, today: date) -> list[UpdateItem]:
+    def latest_periods(scheme_id: UUID):
+        return select(SchemeFundManager.reference_period).where(
+            SchemeFundManager.scheme_id == scheme_id, SchemeFundManager.reference_period <= today,
+        ).distinct().order_by(SchemeFundManager.reference_period.desc()).limit(2)
+
     rows = db.query(SchemeFundManager).filter(
         SchemeFundManager.scheme_id == scheme.id, SchemeFundManager.reference_period <= today,
+        SchemeFundManager.reference_period.in_(latest_periods(scheme.id)),
     ).order_by(SchemeFundManager.reference_period.desc(), SchemeFundManager.sequence_order,
                SchemeFundManager.id).all()
     if not rows and scheme.family_key:
@@ -129,6 +135,7 @@ def _manager_updates(db: Session, scheme: Scheme, today: date) -> list[UpdateIte
         if variant is not None:
             rows = db.query(SchemeFundManager).filter(
                 SchemeFundManager.scheme_id == variant.scheme_id, SchemeFundManager.reference_period <= today,
+                SchemeFundManager.reference_period.in_(latest_periods(variant.scheme_id)),
             ).order_by(SchemeFundManager.reference_period.desc(), SchemeFundManager.sequence_order,
                        SchemeFundManager.id).all()
     periods = sorted({row.reference_period for row in rows}, reverse=True)
@@ -148,7 +155,12 @@ def _manager_updates(db: Session, scheme: Scheme, today: date) -> list[UpdateIte
 
 
 def _ter_updates(db: Session, scheme_id: UUID, today: date) -> list[UpdateItem]:
-    rows = db.query(SchemeTer).filter(SchemeTer.scheme_id == scheme_id, SchemeTer.reference_period <= today).order_by(
+    baseline = select(func.max(SchemeTer.reference_period)).where(
+        SchemeTer.scheme_id == scheme_id, SchemeTer.reference_period <= today - timedelta(days=365),
+    ).scalar_subquery()
+    first = select(func.min(SchemeTer.reference_period)).where(SchemeTer.scheme_id == scheme_id).scalar_subquery()
+    rows = db.query(SchemeTer).filter(SchemeTer.scheme_id == scheme_id, SchemeTer.reference_period <= today,
+        SchemeTer.reference_period >= func.coalesce(baseline, first)).order_by(
         SchemeTer.reference_period,
     ).all()
     items = []

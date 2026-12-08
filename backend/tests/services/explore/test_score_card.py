@@ -55,6 +55,15 @@ def record(db, sid, **changes):
     return row
 
 
+def current_metrics(db, s):
+    # a current, eligible metrics row on the pool's latest NAV date: the rank-candidacy basis
+    db.add(ExploreFundMetrics(scheme_id=s.id, name=s.name, amc_name=s.amc_name,
+        category_key=s.sebi_category, plan_type="regular", is_live=True, eligibility="ok",
+        option_kind="growth", nav_date=date(2026, 12, 4),
+        computed_at=NOW, formula_version="explore-v1"))
+    db.flush()
+
+
 @pytest.fixture
 def fund(db_session):
     clear_settings_cache()
@@ -67,9 +76,7 @@ def fund(db_session):
         result = combine(components(example))
         record(db_session, s.id, score=result.score, band=band_for(result.score), rank=ranks[example.name],
                flags=list(result.flags), **dict(zip(STORED_COMPONENTS, example.percentiles)))
-        db_session.add(ExploreFundMetrics(scheme_id=s.id, name=s.name, amc_name=s.amc_name,
-            category_key=s.sebi_category, plan_type="regular", is_live=True, eligibility="ok",
-            computed_at=NOW, formula_version="explore-v1"))
+        current_metrics(db_session, s)
     row = db_session.get(FundScoreV2, (SID, MONTH))
     for key, value in zip(("median", "hit", "capture", "ir", "sortino", "relpe", "ter"),
                           ("0.1105", "0.7", "0.974", "-1.01", "0.46", "1.063", "1.61")):
@@ -125,8 +132,10 @@ def test_every_state_payload(fund, state):
         if state == "provisional":
             record(fund, s.id, tier="PROVISIONAL", rank=12, score=Decimal("55"))
         elif state == "small_peer_group":
+            current_metrics(fund, s)  # still a rank candidate today, so the stored rank shows
             record(fund, s.id, peer_count=8)
         elif state == "held":
+            current_metrics(fund, s)
             record(fund, s.id, as_of=date(2026, 10, 31), score=Decimal("70.25"), rank=5)
             record(fund, s.id, status="HELD")
         result = payload(fund, s.id)

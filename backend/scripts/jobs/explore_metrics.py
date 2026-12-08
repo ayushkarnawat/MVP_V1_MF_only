@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.db.session import SessionLocal
-from app.services.explore.metrics_job import run_explore_metrics
+from app.services.explore.metrics_job import _record_failed_night, run_explore_metrics
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,6 +28,11 @@ def main(argv: list[str] | None = None) -> int:
             report = run_explore_metrics(db, today, now=now)
     except Exception:
         logging.exception("EXPLORE_METRICS_ALERT fatal=1")
+        try:
+            with SessionLocal() as db:
+                _record_failed_night(db, now)
+        except Exception:
+            logging.exception("EXPLORE_METRICS_ALERT failed_night_record_error=1")
         return 1
     print("JOB_SUMMARY " + json.dumps(asdict(report)))
     return report.exit_code

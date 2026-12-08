@@ -186,12 +186,13 @@ def holdings_changes(
                 current[key] = replace(current[key], name=new.name)
         diff = diff_funds(previous, current, thresholds, actions)
         for change in diff.rows:
+            line = current.get(change.key) or previous[change.key]
             rows.append(HoldingChangeRow(
-                key=change.key, isin=change.isin, name=change.name, sector=change.sector,
+                key=change.key, isin=change.isin, name=line.name, sector=change.sector,
                 weight=plain(change.current, 4) if change.current is not None else None,
                 previous=plain(change.previous, 4) if change.previous is not None else None,
                 change=plain(change.delta, 4), kind=change.kind.value, highlighted=change.highlighted,
-                was_name=change.was_name,
+                was_name=previous[change.key].name if change.was_name is not None else None,
                 shares=plain(shares[change.key], 4) if change.current is not None and change.key in shares else None,
             ))
         changed = {row.key for row in diff.rows}
