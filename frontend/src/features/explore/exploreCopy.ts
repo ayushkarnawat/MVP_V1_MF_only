@@ -200,3 +200,10 @@ export const exploreListCopy = {
   next: "Next",
   pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
 } as const;
+
+// Approved by the owner, 8 Dec 2026. "Month" is from S12 and S23; the reason strings are new.
+export const exploreMonthPickerCopy = {
+  label: "Month",
+  notHeld: (month: string, reason: "before_history_start" | "not_disclosed") =>
+    `${month}, ${reason === "before_history_start" ? "before our records start" : "not published by the fund house"}`,
+} as const;

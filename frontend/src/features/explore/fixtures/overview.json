@@ -9,5 +9,6 @@
     "first_price_date": "2023-11-30"
   },
   "report_card": {"status": "unavailable", "reason": "not_computed_yet"},
-  "what_changed": {"status": "unavailable", "reason": "not_computed_yet"}
+  "what_changed": {"status": "unavailable", "reason": "not_computed_yet"},
+  "numbers_with_context": {"status": "unavailable", "reason": "not_computed_yet"}
 }

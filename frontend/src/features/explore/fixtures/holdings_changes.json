@@ -1,0 +1,127 @@
+{
+  "status": "ready",
+  "scheme_id": "00000000-0000-0000-0000-0000000004b1",
+  "as_of": "2026-12-08",
+  "computed_at": "2026-12-08T12:00:00Z",
+  "month": "2026-10-01",
+  "source": "main",
+  "disclosure_as_of": "2026-10-31",
+  "comparison": {
+    "previous_month": "2026-09-01",
+    "gap_months": 0
+  },
+  "thresholds": {
+    "change_pct": "0.25",
+    "highlight_pct": "1.00"
+  },
+  "counts": {
+    "new": 1,
+    "exited": 1,
+    "increased": 2,
+    "decreased": 1,
+    "renamed": 0,
+    "unchanged": 2
+  },
+  "summary": {
+    "stock_count": 6,
+    "top5_weight": "24.6300",
+    "top10_weight": "26.1300",
+    "biggest_increase": {
+      "name": "Demo Motors",
+      "delta": "2.0500"
+    }
+  },
+  "rows": [
+    {
+      "key": "INE0EX000011",
+      "isin": "INE0EX000011",
+      "name": "Sample Bank",
+      "sector": "Banking",
+      "weight": "8.4200",
+      "previous": "7.9000",
+      "change": "0.5200",
+      "shares": "12100000.0000",
+      "kind": "increased",
+      "highlighted": false,
+      "was_name": null
+    },
+    {
+      "key": "INE0EX000012",
+      "isin": "INE0EX000012",
+      "name": "Example Software",
+      "sector": "IT",
+      "weight": "6.1000",
+      "previous": "6.8500",
+      "change": "-0.7500",
+      "shares": "842000.0000",
+      "kind": "decreased",
+      "highlighted": false,
+      "was_name": null
+    },
+    {
+      "key": "INE0EX000015",
+      "isin": "INE0EX000015",
+      "name": "Sample Pharma",
+      "sector": "Healthcare",
+      "weight": "4.7600",
+      "previous": "4.1000",
+      "change": "0.6600",
+      "shares": "5500000.0000",
+      "kind": "increased",
+      "highlighted": false,
+      "was_name": null
+    },
+    {
+      "key": "INE0EX000013",
+      "isin": "INE0EX000013",
+      "name": "Sample Foods",
+      "sector": "FMCG",
+      "weight": "3.3000",
+      "previous": "3.2800",
+      "change": "0.0200",
+      "shares": "4010000.0000",
+      "kind": "unchanged",
+      "highlighted": false,
+      "was_name": null
+    },
+    {
+      "key": "INE0EX000016",
+      "isin": "INE0EX000016",
+      "name": "Demo Motors",
+      "sector": "Auto",
+      "weight": "2.0500",
+      "previous": null,
+      "change": "2.0500",
+      "shares": "2260000.0000",
+      "kind": "new",
+      "highlighted": true,
+      "was_name": null
+    },
+    {
+      "key": "INE0EX000017",
+      "isin": "INE0EX000017",
+      "name": "Steady Cement",
+      "sector": "Cement",
+      "weight": "1.5000",
+      "previous": "1.5000",
+      "change": "0.0000",
+      "shares": "100000.0000",
+      "kind": "unchanged",
+      "highlighted": false,
+      "was_name": null
+    },
+    {
+      "key": "INE0EX000014",
+      "isin": "INE0EX000014",
+      "name": "Sample Metals",
+      "sector": "Metals",
+      "weight": null,
+      "previous": "1.4000",
+      "change": "-1.4000",
+      "shares": null,
+      "kind": "exited",
+      "highlighted": true,
+      "was_name": null
+    }
+  ]
+}

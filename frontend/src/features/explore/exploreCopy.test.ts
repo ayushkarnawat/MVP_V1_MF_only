@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exploreCopy } from "./exploreCopy";
 
+
 describe("exploreCopy", () => {
   it("locks every static string to the approved OD-6 and S1/S2/S4/S4b/S22/S25 copy", () => {
     const { noFunds, noHeldFunds, states: _states, fitMessages: _fitMessages, fitCard: _fitCard, calculator: _calculator, fund: _fund, variant: _variant, ...strings } = exploreCopy;
@@ -273,4 +274,11 @@ it("pins the generic section-unavailable title", () => {
 it("pins the plural tooNew line and keeps it in step with the singular", () => {
   expect(exploreCopy.states.tooNewPlural.replace("{years}", "2")).toBe("Too new to show a 3 or 5 year return. Showing 2 years.");
   expect(exploreCopy.states.tooNewPlural.replace("years.", "year.")).toBe(exploreCopy.states.tooNew);
+});
+
+it("pins the approved month picker copy", async () => {
+  const { exploreMonthPickerCopy } = await import("./exploreCopy");
+  expect(exploreMonthPickerCopy.label).toBe("Month");
+  expect(exploreMonthPickerCopy.notHeld("Jul 2026", "before_history_start")).toBe("Jul 2026, before our records start");
+  expect(exploreMonthPickerCopy.notHeld("Jul 2026", "not_disclosed")).toBe("Jul 2026, not published by the fund house");
 });
