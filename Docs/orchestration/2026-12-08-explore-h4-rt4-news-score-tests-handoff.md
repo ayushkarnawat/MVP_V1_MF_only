@@ -83,7 +83,7 @@ Flags: the backend applies them. `explore.score_visible` off gives `{ status: "u
 ## Mount point (`ExploreFundPage.x4rt4.mount.test.tsx`)
 Copy the mock and mount of `fundTabs.render.test.tsx` with **every tab `ready: true`**; stub `/updates` with `updates.json` and `/score` with `score.json`. Proofs: (M1) press the tab named `exploreCopy.tabs.news`: `#ex-fund-panel-news` contains `ex-news-card`; (M2) the score card sits on the Overview: `#ex-fund-panel-overview` contains `ex-score-card`; (M3) with `/score` returning `{ status: "unavailable", reason: "score_off" }` the Overview has no `ex-score-card` and still shows `exploreCopy.fund.glance`. Its order after the report card and the "Key numbers against similar funds" row (H4-RT1) is asserted by Claude at X4 integration, because that ready-overview fixture is H4-RT1's.
 
-## Copy (append exactly; NEW strings are owner-approved 8 Dec, except the five layout keys marked below)
+## Copy (append exactly; NEW strings are owner-approved 8 Dec, including the five X4-26 layout keys)
 ```ts
 // X4-24 news. Mockup S19 except where marked NEW. The headlines are sent by the backend (H4-12 templates, owner approves them with this packet).
 // NEW keys drafted by Claude 8 Dec, owner-approved 8 Dec: filtersLabel, kindLabels.other, readName, filteredEmpty, noUpdates.
@@ -100,7 +100,7 @@ export const exploreNewsCopy = {
 } as const;
 
 // X4-26 score card. NEW, drafted by Claude 8 Dec, owner-approved 8 Dec (composed from S25; counsel reads the band words before the commercial launch).
-// TODO(copy): the layout keys cardTitle, cardSub, peersChartName, peersCaption, methodLink were added after the 8 Dec approval; the owner approves them with the X4-26 packet.
+// Layout keys cardTitle, cardSub, peersChartName, peersCaption, methodLink: owner-approved 8 Dec (second approval).
 export const exploreScoreCardCopy = {
   cardTitle: "Unifolio Fund Score",
   cardSub: "vs similar {category} funds",
@@ -153,7 +153,7 @@ In the report, list mockup and NEW strings separately (everything in the two X4-
 - **Q1 decided (owner 8 Dec), X4-26 composition:** composed from S25's report-card style now (score and band, seven bars with weights, state note, change line, rank and peer marks only when the flag allows); the layout tests L1 to L7 and the mount proofs M2, M3 are in this handoff.
 - **Q2 decided (owner 8 Dec), methodology page:** behind login, like every Explore page, until the commercial launch review; the route stays unwired until the score is switched on.
 - **Q3 decided (owner 8 Dec), `no_published_score`:** "Not scored yet." as written.
-- **Q4 decided (owner 8 Dec):** every NEW string in this file is approved as written (except the five layout keys marked in the copy block), and the score card renders nothing while loading or on failure (S1).
+- **Q4 decided (owner 8 Dec):** every NEW string in this file is approved as written (the five X4-26 layout keys were approved separately the same day), and the score card renders nothing while loading or on failure (S1).
 
 ## Report
 End with the CODEX REPORT block (DONE / PARTIAL / BLOCKED; "For Claude to run:" with the commands below and the expected failure ("every component and mount test fails because the component files do not exist; the copy tests pass"); "Decisions"; strings added (mockup and NEW separately); drift found, including the follow-up type names). `git status: unavailable in sandbox, Claude runs it` if so; the encoding check `git diff | grep -n "Ã¢\|â‚¬\|â€"` (or a file search) prints nothing. A missing document or a wrong path is yours to work around and report.
