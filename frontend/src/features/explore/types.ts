@@ -319,3 +319,12 @@ export const scenariosSchema = obj<ScenarioResult>({ scheme_id: uuid, computed_a
     is_proxied: bool, proxy_basis: nullable(str), reason: nullable(lit("fund_not_existing", "no_data")),
   })),
 });
+
+export type SimilarFundsReason = "metrics_not_ready" | "no_similar";
+/** Up to five funds of the same category and plan, most shared stock weight first. The order is the meaning: never re-sort. */
+export interface SimilarFundsResult {
+  scheme_id: string; rows: ListFundRow[]; as_of: string | null; computed_at: string | null; reason: SimilarFundsReason | null;
+}
+export const similarFundsSchema = obj<SimilarFundsResult>({ scheme_id: uuid, rows: arr(listRow), as_of: nullable(date),
+  computed_at: nullable(timestamp), reason: nullable(lit<SimilarFundsReason>("metrics_not_ready", "no_similar")),
+});
