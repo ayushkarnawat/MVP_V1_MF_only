@@ -8,6 +8,7 @@ import { HoldingsTracker } from "./components/HoldingsTracker";
 import { OverviewTab } from "./components/OverviewTab";
 import { RiskTable } from "./components/RiskTable";
 import { ScenarioTable } from "./components/ScenarioTable";
+import { ScoreCard } from "./components/ScoreCard";
 import { UpdatesList } from "./components/UpdatesList";
 import { exploreCopy as copy } from "./exploreCopy";
 import { fundTabs, type FundTab } from "./fundTabs";
@@ -117,30 +118,33 @@ export function ExploreFundPage() {
                 {tab.key === "portfolio" && <HoldingsTracker schemeId={schemeId} />}
                 {tab.key === "portfolio" && <AllocationCard schemeId={schemeId} />}
                 {tab.key === "overview" && (
-                  <SectionState
-                    status={overview.status}
-                    label={copy.fund.glance}
-                    reason={overview.reason}
-                    onRetry={overview.retry}
-                  >
-                    {overview.data && (
-                      <OverviewTab
-                        summary={ctx.summary}
-                        overview={overview.data}
-                        fitSlot={null}
-                        calcSlot={
-                          <SectionState
-                            status={calcSeries.status}
-                            label={copy.calculator.title}
-                            reason={calcSeries.reason}
-                            onRetry={calcSeries.retry}
-                          >
-                            {null}
-                          </SectionState>
-                        }
-                      />
-                    )}
-                  </SectionState>
+                  <>
+                    <SectionState
+                      status={overview.status}
+                      label={copy.fund.glance}
+                      reason={overview.reason}
+                      onRetry={overview.retry}
+                    >
+                      {overview.data && (
+                        <OverviewTab
+                          summary={ctx.summary}
+                          overview={overview.data}
+                          fitSlot={null}
+                          calcSlot={
+                            <SectionState
+                              status={calcSeries.status}
+                              label={copy.calculator.title}
+                              reason={calcSeries.reason}
+                              onRetry={calcSeries.retry}
+                            >
+                              {null}
+                            </SectionState>
+                          }
+                        />
+                      )}
+                    </SectionState>
+                    <ScoreCard schemeId={schemeId} />
+                  </>
                 )}
                 {tab.key === "performance" && (
                   <ScenarioTable schemeId={schemeId} />
