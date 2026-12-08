@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { SchemeLogo } from "@/components/SchemeLogo";
 import { shortCategory } from "@/features/individual-fund/fundFormat";
@@ -13,6 +13,7 @@ import { SectionState } from "@/features/individual-fund/components/SectionState
 import type { ListSortKey, RankedFundTableProps } from "./RankedFundTable.props";
 import { ScoreChip } from "./ScoreChip";
 import { SortableTable, type SortableColumn } from "./SortableTable";
+import { HeldVariantTag, VariantRows, VariantToggle } from "./VariantRows";
 
 const FLAG_MESSAGES: Record<string, string> = {
   expense_missing: copy.states.expenseMissing,
@@ -74,6 +75,15 @@ export function RankedFundTable({
 }: Props) {
   const displayRank = rankVisible && showRank;
   const columns: SortableColumn<ListFundRow>[] = [];
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleVariants = (schemeId: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(schemeId)) next.delete(schemeId);
+      else next.add(schemeId);
+      return next;
+    });
+  const variantsId = (schemeId: string) => `${idPrefix}-variants-${schemeId}`;
 
   if (displayRank) {
     columns.push({
@@ -131,6 +141,24 @@ export function RankedFundTable({
                 {row.name}
               </Link>
               <HeldBadge held={row.held} />
+              {row.variants && row.variants.length > 0 && (
+                <VariantToggle
+                  count={row.variants.length + 1}
+                  expanded={expanded.has(row.scheme_id)}
+                  onToggle={() => toggleVariants(row.scheme_id)}
+                  controlsId={variantsId(row.scheme_id)}
+                  fundName={row.name}
+                />
+              )}
+              {(() => {
+                // Packet X2-20 section 6: the tag names another plan the family holds; when the listed
+                // fund itself is held, the HeldBadge covers it and no tag is drawn.
+                if (row.held) return null;
+                const heldOther = row.variants?.find(
+                  (v) => v.held && v.plan !== null && v.plan !== row.plan_type,
+                );
+                return heldOther?.plan ? <HeldVariantTag plan={heldOther.plan} /> : null;
+              })()}
               {hasFlags && (
                 <span data-testid={`${idPrefix}-chip-limited`}>
                   {missingMessages.length > 0 ? (
@@ -235,6 +263,17 @@ export function RankedFundTable({
       onSort={(next) => onSort(next.key as ListSortKey)}
       rowKey={(row) => row.scheme_id}
       rowTestId={`${idPrefix}-row`}
+      afterRow={(row) =>
+        row.variants && row.variants.length > 0 && expanded.has(row.scheme_id) ? (
+          <VariantRows
+            id={variantsId(row.scheme_id)}
+            variants={row.variants}
+            // VariantRows names the fund cell `fund`; every other key passes through (unknown ones get an empty cell).
+            columns={columns.map((c) => (c.key === "name" ? "fund" : c.key))}
+            showRank={displayRank}
+          />
+        ) : null
+      }
     />
   );
 }
