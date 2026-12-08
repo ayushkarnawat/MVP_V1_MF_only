@@ -48,14 +48,14 @@ export function ScreenerFilters({ value, onChange, categories, amcs }: ScreenerF
           <option value="">{copy.any}</option>{amcs.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </div>
-      {sliders.map(slider => (
+      {sliders.map(slider => { const current = value[slider.key]; return (
         <div key={slider.name} style={fieldStyle}>
           <label htmlFor={id(slider.name)}>{slider.label}</label>
-          <input id={id(slider.name)} type="range" data-testid={`ex-screen-filter-${slider.name}`} {...slider.range} value={value[slider.key] ?? slider.off}
+          <input id={id(slider.name)} type="range" data-testid={`ex-screen-filter-${slider.name}`} {...slider.range} value={current ?? slider.off}
             onChange={event => change(slider.key, event.currentTarget.value === slider.off ? null : event.currentTarget.value)} className={focus} style={{ accentColor: "var(--ui-focus)" }} />
-          <output htmlFor={id(slider.name)} style={{ color: "var(--ui-text-muted)", fontSize: "var(--type-caption-size)" }}>{value[slider.key] === null ? copy.any : slider.format(value[slider.key])}</output>
+          <output htmlFor={id(slider.name)} style={{ color: "var(--ui-text-muted)", fontSize: "var(--type-caption-size)" }}>{current === null ? copy.any : slider.format(current)}</output>
         </div>
-      ))}
+      ); })}
       <div style={fieldStyle}>
         <label htmlFor={id("history")}>{copy.history}</label>
         <select id={id("history")} data-testid="ex-screen-filter-history" value={value.historyMin ?? ""} onChange={event => change("historyMin", event.currentTarget.value === "" ? null : Number(event.currentTarget.value))} className={focus} style={controlStyle}>

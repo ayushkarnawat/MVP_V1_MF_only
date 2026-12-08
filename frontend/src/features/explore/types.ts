@@ -276,8 +276,10 @@ export interface ScenarioRow {
 export interface ScenarioResult { scheme_id: string; rows: ScenarioRow[]; computed_at: string | null }
 
 // Validate the shared row once, while keeping extensions strict without copying its fields.
-function extendedListRow<E extends object>(fields: { [K in keyof E]-?: Schema<E[K]> }): Schema<ListFundRow & E> {
-  const extra = obj<E>(fields);
+// K names the extension's own fields plus any shared optional field the extension makes required
+// (compare and stock rows always carry holdings_as_of), so that field is checked by the stricter schema.
+function extendedListRow<T extends ListFundRow, K extends keyof T>(fields: { [P in K]-?: Schema<T[P]> }): Schema<T> {
+  const extra = obj<Pick<T, K>>(fields);
   const keys = Object.keys(fields);
   return { check: (value, path) => {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return listRow.check(value, path);
@@ -294,7 +296,7 @@ export const screenerSchema = obj<ScreenerResult>({ ...fundList,
 const portfolioOverlap = obj<PortfolioOverlap>({ status: lit("ok", "unavailable"), overlap_pct: money,
   partial: bool, caveats: arr(str), reason: nullable(str),
 });
-const compareFund = extendedListRow<Omit<CompareFund, keyof ListFundRow>>({
+const compareFund = extendedListRow<CompareFund, Exclude<keyof CompareFund, keyof ListFundRow> | "holdings_as_of">({
   volatility_3y: money, max_drawdown_3y: money, beta_3y: money, history_days: nullable(integer),
   holdings_as_of: nullable(date), portfolio_overlap: portfolioOverlap,
 });
@@ -306,7 +308,7 @@ export const compareSchema = obj<CompareResult>({ as_of: nullable(date), compute
 });
 export const stockFundsSchema = obj<StockFundsResult>({ isin: str, stock_name: nullable(str),
   basis: lit("among funds with published holdings"), plan,
-  rows: arr(extendedListRow<Omit<StockFundRow, keyof ListFundRow>>({ weight: decimal, holdings_as_of: date })),
+  rows: arr(extendedListRow<StockFundRow, "weight" | "holdings_as_of">({ weight: decimal, holdings_as_of: date })),
   total: integer, page: integer, size: integer, as_of: nullable(date), computed_at: timestamp,
   reason: nullable(lit("unknown_isin", "no_published_holdings")),
 });
