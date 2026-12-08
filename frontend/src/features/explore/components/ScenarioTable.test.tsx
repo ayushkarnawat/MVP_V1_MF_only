@@ -193,13 +193,16 @@ it("never shows a stored stand-in figure for an unavailable fund", async () => {
   expect(row.queryByTestId("ex-scen-chip-estimate")).toBeNull();
 });
 
-it("mounts scenarios as the first card of the Performance panel independently of tab visibility", async () => {
+it("mounts scenarios after Growth and Returns in the Performance panel independently of tab visibility", async () => {
   vi.spyOn(section, "useExploreSection").mockReturnValue({ status: "loading", data: null, error: null, reason: null, retry: vi.fn() });
   const { container } = renderInShell(<Routes><Route path="/explore/funds/:schemeId" element={<ExploreFundPage />} /></Routes>, { path: `/explore/funds/${ID}` });
   const block = await screen.findByTestId("ex-scen-block");
   const panel = container.querySelector("#ex-fund-panel-performance");
   expect(panel).not.toBeNull();
   expect(panel).toContainElement(block);
-  expect(panel?.firstElementChild === block || panel?.firstElementChild?.contains(block)).toBe(true);
+  // Owner decision 14 (mockup S14): Growth and Returns sit above the scenarios.
+  const returns = panel?.querySelector('[data-testid^="ex-perf-returns"]');
+  expect(returns).not.toBeNull();
+  expect(returns!.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(api.getFundScenarios).toHaveBeenCalledWith(ID, expect.any(AbortSignal));
 });
