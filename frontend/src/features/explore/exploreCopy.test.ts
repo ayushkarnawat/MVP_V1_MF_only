@@ -257,3 +257,12 @@ it("pins each fit card string to S4 and S4b", () => {
   expect(exploreCopy.fitCard.chipSuffix).toBe("of its stocks overlap with the rest of your funds.");
   expect(exploreCopy.fitCard.consentFailed).toBe("We could not save your choice. Please try again.");
 });
+
+it("pins the generic section-unavailable title", () => {
+  expect(exploreCopy.states.sectionUnavailableTitle).toBe("Not available right now");
+});
+
+it("pins the plural tooNew line and keeps it in step with the singular", () => {
+  expect(exploreCopy.states.tooNewPlural.replace("{years}", "2")).toBe("Too new to show a 3 or 5 year return. Showing 2 years.");
+  expect(exploreCopy.states.tooNewPlural.replace("years.", "year.")).toBe(exploreCopy.states.tooNew);
+});

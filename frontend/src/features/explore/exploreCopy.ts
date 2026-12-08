@@ -43,12 +43,14 @@ export const exploreCopy = {
     holdingsTitle: "Top 10 holdings",
     holdingsUnavailable: "Holdings not available yet",
     sectionUnavailable: "This fund house’s holdings file is not available to us yet. Other sections on this page are not affected.",
+    sectionUnavailableTitle: "Not available right now",
     limitedData: "Limited data",
     expenseMissing: "Expense ratio not available.",
     managerMissing: "Manager details not available yet.",
     holdingsAsOf: "Holdings as of {date}.",
     underThreeYears: "Under 3 years",
     tooNew: "Too new to show a 3 or 5 year return. Showing {years} year.",
+    tooNewPlural: "Too new to show a 3 or 5 year return. Showing {years} years.",
     underOneYear: "Funds under one year show no return figure."
   },
   fitMessages: {
