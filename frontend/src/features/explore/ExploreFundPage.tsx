@@ -3,7 +3,11 @@ import { useParams } from "react-router";
 import { FundPageFrame } from "@/features/individual-fund/FundPageFrame";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import { AllocationCard } from "./components/AllocationCard";
+<<<<<<< HEAD
 import { ExpenseHistory } from "./components/ExpenseHistory";
+=======
+import { AumChart } from "./components/AumChart";
+>>>>>>> ag/x4-aum
 import { FundHeader } from "./components/FundHeader";
 import { HoldingsTracker } from "./components/HoldingsTracker";
 import { ManagerCard } from "./components/ManagerCard";
@@ -168,6 +172,7 @@ export function ExploreFundPage() {
                   <RiskTable schemeId={schemeId} planLabel={ctx.summary.scheme.plan} />
                 )}
 <<<<<<< HEAD
+<<<<<<< HEAD
                 {tab.key === "scheme-details" && activeTab === "scheme-details" && (
                   <SchemeFacts schemeId={schemeId} />
                 )}
@@ -177,6 +182,10 @@ export function ExploreFundPage() {
                 {tab.key === "expenses" && (
                   <ExpenseHistory schemeId={schemeId} />
 >>>>>>> ag/x4-expenses
+=======
+                {tab.key === "aum-flows" && (
+                  <AumChart schemeId={schemeId} />
+>>>>>>> ag/x4-aum
                 )}
               </div>
             ))}
