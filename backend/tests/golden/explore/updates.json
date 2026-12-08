@@ -1,0 +1,20 @@
+{
+  "status": "ready",
+  "scheme_id": "00000000-0000-0000-0000-000000000078",
+  "as_of": "2026-12-08",
+  "computed_at": "2026-12-08T12:00:00Z",
+  "kind": null,
+  "kind_counts": {"all": 10, "manager_change": 2, "strategy": 0, "portfolio": 4, "regulatory": 2, "flows": 1, "other": 1},
+  "items": [
+    {"id": "00000000-0000-0000-0000-000000000006", "origin": "news", "kind": "portfolio", "official": false, "headline": "Meridian Flexi Cap Fund adds new stocks, trims IT", "code": null, "facts": null, "source_label": "Business Page", "occurred_on": "2026-11-25", "url": "https://www.example-news.in/n6"},
+    {"id": "00000000-0000-0000-0000-000000000007", "origin": "news", "kind": "other", "official": false, "headline": "Meridian Flexi Cap Fund wins industry award", "code": null, "facts": null, "source_label": "Business Page", "occurred_on": "2026-11-22", "url": "https://www.example-news.in/n7"},
+    {"id": "00000000-0000-0000-0000-000000000001", "origin": "news", "kind": "manager_change", "official": true, "headline": "Meridian Mutual Fund appoints a co-fund manager for Meridian Flexi Cap Fund", "code": null, "facts": null, "source_label": "AMFI", "occurred_on": "2026-11-18", "url": "https://www.amfiindia.com/n1"},
+    {"id": "00000000-0000-0000-0000-000000000002", "origin": "news", "kind": "regulatory", "official": true, "headline": "SEBI circular changes exit load rules for equity funds", "code": null, "facts": null, "source_label": "SEBI", "occurred_on": "2026-11-05", "url": "https://www.sebi.gov.in/n2"},
+    {"id": "unifolio:month_published:2026-10-31", "origin": "unifolio", "kind": "portfolio", "official": false, "headline": "A new month of holdings was published: Oct 2026.", "code": "month_published", "facts": {"month": "2026-10-01"}, "source_label": "Unifolio data from the monthly disclosure", "occurred_on": "2026-10-31", "url": null},
+    {"id": "unifolio:portfolio_move:2026-10-31", "origin": "unifolio", "kind": "portfolio", "official": false, "headline": "Holdings changed in Oct 2026: new 3, exited 2.", "code": "portfolio_move", "facts": {"month": "2026-10-01", "new": 3, "exited": 2}, "source_label": "Unifolio data from the monthly disclosure", "occurred_on": "2026-10-31", "url": null},
+    {"id": "unifolio:ter_down:2026-10-31", "origin": "unifolio", "kind": "regulatory", "official": false, "headline": "The total expense ratio fell from 0.95% to 0.90%.", "code": "ter_down", "facts": {"from": "0.95", "to": "0.90"}, "source_label": "Unifolio data from AMFI", "occurred_on": "2026-10-31", "url": null},
+    {"id": "unifolio:manager_added:2026-10-20:vikram shah", "origin": "unifolio", "kind": "manager_change", "official": false, "headline": "Vikram Shah was added as a fund manager.", "code": "manager_added", "facts": {"name": "Vikram Shah"}, "source_label": "Unifolio data from the fund factsheet", "occurred_on": "2026-10-20", "url": null},
+    {"id": "unifolio:month_published:2026-09-30", "origin": "unifolio", "kind": "portfolio", "official": false, "headline": "A new month of holdings was published: Sep 2026.", "code": "month_published", "facts": {"month": "2026-09-01"}, "source_label": "Unifolio data from the monthly disclosure", "occurred_on": "2026-09-30", "url": null},
+    {"id": "00000000-0000-0000-0000-000000000003", "origin": "news", "kind": "flows", "official": false, "headline": "Meridian Flexi Cap Fund sees heavy outflows in January", "code": null, "facts": null, "source_label": "Business Page", "occurred_on": "2026-02-10", "url": "https://www.example-news.in/n3"}
+  ]
+}

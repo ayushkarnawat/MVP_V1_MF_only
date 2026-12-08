@@ -223,3 +223,75 @@ def test_dry_run_and_kill_switch_do_not_record_last_success(db_session, monkeypa
     monkeypatch.setattr(settings, "news_enabled", False)
     assert asyncio.run(job.main_async(db_session)) == 0
     assert _last_success(db_session) is None
+
+
+def _fund_job(monkeypatch):
+    job = _load_job("refresh_news")
+    clock = datetime(2026, 12, 8, 12, tzinfo=timezone.utc)
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock
+    monkeypatch.setattr(job, "datetime", FixedClock)
+    article = RawArticle(url="https://example.in/fund", title="Meridian Flexi Cap Fund adds stocks",
+                         domain="example.in", source="Example", published_at=clock, origin="indian")
+    monkeypatch.setattr(job, "ingest_window", AsyncMock(return_value=([article], IngestStats(files_ok=1))))
+    return job, clock
+
+
+def test_fund_step_failure_does_not_fail_the_job(db_session, monkeypatch):
+    from app.models.news import FundNewsItem
+    job, clock = _fund_job(monkeypatch)
+    monkeypatch.setattr(job, "build_fund_matcher", lambda db: None)
+    def failed(db, *args):
+        from uuid import UUID
+        db.add(FundNewsItem(id=UUID(int=12), family_key="FP", url="https://example.in/rollback", title="Rollback",
+                            source="Example", published_at=clock, ingested_at=clock, matched_by="fund_name"))
+        raise RuntimeError("fund step failed")
+    monkeypatch.setattr(job, "store_fund_news", failed)
+    ping = Mock()
+    monkeypatch.setattr(job, "_ping", ping)
+    assert asyncio.run(job.main_async(db_session)) == 0
+    ping.assert_called_once()
+    assert db_session.query(NewsItem).count() == 1
+    assert _last_success(db_session) == clock
+    assert db_session.query(FundNewsItem).count() == 0
+
+
+def test_fund_step_runs_after_home_steps(db_session, monkeypatch):
+    from types import SimpleNamespace
+    job, clock = _fund_job(monkeypatch)
+    db_session.add(NewsItem(source="Example", title="Old item", url="https://example.in/old",
+                            published_at=clock - timedelta(days=15), ingested_at=clock, tier=7))
+    db_session.commit()
+    calls = []
+    original_commit = db_session.commit
+    def commit():
+        calls.append("commit")
+        original_commit()
+    monkeypatch.setattr(db_session, "commit", commit)
+    def build(db):
+        assert db.query(NewsItem).count() == 1 and _last_success(db) == clock
+        assert calls == ["commit", "commit", "commit"]
+        calls.append("build")
+        return "matcher"
+    monkeypatch.setattr(job, "build_fund_matcher", build)
+    def store(db, articles, matcher, dictionaries, now):
+        assert matcher == "matcher" and now == clock
+        calls.append("store")
+        return SimpleNamespace(inserted=1, skipped_existing=0)
+    monkeypatch.setattr(job, "store_fund_news", store)
+    monkeypatch.setattr(job, "purge_fund_news", lambda *a: calls.append("purge") or 0)
+    monkeypatch.setattr(job, "_ping", lambda url: calls.append("ping"))
+    assert asyncio.run(job.main_async(db_session)) == 0
+    assert calls == ["commit", "commit", "commit", "build", "store", "purge", "commit", "ping"]
+
+
+def test_dry_run_writes_no_fund_news(db_session, monkeypatch):
+    from app.models.news import FundNewsItem
+    job, _ = _fund_job(monkeypatch)
+    store = Mock(side_effect=AssertionError("dry run called fund store"))
+    monkeypatch.setattr(job, "store_fund_news", store)
+    assert asyncio.run(job.main_async(db_session, dry_run=True)) == 0
+    store.assert_not_called()
+    assert db_session.query(FundNewsItem).count() == 0
