@@ -5,6 +5,7 @@ import { SectionState } from "@/features/individual-fund/components/SectionState
 import { AllocationCard } from "./components/AllocationCard";
 import { FundHeader } from "./components/FundHeader";
 import { HoldingsTracker } from "./components/HoldingsTracker";
+import { ManagerCard } from "./components/ManagerCard";
 import { OverviewTab } from "./components/OverviewTab";
 import { RiskTable } from "./components/RiskTable";
 import { ScenarioTable } from "./components/ScenarioTable";
@@ -158,6 +159,9 @@ export function ExploreFundPage() {
                 )}
                 {tab.key === "scheme-details" && activeTab === "scheme-details" && (
                   <SchemeFacts schemeId={schemeId} />
+                )}
+                {tab.key === "fund-manager" && activeTab === "fund-manager" && (
+                  <ManagerCard schemeId={schemeId} amcName={ctx.summary.scheme.amc_name} />
                 )}
               </div>
             ))}
