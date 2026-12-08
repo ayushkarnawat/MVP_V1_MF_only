@@ -3,7 +3,10 @@ import { exploreCopy } from "./exploreCopy";
 
 describe("exploreCopy", () => {
   it("locks every static string to the approved OD-6 and S1/S2/S4/S4b/S22/S25 copy", () => {
-    const { noFunds, noHeldFunds, states: _states, fitMessages: _fitMessages, fitCard: _fitCard, calculator: _calculator, fund: _fund, variant: _variant, ...strings } = exploreCopy;
+    const { noFunds, noHeldFunds, states: _states, fitMessages: _fitMessages, fitCard: _fitCard, calculator: _calculator, fund: _fund, variant: _variant, score: _score, category: _category, amc: _amc, ...strings } = exploreCopy;
+    expect(_score).toBeDefined();
+    expect(_category).toBeDefined();
+    expect(_amc).toBeDefined();
     expect(_states).toBeDefined();
     expect(_fitMessages).toBeDefined();
     expect(_fitCard).toBeDefined();
@@ -275,6 +278,393 @@ it("pins the S5 screener filter copy exactly", async () => {
   expect(returnValue("15")).toBe("15% and above");
   expect(historyValue(1)).toBe("More than 1 year");
   expect(historyValue(3)).toBe("More than 3 years");
+});
+
+it("pins score accessibleName exactly", () => { expect(exploreCopy.score.accessibleName).toBe("Fund score {score} out of 100"); });
+
+it("pins score notRanked exactly", () => { expect(exploreCopy.score.notRanked).toBe("Not ranked"); });
+
+it("pins score notScored exactly", () => { expect(exploreCopy.score.notScored).toBe("Not scored"); });
+
+it("pins category crumbRoot exactly", () => { expect(exploreCopy.category.crumbRoot).toBe("Explore"); });
+
+it("pins category crumbSeparator exactly", () => { expect(exploreCopy.category.crumbSeparator).toBe("›"); });
+
+it("pins category title exactly", () => { expect(exploreCopy.category.title).toBe("{name} funds"); });
+
+it("pins category subline exactly", () => { expect(exploreCopy.category.subline).toBe("{count} funds · {plan} plans · prices as of {date}"); });
+
+it("pins category planDirect exactly", () => { expect(exploreCopy.category.planDirect).toBe("Direct"); });
+
+it("pins category planRegular exactly", () => { expect(exploreCopy.category.planRegular).toBe("Regular"); });
+
+it("pins category explainerTitle exactly", () => { expect(exploreCopy.category.explainerTitle).toBe("What this category is"); });
+
+it("pins category explainerSource exactly", () => { expect(exploreCopy.category.explainerSource).toBe("Source: SEBI categorisation circular, {date}"); });
+
+it("pins category readMore exactly", () => { expect(exploreCopy.category.readMore).toBe("Read more ▾"); });
+
+it("pins category readLess exactly", () => { expect(exploreCopy.category.readLess).toBe("Read less ▴"); });
+
+it("pins category colRank exactly", () => { expect(exploreCopy.category.colRank).toBe("Rank of {total}"); });
+
+it("pins category colFund exactly", () => { expect(exploreCopy.category.colFund).toBe("Fund"); });
+
+it("pins category col1y exactly", () => { expect(exploreCopy.category.col1y).toBe("1Y"); });
+
+it("pins category col3y exactly", () => { expect(exploreCopy.category.col3y).toBe("3Y"); });
+
+it("pins category col5y exactly", () => { expect(exploreCopy.category.col5y).toBe("5Y"); });
+
+it("pins category colCost exactly", () => { expect(exploreCopy.category.colCost).toBe("Cost"); });
+
+it("pins category colSize exactly", () => { expect(exploreCopy.category.colSize).toBe("Size (Cr)"); });
+
+it("pins category colScore exactly", () => { expect(exploreCopy.category.colScore).toBe("Score"); });
+
+it("pins category sortLabel exactly", () => { expect(exploreCopy.category.sortLabel).toBe("Sort: {column} ▾"); });
+
+it("pins category sort3y exactly", () => { expect(exploreCopy.category.sort3y).toBe("3 year return"); });
+
+it("pins category sort1y exactly", () => { expect(exploreCopy.category.sort1y).toBe("1 year return"); });
+
+it("pins category sort5y exactly", () => { expect(exploreCopy.category.sort5y).toBe("5 year return"); });
+
+it("pins category sortCost exactly", () => { expect(exploreCopy.category.sortCost).toBe("Cost"); });
+
+it("pins category sortSize exactly", () => { expect(exploreCopy.category.sortSize).toBe("Size"); });
+
+it("pins category sortName exactly", () => { expect(exploreCopy.category.sortName).toBe("Fund name"); });
+
+it("pins category sortRank exactly", () => { expect(exploreCopy.category.sortRank).toBe("Rank"); });
+
+it("pins category sortScore exactly", () => { expect(exploreCopy.category.sortScore).toBe("Score"); });
+
+it("pins category footnote exactly", () => { expect(exploreCopy.category.footnote).toBe("Returns are CAGR for the {plan} plan to {date} (up to one year: absolute). Past performance may not be indicative of future results."); });
+
+it("pins category emptyTitle exactly", () => { expect(exploreCopy.category.emptyTitle).toBe("No funds in this plan"); });
+
+it("pins category emptyDescription exactly", () => { expect(exploreCopy.category.emptyDescription).toBe("Try the other plan to see available funds."); });
+
+it("pins amc statsLine exactly", () => { expect(exploreCopy.amc.statsLine).toBe("{count} schemes · AUM ₹{total} Cr"); });
+
+it("pins amc statsAvg exactly", () => { expect(exploreCopy.amc.statsAvg).toBe("Avg. 3Y return {pct}"); });
+
+it("pins amc notFoundTitle exactly", () => { expect(exploreCopy.amc.notFoundTitle).toBe("Fund house not found"); });
+
+it("pins amc notFoundDescription exactly", () => { expect(exploreCopy.amc.notFoundDescription).toBe("Return to Explore to browse fund houses."); });
+it("pins S8 emptyFilterTitle exactly", () => {
+  expect(exploreCopy.states.emptyFilterTitle).toBe("0 funds match");
+});
+
+it("pins S8 emptyFilterDescription exactly", () => {
+  expect(exploreCopy.states.emptyFilterDescription).toBe("No funds match these filters.");
+});
+
+it("pins S8 emptyFilterHint exactly", () => {
+  expect(exploreCopy.states.emptyFilterHint).toBe("Loosen cost or size, or reset the filters.");
+});
+
+it("pins S8 resetFilters exactly", () => {
+  expect(exploreCopy.states.resetFilters).toBe("Reset filters");
+});
+
+import { exploreVariantCopy } from "./exploreCopy";
+
+it("pins count", () => {
+  expect(exploreVariantCopy.count).toBe("{count} variants");
+});
+
+it("pins held", () => {
+  expect(exploreVariantCopy.held).toBe("You hold {plan}");
+});
+
+it("pins excludes", () => {
+  expect(exploreVariantCopy.excludes).toBe("Excludes payouts");
+});
+
+it("pins ofPlan", () => {
+  expect(exploreVariantCopy.ofPlan).toBe("of {plan}");
+});
+
+it("pins unranked", () => {
+  expect(exploreVariantCopy.unranked).toBe("–");
+});
+
+it("pins direct", () => {
+  expect(exploreVariantCopy.direct).toBe("Direct");
+});
+
+it("pins regular", () => {
+  expect(exploreVariantCopy.regular).toBe("Regular");
+});
+
+it("pins growth", () => {
+  expect(exploreVariantCopy.growth).toBe("Growth");
+});
+
+it("pins idcwPayout", () => {
+  expect(exploreVariantCopy.idcwPayout).toBe("IDCW payout");
+});
+
+it("pins idcwReinvest", () => {
+  expect(exploreVariantCopy.idcwReinvest).toBe("IDCW reinvest");
+});
+
+it("NEW: bonus", () => {
+  expect(exploreVariantCopy.bonus).toBe("Bonus");
+});
+
+it("NEW: other", () => {
+  expect(exploreVariantCopy.other).toBe("Other");
+});
+
+it("NEW: show", () => {
+  expect(exploreVariantCopy.show).toBe("Show {count} variants of {fund}");
+});
+
+it("NEW: hide", () => {
+  expect(exploreVariantCopy.hide).toBe("Hide variants of {fund}");
+});
+
+import { exploreWatchlistCopy } from "./exploreCopy";
+
+it("pins explore", () => {
+  expect(exploreWatchlistCopy.explore).toBe("Explore");
+});
+
+it("pins watchlist", () => {
+  expect(exploreWatchlistCopy.watchlist).toBe("Watchlist");
+});
+
+it("pins title", () => {
+  expect(exploreWatchlistCopy.title).toBe("Your watchlist");
+});
+
+it("pins subtitle", () => {
+  expect(exploreWatchlistCopy.subtitle).toBe("{count} funds · prices as of {date}");
+});
+
+it("pins fund", () => {
+  expect(exploreWatchlistCopy.fund).toBe("Fund");
+});
+
+it("pins nav", () => {
+  expect(exploreWatchlistCopy.nav).toBe("NAV");
+});
+
+it("pins return1y", () => {
+  expect(exploreWatchlistCopy.return1y).toBe("1Y");
+});
+
+it("pins return3y", () => {
+  expect(exploreWatchlistCopy.return3y).toBe("3Y");
+});
+
+it("pins cost", () => {
+  expect(exploreWatchlistCopy.cost).toBe("Cost");
+});
+
+it("pins changed", () => {
+  expect(exploreWatchlistCopy.changed).toBe("What changed this month");
+});
+
+it("pins alerts", () => {
+  expect(exploreWatchlistCopy.alerts).toBe("Alerts");
+});
+
+it("pins on", () => {
+  expect(exploreWatchlistCopy.on).toBe("On");
+});
+
+it("pins off", () => {
+  expect(exploreWatchlistCopy.off).toBe("Off");
+});
+
+it("pins noChanges", () => {
+  expect(exploreWatchlistCopy.noChanges).toBe("No changes");
+});
+
+it("pins inWatchlist", () => {
+  expect(exploreWatchlistCopy.inWatchlist).toBe("★ In your watchlist");
+});
+
+it("NEW: fundSingular", () => {
+  expect(exploreWatchlistCopy.fundSingular).toBe("{count} fund");
+});
+
+it("NEW: add", () => {
+  expect(exploreWatchlistCopy.add).toBe("☆ Add to watchlist");
+});
+
+it("NEW: addLabel", () => {
+  expect(exploreWatchlistCopy.addLabel).toBe("Add {fund} to watchlist");
+});
+
+it("NEW: removeLabel", () => {
+  expect(exploreWatchlistCopy.removeLabel).toBe("Remove {fund} from watchlist");
+});
+
+it("NEW: remove", () => {
+  expect(exploreWatchlistCopy.remove).toBe("Remove");
+});
+
+it("NEW: alertsLabel", () => {
+  expect(exploreWatchlistCopy.alertsLabel).toBe("Alerts for {fund}");
+});
+
+it("NEW: emptyTitle", () => {
+  expect(exploreWatchlistCopy.emptyTitle).toBe("Your watchlist is empty");
+});
+
+it("NEW: emptyDescription", () => {
+  expect(exploreWatchlistCopy.emptyDescription).toBe("Tap the star on a fund to follow it here.");
+});
+
+it("NEW: error", () => {
+  expect(exploreWatchlistCopy.error).toBe("Could not update your watchlist. Try again.");
+});
+
+it("NEW: asOf", () => {
+  expect(exploreWatchlistCopy.asOf).toBe("as of {date}");
+});
+
+it("NEW: section", () => {
+  expect(exploreWatchlistCopy.section).toBe("watchlist");
+});
+
+it("NEW: footnote", () => {
+  expect(exploreWatchlistCopy.footnote).toBe("Alerts arrive through the notification bell and, if you choose, the monthly email.");
+});
+
+import { exploreHomeV3Copy } from "./exploreCopy";
+
+it("pins eyebrow", () => {
+  expect(exploreHomeV3Copy.eyebrow).toBe("EXPLORE");
+});
+
+it("pins headline", () => {
+  expect(exploreHomeV3Copy.headline).toBe("See the whole market, not just your own funds.");
+});
+
+it("pins watchlist", () => {
+  expect(exploreHomeV3Copy.watchlist).toBe("★ Watchlist");
+});
+
+it("pins watchlistCount", () => {
+  expect(exploreHomeV3Copy.watchlistCount).toBe("★ Watchlist ({count})");
+});
+
+it("pins schemes", () => {
+  expect(exploreHomeV3Copy.schemes).toBe("{count} schemes");
+});
+
+it("pins aum", () => {
+  expect(exploreHomeV3Copy.aum).toBe("AUM");
+});
+
+it("pins average", () => {
+  expect(exploreHomeV3Copy.average).toBe("Cat. avg 3Y");
+});
+
+it("pins held", () => {
+  expect(exploreHomeV3Copy.held).toBe("You hold {count}");
+});
+
+it("pins heading", () => {
+  expect(exploreHomeV3Copy.heading).toBe("{category}: top 5 by {criterion}");
+});
+
+it("pins criterion3y", () => {
+  expect(exploreHomeV3Copy.criterion3y).toBe("3-year return");
+});
+
+it("pins measure3y", () => {
+  expect(exploreHomeV3Copy.measure3y).toBe("3Y");
+});
+
+it("pins measure1y", () => {
+  expect(exploreHomeV3Copy.measure1y).toBe("1Y");
+});
+
+it("pins measure5y", () => {
+  expect(exploreHomeV3Copy.measure5y).toBe("5Y");
+});
+
+it("pins measureRisk", () => {
+  expect(exploreHomeV3Copy.measureRisk).toBe("Risk-adj.");
+});
+
+it("pins footnote", () => {
+  expect(exploreHomeV3Copy.footnote).toBe("Direct Growth plans with 3 years of prices, ranked by 3-year return as of {date}. A ranking of past returns, not a recommendation. Category average {average}.");
+});
+
+it("pins portfolioTitle", () => {
+  expect(exploreHomeV3Copy.portfolioTitle).toBe("Your portfolio, for context");
+});
+
+it("pins familyCombined", () => {
+  expect(exploreHomeV3Copy.familyCombined).toBe("Family Combined");
+});
+
+it("pins portfolioSentence", () => {
+  expect(exploreHomeV3Copy.portfolioSentence).toBe("You hold {funds} funds in {categories} categories. Funds you hold carry a “You hold” badge everywhere in Explore.");
+});
+
+it("NEW: groups", () => {
+  expect(exploreHomeV3Copy.groups).toBe("Category groups");
+});
+
+it("NEW: criterion1y", () => {
+  expect(exploreHomeV3Copy.criterion1y).toBe("1-year return");
+});
+
+it("NEW: criterion5y", () => {
+  expect(exploreHomeV3Copy.criterion5y).toBe("5-year return");
+});
+
+it("NEW: criterionRisk", () => {
+  expect(exploreHomeV3Copy.criterionRisk).toBe("risk-adjusted return");
+});
+
+it("NEW: scheme", () => {
+  expect(exploreHomeV3Copy.scheme).toBe("1 scheme");
+});
+
+it("NEW: indexNote", () => {
+  expect(exploreHomeV3Copy.indexNote).toBe("Index funds are not ranked here.");
+});
+
+it("NEW: emptyTitle", () => {
+  expect(exploreHomeV3Copy.emptyTitle).toBe("No funds in this group yet");
+});
+
+it("NEW: emptyDescription", () => {
+  expect(exploreHomeV3Copy.emptyDescription).toBe("Funds appear here once their prices and figures are stored.");
+});
+
+it("NEW: emptyCategory", () => {
+  expect(exploreHomeV3Copy.emptyCategory).toBe("No fund in this category has {years} of prices yet.");
+});
+
+it("NEW: section", () => {
+  expect(exploreHomeV3Copy.section).toBe("categories");
+});
+
+it("NEW: footnote1y", () => {
+  expect(exploreHomeV3Copy.footnote1y).toBe("Direct Growth plans with 1 year of prices, ranked by 1-year return as of {date}. A ranking of past returns, not a recommendation.");
+});
+
+it("NEW: footnote5y", () => {
+  expect(exploreHomeV3Copy.footnote5y).toBe("Direct Growth plans with 5 years of prices, ranked by 5-year return as of {date}. A ranking of past returns, not a recommendation.");
+});
+
+it("NEW: footnoteRisk", () => {
+  expect(exploreHomeV3Copy.footnoteRisk).toBe("Direct Growth plans with 3 years of prices, ranked by risk-adjusted return as of {date}. A ranking of past returns, not a recommendation.");
+});
+
+it("NEW: fundsSuffix", () => {
+  expect(exploreCopy.states.fundsSuffix).toBe("funds");
 });
 
 it("pins the generic section-unavailable title", () => {
