@@ -82,3 +82,28 @@ it("renders golden fund rows and decimal strings in golden order", () => {
     .toEqual(golden.rows.map(row => keys.map(key => row[key])));
   expect(golden.rows).toHaveLength(2);
 });
+
+it("uses an optional column testId on its header cell and keeps the default ids otherwise", () => {
+  const withIds: SortableColumn<Row>[] = [{ ...columns[0], testId: "ex-cat-col-name" }, columns[1], { ...columns[2], testId: "ex-cat-col-id" }];
+  render(<SortableTable {...props} columns={withIds} />);
+  expect(screen.getByTestId("ex-cat-col-name")).toBe(screen.getByRole("columnheader", { name: "Name" }));
+  expect(within(screen.getByTestId("ex-cat-col-name")).getByTestId("ex-table-sort-name").tagName).toBe("BUTTON");
+  expect(screen.getByTestId("ex-cat-col-id")).toBe(screen.getByRole("columnheader", { name: "ID" }));
+  expect(screen.getByRole("columnheader", { name: "Value" })).not.toHaveAttribute("data-testid");
+});
+
+it("uses an optional rowTestId string for every body row", () => {
+  render(<SortableTable {...props} rowTestId="ex-stock-row" />);
+  expect(screen.getAllByTestId("ex-stock-row").map(row => within(row).getAllByRole("cell")[0].textContent)).toEqual(["Beta", "Alpha"]);
+  expect(screen.queryByTestId("ex-table-row-a")).not.toBeInTheDocument();
+});
+
+it("uses an optional rowTestId function per body row", () => {
+  render(<SortableTable {...props} rowTestId={row => `ex-screen-row-${row.name}`} />);
+  for (const row of rows) expect(screen.getByTestId(`ex-screen-row-${row.name}`).tagName).toBe("TR");
+});
+
+it("leaves the empty row id alone when rowTestId is given", () => {
+  render(<SortableTable {...props} rows={[]} rowTestId="ex-stock-row" />);
+  expect(screen.getByTestId("ex-table-empty").tagName).toBe("TR");
+});

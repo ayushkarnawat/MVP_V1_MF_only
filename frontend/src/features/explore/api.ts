@@ -2,8 +2,11 @@ import { API_BASE_URL, ApiError, cachedFetch, invalidateApiCache, parseErrorDeta
 import { getToken } from "../auth/session";
 import type { CalcSeriesResult, FitConsent, FitResult, FitUnavailable, HomeFacts, HomePortfolio, OverviewResult, SearchResult } from "./types";
 import type { AmcDirectory, CategoriesResult, CategoryFundList, ExploreMeasure, ExplorePlan, FundList, ListQuery, WatchlistItem, WatchlistResult } from "./types";
+import type { CompareResult, ScenarioResult, ScreenerQuery, ScreenerResult, StockFundsResult } from "./types";
+import type { SimilarFundsResult } from "./types";
 
 export type { ListQuery } from "./types";
+export type { ScreenerQuery } from "./types";
 
 async function request(path: string, options: RequestInit = {}): Promise<Response> {
   const headers = new Headers(options.headers);
@@ -80,4 +83,29 @@ export async function putWatchlist(schemeId: string, alerts?: boolean): Promise<
 export async function deleteWatchlist(schemeId: string): Promise<void> {
   await request(`/explore/watchlist/${encodeURIComponent(schemeId)}`, { method: "DELETE" });
   invalidateApiCache();
+}
+
+function marketQuery<T extends object>(query: T | undefined, keys: readonly (keyof T)[]): string {
+  const params = new URLSearchParams();
+  for (const key of keys) {
+    const value = query?.[key];
+    if (value !== undefined) params.set(String(key), String(value));
+  }
+  const encoded = params.toString();
+  return encoded ? `?${encoded}` : "";
+}
+export function getScreener(query?: ScreenerQuery, signal?: AbortSignal): Promise<ScreenerResult> {
+  return get(`/explore/funds${marketQuery(query, ["category", "amc", "plan", "cost_max", "size_min", "ret3y_min", "risk", "history_min", "sort", "dir", "page", "size", "scope"])}`, { signal });
+}
+export function getCompare(ids: readonly string[], opts?: { scope?: string }, signal?: AbortSignal): Promise<CompareResult> {
+  return get(`/explore/compare${marketQuery({ ids: ids.join(","), scope: opts?.scope }, ["ids", "scope"])}`, { signal, cache: "no-store" });
+}
+export function getStockFunds(isin: string, query?: { plan?: ExplorePlan; page?: number; size?: number; scope?: string }, signal?: AbortSignal): Promise<StockFundsResult> {
+  return get(`/explore/stocks/${encodeURIComponent(isin)}/funds${marketQuery(query, ["plan", "page", "size", "scope"])}`, { signal });
+}
+export function getFundScenarios(schemeId: string, signal?: AbortSignal): Promise<ScenarioResult> {
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/scenarios`, { signal });
+}
+export function getSimilarFunds(schemeId: string, signal?: AbortSignal): Promise<SimilarFundsResult> {
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/similar`, { signal });
 }

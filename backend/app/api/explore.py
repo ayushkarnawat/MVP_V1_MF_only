@@ -24,6 +24,7 @@ from app.api import explore_manager
 from app.api import explore_updates
 from app.api import explore_score
 from app.api import explore_sector_history
+from app.api import explore_similar
 
 router = APIRouter(prefix="/explore", tags=["explore"])
 router.include_router(explore_scheme_details.router)
@@ -49,3 +50,4 @@ router.include_router(explore_manager.router)
 router.include_router(explore_updates.router)
 router.include_router(explore_score.router)
 router.include_router(explore_sector_history.router)
+router.include_router(explore_similar.router)
