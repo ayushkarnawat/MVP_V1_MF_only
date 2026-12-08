@@ -59,8 +59,21 @@ def test_methodology_route_ready_and_missing(authenticated, tmp_path, monkeypatc
         "status": "unavailable", "reason": "methodology_missing"}
 
 
+def test_methodology_hidden_while_score_off(authenticated, fund, tmp_path, monkeypatch):
+    # Owner decision 8 Dec: the methodology page follows the score card's switch.
+    from app.services.explore import methodology
+    path = tmp_path / "methodology.md"
+    path.write_text("## Seven inputs\nPlain text.\n", encoding="utf-8")
+    monkeypatch.setattr(methodology, "METHODOLOGY_PATH", path)
+    setting(fund, "explore.score_visible", False)
+    response = authenticated.get("/explore/score/methodology")
+    assert response.status_code == 200
+    assert response.json() == {"status": "unavailable", "reason": "score_off"}
+
+
 def test_sync_routes(fund):
     from app.api.explore_score import get_score, get_methodology
     assert not iscoroutinefunction(get_score)
     assert not iscoroutinefunction(get_methodology)
+    assert get_methodology(SimpleNamespace(id=UID), fund, NOW).status in {"ready", "unavailable"}
     assert get_score(SID, SimpleNamespace(id=UID), fund, NOW).model_dump(mode="json") == json.loads(GOLDEN.read_text())

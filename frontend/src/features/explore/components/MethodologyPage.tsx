@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import NotFoundPage from "@/shell/layout/NotFoundPage";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import { getScoreMethodology } from "../api";
 import { exploreMethodologyCopy as copy } from "../exploreCopy";
@@ -39,6 +40,11 @@ export function MethodologyPage(_props: MethodologyPageProps) {
     load();
     return () => controllerRef.current?.abort();
   }, [load]);
+
+  // Owner 8 Dec: while the score switch is off the page shows the app's not-found page and no methodology text.
+  if (state.status === "done" && state.data.status === "unavailable" && state.data.reason === "score_off") {
+    return <NotFoundPage />;
+  }
 
   return (
     <div

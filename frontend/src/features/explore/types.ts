@@ -1644,7 +1644,8 @@ export interface FundScore {
 export interface ScoreUnavailable { status: "unavailable"; reason: "score_off" }
 export interface MethodologySection { key: string; title: string; paragraphs: string[] }
 export interface ScoreMethodology { status: "ready"; methodology_version: string; sections: MethodologySection[] }
-export interface MethodologyUnavailable { status: "unavailable"; reason: "methodology_missing" }
+// score_off: explore.score_visible is off, so the page reveals nothing (owner, 8 Dec).
+export interface MethodologyUnavailable { status: "unavailable"; reason: "methodology_missing" | "score_off" }
 const notScoredReasons: NotScoredReason[] = ["plan_unknown", "out_of_scope", "small_group", "history_under_3_years", "no_published_score"];
 const scoreBands: ScoreBand[] = ["Excellent", "Good", "Average", "Below Average", "Weak"];
 const scoreBand = nullable(lit(...scoreBands));
@@ -1691,5 +1692,5 @@ export const methodologyReadySchema = obj<ScoreMethodology>({
   status: lit("ready"), methodology_version: str,
   sections: arr(obj<MethodologySection>({ key: str, title: str, paragraphs: arr(str) })),
 });
-export const methodologyUnavailableSchema = obj<MethodologyUnavailable>({ status: lit("unavailable"), reason: lit("methodology_missing") });
+export const methodologyUnavailableSchema = obj<MethodologyUnavailable>({ status: lit("unavailable"), reason: lit("methodology_missing", "score_off") });
 export const methodologySchema = either(methodologyReadySchema, methodologyUnavailableSchema);

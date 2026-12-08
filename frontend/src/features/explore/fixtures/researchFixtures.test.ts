@@ -132,16 +132,18 @@ it("score pins states, reasons, text keys, bands, bar keys and nested decimals",
   // Unavailable carries only score_off; any other reason is a contract break.
   expect(scoreSchema.check({ status: "unavailable", reason: "methodology_missing" }, "score").length).toBeGreaterThan(0);
 });
-it("methodology accepts a hand-built ready payload and methodology_missing only", () => {
+it("methodology accepts a hand-built ready payload, methodology_missing and score_off only", () => {
   // No backend golden for the methodology: the payload is built from the MethodologyResult model.
   const ready = { status: "ready", methodology_version: "2.0",
     sections: [{ key: "how_the_score_works", title: "How the score works", paragraphs: ["One.", "- Two."] }] };
   expect(methodologySchema.check(ready, "methodology")).toEqual([]);
   expect(methodologySchema.check({ ...ready, sections: [] }, "methodology")).toEqual([]);
   expect(methodologySchema.check({ status: "unavailable", reason: "methodology_missing" }, "methodology")).toEqual([]);
+  // Owner 8 Dec: the methodology route answers score_off while explore.score_visible is off.
+  expect(methodologySchema.check({ status: "unavailable", reason: "score_off" }, "methodology")).toEqual([]);
   for (const value of [{ ...ready, extra: true }, { ...ready, methodology_version: 2 },
     { ...ready, sections: [{ ...ready.sections[0], paragraphs: [1] }] }, { ...ready, sections: [{ key: "k", title: "T" }] },
-    { status: "unavailable", reason: "score_off" }]) {
+    { status: "unavailable", reason: "other" }, { status: "unavailable", reason: "score_off", extra: true }]) {
     expect(methodologySchema.check(value, "methodology").length).toBeGreaterThan(0);
   }
 });
