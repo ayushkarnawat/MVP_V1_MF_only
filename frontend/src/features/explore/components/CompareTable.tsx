@@ -59,6 +59,12 @@ function positiveReturnValue(value: string | null): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
+function managerText(fund: CompareFund): string {
+  if (fund.manager_name === null) return copy.managerNotAvailable;
+  if (fund.manager_since === null) return fund.manager_name;
+  return `${fund.manager_name}, ${fund.manager_since.slice(0, 4)}`;
+}
+
 export function CompareTable({ data, categoryNames, onRemove }: CompareTableProps) {
   const fundNameById = Object.fromEntries(data.rows.map((row) => [row.scheme_id, row.name]));
 
@@ -345,6 +351,52 @@ export function CompareTable({ data, categoryNames, onRemove }: CompareTableProp
                   </td>
                 );
               })}
+            </tr>
+
+            <tr data-testid="ex-compare-row-top10">
+              <th scope="row" style={rowHeaderStyle}>
+                {copy.rowTop10}
+              </th>
+              {data.rows.map((fund) => {
+                if (fund.top10_weight !== null) {
+                  return (
+                    <td key={fund.scheme_id} style={cellStyle}>
+                      {formatPercent(fund.top10_weight, { digits: 0 })}
+                    </td>
+                  );
+                }
+                return (
+                  <td key={fund.scheme_id} style={cellStyle}>
+                    {fund.holdings_as_of === null ? (
+                      <>
+                        <span>—</span>{" "}
+                        <small
+                          style={{
+                            display: "block",
+                            fontSize: "var(--type-caption-size)",
+                            color: "var(--ui-text-muted)",
+                          }}
+                        >
+                          {copy.portfolioNoDisclosure}
+                        </small>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+
+            <tr data-testid="ex-compare-row-manager">
+              <th scope="row" style={rowHeaderStyle}>
+                {copy.rowManager}
+              </th>
+              {data.rows.map((fund) => (
+                <td key={fund.scheme_id} style={cellStyle}>
+                  {managerText(fund)}
+                </td>
+              ))}
             </tr>
 
             {data.rows.length >= 2 && (
