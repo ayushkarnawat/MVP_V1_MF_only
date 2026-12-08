@@ -132,3 +132,17 @@ it("publishes membership changes to every mounted subscriber", async () => {
   expect(result.current[1].rows).toEqual(result.current[0].rows);
   expect(api.getWatchlist).toHaveBeenCalledTimes(2);
 });
+
+it("drops the cached list when the last subscriber unmounts so the next mount reads fresh", async () => {
+  const first = await ready();
+  expect(first.result.current.has(four.rows[0].scheme_id)).toBe(true);
+  first.unmount();
+  serverRows = structuredClone(four.rows.slice(1, 2));
+  const { result } = renderHook(() => useWatchlist());
+  expect(result.current.status).toBe("loading");
+  expect(result.current.rows).toEqual([]);
+  await waitFor(() => expect(result.current.status).toBe("ready"));
+  expect(api.getWatchlist).toHaveBeenCalledTimes(2);
+  expect(result.current.has(four.rows[0].scheme_id)).toBe(false);
+  expect(result.current.has(four.rows[1].scheme_id)).toBe(true);
+});
