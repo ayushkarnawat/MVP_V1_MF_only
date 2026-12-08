@@ -75,8 +75,8 @@ it("renders only ready tabs and keeps keyboard focus inside them", async () => {
   const tabs = within(strip).getAllByRole("tab");
   expect(tabs.map(tab => tab.textContent)).toEqual(fundTabs.filter(tab => tab.ready).map(tab => tab.label));
   for (const tab of fundTabs.filter(tab => !tab.ready)) expect(within(strip).queryByText(tab.label)).not.toBeInTheDocument();
-  // Owner 8 Dec: Portfolio, Performance and Risk have no release-1 content, so they stay hidden until X4.
-  for (const label of ["Portfolio", "Performance", "Risk"]) expect(within(strip).queryByRole("tab", { name: label })).not.toBeInTheDocument();
+  // Owner 8 Dec: Portfolio, Performance and Risk stayed hidden until X4 filled them; they show from X4 integration on.
+  for (const label of ["Portfolio", "Performance", "Risk"]) expect(within(strip).getByRole("tab", { name: label })).toBeInTheDocument();
   tabs[0].focus(); fireEvent.keyDown(tabs[0], { key: "ArrowRight" });
   expect(tabs[1 % tabs.length]).toHaveFocus();
   fireEvent.keyDown(tabs[1 % tabs.length], { key: "Home" }); expect(tabs[0]).toHaveFocus();
@@ -97,4 +97,19 @@ it("keeps the calculator tile absent when its series request fails", async () =>
   await screen.findByTestId("ex-fund-facts");
   expect(await within(screen.getByTestId("ex-fund-calc-slot")).findByRole("alert")).toBeInTheDocument();
   expect(screen.queryByTestId("ex-calc-tile")).not.toBeInTheDocument();
+});
+it("F13 mounts the Fit card in the Overview fit slot", async () => {
+  mount();
+  const slot = await screen.findByTestId("ex-fund-fit-slot");
+  expect(await within(slot).findByTestId("ex-fit-consent")).toBeInTheDocument();
+});
+it("F13 mounts the calculator tile in the Overview calc slot and opens the calculator on the Performance tab", async () => {
+  mount();
+  const slot = await screen.findByTestId("ex-fund-calc-slot");
+  const tile = await within(slot).findByTestId("ex-calc-tile");
+  fireEvent.click(within(tile).getByRole("button", { name: copy.calculator.open }));
+  expect(screen.getByRole("tab", { name: copy.tabs.performance })).toHaveAttribute("aria-selected", "true");
+  const panel = document.getElementById("ex-fund-panel-performance")!;
+  expect(panel).toBeVisible();
+  expect(await within(panel).findByTestId("ex-calc-card")).toBeInTheDocument();
 });

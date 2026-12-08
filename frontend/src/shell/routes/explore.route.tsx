@@ -10,9 +10,9 @@ const route: ShellRoute = {
   order: 3,
   layout: "app",
   scope: "family-or-member",
-  status: "placeholder",
+  status: "live",
   title: "Explore",
-  page: () => import("../layout/PlaceholderPage"),
+  page: () => import("../../features/explore/ExplorePage").then(m => ({ default: m.ExplorePage })),
 };
 
 export default route;

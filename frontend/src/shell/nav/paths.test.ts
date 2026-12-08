@@ -45,6 +45,7 @@ const cases = [
   [() => paths.explore.compare(), "/explore/compare", "explore-compare"],
   [() => paths.explore.stock("INE0EX000001"), "/explore/stocks/INE0EX000001", "explore-stock"],
   [() => paths.explore.fund("SYN123"), "/explore/funds/SYN123", "explore-fund"],
+  [() => paths.explore.methodology(), "/explore/methodology", "explore-methodology"],
   [() => paths.liabilities(), "/liabilities", "liabilities"],
   [() => paths.planning(), "/planning", "planning"],
   [() => paths.scenarios(), "/planning", "planning"],
