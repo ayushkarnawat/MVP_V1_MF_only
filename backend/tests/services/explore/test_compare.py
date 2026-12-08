@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import event, select
 
 from app.models.enums import AssetType, DisclosureBatchStatus
-from app.models.reference import DisclosureBatch, SchemeHolding
+from app.models.reference import DisclosureBatch, SchemeFundManager, SchemeHolding
 from app.services.analytics.overlap import compute_fund_pair_overlap
 from app.services.explore import compare as service, lists
 from app.services.explore.fit import Unavailable
@@ -43,6 +43,16 @@ def samples(db_session):
     batch(db_session, 2, [(1, "25"), (2, "35"), (5, "40")])
     batch(db_session, 4, [(3, "50"), (4, "5"), (6, "45")])
     batch(db_session, 5, [(0, "100")], debt=True)
+    for number, period, name, since, order in [
+        (1, AS_OF, "Example Manager A", date(2019, 4, 1), 1),
+        (1, AS_OF, "Example Manager B", date(2021, 6, 15), 0),
+        (1, date(2026, 9, 30), "Example Manager Old", date(2015, 1, 1), 0),
+        (2, AS_OF, "Example Manager C", None, 0),
+    ]:
+        db_session.add(SchemeFundManager(scheme_id=UUID(int=number), reference_period=period,
+            manager_name=name, managing_since=since, managing_since_raw=since.isoformat() if since else None,
+            sequence_order=order, match_method="EXACT"))
+    db_session.flush()
     return rows
 
 
