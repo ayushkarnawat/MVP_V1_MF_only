@@ -829,3 +829,62 @@ it("pins the approved month picker copy", async () => {
   expect(exploreMonthPickerCopy.notHeld("Jul 2026", "before_history_start")).toBe("Jul 2026, before our records start");
   expect(exploreMonthPickerCopy.notHeld("Jul 2026", "not_disclosed")).toBe("Jul 2026, not published by the fund house");
 });
+
+import { exploreNewsCopy, exploreScoreCardCopy, exploreMethodologyCopy } from "./exploreCopy";
+
+it("pins every approved exploreNewsCopy string", () => {
+  expect(exploreNewsCopy).toEqual({
+  filtersLabel: "Filter updates",
+  chips: { all: "All", manager_change: "Manager change", strategy: "Strategy", portfolio: "Portfolio", regulatory: "Regulatory", flows: "Flows" },
+  kindLabels: { manager_change: "Manager change", strategy: "Strategy", portfolio: "Portfolio", regulatory: "Regulatory", flows: "Flows", other: "Other" },
+  official: "Official",
+  meta: "{source} · {date}",
+  read: "Read →",
+  readName: "Read “{headline}” at the source",
+  filteredEmpty: "No {kind} updates in the last 12 months.",
+  noUpdates: "No news or updates for this fund in the last 12 months.",
+});
+});
+
+it("pins every approved exploreScoreCardCopy string", () => {
+  expect(exploreScoreCardCopy).toEqual({
+  cardTitle: "Unifolio Fund Score",
+  cardSub: "vs similar {category} funds",
+  peersChartName: "Scores of the {peers} funds in {category}, this fund marked",
+  peersCaption: "Each mark is one fund in the same category and plan. The highlighted mark is this fund.",
+  methodLink: "How the score works",
+  asOf: "Score as of {date} · method {version}",
+  rank: "Rank {rank} of {peers} in {category}",
+  barLabels: {
+    rolling_returns: "Rolling returns", beats_benchmark: "Beats benchmark", market_capture: "Market capture",
+    information_ratio: "Information ratio", sortino: "Sortino ratio", valuation: "Valuation", cost: "Cost",
+  },
+  weight: "{weight}% weight",
+  barNeutral: "Neutral: not enough data for this part.",
+  notes: {
+    provisional: "Provisional score: some figures are still settling.",
+    data_incomplete: "Some data is missing: {metrics}.",
+    small_peer_group: "Compared with a small group of {n} funds.",
+    held: "Score held since {date} while new data is checked.",
+  },
+  notScored: {
+    plan_unknown: "Not scored: we do not know whether this is a Direct or Regular plan.",
+    out_of_scope: "Not scored: the score covers only some fund categories.",
+    small_group: "Not scored: too few similar funds to compare.",
+    history_under_3_years: "Not scored: needs at least 3 years of prices.",
+    no_published_score: "Not scored yet.",
+  },
+  growthTwin: "Score of the Growth option of this fund.",
+  changeUp: "▲ {change} since {date}",
+  changeDown: "▼ {change} since {date}",
+  changeSame: "= unchanged since {date}",
+});
+});
+
+it("pins every approved exploreMethodologyCopy string", () => {
+  expect(exploreMethodologyCopy).toEqual({
+  methodTitle: "How the Unifolio Fund Score works",
+  methodVersion: "Method version {version}",
+  methodMissing: "The method description is not available right now.",
+});
+});

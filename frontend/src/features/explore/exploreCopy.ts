@@ -494,3 +494,59 @@ export const exploreMonthPickerCopy = {
   notHeld: (month: string, reason: "before_history_start" | "not_disclosed") =>
     `${month}, ${reason === "before_history_start" ? "before our records start" : "not published by the fund house"}`,
 } as const;
+
+// X4-24 news. Mockup S19 except where marked NEW. The headlines are sent by the backend (H4-12 templates, owner approves them with this packet).
+// NEW keys drafted by Claude 8 Dec, owner-approved 8 Dec: filtersLabel, kindLabels.other, readName, filteredEmpty, noUpdates.
+export const exploreNewsCopy = {
+  filtersLabel: "Filter updates",
+  chips: { all: "All", manager_change: "Manager change", strategy: "Strategy", portfolio: "Portfolio", regulatory: "Regulatory", flows: "Flows" },
+  kindLabels: { manager_change: "Manager change", strategy: "Strategy", portfolio: "Portfolio", regulatory: "Regulatory", flows: "Flows", other: "Other" },
+  official: "Official",
+  meta: "{source} · {date}",
+  read: "Read →",
+  readName: "Read “{headline}” at the source",
+  filteredEmpty: "No {kind} updates in the last 12 months.",
+  noUpdates: "No news or updates for this fund in the last 12 months.",
+} as const;
+
+// X4-26 score card. NEW, drafted by Claude 8 Dec, owner-approved 8 Dec (composed from S25; counsel reads the band words before the commercial launch).
+// Layout keys cardTitle, cardSub, peersChartName, peersCaption, methodLink: owner-approved 8 Dec (second approval).
+export const exploreScoreCardCopy = {
+  cardTitle: "Unifolio Fund Score",
+  cardSub: "vs similar {category} funds",
+  peersChartName: "Scores of the {peers} funds in {category}, this fund marked",
+  peersCaption: "Each mark is one fund in the same category and plan. The highlighted mark is this fund.",
+  methodLink: "How the score works",
+  asOf: "Score as of {date} · method {version}",
+  rank: "Rank {rank} of {peers} in {category}",
+  barLabels: {
+    rolling_returns: "Rolling returns", beats_benchmark: "Beats benchmark", market_capture: "Market capture",
+    information_ratio: "Information ratio", sortino: "Sortino ratio", valuation: "Valuation", cost: "Cost",
+  },
+  weight: "{weight}% weight",
+  barNeutral: "Neutral: not enough data for this part.",
+  notes: {
+    provisional: "Provisional score: some figures are still settling.",
+    data_incomplete: "Some data is missing: {metrics}.",
+    small_peer_group: "Compared with a small group of {n} funds.",
+    held: "Score held since {date} while new data is checked.",
+  },
+  notScored: {
+    plan_unknown: "Not scored: we do not know whether this is a Direct or Regular plan.",
+    out_of_scope: "Not scored: the score covers only some fund categories.",
+    small_group: "Not scored: too few similar funds to compare.",
+    history_under_3_years: "Not scored: needs at least 3 years of prices.",
+    no_published_score: "Not scored yet.",
+  },
+  growthTwin: "Score of the Growth option of this fund.",
+  changeUp: "▲ {change} since {date}",
+  changeDown: "▼ {change} since {date}",
+  changeSame: "= unchanged since {date}",
+} as const;
+
+// X4-26 methodology page. NEW, drafted by Claude 8 Dec, owner-approved 8 Dec. The section text comes from backend/app/content/explore_score_methodology.md (Claude drafts it; the owner reviews it before staging).
+export const exploreMethodologyCopy = {
+  methodTitle: "How the Unifolio Fund Score works",
+  methodVersion: "Method version {version}",
+  methodMissing: "The method description is not available right now.",
+} as const;
