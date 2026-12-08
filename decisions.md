@@ -1153,3 +1153,4 @@ The owner said "lets go with your recommendations for all". Each item below is t
 8. Even-count median = average of the two middle values; benchmark labels use the official index name; holding names keep "Ltd" as the source writes it; backfill uses the plan's five NSE indices.
 9. ExpenseHistory gets a visually hidden month-by-month table: caption "Total expense ratio by month", columns "Month", "Expense ratio (%)", empty cell "Not available".
 10. Score methodology text: Claude corrects the six uncertain sentences to match the code; the owner reads the final text once before staging.
+11. Term tooltips corrected (F1, F2): R-squared = "How closely the fund's moves follow its benchmark, from 0 (not at all) to 1 (exactly)."; Volatility = "How much the fund's daily returns swing around their average, scaled to a yearly figure; a bigger number means a bumpier ride."
