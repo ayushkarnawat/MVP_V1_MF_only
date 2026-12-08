@@ -28,6 +28,9 @@ function collectSourceFiles(dir: string): string[] {
 // Event-date helpers / files listed in Docs/orchestration/2026-11-20-date-audit.md
 // that are outside the data-date policy.
 const SCAN_ALLOWLIST = new Set<string>([
+  // Explore copy: mockup-approved "as of {date}" phrases (owner decision, 8 Dec 2026).
+  "features/explore/exploreCopy.ts",
+  "features/explore/exploreCopy.test.ts",
   "lib/format.ts",
   "lib/dataDates.ts",
   // An event date the person chooses (the opening balance date), not a data date.
