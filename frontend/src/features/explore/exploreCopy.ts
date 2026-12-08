@@ -889,3 +889,25 @@ export const exploreSchemeFactsCopy = {
   taxDisclaimer: "Tax depends on your situation. Consult a tax adviser. Rules as of {date}.",
   taxUnavailable: "Tax rules for this kind of fund are not in our table yet.",
 } as const;
+
+// H4-18 growth of 10,000 and returns table. Mockup S14 except where marked NEW.
+// TODO(copy): NEW keys drafted by Claude 8 Dec, need owner approval: growthChartName, growthCaption, growthCaptionNoBenchmark, growthClamped, returnsSubNoPlan, returnsNote, categoryAsOf.
+export const exploreGrowthReturnsCopy = {
+  growthTitle: "Growth of ₹10,000",
+  growthSub: "NAV analysis",
+  periodLabels: { "1M": "1M", "3M": "3M", "6M": "6M", "1Y": "1Y", "3Y": "3Y", "5Y": "5Y", "10Y": "10Y", max: "Max" },
+  legendFund: "Fund",
+  legendBenchmark: "Benchmark",
+  legendCategory: "Category avg",
+  growthChartName: "Value of ₹10,000 over the chosen period, this fund and its benchmark",
+  growthCaption: "₹10,000 put in on {start} would be {fund} on {end}; in the benchmark, {benchmark}.",
+  growthCaptionNoBenchmark: "₹10,000 put in on {start} would be {fund} on {end}.",
+  growthClamped: "Prices start {date}, so the chart starts there.",
+  returnsTitle: "Returns",
+  returnsSub: "{plan} plan, to {date}",
+  returnsSubNoPlan: "To {date}",
+  columnLabels: { "1M": "1M", "6M": "6M", "1Y": "1Y", "3Y": "3Y", "5Y": "5Y", "10Y": "10Y", since_launch: "Since launch" },
+  rowLabels: { fund: "This fund", benchmark: "Benchmark", category: "Category avg", difference: "Difference" },
+  returnsNote: "Up to 1 year: total return. Longer periods: yearly average (annualised).",
+  categoryAsOf: "Category avg of {peers} similar funds, as of {date}.",
+} as const;

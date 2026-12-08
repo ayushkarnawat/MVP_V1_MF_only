@@ -1,0 +1,45 @@
+{
+  "status": "ready",
+  "scheme_id": "00000000-0000-0000-0000-000000000418",
+  "as_of": "2026-11-30",
+  "computed_at": "2026-11-30T12:00:00Z",
+  "period": "1Y",
+  "start_date": "2025-11-30",
+  "end_date": "2026-11-30",
+  "clamped": false,
+  "principal": "10000",
+  "points": [
+    {
+      "date": "2025-11-30",
+      "fund": "10000.00",
+      "benchmark": "10000.00"
+    },
+    {
+      "date": "2026-05-30",
+      "fund": "11111.11",
+      "benchmark": "10625.00"
+    },
+    {
+      "date": "2026-08-30",
+      "fund": "12222.22",
+      "benchmark": "11250.00"
+    },
+    {
+      "date": "2026-10-30",
+      "fund": "13333.33",
+      "benchmark": "11875.00"
+    },
+    {
+      "date": "2026-11-30",
+      "fund": "13888.89",
+      "benchmark": "12500.00"
+    }
+  ],
+  "benchmark": {
+    "key": "nifty_500",
+    "label": "Nifty 500",
+    "status": "ready"
+  },
+  "category_average": null,
+  "category_average_reason": "not_available"
+}
