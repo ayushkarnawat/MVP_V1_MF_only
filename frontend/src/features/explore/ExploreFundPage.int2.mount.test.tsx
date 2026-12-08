@@ -6,10 +6,12 @@ import { renderInShell } from "@/shell/testing";
 import type { Schema } from "../individual-fund/fixtures/schema";
 import notHeld from "../individual-fund/fixtures/summary_not_held.json";
 import * as api from "./api";
-import { exploreCompareCopy, exploreCopy as copy, exploreWatchlistCopy } from "./exploreCopy";
+import { exploreCompareCopy, exploreCopy as copy, exploreOverviewExtrasCopy, exploreWatchlistCopy } from "./exploreCopy";
+import categoryFunds from "./fixtures/category_funds_flexi.json";
 import compareGolden from "./fixtures/compare.json";
 import overview from "./fixtures/overview.json";
 import series from "./fixtures/calc_series.json";
+import schemeDetails from "./fixtures/scheme_details.json";
 import variantsFour from "./fixtures/variants_four.json";
 import watchlistEmpty from "./fixtures/watchlist_empty.json";
 import { calcSeriesSchema, fitConsentSchema, fitSchema, overviewSchema, reportUnavailableSchema, summarySchema } from "./types";
@@ -115,4 +117,27 @@ it("X1-20: draws no variant switch when the summary lists no variants", async ()
   mount();
   await screen.findByTestId("ex-fund-header");
   expect(screen.queryByTestId("ex-variant-switch")).toBeNull();
+});
+
+it("X4-16: puts In simple words on the Overview from the category explainer and the scheme objective", async () => {
+  const invests = categoryFunds.explainer.invests;
+  const objective = schemeDetails.facts.objective.value;
+  const categoryPath = `/explore/categories/${encodeURIComponent(summary.scheme.category)}/funds`;
+  extra = path => {
+    if (path.endsWith("/scheme-details")) return Response.json({ ...structuredClone(schemeDetails), scheme_id: ID });
+    if (path === categoryPath) return Response.json(categoryFunds);
+    return null;
+  };
+  const view = mount();
+  const block = await screen.findByTestId("ex-ov-simple");
+  expect(view.container.querySelector("#ex-fund-panel-overview")).toContainElement(block);
+  await waitFor(() => expect(block).toHaveTextContent(invests));
+  await waitFor(() => expect(block).toHaveTextContent(exploreOverviewExtrasCopy.objectiveLine.replace("{objective}", objective)));
+});
+
+it("X4-16: draws no In simple words block when neither source has a sentence", async () => {
+  const view = mount();
+  await screen.findByTestId("ex-fund-facts");
+  await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/scheme-details"))).toBe(true));
+  expect(view.container.querySelector('[data-testid="ex-ov-simple"]')).toBeNull();
 });
