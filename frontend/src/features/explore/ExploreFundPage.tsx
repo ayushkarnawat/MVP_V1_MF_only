@@ -151,7 +151,7 @@ export function ExploreFundPage() {
                     <ScoreCard schemeId={schemeId} />
                   </>
                 )}
-                {tab.key === "performance" && activeTab === "performance" && (
+                {tab.key === "performance" && (
                   <>
                     <ScenarioTable schemeId={schemeId} />
                     <RollingStatsCard schemeId={schemeId} />

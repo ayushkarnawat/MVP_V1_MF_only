@@ -61,7 +61,12 @@ export function ScenarioTable({ schemeId }: ScenarioTableProps) {
     getFundScenarios(schemeId, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) {
-          setState({ status: "ready", data });
+          // A reply with no rows list (a stub or an unexpected shape) is a failed load, not a crash.
+          setState(
+            Array.isArray(data?.rows)
+              ? { status: "ready", data }
+              : { status: "error", data: null },
+          );
         }
       })
       .catch(() => {
