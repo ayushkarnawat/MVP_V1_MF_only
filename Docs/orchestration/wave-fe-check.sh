@@ -111,6 +111,8 @@ case "$lane" in
   ex-x3fe) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-fe/frontend" ;;
   ex-x3-rt1) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-rt1/frontend" ;;
   ex-x3-rt2) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-rt2/frontend" ;;
+  ex-fixfe-a) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-fixfe-a/frontend" ;;
+  ex-fixfe-b) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-fixfe-b/frontend" ;;
   ex-x3-rt3) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-rt3/frontend" ;;
   ex-x3-sim) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-sim/frontend" ;;
   ex-x4fe) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x4-fe/frontend" ;;
