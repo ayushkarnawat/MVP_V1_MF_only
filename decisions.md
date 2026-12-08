@@ -1141,3 +1141,15 @@ The owner said "lets go with your recommendations for all". Each item below is t
 - 8 Dec 2026 (owner, second round): the five X4-26 layout strings in H4-RT4 (cardTitle, cardSub, peersChartName, peersCaption, methodLink) approved as drafted.
 
 - 8 Dec 2026 (owner): the data-date scan (frontend/src/lib/dataDates.test.ts) allowlists features/explore/exploreCopy.ts and its test; the mockup-approved "as of {date}" phrases stay as written.
+
+## 8 Dec 2026, evening (owner: recommendations accepted for all)
+1. VariantSwitch "other" option: show a short note saying why it has no rank.
+2. Fund page section order: the mockup's order.
+3. Cost strip: only where the mockup draws it.
+4. Grey pills: the mockup's drawn style.
+5. Stock names in holdings link to the stock page (built; S22 rule).
+6. Score change line shows its sign (+/-).
+7. A failed nightly metrics (J2) run writes its own row.
+8. Even-count median = average of the two middle values; benchmark labels use the official index name; holding names keep "Ltd" as the source writes it; backfill uses the plan's five NSE indices.
+9. ExpenseHistory gets a visually hidden month-by-month table: caption "Total expense ratio by month", columns "Month", "Expense ratio (%)", empty cell "Not available".
+10. Score methodology text: Claude corrects the six uncertain sentences to match the code; the owner reads the final text once before staging.
