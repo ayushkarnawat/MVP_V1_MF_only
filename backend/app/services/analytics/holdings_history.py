@@ -1,5 +1,5 @@
 """Read retained and archived disclosure months through one interface."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from typing import Literal
@@ -20,6 +20,8 @@ class HoldingRow:
     weight_pct: Decimal
     shares: Decimal | None
     market_value: Decimal | None
+    asset_type: str | None = field(default=None, compare=False)
+    instrument_kind: str | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -49,6 +51,7 @@ def holdings_for_month(db: Session, scheme_id: UUID, month: date) -> list[Holdin
         return [HoldingRow(
             isin=row.isin, name=row.instrument_name, sector=row.sector_raw,
             weight_pct=row.pct_to_nav, shares=row.quantity, market_value=row.market_value,
+            asset_type=row.asset_type.value, instrument_kind=row.instrument_kind,
         ) for row in rows]
     rows = db.scalars(select(SchemeHoldingHistory).where(
         SchemeHoldingHistory.scheme_id == scheme_id, SchemeHoldingHistory.month == month,
@@ -56,6 +59,7 @@ def holdings_for_month(db: Session, scheme_id: UUID, month: date) -> list[Holdin
     return [HoldingRow(
         isin=row.isin, name=row.name, sector=row.sector, weight_pct=row.weight_pct,
         shares=row.shares, market_value=row.market_value,
+        instrument_kind=row.instrument_kind,
     ) for row in rows] or None
 
 

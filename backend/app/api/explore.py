@@ -16,6 +16,7 @@ from app.api import (
 )
 from app.api import explore_home_portfolio
 from app.api import explore_expenses
+from app.api import explore_holdings_changes
 
 router = APIRouter(prefix="/explore", tags=["explore"])
 router.include_router(explore_scheme_details.router)
@@ -33,3 +34,4 @@ router.include_router(explore_stock_funds.router)
 router.include_router(explore_scenarios.router)
 router.include_router(explore_home_portfolio.router)
 router.include_router(explore_expenses.router)
+router.include_router(explore_holdings_changes.router)
