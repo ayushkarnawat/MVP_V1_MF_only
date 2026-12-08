@@ -6,6 +6,7 @@ import { AllocationCard } from "./components/AllocationCard";
 import { FundHeader } from "./components/FundHeader";
 import { HoldingsTracker } from "./components/HoldingsTracker";
 import { OverviewTab } from "./components/OverviewTab";
+import { RiskTable } from "./components/RiskTable";
 import { ScenarioTable } from "./components/ScenarioTable";
 import { UpdatesList } from "./components/UpdatesList";
 import { exploreCopy as copy } from "./exploreCopy";
@@ -146,6 +147,9 @@ export function ExploreFundPage() {
                 )}
                 {tab.key === "news" && activeTab === "news" && (
                   <UpdatesList schemeId={schemeId} />
+                )}
+                {tab.key === "risk" && activeTab === "risk" && (
+                  <RiskTable schemeId={schemeId} planLabel={ctx.summary.scheme.plan} />
                 )}
               </div>
             ))}
