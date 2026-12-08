@@ -23,8 +23,8 @@ class WatchlistIn(BaseModel):
 
 @router.get("/watchlist", response_model=WatchlistResult)
 def read_watchlist(user: User = Depends(get_data_user), db: Session = Depends(get_db),
-                   now: datetime = Depends(get_now_ist)) -> WatchlistResult:
-    return get_watchlist(db, user.id, now=now)
+                   now: datetime = Depends(get_now_ist), scope: str = "family") -> WatchlistResult:
+    return get_watchlist(db, user.id, now=now, scope=scope)
 
 
 @router.put("/watchlist/{scheme_id}", response_model=WatchlistItem)
