@@ -98,3 +98,18 @@ it("keeps the calculator tile absent when its series request fails", async () =>
   expect(await within(screen.getByTestId("ex-fund-calc-slot")).findByRole("alert")).toBeInTheDocument();
   expect(screen.queryByTestId("ex-calc-tile")).not.toBeInTheDocument();
 });
+it("F13 mounts the Fit card in the Overview fit slot", async () => {
+  mount();
+  const slot = await screen.findByTestId("ex-fund-fit-slot");
+  expect(await within(slot).findByTestId("ex-fit-consent")).toBeInTheDocument();
+});
+it("F13 mounts the calculator tile in the Overview calc slot and opens the calculator on the Performance tab", async () => {
+  mount();
+  const slot = await screen.findByTestId("ex-fund-calc-slot");
+  const tile = await within(slot).findByTestId("ex-calc-tile");
+  fireEvent.click(within(tile).getByRole("button", { name: copy.calculator.open }));
+  expect(screen.getByRole("tab", { name: copy.tabs.performance })).toHaveAttribute("aria-selected", "true");
+  const panel = document.getElementById("ex-fund-panel-performance")!;
+  expect(panel).toBeVisible();
+  expect(await within(panel).findByTestId("ex-calc-card")).toBeInTheDocument();
+});

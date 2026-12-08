@@ -2,13 +2,17 @@ import { useRef, useState } from "react";
 import { useParams } from "react-router";
 import { FundPageFrame } from "@/features/individual-fund/FundPageFrame";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
+import { useImport, useScope } from "@/shell/scope/ScopeContext";
 import { AllocationCard } from "./components/AllocationCard";
 import { AumChart } from "./components/AumChart";
+import { CalcTile } from "./components/CalcTile";
+import { CalculatorCard } from "./components/CalculatorCard";
 import { ExpenseHistory } from "./components/ExpenseHistory";
 import { FundHeader } from "./components/FundHeader";
 import { HoldingsTracker } from "./components/HoldingsTracker";
 import { ManagerCard } from "./components/ManagerCard";
 import { OverviewTab } from "./components/OverviewTab";
+import { PortfolioFitCard } from "./components/PortfolioFitCard";
 import { RiskTable } from "./components/RiskTable";
 import { RollingStatsCard } from "./components/RollingStatsCard";
 import { ScenarioTable } from "./components/ScenarioTable";
@@ -26,6 +30,11 @@ export function ExploreFundPage() {
   const { schemeId = "" } = useParams<{ schemeId: string }>();
   const [activeTab, setActiveTab] = useState<FundTab["key"]>("overview");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const { viewMode, memberId } = useScope();
+  const { openImport } = useImport();
+  // Same scope rule as the Explore home: a selected member, otherwise the family.
+  const scope = viewMode === "member" && memberId ? memberId : "family";
+  const onAddStatement = () => (viewMode === "member" && memberId ? openImport(memberId) : openImport());
 
   const encodedId = encodeURIComponent(schemeId);
   const overview = useExploreSection<OverviewResult>(`/explore/funds/${encodedId}/overview`);
@@ -134,7 +143,9 @@ export function ExploreFundPage() {
                         <OverviewTab
                           summary={ctx.summary}
                           overview={overview.data}
-                          fitSlot={null}
+                          fitSlot={
+                            <PortfolioFitCard schemeId={schemeId} scope={scope} onAddStatement={onAddStatement} />
+                          }
                           calcSlot={
                             <SectionState
                               status={calcSeries.status}
@@ -142,7 +153,10 @@ export function ExploreFundPage() {
                               reason={calcSeries.reason}
                               onRetry={calcSeries.retry}
                             >
-                              {null}
+                              {/* X1-18: the Overview shows the tile; the full calculator sits on the Performance tab. */}
+                              {calcSeries.data && (
+                                <CalcTile series={calcSeries.data} onOpen={() => setActiveTab("performance")} />
+                              )}
                             </SectionState>
                           }
                         />
@@ -155,6 +169,7 @@ export function ExploreFundPage() {
                   <>
                     <ScenarioTable schemeId={schemeId} />
                     <RollingStatsCard schemeId={schemeId} />
+                    {calcSeries.data && <CalculatorCard series={calcSeries.data} />}
                   </>
                 )}
                 {tab.key === "news" && activeTab === "news" && (
