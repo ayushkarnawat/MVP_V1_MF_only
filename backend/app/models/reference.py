@@ -618,3 +618,53 @@ class StockMaster(Base):
     book_value_as_of: Mapped[date_ | None] = mapped_column(Date)
     book_value_filing_ref: Mapped[str | None] = mapped_column(Text)
     book_value_basis: Mapped[str | None] = mapped_column(String)
+
+
+class StockValuationMonthly(Base):
+    """Month is the first day of the month; writers must normalise."""
+    __tablename__ = "stock_valuation_monthly"
+    __table_args__ = (
+        CheckConstraint("pe IS NULL OR pe > 0", name="ck_stock_valuation_monthly_pe"),
+        Index("ix_stock_valuation_monthly_month", "month"),
+    )
+
+    isin: Mapped[str] = mapped_column(String(12), primary_key=True)
+    month: Mapped[date_] = mapped_column(Date, primary_key=True)
+    pe: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    as_of_date: Mapped[date_ | None] = mapped_column(Date, nullable=True)
+    computed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FundPeMonthly(Base):
+    """Month is the first day of the month; writers must normalise."""
+    __tablename__ = "fund_pe_monthly"
+    __table_args__ = (
+        CheckConstraint("pe IS NULL OR pe > 0", name="ck_fund_pe_monthly_pe"),
+        CheckConstraint("coverage_pct >= 0 AND coverage_pct <= 100", name="ck_fund_pe_monthly_coverage"),
+        CheckConstraint("basis = 'computed'", name="ck_fund_pe_monthly_basis"),
+        Index("ix_fund_pe_monthly_month", "month"),
+    )
+
+    scheme_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("schemes.id"), primary_key=True)
+    month: Mapped[date_] = mapped_column(Date, primary_key=True)
+    pe: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
+    coverage_pct: Mapped[Decimal | None] = mapped_column(Numeric(10, 6), nullable=False)
+    basis: Mapped[str] = mapped_column(Text, nullable=False, server_default="computed")
+    computed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class IndexPeMonthly(Base):
+    """Month is the first day of the month; writers must normalise."""
+    __tablename__ = "index_pe_monthly"
+    __table_args__ = (
+        CheckConstraint("pe IS NULL OR pe > 0", name="ck_index_pe_monthly_pe"),
+        Index("ix_index_pe_monthly_month", "month"),
+    )
+
+    index_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    month: Mapped[date_] = mapped_column(Date, primary_key=True)
+    pe: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    as_of_date: Mapped[date_ | None] = mapped_column(Date, nullable=True)
+    computed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

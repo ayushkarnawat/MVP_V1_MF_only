@@ -14,6 +14,7 @@ from app.api import (
     explore_watchlist,
 )
 from app.api import explore_home_portfolio
+from app.api import explore_expenses
 
 router = APIRouter(prefix="/explore", tags=["explore"])
 router.include_router(explore_search.router)
@@ -29,3 +30,4 @@ router.include_router(explore_compare.router)
 router.include_router(explore_stock_funds.router)
 router.include_router(explore_scenarios.router)
 router.include_router(explore_home_portfolio.router)
+router.include_router(explore_expenses.router)
