@@ -9,6 +9,8 @@ export const exploreCopy = {
   category: {
     crumbRoot: "Explore",
     crumbSeparator: "›",
+    // NEW (accessible name only, not drawn): the breadcrumb landmark; same word as the fund page's breadcrumb.
+    crumbLabel: "Breadcrumb",
     title: "{name} funds",
     subline: "{count} funds · {plan} plans · prices as of {date}",
     planDirect: "Direct",
@@ -307,7 +309,7 @@ export const exploreWatchlistCopy = {
   off: "Off",
   noChanges: "No changes",
   inWatchlist: "★ In your watchlist",
-  // NEW: owner approval pending (X2 part B)
+  // NEW: owner-approved 8 Dec (X2 part B)
   fundSingular: "{count} fund",
   add: "☆ Add to watchlist",
   addLabel: "Add {fund} to watchlist",
@@ -341,7 +343,7 @@ export const exploreHomeV3Copy = {
   portfolioTitle: "Your portfolio, for context",
   familyCombined: "Family Combined",
   portfolioSentence: "You hold {funds} funds in {categories} categories. Funds you hold carry a “You hold” badge everywhere in Explore.",
-  // NEW: owner approval pending (X2 part B)
+  // Approved by the owner 8 Dec (X2 part B)
   groups: "Category groups",
   criterion1y: "1-year return",
   criterion5y: "5-year return",

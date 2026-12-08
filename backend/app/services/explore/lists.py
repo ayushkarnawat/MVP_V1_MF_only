@@ -203,6 +203,18 @@ def _validate(plan: str, sort: str, dir: str, page: int, size: int) -> None:
         raise HTTPException(422, "Invalid list parameters.")
 
 
+def _siblings(db: Session, rows: list[StoredRow]) -> dict[str, list[Sibling]]:
+    result: dict[str, list[Sibling]] = {}
+    families = {row.family_key for row in rows if row.family_key is not None}
+    if families:
+        query = select(Metrics.family_key, Metrics.scheme_id, Metrics.name, Metrics.amc_name,
+                       Metrics.plan_type, Metrics.option_kind, Metrics.ret_1y, Metrics.ret_3y).where(
+                           Metrics.family_key.in_(families), *_visible())
+        for sibling in db.execute(query):
+            result.setdefault(sibling.family_key, []).append(Sibling.model_validate(sibling))
+    return result
+
+
 def _read(db: Session, kind: str, key: str | None, plan: str, sort: str = "ret_3y",
           dir: str = "desc", page: int = 1, size: int | None = 25, group: str | None = None, q: str | None = None) -> Snapshot:
     where = list(_visible(plan))
@@ -249,13 +261,7 @@ def _read(db: Session, kind: str, key: str | None, plan: str, sort: str = "ret_3
                       total=total, as_of=metadata[1],
                       computed_at=_utc(metadata[2]) if metadata[2] else None)
     if size is not None:
-        families = {row.family_key for row in result.rows if row.family_key is not None}
-        if families:
-            query = select(Metrics.family_key, Metrics.scheme_id, Metrics.name, Metrics.amc_name,
-                           Metrics.plan_type, Metrics.option_kind, Metrics.ret_1y, Metrics.ret_3y).where(
-                               Metrics.family_key.in_(families), *_visible())
-            for sibling in db.execute(query):
-                result.siblings.setdefault(sibling.family_key, []).append(Sibling.model_validate(sibling))
+        result.siblings = _siblings(db, result.rows)
     if q is None:
         with _cache_lock:
             cache = _cache.setdefault(db.get_bind(), OrderedDict())

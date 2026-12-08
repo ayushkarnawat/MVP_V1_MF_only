@@ -34,3 +34,9 @@ def test_api_golden_payload(client, authenticated, samples):
 @pytest.mark.parametrize("query", ["size=24", "size=51", "page=0", "page=10001", "dir=bad", "plan=bad", "risk=extreme", "history_min=0", "history_min=1.5", "cost_max=nan", "cost_max=-1", "ret3y_min=1e999", "sort=name%20DESC"])
 def test_invalid_parameters(client, authenticated, query):
     assert client.get("/explore/funds?" + query).status_code == 422
+
+
+def test_size_min_is_crore(client, authenticated, samples):
+    response = client.get("/explore/funds?size_min=3")
+    assert response.status_code == 200
+    assert [row["scheme_id"] for row in response.json()["rows"]] == [str(samples[n].scheme_id) for n in (2, 1)]
