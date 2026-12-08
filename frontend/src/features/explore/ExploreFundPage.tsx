@@ -8,6 +8,7 @@ import { HoldingsTracker } from "./components/HoldingsTracker";
 import { ManagerCard } from "./components/ManagerCard";
 import { OverviewTab } from "./components/OverviewTab";
 import { RiskTable } from "./components/RiskTable";
+import { RollingStatsCard } from "./components/RollingStatsCard";
 import { ScenarioTable } from "./components/ScenarioTable";
 import { SchemeFacts } from "./components/SchemeFacts";
 import { ScoreCard } from "./components/ScoreCard";
@@ -148,8 +149,16 @@ export function ExploreFundPage() {
                     <ScoreCard schemeId={schemeId} />
                   </>
                 )}
+<<<<<<< HEAD
                 {tab.key === "performance" && activeTab === "performance" && (
                   <ScenarioTable schemeId={schemeId} />
+=======
+                {tab.key === "performance" && (
+                  <>
+                    <ScenarioTable schemeId={schemeId} />
+                    <RollingStatsCard schemeId={schemeId} />
+                  </>
+>>>>>>> ag/x4-perf
                 )}
                 {tab.key === "news" && activeTab === "news" && (
                   <UpdatesList schemeId={schemeId} />
