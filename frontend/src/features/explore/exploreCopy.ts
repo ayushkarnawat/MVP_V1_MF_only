@@ -297,7 +297,7 @@ export const exploreWatchlistCopy = {
   error: "Could not update your watchlist. Try again.",
   asOf: "as of {date}",
   section: "watchlist",
-  footnote: "Alerts arrive through the notification bell and, if you choose, the monthly email.",
+  footnote: "",
 } as const;
 
 export const exploreHomeV3Copy = {

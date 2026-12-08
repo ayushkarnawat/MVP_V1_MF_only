@@ -523,7 +523,7 @@ it("NEW: section", () => {
 });
 
 it("NEW: footnote", () => {
-  expect(exploreWatchlistCopy.footnote).toBe("Alerts arrive through the notification bell and, if you choose, the monthly email.");
+  expect(exploreWatchlistCopy.footnote).toBe("");
 });
 
 import { exploreHomeV3Copy } from "./exploreCopy";

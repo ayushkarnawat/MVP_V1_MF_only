@@ -18,6 +18,7 @@ it("shows the directory name, breadcrumb, subline and both statistics", () => {
  expect(screen.getByTestId("ex-amc-name")).toHaveTextContent(props.name);
  expect(screen.getByRole("link", { name: copy.category.crumbRoot })).toHaveAttribute("href", paths.explore.root());
  expect(screen.getByTestId("ex-amc-subline")).toHaveTextContent(copy.category.subline.replace("{count}", "6").replace("{plan}", copy.category.planDirect).replace("{date}", "7 Dec 2026"));
+ // aum is rupees lakh (AMFI AAUM as stored): L Cr = value / 1e7, Cr = value / 100.
  expect(screen.getByTestId("ex-amc-stats")).toHaveTextContent(copy.amc.statsLine.replace("{count}", "6").replace("{total}", "4,10,000"));
  expect(screen.getByTestId("ex-amc-stats")).toHaveTextContent(copy.amc.statsAvg.replace("{pct}", formatPercent(props.averageRet3y)));
 });
