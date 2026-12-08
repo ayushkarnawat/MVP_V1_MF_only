@@ -49,3 +49,26 @@ it("renders stored allocation and categories not held as inert links", () => {
     expect(link).not.toHaveAttribute("href");
   }
 });
+
+it("hides the decorative allocation bar from assistive tech and composes strings via copy helpers", () => {
+  const portfolio = fixtures.ready as HomePortfolioReady;
+  render(<PortfolioSection portfolio={portfolio} />);
+  const region = screen.getByTestId("ex-home-portfolio");
+  expect(region.querySelector('div[aria-hidden="true"][style*="overflow"]')).not.toBeNull();
+  const first = portfolio.allocation[0];
+  expect(region).toHaveTextContent(exploreHomeCopy.categoryShare(first.label, first.share_pct));
+  expect(screen.getByTestId("ex-home-largest-category")).toHaveTextContent(
+    exploreHomeCopy.largestCategoryShare(portfolio.largest_category!.label, portfolio.largest_category!.share_pct),
+  );
+});
+
+it("colours the sixth allocation slice with the neutral token", () => {
+  const portfolio = fixtures.ready as HomePortfolioReady;
+  const allocation = Array.from({ length: 6 }, (_, i) => ({ label: `C${i}`, share_pct: "10" }));
+  render(<PortfolioSection portfolio={{ ...portfolio, allocation }} />);
+  const bar = screen.getByTestId("ex-home-portfolio").querySelector('div[aria-hidden="true"]')!;
+  const slices = Array.from(bar.children) as HTMLElement[];
+  expect(slices).toHaveLength(6);
+  expect(slices[5].style.background).toBe("var(--ui-disabled-text)");
+  expect(slices[4].style.background).toBe("var(--c5)");
+});

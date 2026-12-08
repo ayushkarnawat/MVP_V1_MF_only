@@ -14,6 +14,7 @@ category, refused when the runner-up is within 0.05."""
 from __future__ import annotations
 
 import html
+import asyncio
 import inspect
 import json
 import logging
@@ -41,6 +42,7 @@ from app.services.analytics.benchmark_layouts import NEEDS_BOXES as BENCHMARK_NE
 from app.services.analytics.fund_manager_resolvers import AMC_RESOLVERS, ResolverEntry, ResolverKind
 from app.services.analytics.fund_valuation_layouts import NEEDS_BOXES, ValuationReading, read_valuation
 from app.services.analytics.fund_debt_layouts import DebtReading, read_debt_numbers
+from app.services.explore.scheme_facts_extract import MAX_DOCUMENT_BYTES
 
 MATCH_METHOD_ISIN = "ISIN"
 MATCH_METHOD_EXACT = "EXACT"
@@ -785,6 +787,30 @@ def _families_matched_last_month(db: Session, amc_name: str, reference_period: d
     )
 
 
+def _save_factsheet_pdf(entry: ResolverEntry, url: str, today: date, pdf: bytes) -> None:
+    if len(pdf) > MAX_DOCUMENT_BYTES:
+        logger.warning('factsheet document archive skipped: exceeds extractor size limit (%s bytes)', MAX_DOCUMENT_BYTES)
+        return
+    try:
+        # Local import avoids the disclosure client's build_families import cycle.
+        from app.services.analytics.portfolio_disclosure_client import save_scheme_document
+
+        amc_key = next((name for name, registered in AMC_RESOLVERS.items()
+                        if registered == entry), entry.directory_name)
+        filename = urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit('/', 1)[-1]) or 'factsheet.pdf'
+        if not filename.lower().endswith('.pdf'):
+            filename += '.pdf'
+        year, month = _link_date(filename)
+        period = today.replace(day=1)
+        if 2015 <= year <= today.year and 1 <= month <= 12:
+            candidate_month = date(year, month, 1)
+            if candidate_month <= period:
+                period = candidate_month
+        save_scheme_document(amc_key, 'factsheet', period, filename, pdf)
+    except Exception:
+        logger.warning('factsheet document archive failed', exc_info=True)
+
+
 async def _resolve_and_read(client, entry: ResolverEntry, directory: dict[str, str], reader, today: date) -> tuple[list[str] | None, str]:
     if entry.kind is ResolverKind.JSON_API:
         candidates = await _json_api_candidates(client, entry)
@@ -814,6 +840,16 @@ async def _resolve_and_read(client, entry: ResolverEntry, directory: dict[str, s
                 pages = FactsheetPages(pages, extract_page_words(pdf))
             ok, reason = looks_like_current_factsheet(pages, reader, today, as_on_pattern=entry.as_on_pattern, min_schemes=entry.min_schemes)
             if ok:
+                try:
+                    from app.services.analytics import portfolio_disclosure_client as archive
+                    if not archive._RAW_ARCHIVE_DISABLED:
+                        await asyncio.wait_for(
+                            asyncio.to_thread(_save_factsheet_pdf, entry, url, today, pdf), timeout=60)
+                except TimeoutError:
+                    archive._RAW_ARCHIVE_DISABLED = True
+                    logger.warning('factsheet document archive timeout after 60 seconds; disabled for this run')
+                except Exception:
+                    logger.warning('factsheet document archive failed', exc_info=True)
                 combined.extend(pages)
                 words.extend(pages.words if needs_boxes else [[] for _ in pages])
                 source_files.extend([url] * len(pages))
@@ -1072,6 +1108,8 @@ _MIN_DIRECTORY_ENTRIES = 40  # 57 AMCs on 9 Oct
 
 
 async def refresh_fund_managers(db: Session) -> FundManagerRefreshResult:
+    from app.services.analytics import portfolio_disclosure_client
+    portfolio_disclosure_client._RAW_ARCHIVE_DISABLED = False
     started = time.perf_counter()
     try:
         directory = await _fetch_amfi_directory()
