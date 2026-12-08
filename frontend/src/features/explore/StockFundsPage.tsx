@@ -16,7 +16,8 @@ import {
   exploreScreenerCopy,
   exploreStockCopy,
 } from "./exploreCopy";
-import { formatCrore } from "./exploreFormat";
+import { formatCrore, lakhToCrore } from "./exploreFormat";
+import { useExploreScope } from "./useExploreScope";
 import type { ExplorePlan, StockFundRow, StockFundsResult } from "./types";
 
 const PAGE_SIZE = 25;
@@ -28,20 +29,7 @@ function parsePlan(raw: string | null): ExplorePlan {
 function parsePage(raw: string | null): number {
   if (!raw) return 1;
   const parsed = Number.parseInt(raw, 10);
-  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
-}
-
-function lakhToCrore(value: string | null | undefined): string | null {
-  if (value == null) return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const match = trimmed.match(/^([+-]?)(\d+)(?:\.(\d*))?$/);
-  if (!match) return null;
-  const [, sign, intPart, fracPart = ""] = match;
-  const padded = intPart.padStart(3, "0");
-  const newInt = padded.slice(0, -2);
-  const newFrac = padded.slice(-2) + fracPart;
-  return `${sign}${newInt}.${newFrac}`;
+  return Number.isFinite(parsed) && parsed >= 1 && parsed <= 10000 ? parsed : 1; // the API 422s above 10000
 }
 
 function fill(template: string, values: Record<string, string>): string {
@@ -61,12 +49,13 @@ export default function StockFundsPage() {
 
   const plan = parsePlan(searchParams.get("plan"));
   const page = parsePage(searchParams.get("page"));
+  const scope = useExploreScope();
 
   useEffect(() => {
     const controller = new AbortController();
     setState({ status: "loading", data: null });
 
-    getStockFunds(isin, { plan, page, size: PAGE_SIZE }, controller.signal)
+    getStockFunds(isin, { plan, page, size: PAGE_SIZE, ...(scope === "family" ? {} : { scope }) }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
           setState({ status: "ready", data: result });
@@ -79,7 +68,7 @@ export default function StockFundsPage() {
       });
 
     return () => controller.abort();
-  }, [isin, plan, page, attempt]);
+  }, [isin, plan, page, scope, attempt]);
 
   const handlePlanChange = (next: string[]) => {
     const nextPlan: ExplorePlan = next[0] === "regular" ? "regular" : "direct";

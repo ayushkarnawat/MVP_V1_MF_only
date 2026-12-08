@@ -73,8 +73,9 @@ export function getAmcs(opts?: { plan?: ExplorePlan }, signal?: AbortSignal): Pr
 export function getAmcFunds(amcKey: string, query?: ListQuery, signal?: AbortSignal): Promise<FundList> {
   return get(`/explore/amcs/${encodeURIComponent(amcKey)}/funds${listQuery(query)}`, { signal });
 }
-export function getWatchlist(signal?: AbortSignal): Promise<WatchlistResult> {
-  return get("/explore/watchlist", { signal, cache: "no-store" });
+export function getWatchlist(signal?: AbortSignal, scope?: string): Promise<WatchlistResult> {
+  const query = scope && scope !== "family" ? `?${new URLSearchParams({ scope })}` : "";
+  return get(`/explore/watchlist${query}`, { signal, cache: "no-store" });
 }
 export async function putWatchlist(schemeId: string, alerts?: boolean): Promise<WatchlistItem> {
   const response = await request(`/explore/watchlist/${encodeURIComponent(schemeId)}`, {

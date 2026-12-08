@@ -21,6 +21,7 @@ import {
 } from "./screenerFilters";
 import type { ScreenerResult, ScreenerRisk } from "./types";
 import { useDebouncedValue } from "./useDebouncedValue";
+import { useExploreScope } from "./useExploreScope";
 
 type SortKey = keyof typeof copy.sortLabels;
 
@@ -113,6 +114,7 @@ export default function ScreenerPage() {
   const sortSelectId = useId();
   const pageRef = useRef<HTMLDivElement | null>(null);
 
+  const scope = useExploreScope();
   const parsed = useMemo(() => parseScreenerAddress(searchParams), [searchParams]);
   const [data, setData] = useState<ScreenerResult | null>(null);
   const [dataKey, setDataKey] = useState<string | null>(null);
@@ -127,8 +129,9 @@ export default function ScreenerPage() {
         dir: parsed.dir,
         page: parsed.page,
         size: 25,
+        ...(scope === "family" ? {} : { scope }),
       }),
-    [parsed, activeSort],
+    [parsed, activeSort, scope],
   );
   const debouncedQuery = useDebouncedValue(query, 300);
   // an answer is shown as current only for the query that produced it (FIX-FE F5)

@@ -3,6 +3,7 @@ import { deleteWatchlist, getWatchlist, putWatchlist } from "./api";
 import { exploreWatchlistCopy } from "./exploreCopy";
 import type { WatchlistRow } from "./types";
 import type { UseWatchlistResult } from "./useWatchlist.props";
+import { useExploreScope } from "./useExploreScope";
 
 type WatchlistStatus = UseWatchlistResult["status"];
 
@@ -22,6 +23,8 @@ let loaded = false;
 // optimistic change or leak into the next session.
 let epoch = 0;
 let readController: AbortController | null = null;
+// Scope of the GET reads (member id or "family"); writes are not scoped.
+let storeScope = "family";
 
 function emit() {
   for (const listener of listeners) {
@@ -45,6 +48,7 @@ function subscribe(listener: () => void): () => void {
       epoch += 1;
       readController?.abort();
       readController = null;
+      storeScope = "family";
       state = INITIAL_STATE;
     }
   };
@@ -69,7 +73,7 @@ async function fetchWatchlist(): Promise<void> {
   const controller = new AbortController();
   readController = controller;
   try {
-    const result = await getWatchlist(controller.signal);
+    const result = await getWatchlist(controller.signal, storeScope);
     if (startedAt !== epoch || controller.signal.aborted) return;
     if (isUnavailable(result)) {
       setState({ status: "unavailable", rows: [], error: null });
@@ -98,7 +102,7 @@ async function writeThenReread(
   const startedAt = beginWrite();
   try {
     await write();
-    const fresh = await getWatchlist();
+    const fresh = await getWatchlist(undefined, storeScope);
     if (startedAt !== epoch) return;
     if (isUnavailable(fresh)) {
       setState({ status: "unavailable", rows: [], error: null });
@@ -174,10 +178,21 @@ async function setAlerts(schemeId: string, alerts: boolean): Promise<void> {
 
 export function useWatchlist(): UseWatchlistResult {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const scope = useExploreScope();
 
   useEffect(() => {
+    if (scope !== storeScope) {
+      // The scope changed under a loaded list: drop it and read again for the new scope.
+      storeScope = scope;
+      loaded = false;
+      epoch += 1;
+      readController?.abort();
+      readController = null;
+      state = INITIAL_STATE;
+      emit();
+    }
     ensureLoaded();
-  }, []);
+  }, [scope]);
 
   return {
     status: snapshot.status,

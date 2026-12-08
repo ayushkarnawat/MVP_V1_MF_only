@@ -90,6 +90,8 @@ it("T12 explains every unavailable benchmark reason", () => {
     benchmark_history_short: performance.benchmarkReasons.benchmark_history_short,
     history_under_3_years: copy.benchmarkReasons.history_under_3_years,
     no_prices: performance.unavailable.no_prices,
+    benchmark_stale: performance.benchmarkReasons.benchmark_stale,
+    price_data_invalid: performance.unavailable.no_prices,
   } as const;
   for (const reason of Object.keys(reasons) as (keyof typeof reasons)[]) {
     const view = show(variant(v => { v.glance.benchmark = { status: "unavailable", reason }; }));

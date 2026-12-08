@@ -125,13 +125,13 @@ it("shows the watchlist count read from the watchlist endpoint and navigates", (
   mount(); expect(useExploreSection).toHaveBeenCalledWith("/explore/watchlist");
   const button = screen.getByTestId("ex-home-watchlist");
   expect(button).toHaveTextContent(copy.watchlistCount.replace("{count}", String(watchlist.rows.length)));
-  fireEvent.click(button); expect(navigate).toHaveBeenCalledWith("/explore/watchlist");
+  expect(button.tagName).toBe("A"); expect(button).toHaveAttribute("href", "/explore/watchlist");
 });
 it("keeps a working watchlist button without a count after a read failure", () => {
   watchFailed = true; mount();
   const button = screen.getByTestId("ex-home-watchlist");
   expect(button.textContent?.trim()).toBe(copy.watchlist);
-  fireEvent.click(button); expect(navigate).toHaveBeenCalledWith("/explore/watchlist");
+  expect(button.tagName).toBe("A"); expect(button).toHaveAttribute("href", "/explore/watchlist");
 });
 it("renders held badges logos category links and position numbers", () => {
   mount();

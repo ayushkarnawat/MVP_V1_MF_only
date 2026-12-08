@@ -99,3 +99,7 @@ it("updates the four answers within fifty milliseconds of a slider change", asyn
   expect(performance.measure("slider-update", "slider-start", "slider-result").duration).toBeLessThan(50);
   performance.clearMarks(); performance.clearMeasures();
 });
+it("uses the plural too-new note for a two year fund", () => {
+  render(<CalculatorCard series={{ ...series, longest_period_months: 24 }} />);
+  expect(screen.getByTestId("ex-state-too-new")).toHaveTextContent(copy.states.tooNewPlural.replace("{years}", "2"));
+});

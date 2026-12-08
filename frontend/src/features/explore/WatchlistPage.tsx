@@ -161,6 +161,7 @@ export default function WatchlistPage() {
           <h1
             ref={titleRef}
             tabIndex={-1}
+            id="ex-watch-title"
             data-testid="ex-watch-title"
             style={{
               margin: 0,
@@ -252,6 +253,7 @@ export default function WatchlistPage() {
               <table
                 ref={tableRef}
                 data-testid="ex-watch-table"
+                aria-labelledby="ex-watch-title"
                 style={{
                   width: "100%",
                   borderCollapse: "collapse",

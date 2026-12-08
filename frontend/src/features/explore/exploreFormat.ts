@@ -71,3 +71,17 @@ export function formatCroreFromRupees(
 export function formatCompactCount(value: string | null | undefined): string {
   return formatCompactRupees(value).replace("₹", "");
 }
+
+/** Rupees lakh to crore (1 Cr = 100 lakh) as a decimal-point shift on the string,
+ * never a float. Fund sizes (scheme_aaum.aaum_value) arrive in lakh. */
+export function lakhToCrore(value: string | null | undefined): string | null {
+  if (value == null) return null;
+  const trimmed = value.trim();
+  if (!/^-?\d+(?:\.\d+)?$/.test(trimmed)) return null;
+  const isNegative = trimmed.startsWith("-");
+  const unsigned = isNegative ? trimmed.slice(1) : trimmed;
+  const [whole, fraction = ""] = unsigned.split(".");
+  const digits = whole.padStart(3, "0");
+  const shifted = `${digits.slice(0, -2)}.${digits.slice(-2)}${fraction}`;
+  return isNegative ? `-${shifted}` : shifted;
+}

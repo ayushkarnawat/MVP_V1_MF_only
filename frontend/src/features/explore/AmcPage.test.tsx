@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invalidateApiCache } from "@/lib/apiClient";
 import { paths } from "@/shell/nav/paths";
+import { ScopeContext } from "@/shell/scope/ScopeContext";
+import type { ScopeValue } from "@/shell/scope/scopeTypes";
 import * as session from "@/features/auth/session";
 import { shortCategory } from "@/features/individual-fund/fundFormat";
 import { exploreCopy as copy, exploreListCopy } from "./exploreCopy";
@@ -219,4 +221,14 @@ it("uses descending returns and size and ascending name on first header clicks",
     await sent(`?plan=direct&sort=${key}&dir=${dir}&page=1&size=25`);
     await waitFor(() => expect(screen.getByRole("columnheader", { name: label })).toHaveAttribute("aria-sort", dir === "asc" ? "ascending" : "descending"));
   }
+});
+it("falls back to page 1 for a page above the API limit", async () => {
+  mount("?page=10001"); await sent(defaultQuery);
+});
+it("sends the member id as scope in member view", async () => {
+  render(<ScopeContext.Provider value={{ viewMode: "member", memberId: "m-1" } as ScopeValue}><MemoryRouter initialEntries={[paths.explore.amc(key)]}><Routes>
+    <Route path="/explore/amcs/:amcKey" element={<AmcPage />} />
+  </Routes></MemoryRouter></ScopeContext.Provider>);
+  await waitFor(() => expect(requests()).toContain(listPath + defaultQuery + "&scope=m-1"));
+  expect(requests()).toContain("/explore/categories?scope=m-1");
 });

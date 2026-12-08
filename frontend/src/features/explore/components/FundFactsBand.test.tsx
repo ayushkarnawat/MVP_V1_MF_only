@@ -23,3 +23,14 @@ it("uses the too-new note when the three year return is missing", () => {
   render(<FundFactsBand facts={{ ...overview.facts, return_3y_pct: null, first_price_date: "2025-11-30" }} asOf={overview.as_of} />);
   expect(screen.getByTestId("ex-state-too-new")).toHaveTextContent(copy.states.tooNew.replace("{years}", "1"));
 });
+it("prints the fund size in crore from a lakh value", () => {
+  const { unmount } = render(<FundFactsBand facts={overview.facts} asOf={overview.as_of} />);
+  expect(screen.getAllByTestId("ex-fund-tile-value")[1]).toHaveTextContent("₹12 Cr");
+  unmount();
+  render(<FundFactsBand facts={{ ...overview.facts, size: "9812000" }} asOf={overview.as_of} />);
+  expect(screen.getAllByTestId("ex-fund-tile-value")[1]).toHaveTextContent("₹98,120 Cr");
+});
+it("uses the plural too-new note for two years", () => {
+  render(<FundFactsBand facts={{ ...overview.facts, return_3y_pct: null, first_price_date: "2024-11-30" }} asOf={overview.as_of} />);
+  expect(screen.getByTestId("ex-state-too-new")).toHaveTextContent(copy.states.tooNewPlural.replace("{years}", "2"));
+});

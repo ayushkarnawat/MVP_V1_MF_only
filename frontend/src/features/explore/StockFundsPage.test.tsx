@@ -263,3 +263,14 @@ it("leaves ranks scores risk search hidden-member details and advice out of the 
   expect(page.querySelector('[data-testid*="held-by-other"], [data-testid*="held_by_other"]')).toBeNull();
   expect(screen.getAllByTestId("ex-held-badge")).toHaveLength(1);
 });
+it("falls back to page 1 for a page above the API limit", async () => {
+  await ready(fixture(), `${paths.explore.stock(ISIN)}?page=10001`);
+  expect(vi.mocked(api.getStockFunds).mock.calls[0][1]).toMatchObject({ page: 1 });
+});
+it("passes the member id as scope in member view", async () => {
+  const { ScopeContext } = await import("@/shell/scope/ScopeContext");
+  vi.mocked(api.getStockFunds).mockResolvedValue(fixture());
+  renderInShell(<ScopeContext.Provider value={{ viewMode: "member", memberId: "m-1" } as never}><Routes><Route path="/explore/stocks/:isin" element={<StockFundsPage />} /></Routes></ScopeContext.Provider>, { path: paths.explore.stock(ISIN) });
+  await screen.findByTestId("ex-stock-table");
+  expect(vi.mocked(api.getStockFunds).mock.calls[0][1]).toMatchObject({ scope: "m-1" });
+});

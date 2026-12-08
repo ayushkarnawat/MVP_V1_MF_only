@@ -7,6 +7,7 @@ import { exploreCopy, exploreWatchlistCopy as copy } from "../exploreCopy";
 import four from "../fixtures/watchlist_four.json";
 import stale from "../fixtures/watchlist_stale.json";
 import { formatDate } from "../exploreFormat";
+import { paths } from "@/shell/nav/paths";
 import { formatPercent } from "@/lib/format";
 
 function mount(row: Row, busy = false) {
@@ -26,9 +27,13 @@ it("omits the badge when the fund is not held", () => {
   mount({ ...four.rows[0], held: false });
   expect(screen.queryByTestId("ex-held-badge")).toBeNull();
 });
-it("shows no changes for an empty change list", () => {
+it("renders nothing for an empty change list", () => {
   mount(four.rows[3]);
-  expect(screen.getByTestId("ex-watch-changed")).toHaveTextContent(copy.noChanges);
+  expect(screen.getByTestId("ex-watch-changed")).toBeEmptyDOMElement();
+});
+it("links the fund name to its Explore page", () => {
+  mount(four.rows[0]);
+  expect(screen.getByRole("link", { name: four.rows[0].name })).toHaveAttribute("href", paths.explore.fund(four.rows[0].scheme_id));
 });
 it("renders a change line exactly as supplied without inferred emphasis", () => {
   mount(four.rows[1]);

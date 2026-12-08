@@ -232,13 +232,23 @@ it("lets Tab leave the control without selecting a fund", async () => {
   expect(onNavigate).not.toHaveBeenCalled();
 });
 
-it("never navigates from inert fund house manager or stock rows", async () => {
+it("opens the stock page from a stock row", async () => {
+  fetcher.mockImplementation(async () => Response.json(expanded));
+  const onNavigate = vi.fn();
+  renderBox({ onNavigate });
+  type("sample");
+  await advance();
+  fireEvent.click(within(screen.getByTestId("ex-search-group-stocks")).getByRole("option"));
+  expect(onNavigate).toHaveBeenCalledExactlyOnceWith(paths.explore.stock(expanded.stocks[0].isin));
+});
+
+it("never navigates from inert fund house or manager rows", async () => {
   fetcher.mockImplementation(async () => Response.json(expanded));
   const onNavigate = vi.fn();
   renderBox({ onNavigate });
   const input = type("sample");
   await advance();
-  for (const key of ["fund_houses", "managers", "stocks"]) {
+  for (const key of ["fund_houses", "managers"]) {
     const option = within(screen.getByTestId(`ex-search-group-${key}`)).getByRole("option");
     expect(option).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(option);

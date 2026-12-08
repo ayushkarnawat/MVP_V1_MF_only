@@ -51,19 +51,25 @@ it("renders manager stock and fund house groups only when they have rows", () =>
   expect(screen.queryAllByRole("option")).toHaveLength(0);
 });
 
-it("selects fund ids and leaves other result kinds inert", () => {
+it("selects fund ids and stocks, and leaves manager and fund house rows inert", () => {
   const onSelectFund = vi.fn();
-  render(<SearchGroups groups={expanded as SearchResult} onSelectFund={onSelectFund} />);
+  const onSelectStock = vi.fn();
+  render(<SearchGroups groups={expanded as SearchResult} onSelectFund={onSelectFund} onSelectStock={onSelectStock} />);
   fireEvent.click(screen.getByText(expanded.all_funds[0].name));
   expect(onSelectFund).toHaveBeenCalledExactlyOnceWith(expanded.all_funds[0].scheme_id);
   onSelectFund.mockClear();
-  for (const key of ["managers", "stocks", "fund_houses"]) {
+  for (const key of ["managers", "fund_houses"]) {
     const option = within(screen.getByTestId(`ex-search-group-${key}`)).getByRole("option");
     expect(option).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(option);
     fireEvent.keyDown(option, { key: "Enter" });
   }
   expect(onSelectFund).not.toHaveBeenCalled();
+  expect(onSelectStock).not.toHaveBeenCalled();
+  const stock = within(screen.getByTestId("ex-search-group-stocks")).getByRole("option");
+  expect(stock).not.toHaveAttribute("aria-disabled");
+  fireEvent.click(stock);
+  expect(onSelectStock).toHaveBeenCalledExactlyOnceWith(expanded.stocks[0].isin);
 });
 
 it.each([

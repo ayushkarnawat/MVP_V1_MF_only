@@ -14,6 +14,7 @@ import type { ListSortKey } from "./components/RankedFundTable.props";
 import { StaleNotice } from "./components/StaleNotice";
 import { exploreCopy as copy } from "./exploreCopy";
 import { formatDate } from "./exploreFormat";
+import { useExploreScope, withScope } from "./useExploreScope";
 import type { CategoriesResult, CategoryFundList, ExplorePlan } from "./types";
 import { useExploreSection } from "./useExploreSection";
 
@@ -73,7 +74,7 @@ function parseDir(raw: string | null, sortKey: ListSortKey): "asc" | "desc" {
 
 function parsePage(raw: string | null): number {
   const n = Number(raw);
-  return Number.isInteger(n) && n >= 1 ? n : 1;
+  return Number.isInteger(n) && n >= 1 && n <= 10000 ? n : 1; // the API 422s above 10000
 }
 
 // Only used when the category directory could not be read: "flexi_cap" -> "Flexi Cap", so the page never prints the raw key.
@@ -104,8 +105,9 @@ export function CategoryPage(_props: CategoryPageProps) {
   const dir = sortHidden ? FIRST_DIR[DEFAULT_SORT] : parseDir(searchParams.get("dir"), sort);
   const page = parsePage(searchParams.get("page"));
 
-  const categoriesSection = useExploreSection<CategoriesResult>("/explore/categories");
-  const listPath = `/explore/categories/${encodeURIComponent(categoryKey)}/funds?plan=${plan}&sort=${sort}&dir=${dir}&page=${page}&size=${PAGE_SIZE}`;
+  const scope = useExploreScope();
+  const categoriesSection = useExploreSection<CategoriesResult>(withScope("/explore/categories", scope));
+  const listPath = withScope(`/explore/categories/${encodeURIComponent(categoryKey)}/funds?plan=${plan}&sort=${sort}&dir=${dir}&page=${page}&size=${PAGE_SIZE}`, scope);
   const listSection = useExploreSection<CategoryFundList>(listPath);
 
   const listData = listSection.status === "ready" ? listSection.data : null;
