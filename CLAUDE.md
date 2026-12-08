@@ -68,6 +68,8 @@ trimmed), `backend.md`/`database.md` (backend/schema changes only), `decisions.m
 `Docs/orchestration/delegation-log.md`. Deferred/not-yet-built features:
 `DEFERRED_FEATURES.md`.)*
 
+**Latest (2026-12-08, evening, account switch):** read `Docs/orchestration/2026-12-08-explore-orchestrator-handoff-5.md` first (after handoffs 3 and 4): all Antigravity cards are merged into `batch/x4`, Codex review findings are listed unverified, H3-RT3 red tests wait to be merged, integration wiring and the "as of" scan decision are next.
+
 **Latest (2026-12-08, Explore build):** read `Docs/orchestration/2026-12-08-explore-orchestrator-handoff-3.md` after the 7 Dec handoff: it holds the state after J2, the X1 cards, the X0-to-X4 merge chain, the six finished Codex lanes to review, and the next dispatches.
 
 **Latest (2026-12-07, Explore build, orchestrator moved to a second Claude account):** read `Docs/orchestration/2026-12-07-explore-orchestrator-handoff-new-account.md` first: it holds the lane map, status of every task, the standing owner rules and the ordered "Do next" list. X1 front-end cards 15, 17, 19 and the X2 and X3 backend lanes are merged; J2 fixes, X1-18/20/21 builds and the X3-7 and X4 handoffs are in flight or still to write; nothing is deployed.
