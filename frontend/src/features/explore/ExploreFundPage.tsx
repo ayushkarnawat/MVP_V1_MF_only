@@ -8,6 +8,7 @@ import { HoldingsTracker } from "./components/HoldingsTracker";
 import { OverviewTab } from "./components/OverviewTab";
 import { RiskTable } from "./components/RiskTable";
 import { ScenarioTable } from "./components/ScenarioTable";
+import { SchemeFacts } from "./components/SchemeFacts";
 import { ScoreCard } from "./components/ScoreCard";
 import { UpdatesList } from "./components/UpdatesList";
 import { exploreCopy as copy } from "./exploreCopy";
@@ -154,6 +155,9 @@ export function ExploreFundPage() {
                 )}
                 {tab.key === "risk" && activeTab === "risk" && (
                   <RiskTable schemeId={schemeId} planLabel={ctx.summary.scheme.plan} />
+                )}
+                {tab.key === "scheme-details" && activeTab === "scheme-details" && (
+                  <SchemeFacts schemeId={schemeId} />
                 )}
               </div>
             ))}
