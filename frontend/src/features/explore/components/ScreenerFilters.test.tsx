@@ -23,7 +23,7 @@ it("renders every labelled control with current values and null sliders at the o
   for (const [label, value] of [["Category", "flexi_cap"], ["Fund house", "meridian"], ["History", "3"], ["Risk", "high"]]) expect(screen.getByRole("combobox", { name: label })).toHaveValue(value);
   for (const [label, value] of [["Fund size", "1000"], ["Expense ratio", "1.0"], ["3Y return", "15"]]) expect(screen.getByRole("slider", { name: label })).toHaveValue(value);
   expect(screen.getByRole("button", { name: "Regular" })).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getAllByRole("status").map(output => output.textContent)).toEqual(["₹1000 Cr and above", "up to 1.0%", "15% and above"]);
+  expect(screen.getAllByRole("status").map(output => output.textContent)).toEqual(["₹1,000 Cr and above", "up to 1.0%", "15% and above"]);
 });
 it("emits category and fund house choices and null for Any", () => {
   const { onChange } = setup({ ...defaults, category: "flexi_cap", amc: "meridian" });

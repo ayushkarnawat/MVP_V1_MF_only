@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { renderInShell } from "@/shell/testing";
 import { formatPercent } from "@/lib/format";
@@ -18,6 +18,21 @@ function changed(patch: (value: WhatChanged) => void = () => {}) {
   checked(overviewSchema, { ...structuredClone(golden), what_changed: value }); return value;
 }
 function mount(data = changed()) { return renderInShell(<WhatChangedStrip data={data} />); }
+it("draws manager and cost lines as grey chips in the mockup's chip weight", () => {
+  const view = mount(changed(value => { value.lines = [
+    { key: "manager", direction: "same" },
+    { key: "manager", direction: "changed", names_added: ["A Rao"], names_removed: [] },
+    { key: "cost", direction: "up", from: "0.63", to: "0.70" },
+    { key: "cost", direction: "down", from: "0.63", to: "0.54" },
+    { key: "cost", direction: "same", from: "0.63", to: "0.63" },
+  ]; }));
+  for (const chip of within(view.container).getAllByTestId("ex-ov-changed-line")) {
+    expect(chip).toHaveAttribute("data-tone", "neutral");
+    expect(chip.style.background).toBe("var(--ui-card)");
+    expect(chip.style.color).toBe("var(--ui-text-muted)");
+    expect(chip.style.fontWeight).toBe("var(--type-h1-weight)");
+  }
+});
 it("shows the comparison months and lines in payload order", () => {
   const data = changed(); mount(data);
   expect(screen.getByRole("heading", { name: (n: string) => n === exploreCopy.fund.whatChanged })).toBeInTheDocument();

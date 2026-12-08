@@ -19,12 +19,6 @@ const captionMutedStyle: CSSProperties = {
   color: "var(--ui-text-muted)",
 };
 
-const BAR_COLORS: Record<LongRunLine["key"], string> = {
-  this_fund: "var(--c2)",
-  category_median: "var(--c3)",
-  other_plan: "var(--c4)",
-};
-
 function lineLabel(line: LongRunLine, planLabel: string): string {
   if (line.key === "this_fund") {
     return copy.lineThisFund.replace("{plan}", planLabel);
@@ -53,11 +47,6 @@ export function LongRunEffect({ longRun, reason, planLabel }: LongRunEffectProps
   const sub = copy.longRunSub
     .replace("{principal}", formatCompactRupees(longRun.principal))
     .replace("{rate}", formatPercent(longRun.gross_return_pct, { digits: 0 }));
-
-  const maxEndValue = Math.max(
-    0,
-    ...longRun.lines.map((line) => Number(line.end_value)),
-  );
 
   return (
     <figure
@@ -162,31 +151,7 @@ export function LongRunEffect({ longRun, reason, planLabel }: LongRunEffectProps
         </tbody>
       </table>
 
-      <div
-        role="img"
-        aria-label={copy.longRunChartName}
-        style={{
-          display: "grid",
-          gap: "var(--space-1)",
-        }}
-      >
-        {longRun.lines.map((line) => {
-          const widthPct =
-            maxEndValue > 0 ? (Number(line.end_value) / maxEndValue) * 100 : 0;
-          return (
-            <div
-              key={line.key}
-              style={{
-                height: "var(--space-2)",
-                width: `${widthPct.toFixed(2)}%`,
-                background: BAR_COLORS[line.key],
-                borderRadius: "999px",
-              }}
-            />
-          );
-        })}
-      </div>
-
+      {/* S17 draws the cost illustration as a table only; no strip (owner decision 8 Dec evening, item 3) */}
       <figcaption style={captionMutedStyle}>{copy.longRunCaption}</figcaption>
       <p style={captionMutedStyle}>{copy.illustration}</p>
     </figure>

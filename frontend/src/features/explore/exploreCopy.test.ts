@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { exploreCopy } from "./exploreCopy";
 
+it("pins the approved other-option note", () => {
+  expect(exploreCopy.variant.otherUnranked).toBe("Not ranked: we rank only options we can confirm are Growth.");
+});
+
 
 describe("exploreCopy", () => {
   it("locks every static string to the approved OD-6 and S1/S2/S4/S4b/S22/S25 copy", () => {
@@ -274,7 +278,9 @@ it("pins the S5 screener filter copy exactly", async () => {
   const { exploreScreenerCopy: copy } = await import("./exploreCopy");
   const { sizeValue, costValue, returnValue, historyValue, ...labels } = copy;
   expect(labels).toEqual({ filters: "Filters", reset: "Reset", category: "Category", plan: "Plan", fundHouse: "Fund house", fundSize: "Fund size", expenseRatio: "Expense ratio", threeYearReturn: "3Y return", history: "History", risk: "Risk", any: "Any", riskLow: "Low", riskModerate: "Moderate", riskHigh: "High" });
-  expect(sizeValue("1000")).toBe("₹1000 Cr and above");
+  expect(sizeValue("1000")).toBe("₹1,000 Cr and above");
+  expect(sizeValue("100000")).toBe("₹1,00,000 Cr and above");
+  expect(sizeValue("1000.25")).toBe("₹1,000.25 Cr and above");
   expect(costValue("1.0")).toBe("up to 1.0%");
   expect(returnValue("15")).toBe("15% and above");
   expect(historyValue(1)).toBe("More than 1 year");
@@ -950,6 +956,7 @@ it("pins every exploreExpensesCopy string exactly", async () => {
   historyFrom: "History from {month}",
   historyChartName: "Expense ratio each month, Direct and Regular plans",
   historyCaption: "Each line is one plan's yearly fee, month by month, as AMFI publishes it.",
+  historyTable: { caption: "Total expense ratio by month", month: "Month", ratio: "Expense ratio (%)", empty: "Not available" },
   unavailable: "No expense ratio history for this fund yet.",
   longRunTitle: "Cost over {years} years",
   longRunSub: "{principal} at an assumed {rate} gross return",

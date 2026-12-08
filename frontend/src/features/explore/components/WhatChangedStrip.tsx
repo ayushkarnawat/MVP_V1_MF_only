@@ -150,7 +150,7 @@ export function WhatChangedStrip({ data }: WhatChangedStripProps) {
                 borderRadius: "999px",
                 padding: "var(--space-1) var(--space-2)",
                 fontSize: "var(--type-caption-size)",
-                fontWeight: "var(--type-body-medium-weight)",
+                fontWeight: "var(--type-h1-weight)",
                 background:
                   tone === "pos"
                     ? "var(--pos-bg)"

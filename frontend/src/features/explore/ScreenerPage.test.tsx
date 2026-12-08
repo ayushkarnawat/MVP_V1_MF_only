@@ -16,6 +16,7 @@ import categories from "./fixtures/categories.json";
 import amcs from "./fixtures/amcs.json";
 import { screenerSchema, type AmcDirectory, type CategoriesResult, type ScreenerQuery, type ScreenerResult } from "./types";
 import { EmptyFilterResult } from "./components/EmptyFilterResult";
+import { useNavigate } from "react-router";
 import { ListStaleNotice } from "./components/ListStaleNotice";
 import { ScoreChip } from "./components/ScoreChip";
 
@@ -23,6 +24,10 @@ const fill = (template: string, values: Record<string, string>) => template.repl
 const defaults: ScreenerQuery = { plan: "direct", sort: "ret_3y", dir: "desc", page: 1, size: 25 };
 function LocationProbe() { const { pathname, search } = useLocation(); return <output data-testid="probe">{pathname + search}</output>; }
 function params() { return new URLSearchParams(screen.getByTestId("probe").textContent?.split("?")[1] ?? ""); }
+function NewScoreQuery() {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate("?category=large_cap&sort=score")}>{copy.sortLabels.score}</button>;
+}
 function renderPage(search = "?category=flexi_cap&cost_max=1.0") {
   const view = renderInShell(<><Routes><Route path="/explore/screener" element={<ScreenerPage />} /></Routes><LocationProbe /></>, { path: `/explore/screener${search}` });
   for (const name of ["Hide funds I hold", "Require complete data"]) {
@@ -71,6 +76,25 @@ it("shows the first 25 of 112 and the foundation page count", async () => {
   answer(many()); renderPage(); await ready();
   expect(screen.getByTestId("ex-screen-showing")).toHaveTextContent(fill(copy.showing, { from: "1", to: "25", total: "112" }));
   expect(screen.getByTestId("ex-pagination-status")).toHaveTextContent(exploreListCopy.pageOf(1, 5));
+});
+it("moves an out-of-range page to the last page without contradictory showing text", async () => {
+  const pastEnd = { ...many(9), total: 30, rows: [] };
+  const lastPage = { ...many(2), total: 30, rows: many(2).rows.slice(0, 5) };
+  vi.mocked(api.getScreener).mockResolvedValueOnce(pastEnd).mockResolvedValue(lastPage);
+  renderPage("?category=flexi_cap&cost_max=1.0&page=9");
+  const invalid = fill(copy.showing, { from: "201", to: "200", total: "30" });
+  const seen: string[] = [];
+  const observer = new MutationObserver(records => {
+    seen.push(document.body.textContent ?? "");
+    for (const record of records) for (const node of record.addedNodes) seen.push(node.textContent ?? "");
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  try {
+    await request({ ...defaults, category: "flexi_cap", cost_max: "1.0", page: 2 });
+    await waitFor(() => expect(screen.getByTestId("ex-screen-showing")).toHaveTextContent(fill(copy.showing, { from: "26", to: "30", total: "30" })));
+    expect(params().get("page")).toBe("2");
+    expect(seen.every(text => !text.includes(invalid))).toBe(true);
+  } finally { observer.disconnect(); }
 });
 it("changes page while keeping every filter and the address", async () => {
   answer(many()); vi.mocked(api.getScreener).mockResolvedValueOnce(many()).mockResolvedValue(many(2));
@@ -180,6 +204,9 @@ it("keeps working when either options request fails", async () => {
 it("reads a bad address as the defaults", async () => {
   renderPage("?plan=other&risk=extreme&history_min=7&sort=bogus&page=0"); await ready(); await request(defaults);
 });
+it.each(["?cost_max=50", "?ret3y_min=600", "?page=20000"])("ignores address values outside API bounds: %s", async search => {
+  renderPage(search); await ready(); await request(defaults);
+});
 it("sends the exact uncoped size 25 URL for the initial address", async () => {
   vi.mocked(api.getScreener).mockRestore(); vi.spyOn(session, "getToken").mockReturnValue("test-token");
   const fetcher = vi.fn().mockImplementation(async () => Response.json(golden)); vi.stubGlobal("fetch", fetcher);
@@ -196,4 +223,24 @@ it("debounces two slider changes into one settled request after 300 milliseconds
   await act(async () => { await vi.advanceTimersByTimeAsync(1); });
   expect(api.getScreener).toHaveBeenCalledTimes(1);
   expect(vi.mocked(api.getScreener).mock.calls[0][0]).toEqual({ ...defaults, category: "flexi_cap", cost_max: "1.2" });
+});
+
+it("marks old rows busy while a new filter is debouncing", async () => {
+  renderPage(); await ready(); vi.useFakeTimers(); vi.mocked(api.getScreener).mockClear();
+  fireEvent.change(screen.getByTestId("ex-screen-filter-cost"), { target: { value: "1.1" } });
+  expect(api.getScreener).not.toHaveBeenCalled();
+  expect(screen.getByTestId("ex-screen-table").closest('[aria-busy="true"]')).not.toBeNull();
+  expect(screen.getAllByTestId("ex-screen-row")).toHaveLength(2);
+  expect(screen.getByTestId("ex-screen-count").closest('[aria-busy="true"]')).not.toBeNull();
+});
+it("does not reset a score sort from an answer to an older query", async () => {
+  renderInShell(<><ScreenerPage /><NewScoreQuery /><LocationProbe /></>, { path: "/explore/screener" });
+  await ready(); vi.useFakeTimers();
+  vi.mocked(api.getScreener).mockResolvedValue(ranked as ScreenerResult);
+  fireEvent.click(screen.getByRole("button", { name: (n: string) => n === copy.sortLabels.score }));
+  expect(params().get("sort")).toBe("score");
+  await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+  expect(params().get("sort")).toBe("score");
+  await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+  expect(vi.mocked(api.getScreener).mock.calls.at(-1)?.[0]).toEqual({ ...defaults, category: "large_cap", sort: "score" });
 });

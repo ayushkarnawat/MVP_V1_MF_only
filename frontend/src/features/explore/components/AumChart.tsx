@@ -3,7 +3,7 @@ import { SectionState } from "@/features/individual-fund/components/SectionState
 import { formatPercent } from "@/lib/format";
 import { getAumFlows } from "../api";
 import { exploreAumFlowsCopy as copy } from "../exploreCopy";
-import { formatCroreFromRupees } from "../exploreFormat";
+import { DASH, formatCroreFromRupees } from "../exploreFormat";
 import type { AumFlows, AumFlowsUnavailable } from "../types";
 import type { AumChartProps } from "./AumChart.props";
 import { FlowsChart } from "./FlowsChart";
@@ -261,7 +261,7 @@ export function AumChart({ schemeId }: AumChartProps) {
               ) : (
                 <>
                   <span data-testid="ex-aum-tile-value" style={tileValueStyle}>
-                    —
+                    {DASH}
                   </span>
                   <span data-testid="ex-aum-tile-note" style={captionMutedStyle}>
                     {copy.noOutflow}

@@ -78,7 +78,8 @@ export function VariantSwitch({ variants, current, onSelect }: VariantSwitchProp
   const hasOtherPlan = availablePlans.some(plan => plan !== currentVariant?.plan);
   const planDisabled = variants.length < 2 || !hasOtherPlan;
   const optionDisabled = availableOptions.length <= 1;
-  const showUnrankedNote = currentVariant !== undefined && UNRANKED_OPTIONS.has(currentVariant.option);
+  const showUnrankedNote = currentVariant !== undefined &&
+    (UNRANKED_OPTIONS.has(currentVariant.option) || currentVariant.option === "other");
 
   function selectPlan(plan: Plan) {
     if (planDisabled || currentVariant?.plan === plan) return;
@@ -341,7 +342,7 @@ export function VariantSwitch({ variants, current, onSelect }: VariantSwitchProp
             color: "var(--ui-text-muted)",
           }}
         >
-          {copy.variant.unranked}
+          {currentVariant?.option === "other" ? copy.variant.otherUnranked : copy.variant.unranked}
         </p>
       )}
     </section>

@@ -4,6 +4,7 @@ import { useFundSection } from "@/features/individual-fund/useFundSection";
 import { formatPercent } from "@/lib/format";
 import { getExpenseHistory } from "../api";
 import { exploreCopy, exploreExpensesCopy as copy } from "../exploreCopy";
+import { formatRatio } from "../exploreFormat";
 import type { ExpenseHistory as ExpenseHistoryData, TerPoint } from "../types";
 import type { ExpenseHistoryProps } from "./ExpenseHistory.props";
 import { LongRunEffect } from "./LongRunEffect";
@@ -220,6 +221,7 @@ export function ExpenseHistory({ schemeId }: ExpenseHistoryProps) {
   }
 
   const planLabel = data.plan ? exploreCopy.variant[data.plan] : "";
+  const historyMonths = [...new Set(drawnSeries.flatMap(series => series.coords.map(point => point.month)))].sort();
 
   return (
     <div
@@ -435,6 +437,24 @@ export function ExpenseHistory({ schemeId }: ExpenseHistoryProps) {
               )}
             </div>
 
+            <table className="sr-only" data-testid="ex-exp-history-table">
+              <caption>{copy.historyTable.caption}</caption>
+              <thead>
+                {drawnSeries.length === 2 ? <>
+                  <tr><td /><th scope="colgroup" colSpan={2}>{copy.historyTable.ratio}</th></tr>
+                  <tr><th scope="col">{copy.historyTable.month}</th>{drawnSeries.map(series => <th key={series.plan} scope="col">{series.label}</th>)}</tr>
+                </> : <tr><th scope="col">{copy.historyTable.month}</th><th scope="col">{copy.historyTable.ratio}</th></tr>}
+              </thead>
+              <tbody>{historyMonths.map(month => (
+                <tr key={month}>
+                  <th scope="row">{monthLabel(month)}</th>
+                  {drawnSeries.map(series => {
+                    const point = data[series.plan]?.series.find(point => point.month === month);
+                    return <td key={series.plan}>{point ? formatRatio(point.ter, 2) : copy.historyTable.empty}</td>;
+                  })}
+                </tr>
+              ))}</tbody>
+            </table>
             <figcaption style={captionMutedStyle}>{copy.historyCaption}</figcaption>
           </figure>
         )}

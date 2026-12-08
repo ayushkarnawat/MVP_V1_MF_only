@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { renderInShell } from "@/shell/testing";
 import type { OverviewResult, SummaryResponse } from "../types";
@@ -7,7 +7,23 @@ import { exploreCopy as copy } from "../exploreCopy";
 import notHeld from "../../individual-fund/fixtures/summary_not_held.json";
 import held from "../fixtures/summary_held.json";
 import overview from "../fixtures/overview.json";
+import readyOverview from "../fixtures/overview_report_ready.json";
 import { OverviewTab } from "./OverviewTab";
+
+it("follows S25: glance beside report card, fit under it, then what changed", () => {
+  renderInShell(<OverviewTab summary={notHeld as SummaryResponse} overview={readyOverview as OverviewResult} fitSlot={<p>{copy.fitTitle}</p>} calcSlot={null} />);
+  const two = screen.getByTestId("ex-ov-two");
+  expect(two).toHaveClass("grid", "grid-cols-1", "lg:grid-cols-[1.5fr_1fr]");
+  expect(within(within(two).getByTestId("ex-ov-col-main")).getByTestId("ex-fund-facts")).toBeInTheDocument();
+  const side = within(two).getByTestId("ex-ov-col-side");
+  const report = within(side).getByTestId("ex-ov-report");
+  const context = within(side).getByTestId("ex-ov-context");
+  const fit = within(side).getByTestId("ex-fund-fit-slot");
+  expect(report.nextElementSibling).toBe(context);
+  for (const [before, after] of [[context, fit], [two, screen.getByTestId("ex-ov-changed")], [screen.getByTestId("ex-ov-changed"), screen.getByTestId("ex-fund-calc-slot")]]) {
+    expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+});
 
 it("renders both named slots for a not-held fund without personal tiles", () => {
   renderInShell(<OverviewTab summary={notHeld as SummaryResponse} overview={overview as OverviewResult} fitSlot={<p>{copy.fitTitle}</p>} calcSlot={<p>{copy.calculator.title}</p>} />);

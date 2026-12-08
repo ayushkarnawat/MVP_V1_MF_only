@@ -13,19 +13,16 @@ function fill(template: string, values: Record<string, string | number>): string
 }
 
 function getChangeDisplay(change: string, date: string): { tone: "up" | "down" | "same"; text: string } {
-  const trimmed = change.trim();
-  const isNegative = trimmed.startsWith("-");
-  const unsigned = trimmed.replace(/^[+-]/, "");
-  const isZero = /^0+(?:\.0+)?$/.test(unsigned);
+  // sign and arrow agree, and a change that rounds to 0.0 shows no arrow (owner decision 8 Dec evening, item 6; closes F9)
+  const formatted = formatPoints(change, { digits: 1 });
   const formattedDate = formatDate(date);
-  const formattedPoints = formatPoints(unsigned, { digits: 1 });
-  if (isZero) {
-    return { tone: "same", text: fill(copy.changeSame, { change: formattedPoints, date: formattedDate }) };
+  if (!formatted.startsWith("+") && !formatted.startsWith("-")) {
+    return { tone: "same", text: fill(copy.changeSame, { date: formattedDate }) };
   }
-  if (isNegative) {
-    return { tone: "down", text: fill(copy.changeDown, { change: formattedPoints, date: formattedDate }) };
+  if (formatted.startsWith("-")) {
+    return { tone: "down", text: fill(copy.changeDown, { change: formatted.replace(/^-/, "−"), date: formattedDate }) };
   }
-  return { tone: "up", text: fill(copy.changeUp, { change: formattedPoints, date: formattedDate }) };
+  return { tone: "up", text: fill(copy.changeUp, { change: formatted, date: formattedDate }) };
 }
 
 function getNoteText(data: FundScore): string | null {

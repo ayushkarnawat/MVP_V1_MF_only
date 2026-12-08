@@ -48,6 +48,14 @@ it("describes cost with the complement of the level percentile", () => {
   // The backend sends level pct 39.0; cheaper than is 100 - pct = 61.0.
   expect(tag("cost").getByTestId("ex-ov-report-line").textContent).toBe(fill(copy.costLine, { pct: formatPercent("61.0", { digits: 0 }) }));
 });
+it("rounds the cost complement once from the exact value", () => {
+  mount(card(value => {
+    const cost = value.tags.find(item => item.key === "cost");
+    if (!cost || cost.status !== "ready" || cost.key !== "cost") throw new Error("cost");
+    cost.pct = "38.55";
+  }));
+  expect(tag("cost").getByTestId("ex-ov-report-line").textContent).toBe(fill(copy.costLine, { pct: formatPercent("61.45", { digits: 0 }) }));
+});
 it("describes size with its percentile and payload word", () => {
   mount(); expect(tag("fund_size").getByTestId("ex-ov-report-line").textContent).toBe(fill(copy.sizeLine, { pct: formatPercent("70.0", { digits: 0 }) }));
   expect(tag("fund_size").getByTestId("ex-ov-report-word").textContent).toBe("Large");

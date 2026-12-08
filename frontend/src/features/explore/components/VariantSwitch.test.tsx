@@ -17,6 +17,12 @@ const regularGrowth = "00000000-0000-0000-0000-0000000000a2";
 const directPayout = "00000000-0000-0000-0000-0000000000a3";
 const directReinvest = "00000000-0000-0000-0000-0000000000a4";
 
+it("explains why the other option has no rank", () => {
+  const variants: Variant[] = [{ ...four[0], option: "other" }];
+  render(<VariantSwitch variants={variants} current={variants[0].scheme_id} onSelect={vi.fn()} />);
+  expect(screen.getByTestId("ex-variant-unranked-note").textContent).toBe(copy.variant.otherUnranked);
+});
+
 it("shows four variants in fixed plan and option order and selects sibling ids", () => {
   const onSelect = vi.fn();
   render(<VariantSwitch variants={four} current={directGrowth} onSelect={onSelect} />);

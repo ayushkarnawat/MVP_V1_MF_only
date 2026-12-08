@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import { formatDate, formatPercent } from "@/lib/format";
+import { AppLink } from "@/shell/nav/AppLink";
+import { paths } from "@/shell/nav/paths";
 import { getHoldingsChanges, getHoldingsMonths } from "../api";
 import {
   exploreHoldingsTrackerCopy as copy,
@@ -420,7 +422,11 @@ export function HoldingsTracker({ schemeId }: HoldingsTrackerProps) {
                               fontWeight: "var(--type-body-medium-weight)",
                             }}
                           >
-                            <div>{row.name}</div>
+                            <div>{row.isin !== null ? (
+                              <AppLink to={paths.explore.stock(row.isin)} className="text-[var(--ui-text)] focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)] hover:underline">
+                                {row.name}
+                              </AppLink>
+                            ) : row.name}</div>
                             {row.highlighted && (
                               <div
                                 data-testid="ex-track-big-move"

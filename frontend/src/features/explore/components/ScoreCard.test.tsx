@@ -172,7 +172,7 @@ it("shows up, down, unchanged and absent change lines from the payload", async (
     if (change === null) expect(screen.queryByTestId("ex-score-change")).toBeNull();
     else {
       const template = change === "1.2" ? copy.changeUp : change === "-0.8" ? copy.changeDown : copy.changeSame;
-      expect(screen.getByTestId("ex-score-change").textContent).toBe(fill(template, { change: formatPoints(change === "-0.8" ? "0.8" : change, { digits: 1 }), date: formatDate("2026-10-31") }));
+      expect(screen.getByTestId("ex-score-change").textContent).toBe(fill(template, { change: formatPoints(change, { digits: 1 }).replace(/^-/, "−"), date: formatDate("2026-10-31") }));
       for (const node of screen.getByTestId("ex-score-card").querySelectorAll("[data-tone]")) expect(node.textContent).toMatch(/[+\-▲▼=≠]/);
     }
     view.unmount();
@@ -264,4 +264,18 @@ it("refetches for a new scheme id", async () => {
   vi.mocked(api.getFundScore).mockResolvedValue(fixture(value => { value.scheme_id = next; value.basis_scheme_id = next; }));
   view.rerender(<ScoreCard schemeId={next} />);
   await waitFor(() => expect(api.getFundScore).toHaveBeenLastCalledWith(next, expect.any(AbortSignal)));
+});
+
+it("shows the sign with the arrow", async () => {
+  await ready(fixture(value => { value.change = "-0.8"; }));
+  const line = screen.getByTestId("ex-score-change");
+  expect(line).toHaveTextContent("▼ −0.8");
+  expect(line.textContent).not.toContain("+");
+});
+it.each(["0.04", "-0.04"])("shows no arrow when the change rounds to zero: %s", async change => {
+  await ready(fixture(value => { value.change = change; }));
+  const line = screen.getByTestId("ex-score-change");
+  expect(line.textContent).toBe(fill(copy.changeSame, { date: formatDate("2026-10-31") }));
+  expect(line).toHaveAttribute("data-tone", "same");
+  expect(line.textContent).not.toMatch(/[▲▼]/);
 });
