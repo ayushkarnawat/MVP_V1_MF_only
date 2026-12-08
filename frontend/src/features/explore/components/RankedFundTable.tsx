@@ -1,0 +1,240 @@
+import type { CSSProperties } from "react";
+import { Link } from "react-router";
+import { SchemeLogo } from "@/components/SchemeLogo";
+import { shortCategory } from "@/features/individual-fund/fundFormat";
+import { formatPercent } from "@/lib/format";
+import { paths } from "@/shell/nav/paths";
+import { exploreCopy as copy } from "../exploreCopy";
+import type { ListFundRow } from "../types";
+import { HeldBadge } from "./HeldBadge";
+import { LimitedDataTip } from "./LimitedDataTip";
+import { RankCell } from "./RankCell";
+import { SectionState } from "@/features/individual-fund/components/SectionState";
+import type { ListSortKey, RankedFundTableProps } from "./RankedFundTable.props";
+import { ScoreChip } from "./ScoreChip";
+import { SortableTable, type SortableColumn } from "./SortableTable";
+
+const FLAG_MESSAGES: Record<string, string> = {
+  expense_missing: copy.states.expenseMissing,
+  manager_missing: copy.states.managerMissing,
+};
+
+function formatIndianInteger(value: bigint): string {
+  const s = value.toString();
+  if (s.length <= 3) return s;
+  const last3 = s.slice(-3);
+  const rest = s.slice(0, -3);
+  return `${rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${last3}`;
+}
+
+function formatSizeCr(aumLakhs: string | null): string {
+  if (aumLakhs === null) return "—";
+  const match = aumLakhs.trim().match(/^([+-]?)(\d+)(?:\.(\d*))?$/);
+  if (!match) return "—";
+  const isNeg = match[1] === "-";
+  const paddedInt = match[2].padStart(3, "0");
+  const wholeCrStr = paddedInt.slice(0, -2);
+  const firstFracDigit = paddedInt.slice(-2, -1);
+  let wholeCr = BigInt(wholeCrStr);
+  if (firstFracDigit >= "5") {
+    wholeCr += 1n;
+  }
+  const grouped = formatIndianInteger(wholeCr);
+  return isNeg && wholeCr > 0n ? `-${grouped}` : grouped;
+}
+
+const cautionChipStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  background: "var(--warn-bg)",
+  color: "var(--warn-text)",
+  borderRadius: "999px",
+  padding: "var(--space-1) var(--space-2)",
+  fontSize: "var(--type-caption-size)",
+  fontWeight: "var(--type-body-medium-weight)",
+};
+
+// The read-only contract (RankedFundTable.props.ts) has no table name or loading flag, so they are added here as optional props:
+// `ariaLabel` names the table for screen readers; `loading` keeps the header (and its sort buttons) mounted while the rows reload.
+type Props = RankedFundTableProps & { ariaLabel?: string; loading?: boolean };
+
+export function RankedFundTable({
+  rows,
+  total,
+  sort,
+  onSort,
+  rankVisible,
+  scoreVisible,
+  showRank = true,
+  secondLine = "amc",
+  categoryNames,
+  idPrefix,
+  ariaLabel,
+  loading = false,
+}: Props) {
+  const displayRank = rankVisible && showRank;
+  const columns: SortableColumn<ListFundRow>[] = [];
+
+  if (displayRank) {
+    columns.push({
+      key: "rank",
+      label: copy.category.colRank.replace("{total}", String(total)),
+      sortable: true,
+      firstDir: "asc",
+      testId: `${idPrefix}-col-rank`,
+      render: (row) => <RankCell rank={row.rank} visible />,
+    });
+  }
+
+  columns.push({
+    key: "name",
+    label: copy.category.colFund,
+    sortable: true,
+    firstDir: "asc",
+    align: "start",
+    render: (row) => {
+      const subline =
+        secondLine === "category"
+          ? row.category_key
+            ? (categoryNames?.[row.category_key] ?? shortCategory(row.category_key))
+            : ""
+          : row.amc_name;
+      const missingMessages = row.data_flags
+        .map((flag) => FLAG_MESSAGES[flag])
+        .filter((msg): msg is string => Boolean(msg));
+      const hasFlags = row.data_flags.length > 0;
+      const isYoung = !hasFlags && row.ret_3y === null && row.ret_1y !== null;
+
+      return (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-2)",
+            minWidth: 0,
+          }}
+        >
+          <SchemeLogo amcName={row.amc_name} schemeName={row.name} size="sm" />
+          <div style={{ display: "grid", gap: "var(--space-1)", minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
+              <Link
+                to={paths.explore.fund(row.scheme_id)}
+                data-testid={`${idPrefix}-row-link`}
+                className="focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)] hover:underline"
+                style={{
+                  color: "var(--ui-text)",
+                  fontWeight: "var(--type-h2-weight)",
+                  textDecoration: "none",
+                  borderRadius: "var(--radius-sm)",
+                }}
+              >
+                {row.name}
+              </Link>
+              <HeldBadge held={row.held} />
+              {hasFlags && (
+                <span data-testid={`${idPrefix}-chip-limited`}>
+                  {missingMessages.length > 0 ? (
+                    <LimitedDataTip missing={missingMessages} />
+                  ) : (
+                    <span style={cautionChipStyle}>{copy.states.limitedData}</span>
+                  )}
+                </span>
+              )}
+              {isYoung && (
+                <span data-testid={`${idPrefix}-chip-young`} style={cautionChipStyle}>
+                  {copy.states.underThreeYears}
+                </span>
+              )}
+            </div>
+            {subline && (
+              <small
+                style={{
+                  fontSize: "var(--type-caption-size)",
+                  lineHeight: "var(--type-caption-line-height)",
+                  color: "var(--ui-text-muted)",
+                }}
+              >
+                {subline}
+              </small>
+            )}
+          </div>
+        </div>
+      );
+    },
+  });
+
+  columns.push(
+    {
+      key: "ret_1y",
+      label: copy.category.col1y,
+      sortable: true,
+      firstDir: "desc",
+      align: "end",
+      render: (row) => formatPercent(row.ret_1y),
+    },
+    {
+      key: "ret_3y",
+      label: copy.category.col3y,
+      sortable: true,
+      firstDir: "desc",
+      align: "end",
+      render: (row) => formatPercent(row.ret_3y),
+    },
+    {
+      key: "ret_5y",
+      label: copy.category.col5y,
+      sortable: true,
+      firstDir: "desc",
+      align: "end",
+      render: (row) => formatPercent(row.ret_5y),
+    },
+    {
+      key: "cost",
+      label: copy.category.colCost,
+      sortable: true,
+      firstDir: "asc",
+      align: "end",
+      render: (row) => formatPercent(row.ter, { digits: 2 }),
+    },
+    {
+      key: "size",
+      label: copy.category.colSize,
+      sortable: true,
+      firstDir: "desc",
+      align: "end",
+      render: (row) => formatSizeCr(row.aum),
+    }
+  );
+
+  if (scoreVisible) {
+    columns.push({
+      key: "score",
+      label: copy.category.colScore,
+      sortable: true,
+      firstDir: "desc",
+      testId: `${idPrefix}-col-score`,
+      render: (row) => <ScoreChip score={row.score} visible />,
+    });
+  }
+
+  return (
+    <SortableTable
+      columns={columns}
+      rows={loading ? [] : rows}
+      empty={
+        loading ? (
+          <div data-testid={`${idPrefix}-loading`}>
+            <SectionState status="loading" label={copy.category.colFund}>
+              {null}
+            </SectionState>
+          </div>
+        ) : undefined
+      }
+      ariaLabel={ariaLabel}
+      sort={sort}
+      onSort={(next) => onSort(next.key as ListSortKey)}
+      rowKey={(row) => row.scheme_id}
+      rowTestId={`${idPrefix}-row`}
+    />
+  );
+}
