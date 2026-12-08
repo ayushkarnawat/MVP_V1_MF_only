@@ -829,3 +829,132 @@ it("pins the approved month picker copy", async () => {
   expect(exploreMonthPickerCopy.notHeld("Jul 2026", "before_history_start")).toBe("Jul 2026, before our records start");
   expect(exploreMonthPickerCopy.notHeld("Jul 2026", "not_disclosed")).toBe("Jul 2026, not published by the fund house");
 });
+
+
+it("pins every exploreOverviewExtrasCopy string exactly", async () => {
+  const { exploreOverviewExtrasCopy } = await import("./exploreCopy");
+  expect(exploreOverviewExtrasCopy).toEqual({
+  reportSub: "vs similar funds",
+  tagLabels: { returns: "Returns", consistency: "Consistency", risk: "Risk", cost: "Cost", fund_size: "Fund size", manager: "Manager" },
+  returnsLine: "Better than {pct} of {category} funds (3Y)",
+  consistencyLine: "Beat its benchmark in {wins} of {total} rolling 3Y periods",
+  riskometerLine: "{word} on the SEBI riskometer",
+  riskLevelLine: "Moves up and down more than {pct} of similar funds",
+  costLine: "Cheaper than {pct} of similar funds",
+  sizeLine: "Larger than {pct} of similar funds",
+  managerLine: "Managing this fund for {years} years",
+  managerValue: "{years} yrs",
+  disclaimer: "Neutral descriptions from comparison with similar funds, not advice.",
+  howTagsSet: "How tags are set",
+  howTagsBody: "Each tag compares this fund with {peers} funds in the same category and plan. The words say where the fund sits, not whether that is good or bad.",
+  smallPeerGroup: "Compared with a small group of {peers} funds.",
+  poolUnderMinimum: "Too few similar funds to compare yet.",
+  missing: {
+    history_under_3_years: "Under 3 years of returns.",
+    history_under_48_months: "Needs 4 years of prices.",
+    no_category_benchmark: "No benchmark for this category.",
+    no_risk_data: "No risk data yet.",
+    no_cost_data: "Expense ratio not available.",
+    no_size_data: "Fund size not available.",
+    no_manager_rows: "Manager details not available yet.",
+    pool_under_minimum: "Too few similar funds to compare.",
+  },
+  contextTitle: "Key numbers against similar funds",
+  contextLabels: { ret_3y: "3Y return", sharpe_3y: "Sharpe ratio", volatility_3y: "Standard deviation", max_drawdown_3y: "Max drawdown", ter: "Expense ratio" },
+  contextBetter: "Better than {pct} of similar funds",
+  contextNoPlacement: "Too few similar funds to compare.",
+  compare: "{month} vs {previous}",
+  newStocks: "+ {n} new stocks",
+  newStock: "+ 1 new stock",
+  exitedStocks: "− {n} stocks exited",
+  exitedStock: "− 1 stock exited",
+  sectorUp: "▲ {sector} exposure up",
+  sectorDown: "▼ {sector} exposure down",
+  managerSame: "= Same fund manager",
+  managerChanged: "≠ Fund manager changed",
+  managerJoined: "{names} joined.",
+  managerLeft: "{names} left.",
+  costSame: "= Expense ratio unchanged",
+  costUp: "▲ Expense ratio up from {from} to {to}",
+  costDown: "▼ Expense ratio down from {from} to {to}",
+  noPreviousMonth: "Nothing to compare yet: we hold only one month of this fund's holdings.",
+  objectiveLine: "The scheme's own documents say it aims for: {objective}",
+  sourceLine: "Source: scheme documents. Not a suggestion of who should invest.",
+});
+});
+
+
+it("pins every explorePerformanceCopy string exactly", async () => {
+  const { explorePerformanceCopy } = await import("./exploreCopy");
+  expect(explorePerformanceCopy).toEqual({
+  rollingTitle: "Rolling {window} returns",
+  windowLabels: { 12: "1Y", 36: "3Y", 60: "5Y", 84: "7Y", 120: "10Y" },
+  tileLabels: { average: "Average", best: "Best", worst: "Worst", share_positive: "Positive", median: "Median", share_beating_benchmark: "Beat benchmark", category_median: "Category median" },
+  ofPeriods: "of periods",
+  period: "{first} to {last}, {n} periods",
+  benchmarkLine: "Benchmark: {label}",
+  benchmarkReasons: {
+    no_category_benchmark: "No benchmark for this category.",
+    benchmark_history_short: "The benchmark's history is too short.",
+    benchmark_stale: "The benchmark's prices are out of date.",
+  },
+  categoryMedianMissing: "Not available yet.",
+  historyShort: "Needs {needed} months of prices; this fund has {held}.",
+  unavailable: {
+    no_prices: "No price history for this fund yet.",
+    prices_stale: "Prices are out of date. These figures return after the next update.",
+    price_data_invalid: "This fund's price history could not be read.",
+    no_prices_in_52_weeks: "No prices in the last 52 weeks.",
+  },
+  tenYearTitle: "10 year return",
+  thisFund: "This fund",
+  benchmark: "Benchmark",
+  difference: "Difference",
+  tenYearPeriod: "{start} to {end}, a year on average",
+  tenYearShort: "Needs 10 years of prices. Prices start {date}.",
+  rangeTitle: "52-week range",
+  rangeText: "{low} – {high}",
+  todayLine: "· today {nav} ({pct} below high)",
+  todayAtHigh: "· today {nav}, at its 52-week high",
+  rangeDates: "Low on {low}, high on {high}.",
+  navNote: "NAV alone does not show whether a fund is cheap or expensive.",
+  rangeChartName: "Where today's NAV sits in its 52-week range",
+  rangeCaption: "The bar runs from the lowest to the highest NAV of the last 52 weeks; the mark is today's NAV.",
+});
+});
+
+
+it("pins every exploreExpensesCopy string exactly", async () => {
+  const { exploreExpensesCopy } = await import("./exploreCopy");
+  expect(exploreExpensesCopy).toEqual({
+  tileDirect: "Direct plan",
+  tileRegular: "Regular plan",
+  tileCategory: "Category median ({plan})",
+  tileCategoryNoPlan: "Category median",
+  tileChange: "Change in 12 months",
+  changeUp: "▲ {pct}",
+  changeDown: "▼ {pct}",
+  changeSame: "= no change",
+  changeShort: "Needs 12 months of history.",
+  categoryReasons: {
+    metrics_not_ready: "Not worked out yet.",
+    pool_under_minimum: "Too few similar funds to compare.",
+  },
+  historyTitle: "Expense ratio history",
+  historySub: "monthly, from AMFI",
+  historyFrom: "History from {month}",
+  historyChartName: "Expense ratio each month, Direct and Regular plans",
+  historyCaption: "Each line is one plan's yearly fee, month by month, as AMFI publishes it.",
+  unavailable: "No expense ratio history for this fund yet.",
+  longRunTitle: "Cost over {years} years",
+  longRunSub: "{principal} at an assumed {rate} gross return",
+  endsAt: "Ends at",
+  lineThisFund: "This fund ({plan})",
+  lineCategory: "Category median ({plan})",
+  lineOtherPlan: "{plan} plan",
+  illustration: "An illustration with an assumed return, not a forecast.",
+  longRunUnknown: "We cannot show this without the plan and its expense ratio.",
+  longRunChartName: "What the same money could grow to under each expense ratio",
+  longRunCaption: "Same money, same assumed return; only the yearly fee differs, so the gap is the cost.",
+});
+});
