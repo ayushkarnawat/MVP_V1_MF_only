@@ -675,3 +675,56 @@ it("pins the plural tooNew line and keeps it in step with the singular", () => {
   expect(exploreCopy.states.tooNewPlural.replace("{years}", "2")).toBe("Too new to show a 3 or 5 year return. Showing 2 years.");
   expect(exploreCopy.states.tooNewPlural.replace("years.", "year.")).toBe(exploreCopy.states.tooNew);
 });
+
+it("pins every approved scenario string", async () => {
+  const { exploreScenarioCopy } = await import("./exploreCopy");
+  expect(exploreScenarioCopy).toEqual({
+    title: "How this fund did in past market events",
+    storedOn: "Stored results as of {date}",
+    colScenario: "Market event",
+    colReturn: "Change in NAV",
+    period: "{start} to {end}",
+    ongoingFrom: "From {start}, ongoing",
+    estimateChip: "Estimate",
+    estimatedFrom: "Estimated from the average of {group} funds.",
+    estimatedGeneric: "Estimated from a comparable group of funds.",
+    notExisting: "This fund did not exist then.",
+    noData: "No data for this period.",
+    footnote: "Each figure is the change in the fund's NAV from the start to the end of the event, not a yearly rate. Past performance may not be indicative of future results.",
+  });
+});
+
+it("pins every stock lookup string", async () => {
+  const { exploreStockCopy } = await import("./exploreCopy");
+  expect(exploreStockCopy).toEqual({
+    crumbRoot: "Explore",
+    heldBy: "Held by {n} funds",
+    heldByOne: "Held by 1 fund",
+    basis: "among funds with published holdings",
+    colFund: "Fund",
+    colWeight: "Weight",
+    col1y: "1Y",
+    col3y: "3Y",
+    col5y: "5Y",
+    colCost: "Cost",
+    colSize: "Size (Cr)",
+    colAsOf: "Holdings as of",
+    footnote: "Returns are CAGR for the {plan} plan to {date} (up to one year: absolute). Past performance may not be indicative of future results.",
+    notFoundTitle: "We do not have this stock.",
+    notFoundDescription: "Check the ISIN, or search for the stock by name.",
+    noHoldingsTitle: "No fund lists this stock.",
+    noHoldingsDescription: "None of the funds with published holdings lists it in its latest disclosure.",
+  });
+});
+
+it("pins every similar funds string", async () => {
+  const { exploreSimilarCopy } = await import("./exploreCopy");
+  expect(exploreSimilarCopy).toEqual({
+    title: "Similar funds",
+    subline: "Same category, in order of shared stocks",
+    colFund: "Fund",
+    col1y: "1Y",
+    col3y: "3Y",
+    colCost: "Cost",
+  });
+});

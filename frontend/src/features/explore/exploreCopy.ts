@@ -356,3 +356,47 @@ export const exploreHomeV3Copy = {
   footnote5y: "Direct Growth plans with 5 years of prices, ranked by 5-year return as of {date}. A ranking of past returns, not a recommendation.",
   footnoteRisk: "Direct Growth plans with 3 years of prices, ranked by risk-adjusted return as of {date}. A ranking of past returns, not a recommendation.",
 } as const;
+
+export const exploreScenarioCopy = {
+  title: "How this fund did in past market events",
+  storedOn: "Stored results as of {date}",
+  colScenario: "Market event",
+  colReturn: "Change in NAV",
+  period: "{start} to {end}",
+  ongoingFrom: "From {start}, ongoing",
+  estimateChip: "Estimate",
+  estimatedFrom: "Estimated from the average of {group} funds.",
+  estimatedGeneric: "Estimated from a comparable group of funds.",
+  notExisting: "This fund did not exist then.",
+  noData: "No data for this period.",
+  footnote: "Each figure is the change in the fund's NAV from the start to the end of the event, not a yearly rate. Past performance may not be indicative of future results.",
+} as const;
+
+export const exploreStockCopy = {
+  crumbRoot: "Explore",
+  heldBy: "Held by {n} funds",
+  heldByOne: "Held by 1 fund",
+  basis: "among funds with published holdings",
+  colFund: "Fund",
+  colWeight: "Weight",
+  col1y: "1Y",
+  col3y: "3Y",
+  col5y: "5Y",
+  colCost: "Cost",
+  colSize: "Size (Cr)",
+  colAsOf: "Holdings as of",
+  footnote: "Returns are CAGR for the {plan} plan to {date} (up to one year: absolute). Past performance may not be indicative of future results.",
+  notFoundTitle: "We do not have this stock.",
+  notFoundDescription: "Check the ISIN, or search for the stock by name.",
+  noHoldingsTitle: "No fund lists this stock.",
+  noHoldingsDescription: "None of the funds with published holdings lists it in its latest disclosure.",
+} as const;
+
+export const exploreSimilarCopy = {
+  title: "Similar funds",
+  subline: "Same category, in order of shared stocks",
+  colFund: "Fund",
+  col1y: "1Y",
+  col3y: "3Y",
+  colCost: "Cost",
+} as const;
