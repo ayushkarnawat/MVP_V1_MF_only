@@ -820,6 +820,9 @@ it("pins every exploreCompareCopy string exactly", async () => {
   "sizeCr": "{amount} Cr",
   "toggleAdd": "+ Compare",
   "toggleIn": "In compare",
-  "toggleFull": "Compare is full"
+  "toggleFull": "Compare is full",
+  "rowTop10": "Top 10 weight",
+  "rowManager": "Manager, since",
+  "managerNotAvailable": "Not available yet"
 });
 });
