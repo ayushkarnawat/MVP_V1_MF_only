@@ -200,3 +200,25 @@ export const exploreListCopy = {
   next: "Next",
   pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
 } as const;
+
+// TODO(copy): transcribed from mockup S5/1 (the filter card). S5 shows "Direct Growth" in its plan select; the API filters plan only, so the plan control reads Direct and Regular from exploreCopy.variant.
+export const exploreScreenerCopy = {
+  filters: "Filters",
+  reset: "Reset",
+  category: "Category",
+  plan: "Plan",
+  fundHouse: "Fund house",
+  fundSize: "Fund size",
+  expenseRatio: "Expense ratio",
+  threeYearReturn: "3Y return",
+  history: "History",
+  risk: "Risk",
+  any: "Any",
+  riskLow: "Low",
+  riskModerate: "Moderate",
+  riskHigh: "High",
+  sizeValue: (crore: string) => `₹${crore} Cr and above`,
+  costValue: (pct: string) => `up to ${pct}%`,
+  returnValue: (pct: string) => `${pct}% and above`,
+  historyValue: (years: number) => (years === 1 ? "More than 1 year" : `More than ${years} years`),
+} as const;

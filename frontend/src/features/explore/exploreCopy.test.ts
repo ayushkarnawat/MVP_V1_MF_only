@@ -266,6 +266,17 @@ it("pins each fit card string to S4 and S4b", () => {
   expect(exploreCopy.fitCard.consentFailed).toBe("We could not save your choice. Please try again.");
 });
 
+it("pins the S5 screener filter copy exactly", async () => {
+  const { exploreScreenerCopy: copy } = await import("./exploreCopy");
+  const { sizeValue, costValue, returnValue, historyValue, ...labels } = copy;
+  expect(labels).toEqual({ filters: "Filters", reset: "Reset", category: "Category", plan: "Plan", fundHouse: "Fund house", fundSize: "Fund size", expenseRatio: "Expense ratio", threeYearReturn: "3Y return", history: "History", risk: "Risk", any: "Any", riskLow: "Low", riskModerate: "Moderate", riskHigh: "High" });
+  expect(sizeValue("1000")).toBe("₹1000 Cr and above");
+  expect(costValue("1.0")).toBe("up to 1.0%");
+  expect(returnValue("15")).toBe("15% and above");
+  expect(historyValue(1)).toBe("More than 1 year");
+  expect(historyValue(3)).toBe("More than 3 years");
+});
+
 it("pins the generic section-unavailable title", () => {
   expect(exploreCopy.states.sectionUnavailableTitle).toBe("Not available right now");
 });
