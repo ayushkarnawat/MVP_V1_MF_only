@@ -148,6 +148,16 @@ export type ExploreMeasure = "ret_3y" | "ret_1y" | "ret_5y" | "risk_adjusted";
 export interface ListQuery {
   plan?: ExplorePlan; sort?: string; dir?: "asc" | "desc";
   page?: number; size?: number; scope?: string;
+  /** Category fund lists only: the backend rejects it on fund-house lists. Trimmed server-side, 2 to 60 characters. */
+  q?: string;
+}
+export type RiskBand = "Low" | "Moderate" | "High";
+export type RiskTone = "pos" | "warn" | "neg";
+export type RankScope = "this_list" | "other_plan" | "not_ranked";
+/** Another plan or option of the same fund, on a list row. */
+export interface ListVariant {
+  scheme_id: string; name: string; amc_name: string; plan: ExplorePlan | null; option: OptionKind;
+  ret_1y: string | null; ret_3y: string | null; held: boolean; rank_scope: RankScope;
 }
 export interface ListFundRow {
   scheme_id: string; name: string; amc_name: string; category_key: string | null;
@@ -157,6 +167,8 @@ export interface ListFundRow {
   aum: string | null; ter: string | null; sharpe_3y: string | null;
   rank: number | null; score: string | null; held: boolean;
   held_by_other_members: string[]; data_flags: string[];
+  /** Additive list-row fields. The backend sends them on fund-list rows but not on a category's top_funds rows, so a row may lack them. */
+  holdings_as_of?: string | null; risk_band?: RiskBand | null; risk_tone?: RiskTone | null; variants?: ListVariant[];
 }
 export interface ListEnvelope {
   as_of: string | null; computed_at: string | null; category: string | null;
@@ -174,7 +186,7 @@ export interface ListSummary {
 }
 export interface AmcDirectory extends ListEnvelope { rows: ListSummary[] }
 export interface CategorySummary extends ListSummary {
-  group: string; criterion: ExploreMeasure; top_funds: ListFundRow[];
+  held_count: number; group: string; criterion: ExploreMeasure; top_funds: ListFundRow[];
   notes: ("young_fund" | "index_fund")[];
 }
 export interface CategoryGroup { key: string; name: string; categories: string[] }
@@ -183,7 +195,7 @@ export interface CategoriesResult extends ListEnvelope {
 }
 export interface WatchlistItem { scheme_id: string; added_at: string; alerts: boolean }
 export interface WatchlistRow extends WatchlistItem {
-  name: string; amc_name: string; category: string | null; plan: ExplorePlan | null;
+  held: boolean; name: string; amc_name: string; category: string | null; plan: ExplorePlan | null;
   nav: string | null; nav_date: string | null; return_1y_pct: string | null;
   return_3y_pct: string | null; cost: string | null; what_changed: string[]; data_flags: string[];
 }
@@ -192,12 +204,19 @@ export interface WatchlistResult { as_of: string; computed_at: string; rows: Wat
 const integer: Schema<number> = { check: (value, path) => typeof value === "number" && Number.isInteger(value) ? [] : [`${path}: expected integer`] };
 const plan = lit<ExplorePlan>("direct", "regular");
 const measure = lit<ExploreMeasure>("ret_3y", "ret_1y", "ret_5y", "risk_adjusted");
+const listVariant = obj<ListVariant>({
+  scheme_id: uuid, name: str, amc_name: str, plan: nullable(plan),
+  option: lit<OptionKind>("growth", "idcw_payout", "idcw_reinvest", "bonus", "other"),
+  ret_1y: money, ret_3y: money, held: bool, rank_scope: lit<RankScope>("this_list", "other_plan", "not_ranked"),
+});
 const listRow = obj<ListFundRow>({
   scheme_id: uuid, name: str, amc_name: str, category_key: nullable(str), plan_type: nullable(str),
   option_kind: nullable(lit<OptionKind>("growth", "idcw_payout", "idcw_reinvest", "bonus", "other")),
   nav: money, nav_date: nullable(date), ret_1y: money, ret_3y: money, ret_5y: money,
   aum: money, ter: money, sharpe_3y: money, rank: nullable(integer), score: money,
   held: bool, held_by_other_members: arr(str), data_flags: arr(str),
+  holdings_as_of: optional(nullable(date)), risk_band: optional(nullable(lit<RiskBand>("Low", "Moderate", "High"))),
+  risk_tone: optional(nullable(lit<RiskTone>("pos", "warn", "neg"))), variants: optional(arr(listVariant)),
 });
 const envelope = { as_of: nullable(date), computed_at: nullable(timestamp), category: nullable(str), plan, stale: bool };
 const fundList = { ...envelope, rows: arr(listRow), total: integer, page: integer, size: integer };
@@ -208,11 +227,11 @@ export const categoryFundsSchema = obj<CategoryFundList>({ ...fundList, explaine
 export const amcFundsSchema = obj<FundList>(fundList);
 export const amcsSchema = obj<AmcDirectory>({ ...envelope, rows: arr(obj<ListSummary>(listSummary)) });
 export const categoriesSchema = obj<CategoriesResult>({ ...envelope,
-  rows: arr(obj<CategorySummary>({ ...listSummary, group: str, criterion: measure, top_funds: arr(listRow), notes: arr(lit("young_fund", "index_fund")) })),
+  rows: arr(obj<CategorySummary>({ ...listSummary, held_count: integer, group: str, criterion: measure, top_funds: arr(listRow), notes: arr(lit("young_fund", "index_fund")) })),
   groups: arr(obj<CategoryGroup>({ key: str, name: str, categories: arr(str) })), unknown_categories: arr(str),
 });
 export const watchlistSchema = obj<WatchlistResult>({ as_of: date, computed_at: timestamp,
-  rows: arr(obj<WatchlistRow>({ scheme_id: uuid, added_at: timestamp, alerts: bool, name: str, amc_name: str,
+  rows: arr(obj<WatchlistRow>({ scheme_id: uuid, added_at: timestamp, alerts: bool, held: bool, name: str, amc_name: str,
     category: nullable(str), plan: nullable(plan), nav: money, nav_date: nullable(date), return_1y_pct: money,
     return_3y_pct: money, cost: money, what_changed: arr(str), data_flags: arr(str) })),
 });
