@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.enums import AssetType, DisclosureBatchStatus
-from app.models.reference import DisclosureBatch, ExploreFundMetrics, Scheme, SchemeHolding
+from app.models.reference import DisclosureBatch, ExploreFundMetrics, Scheme, SchemeFundManager, SchemeHolding
 from app.services.analytics.overlap import compute_fund_pair_overlap
 from app.services.explore import lists
 from app.services.explore.fit import FitResult, Percent, portfolio_fit
@@ -49,9 +49,12 @@ class CompareFund(lists.Row):
     beta_3y: Decimal | None = None
     history_days: int | None = None
     holdings_as_of: date | None = None
+    top10_weight: Decimal | None = None
+    manager_name: str | None = None
+    manager_since: date | None = None
     portfolio_overlap: PortfolioOverlap
 
-    @field_serializer("volatility_3y", "max_drawdown_3y", "beta_3y", when_used="json")
+    @field_serializer("volatility_3y", "max_drawdown_3y", "beta_3y", "top10_weight", when_used="json")
     def risk_string(self, value):
         return plain(value, 6) if value is not None else None
 
@@ -76,6 +79,13 @@ class CompareResult(BaseModel):
     pair_overlaps: list[PairOverlap]
 
 
+def top10_weight(holdings: Sequence[SchemeHolding]) -> Decimal | None:
+    # same rule as metrics_job._composition (one definition of the figure; that module is not imported here because it pulls the job's dependencies)
+    equity = (AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL)
+    weights = [h.pct_to_nav for h in holdings if h.asset_type in equity]
+    return sum(sorted(weights, reverse=True)[:10], Decimal(0)) if weights else None
+
+
 def compare(db: Session, user_id: UUID, ids: Sequence[UUID], scope: str, *, now: datetime) -> CompareResult:
     ids = list(dict.fromkeys(ids))
     if not ids:
@@ -96,6 +106,13 @@ def compare(db: Session, user_id: UUID, ids: Sequence[UUID], scope: str, *, now:
                 plan_type=scheme.plan_type, option_kind=scheme.option_kind,
                 eligibility="no_metrics", is_index_fund=False, computed_at=now))
     decorated = lists._decorate(db, user_id, stored, now, "compare", scope)
+    managers: dict[UUID, list[SchemeFundManager]] = {}
+    for manager in db.scalars(select(SchemeFundManager).where(SchemeFundManager.scheme_id.in_(ids),
+        SchemeFundManager.reference_period <= now.date()).order_by(SchemeFundManager.reference_period.desc(),
+                                                                  SchemeFundManager.sequence_order)):
+        current = managers.setdefault(manager.scheme_id, [])
+        if not current or manager.reference_period == current[0].reference_period:
+            current.append(manager)
     batches = {}
     holdings = {}
     rows = []
@@ -109,8 +126,15 @@ def compare(db: Session, user_id: UUID, ids: Sequence[UUID], scope: str, *, now:
         overlap = (PortfolioOverlap(status="ok", overlap_pct=fit.overlap_pct, partial=fit.partial, caveats=fit.caveats)
                    if isinstance(fit, FitResult) else PortfolioOverlap(status="unavailable", reason=fit.reason))
         metric = metrics.get(sid)
+        current = managers.get(sid, [])
+        dated = [m for m in current if m.managing_since is not None and m.managing_since <= now.date()]
+        manager = (min(dated, key=lambda m: (m.managing_since, m.sequence_order, m.manager_name)) if dated else
+                   min(current, key=lambda m: (m.sequence_order, m.manager_name)) if current else None)
         rows.append(CompareFund(**row.model_dump(), portfolio_overlap=overlap,
             holdings_as_of=batch.as_of_date if batch else None,
+            top10_weight=top10_weight(holdings[sid]),
+            manager_name=manager.manager_name if manager else None,
+            manager_since=manager.managing_since if dated else None,
             **{name: getattr(metric, name, None) for name in ("volatility_3y", "max_drawdown_3y", "beta_3y", "history_days")}))
     pairs = []
     equity = (AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL)

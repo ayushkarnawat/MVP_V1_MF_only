@@ -17,9 +17,9 @@ GOLDEN = Path(__file__).parents[2] / "golden/explore/screener.json"
 @pytest.fixture
 def samples(db_session):
     data = [
-        {},
+        dict(category_raw="Equity Scheme - Flexi Cap Fund"),
         dict(category_key="large_cap", category_raw="Large Cap", amc_name="Other Mutual Fund", ret_3y=Decimal("8"), ter=Decimal("1.2"), aum=Decimal("5000"), history_days=1800),
-        dict(amc_name="Other Mutual Fund", ret_3y=Decimal("15"), ter=Decimal("0.9"), aum=Decimal("300"), history_days=400),
+        dict(category_raw="Equity Scheme - Flexi Cap Fund", amc_name="Other Mutual Fund", ret_3y=Decimal("15"), ter=Decimal("0.9"), aum=Decimal("300"), history_days=400),
         dict(plan_type="regular", ret_3y=Decimal("11"), ter=Decimal("1.8"), aum=Decimal("150")),
         dict(ret_3y=None, ter=None, aum=None, history_days=200, eligibility="insufficient_history", flags=["limited_data"]),
         dict(category_key="large_cap", is_live=False),
@@ -37,7 +37,7 @@ def run(db, **kwargs):
     ({}, [3, 1, 2, 5]), ({"plan": "regular"}, [4]),
     ({"category": "flexi_cap"}, [3, 1, 5]),
     ({"amc": "other_mutual_fund"}, [3, 2]), ({"amc": "Other Mutual Fund"}, [3, 2]),
-    ({"cost_max": Decimal("1")}, [3, 1]), ({"size_min": Decimal("200")}, [3, 2]),
+    ({"cost_max": Decimal("1")}, [3, 1]), ({"size_min": Decimal("2")}, [3, 2]),  # size_min is crore, aum is lakh
     ({"ret3y_min": Decimal("12")}, [3, 1]), ({"history_min": 3}, [1, 2]),
     ({"history_min": 1}, [3, 1, 2]), ({"risk": "low"}, [1]),
     ({"risk": "moderate"}, [2]), ({"risk": "high"}, [3]),

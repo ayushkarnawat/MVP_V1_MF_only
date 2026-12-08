@@ -26,8 +26,8 @@
       "held_by_other_members": [],
       "data_flags": [],
       "holdings_as_of": null,
-      "risk_band": null,
-      "risk_tone": null,
+      "risk_band": "High",
+      "risk_tone": "neg",
       "variants": []
     },
     {
@@ -51,8 +51,8 @@
       "held_by_other_members": [],
       "data_flags": [],
       "holdings_as_of": null,
-      "risk_band": null,
-      "risk_tone": null,
+      "risk_band": "Low",
+      "risk_tone": "pos",
       "variants": []
     }
   ],

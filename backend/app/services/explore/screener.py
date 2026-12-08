@@ -71,10 +71,13 @@ def screen(db: Session, user_id: UUID, f: ScreenFilters, *, now: datetime) -> Sc
     if f.amc is not None:
         names = db.scalars(select(Metrics.amc_name).distinct())
         where.append(Metrics.amc_name.in_([name for name in names if lists.key_for(name) == f.amc or name == f.amc]))
-    for name, column, minimum in (("cost_max", Metrics.ter, False), ("size_min", Metrics.aum, True), ("ret3y_min", Metrics.ret_3y, True)):
+    for name, column, minimum in (("cost_max", Metrics.ter, False), ("ret3y_min", Metrics.ret_3y, True)):
         value = getattr(f, name)
         if value is not None:
             where.append(column >= value if minimum else column <= value)
+    if f.size_min is not None:
+        # size_min arrives in crore (S5 slider); aum is stored in rupees lakh as AMFI sends it (owner, 8 Dec): 1 crore = 100 lakh.
+        where.append(Metrics.aum >= f.size_min * 100)
     if f.history_min is not None:
         where.append(Metrics.history_days >= f.history_min * 365)
     # Stored volatility uses equity bands; these are not debt-aware.
@@ -97,9 +100,10 @@ def screen(db: Session, user_id: UUID, f: ScreenFilters, *, now: datetime) -> Sc
     order = column.asc() if f.dir == "asc" else column.desc()
     query = select(Metrics).where(*where).order_by(order.nulls_last(), Metrics.scheme_id).offset((f.page - 1) * f.size).limit(f.size)
     rows = [lists.StoredRow.model_validate(row) for row in db.scalars(query)]
+    siblings = lists._siblings(db, rows)
     snapshot = lists.Snapshot(rows=rows, total=total, as_of=metadata[0],
                               computed_at=lists._utc(metadata[1]) if metadata[1] else None)
     return ScreenResult(**lists._envelope(snapshot, f.plan, now, f.category),
-                        rows=lists._decorate(db, user_id, rows, now, "screener", f.scope),
+                        rows=lists._decorate(db, user_id, rows, now, "screener", f.scope, siblings=siblings),
                         total=total, page=f.page, size=f.size, applied_filters=applied,
                         hint=("loosen_filters" if applied else "no_funds") if total == 0 else None)
