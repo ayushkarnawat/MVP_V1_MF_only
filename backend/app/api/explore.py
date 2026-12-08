@@ -5,6 +5,7 @@ sub-router; this file includes them. Lanes add one include line each at merge, s
 lanes ever edit the same line of main.py. Mounted once in app/main.py.
 """
 from fastapi import APIRouter
+from app.api import explore_scheme_details
 from app.api import explore_compare
 from app.api import explore_screener
 from app.api import explore_scenarios
@@ -16,6 +17,7 @@ from app.api import (
 from app.api import explore_home_portfolio
 
 router = APIRouter(prefix="/explore", tags=["explore"])
+router.include_router(explore_scheme_details.router)
 router.include_router(explore_search.router)
 router.include_router(explore_fit.router)
 router.include_router(explore_fit_consent.router)
