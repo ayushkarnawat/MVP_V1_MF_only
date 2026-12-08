@@ -290,6 +290,8 @@ it("pins category crumbRoot exactly", () => { expect(exploreCopy.category.crumbR
 
 it("pins category crumbSeparator exactly", () => { expect(exploreCopy.category.crumbSeparator).toBe("›"); });
 
+it("pins category crumbLabel exactly", () => { expect(exploreCopy.category.crumbLabel).toBe("Breadcrumb"); });
+
 it("pins category title exactly", () => { expect(exploreCopy.category.title).toBe("{name} funds"); });
 
 it("pins category subline exactly", () => { expect(exploreCopy.category.subline).toBe("{count} funds · {plan} plans · prices as of {date}"); });

@@ -60,7 +60,7 @@ it("shows the stale notice above the table using the oldest available price date
   state.rows = [stale.rows[0], { ...four.rows[1], nav_date: "2026-11-04" }];
   mount();
   const notice = screen.getByTestId("ex-state-stale");
-  expect(notice).toHaveTextContent(exploreCopy.states.staleNotice.replace("{date}", formatDate("2026-11-04")));
+  expect(notice).toHaveTextContent(exploreCopy.states.staleNotice.replace("{date}", "4 Nov 2026"));
   expect(notice.compareDocumentPosition(screen.getByTestId("ex-watch-table")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 it("shows the empty state without a table", () => {
