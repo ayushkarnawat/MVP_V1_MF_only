@@ -494,3 +494,87 @@ export const exploreMonthPickerCopy = {
   notHeld: (month: string, reason: "before_history_start" | "not_disclosed") =>
     `${month}, ${reason === "before_history_start" ? "before our records start" : "not published by the fund house"}`,
 } as const;
+
+// X4-17 holdings tracker. Mockup S12 except where marked NEW.
+// NEW keys drafted by Claude 8 Dec, owner-approved 8 Dec: compareGap, historyFrom, historySource, countLabels.renamed, noComparison, badge.renamed/demerger/no_comparison, badgeRenamed, bigMove, showAll, monthNotHeld, notHeldReasons, noEquity.
+export const exploreHoldingsTrackerCopy = {
+  compare: "vs {previous}",
+  compareGap: "vs {previous}, the nearest earlier month we hold",
+  historyFrom: "History from {month}",
+  historySource: "From our stored history of past disclosures.",
+  countLabels: { new: "New {n}", exited: "Exited {n}", increased: "Increased {n}", decreased: "Decreased {n}", unchanged: "Unchanged {n}", renamed: "Renamed {n}" },
+  noComparison: "No earlier month we hold to compare with.",
+  tableTitle: "Stock holdings",
+  asOf: "disclosure as of {date}",
+  columns: { stock: "Stock", sector: "Sector", weight: "Weight", previous: "Prev.", change: "Change", shares: "Shares", status: "Status" },
+  badge: { increased: "▲ Added", decreased: "▼ Trimmed", new: "New", unchanged: "No change", exited: "Exited", renamed: "Renamed", demerger: "Demerger", no_comparison: "Not compared" },
+  badgeRenamed: "Renamed, was {was}",
+  bigMove: "Big move",
+  showAll: "Show all {n} stocks",
+  summary: { top5: "Top 5 weight", top10: "Top 10 weight", count: "Number of stocks", biggest: "Biggest increase" },
+  biggestDelta: "{delta} pts",
+  monthNotHeld: "No holdings for {month}.",
+  notHeldReasons: { before_history_start: "This month is before our records start.", not_disclosed: "The fund house did not publish this month." },
+  noEquity: "This fund holds no stocks, so there are no stock changes to show.",
+} as const;
+
+// X4-18 allocation and sectors. Mockup S13 except where marked NEW.
+// NEW keys drafted by Claude 8 Dec, owner-approved 8 Dec: mixSub, mixChartName, historyFrom, vsDifference, vsChartName, vsCaption, vsReasons, monthsOptions (24, 36), rotationChartName, rotationCaption; mixCaption uses full month labels where S13 shows "May to Oct".
+export const exploreAllocationCopy = {
+  assetTitle: "Asset allocation",
+  assetLabels: { equity: "Equity {pct}", debt: "Debt {pct}", cash: "Cash {pct}", other: "Other {pct}" },
+  capTitle: "Market-cap split",
+  capLabels: { large: "Large {pct}", mid: "Mid {pct}", small: "Small {pct}", other: "Other {pct}" },
+  mixTitle: "How the mix changed",
+  mixSubLimited: "last {n} months (more needs stored history)",
+  mixSub: "last {n} months",
+  mixChartName: "Large-cap share each month",
+  mixCaption: "Large-cap share, {from} to {to}. Month by month.",
+  historyFrom: "History from {month}",
+  vsTitle: "Sector weights vs category",
+  vsLegend: "| = category average",
+  vsDifference: "{pts} pts vs category",
+  vsChartName: "Sector weights of this fund against the category average",
+  vsCaption: "Each bar is the fund's share in a sector; the mark is the average of similar funds.",
+  vsReasons: {
+    pool_under_minimum: "Too few similar funds to compare.",
+    no_equity_holdings: "This fund holds no stocks to compare by sector.",
+    metrics_not_ready: "The category average is not worked out yet.",
+  },
+  rotationTitle: "Sector rotation",
+  rotationSub: "{n} months, weight change in points",
+  monthsOptions: { 12: "12 months", 24: "24 months", 36: "36 months" },
+  rotationChartName: "Change in each sector's weight, month by month",
+  rotationCaption: "Each cell is the change in a sector's weight from the month before, in percentage points.",
+} as const;
+
+// X4-21 AUM and flows. Mockup S16 except where marked NEW.
+// NEW keys drafted by Claude 8 Dec, owner-approved 8 Dec: growthShort, noOutflow, chartTitle.disclosure_monthly, chartName, segment, flowReasons, tableSub.disclosure_monthly, columns.period.disclosure_monthly, unavailable.
+export const exploreAumFlowsCopy = {
+  tileLatest: "Current AUM",
+  crore: "₹{value} Cr",
+  averageOf: "{month} average",
+  tileGrowth: "1Y growth",
+  growthShort: "Needs a year of history.",
+  tileHighest: "Highest AUM",
+  tileOutflow: "Biggest outflow",
+  estimated: "estimated",
+  noOutflow: "No period with money taken out.",
+  chartTitle: { amfi_quarterly: "AUM change each quarter", disclosure_monthly: "AUM change each month" },
+  chartSub: "₹ Cr, split by cause (flows are estimated)",
+  legendMarket: "Market movement",
+  legendFlow: "Estimated net investor flow",
+  chartName: "Change in fund size, split into market movement and estimated investor flow",
+  segment: "{label}, {period}: {value}",
+  method: "Estimated flow = change in average AUM minus what the market return alone would have added. AMFI does not publish this per scheme; the estimate carries that label.",
+  flowReasons: {
+    first_point: "No estimate: first period we hold.",
+    no_price_history: "No estimate: no price history for this period.",
+    gap_over_quarter: "No estimate: the gap since the last figure is too long.",
+    no_price_near_period_end: "No estimate: no price near the end of this period.",
+  },
+  tableTitle: "AUM history",
+  tableSub: { amfi_quarterly: "average AUM, quarterly", disclosure_monthly: "AUM, monthly" },
+  columns: { period: { amfi_quarterly: "Quarter", disclosure_monthly: "Month" }, aum: "AUM (Cr)", change: "Change", growth: "Growth" },
+  unavailable: "Fund size history is not available for this fund.",
+} as const;
