@@ -12,10 +12,12 @@ import { CompareToggle } from "./components/CompareToggle";
 import { CompareTray } from "./components/CompareTray";
 import { ExpenseHistory } from "./components/ExpenseHistory";
 import { FundHeader } from "./components/FundHeader";
+import { GrowthChart } from "./components/GrowthChart";
 import { HoldingsTracker } from "./components/HoldingsTracker";
 import { ManagerCard } from "./components/ManagerCard";
 import { OverviewTab } from "./components/OverviewTab";
 import { PortfolioFitCard } from "./components/PortfolioFitCard";
+import { ReturnsTable } from "./components/ReturnsTable";
 import { RiskTable } from "./components/RiskTable";
 import { RollingStatsCard } from "./components/RollingStatsCard";
 import { ScenarioTable } from "./components/ScenarioTable";
@@ -188,6 +190,8 @@ export function ExploreFundPage() {
                 )}
                 {tab.key === "performance" && (
                   <>
+                    <GrowthChart schemeId={schemeId} />
+                    <ReturnsTable schemeId={schemeId} />
                     <ScenarioTable schemeId={schemeId} />
                     <RollingStatsCard schemeId={schemeId} />
                     {calcSeries.data && <CalculatorCard series={calcSeries.data} />}

@@ -157,3 +157,15 @@ export function getFundScore(schemeId: string, signal?: AbortSignal): Promise<Fu
 export function getScoreMethodology(signal?: AbortSignal): Promise<ScoreMethodology | MethodologyUnavailable> {
   return get("/explore/score/methodology", { signal });
 }
+
+// H4-18 growth and returns reference data.
+import type { GrowthPeriod, GrowthReady, PerfUnavailable, ReturnsTable } from "./types";
+export function getFundGrowth(schemeId: string, period?: GrowthPeriod, signal?: AbortSignal): Promise<GrowthReady | PerfUnavailable> {
+  const params = new URLSearchParams();
+  if (period !== undefined) params.set("period", period);
+  const query = params.toString();
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/growth${query ? `?${query}` : ""}`, { signal });
+}
+export function getFundReturns(schemeId: string, signal?: AbortSignal): Promise<ReturnsTable | PerfUnavailable> {
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/returns`, { signal });
+}

@@ -1721,3 +1721,38 @@ export const methodologyReadySchema = obj<ScoreMethodology>({
 });
 export const methodologyUnavailableSchema = obj<MethodologyUnavailable>({ status: lit("unavailable"), reason: lit("methodology_missing", "score_off") });
 export const methodologySchema = either(methodologyReadySchema, methodologyUnavailableSchema);
+// H4-18 growth of 10,000 and returns table (decision 14, 8 Dec)
+export type GrowthPeriod = "1M" | "3M" | "6M" | "1Y" | "3Y" | "5Y" | "10Y" | "max";
+export interface GrowthChartPoint { date: string; fund: string; benchmark: string | null }
+export interface GrowthReady {
+  status: "ready"; scheme_id: string; as_of: string; computed_at: string; period: GrowthPeriod;
+  start_date: string; end_date: string; clamped: boolean; principal: string; points: GrowthChartPoint[];
+  benchmark: BenchmarkReady | RollingBenchmarkUnavailable; category_average: null; category_average_reason: "not_available";
+}
+export type ReturnsKey = "1M" | "6M" | "1Y" | "3Y" | "5Y" | "10Y" | "since_launch";
+export interface ReturnsPeriod {
+  key: ReturnsKey; annualised: boolean; start_date: string | null; fund_pct: string | null;
+  benchmark_pct: string | null; category_pct: string | null; difference_pts: string | null;
+}
+export interface ReturnsTable {
+  status: "ready"; scheme_id: string; as_of: string; computed_at: string; plan: "direct" | "regular" | null;
+  end_date: string; periods: ReturnsPeriod[]; benchmark: BenchmarkReady | RollingBenchmarkUnavailable;
+  category_pool_size: number | null; category_as_of: string | null; category_reason: "metrics_not_ready" | "pool_under_minimum" | null;
+}
+export interface PerfUnavailable { status: "unavailable"; reason: "no_prices" | "price_data_invalid" }
+export const perfUnavailableSchema = obj<PerfUnavailable>({ status: lit("unavailable"), reason: lit("no_prices", "price_data_invalid") });
+export const growthReadySchema = obj<GrowthReady>({
+  status: lit("ready"), scheme_id: uuid, as_of: date, computed_at: timestamp,
+  period: lit("1M", "3M", "6M", "1Y", "3Y", "5Y", "10Y", "max"), start_date: date, end_date: date,
+  clamped: bool, principal: decimal, points: arr(obj<GrowthChartPoint>({ date, fund: decimal, benchmark: nullable(decimal) })),
+  benchmark: either(benchmarkReadySchema, rollingBenchmarkUnavailableSchema), category_average: researchNull, category_average_reason: lit("not_available"),
+});
+export const growthSchema = either(growthReadySchema, perfUnavailableSchema);
+export const returnsReadySchema = obj<ReturnsTable>({
+  status: lit("ready"), scheme_id: uuid, as_of: date, computed_at: timestamp, plan: nullable(lit("direct", "regular")), end_date: date,
+  periods: arr(obj<ReturnsPeriod>({ key: lit("1M", "6M", "1Y", "3Y", "5Y", "10Y", "since_launch"), annualised: bool,
+    start_date: nullable(date), fund_pct: nullable(decimal), benchmark_pct: nullable(decimal), category_pct: nullable(decimal), difference_pts: nullable(decimal) })),
+  benchmark: either(benchmarkReadySchema, rollingBenchmarkUnavailableSchema), category_pool_size: nullable(count), category_as_of: nullable(date),
+  category_reason: nullable(lit("metrics_not_ready", "pool_under_minimum")),
+});
+export const returnsSchema = either(returnsReadySchema, perfUnavailableSchema);

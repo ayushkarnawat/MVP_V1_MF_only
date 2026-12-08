@@ -17,6 +17,7 @@ from app.api import (
 from app.api import explore_home_portfolio
 from app.api import explore_expenses
 from app.api import explore_holdings_changes
+from app.api import explore_growth
 from app.api import explore_rolling_stats
 from app.api import explore_risk
 from app.api import explore_aum_flows
@@ -51,3 +52,4 @@ router.include_router(explore_updates.router)
 router.include_router(explore_score.router)
 router.include_router(explore_sector_history.router)
 router.include_router(explore_similar.router)
+router.include_router(explore_growth.router)
