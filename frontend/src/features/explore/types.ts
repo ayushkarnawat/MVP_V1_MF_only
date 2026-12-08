@@ -251,6 +251,8 @@ export interface PortfolioOverlap {
 export interface CompareFund extends ListFundRow {
   volatility_3y: string | null; max_drawdown_3y: string | null; beta_3y: string | null;
   history_days: number | null; holdings_as_of: string | null; portfolio_overlap: PortfolioOverlap;
+  /** Percent points as a decimal string (e.g. "42.5" means 42.5%), null when no holdings disclosure. */
+  top10_weight: string | null; manager_name: string | null; manager_since: string | null;
 }
 export interface PairOverlap {
   a: string; b: string; status: "ok" | "unavailable"; overlap_pct: string | null;
@@ -299,6 +301,7 @@ const portfolioOverlap = obj<PortfolioOverlap>({ status: lit("ok", "unavailable"
 const compareFund = extendedListRow<CompareFund, Exclude<keyof CompareFund, keyof ListFundRow> | "holdings_as_of">({
   volatility_3y: money, max_drawdown_3y: money, beta_3y: money, history_days: nullable(integer),
   holdings_as_of: nullable(date), portfolio_overlap: portfolioOverlap,
+  top10_weight: money, manager_name: nullable(str), manager_since: nullable(date),
 });
 export const compareSchema = obj<CompareResult>({ as_of: nullable(date), computed_at: nullable(timestamp), stale: bool,
   max_funds: lit<3>(3), rows: arr(compareFund), pair_overlaps: arr(obj<PairOverlap>({

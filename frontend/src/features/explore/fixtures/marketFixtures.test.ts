@@ -46,6 +46,18 @@ it("compare accepts no stock holdings as a pair reason", () => {
   const value = read("compare"); value.pair_overlaps[0].reason = "no_stock_holdings";
   expect(compareSchema.check(value, "compare")).toEqual([]);
 });
+it.each(["top10_weight", "manager_name", "manager_since"])("compare requires %s on each fund", field => {
+  const value = read("compare"); delete value.rows[0][field];
+  expect(compareSchema.check(value, "compare").length).toBeGreaterThan(0);
+});
+it("compare accepts null top 10 weight and manager fields", () => {
+  const value = read("compare"); Object.assign(value.rows[0], { top10_weight: null, manager_name: null, manager_since: null });
+  expect(compareSchema.check(value, "compare")).toEqual([]);
+});
+it.each([{ top10_weight: 42 }, { top10_weight: "high" }, { manager_name: 7 }, { manager_since: "April 2019" }])("compare rejects invalid manager or top 10 field %j", patch => {
+  const value = read("compare"); Object.assign(value.rows[0], patch);
+  expect(compareSchema.check(value, "compare").length).toBeGreaterThan(0);
+});
 it.each([{ basis: "other" }, { plan: "other" }, { reason: "other" }])("stock lookup rejects invalid envelope %j", patch => {
   expect(stockFundsSchema.check({ ...read("stock_funds"), ...patch }, "stock_funds").length).toBeGreaterThan(0);
 });

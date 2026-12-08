@@ -29,6 +29,9 @@
       "beta_3y": "0.950000",
       "history_days": 2500,
       "holdings_as_of": "2026-10-31",
+      "top10_weight": "100.000000",
+      "manager_name": "Example Manager A",
+      "manager_since": "2019-04-01",
       "portfolio_overlap": {
         "status": "unavailable",
         "overlap_pct": null,
@@ -62,6 +65,9 @@
       "beta_3y": null,
       "history_days": 2500,
       "holdings_as_of": "2026-10-31",
+      "top10_weight": "100.000000",
+      "manager_name": "Example Manager C",
+      "manager_since": null,
       "portfolio_overlap": {
         "status": "unavailable",
         "overlap_pct": null,
