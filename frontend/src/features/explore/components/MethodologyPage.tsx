@@ -41,6 +41,10 @@ export function MethodologyPage(_props: MethodologyPageProps) {
     return () => controllerRef.current?.abort();
   }, [load]);
 
+  // Until the answer arrives nothing is drawn: a title shown now would flash before the not-found page
+  // whenever the score switch turns out to be off.
+  if (state.status === "loading") return null;
+
   // Owner 8 Dec: while the score switch is off the page shows the app's not-found page and no methodology text.
   if (state.status === "done" && state.data.status === "unavailable" && state.data.reason === "score_off") {
     return <NotFoundPage />;
@@ -68,14 +72,6 @@ export function MethodologyPage(_props: MethodologyPageProps) {
       >
         {copy.methodTitle}
       </h1>
-
-      {state.status === "loading" && (
-        <div data-testid="ex-score-method-loading">
-          <SectionState status="loading" label={copy.methodTitle}>
-            {null}
-          </SectionState>
-        </div>
-      )}
 
       {state.status === "error" && (
         <div data-testid="ex-score-method-error">
