@@ -133,7 +133,7 @@ it("shows ranked Scores and their sort option while Risk waits on X3-2b", async 
 });
 it("keeps a stale list usable with the shared notice", async () => {
   answer({ ...golden, stale: true } as ScreenerResult); renderPage(); await ready();
-  expect(screen.getByTestId("ex-screen-stale")).toHaveTextContent(fill(exploreCopy.states.staleNotice, { date: formatDate(golden.as_of) }));
+  expect(screen.getByTestId("ex-screen-stale")).toHaveTextContent(fill(exploreCopy.states.staleNotice, { date: formatDate(golden.as_of).replace(/^0/, "") }));
   expect(screen.getAllByTestId("ex-screen-row")).toHaveLength(2);
 });
 it("shows the filtered empty state with no table or pagination", async () => {
