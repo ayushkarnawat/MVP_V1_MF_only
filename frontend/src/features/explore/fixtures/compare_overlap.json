@@ -1,0 +1,145 @@
+{
+  "as_of": "2026-12-07",
+  "computed_at": "2026-12-07T12:00:00Z",
+  "stale": false,
+  "max_funds": 3,
+  "rows": [
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000001",
+      "name": "Example Fund 1",
+      "amc_name": "Example Mutual Fund",
+      "category_key": "flexi_cap",
+      "plan_type": "direct",
+      "option_kind": "growth",
+      "nav": "10.0000",
+      "nav_date": "2026-12-07",
+      "ret_1y": "8.000000",
+      "ret_3y": "12.000000",
+      "ret_5y": "10.000000",
+      "aum": "100.0000",
+      "ter": "0.5000",
+      "sharpe_3y": "1.000000",
+      "rank": null,
+      "score": null,
+      "held": false,
+      "held_by_other_members": [],
+      "data_flags": [],
+      "volatility_3y": "10.000000",
+      "max_drawdown_3y": "-20.000000",
+      "beta_3y": "0.950000",
+      "history_days": 2500,
+      "holdings_as_of": "2026-10-31",
+      "portfolio_overlap": {
+        "status": "ok",
+        "overlap_pct": "18.00",
+        "partial": false,
+        "caveats": [],
+        "reason": null
+      }
+    },
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000002",
+      "name": "Example Fund 2",
+      "amc_name": "Example Mutual Fund",
+      "category_key": "flexi_cap",
+      "plan_type": "direct",
+      "option_kind": "growth",
+      "nav": "10.0000",
+      "nav_date": "2026-12-07",
+      "ret_1y": "8.000000",
+      "ret_3y": "12.000000",
+      "ret_5y": "10.000000",
+      "aum": "100.0000",
+      "ter": "0.5000",
+      "sharpe_3y": "1.000000",
+      "rank": null,
+      "score": null,
+      "held": false,
+      "held_by_other_members": [],
+      "data_flags": [],
+      "volatility_3y": null,
+      "max_drawdown_3y": null,
+      "beta_3y": null,
+      "history_days": 2500,
+      "holdings_as_of": "2026-10-31",
+      "portfolio_overlap": {
+        "status": "ok",
+        "overlap_pct": "41.00",
+        "partial": true,
+        "caveats": [
+          "portfolio_list_truncated"
+        ],
+        "reason": null
+      }
+    },
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000003",
+      "name": "Example Fund 3",
+      "amc_name": "Example Mutual Fund",
+      "category_key": "flexi_cap",
+      "plan_type": "direct",
+      "option_kind": "growth",
+      "nav": "10.0000",
+      "nav_date": "2026-12-07",
+      "ret_1y": "8.000000",
+      "ret_3y": "12.000000",
+      "ret_5y": "10.000000",
+      "aum": "100.0000",
+      "ter": "0.5000",
+      "sharpe_3y": "1.000000",
+      "rank": null,
+      "score": null,
+      "held": false,
+      "held_by_other_members": [],
+      "data_flags": [],
+      "volatility_3y": null,
+      "max_drawdown_3y": null,
+      "beta_3y": null,
+      "history_days": 2500,
+      "holdings_as_of": null,
+      "portfolio_overlap": {
+        "status": "unavailable",
+        "overlap_pct": null,
+        "partial": false,
+        "caveats": [],
+        "reason": "consent_required"
+      }
+    }
+  ],
+  "pair_overlaps": [
+    {
+      "a": "00000000-0000-0000-0000-000000000001",
+      "b": "00000000-0000-0000-0000-000000000002",
+      "status": "ok",
+      "overlap_pct": "55.00",
+      "common_stock_count": 2,
+      "as_of": "2026-10-31",
+      "reason": null,
+      "missing": []
+    },
+    {
+      "a": "00000000-0000-0000-0000-000000000001",
+      "b": "00000000-0000-0000-0000-000000000003",
+      "status": "unavailable",
+      "overlap_pct": null,
+      "common_stock_count": null,
+      "as_of": null,
+      "reason": "no_disclosure",
+      "missing": [
+        "00000000-0000-0000-0000-000000000003"
+      ]
+    },
+    {
+      "a": "00000000-0000-0000-0000-000000000002",
+      "b": "00000000-0000-0000-0000-000000000003",
+      "status": "unavailable",
+      "overlap_pct": null,
+      "common_stock_count": null,
+      "as_of": null,
+      "reason": "no_disclosure",
+      "missing": [
+        "00000000-0000-0000-0000-000000000003"
+      ]
+    }
+  ]
+}
