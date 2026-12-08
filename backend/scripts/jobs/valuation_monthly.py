@@ -65,6 +65,8 @@ def main(argv: list[str] | None = None, *, today: date | None = None,
     if indices.files_missing:
         logger.warning("VALUATION_ALERT index_pe_missing month=%s count=%s",
                        month.strftime("%Y-%m"), indices.files_missing)
+    if not missing and funds.funds_seen == 0:
+        logger.info("valuation-monthly nothing to compute month=%s", month.strftime("%Y-%m"))
     logger.info("valuation-monthly %s", json.dumps(dict(month=month.strftime("%Y-%m"), dry_run=args.dry_run,
                                                        stocks=asdict(stocks), indices=asdict(indices), funds=asdict(funds))))
     return 1 if missing else 0

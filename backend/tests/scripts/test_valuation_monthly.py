@@ -57,10 +57,27 @@ def test_dry_run_writes_nothing(db_session):
     assert not db_session.new and not db_session.dirty and not db_session.deleted
 
 
-def test_dry_run_without_persisted_stock_rows_reports_missing(db_session, caplog):
+def test_dry_run_empty_database_exits_0(db_session, caplog):
+    caplog.set_level("INFO", logger=job.__name__)
+    reader = archive()
+    reader.indices.update({(key, MONTH): (date(2026, 11, 30), Decimal("22"))
+                           for key in ("nifty_500", "nifty_largemidcap_250")})
+    assert job.main(["--dry-run"], today=date(2026, 12, 21), archive=reader) == 0
+    assert "valuation-monthly nothing to compute month=2026-11" in caplog.text
+    assert "VALUATION_ALERT" not in caplog.text
+    assert db_session.query(StockValuationMonthly).count() == 0
+
+
+def test_dry_run_with_funds_but_no_stored_stock_rows_still_alerts(db_session, caplog):
+    seed_fund(db_session)
     assert job.main(["--dry-run"], today=date(2026, 12, 21), archive=archive()) == 1
     assert "stock_pe_file_missing" in caplog.text
     assert db_session.query(StockValuationMonthly).count() == 0
+
+
+def test_missing_download_on_empty_database_exits_1(db_session, caplog):
+    assert job.main([], today=date(2026, 12, 21), archive=FakeArchive()) == 1
+    assert "VALUATION_ALERT stock_pe_file_missing month=2026-11" in caplog.text
 
 
 def test_explicit_month():

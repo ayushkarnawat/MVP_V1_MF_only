@@ -154,8 +154,10 @@ def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> 
         FundScoreV2.sebi_category == published.sebi_category, FundScoreV2.plan_type == published.plan_type,
         FundScoreV2.tier == "FULL", FundScoreV2.score.is_not(None),
     ).order_by(FundScoreV2.score)).all()
+    # a score is only compared with one built by the same methodology (H4-16, 8 Dec)
     previous = db.scalars(select(FundScoreV2).where(
         FundScoreV2.scheme_id == basis.id, FundScoreV2.status == "PUBLISHED", FundScoreV2.as_of < published.as_of,
+        FundScoreV2.methodology_version == published.methodology_version,
     ).order_by(FundScoreV2.as_of.desc()).limit(1)).first()
     return ScoreCard(
         **common, state=state, score=plain(published.score, 1) if published.score is not None else None,

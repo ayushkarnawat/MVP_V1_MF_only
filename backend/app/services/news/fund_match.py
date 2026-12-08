@@ -74,6 +74,9 @@ def match_fund_news(title: str, matcher: FundMatcher, dictionaries: Dictionaries
             for key in matcher.names[alias]:
                 found[key] = "fund_name"
     houses = {tag.key for tag in tag_title(title, dictionaries) if tag.kind == "fund_house"}
+    # Owner decision pending (H4-16, 8 Dec): a title naming a manager and their fund house
+    # is attached to every fund that manager runs at that house. Pinned by
+    # test_house_and_manager_attaches_to_every_fund_of_that_manager; do not narrow without the owner's call.
     for alias in _candidates(matcher.manager_index, words):
         if _contains_word(text, alias):
             for key, house in matcher.managers[alias]:

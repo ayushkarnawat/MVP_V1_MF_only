@@ -148,3 +148,11 @@ def test_purge_includes_pending_store_rows(matcher_data):
     store_fund_news(db, [expired], matcher, dictionaries, NOW)
     assert purge_fund_news(db, NOW) == 1
     assert db.query(FundNewsItem).count() == 0
+
+
+def test_house_and_manager_attaches_to_every_fund_of_that_manager(matcher_data):
+    """documents current behaviour; owner decision pending"""
+    assert matches(matcher_data, "Meridian Mutual Fund: Asha Rao comments on markets") == [
+        ("F1", "house_and_manager"), ("F3", "house_and_manager")]
+    assert matches(matcher_data, "Meridian Flexi Cap Fund: Asha Rao takes charge") == [
+        ("F1", "fund_name"), ("F3", "house_and_manager")]

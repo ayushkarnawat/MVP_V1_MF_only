@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 
 from app.models.reference import ExploreFundMetrics, IndexPeMonthly, Scheme
 from app.services import metrics as library
-from app.services.explore.benchmarks import benchmark_for
 from app.services.explore.peer_pool import pool_for, resolve_subject
 from app.services.explore.peer_rule import PeerFlag, peer_flag
 from app.services.explore.pool_monthly import effective_annual_from_tbill, load_pool_monthly, monthly_returns
@@ -188,8 +187,9 @@ def risk_section(db: Session, scheme_id: UUID, *, now: datetime | None = None) -
         reference = max((row.nav_date for row in pool if row.nav_date is not None), default=None)
         if reference is None:
             return Unavailable(reason="history_under_24_months")
-        fallback = benchmark_for(subject.page.sebi_category)
-        key = basis.benchmark_key or (fallback.index_name if fallback else None)
+        # the stored benchmark_key already applies the category map (metrics_job.compute_pool);
+        # null means no category benchmark (H4-16)
+        key = basis.benchmark_key
         series = get_setting(db, "risk_free.series", "tbill_91d", on=now.date())
         data = load_pool_monthly(db, [row.scheme_id for row in pool], benchmark_key=key,
                                  tbill_series=series, reference=reference, points=WINDOW_RETURNS + 1)
