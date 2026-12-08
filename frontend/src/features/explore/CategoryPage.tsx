@@ -5,6 +5,7 @@ import { shortCategory } from "@/features/individual-fund/fundFormat";
 import { paths } from "@/shell/nav/paths";
 import type { CategoryPageProps } from "./CategoryPage.props";
 import { CategoryExplainer } from "./components/CategoryExplainer";
+import { CompareTray } from "./components/CompareTray";
 import { EmptyState } from "./components/EmptyState";
 import { FilterChips } from "./components/FilterChips";
 import { Pagination } from "./components/Pagination";
@@ -195,6 +196,8 @@ export function CategoryPage(_props: CategoryPageProps) {
         color: "var(--ui-text)",
       }}
     >
+      {/* X3-12: the compare tray strip sits at the top of every Explore list page; it renders nothing when empty. */}
+      <CompareTray />
       <nav
         data-testid="ex-cat-crumb"
         aria-label={copy.category.crumbLabel}

@@ -67,11 +67,11 @@ it("reveals nothing about the methodology while the score switch is off", async 
   expect(screen.queryByTestId("ex-score-method-section")).toBeNull();
 });
 
-it("shows the page loading state without sections and preserves a sibling", () => {
+it("renders nothing while loading, so no title flashes before the not-found page, and preserves a sibling", () => {
   vi.mocked(api.getScoreMethodology).mockReturnValue(new Promise(() => {}));
   renderInShell(<><MethodologyPage /><p data-testid="sibling" /></>);
-  const loading = screen.getByTestId("ex-score-method-loading");
-  expect(loading.matches('[role="status"]') ? loading : within(loading).getByRole("status")).toBeInTheDocument();
+  expect(screen.queryByTestId("ex-score-method")).toBeNull();
+  expect(screen.queryByText(copy.methodTitle)).toBeNull();
   expect(screen.queryByTestId("ex-score-method-section")).toBeNull();
   expect(screen.getByTestId("sibling")).toBeInTheDocument();
 });

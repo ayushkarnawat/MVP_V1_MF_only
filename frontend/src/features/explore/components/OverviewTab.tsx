@@ -5,6 +5,7 @@ import type { FundSection } from "@/features/individual-fund/useFundSection";
 import type { OverviewResult, SummaryResponse } from "../types";
 import { ContextNumber } from "./ContextNumber";
 import { FundFactsBand } from "./FundFactsBand";
+import { OverviewSimpleWords } from "./OverviewSimpleWords";
 import { ReportCard } from "./ReportCard";
 import { SimilarFunds } from "./SimilarFunds";
 import { WhatChangedStrip } from "./WhatChangedStrip";
@@ -41,6 +42,7 @@ export function OverviewTab({ summary, overview, fitSlot, calcSlot }: OverviewTa
       <div data-testid="ex-ov-two" className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr]" style={{ gap: "var(--space-4)", alignItems: "start" }}>
         <div data-testid="ex-ov-col-main">
           <FundFactsBand facts={overview.facts} asOf={overview.as_of} />
+          <OverviewSimpleWords schemeId={summary.scheme.id} category={summary.scheme.category} />
         </div>
         <div data-testid="ex-ov-col-side" style={{ display: "grid", gap: "var(--space-4)" }}>
           <ReportCard card={overview.report_card} categoryLabel={summary.scheme.category} />

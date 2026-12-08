@@ -125,7 +125,7 @@
       "held": false,
       "held_by_other_members": [],
       "data_flags": [
-        "expense_missing"
+        "ter"
       ],
       "holdings_as_of": null,
       "risk_band": null,

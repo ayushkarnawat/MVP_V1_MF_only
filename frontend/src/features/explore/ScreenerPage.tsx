@@ -4,6 +4,7 @@ import { SectionState } from "@/features/individual-fund/components/SectionState
 import { compareDecimalStrings } from "@/lib/decimal";
 import { getAmcs, getCategories, getScreener } from "./api";
 import { AppliedFilters } from "./components/AppliedFilters";
+import { CompareTray } from "./components/CompareTray";
 import { EmptyFilterResult } from "./components/EmptyFilterResult";
 import { EmptyState } from "./components/EmptyState";
 import { ListStaleNotice } from "./components/ListStaleNotice";
@@ -248,6 +249,8 @@ export default function ScreenerPage() {
         fontFamily: "var(--font-body)",
       }}
     >
+      {/* X3-12: the compare tray strip sits at the top of every Explore list page; it renders nothing when empty. */}
+      <CompareTray />
       <header style={{ display: "grid", gap: "var(--space-1)" }}>
         <h1
           data-testid="ex-screen-title"

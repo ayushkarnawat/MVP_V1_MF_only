@@ -84,7 +84,9 @@ it("renders only ready tabs and keeps keyboard focus inside them", async () => {
 it("keeps hidden regions absent from the complete page with default flags", async () => {
   mount(); await screen.findByTestId("ex-fund-facts");
   for (const text of [copy.fund.score, copy.fund.rank, copy.fund.reportCard, copy.fund.whatChanged]) expect(screen.queryByText(text, { exact: false })).not.toBeInTheDocument();
-  expect(document.querySelector('[data-testid*="score"], [data-testid*="rank"], [data-testid*="report-card"], [data-testid*="what-changed"]')).toBeNull();
+  // ex-variant-unranked-note is excluded: the X1-20 variants packet (states table: "IDCW selected | current option is IDCW |
+  // the unranked note appears") ties it to the selected option, not the rank flag; it explains why that option is never ranked.
+  expect(document.querySelector('[data-testid*="score"], [data-testid*="rank"]:not([data-testid="ex-variant-unranked-note"]), [data-testid*="report-card"], [data-testid*="what-changed"]')).toBeNull();
 });
 it("keeps the calculator tile absent while its series loads", async () => {
   seriesState = "loading"; mount();

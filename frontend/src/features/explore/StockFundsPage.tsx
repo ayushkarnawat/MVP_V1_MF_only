@@ -5,6 +5,7 @@ import { SectionState } from "@/features/individual-fund/components/SectionState
 import { formatDate, formatPercent } from "@/lib/format";
 import { paths } from "@/shell/nav/paths";
 import { getStockFunds } from "./api";
+import { CompareTray } from "./components/CompareTray";
 import { EmptyState } from "./components/EmptyState";
 import { FilterChips } from "./components/FilterChips";
 import { HeldBadge } from "./components/HeldBadge";
@@ -231,6 +232,8 @@ export default function StockFundsPage() {
         fontFamily: "var(--font-body)",
       }}
     >
+      {/* X3-12: the compare tray strip sits at the top of every Explore list page; it renders nothing when empty. */}
+      <CompareTray />
       <nav
         aria-label={exploreStockCopy.crumbRoot}
         data-testid="ex-stock-crumb"
