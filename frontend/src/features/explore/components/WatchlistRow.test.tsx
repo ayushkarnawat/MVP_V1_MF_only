@@ -21,12 +21,11 @@ it("shows the held fund after its category", () => {
   expect(within(row).getByTestId("ex-held-badge")).toHaveTextContent(exploreCopy.heldBadge);
   expect(within(row).getByTestId("scheme-logo")).toBeVisible();
 });
-it("omits the badge when the held field is absent", () => {
-  const { held: _held, ...old } = four.rows[0];
-  mount(old);
+// `held` is required in the adopted wire type (H2-10), so the old "field absent" case became "held: false".
+it("omits the badge when the fund is not held", () => {
+  mount({ ...four.rows[0], held: false });
   expect(screen.queryByTestId("ex-held-badge")).toBeNull();
 });
-it.todo("held is adopted in the frontend WatchlistRow wire type (packet gap 1, backend field now exists)");
 it("shows no changes for an empty change list", () => {
   mount(four.rows[3]);
   expect(screen.getByTestId("ex-watch-changed")).toHaveTextContent(copy.noChanges);
