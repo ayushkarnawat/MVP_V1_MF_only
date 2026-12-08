@@ -33,6 +33,9 @@ const SCAN_ALLOWLIST = new Set<string>([
   "features/explore/exploreCopy.test.ts",
   "lib/format.ts",
   "lib/dataDates.ts",
+  // Explore copy: the mockup-approved "prices as of {date}" wording (owner, 8 Dec 2026; decisions.md Explore section).
+  "features/explore/exploreCopy.ts",
+  "features/explore/exploreCopy.test.ts",
   // An event date the person chooses (the opening balance date), not a data date.
   "components/mf/OpeningBalanceModal.tsx",
   // The pop-up's note uses the weekday form ("Prices as on Friday 23 Oct 2026"), which the module does not format (owner decision, 23 Nov).
