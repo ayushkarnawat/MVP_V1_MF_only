@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -8,7 +8,7 @@ import { AmcPage } from "./AmcPage";
 import * as api from "./api";
 import { CategoryPage } from "./CategoryPage";
 import { RankedFundTable } from "./components/RankedFundTable";
-import { exploreCompareCopy, exploreWatchlistCopy } from "./exploreCopy";
+import { exploreCompareCopy, exploreCopy, exploreWatchlistCopy } from "./exploreCopy";
 import compareGolden from "./fixtures/compare.json";
 import fixture from "./fixtures/category_funds_flexi.json";
 import ScreenerPage from "./ScreenerPage";
@@ -73,3 +73,21 @@ it("X2-22: each ranked list row carries the icon watchlist star named for its fu
   });
 });
 
+
+it("X2-22: a ranked row's limited-data chip comes from RowLimitedData and the backend's flag codes", () => {
+  const base = fixture.rows[0] as ListFundRow;
+  const rows: ListFundRow[] = [
+    { ...base, scheme_id: "00000000-0000-0000-0000-0000000000f1", data_flags: ["ter", "manager"] },
+    { ...base, scheme_id: "00000000-0000-0000-0000-0000000000f2", data_flags: ["aum"] },
+  ];
+  render(<MemoryRouter><RankedFundTable rows={rows} total={2} sort={{ key: "ret_3y", dir: "desc" }}
+    onSort={vi.fn()} rankVisible={false} scoreVisible={false} idPrefix="ex-cat" /></MemoryRouter>);
+  const [mapped, unmapped] = screen.getAllByTestId("ex-cat-row");
+  const chip = within(mapped).getByTestId("ex-cat-chip-limited");
+  fireEvent.focus(within(chip).getByTestId("ex-state-limited"));
+  const tip = screen.getByRole("tooltip");
+  expect(tip).toHaveTextContent(exploreCopy.states.expenseMissing);
+  expect(tip).toHaveTextContent(exploreCopy.states.managerMissing);
+  // Owner 8 Dec (X2-21 point 2): a code with no sentence draws nothing.
+  expect(within(unmapped).queryByTestId("ex-cat-chip-limited")).toBeNull();
+});

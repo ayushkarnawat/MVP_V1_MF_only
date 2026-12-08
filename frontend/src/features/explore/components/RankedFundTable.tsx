@@ -8,19 +8,14 @@ import { exploreCopy as copy } from "../exploreCopy";
 import type { ListFundRow } from "../types";
 import { CompareToggle } from "./CompareToggle";
 import { HeldBadge } from "./HeldBadge";
-import { LimitedDataTip } from "./LimitedDataTip";
 import { RankCell } from "./RankCell";
+import { RowLimitedData, limitedDataMessages } from "./RowLimitedData";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import type { ListSortKey, RankedFundTableProps } from "./RankedFundTable.props";
 import { ScoreChip } from "./ScoreChip";
 import { SortableTable, type SortableColumn } from "./SortableTable";
 import { HeldVariantTag, VariantRows, VariantToggle } from "./VariantRows";
 import { WatchStar } from "./WatchStar";
-
-const FLAG_MESSAGES: Record<string, string> = {
-  expense_missing: copy.states.expenseMissing,
-  manager_missing: copy.states.managerMissing,
-};
 
 function formatIndianInteger(value: bigint): string {
   const s = value.toString();
@@ -111,9 +106,9 @@ export function RankedFundTable({
             ? (categoryNames?.[row.category_key] ?? shortCategory(row.category_key))
             : ""
           : row.amc_name;
-      const missingMessages = row.data_flags
-        .map((flag) => FLAG_MESSAGES[flag])
-        .filter((msg): msg is string => Boolean(msg));
+      // X2-22: the chip is X2-21's RowLimitedData, which maps the backend's own codes; a code with no
+      // sentence draws nothing (owner 8 Dec), but any flag still rules out the young-fund chip.
+      const hasLimitedSentence = limitedDataMessages(row.data_flags).length > 0;
       const hasFlags = row.data_flags.length > 0;
       const isYoung = !hasFlags && row.ret_3y === null && row.ret_1y !== null;
 
@@ -161,13 +156,9 @@ export function RankedFundTable({
                 );
                 return heldOther?.plan ? <HeldVariantTag plan={heldOther.plan} /> : null;
               })()}
-              {hasFlags && (
+              {hasLimitedSentence && (
                 <span data-testid={`${idPrefix}-chip-limited`}>
-                  {missingMessages.length > 0 ? (
-                    <LimitedDataTip missing={missingMessages} />
-                  ) : (
-                    <span style={cautionChipStyle}>{copy.states.limitedData}</span>
-                  )}
+                  <RowLimitedData flags={row.data_flags} />
                 </span>
               )}
               {isYoung && (
