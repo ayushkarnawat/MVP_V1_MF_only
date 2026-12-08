@@ -214,3 +214,12 @@ it("pins bonus exactly (not in S10, awaiting Claude's yes)", () => {
 it("pins other exactly (not in S10, awaiting Claude's yes)", () => {
   expect(exploreCopy.variant.other).toBe("Other");
 });
+
+it("pins the generic section-unavailable title", () => {
+  expect(exploreCopy.states.sectionUnavailableTitle).toBe("Not available right now");
+});
+
+it("pins the plural tooNew line and keeps it in step with the singular", () => {
+  expect(exploreCopy.states.tooNewPlural.replace("{years}", "2")).toBe("Too new to show a 3 or 5 year return. Showing 2 years.");
+  expect(exploreCopy.states.tooNewPlural.replace("years.", "year.")).toBe(exploreCopy.states.tooNew);
+});
