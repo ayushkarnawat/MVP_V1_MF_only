@@ -1139,3 +1139,5 @@ The owner said "lets go with your recommendations for all". Each item below is t
 - **H4-13, score methodology text:** Claude drafts `backend/app/content/explore_score_methodology.md` from the X4-14 weights (20, 15, 25, 10, 15, 10, 5 in `score_config.WEIGHTS`) and the methodology spec (sections as listed in H4-13's "Notes for Claude"); the owner reviews it before staging; counsel reads the band words before the commercial launch.
 
 - 8 Dec 2026 (owner, second round): the five X4-26 layout strings in H4-RT4 (cardTitle, cardSub, peersChartName, peersCaption, methodLink) approved as drafted.
+
+- 8 Dec 2026 (owner): the data-date scan (frontend/src/lib/dataDates.test.ts) allowlists features/explore/exploreCopy.ts and its test; the mockup-approved "as of {date}" phrases stay as written.
