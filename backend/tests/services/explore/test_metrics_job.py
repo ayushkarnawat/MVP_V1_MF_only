@@ -568,8 +568,8 @@ def test_refresh_preserves_values_owned_by_other_jobs(db_session):
     row = db_session.get(ExploreFundMetrics, identifier)
     row.similar_ids = [str(uuid4())]
     row.idcw_frequency = "monthly"
-    expected = row.similar_ids[:]
     db_session.commit()
     job.run_explore_metrics(db_session, TODAY)
     row = db_session.get(ExploreFundMetrics, identifier)
-    assert row.similar_ids == expected and row.idcw_frequency == "monthly"
+    # X3-3 (8 Dec): J2 now owns similar_ids and overwrites it; idcw_frequency is still another job's.
+    assert row.idcw_frequency == "monthly" and row.similar_ids == []

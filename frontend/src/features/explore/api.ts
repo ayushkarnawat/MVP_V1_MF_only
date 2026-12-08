@@ -3,6 +3,7 @@ import { getToken } from "../auth/session";
 import type { CalcSeriesResult, FitConsent, FitResult, FitUnavailable, HomeFacts, HomePortfolio, OverviewResult, SearchResult } from "./types";
 import type { AmcDirectory, CategoriesResult, CategoryFundList, ExploreMeasure, ExplorePlan, FundList, ListQuery, WatchlistItem, WatchlistResult } from "./types";
 import type { CompareResult, ScenarioResult, ScreenerQuery, ScreenerResult, StockFundsResult } from "./types";
+import type { SimilarFundsResult } from "./types";
 
 export type { ListQuery } from "./types";
 export type { ScreenerQuery } from "./types";
@@ -104,4 +105,7 @@ export function getStockFunds(isin: string, query?: { plan?: ExplorePlan; page?:
 }
 export function getFundScenarios(schemeId: string, signal?: AbortSignal): Promise<ScenarioResult> {
   return get(`/explore/funds/${encodeURIComponent(schemeId)}/scenarios`, { signal });
+}
+export function getSimilarFunds(schemeId: string, signal?: AbortSignal): Promise<SimilarFundsResult> {
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/similar`, { signal });
 }

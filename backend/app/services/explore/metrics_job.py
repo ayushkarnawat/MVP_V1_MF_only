@@ -30,6 +30,7 @@ from app.services.analytics.scheme_universe import canonical_category, is_index_
 from app.services.classifier_overrides import overrides_for
 from app.services.explore.benchmarks import benchmark_for, ter_gap_bps
 from app.services.explore.peer_rule import PoolRow, peer_flag, pick_pool_rows
+from app.services.explore.similar import top_similar
 from app.services.fund_classification import AssetClass, DebtType, classify_fund
 from app.services.fund_page.performance import months_back
 from app.services.fund_page.benchmark_select import benchmark_choices
@@ -161,7 +162,7 @@ def _risk(db: Session, scheme: Scheme, prices, benchmark, today: date, free_cach
 
 
 def _composition(db: Session, ids: list[UUID], today: date, nav_dates):
-    """Use only the latest written disclosure; pending and future batches stay out."""
+    """Return composition and its latest written holdings; pending and future batches stay out."""
     latest = select(DisclosureBatch.scheme_id, func.max(DisclosureBatch.as_of_date).label("as_of")).where(
         DisclosureBatch.scheme_id.in_(ids), DisclosureBatch.as_of_date <= today,
         DisclosureBatch.status == DisclosureBatchStatus.WRITTEN,
@@ -209,7 +210,7 @@ def _composition(db: Session, ids: list[UUID], today: date, nav_dates):
                 values[metric] = Decimal(value.value) if value.value is not None else None
                 values[f"{metric}_basis"] = value.basis
         result[identifier] = values
-    return result
+    return result, grouped
 
 
 def compute_pool(db: Session, category: str, plan: str | None, schemes: dict[UUID, Scheme], today: date,
@@ -246,7 +247,7 @@ def compute_pool(db: Session, category: str, plan: str | None, schemes: dict[UUI
                                                              SchemeFundManager.sequence_order)):
         if not managers[row.scheme_id] or row.reference_period == managers[row.scheme_id][0].reference_period:
             managers[row.scheme_id].append(row)
-    composition = _composition(db, ids, today, {sid: rows[-1][0] for sid, rows in prices.items() if rows})
+    composition, holdings = _composition(db, ids, today, {sid: rows[-1][0] for sid, rows in prices.items() if rows})
     benchmark_ref = benchmark_for(mapped[0] if mapped else category)  # Raw mapped SEBI spelling.
     # Beta uses the fund page's chosen benchmark, not the category benchmark.
     choices = benchmark_choices(db, {sid: schemes[sid] for sid in ids})
@@ -340,6 +341,11 @@ def compute_pool(db: Session, category: str, plan: str | None, schemes: dict[UUI
             ("holdings", row.holdings_as_of), ("pe", row.pe), ("pb", row.pb),
             ("category_benchmark", row.benchmark_key),
         ) if value is None]
+    # Same category and plan; reuse the latest written disclosure holdings already read for composition.
+    peers = [r for r in result if r.is_live and r.eligibility != "side_pocket"]
+    similar = top_similar({r.scheme_id: holdings.get(r.scheme_id, []) for r in peers})
+    for row in result:
+        row.similar_ids = [str(sid) for sid in similar.get(row.scheme_id, [])]
     for suffix in ("1y", "3y", "5y"):
         peers = [r for r in eligible if getattr(r, f"ret_{suffix}") is not None]
         period_flag = peer_flag(len(peers), db=db, on=today)
@@ -389,7 +395,7 @@ def run_explore_metrics(db: Session, today: date, *, now: datetime | None = None
                         db.add(row)
                     else:
                         for column in ExploreFundMetrics.__table__.columns:
-                            if column.name not in {"scheme_id", "similar_ids", "idcw_frequency"}:
+                            if column.name not in {"scheme_id", "idcw_frequency"}:
                                 setattr(previous, column.name, getattr(row, column.name))
                 pool_live_ids = [r.scheme_id for r in rows if r.is_live]
                 db.commit()
