@@ -3,8 +3,11 @@ import { StatBand } from "@/features/individual-fund/overview/StatBand";
 import type { ScoreResponse } from "@/features/individual-fund/types";
 import type { FundSection } from "@/features/individual-fund/useFundSection";
 import type { OverviewResult, SummaryResponse } from "../types";
+import { ContextNumber } from "./ContextNumber";
 import { FundFactsBand } from "./FundFactsBand";
+import { ReportCard } from "./ReportCard";
 import { SimilarFunds } from "./SimilarFunds";
+import { WhatChangedStrip } from "./WhatChangedStrip";
 
 export interface OverviewTabProps {
   summary: SummaryResponse;
@@ -34,9 +37,12 @@ export function OverviewTab({ summary, overview, fitSlot, calcSlot }: OverviewTa
       {summary.held && (
         <StatBand summary={summary} mode="explore" score={DISABLED_SCORE} />
       )}
+      <ReportCard card={overview.report_card} categoryLabel={summary.scheme.category} />
+      <ContextNumber data={overview.numbers_with_context} />
       <FundFactsBand facts={overview.facts} asOf={overview.as_of} />
       <div data-testid="ex-fund-fit-slot">{fitSlot}</div>
       {showSimilar(summary) && <SimilarFunds schemeId={summary.scheme.id} />}
+      <WhatChangedStrip data={overview.what_changed} />
       <div data-testid="ex-fund-calc-slot">{calcSlot}</div>
     </div>
   );
