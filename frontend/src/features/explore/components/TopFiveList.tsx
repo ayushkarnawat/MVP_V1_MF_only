@@ -107,7 +107,7 @@ export function TopFiveList({
           flexWrap: "wrap",
         }}
       >
-        <h3
+        <h2
           id={headingId}
           data-testid="ex-home-top5-heading"
           style={{
@@ -129,7 +129,7 @@ export function TopFiveList({
             {category.name}
           </Link>
           {headingSuffix.replace("{criterion}", criterion)}
-        </h3>
+        </h2>
         <Segmented
           label={criterion}
           options={MEASURE_OPTIONS}

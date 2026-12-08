@@ -51,7 +51,7 @@ export function ScreenerFilters({ value, onChange, categories, amcs }: ScreenerF
       {sliders.map(slider => { const current = value[slider.key]; return (
         <div key={slider.name} style={fieldStyle}>
           <label htmlFor={id(slider.name)}>{slider.label}</label>
-          <input id={id(slider.name)} type="range" data-testid={`ex-screen-filter-${slider.name}`} {...slider.range} value={current ?? slider.off}
+          <input id={id(slider.name)} type="range" data-testid={`ex-screen-filter-${slider.name}`} {...slider.range} value={current ?? slider.off} aria-valuetext={current === null ? copy.any : slider.format(current)}
             onChange={event => change(slider.key, event.currentTarget.value === slider.off ? null : event.currentTarget.value)} className={focus} style={{ accentColor: "var(--ui-focus)" }} />
           <output htmlFor={id(slider.name)} style={{ color: "var(--ui-text-muted)", fontSize: "var(--type-caption-size)" }}>{current === null ? copy.any : slider.format(current)}</output>
         </div>

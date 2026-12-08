@@ -194,17 +194,56 @@ it("opens the selected fund route on Enter", async () => {
   expect(onNavigate).toHaveBeenCalledExactlyOnceWith(paths.explore.fund(search.all_funds[0].scheme_id));
 });
 
-it("opens the encoded search route on Enter with no row selected", async () => {
+it("opens the first fund row on Enter with no row selected and never the placeholder search page", async () => {
   const onNavigate = vi.fn();
   renderBox({ onNavigate });
-  const query = "amber & growth";
-  const input = type(query);
+  const input = type("amber");
   await advance();
   fireEvent.keyDown(input, { key: "Enter" });
-  const destination = new URL(onNavigate.mock.calls[0][0], "https://example.test");
-  expect(destination.pathname).toBe(paths.explore.search());
-  expect(destination.searchParams.get("q")).toBe(query);
-  expect(onNavigate).toHaveBeenCalledTimes(1);
+  expect(onNavigate).toHaveBeenCalledExactlyOnceWith(paths.explore.fund(search.all_funds[0].scheme_id));
+});
+
+it("does nothing on Enter when there is no fund row to open", async () => {
+  const onNavigate = vi.fn();
+  fetcher.mockImplementation(async () => Response.json(empty));
+  renderBox({ onNavigate });
+  const input = type("zzq");
+  await advance();
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(onNavigate).not.toHaveBeenCalled();
+});
+
+it("keeps hint, error and Retry outside the listbox in a status region", async () => {
+  fetcher.mockImplementationOnce(async () => Response.json({ detail: "unavailable" }, { status: 503 }));
+  renderBox();
+  const input = type("amber");
+  await advance();
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  const retry = screen.getByRole("button", { name: exploreCopy.searchRetry });
+  expect(retry.closest('[role="status"]')).not.toBeNull();
+  fireEvent.keyDown(input, { key: "Tab" });
+  expect(screen.getByRole("button", { name: exploreCopy.searchRetry })).toBeInTheDocument();
+});
+
+it("announces the singular and plural counts, the error and the empty state", async () => {
+  fetcher.mockImplementation(async () => Response.json({ ...search, total_matches: 1 }));
+  renderBox();
+  type("amber");
+  await advance();
+  const live = () => document.querySelector('[aria-live="polite"]');
+  expect(live()).toHaveTextContent(exploreCopy.searchResultsCountOne);
+  type("ambe");
+  fetcher.mockImplementation(async () => Response.json({ ...search, total_matches: 7 }));
+  await advance();
+  expect(live()).toHaveTextContent("7 results");
+  fetcher.mockImplementation(async () => Response.json(empty));
+  type("zzq");
+  await advance();
+  expect(live()).toHaveTextContent(exploreCopy.noFunds("zzq"));
+  fetcher.mockImplementation(async () => Response.json({ detail: "x" }, { status: 503 }));
+  type("zzqq");
+  await advance();
+  expect(live()).toHaveTextContent(exploreCopy.searchError);
 });
 
 it("closes on Escape and keeps the typed text without navigating", async () => {
@@ -275,7 +314,7 @@ it("announces the result count politely", async () => {
   await advance();
   const live = document.querySelector('[aria-live="polite"]');
   expect(live).not.toBeNull();
-  expect(live).toHaveTextContent(String(search.total_matches));
+  expect(live).toHaveTextContent(search.total_matches === 1 ? exploreCopy.searchResultsCountOne : exploreCopy.searchResultsCount.replace("{count}", String(search.total_matches)));
 });
 
 it("never renders score rank or report card content in the dropdown", async () => {

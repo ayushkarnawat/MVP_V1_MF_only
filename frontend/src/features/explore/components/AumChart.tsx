@@ -283,7 +283,7 @@ export function AumChart({ schemeId }: AumChartProps) {
                 gap: "var(--space-2)",
               }}
             >
-              <h3 style={headingStyle}>{copy.tableTitle}</h3>
+              <h2 style={headingStyle}>{copy.tableTitle}</h2>
               <span style={captionMutedStyle}>{copy.tableSub[data.basis]}</span>
             </div>
 

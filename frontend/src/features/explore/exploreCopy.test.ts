@@ -51,6 +51,8 @@ describe("exploreCopy", () => {
       searchError: "Search is unavailable.",
       searchErrorHelp: "You can keep typing.",
       searchRetry: "Try again.",
+      searchResultsCount: "{count} results",
+      searchResultsCountOne: "1 result",
       tabs: {
         overview: "Overview", portfolio: "Portfolio", performance: "Performance", risk: "Risk",
         aumFlows: "AUM & Flows", fundManager: "Fund Manager", expenses: "Expenses", news: "News", schemeDetails: "Scheme Details",
@@ -178,6 +180,7 @@ it("pins calculator labels and assumptions to S24 and S25", () => {
 
 it("pins fund page labels to S4 and S25", () => {
   expect(exploreCopy.fund).toEqual({
+    tabsLabel: "Fund sections",
     glance: "Fund at a glance",
     nav: "NAV",
     size: "Fund size",

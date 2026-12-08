@@ -81,7 +81,7 @@ function LockedFitCard({ onAddStatement }: { onAddStatement: () => void }) {
           textAlign: "center",
           gap: "var(--space-2)",
           padding: "var(--space-6)",
-          background: "color-mix(in srgb, var(--ui-elevated) 78%, transparent)",
+          background: "var(--ui-overlay-veil)",
         }}
       >
         <span
@@ -127,7 +127,7 @@ function LockedFitCard({ onAddStatement }: { onAddStatement: () => void }) {
             borderRadius: "var(--radius-lg)",
             border: "none",
             background: "var(--pos)",
-            color: "var(--ui-elevated)",
+            color: "var(--ui-on-green)",
             fontFamily: "var(--font-body)",
             fontSize: "var(--type-body-medium-size)",
             fontWeight: "var(--type-body-medium-weight)",
@@ -178,7 +178,7 @@ function ConsentStepCard({
           textAlign: "center",
           gap: "var(--space-2)",
           padding: "var(--space-6)",
-          background: "color-mix(in srgb, var(--ui-elevated) 84%, transparent)",
+          background: "var(--ui-overlay-veil)",
         }}
       >
         <span
@@ -247,7 +247,7 @@ function ConsentStepCard({
               borderRadius: "var(--radius-lg)",
               border: "none",
               background: "var(--pos)",
-              color: "var(--ui-elevated)",
+              color: "var(--ui-on-green)",
               fontFamily: "var(--font-body)",
               fontSize: "var(--type-body-medium-size)",
               fontWeight: "var(--type-body-medium-weight)",

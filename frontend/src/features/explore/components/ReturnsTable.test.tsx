@@ -120,3 +120,16 @@ it("fetches when the scheme id changes", async () => {
 it("shows no score or rank", async () => {
   mount(); const root = await ready(); expect(root.textContent).not.toMatch(/\b(rank|score)\b/i); expect(root.querySelector('[data-testid^="ex-score-"]')).toBeNull();
 });
+it("keeps the labelled heading in loading, error and unavailable states", async () => {
+  vi.spyOn(api, "getFundReturns").mockReturnValue(new Promise(() => {}));
+  const loading = renderInShell(<ReturnsTable schemeId={ID} />);
+  const section = await screen.findByTestId("ex-perf-returns");
+  expect(within(section).getByRole("heading", { name: (n: string) => n === copy.returnsTitle })).toBeInTheDocument();
+  expect(section.getAttribute("aria-labelledby")).toBe(within(section).getByRole("heading", { name: (n: string) => n === copy.returnsTitle }).id);
+  loading.unmount();
+  vi.restoreAllMocks();
+  vi.spyOn(api, "getFundReturns").mockRejectedValue(new ApiError(500, "x"));
+  renderInShell(<ReturnsTable schemeId={ID} />);
+  await screen.findByTestId("ex-perf-returns-error");
+  expect(screen.getByRole("heading", { name: (n: string) => n === copy.returnsTitle })).toBeInTheDocument();
+});

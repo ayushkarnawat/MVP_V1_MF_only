@@ -113,6 +113,18 @@ export function FundSearchBox({
 
   const showDropdown =
     open && trimmed.length > 0 && (isShort || error || result !== null);
+  const showListbox = showDropdown && !isShort && !error && !isEmptyResult;
+  const showStatus = showDropdown && !showListbox;
+
+  const announcement = error
+    ? exploreCopy.searchError
+    : isEmptyResult
+      ? exploreCopy.noFunds(query)
+      : result !== null && !isShort
+        ? result.total_matches === 1
+          ? exploreCopy.searchResultsCountOne
+          : exploreCopy.searchResultsCount.replace("{count}", String(result.total_matches))
+        : "";
 
   const activeOption =
     activeIndex >= 0 && activeIndex < options.length ? options[activeIndex] : undefined;
@@ -133,6 +145,8 @@ export function FundSearchBox({
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     const { key } = event;
     if (key === "Tab") {
+      // While the error shows, Retry lives in the dropdown: keep it open so Tab can reach Retry.
+      if (error) return;
       setOpen(false);
       setActiveIndex(-1);
       return;
@@ -151,10 +165,9 @@ export function FundSearchBox({
         }
         return;
       }
-      if (trimmed.length > 0) {
-        setOpen(false);
-        go(`${paths.explore.search()}?${new URLSearchParams({ q: query })}`);
-      }
+      // No active row: open the first fund row, never the placeholder search page.
+      const first = options.find((item) => !item.disabled && item.schemeId);
+      if (first?.schemeId) selectFund(first.schemeId);
       return;
     }
 
@@ -215,9 +228,9 @@ export function FundSearchBox({
           aria-autocomplete="list"
           aria-haspopup="listbox"
           aria-expanded={showDropdown}
-          aria-controls={showDropdown ? listboxId : undefined}
+          aria-controls={showListbox ? listboxId : undefined}
           aria-activedescendant={
-            showDropdown && activeOption ? activeOption.id : undefined
+            showListbox && activeOption ? activeOption.id : undefined
           }
           onFocus={() => {
             engagedRef.current = true;
@@ -246,16 +259,17 @@ export function FundSearchBox({
       </div>
 
       <div aria-live="polite" className="sr-only">
-        {result !== null ? String(result.total_matches) : ""}
+        {announcement}
       </div>
 
-      {showDropdown && (
+      {showStatus && (
+        // Hint, error and Retry sit outside the listbox so they stay reachable and are not read as options.
+        // aria-live is off: the polite region above does the announcing.
         <div
-          id={listboxId}
-          role="listbox"
+          role="status"
+          aria-live="off"
           data-testid="ex-search-dropdown"
           className="ex-search-dropdown"
-          // Clicks on headings, messages, the footer or the scrollbar must not blur the input.
           onMouseDown={(event) => event.preventDefault()}
         >
           {isShort && (
@@ -288,8 +302,19 @@ export function FundSearchBox({
               <span>{exploreCopy.searchEmptyHelp}</span>
             </div>
           )}
+        </div>
+      )}
 
-          {!isShort && !error && result !== null && hasOptions && (
+      {showListbox && (
+        <div
+          id={listboxId}
+          role="listbox"
+          data-testid="ex-search-dropdown"
+          className="ex-search-dropdown"
+          // Clicks on headings, messages, the footer or the scrollbar must not blur the input.
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {result !== null && hasOptions && (
             <>
               <SearchGroups
                 groups={result}

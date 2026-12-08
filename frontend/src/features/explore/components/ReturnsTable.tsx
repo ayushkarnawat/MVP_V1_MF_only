@@ -200,6 +200,13 @@ export function ReturnsTable({ schemeId }: ReturnsTableProps) {
 
   return (
     <section data-testid="ex-perf-returns" aria-labelledby={headingId} style={cardStyle}>
+      <div style={headerRowStyle}>
+        <h2 id={headingId} style={headingStyle}>
+          {copy.returnsTitle}
+        </h2>
+        {readyData !== null && subText !== null && <span style={captionStyle}>{subText}</span>}
+      </div>
+
       {state.status === "loading" && (
         <div data-testid="ex-perf-returns-loading">
           <SectionState status="loading" label={copy.returnsTitle}>
@@ -224,13 +231,6 @@ export function ReturnsTable({ schemeId }: ReturnsTableProps) {
 
       {readyData !== null && (
         <>
-          <div style={headerRowStyle}>
-            <h2 id={headingId} style={headingStyle}>
-              {copy.returnsTitle}
-            </h2>
-            {subText !== null && <span style={captionStyle}>{subText}</span>}
-          </div>
-
           <div style={{ overflowX: "auto" }}>
             <table
               aria-labelledby={headingId}

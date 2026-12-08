@@ -81,13 +81,6 @@ const popoverReasonStyle: CSSProperties = {
   textAlign: "center",
 };
 
-function fillSegmentLabel(label: string, period: string, rawValue: string | null): string {
-  return copy.segment
-    .replace("{label}", label)
-    .replace("{period}", monthLabel(period))
-    .replace("{value}", formatCroreFromRupees(rawValue, { signed: true }));
-}
-
 function parseMagnitude(raw: string | null): number {
   if (raw === null) return 0;
   const parsed = Number(raw);
@@ -133,15 +126,14 @@ function FlowSlot({ point, maxAbs }: FlowSlotProps) {
   const marketVal = parseMagnitude(point.market_move);
   const flowVal = parseMagnitude(point.flow);
 
-  const posSegments: Array<{ key: string; testId: string; label: string; heightPct: number; bg: string }> = [];
-  const negSegments: Array<{ key: string; testId: string; label: string; heightPct: number; bg: string }> = [];
+  const posSegments: Array<{ key: string; testId: string; heightPct: number; bg: string }> = [];
+  const negSegments: Array<{ key: string; testId: string; heightPct: number; bg: string }> = [];
 
   if (!missingEstimate) {
     if (point.market_move !== null) {
       const seg = {
         key: "market",
         testId: "ex-aum-seg-market",
-        label: fillSegmentLabel(copy.legendMarket, point.period, point.market_move),
         heightPct: (Math.abs(marketVal) / maxAbs) * 100,
         bg: "var(--pos)",
       };
@@ -151,7 +143,6 @@ function FlowSlot({ point, maxAbs }: FlowSlotProps) {
     const flowSeg = {
       key: "flow",
       testId: "ex-aum-seg-flow",
-      label: fillSegmentLabel(copy.legendFlow, point.period, point.flow),
       heightPct: (Math.abs(flowVal) / maxAbs) * 100,
       bg: "var(--c3)",
     };
@@ -167,16 +158,8 @@ function FlowSlot({ point, maxAbs }: FlowSlotProps) {
       data-testid="ex-aum-flow-period"
       data-period={point.period}
       data-flow-reason={point.flow_reason ?? undefined}
-      tabIndex={needsReveal ? 0 : undefined}
       onMouseEnter={needsReveal ? () => setRevealed(true) : undefined}
       onMouseLeave={needsReveal ? () => setRevealed(false) : undefined}
-      onFocus={needsReveal ? () => setRevealed(true) : undefined}
-      onBlur={needsReveal ? () => setRevealed(false) : undefined}
-      className={
-        needsReveal
-          ? "focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)]"
-          : undefined
-      }
       style={{
         flex: 1,
         minWidth: 0,
@@ -234,7 +217,6 @@ function FlowSlot({ point, maxAbs }: FlowSlotProps) {
                 <div
                   key={seg.key}
                   data-testid={seg.testId}
-                  aria-label={seg.label}
                   style={{
                     width: "100%",
                     height: `${seg.heightPct}%`,
@@ -260,7 +242,6 @@ function FlowSlot({ point, maxAbs }: FlowSlotProps) {
                 <div
                   key={seg.key}
                   data-testid={seg.testId}
-                  aria-label={seg.label}
                   style={{
                     width: "100%",
                     height: `${seg.heightPct}%`,
@@ -293,7 +274,7 @@ export function FlowsChart({ series, basis }: FlowsChartProps) {
   return (
     <figure data-testid="ex-aum-flows" style={cardStyle}>
       <div style={headerRowStyle}>
-        <h3 style={headingStyle}>{copy.chartTitle[basis]}</h3>
+        <h2 style={headingStyle}>{copy.chartTitle[basis]}</h2>
         <span style={captionStyle}>{copy.chartSub}</span>
       </div>
 
@@ -366,6 +347,32 @@ export function FlowsChart({ series, basis }: FlowsChartProps) {
           <TermTip term="flows" label={copy.legendFlow} />
         </span>
       </div>
+
+      <table className="sr-only" data-testid="ex-aum-flows-table">
+        <caption>{copy.chartName}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{copy.columns.period[basis]}</th>
+            <th scope="col">{copy.legendMarket}</th>
+            <th scope="col">{copy.legendFlow}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {series.map((point) => (
+            <tr key={point.period}>
+              <th scope="row">{monthLabel(point.period)}</th>
+              {point.flow === null ? (
+                <td colSpan={2}>{point.flow_reason !== null ? copy.flowReasons[point.flow_reason] : "—"}</td>
+              ) : (
+                <>
+                  <td>{formatCroreFromRupees(point.market_move, { signed: true })}</td>
+                  <td>{formatCroreFromRupees(point.flow, { signed: true })}</td>
+                </>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
       <figcaption style={captionStyle}>{copy.method}</figcaption>
     </figure>

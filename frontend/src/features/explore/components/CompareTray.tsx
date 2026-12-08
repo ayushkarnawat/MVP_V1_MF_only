@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { getCompare } from "../api";
 import { exploreCompareCopy as copy } from "../exploreCopy";
@@ -13,6 +13,15 @@ export function CompareTray(_props: CompareTrayProps) {
   const tray = useCompareTray();
   const hintId = useId();
   const [namesById, setNamesById] = useState<Record<string, string>>({});
+  const sectionRef = useRef<HTMLElement | null>(null);
+  // Where focus goes once the removed chip is gone: a chip id, or "page" when the tray empties.
+  const pendingFocusRef = useRef<string | null>(null);
+
+  function removeChip(id: string) {
+    const index = tray.ids.indexOf(id);
+    pendingFocusRef.current = tray.ids[index + 1] ?? tray.ids[index - 1] ?? "page";
+    tray.remove(id);
+  }
 
   const idsKey = tray.ids.join(",");
 
@@ -44,12 +53,31 @@ export function CompareTray(_props: CompareTrayProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsKey]);
 
+  useEffect(() => {
+    const target = pendingFocusRef.current;
+    if (target === null) return;
+    pendingFocusRef.current = null;
+    if (target === "page") {
+      const h1 = document.querySelector("h1");
+      if (h1) {
+        if (!h1.hasAttribute("tabindex")) h1.setAttribute("tabindex", "-1");
+        h1.focus();
+      }
+      return;
+    }
+    const chip = Array.from(
+      sectionRef.current?.querySelectorAll<HTMLElement>("[data-chip-id]") ?? [],
+    ).find((el) => el.dataset.chipId === target);
+    (chip ?? sectionRef.current?.querySelector<HTMLElement>('[data-testid="ex-compare-tray-go"]'))?.focus();
+  }, [idsKey]);
+
   if (tray.count === 0) {
     return null;
   }
 
   return (
     <section
+      ref={sectionRef}
       data-testid="ex-compare-tray"
       aria-label={copy.trayTitle}
       style={{
@@ -71,7 +99,7 @@ export function CompareTray(_props: CompareTrayProps) {
           gap: "var(--space-2)",
         }}
       >
-        <h3
+        <span
           style={{
             margin: 0,
             fontFamily: "var(--font-display)",
@@ -82,7 +110,7 @@ export function CompareTray(_props: CompareTrayProps) {
           }}
         >
           {copy.trayTitle}
-        </h3>
+        </span>
         <span
           data-testid="ex-compare-tray-count"
           aria-live="polite"
@@ -110,8 +138,9 @@ export function CompareTray(_props: CompareTrayProps) {
               key={id}
               type="button"
               data-testid="ex-compare-tray-chip"
+              data-chip-id={id}
               aria-label={fill(copy.trayRemove, { name })}
-              onClick={() => tray.remove(id)}
+              onClick={() => removeChip(id)}
               className="focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)]"
               style={{
                 display: "inline-flex",
@@ -145,7 +174,7 @@ export function CompareTray(_props: CompareTrayProps) {
               padding: "var(--space-1) var(--space-3)",
               borderRadius: "999px",
               backgroundColor: "var(--pos)",
-              color: "var(--ui-page)",
+              color: "var(--ui-on-green)",
               fontFamily: "var(--font-body)",
               fontSize: "var(--type-caption-size)",
               fontWeight: "var(--type-h1-weight)",
