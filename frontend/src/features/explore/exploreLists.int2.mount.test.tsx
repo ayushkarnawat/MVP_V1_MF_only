@@ -32,17 +32,17 @@ function seedTray(ids: string[]) {
   resetCompareTrayForTests({ rereadStorage: true });
 }
 
-const pages: Array<[string, string, string, ReactElement, string]> = [
-  ["category", "/explore/categories/:categoryKey", "/explore/categories/flexi_cap", <CategoryPage />, "ex-cat-page"],
-  ["fund house", "/explore/amcs/:amcKey", "/explore/amcs/meridian", <AmcPage />, "ex-amc-page"],
-  ["screener", "/explore/screener", "/explore/screener", <ScreenerPage />, "ex-screen-page"],
-  ["watchlist", "/explore/watchlist", "/explore/watchlist", <WatchlistPage />, "ex-watch-page"],
-  ["stock funds", "/explore/stocks/:isin", "/explore/stocks/INE000A01010", <StockFundsPage />, "ex-stock-page"],
+const pages: Array<[string, string, string, () => ReactElement, string]> = [
+  ["category", "/explore/categories/:categoryKey", "/explore/categories/flexi_cap", () => <CategoryPage />, "ex-cat-page"],
+  ["fund house", "/explore/amcs/:amcKey", "/explore/amcs/meridian", () => <AmcPage />, "ex-amc-page"],
+  ["screener", "/explore/screener", "/explore/screener", () => <ScreenerPage />, "ex-screen-page"],
+  ["watchlist", "/explore/watchlist", "/explore/watchlist", () => <WatchlistPage />, "ex-watch-page"],
+  ["stock funds", "/explore/stocks/:isin", "/explore/stocks/INE000A01010", () => <StockFundsPage />, "ex-stock-page"],
 ];
 
-it.each(pages)("X3-12: the %s list page shows the tray strip at its top", async (_name, route, path, element, pageId) => {
+it.each(pages)("X3-12: the %s list page shows the tray strip at its top", async (_name, route, path, renderPage, pageId) => {
   seedTray(compareGolden.rows.map(row => row.scheme_id).slice(0, 2));
-  renderInShell(<Routes><Route path={route} element={element} /></Routes>, { path });
+  renderInShell(<Routes><Route path={route} element={renderPage()} /></Routes>, { path });
   const page = await screen.findByTestId(pageId);
   const tray = within(page).getByTestId("ex-compare-tray");
   expect(page.firstElementChild).toBe(tray);
