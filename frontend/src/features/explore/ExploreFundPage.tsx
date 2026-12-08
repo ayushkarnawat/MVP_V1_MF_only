@@ -7,6 +7,8 @@ import { AllocationCard } from "./components/AllocationCard";
 import { AumChart } from "./components/AumChart";
 import { CalcTile } from "./components/CalcTile";
 import { CalculatorCard } from "./components/CalculatorCard";
+import { CompareToggle } from "./components/CompareToggle";
+import { CompareTray } from "./components/CompareTray";
 import { ExpenseHistory } from "./components/ExpenseHistory";
 import { FundHeader } from "./components/FundHeader";
 import { HoldingsTracker } from "./components/HoldingsTracker";
@@ -59,14 +61,20 @@ export function ExploreFundPage() {
   };
 
   return (
-    <div data-testid="ex-fund-page">
+    <div data-testid="ex-fund-page" style={{ display: "grid", gap: "var(--space-4)" }}>
+      {/* X3-12: the compare tray strip sits at the top of the fund page; it renders nothing when empty. */}
+      <CompareTray />
       <FundPageFrame
         mode="explore"
         chrome="none"
         schemeId={schemeId}
         tab="overview"
         aboveTabs={(ctx) => (
-          <FundHeader summary={ctx.summary} held={ctx.summary.held} />
+          <FundHeader
+            summary={ctx.summary}
+            held={ctx.summary.held}
+            compare={<CompareToggle schemeId={ctx.summary.scheme.id} fundName={ctx.summary.scheme.name} />}
+          />
         )}
       >
         {(ctx) => (

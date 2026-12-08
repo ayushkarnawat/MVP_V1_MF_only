@@ -6,6 +6,7 @@ import { formatPercent } from "@/lib/format";
 import { paths } from "@/shell/nav/paths";
 import { exploreCopy as copy } from "../exploreCopy";
 import type { ListFundRow } from "../types";
+import { CompareToggle } from "./CompareToggle";
 import { HeldBadge } from "./HeldBadge";
 import { LimitedDataTip } from "./LimitedDataTip";
 import { RankCell } from "./RankCell";
@@ -173,6 +174,8 @@ export function RankedFundTable({
                   {copy.states.underThreeYears}
                 </span>
               )}
+              {/* X3-12: list rows put a fund into the compare tray. */}
+              <CompareToggle schemeId={row.scheme_id} fundName={row.name} />
             </div>
             {subline && (
               <small

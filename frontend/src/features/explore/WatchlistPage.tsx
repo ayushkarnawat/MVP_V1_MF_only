@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { SectionState } from "../individual-fund/components/SectionState";
+import { CompareTray } from "./components/CompareTray";
 import { EmptyState } from "./components/EmptyState";
 import { StaleNotice } from "./components/StaleNotice";
 import { WatchlistRow } from "./components/WatchlistRow";
@@ -100,6 +101,8 @@ export default function WatchlistPage() {
         color: "var(--ui-text)",
       }}
     >
+      {/* X3-12: the compare tray strip sits at the top of every Explore list page; it renders nothing when empty. */}
+      <CompareTray />
       <nav
         data-testid="ex-watch-crumb"
         aria-label={copy.watchlist}

@@ -5,6 +5,7 @@ import { shortCategory } from "@/features/individual-fund/fundFormat";
 import { paths } from "@/shell/nav/paths";
 import type { AmcPageProps } from "./AmcPage.props";
 import { AmcHeader } from "./components/AmcHeader";
+import { CompareTray } from "./components/CompareTray";
 import { EmptyState } from "./components/EmptyState";
 import { Pagination } from "./components/Pagination";
 import { RankedFundTable } from "./components/RankedFundTable";
@@ -205,6 +206,8 @@ export function AmcPage(_props: AmcPageProps) {
         color: "var(--ui-text)",
       }}
     >
+      {/* X3-12: the compare tray strip sits at the top of every Explore list page; it renders nothing when empty. */}
+      <CompareTray />
       {amcSummary && (
         <AmcHeader
           name={amcSummary.name}
