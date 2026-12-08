@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { renderInShell } from "@/shell/testing";
 import { formatDate, formatPercent, formatRupees } from "@/lib/format";
@@ -24,15 +24,14 @@ it("renders three fund columns and the exact row order from the API", () => {
   setup();
   expect(screen.getByTestId("ex-compare-table")).toHaveRole("table");
   expect(screen.getAllByTestId("ex-compare-col").map(col => within(col).getByText(golden.rows.find(row => col.textContent?.includes(row.name))!.name).textContent)).toEqual(golden.rows.map(row => row.name));
-  const labels = [copy.rowPlanCategory, copy.rowReturns, copy.rowReturn3y, copy.rowVolatility, copy.rowDrawdown, copy.rowCost, copy.rowSize, copy.rowPairs, copy.rowPortfolio, copy.rowHeld];
+  const labels = [copy.rowPlanCategory, copy.rowReturns, copy.rowReturn3y, copy.rowVolatility, copy.rowDrawdown, copy.rowCost, copy.rowSize, copy.rowTop10, copy.rowManager, copy.rowPairs, copy.rowPortfolio, copy.rowHeld];
   expect(within(screen.getByTestId("ex-compare-table")).getAllByRole("rowheader").map(header => header.textContent)).toEqual(labels);
   for (const col of screen.getAllByTestId("ex-compare-col")) expect(col).toHaveAttribute("scope", "col");
   for (const header of screen.getAllByRole("rowheader")) expect(header).toHaveAttribute("scope", "row");
 });
-it.each([golden, two, one, overlap])("omits the deferred rows and every S23 region except the strip", fixture => {
+it.each([golden, two, one, overlap])("omits every S23 region except the strip", fixture => {
   setup(fixture as CompareResult);
-  for (const label of ["Top 10 weight", "Manager, since", "Download PDF report", "Month", "Ask about this fund", "Watchlist and report"]) expect(screen.queryByText(label)).toBeNull();
-  for (const id of ["ex-compare-row-top10", "ex-compare-row-manager"]) expect(screen.queryByTestId(id)).toBeNull();
+  for (const label of ["Download PDF report", "Month", "Ask about this fund", "Watchlist and report"]) expect(screen.queryByText(label)).toBeNull();
 });
 it("renders two funds with one pair", () => { setup(two as CompareResult); expect(screen.getAllByTestId("ex-compare-col")).toHaveLength(2); expect(screen.getAllByTestId("ex-compare-pair")).toHaveLength(1); });
 it("renders one fund without a pair row", () => { setup(one as CompareResult); expect(screen.getAllByTestId("ex-compare-col")).toHaveLength(1); expect(screen.queryByTestId("ex-compare-row-pairs")).toBeNull(); expect(screen.queryByTestId("ex-compare-pair")).toBeNull(); });
@@ -113,4 +112,61 @@ it("names each remove button with its fund and emits that id", () => {
 it("uses a dash for a missing category name and omits a null plan", () => {
   const data = structuredClone(one) as CompareResult; data.rows[0].plan_type = null; setup(data, {});
   expect(cells("plan")[0].textContent).toBe("—");
+});
+it.each([golden, two, one, overlap])("draws the Top 10 weight and Manager rows between Fund size and the overlap rows for every fixture", fixture => {
+  setup(fixture as CompareResult);
+  const rows = Array.from(screen.getByTestId("ex-compare-table").querySelectorAll("tbody tr"), row => row.getAttribute("data-testid"));
+  const expected = ["ex-compare-row-size", "ex-compare-row-top10", "ex-compare-row-manager", ...(fixture.rows.length >= 2 ? ["ex-compare-row-pairs"] : []), "ex-compare-row-portfolio"];
+  expect(rows.slice(rows.indexOf("ex-compare-row-size"), rows.indexOf("ex-compare-row-size") + expected.length)).toEqual(expected);
+  for (const [suffix, label] of [["top10", copy.rowTop10], ["manager", copy.rowManager]]) {
+    expect(cells(suffix)).toHaveLength(fixture.rows.length);
+    const header = within(screen.getByTestId(`ex-compare-row-${suffix}`)).getByRole("rowheader", { name: label });
+    expect(header.tagName).toBe("TH"); expect(header).toHaveAttribute("scope", "row"); expect(header.textContent).toBe(label);
+    for (const cell of cells(suffix)) expect(cell.tagName).toBe("TD");
+  }
+});
+it("shows the Top 10 weight as a whole percent of the given string", () => {
+  setup();
+  golden.rows.forEach((row, i) => {
+    if (row.top10_weight !== null) expect(cells("top10")[i].textContent).toBe(formatPercent(row.top10_weight, { digits: 0 }));
+  });
+  cleanup();
+  const data = structuredClone(golden) as CompareResult;
+  const values = ["46.4", "46.5", "0.000000"];
+  data.rows.forEach((row, i) => { row.top10_weight = values[i]; }); setup(data);
+  values.forEach((value, i) => expect(cells("top10")[i].textContent).toBe(formatPercent(value, { digits: 0 })));
+  expect(cells("top10")[2].textContent).not.toBe("—");
+});
+it("shows a dash, never a zero, when Top 10 weight is missing", () => {
+  setup();
+  const missing = cells("top10")[2].textContent?.replace(/\s+/g, " ").trim();
+  expect(missing).toBe(`— ${copy.portfolioNoDisclosure}`); expect(missing).not.toMatch(/\b0\b/);
+  cleanup();
+  const data = structuredClone(one) as CompareResult;
+  data.rows[0].top10_weight = null; data.rows[0].holdings_as_of = "2026-10-31"; setup(data);
+  expect(cells("top10")[0].textContent).toBe("—");
+});
+it("shows the manager name with the start year, the name alone, or Not available yet", () => {
+  setup();
+  expect(cells("manager")[0].textContent).toBe(`${golden.rows[0].manager_name}, ${golden.rows[0].manager_since!.slice(0, 4)}`);
+  expect(cells("manager")[1].textContent).toBe(golden.rows[1].manager_name);
+  expect(cells("manager")[2].textContent).toBe(copy.managerNotAvailable);
+});
+it.each([["2019-04-01", "2019"], ["2020-01-01", "2020"], ["2019-12-31", "2019"]])("takes the manager year from the date text without a Date object", (date, year) => {
+  const data = structuredClone(one) as CompareResult;
+  data.rows[0].manager_name = "Example Manager A"; data.rows[0].manager_since = date; setup(data);
+  expect(cells("manager")[0].textContent).toBe(`${data.rows[0].manager_name}, ${year}`);
+});
+it("shows Not available yet when there is no manager even if a start date exists", () => {
+  const data = structuredClone(one) as CompareResult;
+  data.rows[0].manager_name = null; data.rows[0].manager_since = "2019-04-01"; setup(data);
+  expect(cells("manager")[0].textContent).toBe(copy.managerNotAvailable);
+});
+it("keeps the API order in the Top 10 and Manager rows", () => {
+  setup({ ...golden, rows: [...golden.rows].reverse() } as CompareResult);
+  expect(cells("manager").map(cell => cell.textContent)).toEqual([
+    copy.managerNotAvailable, golden.rows[1].manager_name,
+    `${golden.rows[0].manager_name}, ${golden.rows[0].manager_since!.slice(0, 4)}`,
+  ]);
+  expect(cells("top10")[0].textContent?.replace(/\s+/g, " ").trim()).toBe(`— ${copy.portfolioNoDisclosure}`);
 });

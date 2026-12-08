@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Route, Routes, useLocation, useNavigationType } from "react-router";
 import { renderInShell } from "@/shell/testing";
 import { ApiError, invalidateApiCache } from "@/lib/apiClient";
+import { formatPercent } from "@/lib/format";
 import * as session from "../auth/session";
 import * as api from "./api";
 import { COMPARE_TRAY_STORAGE_KEY, useCompareTray } from "./useCompareTray";
@@ -53,8 +54,7 @@ it("shows three funds the shared header pair entries and portfolio reasons", asy
   expect(screen.getAllByTestId("ex-compare-pair")).toHaveLength(3);
   expect(screen.getByTestId("ex-compare-row-portfolio")).toHaveTextContent(copy.portfolioNeedsStatement);
   expect(screen.getByTestId("ex-compare-footnote")).toHaveTextContent(copy.footnoteDisclaimer);
-  for (const label of ["Top 10 weight", "Manager, since", "Download PDF report", "Month", "Ask about this fund", "Watchlist and report"]) expect(screen.queryByText(label)).toBeNull();
-  expect(screen.queryByTestId("ex-compare-row-top10")).toBeNull(); expect(screen.queryByTestId("ex-compare-row-manager")).toBeNull();
+  for (const label of ["Download PDF report", "Month", "Ask about this fund", "Watchlist and report"]) expect(screen.queryByText(label)).toBeNull();
 });
 it("requests address ids in order without caching even on repeat visits", async () => {
   vi.mocked(api.getCompare).mockRestore(); vi.spyOn(session, "getToken").mockReturnValue("test-token");
@@ -126,4 +126,15 @@ it("disables adding at three funds and explains the limit", async () => {
 it("keeps nonalphabetical API column order", async () => {
   const data = structuredClone(golden) as CompareResult; data.rows.reverse(); answer(data); renderPage(`?ids=${[...ids].reverse().join(",")}`); await ready();
   const cols = screen.getAllByTestId("ex-compare-col"); data.rows.forEach((row, i) => expect(cols[i]).toHaveTextContent(row.name));
+});
+it("shows the Top 10 weight and Manager rows with the values of the answer", async () => {
+  renderPage(); await ready(); await requested(ids);
+  const top10 = screen.getByTestId("ex-compare-row-top10"); expect(top10).toBeInTheDocument();
+  expect(within(top10).getAllByRole("cell")[0].textContent).toBe(formatPercent(golden.rows[0].top10_weight, { digits: 0 }));
+  const manager = screen.getByTestId("ex-compare-row-manager"); expect(manager).toBeInTheDocument();
+  const managerCells = within(manager).getAllByRole("cell");
+  expect(managerCells[0].textContent).toBe(`${golden.rows[0].manager_name}, ${golden.rows[0].manager_since!.slice(0, 4)}`);
+  expect(managerCells[2].textContent).toBe(copy.managerNotAvailable);
+  expect(screen.getByRole("rowheader", { name: copy.rowTop10 })).toBeInTheDocument();
+  expect(screen.getByRole("rowheader", { name: copy.rowManager })).toBeInTheDocument();
 });
