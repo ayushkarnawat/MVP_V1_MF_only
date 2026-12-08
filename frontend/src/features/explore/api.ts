@@ -6,6 +6,7 @@ import type { CompareResult, ScenarioResult, ScreenerQuery, ScreenerResult, Stoc
 import type { SimilarFundsResult } from "./types";
 import type { ExpenseHistory, ExpenseUnavailable, SchemeDetails, HoldingsMonths, HoldingsUnavailable, HoldingsChanges, RollingStats, RollingUnavailable, RollingWindow, RiskSection, RiskUnavailable, AumFlows, AumFlowsUnavailable, ManagerSection, ManagerUnavailable } from "./types";
 import type { FundUpdates, FundUpdatesUnavailable, SectorHistory, SectorHistoryUnavailable, SectorMonths, UpdateFilterKind } from "./types";
+import type { FundScore, MethodologyUnavailable, ScoreMethodology, ScoreUnavailable } from "./types";
 
 export type { ListQuery } from "./types";
 export type { ScreenerQuery } from "./types";
@@ -149,4 +150,10 @@ export function getFundSectors(schemeId: string, months: SectorMonths, signal?: 
 export function getFundUpdates(schemeId: string, kind?: UpdateFilterKind, signal?: AbortSignal): Promise<FundUpdates | FundUpdatesUnavailable> {
   const query = kind === undefined ? "" : `?${new URLSearchParams({ kind })}`;
   return get(`/explore/funds/${encodeURIComponent(schemeId)}/updates${query}`, { signal });
+}
+export function getFundScore(schemeId: string, signal?: AbortSignal): Promise<FundScore | ScoreUnavailable> {
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/score`, { signal });
+}
+export function getScoreMethodology(signal?: AbortSignal): Promise<ScoreMethodology | MethodologyUnavailable> {
+  return get("/explore/score/methodology", { signal });
 }

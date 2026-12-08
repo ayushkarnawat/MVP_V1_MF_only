@@ -13,6 +13,7 @@ import aum from "./fixtures/aum_flows.json";
 import manager from "./fixtures/manager.json";
 import sectors from "./fixtures/sector_history.json";
 import updates from "./fixtures/updates.json";
+import score from "./fixtures/score.json";
 
 beforeEach(() => { invalidateApiCache(); vi.spyOn(session, "getToken").mockReturnValue("test-token"); });
 afterEach(() => { invalidateApiCache(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -109,6 +110,37 @@ it("sector history and updates use the reference-data cache and raise ApiError o
   expect(fetcher).toHaveBeenCalledTimes(1);
   vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => Response.json({ detail: "Missing." }, { status: 404 })));
   for (const call of [() => api.getFundSectors("missing", 12), () => api.getFundUpdates("missing")]) {
+    const error = await call().catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 404 });
+  }
+});
+it("score sends auth and cancellation to the encoded fund path and returns the unchanged golden", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(score));
+  vi.stubGlobal("fetch", fetcher);
+  const signal = new AbortController().signal;
+  expect(await api.getFundScore("a/b", signal)).toEqual(score);
+  const [url, options] = fetcher.mock.calls[0];
+  const parsed = new URL(String(url));
+  expect(parsed.pathname + parsed.search).toBe("/explore/funds/a%2Fb/score");
+  expect(new Headers(options?.headers).get("Authorization")).toBe("Bearer test-token");
+  expect(options?.signal).toBe(signal);
+});
+it("methodology calls the score methodology path with auth and cancellation", async () => {
+  const methodology = { status: "ready", methodology_version: "2.0", sections: [{ key: "k", title: "T", paragraphs: ["P."] }] };
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(methodology));
+  vi.stubGlobal("fetch", fetcher);
+  const signal = new AbortController().signal;
+  expect(await api.getScoreMethodology(signal)).toEqual(methodology);
+  const [url, options] = fetcher.mock.calls[0];
+  const parsed = new URL(String(url));
+  expect(parsed.pathname + parsed.search).toBe("/explore/score/methodology");
+  expect(new Headers(options?.headers).get("Authorization")).toBe("Bearer test-token");
+  expect(options?.signal).toBe(signal);
+});
+it("score and methodology raise ApiError on 404", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => Response.json({ detail: "Missing." }, { status: 404 })));
+  for (const call of [() => api.getFundScore("missing"), () => api.getScoreMethodology()]) {
     const error = await call().catch((reason: unknown) => reason);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 404 });

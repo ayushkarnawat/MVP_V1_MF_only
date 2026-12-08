@@ -1,18 +1,18 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
-import { expenseHistorySchema, schemeDetailsSchema, holdingsMonthsSchema, holdingsChangesSchema, rollingStatsSchema, riskSchema, aumFlowsSchema, managerSchema, overviewSchema, sectorHistorySchema, fundUpdatesSchema } from "../types";
+import { expenseHistorySchema, schemeDetailsSchema, holdingsMonthsSchema, holdingsChangesSchema, rollingStatsSchema, riskSchema, aumFlowsSchema, managerSchema, overviewSchema, sectorHistorySchema, fundUpdatesSchema, scoreSchema, methodologySchema } from "../types";
 import type { ReportCard } from "../types";
 
 const ROOT = process.cwd();
 const read = (name: string) => JSON.parse(readFileSync(resolve(ROOT, `src/features/explore/fixtures/${name}.json`), "utf8"));
-const fixtures = { expenses: expenseHistorySchema, scheme_details: schemeDetailsSchema, holdings_months: holdingsMonthsSchema, holdings_changes: holdingsChangesSchema, rolling_stats: rollingStatsSchema, risk: riskSchema, aum_flows: aumFlowsSchema, manager: managerSchema, overview: overviewSchema, sector_history: sectorHistorySchema, updates: fundUpdatesSchema };
+const fixtures = { expenses: expenseHistorySchema, scheme_details: schemeDetailsSchema, holdings_months: holdingsMonthsSchema, holdings_changes: holdingsChangesSchema, rolling_stats: rollingStatsSchema, risk: riskSchema, aum_flows: aumFlowsSchema, manager: managerSchema, overview: overviewSchema, sector_history: sectorHistorySchema, updates: fundUpdatesSchema, score: scoreSchema };
 const reasons = {
   expenses: ["no_ter_history"], holdings_months: ["no_holdings", "before_history_start", "not_disclosed", "no_equity_holdings"],
   holdings_changes: ["no_holdings", "before_history_start", "not_disclosed", "no_equity_holdings"],
   rolling_stats: ["no_prices", "prices_stale", "price_data_invalid", "no_prices_in_52_weeks"],
   risk: ["metrics_not_ready", "history_under_24_months"], aum_flows: ["no_aum"], manager: ["no_manager_data"],
-  sector_history: ["no_holdings"], updates: ["no_updates"],
+  sector_history: ["no_holdings"], updates: ["no_updates"], score: ["score_off"],
 };
 for (const [name, schema] of Object.entries(fixtures)) {
   it(`${name} satisfies its strict wire contract`, () => { expect(schema.check(read(name), name)).toEqual([]); });
@@ -40,6 +40,7 @@ for (const [name, schema] of Object.entries(fixtures)) {
       case "sector_history": value.months[0].sectors[0].weight = 1; break;
       // updates carries no decimals: a numeric occurred_on date is invalid instead.
       case "updates": value.items[0].occurred_on = 1; break;
+      case "score": value.bars[0].score = 1; break;
     }
     expect(schema.check(value, name).length).toBeGreaterThan(0);
   });
@@ -108,4 +109,39 @@ it("updates pins kinds, codes, origins and string-or-integer facts", () => {
     expect(fundUpdatesSchema.check({ ...ready, items: [{ ...item, ...patch }] }, "updates").length).toBeGreaterThan(0);
   }
   expect(fundUpdatesSchema.check({ ...ready, items: [{ ...item, origin: "unifolio", code: "portfolio_move", facts: { month: "2026-10-01", new: 3, exited: 2 }, url: null }] }, "updates")).toEqual([]);
+});
+it("score pins states, reasons, text keys, bands, bar keys and nested decimals", () => {
+  const ready = read("score");
+  const bar = ready.bars[0];
+  const notScored = { ...ready, state: "not_scored", reason: "small_group", text_key: "not_scored.small_group", score: null,
+    band: null, score_as_of: null, methodology_version: null, category: null, plan: null, rank: null, peer_count: null,
+    peer_scores: [], previous: null, change: null, display_only: {},
+    bars: ready.bars.map((entry: typeof bar) => ({ ...entry, score: null, raw: null })) };
+  expect(scoreSchema.check(notScored, "score")).toEqual([]);
+  for (const state of ["held", "provisional", "data_incomplete", "small_peer_group"]) {
+    expect(scoreSchema.check({ ...ready, state, held_since: "2026-11-30", flags: ["provisional", "data_incomplete:hit"],
+      incomplete_metrics: ["hit"] }, "score")).toEqual([]);
+  }
+  expect(scoreSchema.check({ ...ready, previous: { as_of: "2026-10-31", score: null, band: null } }, "score")).toEqual([]);
+  for (const patch of [{ state: "great" }, { reason: "unknown" }, { text_key: "not_scored.other" }, { band: "Superb" },
+    { plan: "retail" }, { rank: 1.5 }, { peer_scores: [70] }, { change: 1.2 }, { previous: { ...ready.previous, score: 76.5 } },
+    { display_only: { max_drawdown: -12.3 } }, { bars: [{ ...bar, key: "alpha" }] }, { bars: [{ ...bar, weight: 20 }] },
+    { bars: [{ ...bar, extra: true }] }, { scheme_id: "not-a-uuid" }]) {
+    expect(scoreSchema.check({ ...ready, ...patch }, "score").length).toBeGreaterThan(0);
+  }
+  // Unavailable carries only score_off; any other reason is a contract break.
+  expect(scoreSchema.check({ status: "unavailable", reason: "methodology_missing" }, "score").length).toBeGreaterThan(0);
+});
+it("methodology accepts a hand-built ready payload and methodology_missing only", () => {
+  // No backend golden for the methodology: the payload is built from the MethodologyResult model.
+  const ready = { status: "ready", methodology_version: "2.0",
+    sections: [{ key: "how_the_score_works", title: "How the score works", paragraphs: ["One.", "- Two."] }] };
+  expect(methodologySchema.check(ready, "methodology")).toEqual([]);
+  expect(methodologySchema.check({ ...ready, sections: [] }, "methodology")).toEqual([]);
+  expect(methodologySchema.check({ status: "unavailable", reason: "methodology_missing" }, "methodology")).toEqual([]);
+  for (const value of [{ ...ready, extra: true }, { ...ready, methodology_version: 2 },
+    { ...ready, sections: [{ ...ready.sections[0], paragraphs: [1] }] }, { ...ready, sections: [{ key: "k", title: "T" }] },
+    { status: "unavailable", reason: "score_off" }]) {
+    expect(methodologySchema.check(value, "methodology").length).toBeGreaterThan(0);
+  }
 });

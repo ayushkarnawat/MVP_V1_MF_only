@@ -1620,3 +1620,73 @@ export const fundUpdatesReadySchema = obj<FundUpdates>({
 });
 export const fundUpdatesUnavailableSchema = obj<FundUpdatesUnavailable>({ status: lit("unavailable"), reason: lit("no_updates") });
 export const fundUpdatesSchema = either(fundUpdatesReadySchema, fundUpdatesUnavailableSchema);
+
+// X4-26 score card and methodology (X4-14 routes). Scores, raws, weights and changes are decimal strings.
+export type ScoreState = "ready" | "held" | "provisional" | "data_incomplete" | "small_peer_group" | "not_scored";
+export type NotScoredReason = "plan_unknown" | "out_of_scope" | "small_group" | "history_under_3_years" | "no_published_score";
+export type ScoreBand = "Excellent" | "Good" | "Average" | "Below Average" | "Weak";
+export type ScoreBarKey = "rolling_returns" | "beats_benchmark" | "market_capture" | "information_ratio" | "sortino" | "valuation" | "cost";
+export interface ScoreBar { key: ScoreBarKey; score: string | null; raw: string | null; weight: string; neutral: boolean }
+export interface PreviousScore { as_of: string; score: string | null; band: ScoreBand | null }
+/** The backend ScoreCard; renamed because the component is ScoreCard. */
+export interface FundScore {
+  status: "ready"; scheme_id: string; basis_scheme_id: string; idcw_growth_twin: boolean; as_of: string; computed_at: string;
+  state: ScoreState; reason: NotScoredReason | null; text_key: `not_scored.${NotScoredReason}` | null;
+  score: string | null; band: ScoreBand | null; score_as_of: string | null; methodology_version: string | null;
+  category: string | null; plan: "direct" | "regular" | null; rank: number | null; rank_visible: boolean;
+  peer_count: number | null; peer_scores: string[]; flags: string[]; incomplete_metrics: string[];
+  held_since: string | null; previous: PreviousScore | null; change: string | null; bars: ScoreBar[];
+  display_only: Record<string, string | null>;
+}
+export interface ScoreUnavailable { status: "unavailable"; reason: "score_off" }
+export interface MethodologySection { key: string; title: string; paragraphs: string[] }
+export interface ScoreMethodology { status: "ready"; methodology_version: string; sections: MethodologySection[] }
+export interface MethodologyUnavailable { status: "unavailable"; reason: "methodology_missing" }
+const notScoredReasons: NotScoredReason[] = ["plan_unknown", "out_of_scope", "small_group", "history_under_3_years", "no_published_score"];
+const scoreBands: ScoreBand[] = ["Excellent", "Good", "Average", "Below Average", "Weak"];
+const scoreBand = nullable(lit(...scoreBands));
+// Backend display_only is dict[str, str | None]; its values are metric figures, so decimal strings.
+const displayOnly: Schema<Record<string, string | null>> = { check: (value, path) => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return [`${path}: expected object`];
+  return Object.entries(value).flatMap(([key, entry]) => nullable(decimal).check(entry, `${path}.${key}`));
+} };
+// reason, text_key and band are plain str on the backend model; pin the values score_card.py and score_config.py produce.
+export const scoreReadySchema = obj<FundScore>({
+  status: lit("ready"),
+  scheme_id: uuid,
+  basis_scheme_id: uuid,
+  idcw_growth_twin: bool,
+  as_of: date,
+  computed_at: timestamp,
+  state: lit<ScoreState>("ready", "held", "provisional", "data_incomplete", "small_peer_group", "not_scored"),
+  reason: nullable(lit(...notScoredReasons)),
+  text_key: nullable(lit(...notScoredReasons.map((reason) => `not_scored.${reason}` as const))),
+  score: nullable(decimal),
+  band: scoreBand,
+  score_as_of: nullable(date),
+  methodology_version: nullable(str),
+  category: nullable(str),
+  plan: nullable(lit("direct", "regular")),
+  rank: nullable(count),
+  rank_visible: bool,
+  peer_count: nullable(count),
+  peer_scores: arr(decimal),
+  flags: arr(str),
+  incomplete_metrics: arr(str),
+  held_since: nullable(date),
+  previous: nullable(obj<PreviousScore>({ as_of: date, score: nullable(decimal), band: scoreBand })),
+  change: nullable(decimal),
+  bars: arr(obj<ScoreBar>({
+    key: lit<ScoreBarKey>("rolling_returns", "beats_benchmark", "market_capture", "information_ratio", "sortino", "valuation", "cost"),
+    score: nullable(decimal), raw: nullable(decimal), weight: decimal, neutral: bool,
+  })),
+  display_only: displayOnly,
+});
+export const scoreUnavailableSchema = obj<ScoreUnavailable>({ status: lit("unavailable"), reason: lit("score_off") });
+export const scoreSchema = either(scoreReadySchema, scoreUnavailableSchema);
+export const methodologyReadySchema = obj<ScoreMethodology>({
+  status: lit("ready"), methodology_version: str,
+  sections: arr(obj<MethodologySection>({ key: str, title: str, paragraphs: arr(str) })),
+});
+export const methodologyUnavailableSchema = obj<MethodologyUnavailable>({ status: lit("unavailable"), reason: lit("methodology_missing") });
+export const methodologySchema = either(methodologyReadySchema, methodologyUnavailableSchema);
