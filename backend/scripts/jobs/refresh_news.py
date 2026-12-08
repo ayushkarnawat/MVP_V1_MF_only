@@ -34,6 +34,7 @@ from app.db.session import SessionLocal
 from app.models.news import JobRun, NewsItem
 from app.services.news.ingest import ingest_window
 from app.services.news.normalise import Dictionaries, load_dictionaries, store_items, tag_title
+from app.services.news.fund_match import build_fund_matcher, store_fund_news, purge_fund_news
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +125,17 @@ async def main_async(db: Session, *, hours: int = 5, dry_run: bool = False) -> i
         db.rollback()
         logger.exception("news_refresh: failed")
         return 1
+
+    try:
+        matcher = build_fund_matcher(db)
+        fund_result = store_fund_news(db, articles, matcher, dictionaries, now_utc)
+        fund_purged = purge_fund_news(db, now_utc)
+        db.commit()
+        logger.info("fund_news inserted=%d skipped_existing=%d purged=%d",
+                    fund_result.inserted, fund_result.skipped_existing, fund_purged)
+    except Exception:
+        db.rollback()
+        logger.exception("news_refresh: fund news failed")
 
     if stats.files_missing or stats.files_failed:
         logger.warning(
