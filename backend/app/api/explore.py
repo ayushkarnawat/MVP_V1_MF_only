@@ -22,6 +22,7 @@ from app.api import explore_risk
 from app.api import explore_aum_flows
 from app.api import explore_manager
 from app.api import explore_updates
+from app.api import explore_score
 
 router = APIRouter(prefix="/explore", tags=["explore"])
 router.include_router(explore_scheme_details.router)
@@ -45,3 +46,4 @@ router.include_router(explore_risk.router)
 router.include_router(explore_aum_flows.router)
 router.include_router(explore_manager.router)
 router.include_router(explore_updates.router)
+router.include_router(explore_score.router)
