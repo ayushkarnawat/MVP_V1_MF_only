@@ -11,9 +11,9 @@ const route: ShellRoute = {
   parentId: "explore",
   layout: "app",
   scope: "family-or-member",
-  status: "placeholder",
+  status: "live",
   title: "Explore",
-  page: () => import("../layout/PlaceholderPage"),
+  page: () => import("../../features/explore/CategoryPage").then(m => ({ default: m.CategoryPage })),
 };
 
 export default route;

@@ -51,6 +51,7 @@ const urlMap = [
   ["explore-compare", "/explore/compare"],
   ["explore-stock", "/explore/stocks/:isin"],
   ["explore-fund", "/explore/funds/:schemeId"],
+  ["explore-methodology", "/explore/methodology"],
   ["liabilities", "/liabilities"],
   ["planning", "/planning"],
   ["profile", "/profile"],
@@ -113,7 +114,7 @@ describe("contract v1.9 registry", () => {
       .toEqual([["home", 1], ["portfolio", 2], ["explore", 3], ["liabilities", 4], ["planning", 5]]);
     expect(routes.find(route => route.id === "explore")).toMatchObject({
       path: "/explore", label: "Explore", icon: Compass, section: "main", order: 3,
-      layout: "app", scope: "family-or-member", status: "placeholder", title: "Explore",
+      layout: "app", scope: "family-or-member", status: "live", title: "Explore",
     });
   });
 
@@ -129,6 +130,7 @@ describe("contract v1.9 registry", () => {
       [paths.explore.compare(), "explore-compare"],
       [paths.explore.stock("INE0EX000001"), "explore-stock"],
       [paths.explore.fund("SYN123"), "explore-fund"],
+      [paths.explore.methodology(), "explore-methodology"],
     ]) {
       expect(resolveRoute(path, routes)?.id).toBe(id);
       expect(activeRowId(path, routes)).toBe("explore");
@@ -139,18 +141,39 @@ describe("contract v1.9 registry", () => {
     const routes = buildRegistry();
     expect(new Set(routes.map(route => route.id)).size).toBe(routes.length);
     const { default: PlaceholderPage } = await import("../layout/PlaceholderPage");
-    for (const id of ["explore", "explore-search", "explore-fund", "explore-category", "explore-amc", "explore-watchlist", "explore-screener", "explore-compare", "explore-stock"]) {
+    // Search results after Enter stay the hidden placeholder (owner, 7 Dec); every other Explore page is live (X4 integration, F12).
+    const explore = await import("../../features/explore/ExplorePage");
+    const category = await import("../../features/explore/CategoryPage");
+    const amc = await import("../../features/explore/AmcPage");
+    const screener = await import("../../features/explore/ScreenerPage");
+    const compare = await import("../../features/explore/FundComparePage");
+    const stock = await import("../../features/explore/StockFundsPage");
+    const watchlist = await import("../../features/explore/WatchlistPage");
+    const fund = await import("../../features/explore/ExploreFundPage");
+    const methodology = await import("../../features/explore/components/MethodologyPage");
+    for (const [id, status, component] of [
+      ["explore", "live", explore.ExplorePage],
+      ["explore-search", "placeholder", PlaceholderPage],
+      ["explore-fund", "live", fund.ExploreFundPage],
+      ["explore-category", "live", category.CategoryPage],
+      ["explore-amc", "live", amc.AmcPage],
+      ["explore-watchlist", "live", watchlist.default],
+      ["explore-screener", "live", screener.default],
+      ["explore-compare", "live", compare.default],
+      ["explore-stock", "live", stock.default],
+      ["explore-methodology", "live", methodology.MethodologyPage],
+    ] as const) {
       const route = routes.find(route => route.id === id);
       expect(route).toBeDefined();
-      expect(route).toMatchObject({ layout: "app", scope: "family-or-member", status: "placeholder" });
+      expect(route).toMatchObject({ layout: "app", scope: "family-or-member", status });
       if (id !== "explore") expect(route).toMatchObject({ section: null, parentId: "explore" });
       expect(route?.page).toBeTypeOf("function");
-      expect((await route!.page!()).default).toBe(PlaceholderPage);
+      expect((await route!.page!()).default).toBe(component);
     }
   });
 
   it("test_sidebar_stays_in_main_mode_under_explore", () => {
-    for (const path of ["/explore", "/explore/search", "/explore/funds/SYN123", "/explore/categories/flexi_cap", "/explore/amcs/example_mutual_fund", "/explore/watchlist", "/explore/screener", "/explore/compare", "/explore/stocks/INE0EX000001"]) {
+    for (const path of ["/explore", "/explore/search", "/explore/funds/SYN123", "/explore/categories/flexi_cap", "/explore/amcs/example_mutual_fund", "/explore/watchlist", "/explore/screener", "/explore/compare", "/explore/stocks/INE0EX000001", "/explore/methodology"]) {
       expect(modeOf(path)).toBe("main");
       const view = render(createElement(MemoryRouter, { initialEntries: [path] },
         createElement(Sidebar, { pathname: path })));

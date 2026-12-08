@@ -46,6 +46,7 @@ export const paths = {
     compare: (ids?: readonly string[]) => !ids?.length ? "/explore/compare" : `/explore/compare?ids=${ids.map(encodeURIComponent).join(",")}`,
     stock: (isin: string) => `/explore/stocks/${encodeURIComponent(isin)}`,
     fund: (schemeId: string) => `/explore/funds/${encodeURIComponent(schemeId)}`,
+    methodology: () => "/explore/methodology",
   },
   liabilities: () => "/liabilities",
   planning: () => "/planning",
