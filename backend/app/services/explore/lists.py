@@ -3,6 +3,7 @@ import re
 from collections import OrderedDict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 from time import monotonic
 from threading import Lock
 from typing import Literal
@@ -276,8 +277,23 @@ def _envelope(snapshot: Snapshot, plan: Plan, now: datetime, category: str | Non
                 stale=snapshot.computed_at is None or _utc(now) - snapshot.computed_at > timedelta(hours=36))
 
 
-def _data_flags(row: StoredRow) -> list[str]:
-    return list(dict.fromkeys((row.flags or []) + (row.missing_inputs or []) +
+_IST = ZoneInfo("Asia/Kolkata")
+# Flags the Scorer writes into the stored row; they say how a score was built, so they stay hidden with the score.
+_SCORER_FLAGS = ("provisional", "pe_data_check", "low_confidence")
+
+
+def ist_today(now: datetime) -> date:
+    """Flag and staleness settings take effect on the IST calendar day, not the UTC one."""
+    return _utc(now).astimezone(_IST).date()
+
+
+def _scorer_flag(flag: str) -> bool:
+    return flag in _SCORER_FLAGS or flag.startswith("data_incomplete:")
+
+
+def _data_flags(row: StoredRow, score_visible: bool = False) -> list[str]:
+    stored = [flag for flag in (row.flags or []) if score_visible or not _scorer_flag(flag)]
+    return list(dict.fromkeys(stored + (row.missing_inputs or []) +
                              ([row.eligibility] if row.eligibility != "ok" else [])))
 
 
@@ -306,10 +322,10 @@ def _decorate(db: Session, user_id: UUID, rows: list[StoredRow], now: datetime,
             held = frozenset(db.scalars(select(members.c.scheme_id).where(members.c.member_id == member.id)))
         else:
             held = held_scheme_ids(db, user_id)
-    overrides = overrides_for(db, on=now.date()) if siblings is not None else {}
+    overrides = overrides_for(db, on=ist_today(now)) if siblings is not None else {}
     # AMC lists use the category rank flag because settings.py has no AMC key.
-    rank_visible = get_setting(db, f"explore.rank_visible.{page_key}", False, on=now.date())
-    score_visible = get_setting(db, "explore.score_visible", False, on=now.date())
+    rank_visible = get_setting(db, f"explore.rank_visible.{page_key}", False, on=ist_today(now))
+    score_visible = get_setting(db, "explore.score_visible", False, on=ist_today(now))
     result = []
     for stored in rows:
         data = stored.model_dump(include=set(Row.model_fields))
@@ -318,7 +334,7 @@ def _decorate(db: Session, user_id: UUID, rows: list[StoredRow], now: datetime,
                     (stored.cat_size is None or stored.cat_size >= 6))
         data.update(rank=stored.cat_rank if rank_visible and eligible else None,
                     score=stored.score if score_visible and eligible else None,
-                    held=stored.scheme_id in held, data_flags=_data_flags(stored),
+                    held=stored.scheme_id in held, data_flags=_data_flags(stored, score_visible),
                     held_by_other_members=names.get(stored.scheme_id, []) if stored.scheme_id not in held else [])
         if siblings is None:
             result.append(Row(**data))
@@ -359,7 +375,7 @@ def _funds(db: Session, user_id: UUID, kind: str, key: str, *, plan: Plan = "dir
         q = " ".join(q.split()).lower()
     if sort in ("rank", "score"):
         setting = "explore.rank_visible.category" if sort == "rank" else "explore.score_visible"
-        if not get_setting(db, setting, False, on=now.date()):
+        if not get_setting(db, setting, False, on=ist_today(now)):
             raise HTTPException(422, "Sort is unavailable.")
     snapshot = _read(db, kind, key, plan, sort, dir, page, size, group, q)
     return FundList(**_envelope(snapshot, plan, now, key if kind == "category" else None),
@@ -373,14 +389,14 @@ def category_funds(db: Session, user_id: UUID, category_key: str, *, now: dateti
         Metrics.category_key == category_key, Metrics.category_raw.is_not(None))
         .order_by(Metrics.scheme_id).limit(1))
     return CategoryFundList(**funds.model_dump(),
-                            explainer=explainer_for(db, category_key, raw, on=now.date()))
+                            explainer=explainer_for(db, category_key, raw, on=ist_today(now)))
 
 
 def amc_funds(db: Session, user_id: UUID, amc_key: str, *, now: datetime, **kwargs) -> FundList:
     return _funds(db, user_id, "amc", amc_key, now=now, **kwargs)
 
 
-def _summaries(rows: list[StoredRow], kind: str) -> list[Summary]:
+def _summaries(rows: list[StoredRow], kind: str, score_visible: bool = False) -> list[Summary]:
     grouped: dict[str, list[StoredRow]] = {}
     for row in rows:
         key = row.category_key if kind == "category" else key_for(row.amc_name)
@@ -395,7 +411,7 @@ def _summaries(rows: list[StoredRow], kind: str) -> list[Summary]:
         summaries.append(Summary(key=key, name=(funds[0].category_raw or key) if kind == "category" else funds[0].amc_name,
                                  fund_count=len(funds), average_ret_3y=sum(returns, Decimal(0)) / len(returns) if returns else None,
                                  total_aum=sum(sizes, Decimal(0)) if sizes else None,
-                                 data_flags=list(dict.fromkeys(flag for row in funds for flag in _data_flags(row)))))
+                                 data_flags=list(dict.fromkeys(flag for row in funds for flag in _data_flags(row, score_visible)))))
     return summaries
 
 
@@ -433,7 +449,7 @@ def top_funds(db: Session, category_key: str, plan: Plan = "direct", measure: Me
     snapshot = _read(db, "category", category_key, plan, size=None)
     rows, _ = _top_selection(snapshot.rows, measure, n)
     return [Row(**row.model_dump(include=set(Row.model_fields), exclude={"score", "rank", "data_flags"}),
-                score=None, rank=None, data_flags=_data_flags(row)) for row in rows]
+                score=None, rank=None, data_flags=_data_flags(row)) for row in rows]  # top picks carry no score, so Scorer flags stay hidden
 
 
 def categories(db: Session, user_id: UUID, *, plan: Plan = "direct", now: datetime,
@@ -452,7 +468,7 @@ def categories(db: Session, user_id: UUID, *, plan: Plan = "direct", now: dateti
     summaries = []
     selections = []
     for (group, key), funds in sorted(grouped.items()):
-        summary = _summaries(funds, "category")[0]
+        summary = _summaries(funds, "category", get_setting(db, "explore.score_visible", False, on=ist_today(now)))[0]
         top, notes = _top_selection(funds, measure, 5)
         summaries.append(CategorySummary(**summary.model_dump(), group=group, criterion=measure, notes=notes))
         selections.append(top)
@@ -476,4 +492,4 @@ def categories(db: Session, user_id: UUID, *, plan: Plan = "direct", now: dateti
 def amcs(db: Session, *, plan: Plan = "direct", now: datetime) -> Directory:
     _validate(plan, "ret_3y", "desc", 1, 25)
     snapshot = _read(db, "all", None, plan, size=None)
-    return Directory(**_envelope(snapshot, plan, now), rows=_summaries(snapshot.rows, "amc"))
+    return Directory(**_envelope(snapshot, plan, now), rows=_summaries(snapshot.rows, "amc", get_setting(db, "explore.score_visible", False, on=ist_today(now))))

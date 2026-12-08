@@ -396,3 +396,29 @@ def test_missing_list_is_stale(db_session, read):
     result = read(db_session, USER, "unknown", now=NOW)
     assert result.rows == [] and result.total == 0
     assert result.stale is True and result.computed_at is None
+
+
+def _setting(db, key, value=True, effective_from=ON):
+    from app.models.app_settings import AppSetting
+    db.add(AppSetting(key=key, value=value, effective_from=effective_from, approved_by="test"))
+    db.flush()
+
+
+def test_flags_take_effect_on_the_ist_day(db_session):
+    # 02:00 IST on 7 Dec is still 6 Dec in UTC; a setting effective 7 Dec must already be seen.
+    add(db_session, 1)
+    _setting(db_session, "explore.rank_visible.category")
+    early = datetime(2026, 12, 6, 20, 30, tzinfo=timezone.utc)
+    assert lists.category_funds(db_session, USER, "flexi_cap", now=early).rows[0].rank == 1
+    before = datetime(2026, 12, 6, 17, 30, tzinfo=timezone.utc)
+    assert lists.category_funds(db_session, USER, "flexi_cap", now=before).rows[0].rank is None
+
+
+@pytest.mark.parametrize("visible", [True, False])
+def test_scorer_flags_follow_score_visibility(db_session, visible):
+    add(db_session, 1, flags=["provisional", "data_incomplete:ir", "stale_vs_pool"])
+    if visible:
+        _setting(db_session, "explore.score_visible")
+    flags = lists.category_funds(db_session, USER, "flexi_cap", now=NOW).rows[0].data_flags
+    assert ("provisional" in flags) is visible and ("data_incomplete:ir" in flags) is visible
+    assert "stale_vs_pool" in flags

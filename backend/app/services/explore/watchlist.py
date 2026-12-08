@@ -17,6 +17,7 @@ from app.models.user import User, UserWatchlist
 from app.services.analytics.risk_metrics import years_ago
 from app.services.explore.held import _held_members, held_scheme_ids, resolve_scope
 from app.services.fund_page.returns import _return_pct
+from app.services.home.movers import STALE_FEED_DAYS
 from app.services.notifications.service import notify
 
 # Only public, fund-level changes. "xray_big_change" is excluded on purpose: it is generated from one
@@ -130,19 +131,7 @@ def get_watchlist(db: Session, user_id: UUID, *, now: datetime, scope: str = "fa
     entries = db.execute(select(UserWatchlist, Scheme).join(Scheme, Scheme.id == UserWatchlist.scheme_id)
                          .where(UserWatchlist.user_id == user_id)
                          .order_by(UserWatchlist.added_at.desc(), UserWatchlist.scheme_id)).all()
-    ids = {str(scheme.id) for _, scheme in entries}
-    # Only public fund changes can cross account boundaries. Never return an
-    # event's user, member, facts or account-specific portfolio wording.
-    changes: dict[str, list[str]] = {}
-    if ids:
-        events = db.execute(select(PortfolioEvent.subject, PortfolioEvent.kind).where(
-            PortfolioEvent.subject.in_(ids), PortfolioEvent.kind.in_(_CHANGE_LINES), PortfolioEvent.from_history.is_(False),
-            PortfolioEvent.occurred_on >= today.replace(day=1), PortfolioEvent.occurred_on <= today,
-        ).order_by(PortfolioEvent.occurred_on.desc(), PortfolioEvent.id)).all()
-        for subject, kind in events:
-            lines = changes.setdefault(subject, [])
-            if _CHANGE_LINES[kind] not in lines:
-                lines.append(_CHANGE_LINES[kind])
+    # 'What changed' lines are off until built from reference data (Opus review R1-08); the field stays empty.
     latest_rows, first_dates, bases, ters = _watchlist_inputs(db, [scheme.id for _, scheme in entries], today)
     rows = []
     for entry, scheme in entries:
@@ -161,11 +150,13 @@ def get_watchlist(db: Session, user_id: UUID, *, now: datetime, scope: str = "fa
             category=scheme.sebi_category, plan=scheme.plan_type, added_at=entry.added_at, alerts=entry.alerts,
             nav=latest.nav if latest else None, nav_date=latest.date if latest else None,
             return_1y_pct=returns[1], return_3y_pct=returns[3], cost=ter,
-            what_changed=changes.get(str(scheme.id), []),
-            data_flags=["missing_price"] if latest is None else ["stale_price"] if (today - latest.date).days > 3 else []))
+            what_changed=[],
+            data_flags=["missing_price"] if latest is None else ["stale_price"] if (today - latest.date).days > STALE_FEED_DAYS else []))
     return WatchlistResult(as_of=today, computed_at=now, rows=rows)
 
 
+# Off until the lines are built from reference data (Opus review R1-08): no longer registered in
+# services/events/registry.py; function and notification kinds stay in place, unused.
 def emit_watchlist_alerts(db: Session, event: PortfolioEvent) -> int:
     if event.kind != "manager_changed" or event.from_history:
         return 0

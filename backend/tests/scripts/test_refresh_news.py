@@ -295,3 +295,13 @@ def test_dry_run_writes_no_fund_news(db_session, monkeypatch):
     assert asyncio.run(job.main_async(db_session, dry_run=True)) == 0
     store.assert_not_called()
     assert db_session.query(FundNewsItem).count() == 0
+
+
+def test_fund_news_failure_logs_the_alert_token(db_session, monkeypatch, caplog):
+    job = _load_job("refresh_news")
+    monkeypatch.setattr(job, "ingest_window", AsyncMock(return_value=([_article()], IngestStats(files_ok=1, rows_seen=1, rows_kept=1))))
+    monkeypatch.setattr(job, "_ping", Mock())
+    monkeypatch.setattr(job, "build_fund_matcher", Mock(side_effect=RuntimeError("boom")))
+    with caplog.at_level("ERROR"):
+        assert asyncio.run(job.main_async(db_session)) == 0
+    assert any("FUND_NEWS_ALERT" in record.message for record in caplog.records)

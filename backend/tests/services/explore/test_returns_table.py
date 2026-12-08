@@ -5,6 +5,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from app.models.enums import BenchmarkReturnType
 from app.models.reference import ExploreFundMetrics, NavHistory, BenchmarkIndexHistory, Scheme
 from app.services.fund_page.schemas import plain
 from tests.services.explore.test_growth import SID, UID, NOW, fund
@@ -118,3 +119,14 @@ def test_empty_and_invalid(fund):
 
 def test_golden(peers):
     assert payload(peers) == json.loads(GOLDEN.read_text())
+
+@pytest.mark.parametrize("gap", [15, 20])
+def test_stale_benchmark_feed_is_unavailable(fund, gap):
+    fund.query(BenchmarkIndexHistory).filter(BenchmarkIndexHistory.date >= date(2026, 10, 30)).delete()
+    fund.add(BenchmarkIndexHistory(index_name="nifty_500", return_type=BenchmarkReturnType.TRI,
+                                   date=NOW.date() - timedelta(days=gap), value=Decimal("1950")))
+    fund.flush()
+    result = payload(fund)
+    assert (result["benchmark"]["status"], result["benchmark"]["reason"]) == ("unavailable", "benchmark_stale")
+    assert all(p["benchmark_pct"] is None and p["difference_pts"] is None for p in result["periods"])
+    assert result["periods"][2]["fund_pct"] == "38.8889"

@@ -25,10 +25,19 @@ def check_freshness(db: Session, now: datetime) -> list[str]:
     reasons = []
     if now - newest > timedelta(hours=36):
         reasons.append("stale_metrics")
-    price_date = db.scalar(select(func.max(NavHistory.date)))
+    oldest_live = db.scalar(select(func.min(ExploreFundMetrics.computed_at)).where(ExploreFundMetrics.is_live.is_(True)))
+    if oldest_live is not None:
+        if oldest_live.tzinfo is None:
+            oldest_live = oldest_live.replace(tzinfo=timezone.utc)
+        # The newest row alone hides pools that failed and kept an old snapshot.
+        if now - oldest_live > timedelta(hours=36):
+            reasons.append("stale_live_metrics")
+    today = now.astimezone(ZoneInfo("Asia/Kolkata")).date()
+    # A future-dated NAV row must not mask staleness (R1-16).
+    price_date = db.scalar(select(func.max(NavHistory.date)).where(NavHistory.date <= today))
     if price_date is None:
         reasons.append("no_prices")
-    elif (now.astimezone(ZoneInfo("Asia/Kolkata")).date() - price_date).days > 4:
+    elif (today - price_date).days > 4:
         reasons.append("stale_prices")
     return reasons
 

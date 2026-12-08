@@ -48,7 +48,7 @@ def test_sync_routes_match_service(watch_db):
     assert payload(watch_db)["rows"] == []
 
 
-def test_event_pipeline_emits_watchlist_alert(watch_db, monkeypatch):
+def test_event_pipeline_does_not_emit_watchlist_alert(watch_db, monkeypatch):
     import asyncio
     from app.services.events import registry
     from app.models.notifications import Notification
@@ -59,4 +59,5 @@ def test_event_pipeline_emits_watchlist_alert(watch_db, monkeypatch):
     monkeypatch.setattr(registry, "GENERATORS", {"manager_changed": lambda db, ctx: [draft]})
     context = registry.EventContext(UID, None, None, NOW, registry.PriorWindow(NOW.date(), NOW.date()))
     assert asyncio.run(registry._run(watch_db, context)).written == 1
-    assert len(watch_db.scalars(select(Notification)).all()) == 1
+    # Off until the lines are built from reference data (Opus review R1-08).
+    assert watch_db.scalars(select(Notification)).all() == []

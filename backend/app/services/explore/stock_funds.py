@@ -40,7 +40,7 @@ def funds_holding(db: Session, user_id: UUID, isin: str, plan: lists.Plan = "dir
     isin = isin.strip().upper()
     latest = select(DisclosureBatch.scheme_id, func.max(DisclosureBatch.as_of_date).label("as_of")).where(
         DisclosureBatch.status == DisclosureBatchStatus.WRITTEN,
-        DisclosureBatch.as_of_date <= now.date()).group_by(DisclosureBatch.scheme_id).subquery()
+        DisclosureBatch.as_of_date <= lists.ist_today(now)).group_by(DisclosureBatch.scheme_id).subquery()
     weight = func.sum(SchemeHolding.pct_to_nav)
     matches = select(DisclosureBatch.scheme_id, DisclosureBatch.as_of_date.label("holdings_as_of"),
                      weight.label("weight")).select_from(SchemeHolding).join(

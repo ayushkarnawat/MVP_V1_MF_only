@@ -19,6 +19,7 @@ from app.services.explore.rolling_stats import BenchmarkReady, BenchmarkUnavaila
 from app.services.fund_page.benchmark_select import BENCHMARK_LABELS
 from app.services.fund_page.performance import MAX_POINTS, _align_on_or_before, _thin, _weekly, months_back
 from app.services.fund_page.schemas import plain
+from app.services.home.movers import STALE_FEED_DAYS
 from app.services.fund_page.summary import _latest_cached_on_or_before
 
 GrowthPeriod = Literal["1M", "3M", "6M", "1Y", "3Y", "5Y", "10Y", "max"]
@@ -94,7 +95,12 @@ def growth(db: Session, scheme_id: UUID, period: GrowthPeriod = "1Y", *, now: da
     key, levels = _benchmark_rows(db, scheme, end)
     benchmark = BenchmarkUnavailable(reason="no_category_benchmark" if key is None else "benchmark_history_short")
     aligned = _align_on_or_before(levels, [day for day, _ in sampled])
-    if aligned is not None and all(value > 0 for _, value in aligned):
+    if aligned is not None and levels and (
+            (end - levels[-1][0]).days > STALE_FEED_DAYS or (sampled[0][0] - aligned[0][0]).days > STALE_FEED_DAYS):
+        # Same stale-feed rule as rolling_stats: a lagging TRI feed must not read as a live comparison.
+        benchmark = BenchmarkUnavailable(reason="benchmark_stale")
+        aligned = None
+    elif aligned is not None and all(value > 0 for _, value in aligned):
         benchmark = BenchmarkReady(key=key, label=BENCHMARK_LABELS.get(key, key))
     else:
         aligned = None

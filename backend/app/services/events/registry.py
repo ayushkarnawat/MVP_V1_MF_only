@@ -139,14 +139,8 @@ async def _run(db, context: EventContext) -> RunResult:
                                 created_at=context.now)
                             db.add(event)
                             db.flush()
-                            # An alert failure must never drop the journal events of this batch, so it
-                            # gets its own savepoint and its own handler.
-                            try:
-                                from app.services.explore.watchlist import emit_watchlist_alerts
-                                with db.begin_nested():
-                                    emit_watchlist_alerts(db, event)
-                            except Exception:
-                                logger.warning("Watchlist alert failed for event kind %s", event.kind, exc_info=True)
+                            # Watchlist manager-change alerts are off until the lines are built from
+                            # reference data (Opus review R1-08); emit_watchlist_alerts is deliberately not called.
                     except IntegrityError:
                         if db.scalar(select(PortfolioEvent.id).where(PortfolioEvent.dedupe_key == draft.dedupe_key)) is None:
                             raise

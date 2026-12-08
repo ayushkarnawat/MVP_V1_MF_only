@@ -135,7 +135,7 @@ async def main_async(db: Session, *, hours: int = 5, dry_run: bool = False) -> i
                     fund_result.inserted, fund_result.skipped_existing, fund_purged)
     except Exception:
         db.rollback()
-        logger.exception("news_refresh: fund news failed")
+        logger.exception("FUND_NEWS_ALERT news_refresh: fund news failed")
 
     if stats.files_missing or stats.files_failed:
         logger.warning(

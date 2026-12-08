@@ -39,7 +39,8 @@ class GlanceBenchmark(BaseModel):
 
 class GlanceBenchmarkUnavailable(BaseModel):
     status: Literal["unavailable"] = "unavailable"
-    reason: Literal["no_prices", "history_under_3_years", "no_category_benchmark", "benchmark_history_short"]
+    reason: Literal["no_prices", "history_under_3_years", "no_category_benchmark", "benchmark_history_short",
+                    "benchmark_stale", "price_data_invalid"]
 
 
 class Glance(BaseModel):
@@ -74,7 +75,7 @@ def _benchmark(db: Session, scheme: Scheme, today: date) -> GlanceBenchmark | Gl
     key = choice.index_name if choice else None
     result = vs_benchmark(db, scheme.id, first, today, key, years=3)
     if isinstance(result, Unavailable):
-        return GlanceBenchmarkUnavailable(reason="no_prices")
+        return GlanceBenchmarkUnavailable(reason="price_data_invalid" if result.reason == "price_data_invalid" else "no_prices")
     if isinstance(result, TenYearShort):
         return GlanceBenchmarkUnavailable(reason="history_under_3_years")
     if result.benchmark_reason is not None:

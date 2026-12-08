@@ -45,7 +45,7 @@ def _validate(f: ScreenFilters) -> None:
         raise HTTPException(422, "Invalid risk band.")
     if f.history_min is not None and (type(f.history_min) is not int or not 1 <= f.history_min <= 30):
         raise HTTPException(422, "Invalid history minimum.")
-    for name, minimum, maximum in (("cost_max", 0, 10), ("size_min", 0, None), ("ret3y_min", -100, 500)):
+    for name, minimum, maximum in (("cost_max", 0, 10), ("size_min", 0, 10_000_000), ("ret3y_min", -100, 500)):
         value = getattr(f, name)
         if value is None:
             continue
@@ -62,7 +62,7 @@ def screen(db: Session, user_id: UUID, f: ScreenFilters, *, now: datetime) -> Sc
     _validate(f)
     if f.sort in ("rank", "score"):
         setting = "explore.rank_visible.screener" if f.sort == "rank" else "explore.score_visible"
-        if not get_setting(db, setting, False, on=now.date()):
+        if not get_setting(db, setting, False, on=lists.ist_today(now)):
             raise HTTPException(422, "Sort is unavailable.")
     visible = lists._visible(f.plan)
     where = list(visible)
@@ -92,7 +92,7 @@ def screen(db: Session, user_id: UUID, f: ScreenFilters, *, now: datetime) -> Sc
     if f.risk is not None:
         # The bands are equity bands, so the filter is equity-only (item 14): the same classifier and
         # overrides lists._decorate uses for risk_band. Classification is Python-side, so narrow to ids.
-        overrides = overrides_for(db, on=now.date())
+        overrides = overrides_for(db, on=lists.ist_today(now))
         candidates = db.execute(select(Metrics.scheme_id, Metrics.category_raw, Metrics.name).where(*where)).all()
         where.append(Metrics.scheme_id.in_([
             sid for sid, category_raw, name in candidates
