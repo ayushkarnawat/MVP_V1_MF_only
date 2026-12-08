@@ -1,6 +1,6 @@
 # Antigravity packet X2-19: Score chip and the Rank and Score cells (built, switched off)
 
-**DRAFT** (7 Dec 2026). Not ready to send. It needs (1) X2-14 merged, (2) the red tests of H2-RT1 (which also add the strings), and (3) the owner's yes on the open points in section 6 (the banner is NOT built; the ring colours; the fund page score card is separate work).
+**READY** (8 Dec 2026). X2-14 is merged; the red tests of H2-RT1 (which also add the strings) are committed on `batch/x2-rt1` (commit b6c722fc); the owner accepted every open point on 8 Dec (section 6). Nothing blocks sending; this card merges before X2-15 and X2-16.
 
 ## Header
 - Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-explore-x2-score`. Branch: `ag/x2-score`. New folder and project. Cut from `batch/x2 once X2-14 and the H2-RT1 red tests are merged. This card merges BEFORE X2-15 and X2-16, which import its two components`.
@@ -27,7 +27,7 @@ Build ONLY two small components, taken from the **Rank** and **Score** cells of 
 
 **Both components render nothing at all (`null`, no wrapper element) unless the prop `visible` is `true`.** The page decides `visible` from the API: `true` only when the API sent a non-null `rank` / `score` for that column (X2-15 passes it; you do not read flags and do not fetch). With `visible` true and a null value, show the dash form above.
 
-**Do not build and render nothing for:** (a) the amber banner above the table (`m-legal`, "Ranks and scores appear only after legal review. Until then this column is hidden."): it describes the hidden state to the owner, it is not product copy; it is not built in either state (open point 1); (b) the Risk column (S3 `m-band`; no `risk` field in the list payload; not this card); (c) the column headers and sort buttons (X2-15 builds them and shows them only when `visible`); (d) the Unifolio score card on the fund page (open point 3).
+**Do not build and render nothing for:** (a) the amber banner above the table (`m-legal`, "Ranks and scores appear only after legal review. Until then this column is hidden."): it describes the hidden state to the owner, it is not product copy; it is not built in either state (decided 8 Dec, open point 1); (b) the Risk column (S3 `m-band`; no `risk` field in the list payload; not this card); (c) the column headers and sort buttons (X2-15 builds them and shows them only when `visible`); (d) the Unifolio score card on the fund page (decided 8 Dec, open point 3: a separate card).
 
 ### S3 state 1
 
@@ -343,11 +343,11 @@ Notes:
 
 All strings by key in `exploreCopy.ts` (read-only for you). The numbers, names and dates in the mockup are illustrative: they come from props or the API, never from copy. A string the mockup shows that has no key is reported under "strings flagged NEW" and left out of the code; the red-test handoff H2-RT1 adds the approved keys (it adds every string listed below under "Strings to be added by H2-RT1").
 
-**Strings to be added by H2-RT1 for this card:** the ring's accessible name, in the wording `ScoreCard.tsx` already uses ("Fund score {score} out of 100"), and "Not ranked" and "Not scored" as the accessible names of the two dash forms (**NEW**, not in the mockup; flagged to the owner). The rank number and the score digits come from props.
+**Strings added by H2-RT1 for this card (namespace `exploreCopy.score`, approved by the owner 8 Dec):** `score.accessibleName` "Fund score {score} out of 100" (the wording `ScoreCard.tsx` already uses; the ring is `role="img"` with this name), and `score.notRanked` "Not ranked" and `score.notScored` "Not scored" as the accessible names of the two dash forms (not in the mockup). The rank number and the score digits come from props.
 
 ## 5. DOM, test ids, buttons, roles
 
-Files and props (under `frontend/src/features/explore/components/`): `RankCell.tsx` `{ rank: number | null; visible: boolean }`; `ScoreChip.tsx` `{ score: string | null; visible: boolean }` (`score` is the API decimal string, for example `"78.000000"`; show it as a whole number with the existing `formatWhole`; fill the ring with `Number(score)` clamped to 0 to 100; nothing is added, averaged or re-ranked on the client). Test ids: `ex-score-rank` (the pill, with `data-rank="top"` for 1 to 3, `data-rank="other"` for the rest, `data-rank="none"` for the dash), `ex-score-chip` (the ring), `ex-score-chip-value` (the digits). The ring is an SVG or a CSS conic fill built only from tokens; do not import `FundScoreRing` (the 64 px fund page ring, which uses `scoreBand` colours that differ from this table's two colours).
+Files and props (under `frontend/src/features/explore/components/`; contracts `RankCell.props.ts` and `ScoreChip.props.ts`, read-only): `RankCell.tsx` `{ rank: number | null; visible: boolean }`; `ScoreChip.tsx` `{ score: string | null; visible: boolean }` (`score` is the API decimal string, for example `"78.000000"`; show it as a whole number with the existing `formatWhole`; fill the ring with `Number(score)` clamped to 0 to 100; nothing is added, averaged or re-ranked on the client). Test ids: `ex-score-rank` (the pill, with `data-rank="top"` for 1 to 3, `data-rank="other"` for the rest, `data-rank="none"` for the dash), `ex-score-chip` (the ring), `ex-score-chip-value` (the digits). The ring is an SVG or a CSS conic fill built only from tokens; do not import `FundScoreRing` (the 64 px fund page ring, which uses `scoreBand` colours that differ from this table's two colours).
 
 ## 6. States table
 
@@ -362,11 +362,11 @@ Files and props (under `frontend/src/features/explore/components/`): `RankCell.t
 | not scored | `score=null`, `visible` | empty ring, `—` | S3 rows 5, 6 |
 | default list fixture | `fixtures/category_funds_flexi.json` (all `rank` and `score` null) | no `ex-score-*` element anywhere in the table (proved in the X2-15 tests) | S3 |
 
-Open points for the owner:
-1. **The banner is not built.** Its sentence says the columns are hidden; shown to users it would advertise a hidden feature. Recommended: never shown. If you want a user-facing note when ranks are on, send the wording and it becomes one more small component.
-2. **Ring colours:** the mockup uses two colours (`--pos` from 70, `--warn` below); the fund page's ring uses six bands (`scoreBand`). Recommended: the mockup's two colours in lists (the mockup wins).
-3. **Carry-over (b) of X2-22 is NOT done by this card:** the existing fund page `ScoreCard.tsx` reads `final_score`, but the X2-11 reader returns `score` and `band` for a fund the family does not hold. That card lives in `features/individual-fund/` (read-only for you). It must be adapted (or a small `ExploreScoreCard` mounted) before `explore.score_visible` is switched on; recommended: a separate small card after this one.
-4. **Column visibility rule:** a column is shown when the current page holds any non-null value for it; a last page with only unranked funds would drop the column. Recommended: one backend line adds `rank_visible` and `score_visible` booleans to the list envelope; until then the rule above holds.
+Owner decisions of 8 Dec (all of Claude's recommendations accepted):
+1. **The banner.** Decided 8 Dec: never built or shown.
+2. **Ring colours.** Decided 8 Dec: the mockup's two colours in lists (`--pos` from 70, `--warn` below); the tests check the ring markup names `--pos` or `--warn`.
+3. **The fund page `ScoreCard.tsx`.** Decided 8 Dec: not this card; a separate small card adapts it (or mounts an `ExploreScoreCard`) before `explore.score_visible` is switched on.
+4. **Column visibility rule.** Decided 8 Dec: the page-level non-null rule holds for now; one backend line adding `rank_visible` and `score_visible` to the list envelope is a follow-up (Claude schedules it).
 
 ## 7. Tokens
 
@@ -415,11 +415,11 @@ Every control is a real button or link with a visible label or `aria-label`; foc
 
 ## 10. Red tests and fixtures
 
-Red tests (Codex, handoff H2-RT1, branch `batch/x2-rt1`): `components/ScoreChip.test.tsx`, `components/RankCell.test.tsx`. One test per row of the states table; one proves the empty container when `visible` is false for every value; strings are imported from `exploreCopy.ts`; no literal colour in any test. The table-level proof that ranks and scores are absent in the default fixture and present in the flag-on fixture is in the X2-15 tests.
+Red tests (Codex, handoff H2-RT1, branch `batch/x2-rt1`, under `frontend/src/features/explore/`): `components/ScoreChip.test.tsx`, `components/RankCell.test.tsx`, and the `score` block of `exploreCopy.test.ts`. Prop contracts (read-only): `components/ScoreChip.props.ts`, `components/RankCell.props.ts`. One test per row of the states table; one proves the empty container when `visible` is false for every value (including out-of-range scores `-1` and `101`); strings are imported from `exploreCopy.ts`; digits are checked with `formatWhole`; no literal colour in any test (only the token names `--pos` and `--warn` in the ring markup). The table-level proof that ranks and scores are absent in the default fixture and present in the flag-on fixture is in the X2-15 tests.
 
 ## 11. Allowed and forbidden files
 
-Allowed to create: `frontend/src/features/explore/components/ScoreChip.tsx`, `frontend/src/features/explore/components/RankCell.tsx`. Allowed: only the files named in this section. Forbidden: everything else, in particular `backend/**`, `frontend/src/shell/**` (Claude flips the route live after review), `frontend/src/features/individual-fund/**` (read it, import from it, never edit it), `components/SortableTable.tsx`, `components/Pagination.tsx`, `components/FilterChips.tsx` (X2-14, read-only), `exploreCopy.ts`, `types.ts`, `api.ts` and the other Codex foundation files (read-only: a string, type or helper you need and cannot find is reported, not added), the red-test files, and any existing screen. A file you need outside the list is reported, not edited.
+Allowed to create: `frontend/src/features/explore/components/ScoreChip.tsx`, `frontend/src/features/explore/components/RankCell.tsx`. Allowed: only the files named in this section. Forbidden: everything else, in particular `backend/**`, `frontend/src/shell/**` (Claude flips the route live after review), `frontend/src/features/individual-fund/**` (read it, import from it, never edit it), `components/SortableTable.tsx`, `components/Pagination.tsx`, `components/FilterChips.tsx` (X2-14, read-only), `exploreCopy.ts`, `types.ts`, `api.ts` and the other Codex foundation files (read-only: a string, type or helper you need and cannot find is reported, not added), the red-test files and the `*.props.ts` contracts, and any existing screen. A file you need outside the list is reported, not edited.
 
 ## 12. Commands
 

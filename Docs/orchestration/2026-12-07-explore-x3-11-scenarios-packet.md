@@ -1,6 +1,6 @@
 # Antigravity packet X3-11: Scenarios block: how a fund did in past market events (composed)
 
-**DRAFT** (8 Dec 2026). **COMPOSED SCREEN (packet standard, OD-5): there is no mockup of the scenarios block.** Claude composed it from the S14 "Returns" card and the S8 f note, as described in section 3. **The owner approves this composition and every NEW string before the packet goes out** (open points 1 and 3). Not ready to send. It also needs the red tests of H3-RT2.
+**DRAFT** (8 Dec 2026). **COMPOSED SCREEN (packet standard, OD-5): there is no mockup of the scenarios block.** Claude composed it from the S14 "Returns" card and the S8 f note, as described in section 3. The owner accepted the composition and Claude's recommendations on 8 Dec (section 6): the block is the **first card of the Performance tab** and the figure column reads **"Change in NAV"**. Not ready to send: it needs the red tests of H3-RT2 (branch `batch/x3-rt2`, not yet written) and the owner's approval of the remaining NEW strings (open point 3).
 
 ## Header
 - Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-explore-x3-scen`. Branch: `ag/x3-scen`. New folder and project. Cut from `batch/x3 once X3-5 (scenarios API, merged), X3-7 (H3-5 foundation) and the H3-RT2 red tests are merged and `batch/x2` has been merged into `batch/x3``.
@@ -18,7 +18,7 @@ The mockup wins over every sentence in this packet; if the mockup and an owner d
 
 The `.png` and `.tree.json` files are git-ignored: Claude copies them into your folder before sending this packet, so you can open them beside the markup.
 
-Route: a block inside the Performance tab of `/explore/funds/:schemeId` (no route of its own). **Composed screen: no mockup of its own; the owner approves the composition (OD-5) before this packet is sent**. Themes: the mockups are light; dark is correct when every colour is a live token with a dark value.
+Route: a block inside the Performance tab of `/explore/funds/:schemeId` (no route of its own). **Composed screen: no mockup of its own; the owner approved the composition (OD-5) on 8 Dec; it is the first card of the Performance tab**. Themes: the mockups are light; dark is correct when every colour is a live token with a dark value.
 
 The mockup drawings include the app shell (sidebar, top bar). **The shell is the existing one and is not rebuilt.** Ignore the strings Home, Portfolio, Explore, Liabilities, Planning, Profile, Help & Support, Ask Mira, + Add data, Family Combined and the theme toggle in every list below; they are shell context.
 
@@ -352,7 +352,7 @@ Notes:
 
 ## 4. Every string, verbatim
 
-All strings by key in `exploreCopy.ts` (read-only for you). The numbers, names and dates in the mockups are illustrative: they come from props or the API, never from copy. A string with no key is reported under "strings flagged NEW" and left out of the code; the red-test handoff H3-RT2 adds the keys below, each with an exact-match test. **No drawing contains any of these strings: all of them are NEW wording the owner approves together with the composition (open point 3).**
+All strings by key in `exploreCopy.ts` (read-only for you). The numbers, names and dates in the mockups are illustrative: they come from props or the API, never from copy. A string with no key is reported under "strings flagged NEW" and left out of the code; the red-test handoff H3-RT2 adds the keys below, each with an exact-match test. **No drawing contains any of these strings: all of them are NEW wording.** `colReturn` "Change in NAV" was approved by the owner on 8 Dec; the others wait for the owner (open point 3). They live in the NEW exported object `exploreScenarioCopy` at the end of `exploreCopy.ts` (not a namespace of `exploreCopy`).
 
 **`exploreScenarioCopy` (added by H3-RT2):** `title` "How this fund did in past market events"; `storedOn` "Stored results as of {date}"; `colScenario` "Market event"; `colReturn` "Change in NAV"; `period` "{start} to {end}"; `ongoingFrom` "From {start}, ongoing"; `estimateChip` "Estimate"; `estimatedFrom` "Estimated from the average of {group} funds."; `estimatedGeneric` "Estimated from a comparable group of funds."; `notExisting` "This fund did not exist then." (the plan's own wording); `noData` "No data for this period."; `footnote` "Each figure is the change in the fund's NAV from the start to the end of the event, not a yearly rate. Past performance may not be indicative of future results."
 
@@ -387,15 +387,15 @@ Files and props (under `frontend/src/features/explore/`): `components/ScenarioTa
 | loading | pending call | skeleton inside the card | none |
 | failed | rejected call | `SectionState` error with retry inside the card only | none |
 
-Open points for the owner (each with Claude's recommendation):
-1. **Approve the composition (OD-5).** Section 3 lists what the block takes from S14 and S8 f and what changes. Recommended: as drawn (a Returns-style card with two columns). If you want a different look, for example a small bar per event or the events grouped by type, say so before the packet goes out.
-2. **Where it lives.** The plan puts it on the Performance tab, which has no panel content in release 1 (it is marked ready but empty, like Portfolio and Risk). Recommended: put the block in the Performance panel as its first card, so the tab is no longer empty; the alternatives are the Risk tab ("drawdown scenarios" in the v4 list) or leaving the tab not ready until X4.
-3. **Approve the NEW wording.** No drawing has any of these sentences: the heading, "Stored results as of {date}", "Market event", "Change in NAV", "Estimate", "Estimated from the average of {group} funds.", "This fund did not exist then." (the plan's phrase), "No data for this period.", and the footnote. Keep, reword or drop each.
-4. **Show estimated rows?** The API has a third status, `estimated` (a category or asset-class average stands in for the fund's own history). Recommended: show them with the chip and sentence, so the table has no holes where the fund was simply not around for the full event; the alternative is to treat them as "No data" and show a dash.
-5. **What the figure is.** The engine stores the change in NAV from the start to the end date of the event as a percent (not a yearly rate, and not total return: NAV does not include IDCW payouts). The wording "Change in NAV" says exactly that; confirm it is clear enough for a reader, or reword.
-6. **No colour on the figures.** Recommended: neutral (text colour only), as the S14 returns table; red and green would turn facts into a verdict.
-7. **Event type is not shown.** The payload has `scenario_type`; no drawing shows a type. Recommended: leave it out. Hypothetical scenarios and event phases never reach this block (the API filters them).
-8. **Row count.** The library has about 31 events; the API sends the top-level, non-hypothetical ones, possibly twenty-plus rows. Recommended: show all of them in the card, no "Show more" (the API's order puts the headline events first); if you want a "Show more" control, the packet adds one with a NEW string.
+Owner decisions of 8 Dec (all of Claude's recommendations accepted), and what stays open:
+1. **The composition (OD-5).** Decided 8 Dec: as composed in section 3 (a Returns-style card with two columns).
+2. **Where it lives.** Decided 8 Dec: the **first card of the Performance tab** of the fund page; Claude mounts it there after review. Note for Claude: the same decisions set the Portfolio, Performance and Risk tabs to "not ready" until X4 fills them; mounting this block is what makes the Performance tab ready (flip the flag in the same merge), or it waits for X4. Settle which at the mount.
+3. **The NEW wording (OPEN, except "Change in NAV").** No drawing has the heading, "Stored results as of {date}", "Market event", "Estimate", "Estimated from the average of {group} funds.", "This fund did not exist then." (the plan's phrase), "No data for this period." or the footnote. **Recommendation:** keep each as written; Claude raises them with the H3-RT2 red tests. "Change in NAV" is decided (point 5).
+4. **Show estimated rows?** Decided 8 Dec (recommendation accepted): shown with the "Estimate" chip and its sentence.
+5. **What the figure is.** Decided 8 Dec: the column reads "Change in NAV" (the change in NAV from the start to the end of the event, not a yearly rate, not total return).
+6. **No colour on the figures.** Decided 8 Dec (recommendation accepted): neutral text colour.
+7. **Event type is not shown.** Decided 8 Dec (recommendation accepted): left out.
+8. **Row count.** Decided 8 Dec (recommendation accepted): all rows the API sends, no "Show more".
 
 ## 7. Tokens
 
