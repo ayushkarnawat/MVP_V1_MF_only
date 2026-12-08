@@ -3,11 +3,8 @@ import { useParams } from "react-router";
 import { FundPageFrame } from "@/features/individual-fund/FundPageFrame";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import { AllocationCard } from "./components/AllocationCard";
-<<<<<<< HEAD
-import { ExpenseHistory } from "./components/ExpenseHistory";
-=======
 import { AumChart } from "./components/AumChart";
->>>>>>> ag/x4-aum
+import { ExpenseHistory } from "./components/ExpenseHistory";
 import { FundHeader } from "./components/FundHeader";
 import { HoldingsTracker } from "./components/HoldingsTracker";
 import { ManagerCard } from "./components/ManagerCard";
@@ -154,16 +151,11 @@ export function ExploreFundPage() {
                     <ScoreCard schemeId={schemeId} />
                   </>
                 )}
-<<<<<<< HEAD
                 {tab.key === "performance" && activeTab === "performance" && (
-                  <ScenarioTable schemeId={schemeId} />
-=======
-                {tab.key === "performance" && (
                   <>
                     <ScenarioTable schemeId={schemeId} />
                     <RollingStatsCard schemeId={schemeId} />
                   </>
->>>>>>> ag/x4-perf
                 )}
                 {tab.key === "news" && activeTab === "news" && (
                   <UpdatesList schemeId={schemeId} />
@@ -171,21 +163,17 @@ export function ExploreFundPage() {
                 {tab.key === "risk" && activeTab === "risk" && (
                   <RiskTable schemeId={schemeId} planLabel={ctx.summary.scheme.plan} />
                 )}
-<<<<<<< HEAD
-<<<<<<< HEAD
                 {tab.key === "scheme-details" && activeTab === "scheme-details" && (
                   <SchemeFacts schemeId={schemeId} />
                 )}
                 {tab.key === "fund-manager" && activeTab === "fund-manager" && (
                   <ManagerCard schemeId={schemeId} amcName={ctx.summary.scheme.amc_name} />
-=======
-                {tab.key === "expenses" && (
+                )}
+                {tab.key === "expenses" && activeTab === "expenses" && (
                   <ExpenseHistory schemeId={schemeId} />
->>>>>>> ag/x4-expenses
-=======
-                {tab.key === "aum-flows" && (
+                )}
+                {tab.key === "aum-flows" && activeTab === "aum-flows" && (
                   <AumChart schemeId={schemeId} />
->>>>>>> ag/x4-aum
                 )}
               </div>
             ))}
