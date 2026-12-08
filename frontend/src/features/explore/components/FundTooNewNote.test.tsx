@@ -13,3 +13,15 @@ it("shows no invented return for a fund under one year old", () => {
   expect(screen.getByTestId("ex-state-too-new")).toHaveTextContent(copy.states.underOneYear);
   expect(screen.getByTestId("ex-state-too-new")).not.toHaveTextContent(copy.states.tooNew.replace("{years}", "1"));
 });
+it("uses the plural line for two years and for fractions", () => {
+  const { rerender } = render(<FundTooNewNote yearsShown={2} />);
+  expect(screen.getByTestId("ex-state-too-new")).toHaveTextContent(copy.states.tooNewPlural.replace("{years}", "2"));
+  expect(screen.getByTestId("ex-state-too-new")).not.toHaveTextContent("2 year.");
+  rerender(<FundTooNewNote yearsShown={1.5} />);
+  expect(screen.getByTestId("ex-state-too-new")).toHaveTextContent(copy.states.tooNewPlural.replace("{years}", "1.5"));
+});
+it("prints a fractional year with at most one decimal", () => {
+  render(<FundTooNewNote yearsShown={1.4999999} />);
+  expect(screen.getByTestId("ex-state-too-new")).toHaveTextContent("Showing 1.5 years.");
+  expect(screen.getByTestId("ex-state-too-new")).not.toHaveTextContent("1.4999");
+});

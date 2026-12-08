@@ -58,7 +58,8 @@
           "held_by_other_members": [],
           "data_flags": []
         }
-      ]
+      ],
+      "held_count": 0
     }
   ],
   "groups": [

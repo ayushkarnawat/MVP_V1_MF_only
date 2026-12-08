@@ -4,6 +4,8 @@ from collections.abc import Collection
 from decimal import Decimal
 from uuid import UUID
 
+from fastapi import HTTPException
+
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
@@ -74,3 +76,15 @@ def held_by(db: Session, user_id: UUID, scheme_ids: Collection[UUID]) -> dict[UU
     for scheme_id, _, name in rows:
         result.setdefault(scheme_id, []).append(name)
     return result
+
+
+def resolve_scope(db: Session, user_id: UUID, scope: str) -> HouseholdMember | None:
+    if scope == "family":
+        return None
+    try:
+        member = db.get(HouseholdMember, UUID(scope))
+    except ValueError:
+        raise HTTPException(400, 'scope must be "family" or a household member id.') from None
+    if member is None or member.user_id != user_id:
+        raise HTTPException(404, "Household member not found.")
+    return member

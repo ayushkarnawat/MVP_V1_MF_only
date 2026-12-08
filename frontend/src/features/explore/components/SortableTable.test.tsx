@@ -40,7 +40,7 @@ it("requests the first direction for inactive columns and flips the active direc
   const view = render(<SortableTable {...props} onSort={onSort} />);
   fireEvent.click(screen.getByTestId("ex-table-sort-name"));
   expect(onSort).toHaveBeenLastCalledWith({ key: "name", dir: "asc" });
-  fireEvent.click(screen.getByRole("button", { name: "Value", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Value$/ }));
   expect(onSort).toHaveBeenLastCalledWith({ key: "value", dir: "desc" });
   for (const [dir, next] of [["asc", "desc"], ["desc", "asc"]] as const) {
     view.rerender(<SortableTable {...props} onSort={onSort} sort={{ key: "value", dir }} />);
@@ -76,8 +76,8 @@ it("keeps headers and one spanning empty cell without inventing copy", () => {
 
 it("renders golden fund rows and decimal strings in golden order", () => {
   const keys = ["name", "ret_1y", "ret_3y", "aum"] as const;
-  render(<SortableTable columns={keys.map(key => ({ key, label: key, render: row => row[key] }))}
-    rows={golden.rows} rowKey={row => row.scheme_id} sort={null} onSort={vi.fn()} />);
+  render(<SortableTable columns={keys.map(key => ({ key, label: key, render: (row: (typeof golden.rows)[number]) => row[key] }))}
+    rows={golden.rows} rowKey={(row: (typeof golden.rows)[number]) => row.scheme_id} sort={null} onSort={vi.fn()} />);
   expect(screen.getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell").map(cell => cell.textContent)))
     .toEqual(golden.rows.map(row => keys.map(key => row[key])));
   expect(golden.rows).toHaveLength(2);

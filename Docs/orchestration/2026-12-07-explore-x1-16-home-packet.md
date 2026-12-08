@@ -1,6 +1,6 @@
 # Antigravity packet X1-16: Explore home, with and without a portfolio (release 1 regions)
 
-**DRAFT** (7 Dec 2026). Not ready to send. Merged: the foundation, the red tests of H1-RT2 and `GET /explore/home` (fund houses, categories, latest price date: the counters). Still needed: (1) the search card X1-15 merged (the home banner embeds `FundSearchBox`), (2) backend task H1-13 (`GET /explore/home/portfolio`: the numbers inside "Your portfolio, for context") and the red-test updates it carries, (3) the owner's yes on the learn-links point in section 6.
+**READY** (7 Dec 2026). Merged into `batch/x1`: the foundation, the red tests of H1-RT2 retargeted by H1-13, `GET /explore/home` (the counters), `GET /explore/home/portfolio` (the portfolio numbers, task H1-13) and the search card X1-15 (`FundSearchBox`, which the banner embeds). The owner accepted the learn-links point on 7 Dec 2026.
 
 ## Header
 - Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-explore-x1-home`. Branch: `ag/x1-home`. New folder and project. Cut from `batch/explore-candidate after X1 is merged (until then `batch/x1`)`.
