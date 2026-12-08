@@ -48,6 +48,7 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 17 6  *  *  *              $RUN explore-nav-topup             scripts/jobs/explore_nav_topup.py
 45 6  *  *  *              $RUN explore-metrics               scripts/jobs/explore_metrics.py
 30 8  *  *  *              $RUN explore-freshness             scripts/jobs/explore_freshness_check.py
+15 7  21 *  *             $RUN valuation-monthly             scripts/jobs/valuation_monthly.py
 0  6  *  *  *              $RUN benchmark-daily               scripts/jobs/refresh_benchmark_daily.py
 20 6  *  *  *              $RUN ter-daily                     scripts/jobs/refresh_ter_daily.py
 0  6  10 *  *              $RUN fund-managers-monthly         scripts/jobs/refresh_fund_managers_monthly.py
