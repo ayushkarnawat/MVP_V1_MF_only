@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { FundPageFrame } from "@/features/individual-fund/FundPageFrame";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
+import { paths } from "@/shell/nav/paths";
 import { useImport, useScope } from "@/shell/scope/ScopeContext";
 import { AllocationCard } from "./components/AllocationCard";
 import { AumChart } from "./components/AumChart";
@@ -21,6 +22,7 @@ import { ScenarioTable } from "./components/ScenarioTable";
 import { SchemeFacts } from "./components/SchemeFacts";
 import { ScoreCard } from "./components/ScoreCard";
 import { UpdatesList } from "./components/UpdatesList";
+import { VariantSwitch } from "./components/VariantSwitch";
 import { WatchStar } from "./components/WatchStar";
 import { exploreCopy as copy } from "./exploreCopy";
 import { fundTabs, type FundTab } from "./fundTabs";
@@ -33,6 +35,7 @@ export function ExploreFundPage() {
   const { schemeId = "" } = useParams<{ schemeId: string }>();
   const [activeTab, setActiveTab] = useState<FundTab["key"]>("overview");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const navigate = useNavigate();
   const { viewMode, memberId } = useScope();
   const { openImport } = useImport();
   // Same scope rule as the Explore home: a selected member, otherwise the family.
@@ -71,12 +74,20 @@ export function ExploreFundPage() {
         schemeId={schemeId}
         tab="overview"
         aboveTabs={(ctx) => (
-          <FundHeader
-            summary={ctx.summary}
-            held={ctx.summary.held}
-            star={<WatchStar schemeId={ctx.summary.scheme.id} fundName={ctx.summary.scheme.name} />}
-            compare={<CompareToggle schemeId={ctx.summary.scheme.id} fundName={ctx.summary.scheme.name} />}
-          />
+          <>
+            <FundHeader
+              summary={ctx.summary}
+              held={ctx.summary.held}
+              star={<WatchStar schemeId={ctx.summary.scheme.id} fundName={ctx.summary.scheme.name} />}
+              compare={<CompareToggle schemeId={ctx.summary.scheme.id} fundName={ctx.summary.scheme.name} />}
+            />
+            {/* X1-20: one card under the header; choosing a plan or option opens that sibling's page. */}
+            <VariantSwitch
+              variants={ctx.summary.variants ?? []}
+              current={ctx.summary.scheme.id}
+              onSelect={(id) => navigate(paths.explore.fund(id))}
+            />
+          </>
         )}
       >
         {(ctx) => (

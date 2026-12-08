@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useParams } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invalidateApiCache } from "@/lib/apiClient";
 import { renderInShell } from "@/shell/testing";
@@ -10,6 +10,7 @@ import { exploreCompareCopy, exploreCopy as copy, exploreWatchlistCopy } from ".
 import compareGolden from "./fixtures/compare.json";
 import overview from "./fixtures/overview.json";
 import series from "./fixtures/calc_series.json";
+import variantsFour from "./fixtures/variants_four.json";
 import watchlistEmpty from "./fixtures/watchlist_empty.json";
 import { calcSeriesSchema, fitConsentSchema, fitSchema, overviewSchema, reportUnavailableSchema, summarySchema } from "./types";
 import type { CompareResult, SummaryResponse } from "./types";
@@ -52,10 +53,15 @@ function seedTray(ids: string[]) {
   sessionStorage.setItem(COMPARE_TRAY_STORAGE_KEY, JSON.stringify(ids));
   resetCompareTrayForTests({ rereadStorage: true });
 }
+function OtherFund() {
+  const { schemeId } = useParams();
+  return <div data-testid="other-fund">{schemeId}</div>;
+}
 function mount() {
   return renderInShell(
     <Routes>
-      <Route path="/explore/funds/:schemeId/*" element={<ExploreFundPage />} />
+      <Route path={`/explore/funds/${ID}/*`} element={<ExploreFundPage />} />
+      <Route path="/explore/funds/:schemeId/*" element={<OtherFund />} />
     </Routes>,
     { path: `/explore/funds/${ID}` },
   );
@@ -88,4 +94,25 @@ it("X2-22: mounts the watchlist star in the fund header", async () => {
   const star = within(header).getByTestId("ex-watch-star");
   await waitFor(() => expect(star).toHaveTextContent(exploreWatchlistCopy.add));
   expect(star).toHaveAttribute("aria-pressed", "false");
+});
+
+it("X1-20: mounts the variant switch under the fund header and opens the chosen sibling", async () => {
+  const directGrowth = "00000000-0000-0000-0000-0000000000a1";
+  const regularGrowth = "00000000-0000-0000-0000-0000000000a2";
+  summary.variants = (variantsFour as NonNullable<SummaryResponse["variants"]>)
+    .map(v => (v.scheme_id === directGrowth ? { ...v, scheme_id: ID } : v));
+  mount();
+  const header = await screen.findByTestId("ex-fund-header");
+  const card = await screen.findByTestId("ex-variant-switch");
+  expect(header.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const plan = within(card).getByTestId("ex-variant-plan");
+  fireEvent.click(within(plan).getByRole("radio", { name: copy.variant.regular }));
+  expect(await screen.findByTestId("other-fund")).toHaveTextContent(regularGrowth);
+});
+
+it("X1-20: draws no variant switch when the summary lists no variants", async () => {
+  summary.variants = [];
+  mount();
+  await screen.findByTestId("ex-fund-header");
+  expect(screen.queryByTestId("ex-variant-switch")).toBeNull();
 });
