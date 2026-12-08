@@ -9,6 +9,8 @@ export const exploreCopy = {
   category: {
     crumbRoot: "Explore",
     crumbSeparator: "›",
+    // NEW (accessible name only, not drawn): the breadcrumb landmark; same word as the fund page's breadcrumb.
+    crumbLabel: "Breadcrumb",
     title: "{name} funds",
     subline: "{count} funds · {plan} plans · prices as of {date}",
     planDirect: "Direct",
