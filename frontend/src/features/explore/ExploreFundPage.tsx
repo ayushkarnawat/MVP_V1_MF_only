@@ -3,6 +3,7 @@ import { useParams } from "react-router";
 import { FundPageFrame } from "@/features/individual-fund/FundPageFrame";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import { FundHeader } from "./components/FundHeader";
+import { ManagerCard } from "./components/ManagerCard";
 import { OverviewTab } from "./components/OverviewTab";
 import { exploreCopy as copy } from "./exploreCopy";
 import { fundTabs, type FundTab } from "./fundTabs";
@@ -134,6 +135,9 @@ export function ExploreFundPage() {
                       />
                     )}
                   </SectionState>
+                )}
+                {tab.key === "fund-manager" && activeTab === "fund-manager" && (
+                  <ManagerCard schemeId={schemeId} amcName={ctx.summary.scheme.amc_name} />
                 )}
               </div>
             ))}
