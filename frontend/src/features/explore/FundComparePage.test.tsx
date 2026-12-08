@@ -97,6 +97,12 @@ it("removes the middle fund by replacing the address and focuses Add", async () 
   await requested([ids[0], ids[2]]); expect(params().get("ids")).toBe([ids[0], ids[2]].join(","));
   expect(screen.getByTestId("probe")).toHaveAttribute("data-action", "REPLACE"); expect(screen.getByTestId("ex-compare-add-button")).toHaveFocus();
 });
+it("removing the last fund moves focus to the empty-state add button", async () => {
+  answer(one as CompareResult); renderPage(`?ids=${ids[0]}`); await ready();
+  fireEvent.click(screen.getByRole("button", { name: (n: string) => n === fill(copy.removeFund, { name: one.rows[0].name }) }));
+  const empty = await screen.findByTestId("ex-compare-empty");
+  await waitFor(() => expect(within(empty).getByRole("button")).toHaveFocus());
+});
 it.each(["Enter", "click"])("appends an added fund with %s closes the box and focuses its new header", async method => {
   expect(searchSchema.check(search, "search")).toEqual([]);
   const initial = { ...one, rows: [golden.rows[1]] } as CompareResult; answer(initial);
