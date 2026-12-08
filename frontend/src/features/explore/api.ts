@@ -5,6 +5,7 @@ import type { AmcDirectory, CategoriesResult, CategoryFundList, ExploreMeasure, 
 import type { CompareResult, ScenarioResult, ScreenerQuery, ScreenerResult, StockFundsResult } from "./types";
 import type { SimilarFundsResult } from "./types";
 import type { ExpenseHistory, ExpenseUnavailable, SchemeDetails, HoldingsMonths, HoldingsUnavailable, HoldingsChanges, RollingStats, RollingUnavailable, RollingWindow, RiskSection, RiskUnavailable, AumFlows, AumFlowsUnavailable, ManagerSection, ManagerUnavailable } from "./types";
+import type { FundUpdates, FundUpdatesUnavailable, SectorHistory, SectorHistoryUnavailable, SectorMonths, UpdateFilterKind } from "./types";
 
 export type { ListQuery } from "./types";
 export type { ScreenerQuery } from "./types";
@@ -141,4 +142,11 @@ export function getAumFlows(schemeId: string, signal?: AbortSignal): Promise<Aum
 }
 export function getFundManager(schemeId: string, signal?: AbortSignal): Promise<ManagerSection | ManagerUnavailable> {
   return get(`/explore/funds/${encodeURIComponent(schemeId)}/manager`, { signal });
+}
+export function getFundSectors(schemeId: string, months: SectorMonths, signal?: AbortSignal): Promise<SectorHistory | SectorHistoryUnavailable> {
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/sectors?${new URLSearchParams({ months: String(months) })}`, { signal });
+}
+export function getFundUpdates(schemeId: string, kind?: UpdateFilterKind, signal?: AbortSignal): Promise<FundUpdates | FundUpdatesUnavailable> {
+  const query = kind === undefined ? "" : `?${new URLSearchParams({ kind })}`;
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/updates${query}`, { signal });
 }

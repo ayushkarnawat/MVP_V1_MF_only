@@ -11,6 +11,8 @@ import rolling from "./fixtures/rolling_stats.json";
 import risk from "./fixtures/risk.json";
 import aum from "./fixtures/aum_flows.json";
 import manager from "./fixtures/manager.json";
+import sectors from "./fixtures/sector_history.json";
+import updates from "./fixtures/updates.json";
 
 beforeEach(() => { invalidateApiCache(); vi.spyOn(session, "getToken").mockReturnValue("test-token"); });
 afterEach(() => { invalidateApiCache(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -72,4 +74,43 @@ it("leaves validation to the server and raises ApiError for a hand-built window=
   expect(error).toBeInstanceOf(ApiError);
   expect(error).toMatchObject({ status: 422 });
   expect(new URL(String(fetcher.mock.calls[0][0])).search).toBe("?window=7");
+});
+it("sector history sends the months query, auth and cancellation and returns the unchanged golden", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(sectors));
+  vi.stubGlobal("fetch", fetcher);
+  const signal = new AbortController().signal;
+  expect(await api.getFundSectors("a/b", 24, signal)).toEqual(sectors);
+  const [url, options] = fetcher.mock.calls[0];
+  const parsed = new URL(String(url));
+  expect(parsed.pathname + parsed.search).toBe("/explore/funds/a%2Fb/sectors?months=24");
+  expect(new Headers(options?.headers).get("Authorization")).toBe("Bearer test-token");
+  expect(options?.signal).toBe(signal);
+  expect(options?.cache).not.toBe("no-store");
+});
+it("updates adds only a defined kind and returns the unchanged golden", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(updates));
+  vi.stubGlobal("fetch", fetcher);
+  const signal = new AbortController().signal;
+  expect(await api.getFundUpdates("a/b", undefined, signal)).toEqual(updates);
+  expect(await api.getFundUpdates("a/b", "manager_change", signal)).toEqual(updates);
+  expect(fetcher.mock.calls.map(([url]) => { const parsed = new URL(String(url)); return parsed.pathname + parsed.search; })).toEqual([
+    "/explore/funds/a%2Fb/updates", "/explore/funds/a%2Fb/updates?kind=manager_change",
+  ]);
+  for (const [, options] of fetcher.mock.calls) {
+    expect(options?.signal).toBe(signal);
+    expect(new Headers(options?.headers).get("Authorization")).toBe("Bearer test-token");
+  }
+});
+it("sector history and updates use the reference-data cache and raise ApiError on 404", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(sectors));
+  vi.stubGlobal("fetch", fetcher);
+  await api.getFundSectors("id", 12);
+  await api.getFundSectors("id", 12);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => Response.json({ detail: "Missing." }, { status: 404 })));
+  for (const call of [() => api.getFundSectors("missing", 12), () => api.getFundUpdates("missing")]) {
+    const error = await call().catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 404 });
+  }
 });

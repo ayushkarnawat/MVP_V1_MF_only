@@ -1524,3 +1524,99 @@ export const rollingStatsSchema = either(rollingStatsReadySchema, rollingUnavail
 export const riskSchema = either(riskReadySchema, riskUnavailableSchema);
 export const aumFlowsSchema = either(aumFlowsReadySchema, aumFlowsUnavailableSchema);
 export const managerSchema = either(managerReadySchema, managerUnavailableSchema);
+
+// X4 research depth (H4-15b): sector history and fund updates. Weights and differences are percent points.
+export type SectorMonths = 12 | 24 | 36;
+export interface SectorWeight { sector: string; weight: string }
+export interface AssetMix { equity: string; debt: string; cash: string; other: string }
+export interface MarketCapMix { large: string; mid: string; small: string; other: string }
+export interface MonthAllocation {
+  month: string; source: "main" | "history"; asset_mix: AssetMix; market_cap: MarketCapMix; sectors: SectorWeight[];
+}
+export interface SectorChanges { sector: string; changes: string[] }
+export interface SectorRotation { months: string[]; sectors: SectorChanges[] }
+export interface CategorySector extends SectorWeight { category_average: string; difference: string }
+export interface SectorCategoryReady { status: "ready"; as_of_month: string; pool_size: number; sectors: CategorySector[] }
+export interface SectorCategoryUnavailable {
+  status: "unavailable"; reason: "pool_under_minimum" | "no_equity_holdings" | "metrics_not_ready"; pool_size: number;
+}
+export interface SectorHistory {
+  status: "ready"; scheme_id: string; as_of: string; computed_at: string; requested_months: number;
+  months_returned: number; limited: boolean; history_from: string | null; months: MonthAllocation[];
+  rotation: SectorRotation; vs_category: SectorCategoryReady | SectorCategoryUnavailable;
+}
+export interface SectorHistoryUnavailable { status: "unavailable"; reason: "no_holdings" }
+const sectorWeightSchema = obj<SectorWeight>({ sector: str, weight: decimal });
+export const sectorHistoryReadySchema = obj<SectorHistory>({
+  status: lit("ready"),
+  scheme_id: uuid,
+  as_of: date,
+  computed_at: timestamp,
+  requested_months: integer,
+  months_returned: integer,
+  limited: bool,
+  history_from: nullable(date),
+  months: arr(obj<MonthAllocation>({
+    month: date,
+    source: lit("main", "history"),
+    asset_mix: obj<AssetMix>({ equity: decimal, debt: decimal, cash: decimal, other: decimal }),
+    market_cap: obj<MarketCapMix>({ large: decimal, mid: decimal, small: decimal, other: decimal }),
+    sectors: arr(sectorWeightSchema),
+  })),
+  rotation: obj<SectorRotation>({ months: arr(date), sectors: arr(obj<SectorChanges>({ sector: str, changes: arr(decimal) })) }),
+  vs_category: either(
+    obj<SectorCategoryReady>({ status: lit("ready"), as_of_month: date, pool_size: integer,
+      sectors: arr(obj<CategorySector>({ sector: str, weight: decimal, category_average: decimal, difference: decimal })) }),
+    obj<SectorCategoryUnavailable>({ status: lit("unavailable"),
+      reason: lit("pool_under_minimum", "no_equity_holdings", "metrics_not_ready"), pool_size: integer }),
+  ),
+});
+export const sectorHistoryUnavailableSchema = obj<SectorHistoryUnavailable>({ status: lit("unavailable"), reason: lit("no_holdings") });
+export const sectorHistorySchema = either(sectorHistoryReadySchema, sectorHistoryUnavailableSchema);
+
+export type UpdateFilterKind = "manager_change" | "strategy" | "portfolio" | "regulatory" | "flows";
+export type UpdateNewsKind = UpdateFilterKind | "other";
+export type UpdateCode = "manager_added" | "manager_left" | "ter_up" | "ter_down" | "month_published" | "portfolio_move";
+export interface UpdateItem {
+  id: string; origin: "news" | "unifolio"; kind: UpdateNewsKind; official: boolean; headline: string;
+  code: UpdateCode | null; facts: Record<string, string | number> | null; source_label: string; occurred_on: string; url: string | null;
+}
+export interface UpdateKindCounts {
+  all: number; manager_change: number; strategy: number; portfolio: number; regulatory: number; flows: number; other: number;
+}
+export interface FundUpdates {
+  status: "ready"; scheme_id: string; as_of: string; computed_at: string;
+  kind: UpdateFilterKind | null; kind_counts: UpdateKindCounts; items: UpdateItem[];
+}
+// Pin the reason returned by explore/fund_updates.py; the shared backend model permits any string.
+export interface FundUpdatesUnavailable { status: "unavailable"; reason: "no_updates" }
+const updateFilterKinds: UpdateFilterKind[] = ["manager_change", "strategy", "portfolio", "regulatory", "flows"];
+// Template facts are string or integer values keyed by placeholder name (backend dict[str, str | int]).
+const updateFacts: Schema<Record<string, string | number>> = { check: (value, path) => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return [`${path}: expected object`];
+  return Object.entries(value).flatMap(([key, entry]) =>
+    typeof entry === "string" || (typeof entry === "number" && Number.isInteger(entry)) ? [] : [`${path}.${key}: expected string or integer`]);
+} };
+export const fundUpdatesReadySchema = obj<FundUpdates>({
+  status: lit("ready"),
+  scheme_id: uuid,
+  as_of: date,
+  computed_at: timestamp,
+  kind: nullable(lit(...updateFilterKinds)),
+  kind_counts: obj<UpdateKindCounts>({ all: count, manager_change: count, strategy: count, portfolio: count,
+    regulatory: count, flows: count, other: count }),
+  items: arr(obj<UpdateItem>({
+    id: str,
+    origin: lit("news", "unifolio"),
+    kind: lit<UpdateNewsKind>(...updateFilterKinds, "other"),
+    official: bool,
+    headline: str,
+    code: nullable(lit<UpdateCode>("manager_added", "manager_left", "ter_up", "ter_down", "month_published", "portfolio_move")),
+    facts: nullable(updateFacts),
+    source_label: str,
+    occurred_on: date,
+    url: nullable(str),
+  })),
+});
+export const fundUpdatesUnavailableSchema = obj<FundUpdatesUnavailable>({ status: lit("unavailable"), reason: lit("no_updates") });
+export const fundUpdatesSchema = either(fundUpdatesReadySchema, fundUpdatesUnavailableSchema);

@@ -1,17 +1,18 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
-import { expenseHistorySchema, schemeDetailsSchema, holdingsMonthsSchema, holdingsChangesSchema, rollingStatsSchema, riskSchema, aumFlowsSchema, managerSchema, overviewSchema } from "../types";
+import { expenseHistorySchema, schemeDetailsSchema, holdingsMonthsSchema, holdingsChangesSchema, rollingStatsSchema, riskSchema, aumFlowsSchema, managerSchema, overviewSchema, sectorHistorySchema, fundUpdatesSchema } from "../types";
 import type { ReportCard } from "../types";
 
 const ROOT = process.cwd();
 const read = (name: string) => JSON.parse(readFileSync(resolve(ROOT, `src/features/explore/fixtures/${name}.json`), "utf8"));
-const fixtures = { expenses: expenseHistorySchema, scheme_details: schemeDetailsSchema, holdings_months: holdingsMonthsSchema, holdings_changes: holdingsChangesSchema, rolling_stats: rollingStatsSchema, risk: riskSchema, aum_flows: aumFlowsSchema, manager: managerSchema, overview: overviewSchema };
+const fixtures = { expenses: expenseHistorySchema, scheme_details: schemeDetailsSchema, holdings_months: holdingsMonthsSchema, holdings_changes: holdingsChangesSchema, rolling_stats: rollingStatsSchema, risk: riskSchema, aum_flows: aumFlowsSchema, manager: managerSchema, overview: overviewSchema, sector_history: sectorHistorySchema, updates: fundUpdatesSchema };
 const reasons = {
   expenses: ["no_ter_history"], holdings_months: ["no_holdings", "before_history_start", "not_disclosed", "no_equity_holdings"],
   holdings_changes: ["no_holdings", "before_history_start", "not_disclosed", "no_equity_holdings"],
   rolling_stats: ["no_prices", "prices_stale", "price_data_invalid", "no_prices_in_52_weeks"],
   risk: ["metrics_not_ready", "history_under_24_months"], aum_flows: ["no_aum"], manager: ["no_manager_data"],
+  sector_history: ["no_holdings"], updates: ["no_updates"],
 };
 for (const [name, schema] of Object.entries(fixtures)) {
   it(`${name} satisfies its strict wire contract`, () => { expect(schema.check(read(name), name)).toEqual([]); });
@@ -36,6 +37,9 @@ for (const [name, schema] of Object.entries(fixtures)) {
       case "aum_flows": value.latest.aum = 1; break;
       case "manager": value.managers[0].tenure_years = 1; break;
       case "overview": value.facts.nav = 1; break;
+      case "sector_history": value.months[0].sectors[0].weight = 1; break;
+      // updates carries no decimals: a numeric occurred_on date is invalid instead.
+      case "updates": value.items[0].occurred_on = 1; break;
     }
     expect(schema.check(value, name).length).toBeGreaterThan(0);
   });
@@ -79,4 +83,29 @@ it("accepts a handwritten ready report with one tag of each kind", () => {
     ],
   };
   expect(overviewSchema.check({ ...read("overview"), report_card: report }, "overview")).toEqual([]);
+});
+it("sector history checks nested decimals and both vs-category shapes", () => {
+  const ready = read("sector_history");
+  for (const patch of [{ asset_mix: { ...ready.months[0].asset_mix, cash: 4 } }, { market_cap: { ...ready.months[0].market_cap, mid: 20 } }, { source: "other" }]) {
+    expect(sectorHistorySchema.check({ ...ready, months: [{ ...ready.months[0], ...patch }] }, "sectors").length).toBeGreaterThan(0);
+  }
+  expect(sectorHistorySchema.check({ ...ready, rotation: { ...ready.rotation, sectors: [{ sector: "IT", changes: [1] }] } }, "sectors").length).toBeGreaterThan(0);
+  expect(sectorHistorySchema.check({ ...ready, history_from: null }, "sectors")).toEqual([]);
+  for (const reason of ["pool_under_minimum", "no_equity_holdings", "metrics_not_ready"]) {
+    expect(sectorHistorySchema.check({ ...ready, vs_category: { status: "unavailable", reason, pool_size: 2 } }, "sectors")).toEqual([]);
+  }
+  expect(sectorHistorySchema.check({ ...ready, vs_category: { status: "unavailable", reason: "other", pool_size: 2 } }, "sectors").length).toBeGreaterThan(0);
+  expect(sectorHistorySchema.check({ ...ready, vs_category: { ...ready.vs_category, sectors: [{ ...ready.vs_category.sectors[0], difference: 1 }] } }, "sectors").length).toBeGreaterThan(0);
+});
+it("updates pins kinds, codes, origins and string-or-integer facts", () => {
+  const ready = read("updates");
+  const item = ready.items[0];
+  expect(fundUpdatesSchema.check({ ...ready, kind: "portfolio" }, "updates")).toEqual([]);
+  // "other" is a news kind but not a filter kind.
+  expect(fundUpdatesSchema.check({ ...ready, kind: "other" }, "updates").length).toBeGreaterThan(0);
+  expect(fundUpdatesSchema.check({ ...ready, kind_counts: { ...ready.kind_counts, extra: 1 } }, "updates").length).toBeGreaterThan(0);
+  for (const patch of [{ origin: "blog" }, { kind: "gossip" }, { code: "ter_flat" }, { facts: { month: true } }, { facts: { from: 0.95 } }, { facts: [] }]) {
+    expect(fundUpdatesSchema.check({ ...ready, items: [{ ...item, ...patch }] }, "updates").length).toBeGreaterThan(0);
+  }
+  expect(fundUpdatesSchema.check({ ...ready, items: [{ ...item, origin: "unifolio", code: "portfolio_move", facts: { month: "2026-10-01", new: 3, exited: 2 }, url: null }] }, "updates")).toEqual([]);
 });
