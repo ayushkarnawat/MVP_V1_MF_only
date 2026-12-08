@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 export type SortState = { key: string; dir: "asc" | "desc" };
 export type SortableColumn<T> = {
@@ -13,9 +13,11 @@ export type SortableTableProps<T> = {
   ariaLabel?: string; empty?: ReactNode;
   /** Optional body-row data-testid: a string is used as-is on every row (e.g. `ex-stock-row`), a function per row. Default `ex-table-row-{key}`. */
   rowTestId?: string | ((row: T) => string);
+  /** Optional extra body rows rendered right after a row (e.g. a list row's expanded variants). */
+  afterRow?: (row: T) => ReactNode;
 };
 
-export function SortableTable<T>({ columns, rows, sort, onSort, rowKey, ariaLabel, empty, rowTestId }: SortableTableProps<T>) {
+export function SortableTable<T>({ columns, rows, sort, onSort, rowKey, ariaLabel, empty, rowTestId, afterRow }: SortableTableProps<T>) {
   const rowId = (row: T) => rowTestId === undefined ? `ex-table-row-${rowKey(row)}` : typeof rowTestId === "string" ? rowTestId : rowTestId(row);
   return (
     <table data-testid="ex-table" aria-label={ariaLabel} style={{ width: "100%", borderCollapse: "collapse", color: "var(--ui-text)", fontFamily: "var(--font-body)", fontSize: "var(--type-body-size)", fontVariantNumeric: "tabular-nums" }}>
@@ -36,9 +38,12 @@ export function SortableTable<T>({ columns, rows, sort, onSort, rowKey, ariaLabe
       </thead>
       <tbody>
         {rows.length ? rows.map(row => (
-          <tr key={rowKey(row)} data-testid={rowId(row)} className="hover:bg-[var(--ui-row-hover)]">
-            {columns.map(column => <td key={column.key} style={{ textAlign: column.align ?? "start", padding: "var(--space-3)" }}>{column.render(row)}</td>)}
-          </tr>
+          <Fragment key={rowKey(row)}>
+            <tr data-testid={rowId(row)} className="hover:bg-[var(--ui-row-hover)]">
+              {columns.map(column => <td key={column.key} style={{ textAlign: column.align ?? "start", padding: "var(--space-3)" }}>{column.render(row)}</td>)}
+            </tr>
+            {afterRow?.(row)}
+          </Fragment>
         )) : <tr data-testid="ex-table-empty"><td colSpan={columns.length} style={{ padding: "var(--space-3)" }}>{empty}</td></tr>}
       </tbody>
     </table>
