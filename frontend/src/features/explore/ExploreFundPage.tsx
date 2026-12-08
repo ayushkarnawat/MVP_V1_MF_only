@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useParams } from "react-router";
 import { FundPageFrame } from "@/features/individual-fund/FundPageFrame";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
+import { AllocationCard } from "./components/AllocationCard";
 import { FundHeader } from "./components/FundHeader";
 import { OverviewTab } from "./components/OverviewTab";
 import { exploreCopy as copy } from "./exploreCopy";
@@ -109,6 +110,7 @@ export function ExploreFundPage() {
                 hidden={activeTab !== tab.key}
               >
                 {/* Release 1 builds content for Overview only; the other ready tabs render an empty panel. */}
+                {tab.key === "portfolio" && <AllocationCard schemeId={schemeId} />}
                 {tab.key === "overview" && (
                   <SectionState
                     status={overview.status}
