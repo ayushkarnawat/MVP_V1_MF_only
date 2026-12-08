@@ -758,3 +758,120 @@ export const exploreMethodologyCopy = {
   methodVersion: "Method version {version}",
   methodMissing: "The method description is not available right now.",
 } as const;
+
+// X4-20 term tips. NEW, drafted by Claude 8 Dec, owner-approved 8 Dec (S15 shows only the "ⓘ" mark).
+export const exploreTermTipCopy = {
+  open: "About {label}",
+} as const;
+
+// X4-20 risk. Mockup S15 except where marked NEW.
+// NEW keys drafted by Claude 8 Dec, owner-approved 8 Dec: metricLabels/metricHints for information_ratio and r_squared, placementMedian, placementReasons, metricReasons, smallPeerGroup, notRanked, provisional, growthTwin, unavailable, peersSub pattern, peersSubNoPlan, fundPeMissing, noIndexPe, categoryFunds.
+export const exploreRiskCopy = {
+  metricLabels: {
+    volatility_3y: "Standard deviation", sharpe_3y: "Sharpe ratio", sortino: "Sortino ratio", beta: "Beta",
+    max_drawdown_3y: "Max drawdown", down_capture: "Downside capture", alpha: "Alpha", up_capture: "Upside capture",
+    information_ratio: "Information ratio", r_squared: "R-squared",
+  },
+  metricHints: {
+    volatility_3y: "Lower is steadier", sharpe_3y: "Higher is better", sortino: "Higher is better", beta: "1 = moves with market",
+    max_drawdown_3y: "Smaller fall is better", down_capture: "Below 100 is better", alpha: "vs benchmark", up_capture: "Above 100 is higher",
+    information_ratio: "Higher is better", r_squared: "1 = follows the benchmark closely",
+  },
+  placementBetter: "Better than {pct} of similar funds",
+  placementMedian: "Category median {median}",
+  placementReasons: {
+    window_shorter_than_peers: "Not compared: this fund has a shorter record than its peers.",
+    pool_under_minimum: "Too few similar funds to compare.",
+  },
+  metricReasons: {
+    not_computable: "Could not be worked out from the prices we hold.",
+    no_category_benchmark: "No benchmark for this category.",
+    benchmark_history_short: "The benchmark's history is too short.",
+    risk_free_series_missing: "The risk-free rate series is missing.",
+  },
+  smallPeerGroup: "Compared with a small group of {n} funds.",
+  notRanked: "Too few similar funds to compare.",
+  provisional: "Provisional: based on {used} of {months} months of prices.",
+  growthTwin: "Figures are for the Growth option of this fund.",
+  unavailable: {
+    metrics_not_ready: "Risk figures are not ready yet.",
+    history_under_24_months: "Needs at least 2 years of prices.",
+  },
+  peersTitle: "Against peers",
+  peersSub: "3Y, {plan}",
+  peersSubNoPlan: "3Y",
+  peersColumns: { fund: "Fund", sd: "SD", sharpe: "Sharpe", maxDd: "Max DD" },
+  thisFund: "This fund",
+  valuationTitle: "Valuation",
+  valuationSub: "portfolio, as of {date}",
+  valuationColumns: { fund: "This fund", category: "Category", benchmark: "Benchmark" },
+  valuationRows: { pe: "P/E", pb: "P/B" },
+  fundPeMissing: "Not shown when we have prices for under 60% of the fund's stocks.",
+  noIndexPe: "The benchmark's P/E is not available.",
+  categoryFunds: "Category: average of {n} funds.",
+} as const;
+
+// X4-23 fund manager. Mockup S18 except where marked NEW.
+// NEW keys drafted by Claude 8 Dec, owner-approved 8 Dec: source pattern with month, qualificationsAsOf, thisFund, trackChartName, trackReasons, clipped.
+export const exploreManagerCopy = {
+  source: "from factsheets, {month}",
+  roleLine: "{role}, {amc}",
+  facts: { since: "Managing this fund since", others: "Other funds managed", experience: "Total experience", education: "Education, past firms" },
+  sinceValue: "{month} ({years} yrs)",
+  dataUnavailable: "Data unavailable",
+  qualificationsAsOf: "as of {date}",
+  trackTitle: "Track record during tenure",
+  trackSub: "vs benchmark, annualised",
+  thisFund: "This fund",
+  trackChartName: "Return above or below the benchmark on each fund this manager runs",
+  trackCaption: "Bar = years managed on each fund.",
+  trackReasons: {
+    since_unknown: "Start date not known.",
+    tenure_not_started: "Not started yet.",
+    no_price_history: "No price history for this period.",
+    tenure_under_1_year: "Under a year: no return shown.",
+    no_category_benchmark: "No benchmark for this category.",
+    benchmark_history_short: "The benchmark's history is too short.",
+    benchmark_stale: "The benchmark's prices are out of date.",
+  },
+  clipped: "Measured from {date}, when our price history starts.",
+} as const;
+
+// X4-25 scheme details. Mockup S20 except where marked NEW.
+// NEW keys drafted by Claude 8 Dec, owner-approved 8 Dec: asOf, sourceKinds.kim/factsheet, lockInMonths, factsReasons, withinYears, withinDays, afterYears, afterDays, anyTime, effective, exitUnknown, slabBased, taxUnavailable.
+export const exploreSchemeFactsCopy = {
+  title: "Scheme details",
+  sourceKinds: { sid: "source: scheme information document", kim: "source: key information memorandum", factsheet: "source: factsheet" },
+  asOf: "as of {date}",
+  rows: { launch: "Launch date", benchmark: "Benchmark", minimum: "Min. lumpsum / SIP", lock_in: "Lock-in", redemption: "Redemption paid in", objective: "Objective" },
+  minimumValue: "{lumpsum} / {sip}",
+  lockInNone: "None",
+  lockInMonths: "{n} months",
+  redemptionDays: "{n} working days",
+  factsReasons: {
+    no_source: "We do not hold this fund's scheme documents yet.",
+    nothing_extracted: "We could not read the facts from this fund's documents.",
+  },
+  exitTitle: "Exit load",
+  exitColumns: { redeemed: "Redeemed", load: "Load" },
+  withinYear: "Within 1 year",
+  withinYears: "Within {n} years",
+  withinDays: "Within {n} days",
+  afterYear: "After 1 year",
+  afterYears: "After {n} years",
+  afterDays: "After {n} days",
+  anyTime: "Any time",
+  exitNil: "Nil",
+  effective: "Effective from {date}",
+  exitUnknown: "Exit load not in the documents we hold.",
+  taxTitle: "Taxation",
+  taxSub: "general; rates by holding period",
+  taxColumns: { held: "Held", treatment: "Treatment" },
+  heldUpTo: "Up to {n} months",
+  heldOver: "Over {n} months",
+  shortTerm: "Short term, as per current rules",
+  longTerm: "Long term, as per current rules",
+  slabBased: "Taxed at your income-tax slab rate, whatever the holding period.",
+  taxDisclaimer: "Tax depends on your situation. Consult a tax adviser. Rules as of {date}.",
+  taxUnavailable: "Tax rules for this kind of fund are not in our table yet.",
+} as const;
