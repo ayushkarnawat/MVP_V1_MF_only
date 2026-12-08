@@ -140,7 +140,31 @@ it("pins calculator labels and assumptions to S24 and S25", () => {
     yourValue: "Your value",
     sameMoney: "Same money in",
     moneyPutIn: "Money put in",
-    noFall: "No fall of more than 5% in this period."
+    noFall: "No fall of more than 5% in this period.",
+    realPastPrices: "real past prices",
+    amountLumpsum: "One-time amount",
+    tenYears: "10Y",
+    fifteenYears: "15Y",
+    maxPeriod: "Max",
+    sipDayOption: "{day} of the month",
+    monthly: "Monthly",
+    quarterly: "Quarterly",
+    frequency: "Frequency",
+    stepUpSuffix: "every year",
+    invested: "Invested",
+    valueToday: "Value today",
+    gain: "Gain",
+    xirr: "XIRR",
+    cagr: "CAGR",
+    instalments: "{count} instalments",
+    investedOn: "on {month}",
+    asOf: "as of {month}",
+    gainOnMoneyIn: "{pct}% on money put in",
+    aYearSince: "a year, since {month}",
+    sameMoneyBenchmark: "Same money in the benchmark ({amount})",
+    insightFall: "The fund’s biggest fall in this period: {pct} by {month}. Staying invested through it is part of the result above.",
+    tileInvested: "invested {amount}",
+    unavailable: "The calculator could not use this fund’s price history. Other sections on this page are not affected."
 });
 });
 
@@ -251,4 +275,13 @@ it("pins the S5 screener filter copy exactly", async () => {
   expect(returnValue("15")).toBe("15% and above");
   expect(historyValue(1)).toBe("More than 1 year");
   expect(historyValue(3)).toBe("More than 3 years");
+});
+
+it("pins the generic section-unavailable title", () => {
+  expect(exploreCopy.states.sectionUnavailableTitle).toBe("Not available right now");
+});
+
+it("pins the plural tooNew line and keeps it in step with the singular", () => {
+  expect(exploreCopy.states.tooNewPlural.replace("{years}", "2")).toBe("Too new to show a 3 or 5 year return. Showing 2 years.");
+  expect(exploreCopy.states.tooNewPlural.replace("years.", "year.")).toBe(exploreCopy.states.tooNew);
 });

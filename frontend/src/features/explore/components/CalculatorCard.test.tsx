@@ -8,9 +8,12 @@ import { formatRupees } from "../exploreFormat";
 import { formatSignedRupees, formatXirr } from "@/features/individual-fund/fundFormat";
 import { exploreCopy as copy } from "../exploreCopy";
 import type { CalcInput } from "../types";
-import series from "../fixtures/calc_series.json";
+import rawSeries from "../fixtures/calc_series.json";
+import type { CalcSeriesResult } from "../types";
 import golden from "../calc/replay.golden.json";
 import { CalculatorCard } from "./CalculatorCard";
+
+const series = rawSeries as unknown as CalcSeriesResult;
 
 const monthly = golden[0];
 function answers(expected: typeof monthly.expected) {

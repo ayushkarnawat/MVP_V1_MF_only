@@ -41,9 +41,11 @@ it("omits undefined options without adding defaults or validating server ranges"
   await getCategories({});
   await getAmcs({});
   await getCategoryFunds("a/b", { plan: undefined, page: 0, size: 1 });
+  await getCategoryFunds("a/b", { q: "blue chip", scope: "family" });
   await getAmcFunds("a/b", {});
   expect(fetcher.mock.calls.map(([url]) => new URL(url).pathname + new URL(url).search)).toEqual([
-    "/explore/categories", "/explore/amcs", "/explore/categories/a%2Fb/funds?page=0&size=1", "/explore/amcs/a%2Fb/funds",
+    "/explore/categories", "/explore/amcs", "/explore/categories/a%2Fb/funds?page=0&size=1",
+    "/explore/categories/a%2Fb/funds?scope=family&q=blue+chip", "/explore/amcs/a%2Fb/funds",
   ]);
 });
 
