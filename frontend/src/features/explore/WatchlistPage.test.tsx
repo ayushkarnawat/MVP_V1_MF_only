@@ -3,6 +3,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { renderInShell } from "@/shell/testing";
 import WatchlistPage from "./WatchlistPage";
 import { useWatchlist } from "./useWatchlist";
+import { Route, Routes } from "react-router";
+import { afterEach } from "vitest";
+import { COMPARE_TRAY_STORAGE_KEY, resetCompareTrayForTests } from "./useCompareTray";
+import { paths } from "@/shell/nav/paths";
 import type { UseWatchlistResult } from "./useWatchlist.props";
 import { exploreWatchlistCopy as copy, exploreCopy } from "./exploreCopy";
 import { formatDate } from "./exploreFormat";
@@ -18,6 +22,11 @@ beforeEach(() => {
   state = { status: "ready", rows: four.rows, has: id => state.rows.some(r => r.scheme_id === id), add: vi.fn(), remove, setAlerts, retry, error: null };
   vi.mocked(useWatchlist).mockImplementation(() => state);
 });
+afterEach(() => { sessionStorage.clear(); resetCompareTrayForTests(); });
+function seedTray(ids: string[]) {
+  sessionStorage.setItem(COMPARE_TRAY_STORAGE_KEY, JSON.stringify(ids));
+  resetCompareTrayForTests({ rereadStorage: true });
+}
 function mount() { return renderInShell(<WatchlistPage />, { path: "/explore/watchlist" }); }
 it("shows four funds with the newest price date and no footnote (owner 8 Dec: the alerts sentence is dropped)", () => {
   mount();
@@ -78,9 +87,37 @@ it.each(["loading", "error", "unavailable"] as const)("keeps the title while the
 });
 it("has no deferred controls scores or stored ranks", () => {
   const { container } = mount();
-  expect(screen.queryByRole("button", { name: /Note|Compare|Report|Month|Ask about this fund/i })).toBeNull();
-  expect(screen.queryByRole("link", { name: /Note|Compare|Report|Month|Ask about this fund/i })).toBeNull();
-  expect(screen.queryByText(/Compare selected|Compare tray|Download PDF report|Ask about this fund|✎ Note|Month:/i)).toBeNull();
+  // Owner 8 Dec (decision 15): "Compare selected" is now built; the rest stay deferred.
+  expect(screen.queryByRole("button", { name: /Note|Report|Month|Ask about this fund/i })).toBeNull();
+  expect(screen.queryByRole("link", { name: /Note|Report|Month|Ask about this fund/i })).toBeNull();
+  expect(screen.queryByText(/Download PDF report|Ask about this fund|✎ Note|Month:/i)).toBeNull();
   expect(container.querySelector('[data-testid^="ex-score-"], [data-testid^="ex-rank-"]')).toBeNull();
   expect(screen.getByTestId("ex-watch-page")).not.toHaveTextContent(/\b(?:score|rank)\b/i);
+});
+it("S27: Compare selected shows the tray count and is disabled below two funds (owner 8 Dec)", () => {
+  seedTray([four.rows[0].scheme_id]);
+  mount();
+  const button = screen.getByTestId("ex-watch-compare");
+  expect(button).toHaveTextContent(copy.compareSelected.replace("{count}", "1"));
+  expect(button).toHaveRole("button");
+  expect(button).toHaveAttribute("aria-disabled", "true");
+});
+it("S27: Compare selected reads 0 of 3 with an empty tray", () => {
+  mount();
+  expect(screen.getByTestId("ex-watch-compare")).toHaveTextContent(copy.compareSelected.replace("{count}", "0"));
+  expect(screen.getByTestId("ex-watch-compare")).toHaveAttribute("aria-disabled", "true");
+});
+it("S27: Compare selected opens the compare page with the tray's funds", async () => {
+  const ids = [four.rows[0].scheme_id, four.rows[1].scheme_id];
+  seedTray(ids);
+  renderInShell(<Routes>
+    <Route path="/explore/watchlist" element={<WatchlistPage />} />
+    <Route path="/explore/compare" element={<div data-testid="compare-landed" />} />
+  </Routes>, { path: "/explore/watchlist" });
+  const link = screen.getByTestId("ex-watch-compare");
+  expect(link).toHaveTextContent(copy.compareSelected.replace("{count}", "2"));
+  expect(link).toHaveAttribute("href", paths.explore.compare(ids));
+  expect(link).not.toHaveAttribute("aria-disabled");
+  fireEvent.click(link);
+  expect(await screen.findByTestId("compare-landed")).toBeInTheDocument();
 });

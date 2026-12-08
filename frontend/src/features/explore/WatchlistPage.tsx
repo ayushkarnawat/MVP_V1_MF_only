@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { SectionState } from "../individual-fund/components/SectionState";
 import { CompareTray } from "./components/CompareTray";
 import { EmptyState } from "./components/EmptyState";
@@ -6,10 +7,12 @@ import { StaleNotice } from "./components/StaleNotice";
 import { WatchlistRow } from "./components/WatchlistRow";
 import { exploreCopy, exploreWatchlistCopy as copy } from "./exploreCopy";
 import { formatDate } from "./exploreFormat";
+import { useCompareTray } from "./useCompareTray";
 import { useWatchlist } from "./useWatchlist";
 
 export default function WatchlistPage() {
   const { status, rows, setAlerts, remove, error, retry } = useWatchlist();
+  const tray = useCompareTray();
   const [busyId, setBusyId] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
@@ -86,6 +89,28 @@ export default function WatchlistPage() {
     whiteSpace: "nowrap",
   } as const;
 
+  // S27 outline button. It reflects the shared compare tray (no per-row selection on this page);
+  // like the tray's own Go control it stays aria-disabled until two funds are picked.
+  const compareLabel = copy.compareSelected.replace("{count}", String(tray.count));
+  const compareStyle = {
+    display: "inline-flex",
+    alignItems: "center",
+    padding: "var(--space-1) var(--space-3)",
+    borderRadius: "var(--radius-sm)",
+    border: "1px solid var(--ui-border)",
+    backgroundColor: "var(--ui-card)",
+    color: "var(--ui-text)",
+    fontFamily: "var(--type-body-font)",
+    fontSize: "var(--type-caption-size)",
+    fontWeight: "var(--type-body-medium-weight)",
+    lineHeight: "var(--type-caption-line-height)",
+    textDecoration: "none",
+    whiteSpace: "nowrap",
+    cursor: "pointer",
+  } as const;
+  const compareFocus =
+    "focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)]";
+
   const rightHeaderCellStyle = {
     ...headerCellStyle,
     textAlign: "right",
@@ -126,38 +151,62 @@ export default function WatchlistPage() {
 
       <header
         style={{
-          display: "grid",
-          gap: "var(--space-1)",
+          display: "flex",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: "var(--space-3)",
         }}
       >
-        <h1
-          ref={titleRef}
-          tabIndex={-1}
-          data-testid="ex-watch-title"
-          style={{
-            margin: 0,
-            fontFamily: "var(--type-h2-font)",
-            fontSize: "var(--type-h2-size)",
-            fontWeight: "var(--type-h2-weight)",
-            lineHeight: "var(--type-h2-line-height)",
-            color: "var(--ui-text)",
-            outline: "none",
-          }}
-        >
-          {copy.title}
-        </h1>
-        {status === "ready" && rows.length > 0 && (
-          <p
-            data-testid="ex-watch-subtitle"
+        <div style={{ display: "grid", gap: "var(--space-1)", minWidth: 0 }}>
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            data-testid="ex-watch-title"
             style={{
               margin: 0,
-              fontSize: "var(--type-caption-size)",
-              lineHeight: "var(--type-caption-line-height)",
-              color: "var(--ui-text-muted)",
+              fontFamily: "var(--type-h2-font)",
+              fontSize: "var(--type-h2-size)",
+              fontWeight: "var(--type-h2-weight)",
+              lineHeight: "var(--type-h2-line-height)",
+              color: "var(--ui-text)",
+              outline: "none",
             }}
           >
-            {subtitleText}
-          </p>
+            {copy.title}
+          </h1>
+          {status === "ready" && rows.length > 0 && (
+            <p
+              data-testid="ex-watch-subtitle"
+              style={{
+                margin: 0,
+                fontSize: "var(--type-caption-size)",
+                lineHeight: "var(--type-caption-line-height)",
+                color: "var(--ui-text-muted)",
+              }}
+            >
+              {subtitleText}
+            </p>
+          )}
+        </div>
+        {tray.href ? (
+          <Link to={tray.href} data-testid="ex-watch-compare" className={compareFocus} style={compareStyle}>
+            {compareLabel}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            data-testid="ex-watch-compare"
+            aria-disabled="true"
+            className={compareFocus}
+            style={{
+              ...compareStyle,
+              border: "1px solid var(--ui-disabled-border)",
+              color: "var(--ui-disabled-text)",
+              cursor: "not-allowed",
+            }}
+          >
+            {compareLabel}
+          </button>
         )}
       </header>
 

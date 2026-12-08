@@ -546,6 +546,10 @@ it("NEW: footnote", () => {
   expect(exploreWatchlistCopy.footnote).toBe("");
 });
 
+it("pins compareSelected (owner 8 Dec, decision 15)", () => {
+  expect(exploreWatchlistCopy.compareSelected).toBe("Compare selected ({count} of 3)");
+});
+
 import { exploreHomeV3Copy } from "./exploreCopy";
 
 it("pins eyebrow", () => {
