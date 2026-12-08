@@ -8,7 +8,7 @@ import { AmcPage } from "./AmcPage";
 import * as api from "./api";
 import { CategoryPage } from "./CategoryPage";
 import { RankedFundTable } from "./components/RankedFundTable";
-import { exploreCompareCopy } from "./exploreCopy";
+import { exploreCompareCopy, exploreWatchlistCopy } from "./exploreCopy";
 import compareGolden from "./fixtures/compare.json";
 import fixture from "./fixtures/category_funds_flexi.json";
 import ScreenerPage from "./ScreenerPage";
@@ -63,3 +63,13 @@ it("X3-12: each ranked list row carries a compare toggle named for its fund", ()
     expect(within(row).getByTestId("ex-compare-toggle")).toHaveAccessibleName(`${exploreCompareCopy.toggleAdd}, ${rows[index].name}`);
   });
 });
+
+it("X2-22: each ranked list row carries the icon watchlist star named for its fund", () => {
+  const rows = fixture.rows as ListFundRow[];
+  render(<MemoryRouter><RankedFundTable rows={rows} total={fixture.total} sort={{ key: "ret_3y", dir: "desc" }}
+    onSort={vi.fn()} rankVisible={false} scoreVisible={false} idPrefix="ex-cat" /></MemoryRouter>);
+  screen.getAllByTestId("ex-cat-row").forEach((row, index) => {
+    expect(within(row).getByTestId("ex-watch-star")).toHaveAccessibleName(exploreWatchlistCopy.addLabel.replace("{fund}", rows[index].name));
+  });
+});
+

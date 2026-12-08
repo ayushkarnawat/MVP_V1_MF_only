@@ -21,6 +21,7 @@ import { ScenarioTable } from "./components/ScenarioTable";
 import { SchemeFacts } from "./components/SchemeFacts";
 import { ScoreCard } from "./components/ScoreCard";
 import { UpdatesList } from "./components/UpdatesList";
+import { WatchStar } from "./components/WatchStar";
 import { exploreCopy as copy } from "./exploreCopy";
 import { fundTabs, type FundTab } from "./fundTabs";
 import type { CalcSeriesResult, OverviewResult } from "./types";
@@ -73,6 +74,7 @@ export function ExploreFundPage() {
           <FundHeader
             summary={ctx.summary}
             held={ctx.summary.held}
+            star={<WatchStar schemeId={ctx.summary.scheme.id} fundName={ctx.summary.scheme.name} />}
             compare={<CompareToggle schemeId={ctx.summary.scheme.id} fundName={ctx.summary.scheme.name} />}
           />
         )}

@@ -6,7 +6,7 @@ import { renderInShell } from "@/shell/testing";
 import type { Schema } from "../individual-fund/fixtures/schema";
 import notHeld from "../individual-fund/fixtures/summary_not_held.json";
 import * as api from "./api";
-import { exploreCompareCopy, exploreCopy as copy } from "./exploreCopy";
+import { exploreCompareCopy, exploreCopy as copy, exploreWatchlistCopy } from "./exploreCopy";
 import compareGolden from "./fixtures/compare.json";
 import overview from "./fixtures/overview.json";
 import series from "./fixtures/calc_series.json";
@@ -80,4 +80,12 @@ it("X3-12: shows a seeded tray above the fund header", async () => {
   const tray = screen.getByTestId("ex-compare-tray");
   expect(tray.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await waitFor(() => expect(within(tray).getAllByTestId("ex-compare-tray-chip")).toHaveLength(2));
+});
+
+it("X2-22: mounts the watchlist star in the fund header", async () => {
+  mount();
+  const header = await screen.findByTestId("ex-fund-header");
+  const star = within(header).getByTestId("ex-watch-star");
+  await waitFor(() => expect(star).toHaveTextContent(exploreWatchlistCopy.add));
+  expect(star).toHaveAttribute("aria-pressed", "false");
 });

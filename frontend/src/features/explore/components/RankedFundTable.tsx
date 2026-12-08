@@ -15,6 +15,7 @@ import type { ListSortKey, RankedFundTableProps } from "./RankedFundTable.props"
 import { ScoreChip } from "./ScoreChip";
 import { SortableTable, type SortableColumn } from "./SortableTable";
 import { HeldVariantTag, VariantRows, VariantToggle } from "./VariantRows";
+import { WatchStar } from "./WatchStar";
 
 const FLAG_MESSAGES: Record<string, string> = {
   expense_missing: copy.states.expenseMissing,
@@ -176,6 +177,8 @@ export function RankedFundTable({
               )}
               {/* X3-12: list rows put a fund into the compare tray. */}
               <CompareToggle schemeId={row.scheme_id} fundName={row.name} />
+              {/* X2-22: the star in its icon form, as the watchlist packet gives for table rows. */}
+              <WatchStar schemeId={row.scheme_id} fundName={row.name} variant="icon" />
             </div>
             {subline && (
               <small
