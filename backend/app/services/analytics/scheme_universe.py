@@ -381,15 +381,18 @@ async def get_category_peers(db: Session, sebi_category: str, plan_type: SchemeP
     return await scheme_universe_client.get_category_peers(db, sebi_category, plan_type)
 
 
-def load_pool(db: Session, category_key: str, plan_type: str) -> list[PoolRow]:
+def load_pool(db: Session, category_key: str, plan_type: str | None, *, on: date | None = None) -> list[PoolRow]:
     """Read a category/plan pool and its stored price bounds without session writes."""
     columns = (
         Scheme.id, Scheme.amfi_code, Scheme.family_key, Scheme.plan_type,
         Scheme.option_kind, Scheme.name,
     )
+    price_join = NavHistory.scheme_id == Scheme.id
+    if on is not None:
+        price_join = price_join & (NavHistory.date <= on)
     statement = (
         select(*columns, func.min(NavHistory.date), func.max(NavHistory.date))
-        .outerjoin(NavHistory, NavHistory.scheme_id == Scheme.id)
+        .outerjoin(NavHistory, price_join)
         .where(Scheme.sebi_category == category_key, Scheme.plan_type == plan_type)
         .group_by(*columns)
         .order_by(Scheme.id)
@@ -399,7 +402,7 @@ def load_pool(db: Session, category_key: str, plan_type: str) -> list[PoolRow]:
     return [
         PoolRow(
             scheme_id=scheme_id, amfi_code=amfi_code, fund_key=family_key or str(scheme_id),
-            plan_type=plan.value, option_kind=option_kind or "other", nav_date=last,
+            plan_type=plan.value if plan is not None else "unknown", option_kind=option_kind or "other", nav_date=last,
             history_days=(last - first).days if first is not None and last is not None else 0,
             # Match Explore search's Institutional/Retail class exclusion.
             is_legacy_class=any(word in name.lower() for word in ("institutional", "retail")),

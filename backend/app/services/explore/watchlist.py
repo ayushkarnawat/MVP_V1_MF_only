@@ -15,6 +15,7 @@ from app.models.journal import PortfolioEvent
 from app.models.reference import NavHistory, Scheme
 from app.models.user import User, UserWatchlist
 from app.services.analytics.risk_metrics import years_ago
+from app.services.explore.held import _held_members, held_scheme_ids, resolve_scope
 from app.services.fund_page.returns import _return_pct
 from app.services.fund_page.summary import _latest_cached_on_or_before, _latest_ter_for_scheme
 from app.services.notifications.service import notify
@@ -41,6 +42,7 @@ class WatchlistItem(BaseModel):
 
 
 class WatchlistRow(WatchlistItem):
+    held: bool = False
     name: str
     amc_name: str
     category: str | None = None
@@ -87,7 +89,13 @@ def delete_watchlist(db: Session, user_id: UUID, scheme_id: UUID) -> None:
         raise HTTPException(404, "Watchlist entry not found.")
 
 
-def get_watchlist(db: Session, user_id: UUID, *, now: datetime) -> WatchlistResult:
+def get_watchlist(db: Session, user_id: UUID, *, now: datetime, scope: str = "family") -> WatchlistResult:
+    member = resolve_scope(db, user_id, scope)
+    if member is None:
+        held = held_scheme_ids(db, user_id)
+    else:
+        members = _held_members(user_id).subquery()
+        held = frozenset(db.scalars(select(members.c.scheme_id).where(members.c.member_id == member.id)))
     today = now.date()
     entries = db.execute(select(UserWatchlist, Scheme).join(Scheme, Scheme.id == UserWatchlist.scheme_id)
                          .where(UserWatchlist.user_id == user_id)
@@ -119,7 +127,7 @@ def get_watchlist(db: Session, user_id: UUID, *, now: datetime) -> WatchlistResu
                     value = _return_pct((base.date, base.nav), (latest.date, latest.nav), annualised=years > 1) if base else None
                     returns[years] = Decimal(value) if value is not None else None
         ter = _latest_ter_for_scheme(db, scheme.id)
-        rows.append(WatchlistRow(scheme_id=scheme.id, name=scheme.name, amc_name=scheme.amc_name,
+        rows.append(WatchlistRow(scheme_id=scheme.id, held=scheme.id in held, name=scheme.name, amc_name=scheme.amc_name,
             category=scheme.sebi_category, plan=scheme.plan_type, added_at=entry.added_at, alerts=entry.alerts,
             nav=latest.nav if latest else None, nav_date=latest.date if latest else None,
             return_1y_pct=returns[1], return_3y_pct=returns[3], cost=ter[0] if ter else None,
