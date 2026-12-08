@@ -138,7 +138,7 @@ def test_side_pockets_and_dead_funds_hidden(db_session, samples):
     {"dir": "bad"}, {"plan": "bad"}, {"risk": "extreme"}, {"history_min": 0},
     {"history_min": Decimal("1.5")}, {"cost_max": Decimal("NaN")},
     {"cost_max": Decimal("-1")}, {"cost_max": Decimal("11")},
-    {"ret3y_min": Decimal("1e999")}, {"size_min": Decimal("Infinity")},
+    {"ret3y_min": Decimal("1e999")}, {"size_min": Decimal("Infinity")}, {"size_min": Decimal("10000001")},
 ])
 def test_invalid_parameters(db_session, params):
     with pytest.raises(HTTPException) as error:
@@ -169,3 +169,7 @@ def test_never_writes(db_session, samples):
 
 def test_golden_payload(db_session, samples):
     assert run(db_session, category="flexi_cap", cost_max=Decimal("1")).model_dump(mode="json") == json.loads(GOLDEN.read_text(encoding="utf-8"))
+
+
+def test_size_min_upper_bound_is_accepted(db_session):
+    assert run(db_session, size_min=Decimal("10000000")).rows == []

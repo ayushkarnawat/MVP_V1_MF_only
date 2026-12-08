@@ -102,7 +102,7 @@ def test_benchmark_matches_facts_and_subtracts_before_rounding(fund):
 
 @pytest.mark.parametrize("state,reason", [
     ("short", "history_under_3_years"), ("category", "no_category_benchmark"),
-    ("benchmark", "benchmark_history_short"), ("empty", "no_prices"), ("invalid", "no_prices"),
+    ("benchmark", "benchmark_history_short"), ("empty", "no_prices"), ("invalid", "price_data_invalid"), ("stale", "benchmark_stale"),
 ])
 def test_benchmark_unavailable_reasons(fund, state, reason):
     fund.get(Scheme, SID).sebi_category = "Equity Scheme - Flexi Cap Fund"
@@ -115,6 +115,10 @@ def test_benchmark_unavailable_reasons(fund, state, reason):
                                        date=date(2025, 1, 1), value=Decimal(1000)))
     elif state == "empty":
         fund.query(NavHistory).delete()
+    elif state == "stale":
+        for day, value in [(date(2023, 11, 29), "1000"), (date(2026, 11, 10), "1500")]:
+            fund.add(BenchmarkIndexHistory(index_name="nifty_500", return_type=BenchmarkReturnType.TRI,
+                                           date=day, value=Decimal(value)))
     else:
         fund.query(NavHistory).filter_by(date=date(2023, 11, 30)).update({"nav": Decimal(0)})
     fund.flush()

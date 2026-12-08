@@ -336,3 +336,11 @@ def test_no_float_and_no_write(fund):
                 check(child)
     check(result)
     assert not writes and not fund.new and not fund.dirty and not fund.deleted
+
+
+@pytest.mark.parametrize("visible", [True, False])
+def test_peer_scores_sent_only_when_rank_visible(fund, visible):
+    setting(fund, "explore.rank_visible.fund_page", visible)
+    result = payload(fund)
+    # peer scores plus the fund's own score would reveal its rank, so they follow the rank switch
+    assert bool(result["peer_scores"]) is visible

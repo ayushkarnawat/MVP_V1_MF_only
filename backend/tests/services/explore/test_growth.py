@@ -106,3 +106,13 @@ def test_unknown(db_session):
 
 def test_golden(fund):
     assert payload(fund) == json.loads(GOLDEN.read_text())
+
+@pytest.mark.parametrize("gap", [15, 20])
+def test_stale_benchmark_feed_is_unavailable(fund, gap):
+    fund.query(BenchmarkIndexHistory).filter(BenchmarkIndexHistory.date >= date(2026, 10, 30)).delete()
+    fund.add(BenchmarkIndexHistory(index_name="nifty_500", return_type=BenchmarkReturnType.TRI,
+                                   date=NOW.date() - timedelta(days=gap), value=Decimal("1950")))
+    fund.flush()
+    result = payload(fund)
+    assert (result["benchmark"]["status"], result["benchmark"]["reason"]) == ("unavailable", "benchmark_stale")
+    assert all(point["benchmark"] is None for point in result["points"])

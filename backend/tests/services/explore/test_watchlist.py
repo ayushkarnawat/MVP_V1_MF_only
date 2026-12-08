@@ -269,3 +269,12 @@ def test_model_server_default_is_false_and_user_fk_cascades(watch_db):
     assert watch_db.get(UserWatchlist, (UID, SID)).alerts is False
     watch_db.execute(text("DELETE FROM users WHERE id = :id"), {"id": UID.hex})
     assert watch_db.scalar(select(UserWatchlist)) is None
+
+
+@pytest.mark.parametrize("age,flags", [(9, []), (10, []), (11, ["stale_price"])])
+def test_price_staleness_uses_feed_threshold(watch_db, age, flags):
+    add(watch_db)
+    watch_db.query(NavHistory).filter(NavHistory.date > NOW.date() - timedelta(days=age)).delete()
+    watch_db.add(NavHistory(scheme_id=SID, date=NOW.date() - timedelta(days=age), nav=Decimal("10")))
+    watch_db.flush()
+    assert payload(watch_db)["rows"][0]["data_flags"] == flags

@@ -100,3 +100,29 @@ def test_main_alerts_and_exits(db_session, monkeypatch, reasons, exit_code):
         job.main([])
     assert exc.value.code == exit_code
     assert [args[1] for args in alerts] == reasons
+
+
+def test_oldest_live_row_flagged(db_session):
+    from scripts.jobs.explore_freshness_check import check_freshness
+    seed(db_session)
+    old = Scheme(id=UUID(int=702), name="Lagging Example", amc_name="Example AMC", sebi_category="Flexi Cap")
+    db_session.add(old)
+    db_session.flush()
+    db_session.add(ExploreFundMetrics(scheme_id=old.id, name=old.name, amc_name=old.amc_name, eligibility="ok",
+                                    is_live=True, computed_at=NOW - timedelta(hours=40), formula_version="explore-v1"))
+    db_session.flush()
+    assert check_freshness(db_session, NOW) == ["stale_live_metrics"]
+
+
+def test_future_dated_price_does_not_hide_staleness(db_session):
+    from scripts.jobs.explore_freshness_check import check_freshness
+    seed(db_session, price_days=6)
+    db_session.add(NavHistory(scheme_id=UUID(int=700), date=NOW.date() + timedelta(days=3), nav=Decimal("11")))
+    db_session.flush()
+    assert check_freshness(db_session, NOW) == ["stale_prices"]
+
+
+def test_run_job_pattern_covers_explore_and_news_alerts():
+    root = Path(__file__).resolve().parents[3]
+    text = (root / "deploy/leapswitch/scripts/run-job.sh").read_text(encoding="utf-8")
+    assert "EXPLORE_METRICS_ALERT" in text and "FUND_NEWS_ALERT" in text

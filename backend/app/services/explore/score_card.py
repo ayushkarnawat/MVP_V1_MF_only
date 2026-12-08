@@ -181,7 +181,7 @@ def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> 
         band=published.band, score_as_of=published.as_of, methodology_version=published.methodology_version,
         category=published.sebi_category.rsplit(" - ", 1)[-1].removesuffix(" Fund"), plan=published.plan_type,
         rank=published.rank if rank_visible and published.tier == "FULL" and current_candidate else None,
-        peer_count=published.peer_count, peer_scores=[plain(value, 1) for value in peers], flags=flags,
+        peer_count=published.peer_count, peer_scores=[plain(value, 1) for value in peers] if rank_visible else [], flags=flags,
         incomplete_metrics=incomplete, held_since=held.as_of if held is not None else None,
         previous=PreviousScore(as_of=previous.as_of,
             score=plain(previous.score, 1) if previous.score is not None else None,
