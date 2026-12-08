@@ -1,5 +1,6 @@
 import calendar
 import json
+import statistics
 from datetime import date, datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from importlib import import_module
@@ -58,7 +59,7 @@ def reference(db, window):
 
 def test_rolling_stats_use_library(fund, monkeypatch):
     module = import_module("app.services.explore.rolling_stats")
-    calls = {name: 0 for name in ("rolling_returns", "weighted_median", "hit_rate")}
+    calls = {name: 0 for name in ("rolling_returns", "hit_rate")}
     for name in calls:
         original = getattr(module, name)
 
@@ -68,7 +69,7 @@ def test_rolling_stats_use_library(fund, monkeypatch):
 
         monkeypatch.setattr(module, name, spy)
     assert payload(fund)["rolling"]["status"] == "ready"
-    assert calls == {"rolling_returns": 2, "weighted_median": 1, "hit_rate": 1}
+    assert calls == {"rolling_returns": 2, "hit_rate": 1}
 
 
 def test_window_longer_than_history_unavailable(fund):
@@ -130,7 +131,7 @@ def test_average_best_worst_median_match_reference_loop(fund):
     for window in (12, 36):
         values = [value for _, value in reference(fund, window)]
         result = payload(fund, window)["rolling"]
-        expected = [sum(values) / Decimal(len(values)), max(values), min(values), sorted(values)[(len(values) - 1) // 2]]
+        expected = [sum(values) / Decimal(len(values)), max(values), min(values), statistics.median(values)]
         assert [result[key] for key in ("average", "best", "worst", "median")] == [plain(v * 100, 4) for v in expected]
 
 

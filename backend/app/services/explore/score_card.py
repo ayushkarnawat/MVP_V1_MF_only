@@ -13,6 +13,7 @@ from app.services.analytics.risk_metrics import years_ago
 from app.services.analytics.scheme_universe import canonical_category
 from app.services.explore.benchmarks import CATEGORY_BENCHMARK
 from app.services.explore.peer_rule import peer_flag
+from app.services.explore.peer_pool import pool_for
 from app.services.explore.score_config import BAR_KEYS, COMPONENT_KEYS, WEIGHTS
 from app.services.fund_page.schemas import plain
 from app.services.settings import get_setting
@@ -128,9 +129,13 @@ def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> 
         raise HTTPException(404, "Scheme not found.")
     basis = _basis(db, scheme)
     rank_visible = get_setting(db, "explore.rank_visible.fund_page", False, on=today)
+    category = canonical_category(basis.sebi_category)
+    snapshot_basis = (FundScoreV2.plan_type == (basis.plan_type.value if basis.plan_type else None),
+                      FundScoreV2.sebi_category.in_({category, category.rsplit(" - ", 1)[-1]}))
     published = db.scalars(select(FundScoreV2).where(
         FundScoreV2.scheme_id == basis.id, FundScoreV2.status == "PUBLISHED", FundScoreV2.as_of <= today,
-    ).order_by(FundScoreV2.as_of.desc()).limit(1)).first()
+        *snapshot_basis,
+    ).order_by(FundScoreV2.as_of.desc()).limit(1)).first() if basis.plan_type is not None else None
     common = dict(scheme_id=scheme_id, basis_scheme_id=basis.id, idcw_growth_twin=basis.id != scheme_id,
                   as_of=today, computed_at=now, rank_visible=rank_visible)
     if published is None:
@@ -139,6 +144,8 @@ def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> 
                          text_key=NOT_SCORED_TEXT_KEYS[reason], bars=_bars(None, []))
     held = db.scalars(select(FundScoreV2).where(
         FundScoreV2.scheme_id == basis.id, FundScoreV2.status == "HELD", FundScoreV2.as_of > published.as_of,
+        FundScoreV2.as_of <= today,
+        *snapshot_basis,
     ).order_by(FundScoreV2.as_of.desc()).limit(1)).first()
     flags = [flag.lower() for flag in (published.flags or [])]
     small = peer_flag(published.peer_count or 0, db=db, on=today) == "small_peer_group"
@@ -152,18 +159,28 @@ def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> 
     peers = db.scalars(select(FundScoreV2.score).where(
         FundScoreV2.status == "PUBLISHED", FundScoreV2.as_of == published.as_of,
         FundScoreV2.sebi_category == published.sebi_category, FundScoreV2.plan_type == published.plan_type,
+        FundScoreV2.methodology_version == published.methodology_version,
         FundScoreV2.tier == "FULL", FundScoreV2.score.is_not(None),
     ).order_by(FundScoreV2.score)).all()
     # a score is only compared with one built by the same methodology (H4-16, 8 Dec)
     previous = db.scalars(select(FundScoreV2).where(
         FundScoreV2.scheme_id == basis.id, FundScoreV2.status == "PUBLISHED", FundScoreV2.as_of < published.as_of,
         FundScoreV2.methodology_version == published.methodology_version,
+        *snapshot_basis,
     ).order_by(FundScoreV2.as_of.desc()).limit(1)).first()
+    row = db.get(ExploreFundMetrics, basis.id)
+    current_candidate = False
+    if (row is not None and row.is_live and row.eligibility == "ok"
+            and row.option_kind == "growth" and not row.is_index_fund):
+        pool = pool_for(db, row)
+        current_candidate = (peer_flag(len(pool), db=db, on=today) != "not_ranked"
+                             and row.nav_date is not None
+                             and row.nav_date == max((p.nav_date for p in pool if p.nav_date is not None), default=None))
     return ScoreCard(
         **common, state=state, score=plain(published.score, 1) if published.score is not None else None,
         band=published.band, score_as_of=published.as_of, methodology_version=published.methodology_version,
         category=published.sebi_category.rsplit(" - ", 1)[-1].removesuffix(" Fund"), plan=published.plan_type,
-        rank=published.rank if rank_visible and published.tier == "FULL" else None,
+        rank=published.rank if rank_visible and published.tier == "FULL" and current_candidate else None,
         peer_count=published.peer_count, peer_scores=[plain(value, 1) for value in peers], flags=flags,
         incomplete_metrics=incomplete, held_since=held.as_of if held is not None else None,
         previous=PreviousScore(as_of=previous.as_of,

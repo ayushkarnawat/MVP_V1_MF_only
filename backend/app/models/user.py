@@ -45,6 +45,7 @@ class User(Base):
 
 class UserWatchlist(Base):
     __tablename__ = "user_watchlist"
+    __table_args__ = (Index("ix_user_watchlist_scheme_id", "scheme_id"),)
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     scheme_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schemes.id"), primary_key=True)

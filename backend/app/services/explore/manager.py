@@ -131,10 +131,15 @@ def _track(db: Session, scheme: Scheme, nav: Scheme | None, since: date | None,
         row.reason = 'no_price_history'
         return row
     start = _latest_cached_on_or_before(db, nav.id, since)
-    if start is None:
+    # a window never starts before the manager's appointment (FIX-BE B5).
+    if start is None or (since - start.date).days > NAV_TOLERANCE_DAYS:
         start = db.scalars(select(NavHistory).where(NavHistory.scheme_id == nav.id,
+                           NavHistory.date >= since,
                            NavHistory.date <= today).order_by(NavHistory.date).limit(1)).first()
         row.window_clipped = True
+    if start is None:
+        row.reason = 'no_price_history'
+        return row
     row.window_start, row.window_end = start.date, end.date
     if (end.date - start.date).days < 365:
         row.reason = 'tenure_under_1_year'
@@ -160,12 +165,12 @@ def _track(db: Session, scheme: Scheme, nav: Scheme | None, since: date | None,
 
 
 def _others(db: Session, manager: SchemeFundManager, page: Scheme, period: date,
-            today: date) -> list[TrackRecord]:
+            today: date, limit: int) -> tuple[list[TrackRecord], int]:
     name = normalise_manager_name(manager.manager_name)
     tokens = name.split()
     token = ''.join(c for c in tokens[-1] if c.isalpha()) if tokens else ''
     if not token:
-        return []
+        return [], 0
     candidates = db.execute(select(SchemeFundManager, Scheme).join(Scheme, Scheme.id == SchemeFundManager.scheme_id)
                             .where(Scheme.is_active.is_(True), SchemeFundManager.manager_name.ilike(f'%{token}%'))).all()
     latest = _periods(db, list({s.id for _, s in candidates}))
@@ -181,9 +186,10 @@ def _others(db: Session, manager: SchemeFundManager, page: Scheme, period: date,
         nav = _nav_choice(db, variants, today)
         representative = nav or variants[0]
         starts = [row.managing_since for row, _ in rows if row.managing_since is not None]
-        result.append(_track(db, representative, nav, min(starts) if starts else None, today, is_this_fund=False))
-    result.sort(key=lambda r: (r.managing_since is None, r.managing_since or date.max, r.name, str(r.scheme_id)))
-    return result
+        result.append((representative, nav, min(starts) if starts else None))
+    result.sort(key=lambda r: (r[2] is None, r[2] or date.max, r[0].base_name or r[0].name, str(r[0].id)))
+    return ([_track(db, representative, nav, since, today, is_this_fund=False)
+             for representative, nav, since in result[:limit]], len(result))
 
 
 def manager_section(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> ManagerSection | Unavailable:
@@ -217,13 +223,13 @@ def manager_section(db: Session, scheme_id: UUID, *, now: datetime | None = None
                     qualification = entry.get('qualifications')
                     reason = None if qualification is not None else 'not_in_factsheet'
                     break
-        others = _others(db, row, page, period, now.date())
+        others, count = _others(db, row, page, period, now.date(), limit=7)
         managers.append(Manager(
             name=row.manager_name, role=row.role, managing_since=row.managing_since,
             tenure_years=_tenure(row.managing_since, now.date()), qualifications=qualification,
             qualifications_reason=reason, qualifications_as_of=facts.as_of if qualification is not None else None,
-            other_funds_count=len(others), track_record=[
-                _track(db, page, nav, row.managing_since, now.date(), is_this_fund=True), *others[:7]],
+            other_funds_count=count, track_record=[
+                _track(db, page, nav, row.managing_since, now.date(), is_this_fund=True), *others],
         ))
     return ManagerSection(scheme_id=scheme_id, as_of=now.date(), computed_at=now,
                           reference_period=period, managers=managers)

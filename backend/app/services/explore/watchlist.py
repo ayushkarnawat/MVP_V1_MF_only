@@ -7,17 +7,16 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy import case, delete, func, select
+from sqlalchemy.orm import Session, aliased
 
 from app.models.enums import SchemePlanType
 from app.models.journal import PortfolioEvent
-from app.models.reference import NavHistory, Scheme
+from app.models.reference import NavHistory, Scheme, SchemeTer
 from app.models.user import User, UserWatchlist
 from app.services.analytics.risk_metrics import years_ago
 from app.services.explore.held import _held_members, held_scheme_ids, resolve_scope
 from app.services.fund_page.returns import _return_pct
-from app.services.fund_page.summary import _latest_cached_on_or_before, _latest_ter_for_scheme
 from app.services.notifications.service import notify
 
 # Only public, fund-level changes. "xray_big_change" is excluded on purpose: it is generated from one
@@ -28,6 +27,7 @@ _CHANGE_LINES = {
     "manager_changed": "Fund manager changed.",
     "month_published": "A new fund month was published.",
 }
+WATCHLIST_MAX = 100
 
 
 class WatchlistItem(BaseModel):
@@ -66,6 +66,10 @@ def put_watchlist(db: Session, user_id: UUID, scheme_id: UUID, *, alerts: bool |
     now = now.replace(tzinfo=timezone.utc) if now.tzinfo is None else now.astimezone(timezone.utc)
     if db.get(Scheme, scheme_id) is None:
         raise HTTPException(404, "Scheme not found.")
+    if (db.get(UserWatchlist, (user_id, scheme_id)) is None
+            and db.scalar(select(func.count()).select_from(UserWatchlist).where(
+                UserWatchlist.user_id == user_id)) >= WATCHLIST_MAX):
+        raise HTTPException(422, "Watchlist is full.")
     # A single upsert also handles concurrent stars without a uniqueness error.
     if db.get_bind().dialect.name == "postgresql":
         from sqlalchemy.dialects.postgresql import insert
@@ -82,11 +86,37 @@ def put_watchlist(db: Session, user_id: UUID, scheme_id: UUID, *, alerts: bool |
 
 
 def delete_watchlist(db: Session, user_id: UUID, scheme_id: UUID) -> None:
-    deleted = db.execute(delete(UserWatchlist).where(
+    db.execute(delete(UserWatchlist).where(
         UserWatchlist.user_id == user_id, UserWatchlist.scheme_id == scheme_id,
-    ).returning(UserWatchlist.scheme_id)).scalar_one_or_none()
-    if deleted is None:
-        raise HTTPException(404, "Watchlist entry not found.")
+    ))
+
+
+def _watchlist_inputs(db: Session, ids: list[UUID], today: date):
+    if not ids:
+        return {}, {}, {}, {}
+    ranked = select(NavHistory, func.row_number().over(
+        partition_by=NavHistory.scheme_id, order_by=NavHistory.date.desc()).label("position")
+    ).where(NavHistory.scheme_id.in_(ids), NavHistory.date <= today).subquery()
+    latest = {row.scheme_id: row for row in db.scalars(select(aliased(NavHistory, ranked)).where(ranked.c.position == 1))}
+    first = dict(db.execute(select(NavHistory.scheme_id, func.min(NavHistory.date)).where(
+        NavHistory.scheme_id.in_(ids), NavHistory.date <= today).group_by(NavHistory.scheme_id)).all())
+    bases = {}
+    for years in (1, 3):
+        targets = {sid: years_ago(row.date, years) for sid, row in latest.items()}
+        if not targets:
+            bases[years] = {}
+            continue
+        dates = select(NavHistory.scheme_id, func.max(NavHistory.date).label("day")).where(
+            NavHistory.scheme_id.in_(ids), NavHistory.date <= case(targets, value=NavHistory.scheme_id),
+        ).group_by(NavHistory.scheme_id).subquery()
+        bases[years] = {row.scheme_id: row for row in db.scalars(select(NavHistory).join(dates,
+            (NavHistory.scheme_id == dates.c.scheme_id) & (NavHistory.date == dates.c.day)))}
+    ranked_ter = select(SchemeTer, func.row_number().over(
+        partition_by=SchemeTer.scheme_id, order_by=SchemeTer.reference_period.desc()).label("position")
+    ).where(SchemeTer.scheme_id.in_(ids), SchemeTer.ter_value.is_not(None)).subquery()
+    ters = {row.scheme_id: row.ter_value for row in db.scalars(
+        select(aliased(SchemeTer, ranked_ter)).where(ranked_ter.c.position == 1))}
+    return latest, first, bases, ters
 
 
 def get_watchlist(db: Session, user_id: UUID, *, now: datetime, scope: str = "family") -> WatchlistResult:
@@ -113,24 +143,24 @@ def get_watchlist(db: Session, user_id: UUID, *, now: datetime, scope: str = "fa
             lines = changes.setdefault(subject, [])
             if _CHANGE_LINES[kind] not in lines:
                 lines.append(_CHANGE_LINES[kind])
+    latest_rows, first_dates, bases, ters = _watchlist_inputs(db, [scheme.id for _, scheme in entries], today)
     rows = []
     for entry, scheme in entries:
-        latest = _latest_cached_on_or_before(db, scheme.id, today)
-        first = db.scalar(select(NavHistory.date).where(NavHistory.scheme_id == scheme.id,
-                          NavHistory.date <= today).order_by(NavHistory.date).limit(1))
+        latest = latest_rows.get(scheme.id)
+        first = first_dates.get(scheme.id)
         returns: dict[int, Decimal | None] = {1: None, 3: None}
         if latest is not None and first is not None:
             for years in returns:
                 start = years_ago(latest.date, years)
                 if first <= start:
-                    base = _latest_cached_on_or_before(db, scheme.id, start)
+                    base = bases[years].get(scheme.id)
                     value = _return_pct((base.date, base.nav), (latest.date, latest.nav), annualised=years > 1) if base else None
                     returns[years] = Decimal(value) if value is not None else None
-        ter = _latest_ter_for_scheme(db, scheme.id)
+        ter = ters.get(scheme.id)
         rows.append(WatchlistRow(scheme_id=scheme.id, held=scheme.id in held, name=scheme.name, amc_name=scheme.amc_name,
             category=scheme.sebi_category, plan=scheme.plan_type, added_at=entry.added_at, alerts=entry.alerts,
             nav=latest.nav if latest else None, nav_date=latest.date if latest else None,
-            return_1y_pct=returns[1], return_3y_pct=returns[3], cost=ter[0] if ter else None,
+            return_1y_pct=returns[1], return_3y_pct=returns[3], cost=ter,
             what_changed=changes.get(str(scheme.id), []),
             data_flags=["missing_price"] if latest is None else ["stale_price"] if (today - latest.date).days > 3 else []))
     return WatchlistResult(as_of=today, computed_at=now, rows=rows)

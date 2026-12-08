@@ -199,6 +199,9 @@ def aum_flows(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> A
     latest_day, latest_aum = points[-1]
     year_ago = latest_day.replace(year=latest_day.year - 1, day=min(
         latest_day.day, monthrange(latest_day.year - 1, latest_day.month)[1]))
+    # month-end periods match by month, so 29 Feb pairs with 28 Feb (FIX-BE B4).
+    if latest_day.day == monthrange(latest_day.year, latest_day.month)[1]:
+        year_ago = year_ago.replace(day=monthrange(year_ago.year, year_ago.month)[1])
     base = dict(points).get(year_ago)
     highest_day, highest_aum = max(points, key=lambda p: p[1])
     worst = min(outflows) if outflows else None

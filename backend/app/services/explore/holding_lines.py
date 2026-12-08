@@ -52,4 +52,4 @@ def stock_lines(db: Session, rows: Iterable[HoldingRow], *, use_master: bool = T
         isin=row.isin, instrument_name=row.name, sector_raw=row.sector,
         asset_type=AssetType.EQUITY_INTERNATIONAL if row.asset_type == "equity_international"
         else AssetType.EQUITY_DOMESTIC, pct_to_nav=row.weight_pct,
-    ) for row in rows), master)
+    ) for row in rows), master, keep_suffix=True)

@@ -1,6 +1,7 @@
 """Rolling return statistics and independent price facts from cached reference data."""
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+import statistics
 from typing import Literal
 from uuid import UUID
 
@@ -19,7 +20,8 @@ from app.services.fund_page.benchmark_select import BENCHMARK_LABELS
 from app.services.fund_page.returns import _return_pct
 from app.services.fund_page.schemas import plain
 from app.services.fund_page.summary import _latest_cached_on_or_before
-from app.services.metrics import hit_rate, rolling_returns, weighted_median
+from app.services.home.movers import STALE_FEED_DAYS
+from app.services.metrics import hit_rate, rolling_returns
 
 ROLLING_WINDOWS = (12, 36, 60, 84, 120)
 MIN_ROLLING_WINDOWS = 12
@@ -170,8 +172,8 @@ def _rolling(db: Session, rows: list[tuple[date, Decimal]], today: date, window:
                     share = plain(rate * Decimal(100), 2)
                     benchmark = BenchmarkReady(key=key, label=BENCHMARK_LABELS.get(key, key))
     count = len(windows)
-    median = weighted_median(windows, [Decimal(1)] * count)
-    assert median is not None
+    # an even count takes the average of the two middle windows (owner decision 8 Dec evening, item 8).
+    median = statistics.median(windows)
     return RollingReady(
         window_months=window, windows_counted=count, first_window_end=prices[window][0],
         last_window_end=prices[window + count - 1][0],
@@ -207,6 +209,10 @@ def _ten_year(db: Session, scheme_id: UUID, first: date, today: date,
         reason = "benchmark_history_short"
         if (b_start is not None and b_end is not None and b_end.date > start
                 and b_start.value > 0 and b_end.value > 0):
+            if ((latest.date - b_end.date).days > STALE_FEED_DAYS
+                    or (start - b_start.date).days > STALE_FEED_DAYS):
+                return TenYearReady(start_date=base.date, end_date=latest.date, fund_pct=fund_pct,
+                                    benchmark_pct=None, difference_pts=None, benchmark_reason="benchmark_stale")
             bench_pct = _return_pct((b_start.date, b_start.value), (b_end.date, b_end.value), annualised=True)
             # Subtract before rounding; each series uses its actual stored dates.
             fund_raw = ((latest.nav / base.nav) ** (Decimal(365) / Decimal((latest.date - base.date).days)) - 1) * 100

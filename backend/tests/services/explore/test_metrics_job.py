@@ -54,7 +54,7 @@ def test_refuses_when_gap_repair_not_done(db_session, monkeypatch, caplog):
     monkeypatch.setattr(job, "get_setting", lambda *a, **kw: False)
     report = job.run_explore_metrics(db_session, TODAY)
     assert report.exit_code == report.rows_written == 0
-    assert not metrics(db_session) and not db_session.query(JobRun).count()
+    assert not metrics(db_session) and db_session.get(JobRun, "explore-metrics") is None
     assert "gap_repair_done" in caplog.text
 
 
@@ -67,7 +67,7 @@ def test_refuses_on_stale_prices(db_session, age, caplog):
         db_session.commit()
     report = job.run_explore_metrics(db_session, TODAY)
     assert report.exit_code == report.rows_written == 0
-    assert not metrics(db_session) and not db_session.query(JobRun).count()
+    assert not metrics(db_session) and db_session.get(JobRun, "explore-metrics") is None
     assert "price" in caplog.text
 
 

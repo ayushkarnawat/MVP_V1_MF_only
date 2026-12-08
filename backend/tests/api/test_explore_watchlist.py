@@ -29,8 +29,9 @@ def test_authenticated_crud_and_isolation(client, watch_db):
         assert client.put(f"/explore/watchlist/{OTHER}", json={"alerts": False}).status_code == 404
         app.dependency_overrides[get_data_user] = lambda: SimpleNamespace(id=OTHER)
         assert client.get("/explore/watchlist").json()["rows"] == []
-        assert client.delete(f"/explore/watchlist/{SID}").status_code == 404
+        assert client.delete(f"/explore/watchlist/{SID}").status_code == 204
         app.dependency_overrides[get_data_user] = lambda: SimpleNamespace(id=UID)
+        assert client.delete(f"/explore/watchlist/{SID}").status_code == 204
         assert client.delete(f"/explore/watchlist/{SID}").status_code == 204
         assert client.get("/explore/watchlist").json()["rows"] == []
     finally:

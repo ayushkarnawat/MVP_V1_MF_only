@@ -124,15 +124,18 @@ def display_name(raw: str) -> str:
     return re.sub(r"\s+(?:Ltd\.?|Limited)$", "", cleaned, flags=re.IGNORECASE)
 
 
-def collapse_lines(lines: Iterable[RawLine], master: Mapping[str, MasterEntry]) -> dict[str, StockLine]:
+def collapse_lines(lines: Iterable[RawLine], master: Mapping[str, MasterEntry], *,
+                   keep_suffix: bool = False) -> dict[str, StockLine]:
     result: dict[str, StockLine] = {}
     for line in lines:
         if line.asset_type not in (AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL):
             continue
         isin = clean_isin(line.isin)
         entry = master.get(isin) if isin is not None else None
-        name = display_name(entry.name if entry else line.instrument_name)
-        key = isin or f"name:{name.lower()}"
+        raw = entry.name if entry else line.instrument_name
+        # Explore shows holding names as the source writes them, with Ltd (owner decision 8 Dec evening, item 8).
+        name = " ".join(raw.split()) if keep_suffix else display_name(raw)
+        key = isin or f"name:{display_name(raw).lower()}"
         sector = (entry.sector if entry else None) or line.sector_raw or "Unclassified"
         if key in result:
             result[key] = replace(result[key], weight=result[key].weight + line.pct_to_nav)

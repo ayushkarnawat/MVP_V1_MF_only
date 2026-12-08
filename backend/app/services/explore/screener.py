@@ -11,7 +11,9 @@ from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.reference import ExploreFundMetrics as Metrics
+from app.services.classifier_overrides import overrides_for
 from app.services.explore import lists
+from app.services.fund_classification import classify_fund, legacy_bucket
 from app.services.settings import get_setting
 
 
@@ -80,13 +82,21 @@ def screen(db: Session, user_id: UUID, f: ScreenFilters, *, now: datetime) -> Sc
         where.append(Metrics.aum >= f.size_min * 100)
     if f.history_min is not None:
         where.append(Metrics.history_days >= f.history_min * 365)
-    # Stored volatility uses equity bands; these are not debt-aware.
+    # Stored volatility uses equity bands; these are not debt-aware, hence equity-only below.
     if f.risk == "low":
         where.append(Metrics.volatility_3y < Decimal("12"))
     elif f.risk == "moderate":
         where.append(Metrics.volatility_3y.between(Decimal("12"), Decimal("18")))
     elif f.risk == "high":
         where.append(Metrics.volatility_3y > Decimal("18"))
+    if f.risk is not None:
+        # The bands are equity bands, so the filter is equity-only (item 14): the same classifier and
+        # overrides lists._decorate uses for risk_band. Classification is Python-side, so narrow to ids.
+        overrides = overrides_for(db, on=now.date())
+        candidates = db.execute(select(Metrics.scheme_id, Metrics.category_raw, Metrics.name).where(*where)).all()
+        where.append(Metrics.scheme_id.in_([
+            sid for sid, category_raw, name in candidates
+            if legacy_bucket(classify_fund(category_raw, name, override=overrides.get(sid))) == "Equity"]))
     total = db.scalar(select(func.count()).select_from(Metrics).where(*where))
     metadata = db.execute(select(func.min(Metrics.source_nav_date), func.min(Metrics.computed_at)).where(*visible)).one()
     column = lists.SORT_COLUMNS[f.sort]

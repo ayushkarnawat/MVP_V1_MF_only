@@ -77,8 +77,8 @@ def test_use_master_false_keeps_printed_names(db_session):
     db_session.add(StockMaster(isin="INE0EX000011", name="Master Ltd", sector="Finance",
                                as_of_date=date(2026, 10, 31), source="NSE"))
     db_session.flush()
-    assert stock_lines(db_session, [row()])["INE0EX000011"].name == "Master"
-    assert stock_lines(db_session, [row()], use_master=False)["INE0EX000011"].name == "Printed"
+    assert stock_lines(db_session, [row()])["INE0EX000011"].name == "Master Ltd"  # Explore keeps "Ltd" (owner, 8 Dec)
+    assert stock_lines(db_session, [row()], use_master=False)["INE0EX000011"].name == "Printed Ltd"
 
 
 @pytest.mark.parametrize("isin,name", [
