@@ -198,5 +198,16 @@
         "placement_reason": "no_value"
       }
     ]
+  },
+  "glance": {
+    "category_rank": null,
+    "riskometer": null,
+    "riskometer_as_of": null,
+    "min_sip": null,
+    "min_lumpsum": null,
+    "benchmark": {
+      "status": "unavailable",
+      "reason": "no_category_benchmark"
+    }
   }
 }

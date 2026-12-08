@@ -28,6 +28,11 @@ SIZE_WORDS = {"bottom": "Small", "below": "Smaller", "middle": "Mid-sized", "abo
 RISKOMETER_WORDS = ("Low", "Low to Moderate", "Moderate", "Moderately High", "High", "Very High")
 
 
+def riskometer_word(facts: SchemeFacts | None) -> str | None:
+    return next((w for w in RISKOMETER_WORDS if facts and facts.extraction_status == "extracted"
+                 and facts.riskometer and facts.riskometer.strip().casefold() == w.casefold()), None)
+
+
 class Unavailable(BaseModel):
     status: Literal["unavailable"] = "unavailable"
     reason: Literal["not_computed_yet", "pool_under_minimum", "no_previous_month"] = "not_computed_yet"
@@ -243,8 +248,7 @@ def report_card_for(db: Session, scheme_id: UUID, resolved: Resolved | None, *, 
         def level(key, column, reason, words=LEVEL_WORDS):
             return _level(db, key, column, getattr(basis, column), [getattr(r, column) for r in pool], reason, now, words)
         facts = db.get(SchemeFacts, scheme_id)
-        word = next((w for w in RISKOMETER_WORDS if facts and facts.extraction_status == "extracted"
-                     and facts.riskometer and facts.riskometer.strip().casefold() == w.casefold()), None)
+        word = riskometer_word(facts)
         risk = RiskometerTag(word=word, small_peer_group=flag == "small_peer_group") if word else level(
             "risk", "volatility_3y", "no_risk_data")
         manager = ManagerTag(tenure_years=plain(basis.longest_tenure_years, 1), manager_count=basis.manager_count

@@ -1238,3 +1238,21 @@ it("pins every approved exploreSchemeFactsCopy string", async () => {
   taxUnavailable: "Tax rules for this kind of fund are not in our table yet.",
 });
 });
+
+import { exploreGlanceCopy } from "./exploreCopy";
+
+it("pins the H4-17 glance copy exactly as drafted", () => {
+  expect(exploreGlanceCopy).toEqual({
+  rankValue: "{rank} of {peers}",
+  rankBasis: "3Y return",
+  rankReasons: { not_ranked: "Not ranked", history_under_3_years: "Needs 3 years of prices" },
+  minSipLumpsum: "Lumpsum {amount}",
+  benchmarkLabel: "Benchmark",
+  beatsBy: "beats it by {pct} (3Y)",
+  trailsBy: "trails it by {pct} (3Y)",
+  levelWith: "level with it (3Y)",
+  benchmarkReasons: { history_under_3_years: "Needs 3 years of prices" },
+  navPriceNote: "A NAV of {nav} isn’t cheaper or dearer than one of {tenTimes}: it is just the price of one unit. Compare returns, not NAVs.",
+  navPriceNoteGeneric: "A fund’s NAV isn’t cheap or dear: it is just the price of one unit. Compare returns, not NAVs.",
+});
+});
