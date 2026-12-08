@@ -256,7 +256,9 @@ def test_startup_seeds_have_independent_transactions(monkeypatch, failed_seed):
     from app.services.admin import content
     from app.services.explore import fit as fit_service
 
-    sessions = [MagicMock(), MagicMock()]
+    from app.services.explore import category_explainers
+    # H2-7 added a third startup seed (category explainers) with its own session and commit.
+    sessions = [MagicMock(), MagicMock(), MagicMock()]
     for session in sessions:
         session.__enter__.return_value = session
     factory = MagicMock(side_effect=sessions)
@@ -267,11 +269,15 @@ def test_startup_seeds_have_independent_transactions(monkeypatch, failed_seed):
     fit_seed = MagicMock(side_effect=ValueError("fit failed") if failed_seed == "fit" else None)
     monkeypatch.setattr(content, "seed_consents_at_startup", vault_seed)
     monkeypatch.setattr(fit_service, "seed_fit_consent", fit_seed)
+    explainer_seed = MagicMock()
+    monkeypatch.setattr(category_explainers, "seed_category_explainers", explainer_seed)
     main._seed_consent_drafts()
-    assert factory.call_count == 2
+    assert factory.call_count == 3
+    explainer_seed.assert_called_once_with(sessions[2])
+    sessions[2].commit.assert_called_once_with()
     vault_seed.assert_called_once_with(sessions[0])
     fit_seed.assert_called_once_with(sessions[1])
-    assert lock.call_count == 2
+    assert lock.call_count == 3
     sessions[0].commit.assert_called_once_with() if failed_seed == "fit" else sessions[0].commit.assert_not_called()
     sessions[1].commit.assert_called_once_with() if failed_seed == "vault" else sessions[1].commit.assert_not_called()
     assert sessions[0].__exit__.call_args.args[0] is (ValueError if failed_seed == "vault" else None)
@@ -292,7 +298,7 @@ def test_fit_seed_import_failure_does_not_escape_or_undo_vault(monkeypatch):
     monkeypatch.setattr(content, "seed_consents_at_startup", vault_seed)
     original_import = builtins.__import__
     def failing_import(name, *args, **kwargs):
-        if name == "app.services.explore.fit":
+        if name in ("app.services.explore.fit", "app.services.explore.category_explainers"):
             raise ImportError("fit import failed")
         return original_import(name, *args, **kwargs)
     monkeypatch.setattr(builtins, "__import__", failing_import)
