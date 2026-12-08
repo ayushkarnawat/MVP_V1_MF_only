@@ -4,6 +4,7 @@ import { FundPageFrame } from "@/features/individual-fund/FundPageFrame";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import { FundHeader } from "./components/FundHeader";
 import { OverviewTab } from "./components/OverviewTab";
+import { RiskTable } from "./components/RiskTable";
 import { exploreCopy as copy } from "./exploreCopy";
 import { fundTabs, type FundTab } from "./fundTabs";
 import type { CalcSeriesResult, OverviewResult } from "./types";
@@ -134,6 +135,9 @@ export function ExploreFundPage() {
                       />
                     )}
                   </SectionState>
+                )}
+                {tab.key === "risk" && activeTab === "risk" && (
+                  <RiskTable schemeId={schemeId} planLabel={ctx.summary.scheme.plan} />
                 )}
               </div>
             ))}
