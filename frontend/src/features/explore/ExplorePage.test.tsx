@@ -216,13 +216,13 @@ it("shows the still analysing line without a portfolio section or statement prom
   expect(screen.getByTestId("ex-home-page")).not.toHaveTextContent(/\b(?:scores?|ranks?)\b|report[ -]?card/i);
 });
 
-it("renders the page headline as the only h1 and the banner heading as an h2", () => {
+it("renders the headline once, as the only h1, inside the labelled banner", () => {
   renderPage();
   const h1s = screen.getAllByRole("heading", { level: 1 });
   expect(h1s).toHaveLength(1);
   expect(h1s[0]).toHaveTextContent(exploreHomeCopy.headline);
   const banner = screen.getByTestId("ex-home-banner");
-  expect(within(banner).getByRole("heading", { level: 2, name: exploreHomeCopy.headline })).toBeVisible();
+  expect(within(banner).getByRole("heading", { level: 1, name: exploreHomeCopy.headline })).toBeVisible();
   expect(screen.getByRole("region", { name: exploreHomeCopy.headline })).toBe(banner);
   expect(screen.getByRole("group")).toBe(screen.getByTestId("ex-home-counters"));
 });

@@ -1,6 +1,5 @@
 import { useId } from "react";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
-import { PageLayout } from "@/shell/layout/PageLayout";
 import { useAppNavigate } from "@/shell/nav/useAppNavigate";
 import { useImport, useScope } from "@/shell/scope/ScopeContext";
 import { FundSearchBox } from "./components/FundSearchBox";
@@ -146,7 +145,7 @@ export function ExplorePage() {
 
   return (
     <div data-testid="ex-home-page">
-      <PageLayout title={exploreHomeCopy.headline}>
+      <section className="space-y-6 font-body text-[var(--shell-text)]">
         <div style={{ display: "grid", gap: "var(--space-3)" }}>
           <section
             data-testid="ex-home-banner"
@@ -178,7 +177,7 @@ export function ExplorePage() {
               >
                 {exploreHomeCopy.eyebrow}
               </span>
-              <h2
+              <h1
                 id={bannerHeadingId}
                 style={{
                   margin: 0,
@@ -190,7 +189,7 @@ export function ExplorePage() {
                 }}
               >
                 {exploreHomeCopy.headline}
-              </h2>
+              </h1>
               <p
                 style={{
                   margin: 0,
@@ -330,7 +329,7 @@ export function ExplorePage() {
             </p>
           )}
         </div>
-      </PageLayout>
+      </section>
     </div>
   );
 }
