@@ -216,3 +216,85 @@ export const watchlistSchema = obj<WatchlistResult>({ as_of: date, computed_at: 
     category: nullable(str), plan: nullable(plan), nav: money, nav_date: nullable(date), return_1y_pct: money,
     return_3y_pct: money, cost: money, what_changed: arr(str), data_flags: arr(str) })),
 });
+
+export type ScreenerRisk = "low" | "moderate" | "high";
+export interface ScreenerQuery {
+  category?: string; amc?: string; plan?: ExplorePlan;
+  cost_max?: string; size_min?: string; ret3y_min?: string; risk?: ScreenerRisk;
+  history_min?: number; sort?: string; dir?: "asc" | "desc"; page?: number; size?: number; scope?: string;
+}
+export interface ScreenerResult extends FundList {
+  hint: "loosen_filters" | "no_funds" | null; applied_filters: string[];
+}
+export interface PortfolioOverlap {
+  status: "ok" | "unavailable"; overlap_pct: string | null; partial: boolean; caveats: string[]; reason: string | null;
+}
+export interface CompareFund extends ListFundRow {
+  volatility_3y: string | null; max_drawdown_3y: string | null; beta_3y: string | null;
+  history_days: number | null; holdings_as_of: string | null; portfolio_overlap: PortfolioOverlap;
+}
+export interface PairOverlap {
+  a: string; b: string; status: "ok" | "unavailable"; overlap_pct: string | null;
+  common_stock_count: number | null; as_of: string | null;
+  reason: "no_disclosure" | "no_stock_holdings" | null; missing: string[];
+}
+export interface CompareResult {
+  as_of: string | null; computed_at: string | null; stale: boolean; max_funds: 3;
+  rows: CompareFund[]; pair_overlaps: PairOverlap[];
+}
+export interface StockFundRow extends ListFundRow { weight: string; holdings_as_of: string }
+export interface StockFundsResult {
+  isin: string; stock_name: string | null; basis: "among funds with published holdings"; plan: ExplorePlan;
+  rows: StockFundRow[]; total: number; page: number; size: number; as_of: string | null;
+  computed_at: string; reason: "unknown_isin" | "no_published_holdings" | null;
+}
+export type ScenarioStatus = "ok" | "estimated" | "unavailable";
+export interface ScenarioRow {
+  scenario_id: string; name: string; scenario_type: string; start_date: string | null; end_date: string | null;
+  is_ongoing: boolean; display_rank: number | null; status: ScenarioStatus; pct: string | null;
+  is_proxied: boolean; proxy_basis: string | null; reason: "fund_not_existing" | "no_data" | null;
+}
+export interface ScenarioResult { scheme_id: string; rows: ScenarioRow[]; computed_at: string | null }
+
+// Validate the shared row once, while keeping extensions strict without copying its fields.
+function extendedListRow<E extends object>(fields: { [K in keyof E]-?: Schema<E[K]> }): Schema<ListFundRow & E> {
+  const extra = obj<E>(fields);
+  const keys = Object.keys(fields);
+  return { check: (value, path) => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return listRow.check(value, path);
+    const entries = Object.entries(value);
+    return [
+      ...listRow.check(Object.fromEntries(entries.filter(([key]) => !keys.includes(key))), path),
+      ...extra.check(Object.fromEntries(entries.filter(([key]) => keys.includes(key))), path),
+    ];
+  } };
+}
+export const screenerSchema = obj<ScreenerResult>({ ...fundList,
+  hint: nullable(lit("loosen_filters", "no_funds")), applied_filters: arr(str),
+});
+const portfolioOverlap = obj<PortfolioOverlap>({ status: lit("ok", "unavailable"), overlap_pct: money,
+  partial: bool, caveats: arr(str), reason: nullable(str),
+});
+const compareFund = extendedListRow<Omit<CompareFund, keyof ListFundRow>>({
+  volatility_3y: money, max_drawdown_3y: money, beta_3y: money, history_days: nullable(integer),
+  holdings_as_of: nullable(date), portfolio_overlap: portfolioOverlap,
+});
+export const compareSchema = obj<CompareResult>({ as_of: nullable(date), computed_at: nullable(timestamp), stale: bool,
+  max_funds: lit<3>(3), rows: arr(compareFund), pair_overlaps: arr(obj<PairOverlap>({
+    a: uuid, b: uuid, status: lit("ok", "unavailable"), overlap_pct: money, common_stock_count: nullable(integer),
+    as_of: nullable(date), reason: nullable(lit("no_disclosure", "no_stock_holdings")), missing: arr(uuid),
+  })),
+});
+export const stockFundsSchema = obj<StockFundsResult>({ isin: str, stock_name: nullable(str),
+  basis: lit("among funds with published holdings"), plan,
+  rows: arr(extendedListRow<Omit<StockFundRow, keyof ListFundRow>>({ weight: decimal, holdings_as_of: date })),
+  total: integer, page: integer, size: integer, as_of: nullable(date), computed_at: timestamp,
+  reason: nullable(lit("unknown_isin", "no_published_holdings")),
+});
+export const scenariosSchema = obj<ScenarioResult>({ scheme_id: uuid, computed_at: nullable(timestamp),
+  rows: arr(obj<ScenarioRow>({ scenario_id: uuid, name: str, scenario_type: str, start_date: nullable(date),
+    end_date: nullable(date), is_ongoing: bool, display_rank: nullable(integer),
+    status: lit<ScenarioStatus>("ok", "estimated", "unavailable"), pct: money,
+    is_proxied: bool, proxy_basis: nullable(str), reason: nullable(lit("fund_not_existing", "no_data")),
+  })),
+});
