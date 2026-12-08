@@ -1,0 +1,110 @@
+{
+  "as_of": "2026-12-07",
+  "computed_at": "2026-12-07T12:00:00Z",
+  "category": null,
+  "plan": "direct",
+  "stale": false,
+  "rows": [
+    {
+      "key": "flexi_cap",
+      "name": "Equity Scheme - Flexi Cap Fund",
+      "fund_count": 44,
+      "average_ret_3y": "11.000000",
+      "total_aum": "200.0000",
+      "data_flags": [],
+      "group": "equity",
+      "criterion": "ret_3y",
+      "notes": [],
+      "top_funds": [],
+      "held_count": 0
+    }
+  ],
+  "groups": [
+    {
+      "key": "equity",
+      "name": "Equity",
+      "categories": [
+        "Large Cap",
+        "Large & Mid Cap",
+        "Mid Cap",
+        "Small Cap",
+        "Multi Cap",
+        "Flexi Cap",
+        "Focused",
+        "Value",
+        "Contra",
+        "Dividend Yield",
+        "ELSS",
+        "Sectoral/Thematic"
+      ]
+    },
+    {
+      "key": "hybrid",
+      "name": "Hybrid",
+      "categories": [
+        "Conservative Hybrid",
+        "Balanced Hybrid",
+        "Aggressive Hybrid",
+        "Dynamic Asset Allocation / Balanced Advantage",
+        "Multi Asset Allocation",
+        "Arbitrage",
+        "Equity Savings",
+        "Retirement",
+        "Children's"
+      ]
+    },
+    {
+      "key": "debt",
+      "name": "Debt",
+      "categories": [
+        "Overnight",
+        "Liquid",
+        "Ultra Short Duration",
+        "Low Duration",
+        "Money Market",
+        "Short Duration",
+        "Medium Duration",
+        "Medium to Long Duration",
+        "Long Duration",
+        "Dynamic Bond",
+        "Corporate Bond",
+        "Credit Risk",
+        "Banking & PSU",
+        "Gilt",
+        "Gilt with 10-year constant duration",
+        "Floater"
+      ]
+    },
+    {
+      "key": "index_etfs",
+      "name": "Index & ETFs",
+      "categories": [
+        "Index Funds",
+        "Other ETFs"
+      ]
+    },
+    {
+      "key": "international",
+      "name": "International",
+      "categories": [
+        "Fund of Funds (Overseas)"
+      ]
+    },
+    {
+      "key": "gold_silver",
+      "name": "Gold & Silver",
+      "categories": [
+        "Gold ETFs",
+        "Silver ETFs"
+      ]
+    },
+    {
+      "key": "fund_of_funds",
+      "name": "Fund of Funds",
+      "categories": [
+        "Fund of Funds (Domestic)"
+      ]
+    }
+  ],
+  "unknown_categories": []
+}
