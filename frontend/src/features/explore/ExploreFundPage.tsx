@@ -3,6 +3,7 @@ import { useParams } from "react-router";
 import { FundPageFrame } from "@/features/individual-fund/FundPageFrame";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import { AllocationCard } from "./components/AllocationCard";
+import { ExpenseHistory } from "./components/ExpenseHistory";
 import { FundHeader } from "./components/FundHeader";
 import { HoldingsTracker } from "./components/HoldingsTracker";
 import { ManagerCard } from "./components/ManagerCard";
@@ -166,11 +167,16 @@ export function ExploreFundPage() {
                 {tab.key === "risk" && activeTab === "risk" && (
                   <RiskTable schemeId={schemeId} planLabel={ctx.summary.scheme.plan} />
                 )}
+<<<<<<< HEAD
                 {tab.key === "scheme-details" && activeTab === "scheme-details" && (
                   <SchemeFacts schemeId={schemeId} />
                 )}
                 {tab.key === "fund-manager" && activeTab === "fund-manager" && (
                   <ManagerCard schemeId={schemeId} amcName={ctx.summary.scheme.amc_name} />
+=======
+                {tab.key === "expenses" && (
+                  <ExpenseHistory schemeId={schemeId} />
+>>>>>>> ag/x4-expenses
                 )}
               </div>
             ))}
