@@ -215,3 +215,45 @@ it("shows the still analysing line without a portfolio section or statement prom
   expect(screen.queryByTestId("ex-home-prompt")).toBeNull();
   expect(screen.getByTestId("ex-home-page")).not.toHaveTextContent(/\b(?:scores?|ranks?)\b|report[ -]?card/i);
 });
+
+it("renders the headline once, as the only h1, inside the labelled banner", () => {
+  renderPage();
+  const h1s = screen.getAllByRole("heading", { level: 1 });
+  expect(h1s).toHaveLength(1);
+  expect(h1s[0]).toHaveTextContent(exploreHomeCopy.headline);
+  const banner = screen.getByTestId("ex-home-banner");
+  expect(within(banner).getByRole("heading", { level: 1, name: exploreHomeCopy.headline })).toBeVisible();
+  expect(screen.getByRole("region", { name: exploreHomeCopy.headline })).toBe(banner);
+  expect(screen.getByRole("group")).toBe(screen.getByTestId("ex-home-counters"));
+});
+
+it("shows the price date footer after the portfolio region when facts are ready", () => {
+  renderPage();
+  const footer = screen.getByTestId("ex-home-footer");
+  expect(footer).toHaveTextContent(exploreHomeCopy.footer(formatDate(home.latest_price_date)));
+  expect(screen.getByTestId("ex-home-portfolio").compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("hides the footer without a price date, without ready facts, or in the no portfolio state", () => {
+  vi.mocked(useExploreSection).mockReturnValue({ status: "ready", data: { ...home, latest_price_date: null }, error: null, reason: null, retry });
+  const first = renderPage();
+  expect(screen.queryByTestId("ex-home-footer")).toBeNull();
+  first.unmount();
+  vi.mocked(useExploreSection).mockReturnValue({ status: "loading", data: null, error: null, reason: null, retry });
+  const second = renderPage();
+  expect(screen.queryByTestId("ex-home-footer")).toBeNull();
+  second.unmount();
+  vi.mocked(useExploreSection).mockReturnValue({ status: "ready", data: home, error: null, reason: null, retry });
+  vi.mocked(useHomePortfolio).mockReturnValue({ status: "ready", data: portfolio.no_portfolio, error: null, reason: null, retry });
+  renderPage();
+  expect(screen.queryByTestId("ex-home-footer")).toBeNull();
+});
+
+it("opens the import flow for the selected member from the empty portfolio prompt", () => {
+  const memberId = "00000000-0000-0000-0000-000000000201";
+  vi.mocked(useHomePortfolio).mockReturnValue({ status: "ready", data: portfolio.no_portfolio, error: null, reason: null, retry });
+  const openImport = vi.fn();
+  renderInShell(<ExplorePage />, { path: "/explore", openImport, scope: { viewMode: "member", memberId } });
+  fireEvent.click(screen.getByTestId("ex-home-prompt"));
+  expect(openImport).toHaveBeenCalledExactlyOnceWith(memberId);
+});

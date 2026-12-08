@@ -24,7 +24,11 @@
       "score": null,
       "held": false,
       "held_by_other_members": [],
-      "data_flags": []
+      "data_flags": [],
+      "holdings_as_of": null,
+      "risk_band": null,
+      "risk_tone": null,
+      "variants": []
     },
     {
       "scheme_id": "00000000-0000-0000-0000-000000000001",
@@ -45,12 +49,19 @@
       "score": null,
       "held": false,
       "held_by_other_members": [],
-      "data_flags": []
+      "data_flags": [],
+      "holdings_as_of": null,
+      "risk_band": null,
+      "risk_tone": null,
+      "variants": []
     }
   ],
   "total": 2,
   "page": 1,
   "size": 25,
   "hint": null,
-  "applied_filters": ["category", "cost_max"]
+  "applied_filters": [
+    "category",
+    "cost_max"
+  ]
 }

@@ -84,6 +84,7 @@ CATALOG: tuple[JobSpec, ...] = (
     _job("nav-daily-retry-2", "0 14 * * *", "scripts/jobs/refresh_nav_daily.py", "--held-only", "--alert-if-behind"),
     _job("scheme-master-daily", "15 6 * * *", "scripts/jobs/refresh_scheme_master_daily.py"),
     _job("explore-nav-topup", "17 6 * * *", "scripts/jobs/explore_nav_topup.py", expected=30),
+    _job("explore-metrics", "45 6 * * *", "scripts/jobs/explore_metrics.py", expected=90),
     _job("explore-freshness", "30 8 * * *", "scripts/jobs/explore_freshness_check.py", expected=60),
     _job("benchmark-daily", "0 6 * * *", "scripts/jobs/refresh_benchmark_daily.py"),
     _job("ter-daily", "20 6 * * *", "scripts/jobs/refresh_ter_daily.py"),
