@@ -57,6 +57,16 @@ it("explains a missing methodology with its own sentence", async () => {
   expect(screen.queryByTestId("ex-score-method-section")).toBeNull();
 });
 
+it("reveals nothing about the methodology while the score switch is off", async () => {
+  vi.mocked(api.getScoreMethodology).mockResolvedValue(checked(methodologySchema, { status: "unavailable", reason: "score_off" }));
+  renderInShell(<MethodologyPage />);
+  expect(await screen.findByText("We could not find this page.")).toBeInTheDocument();
+  expect(screen.queryByTestId("ex-score-method")).toBeNull();
+  expect(screen.queryByText(copy.methodTitle)).toBeNull();
+  expect(screen.queryByText(copy.methodMissing)).toBeNull();
+  expect(screen.queryByTestId("ex-score-method-section")).toBeNull();
+});
+
 it("shows the page loading state without sections and preserves a sibling", () => {
   vi.mocked(api.getScoreMethodology).mockReturnValue(new Promise(() => {}));
   renderInShell(<><MethodologyPage /><p data-testid="sibling" /></>);
