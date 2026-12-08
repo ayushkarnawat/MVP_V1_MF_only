@@ -16,7 +16,7 @@ function mount() { return renderInShell(<LongRunEffect longRun={longRun} reason=
 it("shows the stated assumptions and three named illustration lines in payload order", () => {
   mount(); const figure = screen.getByTestId("ex-exp-long-run"); expect(figure.tagName).toBe("FIGURE"); const chart = within(figure);
   for (const text of [fill(copy.longRunTitle, { years: 15 }), fill(copy.longRunSub, { principal: formatCompactRupees("1000000"), rate: formatPercent("12", { digits: 0 }) }), copy.endsAt, copy.illustration]) expect(chart.getByText(text)).toBeInTheDocument();
-  expect(chart.getAllByRole("img")).toHaveLength(1); expect(chart.getByRole("img", { name: (n: string) => n === copy.longRunChartName })).toBeInTheDocument(); expect(figure.querySelector("figcaption")?.textContent).toBe(copy.longRunCaption);
+  expect(chart.queryAllByRole("img")).toHaveLength(0); expect(figure.querySelector("figcaption")?.textContent).toBe(copy.longRunCaption);
   const lines = chart.getAllByTestId("ex-exp-long-run-line"); expect(lines.map(item => item.dataset.key)).toEqual(longRun.lines.map(item => item.key));
   const labels = [fill(copy.lineThisFund, { plan: exploreCopy.variant.direct }), fill(copy.lineCategory, { plan: exploreCopy.variant.direct }), fill(copy.lineOtherPlan, { plan: exploreCopy.variant.regular })];
   longRun.lines.forEach((line, index) => { expect(within(lines[index]).getByText(labels[index])).toBeInTheDocument(); expect(within(lines[index]).getByText(formatCompactRupees(line.end_value))).toBeInTheDocument(); });

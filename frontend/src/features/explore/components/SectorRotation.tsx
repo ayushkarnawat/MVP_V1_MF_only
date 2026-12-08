@@ -178,6 +178,16 @@ export function SectorRotation({ rotation, months, onMonths }: SectorRotationPro
         </div>
       </div>
 
+      <table className="sr-only">
+        <caption>{copy.rotationChartName}</caption>
+        <thead><tr><td />{rotation.months.map(month => <th key={month} scope="col">{monthLabel(month)}</th>)}</tr></thead>
+        <tbody>{rotation.sectors.map(row => (
+          <tr key={row.sector}>
+            <th scope="row">{row.sector}</th>
+            {row.changes.map((change, index) => <td key={rotation.months[index]}>{formatPoints(change, { digits: 0 })}</td>)}
+          </tr>
+        ))}</tbody>
+      </table>
       <figcaption style={{ fontSize: "var(--type-caption-size)", color: "var(--ui-text-muted)" }}>
         {copy.rotationCaption}
       </figcaption>

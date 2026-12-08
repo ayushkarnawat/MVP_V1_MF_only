@@ -2,7 +2,7 @@ export type TermKey = "volatility_3y" | "sharpe_3y" | "sortino" | "beta" | "max_
 
 // New copy drafted by Claude and approved by the owner, 8 Dec 2026.
 export const exploreTerms: Record<TermKey, string> = {
-  volatility_3y: "How much the fund's monthly returns swing around their average; a bigger number means a bumpier ride.",
+  volatility_3y: "How much the fund's daily returns swing around their average, scaled to a yearly figure; a bigger number means a bumpier ride.",
   sharpe_3y: "Return earned above a risk-free rate for each unit of ups and downs; higher means more return for the swings taken.",
   sortino: "Like the Sharpe ratio, but it counts only the falls, not the rises.",
   beta: "How much the fund tends to move when its benchmark moves; 1 means it moves in step.",
@@ -11,7 +11,7 @@ export const exploreTerms: Record<TermKey, string> = {
   alpha: "The return the fund made above or below what its benchmark's movement would explain.",
   up_capture: "How much of the benchmark's rise the fund caught in up months; above 100 means it rose more.",
   information_ratio: "The fund's extra return over its benchmark divided by how unevenly that extra return arrived.",
-  r_squared: "How closely the fund's moves follow its benchmark, from 0 (not at all) to 100 (exactly).",
+  r_squared: "How closely the fund's moves follow its benchmark, from 0 (not at all) to 1 (exactly).",
   pe: "Price to earnings: what the fund's stocks cost for each rupee of yearly profit, weighted by holding.",
   pb: "Price to book: what the fund's stocks cost for each rupee of company net worth, weighted by holding.",
   expense_ratio: "The yearly fee taken from the fund's assets, shown as a percent of the money invested.",

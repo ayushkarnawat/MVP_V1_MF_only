@@ -1,3 +1,5 @@
+import { formatIndianInteger } from "@/lib/format";
+
 // Sources: approved OD-6; mockups S1, S2, S4, S4b, S8, S14, S22, S24 and S25.
 // fitMessages.truncated follows H1-5; OD-6 has no approved sentence for this code.
 export const exploreCopy = {
@@ -207,6 +209,8 @@ export const exploreCopy = {
     idcwPayout: "IDCW payout",
     idcwReinvest: "IDCW reinvest",
     unranked: "Payout (IDCW) and bonus options use the unit price, which does not include payouts. Their returns are shown with this note and they are not ranked.",
+    // NEW, drafted by Claude 8 Dec, owner-approved 8 Dec evening (decision 1: "a short note").
+    otherUnranked: "Not ranked: we rank only options we can confirm are Growth.",
     bonus: "Bonus",
     other: "Other"
   },
@@ -269,7 +273,10 @@ export const exploreScreenerCopy = {
   riskLow: "Low",
   riskModerate: "Moderate",
   riskHigh: "High",
-  sizeValue: (crore: string) => `₹${crore} Cr and above`,
+  sizeValue: (crore: string) => {
+    const [integer, fraction] = crore.split(".");
+    return `₹${formatIndianInteger(BigInt(integer))}${fraction !== undefined ? `.${fraction}` : ""} Cr and above`;
+  },
   costValue: (pct: string) => `up to ${pct}%`,
   returnValue: (pct: string) => `${pct}% and above`,
   historyValue: (years: number) => (years === 1 ? "More than 1 year" : `More than ${years} years`),
@@ -611,6 +618,8 @@ export const exploreExpensesCopy = {
   historyFrom: "History from {month}",
   historyChartName: "Expense ratio each month, Direct and Regular plans",
   historyCaption: "Each line is one plan's yearly fee, month by month, as AMFI publishes it.",
+  // NEW, owner-approved 8 Dec evening (decision 9).
+  historyTable: { caption: "Total expense ratio by month", month: "Month", ratio: "Expense ratio (%)", empty: "Not available" },
   unavailable: "No expense ratio history for this fund yet.",
   longRunTitle: "Cost over {years} years",
   longRunSub: "{principal} at an assumed {rate} gross return",

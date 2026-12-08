@@ -11,6 +11,9 @@ import {
 } from "./exploreFormat";
 
 describe("exploreFormat", () => {
+  it("groups compact counts in crore", () => {
+    expect(formatCompactCount("123456789012")).toBe("12,345.68 Cr");
+  });
   it("groups rupees in Indian notation without losing large decimal strings", () => {
     expect(formatRupees("12345678.50")).toBe("₹1,23,45,679");
     expect(formatRupees("9007199254740993")).toBe("₹9,00,71,99,25,47,40,993");

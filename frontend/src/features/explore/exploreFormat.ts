@@ -3,7 +3,7 @@ import { formatCompactRupees, formatRupees } from "@/lib/format";
 export { formatDate, formatRupees } from "@/lib/format";
 export { formatSignedPercent } from "@/features/individual-fund/fundFormat";
 
-const DASH = "—";
+export const DASH = "—";
 
 function parseDecimalString(value: string | null | undefined): { negative: boolean; whole: string; fraction: string } | null {
   if (value == null) return null;

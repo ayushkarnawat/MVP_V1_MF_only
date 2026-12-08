@@ -39,6 +39,18 @@ it("A8 renders accessible month initials and signed rotation cells in API order"
   });
   figure.querySelectorAll("[data-tone]").forEach(el => expect(el.textContent).toMatch(/[+\-▲▼=≠]/));
 });
+it("A8b exposes every sector and signed value as a table", () => {
+  const { rotation } = data();
+  renderInShell(<SectorRotation rotation={rotation} months={12} onMonths={vi.fn()} />);
+  const table = within(screen.getByTestId("ex-sector-rotation")).getByRole("table", { name: (n: string) => n === copy.rotationChartName });
+  expect(table).toHaveClass("sr-only");
+  expect(within(table).getAllByRole("columnheader").map(el => el.textContent)).toEqual(rotation.months.map(monthLabel));
+  const rows = within(table).getAllByRole("row").slice(1);
+  rotation.sectors.forEach((row, i) => {
+    expect(within(rows[i]).getByRole("rowheader").textContent).toBe(row.sector);
+    expect(within(rows[i]).getAllByRole("cell").map(el => el.textContent)).toEqual(row.changes.map(change => formatPoints(change, { digits: 0 })));
+  });
+});
 it("A9 offers all three windows, emits the choice and reflects the controlled pressed state", () => {
   const onMonths = vi.fn(); const { rotation } = data();
   const view = renderInShell(<SectorRotation rotation={rotation} months={12} onMonths={onMonths} />);

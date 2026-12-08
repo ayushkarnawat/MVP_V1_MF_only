@@ -34,6 +34,11 @@ describe("formatRupees", () => {
 });
 
 describe("formatCompactRupees", () => {
+  it("rounds once from the exact value and groups large crore amounts", () => {
+    expect(formatCompactRupees("1234499.6")).toBe("₹12.34 L");
+    expect(formatCompactRupees("123456789012")).toBe("₹12,345.68 Cr");
+    expect(formatCompactRupees("-123456789012")).toBe("-₹12,345.68 Cr");
+  });
   it("shows whole rupees below one lakh", () => {
     expect(formatCompactRupees("99999")).toBe("₹99,999");
     expect(formatCompactRupees("0")).toBe("₹0");

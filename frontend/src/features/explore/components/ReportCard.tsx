@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { formatPercent } from "@/lib/format";
+import { diffDecimalStrings } from "@/lib/decimal";
 import { exploreCopy, exploreOverviewExtrasCopy as copy } from "../exploreCopy";
 import type { MissingTag, ReportCard as ReportCardData } from "../types";
 import type { ReportCardProps } from "./ReportCard.props";
@@ -62,8 +63,8 @@ function formatTagRow(
         word: tag.word,
       };
     case "cost": {
-      // Backend sends level percentile; "cheaper than" is 100 minus that.
-      const cheaperPct = formatPercent((100 - Number(tag.pct)).toFixed(1), { digits: 0 });
+      // 100 minus the level percentile, in decimal strings (review Low, 8 Dec)
+      const cheaperPct = formatPercent(diffDecimalStrings("100", tag.pct), { digits: 0 });
       return {
         line: copy.costLine.replace("{pct}", cheaperPct),
         word: tag.word,

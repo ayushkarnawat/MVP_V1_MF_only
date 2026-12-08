@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/apiClient";
 import { formatDate, formatPercent } from "@/lib/format";
 import { renderInShell } from "@/shell/testing";
+import { paths } from "@/shell/nav/paths";
+import { buildRegistry } from "@/shell/registry/buildRegistry";
 import type { Schema } from "@/features/individual-fund/fixtures/schema";
 import * as api from "../api";
 import { exploreCopy, exploreHoldingsTrackerCopy as copy, exploreMonthPickerCopy } from "../exploreCopy";
@@ -37,6 +39,24 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 const mount = () => renderInShell(<HoldingsTracker schemeId={ID} />);
 const ready = async () => { mount(); return screen.findByTestId("ex-track-table"); };
+
+it("links each stock with an ISIN to its stock page", async () => {
+  const value = changes(); value.rows[0].isin = null;
+  vi.mocked(api.getHoldingsChanges).mockResolvedValue(value);
+  // Stock routing is still a placeholder in this lane; integration owns activation.
+  renderInShell(<HoldingsTracker schemeId={ID} />, { routes: buildRegistry().map(route => route.id === "explore-stock" ? { ...route, status: "live" as const } : route) });
+  const table = await screen.findByTestId("ex-track-table");
+  const rows = within(table).getAllByTestId("ex-track-row");
+  value.rows.forEach((row, index) => {
+    const scope = within(rows[index]);
+    if (row.isin !== null) {
+      expect(scope.getByRole("link", { name: (n: string) => n === row.name })).toHaveAttribute("href", paths.explore.stock(row.isin));
+    } else {
+      expect(scope.queryByRole("link")).toBeNull();
+      expect(scope.getByText(row.name)).toBeInTheDocument();
+    }
+  });
+});
 
 it("T1 requests the month list and latest changes with abort signals", async () => {
   await ready();

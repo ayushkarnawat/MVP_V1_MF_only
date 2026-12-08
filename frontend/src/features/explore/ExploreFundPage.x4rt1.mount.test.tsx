@@ -52,16 +52,16 @@ async function panel(key: string) {
   const element = await screen.findByRole("tabpanel", { name: (n: string) => n === copy.tabs[key as "overview" | "performance" | "expenses"] });
   expect(element.id).toBe(`ex-fund-panel-${key}`); return element;
 }
-it("mounts the overview extras with context immediately under the report before other sections", async () => {
+it("mounts the overview extras with context immediately under the report", async () => {
   mount(); const element = await panel("overview"); const scope = within(element);
   const report = await scope.findByTestId("ex-ov-report"); const context = await scope.findByTestId("ex-ov-context");
   expect(await scope.findByTestId("ex-ov-changed")).toBeInTheDocument();
   expect(report.compareDocumentPosition(context) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  const sections = element.querySelectorAll('section, figure, [data-testid="ex-fund-facts"], [data-testid="ex-fund-fit-slot"], [data-testid="ex-fund-calc-slot"], [data-testid="ex-ov-changed"]');
-  for (const section of sections) {
-    if (report.contains(section) || context.contains(section) || section.contains(report) || section.contains(context)) continue;
-    expect(context.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const order = [scope.getByTestId("ex-fund-facts"), report, context, scope.getByTestId("ex-fund-fit-slot"), scope.getByTestId("ex-ov-changed")];
+  for (let i = 1; i < order.length; i++) {
+    expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }
+  expect(report.nextElementSibling).toBe(context);
 });
 it("keeps the original overview visible while extras are not computed", async () => {
   overviewPayload = checked(overviewSchema, overview); mount(); const element = await panel("overview"); const scope = within(element);

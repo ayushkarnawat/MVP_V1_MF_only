@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
+import { compareDecimalStrings } from "@/lib/decimal";
 import { getAmcs, getCategories, getScreener } from "./api";
 import { AppliedFilters } from "./components/AppliedFilters";
 import { EmptyFilterResult } from "./components/EmptyFilterResult";
@@ -33,6 +34,10 @@ const BASE_SORT_KEYS: readonly SortKey[] = [
 const ALL_SORT_KEYS: readonly SortKey[] = [...BASE_SORT_KEYS, "score"];
 const ALLOWED_SORT_SET = new Set<string>(ALL_SORT_KEYS);
 const POSITIVE_DECIMAL_RE = /^\d+(?:\.\d+)?$/;
+// API bounds: screener._validate and lists._validate.
+const API_COST_MAX = "10";
+const API_RETURN_MAX = "500";
+const API_PAGE_MAX = 10000;
 
 type ParsedAddress = {
   values: ScreenerFilterValues;
@@ -41,8 +46,9 @@ type ParsedAddress = {
   page: number;
 };
 
-function parsePositiveDecimal(raw: string | null): string | null {
-  return raw !== null && POSITIVE_DECIMAL_RE.test(raw) ? raw : null;
+function parsePositiveDecimal(raw: string | null, max?: string): string | null {
+  return raw !== null && POSITIVE_DECIMAL_RE.test(raw) &&
+    (max === undefined || compareDecimalStrings(raw, max) <= 0) ? raw : null;
 }
 
 function parseScreenerAddress(params: URLSearchParams): ParsedAddress {
@@ -52,9 +58,9 @@ function parseScreenerAddress(params: URLSearchParams): ParsedAddress {
   const rawRisk = params.get("risk");
   const risk: ScreenerRisk | null =
     rawRisk === "low" || rawRisk === "moderate" || rawRisk === "high" ? rawRisk : null;
-  const costMax = parsePositiveDecimal(params.get("cost_max"));
+  const costMax = parsePositiveDecimal(params.get("cost_max"), API_COST_MAX);
   const sizeMin = parsePositiveDecimal(params.get("size_min"));
-  const ret3yMin = parsePositiveDecimal(params.get("ret3y_min"));
+  const ret3yMin = parsePositiveDecimal(params.get("ret3y_min"), API_RETURN_MAX);
 
   const rawHistory = params.get("history_min");
   const historyNum = rawHistory !== null && /^\d+$/.test(rawHistory) ? Number(rawHistory) : NaN;
@@ -66,7 +72,7 @@ function parseScreenerAddress(params: URLSearchParams): ParsedAddress {
 
   const rawPage = params.get("page");
   const parsedPage = rawPage !== null && /^\d+$/.test(rawPage) ? Number(rawPage) : 1;
-  const page = parsedPage >= 1 ? parsedPage : 1;
+  const page = parsedPage >= 1 && parsedPage <= API_PAGE_MAX ? parsedPage : 1;
 
   return {
     values: { category, amc, plan, costMax, sizeMin, ret3yMin, risk, historyMin },
@@ -108,6 +114,7 @@ export default function ScreenerPage() {
 
   const parsed = useMemo(() => parseScreenerAddress(searchParams), [searchParams]);
   const [data, setData] = useState<ScreenerResult | null>(null);
+  const [dataKey, setDataKey] = useState<string | null>(null);
   const showScore = data !== null && data.rows.some((row) => row.score !== null);
   // The API rejects sort=score when the list carries no scores, so an address asking for it
   // is only honoured once a loaded answer has scores; until then the default sort is sent.
@@ -123,11 +130,25 @@ export default function ScreenerPage() {
     [parsed, activeSort],
   );
   const debouncedQuery = useDebouncedValue(query, 300);
+  // an answer is shown as current only for the query that produced it (FIX-FE F5)
+  const queryKey = JSON.stringify(query);
+  const isCurrent = dataKey === queryKey;
 
   const [categories, setCategories] = useState<Array<{ value: string; label: string }>>([]);
   const [amcs, setAmcs] = useState<Array<{ value: string; label: string }>>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [retryTick, setRetryTick] = useState(0);
+  const pagePastEnd = data !== null && data.total > 0 && data.rows.length === 0 &&
+    data.page > Math.ceil(data.total / data.size);
+
+  useEffect(() => {
+    // a page past the end moves to the last page (FIX-FE F7)
+    if (isCurrent && status === "ready" && pagePastEnd && data !== null) {
+      setSearchParams(toSearchParams(parsed.values, parsed.sort, parsed.dir, Math.ceil(data.total / data.size)), {
+        replace: true,
+      });
+    }
+  }, [isCurrent, status, pagePastEnd, data, parsed, setSearchParams]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -159,6 +180,7 @@ export default function ScreenerPage() {
       .then((res) => {
         if (!controller.signal.aborted) {
           setData(res);
+          setDataKey(JSON.stringify(debouncedQuery));
           setStatus("ready");
         }
       })
@@ -171,12 +193,12 @@ export default function ScreenerPage() {
   }, [debouncedQuery, retryTick]);
 
   useEffect(() => {
-    if (status === "ready" && data !== null && !showScore && parsed.sort === "score") {
+    if (isCurrent && status === "ready" && data !== null && !showScore && parsed.sort === "score") {
       setSearchParams(toSearchParams(parsed.values, "ret_3y", parsed.dir, parsed.page), {
         replace: true,
       });
     }
-  }, [status, data, showScore, parsed, setSearchParams]);
+  }, [isCurrent, status, data, showScore, parsed, setSearchParams]);
 
   const handleFiltersChange = (nextValues: ScreenerFilterValues) => {
     setSearchParams(toSearchParams(nextValues, parsed.sort, parsed.dir, 1), { replace: true });
@@ -212,7 +234,7 @@ export default function ScreenerPage() {
     .replace("▾", "")
     .replace(/[\s:]+$/, "")
     .trim();
-  const isBusy = status === "loading" && data !== null;
+  const isBusy = data !== null && (status === "loading" || !isCurrent || pagePastEnd);
   const countTotal = status === "loading" && data === null ? null : (data?.total ?? null);
 
   return (
@@ -368,7 +390,7 @@ export default function ScreenerPage() {
                 showRisk={false}
                 showScore={showScore}
               />
-              <div
+              {!pagePastEnd && <div
                 style={{
                   display: "flex",
                   flexWrap: "wrap",
@@ -397,7 +419,7 @@ export default function ScreenerPage() {
                     onPage={handlePage}
                   />
                 </div>
-              </div>
+              </div>}
             </>
           ) : null}
         </div>

@@ -7,6 +7,7 @@ import type { Schema } from "../../individual-fund/fixtures/schema";
 import * as api from "../api";
 import { exploreCopy, exploreExpensesCopy as copy } from "../exploreCopy";
 import { exploreTerms } from "../exploreTerms";
+import { formatRatio } from "../exploreFormat";
 import { expenseHistorySchema, expenseHistoryReadySchema } from "../types";
 import type { ExpenseHistory as ExpenseHistoryData } from "../types";
 import golden from "../fixtures/expenses.json";
@@ -25,6 +26,34 @@ function mount(value: ReturnType<typeof variant> = expenses) {
 }
 function tile(key: string) { const item = screen.getAllByTestId("ex-exp-tile").find(item => item.dataset.key === key); if (!item) throw new Error(key); return within(item); }
 async function ready() { return screen.findByTestId("ex-exp-card"); }
+it("lists every month's expense ratio in a hidden table", async () => {
+  for (const missingMonth of [false, true]) {
+    const data = variant(value => { if (missingMonth && value.regular) value.regular.series.shift(); });
+    if (data.status !== "ready") throw new Error(data.status);
+    const view = mount(data);
+    const figure = await screen.findByTestId("ex-exp-history");
+    const table = within(figure).getByRole("table", { name: (n: string) => n === copy.historyTable.caption });
+    expect(table).toHaveClass("sr-only");
+    expect(within(table).getAllByRole("columnheader").map(el => el.textContent)).toEqual([copy.historyTable.ratio, copy.historyTable.month, exploreCopy.variant.direct, exploreCopy.variant.regular]);
+    const months = [...new Set([...(data.direct?.series ?? []), ...(data.regular?.series ?? [])].map(point => point.month))].sort();
+    const rows = within(table).getAllByRole("row").slice(2);
+    expect(within(table).getAllByRole("rowheader").map(el => el.textContent)).toEqual(months.map(monthLabel));
+    months.forEach((month, index) => {
+      expect(within(rows[index]).getAllByRole("cell").map(el => el.textContent)).toEqual([data.direct, data.regular].map(plan => {
+        const point = plan?.series.find(point => point.month === month);
+        return point ? formatRatio(point.ter, 2) : copy.historyTable.empty;
+      }));
+    });
+    if (missingMonth) expect(within(rows[0]).getAllByRole("cell")[1]).toHaveTextContent(copy.historyTable.empty);
+    view.unmount(); vi.restoreAllMocks();
+  }
+});
+it("labels a single-plan expense table without a plan group", async () => {
+  mount(variant(value => { value.regular = null; }));
+  const figure = await screen.findByTestId("ex-exp-history");
+  const table = within(figure).getByRole("table", { name: (n: string) => n === copy.historyTable.caption });
+  expect(within(table).getAllByRole("columnheader").map(el => el.textContent)).toEqual([copy.historyTable.month, copy.historyTable.ratio]);
+});
 it("requests expense history and forwards an abort signal", async () => {
   const { spy } = mount(); await ready(); expect(spy.mock.calls[0]).toEqual([ID, expect.any(AbortSignal)]);
 });
@@ -46,7 +75,8 @@ it("shows an arrow for changed cost and an equals sign for no change", async () 
 });
 it("shows both history series with a name, caption, legend and expense term tip", async () => {
   mount(); const figure = await screen.findByTestId("ex-exp-history"); expect(figure.tagName).toBe("FIGURE"); const chart = within(figure);
-  for (const text of [copy.historyTitle, copy.historySub, exploreCopy.variant.direct, exploreCopy.variant.regular]) expect(chart.getByText(text)).toBeInTheDocument();
+  for (const text of [copy.historyTitle, copy.historySub]) expect(chart.getByText(text)).toBeInTheDocument();
+  for (const plan of [exploreCopy.variant.direct, exploreCopy.variant.regular]) expect(chart.getByText(plan, { selector: "span" })).toBeInTheDocument();
   expect(chart.getAllByRole("img")).toHaveLength(1); expect(chart.getByRole("img", { name: (n: string) => n === copy.historyChartName })).toBeInTheDocument();
   expect(figure.querySelector("figcaption")?.textContent).toBe(copy.historyCaption);
   expect(chart.getAllByTestId("ex-exp-history-series").map(item => [item.dataset.plan, item.dataset.points])).toEqual([["direct", "4"], ["regular", "4"]]);

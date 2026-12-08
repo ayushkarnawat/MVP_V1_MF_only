@@ -2,6 +2,11 @@ import { expect, it } from "vitest";
 import risk from "./fixtures/risk.json";
 import { exploreTerms } from "./exploreTerms";
 
+it("pins the owner-approved R-squared and annualised daily volatility tips", () => {
+  expect(exploreTerms.r_squared).toBe("How closely the fund's moves follow its benchmark, from 0 (not at all) to 1 (exactly).");
+  expect(exploreTerms.volatility_3y).toBe("How much the fund's daily returns swing around their average, scaled to a yearly figure; a bigger number means a bumpier ride.");
+});
+
 it("has exactly the research term keys", () => {
   expect(Object.keys(exploreTerms).sort()).toEqual(["volatility_3y", "sharpe_3y", "sortino", "beta", "max_drawdown_3y", "down_capture", "alpha", "up_capture", "information_ratio", "r_squared", "pe", "pb", "expense_ratio", "aum", "flows", "nav", "tracking_error"].sort());
 });
