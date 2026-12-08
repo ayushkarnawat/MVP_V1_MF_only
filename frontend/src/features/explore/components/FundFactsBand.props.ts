@@ -1,2 +1,2 @@
-import type { OverviewResult } from "../types";
-export interface FundFactsBandProps { facts: OverviewResult["facts"]; asOf: string; }
+import type { OverviewGlance, OverviewResult } from "../types";
+export interface FundFactsBandProps { facts: OverviewResult["facts"]; asOf: string; glance?: OverviewGlance; }

@@ -187,9 +187,14 @@ def _rolling(db: Session, rows: list[tuple[date, Decimal]], today: date, window:
 
 def _ten_year(db: Session, scheme_id: UUID, first: date, today: date,
               key: str | None) -> TenYearReady | TenYearShort | Unavailable:
+    return vs_benchmark(db, scheme_id, first, today, key, years=10)
+
+
+def vs_benchmark(db: Session, scheme_id: UUID, first: date, today: date,
+                 key: str | None, years: int) -> TenYearReady | TenYearShort | Unavailable:
     latest = _latest_cached_on_or_before(db, scheme_id, today)
     assert latest is not None
-    start = years_ago(latest.date, 10)
+    start = years_ago(latest.date, years)
     if first > start:
         return TenYearShort(first_price_date=first)
     base = _latest_cached_on_or_before(db, scheme_id, start)

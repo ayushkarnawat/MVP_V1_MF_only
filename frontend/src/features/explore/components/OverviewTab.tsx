@@ -41,7 +41,7 @@ export function OverviewTab({ summary, overview, fitSlot, calcSlot }: OverviewTa
       {/* section order follows mockup S25 (owner decision 8 Dec evening, item 2); SimilarFunds and the calc slot are not drawn there and follow the strip */}
       <div data-testid="ex-ov-two" className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr]" style={{ gap: "var(--space-4)", alignItems: "start" }}>
         <div data-testid="ex-ov-col-main">
-          <FundFactsBand facts={overview.facts} asOf={overview.as_of} />
+          <FundFactsBand facts={overview.facts} asOf={overview.as_of} glance={overview.glance} />
           <OverviewSimpleWords schemeId={summary.scheme.id} category={summary.scheme.category} />
         </div>
         <div data-testid="ex-ov-col-side" style={{ display: "grid", gap: "var(--space-4)" }}>

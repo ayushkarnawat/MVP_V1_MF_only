@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models.reference import NavHistory, Scheme, SchemeAaum
 from app.services.analytics.risk_metrics import years_ago
+from app.services.explore.glance import Glance, glance_for
 from app.services.explore.report_card import (
     Unavailable, ReportCard, NumbersWithContext, WhatChanged,
     resolve, report_card_for, numbers_with_context_for, what_changed,
@@ -34,6 +35,7 @@ class OverviewResult(BaseModel):
     as_of: date
     computed_at: datetime
     facts: Facts
+    glance: Glance
     report_card: ReportCard | Unavailable = Field(default_factory=Unavailable)
     what_changed: WhatChanged | Unavailable = Field(default_factory=Unavailable)
     numbers_with_context: NumbersWithContext | Unavailable = Field(default_factory=Unavailable)
@@ -65,6 +67,7 @@ def overview(db: Session, user_id: UUID, scheme_id: UUID, *, now: datetime | Non
     resolved = resolve(db, scheme_id)
     return OverviewResult(
         scheme_id=scheme_id, as_of=now.date(), computed_at=now,
+        glance=glance_for(db, scheme_id, resolved, now=now),
         report_card=report_card_for(db, scheme_id, resolved, now=now),
         what_changed=what_changed(db, scheme_id, None, now=now),
         numbers_with_context=numbers_with_context_for(db, resolved, now=now),

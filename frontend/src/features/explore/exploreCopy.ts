@@ -891,3 +891,19 @@ export const exploreSchemeFactsCopy = {
   taxDisclaimer: "Tax depends on your situation. Consult a tax adviser. Rules as of {date}.",
   taxUnavailable: "Tax rules for this kind of fund are not in our table yet.",
 } as const;
+
+// H4-17 fund at a glance. Mockup S25 except where marked NEW.
+// Approved by the owner 8 Dec (decisions.md item 15): trailsBy, levelWith, rankReasons.*, benchmarkReasons.history_under_3_years, navPriceNoteGeneric.
+export const exploreGlanceCopy = {
+  rankValue: "{rank} of {peers}",
+  rankBasis: "3Y return",
+  rankReasons: { not_ranked: "Not ranked", history_under_3_years: "Needs 3 years of prices" },
+  minSipLumpsum: "Lumpsum {amount}",
+  benchmarkLabel: "Benchmark",
+  beatsBy: "beats it by {pct} (3Y)",
+  trailsBy: "trails it by {pct} (3Y)",
+  levelWith: "level with it (3Y)",
+  benchmarkReasons: { history_under_3_years: "Needs 3 years of prices" },
+  navPriceNote: "A NAV of {nav} isn’t cheaper or dearer than one of {tenTimes}: it is just the price of one unit. Compare returns, not NAVs.",
+  navPriceNoteGeneric: "A fund’s NAV isn’t cheap or dear: it is just the price of one unit. Compare returns, not NAVs.",
+} as const;

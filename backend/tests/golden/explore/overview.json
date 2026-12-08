@@ -3,12 +3,36 @@
   "as_of": "2026-11-30",
   "computed_at": "2026-11-30T12:00:00Z",
   "facts": {
-    "nav": "20.0000", "nav_date": "2026-11-30", "size": "1200.00",
-    "cost": "0.65", "return_3y_pct": "25.9655",
-    "low_52_week": "12.0000", "high_52_week": "20.0000",
+    "nav": "20.0000",
+    "nav_date": "2026-11-30",
+    "size": "1200.00",
+    "cost": "0.65",
+    "return_3y_pct": "25.9655",
+    "low_52_week": "12.0000",
+    "high_52_week": "20.0000",
     "first_price_date": "2023-11-30"
   },
-  "report_card": {"status": "unavailable", "reason": "not_computed_yet"},
-  "what_changed": {"status": "unavailable", "reason": "not_computed_yet"},
-  "numbers_with_context": {"status": "unavailable", "reason": "not_computed_yet"}
+  "glance": {
+    "category_rank": null,
+    "riskometer": null,
+    "riskometer_as_of": null,
+    "min_sip": null,
+    "min_lumpsum": null,
+    "benchmark": {
+      "status": "unavailable",
+      "reason": "no_category_benchmark"
+    }
+  },
+  "report_card": {
+    "status": "unavailable",
+    "reason": "not_computed_yet"
+  },
+  "what_changed": {
+    "status": "unavailable",
+    "reason": "not_computed_yet"
+  },
+  "numbers_with_context": {
+    "status": "unavailable",
+    "reason": "not_computed_yet"
+  }
 }

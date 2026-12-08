@@ -59,6 +59,7 @@ export interface FitConsent {
 export interface NotComputed { status: "unavailable"; reason: "not_computed_yet" }
 export interface OverviewResult {
   scheme_id: string; as_of: string; computed_at: string;
+  glance: OverviewGlance;
   facts: {
     nav: string | null; nav_date: string | null; size: string | null; cost: string | null;
     return_3y_pct: string | null; low_52_week: string | null; high_52_week: string | null;
@@ -124,6 +125,7 @@ export const fitSchema = either(fitReady, obj<FitUnavailable>({ status: lit("una
   reason: lit("consent_required", "no_portfolio", "no_lookthrough", "no_disclosure"), as_of: nullable(date), computed_at: timestamp }));
 export const fitConsentSchema = obj<FitConsent>({ document_type: lit("explore_portfolio_fit"), document_version: str, content: str, accepted: bool });
 export const overviewSchema = obj<OverviewResult>({ scheme_id: uuid, as_of: date, computed_at: timestamp,
+  glance: { check: (value, path) => glanceSchema.check(value, path) },
   facts: obj<OverviewResult["facts"]>({ nav: money, nav_date: nullable(date), size: money, cost: money,
     return_3y_pct: money, low_52_week: money, high_52_week: money, first_price_date: nullable(date) }),
   report_card: { check: (value, path) => either(reportCardSchema, reportUnavailableSchema).check(value, path) },
@@ -1527,6 +1529,31 @@ export const rollingStatsSchema = either(rollingStatsReadySchema, rollingUnavail
 export const riskSchema = either(riskReadySchema, riskUnavailableSchema);
 export const aumFlowsSchema = either(aumFlowsReadySchema, aumFlowsUnavailableSchema);
 export const managerSchema = either(managerReadySchema, managerUnavailableSchema);
+
+// H4-17 fund at a glance (decision 14, 8 Dec)
+export type RiskometerWord = "Low" | "Low to Moderate" | "Moderate" | "Moderately High" | "High" | "Very High";
+export interface GlanceRank { status: "ready"; rank: number; peers: number; basis: "ret_3y" }
+export interface GlanceRankUnavailable { status: "unavailable"; reason: "not_ranked" | "history_under_3_years" }
+export interface GlanceBenchmark { status: "ready"; label: string; fund_pct: string; benchmark_pct: string; difference_pts: string }
+export interface GlanceBenchmarkUnavailable { status: "unavailable"; reason: "no_prices" | "history_under_3_years" | "no_category_benchmark" | "benchmark_history_short" }
+export interface OverviewGlance {
+  category_rank: GlanceRank | GlanceRankUnavailable | null;
+  riskometer: RiskometerWord | null; riskometer_as_of: string | null;
+  min_sip: string | null; min_lumpsum: string | null;
+  benchmark: GlanceBenchmark | GlanceBenchmarkUnavailable;
+}
+export const glanceSchema = obj<OverviewGlance>({
+  category_rank: nullable(either(
+    obj<GlanceRank>({ status: lit("ready"), rank: count, peers: count, basis: lit("ret_3y") }),
+    obj<GlanceRankUnavailable>({ status: lit("unavailable"), reason: lit("not_ranked", "history_under_3_years") }),
+  )),
+  riskometer: nullable(lit("Low", "Low to Moderate", "Moderate", "Moderately High", "High", "Very High")),
+  riskometer_as_of: nullable(date), min_sip: nullable(decimal), min_lumpsum: nullable(decimal),
+  benchmark: either(
+    obj<GlanceBenchmark>({ status: lit("ready"), label: str, fund_pct: decimal, benchmark_pct: decimal, difference_pts: decimal }),
+    obj<GlanceBenchmarkUnavailable>({ status: lit("unavailable"), reason: lit("no_prices", "history_under_3_years", "no_category_benchmark", "benchmark_history_short") }),
+  ),
+});
 
 // X4 research depth (H4-15b): sector history and fund updates. Weights and differences are percent points.
 export type SectorMonths = 12 | 24 | 36;
