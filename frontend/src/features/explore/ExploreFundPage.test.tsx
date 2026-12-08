@@ -69,15 +69,17 @@ it("keeps an overview failure local and retries without losing the header", asyn
   fireEvent.click(within(alert).getByRole("button"));
   expect(await screen.findByTestId("ex-fund-facts")).toBeInTheDocument();
 });
-it("renders only ready tabs and moves keyboard focus between them", async () => {
+it("renders only ready tabs and keeps keyboard focus inside them", async () => {
   mount();
   const strip = await screen.findByTestId("ex-fund-tabs");
   const tabs = within(strip).getAllByRole("tab");
   expect(tabs.map(tab => tab.textContent)).toEqual(fundTabs.filter(tab => tab.ready).map(tab => tab.label));
   for (const tab of fundTabs.filter(tab => !tab.ready)) expect(within(strip).queryByText(tab.label)).not.toBeInTheDocument();
+  // Owner 8 Dec: Portfolio, Performance and Risk have no release-1 content, so they stay hidden until X4.
+  for (const label of ["Portfolio", "Performance", "Risk"]) expect(within(strip).queryByRole("tab", { name: label })).not.toBeInTheDocument();
   tabs[0].focus(); fireEvent.keyDown(tabs[0], { key: "ArrowRight" });
-  expect(tabs[1]).toHaveFocus();
-  fireEvent.keyDown(tabs[1], { key: "Home" }); expect(tabs[0]).toHaveFocus();
+  expect(tabs[1 % tabs.length]).toHaveFocus();
+  fireEvent.keyDown(tabs[1 % tabs.length], { key: "Home" }); expect(tabs[0]).toHaveFocus();
 });
 it("keeps hidden regions absent from the complete page with default flags", async () => {
   mount(); await screen.findByTestId("ex-fund-facts");
