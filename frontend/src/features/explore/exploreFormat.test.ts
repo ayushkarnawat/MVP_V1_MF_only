@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatCrore, formatDate, formatRupees, formatSignedPercent } from "./exploreFormat";
+import {
+  formatCompactCount,
+  formatCrore,
+  formatCroreFromRupees,
+  formatDate,
+  formatPoints,
+  formatRatio,
+  formatRupees,
+  formatSignedPercent,
+} from "./exploreFormat";
 
 describe("exploreFormat", () => {
   it("groups rupees in Indian notation without losing large decimal strings", () => {
@@ -27,5 +36,54 @@ describe("exploreFormat", () => {
     expect(formatCrore(null)).toBe("—");
     expect(formatCrore(undefined)).toBe("—");
     expect(formatCrore("n/a")).toBe("—");
+  });
+  it("formats a ratio to fixed digits, half-up, from decimal strings", () => {
+    expect(formatRatio("1.1200")).toBe("1.12");
+    expect(formatRatio("24.60", 1)).toBe("24.6");
+    expect(formatRatio("-1.01")).toBe("-1.01");
+    expect(formatRatio("0.125")).toBe("0.13");
+    expect(formatRatio("-0.125")).toBe("-0.13");
+    expect(formatRatio("0.995")).toBe("1.00");
+    expect(formatRatio("-0.001")).toBe("0.00");
+    expect(formatRatio("3", 0)).toBe("3");
+    expect(formatRatio("9007199254740993.004")).toBe("9007199254740993.00");
+    expect(formatRatio(null)).toBe("—");
+    expect(formatRatio(undefined)).toBe("—");
+    expect(formatRatio("n/a")).toBe("—");
+  });
+  it("formats percent points without %, signed by default, zero unsigned", () => {
+    expect(formatPoints("0.5200")).toBe("+0.52");
+    expect(formatPoints("-0.7500")).toBe("-0.75");
+    expect(formatPoints("0.0000")).toBe("0.00");
+    expect(formatPoints("-0.004")).toBe("0.00");
+    expect(formatPoints("0.005")).toBe("+0.01");
+    expect(formatPoints("2.10", { digits: 1 })).toBe("+2.1");
+    expect(formatPoints("0.5200", { signed: false })).toBe("0.52");
+    expect(formatPoints("-0.5200", { signed: false })).toBe("-0.52");
+    expect(formatPoints(null)).toBe("—");
+    expect(formatPoints("")).toBe("—");
+  });
+  it("converts rupees to whole crore with Indian grouping, no symbol", () => {
+    expect(formatCroreFromRupees("9800000000.00")).toBe("980");
+    expect(formatCroreFromRupees("981200000000")).toBe("98,120");
+    expect(formatCroreFromRupees("-130000000.00")).toBe("-13");
+    expect(formatCroreFromRupees("500000000.00", { signed: true })).toBe("+50");
+    expect(formatCroreFromRupees("-500000000.00", { signed: true })).toBe("-50");
+    expect(formatCroreFromRupees("15000000")).toBe("2");
+    expect(formatCroreFromRupees("14999999.99")).toBe("1");
+    expect(formatCroreFromRupees("4000000")).toBe("0");
+    expect(formatCroreFromRupees("4000000", { signed: true })).toBe("0");
+    expect(formatCroreFromRupees("10000000000000000")).toBe("1,00,00,00,000");
+    expect(formatCroreFromRupees(null)).toBe("—");
+    expect(formatCroreFromRupees("n/a")).toBe("—");
+  });
+  it("formats a compact count like compact rupees without the symbol", () => {
+    expect(formatCompactCount("12100000.0000")).toBe("1.21 Cr");
+    expect(formatCompactCount("842000.0000")).toBe("8.42 L");
+    expect(formatCompactCount("4010")).toBe("4,010");
+    expect(formatCompactCount("-842000")).toBe("-8.42 L");
+    expect(formatCompactCount("0")).toBe("0");
+    expect(formatCompactCount(null)).toBe("—");
+    expect(formatCompactCount("n/a")).toBe("—");
   });
 });
