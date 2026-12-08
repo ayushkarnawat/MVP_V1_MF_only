@@ -64,7 +64,7 @@
 | H4-8 | X4-13 scheme details and exit-load readers | |
 | H4-9 | X4-14 score card data | |
 | H4-10 | X4-15 foundation | |
-| H4-RT1 to RT4 | cards X4-16 to 18; 19 to 21; 22 to 25; 26 | |
+| H4-RT1 to RT4 | cards X4-16, 19, 22; X4-17, 18, 21; X4-20, 23, 25; X4-24, 26 (regrouped by data affinity, 8 Dec; RT4 includes X4-26 layout, no RT4b) | READY 8 Dec: lanes `C:\Users\Dell\lanes\unifolio-explore-x4-rt1` to `-rt4`, branches `batch/x4-rt1` to `batch/x4-rt4`, New, cut from `batch/x4`; RT4 waits for Claude to add the score front-end types |
 
 ## The board
 
@@ -85,7 +85,7 @@ C1 to C5 are Codex lanes (worktrees `C:\Users\Dell\lanes\unifolio-explore-x<N>-<
 | R9 | H4-3 | H4-4 | H4-5 | H4-6 | H4-7 | X2-19 score chip, X2-20 and X2-21, X3-8 screener, X3-9 compare |
 | R10 | H4-8 | H4-9 | H4-10 | reserve | reserve | X3-10, X3-11, X2 and X3 corrections |
 | **X2 and X3 integration gates** (local) | | | | | | |
-| R11 | H4-RT1 | H4-RT2 | H4-RT3 | H4-RT4 | reserve | X3 corrections, idle lanes spare |
+| R11 | H4-RT1 (`x4-rt1`, READY) | H4-RT2 (`x4-rt2`, READY) | H4-RT3 (`x4-rt3`, READY) | H4-RT4 (`x4-rt4`, READY after the score types) | reserve | X3 corrections, idle lanes spare |
 | R12 | reserve | reserve | reserve | reserve | reserve | X4-16, X4-17, X4-18, X4-19 |
 | R13 | reserve | reserve | reserve | reserve | reserve | X4-20, X4-21, X4-22, X4-23 |
 | R14 | reserve | reserve | reserve | reserve | reserve | X4-24, X4-25, X4-26, one correction slot |
