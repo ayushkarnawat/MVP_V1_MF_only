@@ -75,8 +75,8 @@ it("renders only ready tabs and keeps keyboard focus inside them", async () => {
   const tabs = within(strip).getAllByRole("tab");
   expect(tabs.map(tab => tab.textContent)).toEqual(fundTabs.filter(tab => tab.ready).map(tab => tab.label));
   for (const tab of fundTabs.filter(tab => !tab.ready)) expect(within(strip).queryByText(tab.label)).not.toBeInTheDocument();
-  // Owner 8 Dec: Portfolio, Performance and Risk have no release-1 content, so they stay hidden until X4.
-  for (const label of ["Portfolio", "Performance", "Risk"]) expect(within(strip).queryByRole("tab", { name: label })).not.toBeInTheDocument();
+  // Owner 8 Dec: Portfolio, Performance and Risk stayed hidden until X4 filled them; they show from X4 integration on.
+  for (const label of ["Portfolio", "Performance", "Risk"]) expect(within(strip).getByRole("tab", { name: label })).toBeInTheDocument();
   tabs[0].focus(); fireEvent.keyDown(tabs[0], { key: "ArrowRight" });
   expect(tabs[1 % tabs.length]).toHaveFocus();
   fireEvent.keyDown(tabs[1 % tabs.length], { key: "Home" }); expect(tabs[0]).toHaveFocus();
