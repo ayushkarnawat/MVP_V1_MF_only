@@ -4,6 +4,7 @@ import { FundPageFrame } from "@/features/individual-fund/FundPageFrame";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import { FundHeader } from "./components/FundHeader";
 import { OverviewTab } from "./components/OverviewTab";
+import { ScoreCard } from "./components/ScoreCard";
 import { exploreCopy as copy } from "./exploreCopy";
 import { fundTabs, type FundTab } from "./fundTabs";
 import type { CalcSeriesResult, OverviewResult } from "./types";
@@ -110,30 +111,33 @@ export function ExploreFundPage() {
               >
                 {/* Release 1 builds content for Overview only; the other ready tabs render an empty panel. */}
                 {tab.key === "overview" && (
-                  <SectionState
-                    status={overview.status}
-                    label={copy.fund.glance}
-                    reason={overview.reason}
-                    onRetry={overview.retry}
-                  >
-                    {overview.data && (
-                      <OverviewTab
-                        summary={ctx.summary}
-                        overview={overview.data}
-                        fitSlot={null}
-                        calcSlot={
-                          <SectionState
-                            status={calcSeries.status}
-                            label={copy.calculator.title}
-                            reason={calcSeries.reason}
-                            onRetry={calcSeries.retry}
-                          >
-                            {null}
-                          </SectionState>
-                        }
-                      />
-                    )}
-                  </SectionState>
+                  <>
+                    <SectionState
+                      status={overview.status}
+                      label={copy.fund.glance}
+                      reason={overview.reason}
+                      onRetry={overview.retry}
+                    >
+                      {overview.data && (
+                        <OverviewTab
+                          summary={ctx.summary}
+                          overview={overview.data}
+                          fitSlot={null}
+                          calcSlot={
+                            <SectionState
+                              status={calcSeries.status}
+                              label={copy.calculator.title}
+                              reason={calcSeries.reason}
+                              onRetry={calcSeries.retry}
+                            >
+                              {null}
+                            </SectionState>
+                          }
+                        />
+                      )}
+                    </SectionState>
+                    <ScoreCard schemeId={schemeId} />
+                  </>
                 )}
               </div>
             ))}
