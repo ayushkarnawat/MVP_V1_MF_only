@@ -69,6 +69,7 @@ it("keeps server order and formats percent points and crore size", () => {
   expect(row).toHaveTextContent(fixture.rows[0].amc_name);
   for (const key of ["ret_1y", "ret_3y", "ret_5y"] as const) expect(row).toHaveTextContent(formatPercent(fixture.rows[0][key]));
   expect(row).toHaveTextContent(formatPercent(fixture.rows[0].ter, { digits: 2 }));
+  // aum is rupees lakh (AMFI AAUM as stored): L Cr = value / 1e7, Cr = value / 100.
   expect(row).toHaveTextContent("98,120");
 });
 it("uses column buttons and announces the active sort without sorting locally", () => {

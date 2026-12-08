@@ -8,9 +8,9 @@ export interface FundTab {
 
 export const fundTabs: FundTab[] = [
   { key: "overview", label: exploreCopy.tabs.overview, ready: true },
-  { key: "portfolio", label: exploreCopy.tabs.portfolio, ready: true },
-  { key: "performance", label: exploreCopy.tabs.performance, ready: true },
-  { key: "risk", label: exploreCopy.tabs.risk, ready: true },
+  { key: "portfolio", label: exploreCopy.tabs.portfolio, ready: false },
+  { key: "performance", label: exploreCopy.tabs.performance, ready: false },
+  { key: "risk", label: exploreCopy.tabs.risk, ready: false },
   { key: "aum-flows", label: exploreCopy.tabs.aumFlows, ready: false },
   { key: "fund-manager", label: exploreCopy.tabs.fundManager, ready: false },
   { key: "expenses", label: exploreCopy.tabs.expenses, ready: false },
