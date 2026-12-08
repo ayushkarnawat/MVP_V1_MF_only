@@ -1,0 +1,80 @@
+{
+  "as_of": "2026-12-07",
+  "computed_at": "2026-12-07T12:00:00Z",
+  "category": "flexi_cap",
+  "plan": "direct",
+  "stale": false,
+  "rows": [
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000001",
+      "name": "Meridian Flexi Cap Fund",
+      "amc_name": "Meridian Mutual Fund",
+      "category_key": "flexi_cap",
+      "plan_type": "direct",
+      "option_kind": "growth",
+      "nav": "10.0000",
+      "nav_date": "2026-12-07",
+      "ret_1y": "8.000000",
+      "ret_3y": "12.000000",
+      "ret_5y": "10.000000",
+      "aum": "100.0000",
+      "ter": "0.5000",
+      "sharpe_3y": "1.000000",
+      "rank": null,
+      "score": null,
+      "held": false,
+      "held_by_other_members": [],
+      "data_flags": [],
+      "variants": [
+        {
+          "scheme_id": "00000000-0000-0000-0000-000000000901",
+          "name": "Meridian Flexi Cap Fund",
+          "amc_name": "Meridian Mutual Fund",
+          "plan": "regular",
+          "option": "growth",
+          "ret_1y": "20.6",
+          "ret_3y": "21.3",
+          "held": true,
+          "rank_scope": "other_plan"
+        },
+        {
+          "scheme_id": "00000000-0000-0000-0000-000000000902",
+          "name": "Meridian Flexi Cap Fund",
+          "amc_name": "Meridian Mutual Fund",
+          "plan": "direct",
+          "option": "idcw_payout",
+          "ret_1y": "17.2",
+          "ret_3y": "18.0",
+          "held": false,
+          "rank_scope": "not_ranked"
+        },
+        {
+          "scheme_id": "00000000-0000-0000-0000-000000000903",
+          "name": "Meridian Flexi Cap Fund",
+          "amc_name": "Meridian Mutual Fund",
+          "plan": "regular",
+          "option": "idcw_payout",
+          "ret_1y": "16.4",
+          "ret_3y": "17.3",
+          "held": false,
+          "rank_scope": "not_ranked"
+        }
+      ]
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "size": 25,
+  "explainer": {
+    "key": "flexi-cap",
+    "title": "Flexi Cap Fund",
+    "invests": "At least 65% in shares, across companies of any size, with no fixed split between large, mid and small.",
+    "drivers": "Returns depend on the manager's choice of company sizes and stocks.",
+    "risks": "Share prices can fall sharply and stay low for years, so the value can be well below what you put in for long stretches. The mix of company sizes can change over time.",
+    "horizon": "Usually held for five years or more.",
+    "costs": "Actively managed, so the yearly fee is higher than for an index fund; the Direct plan charges less than the Regular plan.",
+    "body": "At least 65% in shares, across companies of any size, with no fixed split between large, mid and small. Returns depend on the manager's choice of company sizes and stocks. Share prices can fall sharply and stay low for years, so the value can be well below what you put in for long stretches. The mix of company sizes can change over time. Usually held for five years or more. Actively managed, so the yearly fee is higher than for an index fund; the Direct plan charges less than the Regular plan.",
+    "version": 1,
+    "reviewed_on": "2026-12-07"
+  }
+}
