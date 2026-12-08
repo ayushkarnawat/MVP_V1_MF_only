@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.mocked(useWatchlist).mockImplementation(() => state);
 });
 function mount() { return renderInShell(<WatchlistPage />, { path: "/explore/watchlist" }); }
-it("shows four funds with the newest price date and the shortened footnote", () => {
+it("shows four funds with the newest price date and no footnote (owner 8 Dec: the alerts sentence is dropped)", () => {
   mount();
   expect(screen.getByTestId("ex-watch-title")).toHaveTextContent(copy.title);
   expect(screen.getByTestId("ex-watch-crumb")).toHaveTextContent(copy.explore);
@@ -29,7 +29,7 @@ it("shows four funds with the newest price date and the shortened footnote", () 
   expect(screen.getByTestId("ex-watch-table")).toHaveRole("table");
   for (const key of ["fund", "nav", "return1y", "return3y", "cost", "changed", "alerts"] as const) expect(screen.getByRole("columnheader", { name: (n: string) => n === copy[key] })).toBeVisible();
   for (const header of screen.getAllByRole("columnheader")) expect(header).toHaveAttribute("scope", "col");
-  expect(screen.getByTestId("ex-watch-note")).toHaveTextContent(copy.footnote);
+  expect(screen.queryByTestId("ex-watch-note")).toBeNull();
 });
 it("sends switch changes through the watchlist store", () => {
   mount(); fireEvent.click(screen.getAllByTestId("ex-watch-alerts")[0]);
