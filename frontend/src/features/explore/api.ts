@@ -4,6 +4,7 @@ import type { CalcSeriesResult, FitConsent, FitResult, FitUnavailable, HomeFacts
 import type { AmcDirectory, CategoriesResult, CategoryFundList, ExploreMeasure, ExplorePlan, FundList, ListQuery, WatchlistItem, WatchlistResult } from "./types";
 import type { CompareResult, ScenarioResult, ScreenerQuery, ScreenerResult, StockFundsResult } from "./types";
 import type { SimilarFundsResult } from "./types";
+import type { ExpenseHistory, ExpenseUnavailable, SchemeDetails, HoldingsMonths, HoldingsUnavailable, HoldingsChanges, RollingStats, RollingUnavailable, RollingWindow, RiskSection, RiskUnavailable, AumFlows, AumFlowsUnavailable, ManagerSection, ManagerUnavailable } from "./types";
 
 export type { ListQuery } from "./types";
 export type { ScreenerQuery } from "./types";
@@ -108,4 +109,36 @@ export function getFundScenarios(schemeId: string, signal?: AbortSignal): Promis
 }
 export function getSimilarFunds(schemeId: string, signal?: AbortSignal): Promise<SimilarFundsResult> {
   return get(`/explore/funds/${encodeURIComponent(schemeId)}/similar`, { signal });
+}
+
+// X4 research depth (H4-15)
+export function getExpenseHistory(schemeId: string, signal?: AbortSignal): Promise<ExpenseHistory | ExpenseUnavailable> {
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/expense-history`, { signal });
+}
+export function getSchemeDetails(schemeId: string, signal?: AbortSignal): Promise<SchemeDetails> {
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/scheme-details`, { signal });
+}
+export function getHoldingsMonths(schemeId: string, signal?: AbortSignal): Promise<HoldingsMonths | HoldingsUnavailable> {
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/months`, { signal });
+}
+export function getHoldingsChanges(schemeId: string, month?: string, signal?: AbortSignal): Promise<HoldingsChanges | HoldingsUnavailable> {
+  const params = new URLSearchParams();
+  if (month !== undefined) params.set("month", month);
+  const query = params.toString();
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/holdings-changes${query ? `?${query}` : ""}`, { signal });
+}
+export function getRollingStats(schemeId: string, window?: RollingWindow, signal?: AbortSignal): Promise<RollingStats | RollingUnavailable> {
+  const params = new URLSearchParams();
+  if (window !== undefined) params.set("window", String(window));
+  const query = params.toString();
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/rolling-stats${query ? `?${query}` : ""}`, { signal });
+}
+export function getFundRisk(schemeId: string, signal?: AbortSignal): Promise<RiskSection | RiskUnavailable> {
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/risk`, { signal });
+}
+export function getAumFlows(schemeId: string, signal?: AbortSignal): Promise<AumFlows | AumFlowsUnavailable> {
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/aum-flows`, { signal });
+}
+export function getFundManager(schemeId: string, signal?: AbortSignal): Promise<ManagerSection | ManagerUnavailable> {
+  return get(`/explore/funds/${encodeURIComponent(schemeId)}/manager`, { signal });
 }

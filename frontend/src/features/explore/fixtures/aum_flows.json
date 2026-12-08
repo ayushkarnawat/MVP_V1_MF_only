@@ -1,0 +1,21 @@
+{
+  "status": "ready",
+  "scheme_id": "00000000-0000-0000-0000-000000000091",
+  "as_of": "2026-12-08",
+  "computed_at": "2026-12-08T12:00:00Z",
+  "basis": "amfi_quarterly",
+  "unit": "rupees",
+  "flows_are_estimates": true,
+  "method": "change_minus_market_return",
+  "latest": {"period": "2026-09-30", "aum": "9800000000.00"},
+  "growth_1y_pct": {"value": "22.5000", "reason": null},
+  "highest": {"period": "2026-09-30", "aum": "9800000000.00"},
+  "biggest_outflow": {"period": "2026-06-30", "flow": "-130000000.00", "estimate": true},
+  "series": [
+    {"period": "2025-09-30", "aum": "8000000000.00", "change": null, "growth_pct": null, "market_move": null, "flow": null, "estimate": true, "flow_reason": "first_point"},
+    {"period": "2025-12-31", "aum": "8500000000.00", "change": "500000000.00", "growth_pct": "6.2500", "market_move": "400000000.00", "flow": "100000000.00", "estimate": true, "flow_reason": null},
+    {"period": "2026-03-31", "aum": "9000000000.00", "change": "500000000.00", "growth_pct": "5.8824", "market_move": "-170000000.00", "flow": "670000000.00", "estimate": true, "flow_reason": null},
+    {"period": "2026-06-30", "aum": "9500000000.00", "change": "500000000.00", "growth_pct": "5.5556", "market_move": "630000000.00", "flow": "-130000000.00", "estimate": true, "flow_reason": null},
+    {"period": "2026-09-30", "aum": "9800000000.00", "change": "300000000.00", "growth_pct": "3.1579", "market_move": "380000000.00", "flow": "-80000000.00", "estimate": true, "flow_reason": null}
+  ]
+}

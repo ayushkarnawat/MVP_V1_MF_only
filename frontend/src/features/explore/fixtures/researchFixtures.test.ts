@@ -1,0 +1,82 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { expect, it } from "vitest";
+import { expenseHistorySchema, schemeDetailsSchema, holdingsMonthsSchema, holdingsChangesSchema, rollingStatsSchema, riskSchema, aumFlowsSchema, managerSchema, overviewSchema } from "../types";
+import type { ReportCard } from "../types";
+
+const ROOT = process.cwd();
+const read = (name: string) => JSON.parse(readFileSync(resolve(ROOT, `src/features/explore/fixtures/${name}.json`), "utf8"));
+const fixtures = { expenses: expenseHistorySchema, scheme_details: schemeDetailsSchema, holdings_months: holdingsMonthsSchema, holdings_changes: holdingsChangesSchema, rolling_stats: rollingStatsSchema, risk: riskSchema, aum_flows: aumFlowsSchema, manager: managerSchema, overview: overviewSchema };
+const reasons = {
+  expenses: ["no_ter_history"], holdings_months: ["no_holdings", "before_history_start", "not_disclosed", "no_equity_holdings"],
+  holdings_changes: ["no_holdings", "before_history_start", "not_disclosed", "no_equity_holdings"],
+  rolling_stats: ["no_prices", "prices_stale", "price_data_invalid", "no_prices_in_52_weeks"],
+  risk: ["metrics_not_ready", "history_under_24_months"], aum_flows: ["no_aum"], manager: ["no_manager_data"],
+};
+for (const [name, schema] of Object.entries(fixtures)) {
+  it(`${name} satisfies its strict wire contract`, () => { expect(schema.check(read(name), name)).toEqual([]); });
+  const backend = resolve(ROOT, `../backend/tests/golden/explore/${name}.json`);
+  // The frontend-only mirror has no backend goldens.
+  it.skipIf(!existsSync(backend))(`${name} is a byte-identical backend golden`, () => {
+    expect(readFileSync(resolve(ROOT, `src/features/explore/fixtures/${name}.json`))).toEqual(readFileSync(backend));
+  });
+  it(`${name} rejects extra top-level fields and invalid status`, () => {
+    for (const patch of [{ extra: true }, { status: "maybe" }]) expect(schema.check({ ...read(name), ...patch }, name).length).toBeGreaterThan(0);
+  });
+  it(`${name} rejects a decimal sent as a number`, () => {
+    const value = read(name);
+    switch (name) {
+      case "expenses": value.direct.latest = 1; break;
+      case "scheme_details": value.facts.min_sip.value = 1; break;
+      // The month envelope has no decimals: a numeric ISO month is invalid instead.
+      case "holdings_months": value.months[0].month = 1; break;
+      case "holdings_changes": value.thresholds.change_pct = 1; break;
+      case "rolling_stats": value.nav_range.nav = 1; break;
+      case "risk": value.metrics[0].value = 1; break;
+      case "aum_flows": value.latest.aum = 1; break;
+      case "manager": value.managers[0].tenure_years = 1; break;
+      case "overview": value.facts.nav = 1; break;
+    }
+    expect(schema.check(value, name).length).toBeGreaterThan(0);
+  });
+}
+for (const [name, variants] of Object.entries(reasons)) {
+  const schema = fixtures[name as keyof typeof reasons];
+  it(`${name} accepts every unavailable reason`, () => {
+    for (const reason of variants) {
+      const value = { status: "unavailable", reason };
+      expect(schema.check(value, name)).toEqual([]);
+      if (name === "holdings_months" || name === "holdings_changes") {
+        expect(schema.check({ ...value, month: "2026-07-01" }, name)).toEqual([]);
+        expect(schema.check({ ...value, month: null }, name).length).toBeGreaterThan(0);
+      }
+    }
+    expect(schema.check({ status: "unavailable", reason: "other" }, name).length).toBeGreaterThan(0);
+  });
+}
+it("accepts each scheme facts and tax unavailable reason", () => {
+  for (const reason of ["no_source", "nothing_extracted"]) {
+    expect(schemeDetailsSchema.check({ ...read("scheme_details"), facts: { status: "unavailable", reason }, tax: { status: "unavailable", reason: "no_tax_rule" } }, "details")).toEqual([]);
+  }
+});
+it("accepts report sections with every unavailable reason and rejects an unknown one", () => {
+  for (const reason of ["not_computed_yet", "pool_under_minimum", "no_previous_month"]) {
+    const unavailable = { status: "unavailable", reason };
+    expect(overviewSchema.check({ ...read("overview"), report_card: unavailable, what_changed: unavailable, numbers_with_context: unavailable }, "overview")).toEqual([]);
+  }
+  expect(overviewSchema.check({ ...read("overview"), report_card: { status: "unavailable", reason: "other" } }, "overview").length).toBeGreaterThan(0);
+});
+it("accepts a handwritten ready report with one tag of each kind", () => {
+  const level = { status: "ready", band: "middle", word: "Average", pct: "50", peers: 10, small_peer_group: false } as const;
+  const report: ReportCard = {
+    status: "ready", pool: { size: 10, flag: "none", category_key: "flexi_cap", plan: "direct" }, idcw_growth_twin: false,
+    bands: [{ code: "middle", min_pct: "35" }], tags: [
+      { ...level, key: "consistency", basis: "rolling_3y_vs_category_benchmark", wins: 7, total: 12, window_months: 36 },
+      { ...level, key: "returns", basis: "ret_3y" },
+      { key: "risk", status: "ready", band: null, word: "High", pct: null, peers: null, small_peer_group: false, basis: "riskometer" },
+      { key: "manager", status: "ready", tenure_years: "4.5", manager_count: 1, basis: "tenure" },
+      { key: "cost", status: "unavailable", reason: "no_cost_data" },
+    ],
+  };
+  expect(overviewSchema.check({ ...read("overview"), report_card: report }, "overview")).toEqual([]);
+});

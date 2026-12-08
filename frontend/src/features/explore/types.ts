@@ -64,7 +64,8 @@ export interface OverviewResult {
     return_3y_pct: string | null; low_52_week: string | null; high_52_week: string | null;
     first_price_date: string | null;
   };
-  report_card: NotComputed; what_changed: NotComputed;
+  report_card: ReportCard | ReportUnavailable; what_changed: WhatChanged | ReportUnavailable;
+  numbers_with_context: NumbersWithContext | ReportUnavailable;
 }
 export interface SeriesPoint { date: string; value: string | null; data_flags: ("stale")[] }
 export interface CalcSeriesResult {
@@ -122,11 +123,12 @@ const fitReady = obj<FitResult>({ overlap_pct: decimal, basis: str,
 export const fitSchema = either(fitReady, obj<FitUnavailable>({ status: lit("unavailable"),
   reason: lit("consent_required", "no_portfolio", "no_lookthrough", "no_disclosure"), as_of: nullable(date), computed_at: timestamp }));
 export const fitConsentSchema = obj<FitConsent>({ document_type: lit("explore_portfolio_fit"), document_version: str, content: str, accepted: bool });
-const notComputed = obj<NotComputed>({ status: lit("unavailable"), reason: lit("not_computed_yet") });
 export const overviewSchema = obj<OverviewResult>({ scheme_id: uuid, as_of: date, computed_at: timestamp,
   facts: obj<OverviewResult["facts"]>({ nav: money, nav_date: nullable(date), size: money, cost: money,
     return_3y_pct: money, low_52_week: money, high_52_week: money, first_price_date: nullable(date) }),
-  report_card: notComputed, what_changed: notComputed });
+  report_card: { check: (value, path) => either(reportCardSchema, reportUnavailableSchema).check(value, path) },
+  what_changed: { check: (value, path) => either(whatChangedSchema, reportUnavailableSchema).check(value, path) },
+  numbers_with_context: { check: (value, path) => either(numbersWithContextSchema, reportUnavailableSchema).check(value, path) } });
 const point = obj<SeriesPoint>({ date, value: money, data_flags: arr(lit("stale")) });
 export const calcSeriesSchema = obj<CalcSeriesResult>({ scheme_id: uuid, as_of: date, computed_at: timestamp,
   category: str, plan: nullable(str), first_price_date: nullable(date), longest_period_months: count,
@@ -328,3 +330,1197 @@ export interface SimilarFundsResult {
 export const similarFundsSchema = obj<SimilarFundsResult>({ scheme_id: uuid, rows: arr(listRow), as_of: nullable(date),
   computed_at: nullable(timestamp), reason: nullable(lit<SimilarFundsReason>("metrics_not_ready", "no_similar")),
 });
+
+// Units: list-row aum and overview facts.size are rupees lakh (crore = value / 100).
+// aum_flows money is rupees; returns, TER, volatility and weights are percent points.
+// Expenses long-run figures are rupees. No conversion or formatting happens here.
+// X4 research depth (H4-15)
+export type RollingWindow = 12 | 36 | 60 | 84 | 120;
+const researchNull: Schema<null> = { check: (value, path) => value === null ? [] : [`${path}: expected null`] };
+
+export interface ExpenseUnavailable {
+  status: "unavailable";
+  reason: "no_ter_history";
+}
+export const expenseUnavailableSchema = obj<ExpenseUnavailable>({
+  status: lit("unavailable"),
+  reason: lit("no_ter_history"),
+});
+
+export interface TerPoint {
+  month: string;
+  ter: string;
+}
+export const terPointSchema = obj<TerPoint>({
+  month: date,
+  ter: decimal,
+});
+
+export interface PlanHistory {
+  scheme_id: string;
+  latest: string;
+  latest_month: string;
+  series: TerPoint[];
+}
+export const planHistorySchema = obj<PlanHistory>({
+  scheme_id: uuid,
+  latest: decimal,
+  latest_month: date,
+  series: arr(terPointSchema),
+});
+
+export interface CategoryExpense {
+  plan: "direct" | "regular" | null;
+  pool_size: number;
+  median: string | null;
+  gap_bps: string | null;
+  reason: "metrics_not_ready" | "pool_under_minimum" | null;
+}
+export const categoryExpenseSchema = obj<CategoryExpense>({
+  plan: nullable(lit("direct", "regular")),
+  pool_size: integer,
+  median: nullable(decimal),
+  gap_bps: nullable(decimal),
+  reason: nullable(lit("metrics_not_ready", "pool_under_minimum")),
+});
+
+export interface ExpenseChange {
+  value: string | null;
+  reason: "history_under_12_months" | null;
+}
+export const expenseChangeSchema = obj<ExpenseChange>({
+  value: nullable(decimal),
+  reason: nullable(lit("history_under_12_months")),
+});
+
+export interface LongRunLine {
+  key: "this_fund" | "category_median" | "other_plan";
+  plan: "direct" | "regular";
+  ter: string;
+  end_value: string;
+}
+export const longRunLineSchema = obj<LongRunLine>({
+  key: lit("this_fund", "category_median", "other_plan"),
+  plan: lit("direct", "regular"),
+  ter: decimal,
+  end_value: decimal,
+});
+
+export interface LongRun {
+  principal: string;
+  years: number;
+  gross_return_pct: string;
+  note: "illustration_not_forecast";
+  lines: LongRunLine[];
+}
+export const longRunSchema = obj<LongRun>({
+  principal: decimal,
+  years: integer,
+  gross_return_pct: decimal,
+  note: lit("illustration_not_forecast"),
+  lines: arr(longRunLineSchema),
+});
+
+export interface ExpenseHistory {
+  status: "ready";
+  scheme_id: string;
+  plan: "direct" | "regular" | null;
+  as_of: string;
+  computed_at: string;
+  direct: PlanHistory | null;
+  regular: PlanHistory | null;
+  history_from: string | null;
+  history_months: number;
+  category: CategoryExpense;
+  change_12m: ExpenseChange;
+  long_run: LongRun | null;
+  long_run_reason: "plan_or_ter_unknown" | null;
+}
+export const expenseHistoryReadySchema = obj<ExpenseHistory>({
+  status: lit("ready"),
+  scheme_id: uuid,
+  plan: nullable(lit("direct", "regular")),
+  as_of: date,
+  computed_at: timestamp,
+  direct: nullable(planHistorySchema),
+  regular: nullable(planHistorySchema),
+  history_from: nullable(date),
+  history_months: integer,
+  category: categoryExpenseSchema,
+  change_12m: expenseChangeSchema,
+  long_run: nullable(longRunSchema),
+  long_run_reason: nullable(lit("plan_or_ter_unknown")),
+});
+
+export interface Fact<T> {
+  state: "known" | "unknown";
+  value: T | null;
+}
+export const factSchema = <T>(inner: Schema<T>): Schema<Fact<T>> => obj<Fact<T>>({
+  state: lit("known", "unknown"),
+  value: nullable(inner),
+});
+
+export interface Identity {
+  name: string;
+  amc_name: string;
+  category: string;
+  plan_type: "direct" | "regular" | null;
+  option_kind: string | null;
+  isin: string | null;
+  isin_reinvest: string | null;
+}
+export const identitySchema = obj<Identity>({
+  name: str,
+  amc_name: str,
+  category: str,
+  plan_type: nullable(lit("direct", "regular")),
+  option_kind: nullable(str),
+  isin: nullable(str),
+  isin_reinvest: nullable(str),
+});
+
+export interface LatestSource {
+  kind: "sid" | "kim" | "factsheet";
+  month: string;
+}
+export const latestSourceSchema = obj<LatestSource>({
+  kind: lit("sid", "kim", "factsheet"),
+  month: str,
+});
+
+export interface ExitLoadSlab {
+  days_max: number | null;
+  pct: string;
+}
+export const exitLoadSlabSchema = obj<ExitLoadSlab>({
+  days_max: nullable(integer),
+  pct: decimal,
+});
+
+export interface ExitLoadValue {
+  slabs: ExitLoadSlab[];
+  effective: string | null;
+}
+export const exitLoadValueSchema = obj<ExitLoadValue>({
+  slabs: arr(exitLoadSlabSchema),
+  effective: nullable(date),
+});
+
+export interface FactsReady {
+  status: "ready";
+  latest_source: LatestSource | null;
+  facts_as_of: string | null;
+  launch_date: Fact<string>;
+  objective: Fact<string>;
+  min_lumpsum: Fact<string>;
+  min_sip: Fact<string>;
+  lock_in_months: Fact<number>;
+  exit_load: Fact<ExitLoadValue>;
+  redemption_days: Fact<number>;
+  riskometer: Fact<string>;
+  benchmark_name: Fact<string>;
+}
+export const factsReadySchema = obj<FactsReady>({
+  status: lit("ready"),
+  latest_source: nullable(latestSourceSchema),
+  facts_as_of: nullable(date),
+  launch_date: factSchema(date),
+  objective: factSchema(str),
+  min_lumpsum: factSchema(decimal),
+  min_sip: factSchema(decimal),
+  lock_in_months: factSchema(integer),
+  exit_load: factSchema(exitLoadValueSchema),
+  redemption_days: factSchema(integer),
+  riskometer: factSchema(str),
+  benchmark_name: factSchema(str),
+});
+
+export interface FactsUnavailable {
+  status: "unavailable";
+  reason: "no_source" | "nothing_extracted";
+}
+export const factsUnavailableSchema = obj<FactsUnavailable>({
+  status: lit("unavailable"),
+  reason: lit("no_source", "nothing_extracted"),
+});
+
+export interface TaxReady {
+  status: "ready";
+  tax_class: string;
+  tax_year: string;
+  rule_version: string;
+  effective_from: string;
+  long_term_after_months: number | null;
+  slab_based: boolean;
+  stcg_rate_pct: string | null;
+  ltcg_rate_pct: string | null;
+  ltcg_exemption: string | null;
+  stcg_section: string | null;
+  ltcg_section: string | null;
+}
+export const taxReadySchema = obj<TaxReady>({
+  status: lit("ready"),
+  tax_class: str,
+  tax_year: str,
+  rule_version: str,
+  effective_from: date,
+  long_term_after_months: nullable(integer),
+  slab_based: bool,
+  stcg_rate_pct: nullable(decimal),
+  ltcg_rate_pct: nullable(decimal),
+  ltcg_exemption: nullable(decimal),
+  stcg_section: nullable(str),
+  ltcg_section: nullable(str),
+});
+
+export interface TaxUnavailable {
+  status: "unavailable";
+  reason: "no_tax_rule";
+}
+export const taxUnavailableSchema = obj<TaxUnavailable>({
+  status: lit("unavailable"),
+  reason: lit("no_tax_rule"),
+});
+
+export interface SchemeDetails {
+  scheme_id: string;
+  as_of: string;
+  identity: Identity;
+  facts: FactsReady | FactsUnavailable;
+  tax: TaxReady | TaxUnavailable;
+}
+export const schemeDetailsSchema = obj<SchemeDetails>({
+  scheme_id: uuid,
+  as_of: date,
+  identity: identitySchema,
+  facts: either(factsReadySchema, factsUnavailableSchema),
+  tax: either(taxReadySchema, taxUnavailableSchema),
+});
+
+export interface HoldingsUnavailable {
+  status: "unavailable";
+  reason: "no_holdings" | "before_history_start" | "not_disclosed" | "no_equity_holdings";
+  month?: string;
+}
+export const holdingsUnavailableSchema = obj<HoldingsUnavailable>({
+  status: lit("unavailable"),
+  reason: lit("no_holdings", "before_history_start", "not_disclosed", "no_equity_holdings"),
+  month: optional(date),
+});
+
+export interface MonthRef {
+  month: string;
+  held: boolean;
+  source: "main" | "history" | null;
+  reason: "before_history_start" | "not_disclosed" | null;
+}
+export const monthRefSchema = obj<MonthRef>({
+  month: date,
+  held: bool,
+  source: nullable(lit("main", "history")),
+  reason: nullable(lit("before_history_start", "not_disclosed")),
+});
+
+export interface HoldingsMonths {
+  status: "ready";
+  scheme_id: string;
+  as_of: string;
+  computed_at: string;
+  latest_month: string;
+  history_from: string;
+  held_count: number;
+  months: MonthRef[];
+}
+export const holdingsMonthsReadySchema = obj<HoldingsMonths>({
+  status: lit("ready"),
+  scheme_id: uuid,
+  as_of: date,
+  computed_at: timestamp,
+  latest_month: date,
+  history_from: date,
+  held_count: integer,
+  months: arr(monthRefSchema),
+});
+
+export interface Comparison {
+  previous_month: string;
+  gap_months: number;
+}
+export const comparisonSchema = obj<Comparison>({
+  previous_month: date,
+  gap_months: integer,
+});
+
+export interface ChangeThresholds {
+  change_pct: string;
+  highlight_pct: string;
+}
+export const changeThresholdsSchema = obj<ChangeThresholds>({
+  change_pct: decimal,
+  highlight_pct: decimal,
+});
+
+export interface ChangeCounts {
+  new: number | null;
+  exited: number | null;
+  increased: number | null;
+  decreased: number | null;
+  renamed: number | null;
+  unchanged: number | null;
+}
+export const changeCountsSchema = obj<ChangeCounts>({
+  new: nullable(integer),
+  exited: nullable(integer),
+  increased: nullable(integer),
+  decreased: nullable(integer),
+  renamed: nullable(integer),
+  unchanged: nullable(integer),
+});
+
+export interface StockMove {
+  name: string;
+  delta: string;
+}
+export const stockMoveSchema = obj<StockMove>({
+  name: str,
+  delta: decimal,
+});
+
+export interface ChangesSummary {
+  stock_count: number;
+  top5_weight: string;
+  top10_weight: string;
+  biggest_increase: StockMove | null;
+}
+export const changesSummarySchema = obj<ChangesSummary>({
+  stock_count: integer,
+  top5_weight: decimal,
+  top10_weight: decimal,
+  biggest_increase: nullable(stockMoveSchema),
+});
+
+export interface HoldingChangeRow {
+  key: string;
+  isin: string | null;
+  name: string;
+  sector: string;
+  weight: string | null;
+  previous: string | null;
+  change: string | null;
+  shares: string | null;
+  kind: "new" | "exited" | "increased" | "decreased" | "renamed" | "demerger" | "unchanged" | "no_comparison";
+  highlighted: boolean;
+  was_name: string | null;
+}
+export const holdingChangeRowSchema = obj<HoldingChangeRow>({
+  key: str,
+  isin: nullable(str),
+  name: str,
+  sector: str,
+  weight: nullable(decimal),
+  previous: nullable(decimal),
+  change: nullable(decimal),
+  shares: nullable(decimal),
+  kind: lit("new", "exited", "increased", "decreased", "renamed", "demerger", "unchanged", "no_comparison"),
+  highlighted: bool,
+  was_name: nullable(str),
+});
+
+export interface HoldingsChanges {
+  status: "ready";
+  scheme_id: string;
+  as_of: string;
+  computed_at: string;
+  month: string;
+  source: "main" | "history";
+  disclosure_as_of: string;
+  comparison: Comparison | null;
+  thresholds: ChangeThresholds;
+  counts: ChangeCounts;
+  summary: ChangesSummary;
+  rows: HoldingChangeRow[];
+}
+export const holdingsChangesReadySchema = obj<HoldingsChanges>({
+  status: lit("ready"),
+  scheme_id: uuid,
+  as_of: date,
+  computed_at: timestamp,
+  month: date,
+  source: lit("main", "history"),
+  disclosure_as_of: date,
+  comparison: nullable(comparisonSchema),
+  thresholds: changeThresholdsSchema,
+  counts: changeCountsSchema,
+  summary: changesSummarySchema,
+  rows: arr(holdingChangeRowSchema),
+});
+
+export interface RollingUnavailable {
+  status: "unavailable";
+  reason: "no_prices" | "prices_stale" | "price_data_invalid" | "no_prices_in_52_weeks";
+}
+export const rollingUnavailableSchema = obj<RollingUnavailable>({
+  status: lit("unavailable"),
+  reason: lit("no_prices", "prices_stale", "price_data_invalid", "no_prices_in_52_weeks"),
+});
+
+export interface RollingHistoryShort {
+  status: "unavailable";
+  reason: "history_too_short";
+  months_needed: number;
+  months_held: number;
+}
+export const rollingHistoryShortSchema = obj<RollingHistoryShort>({
+  status: lit("unavailable"),
+  reason: lit("history_too_short"),
+  months_needed: integer,
+  months_held: integer,
+});
+
+export interface RollingTenYearShort {
+  status: "unavailable";
+  reason: "history_under_10_years";
+  first_price_date: string;
+}
+export const rollingTenYearShortSchema = obj<RollingTenYearShort>({
+  status: lit("unavailable"),
+  reason: lit("history_under_10_years"),
+  first_price_date: date,
+});
+
+export interface RollingBenchmarkUnavailable {
+  key: null;
+  label: null;
+  status: "unavailable";
+  reason: "no_category_benchmark" | "benchmark_history_short" | "benchmark_stale";
+}
+export const rollingBenchmarkUnavailableSchema = obj<RollingBenchmarkUnavailable>({
+  key: researchNull,
+  label: researchNull,
+  status: lit("unavailable"),
+  reason: lit("no_category_benchmark", "benchmark_history_short", "benchmark_stale"),
+});
+
+export interface BenchmarkReady {
+  key: string;
+  label: string;
+  status: "ready";
+}
+export const benchmarkReadySchema = obj<BenchmarkReady>({
+  key: str,
+  label: str,
+  status: lit("ready"),
+});
+
+export interface RollingReady {
+  status: "ready";
+  window_months: number;
+  windows_counted: number;
+  first_window_end: string;
+  last_window_end: string;
+  average: string;
+  best: string;
+  worst: string;
+  median: string;
+  share_positive: string;
+  share_beating_benchmark: string | null;
+  benchmark: BenchmarkReady | RollingBenchmarkUnavailable;
+  category_median: null;
+  category_median_reason: "not_available";
+}
+export const rollingReadySchema = obj<RollingReady>({
+  status: lit("ready"),
+  window_months: integer,
+  windows_counted: integer,
+  first_window_end: date,
+  last_window_end: date,
+  average: decimal,
+  best: decimal,
+  worst: decimal,
+  median: decimal,
+  share_positive: decimal,
+  share_beating_benchmark: nullable(decimal),
+  benchmark: either(benchmarkReadySchema, rollingBenchmarkUnavailableSchema),
+  category_median: researchNull,
+  category_median_reason: lit("not_available"),
+});
+
+export interface TenYearReady {
+  status: "ready";
+  start_date: string;
+  end_date: string;
+  fund_pct: string;
+  benchmark_pct: string | null;
+  difference_pts: string | null;
+  benchmark_reason: "no_category_benchmark" | "benchmark_history_short" | "benchmark_stale" | null;
+}
+export const tenYearReadySchema = obj<TenYearReady>({
+  status: lit("ready"),
+  start_date: date,
+  end_date: date,
+  fund_pct: decimal,
+  benchmark_pct: nullable(decimal),
+  difference_pts: nullable(decimal),
+  benchmark_reason: nullable(lit("no_category_benchmark", "benchmark_history_short", "benchmark_stale")),
+});
+
+export interface NavRangeReady {
+  status: "ready";
+  nav: string;
+  nav_date: string;
+  low_52_week: string;
+  low_date: string;
+  high_52_week: string;
+  high_date: string;
+  pct_below_high: string;
+}
+export const navRangeReadySchema = obj<NavRangeReady>({
+  status: lit("ready"),
+  nav: decimal,
+  nav_date: date,
+  low_52_week: decimal,
+  low_date: date,
+  high_52_week: decimal,
+  high_date: date,
+  pct_below_high: decimal,
+});
+
+export interface RollingStats {
+  status: "ready";
+  scheme_id: string;
+  as_of: string;
+  computed_at: string;
+  rolling: RollingReady | RollingHistoryShort | RollingUnavailable;
+  ten_year: TenYearReady | RollingTenYearShort | RollingUnavailable;
+  nav_range: NavRangeReady | RollingUnavailable;
+}
+export const rollingStatsReadySchema = obj<RollingStats>({
+  status: lit("ready"),
+  scheme_id: uuid,
+  as_of: date,
+  computed_at: timestamp,
+  rolling: either(rollingReadySchema, either(rollingHistoryShortSchema, rollingUnavailableSchema)),
+  ten_year: either(tenYearReadySchema, either(rollingTenYearShortSchema, rollingUnavailableSchema)),
+  nav_range: either(navRangeReadySchema, rollingUnavailableSchema),
+});
+
+export interface RiskUnavailable {
+  status: "unavailable";
+  reason: "metrics_not_ready" | "history_under_24_months";
+}
+export const riskUnavailableSchema = obj<RiskUnavailable>({
+  status: lit("unavailable"),
+  reason: lit("metrics_not_ready", "history_under_24_months"),
+});
+
+export interface Window {
+  start: string;
+  end: string;
+  months: number;
+  months_used: number;
+  state: "ready" | "provisional";
+}
+export const windowSchema = obj<Window>({
+  start: date,
+  end: date,
+  months: integer,
+  months_used: integer,
+  state: lit("ready", "provisional"),
+});
+
+export interface Benchmark {
+  key: string | null;
+  reason: "no_category_benchmark" | "benchmark_history_short" | null;
+}
+export const benchmarkSchema = obj<Benchmark>({
+  key: nullable(str),
+  reason: nullable(lit("no_category_benchmark", "benchmark_history_short")),
+});
+
+export interface RiskFree {
+  series: string;
+  reason: "risk_free_series_missing" | null;
+}
+export const riskFreeSchema = obj<RiskFree>({
+  series: str,
+  reason: nullable(lit("risk_free_series_missing")),
+});
+
+export interface Peers {
+  pool_size: number;
+  ranked: number;
+  flag: "not_ranked" | "small_peer_group" | "none";
+}
+export const peersSchema = obj<Peers>({
+  pool_size: integer,
+  ranked: integer,
+  flag: lit("not_ranked", "small_peer_group", "none"),
+});
+
+export interface Placement {
+  pct: string;
+  peers: number;
+}
+export const placementSchema = obj<Placement>({
+  pct: decimal,
+  peers: integer,
+});
+
+export interface Metric {
+  key: "volatility_3y" | "sharpe_3y" | "sortino" | "beta" | "max_drawdown_3y" | "down_capture" | "alpha" | "up_capture" | "information_ratio" | "r_squared";
+  value: string | null;
+  unit: "percent" | "ratio";
+  better: "higher" | "lower" | "none";
+  basis: "stored_3y_daily" | "monthly_36m";
+  reason: "not_computable" | "no_category_benchmark" | "benchmark_history_short" | "risk_free_series_missing" | null;
+  placement: Placement | null;
+  placement_reason: "window_shorter_than_peers" | "pool_under_minimum" | null;
+  category_median: string | null;
+}
+export const metricSchema = obj<Metric>({
+  key: lit("volatility_3y", "sharpe_3y", "sortino", "beta", "max_drawdown_3y", "down_capture", "alpha", "up_capture", "information_ratio", "r_squared"),
+  value: nullable(decimal),
+  unit: lit("percent", "ratio"),
+  better: lit("higher", "lower", "none"),
+  basis: lit("stored_3y_daily", "monthly_36m"),
+  reason: nullable(lit("not_computable", "no_category_benchmark", "benchmark_history_short", "risk_free_series_missing")),
+  placement: nullable(placementSchema),
+  placement_reason: nullable(lit("window_shorter_than_peers", "pool_under_minimum")),
+  category_median: nullable(decimal),
+});
+
+export interface FundValuationValue {
+  value: string | null;
+  basis: string | null;
+}
+export const fundValuationValueSchema = obj<FundValuationValue>({
+  value: nullable(decimal),
+  basis: nullable(str),
+});
+
+export interface FundValuation {
+  pe: FundValuationValue;
+  pb: FundValuationValue;
+}
+export const fundValuationSchema = obj<FundValuation>({
+  pe: fundValuationValueSchema,
+  pb: fundValuationValueSchema,
+});
+
+export interface CategoryValuation {
+  pe: string | null;
+  pb: string | null;
+  funds: number;
+}
+export const categoryValuationSchema = obj<CategoryValuation>({
+  pe: nullable(decimal),
+  pb: nullable(decimal),
+  funds: integer,
+});
+
+export interface BenchmarkValuation {
+  key: string | null;
+  pe: string | null;
+  month: string | null;
+  reason: "no_index_pe" | null;
+}
+export const benchmarkValuationSchema = obj<BenchmarkValuation>({
+  key: nullable(str),
+  pe: nullable(decimal),
+  month: nullable(date),
+  reason: nullable(lit("no_index_pe")),
+});
+
+export interface Valuation {
+  as_of: string | null;
+  fund: FundValuation;
+  category: CategoryValuation;
+  benchmark: BenchmarkValuation;
+}
+export const valuationSchema = obj<Valuation>({
+  as_of: nullable(date),
+  fund: fundValuationSchema,
+  category: categoryValuationSchema,
+  benchmark: benchmarkValuationSchema,
+});
+
+export interface AgainstPeer {
+  scheme_id: string;
+  name: string;
+  amc_name: string;
+  volatility_3y: string | null;
+  sharpe_3y: string | null;
+  max_drawdown_3y: string | null;
+}
+export const againstPeerSchema = obj<AgainstPeer>({
+  scheme_id: uuid,
+  name: str,
+  amc_name: str,
+  volatility_3y: nullable(decimal),
+  sharpe_3y: nullable(decimal),
+  max_drawdown_3y: nullable(decimal),
+});
+
+export interface RiskSection {
+  status: "ready";
+  scheme_id: string;
+  basis_scheme_id: string;
+  idcw_growth_twin: boolean;
+  as_of: string;
+  computed_at: string;
+  window: Window;
+  benchmark: Benchmark;
+  risk_free: RiskFree;
+  peers: Peers;
+  metrics: Metric[];
+  valuation: Valuation;
+  against_peers: AgainstPeer[];
+}
+export const riskReadySchema = obj<RiskSection>({
+  status: lit("ready"),
+  scheme_id: uuid,
+  basis_scheme_id: uuid,
+  idcw_growth_twin: bool,
+  as_of: date,
+  computed_at: timestamp,
+  window: windowSchema,
+  benchmark: benchmarkSchema,
+  risk_free: riskFreeSchema,
+  peers: peersSchema,
+  metrics: arr(metricSchema),
+  valuation: valuationSchema,
+  against_peers: arr(againstPeerSchema),
+});
+
+export interface AumPoint {
+  period: string;
+  aum: string;
+}
+export const aumPointSchema = obj<AumPoint>({
+  period: date,
+  aum: decimal,
+});
+
+export interface Growth1y {
+  value: string | null;
+  reason: "history_under_12_months" | null;
+}
+export const growth1ySchema = obj<Growth1y>({
+  value: nullable(decimal),
+  reason: nullable(lit("history_under_12_months")),
+});
+
+export interface Outflow {
+  period: string;
+  flow: string;
+  estimate: true;
+}
+export const outflowSchema = obj<Outflow>({
+  period: date,
+  flow: decimal,
+  estimate: lit(true),
+});
+
+export interface FlowPoint {
+  period: string;
+  aum: string;
+  change: string | null;
+  growth_pct: string | null;
+  market_move: string | null;
+  flow: string | null;
+  estimate: true;
+  flow_reason: "first_point" | "no_price_history" | "gap_over_quarter" | "no_price_near_period_end" | null;
+}
+export const flowPointSchema = obj<FlowPoint>({
+  period: date,
+  aum: decimal,
+  change: nullable(decimal),
+  growth_pct: nullable(decimal),
+  market_move: nullable(decimal),
+  flow: nullable(decimal),
+  estimate: lit(true),
+  flow_reason: nullable(lit("first_point", "no_price_history", "gap_over_quarter", "no_price_near_period_end")),
+});
+
+export interface AumFlows {
+  status: "ready";
+  scheme_id: string;
+  as_of: string;
+  computed_at: string;
+  basis: "amfi_quarterly" | "disclosure_monthly";
+  unit: "rupees";
+  flows_are_estimates: true;
+  method: "change_minus_market_return";
+  latest: AumPoint;
+  growth_1y_pct: Growth1y;
+  highest: AumPoint;
+  biggest_outflow: Outflow | null;
+  series: FlowPoint[];
+}
+export const aumFlowsReadySchema = obj<AumFlows>({
+  status: lit("ready"),
+  scheme_id: uuid,
+  as_of: date,
+  computed_at: timestamp,
+  basis: lit("amfi_quarterly", "disclosure_monthly"),
+  unit: lit("rupees"),
+  flows_are_estimates: lit(true),
+  method: lit("change_minus_market_return"),
+  latest: aumPointSchema,
+  growth_1y_pct: growth1ySchema,
+  highest: aumPointSchema,
+  biggest_outflow: nullable(outflowSchema),
+  series: arr(flowPointSchema),
+});
+
+// Pin the reason returned by explore/aum_flows.py; the shared backend model permits any string.
+export interface AumFlowsUnavailable { status: "unavailable"; reason: "no_aum" }
+export const aumFlowsUnavailableSchema = obj<AumFlowsUnavailable>({ status: lit("unavailable"), reason: lit("no_aum") });
+
+export interface ManagerBenchmark {
+  key: string | null;
+}
+export const managerBenchmarkSchema = obj<ManagerBenchmark>({
+  key: nullable(str),
+});
+
+export interface TrackRecord {
+  scheme_id: string;
+  name: string;
+  category: string;
+  category_label: string;
+  is_this_fund: boolean;
+  managing_since: string | null;
+  tenure_years: string | null;
+  window_start: string | null;
+  window_end: string | null;
+  window_clipped: boolean;
+  fund_return_pct: string | null;
+  benchmark_return_pct: string | null;
+  excess_pts: string | null;
+  benchmark: ManagerBenchmark;
+  reason: string | null;
+}
+export const trackRecordSchema = obj<TrackRecord>({
+  scheme_id: uuid,
+  name: str,
+  category: str,
+  category_label: str,
+  is_this_fund: bool,
+  managing_since: nullable(date),
+  tenure_years: nullable(decimal),
+  window_start: nullable(date),
+  window_end: nullable(date),
+  window_clipped: bool,
+  fund_return_pct: nullable(decimal),
+  benchmark_return_pct: nullable(decimal),
+  excess_pts: nullable(decimal),
+  benchmark: managerBenchmarkSchema,
+  reason: nullable(str),
+});
+
+export interface Manager {
+  name: string;
+  role: string | null;
+  managing_since: string | null;
+  tenure_years: string | null;
+  total_experience: null;
+  total_experience_reason: "not_in_factsheets";
+  qualifications: string | null;
+  qualifications_reason: "not_in_factsheet" | "no_source" | null;
+  qualifications_as_of: string | null;
+  other_funds_count: number;
+  track_record: TrackRecord[];
+}
+export const managerModelSchema = obj<Manager>({
+  name: str,
+  role: nullable(str),
+  managing_since: nullable(date),
+  tenure_years: nullable(decimal),
+  total_experience: researchNull,
+  total_experience_reason: lit("not_in_factsheets"),
+  qualifications: nullable(str),
+  qualifications_reason: nullable(lit("not_in_factsheet", "no_source")),
+  qualifications_as_of: nullable(date),
+  other_funds_count: integer,
+  track_record: arr(trackRecordSchema),
+});
+
+export interface ManagerSection {
+  status: "ready";
+  scheme_id: string;
+  as_of: string;
+  computed_at: string;
+  reference_period: string;
+  source: "factsheet";
+  managers: Manager[];
+}
+export const managerReadySchema = obj<ManagerSection>({
+  status: lit("ready"),
+  scheme_id: uuid,
+  as_of: date,
+  computed_at: timestamp,
+  reference_period: date,
+  source: lit("factsheet"),
+  managers: arr(managerModelSchema),
+});
+
+// Pin the reason returned by explore/manager.py; the shared backend model permits any string.
+export interface ManagerUnavailable { status: "unavailable"; reason: "no_manager_data" }
+export const managerUnavailableSchema = obj<ManagerUnavailable>({ status: lit("unavailable"), reason: lit("no_manager_data") });
+
+export interface ReportUnavailable {
+  status: "unavailable";
+  reason: "not_computed_yet" | "pool_under_minimum" | "no_previous_month";
+}
+export const reportUnavailableSchema = obj<ReportUnavailable>({
+  status: lit("unavailable"),
+  reason: lit("not_computed_yet", "pool_under_minimum", "no_previous_month"),
+});
+
+export interface MissingTag {
+  key: "returns" | "consistency" | "risk" | "cost" | "fund_size" | "manager";
+  status: "unavailable";
+  reason: "history_under_3_years" | "history_under_48_months" | "no_category_benchmark" | "no_risk_data" | "no_cost_data" | "no_size_data" | "no_manager_rows" | "pool_under_minimum";
+}
+export const missingTagSchema = obj<MissingTag>({
+  key: lit("returns", "consistency", "risk", "cost", "fund_size", "manager"),
+  status: lit("unavailable"),
+  reason: lit("history_under_3_years", "history_under_48_months", "no_category_benchmark", "no_risk_data", "no_cost_data", "no_size_data", "no_manager_rows", "pool_under_minimum"),
+});
+
+export interface LevelTag {
+  key: "returns" | "consistency" | "risk" | "cost" | "fund_size";
+  status: "ready";
+  band: "top" | "above" | "middle" | "below" | "bottom";
+  word: string;
+  pct: string;
+  peers: number;
+  small_peer_group: boolean;
+  basis: "ret_3y" | "rolling_3y_vs_category_benchmark" | "volatility_3y" | "ter" | "aum";
+}
+export const levelTagSchema = obj<LevelTag>({
+  key: lit("returns", "consistency", "risk", "cost", "fund_size"),
+  status: lit("ready"),
+  band: lit("top", "above", "middle", "below", "bottom"),
+  word: str,
+  pct: decimal,
+  peers: integer,
+  small_peer_group: bool,
+  basis: lit("ret_3y", "rolling_3y_vs_category_benchmark", "volatility_3y", "ter", "aum"),
+});
+
+export interface ConsistencyTag {
+  status: "ready";
+  band: "top" | "above" | "middle" | "below" | "bottom";
+  word: string;
+  pct: string;
+  peers: number;
+  small_peer_group: boolean;
+  basis: "ret_3y" | "rolling_3y_vs_category_benchmark" | "volatility_3y" | "ter" | "aum";
+  key: "consistency";
+  wins: number;
+  total: number;
+  window_months: 36;
+}
+export const consistencyTagSchema = obj<ConsistencyTag>({
+  status: lit("ready"),
+  band: lit("top", "above", "middle", "below", "bottom"),
+  word: str,
+  pct: decimal,
+  peers: integer,
+  small_peer_group: bool,
+  basis: lit("ret_3y", "rolling_3y_vs_category_benchmark", "volatility_3y", "ter", "aum"),
+  key: lit("consistency"),
+  wins: integer,
+  total: integer,
+  window_months: lit(36),
+});
+
+export interface RiskometerTag {
+  key: "risk";
+  status: "ready";
+  band: null;
+  word: string;
+  pct: null;
+  peers: null;
+  small_peer_group: boolean;
+  basis: "riskometer";
+}
+export const riskometerTagSchema = obj<RiskometerTag>({
+  key: lit("risk"),
+  status: lit("ready"),
+  band: researchNull,
+  word: str,
+  pct: researchNull,
+  peers: researchNull,
+  small_peer_group: bool,
+  basis: lit("riskometer"),
+});
+
+export interface ManagerTag {
+  key: "manager";
+  status: "ready";
+  tenure_years: string;
+  manager_count: number | null;
+  basis: "tenure";
+}
+export const managerTagSchema = obj<ManagerTag>({
+  key: lit("manager"),
+  status: lit("ready"),
+  tenure_years: decimal,
+  manager_count: nullable(integer),
+  basis: lit("tenure"),
+});
+
+export interface Pool {
+  size: number;
+  flag: "not_ranked" | "small_peer_group" | "none";
+  category_key: string | null;
+  plan: string | null;
+}
+export const poolSchema = obj<Pool>({
+  size: integer,
+  flag: lit("not_ranked", "small_peer_group", "none"),
+  category_key: nullable(str),
+  plan: nullable(str),
+});
+
+export interface Band {
+  code: "top" | "above" | "middle" | "below" | "bottom";
+  min_pct: string;
+}
+export const bandSchema = obj<Band>({
+  code: lit("top", "above", "middle", "below", "bottom"),
+  min_pct: decimal,
+});
+
+export interface ReportCard {
+  status: "ready";
+  pool: Pool;
+  idcw_growth_twin: boolean;
+  bands: Band[];
+  tags: (ConsistencyTag | LevelTag | RiskometerTag | ManagerTag | MissingTag)[];
+}
+export const reportCardSchema = obj<ReportCard>({
+  status: lit("ready"),
+  pool: poolSchema,
+  idcw_growth_twin: bool,
+  bands: arr(bandSchema),
+  tags: arr(either(consistencyTagSchema, either(levelTagSchema, either(riskometerTagSchema, either(managerTagSchema, missingTagSchema))))),
+});
+
+export interface ReportPlacement {
+  pct: string;
+  peers: number;
+}
+export const reportPlacementSchema = obj<ReportPlacement>({
+  pct: decimal,
+  peers: integer,
+});
+
+export interface ContextItem {
+  key: "ret_3y" | "sharpe_3y" | "volatility_3y" | "max_drawdown_3y" | "ter";
+  value: string | null;
+  unit: "percent" | "ratio";
+  better: "higher" | "lower";
+  placement: ReportPlacement | null;
+  placement_reason: "pool_under_minimum" | "no_value" | null;
+}
+export const contextItemSchema = obj<ContextItem>({
+  key: lit("ret_3y", "sharpe_3y", "volatility_3y", "max_drawdown_3y", "ter"),
+  value: nullable(decimal),
+  unit: lit("percent", "ratio"),
+  better: lit("higher", "lower"),
+  placement: nullable(reportPlacementSchema),
+  placement_reason: nullable(lit("pool_under_minimum", "no_value")),
+});
+
+export interface NumbersWithContext {
+  status: "ready";
+  items: ContextItem[];
+}
+export const numbersWithContextSchema = obj<NumbersWithContext>({
+  status: lit("ready"),
+  items: arr(contextItemSchema),
+});
+
+export interface StockChange {
+  key: "new_stocks" | "exited_stocks";
+  direction: "up" | "down";
+  count: number;
+}
+export const stockChangeSchema = obj<StockChange>({
+  key: lit("new_stocks", "exited_stocks"),
+  direction: lit("up", "down"),
+  count: integer,
+});
+
+export interface SectorChange {
+  key: "sector";
+  direction: "up" | "down";
+  sector: string;
+  delta_pct: string;
+}
+export const sectorChangeSchema = obj<SectorChange>({
+  key: lit("sector"),
+  direction: lit("up", "down"),
+  sector: str,
+  delta_pct: decimal,
+});
+
+export interface SameManager {
+  key: "manager";
+  direction: "same";
+}
+export const sameManagerSchema = obj<SameManager>({
+  key: lit("manager"),
+  direction: lit("same"),
+});
+
+export interface ChangedManager {
+  key: "manager";
+  direction: "changed";
+  names_added: string[];
+  names_removed: string[];
+}
+export const changedManagerSchema = obj<ChangedManager>({
+  key: lit("manager"),
+  direction: lit("changed"),
+  names_added: arr(str),
+  names_removed: arr(str),
+});
+
+export interface CostChange {
+  key: "cost";
+  direction: "same" | "up" | "down";
+  from: string;
+  to: string;
+}
+export const costChangeSchema = obj<CostChange>({
+  key: lit("cost"),
+  direction: lit("same", "up", "down"),
+  from: decimal,
+  to: decimal,
+});
+
+export interface WhatChanged {
+  status: "ready";
+  month: string | null;
+  previous_month: string | null;
+  lines: (StockChange | SectorChange | SameManager | ChangedManager | CostChange)[];
+}
+export const whatChangedSchema = obj<WhatChanged>({
+  status: lit("ready"),
+  month: nullable(date),
+  previous_month: nullable(date),
+  lines: arr(either(stockChangeSchema, either(sectorChangeSchema, either(sameManagerSchema, either(changedManagerSchema, costChangeSchema))))),
+});
+export const expenseHistorySchema = either(expenseHistoryReadySchema, expenseUnavailableSchema);
+export const holdingsMonthsSchema = either(holdingsMonthsReadySchema, holdingsUnavailableSchema);
+export const holdingsChangesSchema = either(holdingsChangesReadySchema, holdingsUnavailableSchema);
+export const rollingStatsSchema = either(rollingStatsReadySchema, rollingUnavailableSchema);
+export const riskSchema = either(riskReadySchema, riskUnavailableSchema);
+export const aumFlowsSchema = either(aumFlowsReadySchema, aumFlowsUnavailableSchema);
+export const managerSchema = either(managerReadySchema, managerUnavailableSchema);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exploreCopy } from "./exploreCopy";
 
+
 describe("exploreCopy", () => {
   it("locks every static string to the approved OD-6 and S1/S2/S4/S4b/S22/S25 copy", () => {
     const { noFunds, noHeldFunds, states: _states, fitMessages: _fitMessages, fitCard: _fitCard, calculator: _calculator, fund: _fund, variant: _variant, score: _score, category: _category, amc: _amc, ...strings } = exploreCopy;
@@ -820,4 +821,11 @@ it("pins every exploreCompareCopy string exactly", async () => {
   "toggleIn": "In compare",
   "toggleFull": "Compare is full"
 });
+});
+
+it("pins the approved month picker copy", async () => {
+  const { exploreMonthPickerCopy } = await import("./exploreCopy");
+  expect(exploreMonthPickerCopy.label).toBe("Month");
+  expect(exploreMonthPickerCopy.notHeld("Jul 2026", "before_history_start")).toBe("Jul 2026, before our records start");
+  expect(exploreMonthPickerCopy.notHeld("Jul 2026", "not_disclosed")).toBe("Jul 2026, not published by the fund house");
 });
