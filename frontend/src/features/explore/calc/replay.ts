@@ -118,3 +118,19 @@ export function replay(series: PricePoint[], input: CalcInput): CalcResult {
     benchmarkValue: last.benchmarkValue, categoryValue: last.categoryValue, growthSeries,
     actualStartMonth, startAdjusted: actualStartMonth !== input.startMonth };
 }
+
+/** Gain as a whole percentage of the money put in, rounded half away from zero. BigInt only, never a float. */
+export function gainPct(gain: string | null, invested: string): string | null {
+  if (gain === null) return null;
+  const base = decimal(invested);
+  if (base <= 0n) return null;
+  const scaled = decimal(gain) * 100n;
+  const negative = scaled < 0n;
+  const whole = ((negative ? -scaled : scaled) + base / 2n) / base;
+  return `${negative && whole !== 0n ? "-" : ""}${whole}`;
+}
+
+/** True when the fall (a negative percentage string) is deeper than 5%. */
+export function isFallBeyondFivePct(pct: string): boolean {
+  return decimal(pct) < -5n * SCALE;
+}
