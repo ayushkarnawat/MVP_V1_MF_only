@@ -147,8 +147,21 @@ AMC_RESOLVERS: dict[str, ResolverEntry] = {
         note="10 Oct 2026: own Angular page embeds downloadfactsheets.push Title/Url; August PDF HTTP 200, August 31 data. Scheme pages pair tenure with explicit repeated manager names; printed ELSS title alias scoped to this AMC. Coverage 32/32, no misses; no ceased/w.e.f. notes."),
     "UTI Mutual Fund": ResolverEntry(ResolverKind.JSON_API, "UTI Asset Mgmt. Co. Ltd.", layout="uti", landing_url="https://www.utimf.com/downloads/fund-watch", endpoint_url="https://www.utimf.com/api/get-fact-sheet", response_json_path="rows", documents=(r"watch(?:[\s_-]|%20)*\(?active", r"watch(?:[\s_-]|%20)*\(?passive"), note="2026-10-10: October active/passive English files (30 Sep data; named 'Fund Watch (Active)', September's 'fund_watch_active' -- both matched); whole-file month scan. Regular/segregated Credit Risk and Medium Term tie on canonical category. 84/88: Master Equity Plan and Annual Interval Fund - I have no manager page; Sector Leaders ETF and FTIF XXXVI-I absent."),  # 76/88 live families (86.36%), unchanged from Run 5; four category-tie misses, eight without scheme pages (Run 6 report).
     "WhiteOak Capital Mutual Fund": ResolverEntry(ResolverKind.MANUAL, "WhiteOak Capital Asset Management Limited", layout="whiteoak", note="2026-10-10: bot-protected source; user imports monthly via import_manual_fund_managers.py. Supplied August 2026 file."),  # 22/22 live families (100%); no misses.
-    "Zerodha Mutual Fund": ResolverEntry(ResolverKind.STATIC_LINK, "Zerodha Asset Management Private Limited", layout="zerodha", landing_url="https://www.zerodhafundhouse.com/resources/fund-documents"),  # 10 Oct: latest August 2026; 22/23 live families (95.65%); Life Cycle Fund 2031 absent.
+    # AMFI renamed the house "Zerodha CASE Mutual Fund" (Dec 2026). The key must equal scheme_master's amc_name
+    # exactly (import_pages filters Scheme.amc_name == key); the old name stays an alias (AMC_NAME_ALIASES).
+    "Zerodha CASE Mutual Fund": ResolverEntry(ResolverKind.STATIC_LINK, "Zerodha Asset Management Private Limited", layout="zerodha", landing_url="https://www.zerodhafundhouse.com/resources/fund-documents"),  # 10 Oct: latest August 2026; 22/23 live families (95.65%); Life Cycle Fund 2031 absent.
     # Carnelian Investment Managers Private Limited: no AMFI-listed schemes on 9 Oct -- nothing to resolve; not in the registry.
     # Nuvama Asset Management Limited: no AMFI-listed schemes on 9 Oct -- nothing to resolve; not in the registry.
 
 }
+
+# Former house names still accepted where a person types one (the manual-import CLI). Never iterated by the
+# monthly job, so a renamed house is not processed twice.
+AMC_NAME_ALIASES: dict[str, str] = {
+    "Zerodha Mutual Fund": "Zerodha CASE Mutual Fund",
+}
+
+
+def canonical_amc_name(name: str) -> str:
+    """The registry key for a house name, following AMFI renames."""
+    return AMC_NAME_ALIASES.get(name, name)

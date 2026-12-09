@@ -5,7 +5,7 @@ import pytest
 
 
 @pytest.mark.parametrize("amc,layout,landing", [
-    ("Zerodha Mutual Fund", "zerodha", "https://www.zerodhafundhouse.com/resources/fund-documents"),
+    ("Zerodha CASE Mutual Fund", "zerodha", "https://www.zerodhafundhouse.com/resources/fund-documents"),
     ("Unifi Mutual Fund", "unifi", "https://unifimf.com/factsheet/"),
     ("Shriram Mutual Fund", "shriram", "https://www.shriramamc.in/factsheet"),
     ("Quantum Mutual Fund", "quantum", "https://www.quantumamc.com/factsheets/combined/-1/0/0"),
@@ -150,3 +150,15 @@ def test_uti_document_patterns_match_both_file_namings():
     }
     for url, wanted in urls.items():
         assert [p for p in (active, passive) if re.search(p, url, re.I)] == [wanted], url
+
+
+def test_zerodha_key_is_amfi_house_name_and_old_name_is_an_alias():
+    """AMFI renamed the house "Zerodha CASE Mutual Fund"; the job matches schemes on amc_name exactly, so the
+    registry key must be the new name. The old name still resolves (e.g. typed into the manual-import CLI)."""
+    from app.services.analytics.fund_manager_resolvers import canonical_amc_name
+
+    assert "Zerodha CASE Mutual Fund" in AMC_RESOLVERS
+    assert "Zerodha Mutual Fund" not in AMC_RESOLVERS
+    assert canonical_amc_name("Zerodha Mutual Fund") == "Zerodha CASE Mutual Fund"
+    assert canonical_amc_name("Zerodha CASE Mutual Fund") == "Zerodha CASE Mutual Fund"
+    assert canonical_amc_name("Quantum Mutual Fund") == "Quantum Mutual Fund"
