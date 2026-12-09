@@ -22,3 +22,6 @@ Capacity: 5 Codex lanes and 4 Antigravity lanes at once. Plans: `Docs/superpower
 | 3 | home / insights, red tests, cards | SB-11, SB-12 (+SB-13), SB-17, SF-1..SF-5 | Codex, Antigravity | | |
 | 4 | dry-run script, R2, tag `sv2-rc` | SB-15 | Codex, Claude, Opus | | |
 | 5 | retire V1 | SB-16, SF-6 | Codex x2 | | OWNER 9 Dec: runs only AFTER staging passes; V1 stays until then. Postgres tests run by the manager during staging (put in the guide). |
+
+| Extra | e2e chain test (Codex-14, `batch/sv2-e2e`, `unifolio-sv2-e2e`) | handoff `2026-12-09-sv2-codex14-e2e-handoff.md` | open | |
+| Extra | SB-16 backend retirement PREPARED, NOT MERGED until staging passes (Codex-15, `batch/sv2-retire`, `unifolio-sv2-retire`) | handoff `2026-12-09-sv2-codex15-retire-be-handoff.md` | open | |
