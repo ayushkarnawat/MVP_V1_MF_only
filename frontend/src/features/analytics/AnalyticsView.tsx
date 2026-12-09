@@ -17,10 +17,8 @@ import { TerSection } from "./TerSection";
 import { CategoryRankingSection } from "./CategoryRankingSection";
 import { FundRankingSection } from "./FundRankingSection";
 import { FundManagerSection } from "./FundManagerSection";
-import { ScorerSection } from "./ScorerSection";
 import { InvestmentWithdrawalSection } from "./InvestmentWithdrawalSection";
 import { BenchmarkSection } from "./BenchmarkSection";
-import { FundScoreDetailModal } from "./FundScoreDetailModal";
 import { ANALYTICS_SECTION_NAMES } from "./types";
 import type {
   ValuationSummary,
@@ -32,14 +30,12 @@ import type {
   AnalyticsExportPayload,
   AnalyticsSectionName,
   CategoryRankingSummary,
-  FundRankingSummary,
   FundManagerAllocationSummary,
   DirectRegularTerComparison,
   FundVsBenchmarkSummary,
   InvestmentWithdrawalResult,
   MemberStatus,
   PortfolioBenchmarkSummary,
-  PortfolioScoreSummary,
   WeightedTerSummary,
 } from "./types";
 
@@ -63,7 +59,6 @@ const AGGREGATE_FIELD: Record<AnalyticsSectionName, string> = {
   benchmark_funds: "comparison",
   category_ranking: "ranking",
   ranking: "ranking",
-  score: "score",
   investment_withdrawal: "data",
   fund_manager: "fund_manager",
 };
@@ -93,9 +88,8 @@ export function AnalyticsView({
   const ter = unwrap<WeightedTerSummary>("ter");
   const terComparison = unwrap<DirectRegularTerComparison>("ter_direct_regular");
   const ranking = unwrap<CategoryRankingSummary>("category_ranking");
-  const fundRanking = unwrap<FundRankingSummary>("ranking");
+  const fundRanking = unwrap<unknown>("ranking");
   const fundManager = unwrap<FundManagerAllocationSummary>("fund_manager");
-  const scoreSummary = unwrap<PortfolioScoreSummary>("score");
   const portfolioBenchmark = unwrap<PortfolioBenchmarkSummary>("benchmark");
   const fundBenchmark = unwrap<FundVsBenchmarkSummary>("benchmark_funds");
   const investmentWithdrawal = unwrap<InvestmentWithdrawalResult>("investment_withdrawal");
@@ -114,18 +108,12 @@ export function AnalyticsView({
   const rankingLoading = !!scope && !isSectionSettled(sections.category_ranking);
   const fundRankingLoading = !!scope && !isSectionSettled(sections.ranking);
   const fundManagerLoading = !!scope && !isSectionSettled(sections.fund_manager);
-  const scoreLoading = !!scope && !isSectionSettled(sections.score);
   const investmentWithdrawalLoading = !!scope && !isSectionSettled(sections.investment_withdrawal);
   const benchmarkLoading =
     !!scope && (!isSectionSettled(sections.benchmark) || !isSectionSettled(sections.benchmark_funds));
 
   const allSectionsLoaded =
     !scope || (!recomputing && ANALYTICS_SECTION_NAMES.every((name) => isSectionSettled(sections[name])));
-
-  // S20 Modal State
-  const [selectedSchemeId, setSelectedSchemeId] = useState<string | null>(null);
-  const [selectedSchemeName, setSelectedSchemeName] = useState<string | undefined>(undefined);
-  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -141,9 +129,7 @@ export function AnalyticsView({
         ter,
         terComparison,
         ranking,
-        fundRanking,
         fundManager,
-        scoreSummary,
         portfolioBenchmark,
         fundBenchmark,
         assetAllocation,
@@ -166,12 +152,6 @@ export function AnalyticsView({
     } finally {
       setIsExporting(false);
     }
-  };
-
-  const handleOpenScoreModal = (schemeId: string, schemeName: string) => {
-    setSelectedSchemeId(schemeId);
-    setSelectedSchemeName(schemeName);
-    setIsModalOpen(true);
   };
 
   const targetMemberPlaceholder = isAggregate ? members.find((m) => !m.has_data) : null;
@@ -206,9 +186,6 @@ export function AnalyticsView({
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--color-ink)] mt-1">
               Analytics & Portfolio Performance Dashboard
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--color-text-secondary)] mt-1">
-              Full 5-part depth: Allocation, TER Costs, SEBI Category Ranks, Quality Scorer & Benchmark Comparisons.
-            </p>
           </div>
 
           <div className="flex items-center gap-4 bg-[var(--color-bg)]/80 p-4 rounded-xl border border-[var(--color-border)] self-start md:self-auto">
@@ -296,13 +273,6 @@ export function AnalyticsView({
       <FundManagerSection data={fundManager} isLoading={fundManagerLoading} />
       <FundRankingSection data={fundRanking} isLoading={fundRankingLoading} />
 
-      {/* Section 4: Fund & Portfolio Scorer (FR-5/FR-6/FR-7) */}
-      <ScorerSection
-        scoreSummary={scoreSummary}
-        isLoading={scoreLoading}
-        onSelectFundScore={handleOpenScoreModal}
-      />
-
       {/* Section 5: Benchmark Comparison (FR-8/FR-9) */}
       <BenchmarkSection
         portfolioBenchmark={portfolioBenchmark}
@@ -313,14 +283,6 @@ export function AnalyticsView({
       {/* Section 6: Investment & Withdrawal (attribute 14) */}
       <InvestmentWithdrawalSection data={investmentWithdrawal} isLoading={investmentWithdrawalLoading} />
 
-      {/* S20 Fund Score Detail Modal */}
-      <FundScoreDetailModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        schemeId={selectedSchemeId}
-        schemeName={selectedSchemeName}
-        initialData={scoreSummary?.funds.find((f) => f.scheme_id === selectedSchemeId) ?? null}
-      />
     </div>
   );
 }

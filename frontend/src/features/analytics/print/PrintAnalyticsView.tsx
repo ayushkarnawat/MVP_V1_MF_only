@@ -5,7 +5,6 @@ import { TerSection } from "../TerSection";
 import { CategoryRankingSection } from "../CategoryRankingSection";
 import { FundManagerSection } from "../FundManagerSection";
 import { BenchmarkSection } from "../BenchmarkSection";
-import { FundScoreCard } from "../FundScoreCard";
 import { AssetAllocationSection } from "../AssetAllocationSection";
 import { CapAllocationSection } from "../CapAllocationSection";
 import { StockHoldingsSection } from "../StockHoldingsSection";
@@ -125,17 +124,6 @@ export function PrintAnalyticsView() {
         />
       </div>
 
-      {payload.scoreSummary && payload.scoreSummary.funds.length > 0 && (
-        <div className="space-y-6">
-          <h2 className="font-display text-xl font-bold text-[var(--color-ink)]">Fund Score Detail — every held fund</h2>
-          {payload.scoreSummary.funds.map((fund) => (
-            <div key={fund.scheme_id} className="print-section rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-              <h3 className="font-display text-base font-bold text-[var(--color-ink)] mb-3">{fund.scheme_name}</h3>
-              <FundScoreCard data={fund} printMode />
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

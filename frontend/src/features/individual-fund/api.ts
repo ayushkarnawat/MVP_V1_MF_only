@@ -20,7 +20,6 @@ import type {
   RollingResponse,
   RollingWindow,
   ScatterResponse,
-  ScoreResponse,
   SummaryResponse,
   Unavailable,
 } from "./types";
@@ -125,9 +124,6 @@ export const fundPageApi = {
     return get<ManagerResponse | Unavailable>(fundPagePath(schemeId, "manager"), signal);
   },
 
-  score(schemeId: string, scope: string, signal?: AbortSignal): Promise<ScoreResponse | Unavailable> {
-    return get<ScoreResponse | Unavailable>(fundPagePath(schemeId, "score", { scope }), signal);
-  },
 
   categorySeries(
     schemeId: string,

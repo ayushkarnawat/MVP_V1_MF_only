@@ -2,12 +2,12 @@
 // NOT real backend output: the analytics sections have no golden-fixture generator yet. Produced by a script with exact Decimal
 // arithmetic (cost = value x TER / 100 rounded half up to paise, 3 and 5 years are 3x and 5x; the weighted TER and the weighted score
 // are value weighted; every figure for a fund that appears in two sections is the same number in both) and validated against the
-// backend pydantic response models (WeightedTerSummary, DirectRegularTerComparison, ValuationSummary, PortfolioScoreSummary,
+// backend pydantic response models (WeightedTerSummary, DirectRegularTerComparison, ValuationSummary,
 // CategoryRankingSummary, PerformanceRankingResult in backend/app/services/analytics/schemas.py), which are authoritative.
 // Household: the four valued funds of ./index.ts (Kotak 15,40,000, HDFC 13,10,000, JM 9,80,000, SBI Bluechip 8,19,340; total 46,49,340).
 // SBI Bluechip has no TER on file, no category and too short a history; Axis Midcap has no value so no section lists it.
 import type {
-  CategoryRankingSummary, DirectRegularTerComparison, PerformanceRankingResult, PortfolioScoreSummary, ValuationSummary, WeightedTerSummary,
+  CategoryRankingSummary, DirectRegularTerComparison, PerformanceRankingResult,  ValuationSummary, WeightedTerSummary,
 } from "../types";
 
 const TER: WeightedTerSummary = {
@@ -293,92 +293,6 @@ const VALUATION: ValuationSummary = {
   "Nifty 500 P/B is from the previous trading day."
  ]
 };
-const SCORE: PortfolioScoreSummary = {
- "funds": [
-  {
-   "scheme_id": "S-KOTAK",
-   "scheme_name": "Kotak Multi Cap Fund",
-   "category_unavailable": false,
-   "insufficient_history": false,
-   "thin_category": false,
-   "risk_adjusted_tier": 5,
-   "cost_adjustment": "0.25",
-   "final_score": "84.2",
-   "return_percentile": "88.0",
-   "risk_percentile": "79.0",
-   "consistency_hit_rate": "85.0",
-   "scheme_return": "0.1510",
-   "category_avg_return": "0.1300",
-   "downside_deviation": "0.0284",
-   "category_avg_downside_deviation": "0.0330",
-   "consistency_hits": 51,
-   "consistency_total_windows": 60
-  },
-  {
-   "scheme_id": "S-HDFC",
-   "scheme_name": "HDFC Mid-Cap Opportunities Fund",
-   "category_unavailable": false,
-   "insufficient_history": false,
-   "thin_category": true,
-   "risk_adjusted_tier": 3,
-   "cost_adjustment": "-0.25",
-   "final_score": "62.9",
-   "return_percentile": "58.0",
-   "risk_percentile": "55.0",
-   "consistency_hit_rate": "70.0",
-   "scheme_return": "0.1440",
-   "category_avg_return": "0.1690",
-   "downside_deviation": "0.0391",
-   "category_avg_downside_deviation": "0.0330",
-   "consistency_hits": 42,
-   "consistency_total_windows": 60
-  },
-  {
-   "scheme_id": "S-JM",
-   "scheme_name": "JM Flexi Cap Fund",
-   "category_unavailable": false,
-   "insufficient_history": false,
-   "thin_category": false,
-   "risk_adjusted_tier": 4,
-   "cost_adjustment": "0.00",
-   "final_score": "71.4",
-   "return_percentile": "74.0",
-   "risk_percentile": "68.0",
-   "consistency_hit_rate": "72.0",
-   "scheme_return": "0.1080",
-   "category_avg_return": "0.1260",
-   "downside_deviation": "0.0335",
-   "category_avg_downside_deviation": "0.0330",
-   "consistency_hits": 43,
-   "consistency_total_windows": 60
-  },
-  {
-   "scheme_id": "S-SBI",
-   "scheme_name": "SBI Bluechip Fund",
-   "category_unavailable": false,
-   "insufficient_history": true,
-   "thin_category": false,
-   "risk_adjusted_tier": null,
-   "cost_adjustment": null,
-   "final_score": null,
-   "return_percentile": null,
-   "risk_percentile": null,
-   "consistency_hit_rate": null,
-   "scheme_return": null,
-   "category_avg_return": null,
-   "downside_deviation": null,
-   "category_avg_downside_deviation": null,
-   "consistency_hits": null,
-   "consistency_total_windows": null
-  }
- ],
- "weighted_score": "73.6",
- "covered_value": "3830000.00",
- "total_value": "4649340.00",
- "uncovered_schemes": [
-  "SBI Bluechip Fund"
- ]
-};
 const CATEGORY_RANKING: CategoryRankingSummary = {
  "funds": [
   {
@@ -536,6 +450,5 @@ export const terDirectRegular = (): DirectRegularTerComparison => structuredClon
 /** The same, with a Regular TER (1.42) so both pins and both bars show. */
 export const terDirectRegularBoth = (): DirectRegularTerComparison => structuredClone(DIRECT_REGULAR_BOTH);
 export const valuationSummary = (): ValuationSummary => structuredClone(VALUATION);
-export const scoreSummary = (): PortfolioScoreSummary => structuredClone(SCORE);
 export const categoryRanking = (): CategoryRankingSummary => structuredClone(CATEGORY_RANKING);
 export const fundRanking = (): PerformanceRankingResult => structuredClone(FUND_RANKING);

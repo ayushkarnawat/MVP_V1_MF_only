@@ -334,31 +334,6 @@ export interface ManagerResponse {
   managers: ManagerOut[];
 }
 
-// ---- 9. score ------------------------------------------------------------------------------------------
-
-export interface ScoreResponse {
-  status: "ready";
-  source: "stored" | "computed";
-  computed_at: string;
-  scheme_id: string;
-  scheme_name: string;
-  category_unavailable: boolean;
-  insufficient_history: boolean;
-  thin_category: boolean;
-  risk_adjusted_tier: number | null;
-  cost_adjustment: string | null;
-  final_score: string | null;
-  return_percentile: string | null;
-  risk_percentile: string | null;
-  consistency_hit_rate: string | null;
-  scheme_return: string | null;
-  category_avg_return: string | null;
-  downside_deviation: string | null;
-  category_avg_downside_deviation: string | null;
-  consistency_hits: number | null;
-  consistency_total_windows: number | null;
-}
-
 // ---- 10 to 14. peers (tier 3) ----------------------------------------------------------------------------
 
 export interface CategorySeriesResponse {

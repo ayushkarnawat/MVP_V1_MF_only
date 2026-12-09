@@ -17,7 +17,7 @@ vi.mock("@/components/ui/charts", () => ({
   GroupedBarChart: () => <div />,
 }));
 const api = vi.hoisted(() => ({
-  summary: vi.fn(), performance: vi.fn(), returns: vi.fn(), score: vi.fn(),
+  summary: vi.fn(), performance: vi.fn(), returns: vi.fn(),
   categorySeries: vi.fn(), categoryReturns: vi.fn(), risk: vi.fn(), composition: vi.fn(), holdings: vi.fn(),
 }));
 vi.mock("./api", () => ({ fundPageApi: api }));
@@ -28,7 +28,6 @@ beforeEach(() => {
   api.summary.mockResolvedValue(fixture("summary_family"));
   api.performance.mockResolvedValue(fixture("performance_1y_equity"));
   api.returns.mockResolvedValue(fixture("returns_inception"));
-  api.score.mockResolvedValue(fixture("score_stored"));
   vi.mocked(getFundScore).mockResolvedValue(readyScore as FundScore);
   api.categorySeries.mockResolvedValue(fixture("peers_series_1y"));
   api.categoryReturns.mockResolvedValue(fixture("peers_returns"));
@@ -45,7 +44,6 @@ describe("OverviewPage debt contract", () => {
     const fund = debtFunds.corporate;
     api.summary.mockResolvedValue(fund.summary);
     api.composition.mockResolvedValue(fund.composition);
-    api.score.mockResolvedValue({ status: "unavailable", reason: "diversified_equity_only" });
     vi.mocked(getFundScore).mockResolvedValue({ status: "unavailable", reason: "score_off" });
     const debt = mount(fund.summary.scheme.id);
     expect(await screen.findByTestId("debt-fund-profile-band")).toBeInTheDocument();

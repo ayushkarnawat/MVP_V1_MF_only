@@ -10,7 +10,7 @@ import { ANALYTICS_SECTION_NAMES } from "../types";
 import type { AnalyticsScopeResponse, OverlapSummary, StockHoldingsSummary } from "../types";
 import { MEMBERS } from "./index";
 import { analyticsMfB, analyticsMfBMember } from "./mfB";
-import { categoryRanking, fundRanking, scoreSummary, terDirectRegular, terSummary, valuationSummary } from "./mfCother";
+import { categoryRanking, fundRanking, terDirectRegular, terSummary, valuationSummary } from "./mfCother";
 const STOCK_HOLDINGS_C: StockHoldingsSummary = {
  "nav_as_of": "2026-10-24",
  "holdings_as_of": "2026-09-30",
@@ -1336,7 +1336,6 @@ export function analyticsMfC(): AnalyticsScopeResponse {
       ter_direct_regular: { payload: { members, ter: terDirectRegular() }, ...SETTLED },
       category_ranking: { payload: { members, ranking: categoryRanking() }, ...SETTLED },
       ranking: { payload: { members, ranking: fundRanking() }, ...SETTLED },
-      score: { payload: { members, score: scoreSummary() }, ...SETTLED },
     },
   };
 }
@@ -1356,7 +1355,6 @@ export function analyticsMfCMember(): AnalyticsScopeResponse {
       ter_direct_regular: bare(terDirectRegular()),
       category_ranking: bare(categoryRanking()),
       ranking: bare(fundRanking()),
-      score: bare(scoreSummary()),
     },
   };
 }

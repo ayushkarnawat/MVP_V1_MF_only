@@ -17,8 +17,8 @@ vi.mock("./useAnalyticsScope", () => ({
 }));
 
 const ready = scoresGolden as FundScoresPayload;
-const keys = ["scopeName", "allocation", "ter", "terComparison", "ranking", "fundRanking", "fundManager",
-  "scoreSummary", "portfolioBenchmark", "fundBenchmark", "assetAllocation", "capAllocation", "stockHoldings",
+const keys = ["scopeName", "allocation", "ter", "terComparison", "ranking", "fundManager",
+  "portfolioBenchmark", "fundBenchmark", "assetAllocation", "capAllocation", "stockHoldings",
   "overlap", "valuation", "investmentWithdrawal"];
 
 beforeEach(() => {

@@ -4,7 +4,6 @@ import type {
   AnalyticsExportPayload,
   AnalyticsRetryResponse,
   AnalyticsScopeResponse,
-  FundScoreRow,
 } from "./types";
 
 async function authFetch(path: string, options: RequestInit = {}): Promise<Response> {
@@ -37,13 +36,6 @@ export async function getAnalyticsScope(scope: string, signal?: AbortSignal): Pr
 
 export async function retryAnalyticsScope(scope: string): Promise<AnalyticsRetryResponse> {
   const res = await authFetch(`/analytics/${scope}/retry`, { method: "POST" });
-  return res.json();
-}
-
-/* Scorer (FR-5/FR-6/FR-7) -- single-fund lookup for the S20 detail modal; not part
- * of the scope snapshot above, fetched on demand when a fund row is clicked. */
-export async function getFundScore(schemeId: string): Promise<FundScoreRow> {
-  const res = await authFetch(`/analytics/funds/${schemeId}/score`);
   return res.json();
 }
 
