@@ -16,6 +16,7 @@ Capacity: 5 Codex lanes and 4 Antigravity lanes at once. Plans: `Docs/superpower
 | 3 | rt-sf12 (SB-17 for SF-1, SF-2, Codex-10) | SB-17 | Codex | `batch/sv2-rt-sf12` | OPEN |
 | 2 | job (SB-8 + SB-15, Codex-11) | SB-8, SB-15 | Codex | `batch/sv2-job` | OPEN |
 | 2 | admin (SB-9 + SB-13 corrected, Codex-12) | SB-9, SB-13 | Codex | `batch/sv2-admin` | OPEN |
+| 3 | rt-sf7 (SB-17 for SF-7 Admin page, Codex-13) | SB-17 | Codex | `batch/sv2-rt-sf7` | OPEN |
 | 1 | pipeline | SB-4, SB-5 (+SB-6), SB-7 (+SB-1) | Codex | `batch/sv2-pipeline` | waits for universe and inputs; G0 before SB-7 |
 | 2 | job / admin / api | SB-8, SB-9, SB-10 | Codex x3 | | |
 | 3 | home / insights, red tests, cards | SB-11, SB-12 (+SB-13), SB-17, SF-1..SF-5 | Codex, Antigravity | | |

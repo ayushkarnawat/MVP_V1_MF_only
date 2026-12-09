@@ -1164,3 +1164,6 @@ The owner said "lets go with your recommendations for all". Each item below is t
 
 ## 9 Dec 2026 (owner): Scorer V2 wording approvals
 The owner approved all Scorer V2 draft wording: the "Risk diagnostics" title and its eight labels, the two Home headlines ("{Fund} scores Weak", "{Fund} moved down a band"), the band-drop chip word "Band change", the five weak-fund reason lines, "Moved from {previous} to {band} this month", and the two Insights band-change lines. The TODO(copy) markers for these come off at merge (Claude removes them and notes the owner approval in the copy files).
+
+## 9 Dec 2026 (owner): Admin Scorer review mockup approved
+The owner approved the SV6 mockups (list of held scores, confirm with a reason, empty state) and all their wording. Constraint from the owner: the manager is editing the Admin site in parallel, so the card only creates a new folder (`frontend/src/admin/features/scorer-review/`); Claude adds the route and the sidebar entry at integration.
