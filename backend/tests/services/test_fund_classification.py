@@ -79,8 +79,26 @@ def test_retirement_income_plan_with_debt_mix_is_debt_via_look_through():
     "Other Scheme - Index Funds",
     "Other Scheme - Other ETFs",
 ])
-def test_generic_headings_use_mix_before_name(heading):
+def test_generic_headings_use_clear_name_before_mix(heading):
+    """Owner and CA decision 9 Dec 2026: a name that clearly names the asset decides before the disclosure mix."""
     result = classify_fund(heading, "Test Liquid Fund", mix=_mix("64.999", "20", "15.001"))
+    assert result == FundClass(AssetClass.DEBT, DebtType.OVERNIGHT_LIQUID, "specified", ClassSource.NAME, True)
+
+
+@pytest.mark.parametrize("heading", [
+    "Solution Oriented Scheme - Children's Fund",
+    "Children's Fund - Childrens' Fund",
+    "Life Cycle Funds - Life Cycle Fund with Maturity of 10 Years",
+    "Debt Scheme - Sectoral Debt Fund",
+    "Debt Scheme - Other Debt Scheme",
+    "Other Scheme - FoF Domestic",
+    "Other Scheme - Index Funds",
+    "Other Scheme - Other ETFs",
+    "N/A",
+])
+@pytest.mark.parametrize("name", ["Test Opportunities Fund", "Test Income Plan", "Test Equity Plan", ""])
+def test_generic_headings_use_mix_when_name_is_ambiguous(heading, name):
+    result = classify_fund(heading, name, mix=_mix("64.999", "20", "15.001"))
     assert result == FundClass(AssetClass.HYBRID, None, "hybrid", ClassSource.LOOK_THROUGH, False)
 
 
@@ -149,7 +167,8 @@ _SECTION4 = [
     ("Other Scheme - FoF Domestic", "other", None, "fof"),
     ("Hybrid Scheme - Arbitrage Fund", "arbitrage", None, "equity_oriented"),
     ("Hybrid Scheme - Equity Savings", "hybrid", None, "equity_oriented"),
-    ("Hybrid Scheme - Conservative Hybrid Fund", "hybrid", None, "hybrid"),
+    # CA rule 9 Dec 2026: SEBI's 75-90% debt mandate makes it a specified mutual fund (debt side).
+    ("Hybrid Scheme - Conservative Hybrid Fund", "hybrid", None, "specified"),
     ("Solution Oriented Scheme - Children's Fund", "hybrid", None, "hybrid"),
     ("Solution Oriented Scheme - Retirement Fund", "hybrid", None, "hybrid"),
     ("Life Cycle Funds - Life Cycle Fund with Maturity of 10 Years", "hybrid", None, "hybrid"),
@@ -405,3 +424,140 @@ def test_fund_of_funds_at_exactly_65_percent_debt_is_debt_specified():
     ordinary = classify("Other Scheme - Index Funds", "65")
     assert (ordinary.asset_class, ordinary.tax_class) == (AssetClass.HYBRID, "hybrid")
     assert classify("Other Scheme - Index Funds", "65.001").tax_class == "specified"
+
+
+# --- Owner and CA decisions, 9 Dec 2026 -------------------------------------------------------------------------
+
+@pytest.mark.parametrize("heading,debt", [
+    # Old AMFI scheme types (pre-2018 headings mfapi still returns for older schemes) and bare debt words.
+    ("Money Market", DebtType.MONEY_MARKET),
+    ("Liquid", DebtType.OVERNIGHT_LIQUID),
+    ("Overnight", DebtType.OVERNIGHT_LIQUID),
+    ("Ultra Short", DebtType.MONEY_MARKET),
+    ("Floating Rate", DebtType.SHORT_TERM),
+    ("Floater", DebtType.SHORT_TERM),
+    ("Short Term Income", DebtType.SHORT_TERM),
+    ("Gilt Fund", DebtType.GOVERNMENT),
+    ("Target Maturity", DebtType.TARGET_MATURITY),
+    ("FMP", DebtType.FIXED_MATURITY),
+    ("Fixed Maturity Plan", DebtType.FIXED_MATURITY),
+    ("Credit Risk", DebtType.CREDIT_RISK),
+    ("Corporate Bond", DebtType.MEDIUM_LONG),
+    # A debt heading spelled differently from AMFI's list (seen in the casparser and mfapi masters).
+    ("Debt Scheme - Gilt Fund with 10 year constant duration", DebtType.GOVERNMENT),
+    ("Debt Scheme - Liquid Plus Fund", DebtType.OVERNIGHT_LIQUID),
+    ("Income/Debt Oriented Schemes - Target Maturity Fund", DebtType.TARGET_MATURITY),
+])
+def test_debt_family_headings_classify_without_unknown_alert(heading, debt, caplog):
+    result = classify_fund(heading, "Delta Opportunities Fund")
+    assert (result.asset_class, result.debt_type, result.tax_class) == (AssetClass.DEBT, debt, "specified")
+    assert result.source is ClassSource.CATEGORY
+    assert not any("CLASS_UNKNOWN_HEADING" in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.parametrize("heading", ["Equity Scheme - Banking and PSU Fund", "Hybrid Scheme - Liquid Thing"])
+def test_debt_words_under_a_non_debt_prefix_still_alert(heading, caplog):
+    assert classify_fund(heading).source is ClassSource.UNKNOWN_HEADING
+    assert len(caplog.records) == 1
+
+
+@pytest.mark.parametrize("name,asset,debt,tax", [
+    ("Delta Liquid Fund", AssetClass.DEBT, DebtType.OVERNIGHT_LIQUID, "specified"),
+    ("Delta Nifty 50 Index Fund", AssetClass.EQUITY, None, "equity_oriented"),
+    ("Delta Gold ETF", AssetClass.GOLD, None, "gold"),
+    ("Delta Opportunities Fund", AssetClass.OTHER, None, "other"),
+])
+@pytest.mark.parametrize("heading", ["N/A", "n/a", "NA"])
+def test_n_a_heading_falls_back_to_name_without_alert(heading, name, asset, debt, tax, caplog):
+    assert classify_fund(heading, name) == FundClass(asset, debt, tax, ClassSource.NAME, True)
+    assert not any("CLASS_UNKNOWN_HEADING" in r.getMessage() for r in caplog.records)
+
+
+_INDEX_HEADINGS = ["Other Scheme - Index Funds", "Other Scheme - Other  ETFs", "Exchange Traded Funds (ETFs) - Other ETF"]
+# A disclosure mix that would otherwise call the fund Hybrid with hybrid tax.
+_MISLEADING_MIX = dict(equity="50", debt="30", arbitrage="0")
+
+
+@pytest.mark.parametrize("heading", _INDEX_HEADINGS)
+@pytest.mark.parametrize("name,asset,debt,tax", [
+    # Equity indices, including AMFI's glued spellings (NIFTY50, Nifty200, NiftyIT).
+    ("Delta Nifty 50 Index Fund", AssetClass.EQUITY, None, "equity_oriented"),
+    ("Delta NIFTY50 Equal Weight Index Fund", AssetClass.EQUITY, None, "equity_oriented"),
+    ("Delta Nifty200 Momentum 30 Index Fund", AssetClass.EQUITY, None, "equity_oriented"),
+    ("Delta Nifty500 Multicap 50:25:25 Index Fund", AssetClass.EQUITY, None, "equity_oriented"),
+    ("Delta NiftyIT Index Fund", AssetClass.EQUITY, None, "equity_oriented"),
+    ("Delta BSE Sensex Index Fund", AssetClass.EQUITY, None, "equity_oriented"),
+    ("Delta S&P BSE Sensex ETF", AssetClass.EQUITY, None, "equity_oriented"),
+    # International indices keep the international class the code models.
+    ("Delta S&P 500 Top 50 ETF", AssetClass.OVERSEAS, None, "international"),
+    ("Delta Nasdaq 100 Index Fund", AssetClass.OVERSEAS, None, "international"),
+    # Debt indices.
+    ("Delta Nifty SDL Apr 2027 Index Fund", AssetClass.DEBT, DebtType.GOVERNMENT, "specified"),
+    ("Delta Nifty 10 yr Benchmark G-Sec ETF", AssetClass.DEBT, DebtType.GOVERNMENT, "specified"),
+    ("Delta Gilt Index Fund", AssetClass.DEBT, DebtType.GOVERNMENT, "specified"),
+    ("Delta CRISIL IBX Gilt Index - April 2033 Index Fund", AssetClass.DEBT, DebtType.TARGET_MATURITY, "specified"),
+    ("Delta Nifty 1D Rate Liquid ETF", AssetClass.DEBT, DebtType.OVERNIGHT_LIQUID, "specified"),
+    # Commodities.
+    ("Delta Gold ETF", AssetClass.GOLD, None, "gold"),
+    ("Delta Silver ETF", AssetClass.SILVER, None, "gold"),
+])
+@pytest.mark.parametrize("with_mix", [False, True])
+def test_index_and_etf_name_decides_before_mix(heading, name, asset, debt, tax, with_mix):
+    mix = _mix(**_MISLEADING_MIX) if with_mix else None
+    result = classify_fund(heading, name, mix=mix)
+    assert (result.asset_class, result.debt_type, result.tax_class, result.source) == (asset, debt, tax, ClassSource.NAME)
+
+
+@pytest.mark.parametrize("heading", _INDEX_HEADINGS)
+def test_ambiguous_passive_name_with_equity_mix_is_equity_not_hybrid(heading):
+    mix = LookThroughMixFactory(equity="98", domestic="98")
+    result = classify_fund(heading, "Delta CPSE ETF", mix=mix)
+    assert result == FundClass(AssetClass.EQUITY, None, "equity_oriented", ClassSource.LOOK_THROUGH, False)
+
+
+@pytest.mark.parametrize("heading", _INDEX_HEADINGS)
+def test_ambiguous_passive_name_without_mix_or_hint_stays_other(heading):
+    assert classify_fund(heading, "Delta Alpha 30 Fund").asset_class is AssetClass.OTHER
+
+
+def LookThroughMixFactory(equity="0", debt="0", domestic=None):
+    from app.services.fund_classification import LookThroughMix
+
+    return LookThroughMix(Decimal(equity), Decimal(debt), Decimal("0"), date(2026, 10, 31),
+                          None if domestic is None else Decimal(domestic))
+
+
+@pytest.mark.parametrize("heading,equity,domestic,debt,tax", [
+    # Conservative Hybrid: category answer is specified; a disclosure applies the same 65% tests.
+    ("Hybrid Scheme - Conservative Hybrid Fund", "20", "20", "75", "specified"),
+    ("Hybrid Scheme - Conservative Hybrid Fund", "40", "40", "60", "hybrid"),
+    ("Hybrid Schemes - Balanced Hybrid Fund", "30", "30", "65.001", "specified"),
+    ("Hybrid Schemes - Balanced Hybrid Fund", "50", "50", "50", "hybrid"),
+    ("Hybrid Scheme - Multi Asset Allocation", "65", "65", "20", "equity_oriented"),
+    ("Hybrid Scheme - Multi Asset Allocation", "70", "50", "10", "hybrid"),
+    ("Index Funds - Hybrid Fund", "35", "35", "65", "hybrid"),
+    ("Index Funds - Hybrid Fund", "35", "35", "66", "specified"),
+])
+def test_debt_heavy_hybrids_take_tax_class_from_mix(heading, equity, domestic, debt, tax):
+    result = classify_fund(heading, "Delta Hybrid Fund", mix=LookThroughMixFactory(equity, debt, domestic))
+    assert (result.asset_class, result.tax_class, result.source) == (AssetClass.HYBRID, tax, ClassSource.CATEGORY)
+
+
+@pytest.mark.parametrize("heading", [
+    "Hybrid Scheme - Aggressive Hybrid Fund", "Hybrid Scheme - Equity Savings",
+    "Hybrid Scheme - Dynamic Asset Allocation or Balanced Advantage", "Hybrid Scheme - Arbitrage Fund",
+])
+def test_equity_oriented_hybrid_categories_ignore_mix(heading):
+    plain = classify_fund(heading, "Delta Fund")
+    assert classify_fund(heading, "Delta Fund", mix=LookThroughMixFactory("30", "70", "30")) == plain
+    assert plain.tax_class == "equity_oriented"
+
+
+def test_tax_class_from_mix_is_the_one_rule():
+    from app.services.fund_classification import tax_class_from_mix
+
+    assert tax_class_from_mix(LookThroughMixFactory("65", "35", "65"), fund_of_funds=False) == "equity_oriented"
+    assert tax_class_from_mix(LookThroughMixFactory("65", "35", "64.999"), fund_of_funds=False) == "hybrid"
+    assert tax_class_from_mix(LookThroughMixFactory("35", "65"), fund_of_funds=False) == "hybrid"
+    assert tax_class_from_mix(LookThroughMixFactory("35", "65"), fund_of_funds=True) == "specified"
+    assert tax_class_from_mix(LookThroughMixFactory("34", "65.001"), fund_of_funds=False) == "specified"
