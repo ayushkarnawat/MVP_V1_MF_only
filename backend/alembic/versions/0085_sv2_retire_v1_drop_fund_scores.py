@@ -3,9 +3,9 @@
 from alembic import op
 import sqlalchemy as sa
 
-# NUMBERED AT MERGE: follows the prepared Scorer V2 head; Claude renumbers.
-revision = "0084"
-down_revision = "pipeline_sv2_score_hold_columns"
+# Numbered 9 Dec 2026: follows 0084 (Scorer V2 hold columns). Merged only after the staging checks pass.
+revision = "0085"
+down_revision = "0084"
 branch_labels = None
 depends_on = None
 

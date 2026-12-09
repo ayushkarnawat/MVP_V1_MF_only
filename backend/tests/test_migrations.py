@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-HEAD_REVISION = "0084"
+HEAD_REVISION = "0085"
 
 
 DEBT_P1_COLUMNS = {"rating_raw", "rating_bucket", "ytm", "maturity_date", "instrument_kind"}
