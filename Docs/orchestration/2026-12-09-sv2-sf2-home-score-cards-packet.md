@@ -1,9 +1,9 @@
 # Antigravity packet SV2-SF-2: Home: score chip, weak-fund card and band-drop card
 
-**DRAFT** (9 Dec 2026). **DRAFT until the red tests of lane `batch/sv2-rt-sf12` (Codex-10) are merged into `batch/sv2`; Claude then cuts the folder and says READY.** The backend (SB-11) is merged: Home cards now come from the monthly score. **The two headlines are `TODO(copy)`: the owner has not approved them; build them from `worthCopy.ts` exactly as Codex wrote them.**
+**DRAFT** (9 Dec 2026). **READY: the red tests of lane `batch/sv2-rt-sf12` (Codex-10) are merged into `batch/sv2` (merge c44f42f2 or later).** The backend (SB-11) is merged: Home cards now come from the monthly score. **The two headlines are `TODO(copy)`: the owner has not approved them; build them from `worthCopy.ts` exactly as Codex wrote them.**
 
 ## Header
-- Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-sv2-fs-home`. Branch: `ag/sv2-fs-home`. New folder and project (cloned by Claude from the lane, then the mockup pictures copied in). Cut from `batch/sv2 (merge 50a604f6 or later: the route, goldens, the 3 Dec card wording and the red tests are all there); also needs the red-test lane `batch/sv2-rt-sf12` merged (Claude does this before cloning)`.
+- Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-sv2-fs-home`. Branch: `ag/sv2-fs-home`. New folder and project (cloned by Claude from the lane, then the mockup pictures copied in). Cut from `batch/sv2 (merge 50a604f6 or later: the route, goldens, the 3 Dec card wording and the red tests are all there)`.
 
 ## 1. Status and parent
 Plan card SF-2 (`Docs/superpowers/plans/2026-12-09-scorer-v2-frontend-packets-plan.md`). Backend SB-11 (merged): card kinds `weak_fund` (with `evidence.band`, `score`, `reason_line`) and the new `band_drop` (`evidence.band`, `previous_band`, `score`, `drop_line`); examples `backend/tests/fixtures/home/worth_weak_v2.json`, `worth_band_drop.json`. Red tests and contracts: Codex-10 (handoff `Docs/orchestration/2026-12-09-sv2-codex10-rt-sf1-sf2-handoff.md`). **This card changes `home/sections/WorthALook.tsx` only (the chip, the weak-fund card and the new band-drop card). Nothing else.**
