@@ -12,7 +12,7 @@ Read after `ui-common-rules-codex.md`, `wave-common-rules.md` and `2026-12-07-ex
 | What | Where | Names |
 |---|---|---|
 | Metric library | `backend/app/services/metrics/library.py` | `rolling_returns`, `recency_weights`, `weighted_median`, `hit_rate`, `capture`, `capture_ratio`, `information_ratio`, `monthly_rate`, `sortino`, `alpha`, `beta`, `r_squared`, `max_drawdown`, `percentile_average_rank`, `pe_score`; constants `HALF_LIFE_MONTHS`, `PE_SAFE`, `PE_ZERO`, `MIN_DOWN_MONTHS`, `CAPTURE_BOUNDS` |
-| Weights, bands, neutral | `backend/app/services/explore/score_config.py` | `COMPONENT_KEYS`, `WEIGHTS`, `BAR_KEYS`, `NEUTRAL`, `MAX_MISSING_WEIGHT`, `BAND_FLOORS`, `BAND_LOWEST`, `METHODOLOGY_VERSION`; find `combine` and `band_for` with `git grep -n "def combine\|def band_for"` (the Explore tests import them) |
+| Weights, bands, neutral | `backend/app/services/explore/score_config.py` | `COMPONENT_KEYS`, `WEIGHTS`, `BAR_KEYS`, `NEUTRAL`, `MAX_MISSING_WEIGHT`, `BAND_FLOORS`, `BAND_LOWEST`, `METHODOLOGY_VERSION`; `explore/score_math.py`: `combine(components) -> ScoreResult` (keys `median hit capture ir sortino pe ter`, flags `DATA_INCOMPLETE:<key>`, 25% rule inside), `band_for(score)`, `rank_scores(scores)` (competition ranks, ties share the best rank) |def band_for"` (the Explore tests import them) |
 | Peer rule | `backend/app/services/explore/peer_rule.py` | `peer_flag(n_funds, *, db, on) -> PeerFlag`, `PoolRow`, `pick_pool_rows` |
 | Benchmarks, TER gap | `backend/app/services/explore/benchmarks.py` | `CATEGORY_BENCHMARK` (keys like `"Equity Scheme - Large Cap Fund"`), `BenchmarkRef`, `benchmark_for`, `ter_gap_bps` |
 | Option kind | `backend/app/services/explore/normalise.py` | `option_kind(scheme_name, option_text)` |
