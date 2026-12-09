@@ -1,3 +1,5 @@
+> **Superseded 2026-12-01.** This is the 11-component design that Pratik's v2.0 spec calls "Version 1.0". The current spec is `Unifolio_Fund_Score_v2_Developer_Specification_2026-11.pdf` (7 metrics, 5 buckets); the reconciliation is in `2026-12-01-scorer-v2-reconciliation-and-build-plan.html`.
+
 # Unifolio 
 
 UNIFOLIO — PROPRIETARY FUND SCORING METHODOLOGY 

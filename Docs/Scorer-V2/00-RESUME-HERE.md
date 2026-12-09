@@ -1,5 +1,81 @@
 # Scorer V2 — resume from here
 
+## UPDATE 2026-12-09 — read this first
+
+**The plans before Scorer V2 are built; Explore built the scorer's groundwork. The scorer itself is not started.**
+MF new features are on staging (`mf-rc`); debt and Explore are built on the integration branch `batch/x4`
+(tag `explore-rc`, to be re-cut; not merged to `leapswitch-redesign`, not deployed). What the code now
+contains, what is not built and three small points to settle at the start of Phase 3 are in
+`2026-12-03-scorer-v2-decisions-and-resolutions.md` **section 14**; the build plan page has a status
+box at its top. No decision changed. **Next:** Phase 3 (pipeline, monthly job, QA hold), then Admin,
+re-pointing the old surfaces, the PDF section, and the release that deletes V1.
+
+**Implementation plans written 9 Dec (not started):** `Docs/superpowers/plans/2026-12-09-scorer-v2-master-plan.md` (gates, waves, budget rules), `…-backend-plan.md` (Codex, SB-1 to SB-17), `…-frontend-packets-plan.md` (mockups first, then Antigravity cards SF-1 to SF-6).
+
+## UPDATE 2026-12-03 — read this first
+
+**The spec is locked.** Everything settled is in
+`2026-12-03-scorer-v2-decisions-and-resolutions.md` (this folder); the build plan page
+`2026-12-01-scorer-v2-reconciliation-and-build-plan.html` was updated to match.
+
+- **Weights corrected by Pratik (3 Dec):** the PDF's weights summed to 90%. Sortino is now
+  15% and P/E 10%. The worked example's order barely moves; Nippon is 77.7 (Good, rank 2).
+- **All 10 owner decisions made:** out-of-scope funds "Not scored yet"; V2's metric
+  definitions everywhere (one library); fund level only, shown again wherever any older
+  score was ever visible; IDCW via Growth twin; QA hold reviewed by the owner in Admin plus
+  an email alert; Pratik's band words plus counsel; Sectoral one pool flagged (the 255-fund
+  reclassifier is dropped, so the 22 Oct item 8 question below is closed); one dated 91-day
+  T-bill series; one peer rule everywhere (6, flag 6 to 9, never merge); **replace V1 at
+  once and delete all older scorer code in the same release.**
+- **Pratik:** all 16 questions closed (the last four from his own spec text); an optional
+  FYI note is drafted in the build plan page but is not sent (owner, 3 Dec). Nothing waits
+  on him.
+- **Second pass (3 Dec):** Explore builds the scorer's foundations and score display, switched
+  off until V2's first month; PDF "Fund scores" section, Home band-drop card and band-change
+  Insight approved; copy list approved (decisions file, section 12).
+- **Other plans aligned 3 Dec:** Explore v3, debt funds (and its CA open items), P1-0b and MF
+  Central. The built MF new features and Admin AD-2 plans are unchanged. Intern summary:
+  `2026-12-03-scorer-v2-change-note-for-intern.md`.
+- **Phase 0 staging counts: done 3 Dec** (decisions file, section 13): 9 of 11 categories score
+  in both plans (Multi Cap flagged as a small peer group); Contra and Dividend Yield are under 6
+  full-history funds and show "Not scored"; 128 schemes need a price gap repair (a gate before
+  Explore's J2); 111 have no holdings file, so P/E is neutral and flagged. Every remaining step
+  has a plan and a rule for each outcome (section 13.2). **Scorer V2 planning is closed.**
+- **Next:** the debt plan (T-bill series), then Explore (scorer foundations, J1 and the gap
+  repair), then Scorer V2.
+
+## UPDATE 2026-12-01 (superseded in part by 3 Dec above)
+
+**Scorer V2 restarted on a new spec.** Pratik (technical/financial co-founder) sent
+`Unifolio_Fund_Score_v2_Developer_Specification_2026-11.pdf` (now in this folder). It
+calls the 11-component `Updated_and_Approved_…md` design "Version 1.0" and replaces it
+with **7 metrics in 5 buckets**, diversified-equity categories only, Direct and Regular
+scored separately, missing component = 50 + flag, never merge categories, monthly run.
+
+**Current plan and status: `2026-12-01-scorer-v2-reconciliation-and-build-plan.html`**
+(this folder). It has the verdict, the spec transcribed, an arithmetic check (all 25 example
+rows reproduce), the code-fit matrix, MF Central/CAS impact (none on the formula), roadmap
+fit (build after the MF new features program and Explore), 16 questions for Pratik, 10
+owner decisions, architecture, UI and build phases.
+
+What this means for the history below:
+- The item 8 Sectoral/Thematic (A)/(B) question no longer blocks V2.0 (sectoral/thematic is
+  out of scope). It is still open for Explore's Sectoral pool.
+- Annex items 1–13 are settled or moot (status table in the HTML, "Every October question, now").
+- Tasks 10 and 11 are now planned in the HTML; task 12 (`jugaad-data`) is not needed for V2.0.
+- The benchmark-coverage research (hybrid, gold, international, corporate bond) is parked
+  for a later version, not wasted.
+- The PE/PB feasibility doc's paste-ready snippet is stale: `valuation.py` now uses
+  `VALUATION_MIN_COVERAGE = 0.60` and reads factsheet P/E first; V2 needs a computed-only
+  monthly fund P/E.
+
+**Next step: Phase 0.** Pratik answers P1–P16, the owner decides O1–O10, plus four staging
+checks. No code yet. Build order: MF new features program → Explore → Scorer V2.
+
+---
+
+## 22 Oct state (historical)
+
 **Status: ON HOLD since 2026-10-22, at Ayush's explicit request.** Not abandoned, not
 deprioritized for a technical reason — there were too many non-trivial judgment calls
 stacking up at once alongside other priorities, and he wants to make them with a clear
