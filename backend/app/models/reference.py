@@ -204,6 +204,8 @@ class FundScoreV2(Base):
     flags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
     display_only: Mapped[dict[str, str | None]] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
     status: Mapped[str] = mapped_column(Text, nullable=False, default="DRAFT", server_default="DRAFT")
+    held_reason: Mapped[str | None] = mapped_column(Text)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     methodology_version: Mapped[str] = mapped_column(Text, nullable=False)
     computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False,
                                                 default=lambda: datetime.now(timezone.utc), server_default=text("CURRENT_TIMESTAMP"))

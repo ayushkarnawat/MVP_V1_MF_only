@@ -18,7 +18,7 @@ __all__ = [
     "HALF_LIFE_MONTHS", "PE_SAFE", "PE_ZERO", "MIN_DOWN_MONTHS", "CAPTURE_BOUNDS",
     "rolling_returns", "recency_weights", "weighted_median", "hit_rate",
     "capture", "capture_ratio", "information_ratio", "monthly_rate", "sortino",
-    "alpha", "beta", "r_squared", "max_drawdown", "percentile_average_rank", "pe_score",
+    "alpha", "beta", "r_squared", "max_drawdown", "percentile_average_rank", "pe_score", "tracking_error",
 ]
 
 
@@ -145,6 +145,18 @@ def information_ratio(fund: Sequence[Decimal], bench: Sequence[Decimal]) -> Deci
         if variance == 0:
             return None
         return mean * Decimal(12) / (variance.sqrt() * Decimal(12).sqrt())
+
+
+def tracking_error(fund: Sequence[Decimal], bench: Sequence[Decimal]) -> Decimal | None:
+    """Annual sample tracking error as a fraction; monthly input returns are fractions."""
+    with localcontext() as ctx:
+        ctx.prec = 50
+        if len(fund) < 2 or len(fund) != len(bench):
+            return None
+        excess = [f - b for f, b in zip(fund, bench)]
+        mean = sum(excess, Decimal(0)) / Decimal(len(excess))
+        variance = sum(((e - mean) ** 2 for e in excess), Decimal(0)) / Decimal(len(excess) - 1)
+        return variance.sqrt() * Decimal(12).sqrt()
 
 
 def monthly_rate(annual_rate: Decimal) -> Decimal | None:
