@@ -47,7 +47,7 @@ TODAY = date(2026, 10, 23)
 
 @pytest.fixture(autouse=True)
 def _visible_scores(monkeypatch):
-    monkeypatch.setattr("app.services.home.worth.get_setting", lambda *a, **kw: True)
+    monkeypatch.setattr("app.services.analytics.scorer_v2.visibility.get_setting", lambda *a, **kw: True)
 
 
 def _published_score(db, scheme):

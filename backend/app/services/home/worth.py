@@ -431,12 +431,7 @@ def _parse_rankings(payload: Mapping[str, Any]) -> dict[Any, tuple[Decimal | Non
     return parsed
 
 
-def _score_visible(db: Session, on: date) -> bool:
-    return bool(get_setting(db, "explore.score_visible", False, on=on) and db.scalar(
-        select(FundScoreV2.scheme_id).where(
-            FundScoreV2.status == "PUBLISHED", FundScoreV2.as_of <= on,
-        ).limit(1)
-    ) is not None)
+from app.services.analytics.scorer_v2.visibility import score_visible as _score_visible  # shared rule (SB-10)
 
 
 def _band_dropped(previous: str | None, current: str | None) -> bool:

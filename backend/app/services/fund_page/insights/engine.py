@@ -47,12 +47,7 @@ _COMPONENT_LABELS = (
 )
 
 
-def _score_visible(db: Session, today: date) -> bool:
-    return bool(get_setting(db, "explore.score_visible", False, on=today)) and db.scalar(
-        select(FundScoreV2.scheme_id).where(
-            FundScoreV2.status == "PUBLISHED", FundScoreV2.as_of <= today,
-        ).limit(1)
-    ) is not None
+from app.services.analytics.scorer_v2.visibility import score_visible as _score_visible  # shared rule (SB-10)
 
 
 def _band_change_insight(db: Session, scheme: Scheme, ctx: ScopeContext, today: date) -> Fact | None:

@@ -31,7 +31,7 @@ def _score(db, scheme, band="Weak", as_of=date(2026, 11, 30), **changes):
 
 @pytest.fixture
 def setup(db_session, monkeypatch):
-    monkeypatch.setattr(worth, "get_setting", lambda *a, **kw: True)
+    monkeypatch.setattr("app.services.analytics.scorer_v2.visibility.get_setting", lambda *a, **kw: True)
     user, member = _household(db_session)
     scheme = _scheme(db_session)
     def load(schemes=None):
@@ -109,7 +109,7 @@ def test_no_card_when_band_rises_or_same(setup, band):
 @pytest.mark.parametrize("enabled,published", [(False, True), (True, False)])
 def test_nothing_when_score_hidden(setup, monkeypatch, enabled, published):
     db, scheme, load = setup
-    monkeypatch.setattr(worth, "get_setting", lambda *a, **kw: enabled)
+    monkeypatch.setattr("app.services.analytics.scorer_v2.visibility.get_setting", lambda *a, **kw: enabled)
     _score(db, scheme, status="PUBLISHED" if published else "HELD")
     facts = load()
     assert facts.funds[0].band is None
