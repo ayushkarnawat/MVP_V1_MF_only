@@ -65,7 +65,7 @@ describe("pageSections", () => {
     expect(sectionsForTab("transactions")).toHaveLength(2);
     expect(sectionsForTab("overlap")).toHaveLength(4);
     expect(sectionsForTab("journal")).toEqual([]);
-    expect(sectionsForTab("analytics")).toHaveLength(3);
+    expect(sectionsForTab("analytics")).toHaveLength(4);
   });
 
   it("indexVisible includes Holdings and excludes the single-section tax tab, Journal and Transactions", () => {

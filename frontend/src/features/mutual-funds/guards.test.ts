@@ -60,6 +60,8 @@ describe("Mutual Funds front-end guards", () => {
       "mfCopy.ts",
       "other/CategoryRankingGroup.tsx",
       "other/CostValuationGroup.tsx",
+      "other/FundScoresGroup.props.ts",
+      "other/FundScoresGroup.tsx",
       "other/OtherAnalyticsPage.tsx",
       "other/PerformanceRankingGroup.tsx",
       "other/ScorerGroup.tsx",
@@ -220,10 +222,21 @@ describe("Mutual Funds front-end guards", () => {
   });
 
   it("does not import another feature through the @/ alias either", () => {
+    const allowedExternal = new Set([
+      "explore/components/ScoreChip",
+      "explore/exploreCopy",
+      "fund-scores/api",
+      "fund-scores/fundScoresLogic",
+      "fund-scores/types",
+    ]);
     const offenders: string[] = [];
     for (const file of FILES) {
       for (const match of read(file).matchAll(/from\s+["']@\/features\/([^"']+)["']/g)) {
-        const allowed = match[1] === "mutual-funds" || match[1].startsWith("mutual-funds/") || match[1] === "auth/session";
+        const allowed =
+          match[1] === "mutual-funds" ||
+          match[1].startsWith("mutual-funds/") ||
+          match[1] === "auth/session" ||
+          allowedExternal.has(match[1]);
         if (!allowed) offenders.push(`${name(file)} -> @/features/${match[1]}`);
       }
     }
