@@ -343,3 +343,15 @@ def test_add_preserves_mismatch_when_latest_statement_has_no_closing_units(db_se
     db_session.commit()
     quality.resolve(db_session, actor, held_cas_vs_mfc.id, action="add", link_to=None, reason="Checked")
     assert folio.units_check == "differs" and folio.units_check_diff == Decimal("1")
+
+
+def test_registry_known_block_shows_as_known_with_its_note(db_session):
+    # fix2-alerts: a source answering with its registry-recorded block stays visible on the Admin
+    # page (view "known" and "all") with the registry's note, and never under "changed".
+    db_session.add(SourceCheck(source_name="fund_house_www_growwmf_in", state="blocked", reason="status_403",
+        last_status=403, last_checked_at=NOW, first_seen_at=NOW, registry_fingerprint="a"*64))
+    db_session.commit()
+    assert not sources_admin.rows(db_session, view="changed")
+    (row,) = sources_admin.rows(db_session, view="known")
+    assert row.name == "fund_house_www_growwmf_in" and row.state == "known" and row.last_status == 403
+    assert "firewall" in row.known_block
