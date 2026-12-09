@@ -162,3 +162,18 @@ def test_zerodha_key_is_amfi_house_name_and_old_name_is_an_alias():
     assert canonical_amc_name("Zerodha Mutual Fund") == "Zerodha CASE Mutual Fund"
     assert canonical_amc_name("Zerodha CASE Mutual Fund") == "Zerodha CASE Mutual Fund"
     assert canonical_amc_name("Quantum Mutual Fund") == "Quantum Mutual Fund"
+
+
+def test_moved_fund_house_addresses_use_the_new_pages():
+    # 9 Dec 2026 source-watch audit: these houses moved their pages; the code follows them.
+    invesco = AMC_RESOLVERS["Invesco Mutual Fund"]
+    assert invesco.landing_url == "https://www.invescomutualfund.com/literature-forms/factsheets"
+    assert invesco.kind is ResolverKind.MANUAL  # still imported by hand; only the address moved
+    ilfs = AMC_RESOLVERS["IL&FS Mutual Fund (IDF)"]
+    assert ilfs.landing_url == "https://www.ilfsinfrafund.com/other.html"
+    assert ilfs.layout is None  # still no factsheet: the job keeps skipping it
+    assert "factsheet" in ilfs.note.lower()
+    for entry in AMC_RESOLVERS.values():
+        assert "zerodhafundhouse.com" not in (entry.landing_url or "")
+        assert "invescomutualfund.com/literature-and-form" not in (entry.landing_url or "")
+        assert "other.php" not in (entry.landing_url or "")

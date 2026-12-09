@@ -3,7 +3,9 @@
 What the VM saw then (joblogs, 9 Dec capture): 5 Dec, 21 "Changed" blocks (daily sources); 6 Dec,
 20 more (Sunday: the weekly fund-house sites, plus mfapi after a first-day blip); 7 Dec, a Monday
 reminder of all 41. Here every source answers as verified on 9 Dec (laptop) or, for the known
-blocks, as the VM answered; the four addresses the code still uses after they moved stay failing.
+blocks, as the VM answered; the four addresses the code still used after they moved stay failing
+(STILL_REAL: their old forward/404 answers). The address fix of 9 Dec moved the code and those four
+entries to the new addresses; test_after_the_address_fix_the_four_moved_sources_close replays that.
 """
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
@@ -66,11 +68,11 @@ OLD_REASONS = {
 }
 
 
-def _answer(entry, label, blip):
+def _answer(entry, label, blip, still_real):
     if entry.name in VM_BLOCKS:
         return VM_BLOCKS[entry.name]
-    if entry.name in STILL_REAL:
-        return STILL_REAL[entry.name]
+    if entry.name in still_real:
+        return still_real[entry.name]
     if blip and entry.name == "mfapi" and label == "5 Dec":  # the first-day blip on the VM
         return ProbeResult(None, None, None, (), "unreachable")
     host = entry.expected_host if "*" not in entry.expected_host else urlsplit(entry.url).hostname
@@ -89,11 +91,11 @@ def _counts(message):
     return subject, len([line for line in body.splitlines() if line.startswith("- ")])
 
 
-def _replay(db, labels, *, blip=True):
+def _replay(db, labels, *, blip=True, still_real=STILL_REAL):
     out = {}
     for label in labels:
         now = RUNS[label]
-        results = {entry.name: _answer(entry, label, blip) for entry in _due(now)}
+        results = {entry.name: _answer(entry, label, blip, still_real) for entry in _due(now)}
         out[label] = _counts(build_email(apply_results(db, results, now=now), now=now))
     return out
 
@@ -122,6 +124,22 @@ def test_first_runs_after_deploy_on_top_of_the_old_rows(db_session):
     assert out["5 Dec"] == ("Source check: 21 fixed, 1 still open (5 Dec 2026)", 1)
     assert out["6 Dec"] == ("Source check: 16 fixed, 4 still open (6 Dec 2026)", 1)
     assert out["7 Dec"] == ("Source check: weekly reminder, 4 open problems (7 Dec 2026)", 4)
+    assert out["8 Dec"] is None
+
+
+def test_after_the_address_fix_the_four_moved_sources_close(db_session):
+    # 9 Dec 2026 address fix: the code and the four entries now use the new addresses, which answer
+    # as expected. On top of the old rows the first runs report them fixed and nothing stays open.
+    # (The tests above keep the old forward/404 answers: they still read as problems.)
+    for name, reason in OLD_REASONS.items():
+        db_session.add(SourceCheck(source_name=name, state="changed", reason=reason, failures_in_a_row=0,
+                                   first_seen_at=RUNS["5 Dec"], last_checked_at=RUNS["5 Dec"], registry_fingerprint="0" * 64))
+    db_session.flush()
+    out = _replay(db_session, ["5 Dec", "6 Dec", "7 Dec", "8 Dec"], blip=False, still_real={})
+    # 22 = the 21 daily fixes above plus the GDELT credit link; 19 = 16 plus Invesco, IL&FS, Zerodha.
+    assert out["5 Dec"] == ("Source check: all clear, 22 fixed (5 Dec 2026)", 1)
+    assert out["6 Dec"] == ("Source check: all clear, 19 fixed (6 Dec 2026)", 1)
+    assert out["7 Dec"] is None
     assert out["8 Dec"] is None
 
 

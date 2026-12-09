@@ -3,6 +3,7 @@ and no reason template may read as investment advice."""
 
 from __future__ import annotations
 
+import json
 import re
 from decimal import Decimal
 from pathlib import Path
@@ -106,3 +107,12 @@ def test_every_news_string_lives_only_in_copy_py():
     for literal in literals:
         for path in other_files:
             assert literal not in path.read_text(encoding="utf-8"), (literal, path)
+
+
+def test_credit_link_points_at_gdelts_current_address():
+    # 9 Dec 2026: www.gdeltproject.org forwards to gdeltproject.org; users follow this link, so it
+    # names the final address. The generated fixtures (backend and frontend) carry the same string.
+    assert copy.ABOUT_CREDIT_URL == "https://gdeltproject.org/"
+    fixtures = Path(__file__).parents[2] / "fixtures/news"
+    for path in sorted(fixtures.glob("news_*.json")):
+        assert json.loads(path.read_text(encoding="utf-8"))["texts"]["about_credit_url"] == copy.ABOUT_CREDIT_URL, path.name

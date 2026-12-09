@@ -214,12 +214,23 @@ VERIFIED_9_DEC = {
     "fund_house_www_jmfinancialmf_com": ProbeResult(406, "www.jmfinancialmf.com", H, (), None),
 }
 
-# Real problems kept on purpose: the code still uses an address that moved or vanished.
-STILL_REAL = {
+# The four addresses the code still used after they moved (9 Dec audit). The code and these
+# entries now use the new addresses; this is what each new address answered from a laptop on
+# 9 Dec 2026 (one request each). The old answers no longer match, so they are reported if seen.
+OLD_ANSWERS = {
     "gdelt_attribution": ProbeResult(301, "gdeltproject.org", None, (), None),
     "fund_house_invescomutualfund_com": ProbeResult(301, "www.invescomutualfund.com", None, (), None),
     "fund_house_www_zerodhafundhouse_com": ProbeResult(301, "www.zerodhacasefunds.com", None, (), None),
     "fund_house_www_ilfsinfrafund_com": ProbeResult(404, "www.ilfsinfrafund.com", H, (), None),
+}
+MOVED_AND_FIXED = {
+    "gdelt_attribution": ("https://gdeltproject.org/", ProbeResult(200, "gdeltproject.org", H, (), None)),
+    "fund_house_invescomutualfund_com": ("https://www.invescomutualfund.com/literature-forms/factsheets",
+                                         ProbeResult(200, "www.invescomutualfund.com", H, (), None)),
+    "fund_house_www_zerodhafundhouse_com": ("https://www.zerodhacasefunds.com/resources/fund-documents",
+                                            ProbeResult(200, "www.zerodhacasefunds.com", H, (), None)),
+    "fund_house_www_ilfsinfrafund_com": ("https://www.ilfsinfrafund.com/other.html",
+                                         ProbeResult(200, "www.ilfsinfrafund.com", H, (), None)),
 }
 
 
@@ -230,11 +241,31 @@ def test_audited_entry_matches_what_the_source_answers(name):
     assert reason is None or reason in entry.block_reasons, (name, reason)
 
 
-@pytest.mark.parametrize("name", sorted(STILL_REAL))
-def test_moved_addresses_the_code_still_uses_stay_real_problems(name):
+@pytest.mark.parametrize("name", sorted(MOVED_AND_FIXED))
+def test_moved_addresses_now_watch_the_new_address(name):
+    url, answer = MOVED_AND_FIXED[name]
     entry = entry_for(name)
-    reason = diff(entry, STILL_REAL[name])
-    assert reason is not None and reason not in entry.block_reasons and not entry.known_block
+    assert entry.url == url and entry.expected_host == urlsplit(url).hostname
+    assert diff(entry, answer) is None
+    # The old answer (a forward or a 404) would now be reported, not silently accepted.
+    assert diff(entry, OLD_ANSWERS[name]) is not None and not entry.known_block
+
+
+def test_the_code_uses_the_same_new_addresses():
+    from app.services.analytics.fund_manager_resolvers import AMC_RESOLVERS
+    from app.services.news.copy import ABOUT_CREDIT_URL
+
+    assert ABOUT_CREDIT_URL == MOVED_AND_FIXED["gdelt_attribution"][0]
+    assert AMC_RESOLVERS["Invesco Mutual Fund"].landing_url == MOVED_AND_FIXED["fund_house_invescomutualfund_com"][0]
+    assert AMC_RESOLVERS["Zerodha CASE Mutual Fund"].landing_url == MOVED_AND_FIXED["fund_house_www_zerodhafundhouse_com"][0]
+    assert AMC_RESOLVERS["IL&FS Mutual Fund (IDF)"].landing_url == MOVED_AND_FIXED["fund_house_www_ilfsinfrafund_com"][0]
+
+
+def test_no_code_or_watch_entry_uses_the_old_addresses():
+    old = ("https://www.gdeltproject.org", "https://www.zerodhafundhouse.com",
+           "https://invescomutualfund.com/literature-and-form", "ilfsinfrafund.com/other.php")
+    paths = [*APP_DIR.rglob("*.py")]
+    assert [(o, p.name) for p in paths for o in old if o in p.read_text(encoding="utf-8")] == []
 
 
 def test_post_only_endpoints_are_probed_with_a_post():
