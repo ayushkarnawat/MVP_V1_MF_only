@@ -1,4 +1,5 @@
-import { formatPercent, scoreBand } from "./homeFormat";
+import type { ScoreBand } from "@/features/explore/types";
+import { formatPercent } from "./homeFormat";
 import { sumDecimals } from "./moversCopy";
 import type { WorthCardOut } from "./types";
 
@@ -28,6 +29,9 @@ export function percentPointDifference(a: string, b: string): string {
 
 export function worthChip(kind: WorthCardOut["kind"]): string {
   switch (kind) {
+    // TODO(copy): owner approval pending
+    case "band_drop":
+      return "Band change";
     case "weak_fund":
     case "underperforming":
       return "Performance";
@@ -38,12 +42,24 @@ export function worthChip(kind: WorthCardOut["kind"]): string {
   }
 }
 
+// TODO(copy): owner approval pending
+export function weakHeadline(name: string): string {
+  return `${name} scores Weak`;
+}
+
+// TODO(copy): owner approval pending
+export function bandDropHeadline(name: string): string {
+  return `${name} moved down a band`;
+}
+
 export function worthHeadline(card: WorthCardOut): string {
   const fund = card.scheme_name?.trim() ? card.scheme_name.trim() : "This fund";
 
   switch (card.kind) {
     case "weak_fund":
-      return `${fund} is among the weakest in its category`;
+      return weakHeadline(fund);
+    case "band_drop":
+      return bandDropHeadline(fund);
     case "underperforming":
       return `${fund} is lagging its category`;
     case "high_expense":
@@ -64,15 +80,11 @@ export function worthHeadline(card: WorthCardOut): string {
 
 export function scoreChip(
   card: WorthCardOut,
-): { text: string; color: string } | null {
+): { text: string; band: ScoreBand } | null {
   if (card.kind !== "weak_fund") return null;
-  const raw = card.evidence?.final_score;
-  if (raw == null) return null;
-  if (typeof raw === "string" && !raw.trim()) return null;
-  const num = Number(raw);
-  if (!isFinite(num) || isNaN(num)) return null;
-  const band = scoreBand(num);
-  return { text: `Score: ${band.word}`, color: band.color };
+  const band = card.evidence?.band;
+  if (band !== "Excellent" && band !== "Good" && band !== "Average" && band !== "Below Average" && band !== "Weak") return null;
+  return { text: `Score: ${band}`, band };
 }
 
 export function worthDetail(card: WorthCardOut): string {

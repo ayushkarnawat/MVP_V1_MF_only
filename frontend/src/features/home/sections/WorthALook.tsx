@@ -291,8 +291,8 @@ function WorthCard({ card }: { card: WorthCardOut }) {
           </span>
           {score ? (
             <span
-              data-score-color={score.color}
-              style={{ color: score.color }}
+              data-score-band={score.band}
+              style={{ color: "var(--warn-text)" }}
               className="rounded-full bg-[var(--warn-bg)] px-2 py-0.5 text-xs font-medium"
             >
               {score.text}
