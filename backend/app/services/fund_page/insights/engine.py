@@ -4,10 +4,11 @@ import uuid
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.reference import Scheme
-from app.services.analytics.scorer import _category_ter_context
+from app.models.reference import FundScoreV2, Scheme
+from app.services.analytics.category_ter import category_ter_context as _category_ter_context
 from app.services.analytics.scheme_universe import get_category_peers
 from app.services.analytics.ter import _latest_ter_for_scheme
 from app.services.fund_page.composition import build_composition
@@ -18,7 +19,13 @@ from app.services.fund_page.peers import (
     risk_return_scatter,
 )
 from app.services.fund_page.returns import inception_returns
-from app.services.fund_page.score import build_score
+from app.services.fund_page.blended_returns import build_blended_returns as build_score
+from app.services.explore.score_card import _basis
+from app.services.explore.score_config import BAND_FLOORS, BAND_LOWEST
+from app.services.analytics.scheme_universe import canonical_category
+from app.services.fund_page.summary import _household_holds_scheme
+from app.services.settings import get_setting
+from app.services.fund_page.insights.constants import PRIORITY_PERFORMANCE_YEARS
 from app.services.fund_page.schemas import (
     InsightEvidenceOut,
     InsightFactOut,
@@ -32,6 +39,61 @@ from app.services.fund_page.insights.rules import ALL_RULES, Fact, InsightInputs
 
 # Residual buckets are not a real sector a fund can be "concentrated" in.
 _NON_SECTORS = frozenset({"Others", "Other", "Unclassified"})
+
+_COMPONENT_LABELS = (
+    ("p_median", "rolling returns"), ("p_hit", "beats benchmark"),
+    ("p_capture", "market capture"), ("p_ir", "information ratio"),
+    ("p_sortino", "Sortino"), ("s_pe", "valuation"), ("p_ter", "cost"),
+)
+
+
+def _score_visible(db: Session, today: date) -> bool:
+    return bool(get_setting(db, "explore.score_visible", False, on=today)) and db.scalar(
+        select(FundScoreV2.scheme_id).where(
+            FundScoreV2.status == "PUBLISHED", FundScoreV2.as_of <= today,
+        ).limit(1)
+    ) is not None
+
+
+def _band_change_insight(db: Session, scheme: Scheme, ctx: ScopeContext, today: date) -> Fact | None:
+    if not _score_visible(db, today) or not _household_holds_scheme(db, scheme, ctx.member_ids):
+        return None
+    basis = _basis(db, scheme)
+    if basis.plan_type is None:
+        return None
+    category = canonical_category(basis.sebi_category)
+    snapshot = (
+        FundScoreV2.scheme_id == basis.id, FundScoreV2.status == "PUBLISHED",
+        FundScoreV2.as_of <= today, FundScoreV2.plan_type == basis.plan_type.value,
+        FundScoreV2.sebi_category.in_({category, category.rsplit(" - ", 1)[-1]}),
+    )
+    current = db.scalars(select(FundScoreV2).where(*snapshot).order_by(
+        FundScoreV2.as_of.desc()).limit(1)).first()
+    if current is None:
+        return None
+    previous = db.scalars(select(FundScoreV2).where(
+        *snapshot, FundScoreV2.as_of < current.as_of,
+        FundScoreV2.methodology_version == current.methodology_version,
+    ).order_by(FundScoreV2.as_of.desc()).limit(1)).first()
+    if previous is None or current.band is None or previous.band is None or current.band == previous.band:
+        return None
+    bands = [band for band, _ in BAND_FLOORS] + [BAND_LOWEST]
+    if current.band not in bands or previous.band not in bands:
+        return None
+    fell = bands.index(current.band) > bands.index(previous.band)
+    moves = [(getattr(current, column) - getattr(previous, column), label)
+             for column, label in _COMPONENT_LABELS
+             if getattr(current, column) is not None and getattr(previous, column) is not None]
+    moves = [(move, label) for move, label in moves if (move < 0 if fell else move > 0)]
+    if not moves:
+        return None
+    _, component = max(moves, key=lambda item: abs(item[0]))
+    verb, change = ("fell", "weakened") if fell else ("rose", "improved")
+    return Fact(
+        "score_band_change", "consideration" if fell else "strength", "warn" if fell else "pos",
+        f"Score {verb} from {previous.band} to {current.band} this month: {component} {change}",
+        [], PRIORITY_PERFORMANCE_YEARS,
+    )
 
 
 def overlap_pairs_from_stored(
@@ -195,6 +257,9 @@ async def build_insights(
 ) -> InsightsResponse:
     inputs = await gather_inputs(db, scheme, ctx, user_id, today)
     facts = evaluate_rules(inputs)
+    band_change = _band_change_insight(db, scheme, ctx, today)
+    if band_change is not None:
+        facts.append(band_change)
     ordered = sorted(facts, key=lambda fact: (fact.priority, fact.id))
     return InsightsResponse(
         key=[_out(fact) for fact in ordered if fact.list == "key"],
