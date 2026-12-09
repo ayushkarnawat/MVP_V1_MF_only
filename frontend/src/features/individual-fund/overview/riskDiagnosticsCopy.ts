@@ -1,4 +1,4 @@
-// TODO(copy): the mockup text; owner has not approved these labels (decisions 9 Dec, new sentences list)
+// Approved by the owner 9 Dec 2026 (decisions.md): the title and these eight labels.
 export const riskDiagnosticsCopy = {
   title: "Risk diagnostics",
   rows: [

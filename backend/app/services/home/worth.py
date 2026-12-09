@@ -476,7 +476,7 @@ def _published_scores(
         if basis.plan_type is None:
             continue
         category = canonical_category(basis.sebi_category)
-        matching = [row for row in histories[basis.id] if row.plan_type == basis.plan_type.value
+        matching = [row for row in histories[basis.id] if str(row.plan_type).upper() == basis.plan_type.value.upper()
                     and row.sebi_category in {category, category.rsplit(" - ", 1)[-1]}]
         if matching:
             latest = matching[0]

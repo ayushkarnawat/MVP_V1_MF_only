@@ -1,22 +1,27 @@
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import { PageSearch } from "../../../components/search/PageSearch";
 import { usePageSearchState } from "../../../components/search/usePageSearchState";
+import { fetchFundScores } from "@/features/fund-scores/api";
+import { fundScoresCopy } from "@/features/fund-scores/fundScoresLogic";
+import type { FundScoresPayload, FundScoresUnavailable } from "@/features/fund-scores/types";
 import { useScope } from "../../../shell/scope/ScopeContext";
+import { SectionCard } from "../common/SectionCard";
 import { useMfAnalytics } from "../data/analyticsStore";
 import { MutualFundsFrame } from "../frame/MutualFundsFrame";
 import { CategoryRankingGroup } from "./CategoryRankingGroup";
 import { CostValuationGroup } from "./CostValuationGroup";
+import { FundScoresGroup } from "./FundScoresGroup";
 import { PerformanceRankingGroup } from "./PerformanceRankingGroup";
-import { GROUP_TITLES, SHOW_FUND_QUALITY_SCORES } from "./otherLogic";
+import { GROUP_TITLES } from "./otherLogic";
 import { filterFundRows } from "./otherSearch";
-import { ScorerGroup } from "./ScorerGroup";
 
 interface GroupProps {
   id: string;
   anchor?: string;
   index: number;
   title: string;
-  description: string;
+  description?: string;
   children: React.ReactNode;
 }
 
@@ -38,7 +43,7 @@ function Group({ id, anchor, index, title, description, children }: GroupProps) 
           </span>
           <span>{title}</span>
         </h2>
-        <p className="text-sm text-[var(--ui-text-muted)]">{description}</p>
+        {description && <p className="text-sm text-[var(--ui-text-muted)]">{description}</p>}
       </div>
       {children}
     </section>
@@ -47,6 +52,35 @@ function Group({ id, anchor, index, title, description, children }: GroupProps) 
 
 function OtherAnalyticsBody({ query }: { query: string }) {
   const ter = useMfAnalytics("ter");
+  const { viewMode, memberId } = useScope();
+  const navigate = useNavigate();
+  const scope = viewMode === "aggregate" ? "combined" : memberId ?? "";
+
+  const [scoresData, setScoresData] = useState<FundScoresPayload | FundScoresUnavailable | null>(null);
+  const [scoresStatus, setScoresStatus] = useState<"loading" | "ready" | "error">("loading");
+
+  const loadScores = useCallback(() => {
+    if (!scope) return;
+    let active = true;
+    setScoresStatus("loading");
+    void fetchFundScores(scope)
+      .then((res) => {
+        if (!active) return;
+        setScoresData(res);
+        setScoresStatus("ready");
+      })
+      .catch(() => {
+        if (!active) return;
+        setScoresStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [scope]);
+
+  useEffect(() => loadScores(), [loadScores]);
+
+  const showScorer = !(scoresStatus === "ready" && scoresData?.status === "unavailable");
 
   if (ter.status === "error") {
     return (
@@ -85,21 +119,32 @@ function OtherAnalyticsBody({ query }: { query: string }) {
         <CostValuationGroup query={query} />
       </Group>
 
-      {SHOW_FUND_QUALITY_SCORES && (
+      {showScorer && (
         <Group
           id="scorer"
+          anchor="analytics-scores"
           index={1}
-          title={GROUP_TITLES.scorer}
-          description="Unifolio's proprietary score — 45% Return, 30% Downside Risk, 25% Consistency vs. SEBI category peers, with a small TER cost nudge. Click a fund for its full breakdown."
+          title={fundScoresCopy.groupTitle}
         >
-          <ScorerGroup />
+          <SectionCard
+            title={fundScoresCopy.groupTitle}
+            state={scoresStatus}
+            onRetry={loadScores}
+          >
+            {scoresData && (
+              <FundScoresGroup
+                data={scoresData}
+                onOpenFund={(schemeId) => navigate(`/explore/funds/${schemeId}`)}
+              />
+            )}
+          </SectionCard>
         </Group>
       )}
 
       <Group
         id="category"
         anchor="analytics-category"
-        index={SHOW_FUND_QUALITY_SCORES ? 2 : 1}
+        index={showScorer ? 2 : 1}
         title={GROUP_TITLES.category}
         description="Your fund returns compared with the average of funds in the same category and plan type, weighted by fund size."
       >
@@ -109,7 +154,7 @@ function OtherAnalyticsBody({ query }: { query: string }) {
       <Group
         id="ranking"
         anchor="analytics-ranking"
-        index={SHOW_FUND_QUALITY_SCORES ? 3 : 2}
+        index={showScorer ? 3 : 2}
         title={GROUP_TITLES.ranking}
         description="Each period compares funds in the same SEBI category and plan type."
       >

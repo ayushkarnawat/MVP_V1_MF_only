@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.reference import FundScoreV2, Scheme
@@ -59,7 +59,7 @@ def _band_change_insight(db: Session, scheme: Scheme, ctx: ScopeContext, today: 
     category = canonical_category(basis.sebi_category)
     snapshot = (
         FundScoreV2.scheme_id == basis.id, FundScoreV2.status == "PUBLISHED",
-        FundScoreV2.as_of <= today, FundScoreV2.plan_type == basis.plan_type.value,
+        FundScoreV2.as_of <= today, func.upper(FundScoreV2.plan_type) == basis.plan_type.value.upper(),
         FundScoreV2.sebi_category.in_({category, category.rsplit(" - ", 1)[-1]}),
     )
     current = db.scalars(select(FundScoreV2).where(*snapshot).order_by(

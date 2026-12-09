@@ -188,3 +188,14 @@ def test_data_gap_has_no_new_score(db):
     result = service.held_scores(db, NOW.date()).rows[0]
     assert result.old_score == "70.0" and result.new_score is None and result.new_band is None
     assert result.move is None and result.why == "Data was missing for this fund"
+
+
+def test_publish_skips_a_held_row_without_a_score_but_keep_accepts_it(db):
+    row = FundScoreV2(scheme_id=UUID(int=9), as_of=MONTH, amfi_code="100009", plan_type="REGULAR",
+        sebi_category=CATEGORY, tier="FULL", status="HELD", score=None, band=None, held_reason="data_gap",
+        peer_count=6, methodology_version="2.0", computed_at=NOW)
+    db.add(row)
+    db.commit()
+    assert service.publish_held(db, MONTH, [UUID(int=9)], owner(db), reason="Reviewed", now=NOW) == 0
+    assert db.get(FundScoreV2, (UUID(int=9), MONTH)).status == "HELD"
+    assert service.keep_held(db, MONTH, [UUID(int=9)], owner(db), reason="Reviewed") == 1

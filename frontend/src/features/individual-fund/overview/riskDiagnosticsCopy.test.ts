@@ -15,6 +15,6 @@ it("pins the draft labels and their order", () => {
     { key: "ter_vs_median_bps", label: "Expense ratio vs same-plan median" },
   ] });
   expect(readFileSync(resolve(__dirname, "riskDiagnosticsCopy.ts"), "utf8")).toContain(
-    "// TODO(copy): the mockup text; owner has not approved these labels (decisions 9 Dec, new sentences list)",
+    "// Approved by the owner 9 Dec 2026 (decisions.md): the title and these eight labels.",
   );
 });

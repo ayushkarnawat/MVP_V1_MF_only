@@ -38,7 +38,7 @@ def test_migration_and_guarded_upsert_postgres(monkeypatch):
                     return module
                 with Operations.context(MigrationContext.configure(connection)):
                     load('0079_x2_fund_score_v2.py').upgrade()
-                    migration = load('pipeline_sv2_score_hold_columns.py')
+                    migration = load('0084_sv2_score_hold_columns.py')
                     migration.upgrade()
                     columns = {c['name']: c for c in inspect(connection).get_columns('fund_score_v2')}
                     assert columns['published_at']['type'].timezone

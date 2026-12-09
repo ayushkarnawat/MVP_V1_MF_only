@@ -1,5 +1,8 @@
 import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import fundScoresReady from "@/features/fund-scores/fixtures/fund_scores.json";
+import fundScoresHidden from "@/features/fund-scores/fixtures/fund_scores_hidden.json";
+import type { FundScoresPayload, FundScoresUnavailable } from "@/features/fund-scores/types";
 import { indexVisible, sectionsForTab, type MfTabId } from "../../../lib/pageSections";
 import { renderInShell } from "../../../shell/testing";
 import * as fx from "../fixtures";
@@ -33,11 +36,13 @@ const mocks = vi.hoisted(() => ({
   getFundXray: vi.fn(),
   getWealthBenchmarks: vi.fn(),
   getWealthSeries: vi.fn(),
+  fetchFundScores: vi.fn(),
 }));
 
 vi.mock("../../auth/session", () => ({ getToken: () => "t1" }));
 vi.mock("../../auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "u-1" } }) }));
 vi.mock("../api", () => mocks);
+vi.mock("@/features/fund-scores/api", () => ({ fetchFundScores: mocks.fetchFundScores }));
 vi.mock("../../import/api", () => ({ postOpeningBalance: vi.fn().mockResolvedValue({}) }));
 vi.mock("../../dashboard/api", () => ({
   getAggregateDistributorComparison: vi.fn().mockResolvedValue({ members: [], rows: [] }),
@@ -87,7 +92,7 @@ const FIVE_HISTORY: HistoryPoint[] = [
 // - Overview: member mode hides Family Members; holdings-not-ready hides Value over time;
 //   SoldFundsSection and SummaryStrip are not indexed.
 // - Overlap: fewer than two funds (or category card grid) hides all 4 cards (0 sections).
-// - Other Analytics: SHOW_FUND_QUALITY_SCORES = false hides Fund Quality Scorer (3 visible groups).
+// - Other Analytics: unavailable fund scores hides analytics-scores (3 visible groups).
 // - Holdings Across: the X-Ray print entry belongs to a separate view, not this screen.
 const TAB_CASES: Array<{
   tab: MfTabId;
@@ -151,8 +156,13 @@ const TAB_CASES: Array<{
     tab: "analytics",
     path: "/portfolio/mutual-funds/analytics",
     render: () => renderInShell(<OtherAnalyticsPage />, { path: "/portfolio/mutual-funds/analytics", scope: { members } }),
-    waitForReady: () => screen.findByTestId("group-ranking"),
+    waitForReady: async () => {
+      await screen.findByTestId("group-ranking");
+      await screen.findByTestId("fund-scores-group");
+    },
     useCombinedAnalytics: true,
+    screenSectionIds: ["analytics-cost", "analytics-scores", "analytics-category", "analytics-ranking"],
+    absentSectionIds: [],
   },
 ];
 
@@ -193,6 +203,7 @@ beforeEach(() => {
     missing_funds: [],
   });
   mocks.retryAnalyticsScope.mockResolvedValue({ dispatched: true });
+  mocks.fetchFundScores.mockResolvedValue(structuredClone(fundScoresReady) as FundScoresPayload);
 });
 
 describe("Mutual Funds section anchors guard", () => {
@@ -231,4 +242,20 @@ describe("Mutual Funds section anchors guard", () => {
       }
     }
   );
+
+  it("analytics omits analytics-scores when fund scores are unavailable", async () => {
+    mocks.getAnalyticsScope.mockResolvedValue(fc.analyticsMfC());
+    mocks.fetchFundScores.mockResolvedValue(structuredClone(fundScoresHidden) as FundScoresUnavailable);
+
+    const { container } = renderInShell(<OtherAnalyticsPage />, {
+      path: "/portfolio/mutual-funds/analytics",
+      scope: { members },
+    });
+    await screen.findByTestId("group-ranking");
+
+    expect(container.querySelectorAll('[id="analytics-scores"]')).toHaveLength(0);
+    for (const id of ["analytics-cost", "analytics-category", "analytics-ranking"]) {
+      expect(container.querySelectorAll(`[id="${id}"]`)).toHaveLength(1);
+    }
+  });
 });

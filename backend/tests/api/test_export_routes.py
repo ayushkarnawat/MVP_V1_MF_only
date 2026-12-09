@@ -158,3 +158,22 @@ def test_startup_refuses_missing_or_non_https_export_api_origin_in_production(mo
     monkeypatch.setattr(settings, "export_api_origin", origin)
     with pytest.raises(RuntimeError):
         _assert_export_api_origin_configured()
+
+
+def test_fund_scores_for_is_read_on_the_server_only_when_the_section_is_selected(monkeypatch):
+    import uuid
+    from types import SimpleNamespace
+    from app.api import export as export_api
+    from app.services.analytics.scorer_v2 import held_funds
+    from app.services.export.render import ExportOptions
+
+    class Payload:
+        def model_dump(self, mode="json"):
+            return {"status": "ready", "rows": [], "counts": {}}
+
+    monkeypatch.setattr(held_funds, "held_fund_scores", lambda db, scope, on: Payload())
+    user = SimpleNamespace(id=uuid.uuid4())
+    without = ExportOptions(scope="family", section_ids=["analytics-cost"], cover=True, data_dates=True, show_folios="masked")
+    with_scores = without.model_copy(update={"section_ids": ["analytics-cost", "analytics-scores"]})
+    assert export_api._fund_scores_for(without, user, None) is None
+    assert export_api._fund_scores_for(with_scores, user, None)["status"] == "ready"

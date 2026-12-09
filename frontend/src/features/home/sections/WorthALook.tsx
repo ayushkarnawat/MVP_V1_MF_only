@@ -1,5 +1,7 @@
 import { ArrowRight } from "lucide-react";
+import { Link } from "react-router";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ScoreChip } from "@/features/explore/components/ScoreChip";
 import { AppLink } from "@/shell/nav/AppLink";
 import { paths } from "@/shell/nav/paths";
 import { formatDataDate } from "../../../lib/dataDates";
@@ -263,17 +265,49 @@ function ConcentrationVisual({
   );
 }
 
+function bandChipClass(band: string): string {
+  switch (band) {
+    case "Excellent":
+    case "Good":
+      return "bg-[var(--pos-bg)] text-[var(--pos-text)]";
+    case "Below Average":
+      return "bg-[var(--warn-bg)] text-[var(--warn-text)]";
+    case "Weak":
+      return "bg-[var(--neg-bg)] text-[var(--neg-text)]";
+    default:
+      return "bg-[var(--ui-card)] text-[var(--ui-text-muted)]";
+  }
+}
+
 function WorthCard({ card }: { card: WorthCardOut }) {
   const score = scoreChip(card);
+  const scoreValue = str(card.evidence.score);
   const headline = worthHeadline(card);
   const detail = worthDetail(card);
 
-  // Only the two cards about one named fund can open that fund's page; the cost and concentration links
-  // stay greyed (their target, a cost comparison or a holdings view, does not exist yet).
-  const reviewable = card.kind === "weak_fund" || card.kind === "underperforming";
+  const reasonLine =
+    card.kind === "weak_fund" ? str(card.evidence.reason_line) : null;
+  const dropLine =
+    card.kind === "band_drop" ? str(card.evidence.drop_line) : null;
+  const prevBand =
+    card.kind === "band_drop" ? str(card.evidence.previous_band) : null;
+  const currentBand =
+    card.kind === "band_drop" ? str(card.evidence.band) : null;
 
-  const linkText =
-    card.kind === "weak_fund" || card.kind === "underperforming"
+  const isV2ScoreCard =
+    (card.kind === "weak_fund" && reasonLine != null) ||
+    card.kind === "band_drop";
+
+  // Only cards about one named fund can open that fund's page; the cost and concentration links
+  // stay greyed (their target, a cost comparison or a holdings view, does not exist yet).
+  const reviewable =
+    card.kind === "weak_fund" ||
+    card.kind === "band_drop" ||
+    card.kind === "underperforming";
+
+  const linkText = isV2ScoreCard
+    ? "Open fund"
+    : card.kind === "weak_fund" || card.kind === "underperforming"
       ? "Review this fund"
       : card.kind === "high_expense"
         ? "See how costs compare"
@@ -292,11 +326,13 @@ function WorthCard({ card }: { card: WorthCardOut }) {
           {score ? (
             <span
               data-score-band={score.band}
-              style={{ color: "var(--warn-text)" }}
-              className="rounded-full bg-[var(--warn-bg)] px-2 py-0.5 text-xs font-medium"
+              className={`rounded-full px-2 py-0.5 text-xs font-medium ${bandChipClass(score.band)}`}
             >
               {score.text}
             </span>
+          ) : null}
+          {score && scoreValue ? (
+            <ScoreChip score={scoreValue} visible={true} />
           ) : null}
         </div>
 
@@ -304,8 +340,48 @@ function WorthCard({ card }: { card: WorthCardOut }) {
           {headline}
         </h3>
 
-        {detail ? (
-          <p className="text-xs text-[var(--ui-text-muted)] leading-relaxed">
+        {card.kind === "band_drop" && prevBand && currentBand ? (
+          <div
+            role="group"
+            aria-label={`${prevBand} → ${currentBand}`}
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            <span
+              data-testid="worth-card-band-from"
+              className={`rounded-full px-2 py-0.5 text-xs font-medium ${bandChipClass(prevBand)}`}
+            >
+              {prevBand}
+            </span>
+            <ArrowRight
+              size={12}
+              className="text-[var(--ui-text-muted)]"
+              aria-hidden="true"
+            />
+            <span
+              data-testid="worth-card-band-to"
+              className={`rounded-full px-2 py-0.5 text-xs font-medium ${bandChipClass(currentBand)}`}
+            >
+              {currentBand}
+            </span>
+          </div>
+        ) : null}
+
+        {reasonLine ? (
+          <p
+            data-testid="worth-card-reason"
+            className="text-xs leading-relaxed text-[var(--ui-text-muted)]"
+          >
+            {reasonLine}
+          </p>
+        ) : dropLine ? (
+          <p
+            data-testid="worth-card-drop-line"
+            className="text-xs leading-relaxed text-[var(--ui-text-muted)]"
+          >
+            {dropLine}
+          </p>
+        ) : detail ? (
+          <p className="text-xs leading-relaxed text-[var(--ui-text-muted)]">
             {detail}
           </p>
         ) : null}
@@ -322,13 +398,24 @@ function WorthCard({ card }: { card: WorthCardOut }) {
       <div className="mt-4 flex items-center justify-between border-t border-[var(--ui-divider)] pt-3 text-xs">
         <span />
         {reviewable && card.scheme_id ? (
-          <AppLink
-            to={paths.mutualFunds.fund(card.scheme_id)}
-            className="inline-flex items-center gap-1 text-[var(--ui-text)] hover:underline"
-          >
-            <span>{linkText}</span>
-            <ArrowRight size={14} className="text-[var(--ui-text-muted)]" aria-hidden="true" />
-          </AppLink>
+          isV2ScoreCard ? (
+            <Link
+              data-testid="worth-card-open-fund"
+              to={paths.mutualFunds.fund(card.scheme_id)}
+              className="inline-flex items-center gap-1 font-semibold text-[var(--pos-text)] hover:underline"
+            >
+              <span>{linkText}</span>
+              <ArrowRight size={14} className="text-[var(--pos-text)]" aria-hidden="true" />
+            </Link>
+          ) : (
+            <AppLink
+              to={paths.mutualFunds.fund(card.scheme_id)}
+              className="inline-flex items-center gap-1 font-semibold text-[var(--pos-text)] hover:underline"
+            >
+              <span>{linkText}</span>
+              <ArrowRight size={14} className="text-[var(--pos-text)]" aria-hidden="true" />
+            </AppLink>
+          )
         ) : (
           <span
             aria-disabled="true"

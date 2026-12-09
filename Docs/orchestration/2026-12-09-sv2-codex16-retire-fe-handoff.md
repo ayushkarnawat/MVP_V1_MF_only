@@ -1,0 +1,18 @@
+# Handoff: sv2-codex16-retire-fe (Codex-16: SF-6, retire the V1 scorer on the front end, PREPARED BUT NOT MERGED)
+**Status:** OPEN (9 Dec 2026). **Parent plan:** `Docs/superpowers/plans/2026-12-09-scorer-v2-frontend-packets-plan.md`, card SF-6 (read it); rules `Docs/orchestration/2026-12-09-sv2-common-rules.md` (read "Decide and report").
+**Work in:** `C:\Users\Dell\lanes\unifolio-sv2-retire-fe` (worktree, branch `batch/sv2-retire-fe`, cut from `batch/sv2`). Never in the main checkout. **Worker:** Codex. **Reviewer and committer:** Claude. You never commit, push, merge or switch branches.
+**Read first:** `Docs/orchestration/ui-common-rules-codex.md`, `wave-common-rules.md`, `2026-12-07-explore-common-rules.md`, `2026-12-09-sv2-common-rules.md`, and `decisions.md` (the two 9 Dec entries on V1 retirement).
+
+## Owner decision that shapes this lane
+The old V1 scorer stays live until staging passes. This branch is **prepared now and merged by the manager's Claude during the staging run, after the staging checks pass**, together with the backend branch `batch/sv2-retire`. It must apply cleanly on top of `batch/sv2` and break nothing that V2 uses.
+
+## Task (the SF-6 card, with one correction)
+- Delete: `features/analytics/FundScoreCard.tsx` (+ test), `features/analytics/ScorerSection.tsx` (+ test), `features/mutual-funds/other/ScorerGroup.tsx` (+ test; it is unmounted since SF-3), the `SHOW_FUND_QUALITY_SCORES` constant in `otherLogic.ts` and every use of it, the dead `FundRanking*` and V1 score types (`FundScoreRow`, `PortfolioScoreSummary`, `AggregatePortfolioScoreResponse`, `ScoreResponse` and friends) in the types files, `fundRanking` on the export payload type, the V1 `/score` API wrappers in `features/analytics` / `features/individual-fund` api files, the mobile leftovers SF-4 kept (`FundScoreDetailModal`, `scoreSummary` and the state around them in `mobile/features/analytics/MobileAnalyticsView.tsx`), and every test or fixture that only tested those.
+- **CORRECTION to the plan card (do not delete these):** `features/analytics/AnalyticsView.tsx`, the `print/PrintAnalyticsView.tsx` / `/print/analytics` route and `AnalyticsWrapper` stay: SB-13 made `AnalyticsView.tsx` the place that assembles the PDF export payload including the new `fund_scores` list, and the backend keeps the PDF export chain. Remove only the V1 scorer parts inside them (the score section, `scoreSummary` state, the V1 score fetch, the V1 `ranking` composite payload if nothing else reads it); keep Performance Ranking (`FundRankingSection` may keep its name) and Category Average Comparison and their percentile tones in `otherLogic.ts`.
+- Before deleting any symbol, `grep` its callers in `frontend/src`; if anything outside V1 still uses it, keep it and list it under `Kept, with reason`.
+- Test first: `frontend/src/features/no-legacy-scorer.guard.test.ts` greps `frontend/src` (non-test files) for `SHOW_FUND_QUALITY_SCORES`, `FundScoreRow`, `PortfolioScoreSummary`, `ScorerGroup`, `ScorerSection`, `FundScoreCard`, `FundRanking` (the type names only; `FundRankingSection` is allowed) and fails if any is present. It runs red first; green after the deletes.
+- Remove the scorer cases from `sectionGuard.test.tsx` and any guard list that names a deleted file (`guards.test.ts` file lists).
+- Fix import fallout. Codex cannot run the front-end suite in its sandbox: say so, run `git diff --check` and the type-level reasoning you can, and list `For Claude to run`.
+
+## Report
+CODEX REPORT block per `wave-common-rules.md`: files deleted (count and list), `Kept, with reason`, `Tests removed`, the guard test name, `For Claude to run` (`wave-fe-check.sh sv2-retire-fe types`, `test`, `build`), `Decisions`.

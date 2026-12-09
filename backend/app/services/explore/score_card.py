@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.reference import ExploreFundMetrics, FundScoreV2, NavHistory, Scheme
@@ -146,6 +146,7 @@ def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> 
     held = db.scalars(select(FundScoreV2).where(
         FundScoreV2.scheme_id == basis.id, FundScoreV2.status == "HELD", FundScoreV2.as_of > published.as_of,
         FundScoreV2.as_of <= today,
+        or_(FundScoreV2.held_reason.is_(None), FundScoreV2.held_reason != 'owner_kept'),
         *snapshot_basis,
     ).order_by(FundScoreV2.as_of.desc()).limit(1)).first()
     flags = [flag.lower() for flag in (published.flags or [])]

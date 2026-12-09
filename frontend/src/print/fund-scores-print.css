@@ -1,0 +1,130 @@
+[data-print-fund-scores] {
+  break-before: page;
+  page-break-before: always;
+}
+
+.print-fund-scores {
+  width: 180mm;
+  color: var(--print-ink);
+  font-family: "Manrope", sans-serif;
+}
+
+.print-fund-scores-count {
+  margin: 0 0 2.5mm 0;
+  font-size: 8.5pt;
+  line-height: 1.3;
+  color: var(--print-ink-3);
+}
+
+.print-fund-scores-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+  line-height: 1.35;
+}
+
+.print-fund-scores-table thead {
+  display: table-header-group;
+}
+
+.print-fund-scores-table th {
+  padding: 2mm 2mm;
+  text-align: left;
+  font-weight: 700;
+  font-size: 7.5pt;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--print-ink-3);
+  background: var(--print-chip-bg);
+  border-bottom: 1px solid var(--print-hairline);
+}
+
+.print-fund-scores-table th.print-fund-scores-num,
+.print-fund-scores-table td.print-fund-scores-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.print-fund-scores-row {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.print-fund-scores-table td {
+  padding: 2.2mm 2mm;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--print-hairline);
+  color: var(--print-ink);
+}
+
+.print-fund-scores-fund-title {
+  display: block;
+  font-weight: 600;
+  color: var(--print-ink);
+}
+
+.print-fund-scores-growth {
+  display: block;
+  margin-top: 0.8mm;
+  font-size: 7.5pt;
+  color: var(--print-ink-3);
+}
+
+.print-fund-scores-member {
+  color: var(--print-ink-2);
+}
+
+.print-fund-scores-muted {
+  color: var(--print-ink-3);
+}
+
+.print-fund-scores-band-pill {
+  display: inline-block;
+  padding: 0.6mm 2mm;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 7.5pt;
+  line-height: 1.2;
+  background: var(--print-chip-bg);
+  color: var(--print-ink-2);
+  white-space: nowrap;
+}
+
+.print-fund-scores-band-excellent {
+  background: var(--print-green);
+  color: var(--print-white);
+}
+
+.print-fund-scores-band-good {
+  background: var(--print-chip-bg);
+  color: var(--print-green-ink);
+}
+
+.print-fund-scores-band-average {
+  background: var(--print-chip-bg);
+  color: var(--print-ink-2);
+}
+
+.print-fund-scores-band-below-average,
+.print-fund-scores-band-weak {
+  background: var(--print-chip-bg);
+  color: var(--print-ink);
+}
+
+.print-fund-scores-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1mm;
+}
+
+.print-fund-scores-chip {
+  display: inline-block;
+  padding: 0.6mm 1.6mm;
+  border-radius: 1.5mm;
+  background: var(--print-chip-bg);
+  color: var(--print-ink-2);
+  font-size: 7pt;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
