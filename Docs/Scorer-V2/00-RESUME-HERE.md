@@ -10,6 +10,8 @@ contains, what is not built and three small points to settle at the start of Pha
 box at its top. No decision changed. **Next:** Phase 3 (pipeline, monthly job, QA hold), then Admin,
 re-pointing the old surfaces, the PDF section, and the release that deletes V1.
 
+**Execution status 9 Dec (late):** waves 0 and 1 are merged into `batch/sv2` (worktree `C:/Users/Dell/lanes/unifolio-sv2`); the lane board is `Docs/orchestration/2026-12-09-sv2-lane-board.md` and the history is in `delegation-log.md`. Nothing is deployed; staging is one combined deploy by the manager's Claude after the whole build.
+
 **Implementation plans written 9 Dec (not started):** `Docs/superpowers/plans/2026-12-09-scorer-v2-master-plan.md` (gates, waves, budget rules), `…-backend-plan.md` (Codex, SB-1 to SB-17), `…-frontend-packets-plan.md` (mockups first, then Antigravity cards SF-1 to SF-6).
 
 ## UPDATE 2026-12-03 — read this first
