@@ -245,3 +245,9 @@ def test_post_only_endpoints_are_probed_with_a_post():
     assert all(entry.method == "GET" and entry.body is None for entry in REGISTRY
                if entry.name not in {"index_valuations", "nse_indices", "nse_tri", "fund_house_www_axismf_com",
                                      "fund_house_www_boimf_in", "fund_house_www_trustmf_com"})
+
+
+def test_boi_answer_is_too_large_for_a_key_check():
+    # Live on 9 Dec 2026 the BOI answer ran past the probe's 64 KiB read, so a key check reported
+    # keys_missing:d on a healthy answer.
+    assert entry_for("fund_house_www_boimf_in").json_keys == ()
