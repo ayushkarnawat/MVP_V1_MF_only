@@ -31,6 +31,7 @@ class SeriesBundle:
     pe_fund_3m: dict[UUID, Decimal | None]
     pe_bench_3m: Decimal | None
     ter: dict[UUID, Decimal | None]
+    rf_annual_provisional: Decimal | None = None
 
 
 def _aligned(rows: list[tuple[date, Decimal]], anchors: list[date]) -> list[Decimal | None]:
@@ -86,6 +87,7 @@ def load_inputs(db: Session, group: PeerGroup, as_of: date) -> SeriesBundle:
         nav={key: _aligned(rows, month_ends) for key, rows in nav_rows.items()},
         bench=_aligned([(row.date, row.value) for row in bench_rows], month_ends),
         rf_annual=risk_free_month_end_mean(db, month_ends),
+        rf_annual_provisional=risk_free_month_end_mean(db, month_ends[-37:]),
         pe_fund_3m={key: _mean_three(values, months) for key, values in fund_pe.items()},
         pe_bench_3m=_mean_three(index_pe, months),
         ter={key: ter_rows.get(key) for key in scheme_ids},

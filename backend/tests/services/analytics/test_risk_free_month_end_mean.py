@@ -30,6 +30,7 @@ def test_uses_last_value_on_or_before_month_end():
     with make_session() as db:
         seed(db, date(2026, 1, 20), "6")
         seed(db, date(2026, 1, 30), "7")
+        seed(db, date(2026, 2, 27), "7")
         seed(db, date(2026, 3, 1), "99")
         seed(db, ENDS[0], "99", series="other")
         seed(db, ENDS[0], "99", kind=BenchmarkReturnType.TRI)
@@ -49,4 +50,5 @@ def test_ignores_config_fallback(monkeypatch):
     with make_session() as db:
         assert risk_free_month_end_mean(db, ENDS) is None
         seed(db, ENDS[0], "0")
+        seed(db, ENDS[1], "0")
         assert risk_free_month_end_mean(db, ENDS) == Decimal(0)

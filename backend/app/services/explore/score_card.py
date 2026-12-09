@@ -93,7 +93,7 @@ def _not_scored_reason(db: Session, scheme: Scheme, today: date) -> str:
     if scheme.plan_type is None:
         return "plan_unknown"
     category = canonical_category(scheme.sebi_category)
-    if category not in CATEGORY_BENCHMARK:
+    if not scheme.is_active or category not in CATEGORY_BENCHMARK:
         return "out_of_scope"
     count = db.scalar(select(func.count()).select_from(ExploreFundMetrics).where(
         ExploreFundMetrics.category_key == category, ExploreFundMetrics.plan_type == scheme.plan_type.value,
@@ -139,8 +139,8 @@ def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> 
     ).order_by(FundScoreV2.as_of.desc()).limit(1)).first() if basis.plan_type is not None else None
     common = dict(scheme_id=scheme_id, basis_scheme_id=basis.id, idcw_growth_twin=basis.id != scheme_id,
                   as_of=today, computed_at=now, rank_visible=rank_visible)
-    if published is None:
-        reason = _not_scored_reason(db, basis, today)
+    reason = _not_scored_reason(db, basis, today)
+    if published is None or reason in {'plan_unknown', 'out_of_scope', 'small_group'}:
         return ScoreCard(**common, state="not_scored", reason=reason,
                          text_key=NOT_SCORED_TEXT_KEYS[reason], bars=_bars(None, []))
     held = db.scalars(select(FundScoreV2).where(

@@ -1,5 +1,5 @@
 """Pure monthly scoring orchestration over the shared metric library."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal, localcontext
 from statistics import median as ordinary_median
@@ -8,6 +8,7 @@ from uuid import UUID
 
 from app.services.analytics.scorer_v2.universe import PeerGroup, SchemeRef
 from app.services.explore.benchmarks import ter_gap_bps
+from app.services.explore.peer_rule import peer_flag
 from app.services.explore.score_card import NOT_SCORED_TEXT_KEYS
 from app.services.explore.score_config import COMPONENT_KEYS
 from app.services.explore.score_math import band_for, combine, rank_scores
@@ -35,6 +36,7 @@ class FundResult:
     flags: list[str]
     display_only: dict[str, str | None]
     not_scored_reason: str | None
+    benchmark_gaps: list[tuple[str, date]] = field(default_factory=list)
 
 
 def _raw(bundle: 'SeriesBundle', ref: SchemeRef, months: int,
@@ -54,15 +56,18 @@ def _raw(bundle: 'SeriesBundle', ref: SchemeRef, months: int,
             hit += weight * library.hit_rate(rolling, rolling_bench, weights) * Decimal(100)
     returns = [current / previous - 1 for previous, current in zip(values, values[1:])]
     bench_returns = [current / previous - 1 for previous, current in zip(benchmark, benchmark[1:])] if bench_ok else []
+    annual_rf = bundle.rf_annual if months == 84 else getattr(bundle, 'rf_annual_provisional', None)
+    if annual_rf is None:
+        raise ValueError(f'risk-free input missing for {months}-return run')
     pe_fund = bundle.pe_fund_3m.get(ref.scheme_id)
     pe_bench = bundle.pe_bench_3m
     raw = dict(median=median, hit=hit,
                capture=library.capture_ratio(returns, bench_returns),
                ir=library.information_ratio(returns, bench_returns),
-               sortino=library.sortino(returns, [bundle.rf_annual]) if bundle.rf_annual is not None else None,
+               sortino=library.sortino(returns, [annual_rf]),
                relpe=pe_fund / pe_bench if pe_fund is not None and pe_fund > 0 and pe_bench is not None and pe_bench > 0 else None,
                ter=bundle.ter.get(ref.scheme_id))
-    rf = [bundle.rf_annual] * len(returns) if bundle.rf_annual is not None else []
+    rf = [annual_rf] * len(returns)
     return raw, dict(max_drawdown=library.max_drawdown(prices),
                      up_capture=library.capture(returns, bench_returns, 'up'),
                      down_capture=library.capture(returns, bench_returns, 'down'),
@@ -122,8 +127,6 @@ def _run(group: PeerGroup, bundle: 'SeriesBundle', funds: list[SchemeRef], month
 
 
 def score_group(group: PeerGroup, bundle: 'SeriesBundle', as_of: date) -> list[FundResult]:
-    if group.flag == 'not_ranked':
-        return []
     if not bundle.month_ends or bundle.month_ends[-1] != as_of:
         raise ValueError('series must end at as_of')
     with localcontext() as ctx:
@@ -134,8 +137,19 @@ def score_group(group: PeerGroup, bundle: 'SeriesBundle', as_of: date) -> list[F
                     and all(value is not None and value > 0 for value in values[-count:]))
 
         full = [ref for ref in group.full if clean(ref, 85)]
-        provisional = [ref for ref in group.full + group.provisional if ref not in full and clean(ref, 37)]
+        provisional = [ref for ref in group.provisional if clean(ref, 37)]
         peer_count = len(full)
+        group = replace(group, flag=peer_flag(peer_count, minimum=group.peer_minimum))
+        gaps = [(group.category_key, month) for month, value in zip(bundle.month_ends, bundle.bench)
+                if value is None]
+        if group.flag != 'not_ranked' and (bundle.rf_annual is None or
+                (provisional and getattr(bundle, 'rf_annual_provisional', None) is None)):
+            raise ValueError('risk-free input missing for scoring run')
+        if group.flag == 'not_ranked':
+            identities = dict.fromkeys([ref.scheme_id for ref in group.full + group.provisional] + list(group.not_scored))
+            return [FundResult(identity, 'FULL', {}, {}, None, None, None, peer_count, [], {},
+                               group.not_scored.get(identity, 'small_group').removeprefix('not_scored.'), gaps)
+                    for identity in identities]
         rows = _run(group, bundle, full, 84, _FULL_HORIZONS, peer_count)
         if provisional:
             horizons = ((12, Decimal(1) / 3), (36, Decimal(2) / 3))
@@ -149,8 +163,10 @@ def score_group(group: PeerGroup, bundle: 'SeriesBundle', as_of: date) -> list[F
         reasons = dict(group.not_scored)
         for ref in group.full + group.provisional:
             if ref.scheme_id not in by_id:
-                reasons[ref.scheme_id] = NOT_SCORED_TEXT_KEYS['history_under_3_years']
+                reasons[ref.scheme_id] = 'data_gap' if ref in group.full else NOT_SCORED_TEXT_KEYS['history_under_3_years']
         for identity, reason in reasons.items():
             by_id[identity] = FundResult(identity, 'FULL', {}, {}, None, None, None, peer_count, [], {}, reason)
         order = [ref.scheme_id for ref in group.full + group.provisional] + list(group.not_scored)
+        for row in by_id.values():
+            row.benchmark_gaps = gaps
         return [by_id[identity] for identity in dict.fromkeys(order)]
