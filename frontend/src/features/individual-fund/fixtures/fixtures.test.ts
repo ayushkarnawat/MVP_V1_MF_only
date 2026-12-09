@@ -188,8 +188,8 @@ const SCHEMAS: Record<string, Schema<unknown>> = {
 };
 
 describe("Individual Fund golden fixtures", () => {
-  it("has the original 35 goldens plus the household not-held golden", () => {
-    expect(FIXTURE_NAMES).toHaveLength(36);
+  it("has the goldens left after the V1 score fixtures were retired, plus the household not-held golden", () => {
+    expect(FIXTURE_NAMES).toHaveLength(34);
     expect(FIXTURE_NAMES).toEqual(Object.keys(SCHEMAS).sort());
     expect(FIXTURE_NAMES).toEqual(expect.arrayContaining(["overlap_fund", "overlap_unavailable", "overlap_compare"]));
   });
