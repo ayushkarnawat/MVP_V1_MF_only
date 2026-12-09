@@ -1,0 +1,194 @@
+# Staging deploy guide: Scorer V2 (the monthly Unifolio Fund Score), 9 Dec 2026
+
+**FROZEN: tag `sv2-rc` (branch `batch/sv2`), commit `56265869b949f7f7f04a29ecf36502bd38cd71c9`.** The tag name is a variable: the manager confirms it with `git rev-parse sv2-rc` (step 2); every later step uses `$TAG`. Part 2 (step 14) uses the second tag `sv2-retire-rc`, commit `76a0db91fce96f798928dbb3f6e9ec73e97ca38d`, variable `$TAG2`.
+
+**System:** the LeapSwitch VM behind `ls-redesign.unifolio.in`. Nothing is done on AWS. Admin site: `admin.unifolio.in`.
+**Baseline:** `sv2-rc` was cut from `explore-rc` (`9878e4b506b040fc1a8a40ad3ad6846c02fe4e25`, Alembic `0083`). Step 3 reads the VM's Alembic revision:
+
+| VM at step 3 | What to do |
+|---|---|
+| `0083` (Explore deployed) | This guide as written. One new migration, `0084`. |
+| `0069` or `0071` (Explore NOT deployed yet) | Deploy `sv2-rc` with the Explore guide (`2026-12-08-staging-deploy-guide-explore.md`, with `$TAG` = `sv2-rc`; it then runs 0070 to 0084 and Explore's own steps 1 to 12), then come back and do this guide's steps 10 to 14 only. Ask the owner first. |
+
+## One-screen summary
+- **What:** Scorer V2: a monthly 0 to 100 score for diversified equity funds, five bands (Excellent, Good, Average, Below Average, Weak), shown on the fund page (with a closed Risk diagnostics block), Home ("Worth a look" chip, weak-fund and band-drop cards), Other Analytics ("Fund scores" table), the mobile analytics list, the PDF export (last page), Insights (band change) and Explore. A new Admin page, **Scorer review**, lists scores that moved more than 15 points so the owner can publish them or keep the old ones. The score stays OFF until step 13.
+- **Migration (additive):** `0084_sv2_score_hold_columns` adds `held_reason` and `published_at` to `fund_score_v2`. No new secret, no new `.env` setting.
+- **New job:** `scorer-v2-monthly`, crontab `0 8 22 * *` (22nd, 08:00 IST: after `valuation-monthly` on the 21st, whose P/E rows the score needs). Alert lines `SCORER_V2_ALERT ...` in the cron wrapper email you for held scores, data gaps, a failed group or a missing risk-free rate.
+- **Order that cannot change:** backup, migrate, deploy, input check, dry run, real run (two months, oldest first), Admin review, crontab, then switch the score ON, then the checks.
+- **Postgres-only tests are run by the manager on the manager's laptop in step 7a** (owner decision, 9 Dec).
+- **V1 retirement is step 14, last, only after every check passes** and the owner says yes (owner decision, 9 Dec). It drops the old `fund_scores` table (migration 0085): a backup first.
+- **Owner words needed (GATE):** backup, build, migrate, deploy, the real job runs, crontab, switching the score ON, step 14.
+
+**Evidence on the release code (developer machine):** Wave gates and one Opus whole-branch review (R2) done; the R2 findings were fixed. Final front-end run on `sv2-rc`: 9,913 passed, 2 failed (the cleanup hang below, and a `StatBand` loading test that passes alone: timing under load). Backend: a full run before the last small changes passed except the known Windows temp-folder failures; the last full run was stopped at 36% by the owner's decision (9 Dec), with targeted runs covering every later change. The step 7a Postgres tests and the first real run are therefore the real proof. Known, not bugs: test `test_tbill_series_async::test_mismatched_release_date_is_not_cached` fails on Windows temp folders (also on the base branch); `FundScoreSection.test.tsx > does_not_show_old_diagnostics_when_scheme_changes_and_aborts_on_unmount` times out in test cleanup (component verified).
+
+## Terminals
+| Terminal | Where | Used for |
+|---|---|---|
+| A | The manager's laptop (WSL), repo root | git, the Postgres tests (step 7a), curl from outside |
+| V | SSH on the VM: `ssh deploy@ls-redesign.unifolio.in` (hostname, never the IP; from WSL only) | everything else |
+| B | Chrome on the manager's laptop, signed in to a test account; a second window signed in to `admin.unifolio.in` as the Owner | the checks |
+
+Rules: one command at a time, show its output; stop at every STOP; GATE steps need the owner's yes; never print `.env` values or `DATABASE_URL`; never run `clean-db.sh`, `restore.sh` or `rollback.sh` unasked; `</dev/null` on every `docker compose run` or `exec`; use `docker compose run --rm -T` for app code; read `deploy-guide-standing-lessons.md` first.
+
+## Step 1: before anything
+1. Confirm with the owner that the release can go and which time window. Avoid 02:00 to 03:30 and 05:40 to 07:00 IST (daily jobs hold locks).
+2. Ask the owner which two month-ends to score in step 10 (default: the last two complete months, for example 31 Oct and 30 Nov 2026).
+
+## Step 2 (A): the tag
+```bash
+git fetch origin --tags --force && git rev-parse "$TAG^{commit}" && git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}"
+```
+The hash must equal `56265869b949f7f7f04a29ecf36502bd38cd71c9`. STOP if not.
+
+## Step 3 (V): pre-flight, read-only
+```bash
+cd /opt/unifolio-redesign && git rev-parse --abbrev-ref HEAD && git log -1 --format=%H && git status --short
+df -h / | tail -1
+cd deploy/leapswitch && sudo docker compose ps --format '{{.Service}} {{.Image}} {{.Status}}' </dev/null
+sudo docker compose run --rm -T backend alembic current </dev/null
+sudo crontab -l > ~/crontab.before-sv2.$(date +%F)
+sudo docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT date_trunc('"'"'month'"'"', as_of_date) m, count(*) FROM fund_pe_monthly GROUP BY 1 ORDER BY 1 DESC LIMIT 6;"' </dev/null
+```
+Expected: branch `leapswitch-redesign`; no status lines; `alembic current` is `0083 (head)` (else see the table above). Record HEAD as `<baseline>`. **P/E check:** the last query must list the two months chosen in step 1 and the three before each (the score needs fund P/E for 3 months ending at the scored month). If a month is missing: STOP, tell the owner (`valuation-monthly` has to run first, a public download that needs the owner's yes). CHECK: the exact column name of the date in `fund_pe_monthly` (`\d fund_pe_monthly`); fix the query, do not guess.
+
+## Step 4 (V): backup. GATE
+`sudo /opt/unifolio-redesign/deploy/leapswitch/scripts/backup.sh < /dev/null; echo backup_exit=$?`, then list the bucket's `postgres/` prefix: today's dump with a non-zero size. Keep its name: it is the database rollback point.
+
+## Step 5 (V): switch the code
+```bash
+cd /opt/unifolio-redesign && git fetch origin --tags --force && git checkout -B leapswitch-redesign "$TAG" && git rev-parse HEAD
+```
+The printed hash must equal step 2's.
+
+## Step 6 (V): settings
+`sudo cp -p "$(readlink -f deploy/leapswitch/.env)" /root/env.before-sv2.$(date +%F)`. No `.env` change. In Admin, Settings, confirm `explore.score_visible` is **false** (it stays false until step 13).
+
+## Step 7 (V): build the back end. GATE
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch
+old=$(sudo docker image inspect -f '{{.Id}}' leapswitch-backend:latest); sudo docker tag "$old" leapswitch-backend:before-sv2
+sudo docker compose build backend </dev/null; echo build_exit=$?
+sudo docker compose run --rm -T backend alembic heads </dev/null
+```
+Expected: `build_exit=0`, one head, `0084`.
+
+## Step 7a (A): the Postgres-only tests, on the manager's laptop. GATE
+These need a real Postgres. **Never point a test at the staging database.** On the laptop, in the repo at `$TAG`, start a throw-away Postgres (for example `docker run --rm -d --name sv2-pg -p 55432:5432 -e POSTGRES_PASSWORD=test postgres:16`) and set `TEST_DATABASE_URL` the way `backend/tests/functional_postgres/conftest.py` expects (read it). Then:
+```bash
+cd backend
+python -m pytest tests/functional_postgres/test_scorer_v2_persist.py tests/functional_postgres/test_scorer_v2_monthly.py -q -p no:cacheprovider
+cd .. && sh deploy/leapswitch/tests/test-run-job.sh
+```
+Expected: all pass. A failure: STOP and report the first failing line; do not retry blindly. Stop the throw-away Postgres afterwards (`docker stop sv2-pg`).
+
+## Step 7b (V): migrate. GATE
+Inside the time window:
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch
+sudo docker compose run --rm -T backend alembic upgrade head </dev/null; echo migrate_exit=$?
+sudo docker compose run --rm -T backend alembic current </dev/null
+sudo docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\d fund_score_v2"' </dev/null
+```
+Expected: `migrate_exit=0`; current `0084 (head)`; `fund_score_v2` has `held_reason` and `published_at`. A failed migration: report, do not retry.
+
+## Step 8 (V): deploy. GATE
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch && sudo sh -c 'nohup sh ./scripts/deploy-redesign.sh --full > /tmp/sv2-deploy.log 2>&1; echo $? > /tmp/sv2-deploy.exit' &
+```
+`/tmp/sv2-deploy.exit` must contain `0`. Then the admin site and the proxy:
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch
+sudo docker run --rm -v "$(pwd)/../../frontend:/app" -w /app node:20-alpine sh -c "npm run build:admin"
+sudo docker compose up -d --force-recreate caddy backend worker </dev/null
+sudo docker compose ps --format '{{.Service}} {{.Status}}' </dev/null
+sudo docker compose logs --tail 40 backend </dev/null
+```
+Report any "Refusing to start" line.
+
+## Step 9 (V): front-end text proof
+Search all built files for each phrase; each count at least 1:
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch
+for s in 'Unifolio Fund Score' 'Risk diagnostics' 'Band change' 'Scorer review' 'waiting for your review' 'Moved from'; do printf '%s: ' "$s"; sudo docker run --rm -v "$(pwd)/../../frontend/dist:/d:ro" -v "$(pwd)/../../frontend/dist-admin:/a:ro" alpine sh -c "grep -rl \"$s\" /d/assets /a 2>/dev/null | wc -l"; done
+```
+Report the nearest wording for any zero; the owner judges.
+
+## Step 10 (V): the first run. GATE each
+All three commands read from the live database. Replace `<M1>` with the older and `<M2>` with the newer month-end from step 1 (format `2026-10-31`).
+1. **Input check (read-only):**
+   `sudo docker compose run --rm -T backend python scripts/scorer_v2_input_check.py --as-of <M2> </dev/null`
+   Expected: PASS for every input of the last 3 month-ends. Any FAIL: STOP and show it (the table lists which input is missing).
+2. **Dry run (writes nothing):**
+   `sudo docker compose run --rm -T backend python scripts/jobs/scorer_v2_monthly.py --as-of <M2> --dry-run </dev/null`
+   Show the summary and the report to the owner (band spread per category, flags per component, peer counts). **GATE: the owner says "run it".**
+3. **Real runs, older month first** (so the second month has a published score to compare with and the review step has something to show):
+   `sudo docker compose run --rm -T backend python scripts/jobs/scorer_v2_monthly.py --as-of <M1> </dev/null`, then the same with `<M2>`. Each prints a JOB_SUMMARY line; record it. Exit 0 expected; a non-zero exit names the failed groups: STOP and report.
+   The first month publishes everything (nothing to compare with). The second month may hold some funds that moved more than 15 points; a `SCORER_V2_ALERT held=<n>` line is normal.
+4. Database check: `SELECT status, count(*) FROM fund_score_v2 GROUP BY 1;` Expected: PUBLISHED rows for both months, plus HELD rows only if step 3 said so.
+
+## Step 11 (V): crontab. GATE
+```bash
+sed 's#/opt/unifolio/#/opt/unifolio-redesign/#g' /opt/unifolio-redesign/deploy/leapswitch/crontab.leapswitch > ~/crontab.sv2
+diff ~/crontab.before-sv2.* ~/crontab.sv2
+```
+The diff must add exactly one line: `scorer-v2-monthly` (`0 8 22 * *`). STOP if a line present before is gone. After the yes: `sudo crontab ~/crontab.sv2 && sudo crontab -l | grep -c scorer-v2-monthly` prints `1`. Also confirm the cron wrapper has the new alert pattern: `sudo grep -c 'SCORER_V2_ALERT' /opt/unifolio-redesign/deploy/leapswitch/scripts/run-job.sh` prints `1`.
+
+## Step 12 (B): Admin review
+In the Owner's Admin window: open **Scorer review** (new sidebar entry). If step 10 held funds: the page lists them (fund, plan, last published, new score, move, why held). 
+1. Select one row, click **Keep old scores**, type a reason, confirm. The list drops it; the row's old score still shows to users.
+2. Select another and **Publish selected** with a reason; confirm. Then open **Admins & audit**: one audit record per action (kind `scorer.keep`, `scorer.publish`, with your reason).
+3. If nothing was held, the page shows its empty state; the Today page has no "scores waiting" line. That is a valid outcome: tell the owner.
+4. Sign in as a non-owner Admin role: the Scorer review entry is not shown, and `/admin/scorer-review` shows "Not allowed".
+
+## Step 13: switch the score ON, then the checks. GATE
+**Owner's yes first.** In Admin, Settings, set `explore.score_visible` to **true**. Then in Chrome (a test family with real holdings; light and dark; 1280 px and 375 px):
+1. **Fund page** (Mutual Funds, a held equity fund): the Unifolio Fund Score card beside the stat band: score to one decimal and the band word as a coloured chip; rank line "Rank {r} of {n} · {category}, {plan} plans · as of {date}"; seven bars; weights line; "How is this calculated" opens the methodology; a closed **Risk diagnostics** block that opens to eight rows. A debt fund, an IDCW fund (says "Scored on the Growth plan of this fund") and a fund with a short history (provisional line) each show their own message, never a blank card.
+2. **Home:** the chip beside a held fund, and, when a fund is Weak or moved down a band, the "Worth a look" card with its sentence; the link opens the fund.
+3. **Other Analytics:** the "Fund scores" table (count line, bands, scores, rank, change, not-scored reasons); a row opens the fund; no total or portfolio row anywhere.
+4. **Mobile** (375 px): the list under Analytics; no horizontal scroll with a long fund name.
+5. **Insights** on a fund page: the "Moved from {previous} to {band} this month" line appears for a fund whose band changed.
+6. **PDF export** (Export, include Other Analytics): the PDF ends with a **Fund scores** page and a Contents entry for it; export again with the section unticked: no page.
+7. **Explore:** a category page shows score columns; a fund's Explore page shows the same score and band as the portfolio page.
+8. **Held fund:** a fund kept in step 12 shows its **old** score, with its held line ("Score held since {date} while new data is checked"), never a blank score.
+9. **Switch test:** set `explore.score_visible` back to **false**: the card, the Home chip and cards, the Fund scores table, the mobile list, the Insights line and the PDF page all disappear with no empty box; set it **true** again.
+10. Report the browser console errors (none expected) and the Admin Jobs page row for `scorer-v2-monthly` (shows the 22nd schedule and the two manual runs).
+
+## Step 14 (V): V1 retirement. GATE: only after steps 1 to 13 all passed and the owner says yes
+This removes the old scorer from the product: the old score page parts, the old `/score` routes and the old `fund_scores` table (migration `0085_sv2_retire_v1_drop_fund_scores`, which deletes that table's rows and the cached composite ranking rows; its downgrade recreates an empty table only). The PDF export, Category Average Comparison and Performance Ranking stay.
+1. **Tag:** `git fetch origin --tags --force && git rev-parse "$TAG2^{commit}"` must equal `76a0db91fce96f798928dbb3f6e9ec73e97ca38d`. The tag was cut from `sv2-rc`; it holds the backend and front-end retirement branches merged on top.
+2. **Backup (GATE, new dump):** step 4 again; keep the file name: restoring it brings back `fund_scores`.
+3. Repeat step 5 (with `$TAG2`), step 7 (`alembic heads` must now be `0085`), step 7b (current `0085 (head)`; `\d fund_scores` says the relation does not exist), step 8 (`/tmp/sv2-deploy.exit` is `0`; use the name `sv2-retire-deploy` for the log and exit files).
+4. **Checks (B):** the fund page score card, Home, Other Analytics table, mobile list, PDF last page and Admin Scorer review still work exactly as in step 13 (score ON). The old Fund Quality Scorer parts are gone everywhere (the Other Analytics page shows Cost, Fund scores, Category and Ranking groups only). Run the PDF export once with Other Analytics included: it still downloads. Console clean.
+5. If any check fails: report; the rollback below.
+
+## Rollback (only on the owner's yes)
+Code: `cd /opt/unifolio-redesign && git checkout -B leapswitch-redesign <baseline>` (for step 14: the `sv2-rc` hash), restore `.env` from step 6's copy, `sudo docker tag leapswitch-backend:before-sv2 leapswitch-backend:latest`, `cd deploy/leapswitch && sudo sh ./scripts/deploy-redesign.sh && sudo docker compose up -d --force-recreate backend worker caddy </dev/null`, reinstall `~/crontab.before-sv2.*`. Switch the score off first: `explore.score_visible` false hides every V2 surface. Database: `0084` only added two nullable columns, so the older code runs on the new schema; do nothing to the database unless asked. After step 14, going back below `0085` means restoring step 14's dump (the downgrade only recreates an empty table); the owner decides.
+
+## Owner-only items
+The yes at every GATE; the two month-ends; which held scores to publish or keep; switching the score ON; step 14; the wording check in step 9.
+
+## Known open items (not bugs)
+- The Admin Scorer review page shows a draft "could not save" line also when the list fails to load (minor).
+- Older held rows from an earlier month are not reachable in Admin; the next monthly run handles them (minor).
+- Fund rows open the Explore fund page; both show the same card (minor).
+
+## Record (filled by the executing Claude)
+Date and time, baseline and new HEAD, Alembic before and after, Postgres test counts, the P/E check output, the input check, dry-run report and both JOB_SUMMARY lines, held counts, the crontab diff, Admin review results with audit entries, every check result in step 13 (light, dark, 375 px), the step 14 backup name and results, anything that differed, anything not checked, and exactly what (if anything) was done on AWS.
+
+## Prompt for the manager's Claude
+Copy this block whole.
+
+```text
+You are the manager's Claude. Deploy the Unifolio Scorer V2 release (the monthly fund score) to the LeapSwitch staging VM behind ls-redesign.unifolio.in. Nothing is done on AWS.
+
+Project folder to open: the unifolio repo on this laptop (WSL), branch leapswitch-redesign, then fetch tags.
+Tag: sv2-rc. The tag is a variable: confirm it with `git fetch origin --tags --force && git rev-parse sv2-rc^{commit}`. The commit must equal 56265869b949f7f7f04a29ecf36502bd38cd71c9. If it differs, STOP and tell me. A second tag, sv2-retire-rc (commit 76a0db91fce96f798928dbb3f6e9ec73e97ca38d), is used only in step 14.
+Guide: Docs/orchestration/2026-12-09-staging-deploy-guide-scorer-v2.md. Read it in full, then Docs/orchestration/deploy-guide-standing-lessons.md. Step 3 shows whether the VM is at Alembic 0083 (Explore deployed). If it is at 0069 or 0071, STOP and ask me before anything else.
+
+Follow the guide step by step, in order, one command at a time, showing each output. Stop at every STOP. At every step marked GATE, ask me and wait for my clear yes before running it. Never print .env values or DATABASE_URL. Never run clean-db.sh, restore.sh or rollback.sh. Never point a test at the staging database. Run the Postgres-only tests (step 7a) yourself on this laptop against a throw-away Postgres, as the guide says; STOP on any failure. Put </dev/null on every docker compose run or exec. Use `docker compose run --rm -T`, never `exec`, for app code.
+Time window: run the migration step outside 02:00 to 03:30 IST and 05:40 to 07:00 IST.
+Where the guide says CHECK, do not guess: read the code or the VM, tell me what you found, and wait if it changes the plan. Where it says <FILL>, tell me; do not invent.
+Keep explore.score_visible OFF until step 13 and set it only after my yes. In step 12 and 13 I (the owner) am in Chrome with you: tell me exactly what to click and what to look for, and ask me for the result of each check before moving on.
+Step 14 (the V1 retirement, tag sv2-retire-rc) is done only after steps 1 to 13 passed and I say yes. Take a fresh backup first.
+When done, write the deploy record as Docs/orchestration/2026-12-xx-staging-deploy-record-scorer-v2.md in the format of 2026-12-04-staging-deploy-record-mf-release.md: what ran, every result, what differed from the guide, what was not checked. Name the system "LeapSwitch VM behind ls-redesign" and list exactly what, if anything, was done on AWS. Do not commit or push anything unless I ask.
+```
