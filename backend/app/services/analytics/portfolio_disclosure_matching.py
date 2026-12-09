@@ -43,15 +43,26 @@ def _identity_tokens(name: str) -> tuple[frozenset[str], frozenset[str]]:
     return numbers, identity
 
 
-def match_scheme_name(raw_name: str, families: list[FundFamily]) -> tuple[FundFamily, str, Decimal] | None:
+def match_scheme_name(raw_name: str, families: list[FundFamily], *,
+                      full_title: bool = False) -> tuple[FundFamily, str, Decimal] | None:
     """`families` must already be scoped to one AMC -- never search across AMCs.
-    Returns None when no confident, unambiguous match exists (Review Focus #2)."""
+    Returns None when no confident, unambiguous match exists (Review Focus #2).
+
+    `full_title` marks a name read from the workbook's own title cell (never a
+    link label, file name or code). Such a title is the scheme's complete name,
+    so a longer family that differs by an identity word (ETF vs "ETF Fund of
+    Fund") is a different scheme, not a series of this one."""
     wanted = _canonical_name(raw_name)
     if not wanted:
         return None
     # A shortened sheet label cannot distinguish a base fund from its series.
     if not re.search(r"\b(fund|scheme)\b", raw_name, re.I):
         prefixed = [f for f in families if f.canonical == wanted or f.canonical.startswith(wanted + " ")]
+        if full_title:
+            # First run 7 Dec 2026: HDFC's own "HDFC Gold ETF" / "HDFC SILVER ETF" workbook
+            # titles were vetoed because "HDFC Gold ETF Fund of Fund" also starts with them.
+            wanted_identity = _identity_tokens(raw_name)
+            prefixed = [f for f in prefixed if _identity_tokens(f.base_name) == wanted_identity]
         if len(prefixed) > 1:
             return None
     exact = [f for f in families if f.canonical == wanted]

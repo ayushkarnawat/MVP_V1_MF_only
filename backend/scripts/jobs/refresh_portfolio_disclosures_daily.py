@@ -35,9 +35,10 @@ async def main_async(db) -> None:
         db.commit()
     logger.info(
         "refresh_portfolio_disclosures_daily: success=%s amcs_processed=%d amcs_failed=%d "
-        "amcs_not_onboarded=%d schemes_written=%d pruned=%d seconds=%.1f",
-        result.success, result.amcs_processed, result.amcs_failed, result.amcs_not_onboarded,
-        result.schemes_written, pruned, result.seconds,
+        "amcs_waiting=%d amcs_not_onboarded=%d schemes_written=%d pruned=%d seconds=%.1f "
+        "(per-house lines: PORTFOLIO_DISCLOSURE_OUTCOME)",
+        result.success, result.amcs_processed, result.amcs_failed, result.amcs_waiting,
+        result.amcs_not_onboarded, result.schemes_written, pruned, result.seconds,
     )
     if _alert_due(today):
         waiting = {amc: n for amc, n in manual_queue_summary(db, today).items() if n}
