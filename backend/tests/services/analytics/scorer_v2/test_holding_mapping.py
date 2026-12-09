@@ -51,7 +51,9 @@ def test_unclassified_plan_gives_plan_unknown_state(mapping_db):
     assert card.score is card.band is card.rank is None
 
 
-def test_idcw_option_resolves_growth_twin(mapping_db):
+def test_idcw_option_resolves_growth_twin(mapping_db, monkeypatch):
+    # The card reads the live peer count from explore metrics, which this test does not build; the peer rule is not under test here.
+    monkeypatch.setattr("app.services.explore.score_card.peer_flag", lambda *args, **kwargs: "none")
     for plan in (SchemePlanType.DIRECT, SchemePlanType.REGULAR):
         for option in ("Growth", "IDCW Payout", "IDCW Reinvestment"):
             name = f"Example Equity Fund - {plan.value.title()} Plan - {option}"
