@@ -26,9 +26,35 @@ def test_import_without_beautifulsoup(monkeypatch):
      ((Decimal(100) / Decimal('98.32') - 1) * 365 / 91 * 100).quantize(Decimal('.000001'))),
     ('2020-07-15-prid50085.html', date(2020, 7, 15), Decimal('3.200000')),
     ('2026-03-18-prid62402.html', date(2026, 3, 18), Decimal('5.317100')),
+    # Trimmed real pages for the three layouts the VM backfill skipped (Dec 2026 log).
+    # Oct 2019 to Jul 2020: label "Weighted Average Price", price and WAY in one cell.
+    ('2019-10-23-prid48462.html', date(2019, 10, 23), Decimal('5.070300')),
+    # May 2021: label ".../Yield" but price and WAY still in one cell.
+    ('2021-05-05-prid51528.html', date(2021, 5, 5), Decimal('3.312900')),
+    # From Jun 2026: label "Weighted Average Price (₹)/Yield", date as "Dec 02, 2026".
+    ('2026-12-02-prid64103.html', date(2026, 12, 2), Decimal('6.095700')),
 ])
 def test_parse_rbi_auction_sample(filename, day, rate):
     assert tbill.parse_rbi_auction((FIXTURES / filename).read_text(encoding='utf-8')) == (day, rate)
+
+
+def test_no_91_day_allotment_is_a_no_result_not_a_parse_error():
+    # 29 Mar 2023: RBI accepted no 91-day bids, so the row shows "-" and "(WAY: -)".
+    html = (FIXTURES / '2023-03-29-prid55431.html').read_text(encoding='utf-8')
+    with pytest.raises(tbill.NoAuctionResult):
+        tbill.parse_rbi_auction(html)
+    # 20 Feb 2025 / 25 Mar 2026 layout: bare "-" in both the price and the WAY row.
+    bare = html.replace('(WAY: -)', '-')
+    with pytest.raises(tbill.NoAuctionResult):
+        tbill.parse_rbi_auction(bare)
+    assert issubclass(tbill.NoAuctionResult, ValueError)
+
+
+def test_new_layout_without_way_is_still_rejected():
+    html = (FIXTURES / '2026-12-02-prid64103.html').read_text(encoding='utf-8')
+    with pytest.raises(ValueError) as exc:
+        tbill.parse_rbi_auction(html.replace('WAY:', 'YTM:'))
+    assert not isinstance(exc.value, tbill.NoAuctionResult)
 
 
 def test_reject_missing_way_in_multi_tenor_layout():
@@ -359,3 +385,123 @@ def test_client_keeps_conflict_and_dated_mismatch_errors(tmp_path, no_pacing, da
                 await client.fetch(date(2026, 3, 1))
 
     asyncio.run(run())
+
+
+def _serve(pages):
+    """MockTransport: listing GET/POST plus per-prid release pages (callable or text)."""
+    def respond(request):
+        if request.method == 'POST':
+            return httpx.Response(200, text=''.join(
+                f'<a href="BS_PressReleaseDisplay.aspx?prid={prid}">Treasury Bills: Full Auction Result</a>'
+                for prid in pages))
+        if not request.url.params:
+            return httpx.Response(200, text=listing('recent'))
+        page = pages[int(request.url.params['prid'])]
+        return page(request) if callable(page) else httpx.Response(200, text=page)
+    return respond
+
+
+def test_no_result_release_is_logged_quietly_and_cached(tmp_path, no_pacing, caplog):
+    import logging
+    caplog.set_level(logging.INFO)
+    pages = {1: (FIXTURES / '2023-03-29-prid55431.html').read_text(encoding='utf-8'), 2: auction()}
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_serve(pages))) as http:
+            client = tbill.RbiAuctionClient(releases=[], prids=[1, 2], cache_dir=tmp_path, http=http)
+            assert await client.fetch(date(2023, 1, 1)) == [(date(2026, 3, 18), Decimal('5.300000'))]
+            return client
+
+    client = asyncio.run(run())
+    assert (client.skipped_count, client.no_result_count) == (0, 1)
+    assert 'TBILL_PARSE_SKIP' not in caplog.text
+    assert [r.levelname for r in caplog.records if 'TBILL_NO_91D_RESULT prid=1' in r.getMessage()] == ['INFO']
+    assert (tmp_path / '1.html').exists()
+
+
+def test_unparsable_release_is_not_cached(tmp_path, no_pacing):
+    pages = {1: '<html>Please enable JavaScript to view the page content.</html>'}
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_serve(pages))) as http:
+            client = tbill.RbiAuctionClient(releases=[], prids=[1], cache_dir=tmp_path, http=http)
+            assert await client.fetch(date(2026, 1, 1)) == []
+            assert client.skipped_count == 1
+
+    asyncio.run(run())
+    assert not (tmp_path / '1.html').exists()
+
+
+@pytest.mark.parametrize('failure', ['status', 'transport'])
+def test_one_release_fetch_failure_is_a_logged_skip_not_a_crash(tmp_path, no_pacing, caplog, failure):
+    def broken(request):
+        if failure == 'transport':
+            raise httpx.ConnectTimeout('timed out', request=request)
+        return httpx.Response(503, text='busy')
+
+    pages = {1: broken, 2: auction()}
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_serve(pages))) as http:
+            client = tbill.RbiAuctionClient(releases=[], prids=[1, 2], cache_dir=tmp_path, http=http)
+            assert await client.fetch(date(2026, 1, 1)) == [(date(2026, 3, 18), Decimal('5.300000'))]
+            return client
+
+    client = asyncio.run(run())
+    assert client.fetch_failed_count == 1
+    assert 'TBILL_FETCH_SKIP prid=1' in caplog.text
+    assert not (tmp_path / '1.html').exists()
+
+
+def test_transient_release_failure_is_retried_once(tmp_path, no_pacing):
+    calls = []
+
+    def flaky(request):
+        calls.append(request)
+        return httpx.Response(503) if len(calls) == 1 else httpx.Response(200, text=auction())
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_serve({1: flaky}))) as http:
+            client = tbill.RbiAuctionClient(releases=[], prids=[1], cache_dir=tmp_path, http=http)
+            return await client.fetch(date(2026, 1, 1)), client.fetch_failed_count
+
+    assert asyncio.run(run()) == ([(date(2026, 3, 18), Decimal('5.300000'))], 0)
+    assert len(calls) == 2
+
+
+def test_daily_job_captures_the_newest_new_layout_release_and_stays_quiet(db_session, tmp_path, no_pacing, caplog):
+    from scripts.jobs import tbill_series_daily as job
+    pages = {64103: (FIXTURES / '2026-12-02-prid64103.html').read_text(encoding='utf-8')}
+    client = tbill.RbiAuctionClient(releases=[], cache_dir=tmp_path,
+                                   http=httpx.AsyncClient(transport=httpx.MockTransport(_serve(pages))))
+    assert job.run(db_session, today=date(2026, 12, 8), client=client) == 0
+    asyncio.run(client.http.aclose())
+    assert db_session.get(BenchmarkIndexHistory, ('tbill_91d', date(2026, 12, 2), BenchmarkReturnType.PRICE)).value \
+        == Decimal('6.0957')
+    assert 'BENCHMARK_ALERT' not in caplog.text and 'TBILL_PARSE_SKIP' not in caplog.text
+
+
+def test_daily_job_survives_a_discovery_outage_with_an_alert(db_session, tmp_path, no_pacing, caplog):
+    from scripts.jobs import tbill_series_daily as job
+
+    def respond(request):
+        if request.url.params:
+            return httpx.Response(200, text=auction())
+        return httpx.Response(503, text='busy')
+
+    client = tbill.RbiAuctionClient(releases=[(date(2026, 3, 18), 62402)], cache_dir=tmp_path,
+                                   http=httpx.AsyncClient(transport=httpx.MockTransport(respond)))
+    assert job.run(db_session, today=date(2026, 3, 20), client=client) == 0
+    asyncio.run(client.http.aclose())
+    assert 'BENCHMARK_ALERT TBILL_DISCOVERY_FAILED' in caplog.text
+    assert db_session.query(BenchmarkIndexHistory).count() == 1
+
+
+def test_manual_backfill_still_fails_loudly_when_discovery_fails(db_session, tmp_path, no_pacing):
+    from scripts import tbill_backfill
+    client = tbill.RbiAuctionClient(releases=[], cache_dir=tmp_path, http=httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda r: httpx.Response(503))))
+    with pytest.raises(httpx.HTTPStatusError):
+        tbill_backfill.backfill(db_session, date(2026, 1, 1), client=client, on=date(2026, 3, 20),
+                                discovery_start=date(2026, 3, 1))
+    asyncio.run(client.http.aclose())

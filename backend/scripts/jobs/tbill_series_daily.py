@@ -25,7 +25,8 @@ def run(db: Session, *, today: date, since: date = date(2016, 1, 1),
     try:
         month = today.replace(day=1)
         previous_month = date(month.year - 1, 12, 1) if month.month == 1 else date(month.year, month.month - 1, 1)
-        count = backfill(db, since=since, client=client, on=today, discovery_start=previous_month)
+        count = backfill(db, since=since, client=client, on=today, discovery_start=previous_month,
+                         discovery_optional=True)
         db.commit()
         series = get_setting(db, 'risk_free.series', 'tbill_91d', on=today)
         limit = get_setting(db, 'risk_free.max_age_days', 10, on=today)

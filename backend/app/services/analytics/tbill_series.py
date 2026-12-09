@@ -88,6 +88,23 @@ class _AuctionHTMLParser(HTMLParser):
                     table.cell.append(text)
 
 
+class NoAuctionResult(ValueError):
+    """A genuine full-auction release in which RBI accepted no 91-day bids ("-" in the
+    91-day column). There is no yield to record that week, so this is not a parse error."""
+
+
+# Label of the weighted-average row across RBI's layouts: "Weighted Average Price" (to mid
+# 2020), "Weighted Average Price/Yield" (mid 2020 to May 2026), "Weighted Average Price
+# (₹)/Yield" (from Jun 2026; the old exact-match parser skipped every release after 10 Jun 2026).
+_WEIGHTED_LABEL = re.compile(r'Weighted Average Price\s*(?:\(\s*₹\s*\))?\s*(/\s*Yield)?', re.I)
+_WAY = re.compile(r'\(\s*WAY\s*:\s*(-|[0-9]+(?:\.[0-9]+)?)\s*%?\s*\)', re.I)
+_DASHES = frozenset('-–—')
+
+
+def _is_dash(cell: str) -> bool:
+    return bool(cell) and cell.replace('₹', '').strip() in _DASHES
+
+
 def parse_rbi_auction(html: str) -> tuple[date, Decimal]:
     parser = _AuctionHTMLParser()
     parser.feed(html)
@@ -110,13 +127,12 @@ def parse_rbi_auction(html: str) -> tuple[date, Decimal]:
         raise ValueError('Invalid RBI auction date')
 
     tables = [[[' '.join(cell) for cell in row] for row in table.rows] for table in parser.tables]
-    weighted_row = next(((table, index, cell) for table in tables
-                         for index, row in enumerate(table) for cell in row
-                         if cell in ('Weighted Average Price/Yield', 'Weighted Average Price')), None)
+    weighted_row = next(((table, index, position, label) for table in tables
+                         for index, row in enumerate(table) for position, cell in enumerate(row)
+                         if (label := _WEIGHTED_LABEL.fullmatch(cell))), None)
     if weighted_row is None:
         raise ValueError('Missing weighted average row')
-    table, row_index, label = weighted_row
-    row = table[row_index]
+    table, row_index, position, label = weighted_row
     tenors = [int(m[1]) for cells in table for cell in cells
               if (m := re.fullmatch(r'(91|182|364)[ -]*Days?', cell, re.I))]
     if not tenors:
@@ -126,22 +142,27 @@ def parse_rbi_auction(html: str) -> tuple[date, Decimal]:
     if tenors.count(91) != 1:
         raise ValueError('Ambiguous 91-day tenor')
     column = tenors.index(91)
-    if label.endswith('/Yield'):
-        cells = table[row_index + 1] if row_index + 1 < len(table) else []
-        if len(cells) != len(tenors):
-            raise ValueError('Missing WAY tenor cells')
-        way = re.fullmatch(r'\(WAY:\s*([0-9]+(?:\.[0-9]+)?)\s*%\)', cells[column])
-        if way is None:
-            raise ValueError('Missing 91-day WAY')
-        rate = Decimal(way[1])
-    else:
-        if tenors != [91]:
-            raise ValueError('Price-only result must identify a single 91-day tenor')
-        price_text = row[-1].replace('₹', '').strip()
-        price = Decimal(price_text)
+    # The WAY sits either in the same cell as the price ("₹ 98.75 (WAY: 5.0703%)", 2019 to
+    # 2021) or in the row below (rowspan layout). Only rows with one cell per tenor count.
+    same = table[row_index][position + 1:]
+    below = table[row_index + 1] if row_index + 1 < len(table) else []
+    cells = [r[column] for r in (same, below) if len(r) == len(tenors)]
+    if not cells:
+        raise ValueError('Missing WAY tenor cells')
+    ways = [m[1] for cell in cells if (m := _WAY.search(cell))]
+    numeric = [way for way in ways if way not in _DASHES]
+    if numeric:
+        rate = Decimal(numeric[0])
+    elif all(_is_dash(cell) or ((m := _WAY.search(cell)) and m[1] in _DASHES) for cell in cells):
+        raise NoAuctionResult('No 91-day bids accepted')
+    elif label[1] is None and tenors == [91]:
+        # 2016-era single-tenor page: only a weighted average price, so derive the yield.
+        price = Decimal(cells[0].replace('₹', '').strip())
         if not price.is_finite() or not 0 < price <= 100:
             raise ValueError('Invalid weighted average price')
         rate = (Decimal(100) / price - 1) * 365 / 91 * 100
+    else:
+        raise ValueError('Missing 91-day WAY')
     if not rate.is_finite() or not 0 <= rate <= 100:
         raise ValueError('Invalid RBI auction yield')
     return day, rate.quantize(_SCALE)
@@ -160,6 +181,8 @@ class RbiAuctionClient:
             raise ValueError('Expected positive press-release IDs')
         self.prids = tuple(sorted(set(prids)))
         self.skipped_count = 0
+        self.no_result_count = 0
+        self.fetch_failed_count = 0
         self.cache_dir = Path(cache_dir)
         self.http = http
 
@@ -170,9 +193,29 @@ class RbiAuctionClient:
                 return await self._fetch(http, since)
         return await self._fetch(self.http, since)
 
+    async def _get(self, http: httpx.AsyncClient, prid: int) -> str | None:
+        """One paced read plus one paced retry. RBI's site has slow or failed responses on some
+        days; before this, one bad release page raised and failed the whole daily job, so a page
+        that still fails is now a logged skip. The next daily run reads both months again."""
+        error: httpx.HTTPError | None = None
+        for wait in (1, 5):
+            # No automatic redirects: a redirect here means RBI's error page, not the release.
+            await asyncio.sleep(wait)
+            try:
+                response = await http.get(RBI_AUCTION_URL.format(prid=prid), follow_redirects=False,
+                                          headers={'User-Agent': 'Unifolio/1.0 (RBI weekly T-bill research; Source: RBI)'})
+                response.raise_for_status()
+                return response.text
+            except httpx.HTTPError as exc:
+                error = exc
+        self.fetch_failed_count += 1
+        logger.warning('TBILL_FETCH_SKIP prid=%s reason=%s: %s count=%s', prid, type(error).__name__,
+                       str(error).splitlines()[0] if str(error) else '', self.fetch_failed_count)
+        return None
+
     async def _fetch(self, http: httpx.AsyncClient, since: date) -> list[tuple[date, Decimal]]:
         rows = {}
-        self.skipped_count = 0
+        self.skipped_count = self.no_result_count = self.fetch_failed_count = 0
         releases: dict[int, date | None] = {prid: day for day, prid in sorted(self.releases)}
         for prid in self.prids:
             releases.setdefault(prid, None)
@@ -183,30 +226,35 @@ class RbiAuctionClient:
             cached = path.exists()
             if cached:
                 html = path.read_text(encoding='utf-8')
-            else:
-                # No automatic redirects/retries: every network read is explicitly paced.
-                await asyncio.sleep(1)
-                response = await http.get(RBI_AUCTION_URL.format(prid=prid), follow_redirects=False,
-                                          headers={'User-Agent': 'Unifolio/1.0 (RBI weekly T-bill research; Source: RBI)'})
-                response.raise_for_status()
-                html = response.text
-            if not cached:
-                self.cache_dir.mkdir(parents=True, exist_ok=True)
-                path.write_text(html, encoding='utf-8')
+            elif (html := await self._get(http, prid)) is None:
+                continue
             try:
                 day, rate = parse_rbi_auction(html)
+            except NoAuctionResult as exc:
+                # A real release with no 91-day allotment: nothing to store, nothing to warn about.
+                self.no_result_count += 1
+                logger.info('TBILL_NO_91D_RESULT prid=%s reason=%s', prid, exc)
+                self._cache(path, html, cached)
+                continue
             except (ValueError, InvalidOperation) as exc:
+                # Not cached, so a bot-check or error page served with 200 is read again next run.
                 self.skipped_count += 1
                 logger.warning('TBILL_PARSE_SKIP prid=%s reason=%s count=%s', prid, exc, self.skipped_count)
                 continue
             if expected_day is not None and day != expected_day:
                 raise ValueError(f'RBI auction date mismatch for prid={prid}')
+            self._cache(path, html, cached)
             if day < since:
                 continue
             if day in rows and rows[day] != rate:
                 raise ValueError(f'Conflicting RBI auction yields on {day}')
             rows[day] = rate
         return sorted(rows.items())
+
+    def _cache(self, path: Path, html: str, cached: bool) -> None:
+        if not cached:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            path.write_text(html, encoding='utf-8')
 
 
 class TbillClient(RbiAuctionClient):
