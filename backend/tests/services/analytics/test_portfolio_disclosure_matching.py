@@ -152,3 +152,14 @@ def test_fund_of_funds_spelled_out_equals_fof():
 ])
 def test_series_and_dated_funds_still_never_match_each_other(raw, other):
     assert match_scheme_name(raw, build_families([_scheme("Test AMC", other)])) is None
+
+
+def test_full_and_short_month_names_are_the_same_month():
+    # ABSL November 2026 sheet "CRISIL IBX GILT APR 2033" vs AMFI "Crisil IBX Gilt April 2033".
+    families = build_families([
+        _scheme("Test AMC", "Aditya Birla Sun Life Crisil IBX Gilt April 2033 Index Fund"),
+        _scheme("Test AMC", "Aditya Birla Sun Life Crisil IBX Gilt June 2027 Index Fund"),
+    ])
+    match = match_scheme_name("ADITYA BIRLA SUN LIFE CRISIL IBX GILT APR 2033 INDEX FUND", families)
+    assert match is not None and match[0].base_name.endswith("April 2033 Index Fund")
+    assert match_scheme_name("Aditya Birla Sun Life Crisil IBX Gilt Sept 2033 Index Fund", families) is None
