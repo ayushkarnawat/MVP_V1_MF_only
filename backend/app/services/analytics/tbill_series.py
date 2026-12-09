@@ -96,7 +96,8 @@ class NoAuctionResult(ValueError):
 # Label of the weighted-average row across RBI's layouts: "Weighted Average Price" (to mid
 # 2020), "Weighted Average Price/Yield" (mid 2020 to May 2026), "Weighted Average Price
 # (₹)/Yield" (from Jun 2026; the old exact-match parser skipped every release after 10 Jun 2026).
-_WEIGHTED_LABEL = re.compile(r'Weighted Average Price\s*(?:\(\s*₹\s*\))?\s*(/\s*Yield)?', re.I)
+# The currency may also be spelled "(Rs)" or "(Rs.)", as RBI does in other tables.
+_WEIGHTED_LABEL = re.compile(r'Weighted Average Price\s*(?:\(\s*(?:₹|Rs\.?)\s*\))?\s*(/\s*Yield)?', re.I)
 _WAY = re.compile(r'\(\s*WAY\s*:\s*(-|[0-9]+(?:\.[0-9]+)?)\s*%?\s*\)', re.I)
 _DASHES = frozenset('-–—')
 
@@ -105,7 +106,12 @@ def _is_dash(cell: str) -> bool:
     return bool(cell) and cell.replace('₹', '').strip() in _DASHES
 
 
-def parse_rbi_auction(html: str) -> tuple[date, Decimal]:
+class UnreadableAuction(ValueError):
+    """A genuine full-auction release (title and auction date read) whose 91-day yield cannot be read. Unlike
+    a bot-check or error page this does not change from run to run, so it is cached and warned about once."""
+
+
+def _auction_header(html: str) -> tuple[_AuctionHTMLParser, str, date]:
     parser = _AuctionHTMLParser()
     parser.feed(html)
     parser.close()
@@ -119,13 +125,23 @@ def parse_rbi_auction(html: str) -> tuple[date, Decimal]:
         raise ValueError('Missing RBI auction date')
     for fmt in ('%B %d, %Y', '%b %d, %Y'):
         try:
-            day = datetime.strptime(match[1], fmt).date()
-            break
+            return parser, text, datetime.strptime(match[1], fmt).date()
         except ValueError:
             continue
-    else:
-        raise ValueError('Invalid RBI auction date')
+    raise ValueError('Invalid RBI auction date')
 
+
+def parse_rbi_auction(html: str) -> tuple[date, Decimal]:
+    parser, text, day = _auction_header(html)
+    try:
+        return _parse_auction_body(parser, text, day)
+    except NoAuctionResult:
+        raise
+    except (ValueError, InvalidOperation) as exc:
+        raise UnreadableAuction(str(exc) or type(exc).__name__) from exc
+
+
+def _parse_auction_body(parser: _AuctionHTMLParser, text: str, day: date) -> tuple[date, Decimal]:
     tables = [[[' '.join(cell) for cell in row] for row in table.rows] for table in parser.tables]
     weighted_row = next(((table, index, position, label) for table in tables
                          for index, row in enumerate(table) for position, cell in enumerate(row)
@@ -224,12 +240,25 @@ class RbiAuctionClient:
                 continue
             path = self.cache_dir / f'{prid}.html'
             cached = path.exists()
-            if cached:
-                html = path.read_text(encoding='utf-8')
-            elif (html := await self._get(http, prid)) is None:
+            html = path.read_text(encoding='utf-8') if cached else None
+            if cached and not _cache_usable(html):
+                # The client before Dec 2026 cached every page it fetched, so a bot-check or error page could
+                # sit here and be re-read (and re-warned) forever. Drop it and read the release again now.
+                path.unlink(missing_ok=True)
+                cached, html = False, None
+            if html is None and (html := await self._get(http, prid)) is None:
                 continue
             try:
                 day, rate = parse_rbi_auction(html)
+            except UnreadableAuction as exc:
+                # A real release the parser cannot read: cached, so it is not fetched again, and warned
+                # about only the first time; later runs log it at INFO. A parser fix picks it up from cache.
+                self.skipped_count += 1
+                level = logging.INFO if cached else logging.WARNING
+                logger.log(level, 'TBILL_PARSE_SKIP prid=%s reason=%s count=%s%s', prid, exc, self.skipped_count,
+                           ' (known, cached)' if cached else '')
+                self._cache(path, html, cached)
+                continue
             except NoAuctionResult as exc:
                 # A real release with no 91-day allotment: nothing to store, nothing to warn about.
                 self.no_result_count += 1
@@ -255,6 +284,16 @@ class RbiAuctionClient:
         if not cached:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
             path.write_text(html, encoding='utf-8')
+
+
+def _cache_usable(html: str) -> bool:
+    """True for a cached page that is a genuine full-auction release (even one with no or unreadable 91-day
+    result); False for anything else, e.g. a bot-check page cached by the pre-Dec 2026 client."""
+    try:
+        _auction_header(html)
+    except ValueError:
+        return False
+    return True
 
 
 class TbillClient(RbiAuctionClient):

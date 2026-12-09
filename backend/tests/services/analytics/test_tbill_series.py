@@ -505,3 +505,74 @@ def test_manual_backfill_still_fails_loudly_when_discovery_fails(db_session, tmp
         tbill_backfill.backfill(db_session, date(2026, 1, 1), client=client, on=date(2026, 3, 20),
                                 discovery_start=date(2026, 3, 1))
     asyncio.run(client.http.aclose())
+
+
+# --- Independent review fixes, 9 Dec 2026 -------------------------------------------------------------------------
+
+@pytest.mark.parametrize('spelling', ['(₹)', '(Rs)', '(Rs.)', '( Rs. )', '(₹ )'])
+def test_weighted_label_accepts_rupee_sign_and_rs_spellings(spelling):
+    html = (FIXTURES / '2026-12-02-prid64103.html').read_text(encoding='utf-8')
+    assert 'Weighted Average Price (₹)/Yield' in html
+    page = html.replace('Weighted Average Price (₹)/Yield', f'Weighted Average Price {spelling}/Yield')
+    assert tbill.parse_rbi_auction(page) == (date(2026, 12, 2), Decimal('6.095700'))
+
+
+def test_bad_page_cached_by_old_code_is_deleted_and_fetched_again(tmp_path, no_pacing, caplog):
+    """The old client cached every page, so a bot-check page could sit in the cache and be read forever."""
+    (tmp_path / '1.html').write_text('<html>Please enable JavaScript to view the page content.</html>', encoding='utf-8')
+    requests = []
+
+    def good(request):
+        requests.append(request)
+        return httpx.Response(200, text=auction())
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_serve({1: good}))) as http:
+            client = tbill.RbiAuctionClient(releases=[], prids=[1], cache_dir=tmp_path, http=http)
+            return await client.fetch(date(2026, 1, 1)), client.skipped_count
+
+    assert asyncio.run(run()) == ([(date(2026, 3, 18), Decimal('5.300000'))], 0)
+    assert len(requests) == 1
+    assert (tmp_path / '1.html').read_text(encoding='utf-8') == auction()
+    assert 'TBILL_PARSE_SKIP' not in caplog.text
+
+
+def test_bad_cached_page_that_is_still_bad_live_is_not_cached_again(tmp_path, no_pacing):
+    bot = '<html>Please enable JavaScript to view the page content.</html>'
+    (tmp_path / '1.html').write_text(bot, encoding='utf-8')
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_serve({1: bot}))) as http:
+            client = tbill.RbiAuctionClient(releases=[], prids=[1], cache_dir=tmp_path, http=http)
+            return await client.fetch(date(2026, 1, 1)), client.skipped_count
+
+    assert asyncio.run(run()) == ([], 1)
+    assert not (tmp_path / '1.html').exists()
+
+
+def test_genuine_release_the_parser_cannot_read_warns_once_then_stays_quiet(tmp_path, no_pacing, caplog):
+    """A real full-auction release (title and date present) whose 91-day row cannot be read is a permanent
+    known non-result: cached, warned on first sight, then logged at INFO on every later run."""
+    import logging
+    caplog.set_level(logging.INFO)
+    unreadable = auction().replace('WAY:', 'YTM:')
+    requests = []
+
+    def page(request):
+        requests.append(request)
+        return httpx.Response(200, text=unreadable)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_serve({1: page}))) as http:
+            client = tbill.RbiAuctionClient(releases=[], prids=[1], cache_dir=tmp_path, http=http)
+            assert await client.fetch(date(2026, 1, 1)) == []
+            first = [r.levelname for r in caplog.records if r.getMessage().startswith('TBILL') and 'prid=1' in r.getMessage()]
+            caplog.clear()
+            assert await client.fetch(date(2026, 1, 1)) == []
+            second = [r.levelname for r in caplog.records if r.getMessage().startswith('TBILL') and 'prid=1' in r.getMessage()]
+            return first, second
+
+    first, second = asyncio.run(run())
+    assert first == ['WARNING'] and second == ['INFO']
+    assert len(requests) == 1
+    assert (tmp_path / '1.html').exists()
