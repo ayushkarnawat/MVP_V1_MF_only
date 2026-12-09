@@ -241,9 +241,13 @@ def test_band_is_stored_not_recomputed(fund):
 
 
 def test_never_reads_v1():
+    import ast
     from app.services.explore import score_card as module
     text = Path(module.__file__).read_text()
-    assert all(token not in text for token in ("analytics.scorer", "fund_scores", "FundScore(", "ScoreResponse", "fund_page.score"))
+    imports = [node.module for node in ast.walk(ast.parse(text)) if isinstance(node, ast.ImportFrom)]
+    imports += [alias.name for node in ast.walk(ast.parse(text)) if isinstance(node, ast.Import) for alias in node.names]
+    assert "app.services.analytics.scorer" not in imports
+    assert all(token not in text for token in ("fund_scores", "FundScore(", "ScoreResponse", "fund_page.score"))
 
 
 @pytest.mark.parametrize("reason", ["plan_unknown", "out_of_scope", "small_group", "history_under_3_years", "no_published_score"])

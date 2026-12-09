@@ -15,6 +15,7 @@ from app.services.classifier_overrides import overrides_for
 from app.services.explore import lists
 from app.services.fund_classification import classify_fund, legacy_bucket
 from app.services.settings import get_setting
+from app.services.analytics.scorer_v2.visibility import score_visible as scores_visible
 
 
 @dataclass
@@ -62,7 +63,8 @@ def screen(db: Session, user_id: UUID, f: ScreenFilters, *, now: datetime) -> Sc
     _validate(f)
     if f.sort in ("rank", "score"):
         setting = "explore.rank_visible.screener" if f.sort == "rank" else "explore.score_visible"
-        if not get_setting(db, setting, False, on=lists.ist_today(now)):
+        if not (scores_visible(db, lists.ist_today(now)) if setting == "explore.score_visible" else
+                get_setting(db, setting, False, on=lists.ist_today(now))):
             raise HTTPException(422, "Sort is unavailable.")
     visible = lists._visible(f.plan)
     where = list(visible)

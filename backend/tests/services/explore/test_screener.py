@@ -126,6 +126,9 @@ def test_rank_sort_requires_flag(db_session, samples, monkeypatch, sort):
     assert error.value.status_code == 422
     for module in (lists, screener):
         monkeypatch.setattr(module, "get_setting", lambda *args, **kwargs: True)
+    from tests.services.explore.test_score_card import record, setting
+    setting(db_session, "explore.score_visible", True)
+    record(db_session, UUID(int=1))
     assert [r.scheme_id.int for r in run(db_session, sort=sort, dir="asc").rows] == [1, 2, 3, 5]
 
 
