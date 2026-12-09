@@ -352,6 +352,8 @@ cards["sv2-fs-print"] = dict(
     ),
 )
 
+exec((HERE / "sv2_cards_sf12.py").read_text(encoding="utf-8"))
+
 out = HERE / "packet_cards_sv2.json"
 out.write_text(json.dumps(cards, indent=1, ensure_ascii=False), encoding="utf-8")
 print("wrote", out, list(cards))
