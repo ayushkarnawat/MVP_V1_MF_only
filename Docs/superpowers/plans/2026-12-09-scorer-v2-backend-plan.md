@@ -62,7 +62,7 @@ Rules: only the 11 in-scope categories and Growth option; one row per (fund, pla
 
 **Files:** Create `scorer_v2/inputs.py`; Test `test_inputs.py`.
 
-**Consumes:** `PeerGroup`, `analytics/risk_free.risk_free_for_period`, tables `nav_history`, `benchmark_index_history` (TRI), `stock_*`/`fund_pe_monthly`/index P/E (migration 0081), `scheme_ter`.
+**Consumes:** `PeerGroup`, `analytics/risk_free.py` (new `risk_free_month_end_mean(db, month_ends) -> Decimal | None`, added in this task because `risk_free_for_period` averages daily values and falls back to 6.5%; see the SB-3 handoff resolution), tables `nav_history`, `benchmark_index_history` (TRI), `stock_*`/`fund_pe_monthly`/index P/E (migration 0081), `scheme_ter`.
 **Produces:**
 ```python
 @dataclass
@@ -221,7 +221,7 @@ Add `fund_scores: FundScoresPayload | None` at the end of the payload (the same 
 Both routes must resolve a holding to the same `scheme_id` (ISIN + plan + option) so Direct and Regular keep their own scores.
 
 - [ ] **Step 1: Tests:** `test_cas_and_mfcentral_resolve_same_scheme_id_for_direct_and_regular`; `test_unclassified_plan_gives_plan_unknown_state`; `test_idcw_option_resolves_growth_twin`; `test_empty_isin_falls_back_to_name_and_amc_and_never_guesses_plan`.
-- [ ] **Step 2:** fix only what fails, smallest change. MF Central's `planMode`/`schemeOption` spike belongs to the on-hold MF Central plan; note it in the report, do not build it.
+- [ ] **Step 2:** fix only what fails, smallest change. **Status 9 Dec:** the CAS-side tests are merged; no production MF Central resolver exists (that plan is on hold), so the cross-route and empty-ISIN tests move to the MF Central plan. MF Central's `planMode`/`schemeOption` spike belongs to the on-hold MF Central plan; note it in the report, do not build it.
 - [ ] **Step 3:** green, commit.
 
 ### Task SB-15: Input check, dry run, sanity report (manager runs on staging)

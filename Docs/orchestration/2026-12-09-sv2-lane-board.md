@@ -4,10 +4,10 @@ Capacity: 5 Codex lanes and 4 Antigravity lanes at once. Plans: `Docs/superpower
 
 | Wave | Lane | Task | Worker | Branch | Status |
 |---|---|---|---|---|---|
-| 0 | universe | SB-2 | Codex-1 | `batch/sv2-universe` | OPEN (handoff written) |
-| 0 | inputs | SB-3 | Codex-2 | `batch/sv2-inputs` | OPEN (handoff written) |
-| 0 | mapping | SB-14 | Codex-3 | `batch/sv2-mapping` | OPEN (handoff written) |
-| 0 | mockups | SF-0 | Claude | on `leapswitch-redesign` | in progress |
+| 0 | universe | SB-2 | Codex-1 | `batch/sv2-universe` | MERGED into `batch/sv2` (15 tests) |
+| 0 | inputs | SB-3 | Codex-2 | `batch/sv2-inputs` | RESENT with the risk-free resolution (new function `risk_free_month_end_mean`) |
+| 0 | mapping | SB-14 | Codex-3 | `batch/sv2-mapping` | CAS side MERGED (2 tests); MF Central route not built (plan on hold), cross-route and empty-ISIN tests move to the MF Central plan |
+| 0 | mockups | SF-0 | Claude | on `leapswitch-redesign` | APPROVED 9 Dec with the 3 Dec wording |
 | 1 | pipeline | SB-4, SB-5 (+SB-6), SB-7 (+SB-1) | Codex | `batch/sv2-pipeline` | waits for universe and inputs; G0 before SB-7 |
 | 2 | job / admin / api | SB-8, SB-9, SB-10 | Codex x3 | | |
 | 3 | home / insights, red tests, cards | SB-11, SB-12 (+SB-13), SB-17, SF-1..SF-5 | Codex, Antigravity | | |
