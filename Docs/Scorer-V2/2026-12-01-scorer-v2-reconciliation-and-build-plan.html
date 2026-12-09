@@ -134,7 +134,28 @@ summary{cursor:pointer;font-weight:700}
 <header class="hero">
   <p class="muted" style="font:500 12px var(--f-mono);letter-spacing:.08em;text-transform:uppercase">Scorer V2 · 1 Dec 2026, updated 3 Dec · planning only, no code</p>
   <h1>Scorer V2: where we stopped, what Pratik's v2.0 spec settles, and the build plan</h1>
-  <div class="box green"><b class="t">Updated 3 Dec 2026: the spec is locked. Read this box first.</b>
+  <div class="box blue"><b class="t">Status 9 Dec 2026: the plans before this one are built; Scorer V2's groundwork is built inside Explore. The scorer itself is not started.</b>
+  <ul>
+  <li><b>Built, on the Explore integration branch <code>batch/x4</code> (tag <code>explore-rc</code>, re-cut after the Opus fixes).</b> The MF new features release is on staging (tag <code>mf-rc</code>, 4 Dec). The debt plan and Explore are built on the integration branch; their combined staging deploy has a written guide but has not been run. This docs branch does not contain the Explore code; everything below was read from <code>batch/x4</code>.</li>
+  <li><b>Explore built the groundwork exactly as decided on 3 Dec</b> (table below). The score is off: <code>explore.score_visible</code> defaults to false and <code>fund_score_v2</code> is empty.</li>
+  <li><b>Still to build (this plan):</b> the monthly pipeline and job (Phase 3), the Admin pieces (held list, publish and keep-held, alert), the re-pointing of every old score surface, the PDF section, and the release-day deletion of V1. V1 (<code>scorer.py</code>, <code>fund_page/score.py</code>) is still live and still imported, so nothing in the retire list has been removed.</li>
+  <li><b>Nothing in the 3 Dec decisions changed.</b> The record is still <code>2026-12-03-scorer-v2-decisions-and-resolutions.md</code>; its new section 14 lists what the code now contains and three small points to settle at the start of Phase 3.</li>
+  </ul>
+  <table>
+  <tr><th>Groundwork item (Explore v3, section 13)</th><th>State on <code>batch/x4</code></th></tr>
+  <tr><td><code>option_kind</code> normaliser and column</td><td>Built (<code>explore/normalise.py</code>, migration 0076)</td></tr>
+  <tr><td>Peer rule: under 6 not scored, 6 to 9 flagged, never merged</td><td>Built (<code>explore/peer_rule.py</code>; the minimum is the setting <code>debt.peer_min_funds</code>, default 6)</td></tr>
+  <tr><td>Fixed benchmark per category, Multi Cap = Nifty 500 Multicap 50:25:25</td><td>Built (<code>explore/benchmarks.py</code>, 11 categories, all marked verified); TER gap in bps built</td></tr>
+  <tr><td>Shared metric library</td><td>Built test-first (<code>services/metrics/library.py</code>: rolling returns, recency weights, weighted median, hit rate, capture, information ratio, Sortino, alpha, beta, R&sup2;, max drawdown, average-rank percentile, P/E score), with cross-check tests and Pratik's &sect;9.4 fixture</td></tr>
+  <tr><td>Weights, bands, missing-component rule</td><td>Built (<code>explore/score_config.py</code>: weights sum to 1.00, neutral 50, 25% missing cap, band floors); tests reproduce Nippon 77.7 and DSP 84.2 and all 25 example rows</td></tr>
+  <tr><td>Monthly P/E tables: stock, fund, index</td><td>Tables built (migration 0081); the <code>valuation-monthly</code> job (21st, 07:15), the NSE-archive backfill script and the Multi Cap blend are built. The staging backfill has not been run</td></tr>
+  <tr><td>Empty <code>fund_score_v2</code> table; J2 copies its published row</td><td>Built (migration 0079); J2 is the <code>explore-metrics</code> job and never computes a score</td></tr>
+  <tr><td>Score screens: card with 7 bars and every state, methodology page, band chip, columns and sort</td><td>Built behind the switch (<code>GET /explore/funds/{id}/score</code>, <code>/explore/score/methodology</code>, ScoreCard, methodology text for the owner to read once)</td></tr>
+  <tr><td>T-bill series (debt W6)</td><td>Built (<code>tbill-series-daily</code>, <code>tbill_backfill.py</code>, settings <code>risk_free.series</code> and <code>risk_free.max_age_days</code>, stale alert); the fund page Sharpe reads it</td></tr>
+  </table>
+  <p>Alembic head on <code>batch/x4</code> is 0083; the Scorer V2 migration takes the next number from the ledger at merge.</p>
+</div>
+<div class="box green"><b class="t">Updated 3 Dec 2026: the spec is locked. Read this box first.</b>
   <ul>
   <li><b>Weights corrected.</b> The PDF's weights summed to 90%, so all 25 of its example scores were on a 90-point scale. I had wrongly marked test T9 as passing on 1 Dec. Pratik confirmed on 3 Dec: Sortino becomes 15% and P/E becomes 10%. The example order barely moves; Nippon is now <b>77.7, Good, rank 2 of 25</b> (<a href="#arith">arithmetic</a>).</li>
   <li><b>Nothing is open.</b> All 10 owner decisions are made; all 16 of Pratik's questions are closed (12 by us or you, the weights by Pratik, the last 4 from his own spec text). The PDF section, the two extras and the copy list were approved in a second pass (<a href="#pratik">list</a>). What remains is execution: staging counts, the T-bill source spike, counsel before commercial launch, the build.</li>
@@ -635,7 +656,7 @@ A component that cannot be computed scores a neutral 50 and the record carries <
 <li><b>Counsel</b> before the commercial launch: wording changes come to you; scores or ranks can be hidden at once from Admin.</li>
 </ul></div>
 </div>
-<div class="box green"><b class="t">Phases 1 and 2 are mostly built inside Explore (decided 3 Dec).</b> Explore comes just before the scorer and needs the same groundwork, so it builds <code>option_kind</code>, the peer-rule helper, the benchmark map, the TER gap, the empty <code>fund_score_v2</code> table, the score display components, the shared metric library and the monthly P/E tables (Explore v3, section 13). In Scorer V2 these two phases become: check each piece exists and passes its tests, and add only what is missing (the RBI T-bill backfill if the debt plan did not do it).</div>
+<div class="box green"><b class="t">Phases 1 and 2: built inside Explore (checked 9 Dec).</b> What remains in them is verification, not building: run the P/E backfills and the T-bill history on staging and confirm all inputs for the last 3 month-ends; confirm the Opus formula review that Explore's final review gave the metric library, and repeat it for the pipeline code only. Phase 4's score display, methodology page and switch are also built; what remains there is Admin, re-pointing the old surfaces and the PDF section. Phase 3 and Phase 5 are untouched. Start of Phase 3: settle the three points in decisions section 14.</div>
 <div class="phase"><h3>Phase 1: Data layer</h3>
 <ul><li><code>option_kind</code> column (shared with Explore).</li>
 <li>Index P/E for the 5 published indices plus backfill; Multi Cap P/E from its parts; Multicap TRI marked verified.</li>
@@ -748,6 +769,9 @@ A component that cannot be computed scores a neutral 50 and the record carries <
 <li><code>DEFERRED_FEATURES.md</code>: the Scorer V2 row now points to v2.0 and this page.</li>
 <li>Nothing in code, nothing committed.</li>
 </ul>
+<h3 class="sub">9 Dec</h3>
+<ul><li>Added the status box at the top and decisions section 14: the MF new features, the debt plan's risk-free pieces and Explore are built (Explore on <code>batch/x4</code>), and Explore built the scorer's groundwork. Phases 1 and 2 marked built; Phases 3 to 5 untouched. No decision changed.</li>
+<li>Code layout and table lists below are as planned on 3 Dec; where the built code differs, section 14 of the decisions file says how.</li></ul>
 <h3 class="sub">3 Dec</h3>
 <ul>
 <li>Added <code>2026-12-03-scorer-v2-decisions-and-resolutions.md</code> (the record of everything settled) and <code>2026-12-03-scorer-v2-change-note-for-intern.md</code>.</li>

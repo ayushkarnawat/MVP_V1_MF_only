@@ -1,5 +1,15 @@
 # Scorer V2 — resume from here
 
+## UPDATE 2026-12-09 — read this first
+
+**The plans before Scorer V2 are built; Explore built the scorer's groundwork. The scorer itself is not started.**
+MF new features are on staging (`mf-rc`); debt and Explore are built on the integration branch `batch/x4`
+(tag `explore-rc`, to be re-cut; not merged to `leapswitch-redesign`, not deployed). What the code now
+contains, what is not built and three small points to settle at the start of Phase 3 are in
+`2026-12-03-scorer-v2-decisions-and-resolutions.md` **section 14**; the build plan page has a status
+box at its top. No decision changed. **Next:** Phase 3 (pipeline, monthly job, QA hold), then Admin,
+re-pointing the old surfaces, the PDF section, and the release that deletes V1.
+
 ## UPDATE 2026-12-03 — read this first
 
 **The spec is locked.** Everything settled is in

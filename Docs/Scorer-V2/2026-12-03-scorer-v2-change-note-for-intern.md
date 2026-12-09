@@ -1,5 +1,7 @@
 # Briefing: what changed in the next three plans (3 Dec 2026)
 
+> **Status 9 Dec 2026:** the debt plan's risk-free pieces and Explore (including the scorer's groundwork) are built; Scorer V2 itself is not started. See `2026-12-03-scorer-v2-decisions-and-resolutions.md` section 14. The rules below are unchanged.
+
 For the intern, before moving from the new features and Admin panel to the next plans.
 Nothing here changes what you are finishing now.
 

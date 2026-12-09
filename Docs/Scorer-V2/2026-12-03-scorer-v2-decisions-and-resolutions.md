@@ -371,3 +371,31 @@ funds whose name says "formerly" and whose history starts after Nov 2019, for yo
 With these, Scorer V2 planning is closed: every question is answered, every check that could
 be run now has been run, and every remaining step has a place in a plan and a rule for each
 outcome.
+
+## 14. Built status, 9 Dec 2026 (what the code now contains)
+
+Read from the Explore integration branch `batch/x4` (tag `explore-rc`, to be re-cut after the Opus fixes). It is not merged into `leapswitch-redesign` and not deployed; the Explore staging guide is written but not run. No decision above changed.
+
+**Built (Explore's groundwork, as section 11 and Explore v3 section 13 asked):**
+
+| Item | Where |
+|---|---|
+| `option_kind` | `services/explore/normalise.py`, migration 0076 |
+| Peer rule (under 6 not scored, 6 to 9 flagged) | `services/explore/peer_rule.py`; minimum read from setting `debt.peer_min_funds` (default 6) |
+| Category benchmark map (11 categories, Multi Cap = `nifty500_multicap_50_25_25`, all verified) and TER gap in bps | `services/explore/benchmarks.py` |
+| Metric library (rolling, recency weights, weighted median, hit, capture, IR, Sortino, alpha, beta, R², drawdown, percentile, P/E score) | `services/metrics/library.py`; 25 tests plus cross-check and the §9.4 fixture |
+| Weights, bands, 50-neutral, 25% missing cap | `services/explore/score_config.py`; tests reproduce 77.7, 84.2 and all 25 example rows |
+| Monthly P/E tables (stock by ISIN, fund by scheme, index by key) | migration 0081; job `valuation-monthly` (21st, 07:15); `scripts/backfill_stock_pe.py`; `services/explore/valuation_archive.py` |
+| Empty `fund_score_v2` and J2 | migration 0079; J2 is job `explore-metrics` (06:45) and only copies a PUBLISHED row |
+| Score card, methodology page, switch | `/explore/funds/{id}/score`, `/explore/score/methodology`, `ScoreCard`, `explore.score_visible` (default off) |
+| T-bill series and risk-free settings (debt W6) | `tbill-series-daily`, `tbill_backfill.py`, `risk_free.series`, `risk_free.max_age_days`, stale alert |
+
+Alembic head on `batch/x4` is 0083. The Scorer V2 migration takes the next number from the ledger at merge.
+
+**Not built:** the monthly pipeline, universe and history gates, provisional run, QA hold and `scorer-v2-monthly` job (Phase 3); the Admin held-scores list, publish and keep-held actions and the `SCORER_V2_ALERT` line; re-pointing the fund page card, Home, Other Analytics, mobile, Insights and the PDF section (Phase 4); deleting V1 and the A09 leftovers (Phase 5). V1 is still live: `scorer.py` is still imported by `fund_page/score.py`, `api/analytics.py` and `recompute.py`, and the `FundRanking*` types are still in the front end.
+
+**Three small points to settle at the start of Phase 3 (none reopens a decision):**
+
+1. `fund_score_v2` as built has key `(scheme_id, as_of)`, a `methodology_version` column (where the plan said `formula_version`), `tier` (FULL or PROVISIONAL) and `status` (DRAFT, PUBLISHED, HELD). It has no `held_reason` and no `published_at`. Proposed: add both in the Phase 3 migration (additive, the table is empty), and keep the built names.
+2. The plan's code layout (`scorer_v2/config.py`, `scorer_v2/metrics.py`) is superseded by where Explore put the pieces. Proposed: `scorer_v2/` holds only the universe, pipeline and job and imports the library and config from their built locations; no second copy.
+3. The dry run (Phase 3 exit) needs the P/E backfill and the T-bill history loaded on staging. Add "backfills confirmed for the last 3 month-ends" as the first step of Phase 3; the rule if one is short is the same as section 13.2.
