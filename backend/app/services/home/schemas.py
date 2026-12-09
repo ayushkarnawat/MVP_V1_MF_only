@@ -190,7 +190,7 @@ class MoversAllResponse(MoversResponse):
 
 
 class WorthCardOut(HomeModel):
-    kind: Literal["weak_fund", "underperforming", "high_expense", "concentration"]
+    kind: Literal["weak_fund", "band_drop", "underperforming", "high_expense", "concentration"]
     rank: int
     scheme_id: str | None
     scheme_name: str | None

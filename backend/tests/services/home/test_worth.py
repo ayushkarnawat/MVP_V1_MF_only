@@ -14,7 +14,7 @@ from app.models.enums import (
     PlanType,
     SchemePlanType,
 )
-from app.models.reference import DisclosureBatch, Scheme, SchemeHolding, SchemeTer
+from app.models.reference import DisclosureBatch, FundScoreV2, Scheme, SchemeHolding, SchemeTer
 from app.models.user import HouseholdMember, User
 from app.services.analytics.recompute import _upsert_section
 from app.services.analytics.schemas import (
@@ -43,6 +43,19 @@ from app.services.home.worth_config import WorthThresholds
 
 
 TODAY = date(2026, 10, 23)
+
+
+@pytest.fixture(autouse=True)
+def _visible_scores(monkeypatch):
+    monkeypatch.setattr("app.services.home.worth.get_setting", lambda *a, **kw: True)
+
+
+def _published_score(db, scheme):
+    db.add(FundScoreV2(scheme_id=scheme.id, as_of=date(2026, 9, 30),
+        amfi_code=scheme.amfi_code, plan_type=scheme.plan_type.value,
+        sebi_category=scheme.sebi_category, tier="FULL", status="PUBLISHED",
+        methodology_version="2.0", band="Weak", score=Decimal("22"), p_median=Decimal("10")))
+    db.flush()
 
 
 def _fund(name="Fund", value="100.00", **changes):
@@ -83,7 +96,7 @@ def _concentration(**changes):
 def _hand_funds():
     return (
         _fund(
-            "Alpha Equity", "50000.00", tier=1, final_score=Decimal("22.00"),
+            "Alpha Equity", "50000.00", band="Weak", score=Decimal("22.00"),
             return_1y=Decimal("0.08"), category_avg_1y=Decimal("0.15"),
             ter=Decimal("1.20"), category_avg_ter=Decimal("0.90"),
         ),
@@ -127,15 +140,15 @@ def test_hand_fixture_orders_deduplicates_and_limits_cards():
     ]
 
 
-@pytest.mark.parametrize(("tier", "expected"), [(1, True), (2, False)])
-def test_weak_fund_tier_boundary(tier, expected):
-    cards = build_worth_cards([_fund(tier=tier)], None)
+@pytest.mark.parametrize(("band", "expected"), [("Weak", True), ("Below Average", False)])
+def test_weak_fund_band_boundary(band, expected):
+    cards = build_worth_cards([_fund(band=band)], None)
     assert bool(cards) is expected
 
 
 @pytest.mark.parametrize(("share", "expected"), [("1.99", False), ("2.00", True)])
 def test_weak_fund_share_boundary(share, expected):
-    flagged = _fund("Flagged", share, tier=1)
+    flagged = _fund("Flagged", share, band="Weak")
     neutral = _fund("Neutral", str(Decimal("100") - Decimal(share)))
     assert bool(build_worth_cards([flagged, neutral], None)) is expected
 
@@ -187,13 +200,13 @@ def test_concentration_coverage_boundary(coverage, expected):
 def test_concentration_hidden_or_missing_and_no_signals_return_nothing():
     assert build_worth_cards([_fund()], _concentration(hide_headlines=True)) == ()
     assert build_worth_cards([_fund()], None) == ()
-    assert build_worth_cards([_fund(value="0.00", tier=1)], _concentration()) == ()
+    assert build_worth_cards([_fund(value="0.00", band="Weak")], _concentration()) == ()
 
 
 def test_one_fund_meeting_every_signal_emits_only_highest_priority():
     fund = _fund(
-        tier=1,
-        final_score=Decimal("10"),
+        band="Weak",
+        score=Decimal("10"),
         return_1y=Decimal("0.01"),
         category_avg_1y=Decimal("0.10"),
         ter=Decimal("2"),
@@ -206,9 +219,9 @@ def test_one_fund_meeting_every_signal_emits_only_highest_priority():
 
 def test_ties_follow_kind_specific_rules_and_name_last():
     weak = [
-        _fund("Zulu", "40", tier=1, final_score=Decimal("20")),
-        _fund("Alpha", "40", tier=1, final_score=Decimal("10")),
-        _fund("Beta", "20", tier=1, final_score=Decimal("1")),
+        _fund("Zulu", "40", band="Weak", score=Decimal("20")),
+        _fund("Alpha", "40", band="Weak", score=Decimal("10")),
+        _fund("Beta", "20", band="Weak", score=Decimal("1")),
     ]
     assert [card.scheme_name for card in build_worth_cards(
         weak, None, WorthThresholds(max_cards=3)
@@ -226,8 +239,8 @@ def test_seeded_card_invariants_and_order_are_stable_under_shuffle():
         funds = [
             _fund(
                 f"Fund {index}", str(rng.randint(1, 10000)),
-                tier=rng.randint(1, 5),
-                final_score=Decimal(rng.randint(1, 100)),
+                band=rng.choice(["Weak", "Below Average", "Average", "Good", "Excellent"]),
+                score=Decimal(rng.randint(1, 100)),
                 return_1y=Decimal(rng.randint(-10, 20)) / Decimal("100"),
                 category_avg_1y=Decimal(rng.randint(-10, 20)) / Decimal("100"),
                 ter=Decimal(rng.randint(1, 250)) / Decimal("100"),
@@ -368,6 +381,8 @@ def _write_sections(db, user, member, scheme, *, scope="aggregate", omit=()):
                 name, wrappers[name] if scope == "aggregate" else summary,
             )
     db.commit()
+    if "score" not in omit:
+        _published_score(db, scheme)
     return scope_key
 
 
@@ -392,8 +407,9 @@ def test_loader_reads_real_writer_shapes_and_latest_non_null_ter_mean(db_session
     assert result.funds == (
         FundFacts(
             scheme_id=held.id, name="Held", category=held.sebi_category,
-            plan_type="direct", value=Decimal("100.00"), tier=1,
-            final_score=Decimal("22.00"), return_1y=Decimal("0.05"),
+            plan_type="direct", value=Decimal("100.00"), tier=None, final_score=None,
+            band="Weak", score=Decimal("22.00"),
+            reason_line="Weak: trailed the Nifty 500 in most rolling 3-year periods", return_1y=Decimal("0.05"),
             category_avg_1y=Decimal("0.12"), ter=Decimal("1.20"),
             category_avg_ter=Decimal("1.00"),
         ),
@@ -475,7 +491,7 @@ def test_loader_lists_each_missing_section_without_losing_other_signals(db_sessi
     assert result.unavailable == (missing,)
     fund = result.funds[0]
     if missing != "score":
-        assert fund.tier == 1
+        assert fund.band == "Weak"
     if missing != "category_ranking":
         assert fund.return_1y == Decimal("0.05")
     if missing != "stock_holdings":
@@ -487,7 +503,7 @@ def test_loader_lists_failed_or_stale_stored_section(db_session, unusable):
     user, member = _household(db_session)
     held = _scheme(db_session)
     _write_sections(db_session, user, member, held)
-    row = db_session.get(AnalyticsSection, (user.id, "combined", "score"))
+    row = db_session.get(AnalyticsSection, (user.id, "combined", "stock_holdings"))
     if unusable == "failed":
         row.failed_at = datetime.now(timezone.utc)
     else:
@@ -505,7 +521,7 @@ def test_loader_lists_failed_or_stale_stored_section(db_session, unusable):
         db_session, user.id, scope="aggregate", household_member_ids=[member.id],
         holdings=[_holding(member, held)],
     )
-    assert result.unavailable == ("score",)
+    assert result.unavailable == ("stock_holdings",)
 
 
 def _batch(db, scheme, as_of, *, status=DisclosureBatchStatus.WRITTEN):
@@ -629,8 +645,8 @@ def test_loader_statement_budget_and_no_analytics_recompute(db_session):
             holdings=[holding],
         )
     event.remove(db_session.bind, "before_cursor_execute", listener)
-    assert len(statements) <= 6
-    assert result.funds[0].tier == 1
+    assert len(statements) <= 9
+    assert result.funds[0].band == "Weak"
 
 
 def test_loader_output_builds_the_hand_fixture_cards(db_session):
@@ -668,14 +684,11 @@ def test_loader_output_builds_the_hand_fixture_cards(db_session):
             SchemeTer(scheme_id=peer.id, reference_period=date(2026, 9, 30), ter_value=Decimal(peer_ter) * 2 - Decimal(ter)),
         ])
     db_session.commit()
+    _published_score(db_session, schemes[0])
     facts = load_worth_facts(
         db_session, user.id, scope="aggregate", household_member_ids=[member.id],
-        holdings=[
-            _holding(member, schemes[0], "50000.00"),
-            _holding(member, schemes[1], "30000.00"),
-            _holding(member, schemes[2], "15000.00"),
-            _holding(member, schemes[3], "5000.00"),
-        ],
+        holdings=[_holding(member, scheme, value) for scheme, value in zip(schemes, ("50000", "30000", "15000", "5000"))],
+        on=TODAY,
     )
     cards = build_worth_cards(facts.funds, facts.concentration)
     assert [(card.kind, card.scheme_name) for card in cards] == [
