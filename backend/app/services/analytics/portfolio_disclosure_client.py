@@ -180,6 +180,9 @@ def _match_sheet(sheet, file, member, index_map, families, amc_name, *, file_sha
     short_amc = re.sub(r'\s+Mutual Fund$', '', amc_name, flags=re.I)
     keys = list(dict.fromkeys(key for key in keys if key and not re.fullmatch(
         re.escape(short_amc) + r'(?:\s+Mutual)?\s+Fund', key, re.I)))
+    # A house short form ("BBP ...") is the full house name; try the expanded name right after it.
+    for short, full in (entry.name_abbreviations if entry else ()):
+        keys = list(dict.fromkeys(k for key in keys for k in (key, re.sub(r'^' + re.escape(short) + r'\b', full, key))))
     prefixes = entry.name_prefixes if entry and entry.name_prefixes else (short_amc,)
     for key in keys:
         match = candidate_match(key)

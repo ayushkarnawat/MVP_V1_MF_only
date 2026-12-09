@@ -49,6 +49,9 @@ class DisclosureResolverEntry:
     cadence: str = "monthly"
     note: str | None = None
     name_prefixes: tuple[str, ...] = ()
+    # (short form, house name) pairs a file uses in place of the house name at the start of a
+    # scheme name, e.g. Baroda's "BBP Income Plus Arbitrage Active FOF".
+    name_abbreviations: tuple[tuple[str, str], ...] = ()
     prefer_site_variants: bool = False
 
 
@@ -367,6 +370,7 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
         landing_url='https://www.barodabnpparibasmf.in/downloads/monthly-portfolio-scheme',
         link_pattern=r'^Monthly Portfolio\s*-\s*all funds\b',
         custom_locator='baroda',
+        name_abbreviations=(('BBP', 'Baroda BNP Paribas'),),
         note='Capture 2026-10-13: "true only on /downloads/monthly-portfolio-scheme (not /archivedownload/)". '
              '9 Dec 2026: the all-funds file is now Monthly_Portfolio_BOBBNPMF_30th_Nov_<id>.xls (no year), '
              'so the date is read from the item title "Monthly Portfolio - all funds as on 30th November 2026".',
