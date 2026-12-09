@@ -3,7 +3,7 @@ PERMISSIONS: dict[str, frozenset[str]] = {
         "today.view", "system.view", "jobs.view", "jobs.run", "results.rebuild", "pipelines.run",
         "dataquality.run", "settings.draft", "settings.approve", "taxrules.draft", "taxrules.activate",
         "refdata.edit", "refdata.taxclass", "flags.edit_staging", "flags.edit_production", "users.support",
-        "breakglass.grant", "privacy.manage", "admins.manage", "audit.view", "audit.export",
+        "breakglass.grant", "privacy.manage", "admins.manage", "audit.view", "audit.export", "scorer.review",
     }),
     "ops": frozenset({
         "today.view", "system.view", "jobs.view", "jobs.run", "results.rebuild", "pipelines.run",

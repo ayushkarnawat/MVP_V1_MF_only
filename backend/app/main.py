@@ -19,6 +19,7 @@ from app.api import export as report_export
 from app.api import reports
 from app.api.admin import auth as admin_auth, admins as admin_admins, audit as admin_audit, jobs as admin_jobs, me as admin_me, settings_flags, today as admin_today
 from app.api.admin import email as admin_email, content as admin_content
+from app.api.admin import scorer_v2 as admin_scorer_v2
 from app.api import site_banner
 from app.api.admin import results as admin_results, system as admin_system, quality as admin_quality, sources as admin_sources, settings_view as admin_settings_view, tax_rules as admin_tax_rules, flags_view as admin_flags_view, mf_central as admin_mf_central, reference as admin_reference, users as admin_users, search as admin_search, privacy as admin_privacy
 from app.api.admin.origin import AdminOriginMiddleware
@@ -281,6 +282,7 @@ app.include_router(admin_content.router)
 app.include_router(admin_results.router)
 app.include_router(admin_system.router)
 app.include_router(admin_quality.router)
+app.include_router(admin_scorer_v2.router)
 app.include_router(admin_sources.router)
 app.include_router(admin_settings_view.router)
 app.include_router(admin_tax_rules.router)
