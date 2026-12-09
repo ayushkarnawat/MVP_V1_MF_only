@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderInShell } from "@/shell/testing";
+import { fixture } from "../fixtures";
 import { debtFunds } from "../fixtures/debtFund";
 import type { CompositionResponse, SummaryResponse } from "../types";
 import { StatBand } from "./StatBand";

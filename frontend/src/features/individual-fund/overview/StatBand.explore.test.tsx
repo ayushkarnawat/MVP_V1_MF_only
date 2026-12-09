@@ -12,7 +12,7 @@ function mount(viewMode: "aggregate" | "member", mode: "portfolio" | "explore" =
     scopeKey: viewMode === "aggregate" ? "aggregate" : `member:${IDS.dev}`,
     setMember: vi.fn(), setAggregate: vi.fn(), refreshMembers: vi.fn() };
   const summary = fixture<SummaryResponse>(viewMode === "member" ? "summary_other_member" : "summary_not_held");
-  return render(<ScopeContext.Provider value={scope}><StatBand summary={summary} mode={mode} score={{ status: "unavailable", data: null, reason: "score_off", error: null, retry: vi.fn() }} /></ScopeContext.Provider>);
+  return render(<ScopeContext.Provider value={scope}><StatBand summary={summary} mode={mode} /></ScopeContext.Provider>);
 }
 it("family_combined_never_says_not_held_by_first_member", () => {
   mount("aggregate");
