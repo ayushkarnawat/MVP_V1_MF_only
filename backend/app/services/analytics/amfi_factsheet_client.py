@@ -480,8 +480,8 @@ async def _static_link_candidates(client: httpx.AsyncClient, landing_url: str, l
             # document ids (HSBC's UUIDs) carry year-like digits unrelated to the factsheet's month.
             named = f"{urllib.parse.unquote(urllib.parse.urlparse(href).path.rsplit('/', 1)[-1])} {text}"
             when = _link_date(named) if _link_date(named)[0] else _link_date(joined)
-            if urllib.parse.urlparse(landing_url).hostname == "www.zerodhafundhouse.com":
-                # This site's published filenames use "Factsheet - Aug 26.pdf".
+            if urllib.parse.urlparse(landing_url).hostname in {"www.zerodhafundhouse.com", "www.zerodhacasefunds.com"}:
+                # This site's published filenames use "Factsheet - Aug 26.pdf" (moved to zerodhacasefunds.com, Dec 2026).
                 short = re.search(r"Factsheet\s*-\s*([A-Za-z]+)\s+(\d{2})\.pdf", named, re.I)
                 if short and short.group(1)[:3].lower() in _MONTHS:
                     when = (2000 + int(short.group(2)), _MONTHS[short.group(1)[:3].lower()])

@@ -1924,3 +1924,20 @@ def test_run4c_active_pool_ignores_inactive_canonical_twin(db_session,monkeypatc
 def test_run4c_date_window_boundaries(monkeypatch,disclosed,allowed):
     monkeypatch.setattr(client,'_locate_month_end',lambda:date(2026,9,30))
     assert client._date_allowed(disclosed) is allowed
+
+
+def test_zerodha_reads_the_new_casefunds_site_files_still_on_the_old_asset_host(monkeypatch):
+    # 9 Dec 2026 live check: www.zerodhafundhouse.com redirects to www.zerodhacasefunds.com, and the
+    # November workbooks are still served from assets.zerodhafundhouse.com (no assets.zerodhacasefunds.com).
+    entry = AMC_DISCLOSURE_RESOLVERS['Zerodha CASE Mutual Fund']
+    assert entry.landing_url == 'https://www.zerodhacasefunds.com/resources/disclosures'
+    url = 'https://assets.zerodhafundhouse.com/statutory-reports/portfolio-disclosures/ZARBI%20-%20Monthly%20Portfolio%20November%202026.xlsx'
+    fixture = (Path(__file__).resolve().parents[2]/'fixtures/portfolio_disclosures/zerodha-arbitrage_asof_2026-09-30.xlsx').read_bytes()
+    def handler(r):
+        if r.url.host == 'www.zerodhacasefunds.com' and r.url.path == '/resources/disclosures':
+            return httpx.Response(200, text=rsc_page({'id':'uuid-test','name':'ZARBI - Monthly Portfolio November 2026','url':url.replace('%20',' ')}))
+        assert str(r.url) == url, f'unexpected request {r.url}'
+        return httpx.Response(200, content=fixture)
+    files = locate_run3('Zerodha CASE', handler, monkeypatch, as_of=date(2026, 11, 30))
+    assert [f.source_url for f in files] == [url]
+    assert files[0].as_of_date == date(2026, 11, 30) and files[0].scheme_hint == 'ZERODHA ARBITRAGE FUND'

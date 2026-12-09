@@ -230,13 +230,13 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
     'Zerodha CASE Mutual Fund': DisclosureResolverEntry(
         kind=DisclosureResolverKind.JSON_API,
         file_shape=DisclosureFileShape.MULTI_FILE_SINGLE_SCHEME,
-        landing_url='https://www.zerodhafundhouse.com/resources/disclosures/',
+        landing_url='https://www.zerodhacasefunds.com/resources/disclosures',
         link_pattern='portfolio-disclosures/[^"\\\\]*Monthly Portfolio.*\\.xlsx',
         exclude_pattern='Fortnightly|Half Yearly|Quarterly',
         custom_locator='zerodha',
         http_method='GET',
         cadence='monthly',
-        note='Capture 2026-10-13 / Task 11b: GET resources/disclosures/ follows 308; raw Next payload URLs under assets.zerodhafundhouse.com/statutory-reports/portfolio-disclosures/Monthly Portfolio; scheme identity from exact workbook OF ... FOR title.',
+        note='Capture 2026-10-13 / Task 11b; site moved 9 Dec 2026 (source-watch SOURCE_MOVED): landing is now www.zerodhacasefunds.com, files still on assets.zerodhafundhouse.com. Raw Next payload URLs under assets.zerodhafundhouse.com/statutory-reports/portfolio-disclosures/Monthly Portfolio; scheme identity from exact workbook OF ... FOR title.',
     ),
     'Abakkus Mutual Fund': DisclosureResolverEntry(
         kind=DisclosureResolverKind.JSON_API,

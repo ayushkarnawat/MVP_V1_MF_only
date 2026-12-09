@@ -149,7 +149,7 @@ AMC_RESOLVERS: dict[str, ResolverEntry] = {
     "WhiteOak Capital Mutual Fund": ResolverEntry(ResolverKind.MANUAL, "WhiteOak Capital Asset Management Limited", layout="whiteoak", note="2026-10-10: bot-protected source; user imports monthly via import_manual_fund_managers.py. Supplied August 2026 file."),  # 22/22 live families (100%); no misses.
     # AMFI renamed the house "Zerodha CASE Mutual Fund" (Dec 2026). The key must equal scheme_master's amc_name
     # exactly (import_pages filters Scheme.amc_name == key); the old name stays an alias (AMC_NAME_ALIASES).
-    "Zerodha CASE Mutual Fund": ResolverEntry(ResolverKind.STATIC_LINK, "Zerodha Asset Management Private Limited", layout="zerodha", landing_url="https://www.zerodhafundhouse.com/resources/fund-documents"),  # 10 Oct: latest August 2026; 22/23 live families (95.65%); Life Cycle Fund 2031 absent.
+    "Zerodha CASE Mutual Fund": ResolverEntry(ResolverKind.STATIC_LINK, "Zerodha Asset Management Private Limited", layout="zerodha", landing_url="https://www.zerodhacasefunds.com/resources/fund-documents"),  # 9 Dec: site moved from www.zerodhafundhouse.com (files still on assets.zerodhafundhouse.com). 10 Oct: latest August 2026; 22/23 live families (95.65%); Life Cycle Fund 2031 absent.
     # Carnelian Investment Managers Private Limited: no AMFI-listed schemes on 9 Oct -- nothing to resolve; not in the registry.
     # Nuvama Asset Management Limited: no AMFI-listed schemes on 9 Oct -- nothing to resolve; not in the registry.
 
