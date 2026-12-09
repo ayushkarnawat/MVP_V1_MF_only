@@ -1,0 +1,121 @@
+.ad-sr-ph {
+  margin-bottom: var(--space-6);
+}
+
+.ad-sr-h1 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: var(--type-h1-size);
+  font-weight: var(--type-h1-weight);
+  margin: 0;
+  line-height: var(--type-h1-line-height);
+  color: var(--ui-text);
+}
+
+.ad-sr-sub {
+  margin: var(--space-2) 0 0;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line-height);
+  color: var(--ui-text-muted);
+}
+
+.ad-sr-status {
+  margin-bottom: var(--space-3);
+}
+
+.ad-sr-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.ad-sr-card-title {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: var(--type-h2-size);
+  font-weight: var(--type-h2-weight);
+  line-height: var(--type-h2-line-height);
+  margin: 0;
+  color: var(--ui-text);
+}
+
+.ad-sr-asof {
+  font-size: var(--type-caption-size);
+  color: var(--ui-text-muted);
+}
+
+.ad-sr-fund {
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+.ad-sr-score-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.ad-sr-cb {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--pos);
+  cursor: pointer;
+}
+
+.ad-sr-cb:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.ad-sr-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.ad-sr-empty {
+  margin: 0;
+  font-size: var(--type-caption-size);
+  color: var(--ui-text-muted);
+}
+
+.ad-sr-ov {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
+  z-index: 40;
+}
+
+.ad-sr-dlg {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  top: 120px;
+  transform: translateX(-50%);
+  width: min(500px, calc(100vw - var(--space-8)));
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  color: var(--ui-text);
+}
+
+.ad-sr-dlg-body {
+  margin: 0;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line-height);
+  color: var(--ui-text-muted);
+}
+
+.ad-sr-dlg-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
