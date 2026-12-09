@@ -10,7 +10,7 @@ export interface FundScoresPageProps {
  * print-fund-scores-{row,name,member,band,score,rank,change,flags,growth}-<scheme_id>.
  * Null, undefined and unavailable render nothing. Same immutable order, decimal
  * strings, dashes, flags, approved reasons and IDCW note as SF-3; no totals.
- * Reuse Explore ScoreChip with print overrides: flat palette, no animation.
+ * Band is the same flat pill (data-testid="score-band-pill"), print palette, no animation.
  * Tokens: --print-ink, --print-ink-2, --print-ink-3, --print-green-ink,
  * --print-hairline, --print-chip-bg, --print-white. No literal colours.
  * Table thead repeats (table-header-group); tr break-inside:avoid. No buttons.

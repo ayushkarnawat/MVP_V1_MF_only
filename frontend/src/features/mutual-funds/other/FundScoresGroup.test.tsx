@@ -29,7 +29,7 @@ it("not_scored_row_shows_reason_and_dashes", () => {
   for (const index of [7, 8]) {
     expect(within(row(index)).getByText(exploreScoreCardCopy.notScored.out_of_scope)).toBeInTheDocument();
     for (const cell of ["score", "rank", "change"]) expect(screen.getByTestId(`fund-scores-${cell}-${data.rows[index].scheme_id}`)).toHaveTextContent(/^—$/);
-    expect(within(row(index)).queryByTestId("ex-score-chip")).not.toBeInTheDocument();
+    expect(within(row(index)).queryByTestId("score-band-pill")).not.toBeInTheDocument();
   }
 });
 it("row_click_opens_fund_page", () => {
@@ -53,7 +53,7 @@ it("no_total_or_portfolio_row", () => {
 });
 it("reuses_score_chip_and_renders_flags_and_true_minus", () => {
   render(<FundScoresGroup data={{ ...data, rows: data.rows.map((r, i) => i === 0 ? { ...r, change: "-0.8" } : r) }} onOpenFund={vi.fn()} />);
-  expect(within(screen.getByTestId(`fund-scores-band-${data.rows[0].scheme_id}`)).getByTestId("ex-score-chip")).toBeInTheDocument();
+  expect(within(screen.getByTestId(`fund-scores-band-${data.rows[0].scheme_id}`)).getByTestId("score-band-pill")).toHaveTextContent(data.rows[0].band as string);
   expect(within(row(0)).getByText("Excellent")).toBeInTheDocument();
   expect(screen.getByTestId(`fund-scores-change-${data.rows[0].scheme_id}`)).toHaveTextContent(/^−0\.8$/);
   for (const [index, label] of [[1, "PROVISIONAL"], [2, "SMALL PEER GROUP"], [3, "DATA INCOMPLETE: PE"]] as const) expect(within(row(index)).getByText(label)).toBeInTheDocument();

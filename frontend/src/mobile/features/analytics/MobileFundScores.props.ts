@@ -4,7 +4,7 @@ export type MobileFundScoresProps = FundScoresGroupProps;
 
 /**
  * SF-4: named region and heading from fundScoresCopy.mobileHeading; semantic list.
- * Same immutable sort, shared logic, Explore ScoreChip and onOpenFund callback as
+ * Same immutable sort, shared logic, band pill (data-testid="score-band-pill", the word only, as in the mockup) and onOpenFund callback as
  * SF-3. Each list item has a fund-name button with visible keyboard focus.
  * Test IDs: mobile-fund-scores, mobile-fund-scores-count, mobile-fund-scores-list;
  * mobile-fund-scores-{row,name,band,score,rank,growth}-<scheme_id>.

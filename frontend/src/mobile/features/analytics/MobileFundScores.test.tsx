@@ -20,7 +20,7 @@ it("sorts_by_score_desc_unscored_last", () => {
   render(<MobileFundScores data={{ ...data, rows: [...data.rows].reverse() }} onOpenFund={vi.fn()} />);
   expect(screen.getAllByTestId(/^mobile-fund-scores-row-/).map(el => el.dataset.testid)).toEqual(data.rows.map(r => `mobile-fund-scores-row-${r.scheme_id}`));
   const first = screen.getByTestId(`mobile-fund-scores-row-${data.rows[0].scheme_id}`);
-  expect(within(first).getByTestId("ex-score-chip")).toBeInTheDocument();
+  expect(within(first).getByTestId("score-band-pill")).toBeInTheDocument();
   expect(within(first).getByText("Excellent")).toBeInTheDocument();
   expect(screen.getByTestId(`mobile-fund-scores-score-${data.rows[0].scheme_id}`)).toHaveTextContent(/^85\.0$/);
   expect(screen.getByTestId(`mobile-fund-scores-rank-${data.rows[0].scheme_id}`)).toHaveTextContent(/^Rank 3 of 25$/);
@@ -30,7 +30,7 @@ it("not_scored_row_shows_reason_without_chip", () => {
   for (const index of [7, 8]) {
     const row = screen.getByTestId(`mobile-fund-scores-row-${data.rows[index].scheme_id}`);
     expect(within(row).getByText(exploreScoreCardCopy.notScored.out_of_scope)).toBeInTheDocument();
-    expect(within(row).queryByTestId("ex-score-chip")).not.toBeInTheDocument();
+    expect(within(row).queryByTestId("score-band-pill")).not.toBeInTheDocument();
   }
 });
 it("tap_opens_fund_page", () => {

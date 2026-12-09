@@ -13,8 +13,8 @@ export interface FundScoresGroupProps {
  * onOpenFund(scheme_id) and has a keyboard-accessible fund-name button.
  * Test IDs: fund-scores-group, fund-scores-count, fund-scores-table;
  * fund-scores-{row,name,member,band,score,rank,change,flags,growth}-<scheme_id>.
- * Band cell reuses Explore ScoreChip({score, visible: true}) beside row.band;
- * unscored: reason in Band, dashes in Score/Rank/Change, no ScoreChip.
+ * Band cell is a small coloured pill holding the band word (data-testid="score-band-pill"), as in the mockup; NOT Explore's numeric ring;
+ * unscored: reason in Band, dashes in Score/Rank/Change, no pill.
  * Hidden payload renders nothing. IDCW note and reasons use exploreScoreCardCopy.
  * Long names truncate with title=full name and min-width:0; desktop only (>=768px).
  * Tokens: --ui-surface, --ui-text, --ui-text-muted, --ui-border, --ui-row-hover,
