@@ -52,6 +52,31 @@ logger = logging.getLogger(__name__)
 _NAV_FRESHNESS_WINDOW_DAYS = 3
 _NAV_HISTORY_CONCURRENCY = 8
 _NAV_HISTORY_RETRY_DELAY_SECONDS = 1
+# Fix round 2 (9 Dec 2026): a Retry-After longer than this is not waited out in full; the fund is retried after
+# this pause and, if refused again, counted as failed (one fund must not hold the morning run for an hour).
+_NAV_HISTORY_MAX_RETRY_SECONDS = 60
+# Answers that mean the price service has no history for this code at all (a closed or merged fund, a code it
+# never had). Retrying cannot help, and they are not a sign of the service refusing us: counted as 'missing'.
+_NAV_HISTORY_MISSING_STATUSES = frozenset({404, 410})
+
+
+class NavWarmCounts(tuple):
+    """(attempted, failed) as before, so existing callers and comparisons keep working, plus `missing`: funds the
+    price service has no history for (HTTP 404/410 or an empty history). `failed` excludes them."""
+
+    missing: int
+
+    def __new__(cls, attempted: int, failed: int, missing: int = 0):
+        counts = super().__new__(cls, (attempted, failed))
+        counts.missing = missing
+        return counts
+
+
+def _is_transient(exc: Exception) -> bool:
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        return code == 429 or code >= 500
+    return isinstance(exc, httpx.TransportError)  # timeouts, refused or dropped connections
 
 _NAV_UPSERT_INSERT_BUILDERS = {"sqlite": sqlite_insert, "postgresql": postgresql_insert}
 
@@ -197,7 +222,9 @@ def _fresh_scheme_ids(db: Session, scheme_ids: Iterable[uuid.UUID]) -> set[uuid.
 
 async def warm_nav_history(
     db: Session, schemes: Iterable[Scheme], *, fresh_ids: set[uuid.UUID] | None = None,
-) -> tuple[int, int]:
+    retries: int = 1, backoff_seconds: float = _NAV_HISTORY_RETRY_DELAY_SECONDS,
+    pace_seconds: float = 0, concurrency: int | None = None,
+) -> NavWarmCounts:
     """Concurrently fetch and cache full NAV history for a batch of
     schemes, deduplicated by scheme id. Lets a subsequent sequential
     per-scheme, per-window lookup loop (category-ranking/scorer's 3yr+5yr
@@ -210,41 +237,76 @@ async def warm_nav_history(
 
     Skips schemes with a row within `_NAV_FRESHNESS_WINDOW_DAYS` of today.
     Pass `fresh_ids` from before a latest-price update so the new row does
-    not mask a stale history. Returns (schemes attempted, failed fetches)."""
+    not mask a stale history. Returns NavWarmCounts: (schemes attempted,
+    failed fetches) plus `.missing`.
+
+    Fix round 2 (9 Dec 2026): a refused (429), server-error (5xx) or timed-out
+    fetch is retried up to `retries` times, waiting Retry-After when given
+    (capped) or `backoff_seconds` doubled each time; after a 429 every worker
+    waits, not just the refused one, when pacing is on. `pace_seconds` spaces
+    request starts and `concurrency` overrides the module limit. The defaults
+    (one quick retry, no pacing) keep interactive callers fast; the 06:00
+    peer warm-up passes gentler settings."""
     unique = {scheme.id: scheme for scheme in schemes if scheme.amfi_code is not None}
 
     if fresh_ids is None:
         fresh_ids = _fresh_scheme_ids(db, unique)
     to_fetch = {scheme_id: scheme for scheme_id, scheme in unique.items() if scheme_id not in fresh_ids}
-    slots = asyncio.Semaphore(_NAV_HISTORY_CONCURRENCY)
+    slots = asyncio.Semaphore(concurrency or _NAV_HISTORY_CONCURRENCY)
+    pace_lock = asyncio.Lock()
+    next_start = 0.0
 
-    def retry_delay(retry_after: str | None) -> float:
+    def retry_delay(retry_after: str | None, attempt: int) -> float:
+        fallback = backoff_seconds * (2 ** attempt)
         if retry_after:
             try:
-                return max(0, int(retry_after))
+                wait = max(0, int(retry_after))
             except ValueError:
                 try:
                     retry_at = parsedate_to_datetime(retry_after)
                 except ValueError:
-                    return _NAV_HISTORY_RETRY_DELAY_SECONDS
+                    return fallback
                 if retry_at.tzinfo is None:
                     retry_at = retry_at.replace(tzinfo=timezone.utc)
-                return max(0, (retry_at - datetime.now(timezone.utc)).total_seconds())
-        return _NAV_HISTORY_RETRY_DELAY_SECONDS
+                wait = max(0, (retry_at - datetime.now(timezone.utc)).total_seconds())
+            return min(wait, _NAV_HISTORY_MAX_RETRY_SECONDS)
+        return fallback
 
-    async def fetch(scheme: Scheme) -> tuple[Scheme, list[tuple[date, Decimal]] | None]:
+    async def paced() -> None:
+        nonlocal next_start
+        if not pace_seconds:
+            return
+        async with pace_lock:
+            wait = next_start - time.monotonic()
+            if wait > 0:
+                await asyncio.sleep(wait)
+            next_start = max(time.monotonic(), next_start) + pace_seconds
+
+    async def fetch(scheme: Scheme) -> tuple[Scheme, list[tuple[date, Decimal]] | None | str]:
+        nonlocal next_start
         async with slots:
-            try:
+            attempt = 0
+            while True:
+                await paced()
                 try:
-                    return scheme, await _fetch_nav_history(scheme.amfi_code)
+                    rows = await _fetch_nav_history(scheme.amfi_code)
+                    # An unknown code comes back as 200 with no prices (checked live 9 Dec 2026).
+                    return scheme, rows if rows else "missing"
                 except httpx.HTTPStatusError as exc:
-                    if exc.response.status_code != 429:
-                        raise
-                    await asyncio.sleep(retry_delay(exc.response.headers.get("Retry-After")))
-                    return scheme, await _fetch_nav_history(scheme.amfi_code)
-            except (httpx.HTTPError, ValueError, KeyError, ArithmeticError, TypeError, AttributeError):
-                # A failed request or unreadable payload leaves this scheme unwarmed.
-                return scheme, None
+                    if exc.response.status_code in _NAV_HISTORY_MISSING_STATUSES:
+                        return scheme, "missing"
+                    if not _is_transient(exc) or attempt >= retries:
+                        return scheme, None
+                    delay = retry_delay(exc.response.headers.get("Retry-After"), attempt)
+                    if pace_seconds and exc.response.status_code == 429:
+                        next_start = max(next_start, time.monotonic() + delay)  # everyone backs off
+                except (httpx.HTTPError, ValueError, KeyError, ArithmeticError, TypeError, AttributeError) as exc:
+                    # A failed request or unreadable payload leaves this scheme unwarmed.
+                    if not _is_transient(exc) or attempt >= retries:
+                        return scheme, None
+                    delay = retry_delay(None, attempt)
+                await asyncio.sleep(delay)
+                attempt += 1
 
     # Instrumented 2026-08-20 to root-cause a reported regression (Category
     # Ranking/Scorer got slower, not faster, after the commit-batching and
@@ -259,7 +321,7 @@ async def warm_nav_history(
     commit_start = time.perf_counter()
     any_rows = False
     for scheme, rows in fetched:
-        if rows:
+        if isinstance(rows, list) and rows:
             any_rows = True
             await _upsert_nav_history(db, scheme.id, rows, commit=False)
     # One commit for the whole batch, not one per scheme — a category
@@ -275,7 +337,8 @@ async def warm_nav_history(
         "fetch=%.2fs commit=%.2fs",
         len(unique), len(to_fetch), fetch_elapsed, commit_elapsed,
     )
-    return len(to_fetch), sum(rows is None for _, rows in fetched)
+    return NavWarmCounts(len(to_fetch), sum(rows is None for _, rows in fetched),
+                         sum(rows == "missing" for _, rows in fetched))
 
 
 async def get_navs_on_or_before(

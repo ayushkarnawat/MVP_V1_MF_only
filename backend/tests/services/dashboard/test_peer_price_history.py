@@ -75,7 +75,8 @@ def test_peer_gets_amfis_latest_price_even_when_the_history_fetch_is_refused(
     asyncio.run(run(old_date, yesterday, amfi_price))
 
     assert _prices(db_session, peer) == [(old_date, Decimal("10")), (yesterday, amfi_price)]
-    assert prices_during_fetch == [(yesterday, amfi_price), (yesterday, amfi_price)]
+    # Fix round 2: the 06:00 run retries a refusal several times (job._PEER_FETCH), each attempt after AMFI's row.
+    assert prices_during_fetch == [(yesterday, amfi_price)] * (1 + job._PEER_FETCH["retries"])
     assert "PEER_HISTORY failed=1 of 1" in capsys.readouterr().out.splitlines()
 
 

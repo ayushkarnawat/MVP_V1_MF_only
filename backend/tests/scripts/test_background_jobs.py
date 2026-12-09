@@ -56,7 +56,7 @@ def test_refresh_nav_daily_warms_held_funds_then_their_category_peers(db_session
     warmed: list[set] = []
     categories: list[str] = []
 
-    async def fake_warm_nav_history(db, schemes, fresh_ids=None):
+    async def fake_warm_nav_history(db, schemes, fresh_ids=None, **_):
         assert asyncio.get_running_loop().is_running()
         schemes = list(schemes)
         warmed.append({scheme.id for scheme in schemes})
@@ -133,7 +133,7 @@ def test_refresh_benchmark_daily_fetches_price_ten_years_and_tri_from_1990(
         def today(cls):
             return cls(2024, 2, 29)
 
-    async def fake_ensure_index_history_fresh(db, index, start_date, end_date, *, return_type, fresh_within):
+    async def fake_ensure_index_history_fresh(db, index, start_date, end_date, *, return_type, fresh_within, **_):
         assert asyncio.get_running_loop().is_running()
         assert fresh_within == timedelta(0)  # the job downloads every morning (8 Oct)
         calls.append((db, index, return_type, start_date, end_date))
@@ -230,7 +230,7 @@ def test_refresh_nav_daily_keeps_going_when_one_category_fails(db_session, monke
     db_session.flush()
     warmed: list[set] = []
 
-    async def fake_warm(db, schemes, fresh_ids=None):
+    async def fake_warm(db, schemes, fresh_ids=None, **_):
         schemes = list(schemes)
         warmed.append({s.id for s in schemes})
         return len(schemes), 0   # (attempted, failed), see the first test above
@@ -271,7 +271,7 @@ def test_refresh_benchmark_daily_tops_up_registry_indices_instead_of_downloading
     job = _load_job("refresh_benchmark_daily")
     calls = {}
 
-    async def fake_ensure(db, index, start_date, end_date, *, return_type, fresh_within):
+    async def fake_ensure(db, index, start_date, end_date, *, return_type, fresh_within, **_):
         calls[(index, return_type)] = start_date
         return True
 

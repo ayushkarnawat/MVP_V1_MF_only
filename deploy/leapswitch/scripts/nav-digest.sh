@@ -55,9 +55,16 @@ peer_failed=$(printf '%s' "$peer_line" | sed -n 's/.*failed=\([0-9][0-9]*\) of \
 peer_total=$(printf '%s' "$peer_line" | sed -n 's/.*failed=\([0-9][0-9]*\) of \([0-9][0-9]*\).*/\2/p')
 if [ -n "$peer_failed" ] && [ "${peer_total:-0}" -gt 0 ] \
 	&& [ $((peer_failed * 100)) -ge $((peer_total * peer_pct_limit)) ]; then
-	peer_note="Peer price histories: ${peer_failed} of ${peer_total} could not be fetched (limit ${peer_pct_limit}%). The price service is probably refusing requests; if this repeats, lower the fetch concurrency (Docs/orchestration/2026-11-20-staging-deploy-record-m2.md)."
+	peer_note="Peer price histories: ${peer_failed} of ${peer_total} could not be fetched (limit ${peer_pct_limit}%). The price service is probably still refusing requests after the paced retries; if this repeats, make _PEER_FETCH in backend/scripts/jobs/refresh_nav_daily.py gentler (fewer at once, a longer gap)."
 	status=ATTENTION
 	if [ -n "$note" ]; then note="$note $peer_note"; else note="$peer_note"; fi
+fi
+# Funds the price service has no history for (closed or merged; fix round 2, 9 Dec 2026) are printed as
+# missing=<n>, are already left out of the 'of' total, and never count against the limit: listed for information.
+peer_missing=$(printf '%s' "$peer_line" | sed -n 's/.* missing=\([0-9][0-9]*\).*/\1/p')
+if [ -n "$peer_missing" ] && [ "$peer_missing" -gt 0 ]; then
+	missing_note="Peer funds the price service has no history for (closed or merged, not counted as failures): ${peer_missing}."
+	if [ -n "$note" ]; then note="$note $missing_note"; else note="$missing_note"; fi
 fi
 
 body=$(printf 'NAV daily digest for %s: %s\n%s\n\nRuns logged today: %s of %s\n\n%s\n\nLog on the VM: %s\n' \

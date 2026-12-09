@@ -116,6 +116,7 @@ class BseQuote:
 class BsePrices:
     quotes: dict[str, BseQuote]
     ambiguous: int = 0
+    file_date: date | None = None  # the trading day of the BSE file the closes came from
 
 
 def parse_bse_bhavcopy(data: bytes, held_isins: set[str], *, file_date: date) -> BsePrices:
@@ -176,16 +177,31 @@ def _held_domestic_isins(db: Session, today: date) -> set[str]:
             if re.fullmatch(r"INE[A-Z0-9]{9}", isin)}
 
 
+def _is_published_file(response) -> bool:
+    """BSE answers a day it has not published (a weekend, a holiday, or today before the evening upload) with
+    HTTP 200 and its HTML home page, not a 404 (checked live 9 Dec 2026). The job runs at 05:55 IST, so before
+    this check every run read today's address, got the home page and alerted bse_file_unusable (ValueError)."""
+    if response.status_code == 404:
+        return False
+    head = response.content[:200].lstrip().lower()
+    return not ("html" in response.headers.get("content-type", "").lower() or head.startswith((b"<!doctype", b"<html")))
+
+
 async def _bse_prices(client, held_isins, today, pace_seconds) -> BsePrices | None:
     try:
-        response = await _request(client, "GET", BSE_BHAVCOPY_URL.format(date=today.strftime("%Y%m%d")), pace_seconds)
-        if response.status_code == 404:
-            logger.info("BSE price file: no file today")
-            return None
-        response.raise_for_status()
-        prices = parse_bse_bhavcopy(response.content, held_isins, file_date=today)
-        logger.info("BSE price file: matched=%d ambiguous=%d", len(prices.quotes), prices.ambiguous)
-        return prices
+        # Newest published day within a week, like the NSE files (_dated_file).
+        for offset in range(7):
+            when = today - timedelta(days=offset)
+            response = await _request(client, "GET", BSE_BHAVCOPY_URL.format(date=when.strftime("%Y%m%d")), pace_seconds)
+            if not _is_published_file(response):
+                continue
+            response.raise_for_status()
+            prices = parse_bse_bhavcopy(response.content, held_isins, file_date=when)
+            prices = BsePrices(prices.quotes, prices.ambiguous, when)
+            logger.info("BSE price file %s: matched=%d ambiguous=%d", when.isoformat(), len(prices.quotes), prices.ambiguous)
+            return prices
+        logger.warning("STOCK_FUNDAMENTALS_ALERT bse_file_unusable reason=no_file_in_seven_days")
+        return None
     except (httpx.HTTPError, ValueError, KeyError, OSError, UnicodeError) as exc:
         logger.warning("STOCK_FUNDAMENTALS_ALERT bse_file_unusable reason=%s", type(exc).__name__)
         return None
@@ -410,6 +426,25 @@ async def _refresh_bse_row(db, row, quote, yahoo, today, client, pace_seconds):
     return pe is None or pb is None
 
 
+# A handful of listed shares without a P/B is normal every day (new listings, partly paid lines, Yahoo and
+# screener.in gaps; 18 of about 1,400 on 9 Dec 2026). More than this share of the shares tried points at a
+# blocked or changed source, which is worth an e-mail.
+_PB_UNAVAILABLE_ALERT_SHARE = Decimal("0.05")
+_PB_UNAVAILABLE_LISTED = 30
+
+
+def _report_pb_missing(missing: list[str], attempted: int) -> None:
+    """One line for the whole run instead of one alert line per ISIN."""
+    if not missing:
+        return
+    if Decimal(len(missing)) > _PB_UNAVAILABLE_ALERT_SHARE * attempted:
+        logger.warning("STOCK_FUNDAMENTALS_ALERT pb_unavailable_many count=%d of %d isins=%s",
+                       len(missing), attempted, ",".join(missing[:_PB_UNAVAILABLE_LISTED]))
+    else:
+        logger.info("STOCK_FUNDAMENTALS pb_unavailable count=%d of %d isins=%s",
+                    len(missing), attempted, ",".join(missing[:_PB_UNAVAILABLE_LISTED]))
+
+
 @dataclass(frozen=True)
 class StockFundamentalsRefreshResult:
     success: bool
@@ -450,13 +485,16 @@ async def refresh_stock_fundamentals(db: Session, *, today: date | None = None,
     yahoo = _YahooPB(client, pace_seconds)
     closes, close_date = await _nse_closes(client, today, pace_seconds) if filing_values else ({}, None)
     failed = written = 0
+    pb_missing: list[str] = []
+    pb_attempted = 0
     for isin in sorted(universe):
         symbol = symbols.get(isin)
         old = db.get(StockMaster, isin)
         if isin in bse_candidates:
             quote = bse_prices.quotes.get(isin) if bse_prices is not None else None
             if quote is not None:
-                failed += await _refresh_bse_row(db, old, quote, bse_yahoo, today, client, pace_seconds)
+                # Ratios are dated by the BSE close they use (the newest published file, often yesterday's).
+                failed += await _refresh_bse_row(db, old, quote, bse_yahoo, bse_prices.file_date or today, client, pace_seconds)
                 written += 1
             # No file, no usable close or ambiguous series: write no BSE metadata or ratios.
             continue
@@ -493,6 +531,16 @@ async def refresh_stock_fundamentals(db: Session, *, today: date | None = None,
             else:
                 notes.append("NSE P/E unavailable; previous P/E retained" if old and old.pe_ratio else "NSE P/E unavailable")
             pb, pb_date = None, today
+            if isin.startswith("INF"):
+                # Fund units (ETFs and other schemes that trade in NSE's EQ series) have no book value, so no
+                # P/B: asking Yahoo and screener.in only produced a daily pb_unavailable alert (fix round 2).
+                row.pb_ratio = row.pb_source = row.pb_as_of = None
+                notes.append("P/B not applicable: a mutual fund or ETF unit, not a company share")
+                row.as_of_date = max(as_of, old.as_of_date) if old else as_of
+                row.footnote = "; ".join(notes) or None
+                db.add(row); written += 1
+                continue
+            pb_attempted += 1
             # Preferred: the day's close over the book value per share in the company's own filing.
             filing = filing_values.get(isin)
             pb = filing_pb_ratio(filing, closes.get(symbol), close_date, previous=old.pb_ratio if old else None)
@@ -520,11 +568,12 @@ async def refresh_stock_fundamentals(db: Session, *, today: date | None = None,
             else:
                 failed += 1
                 notes.append(f"P/B refresh failed; previous P/B retained from {old.pb_as_of or old.as_of_date}" if old and old.pb_ratio else "P/B unavailable: Yahoo and screener.in both failed")
-                logger.warning("STOCK_FUNDAMENTALS_ALERT pb_unavailable isin=%s", isin)
+                pb_missing.append(isin)
         row.as_of_date = max(as_of, old.as_of_date) if old else as_of
         row.footnote = "; ".join(notes) or None
         db.add(row); written += 1
     await commit_off_loop(db)
+    _report_pb_missing(pb_missing, pb_attempted)
     return StockFundamentalsRefreshResult(bool(written or bse_candidates), as_of, len(universe), written, failed, time.monotonic()-started)
 
 
