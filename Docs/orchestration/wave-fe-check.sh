@@ -93,6 +93,7 @@ case "$lane" in
   p1c2-rt) SRC="$WT/unifolio-p1-c2-rt/frontend" ;;
   p10b-rt) SRC="$WT/unifolio-p1-0b-rt/frontend" ;;
   # Explore (7 Dec 2026): lane worktrees live on C:
+  sv2-*) SRC="/mnt/c/Users/Dell/lanes/unifolio-${lane}/frontend" ;;   # Scorer V2 lanes: sv2-copy, sv2-<card>
   ex-shell) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-shell/frontend" ;;   # X1-12 shell row and routes
   ex-fe-a) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-fe-a/frontend" ;;   # X1-13 part a
   ex-fe-frame) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-fe-frame/frontend" ;;   # X1-14
