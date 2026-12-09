@@ -133,6 +133,11 @@ Claude's gate on return: Sonnet subagent gets the diff, the packet and the scree
 
 **Red tests:** `FundScoresPage.test.tsx`: table rows and count line; omitted when null; `Contents.test.tsx` gains `fund_scores_entry_is_last_and_conditional`.
 
+### SF-7: Admin "Scorer review" page (set SV6) *(added 9 Dec, owner: yes, but do not hamper the manager's Admin changes)*
+
+**Isolation rule:** the manager is editing the built Admin site in parallel. This card creates only a NEW folder `frontend/src/admin/features/scorer-review/` (page, api, copy, css, tests) built from the existing Admin parts (`ui/DataTable`, `ui/KpiTiles`, `ui/ReasonField`, `ui/Banner`; pattern: `features/quality/QualityPage.tsx`). **It never edits an existing Admin file.** The two shared lines (the `<Route path="scorer-review" ...>` in `AdminApp.tsx` and the sidebar entry in `shell/AdminSidebar.tsx`) are added by Claude at integration, after the manager's work is merged, so there is no conflict.
+**Backend:** SB-9 (`/admin/api/scorer-v2/held`, `/publish`, `/keep`; permission `scorer.review`, owner only). **Mockups:** SV6 states 1 to 3 (list, confirm with a reason, empty); all wording is new and needs the owner's approval before the build merges. **Red tests:** Codex writes them after the SB-9 routes merge (same pattern as SF-3 to SF-5), then the packet is generated.
+
 ### SF-6: Retire V1 front end (Codex, after SF-1 to SF-5 are merged)
 
 **Delete:** `features/analytics/FundScoreCard.tsx` (+test), `ScorerSection.tsx` (+test), `AnalyticsView.tsx`, `AnalyticsWrapper`, `print/PrintAnalyticsView.tsx` and the `/print/analytics` route in `main.tsx`; `mutual-funds/other/ScorerGroup.tsx` (+test, the unmounted old file) and the `SHOW_FUND_QUALITY_SCORES` constant; the dead `FundRanking*` types in both types files and `fundRanking` on the export payload type; `FundRankingSection` stays (it renders Performance Ranking) and may be renamed; `sectionGuard.test.tsx` loses the scorer cases. **Stays:** percentile tones in `otherLogic.ts` (lines 114 to 135), Performance Ranking, Category Average Comparison.
