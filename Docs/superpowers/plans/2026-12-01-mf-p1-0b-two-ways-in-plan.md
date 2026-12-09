@@ -54,6 +54,8 @@ The adapter (MF Central plan) builds a `ParseResult` whose rows come from `sourc
 
 PAN claims (T14) need no change: the adapter fills `ParseResult.people` and `investor.pan` the way the CAS path does, from the PAN typed at the first fetch.
 
+**Same scheme for both routes (changed 3 Dec 2026 for Scorer V2).** A scheme held through MF Central must resolve to the same `scheme_id` (ISIN plus plan plus option: Direct or Regular, Growth or IDCW) as the same scheme read from a CAS. Scorer V2 (Direct and Regular scored separately, IDCW through its Growth twin) and Explore both key on `scheme_id`, so a wrong plan or option shows the wrong score. MF Central's `planMode` and `schemeOption` are only in the summary payload and their mapping is **unverified**: the MF Central spike must check them on the first UAT payload, and IN-14's parity notes include one scheme per plan and option. The score formula itself is unaffected by the route.
+
 ## File Structure
 
 | File | Create or modify | Responsibility |
