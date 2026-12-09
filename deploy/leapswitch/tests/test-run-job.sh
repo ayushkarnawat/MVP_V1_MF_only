@@ -61,7 +61,7 @@ check "$rc" 0 'successful job exit preserved'
 check "$(tr '\n' ' ' <"$LOG")" 'start job end ' 'recorder surrounds job'
 check "$(cat "$END_LOG" 2>/dev/null)" 'JOB_SUMMARY {"navs":12}' 'recorder receives job output'
 grep -q -- '--exit-code 0' "$END_ARGS" 2>/dev/null || fail=$((fail + 1))
-for DEBT_LINE in 'DEBT_FILE_NO_RATING_COLUMN house=Example' 'DEBT_FOOTER_MISSING_MANY house=Example share=75' 'BENCHMARK_ALERT TBILL_SERIES_STALE days=12 series=tbill_91d'; do
+for DEBT_LINE in 'DEBT_FILE_NO_RATING_COLUMN house=Example' 'DEBT_FOOTER_MISSING_MANY house=Example share=75' 'BENCHMARK_ALERT TBILL_SERIES_STALE days=12 series=tbill_91d' 'SCORER_V2_ALERT held=2' 'SCORER_V2_ALERT gaps=1'; do
     export DEBT_LINE
     run
     check "$rc" 0 'debt warning preserves successful exit'

@@ -32,7 +32,8 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def write_month(db: Session, as_of: date, results: list[FundResult], *, dry_run: bool = False) -> WriteSummary:
+def write_month(db: Session, as_of: date, results: list[FundResult], *, dry_run: bool = False,
+                exclude_groups: set[tuple[str, str]] | None = None) -> WriteSummary:
     with db.no_autoflush:
         latest = select(FundScoreV2.scheme_id, func.max(FundScoreV2.as_of).label('as_of')).where(
             FundScoreV2.status == 'PUBLISHED', FundScoreV2.as_of < as_of,
@@ -41,6 +42,12 @@ def write_month(db: Session, as_of: date, results: list[FundResult], *, dry_run:
         previous = {row.scheme_id: row for row in db.scalars(select(FundScoreV2).join(
             latest, (FundScoreV2.scheme_id == latest.c.scheme_id) & (FundScoreV2.as_of == latest.c.as_of)))}
         current = {row.scheme_id: row for row in db.scalars(select(FundScoreV2).where(FundScoreV2.as_of == as_of))}
+        if exclude_groups:
+            # An unavailable group must keep its existing held rows on a partial run.
+            previous = {key: row for key, row in previous.items()
+                        if (canonical_category(row.sebi_category), row.plan_type.upper()) not in exclude_groups}
+            current = {key: row for key, row in current.items()
+                       if (canonical_category(row.sebi_category), row.plan_type.upper()) not in exclude_groups}
         identities = set(previous) | set(current) | {row.scheme_id for row in results}
         schemes = {row.id: row for row in db.scalars(select(Scheme).where(Scheme.id.in_(identities)))}
     by_id = {row.scheme_id: row for row in results}
