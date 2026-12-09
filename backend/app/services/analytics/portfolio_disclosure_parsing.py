@@ -165,6 +165,9 @@ class DebtFooter:
     riskometer: str | None = None
 
 
+_THOUSANDS = re.compile(r'(?<=\d),(?=\d{2,3}\b)')  # Indian (1,00,000) and western (1,032) grouping
+
+
 def read_debt_footer(rows: list[list]) -> DebtFooter | None:
     """Read labelled fund metrics, retaining unknowns and converting days to years."""
     header = find_header_row(rows)
@@ -202,16 +205,24 @@ def read_debt_footer(rows: list[list]) -> DebtFooter | None:
                 tail = re.sub(r'\((?:ytm|average maturity|(?:in )?(?:years?|days?|yrs?|%))\)', '', tail, flags=re.I)
                 tail = re.sub(r'^\s*(?:period\s*)?(?:of the portfolio\s*)?(?:has been|is|was)?\s*(?:years?|days?|yrs?)?\b',
                               '', tail, flags=re.I).strip(' :*#~%').rstrip('.')
-                if sentence and not re.fullmatch(r'[+-]?\d+(?:\.\d+)?\s*(?:%|days?|years?|yrs?)?', tail.strip(), re.I):
+                tail = _THOUSANDS.sub('', tail)  # "1,032 days" is 1032 days
+                value_form = r'[+-]?\d+(?:\.\d+)?\s*(?:%|days?|years?|yrs?)?'
+                if sentence and tail.strip() and not re.fullmatch(value_form, tail.strip(), re.I):
                     continue  # prose that merely mentions a metric ("The average maturity is computed ...")
                 candidates = [tail]
                 for following in row[col + 1:]:
-                    following = _text(following)
+                    following = _THOUSANDS.sub('', _text(following))
                     next_label = re.sub(r'^\s*(?:\([a-z0-9iv]+\)|[a-z0-9iv]+[.)])\s*', '', following, flags=re.I)
                     if any(re.match(pattern, next_label, re.I) for _, pattern in labels):
                         break
                     if following:
                         candidates.append(following)
+                if sentence and not tail.strip():
+                    # "The YTM" | "7.1%": the value sits in the next cell. Only a plain value there counts, so
+                    # prose after a "The ..." label neither sets nor blocks the metric.
+                    first = next((c.strip() for c in candidates if c.strip()), '')
+                    if not re.fullmatch(value_form, first.strip(' :*#~').rstrip('.'), re.I):
+                        continue
                 if field in {'prc_cell', 'riskometer'}:
                     pattern = (r'\b[ABC]\s*-\s*I{1,3}\b' if field == 'prc_cell' else
                                r'\b(?:Very High|Low to Moderate|Moderately High|Moderate|High|Low)\b')

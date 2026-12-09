@@ -267,6 +267,11 @@ def _is_missing_object(exc: Exception) -> bool:
     return response.status_code == 403 and b"<Code>AccessDenied</Code>" in body
 
 
+# S3 sends the same AccessDenied body for a missing key and for a bucket-policy or IP block, so "not found"
+# can never be proven; every alert that says so carries this note (a reader must not rule out a block).
+_MISSING_OR_REFUSED_NOTE = "(file missing, or the host refused access: S3 answers both the same way)"
+
+
 def _plain_cause(exc: Exception | None) -> str:
     """One short, stable word for an alert reader: why this AMC or file failed."""
     if exc is None:
@@ -289,12 +294,22 @@ def _plain_cause(exc: Exception | None) -> str:
     return "parse_or_code_error"
 
 
+_MAX_ERROR_BODY_BYTES = 4096  # enough for an S3 <Error> document; an error page is never read in full
+
+
 async def _download_workbook(client: httpx.AsyncClient, url: str) -> bytes | None:
     async with client.stream("GET", url) as resp:
         if resp.status_code >= 400:
-            # Error pages are small; reading them lets _is_missing_object tell an
-            # S3 "no such key" 403 from a real refusal.
-            await resp.aread()
+            # Read only the head of the error page: enough for _is_missing_object to tell an S3
+            # "no such key" 403 from a real refusal, without trusting the server to send a small body.
+            head = bytearray()
+            async for chunk in resp.aiter_bytes():
+                head.extend(chunk)
+                if len(head) >= _MAX_ERROR_BODY_BYTES:
+                    break
+            capped = httpx.Response(resp.status_code, headers=resp.headers,
+                                    content=bytes(head[:_MAX_ERROR_BODY_BYTES]), request=resp.request)
+            capped.raise_for_status()
         resp.raise_for_status()
         body = bytearray()
         async for chunk in resp.aiter_bytes():
@@ -480,18 +495,25 @@ def _file_url(url: str, base: str, rewrite_host=None):
     return str(httpx.URL(joined))
 
 
-_LAST_BUSINESS_DAY_SLACK = 5  # days; a month-end can fall on a weekend plus a holiday
+def _last_business_day(month_end: date) -> date:
+    """The month-end, or the Friday before it when it falls on a weekend (holidays are not modelled)."""
+    day = month_end
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    return day
 
 
 def _month_end_disclosure(disclosed: date | None, as_of: date) -> date | None:
     """A portfolio "as on" the month's last business day is that month-end's portfolio.
 
     Franklin titled October 2026 "As on October 30, 2026" (31 October was a Saturday), so an
-    exact-day comparison silently dropped every Franklin file. A mid-month date (a
-    fortnightly 15th) stays as it is and is still rejected.
+    exact-day comparison silently dropped every Franklin file. Only the weekend days back to the
+    last business day count: a flat window would re-date a genuine mid-period file ("as on 26th")
+    or a fortnightly 15th to the month-end; those stay as they are and are still rejected.
+    A month-end holiday on a weekday is not covered (no holiday calendar here).
     """
     if (disclosed is not None and (disclosed.year, disclosed.month) == (as_of.year, as_of.month)
-            and as_of.day - _LAST_BUSINESS_DAY_SLACK <= disclosed.day < as_of.day):
+            and _last_business_day(as_of) <= disclosed < as_of):
         return as_of
     return disclosed
 
@@ -1383,8 +1405,9 @@ async def _iter_located_files(client, entry, scheme_rows, skip_urls: set[str], s
             continue
         if data is None:
             cause = _plain_cause(error_exc)
+            note = f' {_MISSING_OR_REFUSED_NOTE}' if cause == 'file_not_found' else ''
             _alert(scheme_rows[0].amc_name, 'error',
-                   f'cause={cause} file={reference.source_url} {error or "unavailable or invalid workbook"}')
+                   f'cause={cause}{note} file={reference.source_url} {error or "unavailable or invalid workbook"}')
             yield replace(reference, failure=cause)
             continue
         try:
@@ -1562,7 +1585,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                             failed = True
                             failure_causes.append('no_file_found_after_deadline')
                             if _alert_due(effective_today):
-                                _alert(amc_name, 'no_file_found', entry.landing_url or entry.url_template or '')
+                                _alert(amc_name, 'no_file_found',
+                                       f"{entry.landing_url or entry.url_template or ''} {_MISSING_OR_REFUSED_NOTE}")
                     if (entry.kind is DisclosureResolverKind.WAYBACK_LOCATE and newest
                             and newest < target and _alert_due(effective_today)):
                         _alert(amc_name, 'stale_wayback_capture', f'newest={newest}')

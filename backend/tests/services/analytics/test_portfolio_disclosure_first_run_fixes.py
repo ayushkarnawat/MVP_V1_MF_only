@@ -372,3 +372,101 @@ def test_debt_fund_refresh_stores_footer_and_raises_no_footer_alert(db_session, 
     assert ("portfolio_ytm", Decimal("7.2")) in {(m, Decimal(str(v))) for m, v in stored}
     assert not [line for line in debt_house_alerts(db_session, amc, date(2026, 11, 30))
                 if line.startswith("DEBT_FOOTER_MISSING_MANY")]
+
+
+# --- Independent review fixes, 9 Dec 2026 ---------------------------------------------------------------------
+
+class _CountingStream(httpx.AsyncByteStream):
+    """A large error body served in 1 KB chunks; counts how many were pulled."""
+
+    def __init__(self, head: bytes, size: int):
+        self.head, self.size, self.pulled = head, size, 0
+
+    async def __aiter__(self):
+        sent = 0
+        while sent < self.size:
+            chunk = (self.head if sent == 0 else b"x" * 1024)
+            self.pulled += 1
+            sent += len(chunk)
+            yield chunk
+
+
+def test_error_body_is_read_only_up_to_a_few_kilobytes():
+    """Review finding 3: a 403/404 body is read for its cause text, never in full."""
+    s3 = b'<?xml version="1.0"?><Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>'
+    stream = _CountingStream(s3, 10 * 1024 * 1024)
+
+    def handler(request):
+        return httpx.Response(403, headers={"Content-Type": "application/xml"}, stream=stream)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            return await client._download_workbook(http, "https://bucket.test/missing.xlsx")
+
+    try:
+        asyncio.run(run())
+    except httpx.HTTPStatusError as exc:
+        assert client._is_missing_object(exc)
+        assert len(exc.response.content) <= client._MAX_ERROR_BODY_BYTES
+    else:
+        raise AssertionError("expected HTTPStatusError")
+    assert stream.pulled <= 6
+
+
+def test_file_not_found_alert_says_it_can_also_be_a_refusal(db_session, monkeypatch, mock_http, caplog):
+    """Review finding 4: S3 answers AccessDenied both for a missing key and for a policy/IP block."""
+    seed(db_session)
+    url = "https://example.test/portfolio-30-Nov-26.xlsx"
+    with caplog.at_level(logging.INFO):
+        asyncio.run(_run(db_session, monkeypatch, mock_http, "Example Mutual Fund", {
+            "https://example.test/list": httpx.Response(200, text=f'<a href="{url}">Portfolio</a>'),
+            url: _S3_MISSING}))
+    alert = next(r.getMessage() for r in caplog.records if "cause=file_not_found" in r.getMessage())
+    assert "or the host refused access" in alert
+
+
+def test_no_file_found_after_deadline_alert_says_it_can_also_be_a_refusal(db_session, monkeypatch, mock_http, caplog):
+    amc = "Kotak Mahindra Mutual Fund"
+    seed(db_session, amc=amc, base="Kotak Liquid Fund")
+    entry = AMC_DISCLOSURE_RESOLVERS[amc]
+    url = ("https://vatseelabs-s3.kotakmf.com/FAD/Portfolios/Consolidated-SEBI-Portfolio-as-on-November-30,-2026/"
+           "ConsolidatedSEBIPortfolioNovember2026.xlsx")
+    monkeypatch.setattr(client, "AMC_DISCLOSURE_RESOLVERS", {amc: entry})
+    mock_http({url: _S3_MISSING})
+    with caplog.at_level(logging.INFO):
+        asyncio.run(client.refresh_portfolio_disclosures(db_session, today=date(2026, 12, 10)))
+    alert = next(r.getMessage() for r in caplog.records if "reason=no_file_found " in r.getMessage())
+    assert "or the host refused access" in alert
+
+
+def test_month_end_slack_is_only_the_weekend_before_month_end():
+    """Review finding 7: only the last business day (weekend days skipped back) counts as the month-end."""
+    # 31 Oct 2026 is a Saturday: Friday the 30th is the last business day (Franklin).
+    assert client._month_end_disclosure(date(2026, 10, 30), date(2026, 10, 31)) == date(2026, 10, 31)
+    # A genuine mid-period file "as on 26th" is not re-dated to the month-end.
+    assert client._month_end_disclosure(date(2026, 10, 26), date(2026, 10, 31)) == date(2026, 10, 26)
+    assert client._month_end_disclosure(date(2026, 10, 29), date(2026, 10, 31)) == date(2026, 10, 29)
+    # 30 Nov 2026 is a Monday: no slack at all.
+    assert client._month_end_disclosure(date(2026, 11, 27), date(2026, 11, 30)) == date(2026, 11, 27)
+    # 31 May 2026 is a Sunday: Friday 29th and Saturday 30th count, Thursday 28th does not.
+    assert client._month_end_disclosure(date(2026, 5, 29), date(2026, 5, 31)) == date(2026, 5, 31)
+    assert client._month_end_disclosure(date(2026, 5, 30), date(2026, 5, 31)) == date(2026, 5, 31)
+    assert client._month_end_disclosure(date(2026, 5, 28), date(2026, 5, 31)) == date(2026, 5, 28)
+
+
+def test_footer_reads_thousands_separators():
+    """Review finding 9: '1,032 days' is 1032 days, not unreadable."""
+    footer = read_debt_footer([["Average Maturity", "1,032 days"],
+                               ["(17) Macaulay Duration of the portfolio has been 1,099 days."]])
+    assert footer.average_maturity == Decimal(1032) / Decimal(365)
+    assert footer.macaulay_duration == Decimal(1099) / Decimal(365)
+
+
+def test_footer_reads_a_the_label_with_its_value_in_the_next_cell():
+    footer = read_debt_footer([["The YTM", "7.1%"], ["The Modified Duration", "2.5 years"]])
+    assert footer.portfolio_ytm == Decimal("7.1")
+    assert footer.modified_duration == Decimal("2.5")
+    # Prose in the next cell is still not a value, and does not block a later real line.
+    footer = read_debt_footer([["The Average Maturity", "is computed on residual tenor"],
+                               ["Average Maturity", "2.1 years"]])
+    assert footer.average_maturity == Decimal("2.1")
