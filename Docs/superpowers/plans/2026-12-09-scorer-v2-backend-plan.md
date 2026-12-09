@@ -207,6 +207,8 @@ One new insight when a fund's published band changes month on month: "Score fell
 
 ### Task SB-13: PDF export payload
 
+*Corrected 9 Dec: the backend does not build the export payload (the page assembles it in `AnalyticsView.tsx` and the backend stores it as given). SB-13 is a small front-end change; see the Codex-12 handoff.*
+
 *Runs inside SB-12's Codex run, second commit.*
 
 **Files:** Modify the export payload builder used by the M4 export (find with `git grep -n "export" backend/app/services/export*`; the section list is where the fund-page images and tables are assembled); Test next to its existing tests.
