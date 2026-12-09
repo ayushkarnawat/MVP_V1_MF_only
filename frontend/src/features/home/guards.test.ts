@@ -56,7 +56,7 @@ describe("Home front-end guards", () => {
     const offenders: string[] = [];
     for (const file of FILES) {
       for (const match of read(file).matchAll(/from\s+["']@\/features\/([^"']+)["']/g)) {
-        const allowed = match[1] === "home" || match[1].startsWith("home/") || match[1] === "auth/session";
+        const allowed = match[1] === "home" || match[1].startsWith("home/") || match[1] === "auth/session" || match[1] === "explore/types" || match[1] === "explore/components/ScoreChip"; // Scorer V2: the shared band type and the score chip
         if (!allowed) offenders.push(`${name(file)} -> @/features/${match[1]}`);
       }
     }

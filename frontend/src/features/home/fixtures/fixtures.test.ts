@@ -27,9 +27,11 @@ const EXTRAS: Record<string, string[]> = {
 };
 
 describe("Home golden fixtures", () => {
-  it("has the 29 files the backend generates", () => {
-    expect(FIXTURE_NAMES).toHaveLength(29);
+  it("has the 29 files the backend generates plus the two Scorer V2 Home card fixtures", () => {
+    expect(FIXTURE_NAMES).toHaveLength(31);
     expect(FIXTURE_NAMES).toContain("worth_concentration_with_earlier");
+    expect(FIXTURE_NAMES).toContain("worth_weak_v2");
+    expect(FIXTURE_NAMES).toContain("worth_band_drop");
     for (const name of ["summary_statement_priced_fund", "wealth_1m_fund_sold_in_period", "wealth_1m_statement_priced_fund", "wealth_custom_past_range"]) {
       expect(FIXTURE_NAMES).toContain(name);
     }
