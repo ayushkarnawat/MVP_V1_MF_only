@@ -20,12 +20,12 @@ it.each([
   // wave-fe-check mirrors frontend only; pin canonical backend JSON there too.
   expect(createHash("sha256").update(JSON.stringify(wrapped.cards[0])).digest("hex")).toBe(hash);
 });
-it("keeps each draft headline and the new chip marked for owner approval", () => {
+it("keeps each approved headline and the new chip marked as approved", () => {
   const source = readFileSync(resolve(__dirname, "worthCopy.ts"), "utf8");
   for (const name of ["weakHeadline", "bandDropHeadline"]) {
-    expect(source).toContain(`// TODO(copy): owner approval pending\nexport function ${name}`);
+    expect(source).toContain(`// Approved by the owner 9 Dec 2026 (decisions.md).\nexport function ${name}`);
   }
-  expect(source).toContain('// TODO(copy): owner approval pending\n    case "band_drop":\n      return "Band change";');
+  expect(source).toContain('// Approved by the owner 9 Dec 2026 (decisions.md).\n    case "band_drop":\n      return "Band change";');
   expect(weakHeadline("Held")).toBe("Held scores Weak");
   expect(bandDropHeadline("Held")).toBe("Held moved down a band");
   expect(worthChip("band_drop")).toBe("Band change");

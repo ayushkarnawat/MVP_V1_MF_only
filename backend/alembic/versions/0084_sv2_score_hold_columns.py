@@ -2,8 +2,8 @@
 from alembic import op
 import sqlalchemy as sa
 
-# NUMBERED AT MERGE
-revision = 'pipeline_sv2_score_hold_columns'
+# Numbered 9 Dec 2026 (Scorer V2, batch/sv2)
+revision = '0084'
 down_revision = '0083'
 branch_labels = None
 depends_on = None

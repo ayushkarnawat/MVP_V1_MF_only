@@ -29,7 +29,7 @@ export function percentPointDifference(a: string, b: string): string {
 
 export function worthChip(kind: WorthCardOut["kind"]): string {
   switch (kind) {
-    // TODO(copy): owner approval pending
+    // Approved by the owner 9 Dec 2026 (decisions.md).
     case "band_drop":
       return "Band change";
     case "weak_fund":
@@ -42,12 +42,12 @@ export function worthChip(kind: WorthCardOut["kind"]): string {
   }
 }
 
-// TODO(copy): owner approval pending
+// Approved by the owner 9 Dec 2026 (decisions.md).
 export function weakHeadline(name: string): string {
   return `${name} scores Weak`;
 }
 
-// TODO(copy): owner approval pending
+// Approved by the owner 9 Dec 2026 (decisions.md).
 export function bandDropHeadline(name: string): string {
   return `${name} moved down a band`;
 }

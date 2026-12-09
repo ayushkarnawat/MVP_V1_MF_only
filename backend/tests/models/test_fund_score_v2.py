@@ -100,7 +100,7 @@ def test_downgrade_drops_only_the_two_columns():
         spec.loader.exec_module(module)
         return module
     base = load('0079_x2_fund_score_v2.py')
-    hold = load('pipeline_sv2_score_hold_columns.py')
+    hold = load('0084_sv2_score_hold_columns.py')
     assert hold.down_revision == '0083'
     engine = create_engine('sqlite:///:memory:')
     Scheme.__table__.create(engine)

@@ -8,7 +8,7 @@ export interface WorthScoreCardsProps {
 /**
  * SF-2 extends sections/WorthALook, not a second list component.
  * Existing card frame: data-testid="worth-card-<kind>" (weak_fund/band_drop).
- * h3: weakHeadline(name) / bandDropHeadline(name), TODO(copy) placeholders.
+ * h3: weakHeadline(name) / bandDropHeadline(name), owner-approved 9 Dec 2026.
  * Weak body: payload reason_line in data-testid="worth-card-reason".
  * Drop body: payload drop_line in data-testid="worth-card-drop-line";
  * previous_band/current band in worth-card-band-from / worth-card-band-to.
