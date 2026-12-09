@@ -239,7 +239,7 @@ def compute_pool(db: Session, category: str, plan: str | None, schemes: dict[UUI
     ters = _latest(db, SchemeTer, ids, SchemeTer.reference_period, today)
     sizes = _latest(db, SchemeAaum, ids, SchemeAaum.reference_period, today)
     scores = _latest(db, FundScoreV2, ids, FundScoreV2.as_of, today,
-        FundScoreV2.status == "PUBLISHED", FundScoreV2.plan_type == plan,
+        FundScoreV2.status == "PUBLISHED", func.upper(FundScoreV2.plan_type) == str(plan).upper(),
         tuple_(FundScoreV2.scheme_id, FundScoreV2.sebi_category).in_(
             [(sid, schemes[sid].sebi_category) for sid in ids]))
     managers = defaultdict(list)

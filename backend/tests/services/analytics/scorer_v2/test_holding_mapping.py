@@ -32,6 +32,16 @@ def test_unclassified_plan_gives_plan_unknown_state(mapping_db):
                     plan_type=None, option_kind="growth", family_key="example:equity")
     mapping_db.add(scheme)
     mapping_db.flush()
+    # Scores show only once a month is published (SB-10 visibility rule), so publish one for another fund.
+    other = Scheme(id=UUID(int=9), name="Other Equity Fund - Growth", amc_name="Example AMC",
+                   sebi_category="Equity Scheme - Large Cap Fund", plan_type=SchemePlanType.REGULAR,
+                   option_kind="growth", family_key="other:equity")
+    mapping_db.add(other)
+    mapping_db.flush()
+    mapping_db.add(FundScoreV2(scheme_id=other.id, as_of=MONTH, amfi_code="900009", plan_type="REGULAR",
+                               sebi_category="Large Cap Fund", tier="FULL", status="PUBLISHED", peer_count=10,
+                               score=Decimal("60"), band="Good", methodology_version="2.0", computed_at=NOW))
+    mapping_db.flush()
 
     card = score_card(mapping_db, scheme.id, now=NOW)
 

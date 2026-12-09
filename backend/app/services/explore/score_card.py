@@ -131,7 +131,7 @@ def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> 
     basis = _basis(db, scheme)
     rank_visible = get_setting(db, "explore.rank_visible.fund_page", False, on=today)
     category = canonical_category(basis.sebi_category)
-    snapshot_basis = (FundScoreV2.plan_type == (basis.plan_type.value if basis.plan_type else None),
+    snapshot_basis = (func.upper(FundScoreV2.plan_type) == (basis.plan_type.value.upper() if basis.plan_type else None),  # writer stores DIRECT/REGULAR
                       FundScoreV2.sebi_category.in_({category, category.rsplit(" - ", 1)[-1]}))
     published = db.scalars(select(FundScoreV2).where(
         FundScoreV2.scheme_id == basis.id, FundScoreV2.status == "PUBLISHED", FundScoreV2.as_of <= today,
