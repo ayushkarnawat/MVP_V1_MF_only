@@ -13,7 +13,7 @@ import { IDS, fixture } from "./fixtures";
 import readyScore from "./overview/fixtures/score_ready_with_diagnostics.json";
 import type {
   CategoryReturnsResponse, CategorySeriesResponse, CompositionResponse, HoldingsListResponse, InceptionReturnsResponse, PerformanceResponse,
-  RiskResponse, ScoreResponse, SummaryResponse, Unavailable,
+  RiskResponse, SummaryResponse, Unavailable,
 } from "./types";
 
 // The kit charts cannot measure a width in jsdom, so they are stubs; everything else is the real page.
@@ -24,7 +24,7 @@ vi.mock("@/components/ui/charts", () => ({
   GroupedBarChart: () => <div data-testid="grouped-bar-chart" />,
 }));
 const api = vi.hoisted(() => ({
-  summary: vi.fn(), performance: vi.fn(), returns: vi.fn(), score: vi.fn(), categorySeries: vi.fn(), categoryReturns: vi.fn(),
+  summary: vi.fn(), performance: vi.fn(), returns: vi.fn(), categorySeries: vi.fn(), categoryReturns: vi.fn(),
   risk: vi.fn(), composition: vi.fn(), holdings: vi.fn(), folioNumber: vi.fn(),
 }));
 vi.mock("./api", () => ({ fundPageApi: api }));
@@ -38,7 +38,6 @@ function setDefaults() {
   api.summary.mockImplementation(() => Promise.resolve(fixture<SummaryResponse>("summary_family")));
   api.performance.mockImplementation(() => Promise.resolve(fixture<PerformanceResponse>("performance_1y_equity")));
   api.returns.mockImplementation((_id: string, mode: string) => Promise.resolve(mode === "current" ? fixture("returns_current") : fixture<InceptionReturnsResponse>("returns_inception")));
-  api.score.mockImplementation(() => Promise.resolve(fixture<ScoreResponse>("score_stored")));
   vi.mocked(getFundScore).mockImplementation(() => Promise.resolve(readyScore as FundScore));
   api.categorySeries.mockImplementation(() => Promise.resolve(fixture<CategorySeriesResponse>("peers_series_1y")));
   api.categoryReturns.mockImplementation(() => Promise.resolve(fixture<CategoryReturnsResponse>("peers_returns")));
@@ -133,7 +132,6 @@ describe("OverviewPage", () => {
     const un = (reason: string): Unavailable => ({ status: "unavailable", reason });
     api.performance.mockImplementation(() => Promise.resolve(un("no_history")));
     api.returns.mockImplementation(() => Promise.resolve(un("no_history")));
-    api.score.mockImplementation(() => Promise.resolve(un("peers_unavailable")));
     vi.mocked(getFundScore).mockImplementation(() => Promise.resolve({ status: "unavailable", reason: "score_off" }));
     api.categorySeries.mockImplementation(() => Promise.resolve(un("peers_unavailable")));
     api.categoryReturns.mockImplementation(() => Promise.resolve(un("peers_unavailable")));
@@ -156,7 +154,6 @@ describe("OverviewPage", () => {
     await screen.findByTestId("tile-value-figure");
     await screen.findByTestId("ex-score-value");
     expect(api.summary).toHaveBeenCalledWith(IDS.scheme, "combined", expect.any(AbortSignal));
-    expect(api.score).toHaveBeenCalledWith(IDS.scheme, "combined", expect.any(AbortSignal));
     expect(api.returns).toHaveBeenCalledWith(IDS.scheme, "inception", "combined", expect.any(AbortSignal));
     expect(api.performance).toHaveBeenCalledWith(IDS.scheme, "1Y", expect.any(AbortSignal));
   });
@@ -167,7 +164,6 @@ describe("OverviewPage", () => {
     await screen.findByTestId("tile-value-figure");
     expect(screen.getByTestId("tile-value-figure")).toHaveTextContent("₹750");
     expect(api.summary).toHaveBeenCalledWith(IDS.scheme, IDS.dev, expect.any(AbortSignal));
-    expect(api.score).toHaveBeenCalledWith(IDS.scheme, IDS.dev, expect.any(AbortSignal));
     expect(api.returns).toHaveBeenCalledWith(IDS.scheme, "inception", IDS.dev, expect.any(AbortSignal));
   });
 
@@ -187,7 +183,6 @@ describe("OverviewPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pick Dev" }));
     await act(async () => {});
     expect(api.summary).toHaveBeenCalledWith(IDS.scheme, IDS.dev, expect.any(AbortSignal));
-    expect(api.score).toHaveBeenCalledWith(IDS.scheme, IDS.dev, expect.any(AbortSignal));
     expect(api.returns).toHaveBeenCalledWith(IDS.scheme, "inception", IDS.dev, expect.any(AbortSignal));
     expect(api.performance).not.toHaveBeenCalled();
     expect(api.categorySeries).not.toHaveBeenCalled();
@@ -483,5 +478,4 @@ it("explore_overview_hides_investment_details_and_actual_returns", async () => {
   expect(screen.queryByTestId("slot-details")).toBeNull();
   expect(screen.queryByRole("button", { name: "Actual XIRR" })).toBeNull();
   expect(api.returns.mock.calls.every(call => call[1] === "inception")).toBe(true);
-  expect(api.score).not.toHaveBeenCalled();
 });

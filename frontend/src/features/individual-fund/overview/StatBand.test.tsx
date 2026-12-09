@@ -4,8 +4,7 @@ import { getFundScore } from "@/features/explore/api";
 import type { FundScore } from "@/features/explore/types";
 import { renderInShell } from "@/shell/testing";
 import { IDS, fixture } from "../fixtures";
-import type { ScoreResponse, SummaryResponse } from "../types";
-import type { FundSection } from "../useFundSection";
+import type { SummaryResponse } from "../types";
 import readyScore from "./fixtures/score_ready_with_diagnostics.json";
 import { StatBand } from "./StatBand";
 
@@ -16,12 +15,8 @@ beforeEach(() => {
 });
 
 const members = [{ id: IDS.asha, name: "ASHA RAO" }, { id: IDS.dev, name: "Dev Rao" }, { id: IDS.meera, name: "Meera Rao" }];
-const score = (over: Partial<FundSection<ScoreResponse>> = {}): FundSection<ScoreResponse> => ({
-  status: "ready", data: fixture<ScoreResponse>("score_stored"), reason: null, error: null, retry: vi.fn(), ...over,
-});
-
-function mount(summary: SummaryResponse = fixture<SummaryResponse>("summary_family"), props: { score?: FundSection<ScoreResponse>; refreshing?: boolean } = {}, scope = {}) {
-  return renderInShell(<StatBand summary={summary} score={props.score ?? score()} refreshing={props.refreshing} />, { scope });
+function mount(summary: SummaryResponse = fixture<SummaryResponse>("summary_family"), props: { refreshing?: boolean } = {}, scope = {}) {
+  return renderInShell(<StatBand summary={summary} refreshing={props.refreshing} />, { scope });
 }
 
 /** The value that sits next to a label in a dialog's definition list. */
@@ -183,7 +178,7 @@ describe("StatBand", () => {
 
   it("the score is its own section: a loading or failed score leaves the tiles showing", () => {
     vi.mocked(getFundScore).mockImplementation(() => new Promise(() => {}));
-    mount(undefined, { score: score({ status: "loading", data: null }) });
+    mount();
     expect(screen.queryByTestId("fund-score-section")).not.toBeInTheDocument();
     expect(screen.getByTestId("tile-value-figure")).toHaveTextContent("₹2,250");
   });

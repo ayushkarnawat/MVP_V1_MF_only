@@ -7,8 +7,7 @@ import { CLICK_ROW } from "@/lib/clickable";
 import { formatDecimal } from "@/lib/decimal";
 import { formatPercent, formatRupees } from "@/lib/format";
 import { useScope } from "@/shell/scope/ScopeContext";
-import type { CompositionResponse, FundPageMode, SummaryResponse, ScoreResponse } from "../types";
-import type { FundSection } from "../useFundSection";
+import type { CompositionResponse, FundPageMode, SummaryResponse } from "../types";
 import { DEBT_DETAIL_LABELS, DEBT_STAT_LABELS, FUND_FRAME_COPY, heldByLine, notHeldLine, TILE_TITLES, type TileId } from "../fundCopy";
 import {
   changeDirection,
@@ -24,7 +23,6 @@ import { TileDialog } from "./TileDialog";
 export interface StatBandProps {
   summary: SummaryResponse;
   mode?: FundPageMode;
-  score: FundSection<ScoreResponse>;
   refreshing?: boolean;
   composition?: CompositionResponse | null;
 }

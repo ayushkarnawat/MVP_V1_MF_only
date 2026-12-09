@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 import { StatBand } from "@/features/individual-fund/overview/StatBand";
-import type { ScoreResponse } from "@/features/individual-fund/types";
-import type { FundSection } from "@/features/individual-fund/useFundSection";
 import type { OverviewResult, SummaryResponse } from "../types";
 import { ContextNumber } from "./ContextNumber";
 import { FundFactsBand } from "./FundFactsBand";
@@ -17,14 +15,6 @@ export interface OverviewTabProps {
   calcSlot: ReactNode;
 }
 
-const DISABLED_SCORE: FundSection<ScoreResponse> = {
-  status: "unavailable",
-  data: null,
-  reason: "score_off",
-  error: null,
-  retry: () => {},
-};
-
 function showSimilar(summary: SummaryResponse): boolean {
   const ownOption = summary.variants?.find(v => v.scheme_id === summary.scheme.id)?.option;
   if (ownOption === "idcw_payout" || ownOption === "idcw_reinvest") return false;
@@ -36,7 +26,7 @@ export function OverviewTab({ summary, overview, fitSlot, calcSlot }: OverviewTa
   return (
     <div style={{ display: "grid", gap: "var(--space-4)" }}>
       {summary.held && (
-        <StatBand summary={summary} mode="explore" score={DISABLED_SCORE} />
+        <StatBand summary={summary} mode="explore" />
       )}
       {/* section order follows mockup S25 (owner decision 8 Dec evening, item 2); SimilarFunds and the calc slot are not drawn there and follow the strip */}
       <div data-testid="ex-ov-two" className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr]" style={{ gap: "var(--space-4)", alignItems: "start" }}>

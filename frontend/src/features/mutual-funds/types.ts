@@ -274,7 +274,7 @@ export interface CoverageGapItem {
 // ---- analytics (GET /analytics/{scope}) ----
 export const ANALYTICS_SECTION_NAMES = [
   "allocation", "ter", "ter_direct_regular", "benchmark", "benchmark_funds", "category_ranking", "ranking",
-  "score", "investment_withdrawal", "fund_manager", "stock_holdings", "cap_allocation", "asset_allocation",
+  "investment_withdrawal", "fund_manager", "stock_holdings", "cap_allocation", "asset_allocation",
   "overlap", "valuation",
 ] as const;
 export type AnalyticsSectionName = (typeof ANALYTICS_SECTION_NAMES)[number];
@@ -643,7 +643,7 @@ export interface OverlapSummary {
 }
 
 // ---- MF-C: Other Analytics (backend: ValuationSummary, WeightedTerSummary, DirectRegularTerComparison, CategoryRankingSummary,
-// PortfolioScoreSummary, FundRankingSummary) ----
+// PerformanceRankingResult) ----
 export interface ValuationMissingStock { isin: string | null; instrument_name: string; exposure_value: string; percentage_equity: string; reason: string }
 export interface ValuationValue {
   value: string | null;
@@ -747,62 +747,6 @@ export interface CategoryRankRow {
   category_avg_funds_without_size?: number;
 }
 export interface CategoryRankingSummary { funds: CategoryRankRow[] }
-export interface FundScoreRow {
-  scheme_id: string;
-  scheme_name: string;
-  category_unavailable: boolean;
-  insufficient_history: boolean;
-  thin_category: boolean;
-  /** Backend convention: 5 is the best tier. The page shows 6 minus this, so Tier 1 is best. */
-  risk_adjusted_tier: number | null;
-  cost_adjustment: string | null;
-  final_score: string | null;
-  return_percentile: string | null;
-  risk_percentile: string | null;
-  consistency_hit_rate: string | null;
-  scheme_return?: string | null;
-  category_avg_return?: string | null;
-  downside_deviation?: string | null;
-  category_avg_downside_deviation?: string | null;
-  consistency_hits?: number | null;
-  consistency_total_windows?: number | null;
-}
-export interface PortfolioScoreSummary {
-  funds: FundScoreRow[];
-  weighted_score: string | null;
-  covered_value: string;
-  total_value: string;
-  uncovered_schemes: string[];
-}
-export interface FundRankingNeighbor { scheme_id: string; scheme_name: string; category_rank: number; composite_score: string }
-export interface FundRankingComponent { percentile: string | null; raw: string | null }
-export interface FundRankingComponents {
-  return_3y: FundRankingComponent;
-  return_5y: FundRankingComponent;
-  category_relative: FundRankingComponent;
-  low_volatility: FundRankingComponent;
-  low_ter: FundRankingComponent;
-}
-export interface FundRankingRow {
-  scheme_id: string;
-  scheme_name: string;
-  category_name: string | null;
-  category_unavailable: boolean;
-  insufficient_history: boolean;
-  thin_category: boolean;
-  too_few_peers: boolean;
-  composite_score: string | null;
-  category_rank: number | null;
-  category_size: number;
-  category_universe_size: number;
-  percentile: string | null;
-  return_1y: string | null;
-  ranked_as: string | null;
-  neighbors: FundRankingNeighbor[];
-  components: FundRankingComponents;
-  horizons?: Partial<Record<"1y" | "3y" | "5y", PeriodReturn>>;
-  plan_type?: string | null;
-}
 export type PerformancePeriod = "1Y" | "3Y" | "5Y";
 export interface PeriodRank {
   rank: number | null;
@@ -820,7 +764,6 @@ export interface PerformanceRankingFund {
 }
 export interface PerformanceRankingResult { funds: PerformanceRankingFund[] }
 
-export interface FundRankingSummary { funds: FundRankingRow[] }
 
 /** What useMfAnalytics(name) returns as `data`. Sections the later bundles use are typed loosely until then. */
 export interface SectionPayloads {
@@ -830,7 +773,6 @@ export interface SectionPayloads {
   ter_direct_regular: DirectRegularTerComparison;
   category_ranking: CategoryRankingSummary;
   ranking: PerformanceRankingResult;
-  score: PortfolioScoreSummary;
   benchmark: PortfolioBenchmarkSummary;
   benchmark_funds: FundVsBenchmarkSummary;
   investment_withdrawal: InvestmentWithdrawalResult;

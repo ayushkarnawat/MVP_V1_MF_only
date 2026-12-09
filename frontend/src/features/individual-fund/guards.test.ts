@@ -22,7 +22,7 @@ describe("Individual Fund front-end guards", () => {
     for (const expected of [
       "api.ts", "fundCopy.ts", "fundFormat.ts", "types.ts", "useFundSection.ts", "FundPageFrame.tsx", "OverviewPage.tsx",
       "components/SectionState.tsx", "components/Segmented.tsx",
-      "overview/PerformanceChart.tsx", "overview/ReturnsTable.tsx", "overview/ScoreCard.tsx", "overview/StatBand.tsx", "overview/TileDialog.tsx",
+      "overview/PerformanceChart.tsx", "overview/ReturnsTable.tsx", "overview/StatBand.tsx", "overview/TileDialog.tsx",
       "overview/InvestmentDetails.tsx", "overview/RiskMetrics.tsx", "overview/TopHoldings.tsx", "overview/AllHoldingsDialog.tsx",
       "overview/FundAllocation.tsx", "overview/holdingDialogs.tsx",
       "InsightsPage.tsx", "insights/FactRow.tsx", "insights/EvidenceDialog.tsx", "insights/SmartInsightsCards.tsx", "insights/InsightList.tsx",

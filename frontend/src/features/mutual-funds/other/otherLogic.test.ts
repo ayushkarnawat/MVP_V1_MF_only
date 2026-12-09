@@ -1,21 +1,19 @@
 import { describe, expect, it } from "vitest";
 import * as fc from "../fixtures/mfCother";
-import type { FundScoreRow, FundTerRow, ValuationSummary } from "../types";
+import type { FundTerRow, ValuationSummary } from "../types";
 import {
-  assessFactor, barWidths, categoryAverageSentence, categoryGapText, categoryOutperform, costLine, deltaSentence, displayTier, GROUP_TITLES, isScored, noTerNote,
+  barWidths, categoryAverageSentence, categoryGapText, categoryOutperform, deltaSentence, GROUP_TITLES, noTerNote,
   normalizeFraction, ordinal, percentileTier, percentileWidth, periodsFor, pinPercent, pinPositions, planState, pointsText,
-  portfolioVerdict, ratioRows, ratioState, ratioText, rawPercent, savingsLine,
-  shortCategory, terBadge, terLadderRows, terScaleMax, terText, terTotals, tierCaption, TIER_STYLE, tierTone,
-  unscoredReason, verdictWord, whatThisMeans, whySentence, wholePercentile,
+  ratioRows, ratioState, ratioText, rawPercent, savingsLine,
+  shortCategory, terBadge, terLadderRows, terScaleMax, terText, terTotals, TIER_STYLE, wholePercentile,
 } from "./otherLogic";
 
-const score = (id: string): FundScoreRow => fc.scoreSummary().funds.find(fund => fund.scheme_id === id)!;
 const valuation = (): ValuationSummary => fc.valuationSummary();
 const fundRow = (over: Partial<FundTerRow>): FundTerRow => ({ scheme_id: "X", scheme_name: "X Fund", plan_type: "direct", ter: "0.50", value: "100.00", cost_1y: null, cost_3y: null, cost_5y: null, ...over });
 
-describe("the four group titles", () => {
+describe("the retained group titles", () => {
   it("are exactly the signed-off names", () => {
-    expect(GROUP_TITLES).toEqual({ cost: "Cost & Valuation", scorer: "Fund Quality Scorer", category: "Category Average Comparison", ranking: "Performance Ranking" });
+    expect(GROUP_TITLES).toEqual({ cost: "Cost & Valuation", category: "Category Average Comparison", ranking: "Performance Ranking" });
   });
 });
 
@@ -226,70 +224,6 @@ describe("valuation logic", () => {
   });
 });
 
-describe("score logic", () => {
-  it("flips the backend tier so Tier 1 is the best", () => {
-    expect([5, 4, 3, 2, 1].map(displayTier)).toEqual([1, 2, 3, 4, 5]);
-    expect([1, 2, 3, 4, 5].map(tierTone)).toEqual(["high", "high", "mid", "low", "low"]);
-    expect([1, 2, 3, 4, 5].map(tierCaption)).toEqual(["Top Tier Performer", "Top Tier Performer", "Average Category Rank", "Below Category Average", "Below Category Average"]);
-  });
-  it("gives the closing sentence for each tier and the tier 3 one for an unknown tier", () => {
-    expect(whatThisMeans(1)).toBe("A strong choice within its category based on historical data — suitable if you're comfortable with typical risk for this fund type.");
-    expect(whatThisMeans(2)).toBe("A solid, dependable option within its category based on historical data.");
-    expect(whatThisMeans(3)).toBe("An average performer within its category — worth comparing against a few alternatives before deciding.");
-    expect(whatThisMeans(4)).toBe("A below-average performer within its category — consider reviewing whether it still fits your goals.");
-    expect(whatThisMeans(5)).toBe("One of the weaker performers within its category based on historical data — worth a closer look before adding more.");
-    expect(whatThisMeans(9)).toBe(whatThisMeans(3));
-  });
-  it("labels the portfolio score at 70 and 50", () => {
-    expect(["100", "70", "69.9", "50", "49.9", "0"].map(value => portfolioVerdict(value))).toEqual([
-      { label: "High Quality Portfolio", tone: "high" }, { label: "High Quality Portfolio", tone: "high" },
-      { label: "Moderate Quality Portfolio", tone: "mid" }, { label: "Moderate Quality Portfolio", tone: "mid" },
-      { label: "Needs Review", tone: "low" }, { label: "Needs Review", tone: "low" },
-    ]);
-  });
-  it("names a percentile Excellent from 80, Strong from 50, Weak from 20 and Poor below", () => {
-    expect(["100", "80", "79.9", "50", "49.9", "20", "19.9", "0"].map(verdictWord)).toEqual(["excellent", "excellent", "strong", "strong", "weak", "weak", "poor", "poor"]);
-  });
-  it("assesses a factor: green strength from 50, orange watch-out from 20, red below, with the factor's own sentence", () => {
-    expect(assessFactor("return", "88")).toEqual({ key: "return", bucket: "strength", dot: "green", verdict: "excellent", sentence: "Strong long-term performance — has consistently outperformed similar funds." });
-    expect(assessFactor("risk", "50")).toMatchObject({ bucket: "strength", dot: "green", verdict: "strong", sentence: "Reasonable downside protection compared to similar funds." });
-    expect(assessFactor("consistency", "49.9")).toMatchObject({ bucket: "watchout", dot: "orange", verdict: "weak", sentence: "Inconsistent — has beaten its category median in less than half of 12-month periods." });
-    expect(assessFactor("return", "19.9")).toMatchObject({ bucket: "watchout", dot: "red", verdict: "poor", sentence: "Long-term performance has lagged most similar funds." });
-    expect(assessFactor("risk", "10").sentence).toBe("Weak downside protection — has historically lost more than most peers in falling markets.");
-    expect(assessFactor("risk", "30").sentence).toBe("Below-average downside protection — has historically fallen more than peers in weak markets.");
-    expect(assessFactor("risk", "90").sentence).toBe("Strong downside protection — has historically lost less than peers in falling markets.");
-    expect(assessFactor("consistency", "85").sentence).toBe("Very consistent — has beaten its category median in most 12-month periods.");
-  });
-  it("explains the tier in one sentence from the strongest and weakest factor and the cost nudge", () => {
-    expect(whySentence(score("S-KOTAK"))).toBe("Scores well mainly due to strong long-term performance and low cost.");
-    expect(whySentence(score("S-JM"))).toBe("Scores well mainly due to strong long-term performance.");
-    expect(whySentence(score("S-HDFC"))).toBe("Performs roughly in line with similar funds, with strength in consistent outperformance of peers balanced by weaker downside protection.");
-    const worse = { ...score("S-HDFC"), risk_adjusted_tier: 2 };
-    expect(whySentence(worse)).toBe("Held back mainly by weaker downside protection and higher-than-average cost.");
-    expect(whySentence({ ...worse, cost_adjustment: "0.00" })).toBe("Held back mainly by weaker downside protection.");
-    const tied = { ...score("S-HDFC"), return_percentile: "60", risk_percentile: "60", consistency_hit_rate: "60" };
-    expect(whySentence(tied)).toBe("Performs roughly in line with similar funds, with strength in strong long-term performance balanced by weaker long-term performance.");
-    expect(whySentence({ ...score("S-HDFC"), risk_percentile: null })).toBeNull();
-    expect(whySentence({ ...score("S-HDFC"), risk_adjusted_tier: null })).toBeNull();
-  });
-  it("describes the cost adjustment", () => {
-    expect(costLine("0.25")).toBe("Cost bonus: +0.25 for a below-category expense ratio.");
-    expect(costLine("-0.25")).toBe("Cost penalty: -0.25 for an above-category expense ratio.");
-    expect(costLine("0.10")).toBe("Cost bonus: +0.10 for a below-category expense ratio.");
-    expect(costLine("0.00")).toBe("Cost: category-median TER, no adjustment.");
-    expect(costLine(null)).toBe("Cost: no adjustment recorded.");
-  });
-  it("calls a fund scored only when it has a score and a tier and no unavailable or short-history flag", () => {
-    expect(isScored(score("S-KOTAK"))).toBe(true);
-    expect(isScored(score("S-SBI"))).toBe(false);
-    expect(isScored({ ...score("S-KOTAK"), category_unavailable: true })).toBe(false);
-    expect(isScored({ ...score("S-KOTAK"), final_score: null })).toBe(false);
-    expect(isScored({ ...score("S-KOTAK"), risk_adjusted_tier: null })).toBe(false);
-    expect(unscoredReason({ ...score("S-SBI"), category_unavailable: true })).toBe("SEBI category data is not available for this fund.");
-    expect(unscoredReason(score("S-SBI"))).toBe("This fund does not have enough historical NAV data to evaluate downside risk and 12-month rolling consistency.");
-  });
-});
-
 describe("category and fund ranking logic", () => {
   it("says outperforming or trailing over 3Y with the gap in points", () => {
     const funds = fc.categoryRanking().funds;
@@ -313,7 +247,7 @@ describe("category and fund ranking logic", () => {
 
 it("group_titles_are_unique", () => {
   expect(GROUP_TITLES.ranking).toBe("Performance Ranking");
-  expect(new Set(Object.values(GROUP_TITLES)).size).toBe(4);
+  expect(new Set(Object.values(GROUP_TITLES)).size).toBe(3);
 });
 
 it("group_and_card_headings_never_match", async () => {

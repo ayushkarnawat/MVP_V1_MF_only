@@ -64,7 +64,6 @@ describe("Mutual Funds front-end guards", () => {
       "other/FundScoresGroup.tsx",
       "other/OtherAnalyticsPage.tsx",
       "other/PerformanceRankingGroup.tsx",
-      "other/ScorerGroup.tsx",
       "other/TerLadder.tsx",
       "other/ValuationByFund.tsx",
       "other/ValuationSpectrum.tsx",

@@ -96,42 +96,6 @@ export interface AggregateCategoryRankingResponse {
   ranking: CategoryRankingSummary;
 }
 
-/* Phase 2: Scorer Types (FR-5/FR-6/FR-7) */
-export interface FundScoreRow {
-  scheme_id: string;
-  scheme_name: string;
-  category_unavailable: boolean;
-  insufficient_history: boolean;
-  thin_category: boolean;
-  risk_adjusted_tier: number | null;
-  cost_adjustment: string | null;
-  final_score: string | null;
-  return_percentile: string | null;
-  risk_percentile: string | null;
-  consistency_hit_rate: string | null;
-  // Optional (not just nullable): a score row cached before this field
-  // existed has these keys absent from the payload entirely, not null.
-  scheme_return?: string | null;
-  category_avg_return?: string | null;
-  downside_deviation?: string | null;
-  category_avg_downside_deviation?: string | null;
-  consistency_hits?: number | null;
-  consistency_total_windows?: number | null;
-}
-
-export interface PortfolioScoreSummary {
-  funds: FundScoreRow[];
-  weighted_score: string | null;
-  covered_value: string;
-  total_value: string;
-  uncovered_schemes: string[];
-}
-
-export interface AggregatePortfolioScoreResponse {
-  members: MemberStatus[];
-  score: PortfolioScoreSummary;
-}
-
 /* Phase 2: Benchmark Comparison Types (FR-8/FR-9) */
 export type BenchmarkIndex =
   | "nifty_50"
@@ -180,11 +144,8 @@ export interface AnalyticsExportPayload {
   ter: WeightedTerSummary | null;
   terComparison: DirectRegularTerComparison | null;
   ranking: CategoryRankingSummary | null;
-  // Optional: exports saved before attribute 09 have no fund ranking.
-  fundRanking?: FundRankingSummary | null;
   // Optional: exports saved before attribute 04 have no fund managers.
   fundManager?: FundManagerAllocationSummary | null;
-  scoreSummary: PortfolioScoreSummary | null;
   portfolioBenchmark: PortfolioBenchmarkSummary | null;
   fundBenchmark: FundVsBenchmarkSummary | null;
   // Optional: exports saved before sub-project 2 have none of these. null = the section failed.
@@ -205,7 +166,6 @@ export const ANALYTICS_SECTION_NAMES = [
   "benchmark_funds",
   "category_ranking",
   "ranking",
-  "score",
   "investment_withdrawal",
   "fund_manager",
   "stock_holdings",
@@ -362,56 +322,6 @@ export interface InvestmentWithdrawalResult {
   opening_holdings?: string;
 }
 
-
-export interface FundRankingNeighbor {
-  scheme_id: string;
-  scheme_name: string;
-  category_rank: number;
-  composite_score: string;
-}
-
-export interface FundRankingComponent {
-  percentile: string | null;
-  raw: string | null;
-}
-
-export interface FundRankingComponents {
-  return_3y: FundRankingComponent;
-  return_5y: FundRankingComponent;
-  category_relative: FundRankingComponent;
-  low_volatility: FundRankingComponent;
-  low_ter: FundRankingComponent;
-}
-
-export interface FundRankingRow {
-  scheme_id: string;
-  scheme_name: string;
-  category_name: string | null;
-  category_unavailable: boolean;
-  insufficient_history: boolean;
-  thin_category: boolean;
-  too_few_peers: boolean;
-  composite_score: string | null;
-  category_rank: number | null;
-  category_size: number;
-  category_universe_size: number;
-  percentile: string | null;
-  return_1y: string | null;
-  ranked_as: string | null;
-  neighbors: FundRankingNeighbor[];
-  components: FundRankingComponents;
-  horizons?: Partial<Record<"1y" | "3y" | "5y", PeriodReturn>>;
-  plan_type?: string | null;
-}
-
-export interface FundRankingSummary {
-  funds: FundRankingRow[];
-}
-
-export interface AggregateFundRankingResponse {
-  members: MemberStatus[];
-  ranking: FundRankingSummary;
-}
 
 export interface ManagerFundRow {
   scheme_id: string;

@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { fixture } from "./fixtures";
 import {
   ALLOCATION_TABS, BETA_DASH_NOTE, COMING_SOON, COPY_FOLIO_FAILED, DEFAULT_PERIOD, PERFORMANCE_PERIODS, RISK_LIFE_WINDOW_NOTE,
   RISK_NO_HISTORY_TEXT, RISK_ROWS, SINCE_LAUNCH_NOTE, SLICE_SHARE_LABEL, TILE_TITLES, ageTagText, allocationNote, benchmarkNote,
-  columnHeader, marketCapLabel, riskUnavailableText, scoreNoRingText, scoreSentence, stockCountText, unavailableText,
+  columnHeader, marketCapLabel, riskUnavailableText, stockCountText, unavailableText,
   DEFAULT_ROLLING_WINDOW, MANAGER_COMING_SOON_NOTE, NO_INSIGHTS_TEXT, ROLLING_WINDOWS, SCATTER_THIN_NOTE, SMART_INSIGHTS_SUBTITLE, TONE_ICONS,
   bucketWord, factTitle, periodReturnsNote, rollingUnavailableText, scatterCaption, tenureText,
 } from "./fundCopy";
-import type { ScoreResponse } from "./types";
 
 describe("fundCopy", () => {
   it("the period chips are 1M to All in order and the default is 1Y", () => {
@@ -45,25 +43,6 @@ describe("fundCopy", () => {
     ["1M", "1M"], ["5Y", "5Y"], ["since_inception", "Since inception"], ["since_first_investment", "Since first investment"],
   ])("columnHeader(%s) is %s", (column, expected) => {
     expect(columnHeader(column)).toBe(expected);
-  });
-
-  it("each score band has its own sentence", () => {
-    const words = ["Excellent", "Strong", "Good", "Average", "Weak", "Poor"];
-    const sentences = words.map(scoreSentence);
-    expect(sentences.every(text => text.length > 10)).toBe(true);
-    expect(new Set(sentences).size).toBe(6);
-    expect(scoreSentence("Strong")).toBe("Consistent performance, reasonable costs and strong portfolio quality.");
-    expect(scoreSentence("Unknown")).toBe("");
-  });
-
-  it("scoreNoRingText explains why a score has no ring, in a fixed order, and is null for a normal score", () => {
-    const base = fixture<ScoreResponse>("score_stored");
-    expect(scoreNoRingText(base)).toBeNull();
-    expect(scoreNoRingText({ ...base, insufficient_history: true })).toBe("Not enough history to score this fund yet.");
-    expect(scoreNoRingText({ ...base, category_unavailable: true })).toBe("This fund has no category to compare it with.");
-    expect(scoreNoRingText({ ...base, thin_category: true })).toBe("Too few funds in this category for a reliable score.");
-    expect(scoreNoRingText({ ...base, final_score: null })).toBe("No score available yet.");
-    expect(scoreNoRingText({ ...base, insufficient_history: true, thin_category: true })).toBe("Not enough history to score this fund yet.");
   });
 
   it("tile titles", () => {

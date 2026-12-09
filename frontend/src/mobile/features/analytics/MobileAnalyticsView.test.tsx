@@ -60,31 +60,7 @@ const sampleCategoryRanking = {
   ],
 };
 
-const sampleScoreSummary = {
-  funds: [
-    {
-      scheme_id: "scheme-1",
-      scheme_name: "Parag Parikh Flexi Cap Fund - Direct Plan",
-      category_unavailable: false,
-      insufficient_history: false,
-      thin_category: false,
-      risk_adjusted_tier: 5,
-      cost_adjustment: "0.25",
-      final_score: "85.5",
-      return_percentile: "88.0",
-      risk_percentile: "82.0",
-      consistency_hit_rate: "80.0",
-    },
-  ],
-  weighted_score: "85.5",
-  covered_value: "50000",
-  total_value: "50000",
-  uncovered_schemes: [],
-};
-
-// Backend XIRR values are raw decimal fractions (e.g. "0.1645" for 16.45%,
-// see backend/app/services/analytics/benchmark.py's _xirr_str) — not
-// already-scaled percentages.
+// Backend XIRR values are raw decimal fractions, not already-scaled percentages.
 const samplePortfolioBenchmark = {
   portfolio_xirr: "0.1645",
   benchmarks: [
@@ -145,7 +121,6 @@ function buildSections(isAggregate: boolean) {
     ter: settled(wrap("ter", sampleTerSummary)),
     ter_direct_regular: settled(wrap("ter", sampleDirectRegularComparison)),
     category_ranking: settled(wrap("ranking", sampleCategoryRanking)),
-    score: settled(wrap("score", sampleScoreSummary)),
     benchmark: settled(wrap("benchmark", samplePortfolioBenchmark)),
     benchmark_funds: settled(wrap("comparison", sampleFundBenchmark)),
     investment_withdrawal: settled(wrap("data", sampleInvestmentWithdrawal)),
@@ -316,7 +291,7 @@ describe("MobileAnalyticsView", () => {
   it("retries the whole scope when a section has permanently failed", async () => {
     const failedSections = {
       ...buildSections(true),
-      score: settled(null, "2026-09-01T00:00:00Z"),
+      ter: settled(null, "2026-09-01T00:00:00Z"),
     };
     vi.mocked(api.getAnalyticsScope).mockResolvedValue({
       scope: "combined",

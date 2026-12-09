@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { APPROXIMATE_COPY } from "@/lib/approximateCopy";
 import { renderInShell } from "@/shell/testing";
 import { fixture } from "../fixtures";
-import type { ScoreResponse, SummaryResponse } from "../types";
-import type { FundSection } from "../useFundSection";
+import type { SummaryResponse } from "../types";
 import { InvestmentDetails } from "./InvestmentDetails";
 import { StatBand } from "./StatBand";
 
@@ -17,9 +16,6 @@ function withLot(lot: Lot | null): SummaryResponse {
   return { ...base, details: { ...base.details, opening_lot: lot } };
 }
 
-const score: FundSection<ScoreResponse> = {
-  status: "ready", data: fixture<ScoreResponse>("score_stored"), reason: null, error: null, retry: vi.fn(),
-};
 
 const lot = (cost_source: Lot["cost_source"]): Lot => ({ units: "10.000", since: "2020-01-01", cost_source });
 
@@ -43,10 +39,10 @@ describe("approximate label on the individual fund page (debt P5 Task 10, A1)", 
   });
 
   it("stat band follows the same rule", () => {
-    const { unmount } = renderInShell(<StatBand summary={withLot(lot("manual"))} score={score} />, { scope: {} });
+    const { unmount } = renderInShell(<StatBand summary={withLot(lot("manual"))} />, { scope: {} });
     expect(screen.getByTestId("approx-note")).toHaveTextContent(APPROXIMATE_COPY.note);
     unmount();
-    renderInShell(<StatBand summary={withLot(null)} score={score} />, { scope: {} });
+    renderInShell(<StatBand summary={withLot(null)} />, { scope: {} });
     expect(screen.queryByTestId("approx-note")).toBeNull();
   });
 });

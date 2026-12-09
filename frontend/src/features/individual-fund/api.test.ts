@@ -46,7 +46,6 @@ const CALLS: [string, (signal: AbortSignal) => Promise<unknown>, string][] = [
   ["composition", signal => fundPageApi.composition(S, signal), `/fund-page/${S}/portfolio-composition`],
   ["holdings", signal => fundPageApi.holdings(S, signal), `/fund-page/${S}/holdings`],
   ["manager", signal => fundPageApi.manager(S, signal), `/fund-page/${S}/manager`],
-  ["score", signal => fundPageApi.score(S, M, signal), `/fund-page/${S}/score?scope=${M}`],
   ["categorySeries", signal => fundPageApi.categorySeries(S, "All", signal), `/fund-page/${S}/peers/series?period=All`],
   ["categoryReturns", signal => fundPageApi.categoryReturns(S, signal), `/fund-page/${S}/peers/returns`],
   ["rolling", signal => fundPageApi.rolling(S, 3, signal), `/fund-page/${S}/peers/rolling?window=3`],

@@ -3,7 +3,6 @@ import type {
   PerformancePeriod,
   PeriodReturnsResponse,
   RollingWindow,
-  ScoreResponse,
   Tone,
 } from "./types";
 
@@ -172,41 +171,6 @@ export function columnHeader(column: string): string {
   if (column === "since_inception") return "Since inception";
   if (column === "since_first_investment") return "Since first investment";
   return column;
-}
-
-export function scoreSentence(word: string): string {
-  switch (word) {
-    case "Excellent":
-      return "Outstanding returns for the risk taken, at a low cost.";
-    case "Strong":
-      return "Consistent performance, reasonable costs and strong portfolio quality.";
-    case "Good":
-      return "Solid returns with a few areas that could be better.";
-    case "Average":
-      return "Returns and risk are close to what similar funds offer.";
-    case "Weak":
-      return "Returns have trailed similar funds for the risk taken.";
-    case "Poor":
-      return "Returns and risk compare poorly with similar funds.";
-    default:
-      return "";
-  }
-}
-
-export function scoreNoRingText(score: ScoreResponse): string | null {
-  if (score.insufficient_history) {
-    return "Not enough history to score this fund yet.";
-  }
-  if (score.category_unavailable) {
-    return "This fund has no category to compare it with.";
-  }
-  if (score.thin_category) {
-    return "Too few funds in this category for a reliable score.";
-  }
-  if (score.final_score === null) {
-    return "No score available yet.";
-  }
-  return null;
 }
 
 export type RiskKey = "volatility" | "max_drawdown" | "sharpe" | "beta";
