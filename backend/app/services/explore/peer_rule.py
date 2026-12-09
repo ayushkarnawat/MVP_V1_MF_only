@@ -25,14 +25,20 @@ class PoolRow:
     is_legacy_class: bool
 
 
-def peer_flag(n_funds: int, *, db: Session | None = None, on: date | None = None) -> PeerFlag:
+def peer_minimum(db: Session, on: date | None = None) -> int:
+    return get_setting(db, "debt.peer_min_funds", 6, on=on)
+
+
+def peer_flag(n_funds: int, *, db: Session | None = None, on: date | None = None,
+              minimum: int | None = None) -> PeerFlag:
+    if minimum is not None:
+        if n_funds < minimum:
+            return "not_ranked"
+        return "small_peer_group" if n_funds < 10 else "none"
     if db is None:
         with SessionLocal() as session:
             return peer_flag(n_funds, db=session, on=on)
-    minimum = get_setting(db, "debt.peer_min_funds", 6, on=on)
-    if n_funds < minimum:
-        return "not_ranked"
-    return "small_peer_group" if n_funds < 10 else "none"
+    return peer_flag(n_funds, minimum=peer_minimum(db, on))
 
 
 def pick_pool_rows(rows: Sequence[PoolRow]) -> list[PoolRow]:

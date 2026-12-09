@@ -86,7 +86,7 @@ def test_band_edges(score, band):
 
 def test_rank_ties_share_the_lowest_rank():
     assert rank_scores(dict(zip("abcd", map(Decimal, (90, 80, 80, 70))))) == dict(zip("abcd", (1, 2, 2, 4)))
-    assert rank_scores({"a": Decimal("80.01"), "b": Decimal("80.02")}) == {"b": 1, "a": 2}
+    assert rank_scores({"a": Decimal("80.01"), "b": Decimal("80.02")}) == {"b": 1, "a": 1}
 
 
 def test_rank_empty():

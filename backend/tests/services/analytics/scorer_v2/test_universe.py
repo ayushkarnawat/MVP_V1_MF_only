@@ -73,6 +73,7 @@ def test_null_plan_is_not_pooled_and_reason_is_plan_unknown(db_session):
     results = build_universe(db_session, AS_OF)
     assert all(g.plan_type in {"DIRECT", "REGULAR"} for g in results)
     assert any(g.not_scored.get(unknown.id) == NOT_SCORED_TEXT_KEYS["plan_unknown"] for g in results)
+    assert sum(unknown.id in g.not_scored for g in results) == 1
     assert all(unknown.id not in {s.scheme_id for s in g.full + g.provisional} for g in results)
     assert len(group(db_session).full) == 6
 

@@ -49,9 +49,10 @@ def test_missing_components_neutral_without_respread(sample, monkeypatch, missin
         assert result.score == combine(comps).score
 
 
-def test_missing_rf_makes_sortino_null_not_6_5_percent(sample):
+def test_missing_rf_aborts_not_6_5_percent(sample):
     sample[1].rf_annual = None
-    assert pipeline.score_group(*sample)[0].raw['sortino'] is None
+    with pytest.raises(ValueError, match='risk.free'):
+        pipeline.score_group(*sample)
 
 
 def test_capture_null_when_under_12_down_months(sample):

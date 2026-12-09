@@ -65,17 +65,20 @@ def risk_free_month_end_mean(db: Session, month_ends: Sequence[date]) -> Decimal
         return None
     anchors = sorted(month_ends)
     query = _series_query(db, anchors[-1])
-    seed = db.execute(
-        query.where(BenchmarkIndexHistory.date <= anchors[0])
-        .order_by(BenchmarkIndexHistory.date.desc()).limit(1)
-    ).first()
-    if seed is None:
-        return None
+    seed_date = query.with_only_columns(BenchmarkIndexHistory.date).where(
+        BenchmarkIndexHistory.date <= anchors[0]
+    ).order_by(BenchmarkIndexHistory.date.desc()).limit(1).scalar_subquery()
     rows = db.execute(
-        query.where(BenchmarkIndexHistory.date > anchors[0])
+        query.where(BenchmarkIndexHistory.date >= seed_date)
         .order_by(BenchmarkIndexHistory.date)
     ).all()
-    current = seed.value
+    if not rows:
+        return None
+    latest = rows[-1].date
+    max_age = get_setting(db, 'risk_free.max_age_days', 10, on=anchors[-1])
+    if (anchors[-1] - latest).days > max_age:
+        return None
+    current = rows[0].value
     total = Decimal(0)
     index = 0
     for anchor in anchors:

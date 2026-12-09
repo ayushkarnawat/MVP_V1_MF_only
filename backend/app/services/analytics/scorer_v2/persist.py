@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -25,7 +25,7 @@ class WriteSummary:
     held: int
     not_scored: dict[str, int]
     held_funds: list[tuple[UUID, Decimal, Decimal]]
-    gaps: list[UUID]
+    gaps: list[UUID | tuple[str, date]]
 
 
 def _now() -> datetime:
@@ -34,21 +34,23 @@ def _now() -> datetime:
 
 def write_month(db: Session, as_of: date, results: list[FundResult], *, dry_run: bool = False) -> WriteSummary:
     with db.no_autoflush:
-        previous = {}
-        for row in db.scalars(select(FundScoreV2).where(
+        latest = select(FundScoreV2.scheme_id, func.max(FundScoreV2.as_of).label('as_of')).where(
             FundScoreV2.status == 'PUBLISHED', FundScoreV2.as_of < as_of,
             FundScoreV2.score.is_not(None),
-        ).order_by(FundScoreV2.as_of.desc())):
-            previous.setdefault(row.scheme_id, row)
+        ).group_by(FundScoreV2.scheme_id).subquery()
+        previous = {row.scheme_id: row for row in db.scalars(select(FundScoreV2).join(
+            latest, (FundScoreV2.scheme_id == latest.c.scheme_id) & (FundScoreV2.as_of == latest.c.as_of)))}
         current = {row.scheme_id: row for row in db.scalars(select(FundScoreV2).where(FundScoreV2.as_of == as_of))}
-        schemes = {row.id: row for row in db.scalars(select(Scheme).where(Scheme.id.in_([r.scheme_id for r in results])))}
+        identities = set(previous) | set(current) | {row.scheme_id for row in results}
+        schemes = {row.id: row for row in db.scalars(select(Scheme).where(Scheme.id.in_(identities)))}
     by_id = {row.scheme_id: row for row in results}
-    missing = Counter(row.not_scored_reason or 'too_much_data_missing' for row in results if row.score is None)
-    summary = WriteSummary(as_of, 0, 0, 0, dict(missing), [], [])
+    missing = Counter(row.not_scored_reason or 'too_much_data_missing' for row in by_id.values() if row.score is None)
+    benchmark_gaps = list(dict.fromkeys(gap for row in by_id.values() for gap in row.benchmark_gaps))
+    summary = WriteSummary(as_of, 0, 0, 0, dict(missing), [], benchmark_gaps)
     clock = _now()
     table = FundScoreV2.__table__
     insert = pg_insert if db.get_bind().dialect.name == 'postgresql' else sqlite_insert
-    candidates = dict.fromkeys(list(by_id) + list(previous))
+    candidates = dict.fromkeys(list(by_id) + list(previous) + list(current))
     for identity in candidates:
         result, old, existing = by_id.get(identity), previous.get(identity), current.get(identity)
         protected = existing is not None and (existing.status == 'PUBLISHED' or existing.held_reason == 'owner_kept')
@@ -66,11 +68,22 @@ def write_month(db: Session, as_of: date, results: list[FundResult], *, dry_run:
                           flags=result.flags, display_only=result.display_only,
                           status=status, held_reason=reason, published_at=clock if status == 'PUBLISHED' else None,
                           methodology_version=METHODOLOGY_VERSION, computed_at=clock)
-        elif old is not None:
+        elif (old is not None and result is not None
+              and (result.not_scored_reason == 'data_gap' or
+                   (result.not_scored_reason == 'too_much_data_missing' and result.benchmark_gaps))
+              and identity in schemes and schemes[identity].is_active
+              and schemes[identity].plan_type is not None
+              and schemes[identity].plan_type.value.upper() == old.plan_type.upper()
+              and canonical_category(schemes[identity].sebi_category) == canonical_category(old.sebi_category)):
             values = {column.name: getattr(old, column.name) for column in table.columns}
             values.update(as_of=as_of, status='HELD', held_reason='data_gap', score=None, band=None, rank=None,
                           published_at=None, computed_at=clock, methodology_version=METHODOLOGY_VERSION)
         else:
+            if existing is not None and existing.status == 'HELD' and not dry_run:
+                db.execute(delete(table).where(
+                    table.c.scheme_id == identity, table.c.as_of == as_of, table.c.status == 'HELD',
+                    or_(table.c.held_reason.is_(None), table.c.held_reason != 'owner_kept')))
+                db.expire(existing)
             continue
         if existing is not None and not protected:
             def same(column) -> bool:

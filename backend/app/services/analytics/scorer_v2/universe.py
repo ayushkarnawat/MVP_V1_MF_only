@@ -11,7 +11,7 @@ from app.models.reference import NavHistory, Scheme
 from app.services.analytics.scheme_universe import canonical_category
 from app.services.explore.benchmarks import CATEGORY_BENCHMARK
 from app.services.explore.normalise import base_name, family_key, option_kind
-from app.services.explore.peer_rule import PeerFlag, PoolRow, peer_flag, pick_pool_rows
+from app.services.explore.peer_rule import PeerFlag, PoolRow, peer_flag, peer_minimum, pick_pool_rows
 from app.services.explore.score_card import NOT_SCORED_TEXT_KEYS
 
 
@@ -31,6 +31,7 @@ class PeerGroup:
     provisional: list[SchemeRef]
     flag: PeerFlag
     not_scored: dict[UUID, str]
+    peer_minimum: int = 6
 
 
 def _history_months(first: date | None, as_of: date) -> int:
@@ -43,6 +44,7 @@ def _history_months(first: date | None, as_of: date) -> int:
 
 
 def build_universe(db: Session, as_of: date) -> list[PeerGroup]:
+    minimum = peer_minimum(db, as_of)
     with db.no_autoflush:
         schemes = list(db.scalars(select(Scheme).where(Scheme.is_active.is_(True)).order_by(Scheme.id)))
         bounds = {identity: (first, last) for identity, first, last in db.execute(
@@ -78,7 +80,7 @@ def build_universe(db: Session, as_of: date) -> list[PeerGroup]:
     groups = []
     for (category, plan), rows in sorted(pools.items()):
         full, provisional = [], []
-        not_scored = dict(unknown.get(category, {}))
+        not_scored = unknown.pop(category, {})
         for row in pick_pool_rows(rows):
             months = _history_months(bounds.get(row.scheme_id, (None, None))[0], as_of)
             ref = SchemeRef(row.scheme_id, row.amfi_code, plan, months)
@@ -88,10 +90,10 @@ def build_universe(db: Session, as_of: date) -> list[PeerGroup]:
                 provisional.append(ref)
             else:
                 not_scored[row.scheme_id] = NOT_SCORED_TEXT_KEYS["history_under_3_years"]
-        flag = peer_flag(len(full), db=db, on=as_of)
+        flag = peer_flag(len(full), minimum=minimum)
         if flag == "not_ranked":
             for ref in full + provisional:
                 not_scored[ref.scheme_id] = NOT_SCORED_TEXT_KEYS["small_group"]
             full, provisional = [], []
-        groups.append(PeerGroup(category, plan, full, provisional, flag, not_scored))
+        groups.append(PeerGroup(category, plan, full, provisional, flag, not_scored, minimum))
     return groups

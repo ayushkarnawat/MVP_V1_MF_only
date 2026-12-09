@@ -66,25 +66,23 @@ def test_peer_boundaries(sample, count):
     add_provisional(sample)
     rows = pipeline.score_group(*sample)
     if count < 6:
-        assert rows == []
+        assert len(rows) == count + 1
+        assert all(r.score is None and r.not_scored_reason == 'small_group' for r in rows)
     else:
         assert all(('LOW_CONFIDENCE' in row.flags) == (count < 10) for row in rows)
         assert all(row.peer_count == count for row in rows)
 
 
-@pytest.mark.parametrize('hole,tier', [(10, 'PROVISIONAL'), (70, 'FULL')])
-def test_nav_hole_inside_window_makes_fund_not_full_tier(sample, hole, tier):
+@pytest.mark.parametrize('hole', [10, 70])
+def test_nav_hole_inside_full_window_is_data_gap(sample, hole):
     group, bundle, _ = sample
     bad = group.full[-1]
     # A late hole cannot be repaired by joining disjoint clean segments.
     bundle.nav[bad.scheme_id][hole] = None
     rows = pipeline.score_group(*sample)
     bad_row = next(r for r in rows if r.scheme_id == bad.scheme_id)
-    if hole == 10:
-        assert bad_row.tier == tier and bad_row.score is not None and bad_row.rank is None
-    else:
-        assert bad_row.score is None
-        assert bad_row.not_scored_reason == 'not_scored.history_under_3_years'
+    assert bad_row.score is None and bad_row.rank is None
+    assert bad_row.not_scored_reason == 'data_gap'
     clean = deepcopy(sample)
     clean[0].full = clean[0].full[:-1]
     # The damaged fund is excluded from full percentiles; clean funds are unchanged.

@@ -108,10 +108,9 @@ def test_identical_held_rerun_preserves_computed_at(db, monkeypatch):
     assert stored(db).computed_at == first
 
 
-@pytest.mark.parametrize('rows', [[], [result(None, not_scored_reason='not_scored.history_under_3_years')]])
-def test_data_gap_creates_held_row_with_null_score(db, rows):
+def test_data_gap_creates_held_row_with_null_score(db):
     previous(db)
-    summary = persist.write_month(db, MONTH, rows)
+    summary = persist.write_month(db, MONTH, [result(None, not_scored_reason='data_gap')])
     assert stored(db).status == 'HELD' and stored(db).score is None
     assert stored(db).held_reason == 'data_gap'
     assert summary.gaps == [UUID(int=1)] and summary.held == 1

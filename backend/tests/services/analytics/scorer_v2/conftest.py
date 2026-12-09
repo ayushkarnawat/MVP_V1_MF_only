@@ -18,6 +18,7 @@ class Bundle:
     pe_fund_3m: dict[UUID, Decimal | None]
     pe_bench_3m: Decimal | None
     ter: dict[UUID, Decimal | None]
+    rf_annual_provisional: Decimal | None = Decimal('.06')
 
 
 @pytest.fixture
