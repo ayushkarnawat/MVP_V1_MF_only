@@ -23,7 +23,7 @@ import calendar
 from contextvars import ContextVar
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import httpx
 
@@ -1473,6 +1473,7 @@ def _parse_file(file: LocatedFile, amc_name: str):
 
 async def refresh_portfolio_disclosures(db: Session, today: date | None = None) -> PortfolioDisclosureRefreshResult:
     started = time.perf_counter()
+    run_started = datetime.now(timezone.utc)  # debt footer e-mails: once per house per disclosure month
     effective_today = today or date.today()
     target = _latest_month_end(today) if today is not None else _latest_month_end()
     token = _RUN_TODAY.set(today)
@@ -1595,7 +1596,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                         _alert(amc_name, 'stale_wayback_capture', f'newest={newest}')
                     await commit_off_loop(db)
                     if written_this_amc and newest:
-                        for line in debt_house_alerts(db, amc_name, newest):
+                        for line in debt_house_alerts(db, amc_name, newest, since=run_started):
                             _alert("ALL", "debt_columns", line)
                     schemes_written += written_this_amc
                     if failed:

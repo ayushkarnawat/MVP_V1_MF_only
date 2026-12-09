@@ -3,7 +3,7 @@ JSON_API includes POST chains and embedded payloads, implemented in Task 11.
 Tasks 11a/11b implement HTTP chains and page payloads; dates come from source disclosures."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 
@@ -52,6 +52,11 @@ class DisclosureResolverEntry:
     # (short form, house name) pairs a file uses in place of the house name at the start of a
     # scheme name, e.g. Baroda's "BBP Income Plus Arbitrage Active FOF".
     name_abbreviations: tuple[tuple[str, str], ...] = ()
+    # Does this house print the debt footer (average maturity, YTM, modified duration) at the foot
+    # of its debt portfolios? None = not yet known. Seeded 9 Dec 2026 from that day's run and a check
+    # of each house's November file; debt_house_alerts e-mails only when a printing house stops
+    # (or an unknown house first shows the gap), and the house's own stored history wins over it.
+    prints_debt_footer: bool | None = None
     prefer_site_variants: bool = False
 
 
@@ -502,3 +507,25 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
         note='Confirmed fifth pass as the one AMC in the entire registry genuinely needing a real browser in production: plain curl gets HTTP 403 (Microsoft-Azure-Application-Gateway WAF), a real headless-Chromium Playwright navigation gets 200 with direct per-scheme .xlsx links under /portfolios/document-<DDMMYYYY>/. Per the 2026-10-12 decision not to add Playwright as a production dependency for one AMC -- handled as standing-manual-fetch instead.',
     ),
 }
+
+
+# Debt footer (average maturity / YTM / Macaulay or modified duration printed under the holdings),
+# checked 9 Dec 2026 against each house's own latest file (November 2026; SBI and HDFC: October 2026,
+# November not yet out / Wayback copy). The 9 Dec run's DEBT_FOOTER_MISSING_MANY lines for HDFC, The
+# Wealth Company, Nippon, DSP, UTI and Aditya Birla Sun Life (and Kotak before) were our reader
+# missing these footers, not the houses omitting them: SBI "(G) The Average maturity period (Debt
+# Schemes) : 8.75 Years", DSP "Macaulay Duration@@", UTI "(f)Average Portfolio maturity (years):..."
+# after each scheme's TOTAL, The Wealth Company "Macaulay Duration ( Years )", PGIM "(expressed in
+# years)"; Nippon and Aditya Birla print a numbered average-maturity sentence. Houses not listed are
+# unknown (None) until checked.
+_PRINTS_DEBT_FOOTER = {
+    'Kotak Mahindra Mutual Fund': True, 'Nippon India Mutual Fund': True, 'DSP Mutual Fund': True,
+    'ICICI Prudential Mutual Fund': True, 'SBI Mutual Fund': True, 'LIC Mutual Fund': True,
+    'PGIM India Mutual Fund': True, 'The Wealth Company Mutual Fund': True, 'UTI Mutual Fund': True,
+    'Aditya Birla Sun Life Mutual Fund': True, 'HDFC Mutual Fund': True,
+    'Canara Robeco Mutual Fund': True, 'Unifi Mutual Fund': True,  # 28 Nov debt plan survey
+}
+AMC_DISCLOSURE_RESOLVERS.update({
+    house: replace(AMC_DISCLOSURE_RESOLVERS[house], prints_debt_footer=printed)
+    for house, printed in _PRINTS_DEBT_FOOTER.items()
+})
