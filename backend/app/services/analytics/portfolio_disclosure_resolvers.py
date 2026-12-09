@@ -224,7 +224,10 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
         cadence='monthly',
         note='Capture 2026-10-13 / Task 11b: GET statutorydocuments/ -> MP-Unifi-*-DDMMYYYY.xls[x] links, not notice PDF nor FN fortnightly; date/name from explicit filename.',
     ),
-    'Zerodha Mutual Fund': DisclosureResolverEntry(
+    # AMFI renamed the house "Zerodha CASE Mutual Fund" (scheme names "Zerodha CASE ..."; the site
+    # now redirects to zerodhacasefunds.com). The key must equal scheme_master's amc_name, or the
+    # run finds no schemes (first run 7 Dec 2026: zero_schemes_matched).
+    'Zerodha CASE Mutual Fund': DisclosureResolverEntry(
         kind=DisclosureResolverKind.JSON_API,
         file_shape=DisclosureFileShape.MULTI_FILE_SINGLE_SCHEME,
         landing_url='https://www.zerodhafundhouse.com/resources/disclosures/',
@@ -362,8 +365,11 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
         kind=DisclosureResolverKind.STATIC_REGEX,
         file_shape=DisclosureFileShape.SINGLE_WORKBOOK_MULTI_SHEET,
         landing_url='https://www.barodabnpparibasmf.in/downloads/monthly-portfolio-scheme',
-        link_pattern='BOBBNPMF_Monthly_Portfolio_',
-        note='Capture 2026-10-13: "true only on /downloads/monthly-portfolio-scheme (not /archivedownload/)".',
+        link_pattern=r'^Monthly Portfolio\s*-\s*all funds\b',
+        custom_locator='baroda',
+        note='Capture 2026-10-13: "true only on /downloads/monthly-portfolio-scheme (not /archivedownload/)". '
+             '9 Dec 2026: the all-funds file is now Monthly_Portfolio_BOBBNPMF_30th_Nov_<id>.xls (no year), '
+             'so the date is read from the item title "Monthly Portfolio - all funds as on 30th November 2026".',
     ),
     'SBI Mutual Fund': DisclosureResolverEntry(
         kind=DisclosureResolverKind.JSON_API,

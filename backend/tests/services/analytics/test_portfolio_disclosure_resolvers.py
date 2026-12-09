@@ -152,7 +152,7 @@ def test_run3b_every_nonmanual_registry_row_is_implemented():
         if entry.kind is DisclosureResolverKind.MANUAL:
             continue
         assert client._is_locate_implemented(entry), (amc, exceptions.get(amc))
-    scoped = {'Jio BlackRock':'jio', 'quant':'quant', 'Abakkus':'abakkus', 'Zerodha':'zerodha', 'Unifi':'unifi',
+    scoped = {'Jio BlackRock':'jio', 'quant':'quant', 'Abakkus':'abakkus', 'Zerodha CASE':'zerodha', 'Unifi':'unifi',
               'Tata':'tata', 'Sundaram':'sundaram', 'Bajaj Finserv':'bajaj', 'AlphaGrep':'alphagrep',
               'The Wealth Company':'wealth', '360 ONE':'360', 'Motilal Oswal':'motilal', 'Choice':'choice'}
     for name, key in scoped.items():

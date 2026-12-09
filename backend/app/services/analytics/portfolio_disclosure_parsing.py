@@ -189,6 +189,10 @@ def read_debt_footer(rows: list[list]) -> DebtFooter | None:
         for col, cell in enumerate(row):
             text = _text(cell)
             label = re.sub(r'^\s*(?:\([a-z0-9iv]+\)|[a-z0-9iv]+[.)])\s*', '', text, flags=re.I)
+            # Baroda BNP Paribas writes its metrics as numbered sentences:
+            # "(11) The Average Maturity period of the portfolio has been 32 days."
+            sentence = re.match(r'^the\s+', label, re.I) is not None
+            label = re.sub(r'^the\s+', '', label, flags=re.I)
             for field, pattern in labels:
                 match = re.match(pattern, label, re.I)
                 if not match or field in fields:
@@ -196,7 +200,10 @@ def read_debt_footer(rows: list[list]) -> DebtFooter | None:
                 # A value may follow the label itself or sit past merged blank cells.
                 tail = label[match.end():]
                 tail = re.sub(r'\((?:ytm|average maturity|(?:in )?(?:years?|days?|yrs?|%))\)', '', tail, flags=re.I)
-                tail = re.sub(r'^\s*(?:of the portfolio\s*)?(?:years?|days?|yrs?)?\b', '', tail, flags=re.I).strip(' :*#~%')
+                tail = re.sub(r'^\s*(?:period\s*)?(?:of the portfolio\s*)?(?:has been|is|was)?\s*(?:years?|days?|yrs?)?\b',
+                              '', tail, flags=re.I).strip(' :*#~%').rstrip('.')
+                if sentence and not re.fullmatch(r'[+-]?\d+(?:\.\d+)?\s*(?:%|days?|years?|yrs?)?', tail.strip(), re.I):
+                    continue  # prose that merely mentions a metric ("The average maturity is computed ...")
                 candidates = [tail]
                 for following in row[col + 1:]:
                     following = _text(following)

@@ -1097,7 +1097,7 @@ def test_run3b_zerodha_redirect_payload_and_exact_workbook_title(monkeypatch):
             return httpx.Response(200, text=rsc_page({'id':'uuid-test','name':'ZARBI - Monthly Portfolio September 2026','url':url.replace('%20',' '),'modTs':'2026-10-09T09:39:25Z'}))
         assert str(r.url) == url
         return httpx.Response(200,content=fixture)
-    files=locate_run3('Zerodha',handler,monkeypatch)
+    files=locate_run3('Zerodha CASE',handler,monkeypatch)
     assert len(files)==1 and files[0].scheme_hint=='ZERODHA ARBITRAGE FUND'
     assert files[0].as_of_date==date(2026,9,30) and files[0].data==fixture
 
@@ -1240,7 +1240,7 @@ def test_run3b_choice_tree_only_published_month_end_overnight(monkeypatch):
     assert_located(locate_run3('Choice',handler,monkeypatch),[url],['Choice Overnight Fund'])
 
 
-@pytest.mark.parametrize('amc',['Jio BlackRock','quant','Abakkus','Zerodha','Unifi','Tata','Sundaram','Bajaj Finserv','AlphaGrep','The Wealth Company','360 ONE','Motilal Oswal','Choice'])
+@pytest.mark.parametrize('amc',['Jio BlackRock','quant','Abakkus','Zerodha CASE','Unifi','Tata','Sundaram','Bajaj Finserv','AlphaGrep','The Wealth Company','360 ONE','Motilal Oswal','Choice'])
 def test_run3b_empty_payload_never_guesses_a_date(monkeypatch,amc):
     # Synthetic negative responses in the documented containers, no dates/files.
     def handler(r):
@@ -1579,7 +1579,7 @@ def test_run4b_real_fixtures_match_cached_master(db_session):
         ('Trust Mutual Fund','trust_asof_2026-09-30-trimmed.xlsx','TMFLIQ','TRUSTMF Liquid Fund'),
         ('Helios Mutual Fund','helios-flexi-cap_asof_2026-09-30.xls','HFCF','Helios Flexi Cap Fund'),
         ('Samco Mutual Fund','samco-arbitrage_asof_2026-09-30.xlsx',None,'Samco Arbitrage Fund'),
-        ('Zerodha Mutual Fund','zerodha-arbitrage_asof_2026-09-30.xlsx',None,'Zerodha Arbitrage Fund'),
+        ('Zerodha CASE Mutual Fund','zerodha-arbitrage_asof_2026-09-30.xlsx',None,'Zerodha CASE Arbitrage Fund'),
         ('Angel One Mutual Fund','angel-one-nifty-50-etf_asof_2026-09-30.xlsx',None,'Angel One Nifty 50 ETF'),
         ('Old Bridge Mutual Fund','old-bridge-arbitrage_asof_2026-09-30.xlsx',None,'Old Bridge Arbitrage Fund'),
         ('Capitalmind Mutual Fund','capitalmind-arbitrage_asof_2026-09-30.xlsx',None,'Capitalmind Arbitrage Fund'),
@@ -1644,8 +1644,15 @@ def test_run4b_samco_relative_preferred_and_404_variant_fallback(db_session,monk
     db_session.query(SchemeHolding).delete();db_session.query(DisclosureBatch).delete();db_session.commit()
     routes[relative]=httpx.Response(500)
     requests.clear()
+    # 9 Dec 2026: Samco's site route answered 500 while the listed media copy served the
+    # same file, so the other copy is now tried on any failure, not only on 404.
+    assert asyncio.run(client.refresh_portfolio_disclosures(db_session,today=date(2026,10,3))).schemes_written==1
+    assert requests[1:]==[relative,absolute]
+    db_session.query(SchemeHolding).delete();db_session.query(DisclosureBatch).delete();db_session.commit()
+    routes[absolute]=httpx.Response(500)
+    requests.clear()
     assert asyncio.run(client.refresh_portfolio_disclosures(db_session,today=date(2026,10,3))).amcs_failed==1
-    assert requests[1:]==[relative]  # alternatives are tried only on 404
+    assert requests[1:]==[relative,absolute]
 
 
 def test_run4b_union_missing_slugs_quiet_but_whole_amc_missing_gated(db_session,monkeypatch,mock_http,caplog):
@@ -1666,6 +1673,9 @@ def test_run4b_union_missing_slugs_quiet_but_whole_amc_missing_gated(db_session,
     state['available']=False
     caplog.clear()
     result=asyncio.run(client.refresh_portfolio_disclosures(db_session,today=date(2026,10,3)))
+    # Day 3 is inside SEBI's 10 days: "not published yet" is waiting, not failed (Dec 2026).
+    assert result.amcs_failed==0 and result.amcs_waiting==1 and not caplog.text
+    result=asyncio.run(client.refresh_portfolio_disclosures(db_session,today=date(2026,10,12)))
     assert result.amcs_failed==1 and not caplog.text
     asyncio.run(client.refresh_portfolio_disclosures(db_session,today=date(2026,10,10)))
     assert 'reason=no_file_found' in caplog.text and 'reason=error' not in caplog.text
@@ -1831,7 +1841,7 @@ def _run4c_inventory(prefixes=None):
         groups.setdefault(row.amc_name,[]).append(Scheme(name=row.name,base_name=row.base_name,
             amc_name=row.amc_name,sebi_category=row.sebi_category,isin=row.isin,is_active=True))
     pools={amc:build_families(rows) for amc,rows in groups.items()}
-    aliases={'360-one':'360 ONE Mutual Fund','whiteoak':'WhiteOak Capital Mutual Fund'}
+    aliases={'360-one':'360 ONE Mutual Fund','whiteoak':'WhiteOak Capital Mutual Fund','zerodha':'Zerodha CASE Mutual Fund'}
     for amc in AMC_DISCLOSURE_RESOLVERS:
         slug=client._slugify_scheme_name(amc.removesuffix(' Mutual Fund'))
         aliases.setdefault(slug,amc)
