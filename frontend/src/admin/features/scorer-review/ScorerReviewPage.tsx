@@ -11,13 +11,12 @@ import "./scorerReviewPage.css";
 
 function bandTone(band: string): ChipTone {
   switch (band) {
-    case "Top":
-    case "Very Good":
+    case "Excellent":
     case "Good":
       return "pos";
     case "Below Average":
       return "warn";
-    case "Poor":
+    case "Weak":
       return "neg";
     default:
       return "muted";
@@ -217,6 +216,7 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
                 type="button"
                 className="ad-btn ad-btn-o ad-btn-s"
                 disabled={selection.disabled}
+                data-clickable="" data-effect="open"
                 data-testid={scorerReviewTestIds.keep}
                 onClick={(event) => openDialog("keep", event.currentTarget)}
               >
@@ -226,6 +226,7 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
                 type="button"
                 className="ad-btn ad-btn-s"
                 disabled={selection.disabled}
+                data-clickable="" data-effect="open"
                 data-testid={scorerReviewTestIds.publish}
                 onClick={(event) => openDialog("publish", event.currentTarget)}
               >
@@ -277,6 +278,7 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
               <button
                 type="button"
                 className="ad-btn ad-btn-o ad-btn-s"
+                data-clickable="" data-effect="close"
                 data-testid={scorerReviewTestIds.cancel}
                 onClick={closeDialog}
               >
@@ -286,6 +288,7 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
                 type="button"
                 className="ad-btn ad-btn-s"
                 disabled={!reason.trim() || submitting}
+                data-clickable="" data-effect="save"
                 data-testid={scorerReviewTestIds.confirm}
                 onClick={handleConfirm}
               >

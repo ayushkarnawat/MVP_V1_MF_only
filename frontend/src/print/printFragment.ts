@@ -1,3 +1,4 @@
+import type { FundScoresPageProps } from "./FundScoresPage.props";
 import { PRINT_SECTIONS } from "./sectionRegistry";
 
 export interface PrintOptions {
@@ -10,6 +11,8 @@ export interface PrintOptions {
   members: { id: string; name: string }[];
   meta: { holderName: string | null; scopeName: string; memberCount: number };
   pages?: Record<string, number>;
+  // Fund scores for the last page; the server adds it from the same reader as the screen (never from the browser).
+  fund_scores?: FundScoresPageProps["data"];
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -50,6 +53,7 @@ export function parsePrintFragment(hash: string): { pass: string | null; mode?: 
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const options = value as Record<string, unknown>;
     const { scope, sectionIds, cover, dataDates, showFolios, jobId } = options;
+    const scores = record(options.fund_scores)?.status === "ready" ? (options.fund_scores as FundScoresPageProps["data"]) : undefined;
     const members = parseMembers(options.members);
     const meta = parseMeta(options.meta);
     let pages: Record<string, number> | undefined;
@@ -67,7 +71,7 @@ export function parsePrintFragment(hash: string): { pass: string | null; mode?: 
       typeof cover !== "boolean" || typeof dataDates !== "boolean" ||
       (showFolios !== "full" && showFolios !== "masked" && showFolios !== "none") ||
       typeof jobId !== "string" || !jobId.trim() || !members || !meta) return null;
-    return { pass: browser ? null : pass, ...(browser ? { mode: "browser" as const } : {}), options: { scope, sectionIds, cover, dataDates, showFolios, jobId, members, meta, ...(pages ? { pages } : {}) } };
+    return { pass: browser ? null : pass, ...(browser ? { mode: "browser" as const } : {}), options: { scope, sectionIds, cover, dataDates, showFolios, jobId, members, meta, ...(pages ? { pages } : {}), ...(scores ? { fund_scores: scores } : {}) } };
   } catch {
     return null;
   }

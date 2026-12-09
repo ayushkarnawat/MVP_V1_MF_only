@@ -11,6 +11,12 @@ it("browser mode accepts a missing pass while the ordinary mode still rejects it
   expect(parsePrintFragment(`#opts=${encoded}`)).toBeNull();
 });
 
+it("carries the server-supplied Fund scores through, only when ready", () => {
+  const ready = { status: "ready", rows: [], counts: {} };
+  expect(parsePrintFragment(fragment({ ...options, fund_scores: ready }))?.options.fund_scores).toEqual(ready);
+  expect(parsePrintFragment(fragment({ ...options, fund_scores: { status: "unavailable" } }))?.options.fund_scores).toBeUndefined();
+});
+
 it("accepts optional section and notes page numbers including the bounds", () => {
   for (const pages of [{}, { "overview-sips": 1, notes: 9999 }]) expect(parsePrintFragment(fragment({ ...options, pages }))?.options.pages).toEqual(pages);
   expect(parsePrintFragment(fragment())?.options).not.toHaveProperty("pages");

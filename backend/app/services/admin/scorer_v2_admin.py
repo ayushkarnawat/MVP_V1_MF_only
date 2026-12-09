@@ -79,6 +79,9 @@ def _review(db: Session, as_of: date, scheme_ids: list[UUID] | None, actor: Admi
             query = query.where(FundScoreV2.scheme_id.in_(scheme_ids))
         rows = db.scalars(query.order_by(FundScoreV2.scheme_id).with_for_update()
                           .execution_options(populate_existing=True)).all()
+        if publish:
+            # A held row without a score (data gap) can only be kept, never published: it would blank the card.
+            rows = [row for row in rows if row.score is not None]
         stamp = now if now is not None else datetime.now(timezone.utc)
         ids = [str(row.scheme_id) for row in rows]
         before = {"as_of": as_of.isoformat(), "scheme_ids": ids, "status": "HELD",

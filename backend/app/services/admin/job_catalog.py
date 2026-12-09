@@ -60,7 +60,7 @@ def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 1
 
 
 CATALOG: tuple[JobSpec, ...] = (
-    _job("scorer-v2-monthly", "0 8 12 * *", "scripts/jobs/scorer_v2_monthly.py", expected=30, display="Scorer V2 monthly"),
+    _job("scorer-v2-monthly", "0 8 22 * *", "scripts/jobs/scorer_v2_monthly.py", expected=30, display="Scorer V2 monthly"),
     _job("partition-guard-yearly", "30 7 * 12 *", "scripts/jobs/partition_guard.py", expected=120),
     _job("classify-funds-daily", "20 6 * * *", "scripts/jobs/classify_funds_daily.py", expected=5),
     _job("peer-median-daily", "25 6 * * *", "scripts/jobs/peer_median_daily.py", expected=5),

@@ -98,7 +98,7 @@ def test_dry_run_prints_summary_writes_nothing(setup, capsys):
 
 def test_catalog_entry_registered_with_name_and_schedule():
     spec = next(row for row in CATALOG if row.name == 'scorer-v2-monthly')
-    assert (spec.schedule, spec.expected_minutes, spec.display_name) == ('0 8 12 * *', 30, 'Scorer V2 monthly')
+    assert (spec.schedule, spec.expected_minutes, spec.display_name) == ('0 8 22 * *', 30, 'Scorer V2 monthly')
     assert spec.argv == ('scripts/jobs/scorer_v2_monthly.py',)
 
 
