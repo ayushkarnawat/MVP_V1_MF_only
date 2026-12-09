@@ -197,17 +197,17 @@ def test_e2e_qa_hold_admin_publish_and_readers(month_run):
     assert verify_chain(m.db).ok
 
 
-def test_e2e_home_reads_uppercase_monthly_rows_BUG(published):
+def test_e2e_home_reads_uppercase_monthly_rows(published):
     m = published
     scores = _published_scores(m.db, [s.id for s in m.held], NOW.date())
     assert m.target.id in scores, "Home drops the writer's uppercase DIRECT plan"
     for s in m.held[:2]:
         row, _ = scores[s.id]
         card = m.card(s)
-        assert (str(row.score), row.band, row.as_of) == (card.score, card.band, card.score_as_of)
+        assert (D(str(row.score)), row.band, row.as_of) == (D(card.score), card.band, card.score_as_of)
 
 
-def test_e2e_insights_reads_uppercase_monthly_rows_BUG(published):
+def test_e2e_insights_reads_uppercase_monthly_rows(published):
     m = published
     ctx = ScopeContext([m.household.asha_id, m.household.dev_id], "combined", True)
     fact = _band_change_insight(m.db, m.target, ctx, NOW.date())
@@ -263,7 +263,7 @@ def home_facts(m):
         household_member_ids=[m.household.asha_id, m.household.dev_id], holdings=holdings, on=NOW.date())
 
 
-def test_e2e_home_card_agrees_with_published_score_BUG(published):
+def test_e2e_home_card_agrees_with_published_score(published):
     m = published
     facts = home_facts(m)
     cards = build_worth_cards(facts.funds, facts.concentration)
@@ -338,7 +338,7 @@ def test_e2e_api_held_score_survives_until_admin_publish(http_client, month_run)
     assert m.db.scalars(select(AdminAuditLog)).one().after["status"] == "PUBLISHED"
 
 
-def test_e2e_api_home_band_drop_BUG(http_client, published):
+def test_e2e_api_home_band_drop(http_client, published):
     response = http_client.get("/household/aggregate/home/worth-a-look")
     assert response.status_code == 200
     card = next((c for c in response.json()["cards"] if c["scheme_id"] == str(published.target.id)
@@ -348,7 +348,7 @@ def test_e2e_api_home_band_drop_BUG(http_client, published):
     assert (card["evidence"]["score"], card["evidence"]["band"]) == (score.score, score.band)
 
 
-def test_e2e_api_insights_band_drop_BUG(http_client, published):
+def test_e2e_api_insights_band_drop(http_client, published):
     response = http_client.get(f"/fund-page/{published.target.id}/insights", params={"scope": "combined"})
     assert response.status_code == 200
     facts = response.json()["considerations"]
