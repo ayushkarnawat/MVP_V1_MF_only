@@ -175,7 +175,7 @@ def test_a_non_finite_stock_exposure_makes_the_section_unavailable():
             runtime.close()
 
 
-def test_a_non_finite_stored_coverage_or_score_makes_the_section_unavailable():
+def test_non_finite_coverage_is_unavailable_and_stored_v1_score_is_ignored():
     runtime = build_home_fixture()
     try:
         _store(runtime, "stock_holdings", {
@@ -186,7 +186,8 @@ def test_a_non_finite_stored_coverage_or_score_makes_the_section_unavailable():
             {"scheme_id": str(uid("scheme-large")), "risk_adjusted_tier": 1, "final_score": "NaN"},
         ]})
         worth = _get(runtime, f"{AGG}/worth-a-look")
-        assert "stock_holdings" in worth["unavailable"] and "score" in worth["unavailable"]
+        assert "stock_holdings" in worth["unavailable"] and "score" not in worth["unavailable"]
+        assert worth["cards"][0]["evidence"]["band"] == "Weak"
     finally:
         runtime.close()
 

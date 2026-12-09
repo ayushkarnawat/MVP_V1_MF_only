@@ -1,0 +1,15 @@
+{
+  "kind": "weak_fund",
+  "rank": 1,
+  "scheme_id": "00000000-0000-0000-0000-000000000001",
+  "scheme_name": "Held",
+  "evidence": {
+    "tier": null,
+    "final_score": null,
+    "band": "Weak",
+    "score": "22.0",
+    "reason_line": "Weak: trailed the Nifty 500 in most rolling 3-year periods",
+    "share_pct": "100.00",
+    "category": "Equity Scheme - Flexi Cap Fund"
+  }
+}

@@ -16,6 +16,7 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
 from app.models.analytics import AnalyticsSection
+from app.models.app_settings import AppSetting
 from app.models.enums import (
     AssetType,
     BenchmarkIndex,
@@ -32,6 +33,7 @@ from app.models.imports import Import
 from app.models.reference import (
     BenchmarkIndexHistory,
     DisclosureBatch,
+    FundScoreV2,
     NavHistory,
     Scheme,
     SchemeHolding,
@@ -113,6 +115,15 @@ def _write_sections(db, household, schemes, *, benign: bool) -> None:
          ]}},
         computed_at,
     )
+    db.add(AppSetting(key="explore.score_visible", value=True,
+        effective_from=date(2026, 9, 1), approved_by="Example Reviewer"))
+    for key, band, score in (("large", "Good" if benign else "Weak", "70" if benign else "22"),
+                             ("flexi", "Good", "72")):
+        scheme = schemes[key]
+        db.add(FundScoreV2(scheme_id=scheme.id, as_of=date(2026, 9, 30),
+            amfi_code=scheme.amfi_code, plan_type=scheme.plan_type.value,
+            sebi_category=scheme.sebi_category, tier="FULL", status="PUBLISHED",
+            methodology_version="2.0", band=band, score=Decimal(score), p_median=Decimal("10")))
     score_rows = [] if benign else [
         {"scheme_id": str(schemes["large"].id), "risk_adjusted_tier": 1, "final_score": "35.00"},
         {"scheme_id": str(schemes["flexi"].id), "risk_adjusted_tier": 2, "final_score": "72.00"},
