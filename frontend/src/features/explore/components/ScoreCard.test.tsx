@@ -5,7 +5,7 @@ import { formatDate } from "@/lib/format";
 import { renderInShell } from "@/shell/testing";
 import type { Schema } from "../../individual-fund/fixtures/schema";
 import * as api from "../api";
-import { exploreScoreCardCopy as copy } from "../exploreCopy";
+import { exploreCopy, exploreScoreCardCopy as copy } from "../exploreCopy";
 import { formatPoints } from "../exploreFormat";
 import golden from "../fixtures/score.json";
 import { scoreSchema } from "../types";
@@ -76,15 +76,24 @@ it("requests the score and shows the ready decimal, stored band and score date w
   expect(screen.getByTestId("ex-score-asof").textContent).toBe(fill(copy.asOf, { date: formatDate("2026-11-30"), version: "2.0" }));
 });
 
-it("shows the rank when the backend allows it", async () => {
-  await ready();
-  expect(screen.getByTestId("ex-score-rank").textContent).toBe(fill(copy.rank, { rank: 2, peers: 25, category: "Large Cap" }));
+it.each(["direct", "regular"] as const)("shows the rank with the %s plan and score date when the backend allows it", async plan => {
+  await ready(fixture(value => { value.plan = plan; }));
+  expect(screen.getByTestId("ex-score-rank").textContent).toBe(fill(copy.rank, {
+    rank: 2, peers: 25, category: "Large Cap",
+    plan: plan === "direct" ? exploreCopy.category.planDirect : exploreCopy.category.planRegular,
+    date: formatDate("2026-11-30"),
+  }));
 });
 
 it("omits the rank and every rank word when the backend hides rank", async () => {
   await ready(fixture(value => { value.rank_visible = false; value.rank = null; }));
   expect(screen.queryByTestId("ex-score-rank")).toBeNull();
   expect(screen.getByTestId("ex-score-card")).not.toHaveTextContent(/\brank\b/i);
+});
+
+it.each(["plan", "score_as_of"] as const)("omits the rank when %s is missing", async key => {
+  await ready(fixture(value => { value[key] = null; }));
+  expect(screen.queryByTestId("ex-score-rank")).toBeNull();
 });
 
 it("omits a null rank for a provisional tier even with the rank flag on", async () => {
@@ -136,10 +145,10 @@ it("explains a small peer group using the supplied count", async () => {
   expect(screen.getByTestId("ex-score-note").textContent).toBe(fill(copy.notes.small_peer_group, { n: 8 }));
 });
 
-it("explains a held score using the fixed held date and keeps the sent score", async () => {
-  await ready(fixture(value => { value.state = "held"; value.held_since = "2026-12-31"; }));
+it.each(["2026-12-31", null])("explains a held score without a date and keeps the sent score (held_since: %s)", async heldSince => {
+  await ready(fixture(value => { value.state = "held"; value.held_since = heldSince; }));
   expect(screen.getByTestId("ex-score-state")).toHaveAttribute("data-state", "held");
-  expect(screen.getByTestId("ex-score-note").textContent).toBe(fill(copy.notes.held, { date: formatDate("2026-12-31") }));
+  expect(screen.getByTestId("ex-score-note").textContent).toBe(copy.notes.held);
   expect(screen.getByTestId("ex-score-value").textContent).toBe(golden.score);
 });
 

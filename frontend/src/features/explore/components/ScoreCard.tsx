@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { getFundScore } from "../api";
-import { exploreScoreCardCopy as copy } from "../exploreCopy";
+import { exploreCopy, exploreScoreCardCopy as copy } from "../exploreCopy";
 import { formatDate, formatPoints } from "../exploreFormat";
 import type { FundScore, ScoreBarKey } from "../types";
 import type { ScoreCardProps } from "./ScoreCard.props";
@@ -38,7 +38,7 @@ function getNoteText(data: FundScore): string | null {
     case "small_peer_group":
       return data.peer_count !== null ? fill(copy.notes.small_peer_group, { n: data.peer_count }) : null;
     case "held":
-      return data.held_since !== null ? fill(copy.notes.held, { date: formatDate(data.held_since) }) : null;
+      return copy.notes.held;
     case "not_scored":
       return (data.reason && copy.notScored[data.reason]) || copy.notScored.no_published_score;
     case "ready":
@@ -72,7 +72,9 @@ export function ScoreCard({ schemeId }: ScoreCardProps) {
     data.rank_visible &&
     data.rank !== null &&
     data.peer_count !== null &&
-    data.category !== null;
+    data.category !== null &&
+    data.plan !== null &&
+    data.score_as_of !== null;
 
   const showPeers = showRank && data.peer_scores.length > 0;
   const selfIndex = data.score !== null ? data.peer_scores.lastIndexOf(data.score) : -1;
@@ -215,6 +217,8 @@ export function ScoreCard({ schemeId }: ScoreCardProps) {
               rank: data.rank!,
               peers: data.peer_count!,
               category: data.category!,
+              plan: data.plan === "direct" ? exploreCopy.category.planDirect : exploreCopy.category.planRegular,
+              date: formatDate(data.score_as_of),
             })}
           </p>
         )}
