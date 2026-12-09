@@ -18,16 +18,10 @@ import { ReturnsTable } from "./overview/ReturnsTable";
 import { RiskMetrics } from "./overview/RiskMetrics";
 import { StatBand } from "./overview/StatBand";
 import { TopHoldings } from "./overview/TopHoldings";
-import type { CompositionResponse, FundPageMode, ReturnsMode, ReturnsResponse, ScoreResponse } from "./types";
+import type { CompositionResponse, FundPageMode, ReturnsMode, ReturnsResponse } from "./types";
 
 export function OverviewPage({ schemeId, mode: pageMode = "portfolio", basePath }: { schemeId: string; mode?: FundPageMode; basePath?: string }) {
   const scope = useFundPageScope();
-
-  const score = useFundSection<ScoreResponse>(
-    (signal) => fundPageApi.score(schemeId, scope, signal),
-    [schemeId, scope],
-    { enabled: pageMode === "portfolio" }
-  );
 
   // The returns basis is shared by the performance card (graph) and the Returns table. The Current request is
   // made once, when Actual XIRR is first chosen, and read by both.
@@ -73,7 +67,6 @@ export function OverviewPage({ schemeId, mode: pageMode = "portfolio", basePath 
         <StatBand
           mode={pageMode}
           summary={ctx.summary}
-          score={score}
           refreshing={ctx.refreshing}
           composition={composition.status === "ready" ? composition.data : null}
         />

@@ -207,14 +207,6 @@ describe("Fund scores availability", () => {
     expect(screen.getByTestId("group-scorer")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.querySelector("[aria-hidden=true]")?.textContent)).toEqual(["1", "2", "3", "4"]);
   });
-  it("individual_fund_page_still_shows_the_score_card", async () => {
-    const { ScoreCard } = await import("../../individual-fund/overview/ScoreCard");
-    const { fixture } = await import("../../individual-fund/fixtures");
-    const data = fixture<import("../../individual-fund/types").ScoreResponse>("score_stored");
-    renderInShell(<ScoreCard score={{ status: "ready", data, reason: null, error: null, retry: vi.fn() }} />);
-    expect(screen.getByTestId("score-card")).toHaveTextContent("Unifolio Fund Score");
-    expect(screen.getByTestId("score-number")).toHaveTextContent("79");
-  });
   it("home_worth_a_look_still_gets_its_tier", async () => {
     const { WorthALook } = await import("../../home/sections/WorthALook");
     const { fixture } = await import("../../home/fixtures");

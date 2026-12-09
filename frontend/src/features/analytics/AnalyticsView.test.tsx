@@ -44,16 +44,6 @@ const sampleCategoryRanking = {
   ],
 };
 
-const sampleScoreSummary = {
-  funds: [
-    { scheme_id: "scheme-1", scheme_name: "Parag Parikh Flexi Cap Fund - Direct Plan", category_unavailable: false, insufficient_history: false, thin_category: false, risk_adjusted_tier: 5, cost_adjustment: "0.25", final_score: "85.5", return_percentile: "88.0", risk_percentile: "82.0", consistency_hit_rate: "80.0", scheme_return: null, category_avg_return: null, downside_deviation: null, category_avg_downside_deviation: null, consistency_hits: null, consistency_total_windows: null },
-  ],
-  weighted_score: "85.5",
-  covered_value: "166666.67",
-  total_value: "166666.67",
-  uncovered_schemes: [],
-};
-
 const samplePortfolioBenchmark = {
   portfolio_xirr: "0.1645",
   benchmarks: [
@@ -124,7 +114,6 @@ function buildSections(isAggregate: boolean, members: MemberStatus[] = []) {
     ter_direct_regular: settled(wrap("ter", sampleDirectRegularComparison)),
     category_ranking: settled(wrap("ranking", sampleCategoryRanking)),
     ranking: settled(wrap("ranking", sampleFundRanking)),
-    score: settled(wrap("score", sampleScoreSummary)),
     benchmark: settled(wrap("benchmark", samplePortfolioBenchmark)),
     benchmark_funds: settled(wrap("comparison", sampleFundBenchmark)),
     investment_withdrawal: settled(wrap("data", sampleInvestmentWithdrawal)),
@@ -229,7 +218,6 @@ describe("AnalyticsView", () => {
       expect(screen.getByText("Portfolio Allocation")).toBeInTheDocument();
       expect(screen.getByText("Total Expense Ratio (TER) & Cost Analysis")).toBeInTheDocument();
       expect(screen.getByText("SEBI Category Ranking & Peer Comparison")).toBeInTheDocument();
-      expect(screen.getByText("Fund Quality Scorer & Composite Ratings")).toBeInTheDocument();
       expect(screen.getByText("Benchmark Comparison (XIRR)")).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Investment & Withdrawal" })).toBeInTheDocument();
       expect(screen.getByText("₹8,500")).toBeInTheDocument();
@@ -257,29 +245,6 @@ describe("AnalyticsView", () => {
   it("does not fetch when in member mode with no member selected", () => {
     render(<AnalyticsView viewMode="member" memberId={null} />);
     expect(api.getAnalyticsScope).not.toHaveBeenCalled();
-  });
-
-  it("opens S20 score modal when fund score row is clicked", async () => {
-    vi.mocked(api.getAnalyticsScope).mockResolvedValue({
-      scope: "combined",
-      recomputing: false,
-      sections: buildSections(true, [{ id: "m-1", name: "Alice", has_data: true }]),
-    });
-    vi.mocked(api.getFundScore).mockResolvedValue(sampleScoreSummary.funds[0]);
-
-    render(<AnalyticsView viewMode="aggregate" memberId={null} />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Fund Quality Scorer & Composite Ratings")).toBeInTheDocument();
-    });
-
-    const scoreRowMatches = screen.getAllByText("Parag Parikh Flexi Cap Fund - Direct Plan");
-    fireEvent.click(scoreRowMatches[scoreRowMatches.length - 1]);
-
-    await waitFor(() => {
-      expect(screen.getByText("Unifolio Fund Score")).toBeInTheDocument();
-      expect(screen.queryByText(/S20/)).toBeNull();
-    });
   });
 
   it("renders error boundary when the scope fetch fails", async () => {
@@ -370,7 +335,7 @@ describe("AnalyticsView", () => {
   });
 
   it("shows a retry banner when a section has permanently failed, and re-fetches on click", async () => {
-    const sectionsWithFailure = { ...buildSections(true, []), score: settled(null, "2026-09-01T00:00:00Z") };
+    const sectionsWithFailure = { ...buildSections(true, []), ter: settled(null, "2026-09-01T00:00:00Z") };
     vi.mocked(api.getAnalyticsScope).mockResolvedValue({
       scope: "combined",
       recomputing: false,

@@ -19,7 +19,7 @@ vi.mock("@/components/ui/charts", () => ({
 }));
 const api = vi.hoisted(() => ({
   summary: vi.fn(), insights: vi.fn(), manager: vi.fn(), rolling: vi.fn(), periodReturns: vi.fn(), scatter: vi.fn(),
-  performance: vi.fn(), returns: vi.fn(), score: vi.fn(), categorySeries: vi.fn(), categoryReturns: vi.fn(),
+  performance: vi.fn(), returns: vi.fn(), categorySeries: vi.fn(), categoryReturns: vi.fn(),
   risk: vi.fn(), composition: vi.fn(), holdings: vi.fn(), folioNumber: vi.fn(),
 }));
 vi.mock("./api", () => ({ fundPageApi: api }));
@@ -105,7 +105,7 @@ describe("InsightsPage", () => {
     expect(api.periodReturns).toHaveBeenCalledWith(IDS.scheme, "1Y", expect.any(AbortSignal));
     expect(api.scatter).toHaveBeenCalledTimes(1);
     expect(api.scatter).toHaveBeenCalledWith(IDS.scheme, expect.any(AbortSignal));
-    for (const name of ["performance", "returns", "score", "categorySeries", "categoryReturns", "risk", "composition", "holdings", "folioNumber"] as const) {
+    for (const name of ["performance", "returns", "categorySeries", "categoryReturns", "risk", "composition", "holdings", "folioNumber"] as const) {
       expect(api[name]).not.toHaveBeenCalled();
     }
   });

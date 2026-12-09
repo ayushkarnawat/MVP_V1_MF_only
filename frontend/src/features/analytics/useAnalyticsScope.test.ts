@@ -20,12 +20,11 @@ const settledSections = {
   benchmark: { payload: {}, computed_at: "2026-09-01T00:00:00Z", failed_at: null },
   benchmark_funds: { payload: {}, computed_at: "2026-09-01T00:00:00Z", failed_at: null },
   category_ranking: { payload: {}, computed_at: "2026-09-01T00:00:00Z", failed_at: null },
-  score: { payload: {}, computed_at: "2026-09-01T00:00:00Z", failed_at: null },
 };
 
 const coldStartSections = {
   ...settledSections,
-  score: { payload: null, computed_at: null, failed_at: null },
+  valuation: { payload: null, computed_at: null, failed_at: null },
 };
 
 describe("useAnalyticsScope", () => {
@@ -117,7 +116,7 @@ describe("useAnalyticsScope", () => {
   it("reports hasFailedSection when any section has failed_at set", async () => {
     const failedSections = {
       ...settledSections,
-      score: { payload: null, computed_at: null, failed_at: "2026-09-01T00:00:00Z" },
+      valuation: { payload: null, computed_at: null, failed_at: "2026-09-01T00:00:00Z" },
     };
     vi.mocked(api.getAnalyticsScope).mockResolvedValue({
       scope: "combined",
@@ -136,7 +135,7 @@ describe("useAnalyticsScope", () => {
   it("restarts polling when retry() is called", async () => {
     const failedSections = {
       ...settledSections,
-      score: { payload: null, computed_at: null, failed_at: "2026-09-01T00:00:00Z" },
+      valuation: { payload: null, computed_at: null, failed_at: "2026-09-01T00:00:00Z" },
     };
     vi.mocked(api.getAnalyticsScope)
       .mockResolvedValueOnce({ scope: "combined", recomputing: false, sections: failedSections })

@@ -8,7 +8,7 @@ import type {
   InceptionReturnsResponse, InsightsResponse, ManagerOut, ManagerResponse, MemberRef, OverlapCommonHolding,
   OverlapCompareResponse, OverlapDistribution, OverlapFundRef, OverlapResponse, OverlapSector, OverlapSectorStock,
   OverlapTopFund, PerformanceResponse, PeriodBucket, PeriodReturnsResponse, RiskMetric, RiskResponse, RollingPoint,
-  RollingResponse, SchemeInfo, ScatterPointOut, ScatterResponse, ScoreResponse, SeriesPoint, SummaryDetails,
+  RollingResponse, SchemeInfo, ScatterPointOut, ScatterResponse, SeriesPoint, SummaryDetails,
   FundVariant, SummaryResponse, SummaryTiles, TopHolding, Unavailable,
 } from "../types";
 import { FIXTURE_NAMES, IDS, fixture } from "./index";
@@ -110,13 +110,6 @@ const managerOut: Schema<ManagerOut> = obj<ManagerOut>({ name: str, role: str, m
 const manager: Schema<ManagerResponse> = obj<ManagerResponse>({
   status: lit("ready"), scheme_id: str, reference_period: str, details_available: bool, managers: arr(managerOut),
 });
-const score: Schema<ScoreResponse> = obj<ScoreResponse>({
-  status: lit("ready"), source: lit("stored", "computed"), computed_at: str, scheme_id: str, scheme_name: str,
-  category_unavailable: bool, insufficient_history: bool, thin_category: bool, risk_adjusted_tier: nullable(num),
-  cost_adjustment: nstr, final_score: nstr, return_percentile: nstr, risk_percentile: nstr, consistency_hit_rate: nstr,
-  scheme_return: nstr, category_avg_return: nstr, downside_deviation: nstr, category_avg_downside_deviation: nstr,
-  consistency_hits: nullable(num), consistency_total_windows: nullable(num),
-});
 const categorySeries: Schema<CategorySeriesResponse> = obj<CategorySeriesResponse>({
   status: lit("ready"), period: periods, granularity: lit("daily", "month_end"), category: str, peers_used: num,
   peers_total: num, thin_category: bool, points: arr(point),
@@ -186,7 +179,6 @@ const SCHEMAS: Record<string, Schema<unknown>> = {
   risk_equity: risk, risk_life_window: risk, risk_no_history: unavailable,
   composition, composition_no_disclosure: unavailable, holdings_all: holdings,
   manager, manager_none: unavailable,
-  score_stored: score, score_computed: score,
   peers_series_1y: categorySeries, peers_returns: categoryReturns, peers_unavailable: unavailable,
   rolling_3y: rolling, rolling_no_history: unavailable,
   period_returns_1y: periodReturns, period_returns_5y: periodReturns,
@@ -196,8 +188,8 @@ const SCHEMAS: Record<string, Schema<unknown>> = {
 };
 
 describe("Individual Fund golden fixtures", () => {
-  it("has the original 35 goldens plus the household not-held golden", () => {
-    expect(FIXTURE_NAMES).toHaveLength(36);
+  it("has the goldens left after the V1 score fixtures were retired, plus the household not-held golden", () => {
+    expect(FIXTURE_NAMES).toHaveLength(34);
     expect(FIXTURE_NAMES).toEqual(Object.keys(SCHEMAS).sort());
     expect(FIXTURE_NAMES).toEqual(expect.arrayContaining(["overlap_fund", "overlap_unavailable", "overlap_compare"]));
   });
@@ -240,9 +232,6 @@ describe("Individual Fund golden fixtures", () => {
       expect(typeof value).toBe("string");
     }
     expect(body.nav_as_of).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    // The stored score carries a UTC "Z" stamp; the computed one carries an explicit +05:30 offset (a real difference between the two).
-    expect(fixture<ScoreResponse>("score_stored").computed_at).toMatch(/Z$/);
-    expect(fixture<ScoreResponse>("score_computed").computed_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/);
   });
 
   it("the golden ids are the ones IDS names, so a test can use them without reading a file", () => {

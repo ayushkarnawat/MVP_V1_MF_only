@@ -1,17 +1,13 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { renderInShell } from "@/shell/testing";
 import { fixture } from "../fixtures";
 import { debtFunds } from "../fixtures/debtFund";
-import type { CompositionResponse, ScoreResponse, SummaryResponse } from "../types";
-import type { FundSection } from "../useFundSection";
+import type { CompositionResponse, SummaryResponse } from "../types";
 import { StatBand } from "./StatBand";
 
-const score: FundSection<ScoreResponse> = {
-  status: "ready", data: fixture<ScoreResponse>("score_stored"), reason: null, error: null, retry: vi.fn(),
-};
 const mount = (summary: SummaryResponse, composition: CompositionResponse) =>
-  renderInShell(<StatBand summary={summary} score={score} composition={composition} />);
+  renderInShell(<StatBand summary={summary} composition={composition} />);
 
 describe("StatBand debt cells", () => {
   it("adds YTM and modified duration in the info colour for a debt profile", () => {

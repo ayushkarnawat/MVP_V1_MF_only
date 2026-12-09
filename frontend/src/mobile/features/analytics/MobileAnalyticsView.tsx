@@ -16,7 +16,6 @@ import { CategoryRankingSection } from "@/features/analytics/CategoryRankingSect
 import { FundManagerSection } from "@/features/analytics/FundManagerSection";
 import { InvestmentWithdrawalSection } from "@/features/analytics/InvestmentWithdrawalSection";
 import { BenchmarkSection } from "@/features/analytics/BenchmarkSection";
-import { FundScoreDetailModal } from "@/features/analytics/FundScoreDetailModal";
 import { fetchFundScores } from "@/features/fund-scores/api";
 import type { FundScoresPayload, FundScoresUnavailable } from "@/features/fund-scores/types";
 import { MobileFundScores } from "./MobileFundScores";
@@ -34,7 +33,6 @@ import type {
   FundVsBenchmarkSummary,
   InvestmentWithdrawalResult,
   PortfolioBenchmarkSummary,
-  PortfolioScoreSummary,
   WeightedTerSummary,
 } from "@/features/analytics/types";
 
@@ -55,7 +53,6 @@ const AGGREGATE_FIELD: Record<AnalyticsSectionName, string> = {
   benchmark_funds: "comparison",
   category_ranking: "ranking",
   ranking: "ranking",
-  score: "score",
   investment_withdrawal: "data",
   fund_manager: "fund_manager",
 };
@@ -87,7 +84,6 @@ export function MobileAnalyticsView({ memberId = null }: MobileAnalyticsViewProp
   const terComparison = unwrap<DirectRegularTerComparison>("ter_direct_regular");
   const ranking = unwrap<CategoryRankingSummary>("category_ranking");
   const fundManager = unwrap<FundManagerAllocationSummary>("fund_manager");
-  const scoreSummary = unwrap<PortfolioScoreSummary>("score");
   const portfolioBenchmark = unwrap<PortfolioBenchmarkSummary>("benchmark");
   const fundBenchmark = unwrap<FundVsBenchmarkSummary>("benchmark_funds");
 
@@ -126,11 +122,6 @@ export function MobileAnalyticsView({ memberId = null }: MobileAnalyticsViewProp
       cancelled = true;
     };
   }, [scope]);
-
-  // S20 Modal State
-  const [selectedSchemeId] = useState<string | null>(null);
-  const [selectedSchemeName] = useState<string | undefined>(undefined);
-  const [isModalOpen, setIsModalOpen] = useState(false);
 
   if (fetchError) {
     return (
@@ -235,14 +226,6 @@ export function MobileAnalyticsView({ memberId = null }: MobileAnalyticsViewProp
       {/* Section 6: Investment & Withdrawal (attribute 14) */}
       <InvestmentWithdrawalSection data={investmentWithdrawal} isLoading={investmentWithdrawalLoading} />
 
-      {/* S20 Modal */}
-      <FundScoreDetailModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        schemeId={selectedSchemeId}
-        schemeName={selectedSchemeName}
-        initialData={scoreSummary?.funds.find((f) => f.scheme_id === selectedSchemeId) ?? null}
-      />
     </div>
   );
 }
