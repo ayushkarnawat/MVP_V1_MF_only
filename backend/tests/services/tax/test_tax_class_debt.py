@@ -156,3 +156,10 @@ def test_conservative_hybrid_with_low_debt_disclosure_is_hybrid(db_session):
                                      market_value=Decimal('1'), pct_to_nav=Decimal(pct)))
     db_session.flush()
     assert tax_class_for(scheme, ON) is TaxClass.HYBRID
+
+
+def test_active_equity_fof_under_old_heading_is_taxed_fof_not_equity():
+    """Review finding 2: before this branch the bare 'Fund of Funds' heading was unknown and tax returned FOF."""
+    scheme = Scheme(name='Quantum Equity Fund of Funds - Direct Plan Growth', amc_name='Quantum',
+                    sebi_category='Fund of Funds')
+    assert tax_class_for(scheme, ON) is TaxClass.FOF

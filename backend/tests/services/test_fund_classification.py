@@ -520,11 +520,12 @@ def test_ambiguous_passive_name_without_mix_or_hint_stays_other(heading):
     assert classify_fund(heading, "Delta Alpha 30 Fund").asset_class is AssetClass.OTHER
 
 
-def LookThroughMixFactory(equity="0", debt="0", domestic=None):
+def LookThroughMixFactory(equity="0", debt="0", domestic=None, classified=None):
     from app.services.fund_classification import LookThroughMix
 
     return LookThroughMix(Decimal(equity), Decimal(debt), Decimal("0"), date(2026, 10, 31),
-                          None if domestic is None else Decimal(domestic))
+                          None if domestic is None else Decimal(domestic),
+                          classified_pct=None if classified is None else Decimal(classified))
 
 
 @pytest.mark.parametrize("heading,equity,domestic,debt,tax", [
@@ -533,13 +534,14 @@ def LookThroughMixFactory(equity="0", debt="0", domestic=None):
     ("Hybrid Scheme - Conservative Hybrid Fund", "40", "40", "60", "hybrid"),
     ("Hybrid Schemes - Balanced Hybrid Fund", "30", "30", "65.001", "specified"),
     ("Hybrid Schemes - Balanced Hybrid Fund", "50", "50", "50", "hybrid"),
+    # Multi Asset: the rest of NAV is gold/silver, read but neither equity nor debt (coverage 100%).
     ("Hybrid Scheme - Multi Asset Allocation", "65", "65", "20", "equity_oriented"),
     ("Hybrid Scheme - Multi Asset Allocation", "70", "50", "10", "hybrid"),
     ("Index Funds - Hybrid Fund", "35", "35", "65", "hybrid"),
     ("Index Funds - Hybrid Fund", "35", "35", "66", "specified"),
 ])
 def test_debt_heavy_hybrids_take_tax_class_from_mix(heading, equity, domestic, debt, tax):
-    result = classify_fund(heading, "Delta Hybrid Fund", mix=LookThroughMixFactory(equity, debt, domestic))
+    result = classify_fund(heading, "Delta Hybrid Fund", mix=LookThroughMixFactory(equity, debt, domestic, "100"))
     assert (result.asset_class, result.tax_class, result.source) == (AssetClass.HYBRID, tax, ClassSource.CATEGORY)
 
 
@@ -561,3 +563,113 @@ def test_tax_class_from_mix_is_the_one_rule():
     assert tax_class_from_mix(LookThroughMixFactory("35", "65"), fund_of_funds=False) == "hybrid"
     assert tax_class_from_mix(LookThroughMixFactory("35", "65"), fund_of_funds=True) == "specified"
     assert tax_class_from_mix(LookThroughMixFactory("34", "65.001"), fund_of_funds=False) == "specified"
+
+
+# --- Independent review fixes, 9 Dec 2026 -------------------------------------------------------------------------
+
+@pytest.mark.parametrize("heading,category_tax", [
+    ("Hybrid Scheme - Conservative Hybrid Fund", "specified"),
+    ("Hybrid Schemes - Balanced Hybrid Fund", "hybrid"),
+    ("Hybrid Scheme - Multi Asset Allocation", "hybrid"),
+    ("Index Funds - Hybrid Fund", "hybrid"),
+    ("Exchange Traded Funds (ETFs) - Hybrid ETF", "hybrid"),
+])
+def test_partly_read_holdings_file_does_not_override_the_category_tax_class(heading, category_tax):
+    """Review finding 1: equity 20% + TREPS 4% read out of a file (the rest typed Other) must not flip a
+    Conservative Hybrid from specified to hybrid; below the coverage line the category's own class stays."""
+    from app.services.fund_classification import LookThroughMix
+
+    partial = LookThroughMix(Decimal("20"), Decimal("4"), Decimal("0"), date(2026, 10, 31), Decimal("20"),
+                             classified_pct=Decimal("24"))
+    assert classify_fund(heading, "Delta Hybrid Fund", mix=partial).tax_class == category_tax
+    # A legacy mix without a classified share is judged on its equity + debt alone.
+    legacy = LookThroughMix(Decimal("20"), Decimal("4"), Decimal("0"), date(2026, 10, 31), Decimal("20"))
+    assert classify_fund(heading, "Delta Hybrid Fund", mix=legacy).tax_class == category_tax
+
+
+def test_coverage_line_is_ninety_percent_of_nav_and_counts_gold_and_reits():
+    from app.services.fund_classification import MIX_MIN_COVERAGE_PCT, LookThroughMix
+
+    assert MIX_MIN_COVERAGE_PCT == Decimal("90")
+
+    def tax(equity, debt, classified):
+        mix = LookThroughMix(Decimal(equity), Decimal(debt), Decimal("0"), date(2026, 10, 31), Decimal(equity),
+                             classified_pct=Decimal(classified))
+        return classify_fund("Hybrid Scheme - Conservative Hybrid Fund", "Delta Hybrid Fund", mix=mix).tax_class
+
+    assert tax("40", "49.999", "89.999") == "specified"  # under the line: category answer
+    assert tax("40", "50", "90") == "hybrid"  # at the line: the file decides
+    # A Multi Asset fund's gold and REIT rows count towards coverage (they are read, just not equity or debt).
+    mix = LookThroughMix(Decimal("65"), Decimal("20"), Decimal("0"), date(2026, 10, 31), Decimal("65"),
+                         classified_pct=Decimal("100"))
+    assert classify_fund("Hybrid Scheme - Multi Asset Allocation", "Delta Multi Asset Fund", mix=mix).tax_class \
+        == "equity_oriented"
+
+
+def test_look_through_mix_reports_the_classified_share_of_nav(db_session):
+    from app.models.enums import AssetType, DisclosureBatchStatus
+    from app.models.reference import DisclosureBatch, Scheme, SchemeHolding
+    from app.services.fund_classification import look_through_mix
+
+    scheme = Scheme(name="Test Conservative Hybrid", amc_name="Test AMC",
+                    sebi_category="Hybrid Scheme - Conservative Hybrid Fund")
+    db_session.add(scheme)
+    db_session.flush()
+    batch = DisclosureBatch(scheme_id=scheme.id, as_of_date=date(2026, 10, 31), amc_name="Test AMC",
+                            status=DisclosureBatchStatus.WRITTEN)
+    db_session.add(batch)
+    db_session.flush()
+    rows = [(AssetType.EQUITY_DOMESTIC, "20"), (AssetType.CASH_EQUIVALENT, "4"), (AssetType.GOLD_SILVER, "3"),
+            (AssetType.REIT_INVIT, "2"), (AssetType.OTHER, "70"), (AssetType.DERIVATIVE, "5")]
+    db_session.add_all([SchemeHolding(batch_id=batch.id, instrument_name="Test Instrument", asset_type=kind,
+                                      market_value=Decimal("1"), pct_to_nav=Decimal(pct)) for kind, pct in rows])
+    db_session.flush()
+    mix = look_through_mix(db_session, scheme.id)
+    assert (mix.equity_pct, mix.debt_pct, mix.classified_pct) == (Decimal("20"), Decimal("4"), Decimal("29"))
+    fc = classify_fund(scheme.sebi_category, scheme.name, mix=mix)
+    assert fc.tax_class == "specified"
+
+
+@pytest.mark.parametrize("name", ["Quantum Equity Fund of Funds", "Delta Equity FoF", "Delta Arbitrage Fund of Funds"])
+def test_old_fund_of_funds_heading_without_etf_or_index_name_is_taxed_fof(name):
+    """Review finding 2: a FoF is equity-oriented (s.112A) only through 90%+ in listed equity-oriented ETFs.
+    An active-equity FoF under the old bare heading keeps the pre-branch tax class 'fof'."""
+    result = classify_fund("Fund of Funds", name)
+    assert result.tax_class == "fof"
+    assert result.asset_class in {AssetClass.EQUITY, AssetClass.ARBITRAGE}
+
+
+@pytest.mark.parametrize("name", ["Delta Nifty 50 ETF Fund of Funds", "Delta Sensex Index FoF", "Delta Gold ETF FoF"])
+def test_old_fund_of_funds_heading_with_etf_or_index_name_keeps_its_name_class(name):
+    assert classify_fund("Fund of Funds", name).tax_class in {"equity_oriented", "gold"}
+
+
+def test_modern_fof_domestic_heading_is_unchanged_on_this_branch():
+    # Kept as on debt-rc (the CA is asked to confirm it; see the explainer's CA questions).
+    assert classify_fund("Other Scheme - FoF Domestic", "Quantum Equity Fund of Funds").tax_class == "equity_oriented"
+
+
+@pytest.mark.parametrize("heading", [
+    "Long Term", "Interval Fund", "Government Securities", "Medium Term", "Medium", "Short Term", "Dynamic Term",
+])
+def test_bare_ambiguous_heading_words_are_not_debt(heading, caplog):
+    """Review finding 8: a bare heading must name a debt type; 'Long Term' could as well be an equity plan."""
+    result = classify_fund(heading)
+    assert (result.asset_class, result.source) == (AssetClass.OTHER, ClassSource.UNKNOWN_HEADING)
+    assert [r.getMessage() for r in caplog.records] == [f"CLASS_UNKNOWN_HEADING heading={heading!r}"]
+
+
+@pytest.mark.parametrize("heading,debt", [
+    ("Long Term Debt", DebtType.MEDIUM_LONG),
+    ("Government Securities Debt", DebtType.GOVERNMENT),
+    ("Medium Duration", DebtType.MEDIUM_LONG),
+    ("Long Duration", DebtType.MEDIUM_LONG),
+    ("Short Duration", DebtType.SHORT_TERM),
+    ("Debt Scheme - Long Term Fund", DebtType.MEDIUM_LONG),
+    ("Debt Scheme - Interval Fund", DebtType.FIXED_MATURITY),
+    ("Debt Scheme - Government Securities Fund", DebtType.GOVERNMENT),
+])
+def test_clear_debt_headings_still_classify(heading, debt, caplog):
+    result = classify_fund(heading)
+    assert (result.asset_class, result.debt_type, result.tax_class) == (AssetClass.DEBT, debt, "specified")
+    assert not caplog.records

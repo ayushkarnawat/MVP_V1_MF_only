@@ -69,6 +69,22 @@ class LookThroughMix:
     # Legacy mix callers supply total equity alone. Stored disclosures always
     # provide the domestic share separately, without changing total allocation.
     equity_domestic_pct: Decimal | None = field(default=None, compare=False)
+    # Share of NAV the file's rows were read into a known asset class (equity, debt, cash, gold/silver,
+    # REIT/InvIT); OTHER and DERIVATIVE rows do not count. None for legacy callers: equity + debt is used.
+    classified_pct: Decimal | None = field(default=None, compare=False)
+
+    @property
+    def coverage_pct(self) -> Decimal:
+        if self.classified_pct is not None:
+            return self.classified_pct
+        return self.equity_pct + self.debt_pct + self.arbitrage_pct
+
+
+# Asset types that count as "read" for the coverage test. Derivatives are left out because their notional
+# overlaps the equity they hedge (it would double count); OTHER rows are by definition not understood.
+_CLASSIFIED_ASSET_TYPES = frozenset({
+    "equity_domestic", "equity_international", "debt", "cash_equivalent", "gold_silver", "reit_invit",
+})
 
 
 def look_through_mix(db: Session, scheme_id: uuid.UUID, *, on: date | None = None) -> LookThroughMix | None:
@@ -101,12 +117,14 @@ def look_through_mixes(
         SchemeHolding, SchemeHolding.batch_id == newest.c.id,
     ).filter(newest.c.rank == 1)
     mixes: dict[uuid.UUID, LookThroughMix] = {}
+    classified: dict[uuid.UUID, Decimal] = {}
     for sid, as_of, kind, pct in rows:
-        if pct is None or pct <= 0 or kind not in {
-            AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL,
-            AssetType.DEBT, AssetType.CASH_EQUIVALENT,
-        }:
+        if pct is None or pct <= 0 or kind is None or AssetType(kind).value not in _CLASSIFIED_ASSET_TYPES:
             continue
+        classified[sid] = classified.get(sid, Decimal('0')) + pct
+        if kind not in {AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL,
+                        AssetType.DEBT, AssetType.CASH_EQUIVALENT}:
+            continue  # gold/REIT rows only count towards coverage; a file of only those still gives no mix
         mix = mixes.get(sid, LookThroughMix(Decimal('0'), Decimal('0'), Decimal('0'), as_of, Decimal('0')))
         mixes[sid] = replace(
             mix,
@@ -114,7 +132,7 @@ def look_through_mixes(
             debt_pct=mix.debt_pct + (pct if kind in {AssetType.DEBT, AssetType.CASH_EQUIVALENT} else 0),
             equity_domestic_pct=mix.equity_domestic_pct + (pct if kind == AssetType.EQUITY_DOMESTIC else 0),
         )
-    return mixes
+    return {sid: replace(mix, classified_pct=classified[sid]) for sid, mix in mixes.items()}
 
 
 # The tax-class thresholds, in one place. Rule as the owner's CA (Pratik) stated it on 9 Dec 2026, mapped to the
@@ -129,6 +147,12 @@ def look_through_mixes(
 # - anything in between is "hybrid".
 EQUITY_ORIENTED_MIN_DOMESTIC_EQUITY_PCT = Decimal("65")
 SPECIFIED_MIN_DEBT_PCT = Decimal("65")
+# A holdings file may override a hybrid category's own tax class only when at least this share of NAV was read
+# into a known asset class (LookThroughMix.coverage_pct). Why: debt_pct counts only rows typed debt or cash, so a
+# partly read file (e.g. equity 20% + TREPS 4%, the bonds left as unrecognised OTHER rows) would otherwise
+# "prove" a Conservative Hybrid is not 65% debt and under-tax units bought after 1 Apr 2023. 90% leaves room for
+# net receivables, small derivative legs and rounding, yet no file missing its bond section can pass.
+MIX_MIN_COVERAGE_PCT = Decimal("90")
 
 
 def tax_class_from_mix(mix: LookThroughMix, *, fund_of_funds: bool) -> str:
@@ -251,8 +275,19 @@ _DEBT_HEADING_WORDS: tuple[tuple[re.Pattern[str], DebtType], ...] = (
     (re.compile(r"\b(?:gilt|g-sec|gsec|government|constant (?:maturity|duration))\b"), DebtType.GOVERNMENT),
     (re.compile(r"\b(?:low duration|short (?:term|duration)|floater|floating|banking (?:and|&) psu)\b"),
      DebtType.SHORT_TERM),
-    (re.compile(r"\b(?:corporate bond|medium|long (?:duration|term)|dynamic (?:bond|term))\b"), DebtType.MEDIUM_LONG),
+    (re.compile(r"\b(?:corporate bond|medium(?: to long)? (?:duration|term)|medium|long (?:duration|term)"
+                r"|dynamic (?:bond|term))\b"), DebtType.MEDIUM_LONG),
 )
+# A bare heading (no "Debt Scheme - " prefix) has nothing else saying it is debt, so these matched words are too
+# vague on their own ("Long Term" could be an equity plan, "Interval Fund" an equity interval scheme, "Government
+# Securities" a heading of anything): they count only beside a debt word. A bare heading that names a SEBI debt
+# type outright ("Money Market", "Liquid", "Overnight", "Gilt Fund", "Floater", "Medium Duration") still matches;
+# anything else falls through to Other with the CLASS_UNKNOWN_HEADING alert.
+_BARE_AMBIGUOUS_DEBT_WORDS = frozenset({
+    "interval", "government", "short term", "long term", "medium", "medium term", "medium to long term",
+    "dynamic term",
+})
+_BARE_DEBT_WORD = re.compile(r"\b(?:debt|bonds?|income|gilt)\b")
 _FIXED_MATURITY_NAME = re.compile(r"\b(?:fmp|series)\b", re.IGNORECASE)
 
 # Shared name rules for the category and scenario projections.
@@ -274,6 +309,7 @@ _GOVERNMENT = re.compile(r"\b(?:gilt|g-sec|gsec|sdl|treasury|t-bill)\b")
 _INCOME = re.compile(r"\bincome\b")
 _ARBITRAGE = re.compile(r"\barbitrage\b")
 _FOF = re.compile(r"\b(?:fof|fund of funds)\b")
+_ETF_OR_INDEX_NAME = re.compile(r"\b(?:etfs?|index)\b|\b(?:nifty\w*|sensex|bse)\b")
 _COARSE_CATEGORIES = {"", "debt", "equity", "unclassified"}
 _PLAN_CATEGORIES = {
     "Solution Oriented Scheme - Children's Fund", "Children's Fund - Childrens' Fund",
@@ -329,6 +365,12 @@ def _classify_name(heading: str, scheme_name: str) -> tuple[FundClass, bool]:
         rule, clear = _CATEGORY_RULES[heading], False
     else:
         rule, clear = (AssetClass.OTHER, None, "fof" if is_fof else "other"), False
+    if heading == "Fund of Funds" and rule[2] == "equity_oriented" and not _ETF_OR_INDEX_NAME.search(name):
+        # Section 112A: a fund of funds is equity-oriented only if 90%+ sits in listed ETFs that are themselves
+        # equity-oriented; a FoF of active equity funds is not. Under this old bare heading the name is the only
+        # hint, so without an ETF or index in it the asset class stays equity but the tax class stays "fof" (what
+        # tax returned before this heading had a rule). The modern "FoF Domestic" headings are not changed here.
+        rule = (rule[0], rule[1], "fof")
     return FundClass(*rule, ClassSource.NAME, True), clear
 
 
@@ -351,8 +393,10 @@ def _classify_debt_heading(heading: str) -> FundClass | None:
     if sep and prefix != "Debt Scheme":
         return None
     text = heading.lower()
+    vague_ok = bool(sep) or _BARE_DEBT_WORD.search(text) is not None
     for pattern, debt_type in _DEBT_HEADING_WORDS:
-        if pattern.search(text):
+        found = pattern.search(text)
+        if found and (vague_ok or found.group(0) not in _BARE_AMBIGUOUS_DEBT_WORDS):
             return FundClass(AssetClass.DEBT, debt_type, "specified", ClassSource.CATEGORY, True)
     return None
 
@@ -386,8 +430,9 @@ def _classify_fund(
         logger.warning("CLASS_UNKNOWN_HEADING heading=%r", sebi_category)
         return FundClass(AssetClass.OTHER, None, "other", ClassSource.UNKNOWN_HEADING, True)
     asset_class, debt_type, tax_class = rule
-    if mix is not None and heading in _MIX_TAXED_HYBRIDS:
-        # The asset class stays the category's; only the tax class follows the disclosure (one rule, above).
+    if mix is not None and heading in _MIX_TAXED_HYBRIDS and mix.coverage_pct >= MIX_MIN_COVERAGE_PCT:
+        # The asset class stays the category's; only the tax class follows the disclosure (one rule, above), and
+        # only from a file read well enough to trust (MIX_MIN_COVERAGE_PCT); otherwise the category's class stays.
         tax_class = tax_class_from_mix(mix, fund_of_funds=False)
     if heading == "Income" and _FIXED_MATURITY_NAME.search(scheme_name):
         return FundClass(AssetClass.DEBT, DebtType.FIXED_MATURITY, tax_class, ClassSource.NAME, True)

@@ -55,7 +55,18 @@ The fund still appears as **Hybrid** in your allocation. Only its tax class move
 
 When the fund house's monthly holdings file has been loaded, the app re-checks the fund against the same 65% tests. A Conservative Hybrid fund that actually held only 60% debt that month would be taxed as Hybrid. The same check now applies to Balanced Hybrid, Multi Asset Allocation, hybrid index funds and hybrid ETFs. Aggressive Hybrid, Balanced Advantage, Equity Savings and Arbitrage funds keep their equity-oriented class, as before.
 
+**The app only trusts a holdings file it read well.** The re-check is used only when the app could sort at least 90% of the fund's money into shares, debt, cash, gold or silver, or REITs. Sometimes a file is only partly understood: for example the app reads 20% in shares and 4% in cash, but not the bond section. Then the fund would look like it held only 4% debt, and a Conservative Hybrid fund would wrongly drop from "specified" to "Hybrid", so purchases after 1 April 2023 would be under-taxed. When less than 90% is read, the app ignores the file and keeps the tax class of the fund's SEBI category. The 90% line is one setting in the code (`MIX_MIN_COVERAGE_PCT`, next to the 65% thresholds).
+
 **CA to confirm (3):** is it right to tax a Conservative Hybrid fund as specified on its SEBI category alone, before any holdings file is in?
+
+## Funds of funds that hold equity funds
+
+Under section 112A, a fund of funds counts as equity-oriented only if at least 90% of its money is in listed ETFs that are themselves equity-oriented. A fund of funds that holds ordinary (actively managed) equity funds does not qualify.
+
+- **Old AMFI heading "Fund of Funds" (no sub-type):** a fund whose name names an ETF or an index (Nifty, Sensex, BSE) is taxed as equity-oriented. Any other equity-sounding name, such as "Quantum Equity Fund of Funds", is shown as equity in your allocation but keeps the tax class **"Fund of funds"**. That is what the app did before this branch.
+- **Modern headings ("FoF Domestic", "Fund of Funds Scheme (Domestic)"):** not changed by this fix. Today a fund under these headings whose name says "Equity" is taxed as **equity-oriented**, even when it holds active equity funds.
+
+**CA to confirm (5):** should a fund of funds that holds active equity funds, under the modern headings, be taxed as "Fund of funds" (not equity-oriented), as the old heading now is?
 
 ## Worked example
 
@@ -107,5 +118,5 @@ The row fails if both purchases land in the same line or the same schedule secti
   - gold and silver ETFs are gold and silver.
 
   In AMFI's list, 23 index funds (84 plan and option lines) that showed as "Other" because AMFI writes "NIFTY50", "Nifty200" or "NiftyIT" as one word are now equity. No index fund is left as "Other".
-- **"Money Market" and other older or unusual debt headings** now classify as the right debt type without a daily alert. This includes "Liquid", "Floating Rate", "Gilt Fund with 10 year constant duration" and FMP headings.
+- **"Money Market" and other older or unusual debt headings** now classify as the right debt type without a daily alert. This includes "Liquid", "Floating Rate", "Gilt Fund with 10 year constant duration" and FMP headings. A heading on its own that is too vague to be sure it is debt ("Long Term", "Medium Term", "Short Term", "Interval Fund", "Government Securities") is not guessed: it shows as Other and raises the usual unknown-heading alert, unless it also says "Debt", "Bond", "Income" or "Gilt", or starts with "Debt Scheme -".
 - **"N/A"** is now classified from the fund's name, or from its holdings file when the name is unclear, and no longer raises a daily alert. "N/A" is what the statement reader writes for a fund it cannot look up.
