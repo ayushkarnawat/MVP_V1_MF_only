@@ -53,8 +53,8 @@ Fallback order when Codex is out of usage: Antigravity Sonnet 5.5, then Gemini, 
 ## Gates (Claude checks; none is a question for the owner except G0)
 
 - [ ] **G0 (needed before SB-7 only) Owner confirms the three Phase 3 points** (decisions section 14): add `held_reason` and `published_at`; `scorer_v2/` imports the built library and config; backfills confirmed first. Defaults are proposed there; proceed on those if the owner says go.
-- [ ] **G1 Explore and the debt plan are merged** into `leapswitch-redesign` and deployed to staging (the combined guide `Docs/orchestration/2026-12-08-staging-deploy-guide-explore.md`, run by the manager). SB work may start on `batch/x4` before this, but nothing merges to `leapswitch-redesign` before G1.
-- [ ] **G2 Inputs on staging:** price gap repair done (128 schemes), `valuation-monthly` and `backfill_stock_pe.py` run, T-bill history loaded, `SB-15` input check passes for the last 3 month-ends. The dry run does not start before G2.
+- [ ] **G1 Base branch:** `batch/sv2` is cut from the Explore integration branch (`batch/x4` / `explore-rc`, final re-cut), which already contains the debt plan's risk-free pieces. **Nothing is deployed in between:** as with the MF new features, the debt open items and Explore, everything is built and reviewed first, then staged **once, together, by the owner's manager** (the manager's Claude runs the guide). Scorer V2 work therefore tests against the local database and fixtures only.
+- [ ] **G2 Inputs (a step of the manager's staging guide, not a gate before building):** price gap repair, `valuation-monthly` and `backfill_stock_pe.py`, T-bill history, then the SB-15 input check and dry run, with a go/no-go before the first month is published. Building, review and the front end never wait on it.
 - [ ] **G3 Mockups approved** by the owner (SF-0) before any Antigravity packet is sent.
 
 ## Execution order (waves)
@@ -65,7 +65,7 @@ Fallback order when Codex is out of usage: Antigravity Sonnet 5.5, then Gemini, 
 | 1 | SB-4 → SB-5 (with display-only) → SB-7 (with the migration) | sequential, then **Opus review R1** |
 | 2 | SB-8, SB-9, SB-10 | parallel (disjoint files) |
 | 3 | SB-11, SB-12 (with PDF data), then SB-17 red tests per card as each API lands, then SF-1 to SF-5 (G3 passed) | Codex up to 5 lanes, Antigravity up to 4 |
-| 4 | G2, SB-15 dry run on staging, whole-branch review **R2** (Opus) | sequential |
+| 4 | SB-15 (script and report built and unit-tested; run later by the manager), integration run, whole-branch review **R2** (Opus), tag `sv2-rc` | sequential |
 | 5 | SB-16 + SF-6 (retire V1), integration, deploy guide (only on the owner's word), first run, switch on, QA round | SB-16 and SF-6 parallel, then sequential |
 
 **Merged runs (19 Codex runs total):** SB-1 (migration) runs first inside SB-7's lane; SB-6 (display-only record) runs inside SB-5's lane; SB-13 (PDF payload) runs inside SB-12's lane. Each keeps its own tests and its own commit; only the handoff, the lane and the review are shared. Task ids are unchanged.
@@ -89,12 +89,19 @@ The Explore planning used up a whole usage window. This plan is written so that 
 - **R2 (Opus, whole branch, before the deploy guide):** the formulas again at the integration level, the Switch-leak tests, the retirement list against the real tree, migrations, Admin actions, copy against section 12.
 - **Per card (Sonnet):** the packet's fidelity gate (below, in the frontend plan) plus the one-pass diff review.
 
-## Release (Wave 5), owner's word required before the guide
+## Execution strategy (same as the MF new features, debt open items and Explore)
 
-- [ ] Merge `batch/sv2` into `leapswitch-redesign`; tag `sv2-rc` on the final commit.
-- [ ] Write `Docs/orchestration/<date>-staging-deploy-guide-scorer-v2.md` in the Explore guide's shape (CHECK items, manager prompt block). Steps: migrations; confirm backfills; run `scorer-v2-monthly --as-of <latest month-end>`; read the run summary and the sanity report; publish the first month (no hold); set `explore.score_visible` true; deploy the front end that reads only V2; delete V1 in the same release; one combined QA round (`Docs/orchestration/2026-11-19-combined-qa-checklist.md` extended with the scorer states); the stakeholder message.
-- [ ] Update `00-RESUME-HERE.md`, `DEFERRED_FEATURES.md`, `session.md`, `decisions.md`, the CLAUDE.md Session State pointer.
-- [ ] Open items carried to the owner: counsel reviews band words before the commercial launch (Explore 0G O1); the optional FYI note to Pratik is not sent.
+- Lanes in worktrees (`C:/Users/Dell/lanes/unifolio-sv2-<task>`, Antigravity folders `C:/Users/Dell/ag-sv2-<card>`); every prompt names the worker, the folder to open, the branch, and new or reuse.
+- Claude orchestrates, Codex builds the backend, Antigravity builds the front end; each Codex task has a handoff doc and an adversarial review before it counts as done; Claude merges into `batch/sv2` and never commits a merge in a loop.
+- Orchestrator handoff docs (`Docs/orchestration/<date>-sv2-orchestrator-handoff-N.md`) are written at each wave end or account switch, so a fresh Claude can resume; `delegation-log.md`, `decisions.md` (Lows and owner decisions), `session.md` and `00-RESUME-HERE.md` are updated once per wave.
+- After Wave 4: final Opus review (R2), triage of its findings with the owner's decisions recorded, fix lanes for the accepted ones, one full backend run and one full front-end run, then the final tag `sv2-rc` on the last commit.
+- **Staging is not part of the build.** When everything is done the owner tells Claude to write the staging guide; Claude then writes `Docs/orchestration/<date>-staging-deploy-guide-scorer-v2.md` (in the shape of the Explore guide: CHECK items, honest "what differed" record slots, manager prompt as the last section), commits and pushes it, and gives the owner the manager prompt as one copy-paste block for the manager's Claude. Claude does not write the guide, tag for deploy, or touch staging before that word.
+
+## Release content (what the guide will contain, written later on the owner's word)
+
+- Migrations; confirm backfills (G2); `scorer-v2-monthly --as-of <latest month-end>` dry run, read the sanity report, then the real run; the first month publishes without a hold; set `explore.score_visible` true; front end that reads only V2; V1 already deleted in the same build; one combined QA round (`Docs/orchestration/2026-11-19-combined-qa-checklist.md` extended with the scorer states); the stakeholder message.
+- Docs updated at that time: `00-RESUME-HERE.md`, `DEFERRED_FEATURES.md`, `session.md`, `decisions.md`, the CLAUDE.md Session State pointer.
+- Carried to the owner: counsel reviews band words before the commercial launch (Explore 0G O1); the optional FYI note to Pratik is not sent.
 
 ## Task index
 
