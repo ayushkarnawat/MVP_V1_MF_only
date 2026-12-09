@@ -27,7 +27,12 @@ ON = date(2026, 12, 1)
     ('Exchange Traded Funds (ETFs) - Debt ETF', 'Alpha Debt ETF', 'specified'),
     ('Exchange Traded Funds (ETFs) - Silver ETF', 'Alpha Silver', 'gold'),
     ('Other Scheme - FoF Overseas', 'Alpha International FoF', 'international'),
-    ('Hybrid Scheme - Conservative Hybrid Fund', 'Alpha Conservative', 'hybrid'),
+    # CA rule 9 Dec 2026: a Conservative Hybrid (75-90% debt by SEBI mandate) is a specified mutual fund.
+    ('Hybrid Scheme - Conservative Hybrid Fund', 'Alpha Conservative', 'specified'),
+    ('Hybrid Scheme - Balanced Hybrid Fund', 'Alpha Balanced', 'hybrid'),
+    ('Other Scheme - Index Funds', 'Alpha Nifty50 Equal Weight Index Fund', 'equity_oriented'),
+    ('Other Scheme - Index Funds', 'Alpha Nifty SDL Apr 2027 Index Fund', 'specified'),
+    ('Other Scheme - Other  ETFs', 'Alpha Silver ETF', 'gold'),
 ])
 def test_section_10_categories(category, name, expected):
     scheme = Scheme(name=name, amc_name='Alpha', sebi_category=category)
@@ -126,3 +131,28 @@ def test_lot_tax_class(base, purchase_date):
     if base in {TaxClass.SPECIFIED, TaxClass.OTHER_DEBT} and purchase_date is not None:
         expected = TaxClass.SPECIFIED if purchase_date >= date(2023, 4, 1) else TaxClass.OTHER_DEBT
     assert classes.lot_tax_class(base, purchase_date) is expected
+
+
+@pytest.mark.parametrize('bought, expected', [(date(2023, 3, 31), TaxClass.OTHER_DEBT),
+                                             (date(2023, 4, 1), TaxClass.SPECIFIED)])
+def test_conservative_hybrid_lot_splits_on_1_april_2023(bought, expected):
+    """QA row DB-22: the same debt-side fund lands in a different class by purchase date."""
+    scheme = Scheme(name='Alpha Conservative Hybrid Fund', amc_name='Alpha',
+                    sebi_category='Hybrid Schemes - Conservative Hybrid Fund')
+    assert classes.lot_tax_class(tax_class_for(scheme, ON), bought) is expected
+
+
+def test_conservative_hybrid_with_low_debt_disclosure_is_hybrid(db_session):
+    scheme = Scheme(name='Alpha Conservative Hybrid Fund', amc_name='Alpha',
+                    sebi_category='Hybrid Scheme - Conservative Hybrid Fund')
+    db_session.add(scheme)
+    db_session.flush()
+    batch = DisclosureBatch(scheme_id=scheme.id, as_of_date=date(2026, 10, 31), amc_name='Alpha',
+                            status=DisclosureBatchStatus.WRITTEN)
+    db_session.add(batch)
+    db_session.flush()
+    for kind, pct in ((AssetType.EQUITY_DOMESTIC, '40'), (AssetType.DEBT, '60')):
+        db_session.add(SchemeHolding(batch_id=batch.id, instrument_name='Alpha Holding', asset_type=kind,
+                                     market_value=Decimal('1'), pct_to_nav=Decimal(pct)))
+    db_session.flush()
+    assert tax_class_for(scheme, ON) is TaxClass.HYBRID

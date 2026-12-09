@@ -117,6 +117,29 @@ def look_through_mixes(
     return mixes
 
 
+# The tax-class thresholds, in one place. Rule as the owner's CA (Pratik) stated it on 9 Dec 2026, mapped to the
+# Income-tax Act as this code reads it (the CA confirms the mapping; see
+# Docs/orchestration/2026-12-09-debt-tax-class-explained.md):
+# - equity-oriented: about 65% or more in equity shares of Indian companies (the "equity oriented fund" test of
+#   section 112A); only the domestic share counts, so a fund heavy in foreign shares does not qualify.
+# - specified: a "specified mutual fund" under section 50AA as amended by the Finance (No. 2) Act 2024: more than
+#   65% in debt and money-market instruments, or, for a fund of funds, 65% or more in such funds. Units bought on
+#   or after 1 Apr 2023 are then taxed at slab rates; units bought earlier keep the older long-term rules. That
+#   purchase-date split happens per lot in tax/classes.py lot_tax_class, not here.
+# - anything in between is "hybrid".
+EQUITY_ORIENTED_MIN_DOMESTIC_EQUITY_PCT = Decimal("65")
+SPECIFIED_MIN_DEBT_PCT = Decimal("65")
+
+
+def tax_class_from_mix(mix: LookThroughMix, *, fund_of_funds: bool) -> str:
+    domestic = mix.equity_pct if mix.equity_domestic_pct is None else mix.equity_domestic_pct
+    if mix.equity_pct >= EQUITY_ORIENTED_MIN_DOMESTIC_EQUITY_PCT:
+        return "equity_oriented" if domestic >= EQUITY_ORIENTED_MIN_DOMESTIC_EQUITY_PCT else "hybrid"
+    if mix.debt_pct > SPECIFIED_MIN_DEBT_PCT or (fund_of_funds and mix.debt_pct == SPECIFIED_MIN_DEBT_PCT):
+        return "specified"
+    return "hybrid"
+
+
 _DEBT_CATEGORIES: dict[DebtType | None, tuple[str, ...]] = {
     DebtType.OVERNIGHT_LIQUID: ("Overnight Fund", "Liquid Fund"),
     DebtType.MONEY_MARKET: ("Money Market Fund", "Ultra Short Duration Fund"),
@@ -152,7 +175,9 @@ _CATEGORY_RULES.update({
     "Hybrid Scheme - Equity Savings": (AssetClass.HYBRID, None, "equity_oriented"),
     "Hybrid Scheme - Aggressive Hybrid Fund": (AssetClass.HYBRID, None, "equity_oriented"),
     "Hybrid Scheme - Dynamic Asset Allocation or Balanced Advantage": (AssetClass.HYBRID, None, "equity_oriented"),
-    "Hybrid Scheme - Conservative Hybrid Fund": (AssetClass.HYBRID, None, "hybrid"),
+    # SEBI requires 75-90% debt here, so by the 65% debt test in tax_class_from_mix it is a specified mutual fund
+    # (CA rule 9 Dec 2026). A written disclosure, when one is supplied, re-applies the test (_MIX_TAXED_HYBRIDS).
+    "Hybrid Scheme - Conservative Hybrid Fund": (AssetClass.HYBRID, None, "specified"),
     "Hybrid Scheme - Balanced Hybrid Fund": (AssetClass.HYBRID, None, "hybrid"),
     "Hybrid Scheme - Multi Asset Allocation": (AssetClass.HYBRID, None, "hybrid"),
     "Index Funds - Debt Funds": (AssetClass.DEBT, DebtType.TARGET_MATURITY, "specified"),
@@ -179,6 +204,12 @@ _CATEGORY_RULES.update({
     "Income": (AssetClass.DEBT, None, "specified"),
     "ELSS": (AssetClass.EQUITY, None, "equity_oriented"),
     "Growth": (AssetClass.EQUITY, None, "equity_oriented"),
+    # Further pre-2018 AMFI scheme types that mfapi still returns for older schemes; the debt ones
+    # ("Money Market", "Liquid", "Floating Rate"...) are caught by _DEBT_HEADING_WORDS below.
+    "Balanced": (AssetClass.HYBRID, None, "hybrid"),
+    "Gold ETFs": (AssetClass.GOLD, None, "gold"),
+    "Other ETFs": (AssetClass.OTHER, None, "other"),
+    "Fund of Funds": (AssetClass.OTHER, None, "fof"),
 })
 _CATEGORY_RULES.update({
     f"Life Cycle Funds - Life Cycle Fund with Maturity of {years} Years":
@@ -193,9 +224,35 @@ _GENERIC_CATEGORIES = {
     "Solution Oriented Scheme - Children's Fund", "Children's Fund - Childrens' Fund",
     "Solution Oriented Scheme - Retirement Fund", "Debt Scheme - Sectoral Fund",
     "Debt Scheme - Sectoral Debt Fund", "Debt Scheme - Other Debt Scheme",
-    "Exchange Traded Funds (ETFs) - Debt ETF", "Income",
+    "Exchange Traded Funds (ETFs) - Debt ETF", "Income", "Balanced", "Other ETFs", "Fund of Funds",
     *(f"Life Cycle Funds - Life Cycle Fund with Maturity of {years} Years" for years in (5, 10, 15, 30)),
 }
+# Passive wrappers track one index, so an equity-heavy disclosure makes them equity funds, not hybrids.
+_PASSIVE_CATEGORIES = {
+    "Other Scheme - Index Funds", "Other Scheme - Other ETFs", "Exchange Traded Funds (ETFs) - Other ETF", "Other ETFs",
+}
+# Hybrid categories without an equity-oriented SEBI mandate: a written disclosure decides their tax class.
+_MIX_TAXED_HYBRIDS = {
+    "Hybrid Scheme - Conservative Hybrid Fund", "Hybrid Scheme - Balanced Hybrid Fund",
+    "Hybrid Scheme - Multi Asset Allocation", "Index Funds - Hybrid Fund", "Exchange Traded Funds (ETFs) - Hybrid ETF",
+}
+# Headings that carry no class at all (casparser writes "N/A" for a fund missing from its ISIN master): the name
+# decides, then a disclosure, without a daily CLASS_UNKNOWN_HEADING alert.
+_NO_CLASS_HEADINGS = {"n/a", "na"}
+# A heading outside the table that plainly names a debt type, bare (old AMFI types such as "Money Market") or under
+# a debt prefix (e.g. "Debt Scheme - Gilt Fund with 10 year constant duration"). First match wins.
+_DEBT_HEADING_WORDS: tuple[tuple[re.Pattern[str], DebtType], ...] = (
+    (re.compile(r"\bultra short (?:to|-) short\b"), DebtType.SHORT_TERM),
+    (re.compile(r"\b(?:overnight|liquid)\b"), DebtType.OVERNIGHT_LIQUID),
+    (re.compile(r"\b(?:money market|ultra short)\b"), DebtType.MONEY_MARKET),
+    (re.compile(r"\btarget maturity\b"), DebtType.TARGET_MATURITY),
+    (re.compile(r"\b(?:fixed (?:maturity|term)|fmp|interval)\b"), DebtType.FIXED_MATURITY),
+    (re.compile(r"\bcredit risk\b"), DebtType.CREDIT_RISK),
+    (re.compile(r"\b(?:gilt|g-sec|gsec|government|constant (?:maturity|duration))\b"), DebtType.GOVERNMENT),
+    (re.compile(r"\b(?:low duration|short (?:term|duration)|floater|floating|banking (?:and|&) psu)\b"),
+     DebtType.SHORT_TERM),
+    (re.compile(r"\b(?:corporate bond|medium|long (?:duration|term)|dynamic (?:bond|term))\b"), DebtType.MEDIUM_LONG),
+)
 _FIXED_MATURITY_NAME = re.compile(r"\b(?:fmp|series)\b", re.IGNORECASE)
 
 # Shared name rules for the category and scenario projections.
@@ -206,7 +263,11 @@ _OVERSEAS = re.compile(
 )
 _DEBT_SHORT = re.compile(r"\b(liquid|overnight|1d rate|money market|arbitrage)\b")
 _DEBT = re.compile(r"\b(gilt|g-sec|gsec|sdl|bonds?|crisil ibx|ibx|target maturity|t-bill|treasury|debt)\b")
-_EQUITY_HINT = re.compile(r"\b(equity|nifty|bse|sensex|etf)\b")
+_EQUITY_HINT = re.compile(r"\b(equity|nifty\w*|bse|sensex|etf)\b")
+# An Indian equity index named outright; AMFI glues some ("NIFTY50", "Nifty200", "NiftyIT").
+_EQUITY_INDEX = re.compile(r"\b(?:nifty\w*|sensex|bse)\b|\bmsci\s+india\b")
+# Debt words specific enough to decide before a disclosure ("debt" and "income" alone are not: "Income Plan").
+_DEBT_INDEX = re.compile(r"\b(?:bonds?|crisil[ -]ibx|ibx|t-bill|treasury)\b")
 _HYBRID = re.compile(r"\b(multi asset|multi-asset|balanced|hybrid|asset allocation)\b")
 _TARGET_MATURITY = re.compile(r"\b(?:target maturity|crisil[ -]ibx|ibx|bharat bond)\b")
 _GOVERNMENT = re.compile(r"\b(?:gilt|g-sec|gsec|sdl|treasury|t-bill)\b")
@@ -221,14 +282,22 @@ _PLAN_CATEGORIES = {
 }
 
 
-def _classify_name(heading: str, scheme_name: str) -> FundClass:
+def _classify_name(heading: str, scheme_name: str) -> tuple[FundClass, bool]:
+    """Classify from the fund's name; the flag says whether the name clearly names the asset.
+
+    A clear name (an index such as Nifty, Sensex, S&P or Nasdaq; gilt, G-Sec, SDL, a bond index, liquid, gold,
+    silver) decides before a written disclosure; a vague one ("Income Plan", "Equity Plan", "Hybrid") does not
+    (owner and CA decision, 9 Dec 2026).
+    """
     name = " ".join(scheme_name.lower().split())
     name = re.sub(r"\b1d[ -]+rate\b", "1d rate", name)
     is_fof = bool(_FOF.search(heading.lower()) or _FOF.search(name))
-    overseas_name = re.sub(r"\bmsci\s+india(?:\s+domestic\s*&\s*world)?\b", "", name)
+    # "MSCI India" and "S&P BSE" indices are Indian equity, not overseas.
+    overseas_name = re.sub(r"\bmsci\s+india(?:\s+domestic\s*&\s*world)?\b|\bs&p\s+bse\b", "", name)
+    clear = True
     if is_fof and _ARBITRAGE.search(name) and (_DEBT.search(name) or _INCOME.search(name)):
         # The name cannot tell us the relative debt/arbitrage weights.
-        rule = (AssetClass.DEBT, None, "fof")
+        rule, clear = (AssetClass.DEBT, None, "fof"), False
     elif _SILVER.search(name):
         rule = (AssetClass.SILVER, None, "gold")
     elif _GOLD.search(name):
@@ -238,7 +307,7 @@ def _classify_name(heading: str, scheme_name: str) -> FundClass:
     elif _TARGET_MATURITY.search(name):
         rule = (AssetClass.DEBT, DebtType.TARGET_MATURITY, "specified")
     elif _ARBITRAGE.search(name):
-        rule = (AssetClass.ARBITRAGE, None, "equity_oriented")
+        rule, clear = (AssetClass.ARBITRAGE, None, "equity_oriented"), False
     elif _DEBT_SHORT.search(name):
         debt_type = DebtType.MONEY_MARKET if "money market" in name else DebtType.OVERNIGHT_LIQUID
         rule = (AssetClass.DEBT, debt_type, "specified")
@@ -248,19 +317,44 @@ def _classify_name(heading: str, scheme_name: str) -> FundClass:
         rule = (AssetClass.DEBT, DebtType.GOVERNMENT, "specified")
     elif _DEBT.search(name) or _INCOME.search(name):
         debt_type = DebtType.TARGET_MATURITY if "index" in name or heading == "Other Scheme - Index Funds" else None
-        rule = (AssetClass.DEBT, debt_type, "specified")
+        rule, clear = (AssetClass.DEBT, debt_type, "specified"), bool(_DEBT_INDEX.search(name))
     elif heading in _PLAN_CATEGORIES:
         tax_class = "equity_oriented" if _EQUITY_HINT.search(name) else "hybrid"
-        rule = (AssetClass.HYBRID, None, tax_class)
+        rule, clear = (AssetClass.HYBRID, None, tax_class), False
     elif _HYBRID.search(name):
-        rule = (AssetClass.HYBRID, None, "hybrid")
-    elif _EQUITY_HINT.search(name) or re.search(r"\bmsci\s+india\b", name):
-        rule = (AssetClass.EQUITY, None, "equity_oriented")
+        rule, clear = (AssetClass.HYBRID, None, "hybrid"), False
+    elif _EQUITY_HINT.search(name) or _EQUITY_INDEX.search(name):
+        rule, clear = (AssetClass.EQUITY, None, "equity_oriented"), bool(_EQUITY_INDEX.search(name))
     elif heading in _GENERIC_CATEGORIES:
-        rule = _CATEGORY_RULES[heading]
+        rule, clear = _CATEGORY_RULES[heading], False
     else:
-        rule = (AssetClass.OTHER, None, "fof" if is_fof else "other")
-    return FundClass(*rule, ClassSource.NAME, True)
+        rule, clear = (AssetClass.OTHER, None, "fof" if is_fof else "other"), False
+    return FundClass(*rule, ClassSource.NAME, True), clear
+
+
+def _classify_by_mix(heading: str, mix: LookThroughMix) -> FundClass:
+    tax_class = tax_class_from_mix(mix, fund_of_funds=bool(_FOF.search(heading.lower())))
+    if tax_class == "specified":
+        asset_class = AssetClass.DEBT
+    elif heading in _PASSIVE_CATEGORIES and mix.equity_pct >= EQUITY_ORIENTED_MIN_DOMESTIC_EQUITY_PCT:
+        # An index fund or ETF that is mostly shares tracks an equity index: Indian, or overseas when the
+        # domestic share is under the equity-oriented line.
+        asset_class = AssetClass.EQUITY if tax_class == "equity_oriented" else AssetClass.OVERSEAS
+        tax_class = tax_class if tax_class == "equity_oriented" else "international"
+    else:
+        asset_class = AssetClass.HYBRID
+    return FundClass(asset_class, None, tax_class, ClassSource.LOOK_THROUGH, False)
+
+
+def _classify_debt_heading(heading: str) -> FundClass | None:
+    prefix, sep, _ = heading.partition(" - ")
+    if sep and prefix != "Debt Scheme":
+        return None
+    text = heading.lower()
+    for pattern, debt_type in _DEBT_HEADING_WORDS:
+        if pattern.search(text):
+            return FundClass(AssetClass.DEBT, debt_type, "specified", ClassSource.CATEGORY, True)
+    return None
 
 
 def _classify_fund(
@@ -270,25 +364,31 @@ def _classify_fund(
     mix: LookThroughMix | None = None,
     override: FundClass | None = None,
 ) -> FundClass:
-    """Use specific category rules, or a low-confidence name answer for generic funds."""
+    """Use specific category rules; for generic headings a clear name, then a disclosure, then a vague name."""
     heading = canonical_category(sebi_category or "")
-    if mix is not None and heading in _GENERIC_CATEGORIES:
-        if mix.equity_pct >= Decimal("65"):
-            domestic = mix.equity_pct if mix.equity_domestic_pct is None else mix.equity_domestic_pct
-            rule = (AssetClass.HYBRID, None, "equity_oriented" if domestic >= Decimal("65") else "hybrid")
-        elif mix.debt_pct > Decimal("65") or (mix.debt_pct == Decimal("65") and _FOF.search(heading.lower())):
-            # A fund of funds is specified from 65% debt, an ordinary fund only above it (tax/classes.py agrees).
-            rule = (AssetClass.DEBT, None, "specified")
-        else:
-            rule = (AssetClass.HYBRID, None, "hybrid")
-        return FundClass(*rule, ClassSource.LOOK_THROUGH, False)
-    if scheme_name.strip() and (heading in _GENERIC_CATEGORIES or heading.lower() in _COARSE_CATEGORIES):
-        return _classify_name(heading, scheme_name)
+    no_class = heading.lower() in _NO_CLASS_HEADINGS
+    by_name = None
+    if scheme_name.strip() and (heading in _GENERIC_CATEGORIES or heading.lower() in _COARSE_CATEGORIES or no_class):
+        by_name, clear = _classify_name(heading, scheme_name)
+        if clear:
+            return by_name
+    if mix is not None and (heading in _GENERIC_CATEGORIES or no_class):
+        return _classify_by_mix(heading, mix)
+    if by_name is not None:
+        return by_name
+    if no_class:
+        return FundClass(AssetClass.OTHER, None, "other", ClassSource.NAME, True)
     rule = _CATEGORY_RULES.get(heading)
     if rule is None:
+        by_heading = _classify_debt_heading(heading)
+        if by_heading is not None:
+            return by_heading
         logger.warning("CLASS_UNKNOWN_HEADING heading=%r", sebi_category)
         return FundClass(AssetClass.OTHER, None, "other", ClassSource.UNKNOWN_HEADING, True)
     asset_class, debt_type, tax_class = rule
+    if mix is not None and heading in _MIX_TAXED_HYBRIDS:
+        # The asset class stays the category's; only the tax class follows the disclosure (one rule, above).
+        tax_class = tax_class_from_mix(mix, fund_of_funds=False)
     if heading == "Income" and _FIXED_MATURITY_NAME.search(scheme_name):
         return FundClass(AssetClass.DEBT, DebtType.FIXED_MATURITY, tax_class, ClassSource.NAME, True)
     return FundClass(asset_class, debt_type, tax_class, ClassSource.CATEGORY, heading in _GENERIC_CATEGORIES)
@@ -361,7 +461,7 @@ def classify_fund(
     heading = canonical_category(sebi_category or "").lower()
     # Preserve the scenario's overseas decision independently of the category.
     name = scheme_name.lower()
-    overseas_name = re.sub(r"\bmsci\s+india(?:\s+domestic\s*&\s*world)?\b", "", name)
+    overseas_name = re.sub(r"\bmsci\s+india(?:\s+domestic\s*&\s*world)?\b|\bs&p\s+bse\b", "", name)
     wrappers = ("etf", "index fund", "fund of funds", "fof")
     if "arbitrage" not in heading and (
         _OVERSEAS.search(overseas_name)
