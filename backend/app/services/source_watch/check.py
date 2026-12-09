@@ -108,7 +108,11 @@ def _missing_keys(body: bytes, expected: tuple[str, ...]) -> tuple[str, ...]:
 
 async def probe(entry: SourceEntry, client: httpx.AsyncClient) -> ProbeResult:
     try:
-        async with client.stream("GET", resolved_url(entry), follow_redirects=False) as response:
+        request: dict = {"follow_redirects": False}
+        if entry.body is not None:
+            request["content"] = entry.body.encode("utf-8")
+            request["headers"] = {"Content-Type": "application/json"}
+        async with client.stream(entry.method, resolved_url(entry), **request) as response:
             host = response.request.url.host
             if 300 <= response.status_code < 400 and response.headers.get("Location"):
                 try:
@@ -135,7 +139,7 @@ def diff(entry: SourceEntry, result: ProbeResult) -> str | None:
         return f"moved_to:{result.host}"
     if result.status != entry.expected_status:
         return f"status_{result.status}"
-    if result.kind != entry.kind:
+    if entry.kind is not None and result.kind != entry.kind:
         return f"kind_changed:{result.kind.value if result.kind else 'unknown'}"
     if result.missing_keys:
         return "keys_missing:" + ",".join(result.missing_keys)
@@ -181,7 +185,8 @@ async def run_source_check(db: Session, *, now: datetime, client: httpx.AsyncCli
         except Exception as exc:
             logger.warning("SOURCE_CHECK_ALERT mail_failed error=%s", type(exc).__name__)
         else:
-            names = [line.source_name for line in outcome.new_changes + outcome.resolved + outcome.reminders]
+            names = [line.source_name for line in outcome.new_changes + outcome.resolved + outcome.reminders
+                     + outcome.unblocked + outcome.registry_resolved]
             for row in db.scalars(select(SourceCheck).where(SourceCheck.source_name.in_(names))):
                 row.last_emailed_at = now
             db.commit()
