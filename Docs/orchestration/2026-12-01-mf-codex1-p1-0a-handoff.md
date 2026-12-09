@@ -12,8 +12,10 @@
 - Wave-start check (first prompt only): before the first task, check that every file and name your plan's first three tasks list as "Modify" or "Consumes" still exists as described; report drift under Open questions and do not fix drift.
 
 ## Your task queue (in this order; Claude says which one to start)
-1. **Task 1** (shared-file lines; plan says Claude, now yours).
+1. **Task 1a** (1 Dec, after the first report): only the `config.py` fields, the `conftest.py` autouse fixture, and a new test `test_p1_0a_settings_defaults` in `backend/tests/test_config.py` (red first: every new field and its default). The `main.py` router and startup lines and the `models/__init__.py` imports are **Task 1b, done last on the lane** once their modules exist (no guarded imports).
 2. **Task 6** (settings and flags) **moved up**: three other lanes wait on `get_setting` / `flag_enabled`.
 3. Tasks **2, 3, 4, 5, 7** (N1, N2 layers).
 4. Tasks **8 to 13** (notifications).
-5. **Task 15** (encrypted store; Opus gate after it). Task 14 and 16 are Claude's.
+5. **Task 15** (encrypted store; Opus gate after it). 6. **Task 1b** (router, startup key checks, model imports). Task 14 and 16 are Claude's.
+
+Task 3 note: `news/ingest.py` only receives an injected `AsyncClient`; hook the place where that client is constructed (grep its callers) and name it in the report.

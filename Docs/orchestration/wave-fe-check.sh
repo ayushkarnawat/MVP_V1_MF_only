@@ -93,6 +93,7 @@ case "$lane" in
   p1c2-rt) SRC="$WT/unifolio-p1-c2-rt/frontend" ;;
   p10b-rt) SRC="$WT/unifolio-p1-0b-rt/frontend" ;;
   # Explore (7 Dec 2026): lane worktrees live on C:
+  sv2-*) SRC="/mnt/c/Users/Dell/lanes/unifolio-${lane}/frontend" ;;   # Scorer V2 lanes: sv2-copy, sv2-<card>
   ex-shell) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-shell/frontend" ;;   # X1-12 shell row and routes
   ex-fe-a) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-fe-a/frontend" ;;   # X1-13 part a
   ex-fe-frame) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x1-fe-frame/frontend" ;;   # X1-14
@@ -111,10 +112,17 @@ case "$lane" in
   ex-x3fe) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-fe/frontend" ;;
   ex-x3-rt1) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-rt1/frontend" ;;
   ex-x3-rt2) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-rt2/frontend" ;;
+  ex-fixfe-a) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-fixfe-a/frontend" ;;
+  ex-fixfe-b) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-fixfe-b/frontend" ;;
   ex-x3-rt3) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-rt3/frontend" ;;
   ex-x3-sim) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x3-sim/frontend" ;;
   ex-x4fe) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x4-fe/frontend" ;;
   ex-x4) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x4/frontend" ;;
+  ex-x4-int) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x4-int/frontend" ;;
+  ex-x4-int2) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x4-int2/frontend" ;;
+  ex-h4-17) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-h4-17/frontend" ;;
+  ex-h4-18) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-h4-18/frontend" ;;
+  ex-fixfe) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-fixfe/frontend" ;;
   ex-x4-rt1) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x4-rt1/frontend" ;;
   ex-x4-rt2) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x4-rt2/frontend" ;;
   ex-x4-rt3) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x4-rt3/frontend" ;;

@@ -1,0 +1,286 @@
+# Staging deploy guide: Explore release, 8 Dec 2026
+
+**FROZEN: tag `explore-rc` (branch `batch/x4`), commit `9878e4b506b040fc1a8a40ad3ad6846c02fe4e25`.** The tag name is a variable: the manager confirms it with `git rev-parse explore-rc` (step 2) and every later step uses `$TAG`. An earlier `explore-rc` existed at `668d81c8` (8 Dec, before the final Opus review and its fixes); it is superseded. Run by the manager's Claude at the owner's go; the owner's QA follows. Read `deploy-guide-standing-lessons.md` first (lessons 1 to 15 apply; the ones that bite here are named in the steps).
+
+**System:** the LeapSwitch VM behind `ls-redesign.unifolio.in` (lesson 14). Nothing is done on AWS in this release. CHECK: the orchestrator's note says "bastion start/stop per memory rules", but the staging-access memory and the 4 and 5 Dec guides contain no bastion (SSH goes straight to `deploy@ls-redesign.unifolio.in`); confirm no AWS bastion is needed.
+**Baseline:** the tag the VM runs now. The last deploy record (4 Dec) says `mf-rc2` = `0408153f06a79c8d875e9166c51bf90b992bb6d6`, Alembic `0069`. The debt release (`debt-rc` = `d2be5d75a21ec16504084c6ad1ae38f11d996e3b`, migrations 0070 and 0071) was written up on 5 Dec but no deploy record exists. CHECK: whether `debt-rc` is on the VM. Step 3 reads the truth; the two cases:
+
+| VM at step 3 | Migrations this deploy runs | Extra work |
+|---|---|---|
+| `0069` (debt not deployed) | **0070 to 0083, fourteen** (0070, 0071 debt; 0072 to 0083 Explore) | `explore-rc` contains `debt-rc` (Explore was cut from it), so the debt release goes out with it: also run the debt guide's step 10 (stored-results rebuild, T-bill backfill, the three debt jobs once), step 12 (first monthly portfolio run) and its QA rows DB-01 to DB-23 (`2026-12-05-staging-deploy-guide-debt.md`); its crontab lines are in the same diff. |
+| `0071` (debt deployed) | **0072 to 0083, twelve** | none |
+
+## One-screen summary
+- **What:** Explore (search, fund page with nine tabs, categories, fund houses, screener, compare, stocks, watchlist, score card built but OFF) plus, if needed, the debt release. Back end, front end, no new secret, no new required `.env` setting. One optional `.env` line: `PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET`.
+- **Migrations (all additive):** 0072 2027 and 2028 price and transaction partitions (Postgres only; **hard deadline before 06:00 IST on 2 Jan 2027**); 0073 `scheme_holdings_history`; 0074 `sector_map`; 0075 `scheme_facts`; 0076 search columns on `schemes` plus the `pg_trgm` index; 0077 consent enum value; 0078 `explore_fund_metrics`; 0079 `fund_score_v2` (empty); 0080 `user_watchlist` plus five notification kinds; 0081 three valuation tables; 0082 `fund_news_items`; 0083 index on `user_watchlist(scheme_id)`.
+- **New jobs (crontab):** `explore-nav-topup` (J1, 06:17), `explore-metrics` (J2, 06:45), `explore-freshness` (J4, 08:30), `valuation-monthly` (21st, 07:15), `scheme-facts-extract` (Sunday 03:00), `partition-guard-yearly` (December, 07:30). Plus the three debt jobs if the debt release goes out now.
+- **Order that cannot change:** migrations before code; search-column backfill; price gap repair (X1-8); then set `explore.gap_repair_done`; only then J2 can run. J1 needs five nights of watching, so the guide ends with observation days.
+- **Stays OFF:** `explore.score_visible` and every `explore.rank_visible.*` (Scorer V2 and the owner's sign-off switch them on, not this deploy). The methodology page shows nothing while the score is off.
+- **Owner words needed (GATE steps):** backup, build, migrate, deploy, every public download (AMFI top-up, NSE P/E, price gap repair, fund-house files), crontab, the archive bucket.
+- **Time window:** run step 7b outside 02:00 to 03:30 IST and 05:40 to 07:00 IST (a daily job holds locks then).
+
+**Evidence on the release code (developer machine, from handoffs 5 and 6):** integration gates X1 to X4 static checks passed on `35a86645` (306 back-end gate tests, 294 front-end gate tests, type check clean). After the Opus fixes (8 Dec, late) the owner waived the single full back-end and full front-end runs (decision 17): instead the Explore-scoped runs passed on the final commit: back end 1666 passed, 1 skipped (`tests/services/explore`, Explore and watchlist API tests, events, scripts); front end 2293 passed in 240 files (`src/features/explore`, `src/styles`, `src/lib`, `src/features/auth`, `src/components/info`) and type check clean. An earlier full front-end run on `batch/x4` before the Opus fixes: 9639 passed, 1 failed (the date-wording scan, since allowed for `exploreCopy.ts`). **So the full suites have not run on the final code: the manager runs the full back-end and front-end suites on the VM (step 7a and the front-end build step) and reports any failure outside Explore.** **Reviewed:** Codex reviews A to E, Sonnet G1 reviews per card, the final Opus review R1 to R4 (outcome: 53 findings, all High and the agreed Medium items fixed, the rest listed in `Docs/orchestration/2026-12-08-explore-opus-review-triage.md`). **Not verified:** the migrations and all Postgres-only tests on PostgreSQL (step 7a), anything on real data, the real browser, every timing target.
+
+## Terminals
+
+| Terminal | Where | Used for |
+|---|---|---|
+| A | The manager's laptop (WSL), repo root | git, curl from outside |
+| V | SSH session on the VM: `ssh deploy@ls-redesign.unifolio.in` (hostname, never the IP; from WSL only) | everything else |
+| V2 | A second SSH session on the VM | the memory sampler in step 10 item 5 only |
+| B | Chrome on the manager's laptop, signed in to a test account | timings and the private-window checks |
+
+Rules: one command at a time, show its output; stop at every STOP; GATE steps need the owner's yes; never print `.env` values or `DATABASE_URL`; never run `clean-db.sh`, `restore.sh` or `rollback.sh` unasked; every `docker compose run` or `exec` inside a piped script gets `</dev/null` (lesson 10). If SSH times out while HTTPS still answers, it is the CloudPe security-group allowlist for the laptop's public IP, not a VM fault (`2026-11-09-runbook-staging-network-and-access.md`, section 4); never click Detach on the VM's Networking tab. In each terminal start with `TAG=explore-rc`.
+
+## Step 1 (no person needed beforehand)
+1. Confirm with the owner: this release reaches public websites from the VM (AMFI NAV file, NSE P/E archive, RBI if debt goes out, fund-house sites) and the owner has said go.
+2. **Raw-file bucket (decision needed).** `scheme-facts-extract` and the raw-file archive do nothing when `PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET` is empty (the code logs "skipped: no document bucket configured"), and without them the Scheme Details tab and the new holdings history stay thin. CHECK: the bucket name, that it is private and exists, and that the existing `OBJECT_STORAGE_*` credentials can read, write and list it (the Vault bucket `unifolio-staging-vault` is a different bucket and must not be reused). The owner decides before the day; if not created, skip step 6 item 2 and say so in the record.
+3. Ask the owner for the date and time window (see the summary).
+
+## Step 2 (A): the tag
+```bash
+git fetch origin --tags --force && git rev-parse "$TAG^{commit}" && git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}"
+```
+The hash must equal `9878e4b506b040fc1a8a40ad3ad6846c02fe4e25`; `--force` is needed because an older `explore-rc` may sit in the local clone. STOP if not.
+
+## Step 3 (V): pre-flight, read-only
+```bash
+cd /opt/unifolio-redesign && git rev-parse --abbrev-ref HEAD && git log -1 --format=%H && git status --short
+df -h / | tail -1
+cd deploy/leapswitch && sudo docker compose ps --format '{{.Service}} {{.Image}} {{.Status}}' </dev/null
+sudo docker compose run --rm -T backend alembic current </dev/null
+sudo crontab -l > ~/crontab.before-explore.$(date +%F); grep -c '\$RUN' ~/crontab.before-explore.*
+```
+Expected: branch `leapswitch-redesign`; no status lines; `alembic current` is `0069 (head)` or `0071 (head)` (the table above says what each means; any other value: STOP). Record HEAD as `<baseline>` and the Alembic value as `<BASE_REV>`; both are the rollback point. Disk: at least 12 GB free (the deploy refuses under 10; never `--force`). **Disk plan (lesson 12):** `sudo docker builder prune -a -f` before the rehearsal.
+
+Database checks for migrations 0072 and 0076 (Opus carry-overs from X0-1 and X1-1):
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch
+sudo docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\timing on" -c "SELECT count(*) FROM nav_history_default;" -c "SELECT count(*) FROM transactions_default;" -c "SELECT count(*) FROM pg_stat_activity WHERE state = '"'"'idle in transaction'"'"';" -c "SELECT count(*) FROM nav_history_default WHERE nav_date >= '"'"'2027-01-01'"'"';" -c "SELECT count(*) FROM transactions_default WHERE txn_date >= '"'"'2027-01-01'"'"';" -c "SELECT rolsuper FROM pg_roles WHERE rolname = current_user;" -c "SELECT count(*) FROM pg_available_extensions WHERE name = '"'"'pg_trgm'"'"';"' </dev/null
+```
+Expected: both default-partition counts return in about a minute at most (record the times: the migration scans them three times under a lock); idle-in-transaction `0`; the two 2027 counts `0` (the migration stops if the default partition already holds 2027 or 2028 rows); `rolsuper` `t` or the role is otherwise allowed to create extensions; `pg_trgm` `1`. CHECK: the date column names `nav_date` and `txn_date` in this query against the schema (if a column name errors, report it, read the model, and re-run; do not guess further). STOP on an idle-in-transaction session (wait, report) or any 2027 row (report: the owner decides).
+
+## Step 4 (V): backup. GATE
+`sudo /opt/unifolio-redesign/deploy/leapswitch/scripts/backup.sh < /dev/null; echo backup_exit=$?`, then list the bucket's `postgres/` prefix (lesson 1): today's dump with a non-zero size. Keep its name; it is the database rollback point.
+
+## Step 5 (V): switch the code
+```bash
+cd /opt/unifolio-redesign && git fetch origin --tags --force && git checkout -B leapswitch-redesign "$TAG" && git rev-parse HEAD
+```
+The printed hash must equal the one in step 2.
+
+## Step 6 (V): settings
+1. Root-only copy of `.env`: `sudo cp -p "$(readlink -f deploy/leapswitch/.env)" /root/env.before-explore.$(date +%F)`. Confirm `sudo grep -c '^ENVIRONMENT=staging' deploy/leapswitch/.env` prints `1`.
+2. **GATE (only if step 1 item 2 gave a bucket):** with `sudoedit`, add one line `PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET=<bucket from step 1>`. Never print the file. CHECK: that the backend and worker containers receive `.env` through compose's `env_file` (the code reads `os.environ` directly); step 8's log check shows whether the setting took effect.
+3. No other `.env` change: no new secret, no new required setting.
+4. Explore's own settings live in Admin, Settings, and keep their defaults: `explore.score_visible`, `explore.rank_visible.home`, `.category`, `.screener`, `.compare`, `.fund_page` all false; `explore.gap_repair_done` false (set in step 10); `explore.backfill_min_depth` 60. If debt goes out now, its `risk_free.*`, `debt.*`, `scenario.*` defaults also stay, and the scenario flag stays off (debt guide step 14).
+
+## Step 7 (V): build the back end. GATE
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch
+old=$(sudo docker image inspect -f '{{.Id}}' leapswitch-backend:latest); sudo docker tag "$old" leapswitch-backend:before-explore
+sudo docker compose build backend </dev/null; echo build_exit=$?
+sudo docker compose run --rm -T backend alembic heads </dev/null
+```
+Expected: `build_exit=0` and one head, `0083`. The image runs Python 3.12: a 3.14-only call fails here but not on a laptop, so every new job is run once by hand in step 10 and step 11.
+
+## Step 7a (V): rehearse on a copy, then the Postgres-only tests. GATE
+Two throw-away databases. **Never point a test at the staging database** (`DB_NAME` in `.env`). Check `df -h /` and the database size first; STOP if the copy would leave under 5 GB free.
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch
+sudo docker compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" mf_rehearsal && pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" mf_rehearsal' </dev/null; echo copy_exit=$?
+sudo docker compose run --rm -T -e DB_NAME=mf_rehearsal backend alembic upgrade head </dev/null; echo up_exit=$?
+sudo docker compose run --rm -T -e DB_NAME=mf_rehearsal backend alembic downgrade <BASE_REV> </dev/null; echo down_exit=$?
+sudo docker compose run --rm -T -e DB_NAME=mf_rehearsal backend alembic upgrade head </dev/null; echo up2_exit=$?
+```
+Expected: all four exits `0` (substitute `<BASE_REV>`, `0069` or `0071`). Record the time of the first `upgrade` (0072 scans the default partitions). If it fails with "canceling statement due to lock timeout", re-run: nothing was created (5-second lock timeout in 0072). A "Cannot create partitions ... holds N rows" error: STOP. On the copy, also confirm 2027 rows land in the right partition:
+```bash
+sudo docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d mf_rehearsal -c "SELECT tableoid::regclass, count(*) FROM nav_history WHERE nav_date >= '"'"'2027-01-01'"'"' GROUP BY 1;"' </dev/null
+```
+Expected: no rows now (no 2027 data yet); the partition list is checked by `test_x0_partitions_pg.py` below.
+
+**Postgres-only tests (the manager runs these; the image holds no tests, so they are mounted).** Lesson 7 and 11 apply.
+```bash
+sudo docker compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" mf_pgtests' </dev/null
+sudo docker compose run --rm -T -e DB_NAME=mf_pgtests -e ENVIRONMENT=development \
+  -v /opt/unifolio-redesign/backend/tests:/app/tests:ro -v /opt/unifolio-redesign/backend/pytest.ini:/app/pytest.ini:ro \
+  backend sh -c 'TEST_DATABASE_URL="$DATABASE_URL" python -m pytest tests/functional_postgres -q -p no:cacheprovider' </dev/null; echo pytest_exit=$?
+sudo docker compose run --rm -T -e DB_NAME=mf_pgtests -e ENVIRONMENT=development \
+  -v /opt/unifolio-redesign/backend/tests:/app/tests:ro -v /opt/unifolio-redesign/backend/pytest.ini:/app/pytest.ini:ro \
+  backend sh -c 'TEST_DATABASE_URL="$DATABASE_URL" python -m pytest tests/services/explore/test_search.py::test_postgres_typos_in_first_five tests/services/explore/test_x2_search.py -q -p no:cacheprovider' </dev/null; echo pytest2_exit=$?
+```
+The first command runs every file in `tests/functional_postgres`, including the Explore ones: `test_x0_partitions_pg.py` (0072), `test_x1_scheme_search_columns.py` and `test_search_index_pg.py` (0076 and the trigram index), `test_x1_nav_topup_pg.py` (J1), `test_explore_fund_metrics_pg.py`, `test_x2_search_metrics_pg.py` and `test_metrics_job_pg.py` (J2), `test_x2_list_gaps_pg.py`, `test_explore_watchlist_pg.py` (0080, 0083), `test_x4_valuation_tables_pg.py` (0081), `test_explore_fit_consent.py` (0077), and the debt ones (`test_debt_p1_columns_pg.py`, `test_debt_p3_migration.py`, `test_tbill_load_pg.py`) and older ones. The second runs the trigram typo test and the thirty-name search test. Never print `DATABASE_URL`. Report counts and every failing name. Known, not new in this release (4 Dec record, lesson 11): the `security_account` seed failures and the concurrent-swap lock test in `functional_postgres` (check whether the final tag fixed them; TO BE FILLED). **STOP** on any other failure or on tests skipped for "Postgres unavailable"; a file clearly missing from the mount: report, the owner decides; a test not present in the tag: say so, do not invent one.
+Drop both databases (exact names only):
+```bash
+sudo docker compose exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" mf_rehearsal; dropdb -U "$POSTGRES_USER" mf_pgtests' </dev/null
+```
+
+## Step 7b (V): migrate staging, migrations before code. GATE
+Only inside the time window (summary). Then:
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch
+sudo docker compose run --rm -T backend alembic upgrade head </dev/null; echo migrate_exit=$?
+sudo docker compose run --rm -T backend alembic current </dev/null
+sudo docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT inhrelid::regclass FROM pg_inherits WHERE inhparent IN ('"'"'nav_history'"'"'::regclass, '"'"'transactions'"'"'::regclass) ORDER BY 1;"' </dev/null
+```
+Expected: `migrate_exit=0`; current `0083 (head)`; the partition list includes `nav_history_2027`, `nav_history_2028`, `transactions_2027`, `transactions_2028`. A failed migration: report, do not retry (except the lock-timeout case above).
+Then the **2027 row test**: ask the owner for the yes, then in one transaction insert one throw-away row dated 2027-06-30 into `nav_history` for any existing `scheme_id`, show which partition it landed in, and `ROLLBACK`. CHECK: the exact column list of `nav_history` (read it with `\d nav_history` first); do not commit the row.
+
+## Step 8 (V): deploy. GATE
+Detached (lesson 1):
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch && sudo sh -c 'nohup sh ./scripts/deploy-redesign.sh --full > /tmp/explore-deploy.log 2>&1; echo $? > /tmp/explore-deploy.exit' &
+```
+`/tmp/explore-deploy.exit` must contain `0`. Then the admin site and the proxy:
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch
+sudo docker run --rm -v "$(pwd)/../../frontend:/app" -w /app node:20-alpine sh -c "npm run build:admin"
+ls -l ../../frontend/dist-admin/admin.html
+sudo docker compose up -d --force-recreate caddy backend worker </dev/null
+sudo docker compose ps --format '{{.Service}} {{.Status}}' </dev/null
+```
+Read `sudo docker compose logs --tail 40 backend </dev/null` and report any "Refusing to start" line. The front-end build runs inside `deploy-redesign.sh --full`; a build error stops it (the `npm run build` check of the orchestrator is this).
+
+## Step 9 (V): front-end text proof
+Search **all** built files (lesson 2). Each must be found in at least one:
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch
+for s in 'Type at least 2 letters to search' 'Explore at a glance' 'Key numbers against similar funds' 'Compare selected'; do printf '%s: ' "$s"; sudo docker run --rm -v "$(pwd)/../../frontend/dist:/d:ro" alpine sh -c "grep -rl \"$s\" /d/assets | wc -l"; done
+```
+Each count is at least 1. Wording differs in the build: report the nearest wording's count, the owner judges.
+
+## Step 10 (V): new data, in this order. GATE each
+Public downloads need the owner's yes first. Every script runs the way cron runs it where a job exists (lesson 15).
+1. **Search columns backfill** (idempotent): `sudo docker compose run --rm -T backend python scripts/backfill_scheme_search_columns.py </dev/null; echo exit=$?`. Expect exit 0. CHECK: the script prints no count; confirm afterwards with `SELECT count(*) FILTER (WHERE search_key IS NULL), count(*) FROM schemes WHERE is_active;` through `psql` (first number should be 0 or only inactive-looking rows; report it).
+2. **Price top-up J1 once** (reads AMFI once): `sudo ./scripts/run-job.sh explore-nav-topup scripts/jobs/explore_nav_topup.py </dev/null; echo exit=$?`. Expect 0 and an `ok` record in Admin, Jobs. (`run-job.sh` needs the registry; if it refuses before the crontab is installed, do step 11 first for this line and come back.)
+3. **X1-8 gap repair, dry run then the real run** (public downloads, one request at a time; expect about 128 funds listed, 128 stale diversified-equity Growth rows were counted on 3 Dec):
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch
+sudo docker compose run --rm -T backend python scripts/jobs/backfill_scheme_nav_history.py --dry-run </dev/null | tail -5
+sudo sh -c 'nohup docker compose run --rm -T backend python scripts/jobs/backfill_scheme_nav_history.py > /tmp/gap-repair.log 2>&1 </dev/null; echo $? > /tmp/gap-repair.exit' &
+```
+Show the "Needs backfill: N" line first; run only after the yes. When `/tmp/gap-repair.exit` exists it must contain `0`; the last log line reads "complete, X/Y schemes backfilled". Re-run the dry run: it should list far fewer or none. **Then, and only then,** the owner (or the manager on the owner's word) sets `explore.gap_repair_done` to true in Admin, Settings. J2 refuses to start while it is false.
+4. **Stored-results rebuild:** `sudo docker compose run --rm -T backend python scripts/run_analytics_recompute.py --all </dev/null`. Expect `failed 0`.
+5. **J2 once, timed, with memory sampled.** In V2 start the sampler first: `while true; do sudo docker stats --no-stream --format '{{.Name}} {{.MemUsage}}'; sleep 10; done | tee ~/j2-mem.log`. In V:
+```bash
+cd /opt/unifolio-redesign/deploy/leapswitch
+time sudo ./scripts/run-job.sh explore-metrics scripts/jobs/explore_metrics.py </dev/null; echo j2_exit=$?
+```
+Targets: under 15 minutes and under 1 GB peak (the plan's own numbers; X3 adds the similar-funds step, record the total). Stop the sampler; the peak is the highest `MemUsage` of the container that ran the job (CHECK: the run container's name in the sampler output; `compose run` names it `leapswitch-backend-run-...`). Admin, Jobs shows an `ok` record. A refusal line `EXPLORE_METRICS_ALERT refused=...` means gap repair or fresh prices are missing: do not force it. A failed pool night writes its own failed row (owner decision 7): confirm by reading Admin, Jobs.
+6. **J4 once:** `sudo ./scripts/run-job.sh explore-freshness scripts/jobs/explore_freshness_check.py </dev/null; echo exit=$?` Expect 0.
+7. **Valuation: P/E backfill dry run (public NSE downloads; NSE depth is unverified).** `sudo docker compose run --rm -T backend python scripts/backfill_stock_pe.py --dry-run --months 3 </dev/null`. Show the output (months the reader could not read are reported, nothing is invented). Then the owner's yes for `--commit --months 36` (no undo: the upserts are shared with the monthly job); report the coverage by month. Then `valuation-monthly` once by hand: `sudo ./scripts/run-job.sh valuation-monthly scripts/jobs/valuation_monthly.py --dry-run </dev/null` first (a dry run with funds but no staged stock rows can still raise the `stock_pe_file_missing` alert: known), then without `--dry-run` on the owner's yes. Check one real month against a published NSE value by hand and report fund P/E coverage counts (under 60% shows no fund P/E, by design).
+8. **News:** the existing `refresh_news.py` job also fills `fund_news_items` (migration 0082). Run its dry run first, then live: CHECK: the dry-run flag and the registry name of the news job (read `crontab.leapswitch` for the `refresh_news.py` line), then check two real funds' News tab and that the Home news feed is unchanged.
+9. **Raw files and scheme facts (only if the bucket was set):** run the next monthly or the daily portfolio-disclosure job once (`portfolio-disclosures-daily`, public downloads, the owner's yes) and show one raw file under the bucket's prefix; then `sudo ./scripts/run-job.sh scheme-facts-extract scripts/jobs/scheme_facts_extract.py </dev/null; echo exit=$?`. Hand-check 5 funds' Scheme Details (exit load, minimum SIP, benchmark) against the fund house's own factsheet: the extractor was tested only on fixtures, real text mostly has no colon after the label (X0 carry-over e). Report the extracted count and the five comparisons.
+10. **36-month holdings history backfill.** Dry run per fund house: `sudo docker compose run --rm -T backend python scripts/backfill_holdings_history.py --amc <key> --months 36 --dry-run </dev/null`. **Read the JSON's `reader_configured` first:** as written, the script run from the command line uses an unconfigured reader and reports `reader_configured: false` and status `no_archive` (X0 carry-over g and i). CHECK: whether the final tag wires the AMC archive intake; if `reader_configured` is `false`, STOP this item, report it, and record "holdings history backfill not run: reader not wired" in the record. When configured: dry run one house, the owner's yes, `--commit`, then the printed `run_id` kept in the record (`--undo <run_id>` reverses it), then the next house.
+11. **Sector map proposal:** `sudo docker compose run --rm -T backend python scripts/propose_sector_map.py --output /tmp/sector-map-proposal.csv </dev/null` (read-only, writes a file). The owner reviews the CSV before anything is applied. CHECK: where the approved mapping is applied (the script only exports; the table is edited through Admin, Reference data per `services/admin/reference.py`).
+12. **If the debt release goes out with this one** (baseline `0069`): do the debt guide's step 10 items 2 to 4 here (T-bill backfill, the three debt jobs once, the classification report) and step 12 (first monthly portfolio run), in the order that guide gives.
+
+## Step 11 (V): crontab. GATE
+```bash
+sed 's#/opt/unifolio/#/opt/unifolio-redesign/#g' /opt/unifolio-redesign/deploy/leapswitch/crontab.leapswitch > ~/crontab.explore
+diff ~/crontab.before-explore.* ~/crontab.explore
+```
+Show the diff. It must add exactly these six lines (and, if debt was not on the VM, the three debt lines `tbill-series-daily`, `classify-funds-daily`, `peer-median-daily`): `explore-nav-topup` (`17 6 * * *`), `explore-metrics` (`45 6 * * *`), `explore-freshness` (`30 8 * * *`), `valuation-monthly` (`15 7 21 * *`), `scheme-facts-extract` (`0 3 * * 0`), `partition-guard-yearly` (`30 7 * 12 *`); STOP if a line present before is gone. After the yes: `sudo crontab ~/crontab.explore && sudo crontab -l | grep -c '\$RUN'` (the earlier count plus six, or plus nine). Install before the next 06:17 slot or expect "did not start" emails (lesson 15c). Then run **each new wrapped job once by hand the way cron runs it** and show its Admin record (lesson 15a): the three not already run in step 10 are `partition-guard-yearly` (`sudo ./scripts/run-job.sh partition-guard-yearly scripts/jobs/partition_guard.py </dev/null`; outside December it should find the 2027 and 2028 partitions present and stay quiet) and `scheme-facts-extract` and `valuation-monthly` if skipped earlier. The next morning check the 01:00 backup record (lesson 15d) and the 06:17, 06:45, 08:30 records.
+
+## Step 12: observation days (after the deploy, no downtime)
+- **J1:** five nights with an `ok` record and the newest stored price date equal to AMFI's date (read from Admin, Jobs and `max(nav_date)`). If a night is missed, report it: X3-6 (a second gap repair) is built only if J1 is seen to miss nights.
+- **J2:** five nights `ok`; each run's duration and, on the first night, memory; the `explore-freshness` record `ok` each morning (an `EXPLORE_METRICS_ALERT` or `FUND_MANAGER_ALERT amc=Explore` email names the problem).
+- **21st of the month, 07:15 IST:** the first scheduled `valuation-monthly` run; the owner may ask to retune the day once real NSE file timing is seen.
+- **First Sunday 03:00:** `scheme-facts-extract` record.
+- **Partitions:** `partition-guard-yearly` is quiet in December because the partitions exist; if it emails, act before 06:00 IST on 2 Jan 2027.
+
+## Step 13: checks
+Terminal A:
+```bash
+curl -s -o /dev/null -w 'site=%{http_code}\n' https://ls-redesign.unifolio.in/
+curl -s -o /dev/null -w 'api=%{http_code}\n' https://ls-staging-api.unifolio.in/health
+curl -s -o /dev/null -w 'admin=%{http_code}\n' https://admin.unifolio.in/
+curl -s -o /dev/null -w 'old=%{http_code}\n' https://ls-staging.unifolio.in/
+curl -s -o /dev/null --max-time 8 -w 'direct=%{http_code}\n' http://ls-redesign.unifolio.in:8000/health
+curl -s -o /dev/null -w 'explore_no_login=%{http_code}\n' https://ls-staging-api.unifolio.in/explore/search?q=ab
+```
+Expected: the first four `200`; `direct` `000`; `explore_no_login` is `401` (every Explore route needs a login; CHECK: if it answers 200, STOP and report). `ls-staging` shares this back end: check it still signs in and shows holdings.
+Terminal V: `sudo docker compose logs --tail 80 backend </dev/null | grep -ci 'traceback'` should be `0`.
+
+**Timings (Terminal B, Chrome DevTools, Network, "Waiting for server response"; signed in to a test account that has a portfolio, after step 10 item 5):**
+| What | Target | How |
+|---|---|---|
+| Category page list (`/explore/categories/<key>/funds`) | under 300 ms | three loads of the largest category, report the median |
+| Cold fund page (first open of a fund not opened before, empty cache): `overview`, `calc-series`, `portfolio-fit` and the first tab's sections | report each; the owner judges | one never-opened fund, one held fund |
+| Held-set check on the search and summary calls | under 50 ms (X1-3 target) | CHECK: the X1-3 measurement compares `held_scheme_ids` with `compute_holdings` for one large household; the handoff gives no script for the VM, so report the `search` request time with and without the held fund instead and say which |
+| `GET /explore/home` | under 100 ms, else add the 5-minute in-process cache (X2 carry-over e) | five loads |
+| Search `/explore/search?q=` after typing 2 letters | report | five queries |
+
+## Step 14: the owner and the manager, by hand, in Chrome (light and dark), test family with synthetic statements
+**Private-window checks** (a new account with no upload, then an account with one imported statement): sign in, Explore is in the sidebar; search; open a never-held fund (no "You already hold this fund", no fit card without consent); open a held fund; open `/explore/watchlist`; open `/explore/methodology` (the score is OFF, so the route shows nothing or not-found).
+
+| ID | Where | What you should see | Result |
+|---|---|---|---|
+| EX-01 | Search, 30 real fund names (owner supplies the list; CHECK: the committed `backend/tests/services/explore/fixtures/scheme_names.csv` is the test's invented-name sample, not the real list) | The expected fund among the first five; typos, `dir`, `cumulative`, `reg` spellings still find it; two plans of one fund collapse to one row | |
+| EX-02 | A held fund, then a not-held fund | "You already hold this fund" (held) or the fit card (not held, after the consent line); the consent text is the approved one | |
+| EX-03 | Fund page, nine tabs | Overview, Portfolio, Performance, Risk, AUM and Flows, Expenses, Fund Manager, News, Scheme Details show data or a stated reason; no blank panel; no rank, score or report-card rank anywhere | |
+| EX-04 | Performance tab | Growth of Rs 10,000, Returns table, rolling stats, scenarios card below them; the SIP and lumpsum calculator moves in under 50 ms with no extra request | |
+| EX-05 | Portfolio tab | Month picker greys months we do not hold with the reason; holdings changes; sectors and rotation; stock names link to the stock page | |
+| EX-06 | Category page and fund-house page | Seven groups on Explore home; lists open under 300 ms; the same fund shows the same 3-year return in the list and on its fund page | |
+| EX-07 | Screener and Compare | Filters apply; compare tray holds up to 3; Top 10 weight and Manager rows present; "Compare selected (n of 3)" on the watchlist | |
+| EX-08 | Stock page (from a holdings row) | Funds holding the stock, eight columns, no sorting | |
+| EX-09 | Watchlist | Add and remove a fund as a second account; the first account's list is not visible; a second remove does nothing (204) | |
+| EX-10 | A fund with under 3 years of prices | "Too new" or a stated reason, never a number from too few points | |
+| EX-11 | Risk, Expenses, Manager, News | Terms have the approved one-line tips (R-squared, volatility as decided 8 Dec); expense history table; the manager card has no photo or LinkedIn; news matched to the fund (noise check on real headlines, owner judges) | |
+| EX-12 | Home | Existing Home numbers unchanged for an equity-only family; Home Explore sections per decision (portfolio card unchanged) | |
+| EX-13 | Admin, Jobs | The six new jobs listed with `ok` records; a failed night would show its own row | |
+| EX-14 | Admin, Settings | The `explore.*` flags all off except `gap_repair_done` on | |
+| EX-15 | The old site `ls-staging.unifolio.in` | Signs in, holdings unchanged | |
+
+**Hand spot-checks on real or synthetic data (owner-set pass or fail):**
+1. **X1, ten households' overlap.** Ten test families: the "how this fund fits your portfolio" overlap for a chosen fund equals the hand calculation (the household's look-through weights against the fund's holdings; method in the X1-4 handoff `2026-12-07-explore-h1-5-fit-handoff.md`). CHECK: which ten households exist on staging (the synthetic CAS set in `Docs/CAS Files/synthetic/pdfs/` is the source); the developer-machine gate used the fixture set, so report the families you used.
+2. **X2, 20 funds and the seven-group mapping.** Pick 20 funds across categories: each list row's values (return, risk, cost, size) equal the same fund's page. Then check every SEBI category sits in the group approved on 7 Dec (`2026-12-07-explore-od4-od6-drafts-for-owner.md`: Retirement and Children's in Hybrid; debt index funds and debt ETFs in Index & ETFs; foreign-index ETFs in International).
+3. **Search sample** (EX-01), **P/E month check** (step 10 item 7), **Scheme Details five-fund check** (step 10 item 9).
+
+## Owner-only items
+- **Methodology text:** the owner reads `backend/app/content/explore_score_methodology.md` once (decision 10, 8 Dec) and signs off; counsel reads the band words before the commercial launch. It stays hidden while `explore.score_visible` is false.
+- **Consent text:** the owner publishes the fit card's consent text where the app reads it (Admin, Content, Consent texts: the Vault consent publishing from the MF release is a separate pending item in `2026-11-19-combined-qa-checklist.md`). CHECK: whether Explore's `explore_portfolio_fit` consent needs a published version in Admin or ships as seed text.
+- Turning on `explore.score_visible` or any `explore.rank_visible.*`: Scorer V2's release and the owner's sign-off; not this deploy.
+- The raw-file bucket choice (step 1), the real search names (EX-01), the sector-map CSV review, and every public-download yes.
+- If debt goes out: its owner and CA items (debt guide, "Known limits").
+
+## Known open items (not bugs; tell testers)
+From handoff 6 section 3 and the earlier handoffs:
+- ScoreCard: a malformed change value shows "unchanged" (should show nothing). Low.
+- Stock-name links render "Coming soon" until the stock route is live; verify it is live on staging (the route `/explore/stocks/:isin` is wired in this build).
+- Watchlist star is not in search rows (a listbox option cannot hold a second control).
+- OverlapChip has no integration mount in its packet (X1-19).
+- Three oxlint `only-export-components` warnings (RowLimitedData, MonthPicker, SearchGroups).
+- Growth chart has no category line (no stored series; the legend says "Not available yet.").
+- Category median tile shows a dash (S14 decision); in-list search on category pages is deferred.
+- J2: `cat_rank` can disagree with J2's `cat_size`; `stale_vs_pool` shares the `flags` column with Scorer flags; per-pool re-scan cost. Low.
+- Stock page: out-of-range `?page` shows the empty state with no pager. Watchlist: a busy row uses `disabled`, the per-star error repeats. Compare: `Link` not `AppLink` in the tray. News matching by house plus manager is broad by design. Valuation: a dry run with funds but no staged stock rows still alerts `stock_pe_file_missing`.
+- The watchlist ships WITHOUT "what changed" lines and without the manager-change alert (owner decision 18a: they were built from other households' events; to be rebuilt from reference data later). The 0080 downgrade deletes watchlist rows.
+- AMC notices and addenda are a hand-entered list later (no feed). Tax rates are not shown on Scheme Details (S20).
+- Fund-house archive coverage: 10 houses need a monthly hand import and 5 have no factsheet (Priority 1 in `DEFERRED_FEATURES.md`), so holdings history and scheme facts are thin for them.
+- The holdings-history backfill has no fund-house intake wired unless the final tag says otherwise (step 10 item 10).
+- Opus-review fixes (merged in the final tag): stale-benchmark Overview crash (glance, growth, returns), fund-size unit on the Overview tile, member scope on lists, J2 and news failure alerts, freshness check, IST dates in list routes, Scorer flags hidden with the score switch, screener `size_min` bound, AUM-flows screen-reader table, search keyboard fixes, compare-tray logout clearing and focus, Fit overlay and green-label tokens. Left as known (owner decisions 18c to 18h and the triage doc): S25 glance differences (no day-change headline, empty sub-lines, calculator tile at the bottom), fund-house search rows inert, calculator copy-link/journal/What-If actions not shown, `/explore/search` placeholder page, unapproved pager words. **Measure on the VM (performance, not yet seen on real data):** J2 run time and memory; a cold Overview and Risk tab for the largest category; a 100-fund watchlist; cold fund page (Performance and Portfolio panels fetch while hidden); compare tray names call. Fix only if over budget (category page 300 ms, held set 50 ms).
+
+## Rollback (only on the owner's yes)
+Code: `cd /opt/unifolio-redesign && git checkout -B leapswitch-redesign <baseline>`, restore `.env` from step 6's copy, `sudo docker tag leapswitch-backend:before-explore leapswitch-backend:latest`, `cd deploy/leapswitch && sudo sh ./scripts/deploy-redesign.sh && sudo docker compose up -d --force-recreate backend worker caddy </dev/null`, reinstall `~/crontab.before-explore.*`. The migrations are additive, so the older code runs on the new schema; do nothing to the database unless asked.
+Database, only if a downgrade is asked: step down in steps, never blind. 0083 to 0081 drop an index and tables (the valuation and news tables lose their data); **0080's downgrade deletes the five watchlist notification kinds' deliveries, notifications and preferences and drops `user_watchlist` (loses watchlist rows)**; 0072's downgrade refuses to drop a partition that holds rows (after the first 2027 day, partitions stay); 0070's downgrade refuses once debt metric rows exist (debt guide). When in doubt restore step 4's dump instead, which loses everything entered since. The owner decides. Switch the Explore data off first by leaving the flags as they are: the front end hides unready tabs.
+
+## Record (filled by the executing Claude)
+Date and time, baseline and new HEAD, Alembic before and after, timing of the 0072 default-partition counts and of the rehearsal upgrade, Postgres test counts and failing names, deploy exit, bucket decision, search-column backfill count, gap repair "Needs backfill" before and after, `explore.gap_repair_done` set by whom and when, J1, J2 (duration, peak memory), J4 records, P/E dry-run months and coverage, holdings-history backfill status and run ids, sector-map CSV, the new crontab diff, timings table, check outputs, ATTENTION emails, anything that differed, the owner's QA and spot-check results.
+
+## Prompt for the manager's Claude
+Copy this block whole.
+
+```text
+You are the manager's Claude. Deploy the Unifolio Explore release to the LeapSwitch staging VM behind ls-redesign.unifolio.in. Nothing is done on AWS.
+
+Project folder to open: the unifolio repo on this laptop (WSL), branch leapswitch-redesign, then fetch tags.
+Tag: explore-rc. The tag is a variable: confirm it with `git fetch origin --tags --force && git rev-parse explore-rc^{commit}`. The commit must equal 9878e4b506b040fc1a8a40ad3ad6846c02fe4e25. If it differs, STOP and tell me.
+Guide: Docs/orchestration/2026-12-08-staging-deploy-guide-explore.md. Read it in full, then Docs/orchestration/deploy-guide-standing-lessons.md (lessons 1 to 15), then Docs/orchestration/2026-12-05-staging-deploy-guide-debt.md only if step 3 shows the VM at Alembic 0069.
+
+Follow the guide step by step, in order, one command at a time, showing each output. Stop at every STOP. At every step marked GATE, ask me and wait for my clear yes before running it. Every public download (AMFI, NSE, RBI, fund-house files) needs my yes first. Never print .env values or DATABASE_URL. Never run clean-db.sh, restore.sh or rollback.sh. Never point a test at the staging database. Run the Postgres-only tests (step 7a) yourself, on the VM, as the guide says; STOP on any failure not named as known. Put </dev/null on every docker compose run or exec. Use `docker compose run --rm -T`, never `exec`, for app code. Run each new job once by hand the way cron runs it and show its Admin record. Install the crontab only after showing the diff and getting my yes.
+Time window: run the migration step outside 02:00 to 03:30 IST and 05:40 to 07:00 IST. The 2027 partitions must exist before 06:00 IST on 2 Jan 2027.
+Where the guide says CHECK, do not guess: read the code or the VM, tell me what you found, and wait if it changes the plan. Where it says TO BE FILLED, tell me; do not invent.
+Keep explore.score_visible and every explore.rank_visible.* OFF. Set explore.gap_repair_done to true only after the price gap repair finished with exit 0 and I said so.
+When done, write the deploy record as Docs/orchestration/2026-12-xx-staging-deploy-record-explore.md in the format of 2026-12-04-staging-deploy-record-mf-release.md: what ran, every result, what differed from the guide, what was not checked. Name the system "LeapSwitch VM behind ls-redesign" and list exactly what, if anything, was done on AWS. Do not commit or push anything unless I ask.
+```

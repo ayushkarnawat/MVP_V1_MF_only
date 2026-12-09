@@ -167,6 +167,3 @@ For Claude to run (the checker lane `ex-x3fe` already exists in `Docs/orchestrat
 Expected: everything passes (this is an implementation task). Postgres-only tests for the ledger: none.
 After this lane merges and `batch/x2` is merged into `batch/x3`: re-copy `backend/tests/golden/explore/screener.json` over `frontend/src/features/explore/fixtures/screener.json` together with the H2-10 front-end follow-up (new optional row fields in the shared `listRow`), and re-run `src/features/explore/fixtures/marketFixtures.test.ts`.
 Before dispatch (Claude): propagate this file into `batch/x3` and `batch/x3-fe` (commit in wt/docs, copy to the candidate, merge candidate into x2, x3, then merge x3 into the lane), so the lane has `Docs/orchestration/2026-12-07-explore-h3-5-fe-foundation-handoff.md`; `ex-x3fe` already exists in the check script.
-
-## Update 8 Dec 2026 (Claude)
-This lane now includes batch/x3 with the H2-10 changes: the backend `screener.json` golden gained `holdings_as_of`, `risk_band`, `risk_tone`, `variants` on rows. Re-copy `screener.json` byte for byte into `frontend/src/features/explore/fixtures/` and extend the screener row schema (reuse the `listRow` schema now in `types.ts`); the other three goldens are unchanged.
