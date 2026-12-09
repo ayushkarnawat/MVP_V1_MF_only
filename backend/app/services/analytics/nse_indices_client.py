@@ -15,6 +15,7 @@ used for this POST (confirmed HTTP 405 there).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from datetime import date, datetime, timedelta
@@ -198,6 +199,7 @@ _fetched_from: dict[tuple[str, BenchmarkReturnType], date] = {}
 async def ensure_index_history_fresh(
     db: Session, index: str, start_date: date, end_date: date, *,
     return_type: BenchmarkReturnType = BenchmarkReturnType.PRICE, fresh_within: timedelta = _FRESH_WITHIN,
+    retry_delays: tuple[float, ...] = (), alert: bool = True,
 ) -> bool:
     """One bulk fetch of `[start_date, end_date]` per call, keyed by
     (index, return_type) throughout -- a PRICE row existing for a date must
@@ -210,7 +212,11 @@ async def ensure_index_history_fresh(
     `nav.py`/`arn_lookup.py`/`amfi_ter_client.py`.
     Saved history ending within `fresh_within` of `end_date` counts as
     covering it (8 Oct). Analytics uses the 4-day default; the 06:00
-    benchmark-daily job passes 0 so it still downloads every morning."""
+    benchmark-daily job passes 0 so it still downloads every morning.
+    `retry_delays` (fix round 2, 9 Dec 2026): seconds to wait before each extra attempt after a failed or empty
+    fetch. Empty for Analytics (a user is waiting); the daily job passes a short backoff because one transient
+    niftyindices.com failure otherwise marked the whole run 'attention'. `alert=False` logs the final failure as
+    BENCHMARK_FETCH_FAILED (no *_ALERT token) so the job can alert only on a second consecutive miss."""
     if return_type not in (BenchmarkReturnType.PRICE, BenchmarkReturnType.TRI):
         return False  # Valuation series belong to the independent fundamentals job.
     cache_key = (index, return_type)
@@ -221,20 +227,31 @@ async def ensure_index_history_fresh(
     if start_covered and end_covered:
         return True
 
-    try:
-        # Keep the eight existing fetch calls unchanged. New indices take both
-        # endpoint and exact name from the master, including rows added later.
-        spec = get_index(index) if index in _TRADING_INDEX_NAME else registered_index(db, index)
-        kwargs = {} if index in _TRADING_INDEX_NAME else {"nse_name": spec.nse_name}
-        if return_type == BenchmarkReturnType.TRI and spec.source == "tri_endpoint":
-            rows = await _fetch_tri_history(index, start_date, end_date, **kwargs)
+    label = index.value if isinstance(index, BenchmarkIndex) else index
+    rows: list[tuple[date, Decimal]] = []
+    reason, error = "empty_response", ""
+    for attempt, delay in enumerate((*retry_delays, None)):
+        try:
+            # Keep the eight existing fetch calls unchanged. New indices take both
+            # endpoint and exact name from the master, including rows added later.
+            spec = get_index(index) if index in _TRADING_INDEX_NAME else registered_index(db, index)
+            kwargs = {} if index in _TRADING_INDEX_NAME else {"nse_name": spec.nse_name}
+            if return_type == BenchmarkReturnType.TRI and spec.source == "tri_endpoint":
+                rows = await _fetch_tri_history(index, start_date, end_date, **kwargs)
+            else:
+                rows = await _fetch_index_history(index, start_date, end_date, **kwargs)
+        except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError, InvalidOperation, StopIteration) as exc:
+            rows, reason, error = [], "fetch_failed", f" error={type(exc).__name__}"
         else:
-            rows = await _fetch_index_history(index, start_date, end_date, **kwargs)
-    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError, InvalidOperation, StopIteration):
-        logger.warning("BENCHMARK_ALERT index=%s reason=fetch_failed", index.value if isinstance(index, BenchmarkIndex) else index)
-        return False
+            if rows:
+                break
+            reason, error = "empty_response", ""
+        if delay is None:
+            break
+        logger.info("BENCHMARK_RETRY index=%s attempt=%d reason=%s%s wait=%ss", label, attempt + 1, reason, error, delay)
+        await asyncio.sleep(delay)
     if not rows:
-        logger.warning("BENCHMARK_ALERT index=%s reason=empty_response", index.value if isinstance(index, BenchmarkIndex) else index)
+        logger.warning("%s index=%s reason=%s%s", "BENCHMARK_ALERT" if alert else "BENCHMARK_FETCH_FAILED", label, reason, error)
         return False
 
     await _upsert_index_history(db, index, return_type, rows)
