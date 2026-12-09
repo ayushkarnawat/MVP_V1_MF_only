@@ -25,11 +25,11 @@ it("fonts load from the bundle, not Google", () => {
 it("no parseFloat, toFixed, Intl, console, any in print/", () => {
   expect(source.filter(file => /parseFloat|toFixed|\bIntl\b|\bconsole\b|:\s*any\b|\bas\s+any\b|<any>/.test(read(file)))).toEqual([]);
 });
-it("no import from another feature except the section components and session", () => {
+it("no import from another feature except the section components, session and the pure Fund scores logic and types and Explore score-card copy (SF-5)", () => {
   const offenders: string[] = [];
   for (const file of source) for (const match of read(file).matchAll(/(?:from\s+|import\(\s*)["']([^"']*)["']/g)) {
     const target = resolve(dirname(file), match[1]).replaceAll("\\", "/");
-    if (target.includes("/features/") && !/\/features\/(?:mutual-funds\/|auth\/session$)/.test(target)) offenders.push(target);
+    if (target.includes("/features/") && !/\/features\/(?:mutual-funds\/|auth\/session$|fund-scores\/(?:fundScoresLogic|types)$|explore\/exploreCopy$)/.test(target)) offenders.push(target);
   }
   expect(offenders).toEqual([]);
 });
