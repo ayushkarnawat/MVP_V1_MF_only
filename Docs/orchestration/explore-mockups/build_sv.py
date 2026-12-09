@@ -17,7 +17,7 @@ HEAD = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="
         '.sv-av{{background:var(--a-card);color:var(--a-body);border:1px solid var(--a-div)}}'
         '.sv-bl{{background:color-mix(in srgb,var(--a-warn) 18%,var(--a-elev));color:var(--a-warn)}}'
         '.sv-wk{{background:color-mix(in srgb,var(--a-neg) 14%,var(--a-elev));color:var(--a-neg)}}'
-        '.sv-row{{display:grid;grid-template-columns:118px 1fr 40px 62px;gap:8px;align-items:center;margin:5px 0;font-size:10.5px}}'
+        '.sv-row{{display:grid;grid-template-columns:118px 1fr 40px;gap:8px;align-items:center;margin:5px 0;font-size:10.5px}}'
         '.sv-row.am .m-bar i{{background:var(--a-warn)}}.sv-row.am b{{color:var(--a-warn)}}'
         '.sv-peer{{position:relative;height:16px;margin:8px 0 2px;border-bottom:1px solid var(--a-div)}}'
         '.sv-peer i{{position:absolute;bottom:-4px;width:7px;height:7px;border-radius:50%;background:var(--a-ico);margin-left:-3px}}'
@@ -35,7 +35,7 @@ SHELL_A = ('<div class="m-wrap"><div class="m-app h780"><div style="display:flex
            '<div style="margin-top:12px">')
 SHELL_B = '</div></div></div></div></div>'
 BAND_CLASS = {"Excellent": "sv-ex", "Good": "sv-gd", "Average": "sv-av", "Below Average": "sv-bl", "Weak": "sv-wk"}
-LABELS = ["Rolling returns", "Beats benchmark", "Market capture", "Information ratio", "Sortino ratio", "Valuation", "Cost"]
+LABELS = ["Rolling returns", "Beats benchmark", "Market capture", "Information ratio", "Sortino", "Valuation", "Cost"]
 WEIGHTS = [20, 15, 25, 10, 15, 10, 5]
 BARS = [91.7, 95.8, 73.9, 65.2, 37.5, 100, 87.5]
 PEERS = [12, 19, 24, 27, 31, 36, 40, 44, 48, 52, 55, 58, 61, 64, 66, 68, 71, 73, 75, 78, 82, 84, 86, 90, 77.7]
@@ -49,7 +49,7 @@ def band(b):
     return f'<span class="sv-band {BAND_CLASS[b]}">{b}</span>'
 
 
-def card(*, score="77.7", b="Good", rank="Rank 2 of 25 in Large Cap", change="&#9650; 1.2 since 31 Oct 2026", notes=(), chips=(),
+def card(*, score="77.7", b="Good", rank="Rank 2 of 25 &middot; Large Cap, Regular plans &middot; as of 30 Nov 2026", change="&#9650; 1.2 since 31 Oct 2026", notes=(), chips=(),
          neutral=(), twin=False, not_scored=None, peers=True, open_bar=None, diag=False, held=False):
     out = ['<div class="m-card"><div class="m-ch"><h3>Unifolio Fund Score</h3><span class="m-sub">vs similar Large Cap funds</span></div>']
     if not_scored:
@@ -57,10 +57,10 @@ def card(*, score="77.7", b="Good", rank="Rank 2 of 25 in Large Cap", change="&#
     else:
         out.append(f'<div style="display:flex;gap:12px;align-items:center"><span class="m-ring lgr" style="--p:{float(score)}"><span>{score}</span></span>'
                    f'<div>{band(b)}<div style="font-size:11px;margin-top:4px"><b>{rank}</b></div>'
-                   f'<div class="m-note">{change}</div><div class="m-note">Score as of 30 Nov 2026 &middot; method 2.0</div></div></div>' if rank else
+                   f'<div class="m-note">{change}</div></div></div>' if rank else
                    f'<div style="display:flex;gap:12px;align-items:center"><span class="m-ring lgr" style="--p:{float(score)}"><span>{score}</span></span>'
-                   f'<div>{band(b)}<div class="m-note">Score as of 30 Nov 2026 &middot; method 2.0</div></div></div>')
-        for t in ([("Score of the Growth option of this fund.")] if twin else []) + list(notes):
+                   f'<div>{band(b)}</div></div>')
+        for t in ([("Scored on the Growth plan of this fund")] if twin else []) + list(notes):
             out.append(f'<p class="m-note nw" style="background:var(--a-card);padding:6px 8px;border-radius:8px;margin:8px 0 0">{esc(t)}</p>')
         if chips:
             out.append('<div style="margin-top:8px">' + "".join(f'<span class="sv-chip{" am" if c.startswith("DATA") else ""}">{esc(c)}</span>' for c in chips) + '</div>')
@@ -73,14 +73,15 @@ def card(*, score="77.7", b="Good", rank="Rank 2 of 25 in Large Cap", change="&#
             n = i in neutral
             val = "50*" if n else (str(int(v)) if v == int(v) else f"{v:.1f}")
             out.append(f'<div class="sv-row{" am" if n else ""}"><span>{lab}</span><div class="m-bar"><i style="width:{50 if n else v}%"></i></div>'
-                       f'<b>{val}</b><span class="m-note">{w}% weight</span></div>')
+                       f'<b>{val}</b></div>')
             if n:
-                out.append('<div class="m-note" style="margin:-2px 0 4px 126px;color:var(--a-warn)">Neutral: not enough data for this part.</div>')
+                out.append(f'<div class="m-note" style="margin:-2px 0 4px 126px;color:var(--a-warn)">Not computable: {LABELS[i].lower()}, set to neutral</div>')
             if open_bar == i:
                 out.append('<div class="m-note nw" style="margin:-2px 0 4px 126px">Captured 85% of the benchmark&rsquo;s up months and 87% of its down months. '
                            '<span class="sv-todo">TODO(copy)</span></div>')
         out.append('</div>')
-        out.append('<div style="margin-top:6px"><a class="m-note" style="color:var(--a-postext);font-weight:700">How the score works</a></div>')
+        out.append('<div class="m-note" style="margin-top:4px">Weights 20 &middot; 15 &middot; 25 &middot; 10 &middot; 15 &middot; 10 &middot; 5</div>')
+        out.append('<div style="margin-top:6px"><a class="m-note" style="color:var(--a-postext);font-weight:700">How is this calculated</a></div>')
     if diag:
         rows = [("Max drawdown", "-14.2%"), ("Upside capture", "96.8"), ("Downside capture", "89.4"), ("Alpha", "2.1%"), ("Beta", "0.94"),
                 ("R-squared", "0.97"), ("Tracking error", "3.4%"), ("Expense ratio vs same-plan median", "-18 bps")]
@@ -110,7 +111,7 @@ FUNDS = [("Harbor Large Cap Fund", "Asha", "Good", "77.7", "2 of 25", "+1.2", ["
          ("Zenith Value Fund", "Asha", "Weak", "22.6", "12 of 12", "&minus;4.4", []),
          ("Lotus Balanced Advantage Fund", "Asha", None, None, None, None, []),
          ("Nimbus Corporate Bond Fund", "Vikram", None, None, None, None, [])]
-NS_TEXT = "Not scored: the score covers only some fund categories."
+NS_TEXT = "Not scored yet: our score covers diversified equity funds for now"
 
 
 def table(funds):
@@ -161,11 +162,11 @@ def pdf(funds):
 
 SETS = {
     "SV1": [("01-ready", "Fund page, score card: ready", lambda: fundpage(card(open_bar=2))),
-            ("02-provisional", "Provisional", lambda: fundpage(card(score="64.1", b="Good", rank=None, notes=["Provisional score: some figures are still settling."], chips=["PROVISIONAL"]))),
-            ("03-small-peer-group", "Small peer group", lambda: fundpage(card(score="55.4", b="Average", rank="Rank 4 of 8 in Multi Cap", notes=["Compared with a small group of 8 funds."], chips=["SMALL PEER GROUP"]))),
-            ("04-data-incomplete", "Data incomplete", lambda: fundpage(card(neutral=(3,), notes=["Some data is missing: Information ratio."], chips=["DATA INCOMPLETE: Information ratio"]))),
-            ("05-held", "Held", lambda: fundpage(card(notes=["Score held since 12 Dec 2026 while new data is checked."]))),
-            ("06-not-scored-plan-unknown", "Not scored: plan unknown", lambda: fundpage(card(not_scored="Not scored: we do not know whether this is a Direct or Regular plan."))),
+            ("02-provisional", "Provisional", lambda: fundpage(card(score="64.1", b="Good", rank=None, notes=["Provisional: under 7 years of history, scored on 3 years"], chips=["PROVISIONAL"]))),
+            ("03-small-peer-group", "Small peer group", lambda: fundpage(card(score="55.4", b="Average", rank="Rank 4 of 8 in Multi Cap", notes=["Only 8 funds in this group"], chips=["SMALL PEER GROUP"]))),
+            ("04-data-incomplete", "Data incomplete", lambda: fundpage(card(neutral=(3,), chips=["DATA INCOMPLETE: IR"]))),
+            ("05-held", "Held", lambda: fundpage(card(notes=["Being reviewed"]))),
+            ("06-not-scored-plan-unknown", "Not scored: plan unknown", lambda: fundpage(card(not_scored="Not scored: plan type unknown"))),
             ("07-not-scored-out-of-scope", "Not scored: out of scope", lambda: fundpage(card(not_scored=NS_TEXT))),
             ("08-idcw-growth-twin", "IDCW holding", lambda: fundpage(card(twin=True))),
             ("09-risk-diagnostics-open", "Risk diagnostics open", lambda: fundpage(card(diag=True)))],
