@@ -33,9 +33,33 @@ def test_import_without_beautifulsoup(monkeypatch):
     ('2021-05-05-prid51528.html', date(2021, 5, 5), Decimal('3.312900')),
     # From Jun 2026: label "Weighted Average Price (₹)/Yield", date as "Dec 02, 2026".
     ('2026-12-02-prid64103.html', date(2026, 12, 2), Decimal('6.095700')),
+    # Per-tenor 91-day releases, 2016 to Oct 2019 (found by discovery only from Dec 2026).
+    # Price only until 2018: the yield comes from the weighted average price, here ₹ 98.51,
+    # one paisa above the cut-off (₹ 98.50, YTM 6.1081%), so a little under the cut-off yield.
+    ('2017-04-19-prid40208.html', date(2017, 4, 19), Decimal('6.066768')),
+    # "91-Days Treasury Bills: ..." (no space before the colon), weighted average = cut-off.
+    ('2017-09-27-prid41783.html', date(2017, 9, 27), Decimal('6.108105')),
+    # From Jan 2019 the per-tenor page prints the WAY next to the price: that is used as is.
+    ('2019-02-06-prid46226.html', date(2019, 2, 6), Decimal('6.560700')),
 ])
 def test_parse_rbi_auction_sample(filename, day, rate):
     assert tbill.parse_rbi_auction((FIXTURES / filename).read_text(encoding='utf-8')) == (day, rate)
+
+
+def test_price_only_yield_formula_matches_rbis_own_published_cut_off_yield():
+    # 27 Sep 2017: weighted average price = cut-off price = ₹ 98.50, and RBI prints the cut-off
+    # yield (YTM: 6.1081%). The derived yield must agree with RBI's figure to its 4 decimals.
+    html = (FIXTURES / '2017-09-27-prid41783.html').read_text(encoding='utf-8')
+    assert '₹ 98.50 (YTM: 6.1081%)' in ' '.join(html.split()).replace('<br>', '')
+    _, rate = tbill.parse_rbi_auction(html)
+    assert abs(rate - Decimal('6.1081')) < Decimal('0.00005')
+
+
+def test_2016_page_with_every_bid_rejected_is_a_no_result():
+    # 27 Jan 2016: 0 competitive bids accepted, prices printed as "₹ 0.00".
+    html = (FIXTURES / '2016-01-27-prid36078.html').read_text(encoding='utf-8')
+    with pytest.raises(tbill.NoAuctionResult):
+        tbill.parse_rbi_auction(html)
 
 
 def test_no_91_day_allotment_is_a_no_result_not_a_parse_error():
@@ -48,6 +72,18 @@ def test_no_91_day_allotment_is_a_no_result_not_a_parse_error():
     with pytest.raises(tbill.NoAuctionResult):
         tbill.parse_rbi_auction(bare)
     assert issubclass(tbill.NoAuctionResult, ValueError)
+
+
+@pytest.mark.parametrize('title', ['182-Days Treasury Bills : Full Auction Result',
+                                   '364-Days Treasury Bills: Full Auction Result',
+                                   '312-Days MSS- Treasury Bills : Full Auction Result'])
+def test_per_tenor_release_for_another_tenor_is_refused_not_read_as_91_day(title):
+    # Before Nov 2019 each tenor had its own release in the same layout as the 91-day one.
+    html = (FIXTURES / '2016-05-11-prid36953.html').read_text(encoding='utf-8')
+    assert '91-Days Treasury Bills : Full Auction Result' in html
+    with pytest.raises(ValueError) as exc:
+        tbill.parse_rbi_auction(html.replace('91-Days Treasury Bills : Full Auction Result', title))
+    assert not isinstance(exc.value, (tbill.UnreadableAuction, tbill.NoAuctionResult))
 
 
 def test_new_layout_without_way_is_still_rejected():
@@ -194,6 +230,72 @@ def test_parse_listing_returns_the_four_march_releases():
     assert parse_listing(listing('2026_03')) == [62325, 62363, 62402, 62440]
     assert parse_listing('<a href="BS_PressReleaseDisplay.aspx?prid=7"> treasury Bills: '
                          '<b>Full</b> Auction Result </a>' * 2) == [7]
+
+
+def test_parse_listing_finds_the_per_tenor_91_day_titles_used_to_oct_2019():
+    # Real listing rows from 2016 to 2019. Before Nov 2019 RBI put each tenor in its own
+    # release; the 91-day one must be found, the 182/364-day, MSS, CMB and cut-off ones not.
+    from app.services.analytics.rbi_release_discovery import parse_listing
+    assert parse_listing(listing('2016_2019_titles')) == [36078, 38898, 41783, 48507]
+
+
+@pytest.mark.parametrize('status', [418, 429])
+def test_discovery_pauses_and_retries_once_on_418_or_429(no_pacing, caplog, status):
+    from app.services.analytics.rbi_release_discovery import TRANSIENT_PAUSE_SECONDS, discover_prids
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        if request.method == 'GET':
+            return httpx.Response(200, text=listing('recent'))
+        # The first month post is refused once, then answered.
+        return httpx.Response(status) if len(requests) == 2 else httpx.Response(200, text=listing('2026_03'))
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            return await discover_prids(http, date(2026, 3, 1), date(2026, 3, 31))
+
+    assert asyncio.run(run()) == [62325, 62363, 62402, 62440]
+    assert [r.method for r in requests] == ['GET', 'POST', 'POST']
+    assert no_pacing == [1, 1, TRANSIENT_PAUSE_SECONDS]
+    assert f'TBILL_DISCOVERY_THROTTLED status={status}' in caplog.text
+
+
+@pytest.mark.parametrize('status', [418, 429])
+def test_discovery_gives_up_after_one_retry_on_418_or_429(no_pacing, status):
+    from app.services.analytics.rbi_release_discovery import discover_prids
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return httpx.Response(status)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            await discover_prids(http, date(2026, 3, 1), date(2026, 3, 31))
+
+    with pytest.raises(httpx.HTTPStatusError):
+        asyncio.run(run())
+    assert len(requests) == 2
+
+
+def test_daily_job_survives_a_418_on_discovery(db_session, tmp_path, no_pacing, caplog):
+    # 8 Dec 2026: RBI answered the daily job's listing request with 418. The job keeps the
+    # known releases, alerts, and exits 0; it does not crash.
+    from scripts.jobs import tbill_series_daily as job
+
+    def respond(request):
+        if request.url.params:
+            return httpx.Response(200, text=auction())
+        return httpx.Response(418)
+
+    client = tbill.RbiAuctionClient(releases=[(date(2026, 3, 18), 62402)], cache_dir=tmp_path,
+                                   http=httpx.AsyncClient(transport=httpx.MockTransport(respond)))
+    assert job.run(db_session, today=date(2026, 3, 20), client=client) == 0
+    asyncio.run(client.http.aclose())
+    assert 'TBILL_DISCOVERY_THROTTLED status=418' in caplog.text
+    assert 'BENCHMARK_ALERT TBILL_DISCOVERY_FAILED reason=HTTPStatusError' in caplog.text
+    assert db_session.query(BenchmarkIndexHistory).count() == 1
 
 
 def test_parse_form_finds_the_three_hidden_fields():
@@ -467,6 +569,25 @@ def test_transient_release_failure_is_retried_once(tmp_path, no_pacing):
 
     assert asyncio.run(run()) == ([(date(2026, 3, 18), Decimal('5.300000'))], 0)
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize('status', [418, 429])
+def test_release_page_418_or_429_gets_the_long_pause_before_its_one_retry(tmp_path, no_pacing, status):
+    from app.services.analytics.rbi_release_discovery import TRANSIENT_PAUSE_SECONDS
+    calls = []
+
+    def throttled(request):
+        calls.append(request)
+        return httpx.Response(status) if len(calls) == 1 else httpx.Response(200, text=auction())
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_serve({1: throttled}))) as http:
+            client = tbill.RbiAuctionClient(releases=[], prids=[1], cache_dir=tmp_path, http=http)
+            return await client.fetch(date(2026, 1, 1)), client.fetch_failed_count
+
+    assert asyncio.run(run()) == ([(date(2026, 3, 18), Decimal('5.300000'))], 0)
+    assert len(calls) == 2
+    assert no_pacing == [1, TRANSIENT_PAUSE_SECONDS]
 
 
 def test_daily_job_captures_the_newest_new_layout_release_and_stays_quiet(db_session, tmp_path, no_pacing, caplog):

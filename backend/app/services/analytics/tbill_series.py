@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.models.enums import BenchmarkReturnType
 from app.models.reference import BenchmarkIndexHistory
 from app.services.admin.settings_admin import SETTING_SPECS, SettingSpec, register_setting_spec
+from app.services.analytics.rbi_release_discovery import TRANSIENT_PAUSE_SECONDS, TRANSIENT_STATUSES
 from app.services.source_watch.hooks import client_hooks
 
 RBI_AUCTION_URL = 'https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid={prid}'
@@ -116,8 +117,13 @@ def _auction_header(html: str) -> tuple[_AuctionHTMLParser, str, date]:
     parser.feed(html)
     parser.close()
     text = ' '.join(parser.text)
-    if not re.search(r'Treasury Bills\s*:\s*Full Auction Result', text, re.I):
+    title = re.search(r'(?:(\d+)\s*-?\s*Days?\s*(?:MSS\s*-?\s*)?)?Treasury Bills\s*:\s*Full Auction Result', text, re.I)
+    if title is None:
         raise ValueError('Not an RBI Treasury Bills full auction result')
+    if title[1] is not None and int(title[1]) != 91:
+        # To Oct 2019 each tenor had its own release in the 91-day page's layout; never read
+        # a 182-day, 364-day or MSS bill as the 91-day yield.
+        raise ValueError(f'Not the 91-day release ({title[1]}-day)')
     match = re.search(r'Date of Auction\s*:\s*([A-Za-z]+ \d{1,2}, \d{4})', text, re.I)
     if match is None:
         match = re.search(r'Date\s*:\s*([A-Za-z]+ \d{1,2}, \d{4})', text)
@@ -174,6 +180,10 @@ def _parse_auction_body(parser: _AuctionHTMLParser, text: str, day: date) -> tup
     elif label[1] is None and tenors == [91]:
         # 2016-era single-tenor page: only a weighted average price, so derive the yield.
         price = Decimal(cells[0].replace('₹', '').strip())
+        if price == 0:
+            # 27 Jan and 24 Feb 2016: RBI rejected every bid and printed the prices as "₹ 0.00"
+            # (0 bids accepted). Like the later "-" pages, that week simply has no yield.
+            raise NoAuctionResult('No 91-day bids accepted (price 0.00)')
         if not price.is_finite() or not 0 < price <= 100:
             raise ValueError('Invalid weighted average price')
         rate = (Decimal(100) / price - 1) * 365 / 91 * 100
@@ -214,9 +224,12 @@ class RbiAuctionClient:
         days; before this, one bad release page raised and failed the whole daily job, so a page
         that still fails is now a logged skip. The next daily run reads both months again."""
         error: httpx.HTTPError | None = None
-        for wait in (1, 5):
+        for attempt in range(2):
+            # A 418 or 429 is RBI asking us to slow down: the one retry waits much longer.
+            throttled = (isinstance(error, httpx.HTTPStatusError)
+                         and error.response.status_code in TRANSIENT_STATUSES)
+            await asyncio.sleep(1 if attempt == 0 else TRANSIENT_PAUSE_SECONDS if throttled else 5)
             # No automatic redirects: a redirect here means RBI's error page, not the release.
-            await asyncio.sleep(wait)
             try:
                 response = await http.get(RBI_AUCTION_URL.format(prid=prid), follow_redirects=False,
                                           headers={'User-Agent': 'Unifolio/1.0 (RBI weekly T-bill research; Source: RBI)'})

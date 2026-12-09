@@ -3,7 +3,7 @@
 Example: python scripts/tbill_backfill.py --prids-file /data/rbi-prids.json
 The JSON list is [{"date": "2016-05-11", "prid": 36953}, ...].
 Use --discover to find releases from --since to today. A first run takes about
-10 to 15 minutes (about 120 month posts plus about 500 release pages at one per
+15 to 20 minutes (about 130 month posts plus about 570 release pages at one per
 second); the cache makes a rerun fast.
 """
 import argparse
