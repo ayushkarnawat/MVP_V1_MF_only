@@ -9,6 +9,7 @@ import { JobsPage } from "./features/jobs/JobsPage";
 import { MfCentralPage } from "./features/mf-central/MfCentralPage";
 import { PrivacyPage } from "./features/privacy/PrivacyPage";
 import { QualityPage } from "./features/quality/QualityPage";
+import { ScorerReviewPage } from "./features/scorer-review/ScorerReviewPage";
 import { ReferencePage } from "./features/reference/ReferencePage";
 import { ResultsPage } from "./features/results/ResultsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
@@ -107,6 +108,7 @@ function ProtectedAdminLayout() {
         <Route path="mf-central" element={<MfCentralPage me={me} />} />
         <Route path="system" element={<SystemPage />} />
         <Route path="content" element={<ContentPage me={me} />} />
+        <Route path="scorer-review" element={can(me, "scorer.review") ? <ScorerReviewPage me={me} /> : <NotAllowedPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     </AdminShell>
