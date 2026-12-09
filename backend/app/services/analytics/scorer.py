@@ -39,7 +39,7 @@ from app.services.analytics.risk_metrics import (
 )
 from app.services.analytics.schemas import FundScoreRow
 from app.services.analytics.scheme_universe import CategoryPeers, canonical_category, get_category_peers
-from app.services.analytics.ter import _latest_ter_for_scheme
+from app.services.analytics.category_ter import category_ter_context as _category_ter_context
 
 _RETURN_WEIGHT = Decimal("0.45")
 _RISK_WEIGHT = Decimal("0.30")
@@ -203,22 +203,6 @@ async def _compute_category_component_scores(
             "consistency_total_windows": Decimal(consistency_pair[1]) if consistency_pair else None,
         }
     return scores
-
-
-async def _category_ter_context(
-    db: Session, universe: list[Scheme]
-) -> tuple[dict[uuid.UUID, Decimal], Decimal | None]:
-    """TER-vs-category-average inputs, computed once per category so a
-    portfolio holding several funds in the same category doesn't repeat
-    the AUM-weighted average for every held scheme in it."""
-    if not universe:
-        return {}, None
-    ter_by_scheme = {
-        s.id: info[0] for s in universe if (info := _latest_ter_for_scheme(db, s.id)) is not None
-    }
-    aaum_by_scheme = _latest_aaum_by_scheme(db, list(ter_by_scheme.keys()))
-    category_avg = _aum_weighted_average(ter_by_scheme, aaum_by_scheme)
-    return ter_by_scheme, category_avg
 
 
 def _cost_adjustment_from_context(
