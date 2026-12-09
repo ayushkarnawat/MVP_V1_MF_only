@@ -34,7 +34,7 @@ def state_file(set_id: str, state: int) -> Path:
 
 def wrap_markup(path: Path) -> str:
     text = path.read_text(encoding="utf-8")
-    start = text.index('<div class="m-wrap">')
+    start = re.search(r'<div class="m-wrap"[^>]*>', text).start()
     end = text.rfind("</body>")
     return text[start:end].strip()
 
@@ -62,7 +62,7 @@ def build(card: dict) -> str:
         f"**DRAFT** ({card['date']}). {card['draft_note']}",
         "",
         "## Header",
-        f"- Worker: Antigravity. Open this folder: `C:\\Users\\Dell\\ag-explore-{card['lane']}`. Branch: `ag/{card['branch']}`. {card['new_or_reuse']}. Cut from `{card['cut_from']}`.",
+        f"- Worker: Antigravity. Open this folder: `{card.get('folder') or 'C:' + chr(92) + 'Users' + chr(92) + 'Dell' + chr(92) + 'ag-explore-' + card['lane']}`. Branch: `ag/{card['branch']}`. {card['new_or_reuse']}. Cut from `{card['cut_from']}`.",
         "",
         "## 1. Status and parent",
         card["parent"],
@@ -111,6 +111,6 @@ for _f in sorted(HERE.glob("packet_cards*.json")):  # packet_cards.json (X1) plu
 if __name__ == "__main__":
     key = sys.argv[1]
     text = build(CARDS[key])
-    target = OUT / f"2026-12-07-explore-{key}-packet.md"
+    target = OUT / (CARDS[key].get("out") or f"2026-12-07-explore-{key}-packet.md")
     target.write_text(text, encoding="utf-8", newline="\n")
     print(target, len(text))

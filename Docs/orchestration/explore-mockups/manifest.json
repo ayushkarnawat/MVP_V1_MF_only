@@ -376,5 +376,167 @@
   "caption": "The brief's extra features, drawn as one strip so they can be judged together",
   "file": "S23/01-watchlist-compare-tray-month-picker-report-a.html",
   "bytes": 4042
+ },
+ {
+  "set": "SV1",
+  "setTitle": "SV1",
+  "state": 1,
+  "label": "ready",
+  "caption": "",
+  "file": "SV1/01-ready.html",
+  "bytes": 6301
+ },
+ {
+  "set": "SV1",
+  "setTitle": "SV1",
+  "state": 2,
+  "label": "provisional",
+  "caption": "",
+  "file": "SV1/02-provisional.html",
+  "bytes": 6144
+ },
+ {
+  "set": "SV1",
+  "setTitle": "SV1",
+  "state": 3,
+  "label": "small-peer-group",
+  "caption": "",
+  "file": "SV1/03-small-peer-group.html",
+  "bytes": 6267
+ },
+ {
+  "set": "SV1",
+  "setTitle": "SV1",
+  "state": 4,
+  "label": "data-incomplete",
+  "caption": "",
+  "file": "SV1/04-data-incomplete.html",
+  "bytes": 6311
+ },
+ {
+  "set": "SV1",
+  "setTitle": "SV1",
+  "state": 5,
+  "label": "held",
+  "caption": "",
+  "file": "SV1/05-held.html",
+  "bytes": 6198
+ },
+ {
+  "set": "SV1",
+  "setTitle": "SV1",
+  "state": 6,
+  "label": "not-scored-plan-unknown",
+  "caption": "",
+  "file": "SV1/06-not-scored-plan-unknown.html",
+  "bytes": 3555
+ },
+ {
+  "set": "SV1",
+  "setTitle": "SV1",
+  "state": 7,
+  "label": "not-scored-out-of-scope",
+  "caption": "",
+  "file": "SV1/07-not-scored-out-of-scope.html",
+  "bytes": 3591
+ },
+ {
+  "set": "SV1",
+  "setTitle": "SV1",
+  "state": 8,
+  "label": "idcw-growth-twin",
+  "caption": "",
+  "file": "SV1/08-idcw-growth-twin.html",
+  "bytes": 6238
+ },
+ {
+  "set": "SV1",
+  "setTitle": "SV1",
+  "state": 9,
+  "label": "risk-diagnostics-open",
+  "caption": "",
+  "file": "SV1/09-risk-diagnostics-open.html",
+  "bytes": 6689
+ },
+ {
+  "set": "SV2",
+  "setTitle": "SV2",
+  "state": 1,
+  "label": "chip",
+  "caption": "",
+  "file": "SV2/01-chip.html",
+  "bytes": 2914
+ },
+ {
+  "set": "SV2",
+  "setTitle": "SV2",
+  "state": 2,
+  "label": "weak-fund-card",
+  "caption": "",
+  "file": "SV2/02-weak-fund-card.html",
+  "bytes": 3161
+ },
+ {
+  "set": "SV2",
+  "setTitle": "SV2",
+  "state": 3,
+  "label": "band-drop-card",
+  "caption": "",
+  "file": "SV2/03-band-drop-card.html",
+  "bytes": 3198
+ },
+ {
+  "set": "SV3",
+  "setTitle": "SV3",
+  "state": 1,
+  "label": "table",
+  "caption": "",
+  "file": "SV3/01-table.html",
+  "bytes": 4744
+ },
+ {
+  "set": "SV3",
+  "setTitle": "SV3",
+  "state": 2,
+  "label": "long-names",
+  "caption": "",
+  "file": "SV3/02-long-names.html",
+  "bytes": 3729
+ },
+ {
+  "set": "SV3",
+  "setTitle": "SV3",
+  "state": 3,
+  "label": "none-scored",
+  "caption": "",
+  "file": "SV3/03-none-scored.html",
+  "bytes": 3484
+ },
+ {
+  "set": "SV4",
+  "setTitle": "SV4",
+  "state": 1,
+  "label": "list",
+  "caption": "",
+  "file": "SV4/01-list.html",
+  "bytes": 5044
+ },
+ {
+  "set": "SV4",
+  "setTitle": "SV4",
+  "state": 2,
+  "label": "not-scored-only",
+  "caption": "",
+  "file": "SV4/02-not-scored-only.html",
+  "bytes": 2727
+ },
+ {
+  "set": "SV5",
+  "setTitle": "SV5",
+  "state": 1,
+  "label": "pdf-page",
+  "caption": "",
+  "file": "SV5/01-pdf-page.html",
+  "bytes": 4253
  }
 ]
