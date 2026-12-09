@@ -25,6 +25,8 @@ As in the master plan (they apply to every task here).
 
 ### Task SB-1: Migration, `held_reason` and `published_at`
 
+*Runs inside SB-7's Codex run, first, as its own commit (same handoff, lane and review).*
+
 **Files:** Create `backend/alembic/versions/<ledger-number>_sv2_score_hold_columns.py`; Modify `backend/app/models/reference.py` (`FundScoreV2`); Test `backend/tests/models/test_fund_score_v2.py`.
 
 **Produces:** `FundScoreV2.held_reason: str | None`, `FundScoreV2.published_at: datetime | None`; status values stay DRAFT / PUBLISHED / HELD.
@@ -114,6 +116,8 @@ Rule (spec §6, decisions section 1): provisional funds (36 to 83 months) are sc
 
 ### Task SB-6: `display_only` record and `PE_DATA_CHECK`
 
+*Runs inside SB-5's Codex run, second commit.*
+
 **Files:** Modify `scorer_v2/pipeline.py`; Test `test_pipeline_display_only.py`.
 
 `display_only` (strings, 1 dp, as the score card reads them; check `score_card.py` for the exact keys it expects): max drawdown, up capture, down capture, alpha, beta, R², tracking error, `ter_vs_median_bps`. Alpha is stored only if R² ≥ 0.70 for the group, otherwise `None` (spec §5.4 option); the others come from the library.
@@ -200,6 +204,8 @@ One new insight when a fund's published band changes month on month: "Score fell
 - [ ] **Step 2: Implement.** **Step 3:** green, commit.
 
 ### Task SB-13: PDF export payload
+
+*Runs inside SB-12's Codex run, second commit.*
 
 **Files:** Modify the export payload builder used by the M4 export (find with `git grep -n "export" backend/app/services/export*`; the section list is where the fund-page images and tables are assembled); Test next to its existing tests.
 

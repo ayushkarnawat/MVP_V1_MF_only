@@ -52,7 +52,7 @@ Fallback order when Codex is out of usage: Antigravity Sonnet 5.5, then Gemini, 
 
 ## Gates (Claude checks; none is a question for the owner except G0)
 
-- [ ] **G0 Owner confirms the three Phase 3 points** (decisions section 14): add `held_reason` and `published_at`; `scorer_v2/` imports the built library and config; backfills confirmed first. Defaults are proposed there; proceed on those if the owner says go.
+- [ ] **G0 (needed before SB-7 only) Owner confirms the three Phase 3 points** (decisions section 14): add `held_reason` and `published_at`; `scorer_v2/` imports the built library and config; backfills confirmed first. Defaults are proposed there; proceed on those if the owner says go.
 - [ ] **G1 Explore and the debt plan are merged** into `leapswitch-redesign` and deployed to staging (the combined guide `Docs/orchestration/2026-12-08-staging-deploy-guide-explore.md`, run by the manager). SB work may start on `batch/x4` before this, but nothing merges to `leapswitch-redesign` before G1.
 - [ ] **G2 Inputs on staging:** price gap repair done (128 schemes), `valuation-monthly` and `backfill_stock_pe.py` run, T-bill history loaded, `SB-15` input check passes for the last 3 month-ends. The dry run does not start before G2.
 - [ ] **G3 Mockups approved** by the owner (SF-0) before any Antigravity packet is sent.
@@ -61,13 +61,14 @@ Fallback order when Codex is out of usage: Antigravity Sonnet 5.5, then Gemini, 
 
 | Wave | Tasks | Parallel? |
 |---|---|---|
-| 0 | G0, SF-0 (mockups, Claude), SB-1 | SF-0 and SB-1 in parallel |
-| 1 | SB-2, SB-3, SB-14 | yes, disjoint files |
-| 2 | SB-4 → SB-5 → SB-6 → SB-7 | sequential (same package) then **Opus review R1** |
-| 3 | SB-8, SB-9, SB-10, SB-11, SB-12, SB-13 | SB-8/9 after SB-7; 10 to 13 after SB-7's table shape; all disjoint files |
-| 3 | SB-17 red tests per card, then SF-1 to SF-5 | one card per red-test batch; cards parallel |
+| 0 | SB-2, SB-3, SB-14 (Codex); SF-0 mockups (Claude); G0 | all in parallel |
+| 1 | SB-4 → SB-5 (with display-only) → SB-7 (with the migration) | sequential, then **Opus review R1** |
+| 2 | SB-8, SB-9, SB-10 | parallel (disjoint files) |
+| 3 | SB-11, SB-12 (with PDF data), then SB-17 red tests per card as each API lands, then SF-1 to SF-5 (G3 passed) | Codex up to 5 lanes, Antigravity up to 4 |
 | 4 | G2, SB-15 dry run on staging, whole-branch review **R2** (Opus) | sequential |
-| 5 | SB-16 + SF-6 (retire V1), integration, deploy guide (only on the owner's word), first run, switch on, QA round | sequential |
+| 5 | SB-16 + SF-6 (retire V1), integration, deploy guide (only on the owner's word), first run, switch on, QA round | SB-16 and SF-6 parallel, then sequential |
+
+**Merged runs (19 Codex runs total):** SB-1 (migration) runs first inside SB-7's lane; SB-6 (display-only record) runs inside SB-5's lane; SB-13 (PDF payload) runs inside SB-12's lane. Each keeps its own tests and its own commit; only the handoff, the lane and the review are shared. Task ids are unchanged.
 
 ## Token budget rules (binding on the orchestrator)
 
@@ -99,19 +100,19 @@ The Explore planning used up a whole usage window. This plan is written so that 
 
 | Id | Task | Worker | Size | Needs |
 |---|---|---|---|---|
-| SB-1 | Migration: `held_reason`, `published_at` on `fund_score_v2` | Codex | S | G0 |
+| SB-1 | Migration: `held_reason`, `published_at` on `fund_score_v2` | Codex, inside SB-7's run | S | G0 |
 | SB-2 | `scorer_v2/universe.py`: eligible funds and gates | Codex | M | |
 | SB-3 | `scorer_v2/inputs.py`: bulk month-end series loader | Codex | M | |
 | SB-4 | `scorer_v2/pipeline.py`: full run, components, score | Codex | L | SB-2, SB-3 |
-| SB-5 | Provisional run, peer flags, ranks | Codex | M | SB-4 |
-| SB-6 | `display_only` record and `PE_DATA_CHECK` | Codex | S | SB-5 |
-| SB-7 | `persist.py`: idempotent write, QA hold | Codex | M | SB-1, SB-6 |
+| SB-5 | Provisional run, peer flags, ranks (+ SB-6) | Codex | M | SB-4 |
+| SB-6 | `display_only` record and `PE_DATA_CHECK` | Codex, inside SB-5's run | S | SB-4 |
+| SB-7 | `persist.py`: idempotent write, QA hold (+ SB-1) | Codex | M | G0, SB-5 |
 | SB-8 | `scorer-v2-monthly` job, `--as-of`, run summary, alert line | Codex | M | SB-7 |
 | SB-9 | Admin: JobSpec, held-scores provider, publish and keep-held | Codex | M | SB-7 |
 | SB-10 | Fund-level score API (fund page, held-funds list) | Codex + Claude tests | M | SB-7 |
 | SB-11 | Home: chip, weak card, band-drop card | Codex | M | SB-10 |
-| SB-12 | Insights: band-change line, rewire off `scorer.py` | Codex | M | SB-10 |
-| SB-13 | PDF export payload: "Fund scores" rows | Codex | S | SB-10 |
+| SB-12 | Insights: band-change line, rewire off `scorer.py` (+ SB-13) | Codex | M | SB-10 |
+| SB-13 | PDF export payload: "Fund scores" rows | Codex, inside SB-12's run | S | SB-10 |
 | SB-14 | CAS and MF Central scheme mapping checks | Codex | S | |
 | SB-15 | Input check, dry run script, sanity report | Codex + manager | M | G2, SB-8 |
 | SB-16 | Retire V1 and A09 leftovers (backend) | Codex, Sonnet list check | L | all FE cards merged |
