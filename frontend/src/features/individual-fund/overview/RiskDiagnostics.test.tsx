@@ -35,5 +35,5 @@ it("null_value_shows_a_dash", () => {
   expect(within(screen.getByTestId("risk-diagnostics-row-alpha")).getByText("—")).toBeVisible();
 });
 it.each([{}, undefined])("empty_or_missing_displayOnly_renders_nothing", (displayOnly) => {
-  expect(render(<RiskDiagnostics displayOnly={displayOnly} />).container).toBeEmptyDOMElement();
+  expect(render(<RiskDiagnostics displayOnly={displayOnly as never} />).container).toBeEmptyDOMElement();
 });

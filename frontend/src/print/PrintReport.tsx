@@ -55,12 +55,15 @@ function ReportAssembly({ options, browser }: { options: PrintOptions; browser: 
     window.__unifolioSetPrintPages = setPrintPages;
     return () => { if (window.__unifolioSetPrintPages === setPrintPages) delete window.__unifolioSetPrintPages; };
   }, []);
-  const requested = new Set(options.sectionIds);
-  const full = options.sectionIds.length === Object.keys(PRINT_SECTIONS).length && requested.size === options.sectionIds.length && Object.keys(PRINT_SECTIONS).every(id => requested.has(id));
+  // Sections flagged `skip` (Fund scores) have no body in this flow: the scores print as the separate last page below.
+  const printedIds = options.sectionIds.filter(id => !PRINT_SECTIONS[id].skip);
+  const requested = new Set(printedIds);
+  const registered = Object.keys(PRINT_SECTIONS).filter(id => !PRINT_SECTIONS[id].skip);
+  const full = printedIds.length === registered.length && requested.size === printedIds.length && registered.every(id => requested.has(id));
   const scopeName = options.scope === "family" && options.meta.holderName ? `${options.meta.holderName} and family` : options.meta.scopeName;
-  const scopeLabel = full ? `${options.scope === "family" ? "Family Combined" : options.meta.scopeName}, full report` : `${options.meta.scopeName}, ${options.sectionIds.length} sections`;
+  const scopeLabel = full ? `${options.scope === "family" ? "Family Combined" : options.meta.scopeName}, full report` : `${options.meta.scopeName}, ${printedIds.length} sections`;
   const dataDates = options.dataDates ? [formatDataDateParts("prices", dates.pricesIso), formatDataDateParts("holdings", dates.holdingsIso)].filter(part => part !== null) : [];
-  const entries = options.sectionIds.map(id => ({ tab: TAB_LABELS[PRINT_SECTIONS[id].tab], title: PRINT_SECTIONS[id].title, page: pages[id] ?? null }));
+  const entries = printedIds.map(id => ({ tab: TAB_LABELS[PRINT_SECTIONS[id].tab], title: PRINT_SECTIONS[id].title, page: pages[id] ?? null }));
   entries.push({ tab: "Notes", title: "Notes", page: pages.notes ?? null });
   const fundScores: FundScoresPageProps["data"] = (options as { fund_scores?: FundScoresPageProps["data"] }).fund_scores ?? null;
   return <><style>{"@media print { .print-browser-message { display: none !important; } }"}</style>

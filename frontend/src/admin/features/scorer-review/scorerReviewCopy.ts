@@ -1,12 +1,12 @@
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata",
-});
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// The Admin site does not use Intl; the date arrives as YYYY-MM-DD, so format it by hand ("30 Nov 2026").
+const formatDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 
 export const scorerReviewCopy = {
   title: "Scorer review",
   subtitle: "Funds whose new score moved more than 15 points from the last published one. The old score keeps showing until you decide.",
   count: (n: number) => `${n} ${n === 1 ? "score" : "scores"} waiting for your review`,
-  asOf: (date: string | null) => date ? `as of ${dateFormat.format(new Date(`${date}T00:00:00Z`))}` : "",
+  asOf: (date: string | null) => date ? `as of ${formatDate(date)}` : "",
   headers: ["Fund", "Plan", "Last published", "New score", "Move", "Why held"],
   keepOld: "Keep old scores",
   publishSelected: "Publish selected",
