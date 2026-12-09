@@ -1,3 +1,5 @@
+import type { FundScoresPageProps } from "./FundScoresPage.props";
+
 export interface ContentsEntry {
   tab: string;
   title: string;
@@ -6,6 +8,7 @@ export interface ContentsEntry {
 
 export interface ContentsProps {
   entries: ContentsEntry[];
+  fund_scores?: FundScoresPageProps["data"];
 }
 
 interface ContentsGroup {
@@ -28,8 +31,12 @@ function groupByTab(entries: ContentsEntry[]): ContentsGroup[] {
   return groups;
 }
 
-export function Contents({ entries }: ContentsProps) {
-  const groups = groupByTab(entries);
+export function Contents({ entries, fund_scores }: ContentsProps) {
+  const allEntries =
+    fund_scores?.status === "ready"
+      ? [...entries, { tab: "Fund scores", title: "Fund scores", page: null }]
+      : entries;
+  const groups = groupByTab(allEntries);
 
   return (
     <section className="print-contents" aria-label="Contents">
