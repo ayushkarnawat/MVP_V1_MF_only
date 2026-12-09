@@ -30,12 +30,10 @@ from app.services.fund_page.peers import (
 from app.services.fund_page.performance import period_series
 from app.services.fund_page.returns import current_returns, inception_returns
 from app.services.fund_page.risk import compute_risk
-from app.services.fund_page.score import build_score
 from app.services.fund_page.schemas import (
     CategoryReturnsResponse,
     CategorySeriesResponse,
     CompositionResponse,
-    ExploreScoreResponse,
     FolioNumberResponse,
     FundComparisonResponse,
     FundOverlapResponse,
@@ -48,7 +46,6 @@ from app.services.fund_page.schemas import (
     RiskResponse,
     RollingResponse,
     ScatterResponse,
-    ScoreResponse,
     SummaryResponse,
     Unavailable,
 )
@@ -190,19 +187,6 @@ async def manager(
 ):
     scheme = _scheme_or_404(db, scheme_id)
     return build_manager(db, scheme, now.date())
-
-
-@router.get("/{scheme_id}/score", response_model=ScoreResponse | ExploreScoreResponse | Unavailable)
-async def score(
-    scheme_id: uuid.UUID,
-    scope: str = "combined",
-    user: User = Depends(get_data_user),
-    db: Session = Depends(get_db),
-    now: datetime = Depends(get_now_ist),
-):
-    scheme = _scheme_or_404(db, scheme_id)
-    ctx = resolve_scope(db, user.id, scope)
-    return await build_score(db, scheme, ctx, user.id, now.date(), now)
 
 
 @router.get(

@@ -785,20 +785,6 @@ def test_held_fund_under_three_years_still_reads_not_enough_history():
     db.close()
 
 
-def test_blended_helper_still_feeds_the_score():
-    import app.services.analytics.scorer as scorer
-    db = _session()
-    fund = _scheme(db)
-    navs = {fund.id: {_TODAY: Decimal("20"), _START_3Y: Decimal("10"), _START_5Y: Decimal("8")}}
-    with patch.object(category_ranking_module, "warm_nav_history", new=AsyncMock()), \
-         patch.object(category_ranking_module, "_bulk_nav_on_or_before", return_value=navs), \
-         patch.object(scorer, "build_monthly_series_bulk", return_value={fund.id: []}):
-        score = asyncio.run(scorer._compute_category_component_scores(db, [fund], _TODAY))[fund.id]
-    expected = Decimal(".4") * _cagr(Decimal("10"), Decimal("20"), 3) + Decimal(".6") * _cagr(Decimal("8"), Decimal("20"), 5)
-    assert score["scheme_return"] == expected
-    db.close()
-
-
 def test_no_module_imports_rank_and_percentile():
     import ast
     from pathlib import Path

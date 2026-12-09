@@ -12,7 +12,7 @@ import pytest
 from app.models.enums import SchemePlanType
 from app.models.reference import NavHistory, SchemeTer
 from app.services.dashboard import holdings, nav
-from app.services.fund_page import score, summary
+from app.services.fund_page import summary
 from app.services.fund_page.scope import ScopeContext
 from tests.services.fund_page.factories import (
     TODAY, add_folio, add_purchase, add_scheme, add_user_household, make_session,
@@ -76,21 +76,6 @@ def test_no_live_price_fetch_for_not_held(fund, monkeypatch):
     assert response.nav_stale is False
     fetch.assert_not_called()
     summary.warm_nav_history.assert_not_called()
-
-
-def test_score_for_not_held_does_not_commit(fund, monkeypatch):
-    db, household, scheme, ctx = fund
-    commit = Mock(wraps=db.commit)
-    monkeypatch.setattr(db, "commit", commit)
-    scorer = AsyncMock(side_effect=AssertionError("not-held score must not compute"))
-    monkeypatch.setattr(score, "compute_fund_score", scorer)
-    response = asyncio.run(score.build_score(
-        db, scheme, ctx, household.user_id, TODAY,
-        datetime(2026, 10, 23, 13, 30, tzinfo=timezone.utc),
-    ))
-    assert response.model_dump(mode="json") == {"status": "unavailable", "reason": "score_off"}
-    commit.assert_not_called()
-    scorer.assert_not_called()
 
 
 def test_held_by_other_member_shape_unchanged(fund):

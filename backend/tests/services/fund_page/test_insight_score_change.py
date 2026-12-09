@@ -10,7 +10,7 @@ import pytest
 
 from app.models.app_settings import AppSetting
 from app.models.enums import SchemePlanType
-from app.models.reference import FundScore, FundScoreV2
+from app.models.reference import FundScoreV2
 from app.services.fund_page.insights import engine
 from app.services.fund_page.scope import ScopeContext
 from app.services.settings import clear_settings_cache
@@ -155,15 +155,14 @@ def test_category_ter_context_moved_behaviour_unchanged(db_session, monkeypatch)
 
 def test_blended_returns_match_previous_build_score_values(held, monkeypatch):
     from app.services.fund_page.blended_returns import build_blended_returns
-    from tests.services.fund_page.test_fund_page_score import _row
 
     db, household, scheme, ctx = held
     put_section(db, household.user_id, ctx.scope_key, "score",
-                {"funds": [_row(scheme).model_dump(mode="json")]}, NOW,
+                {"funds": [{"scheme_id": str(scheme.id), "scheme_return": "0.19", "category_avg_return": "0.16"}]}, NOW,
                 household_member_id=ctx.member_ids[0])
     result = asyncio.run(build_blended_returns(db, scheme, ctx, household.user_id, TODAY, NOW))
     assert (result.scheme_return, result.category_avg_return) == ("0.19", "0.16")
-    assert db.query(FundScore).count() == 0
+    assert "fund_scores" not in db.get_bind().dialect.get_table_names(db.connection())
 
 
 @pytest.mark.parametrize("missing_history", [False, True])
@@ -183,7 +182,7 @@ def test_blended_returns_computed_without_score_writes(held, monkeypatch, missin
     result = asyncio.run(blended_returns.build_blended_returns(db, scheme, ctx, household.user_id, TODAY, NOW))
     expected = (None, None) if missing_history else ("0.19", "0.16")
     assert tuple(result) == expected
-    assert db.query(FundScore).count() == 0
+    assert "fund_scores" not in db.get_bind().dialect.get_table_names(db.connection())
 
 
 def test_band_change_included_in_response(held, monkeypatch):

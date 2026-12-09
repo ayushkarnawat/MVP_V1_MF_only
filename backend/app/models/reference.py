@@ -355,16 +355,6 @@ class ArnDirectory(Base):
     details_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class FundScore(Base):
-    __tablename__ = "fund_scores"
-
-    scheme_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schemes.id"), primary_key=True)
-    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
-    risk_adjusted_tier: Mapped[int] = mapped_column(Integer, nullable=False)
-    cost_adjustment: Mapped[Decimal] = mapped_column(Numeric(3, 2), nullable=False)
-    final_score: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
-
-
 class SchemeFundManager(Base):
     __tablename__ = "scheme_fund_managers"
     __table_args__ = (

@@ -1,13 +1,13 @@
 """Orchestration layer for Docs/superpowers/specs/2026-09-02-analytics-precompute-architecture-design.md.
-Computes all 8 Analytics sections for all 5 scopes (household-combined + up
+Computes the Analytics sections for all 5 scopes (household-combined + up
 to 4 members) and upserts each into analytics_sections. Reuses every
 section's existing compute_*(db, member_ids) function completely unchanged
 -- this module is pure orchestration, never a rewrite of section logic.
 
 Scope order is combined-first, then each member, deliberately (see this
 plan's "implementation-level refinements to the literal spec text" note):
-category_ranking.py/scorer.py's own process-local, TTL'd caches
-(_category_returns_cache, _category_score_cache) are populated by the
+category_ranking.py's own process-local, TTL'd cache
+(_category_returns_cache) is populated by the
 combined pass and naturally serve every subsequent per-member scope's
 repeat categories as free cache hits, so warm_nav_history is still invoked
 at most once per distinct category/scheme across the whole run -- without
@@ -52,14 +52,12 @@ from app.services.analytics.schemas import (
     AggregateDirectRegularTerResponse,
     AggregateFundVsBenchmarkResponse,
     AggregatePortfolioBenchmarkResponse,
-    AggregatePortfolioScoreResponse,
     AggregateWeightedTerResponse,
 )
 from app.services.analytics.performance_ranking import compute_performance_ranking
 from app.services.analytics.fund_manager_allocation import compute_fund_manager_allocation
 from app.services.analytics.schemas import AggregateFundManagerAllocationResponse
 from app.services.analytics.schemas import AggregatePerformanceRankingResponse
-from app.services.analytics.scorer import compute_portfolio_score
 from app.services.analytics.ter import compute_direct_regular_ter_comparison, compute_weighted_ter
 from app.services.dashboard.aggregate import get_member_statuses
 from app.services.dashboard.household_members import list_household_members
@@ -89,7 +87,6 @@ _SECTIONS: list[_SectionSpec] = [
     _SectionSpec("benchmark_funds", compute_fund_vs_benchmark, lambda statuses, result: AggregateFundVsBenchmarkResponse(members=statuses, comparison=result)),
     _SectionSpec("category_ranking", compute_category_ranking, lambda statuses, result: AggregateCategoryRankingResponse(members=statuses, ranking=result)),
     _SectionSpec("ranking", compute_performance_ranking, lambda statuses, result: AggregatePerformanceRankingResponse(members=statuses, ranking=result)),
-    _SectionSpec("score", compute_portfolio_score, lambda statuses, result: AggregatePortfolioScoreResponse(members=statuses, score=result)),
     _SectionSpec(
         "investment_withdrawal",
         compute_investment_withdrawal,

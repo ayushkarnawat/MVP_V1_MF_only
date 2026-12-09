@@ -22,7 +22,6 @@ from app.services.fund_page.schemas import (
     RiskResponse,
     RollingResponse,
     ScatterResponse,
-    ScoreResponse,
     SummaryResponse,
     Unavailable,
 )
@@ -113,7 +112,6 @@ def test_every_fixture_validates_against_the_response_models():
         "composition": TypeAdapter(CompositionResponse | Unavailable),
         "holdings_": TypeAdapter(HoldingsListResponse | Unavailable),
         "manager": TypeAdapter(ManagerResponse | Unavailable),
-        "score_": TypeAdapter(ScoreResponse),
         "peers_series": TypeAdapter(CategorySeriesResponse | Unavailable),
         "peers_returns": TypeAdapter(CategoryReturnsResponse | Unavailable),
         "peers_unavailable": unavailable,

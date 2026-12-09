@@ -14,15 +14,14 @@ statements. It times, for a sample of the household's held funds (different cate
           disclosure batches (top holdings, allocation grouping, added/removed diff)
   TIER 3  the category peer pass: peers, a 10-year month-end series for every peer, a 1-year and
           3-year daily NAV read for every peer plus an in-memory average (the category line),
-          and the existing Fund Score for the fund (cold, then warm)
+          without the retired Fund Score computation
 
 Prints only counts and milliseconds (and the SEBI category name, which is not personal).
 
 Writes: none by default. A tier-1 NAV freshness check that would need a live download is reported as
 "live fetch needed" instead of running; --include-live-fetch allows it (nav_history cache rows are
 written, exactly what opening the Dashboard does today). Tier 3 needs --include-score: the peer set
-may create scheme rows from AMFI's NAVAll file and the Fund Score writes its one row per fund per
-day to fund_scores, exactly what opening Analytics does; any other write aborts the run.
+may create scheme rows from AMFI's NAVAll file; any other write aborts the run.
 --simulate-fresh-cache makes the NAV freshness check treat yesterday as today (the no-live-download path).
 The default risk-free rate (6.5%) is a placeholder for timing only, not a decision.
 
@@ -51,7 +50,6 @@ from app.models.enums import BenchmarkReturnType, DisclosureBatchStatus
 from app.models.reference import (
     BenchmarkIndexHistory,
     DisclosureBatch,
-    FundScore,
     NavHistory,
     Scheme,
     SchemeHolding,
@@ -59,7 +57,6 @@ from app.models.reference import (
 from app.services.analytics.benchmark import _benchmark_index_for_category
 from app.services.analytics.risk_metrics import build_monthly_series_bulk, month_end_dates, years_ago
 from app.services.analytics.scheme_universe import get_category_peers
-from app.services.analytics.scorer import compute_fund_score
 from app.services.dashboard.holdings import compute_holdings, invalidate_holdings_cache
 from app.services.dashboard.household_members import list_household_members
 from app.services.dashboard.nav import get_nav_on_or_before
@@ -75,8 +72,6 @@ from app.services.fund_page.peers import (
 from app.services.fund_page.performance import period_series
 from app.services.fund_page.returns import inception_returns
 from app.services.fund_page.risk import compute_risk
-from app.services.fund_page.scope import ScopeContext
-from app.services.fund_page.score import build_score
 
 
 class WriteAttempted(RuntimeError):
@@ -198,20 +193,14 @@ def _run_scheme_filtered(db: Session, args, member_ids, sample: list[Scheme]) ->
             passed_all &= ok
 
         if not args.include_score:
-            print(f"SKIP tier3 fund={position} count=5 include_score=0")
+            print(f"SKIP tier3 fund={position} count=4 include_score=0")
             continue
-
-        context = ScopeContext(list(member_ids), "combined", True)
 
         async def open_tier3():
             await category_series(db, scheme, "1Y", today)
             await category_returns(db, scheme, today)
             await rolling_returns(db, scheme, 3, today)
             await risk_return_scatter(db, scheme, today)
-            await build_score(
-                db, scheme, context, args.user_id, today,
-                datetime.now(timezone.utc),
-            )
 
         peer_cache.clear()
         _unused, first_ms = _timed_async(open_tier3)
@@ -351,9 +340,9 @@ def _main() -> int:
         allowed_models += (NavHistory,)
         print("NOTE: live NAV downloads allowed (nav_history cache rows may be written).")
     if a.include_score:
-        allowed_tables |= {"fund_scores", "schemes"}
-        allowed_models += (FundScore, Scheme)
-        print("NOTE: tier 3 allowed (peer scheme rows and one fund_scores row per fund per day may be written).")
+        allowed_tables.add("schemes")
+        allowed_models += (Scheme,)
+        print("NOTE: tier 3 allowed (peer scheme rows may be written).")
 
     engine = create_engine(url)
     try:
@@ -464,18 +453,8 @@ def _main() -> int:
                     _ = {d: day_sum[d] / day_n[d] for d in day_sum}
                     t_daily[years] = t_read + ms(t0)
                     print(f"T3 daily category average {years}y: {len(rows)} rows, read {t_read:.0f} ms + average {ms(t0):.0f} ms")
-                t0 = time.perf_counter()
-                try:
-                    row = run_async(compute_fund_score(db, s))
-                    t_score_cold = ms(t0)
-                    warm_s = run_timed(lambda: compute_fund_score(db, s), 2)
-                    print(f"T3 Fund Score: cold {t_score_cold:.0f} ms, warm median {statistics.median(warm_s):.0f} ms "
-                          f"(score present: {row.final_score is not None})")
-                except WriteAttempted as e:
-                    t_score_cold = None
-                    print(f"T3 Fund Score: blocked ({e})")
-                tier3 = t_peers + t_ser + t_daily.get(3, 0) + (t_score_cold or 0)
-                print(f"T3 total (peers + 10y series + 3y daily + score): {tier3:.0f} ms")
+                tier3 = t_peers + t_ser + t_daily.get(3, 0)
+                print(f"T3 total (peers + 10y series + 3y daily): {tier3:.0f} ms")
                 report.append((s.sebi_category, tier2, tier3))
 
             print("\n== SUMMARY (milliseconds) ==")
