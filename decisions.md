@@ -1170,3 +1170,6 @@ The owner approved the SV6 mockups (list of held scores, confirm with a reason, 
 
 ## 9 Dec 2026 (owner): Scorer V2 Postgres tests and V1 retirement timing
 (1) The Postgres-only Scorer V2 tests (`tests/functional_postgres/test_scorer_v2_persist.py`, `test_scorer_v2_monthly.py`) and the shell test `deploy/leapswitch/tests/test-run-job.sh` are run on the manager's laptop during staging; the staging guide must list them. (2) The old V1 Scorer screens and code are KEPT until staging passes; the retirement (SB-16, SF-6) runs only after the manager reports staging passed, as a separate follow-up deployed after it.
+
+## 9 Dec 2026 (owner): V1 retirement is part of the staging run, by the manager's Claude
+The merge of the prepared V1 retirement (`batch/sv2-retire`, Codex-15's SB-16, migration renumbered to 0085) and its front-end half (SF-6) are steps in the Scorer V2 staging guide, done by the manager's Claude while it runs the guide, and only at that time, after the staging checks pass. Claude (orchestrator) therefore must have SF-6 built and the retire branch ready and tested (rebased on `sv2-rc`) before the guide is written. The Admin route and sidebar entry are done before the tag/guide; the owner said to leave the wiring "for later", so it is added before the guide goes out.
