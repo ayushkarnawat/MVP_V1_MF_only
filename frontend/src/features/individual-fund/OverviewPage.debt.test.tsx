@@ -1,10 +1,13 @@
 import { screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getFundScore } from "@/features/explore/api";
+import type { FundScore } from "@/features/explore/types";
 import { renderInShell } from "@/shell/testing";
 import { OverviewPage } from "./OverviewPage";
 import { fixture, IDS } from "./fixtures";
 import { debtFunds } from "./fixtures/debtFund";
+import readyScore from "./overview/fixtures/score_ready_with_diagnostics.json";
 import type { CompositionResponse } from "./types";
 
 vi.mock("@/components/ui/charts", () => ({
@@ -18,6 +21,7 @@ const api = vi.hoisted(() => ({
   categorySeries: vi.fn(), categoryReturns: vi.fn(), risk: vi.fn(), composition: vi.fn(), holdings: vi.fn(),
 }));
 vi.mock("./api", () => ({ fundPageApi: api }));
+vi.mock("@/features/explore/api", () => ({ getFundScore: vi.fn() }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -25,6 +29,7 @@ beforeEach(() => {
   api.performance.mockResolvedValue(fixture("performance_1y_equity"));
   api.returns.mockResolvedValue(fixture("returns_inception"));
   api.score.mockResolvedValue(fixture("score_stored"));
+  vi.mocked(getFundScore).mockResolvedValue(readyScore as FundScore);
   api.categorySeries.mockResolvedValue(fixture("peers_series_1y"));
   api.categoryReturns.mockResolvedValue(fixture("peers_returns"));
   api.risk.mockResolvedValue(fixture("risk_equity"));
@@ -41,13 +46,15 @@ describe("OverviewPage debt contract", () => {
     api.summary.mockResolvedValue(fund.summary);
     api.composition.mockResolvedValue(fund.composition);
     api.score.mockResolvedValue({ status: "unavailable", reason: "diversified_equity_only" });
+    vi.mocked(getFundScore).mockResolvedValue({ status: "unavailable", reason: "score_off" });
     const debt = mount(fund.summary.scheme.id);
     expect(await screen.findByTestId("debt-fund-profile-band")).toBeInTheDocument();
     expect(await screen.findByTestId("debt-fund-credit-bar")).toBeInTheDocument();
     expect(screen.getAllByTestId("debt-fund-ladder-row")).toHaveLength(6);
     expect(screen.getByTestId("debt-fund-bond-table")).toBeInTheDocument();
     expect(screen.getByTestId("debt-fund-not-scored")).toHaveTextContent("Not scored yet.");
-    expect(screen.queryByTestId("score-number")).toBeNull();
+    expect(screen.queryByTestId("ex-score-value")).toBeNull();
+    expect(screen.queryByTestId("fund-score-section")).toBeNull();
     const band = screen.getByRole("region", { name: "Fund summary" });
     expect(within(band).getByText("YTM")).toBeInTheDocument();
     expect(band).toHaveTextContent("7.38%");
@@ -62,7 +69,7 @@ describe("OverviewPage debt contract", () => {
       api.composition.mockResolvedValue(composition);
       const equity = mount(IDS.scheme);
       expect(await screen.findByRole("heading", { level: 1, name: "Alpha Flexi Cap Fund - Direct Plan" })).toBeInTheDocument();
-      expect(await screen.findByTestId("score-number")).toHaveTextContent("79");
+      expect(await screen.findByTestId("ex-score-value")).toHaveTextContent("77.7");
       expect(await screen.findByTestId("tile-value-figure")).toHaveTextContent("\u20b92,250");
       expect(await screen.findByTestId("cell-fund-1Y")).toHaveTextContent("10.0%");
       expect(screen.getByTestId("line-chart")).toBeInTheDocument();
