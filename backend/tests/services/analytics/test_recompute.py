@@ -53,7 +53,6 @@ from app.services.analytics.schemas import (
     InvestmentWithdrawalResult,
     InvestmentWithdrawalSipSummary,
     PortfolioBenchmarkSummary,
-    PortfolioScoreSummary,
     WeightedTerSummary,
 )
 from app.services.dashboard.aggregate import get_member_statuses
@@ -117,7 +116,6 @@ _MOCK_RESULTS = {
     "benchmark": PortfolioBenchmarkSummary(portfolio_xirr=None, benchmarks=[]),
     "benchmark_funds": FundVsBenchmarkSummary(funds=[], overall_portfolio_xirr=None, overall_broad_market_xirr=None),
     "category_ranking": CategoryRankingSummary(funds=[]),
-    "score": PortfolioScoreSummary(funds=[], weighted_score=None, covered_value="0", total_value="0", uncovered_schemes=[]),
 }
 
 
@@ -263,21 +261,21 @@ def test_recompute_leaves_existing_row_and_sets_failed_at_when_a_section_raises(
     db = _session()
     user, _members = _user_with_members(db, n_members=1)
 
-    # Seed a prior successful "score" row for combined scope.
+    # Seed a prior successful "category_ranking" row for combined scope.
     db.add(AnalyticsSection(
-        user_id=user.id, scope_key="combined", section="score", household_member_id=None,
-        payload={"funds": [], "weighted_score": "50", "covered_value": "0", "total_value": "0", "uncovered_schemes": []},
+        user_id=user.id, scope_key="combined", section="category_ranking", household_member_id=None,
+        payload={"funds": [], "sentinel": "50", "covered_value": "0", "total_value": "0", "uncovered_schemes": []},
         computed_at=datetime.now(timezone.utc), failed_at=None,
     ))
     db.commit()
 
-    def failing_score(*args, **kwargs):
+    def failing_section(*args, **kwargs):
         raise RuntimeError("boom")
 
     patches = []
     for section in _SECTIONS:
-        if section.name == "score":
-            patches.append(patch.object(section, "compute", AsyncMock(side_effect=failing_score)))
+        if section.name == "category_ranking":
+            patches.append(patch.object(section, "compute", AsyncMock(side_effect=failing_section)))
         else:
             patches.append(patch.object(section, "compute", AsyncMock(return_value=_MOCK_RESULTS[section.name])))
     for p in patches:
@@ -289,9 +287,9 @@ def test_recompute_leaves_existing_row_and_sets_failed_at_when_a_section_raises(
         for p in patches:
             p.stop()
 
-    combined_score = db.get(AnalyticsSection, (user.id, "combined", "score"))
-    assert combined_score.payload["weighted_score"] == "50"  # unchanged
-    assert combined_score.failed_at is not None
+    combined_section = db.get(AnalyticsSection, (user.id, "combined", "category_ranking"))
+    assert combined_section.payload["sentinel"] == "50"  # unchanged
+    assert combined_section.failed_at is not None
 
     status = db.get(AnalyticsRecomputeStatus, user.id)
     assert status.started_at is None  # still cleared despite the mid-loop failure

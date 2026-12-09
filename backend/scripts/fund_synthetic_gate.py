@@ -40,7 +40,6 @@ SCENARIOS = (
 )
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("app.services.analytics.category_ranking").setLevel(logging.WARNING)
-logging.getLogger("app.services.analytics.scorer").setLevel(logging.WARNING)
 BUY_TYPES = {"purchase", "purchase_sip", "switch_in", "gift_in", "opening_balance"}
 SELL_TYPES = {"redemption", "switch_out", "gift_out", "reversal"}
 XIRR_DEBITS = {"purchase", "purchase_sip", "opening_balance", "gift_in", "switch_in"}

@@ -16,7 +16,6 @@ from app.models.imports import Import
 
 SECTION_WRAPPER_KEYS: Mapping[str, str] = {
     "asset_allocation": "asset_allocation",
-    "score": "score",
     "category_ranking": "ranking",
     "stock_holdings": "stock_holdings",
     "cap_allocation": "cap_allocation",

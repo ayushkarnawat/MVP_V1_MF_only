@@ -88,18 +88,6 @@ def test_rolling_annualised_for_multi_year_windows(db, monkeypatch):
     )
 
 
-def test_scorer_window_unchanged():
-    import inspect
-
-    from app.services.analytics import scorer
-
-    source = inspect.getsource(scorer._compute_category_component_scores)
-    assert scorer._HISTORY_YEARS == 5
-    assert "years_ago(today, _HISTORY_YEARS)" in source
-    assert "month_end_dates" in source
-    assert "build_monthly_series_bulk" in source
-
-
 @pytest.mark.parametrize(
     "period, bucket",
     [

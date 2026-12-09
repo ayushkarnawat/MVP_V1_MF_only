@@ -19,14 +19,11 @@ from app.models.user import HouseholdMember, User
 from app.services.analytics.recompute import _upsert_section
 from app.services.analytics.schemas import (
     AggregateCategoryRankingResponse,
-    AggregatePortfolioScoreResponse,
     AggregateStockHoldingsResponse,
     CategoryRankRow,
     CategoryRankingSummary,
-    FundScoreRow,
     LookthroughCoverage,
     PeriodReturn,
-    PortfolioScoreSummary,
     StockHoldingRow,
     StockHoldingsSummary,
 )
@@ -310,18 +307,6 @@ def _coverage():
     )
 
 
-def _score_row(scheme, tier=1, score="22.00"):
-    return FundScoreRow(
-        scheme_id=str(scheme.id), scheme_name=scheme.name,
-        category_unavailable=False, insufficient_history=False, thin_category=False,
-        risk_adjusted_tier=tier, cost_adjustment="0", final_score=score,
-        return_percentile=None, risk_percentile=None, consistency_hit_rate=None,
-        scheme_return=None, category_avg_return=None, downside_deviation=None,
-        category_avg_downside_deviation=None, consistency_hits=None,
-        consistency_total_windows=None,
-    )
-
-
 def _ranking_row(scheme, fund_return="0.05", category_avg="0.12"):
     return CategoryRankRow(
         scheme_id=str(scheme.id), scheme_name=scheme.name,
@@ -358,15 +343,10 @@ def _write_sections(db, user, member, scheme, *, scope="aggregate", omit=()):
     scope_key = "combined" if scope == "aggregate" else str(member.id)
     member_status = MemberStatus(id=str(member.id), name=member.name, has_data=True)
     summaries = {
-        "score": PortfolioScoreSummary(
-            funds=[_score_row(scheme)], weighted_score="22", covered_value="100",
-            total_value="100", uncovered_schemes=[],
-        ),
         "category_ranking": CategoryRankingSummary(funds=[_ranking_row(scheme)]),
         "stock_holdings": _stock_summary(_stock_rows()),
     }
     wrappers = {
-        "score": AggregatePortfolioScoreResponse(members=[member_status], score=summaries["score"]),
         "category_ranking": AggregateCategoryRankingResponse(
             members=[member_status], ranking=summaries["category_ranking"]
         ),
@@ -637,8 +617,7 @@ def test_loader_statement_budget_and_no_analytics_recompute(db_session):
     listener = lambda *args: statements.append(args[2])
     fail = AssertionError("Home worth loader must not recompute analytics")
     event.listen(db_session.bind, "before_cursor_execute", listener)
-    with patch("app.services.analytics.scorer.compute_portfolio_score", side_effect=fail), \
-         patch("app.services.analytics.category_ranking.compute_category_ranking", side_effect=fail), \
+    with patch("app.services.analytics.category_ranking.compute_category_ranking", side_effect=fail), \
          patch("app.services.analytics.lookthrough.compute_stock_holdings", side_effect=fail):
         result = load_worth_facts(
             db_session, user_id, scope="aggregate", household_member_ids=[member_id],
@@ -656,13 +635,6 @@ def test_loader_output_builds_the_hand_fixture_cards(db_session):
         _scheme(db_session, "Gamma Small"), _scheme(db_session, "Delta Debt"),
     ]
     member_status = MemberStatus(id=str(member.id), name=member.name, has_data=True)
-    scores = PortfolioScoreSummary(
-        funds=[
-            _score_row(schemes[0], 1, "22.00"), _score_row(schemes[1], 3, "50"),
-            _score_row(schemes[2], 4, "70"), _score_row(schemes[3], 2, "40"),
-        ], weighted_score="0", covered_value="100000", total_value="100000",
-        uncovered_schemes=[],
-    )
     ranking = CategoryRankingSummary(funds=[
         _ranking_row(schemes[0], "0.08", "0.15"),
         _ranking_row(schemes[1], "0.10", "0.12"),
@@ -670,8 +642,6 @@ def test_loader_output_builds_the_hand_fixture_cards(db_session):
         _ranking_row(schemes[3], None, None),
     ])
     stock = _stock_summary(_stock_rows())
-    _upsert_section(db_session, user.id, "combined", None, "score",
-                    AggregatePortfolioScoreResponse(members=[member_status], score=scores))
     _upsert_section(db_session, user.id, "combined", None, "category_ranking",
                     AggregateCategoryRankingResponse(members=[member_status], ranking=ranking))
     _upsert_section(db_session, user.id, "combined", None, "stock_holdings",

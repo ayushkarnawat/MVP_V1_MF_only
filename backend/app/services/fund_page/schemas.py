@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.services.analytics.schemas import AllocationRowOut, FundScoreRow
+from app.services.analytics.schemas import AllocationRowOut
 
 
 class FundModel(BaseModel):
@@ -328,13 +328,6 @@ class ExploreScoreResponse(FundModel):
     flags: list[str]
     score_as_of: date | None
     not_scored_reason: str | None
-
-
-class ScoreResponse(FundScoreRow):
-    not_scored_reason: str | None = Field(default=None, exclude_if=lambda value: value is None)
-    status: Literal["ready"] = "ready"
-    source: Literal["stored", "computed"]
-    computed_at: datetime
 
 
 class CategorySeriesResponse(FundModel):

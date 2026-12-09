@@ -14,7 +14,6 @@ from app.services.analytics.schemas import (
     AggregateAssetAllocationResponse,
     AggregateCapAllocationResponse,
     AggregateCategoryRankingResponse,
-    AggregatePortfolioScoreResponse,
     AggregateStockHoldingsResponse,
     AssetAllocationSummary,
     AssetAllocationVariant,
@@ -22,7 +21,6 @@ from app.services.analytics.schemas import (
     CapAllocationSummary,
     CategoryRankingSummary,
     LookthroughCoverage,
-    PortfolioScoreSummary,
     StockHoldingsSummary,
 )
 from app.services.dashboard.schemas import MemberStatus
@@ -93,16 +91,6 @@ def _stock_summary():
     )
 
 
-def _score_summary():
-    return PortfolioScoreSummary(
-        funds=[],
-        weighted_score=None,
-        covered_value="0",
-        total_value="0",
-        uncovered_schemes=[],
-    )
-
-
 def _ranking_summary():
     return CategoryRankingSummary(funds=[])
 
@@ -111,7 +99,6 @@ def _payload_shapes():
     member = MemberStatus(id=str(uuid.uuid4()), name="A", has_data=True)
     summaries = {
         "asset_allocation": _asset_summary(),
-        "score": _score_summary(),
         "category_ranking": _ranking_summary(),
         "stock_holdings": _stock_summary(),
         "cap_allocation": _cap_summary(),
@@ -119,9 +106,6 @@ def _payload_shapes():
     wrappers = {
         "asset_allocation": AggregateAssetAllocationResponse(
             members=[member], asset_allocation=summaries["asset_allocation"]
-        ),
-        "score": AggregatePortfolioScoreResponse(
-            members=[member], score=summaries["score"]
         ),
         "category_ranking": AggregateCategoryRankingResponse(
             members=[member], ranking=summaries["category_ranking"]
@@ -140,7 +124,7 @@ def _payload_shapes():
 
 
 @pytest.mark.parametrize("section", [
-    "asset_allocation", "score", "category_ranking", "stock_holdings", "cap_allocation",
+    "asset_allocation", "category_ranking", "stock_holdings", "cap_allocation",
 ])
 def test_unwrap_section_accepts_real_bare_and_wrapped_shapes(section):
     bare, wrapped = _payload_shapes()[section]
@@ -149,7 +133,7 @@ def test_unwrap_section_accepts_real_bare_and_wrapped_shapes(section):
 
 
 def test_unwrap_section_rejects_non_mapping_body_and_unknown_name():
-    assert unwrap_section("score", {"score": []}) is None
+    assert unwrap_section("asset_allocation", {"asset_allocation": []}) is None
     with pytest.raises(ValueError, match="Unknown stored section"):
         unwrap_section("unknown", {})
 
@@ -188,7 +172,6 @@ def _write_section(db, user_id, scope_key, member_id, name, *, computed_at=COMPU
     payload = wrapped if scope_key == "combined" else bare
     model_by_name = {
         "asset_allocation": _asset_summary,
-        "score": _score_summary,
         "category_ranking": _ranking_summary,
         "stock_holdings": _stock_summary,
         "cap_allocation": _cap_summary,
@@ -198,9 +181,6 @@ def _write_section(db, user_id, scope_key, member_id, name, *, computed_at=COMPU
         wrapper_by_name = {
             "asset_allocation": lambda: AggregateAssetAllocationResponse(
                 members=[member], asset_allocation=_asset_summary()
-            ),
-            "score": lambda: AggregatePortfolioScoreResponse(
-                members=[member], score=_score_summary()
             ),
             "category_ranking": lambda: AggregateCategoryRankingResponse(
                 members=[member], ranking=_ranking_summary()
@@ -239,17 +219,17 @@ def _add_import(db, member_id, status, when):
 def test_loader_returns_fresh_real_writer_payload_unwrapped(db_session):
     user, members = _household(db_session, 1)
     expected = _write_section(
-        db_session, user.id, "combined", members[0].id, "score"
-    )["score"]
+        db_session, user.id, "combined", members[0].id, "asset_allocation"
+    )["asset_allocation"]
     result = load_fresh_sections(
         db_session,
         user.id,
         scope_key="combined",
-        sections=["score"],
+        sections=["asset_allocation"],
         household_member_ids=[members[0].id],
     )
-    assert result["score"].payload == expected
-    assert result["score"].computed_at == COMPUTED_AT
+    assert result["asset_allocation"].payload == expected
+    assert result["asset_allocation"].computed_at == COMPUTED_AT
 
 
 def test_loader_returns_empty_when_row_is_absent(db_session):
@@ -258,19 +238,19 @@ def test_loader_returns_empty_when_row_is_absent(db_session):
         db_session,
         user.id,
         scope_key="combined",
-        sections=["score"],
+        sections=["asset_allocation"],
         household_member_ids=[members[0].id],
     ) == {}
 
 
 def test_loader_excludes_failed_section(db_session):
     user, members = _household(db_session, 1)
-    _write_section(db_session, user.id, "combined", members[0].id, "score")
-    row = db_session.get(AnalyticsSection, (user.id, "combined", "score"))
+    _write_section(db_session, user.id, "combined", members[0].id, "asset_allocation")
+    row = db_session.get(AnalyticsSection, (user.id, "combined", "asset_allocation"))
     row.failed_at = datetime(2026, 10, 24, tzinfo=timezone.utc)
     db_session.commit()
     assert load_fresh_sections(
-        db_session, user.id, scope_key="combined", sections=["score"],
+        db_session, user.id, scope_key="combined", sections=["asset_allocation"],
         household_member_ids=[members[0].id],
     ) == {}
 
@@ -278,7 +258,7 @@ def test_loader_excludes_failed_section(db_session):
 def test_loader_rejects_section_older_than_latest_confirmed_import(db_session):
     user, members = _household(db_session, 1)
     _write_section(
-        db_session, user.id, "combined", members[0].id, "score",
+        db_session, user.id, "combined", members[0].id, "asset_allocation",
         computed_at=datetime(2026, 10, 20, tzinfo=timezone.utc),
     )
     _add_import(
@@ -286,29 +266,29 @@ def test_loader_rejects_section_older_than_latest_confirmed_import(db_session):
         datetime(2026, 10, 21, tzinfo=timezone.utc),
     )
     assert load_fresh_sections(
-        db_session, user.id, scope_key="combined", sections=["score"],
+        db_session, user.id, scope_key="combined", sections=["asset_allocation"],
         household_member_ids=[members[0].id],
     ) == {}
 
 
 def test_loader_accepts_equal_timestamp_and_naive_sqlite_datetime(db_session):
     user, members = _household(db_session, 1)
-    _write_section(db_session, user.id, str(members[0].id), members[0].id, "score")
+    _write_section(db_session, user.id, str(members[0].id), members[0].id, "asset_allocation")
     _add_import(db_session, members[0].id, ImportStatus.CONFIRMED, COMPUTED_AT)
     db_session.expire_all()
-    row = db_session.get(AnalyticsSection, (user.id, str(members[0].id), "score"))
+    row = db_session.get(AnalyticsSection, (user.id, str(members[0].id), "asset_allocation"))
     assert row.computed_at.tzinfo is None
     result = load_fresh_sections(
-        db_session, user.id, scope_key=str(members[0].id), sections=["score"],
+        db_session, user.id, scope_key=str(members[0].id), sections=["asset_allocation"],
         household_member_ids=[members[0].id],
     )
-    assert result["score"].computed_at == COMPUTED_AT
+    assert result["asset_allocation"].computed_at == COMPUTED_AT
 
 
 def test_loader_ignores_pending_import_and_other_members_later_import(db_session):
     user, members = _household(db_session)
     scope_key = str(members[0].id)
-    _write_section(db_session, user.id, scope_key, members[0].id, "score")
+    _write_section(db_session, user.id, scope_key, members[0].id, "asset_allocation")
     _add_import(
         db_session, members[0].id, ImportStatus.PENDING,
         datetime(2026, 10, 24, tzinfo=timezone.utc),
@@ -318,10 +298,10 @@ def test_loader_ignores_pending_import_and_other_members_later_import(db_session
         datetime(2026, 10, 24, tzinfo=timezone.utc),
     )
     result = load_fresh_sections(
-        db_session, user.id, scope_key=scope_key, sections=["score"],
+        db_session, user.id, scope_key=scope_key, sections=["asset_allocation"],
         household_member_ids=[members[0].id],
     )
-    assert set(result) == {"score"}
+    assert set(result) == {"asset_allocation"}
 
 
 @pytest.mark.parametrize("stored", [True, False])
@@ -330,7 +310,7 @@ def test_loader_statement_budget(db_session, stored):
     user_id = user.id
     member_id = members[0].id
     if stored:
-        _write_section(db_session, user_id, "combined", member_id, "score")
+        _write_section(db_session, user_id, "combined", member_id, "asset_allocation")
         _write_section(db_session, user_id, "combined", member_id, "category_ranking")
     db_session.expire_all()
     statements = []
@@ -340,9 +320,9 @@ def test_loader_statement_budget(db_session, stored):
         db_session,
         user_id,
         scope_key="combined",
-        sections=["score", "category_ranking"],
+        sections=["asset_allocation", "category_ranking"],
         household_member_ids=[member_id],
     )
     event.remove(db_session.bind, "before_cursor_execute", listener)
     assert len(statements) == (2 if stored else 1)
-    assert set(result) == ({"score", "category_ranking"} if stored else set())
+    assert set(result) == ({"asset_allocation", "category_ranking"} if stored else set())

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-HEAD_REVISION = "0083"
+HEAD_REVISION = "0084"
 
 
 DEBT_P1_COLUMNS = {"rating_raw", "rating_bucket", "ytm", "maturity_date", "instrument_kind"}
@@ -871,7 +871,7 @@ def test_alembic_upgrade_creates_all_tables(tmp_path, monkeypatch):
         "users", "household_members", "imports", "schemes", "folios",
         "transactions", "nav_history", "scheme_ter", "scheme_aaum",
         "benchmark_index_history", "arn_directory", "portfolio_snapshots",
-        "fund_scores", "otp_requests", "sessions",
+        "otp_requests", "sessions",
         "auth_identities", "pending_identity_verifications",
         "account_deletion_surveys",
         "disclosure_batches", "scheme_holdings",

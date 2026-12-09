@@ -190,11 +190,9 @@ def test_compute_direct_regular_ter_comparison_empty_bucket_when_no_regular_hold
 def test_analytics_never_refreshes_ter():
     """7 Oct fix A: scheme_ter is written only by the ter-daily job. Analytics
     reading it must not be able to start the 8,665-scheme refresh."""
-    import app.services.analytics.scorer as scorer_module
 
     assert not hasattr(ter_module, "refresh_ter_data")
     assert not hasattr(ter_module, "_ensure_ter_fresh")
-    assert not hasattr(scorer_module, "_ensure_ter_fresh")
 
 
 def test_weighted_ter_and_comparison_never_reach_amfi():

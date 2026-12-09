@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session as DbSession
 from app.db.session import get_db
 from app.api.home import get_now_ist
 from app.models.analytics import AnalyticsSection
-from app.models.reference import Scheme
 from app.models.user import User
 from app.services.analytics.dispatch import dispatcher
 from app.services.analytics.pdf_export import (
@@ -21,9 +20,7 @@ from app.services.analytics.schemas import (
     AnalyticsRetryResponse,
     AnalyticsScopeResponse,
     AnalyticsSectionState,
-    FundScoreRow,
 )
-from app.services.analytics.scorer import compute_fund_score
 from app.services.analytics.scorer_v2.held_funds import FundScoresPayload, ScopeRef, held_fund_scores
 from app.services.explore.score_card import Unavailable
 from app.services.auth.session import get_data_user
@@ -37,18 +34,6 @@ class AnalyticsExportRequest(BaseModel):
     scope: str  # "aggregate" | "member"
     member_id: uuid.UUID | None
     payload: dict
-
-
-@router.get("/funds/{scheme_id}/score", response_model=FundScoreRow)
-async def get_fund_score(
-    scheme_id: uuid.UUID,
-    user: User = Depends(get_data_user),
-    db: DbSession = Depends(get_db),
-):
-    scheme = db.get(Scheme, scheme_id)
-    if scheme is None:
-        raise HTTPException(status_code=404, detail="Scheme not found.")
-    return await compute_fund_score(db, scheme)
 
 
 @router.get("/fund-scores", response_model=FundScoresPayload | Unavailable)

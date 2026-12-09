@@ -410,16 +410,6 @@ def _finite(value: Any) -> Decimal:
     return number
 
 
-def _parse_scores(payload: Mapping[str, Any]) -> dict[Any, tuple[Any, Decimal | None]]:
-    return {
-        row.get("scheme_id"): (
-            row.get("risk_adjusted_tier"),
-            None if row.get("final_score") is None else _finite(row["final_score"]),
-        )
-        for row in payload.get("funds", [])
-    }
-
-
 def _parse_rankings(payload: Mapping[str, Any]) -> dict[Any, tuple[Decimal | None, Decimal | None]]:
     parsed = {}
     for row in payload.get("funds", []):

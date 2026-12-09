@@ -242,7 +242,6 @@ def _route_paths(scheme_id, folio_id=None):
         f"{base}/portfolio-composition",
         f"{base}/holdings",
         f"{base}/manager",
-        f"{base}/score",
         f"{base}/peers/series",
         f"{base}/peers/returns",
         f"{base}/peers/rolling",
@@ -270,7 +269,7 @@ def test_each_fund_page_route_unknown_scheme_404(path_index):
 
 @pytest.mark.parametrize(
     "suffix",
-    ["summary", "returns", "score", "insights"],
+    ["summary", "returns", "insights"],
 )
 def test_member_not_in_household_404_on_every_scoped_route(suffix):
     db = make_session()
