@@ -18,10 +18,9 @@ COPY_NOTE = (
 )
 
 TOKENS_NOTE = (
-    "Colours, sizes and spacing come from tokens only (role table in `token-map.md`). The band chip is the existing "
-    "`features/explore/components/ScoreChip` (read its props; it draws the numeric ring) placed beside the band word from "
-    "the payload; **do not create another chip**. Band word colours: use the same tokens ScoreChip uses for the band; if the "
-    "drawing's band colour has no token, list it under `tokens escalated`, never a hex."
+    "Colours, sizes and spacing come from tokens only (role table in `token-map.md`). The band is drawn as in the mockup: a small rounded **pill** holding the band word from the payload (`data-testid=\"score-band-pill\"`); "
+    "it is a tiny presentational element you write inside the card's own file. **Explore's `ScoreChip` (the numeric ring) is NOT used here.** Pill colours: Excellent, Good, Average, Below Average and Weak map to the positive, soft-positive, neutral, warn and negative tokens "
+    "(see `token-map.md`); if a band has no token, list it under `tokens escalated`, never a hex."
 )
 
 SHARED_TESTS = (
@@ -36,7 +35,9 @@ FORBIDDEN_COMMON = (
     "`features/explore/**` (import from it, never edit it: especially `exploreCopy.ts`, `ScoreChip.tsx`), the V1 score "
     "files (`ScorerGroup.tsx`, `ScorerSection.tsx`, `FundScoreCard.tsx`, `SHOW_FUND_QUALITY_SCORES` stays declared; they are "
     "removed in a later task), `frontend/src/components/**`, `frontend/src/shell/**`, `frontend/src/lib/**`, "
-    "`frontend/src/styles/**`, `frontend/package.json`, `backend/**`. A file you need outside the list is reported, not edited."
+    "`frontend/src/styles/**`, `frontend/package.json`, `backend/**`. A file you need outside the list is reported, not edited. "
+    "**One exception to the test rule:** an EXISTING test that asserts the old V1 scorer section you replace (for example the line in `MobileAnalyticsView.test.tsx` that expects `Fund Quality Scorer & Composite Ratings`, or an `OtherAnalyticsPage` test that counts the hidden scorer group) may be edited ONLY to remove or redirect that one assertion; list each in your report. New red tests and contracts stay untouchable. "
+    "**If `wsl.exe` cannot run from your sandbox, do not stop:** finish the build, state `tests: not run (WSL unavailable)` in the report and Claude runs them against your folder."
 )
 
 
@@ -77,10 +78,10 @@ cards["sv2-fs-table"] = dict(
         "| Part | Taken from | Rule |\n|---|---|---|\n"
         "| Group title | `fundScoresCopy.groupTitle` | the existing `Group` wrapper in `OtherAnalyticsPage.tsx` draws the card and title; you render its children (see section 5) |\n"
         "| Count line | `countLine(data.counts)` | above the table, muted note style |\n"
-        "| Table | one row per `data.rows` entry in the payload order (already sorted; never re-sort or mutate) | seven columns, labels from `fundScoresColumns` |\n"
+        "| Table | one row per `data.rows` entry sorted immutably (copy first, never mutate the prop): score descending, rows without a score last, ties by `fund_name` then `scheme_id` (the test renders reversed rows and expects this order) | seven columns, labels from `fundScoresColumns` |\n"
         "| Fund cell | `row.fund_name` as a button | truncates with `title` = full name, `min-width:0`; under it, only when `row.idcw_growth_twin`, the line `exploreScoreCardCopy.growthTwin` |\n"
         "| Member | `row.member` | plain text |\n"
-        "| Band | `ScoreChip` + `row.band` word | a not-scored row shows `notScoredLine(row.text_key)` here and no chip |\n"
+        "| Band | a small coloured **pill** holding `row.band` (`data-testid=\"score-band-pill\"`), as the mockup draws it; **not** Explore's numeric ring `ScoreChip` | a not-scored row shows `notScoredLine(row.text_key)` here and no pill |\n"
         "| Score | `row.score` string, 1 dp | `—` when null |\n"
         "| Rank | `rankText(row)` | `—` when null |\n"
         "| Change | `changeText(row)` | positive uses the positive token, negative the negative token, `—` neutral; sign is words and symbol, never colour alone |\n"
@@ -191,9 +192,9 @@ cards["sv2-fs-mobile"] = dict(
         "| Part | Taken from | Rule |\n|---|---|---|\n"
         "| Heading | `fundScoresCopy.mobileHeading` | card title |\n"
         "| Count line | `countLine(data.counts)` | muted note under the heading |\n"
-        "| One list item per `data.rows` entry | payload order (already sorted; never re-sort) | a semantic `<ul>`/`<li>` |\n"
+        "| One list item per `data.rows` entry | sorted immutably as in SF-3: score descending, no-score rows last, ties by `fund_name` then `scheme_id` (copy first, never mutate the prop) | a semantic `<ul>`/`<li>` |\n"
         "| Left: fund name | `row.fund_name` as a button | bold, small, truncates with `title`; under it `mobileRankText(row)` (`Rank 1 of 23`) as a note; for an IDCW row `exploreScoreCardCopy.growthTwin` |\n"
-        "| Right: band and score | `ScoreChip` + band word, then `row.score` bold | a not-scored row shows `notScoredLine(row.text_key)` and **no chip** and no score |\n\n"
+        "| Right: band and score | the band **pill** (`data-testid=\"score-band-pill\"`, the word only), then `row.score` bold | a not-scored row shows `notScoredLine(row.text_key)` and **no pill** and no score |\n\n"
         "No total, no portfolio number, no flags column (flags are desktop and PDF only)."
     ),
     strings_note=COPY_NOTE + "\n\nNew sentences in this card: **none**.",
@@ -288,7 +289,7 @@ cards["sv2-fs-print"] = dict(
         "| Heading | `fundScoresCopy.groupTitle` | use the existing `SectionHeading`/`TabHeading` pattern the other sections use, with its marker (`[[sec:fund-scores]]`, same convention as `[[sec:notes]]`) |\n"
         "| Count line | `countLine(data.counts)` | muted |\n"
         "| Table | the same seven columns and rules as SF-3 (`fundScoresColumns`, payload order, helpers) | print styling: flat colours from the print palette, no animation, no buttons (the fund name is plain text), `thead` repeats on every page, `tr` never splits across pages |\n"
-        "| Band | `ScoreChip` with print overrides + band word | flat; a not-scored row shows the reason, no chip |\n"
+        "| Band | the same flat band **pill** (`data-testid=\"score-band-pill\"`) in the print palette | a not-scored row shows the reason, no pill |\n"
         "| Flags | `flagChips(row)` | flat chips |\n\n"
         "No total, no portfolio number."
     ),

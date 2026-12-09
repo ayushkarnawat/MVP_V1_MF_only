@@ -31,10 +31,10 @@ Build ONLY the card titled `Fund scores` (everything below the page heading `Oth
 |---|---|---|
 | Group title | `fundScoresCopy.groupTitle` | the existing `Group` wrapper in `OtherAnalyticsPage.tsx` draws the card and title; you render its children (see section 5) |
 | Count line | `countLine(data.counts)` | above the table, muted note style |
-| Table | one row per `data.rows` entry in the payload order (already sorted; never re-sort or mutate) | seven columns, labels from `fundScoresColumns` |
+| Table | one row per `data.rows` entry sorted immutably (copy first, never mutate the prop): score descending, rows without a score last, ties by `fund_name` then `scheme_id` (the test renders reversed rows and expects this order) | seven columns, labels from `fundScoresColumns` |
 | Fund cell | `row.fund_name` as a button | truncates with `title` = full name, `min-width:0`; under it, only when `row.idcw_growth_twin`, the line `exploreScoreCardCopy.growthTwin` |
 | Member | `row.member` | plain text |
-| Band | `ScoreChip` + `row.band` word | a not-scored row shows `notScoredLine(row.text_key)` here and no chip |
+| Band | a small coloured **pill** holding `row.band` (`data-testid="score-band-pill"`), as the mockup draws it; **not** Explore's numeric ring `ScoreChip` | a not-scored row shows `notScoredLine(row.text_key)` here and no pill |
 | Score | `row.score` string, 1 dp | `—` when null |
 | Rank | `rankText(row)` | `—` when null |
 | Change | `changeText(row)` | positive uses the positive token, negative the negative token, `—` neutral; sign is words and symbol, never colour alone |
@@ -565,7 +565,7 @@ Shared tests that are already green and must stay green: `frontend/src/features/
 
 Allowed to create: `frontend/src/features/mutual-funds/other/FundScoresGroup.tsx`. Allowed to edit: `frontend/src/features/mutual-funds/other/OtherAnalyticsPage.tsx` (the scorer block and its group-index arithmetic only), `frontend/src/features/mutual-funds/other/otherLogic.ts` (only if the group list there needs the title; otherwise untouched). Nothing else.
 
-Forbidden: every test file (`*.test.*`), every `*.props.ts`, every fixture, `features/fund-scores/**`, `features/explore/**` (import from it, never edit it: especially `exploreCopy.ts`, `ScoreChip.tsx`), the V1 score files (`ScorerGroup.tsx`, `ScorerSection.tsx`, `FundScoreCard.tsx`, `SHOW_FUND_QUALITY_SCORES` stays declared; they are removed in a later task), `frontend/src/components/**`, `frontend/src/shell/**`, `frontend/src/lib/**`, `frontend/src/styles/**`, `frontend/package.json`, `backend/**`. A file you need outside the list is reported, not edited.
+Forbidden: every test file (`*.test.*`), every `*.props.ts`, every fixture, `features/fund-scores/**`, `features/explore/**` (import from it, never edit it: especially `exploreCopy.ts`, `ScoreChip.tsx`), the V1 score files (`ScorerGroup.tsx`, `ScorerSection.tsx`, `FundScoreCard.tsx`, `SHOW_FUND_QUALITY_SCORES` stays declared; they are removed in a later task), `frontend/src/components/**`, `frontend/src/shell/**`, `frontend/src/lib/**`, `frontend/src/styles/**`, `frontend/package.json`, `backend/**`. A file you need outside the list is reported, not edited. **One exception to the test rule:** an EXISTING test that asserts the old V1 scorer section you replace (for example the line in `MobileAnalyticsView.test.tsx` that expects `Fund Quality Scorer & Composite Ratings`, or an `OtherAnalyticsPage` test that counts the hidden scorer group) may be edited ONLY to remove or redirect that one assertion; list each in your report. New red tests and contracts stay untouchable. **If `wsl.exe` cannot run from your sandbox, do not stop:** finish the build, state `tests: not run (WSL unavailable)` in the report and Claude runs them against your folder.
 
 ## 12. Commands
 
