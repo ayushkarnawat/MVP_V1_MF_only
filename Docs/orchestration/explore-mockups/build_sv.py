@@ -160,6 +160,35 @@ def pdf(funds):
             '<span>Portfolio report</span><span>Page 12</span></div>' + table(funds) + '</div></div>')
 
 
+
+ADMIN_ROWS = [("Summit Mid Cap Fund", "Regular", "77.0", "Good", "58.3", "Average", "&minus;18.7", "Moved more than 15 points"),
+              ("Crest Small Cap Fund", "Direct", "60.1", "Good", "41.9", "Below Average", "&minus;18.2", "Moved more than 15 points"),
+              ("Orbit ELSS Tax Saver", "Direct", "52.0", "Average", "69.0", "Good", "+17.0", "Moved more than 15 points")]
+
+
+def admin_shell(body):
+    items = "".join(f'<span class="{"on nw" if n == "Scorer review" else ""}">{n}</span>' for n in
+                    ["Today", "Jobs", "Results", "Imports", "Sources", "Scorer review", "Settings", "Audit", "Admins"])
+    return ('<div class="m-wrap"><div class="m-app h780"><div style="display:flex;gap:10px;min-width:0"><div class="m-side">' + items +
+            '</div><div style="flex:1;min-width:0"><div class="m-topbar"><span class="m-btn ol">Owner</span></div><div style="margin-top:12px">' + body + SHELL_B)
+
+
+def admin_list(rows, dialog=False):
+    if not rows:
+        return admin_shell('<h1 style="font-size:16px;margin:8px 0">Scorer review</h1><div class="m-card"><p class="m-note">Nothing is waiting for your review.</p></div>')
+    trs = "".join(f'<tr><td><input type="checkbox" checked></td><td><b>{n}</b></td><td>{pl}</td><td>{band(ob)} {o}</td><td>{band(nb)} {nw}</td><td>{mv}</td><td>{why}</td></tr>'
+                  for n, pl, o, ob, nw, nb, mv, why in rows)
+    dlg = ('<div class="m-card" style="border-color:var(--a-ink);margin-top:10px"><div class="m-ch"><h3>Publish 3 scores</h3></div>'
+           '<p class="m-note">The new scores replace the last published ones for everyone.</p>'
+           '<p class="m-note" style="margin:8px 0 2px">Reason</p><div class="m-in" style="height:46px"></div>'
+           '<div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end"><span class="m-btn ol">Cancel</span><span class="m-btn">Publish</span></div></div>') if dialog else ""
+    return admin_shell('<h1 style="font-size:16px;margin:8px 0">Scorer review</h1>'
+                       '<p class="m-note" style="margin-bottom:8px">Funds whose new score moved more than 15 points from the last published one. The old score keeps showing until you decide.</p>'
+                       f'<div class="m-card"><div class="m-ch"><h3>{len(rows)} scores waiting for your review</h3><span class="m-sub">as of 30 Nov 2026</span></div>'
+                       '<table class="sv-tbl"><tr><th></th><th>Fund</th><th>Plan</th><th>Last published</th><th>New score</th><th>Move</th><th>Why held</th></tr>'
+                       + trs + '</table><div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end"><span class="m-btn ol">Keep old scores</span><span class="m-btn">Publish selected</span></div></div>' + dlg)
+
+
 SETS = {
     "SV1": [("01-ready", "Fund page, score card: ready", lambda: fundpage(card(open_bar=2))),
             ("02-provisional", "Provisional", lambda: fundpage(card(score="64.1", b="Good", rank=None, notes=["Provisional: under 7 years of history, scored on 3 years"], chips=["PROVISIONAL"]))),
@@ -178,6 +207,9 @@ SETS = {
             ("03-none-scored", "Nothing scored yet", lambda: fundpage_oa(table(FUNDS[-2:])))],
     "SV4": [("01-list", "Mobile: Your funds' scores", lambda: mobile(FUNDS)), ("02-not-scored-only", "Mobile: only not-scored rows", lambda: mobile(FUNDS[-2:]))],
     "SV5": [("01-pdf-page", "PDF: Fund scores page", lambda: pdf(FUNDS))],
+    "SV6": [("01-held-list", "Admin: scores waiting for review", lambda: admin_list(ADMIN_ROWS)),
+            ("02-confirm", "Admin: confirm with a reason", lambda: admin_list(ADMIN_ROWS, dialog=True)),
+            ("03-empty", "Admin: nothing waiting", lambda: admin_list([]))],
 }
 
 
