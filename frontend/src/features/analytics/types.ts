@@ -1,3 +1,5 @@
+import type { FundScoresPayload } from "../fund-scores/types";
+
 export interface AllocationBucket {
   label: string;
   current_value: string;
@@ -172,6 +174,7 @@ export interface AggregateFundVsBenchmarkResponse {
 }
 
 export interface AnalyticsExportPayload {
+  fund_scores?: FundScoresPayload | null;
   scopeName: string;
   allocation: AnalyticsAllocationSummary | null;
   ter: WeightedTerSummary | null;
