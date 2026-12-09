@@ -172,6 +172,8 @@ def keep_held(db: Session, as_of: date, scheme_ids: list[UUID] | None, actor: st
 
 ### Task SB-10: Fund-level score API **[Claude runs the API tests]**
 
+*Amended 9 Dec: no new fund-page route and V1 routes untouched; the fund page card reads the existing `GET /explore/funds/{scheme_id}/score`; only `score_visible` and `GET /analytics/fund-scores` are new. Details in the SB-10 handoff.*
+
 **Files:** Create `backend/app/api/fund_scores.py`, `backend/app/services/analytics/scorer_v2/visibility.py`, `backend/app/services/analytics/scorer_v2/held_funds.py`; Modify `backend/app/api/fund_page.py` (the `/fund-page/{scheme_id}/score` route now returns the V2 card), `backend/app/main.py` (router); Test `backend/tests/api/test_fund_scores.py`, `backend/tests/services/analytics/scorer_v2/test_visibility.py`, `test_held_funds.py`.
 
 **Produces:**
