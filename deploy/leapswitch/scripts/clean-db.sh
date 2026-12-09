@@ -52,7 +52,6 @@ UNION ALL SELECT 'scheme_reported_valuation', count(*) FROM scheme_reported_valu
 UNION ALL SELECT 'scheme_aaum', count(*) FROM scheme_aaum
 UNION ALL SELECT 'benchmark_index_history', count(*) FROM benchmark_index_history
 UNION ALL SELECT 'arn_directory', count(*) FROM arn_directory
-UNION ALL SELECT 'fund_scores', count(*) FROM fund_scores
 ORDER BY t;
 "
 

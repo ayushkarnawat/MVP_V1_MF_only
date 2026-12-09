@@ -10,7 +10,7 @@ from tests.test_no_legacy_scorer import BACKEND
 
 
 def test_retirement_drops_only_v1_data_and_downgrade_restores_empty_table():
-    path = BACKEND / "alembic/versions/retire_v1_drop_fund_scores.py"
+    path = BACKEND / "alembic/versions/0085_sv2_retire_v1_drop_fund_scores.py"
     assert path.exists(), "V1 retirement migration is missing"
     spec = importlib.util.spec_from_file_location("retire_v1", path)
     migration = importlib.util.module_from_spec(spec)
