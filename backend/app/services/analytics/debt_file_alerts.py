@@ -1,16 +1,20 @@
 """Debt disclosure health, shared by the monthly intake and Admin readers."""
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
 from app.models.enums import AssetType, DisclosureBatchStatus
 from app.models.reference import DisclosureBatch, Scheme, SchemeHolding, SchemeReportedValuation
+from app.services.analytics.portfolio_disclosure_resolvers import AMC_DISCLOSURE_RESOLVERS
 from app.services.fund_classification import AssetClass, classify_fund
+
+logger = logging.getLogger(__name__)
 
 _DEBT_ROWS = {AssetType.DEBT, AssetType.CASH_EQUIVALENT}
 
@@ -65,17 +69,52 @@ def rating_alert_state(db: Session) -> list[RatingAlertState]:
     return sorted(state, key=lambda row: (row.house, row.fund_name, str(row.scheme_id)))
 
 
-def debt_house_alerts(db: Session, house: str, as_of: date) -> list[str]:
-    """Compare each fund to its preceding batch; count footers once per family."""
-    db.flush()
-    batches = _debt_batches(db, house)
-    lines, families = [], {}
+def _aware(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+def _footer_month(db: Session, batches, as_of: date):
+    """Per family: did any plan's batch for `as_of` carry a file footer; plus each debt batch."""
+    families, month_batches = {}, []
     for scheme, batch in batches:
         if batch.as_of_date != as_of:
             continue
         rows = db.query(SchemeHolding).filter_by(batch_id=batch.id).all()
         if not any(row.asset_type in _DEBT_ROWS for row in rows):
             continue
+        month_batches.append((scheme, batch, rows))
+        has_footer = db.query(SchemeReportedValuation.id).filter_by(
+            scheme_id=scheme.id, reference_period=as_of, method="file_footer").first() is not None
+        key = scheme.base_name or scheme.name
+        families[key] = families.get(key, False) or has_footer
+    return families, month_batches
+
+
+def _gap(families: dict[str, bool]) -> Decimal | None:
+    """Share of families without a footer, when more than half lack one."""
+    missing = sum(not found for found in families.values())
+    if not families or missing * 2 <= len(families):
+        return None
+    return Decimal(missing) * 100 / Decimal(len(families))
+
+
+def debt_house_alerts(db: Session, house: str, as_of: date, *, since: datetime | None = None) -> list[str]:
+    """Compare each fund to its preceding batch; count footers once per family.
+
+    Returns the lines to e-mail. Most houses never print the footer (average maturity, YTM,
+    modified duration), so a footer gap alone is not news: it is e-mailed only when a house that
+    printed footers stops, or when an unknown house shows the gap for the first time, and at most
+    once per house per disclosure month (`since` = this run's start: if the house already had
+    debt batches for the month before it, an earlier run judged that month). The gap itself is
+    always logged per house, which the Admin job record keeps as a warning, without an e-mail.
+    "Printed before" is the house's previous stored month when there is one, else the registry's
+    `prints_debt_footer` flag (seeded from the 9 Dec 2026 run and the 9 Dec file check).
+    """
+    db.flush()
+    batches = _debt_batches(db, house)
+    lines = []
+    families, month_batches = _footer_month(db, batches, as_of)
+    for scheme, batch, rows in month_batches:
         previous = next((old for fund, old in batches
                          if fund.id == scheme.id and old.as_of_date < as_of), None)
         if previous is not None:
@@ -83,14 +122,33 @@ def debt_house_alerts(db: Session, house: str, as_of: date) -> list[str]:
             for line in debt_file_alerts(old_rows, rows, house):
                 if line not in lines:
                     lines.append(line)
-        has_footer = db.query(SchemeReportedValuation.id).filter_by(
-            scheme_id=scheme.id, reference_period=as_of, method="file_footer").first() is not None
-        key = scheme.base_name or scheme.name
-        families[key] = families.get(key, False) or has_footer
-    if families:
-        missing = sum(not found for found in families.values())
-        if missing * 2 > len(families):
-            share = Decimal(missing) * 100 / Decimal(len(families))
-            pct = format(share.quantize(Decimal("0.01")), "f").rstrip("0").rstrip(".")
-            lines.append(f"DEBT_FOOTER_MISSING_MANY house={house} share={pct}")
+    share = _gap(families)
+    if share is None:
+        return lines
+    pct = format(share.quantize(Decimal("0.01")), "f").rstrip("0").rstrip(".")
+    month = as_of.strftime("%Y-%m")
+    printed_before = None
+    for earlier in sorted({b.as_of_date for _, b in batches if b.as_of_date < as_of}, reverse=True):
+        earlier_families, _ = _footer_month(db, batches, earlier)
+        if earlier_families:
+            printed_before = _gap(earlier_families) is None
+            break
+    if printed_before is None:
+        entry = AMC_DISCLOSURE_RESOLVERS.get(house)
+        printed_before = entry.prints_debt_footer if entry is not None else None
+    expected = {True: "printed", False: "not_printed", None: "unknown"}[printed_before]
+    logger.warning("PORTFOLIO_DISCLOSURE_ALERT amc=%s reason=debt_footer_gap detail=DEBT_FOOTER_MISSING_MANY "
+                   "house=%s month=%s share=%s expected=%s", house, house, month, pct, expected)
+    already_judged = since is not None and any(
+        batch.written_at is None or _aware(batch.written_at) < _aware(since) for _, batch, _ in month_batches)
+    if already_judged or printed_before is False:
+        return lines
+    if printed_before:
+        lines.append(f"DEBT_FOOTER_STOPPED house={house} month={month} share={pct} - this fund house used to "
+                     "print average maturity, yield and duration at the foot of its debt portfolios and has "
+                     "stopped; debt screens use factsheet or computed figures until it prints them again")
+    else:
+        lines.append(f"DEBT_FOOTER_FIRST_SEEN house={house} month={month} share={pct} - first time seen: this "
+                     "fund house does not print average maturity, yield and duration at the foot of its debt "
+                     "portfolios; no further e-mail unless it starts printing them and later stops")
     return lines

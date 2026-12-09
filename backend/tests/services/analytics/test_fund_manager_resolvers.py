@@ -5,7 +5,7 @@ import pytest
 
 
 @pytest.mark.parametrize("amc,layout,landing", [
-    ("Zerodha CASE Mutual Fund", "zerodha", "https://www.zerodhafundhouse.com/resources/fund-documents"),
+    ("Zerodha CASE Mutual Fund", "zerodha", "https://www.zerodhacasefunds.com/resources/fund-documents"),
     ("Unifi Mutual Fund", "unifi", "https://unifimf.com/factsheet/"),
     ("Shriram Mutual Fund", "shriram", "https://www.shriramamc.in/factsheet"),
     ("Quantum Mutual Fund", "quantum", "https://www.quantumamc.com/factsheets/combined/-1/0/0"),

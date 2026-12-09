@@ -1924,3 +1924,56 @@ def test_run4c_active_pool_ignores_inactive_canonical_twin(db_session,monkeypatc
 def test_run4c_date_window_boundaries(monkeypatch,disclosed,allowed):
     monkeypatch.setattr(client,'_locate_month_end',lambda:date(2026,9,30))
     assert client._date_allowed(disclosed) is allowed
+
+
+def test_zerodha_reads_the_new_casefunds_site_files_still_on_the_old_asset_host(monkeypatch):
+    # 9 Dec 2026 live check: www.zerodhafundhouse.com redirects to www.zerodhacasefunds.com, and the
+    # November workbooks are still served from assets.zerodhafundhouse.com (no assets.zerodhacasefunds.com).
+    entry = AMC_DISCLOSURE_RESOLVERS['Zerodha CASE Mutual Fund']
+    assert entry.landing_url == 'https://www.zerodhacasefunds.com/resources/disclosures'
+    url = 'https://assets.zerodhafundhouse.com/statutory-reports/portfolio-disclosures/ZARBI%20-%20Monthly%20Portfolio%20November%202026.xlsx'
+    fixture = (Path(__file__).resolve().parents[2]/'fixtures/portfolio_disclosures/zerodha-arbitrage_asof_2026-09-30.xlsx').read_bytes()
+    def handler(r):
+        if r.url.host == 'www.zerodhacasefunds.com' and r.url.path == '/resources/disclosures':
+            return httpx.Response(200, text=rsc_page({'id':'uuid-test','name':'ZARBI - Monthly Portfolio November 2026','url':url.replace('%20',' ')}))
+        assert str(r.url) == url, f'unexpected request {r.url}'
+        return httpx.Response(200, content=fixture)
+    files = locate_run3('Zerodha CASE', handler, monkeypatch, as_of=date(2026, 11, 30))
+    assert [f.source_url for f in files] == [url]
+    assert files[0].as_of_date == date(2026, 11, 30) and files[0].scheme_hint == 'ZERODHA ARBITRAGE FUND'
+
+
+def _families_for(amc, names):
+    from app.services.analytics.amfi_factsheet_client import build_families
+    return build_families([Scheme(id=uuid.uuid4(), name=f'{n} - Direct - Growth', amc_name=amc, base_name=n,
+                                  sebi_category='Other Scheme - Other ETFs') for n in names])
+
+
+def test_kotak_portfolio_of_title_is_a_full_title_so_silver_etf_matches():
+    # Kotak November 2026: index "SIL -> Kotak Silver ETF", sheet title "Portfolio of Kotak Silver ETF as on 30-Nov-2026".
+    from app.services.analytics.portfolio_disclosure_parsing import ParsedSheet, _title_candidates
+    amc = 'Kotak Mahindra Mutual Fund'
+    families = _families_for(amc, ['Kotak Silver ETF', 'Kotak Silver ETF Fund of Fund', 'Kotak Gold Silver Passive FOF'])
+    assert _title_candidates([['Portfolio of Kotak Silver ETF as on 30-Nov-2026']]) == ('Kotak Silver ETF',)
+    assert _title_candidates([['Portfolio of Kotak Long Term Fund (Erst with known as Kotak Long Duration Fund) as on 30-Nov-2026']]) == ('Kotak Long Term Fund',)
+    file = client.LocatedFile(None, 'https://example.test/k.xlsx', date(2026, 11, 30))
+    index = {'SIL': 'Kotak Silver ETF', 'SOF': 'Kotak Silver ETF Fund of Fund'}
+    sil = ParsedSheet('SIL', [], None, title_candidates=_title_candidates([['Portfolio of Kotak Silver ETF as on 30-Nov-2026']]))
+    sof = ParsedSheet('SOF', [], None, title_candidates=_title_candidates([['Portfolio of Kotak Silver ETF Fund of Fund as on 30-Nov-2026']]))
+    assert client._match_sheet(sil, file, file.source_url, index, families, amc)[0].base_name == 'Kotak Silver ETF'
+    assert client._match_sheet(sof, file, file.source_url, index, families, amc)[0].base_name == 'Kotak Silver ETF Fund of Fund'
+
+
+def test_baroda_bbp_short_form_expands_to_the_house_name():
+    from app.services.analytics.portfolio_disclosure_parsing import ParsedSheet
+    amc = 'Baroda BNP Paribas Mutual Fund'
+    families = _families_for(amc, ['Baroda BNP Paribas Income Plus Arbitrage Active Fund of Funds',
+                                   'Baroda BNP Paribas Arbitrage Fund', 'Baroda BNP Paribas Large Cap Fund',
+                                   'Baroda BNP Paribas Large and Mid Cap fund'])
+    file = client.LocatedFile(None, 'https://example.test/b.xls', date(2026, 11, 30))
+    index = {'T0ME43': 'BBP Income Plus Arbitrage Active FOF', 'YR54': 'Baroda BNP Paribas Large & Mid Cap Fund'}
+    sheet = ParsedSheet('T0ME43', [], None, title_candidates=('BBP Income Plus Arbitrage Active FOF',))
+    match = client._match_sheet(sheet, file, file.source_url, index, families, amc)
+    assert match is not None and match[0].base_name == 'Baroda BNP Paribas Income Plus Arbitrage Active Fund of Funds'
+    sheet = ParsedSheet('YR54', [], None, title_candidates=('Baroda BNP Paribas Large & Mid Cap Fund',))
+    assert client._match_sheet(sheet, file, file.source_url, index, families, amc)[0].base_name == 'Baroda BNP Paribas Large and Mid Cap fund'

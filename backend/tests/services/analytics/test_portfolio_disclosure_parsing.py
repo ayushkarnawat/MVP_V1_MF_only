@@ -1318,3 +1318,75 @@ def test_footer_on_every_sheet_of_a_multi_sheet_file(house):
         assert sheets['LDGETF'].footer.macaulay_duration == Decimal('6.95')
     else:
         assert all(s.footer is None for s in sheets.values())
+
+
+# --- 9 Dec 2026 maturity / duration re-check against each house's real November (SBI: October) file ---------
+
+@pytest.mark.parametrize('rows,metric,expected', [
+    # SBI, every scheme sheet: the numbered sentence carries a "(Debt Schemes)" note before the value.
+    ([['(G) The Average maturity period (Debt Schemes) :', '8.75 Years']], 'average_maturity', Decimal('8.75')),
+    # PGIM: "(expressed in years)" note, value in the next cell (2.53).
+    ([['6. Average Maturity period of the Portfolio (expressed in years)', '2.53']], 'average_maturity', Decimal('2.53')),
+    # The Wealth Company: spaced unit notes and a fraction YTM after a plan note.
+    ([['Macaulay Duration ( Years )', 0.10392289542487657]], 'macaulay_duration', Decimal('0.10392289542487657')),
+    ([['Residual Maturity ( Years )', 0.10406714721737541]], 'average_maturity', Decimal('0.10406714721737541')),
+    ([['Annualised Portfolio YTM* : (Regular & Direct Plan)', 0.0723]], 'portfolio_ytm', Decimal('7.23')),
+    # A days note in the label still converts.
+    ([['Average Maturity ( in days )', '73']], 'average_maturity', Decimal('73') / Decimal(365)),
+])
+def test_footer_labels_with_wordy_notes_in_brackets(rows, metric, expected):
+    assert getattr(_footer(rows), metric) == expected
+
+
+def test_footer_prose_with_a_bracket_note_still_sets_nothing():
+    footer = _footer([['(7) The average maturity (debt portion) is computed on a weighted basis.']])
+    assert footer is None or footer.average_maturity is None
+
+
+def _twc_like_sheet(maturity_cells):
+    header = ['ISIN', 'Name of Instrument', 'Rating/Industry', 'Quantity', 'Market Value (In Rs. lakh)',
+              '% To Net Assets', 'Maturity Date', 'Put/Call Option', 'Yield']
+    rows = [['Monthly Portfolio Statement for the period ended 30 November 2026'], header, ['DEBT INSTRUMENTS'],
+            ['(d) Government Securities / SDL']]
+    names = ['7.20% Tamil Nadu SDL', '7.15% Karnataka SDL', 'Example Finance Ltd CP']
+    for name, cell in zip(names, maturity_cells):
+        rows.append(['IN0000000001', name, 'SOVEREIGN', 100, 50, 0.5, cell, None, '5.89%'])
+    rows.append(['Grand Total', None, None, None, 150, 1.5])
+    return rows
+
+
+def test_maturity_date_column_is_read_per_holding():
+    from datetime import datetime
+    data = _xlsx_bytes({'WCLQ': _twc_like_sheet([datetime(2027, 1, 25), '11-JAN-2027', 'NA'])})
+    holdings = parse_workbook(data)[0].holdings
+    assert [h.maturity_date for h in holdings] == [date(2027, 1, 25), date(2027, 1, 11), None]
+
+
+def test_maturity_date_column_wins_over_a_date_in_the_name():
+    from datetime import datetime
+    rows = _twc_like_sheet([datetime(2027, 1, 25)])
+    rows[4][1] = '7.20% Tamil Nadu SDL - 25-Jan-2030'
+    assert parse_workbook(_xlsx_bytes({'WCLQ': rows}))[0].holdings[0].maturity_date == date(2027, 1, 25)
+
+
+@pytest.mark.parametrize('header', ['Yield to Maturity', 'Maturity/Next Interest Fixing', 'Residual Maturity (Years)'])
+def test_other_maturity_words_are_not_a_maturity_date_column(header):
+    from app.services.analytics.portfolio_disclosure_parsing import find_header_row
+    _, columns = find_header_row([['Name of Instrument', 'ISIN', 'Market Value (Rs. lakh)', '% to NAV', header]])
+    assert 'maturity_date' not in columns
+
+
+def test_uti_average_maturity_after_the_scheme_total_is_read_but_annexure_is_not_a_holding():
+    # UTI's consolidated sheet prints "(f)Average Portfolio maturity (years):6.5328" after each
+    # scheme's TOTAL line and its defaulted-securities annexure (November 2026 file).
+    rows = []
+    for code, maturity in (("001", "6.5328"), ("002", "0.0027")):
+        rows += [[f"SCHEME CODE{code}STARTS"], [f"SCHEME: Fund {code}"], _HOLDING_ROWS[0],
+                 ["Debt Instruments"], ["Bond", "INE040A07034", "CRISIL AAA", 1, 1, 100],
+                 [f"TOTAL : Fund {code}", "", "", "", 1, ""],
+                 ["Defaulted Annexure", "INE040A01034", "Banks", 1, 1, 500],
+                 [f"(f)Average Portfolio maturity (years):{maturity}"],
+                 [f"SCHEME CODE{code}ENDS"]]
+    sheets = parse_workbook(_xlsx_bytes({"EXPOSURE": rows}))
+    assert [len(s.holdings) for s in sheets] == [1, 1]
+    assert [s.footer.average_maturity for s in sheets] == [Decimal("6.5328"), Decimal("0.0027")]

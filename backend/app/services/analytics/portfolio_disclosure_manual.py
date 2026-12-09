@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import io
 import zipfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import PureWindowsPath
 
 from sqlalchemy.orm import Session
@@ -48,6 +48,7 @@ def manual_queue_summary(db: Session, today: date | None = None) -> dict[str, in
 
 def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes]],
                         as_of: date | None, today: date, *, allow_old: bool = False, allow_any_date: bool = False) -> dict[str, int]:
+    started = datetime.now(timezone.utc)  # debt footer e-mails: once per house per disclosure month
     entry = AMC_DISCLOSURE_RESOLVERS.get(amc_name)
     if entry is None or entry.kind is not DisclosureResolverKind.MANUAL:
         raise ValueError(f'{amc_name!r} is not a manual-import AMC')
@@ -109,6 +110,6 @@ def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes
                     matched += 1
     if written:
         for period in sorted({item[2] for item in prepared}):
-            for line in debt_house_alerts(db, amc_name, period):
+            for line in debt_house_alerts(db, amc_name, period, since=started):
                 _alert("ALL", "debt_columns", line)
     return {'matched': matched, 'unmatched': unmatched, 'schemes_written': written}
