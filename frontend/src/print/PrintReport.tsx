@@ -65,7 +65,7 @@ function ReportAssembly({ options, browser }: { options: PrintOptions; browser: 
   const dataDates = options.dataDates ? [formatDataDateParts("prices", dates.pricesIso), formatDataDateParts("holdings", dates.holdingsIso)].filter(part => part !== null) : [];
   const entries = printedIds.map(id => ({ tab: TAB_LABELS[PRINT_SECTIONS[id].tab], title: PRINT_SECTIONS[id].title, page: pages[id] ?? null }));
   entries.push({ tab: "Notes", title: "Notes", page: pages.notes ?? null });
-  const fundScores: FundScoresPageProps["data"] = (options as { fund_scores?: FundScoresPageProps["data"] }).fund_scores ?? null;
+  const fundScores: FundScoresPageProps["data"] = options.fund_scores ?? null;
   return <><style>{"@media print { .print-browser-message { display: none !important; } }"}</style>
     {browser && <p className="print-browser-message text-sm" style={{ textAlign: "center" }}>Preparing your report. When it is ready the print window opens: choose Save as PDF.</p>}
     <PrintTemplate>

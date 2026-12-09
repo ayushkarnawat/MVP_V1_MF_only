@@ -11,13 +11,12 @@ import "./scorerReviewPage.css";
 
 function bandTone(band: string): ChipTone {
   switch (band) {
-    case "Top":
-    case "Very Good":
+    case "Excellent":
     case "Good":
       return "pos";
     case "Below Average":
       return "warn";
-    case "Poor":
+    case "Weak":
       return "neg";
     default:
       return "muted";
