@@ -1167,3 +1167,6 @@ The owner approved all Scorer V2 draft wording: the "Risk diagnostics" title and
 
 ## 9 Dec 2026 (owner): Admin Scorer review mockup approved
 The owner approved the SV6 mockups (list of held scores, confirm with a reason, empty state) and all their wording. Constraint from the owner: the manager is editing the Admin site in parallel, so the card only creates a new folder (`frontend/src/admin/features/scorer-review/`); Claude adds the route and the sidebar entry at integration.
+
+## 9 Dec 2026 (owner): Scorer V2 Postgres tests and V1 retirement timing
+(1) The Postgres-only Scorer V2 tests (`tests/functional_postgres/test_scorer_v2_persist.py`, `test_scorer_v2_monthly.py`) and the shell test `deploy/leapswitch/tests/test-run-job.sh` are run on the manager's laptop during staging; the staging guide must list them. (2) The old V1 Scorer screens and code are KEPT until staging passes; the retirement (SB-16, SF-6) runs only after the manager reports staging passed, as a separate follow-up deployed after it.

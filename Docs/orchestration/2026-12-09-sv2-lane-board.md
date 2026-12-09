@@ -21,4 +21,4 @@ Capacity: 5 Codex lanes and 4 Antigravity lanes at once. Plans: `Docs/superpower
 | 2 | job / admin / api | SB-8, SB-9, SB-10 | Codex x3 | | |
 | 3 | home / insights, red tests, cards | SB-11, SB-12 (+SB-13), SB-17, SF-1..SF-5 | Codex, Antigravity | | |
 | 4 | dry-run script, R2, tag `sv2-rc` | SB-15 | Codex, Claude, Opus | | |
-| 5 | retire V1 | SB-16, SF-6 | Codex x2 | | |
+| 5 | retire V1 | SB-16, SF-6 | Codex x2 | | OWNER 9 Dec: runs only AFTER staging passes; V1 stays until then. Postgres tests run by the manager during staging (put in the guide). |
