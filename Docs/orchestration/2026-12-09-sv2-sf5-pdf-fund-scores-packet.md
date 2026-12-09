@@ -30,7 +30,7 @@ Build ONLY the section body: the heading `Fund scores`, the count line and the t
 | Heading | `fundScoresCopy.groupTitle` | use the existing `SectionHeading`/`TabHeading` pattern the other sections use, with its marker (`[[sec:fund-scores]]`, same convention as `[[sec:notes]]`) |
 | Count line | `countLine(data.counts)` | muted |
 | Table | the same seven columns and rules as SF-3 (`fundScoresColumns`, payload order, helpers) | print styling: flat colours from the print palette, no animation, no buttons (the fund name is plain text), `thead` repeats on every page, `tr` never splits across pages |
-| Band | `ScoreChip` with print overrides + band word | flat; a not-scored row shows the reason, no chip |
+| Band | the same flat band **pill** (`data-testid="score-band-pill"`) in the print palette | a not-scored row shows the reason, no pill |
 | Flags | `flagChips(row)` | flat chips |
 
 No total, no portfolio number.
@@ -273,7 +273,7 @@ Shared tests that are already green and must stay green: `frontend/src/features/
 
 Allowed to create: `frontend/src/print/FundScoresPage.tsx` (and one new CSS file or new rules in the print stylesheet the other pages use). Allowed to edit: `frontend/src/print/Contents.tsx` (the optional prop and the last entry), `frontend/src/print/PrintReport.tsx` (the one mount after Notes and passing the prop). Nothing else.
 
-Forbidden: every test file (`*.test.*`), every `*.props.ts`, every fixture, `features/fund-scores/**`, `features/explore/**` (import from it, never edit it: especially `exploreCopy.ts`, `ScoreChip.tsx`), the V1 score files (`ScorerGroup.tsx`, `ScorerSection.tsx`, `FundScoreCard.tsx`, `SHOW_FUND_QUALITY_SCORES` stays declared; they are removed in a later task), `frontend/src/components/**`, `frontend/src/shell/**`, `frontend/src/lib/**`, `frontend/src/styles/**`, `frontend/package.json`, `backend/**`. A file you need outside the list is reported, not edited. Also forbidden: every other `print/*` component and stylesheet rule that exists today.
+Forbidden: every test file (`*.test.*`), every `*.props.ts`, every fixture, `features/fund-scores/**`, `features/explore/**` (import from it, never edit it: especially `exploreCopy.ts`, `ScoreChip.tsx`), the V1 score files (`ScorerGroup.tsx`, `ScorerSection.tsx`, `FundScoreCard.tsx`, `SHOW_FUND_QUALITY_SCORES` stays declared; they are removed in a later task), `frontend/src/components/**`, `frontend/src/shell/**`, `frontend/src/lib/**`, `frontend/src/styles/**`, `frontend/package.json`, `backend/**`. A file you need outside the list is reported, not edited. **One exception to the test rule:** an EXISTING test that asserts the old V1 scorer section you replace (for example the line in `MobileAnalyticsView.test.tsx` that expects `Fund Quality Scorer & Composite Ratings`, or an `OtherAnalyticsPage` test that counts the hidden scorer group) may be edited ONLY to remove or redirect that one assertion; list each in your report. New red tests and contracts stay untouchable. **If `wsl.exe` cannot run from your sandbox, do not stop:** finish the build, state `tests: not run (WSL unavailable)` in the report and Claude runs them against your folder. Also forbidden: every other `print/*` component and stylesheet rule that exists today.
 
 ## 12. Commands
 

@@ -30,9 +30,9 @@ Build ONLY the card with the heading `Your funds’ scores` (everything below th
 |---|---|---|
 | Heading | `fundScoresCopy.mobileHeading` | card title |
 | Count line | `countLine(data.counts)` | muted note under the heading |
-| One list item per `data.rows` entry | payload order (already sorted; never re-sort) | a semantic `<ul>`/`<li>` |
+| One list item per `data.rows` entry | sorted immutably as in SF-3: score descending, no-score rows last, ties by `fund_name` then `scheme_id` (copy first, never mutate the prop) | a semantic `<ul>`/`<li>` |
 | Left: fund name | `row.fund_name` as a button | bold, small, truncates with `title`; under it `mobileRankText(row)` (`Rank 1 of 23`) as a note; for an IDCW row `exploreScoreCardCopy.growthTwin` |
-| Right: band and score | `ScoreChip` + band word, then `row.score` bold | a not-scored row shows `notScoredLine(row.text_key)` and **no chip** and no score |
+| Right: band and score | the band **pill** (`data-testid="score-band-pill"`, the word only), then `row.score` bold | a not-scored row shows `notScoredLine(row.text_key)` and **no pill** and no score |
 
 No total, no portfolio number, no flags column (flags are desktop and PDF only).
 
@@ -251,7 +251,7 @@ Shared tests that are already green and must stay green: `frontend/src/features/
 
 Allowed to create: `frontend/src/mobile/features/analytics/MobileFundScores.tsx`. Allowed to edit: `frontend/src/mobile/features/analytics/MobileAnalyticsView.tsx` (the scorer block and the scorer-only state it needs). Nothing else.
 
-Forbidden: every test file (`*.test.*`), every `*.props.ts`, every fixture, `features/fund-scores/**`, `features/explore/**` (import from it, never edit it: especially `exploreCopy.ts`, `ScoreChip.tsx`), the V1 score files (`ScorerGroup.tsx`, `ScorerSection.tsx`, `FundScoreCard.tsx`, `SHOW_FUND_QUALITY_SCORES` stays declared; they are removed in a later task), `frontend/src/components/**`, `frontend/src/shell/**`, `frontend/src/lib/**`, `frontend/src/styles/**`, `frontend/package.json`, `backend/**`. A file you need outside the list is reported, not edited. Also forbidden: `FundScoresGroup.tsx` and `OtherAnalyticsPage.tsx` (SF-3's files).
+Forbidden: every test file (`*.test.*`), every `*.props.ts`, every fixture, `features/fund-scores/**`, `features/explore/**` (import from it, never edit it: especially `exploreCopy.ts`, `ScoreChip.tsx`), the V1 score files (`ScorerGroup.tsx`, `ScorerSection.tsx`, `FundScoreCard.tsx`, `SHOW_FUND_QUALITY_SCORES` stays declared; they are removed in a later task), `frontend/src/components/**`, `frontend/src/shell/**`, `frontend/src/lib/**`, `frontend/src/styles/**`, `frontend/package.json`, `backend/**`. A file you need outside the list is reported, not edited. **One exception to the test rule:** an EXISTING test that asserts the old V1 scorer section you replace (for example the line in `MobileAnalyticsView.test.tsx` that expects `Fund Quality Scorer & Composite Ratings`, or an `OtherAnalyticsPage` test that counts the hidden scorer group) may be edited ONLY to remove or redirect that one assertion; list each in your report. New red tests and contracts stay untouchable. **If `wsl.exe` cannot run from your sandbox, do not stop:** finish the build, state `tests: not run (WSL unavailable)` in the report and Claude runs them against your folder. Also forbidden: `FundScoresGroup.tsx` and `OtherAnalyticsPage.tsx` (SF-3's files).
 
 ## 12. Commands
 
