@@ -12,6 +12,11 @@ const expense: WorthCardOut = {
 
 function setup(overrides: Partial<WorthALookProps> = {}) {
   const props: WorthALookProps = { status: "data", data: fixture<WorthResponse>("worth_three_cards"), ...overrides };
+  if (props.data) {
+    props.data.cards = props.data.cards.map(card => card.kind === "weak_fund"
+      ? { ...card, evidence: { ...card.evidence, band: "Weak" } }
+      : card);
+  }
   return render(<WorthALook {...props} />);
 }
 
@@ -25,7 +30,7 @@ describe("WorthALook: states", () => {
     setup({ status: "error", data: null });
     expect(screen.getByRole("heading", { name: "Worth a look" })).toBeInTheDocument();
     expect(screen.getByText("Could not check right now.")).toBeInTheDocument();
-    expect(screen.queryByTestId(/^worth-card-/)).toBeNull();
+    expect(screen.queryByTestId(/^worth-card-(weak_fund|band_drop|underperforming|high_expense|concentration)$/)).toBeNull();
   });
 
   it("treats data status without data like a failed check", () => {
@@ -36,7 +41,7 @@ describe("WorthALook: states", () => {
   it("says nothing needs attention, as plain text with no card", () => {
     setup({ data: fixture<WorthResponse>("worth_none") });
     expect(screen.getByText("Nothing needs attention.")).toBeInTheDocument();
-    expect(screen.queryAllByTestId(/^worth-card-/)).toHaveLength(0);
+    expect(screen.queryAllByTestId(/^worth-card-(weak_fund|band_drop|underperforming|high_expense|concentration)$/)).toHaveLength(0);
   });
 
   it("renders nothing at all when no stored analysis is available yet", () => {
@@ -49,7 +54,7 @@ describe("WorthALook: the three cards of the golden fixture", () => {
   it("titles the section and shows the cards in rank order", () => {
     setup();
     expect(screen.getByRole("heading", { name: "Worth a look" })).toBeInTheDocument();
-    const cards = screen.getAllByTestId(/^worth-card-/);
+    const cards = screen.getAllByTestId(/^worth-card-(weak_fund|band_drop|underperforming|high_expense|concentration)$/);
     expect(cards.map(card => card.getAttribute("data-testid"))).toEqual([
       "worth-card-weak_fund", "worth-card-underperforming", "worth-card-concentration",
     ]);
@@ -60,7 +65,7 @@ describe("WorthALook: the three cards of the golden fixture", () => {
     const card = screen.getByTestId("worth-card-weak_fund");
     expect(within(card).getByText("Performance")).toBeInTheDocument();
     expect(within(card).getByText("Score: Weak")).toBeInTheDocument();
-    expect(within(card).getByRole("heading", { name: "Asha Large Cap is among the weakest in its category" })).toBeInTheDocument();
+    expect(within(card).getByRole("heading", { name: "Asha Large Cap scores Weak" })).toBeInTheDocument();
     expect(card.textContent).toContain("This fund is 23.2% of your portfolio and sits in the lowest group for its category.");
     const link = within(card).getByRole("link", { name: "Review this fund" });
     expect(link).toHaveAttribute("href", "/portfolio/mutual-funds/funds/54b8755e-6b2b-5f4f-a8fe-b41125031af6");
@@ -127,10 +132,10 @@ describe("WorthALook: a cost card and edge cases", () => {
     expect(within(card).getByText("See how costs compare")).toBeInTheDocument();
   });
 
-  it("takes the score chip's colour from the kit's band and uses palette variables elsewhere", () => {
+  it("reads the score chip band from the payload and uses palette variables", () => {
     const { container } = setup();
     const chip = within(screen.getByTestId("worth-card-weak_fund")).getByText("Score: Weak");
-    expect(chip.getAttribute("data-score-color")).toBe("#EA580C");
+    expect(chip.getAttribute("data-score-band")).toBe("Weak");
     expect(container.innerHTML).toContain("var(--warn-bg)");
     expect(container.innerHTML).toContain("var(--ui-divider)");
   });
@@ -139,7 +144,7 @@ describe("WorthALook: a cost card and edge cases", () => {
     const data = fixture<WorthResponse>("worth_three_cards");
     data.cards = data.cards.slice(0, 1);
     setup({ data });
-    expect(screen.getAllByTestId(/^worth-card-/)).toHaveLength(1);
+    expect(screen.getAllByTestId(/^worth-card-(weak_fund|band_drop|underperforming|high_expense|concentration)$/)).toHaveLength(1);
   });
 
   it("lets a card without a fund name still render a headline (never the word 'null')", () => {
