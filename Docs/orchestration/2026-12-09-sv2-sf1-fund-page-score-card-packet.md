@@ -1,9 +1,9 @@
 # Antigravity packet SV2-SF-1: Fund page score card: mount Explore's card and add Risk diagnostics
 
-**DRAFT** (9 Dec 2026). **DRAFT until the red tests of lane `batch/sv2-rt-sf12` (Codex-10) are merged into `batch/sv2`; Claude then cuts the folder and says READY.** The card itself already exists and is tested: Explore's `components/ScoreCard.tsx` (rings, peer strip, seven bars, weights line, chips, every state, the 3 Dec wording). **Your job is small: mount it on the portfolio fund page in place of the V1 card, and build the one new piece, the closed `Risk diagnostics` block under it.** You do not redraw the card.
+**DRAFT** (9 Dec 2026). **READY: the red tests of lane `batch/sv2-rt-sf12` (Codex-10) are merged into `batch/sv2` (merge c44f42f2 or later).** The card itself already exists and is tested: Explore's `components/ScoreCard.tsx` (rings, peer strip, seven bars, weights line, chips, every state, the 3 Dec wording). **Your job is small: mount it on the portfolio fund page in place of the V1 card, and build the one new piece, the closed `Risk diagnostics` block under it.** You do not redraw the card.
 
 ## Header
-- Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-sv2-fs-card`. Branch: `ag/sv2-fs-card`. New folder and project (cloned by Claude from the lane, then the mockup pictures copied in). Cut from `batch/sv2 (merge 50a604f6 or later: the route, goldens, the 3 Dec card wording and the red tests are all there); also needs the red-test lane `batch/sv2-rt-sf12` merged (Claude does this before cloning)`.
+- Worker: Antigravity. Open this folder: `C:\Users\Dell\ag-sv2-fs-card`. Branch: `ag/sv2-fs-card`. New folder and project (cloned by Claude from the lane, then the mockup pictures copied in). Cut from `batch/sv2 (merge 50a604f6 or later: the route, goldens, the 3 Dec card wording and the red tests are all there)`.
 
 ## 1. Status and parent
 Plan card SF-1 (`Docs/superpowers/plans/2026-12-09-scorer-v2-frontend-packets-plan.md`). Backend: the existing Explore score route `GET /explore/funds/{id}/score` (`display_only` holds the eight diagnostics). Red tests and contracts: SB-17 for SF-1, Codex-10 (handoff `Docs/orchestration/2026-12-09-sv2-codex10-rt-sf1-sf2-handoff.md`). **This card creates `individual-fund/overview/FundScoreSection.tsx` and `RiskDiagnostics.tsx`, and changes one mount line in `StatBand.tsx`. Nothing else.**
@@ -835,32 +835,32 @@ The card's geometry is Explore's (do not touch). The diagnostics block: full car
 |---|---|---|---|---|---|---|---|---|
 | m-wrap | 16 | 42 | 1408 | 790 | 15px 400 | rgb(22, 33, 26) | rgba(0, 0, 0, 0) | 0px |
 | m-app h780 | 16 | 42 | 1408 | 790 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 22px |
-| m-two | 175 | 244 | 1232 | 384 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| m-card | 918 | 244 | 489 | 374 | 11.5px 400 | rgb(17, 17, 17) | rgb(255, 255, 255) | 18px |
-| m-side | 33 | 59 | 132 | 568 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| m-two | 175 | 244 | 1232 | 397 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| m-card | 918 | 244 | 489 | 387 | 11.5px 400 | rgb(17, 17, 17) | rgb(255, 255, 255) | 18px |
+| m-side | 33 | 59 | 132 | 582 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-title | 175 | 138 | 1232 | 46 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-topbar | 175 | 59 | 1232 | 45 | 11.5px 400 | rgb(17, 17, 17) | rgba(255, 255, 255, 0.72) | 14px |
 | m-tabs | 175 | 194 | 1232 | 38 | 11.5px 400 | rgb(17, 17, 17) | rgb(255, 255, 255) | 16px |
 | m-cap | 16 | 16 | 1408 | 20 | 13px 400 | rgb(22, 33, 26) | rgba(0, 0, 0, 0) | 0px |
 | l | 175 | 138 | 232 | 46 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| m-note | 934 | 583 | 457 | 20 | 9.5px 400 | rgb(113, 113, 113) | rgba(0, 0, 0, 0) | 0px |
-| m-note nw | 1060 | 448 | 331 | 27 | 9.5px 400 | rgb(113, 113, 113) | rgba(0, 0, 0, 0) | 0px |
-| sv-peer | 934 | 351 | 457 | 16 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| m-note | 934 | 597 | 457 | 20 | 9.5px 400 | rgb(113, 113, 113) | rgba(0, 0, 0, 0) | 0px |
+| m-note nw | 1060 | 443 | 331 | 27 | 9.5px 400 | rgb(113, 113, 113) | rgba(0, 0, 0, 0) | 0px |
+| sv-peer | 934 | 346 | 457 | 16 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-ch | 934 | 258 | 457 | 15 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 391 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 410 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 430 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 479 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 499 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 519 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 538 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 386 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 405 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 425 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 474 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 494 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 514 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 533 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-in sp | 186 | 68 | 240 | 26 | 10px 400 | rgb(113, 113, 113) | rgb(245, 245, 245) | 10px |
 | m-tags | 221 | 160 | 186 | 23 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-tl | 182 | 201 | 179 | 24 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| m-ring lgr | 934 | 283 | 58 | 58 | 16px 700 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 50% |
+| m-ring lgr | 934 | 280 | 58 | 58 | 16px 700 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 50% |
 | on nw | 33 | 87 | 124 | 25 | 10.5px 700 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 10px |
-| off | 33 | 575 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
-| off | 33 | 603 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
+| off | 33 | 588 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
+| off | 33 | 616 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
 
 ### SV1 state 9: the largest boxes
 
@@ -901,16 +901,16 @@ The card's geometry is Explore's (do not touch). The diagnostics block: full car
 |---|---|---|---|---|---|---|---|---|
 | m-wrap | 16 | 42 | 1408 | 790 | 15px 400 | rgb(22, 33, 26) | rgba(0, 0, 0, 0) | 0px |
 | m-app h780 | 16 | 42 | 1408 | 790 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 22px |
-| m-two | 175 | 244 | 1232 | 408 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| m-card | 918 | 244 | 489 | 398 | 11.5px 400 | rgb(17, 17, 17) | rgb(255, 255, 255) | 18px |
-| m-side | 33 | 59 | 132 | 592 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| m-two | 175 | 244 | 1232 | 426 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| m-card | 918 | 244 | 489 | 416 | 11.5px 400 | rgb(17, 17, 17) | rgb(255, 255, 255) | 18px |
+| m-side | 33 | 59 | 132 | 610 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-title | 175 | 138 | 1232 | 46 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-topbar | 175 | 59 | 1232 | 45 | 11.5px 400 | rgb(17, 17, 17) | rgba(255, 255, 255, 0.72) | 14px |
 | m-tabs | 175 | 194 | 1232 | 38 | 11.5px 400 | rgb(17, 17, 17) | rgb(255, 255, 255) | 16px |
 | m-cap | 16 | 16 | 1408 | 20 | 13px 400 | rgb(22, 33, 26) | rgba(0, 0, 0, 0) | 0px |
 | l | 175 | 138 | 232 | 46 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-note nw | 934 | 346 | 410 | 25 | 9.5px 400 | rgb(113, 113, 113) | rgb(245, 245, 245) | 8px |
-| m-note | 934 | 607 | 457 | 20 | 9.5px 400 | rgb(113, 113, 113) | rgba(0, 0, 0, 0) | 0px |
+| m-note | 934 | 625 | 457 | 20 | 9.5px 400 | rgb(113, 113, 113) | rgba(0, 0, 0, 0) | 0px |
 | sv-peer | 934 | 405 | 457 | 16 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-ch | 934 | 258 | 457 | 15 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | sv-row | 934 | 444 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
@@ -925,8 +925,8 @@ The card's geometry is Explore's (do not touch). The diagnostics block: full car
 | m-tl | 182 | 201 | 179 | 24 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-ring lgr | 934 | 280 | 58 | 58 | 16px 700 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 50% |
 | on nw | 33 | 87 | 124 | 25 | 10.5px 700 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 10px |
-| off | 33 | 599 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
-| off | 33 | 627 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
+| off | 33 | 617 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
+| off | 33 | 645 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
 
 ### SV1 state 5: the largest boxes
 
@@ -934,32 +934,32 @@ The card's geometry is Explore's (do not touch). The diagnostics block: full car
 |---|---|---|---|---|---|---|---|---|
 | m-wrap | 16 | 42 | 1408 | 790 | 15px 400 | rgb(22, 33, 26) | rgba(0, 0, 0, 0) | 0px |
 | m-app h780 | 16 | 42 | 1408 | 790 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 22px |
-| m-two | 175 | 244 | 1232 | 388 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| m-card | 918 | 244 | 489 | 378 | 11.5px 400 | rgb(17, 17, 17) | rgb(255, 255, 255) | 18px |
-| m-side | 33 | 59 | 132 | 572 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| m-two | 175 | 244 | 1232 | 401 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| m-card | 918 | 244 | 489 | 391 | 11.5px 400 | rgb(17, 17, 17) | rgb(255, 255, 255) | 18px |
+| m-side | 33 | 59 | 132 | 585 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-title | 175 | 138 | 1232 | 46 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-topbar | 175 | 59 | 1232 | 45 | 11.5px 400 | rgb(17, 17, 17) | rgba(255, 255, 255, 0.72) | 14px |
 | m-tabs | 175 | 194 | 1232 | 38 | 11.5px 400 | rgb(17, 17, 17) | rgb(255, 255, 255) | 16px |
 | m-cap | 16 | 16 | 1408 | 20 | 13px 400 | rgb(22, 33, 26) | rgba(0, 0, 0, 0) | 0px |
 | l | 175 | 138 | 232 | 46 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| m-note nw | 934 | 351 | 410 | 25 | 9.5px 400 | rgb(113, 113, 113) | rgb(245, 245, 245) | 8px |
-| m-note | 934 | 587 | 457 | 20 | 9.5px 400 | rgb(113, 113, 113) | rgba(0, 0, 0, 0) | 0px |
-| sv-peer | 934 | 385 | 457 | 16 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| m-note nw | 934 | 346 | 410 | 25 | 9.5px 400 | rgb(113, 113, 113) | rgb(245, 245, 245) | 8px |
+| m-note | 934 | 600 | 457 | 20 | 9.5px 400 | rgb(113, 113, 113) | rgba(0, 0, 0, 0) | 0px |
+| sv-peer | 934 | 380 | 457 | 16 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-ch | 934 | 258 | 457 | 15 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 424 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 444 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 463 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 483 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 503 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 522 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 542 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 419 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 439 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 458 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 478 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 498 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 517 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 537 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-in sp | 186 | 68 | 240 | 26 | 10px 400 | rgb(113, 113, 113) | rgb(245, 245, 245) | 10px |
 | m-tags | 221 | 160 | 186 | 23 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-tl | 182 | 201 | 179 | 24 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| m-ring lgr | 934 | 283 | 58 | 58 | 16px 700 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 50% |
+| m-ring lgr | 934 | 280 | 58 | 58 | 16px 700 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 50% |
 | on nw | 33 | 87 | 124 | 25 | 10.5px 700 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 10px |
-| off | 33 | 579 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
-| off | 33 | 607 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
+| off | 33 | 592 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
+| off | 33 | 620 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
 
 ### SV1 state 8: the largest boxes
 
@@ -967,32 +967,32 @@ The card's geometry is Explore's (do not touch). The diagnostics block: full car
 |---|---|---|---|---|---|---|---|---|
 | m-wrap | 16 | 42 | 1408 | 790 | 15px 400 | rgb(22, 33, 26) | rgba(0, 0, 0, 0) | 0px |
 | m-app h780 | 16 | 42 | 1408 | 790 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 22px |
-| m-two | 175 | 244 | 1232 | 388 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| m-card | 918 | 244 | 489 | 378 | 11.5px 400 | rgb(17, 17, 17) | rgb(255, 255, 255) | 18px |
-| m-side | 33 | 59 | 132 | 572 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| m-two | 175 | 244 | 1232 | 401 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| m-card | 918 | 244 | 489 | 391 | 11.5px 400 | rgb(17, 17, 17) | rgb(255, 255, 255) | 18px |
+| m-side | 33 | 59 | 132 | 585 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-title | 175 | 138 | 1232 | 46 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-topbar | 175 | 59 | 1232 | 45 | 11.5px 400 | rgb(17, 17, 17) | rgba(255, 255, 255, 0.72) | 14px |
 | m-tabs | 175 | 194 | 1232 | 38 | 11.5px 400 | rgb(17, 17, 17) | rgb(255, 255, 255) | 16px |
 | m-cap | 16 | 16 | 1408 | 20 | 13px 400 | rgb(22, 33, 26) | rgba(0, 0, 0, 0) | 0px |
 | l | 175 | 138 | 232 | 46 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| m-note nw | 934 | 351 | 410 | 25 | 9.5px 400 | rgb(113, 113, 113) | rgb(245, 245, 245) | 8px |
-| m-note | 934 | 587 | 457 | 20 | 9.5px 400 | rgb(113, 113, 113) | rgba(0, 0, 0, 0) | 0px |
-| sv-peer | 934 | 385 | 457 | 16 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| m-note nw | 934 | 346 | 410 | 25 | 9.5px 400 | rgb(113, 113, 113) | rgb(245, 245, 245) | 8px |
+| m-note | 934 | 600 | 457 | 20 | 9.5px 400 | rgb(113, 113, 113) | rgba(0, 0, 0, 0) | 0px |
+| sv-peer | 934 | 380 | 457 | 16 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-ch | 934 | 258 | 457 | 15 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 424 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 444 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 463 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 483 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 503 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 522 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| sv-row | 934 | 542 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 419 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 439 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 458 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 478 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 498 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 517 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
+| sv-row | 934 | 537 | 457 | 15 | 10.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-in sp | 186 | 68 | 240 | 26 | 10px 400 | rgb(113, 113, 113) | rgb(245, 245, 245) | 10px |
 | m-tags | 221 | 160 | 186 | 23 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
 | m-tl | 182 | 201 | 179 | 24 | 11.5px 400 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 0px |
-| m-ring lgr | 934 | 283 | 58 | 58 | 16px 700 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 50% |
+| m-ring lgr | 934 | 280 | 58 | 58 | 16px 700 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 50% |
 | on nw | 33 | 87 | 124 | 25 | 10.5px 700 | rgb(17, 17, 17) | rgba(0, 0, 0, 0) | 10px |
-| off | 33 | 579 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
-| off | 33 | 607 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
+| off | 33 | 592 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
+| off | 33 | 620 | 124 | 25 | 10.5px 600 | rgb(155, 155, 155) | rgba(0, 0, 0, 0) | 10px |
 
 ## 9. Accessibility and keyboard
 

@@ -538,5 +538,32 @@
   "caption": "",
   "file": "SV5/01-pdf-page.html",
   "bytes": 4253
+ },
+ {
+  "set": "SV6",
+  "setTitle": "SV6",
+  "state": 1,
+  "label": "held-list",
+  "caption": "",
+  "file": "SV6/01-held-list.html",
+  "bytes": 3986
+ },
+ {
+  "set": "SV6",
+  "setTitle": "SV6",
+  "state": 2,
+  "label": "confirm",
+  "caption": "",
+  "file": "SV6/02-confirm.html",
+  "bytes": 4433
+ },
+ {
+  "set": "SV6",
+  "setTitle": "SV6",
+  "state": 3,
+  "label": "empty",
+  "caption": "",
+  "file": "SV6/03-empty.html",
+  "bytes": 2641
  }
 ]
