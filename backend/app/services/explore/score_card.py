@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models.reference import ExploreFundMetrics, FundScoreV2, NavHistory, Scheme
 from app.services.analytics.risk_metrics import years_ago
+from app.services.analytics.scorer_v2.visibility import score_visible
 from app.services.analytics.scheme_universe import canonical_category
 from app.services.explore.benchmarks import CATEGORY_BENCHMARK
 from app.services.explore.peer_rule import peer_flag
@@ -122,7 +123,7 @@ def _bars(row: FundScoreV2 | None, flags: list[str]) -> list[ScoreBar]:
 def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> ScoreCard | Unavailable:
     now = now if now is not None else datetime.now(timezone.utc)
     today = now.date()
-    if not get_setting(db, "explore.score_visible", False, on=today):
+    if not score_visible(db, today):
         return Unavailable()
     scheme = db.get(Scheme, scheme_id)
     if scheme is None:
