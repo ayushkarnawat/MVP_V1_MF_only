@@ -25,3 +25,5 @@ Capacity: 5 Codex lanes and 4 Antigravity lanes at once. Plans: `Docs/superpower
 
 | Extra | e2e chain test (Codex-14, `batch/sv2-e2e`, `unifolio-sv2-e2e`) | handoff `2026-12-09-sv2-codex14-e2e-handoff.md` | open | |
 | Extra | SB-16 backend retirement PREPARED, NOT MERGED until staging passes (Codex-15, `batch/sv2-retire`, `unifolio-sv2-retire`) | handoff `2026-12-09-sv2-codex15-retire-be-handoff.md` | open | |
+
+**Open item (9 Dec):** `FundScoreSection.test.tsx > does_not_show_old_diagnostics_when_scheme_changes_and_aborts_on_unmount` (Codex-10 red test) runs to its last line (all asserts pass, `signal.aborted` is true) but the run then reports "Hook timed out in 10000ms" at the file's `beforeEach`/`afterEach(cleanup)`. Component verified correct; the hang is in the test's cleanup. Tried: resolving the pending promise, `cleanup()` instead of `view.unmount()`. Fix before the full run (R2).
