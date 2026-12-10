@@ -107,7 +107,7 @@ _FIELDS = {
     "asset_owners":"id asset_id household_member_id external_label share_pct",
     "asset_cash_flows":"id asset_id flow_date kind item_label quantity unit_price amount charges source is_estimate note",
     "asset_valuations":"id asset_id as_of value source note entered_by created_at",
-    "asset_liabilities":"id asset_id lender original_amount start_date rate_pct tenure_months emi kind closed_on",
+    "asset_liabilities":"id asset_id lender original_amount start_date rate_pct tenure_months emi kind closed_on borrower_share_pct",
     "liability_balances":"id liability_id as_on outstanding source",
     "gold_details":"asset_id gold_type scheme_id isin sgb_series_id held_in form purity_code gross_weight_g fine_weight_g making_charges huid item_preset bought_online_discount pledged joint_note",
     "property_details":"asset_id group type occupancy pin locality city district state_code area_sqft area_basis display_unit possession_status tenure rr_zone_ref value_mode",

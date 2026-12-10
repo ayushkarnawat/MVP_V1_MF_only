@@ -1,9 +1,8 @@
-# NUMBERED AT MERGE
 """Durable per-asset reminder choices and redemption question state."""
 from alembic import op
 import sqlalchemy as sa
 
-revision = "XXXX_gre_reminder_state"
+revision = "0096"
 down_revision = "0095"
 branch_labels = None
 depends_on = None
