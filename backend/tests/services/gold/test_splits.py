@@ -15,8 +15,8 @@ D = Decimal
 ON = date(2026, 2, 6)
 
 
-def setup_split(family, source='manual'):
-    db, user, _ = family
+def setup_split(g6b_family, source='manual'):
+    db, user, _ = g6b_family
     scheme = Scheme(name='Test gold ETF', amc_name='Test AMC', sebi_category='Gold ETF')
     db.add(scheme)
     db.flush()
@@ -37,8 +37,8 @@ def setup_split(family, source='manual'):
     return db, admin.id, scheme, asset, row
 
 
-def test_split_proposed_at_3x_break_not_applied_until_confirmed(family):
-    db, _, scheme, _, row = setup_split(family)
+def test_split_proposed_at_3x_break_not_applied_until_confirmed(g6b_family):
+    db, _, scheme, _, row = setup_split(g6b_family)
     db.get(NavHistory, (scheme.id, date(2026, 2, 5))).nav = D('900')
     db.get(NavHistory, (scheme.id, ON)).nav = D('300')
     db.flush()
@@ -52,8 +52,8 @@ def test_split_proposed_at_3x_break_not_applied_until_confirmed(family):
     assert propose(db, scheme_id=scheme.id, on=date(2026, 2, 7)) is None
 
 
-def test_confirmed_split_rescales_only_manually_typed_units_and_adds_visible_row(family):
-    db, user, scheme, asset, row = setup_split(family)
+def test_confirmed_split_rescales_only_manually_typed_units_and_adds_visible_row(g6b_family):
+    db, user, scheme, asset, row = setup_split(g6b_family)
     action = propose(db, scheme_id=scheme.id, on=ON)
     confirm(db, action.id, confirmed_by=user)
     assert row.quantity == D('100') and row.unit_price == D('100') and row.amount == D('10000')
@@ -64,8 +64,8 @@ def test_confirmed_split_rescales_only_manually_typed_units_and_adds_visible_row
 
 
 @pytest.mark.parametrize('source', ['import', 'mf_link', 'manual'])
-def test_statement_imported_units_untouched_by_split(family, source):
-    db, user, scheme, _, row = setup_split(family, source=source)
+def test_statement_imported_units_untouched_by_split(g6b_family, source):
+    db, user, scheme, _, row = setup_split(g6b_family, source=source)
     row.source = 'import'
     db.flush()
     confirm(db, propose(db, scheme_id=scheme.id, on=ON).id, confirmed_by=user)

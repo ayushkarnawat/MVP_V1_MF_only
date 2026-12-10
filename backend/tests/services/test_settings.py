@@ -268,8 +268,32 @@ def test_known_keys_match_the_contracts_file():
         "xray.highlight_pct": (1, "%"), "xray.highlight_sector_pct": (2, "%"),
         "vault.storage_mb": (500, "MB"), "vault.upload_max_mb": (10, "MB"),
         "notify.quiet_from": ("21:00", "IST"), "notify.quiet_until": ("08:00", "IST"),
+        # Gold and Real Estate (added 10 Dec; each value is the shipped default)
+        "assets.xirr_valuation_max_age_months": (12, "months"),
+        "gold.anchor_low_confidence_days": (60, "days"),
+        "gold.anchor_stop_days": (120, "days"),
+        "gold.anchor_warn_days": (45, "days"),
+        "gold.making_pct.bar": (1, "%"),
+        "gold.making_pct.coin": (3, "%"),
+        "gold.making_pct.jewellery": (12, "%"),
+        "gold.median_outlier_pct": (3, "%"),
+        "gold.min_clean_etfs": (3, "ETFs"),
+        "gold.purity_factor.14k": (Decimal("0.585"), "factor"),
+        "gold.purity_factor.18k": (Decimal("0.750"), "factor"),
+        "gold.purity_factor.22k": (Decimal("0.916"), "factor"),
+        "gold.spread_alert_pct": (Decimal("0.30"), "%"),
+        "gold.stale_business_days": (3, "business days"),
+        "gold.unit_break_factor": (3, "factor"),
+        "metal.rate_chain": (["etf_nav_derived", "admin_manual"], "providers"),
+        "re.index_estimate_enabled": (True, "flag"),
+        "re.nhb_link_ratio_by2018_to_by2024": (None, "ratio"),
+        "re.reminder_repeat_months": (6, "months"),
+        "re.value_nudge_months": (12, "months"),
+        "reminders.family_weekly_cap": (1, "prompts per week"),
+        "reminders.loan_balance_months": (6, "months"),
+        "reminders.sgb_maturity_days": (60, "days"),
     }
-    assert KNOWN_FLAG_KEYS == ("mfcentral", "vault_forwarding", "scenario_hypotheticals")
+    assert KNOWN_FLAG_KEYS == ("mfcentral", "vault_forwarding", "scenario_hypotheticals", "gold", "real_estate")
 
 
 def test_settings_flags_migration_round_trip(tmp_path):

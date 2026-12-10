@@ -14,8 +14,8 @@ def rate(db, on, price, **kwargs):
                      method=kwargs.get('method', 'etf_nav_derived'), inputs_count=3, spread_pct=D('0')))
 
 
-def test_estimated_cost_uses_monthly_average_for_month_precision_and_annual_for_year(family):
-    db, user, member = family
+def test_estimated_cost_uses_monthly_average_for_month_precision_and_annual_for_year(g6b_family):
+    db, user, member = g6b_family
     for on, price in [(date(2020, 1, 1), '4000'), (date(2020, 1, 31), '6000'), (date(2020, 7, 1), '8000')]:
         rate(db, on, price)
     rate(db, date(2020, 1, 1), '1', method='admin_manual')
@@ -33,8 +33,8 @@ def test_estimated_cost_uses_monthly_average_for_month_precision_and_annual_for_
     assert asset.cost_basis_kind == 'estimated_from_rate'
 
 
-def test_pre_2007_uses_rbi_annual_table_label_annual_average(family):
-    db, _, _ = family
+def test_pre_2007_uses_rbi_annual_table_label_annual_average(g6b_family):
+    db, _, _ = g6b_family
     db.add(MetalRateAnchor(anchor_date=date(2001, 3, 31), window_start=date(2000, 4, 1),
         window_end=date(2001, 3, 31), metal='gold', price_per_g_999=D('450'),
         kind='rbi_statistics', source_url='https://example.invalid/rbi'))

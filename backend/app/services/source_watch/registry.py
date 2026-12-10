@@ -51,6 +51,8 @@ IGNORED_HOSTS: dict[str, str] = {
     "localhost": "Local development browser/API origin, not an outside source.",
     "127.0.0.1": "Loopback development browser/API origin, not an outside source.",
     "worker": "Internal container service name in a configuration example.",
+    "igrmaharashtra.gov.in": "Ready Reckoner portal: shown as a link for the user to open; the app never requests it.",
+    "revenue.delhi.gov.in": "Delhi circle-rate portal: shown as a link for the user to open; the app never requests it.",
     "www": "Regex-literal hostname prefix before an escaped dot, not a requested host.",
     "www.xbrl.org": "XBRL instance XML namespace identifier; no request is made to it.",
     "xbrl.org": "XBRL dimensions XML namespace identifier; no request is made to it.",

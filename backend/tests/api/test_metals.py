@@ -31,3 +31,19 @@ def test_rates_strings_labels_confidence_and_staleness(client):
         assert client.get(url, headers=headers).status_code == 403
     finally:
         client.app.dependency_overrides.pop(get_asset_user, None)
+
+
+def test_rates_range_over_400_days_returns_422(client):
+    from datetime import timedelta
+    headers, _ = _signed_up_and_consented(client, '+919300009105')
+    client.app.dependency_overrides[get_asset_user] = get_data_user
+    try:
+        start = date(2025, 1, 1)
+        params = {'from':start.isoformat(), 'to':(start + timedelta(days=400)).isoformat()}
+        assert client.get('/metals/rates', headers=headers, params=params).status_code == 200
+        params['to'] = (start + timedelta(days=401)).isoformat()
+        response = client.get('/metals/rates', headers=headers, params=params)
+        assert response.status_code == 422
+        assert response.json()['detail'] == 'Choose a range of at most 400 days'
+    finally:
+        client.app.dependency_overrides.pop(get_asset_user, None)

@@ -11,8 +11,8 @@ from app.services.gold.rough_entry import RefinementRequired
 D = Decimal
 
 
-def test_locker_bulk_saves_many_pieces(family):
-    db, user, member = family
+def test_locker_bulk_saves_many_pieces(g6b_family):
+    db, user, member = g6b_family
     rough = capture(db, user_id=user, member_id=member, grams=D('175'))
     pieces = [PieceIn(member_id=member, name='Test ring', gross_weight_g=D('60'), purity_code='22k'),
               PieceIn(member_id=member, name='Test coin', gross_weight_g=D('10'), purity_code='24k', form='coin')]
