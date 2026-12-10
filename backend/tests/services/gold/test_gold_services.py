@@ -35,7 +35,7 @@ def holding(**kwargs):
 
 def flow(amount='100000', day=date(2020, 1, 1), kind='purchase', **kwargs):
     return AssetCashFlow(id=uuid4(), flow_date=day, kind=kind, amount=D(amount),
-                         charges=D('0'), source='manual', **kwargs)
+                         charges=kwargs.pop('charges', D('0')), source='manual', **kwargs)
 
 
 def test_fine_grams_per_type():
@@ -219,3 +219,34 @@ def test_manual_override_age_flags_status_without_changing_value(days, status):
     assert result.status == status
     assert result.as_of == pinned.override_on
     assert result.value == valuation.value(pinned, QUOTE, ON) == D('123456.78')
+
+
+@pytest.mark.parametrize('kind', ['sale', 'redemption', 'exchange_out'])
+def test_full_disposal_keeps_realised_gain_and_source_xirr(kind):
+    bought = flow('100000', quantity=D('10'))
+    sold = flow('120000', ON, kind, quantity=D('10'))
+    past = holding(status='past', quantity=D('0'), flows=(bought, sold))
+    result = performance.family_performance([past], ON)
+    from app.services.analytics.xirr import xirr
+    assert result.total_value == 0 and result.gain == D('20000')
+    assert result.xirr == xirr(to_cashflows([bought, sold], None))
+    assert performance.cost_totals(past.flows) == (D('0'), D('20000'))
+
+
+def test_partial_fifo_invested_and_realised_gain_include_costs_and_charges():
+    flows = (flow('40000', quantity=D('10'), charges=D('100')),
+        flow('2000', date(2020, 2, 1), 'capital_cost'),
+        flow('1000', date(2020, 3, 1), 'charge'),
+        flow('30000', date(2021, 1, 1), quantity=D('5')),
+        flow('60000', ON, 'sale', quantity=D('12'), charges=D('500')))
+    # First 10 units cost 43,100; next 2 cost 12,000; 3 units remain.
+    assert performance.cost_totals(flows) == (D('18000'), D('4400'))
+
+
+@pytest.mark.parametrize('kind,precision', [('unknown', 'exact'), ('unknown', 'rough')])
+def test_costless_disposal_has_no_holding_gain_or_returns(kind, precision):
+    past = holding(status='past', quantity=D('0'), cost_basis_kind=kind,
+        entry_precision=precision, flows=(flow('120000', ON, 'sale', quantity=D('10')),))
+    result = performance.family_performance([past], ON)
+    assert result.xirr is None and result.excluded_count == 1
+    assert not cost_basis.visibility(kind, precision).show_return

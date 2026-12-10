@@ -142,6 +142,7 @@ class Tiles(Contract):
     total_value: Number | None = None
     invested: Number = ZERO
     profit_loss: Number | None = None
+    realised_gain: Number = ZERO
     xirr: Number | None = None
     gold_quantity: Number | None = None
     sgb_interest_received: Number = ZERO
@@ -265,14 +266,20 @@ def holding_view(db: Session, asset: Asset, share: Decimal, member_ids: list[UUI
     price_result = performance.holding_performance(
         replace(holding, flows=tuple(f for f in holding.flows if f.kind != 'income')), on) if holding else None
     # Cost and received income remain readable even when price or NAV is missing.
-    invested = sum((f.amount + (f.charges or ZERO) for f in flows
-        if f.kind in {'purchase','exchange_in','capital_cost','charge'}), ZERO) * fraction
+    invested, realised = performance.cost_totals(flows) if visible.show_return else (ZERO, ZERO)
+    if asset.status == 'past' and visible.show_return:
+        # Past rows describe the completed investment; dashboard tiles use active cost.
+        invested = sum((f.amount + (f.charges or ZERO) for f in flows
+            if f.kind in {'purchase','exchange_in','capital_cost','charge'}), ZERO)
+    invested *= fraction
+    realised *= fraction
     return HoldingView(id=asset.id, name=asset.name, gold_type=detail.gold_type if detail else asset.subtype,
         owners=_owners(db, asset, member_ids), quantity=qty,
         fine_grams=fine_grams.of(holding) if holding else None,
         invested=invested if visible.show_return else None,
         value=current.value if current else (ZERO if asset.status == 'past' else None),
-        gain=price_result.gain if price_result and visible.show_return else None,
+        gain=(price_result.gain - realised if asset.status == 'active' else price_result.gain)
+            if price_result and visible.show_return else None,
         return_pct=price_result.return_pct if price_result and visible.show_return else None,
         xirr=result.xirr * 100 if result and result.xirr is not None and visible.show_xirr else None,
         status='past' if asset.status == 'past' else current.status if current else 'unavailable',
@@ -283,39 +290,46 @@ def holding_view(db: Session, asset: Asset, share: Decimal, member_ids: list[UUI
 
 def build_dashboard(db: Session, user_id: UUID, scope: str, on: date) -> Dashboard:
     context = resolve_scope(db, user_id, scope)
-    assets = [(a, s) for a, s in selected_assets(db, user_id, context.member_ids, on) if a.status == 'active']
+    selected = selected_assets(db, user_id, context.member_ids, on)
+    assets = [(a, s) for a, s in selected if a.status == 'active']
     resolved = {h.id:h for h in load_holdings(db, user_id, context.member_ids, on)}
     holdings = [resolved[a.id] for a, _ in assets if a.id in resolved]
     rows = [holding_view(db, a, s, context.member_ids, resolved.get(a.id), on) for a, s in assets]
     quote = EtfDerivedProvider(db).rate('gold','24k',on)
     complete = len(holdings) == len(assets)
-    result = performance.family_performance(holdings, on)
+    performance_holdings = list(resolved.values())
+    result = performance.family_performance(performance_holdings, on)
     price_result = performance.family_performance([replace(h, flows=tuple(
-        f for f in h.flows if f.kind != 'income')) for h in holdings], on)
+        f for f in h.flows if f.kind != 'income')) for h in performance_holdings], on)
     excluded = [r for r in rows if r.cost_basis_kind not in {'purchase','estimated_from_rate'} or r.entry_precision == 'rough']
+    excluded_count = sum(1 for a, _ in selected
+        if a.cost_basis_kind not in {'purchase','estimated_from_rate'} or a.entry_precision == 'rough')
     excluded_value = sum((r.value for r in excluded if r.value is not None), ZERO)  # unpriced rows still count in the footnote's N, only their value is unknown
     invested = sum((r.invested or ZERO for r in rows if r not in excluded), ZERO)
+    realised = sum((performance.cost_totals(_flows(db, a, on))[1] * share / 100
+        for a, share in selected if a.cost_basis_kind in {'purchase','estimated_from_rate'}
+        and a.entry_precision != 'rough'), ZERO)
     coupons = ZERO
     maturities = []
-    for asset, share in assets:
+    for asset, share in selected:
         detail = db.get(GoldDetail, asset.id)
         if detail is not None and detail.gold_type == 'sgb':
             coupons += sum((f.amount for f in _flows(db,asset,on) if f.kind == 'income'), ZERO) * share / 100
             series = db.get(SgbSeries, detail.sgb_series_id) if detail.sgb_series_id else None
-            if series and series.maturity_date >= on:
+            if asset.status == 'active' and series and series.maturity_date >= on:
                 maturities.append(series.maturity_date)
-    footnote = performance.exclusion_footnote(len(excluded), excluded_value) if excluded else None
+    footnote = performance.exclusion_footnote(excluded_count, excluded_value)
     return Dashboard(as_of=on, scope=context.scope_key,
         status='unavailable' if quote is None or not complete else 'stale' if any(r.status == 'stale' for r in rows) else 'current',
         price=PriceView(**vars(quote)) if quote else None,
         tiles=Tiles(total_value=result.total_value if complete else None, invested=invested,
-            profit_loss=price_result.gain if complete else None,
+            profit_loss=price_result.gain if complete else None, realised_gain=realised,
             xirr=result.xirr * 100 if complete and result.xirr is not None else None,
             gold_quantity=sum((fine_grams.of(h) for h in holdings), ZERO) if complete else None,
             sgb_interest_received=coupons, next_sgb_maturity=min(maturities) if maturities else None,
-            excluded_count=len(excluded), excluded_value=excluded_value),
+            excluded_count=excluded_count, excluded_value=excluded_value),
         type_split=[TypeSplit(**vars(r)) for r in allocation.by_type(holdings,on)] if complete else [],
-        holdings=rows, excluded_count=len(excluded), excluded_value=excluded_value, footnote=footnote)
+        holdings=rows, excluded_count=excluded_count, excluded_value=excluded_value, footnote=footnote)
 
 
 def _holding_response(db: Session, asset: Asset, on: date) -> HoldingResponse:

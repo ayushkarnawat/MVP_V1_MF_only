@@ -151,7 +151,7 @@ def test_cross_account_holding_is_hidden_on_every_id_route(client, family):
 def test_money_fields_are_strings(client, family):
     seed_family(client, family[1])
     body = client.get('/gold/dashboard', headers=family[0]).json()
-    for key in ('total_value','invested','profit_loss','xirr','gold_quantity','sgb_interest_received','excluded_value'):
+    for key in ('total_value','invested','profit_loss','realised_gain','xirr','gold_quantity','sgb_interest_received','excluded_value'):
         assert isinstance(body['tiles'][key], str)
     for row in body['holdings']:
         assert all(isinstance(row[k], str) for k in ('quantity','invested','value','return_pct','xirr'))
@@ -425,3 +425,74 @@ def test_gold_scheme_and_matching_location_can_be_added(client, family, gold_typ
     detail = db.get(GoldDetail, UUID(row['id']))
     assert detail.scheme_id == sid and detail.held_in == held_in
     db.close()
+
+
+@pytest.mark.parametrize('kind', ['sale', 'redemption', 'exchange_out'])
+def test_dashboard_keeps_full_disposal_realised_gain_and_xirr(client, family, kind):
+    from app.services.gold.sale import dispose
+    from app.services.assets.cash_flows import FlowIn
+    from app.services.analytics.xirr import xirr
+    aid = UUID(add(client, family[0]).json()['holding']['id'])
+    db = _db(client)
+    dispose(db, aid, FlowIn(flow_date=ON, kind=kind, quantity=D('10'), amount=D('80000')))
+    db.commit()
+    db.close()
+    body = client.get('/gold/dashboard', headers=family[0]).json()
+    assert body['holdings'] == [] and body['type_split'] == []
+    tiles = body['tiles']
+    assert D(tiles['total_value']) == D(tiles['invested']) == D(tiles['gold_quantity']) == 0
+    assert tiles['realised_gain'] == tiles['profit_loss'] == '30000'
+    expected = xirr([(date(2020, 1, 1), D('-50000')), (ON, D('80000'))]) * 100
+    assert abs(D(tiles['xirr']) - expected) < D('0.000001')
+
+
+@pytest.mark.parametrize('proceeds,realised', [('20000', '0'), ('30000', '10000')])
+def test_partial_sale_invested_is_remaining_fifo_cost(client, family, proceeds, realised):
+    from app.services.gold.sale import sell
+    aid = UUID(add(client, family[0]).json()['holding']['id'])
+    db = _db(client)
+    sell(db, aid, quantity=D('4'), amount=D(proceeds), on=ON)
+    db.commit()
+    db.close()
+    body = client.get('/gold/dashboard', headers=family[0]).json()
+    tiles, row = body['tiles'], body['holdings'][0]
+    assert tiles['invested'] == row['invested'] == '30000'
+    assert tiles['total_value'] == row['value'] == '93000' and row['quantity'] == '6'
+    assert row['gain'] == '63000'
+    assert tiles['realised_gain'] == realised
+    assert D(tiles['total_value']) - D(tiles['invested']) + D(realised) == D(tiles['profit_loss'])
+
+
+@pytest.mark.parametrize('rough', [False, True])
+@pytest.mark.parametrize('kind', ['sale', 'exchange_out', 'redemption'])
+def test_costless_disposal_keeps_null_gain_and_exclusion(client, family, rough, kind):
+    from app.services.assets.cash_flows import FlowIn
+    from app.services.gold.sale import dispose
+    from app.services.gold.quick_capture import capture
+    if rough:
+        db = _db(client)
+        asset = capture(db, user_id=family[1], member_id=MEMBERS[0], grams=D('10'))
+        aid = asset.id
+        db.commit()
+        db.close()
+    else:
+        aid = UUID(add(client, family[0], cost_basis_kind='unknown', amount_paid=None).json()['holding']['id'])
+    db = _db(client)
+    dispose(db, aid, FlowIn(flow_date=ON, kind=kind, quantity=D('4'), amount=D('30000')))
+    db.commit()
+    db.close()
+    body = client.get('/gold/dashboard', headers=family[0]).json()
+    row = body['holdings'][0]
+    assert row['quantity'] == '6' and row['gain'] is None and row['invested'] is None
+    assert row['xirr'] is None and body['tiles']['xirr'] is None
+    assert body['excluded_count'] == 1 and body['footnote'].startswith('Returns exclude 1 holding without a cost')
+
+    db = _db(client)
+    dispose(db, aid, FlowIn(flow_date=ON, kind=kind, quantity=D('6'), amount=D('45000')))
+    db.commit()
+    db.close()
+    body = client.get('/gold/dashboard', headers=family[0]).json()
+    assert body['holdings'] == [] and body['excluded_count'] == 1
+    assert body['tiles']['xirr'] is None
+    past = client.get('/gold/past', headers=family[0]).json()['holdings'][0]
+    assert past['gain'] is None and past['invested'] is None and past['xirr'] is None

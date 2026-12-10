@@ -6,6 +6,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 
 from app.services.analytics.xirr import xirr
+from app.models.assets import AssetCashFlow
+from app.services.assets.lots import Lot, fifo_consume
 from app.services.assets.xirr_adapter import to_cashflows
 from app.services.gold.cost_basis import visibility
 from app.services.gold.fine_grams import GoldHolding
@@ -88,3 +90,39 @@ def family_performance(holdings: Sequence[GoldHolding], on: date) -> Performance
 def holding_performance(holding: GoldHolding, on: date) -> Performance:
     """Gift rows use the same receipt flow, labelled since received by visibility()."""
     return _performance([holding], on, include_gifts=True)
+
+
+def cost_totals(flows: Sequence[AssetCashFlow]) -> tuple[Decimal, Decimal]:
+    """Remaining FIFO cost and realised price gain; call only for visible costs."""
+    lots: list[Lot] = []
+    costs: dict[UUID, Decimal] = {}
+    realised = ZERO
+    for flow in sorted(flows, key=lambda f: (
+            f.flow_date, f.kind not in {'purchase', 'exchange_in'}, f.id)):
+        charges = flow.charges or ZERO
+        if flow.kind in {'purchase', 'exchange_in'}:
+            if flow.quantity is None or flow.quantity <= 0:
+                raise ValueError('Purchase quantity is required for FIFO cost')
+            lots.append(Lot(flow.id, flow.flow_date, flow.quantity))
+            costs[flow.id] = flow.amount + charges
+        elif flow.kind in {'capital_cost', 'charge'}:
+            quantity = sum((lot.quantity for lot in lots), ZERO)
+            if quantity:
+                for lot in lots:
+                    costs[lot.id] += (flow.amount + charges) * lot.quantity / quantity
+        elif flow.kind in {'sale', 'redemption', 'exchange_out'}:
+            if flow.quantity is None or flow.quantity <= 0:
+                raise ValueError('Disposal quantity is required for FIFO cost')
+            uses = {use.lot_id: use.quantity for use in fifo_consume(lots, flow.quantity)}
+            basis = ZERO
+            remaining = []
+            for lot in lots:
+                used = uses.get(lot.id, ZERO)
+                allocated = costs[lot.id] * used / lot.quantity
+                basis += allocated
+                costs[lot.id] -= allocated
+                if used < lot.quantity:
+                    remaining.append(Lot(lot.id, lot.purchased_on, lot.quantity - used))
+            lots = remaining
+            realised += flow.amount - charges - basis
+    return sum(costs.values(), ZERO), realised

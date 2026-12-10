@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.assets import Asset, AssetCashFlow, GoldDetail
 from app.services.assets.cash_flows import FlowIn, add_flow
 from app.services.assets.lots import Lot, LotUse, fifo_consume
+from app.services.gold.holdings_reader import quantity
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,15 @@ def remaining_lots(db: Session, asset_id: UUID, on: date) -> list[Lot]:
     if any(row.kind in disposals and row.flow_date > on for row in rows):
         raise ValueError('Disposal cannot precede an existing disposal')
     lots: list[Lot] = []
+    if not any(row.kind in {'purchase', 'exchange_in'} for row in rows):
+        asset = db.get(Asset, asset_id)
+        detail = db.get(GoldDetail, asset_id)
+        if asset is not None and detail is not None and (
+                asset.acquired_on is None or asset.acquired_on <= on):
+            start = quantity(detail, [])
+            if start > 0:
+                # Quantity only: no cost or invented purchase cash flow.
+                lots.append(Lot(asset.id, asset.acquired_on or date.min, start))
     for row in rows:
         if row.flow_date > on:
             continue
