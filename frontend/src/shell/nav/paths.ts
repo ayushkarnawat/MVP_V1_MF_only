@@ -1,11 +1,12 @@
-const mutualFunds = "/portfolio/mutual-funds";
+const portfolio = "/portfolio";
+const mutualFunds = `${portfolio}/mutual-funds`;
 const fund = (schemeId: string) => `${mutualFunds}/funds/${encodeURIComponent(schemeId)}`;
 
 export const paths = {
   root: () => "/",
   home: () => "/home",
   notifications: () => "/notifications",
-  portfolio: () => "/portfolio",
+  portfolio: () => portfolio,
   equity: {
     root: () => "/portfolio/equity",
     directStocks: () => "/portfolio/equity/direct-stocks",
@@ -33,8 +34,8 @@ export const paths = {
     fundInsights: (schemeId: string) => `${fund(schemeId)}/insights`,
   },
   debt: () => "/portfolio/debt",
-  gold: () => "/portfolio/gold",
-  realEstate: () => "/portfolio/real-estate",
+  gold: () => `${portfolio}/gold`,
+  realEstate: () => `${portfolio}/real-estate`,
   others: () => "/portfolio/others",
   explore: {
     root: () => "/explore",

@@ -1,3 +1,4 @@
+import { assetsSharedCopy } from "../../features/assets-shared/assetsSharedCopy";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import type { ShellRoute } from "../registry/types";
 import { AppLink } from "../nav/AppLink";
@@ -25,7 +26,7 @@ export function SidebarItem({ route, routes, pathname, active, child = false, po
     active ? "text-[var(--shell-text)]" : disabled ? "text-[var(--shell-text-disabled)]" : "text-[var(--shell-text-secondary)] hover:text-[var(--shell-text)] hover:bg-[var(--shell-divider)]",
     active ? "rounded-none bg-transparent font-semibold after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[var(--shell-accent)] after:content-['']" : "rounded-lg",
   ].filter(Boolean).join(" ");
-  const content = <AppLink to={route.path!} className={classes}><Icon size={18} aria-hidden="true" /><span>{label}</span></AppLink>;
+  const content = <AppLink to={route.path!} className={classes}><Icon size={18} aria-hidden="true" /><span>{label}</span>{disabled && (route.id === "portfolio-gold" || route.id === "portfolio-real-estate") && <span className="ml-auto rounded-full bg-[var(--shell-divider)] px-2 py-0.5 text-xs text-[var(--shell-text-secondary)]">{assetsSharedCopy.soon}</span>}</AppLink>;
   // NavLink already marks an exact live match. Ancestor rows and disabled rows
   // need the marker here so there is exactly one aria-current in the sidebar.
   // NavLink marks an exact, case-insensitive match; a trailing-slash URL (`/portfolio/`) is not marked by it, so the row marks itself then.
