@@ -26,6 +26,7 @@ mode="${2:?mode (test, types, lint, build)}"
 shift 2 || true
 
 case "$lane" in
+  gre) SRC="$WT/unifolio-gre/frontend" ;;   # the base itself
   gre-*) SRC="$WT/unifolio-$lane/frontend" ;;   # GRE lanes under $UNIFOLIO_WT_ROOT (set to /mnt/c/Users/Dell/lanes)
   b) SRC="$WT/unifolio-b-journey/frontend" ;;
   c) SRC="$WT/unifolio-c-hygiene/frontend" ;;

@@ -1,7 +1,7 @@
 """One exchange credit funds the new physical piece, with unchanged ownership."""
 from dataclasses import dataclass, replace
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -47,7 +47,7 @@ def exchange(db: Session, holding: GoldHolding, *, quantity: Decimal, on: date,
         if credit is None and holding.quote.as_of != on:
             raise ValueError('Exchange requires the rate on the exchange date')
         grams = fine_grams.of(replace(holding, quantity=quantity))
-        amount = grams * holding.quote.price_per_g if credit is None else credit
+        amount = (grams * holding.quote.price_per_g).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) if credit is None else credit  # money is paise (FlowIn allows two decimals)
         out = FlowIn(flow_date=on, kind='exchange_out', quantity=quantity, amount=amount)
         incoming = cost_basis.purchase_flow(kind='purchase', on=on, quantity=piece.quantity,
                                            amount=amount).model_copy(update={'kind': 'exchange_in'})

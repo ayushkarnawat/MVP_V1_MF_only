@@ -1,0 +1,11 @@
+{
+  "schemes": [
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000201",
+      "name": "Nippon India ETF Gold BeES",
+      "gram_factor": "0.0088",
+      "nav": "136.40",
+      "nav_date": "2026-09-30"
+    }
+  ]
+}

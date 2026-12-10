@@ -1,0 +1,30 @@
+{
+  "banner": "Groww Gold ETF changed its unit size 10 for 1 on 6 Feb 2026. We adjusted the units you typed so your value stays right. Your invested amount did not change.",
+  "rows": [
+    {
+      "date": "2024-03-14",
+      "label": "Purchase",
+      "units": "1500",
+      "price": "58.20",
+      "amount": "87300"
+    },
+    {
+      "date": "2025-01-02",
+      "label": "Purchase",
+      "units": "2500",
+      "price": "71.40",
+      "amount": "178500"
+    },
+    {
+      "date": "2026-02-06",
+      "label": "Units adjusted for 10:1 split on 6 Feb",
+      "units": "+36000",
+      "price": null,
+      "amount": null,
+      "note": "added by Unifolio, not by you"
+    }
+  ],
+  "total_units": "40000",
+  "average_price": "6.65",
+  "total_amount": "265800"
+}
