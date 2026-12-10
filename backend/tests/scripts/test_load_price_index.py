@@ -116,7 +116,7 @@ def test_migration_matches_model_and_downgrades(monkeypatch):
     from alembic.operations import Operations
     from sqlalchemy import inspect
 
-    path = Path(__file__).resolve().parents[2] / "alembic/versions/XXXX_gre_price_index.py"
+    path = Path(__file__).resolve().parents[2] / "alembic/versions/0089_gre_price_index.py"
     spec = importlib.util.spec_from_file_location("gre_price_index_migration", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
