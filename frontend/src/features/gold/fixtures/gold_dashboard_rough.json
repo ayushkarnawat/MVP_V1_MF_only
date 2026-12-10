@@ -1,0 +1,273 @@
+{
+  "as_of": "2026-09-30",
+  "scope": "combined",
+  "status": "current",
+  "price": {
+    "price_per_g": "15500",
+    "as_of": "2026-09-30",
+    "method": "etf_nav_derived",
+    "label": "Gold price",
+    "low_confidence": false,
+    "stale_business_days": 0,
+    "anchor_warning": false,
+    "label_blocked": false,
+    "inputs_count": 0,
+    "spread_pct": "0",
+    "description": "Unifolio's estimate of the 24K (999) gold price, before GST and making charges. Usually within 0.5% of the market benchmark. Jewellers' buy and sell prices differ."
+  },
+  "tiles": {
+    "total_value": "7190000",
+    "invested": "1266950",
+    "profit_loss": "2733070",
+    "xirr": "20.72",
+    "gold_quantity": "258.07",
+    "sgb_interest_received": "25540.15",
+    "share_of_tracked_wealth": null,
+    "next_sgb_maturity": "2028-04-28",
+    "excluded_count": 2,
+    "excluded_value": "3190000"
+  },
+  "type_split": [
+    {
+      "gold_type": "etf",
+      "value": "818400",
+      "share": "0.204599"
+    },
+    {
+      "gold_type": "fund",
+      "value": "934740",
+      "share": "0.233684"
+    },
+    {
+      "gold_type": "physical",
+      "value": "1471880",
+      "share": "0.367968"
+    },
+    {
+      "gold_type": "sgb",
+      "value": "775000",
+      "share": "0.193749"
+    }
+  ],
+  "holdings": [
+    {
+      "id": "00000000-0000-0000-0000-00000000012d",
+      "name": "SGB 2020-21 Series I",
+      "gold_type": "sgb",
+      "owners": [
+        {
+          "member_id": "00000000-0000-0000-0000-000000000065",
+          "name": "Mr X",
+          "share_pct": "100"
+        }
+      ],
+      "quantity": "20",
+      "fine_grams": "20",
+      "invested": "92780",
+      "value": "310000",
+      "gain": "217220",
+      "return_pct": "234.12",
+      "xirr": "22.28",
+      "status": "current",
+      "as_of": "2026-09-30",
+      "source": "manual",
+      "cost_basis_kind": "purchase",
+      "entry_precision": "exact",
+      "invested_label": "the amount",
+      "return_label": null,
+      "chip": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000012e",
+      "name": "SGB 2023-24 Series III",
+      "gold_type": "sgb",
+      "owners": [
+        {
+          "member_id": "00000000-0000-0000-0000-000000000066",
+          "name": "Mrs X",
+          "share_pct": "100"
+        }
+      ],
+      "quantity": "30",
+      "fine_grams": "30",
+      "invested": "185970",
+      "value": "465000",
+      "gain": "279030",
+      "return_pct": "150.04",
+      "xirr": "41.39",
+      "status": "current",
+      "as_of": "2026-09-30",
+      "source": "manual",
+      "cost_basis_kind": "purchase",
+      "entry_precision": "exact",
+      "invested_label": "the amount",
+      "return_label": null,
+      "chip": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000012f",
+      "name": "Nippon India ETF Gold BeES",
+      "gold_type": "etf",
+      "owners": [
+        {
+          "member_id": "00000000-0000-0000-0000-000000000065",
+          "name": "Mr X",
+          "share_pct": "100"
+        }
+      ],
+      "quantity": "6000",
+      "fine_grams": "52.8",
+      "invested": "411000",
+      "value": "818400",
+      "gain": "407400",
+      "return_pct": "99.12",
+      "xirr": "31.16",
+      "status": "current",
+      "as_of": "2026-09-30",
+      "source": "manual",
+      "cost_basis_kind": "purchase",
+      "entry_precision": "exact",
+      "invested_label": "the amount",
+      "return_label": null,
+      "chip": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000130",
+      "name": "SBI Gold Fund Direct Growth",
+      "gold_type": "fund",
+      "owners": [
+        {
+          "member_id": "00000000-0000-0000-0000-000000000066",
+          "name": "Mrs X",
+          "share_pct": "100"
+        }
+      ],
+      "quantity": "19233.333",
+      "fine_grams": "60.31",
+      "invested": "271200",
+      "value": "934740",
+      "gain": "663540",
+      "return_pct": "244.67",
+      "xirr": "23.46",
+      "status": "current",
+      "as_of": "2026-09-30",
+      "source": "manual",
+      "cost_basis_kind": "purchase",
+      "entry_precision": "exact",
+      "invested_label": "the amount",
+      "return_label": null,
+      "chip": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000131",
+      "name": "22K necklace set",
+      "gold_type": "physical",
+      "owners": [
+        {
+          "member_id": "00000000-0000-0000-0000-000000000066",
+          "name": "Mrs X",
+          "share_pct": "100"
+        }
+      ],
+      "quantity": "60",
+      "fine_grams": "54.96",
+      "invested": "172000",
+      "value": "851880",
+      "gain": "679880",
+      "return_pct": "395.28",
+      "xirr": "15.72",
+      "status": "current",
+      "as_of": "2026-09-30",
+      "source": "manual",
+      "cost_basis_kind": "purchase",
+      "entry_precision": "exact",
+      "invested_label": "the amount",
+      "return_label": null,
+      "chip": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000132",
+      "name": "24K coins",
+      "gold_type": "physical",
+      "owners": [
+        {
+          "member_id": "00000000-0000-0000-0000-000000000065",
+          "name": "Mr X",
+          "share_pct": "100"
+        }
+      ],
+      "quantity": "40",
+      "fine_grams": "40",
+      "invested": "134000",
+      "value": "620000",
+      "gain": "486000",
+      "return_pct": "362.69",
+      "xirr": "21.42",
+      "status": "current",
+      "as_of": "2026-09-30",
+      "source": "manual",
+      "cost_basis_kind": "purchase",
+      "entry_precision": "exact",
+      "invested_label": "the amount",
+      "return_label": null,
+      "chip": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000133",
+      "name": "Locker gold",
+      "gold_type": "physical",
+      "owners": [
+        {
+          "member_id": "00000000-0000-0000-0000-000000000066",
+          "name": "Mrs X",
+          "share_pct": "100"
+        }
+      ],
+      "quantity": "175",
+      "fine_grams": "160.3",
+      "invested": null,
+      "value": "2480000",
+      "gain": null,
+      "return_pct": null,
+      "xirr": null,
+      "status": "current",
+      "as_of": "2026-09-30",
+      "source": "manual",
+      "cost_basis_kind": "unknown",
+      "entry_precision": "rough",
+      "invested_label": "cost not known",
+      "return_label": null,
+      "chip": "Rough"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000134",
+      "name": "Grandmother's bangles",
+      "gold_type": "physical",
+      "owners": [
+        {
+          "member_id": "00000000-0000-0000-0000-000000000066",
+          "name": "Mrs X",
+          "share_pct": "100"
+        }
+      ],
+      "quantity": "48",
+      "fine_grams": "45.80645",
+      "invested": null,
+      "value": "710000",
+      "gain": null,
+      "return_pct": null,
+      "xirr": null,
+      "status": "current",
+      "as_of": "2026-09-30",
+      "source": "manual",
+      "cost_basis_kind": "gift_or_inheritance",
+      "entry_precision": "exact",
+      "invested_label": "value when received",
+      "return_label": "since received",
+      "chip": "since received"
+    }
+  ],
+  "excluded_count": 2,
+  "excluded_value": "3190000",
+  "footnote": "Returns exclude 2 holdings without a cost (₹31.9 L)"
+}
