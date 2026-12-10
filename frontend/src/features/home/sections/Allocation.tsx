@@ -7,6 +7,7 @@ import {
   soonRows,
 } from "../allocationCopy";
 import { AllocationClassDialog } from "../components/AllocationClassDialog";
+import type { AllocationGre } from "../components/ShareOfWealthTiles.props";
 import { AllocationDonut } from "../components/AllocationDonut";
 import { AllocationLegendRow } from "../components/AllocationLegendRow";
 import { FamilyCards } from "../components/FamilyCards";
@@ -216,7 +217,7 @@ export function Allocation({
         </div>
       </div>
 
-      {selectedRow ? <AllocationClassDialog open row={selectedRow} onClose={() => setSelected(null)} returnFocusRef={openerRef} /> : null}
+      {selectedRow ? <AllocationClassDialog open row={selectedRow} bySource={(data as Partial<AllocationGre>).by_source?.[selectedRow.key]} onClose={() => setSelected(null)} returnFocusRef={openerRef} /> : null}
 
       {data.members != null ? (
         <FamilyCards members={data.members} onSelectMember={onSelectMember} />
