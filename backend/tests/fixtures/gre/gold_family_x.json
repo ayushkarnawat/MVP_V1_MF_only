@@ -1,0 +1,263 @@
+{
+  "source": "Docs/gold-real-estate/source-pdfs/Unifolio_Gold_Analytics_Requirements.pdf, pages 5-12",
+  "family": "X (fictitious)",
+  "as_of": "2026-09-30",
+  "price_per_gram": "15500",
+  "notes": [
+    "Spec 12.B.9: coins purchase 2018-11-10 and Gold Fund purchase 2020-11-17 are implied by their individual PDF XIRRs; the PDF omits these exact dates.",
+    "Family XIRR is 20.72%, not PDF 20.74%: recorded deviation -0.02 percentage point.",
+    "Illustrative SGB prices are retained from the PDF, not replaced with real tranche data. Series III interest is 2324.63 per payment (half-up to paise), total family interest 25540.15 versus PDF rounded 25540.",
+    "ETF grams_per_unit 0.0088 is illustrative PDF backing, not a production calibration. Gold Fund quantity 19233.333 and NAV 48.60 imply value 934739.9838; terminal 934740 is the PDF rupee value (difference 0.0162)."
+  ],
+  "expected": {
+    "value": "4000020",
+    "invested": "1266950",
+    "invested_lakh_display": "12.67",
+    "fine_grams_display": "258.07",
+    "xirr_percent": "20.72",
+    "sgb_interest": "25540.15"
+  },
+  "holdings": [
+    {
+      "id": "sgb_2020",
+      "name": "SGB 2020-21 Series I",
+      "owner": "Mr X",
+      "type": "sgb",
+      "cost_basis": "purchase",
+      "quantity": "20",
+      "nominal_issue_price": "4639",
+      "annual_interest_percent": "2.5",
+      "cash_flows": [
+        {
+          "date": "2020-04-28",
+          "kind": "purchase",
+          "amount": "-92780"
+        },
+        {
+          "date": "2020-10-28",
+          "kind": "income",
+          "amount": "1159.75"
+        },
+        {
+          "date": "2021-04-28",
+          "kind": "income",
+          "amount": "1159.75"
+        },
+        {
+          "date": "2021-10-28",
+          "kind": "income",
+          "amount": "1159.75"
+        },
+        {
+          "date": "2022-04-28",
+          "kind": "income",
+          "amount": "1159.75"
+        },
+        {
+          "date": "2022-10-28",
+          "kind": "income",
+          "amount": "1159.75"
+        },
+        {
+          "date": "2023-04-28",
+          "kind": "income",
+          "amount": "1159.75"
+        },
+        {
+          "date": "2023-10-28",
+          "kind": "income",
+          "amount": "1159.75"
+        },
+        {
+          "date": "2024-04-28",
+          "kind": "income",
+          "amount": "1159.75"
+        },
+        {
+          "date": "2024-10-28",
+          "kind": "income",
+          "amount": "1159.75"
+        },
+        {
+          "date": "2025-04-28",
+          "kind": "income",
+          "amount": "1159.75"
+        },
+        {
+          "date": "2025-10-28",
+          "kind": "income",
+          "amount": "1159.75"
+        },
+        {
+          "date": "2026-04-28",
+          "kind": "income",
+          "amount": "1159.75"
+        },
+        {
+          "date": "2026-09-30",
+          "kind": "terminal",
+          "amount": "310000"
+        }
+      ]
+    },
+    {
+      "id": "sgb_2023",
+      "name": "SGB 2023-24 Series III",
+      "owner": "Mrs X",
+      "type": "sgb",
+      "cost_basis": "purchase",
+      "quantity": "30",
+      "nominal_issue_price": "6199",
+      "annual_interest_percent": "2.5",
+      "cash_flows": [
+        {
+          "date": "2023-12-28",
+          "kind": "purchase",
+          "amount": "-185970"
+        },
+        {
+          "date": "2024-06-28",
+          "kind": "income",
+          "amount": "2324.63"
+        },
+        {
+          "date": "2024-12-28",
+          "kind": "income",
+          "amount": "2324.63"
+        },
+        {
+          "date": "2025-06-28",
+          "kind": "income",
+          "amount": "2324.63"
+        },
+        {
+          "date": "2025-12-28",
+          "kind": "income",
+          "amount": "2324.63"
+        },
+        {
+          "date": "2026-06-28",
+          "kind": "income",
+          "amount": "2324.63"
+        },
+        {
+          "date": "2026-09-30",
+          "kind": "terminal",
+          "amount": "465000"
+        }
+      ]
+    },
+    {
+      "id": "gold_bees",
+      "name": "Nippon India ETF Gold BeES",
+      "owner": "Mr X",
+      "type": "etf",
+      "cost_basis": "purchase",
+      "quantity": "6000",
+      "current_unit_price": "136.40",
+      "grams_per_unit": "0.0088",
+      "purchases": [
+        {
+          "date": "2022-03-12",
+          "units": "2000",
+          "price": "46.20"
+        },
+        {
+          "date": "2024-01-10",
+          "units": "2000",
+          "price": "54.80"
+        },
+        {
+          "date": "2025-10-15",
+          "units": "2000",
+          "price": "104.50"
+        }
+      ],
+      "cash_flows": [
+        {
+          "date": "2022-03-12",
+          "kind": "purchase",
+          "amount": "-92400"
+        },
+        {
+          "date": "2024-01-10",
+          "kind": "purchase",
+          "amount": "-109600"
+        },
+        {
+          "date": "2025-10-15",
+          "kind": "purchase",
+          "amount": "-209000"
+        },
+        {
+          "date": "2026-09-30",
+          "kind": "terminal",
+          "amount": "818400"
+        }
+      ]
+    },
+    {
+      "id": "sbi_gold",
+      "name": "SBI Gold Fund Direct Growth",
+      "owner": "Mrs X",
+      "type": "fund",
+      "cost_basis": "purchase",
+      "quantity": "19233.333",
+      "current_unit_price": "48.60",
+      "cash_flows": [
+        {
+          "date": "2020-11-17",
+          "kind": "purchase",
+          "amount": "-271200"
+        },
+        {
+          "date": "2026-09-30",
+          "kind": "terminal",
+          "amount": "934740"
+        }
+      ]
+    },
+    {
+      "id": "necklace",
+      "name": "22K necklace set",
+      "owner": "Mrs X",
+      "type": "physical",
+      "cost_basis": "purchase",
+      "quantity": "60",
+      "purity_factor": "0.916",
+      "cash_flows": [
+        {
+          "date": "2015-10-18",
+          "kind": "purchase",
+          "amount": "-172000"
+        },
+        {
+          "date": "2026-09-30",
+          "kind": "terminal",
+          "amount": "851880"
+        }
+      ]
+    },
+    {
+      "id": "coins",
+      "name": "24K coins",
+      "owner": "Mr X",
+      "type": "physical",
+      "cost_basis": "purchase",
+      "quantity": "40",
+      "purity_factor": "1.000",
+      "cash_flows": [
+        {
+          "date": "2018-11-10",
+          "kind": "purchase",
+          "amount": "-134000"
+        },
+        {
+          "date": "2026-09-30",
+          "kind": "terminal",
+          "amount": "620000"
+        }
+      ]
+    }
+  ]
+}

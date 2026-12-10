@@ -1,0 +1,23 @@
+# Headers as in document: "Category of the locality" | "Minimum rates for valuation of land for residential use (in Rs. Per Sq. mtr.)" (Table-1); "Minimum rates of construction for residential use / Commercial use (in Rs. Per Sq. mtr.)" (Table-1.2); "Category of flats depending on plinth area" | "Minimum built-up rate ... DDA colonies and group housing society (residential use)" | "... DDA colonies/co-operative housing societies/flats by private builder (commercial use)" | "Multiplying factors for private colonies" (Table-1.3). Source PDF has NO locality/colony names, only categories A-H. Land commercial/industrial = residential land x3 / x2 (Table-1.1, not stored). Table-1.3 residential/commercial columns are DDA/group-housing and DDA/co-op/builder respectively.
+page,row_no,table,category,rate_residential_per_sqm,rate_commercial_per_sqm,multiplying_factor_private_colonies,confidence
+3,1,Table-1 land,A,774000,,,,high
+3,2,Table-1 land,B,245520,,,,high
+3,3,Table-1 land,C,159840,,,,high
+3,4,Table-1 land,D,127680,,,,high
+3,5,Table-1 land,E,70080,,,,high
+3,6,Table-1 land,F,56640,,,,high
+3,7,Table-1 land,G,46200,,,,high
+3,8,Table-1 land,H,23280,,,,high
+4,1,Table-1.2 construction,A,21960,25200,,,high
+4,2,Table-1.2 construction,B,17400,19920,,,high
+4,3,Table-1.2 construction,C,13920,15960,,,high
+4,4,Table-1.2 construction,D,11160,12840,,,high
+4,5,Table-1.2 construction,E,9360,10800,,,high
+4,6,Table-1.2 construction,F,8220,9480,,,high
+4,7,Table-1.2 construction,G,6960,8040,,,high
+4,8,Table-1.2 construction,H,3480,3960,,,high
+5,1,Table-1.3 built-up flats,Up to 30 sq m,50400,57840,1.10,,high
+5,2,Table-1.3 built-up flats,Above 30 to 50 sq m,54480,62520,1.15,,high
+5,3,Table-1.3 built-up flats,Above 50 to 100 sq m,66240,75960,1.20,,high
+5,4,Table-1.3 built-up flats,Above 100 sq m,76200,87360,1.25,,high
+5,5,Table-1.3 built-up flats,"More than four storeys (uniform, s4.1)",87840,100800,1.25,,high

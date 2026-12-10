@@ -1,0 +1,2231 @@
+{
+  "source": "Docs/gold-real-estate/source-pdfs/Unifolio_Real_Estate_Analytics_Requirements.pdf, pages 5-14",
+  "family": "X (fictitious)",
+  "as_of": "2026-09-30",
+  "notes": [
+    "All dates in this fixture are explicit. PDF Baner purchase and stamp/registration: 2021-06-15. Renovation Oct 2021 becomes 2021-10-01 (first day for month-only precision). First EMI and rent July 2021 become 2021-07-01. Rents are assumed received on each first of month through September 2026, no escalation or vacancy.",
+    "The PDF omits purchase dates and debt terms for Kothrud, Andheri, FC Road and Lonavala. Use Baner purchase date 2021-06-15 as a synthetic anchor, not a claimed historical fact; each total invested is one purchase because no capital-cost breakdown is supplied. Andheri and FC Road rent starts use Baner first rent date 2021-07-01. Non-Baner ownership is synthetic 100% to the named fictitious member.",
+    "Kothrud and Andheri loan terms are derived: assume the Baner 8.5% annual rate, 240 months and 63 EMIs. For R=(1+0.085/12), original amount=B*(R^240-1)/(R^240-R^63); EMI=B*(0.085/12)*R^240/(R^240-R^63). Store 20 decimal places; B is the PDF outstanding 10000000 or 6500000. FC Road and Lonavala have no loan in the PDF and explicitly have no debt flows.",
+    "Baner family snapshot uses typed balance 4500000; the distinct loan golden uses the estimated balance 4500648. Do not substitute the estimate into the PDF family totals. With typed EMI 44692.90 balance is within one rupee of 4500648; rounded EMI 44693 gives 4500640.04.",
+    "All current values have snapshot date 2026-09-30; Baner valuation history dates are from the PDF. Non-Baner valuation sources are synthetic self-estimates. Lonavala valuation date 2025-07-30 is derived by subtracting the PDF oldest-valuation 14 months from 2026-09-30.",
+    "Baner annual expenses 60000 maintenance and 20000 property tax are dated 2026-09-30 as a synthetic annual settlement. No other expenses were given.",
+    "Spec 12.C.2 RR uses full precision 1200 / 10.764 * 1.2 * 80000 = 10702341.137... and difference 26.140625%, not PDF rounded 10700000 / 26.2%.",
+    "Stamp duty fixture includes registration: explicit 500000 overrides computed 555000. Computed prefill uses the available rule date 2026-12-10, not the historical 2021 purchase; historical law is not asserted."
+  ],
+  "expected": {
+    "value": "85000000",
+    "invested": "52000000",
+    "loans": "21000000",
+    "net_value": "64000000",
+    "annual_rent": "1860000",
+    "rented_value": "38500000"
+  },
+  "loan_golden": {
+    "amount": "5150000",
+    "annual_rate_percent": "8.5",
+    "months": 240,
+    "emi": "44692.90",
+    "rounded_emi": "44693",
+    "first_emi_date": "2021-07-01",
+    "as_of": "2026-09-30",
+    "emis_paid": 63,
+    "expected_balance": "4500648",
+    "expected_rounded_balance": "4500640.04"
+  },
+  "ready_reckoner": {
+    "carpet_sqft": "1200",
+    "sqft_per_sqm": "10.764",
+    "built_up_factor": "1.2",
+    "rate_per_sqm": "80000",
+    "current_value": "13500000",
+    "as_of": "2026-09-30",
+    "expected_value": "10702341",
+    "expected_difference_percent": "26.14"
+  },
+  "stamp_duty": {
+    "price": "7500000",
+    "override": "500000",
+    "computed_prefill": "555000",
+    "rule_date": "2026-12-10"
+  },
+  "properties": [
+    {
+      "id": "baner",
+      "name": "Baner Flat, Pune",
+      "type": "residential",
+      "owners": [
+        {
+          "member": "Mr X",
+          "share_percent": "50"
+        },
+        {
+          "member": "Mrs X",
+          "share_percent": "50"
+        }
+      ],
+      "purchase_date": "2021-06-15",
+      "capital_flows": [
+        {
+          "date": "2021-06-15",
+          "kind": "purchase",
+          "amount": "-7500000"
+        },
+        {
+          "date": "2021-06-15",
+          "kind": "capital_cost",
+          "amount": "-500000"
+        },
+        {
+          "date": "2021-10-01",
+          "kind": "capital_cost",
+          "amount": "-300000"
+        }
+      ],
+      "valuations": [
+        {
+          "date": "2021-06-15",
+          "value": "7500000",
+          "source": "purchase"
+        },
+        {
+          "date": "2023-03-31",
+          "value": "9800000",
+          "source": "broker_estimate"
+        },
+        {
+          "date": "2025-03-31",
+          "value": "12200000",
+          "source": "valuation_report"
+        },
+        {
+          "date": "2026-09-30",
+          "value": "13500000",
+          "source": "self_estimate"
+        }
+      ],
+      "rent_flows": [
+        {
+          "date": "2021-07-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2021-08-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2021-09-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2021-10-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2021-11-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2021-12-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2022-01-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2022-02-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2022-03-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2022-04-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2022-05-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2022-06-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2022-07-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2022-08-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2022-09-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2022-10-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2022-11-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2022-12-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2023-01-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2023-02-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2023-03-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2023-04-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2023-05-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2023-06-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2023-07-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2023-08-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2023-09-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2023-10-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2023-11-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2023-12-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2024-01-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2024-02-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2024-03-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2024-04-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2024-05-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2024-06-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2024-07-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2024-08-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2024-09-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2024-10-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2024-11-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2024-12-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2025-01-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2025-02-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2025-03-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2025-04-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2025-05-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2025-06-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2025-07-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2025-08-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2025-09-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2025-10-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2025-11-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2025-12-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2026-01-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2026-02-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2026-03-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2026-04-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2026-05-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2026-06-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2026-07-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2026-08-01",
+          "kind": "income",
+          "amount": "45000"
+        },
+        {
+          "date": "2026-09-01",
+          "kind": "income",
+          "amount": "45000"
+        }
+      ],
+      "expense_flows": [
+        {
+          "date": "2026-09-30",
+          "kind": "charge",
+          "amount": "-60000"
+        },
+        {
+          "date": "2026-09-30",
+          "kind": "charge",
+          "amount": "-20000"
+        }
+      ],
+      "monthly_rent": "45000",
+      "annual_rent": "540000",
+      "loans": [
+        {
+          "amount": "5150000",
+          "emi": "44692.90",
+          "annual_rate_percent": "8.5",
+          "months": 240,
+          "first_emi_date": "2021-07-01",
+          "balance_as_of": "2026-09-30",
+          "balance": "4500000",
+          "terms_derived": false,
+          "balance_source": "typed PDF family snapshot; overrides amortization estimate",
+          "cash_flows": [
+            {
+              "date": "2021-06-15",
+              "kind": "loan_disbursement",
+              "amount": "5150000"
+            },
+            {
+              "date": "2021-07-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2021-08-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2021-09-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2021-10-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2021-11-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2021-12-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2022-01-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2022-02-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2022-03-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2022-04-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2022-05-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2022-06-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2022-07-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2022-08-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2022-09-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2022-10-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2022-11-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2022-12-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2023-01-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2023-02-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2023-03-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2023-04-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2023-05-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2023-06-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2023-07-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2023-08-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2023-09-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2023-10-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2023-11-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2023-12-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2024-01-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2024-02-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2024-03-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2024-04-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2024-05-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2024-06-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2024-07-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2024-08-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2024-09-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2024-10-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2024-11-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2024-12-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2025-01-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2025-02-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2025-03-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2025-04-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2025-05-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2025-06-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2025-07-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2025-08-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2025-09-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2025-10-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2025-11-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2025-12-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2026-01-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2026-02-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2026-03-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2026-04-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2026-05-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2026-06-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2026-07-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2026-08-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            },
+            {
+              "date": "2026-09-01",
+              "kind": "emi",
+              "amount": "-44692.90"
+            }
+          ]
+        }
+      ],
+      "expected_invested": "8300000",
+      "expected_value": "13500000",
+      "terminal": {
+        "date": "2026-09-30",
+        "kind": "terminal_gross",
+        "amount": "13500000"
+      }
+    },
+    {
+      "id": "kothrud",
+      "name": "Family home, Kothrud",
+      "type": "residential",
+      "owners": [
+        {
+          "member": "Mr X",
+          "share_percent": "100"
+        }
+      ],
+      "purchase_date": "2021-06-15",
+      "capital_flows": [
+        {
+          "date": "2021-06-15",
+          "kind": "purchase",
+          "amount": "-16000000"
+        }
+      ],
+      "valuations": [
+        {
+          "date": "2026-09-30",
+          "value": "29000000",
+          "source": "self_estimate"
+        }
+      ],
+      "rent_flows": [],
+      "expense_flows": [],
+      "monthly_rent": "0",
+      "annual_rent": "0",
+      "loans": [
+        {
+          "amount": "11442796.12377363866590913110",
+          "emi": "99303.24330875836640654990",
+          "annual_rate_percent": "8.5",
+          "months": 240,
+          "first_emi_date": "2021-07-01",
+          "balance_as_of": "2026-09-30",
+          "balance": "10000000",
+          "terms_derived": true,
+          "cash_flows": [
+            {
+              "date": "2021-06-15",
+              "kind": "loan_disbursement",
+              "amount": "11442796.12377363866590913110"
+            },
+            {
+              "date": "2021-07-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2021-08-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2021-09-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2021-10-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2021-11-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2021-12-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2022-01-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2022-02-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2022-03-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2022-04-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2022-05-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2022-06-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2022-07-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2022-08-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2022-09-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2022-10-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2022-11-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2022-12-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2023-01-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2023-02-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2023-03-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2023-04-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2023-05-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2023-06-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2023-07-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2023-08-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2023-09-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2023-10-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2023-11-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2023-12-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2024-01-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2024-02-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2024-03-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2024-04-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2024-05-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2024-06-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2024-07-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2024-08-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2024-09-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2024-10-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2024-11-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2024-12-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2025-01-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2025-02-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2025-03-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2025-04-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2025-05-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2025-06-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2025-07-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2025-08-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2025-09-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2025-10-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2025-11-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2025-12-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2026-01-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2026-02-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2026-03-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2026-04-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2026-05-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2026-06-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2026-07-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2026-08-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            },
+            {
+              "date": "2026-09-01",
+              "kind": "emi",
+              "amount": "-99303.24330875836640654990"
+            }
+          ]
+        }
+      ],
+      "expected_invested": "16000000",
+      "expected_value": "29000000",
+      "terminal": {
+        "date": "2026-09-30",
+        "kind": "terminal_gross",
+        "amount": "29000000"
+      }
+    },
+    {
+      "id": "andheri",
+      "name": "Office, Andheri East",
+      "type": "commercial",
+      "owners": [
+        {
+          "member": "Mr X",
+          "share_percent": "100"
+        }
+      ],
+      "purchase_date": "2021-06-15",
+      "capital_flows": [
+        {
+          "date": "2021-06-15",
+          "kind": "purchase",
+          "amount": "-14000000"
+        }
+      ],
+      "valuations": [
+        {
+          "date": "2026-09-30",
+          "value": "19000000",
+          "source": "self_estimate"
+        }
+      ],
+      "rent_flows": [
+        {
+          "date": "2021-07-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2021-08-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2021-09-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2021-10-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2021-11-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2021-12-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2022-01-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2022-02-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2022-03-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2022-04-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2022-05-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2022-06-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2022-07-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2022-08-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2022-09-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2022-10-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2022-11-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2022-12-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2023-01-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2023-02-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2023-03-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2023-04-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2023-05-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2023-06-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2023-07-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2023-08-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2023-09-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2023-10-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2023-11-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2023-12-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2024-01-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2024-02-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2024-03-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2024-04-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2024-05-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2024-06-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2024-07-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2024-08-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2024-09-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2024-10-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2024-11-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2024-12-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2025-01-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2025-02-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2025-03-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2025-04-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2025-05-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2025-06-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2025-07-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2025-08-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2025-09-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2025-10-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2025-11-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2025-12-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2026-01-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2026-02-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2026-03-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2026-04-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2026-05-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2026-06-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2026-07-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2026-08-01",
+          "kind": "income",
+          "amount": "85000"
+        },
+        {
+          "date": "2026-09-01",
+          "kind": "income",
+          "amount": "85000"
+        }
+      ],
+      "expense_flows": [],
+      "monthly_rent": "85000",
+      "annual_rent": "1020000",
+      "loans": [
+        {
+          "amount": "7437817.48045286513284093521",
+          "emi": "64547.10815069293816425743",
+          "annual_rate_percent": "8.5",
+          "months": 240,
+          "first_emi_date": "2021-07-01",
+          "balance_as_of": "2026-09-30",
+          "balance": "6500000",
+          "terms_derived": true,
+          "cash_flows": [
+            {
+              "date": "2021-06-15",
+              "kind": "loan_disbursement",
+              "amount": "7437817.48045286513284093521"
+            },
+            {
+              "date": "2021-07-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2021-08-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2021-09-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2021-10-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2021-11-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2021-12-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2022-01-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2022-02-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2022-03-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2022-04-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2022-05-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2022-06-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2022-07-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2022-08-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2022-09-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2022-10-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2022-11-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2022-12-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2023-01-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2023-02-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2023-03-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2023-04-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2023-05-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2023-06-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2023-07-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2023-08-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2023-09-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2023-10-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2023-11-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2023-12-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2024-01-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2024-02-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2024-03-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2024-04-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2024-05-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2024-06-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2024-07-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2024-08-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2024-09-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2024-10-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2024-11-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2024-12-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2025-01-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2025-02-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2025-03-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2025-04-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2025-05-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2025-06-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2025-07-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2025-08-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2025-09-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2025-10-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2025-11-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2025-12-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2026-01-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2026-02-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2026-03-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2026-04-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2026-05-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2026-06-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2026-07-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2026-08-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            },
+            {
+              "date": "2026-09-01",
+              "kind": "emi",
+              "amount": "-64547.10815069293816425743"
+            }
+          ]
+        }
+      ],
+      "expected_invested": "14000000",
+      "expected_value": "19000000",
+      "terminal": {
+        "date": "2026-09-30",
+        "kind": "terminal_gross",
+        "amount": "19000000"
+      }
+    },
+    {
+      "id": "fc_road",
+      "name": "Shop, FC Road",
+      "type": "commercial",
+      "owners": [
+        {
+          "member": "Mrs X",
+          "share_percent": "100"
+        }
+      ],
+      "purchase_date": "2021-06-15",
+      "capital_flows": [
+        {
+          "date": "2021-06-15",
+          "kind": "purchase",
+          "amount": "-3700000"
+        }
+      ],
+      "valuations": [
+        {
+          "date": "2026-09-30",
+          "value": "6000000",
+          "source": "self_estimate"
+        }
+      ],
+      "rent_flows": [
+        {
+          "date": "2021-07-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2021-08-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2021-09-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2021-10-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2021-11-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2021-12-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2022-01-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2022-02-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2022-03-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2022-04-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2022-05-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2022-06-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2022-07-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2022-08-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2022-09-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2022-10-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2022-11-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2022-12-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2023-01-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2023-02-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2023-03-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2023-04-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2023-05-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2023-06-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2023-07-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2023-08-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2023-09-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2023-10-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2023-11-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2023-12-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2024-01-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2024-02-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2024-03-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2024-04-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2024-05-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2024-06-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2024-07-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2024-08-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2024-09-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2024-10-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2024-11-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2024-12-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2025-01-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2025-02-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2025-03-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2025-04-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2025-05-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2025-06-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2025-07-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2025-08-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2025-09-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2025-10-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2025-11-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2025-12-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2026-01-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2026-02-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2026-03-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2026-04-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2026-05-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2026-06-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2026-07-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2026-08-01",
+          "kind": "income",
+          "amount": "25000"
+        },
+        {
+          "date": "2026-09-01",
+          "kind": "income",
+          "amount": "25000"
+        }
+      ],
+      "expense_flows": [],
+      "monthly_rent": "25000",
+      "annual_rent": "300000",
+      "loans": [],
+      "expected_invested": "3700000",
+      "expected_value": "6000000",
+      "terminal": {
+        "date": "2026-09-30",
+        "kind": "terminal_gross",
+        "amount": "6000000"
+      }
+    },
+    {
+      "id": "lonavala",
+      "name": "Plot, Lonavala",
+      "type": "land",
+      "owners": [
+        {
+          "member": "Mr X",
+          "share_percent": "100"
+        }
+      ],
+      "purchase_date": "2021-06-15",
+      "capital_flows": [
+        {
+          "date": "2021-06-15",
+          "kind": "purchase",
+          "amount": "-10000000"
+        }
+      ],
+      "valuations": [
+        {
+          "date": "2025-07-30",
+          "value": "17500000",
+          "source": "self_estimate"
+        }
+      ],
+      "rent_flows": [],
+      "expense_flows": [],
+      "monthly_rent": "0",
+      "annual_rent": "0",
+      "loans": [],
+      "expected_invested": "10000000",
+      "expected_value": "17500000",
+      "terminal": {
+        "date": "2026-09-30",
+        "kind": "terminal_gross",
+        "amount": "17500000"
+      }
+    }
+  ]
+}
