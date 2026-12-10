@@ -64,3 +64,13 @@ def test_total_return_with_rent_uses_xirr_over_capital_net_rent_and_value(monkey
 def test_total_return_with_rent_real_shared_engine_and_no_cost():
     assert returns.total_return_with_rent([(date(2025, 1, 1), D(-100))], D(110), date(2026, 1, 1)).quantize(D("0.0001")) == D("0.1000")
     assert returns.total_return_with_rent([], D(110), date(2026, 1, 1)) is None
+
+
+def test_rented_yield_table_counts_rent_when_cost_is_missing():
+    rows = [property_row(1000000, 800000, 10000),
+            property_row(2000000, None, 20000)]
+    table = returns.rented_yield_table(rows, MONTH)
+    assert table.annual_rent == D(360000)
+    assert table.rented_yield == D(12)
+    assert table.all_property_yield == D(12)
+    assert table.rows[1].yield_on_cost is None
