@@ -23,6 +23,8 @@ def fifo_consume(lots: list[Lot], qty: Decimal) -> list[LotUse]:
     if any(not isinstance(amount, Decimal) or not amount.is_finite() or amount < 0
            for amount in amounts):
         raise ValueError('Quantities must be finite non-negative Decimals')
+    if any(lot.quantity == 0 for lot in lots):
+        raise ValueError('Lot quantities must be positive')
     if qty > sum((lot.quantity for lot in lots), Decimal('0')):
         raise ValueError('Sale exceeds available quantity')
     remaining = qty
