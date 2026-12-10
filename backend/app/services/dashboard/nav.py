@@ -72,6 +72,10 @@ class NavWarmCounts(tuple):
         return counts
 
 
+class NavPayloadError(httpx.HTTPError):
+    """HTTP 200 from the price service whose body is an error, not a history (see _fetch_nav_history_uncached)."""
+
+
 def _is_transient(exc: Exception) -> bool:
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code
@@ -104,9 +108,18 @@ async def _fetch_nav_history_uncached(amfi_code: str) -> list[tuple[date, Decima
     resp = await client.get(f"{MFAPI_BASE}/mf/{amfi_code}")
     resp.raise_for_status()
     payload = resp.json()
+    # Review M5 (10 Dec 2026): an empty list means "this code has no history" (a closed or merged fund) only
+    # when the service also says status SUCCESS. An error body (status other than SUCCESS, or no data list at
+    # all) is a degraded service, not a missing fund: raised as an HTTPError so every caller already treats it
+    # as a failed fetch (interactive callers fall back to the stored price), and the peer warm-up counts it as
+    # failed instead of hiding it among the 'missing'.
+    status = payload.get("status") if isinstance(payload, dict) else None
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if (status is not None and status != "SUCCESS") or not isinstance(data, list) or (not data and status != "SUCCESS"):
+        raise NavPayloadError(f"mfapi answer for {amfi_code} was not a usable history (status={status!r})")
 
     rows: list[tuple[date, Decimal]] = []
-    for entry in payload.get("data", []):
+    for entry in data:
         # mfapi.in dates are DD-MM-YYYY.
         parsed_date = datetime.strptime(entry["date"], "%d-%m-%Y").date()
         rows.append((parsed_date, Decimal(entry["nav"])))
@@ -223,7 +236,8 @@ def _fresh_scheme_ids(db: Session, scheme_ids: Iterable[uuid.UUID]) -> set[uuid.
 async def warm_nav_history(
     db: Session, schemes: Iterable[Scheme], *, fresh_ids: set[uuid.UUID] | None = None,
     retries: int = 1, backoff_seconds: float = _NAV_HISTORY_RETRY_DELAY_SECONDS,
-    pace_seconds: float = 0, concurrency: int | None = None,
+    pace_seconds: float = 0, concurrency: int | None = None, retry_errors: bool = False,
+    deadline_seconds: float | None = None, max_consecutive_failures: int | None = None,
 ) -> NavWarmCounts:
     """Concurrently fetch and cache full NAV history for a batch of
     schemes, deduplicated by scheme id. Lets a subsequent sequential
@@ -246,7 +260,15 @@ async def warm_nav_history(
     waits, not just the refused one, when pacing is on. `pace_seconds` spaces
     request starts and `concurrency` overrides the module limit. The defaults
     (one quick retry, no pacing) keep interactive callers fast; the 06:00
-    peer warm-up passes gentler settings."""
+    peer warm-up passes gentler settings.
+
+    Review M4 (10 Dec 2026): by default only a 429 is retried, as before fix
+    round 2; `retry_errors=True` also retries timeouts and 5xx answers.
+    `deadline_seconds` bounds the whole warm-up and `max_consecutive_failures`
+    stops it after that many refused/timed-out/5xx answers in a row (any
+    answer that is not one of those resets the count). Funds not fetched
+    when either trips count as failed, so the caller's failure rate shows
+    it. Both default to None (no limit) for interactive callers."""
     unique = {scheme.id: scheme for scheme in schemes if scheme.amfi_code is not None}
 
     if fresh_ids is None:
@@ -282,29 +304,64 @@ async def warm_nav_history(
                 await asyncio.sleep(wait)
             next_start = max(time.monotonic(), next_start) + pace_seconds
 
+    deadline = None if deadline_seconds is None else time.monotonic() + deadline_seconds
+    consecutive_failures = 0
+    stopped: dict[str, int] = {}  # why the run stopped early -> funds given up on for that reason
+
+    def stop_reason() -> str | None:
+        if max_consecutive_failures is not None and consecutive_failures >= max_consecutive_failures:
+            return "breaker"
+        if deadline is not None and time.monotonic() >= deadline:
+            return "deadline"
+        return None
+
+    def give_up(scheme: Scheme, reason: str) -> tuple[Scheme, None]:
+        stopped[reason] = stopped.get(reason, 0) + 1
+        return scheme, None
+
+    def may_retry(exc: Exception) -> bool:
+        # Review M4 (10 Dec 2026): interactive callers keep the pre-fix-round-2 behaviour (only a 429 is
+        # retried); timeouts and server errors are retried only when the caller asks (the 06:00 peer job).
+        if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
+            return True
+        return retry_errors and _is_transient(exc)
+
     async def fetch(scheme: Scheme) -> tuple[Scheme, list[tuple[date, Decimal]] | None | str]:
-        nonlocal next_start
+        nonlocal next_start, consecutive_failures
         async with slots:
             attempt = 0
             while True:
+                if (reason := stop_reason()) is not None:
+                    return give_up(scheme, reason)
                 await paced()
+                if (reason := stop_reason()) is not None:
+                    return give_up(scheme, reason)
                 try:
                     rows = await _fetch_nav_history(scheme.amfi_code)
-                    # An unknown code comes back as 200 with no prices (checked live 9 Dec 2026).
+                    consecutive_failures = 0
+                    # Empty only for an answer with status SUCCESS and no prices: an unknown code
+                    # (checked live 9 Dec 2026). Error bodies raise NavPayloadError (a failure).
                     return scheme, rows if rows else "missing"
                 except httpx.HTTPStatusError as exc:
                     if exc.response.status_code in _NAV_HISTORY_MISSING_STATUSES:
+                        consecutive_failures = 0
                         return scheme, "missing"
-                    if not _is_transient(exc) or attempt >= retries:
+                    if _is_transient(exc):
+                        consecutive_failures += 1
+                    if not may_retry(exc) or attempt >= retries:
                         return scheme, None
                     delay = retry_delay(exc.response.headers.get("Retry-After"), attempt)
                     if pace_seconds and exc.response.status_code == 429:
                         next_start = max(next_start, time.monotonic() + delay)  # everyone backs off
                 except (httpx.HTTPError, ValueError, KeyError, ArithmeticError, TypeError, AttributeError) as exc:
                     # A failed request or unreadable payload leaves this scheme unwarmed.
-                    if not _is_transient(exc) or attempt >= retries:
+                    if _is_transient(exc):
+                        consecutive_failures += 1
+                    if not may_retry(exc) or attempt >= retries:
                         return scheme, None
                     delay = retry_delay(None, attempt)
+                if deadline is not None and time.monotonic() + delay >= deadline:
+                    return give_up(scheme, "deadline")
                 await asyncio.sleep(delay)
                 attempt += 1
 
@@ -317,6 +374,9 @@ async def warm_nav_history(
     fetch_start = time.perf_counter()
     fetched = await asyncio.gather(*(fetch(scheme) for scheme in to_fetch.values()))
     fetch_elapsed = time.perf_counter() - fetch_start
+    for reason, count in stopped.items():
+        logger.warning("warm_nav_history: stopped early reason=%s funds_not_fetched=%d of %d",
+                       reason, count, len(to_fetch))
 
     commit_start = time.perf_counter()
     any_rows = False

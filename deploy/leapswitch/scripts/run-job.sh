@@ -15,11 +15,16 @@ cd "$(dirname "$0")/.." || exit 1
 # job-level token must be added here, or a successful run that prints it emails nobody.
 ATTENTION_PATTERN='NOTIFICATION_ALERT( |$)|ANALYTICS_RECOMPUTE_ALERT( |$)'
 ATTENTION_PATTERN="$ATTENTION_PATTERN"'|STOCK_FUNDAMENTALS_ALERT (stock_refresh_incomplete|stock_refresh_failed|index_refresh_incomplete|index_refresh_failed)( |$)'
+# Whole-run data problems in stock fundamentals (review, 10 Dec 2026): many stocks without a P/B, no usable BSE
+# price file, or only one more than three days old.
+ATTENTION_PATTERN="$ATTENTION_PATTERN"'|STOCK_FUNDAMENTALS_ALERT (pb_unavailable_many|bse_file_unusable|bse_file_stale)( |$)'
 ATTENTION_PATTERN="$ATTENTION_PATTERN"'|PORTFOLIO_DISCLOSURE_ALERT amc=ALL '
 ATTENTION_PATTERN="$ATTENTION_PATTERN"'|FUND_MANAGER_ALERT( |$)|BENCHMARK_ALERT( |$)|FILINGS_BOOK_VALUE_ALERT( |$)|NSE_SYMBOL_FILL_ALERT( |$)'
 ATTENTION_PATTERN="$ATTENTION_PATTERN"'|SEBI_REGISTER_SHORT_ALERT( |$)|DIRECTORY_CHANGED_ALERT( |$)|SOURCE_EMPTY_ALERT( |$)'
 ATTENTION_PATTERN="$ATTENTION_PATTERN"'|SOURCE_CHECK_ALERT mail_failed( |$)|SOURCE_MOVED'
-ATTENTION_PATTERN="$ATTENTION_PATTERN"'|DEBT_FILE_NO_RATING_COLUMN( |$)|DEBT_FOOTER_MISSING_MANY( |$)|TBILL_SERIES_STALE( |$)'
+ATTENTION_PATTERN="$ATTENTION_PATTERN"'|DEBT_FILE_NO_RATING_COLUMN( |$)|TBILL_SERIES_STALE( |$)'
+# The per-house DEBT_FOOTER_GAP line is deliberately NOT here (job record only); the footer e-mails are the
+# DEBT_FOOTER_STOPPED / DEBT_FOOTER_FIRST_SEEN lines, printed as PORTFOLIO_DISCLOSURE_ALERT amc=ALL above.
 
 job_name="$1"
 shift

@@ -177,7 +177,7 @@ def test_known_non_printer_never_emails_but_the_job_record_shows_the_gap(db_sess
         assert _emails(db_session, OCTOBER) == []
     # Per-house line: recorded as a warning in the Admin job record, not an amc=ALL e-mail line.
     assert (f"PORTFOLIO_DISCLOSURE_ALERT amc={HOUSE} reason=debt_footer_gap "
-            f"detail=DEBT_FOOTER_MISSING_MANY house={HOUSE} month=2026-10 share=100 expected=not_printed") in caplog.text
+            f"detail=DEBT_FOOTER_GAP house={HOUSE} month=2026-10 share=100 expected=not_printed") in caplog.text
 
 
 def test_new_house_emails_once_on_first_gap_then_never_for_the_same_pattern(db_session, monkeypatch):
@@ -199,7 +199,18 @@ def test_house_known_to_print_footers_emails_when_it_stops(db_session, monkeypat
     assert len(lines) == 1 and lines[0].startswith(f"DEBT_FOOTER_STOPPED house={HOUSE} month=2026-10 share=100 ")
 
 
-def test_history_beats_the_registry_flag(db_session, monkeypatch):
+def test_a_printing_flag_beats_a_stored_gap_written_by_the_old_reader(db_session, monkeypatch):
+    # Review fix (10 Dec 2026): the November batches on staging were read before this release, by a reader
+    # that missed these houses' footers, so their stored "gap" is our error. A house the registry marks as
+    # printing stays expected-to-print whatever earlier months stored: a gap now is a real stop and e-mails.
+    _registry(monkeypatch, True)
+    family = seed(db_session)
+    _month(db_session, family, OCTOBER, footer=False)   # the old reader's wrong gap
+    _month(db_session, family, NOVEMBER, footer=False)
+    assert [line.split()[0] for line in _emails(db_session, NOVEMBER)] == ["DEBT_FOOTER_STOPPED"]
+
+
+def test_printed_history_beats_a_not_printed_flag(db_session, monkeypatch):
     # Flagged as a non-printer, but it printed in October and stopped in November: that is news.
     _registry(monkeypatch, False)
     family = seed(db_session)

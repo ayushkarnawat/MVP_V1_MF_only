@@ -187,6 +187,9 @@ def _is_published_file(response) -> bool:
     return not ("html" in response.headers.get("content-type", "").lower() or head.startswith((b"<!doctype", b"<html")))
 
 
+_BSE_STALE_AFTER_DAYS = 3
+
+
 async def _bse_prices(client, held_isins, today, pace_seconds) -> BsePrices | None:
     try:
         # Newest published day within a week, like the NSE files (_dated_file).
@@ -199,6 +202,10 @@ async def _bse_prices(client, held_isins, today, pace_seconds) -> BsePrices | No
             prices = parse_bse_bhavcopy(response.content, held_isins, file_date=when)
             prices = BsePrices(prices.quotes, prices.ambiguous, when)
             logger.info("BSE price file %s: matched=%d ambiguous=%d", when.isoformat(), len(prices.quotes), prices.ambiguous)
+            if offset > _BSE_STALE_AFTER_DAYS:
+                # Still used (better than nothing), but said out loud: a weekend is 3 days back on a Monday
+                # morning; anything older means BSE stopped publishing or the address changed (review, 10 Dec).
+                logger.warning("STOCK_FUNDAMENTALS_ALERT bse_file_stale file=%s days=%d", when.isoformat(), offset)
             return prices
         logger.warning("STOCK_FUNDAMENTALS_ALERT bse_file_unusable reason=no_file_in_seven_days")
         return None

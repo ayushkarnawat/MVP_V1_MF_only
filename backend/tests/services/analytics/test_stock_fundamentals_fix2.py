@@ -140,3 +140,42 @@ def test_a_large_share_without_a_price_to_book_alerts_once(db_session, caplog):
 
     assert caplog.text.count("STOCK_FUNDAMENTALS_ALERT pb_unavailable_many count=2 of 2") == 1
     assert "STOCK_FUNDAMENTALS_ALERT pb_unavailable isin=" not in caplog.text
+
+
+# --- Independent review, 10 Dec 2026: a BSE file several days old is used, but said out loud. ---------------
+
+class OldOnlyBSE(BSEHTTP):
+    """Only the file from `days_back` calendar days before TODAY exists."""
+
+    def __init__(self, days_back, **kwargs):
+        super().__init__(**kwargs)
+        self.wanted = (date(2026, 10, 14).toordinal() - days_back)
+
+    def handler(self, request):
+        if request.url.host == "www.bseindia.com":
+            self.calls.append(request)
+            day = date.fromordinal(self.wanted)
+            if request.url.path.endswith(f"_{day:%Y%m%d}_F_0000.CSV"):
+                return httpx.Response(200, content=BSE_CSV.replace(b"2026-10-14", day.isoformat().encode()),
+                                      headers={"content-type": "application/octet-stream"})
+            return httpx.Response(200, content=HTML_HOME, headers={"content-type": "text/html"})
+        return super().handler(request)
+
+
+def test_a_bse_file_more_than_three_days_old_is_used_but_alerts(db_session, caplog):
+    caplog.set_level(logging.INFO)
+    _seed_held(db_session)
+
+    assert _refresh(db_session, OldOnlyBSE(4)).success
+
+    assert "STOCK_FUNDAMENTALS_ALERT bse_file_stale file=2026-10-10 days=4" in caplog.text
+    assert db_session.get(StockMaster, ISIN).pb_as_of == date(2026, 10, 10)
+
+
+def test_a_weekend_old_bse_file_does_not_alert(db_session, caplog):
+    caplog.set_level(logging.INFO)
+    _seed_held(db_session)
+
+    assert _refresh(db_session, OldOnlyBSE(3)).success
+
+    assert "bse_file_stale" not in caplog.text

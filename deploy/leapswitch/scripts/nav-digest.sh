@@ -60,10 +60,19 @@ if [ -n "$peer_failed" ] && [ "${peer_total:-0}" -gt 0 ] \
 	if [ -n "$note" ]; then note="$note $peer_note"; else note="$peer_note"; fi
 fi
 # Funds the price service has no history for (closed or merged; fix round 2, 9 Dec 2026) are printed as
-# missing=<n>, are already left out of the 'of' total, and never count against the limit: listed for information.
+# missing=<n> and are left out of the 'of' total. A handful is normal and listed for information; more than
+# PEER_MISSING_PCT percent of everything attempted (failed + fetched + missing) is not closed funds but a price
+# service answering wrongly, so it turns the verdict to ATTENTION (review, 10 Dec 2026).
+peer_missing_pct="${PEER_MISSING_PCT:-10}"
 peer_missing=$(printf '%s' "$peer_line" | sed -n 's/.* missing=\([0-9][0-9]*\).*/\1/p')
 if [ -n "$peer_missing" ] && [ "$peer_missing" -gt 0 ]; then
-	missing_note="Peer funds the price service has no history for (closed or merged, not counted as failures): ${peer_missing}."
+	peer_attempted=$(( ${peer_total:-0} + peer_missing ))
+	if [ $((peer_missing * 100)) -gt $((peer_attempted * peer_missing_pct)) ]; then
+		missing_note="Peer funds the price service says it has no history for: ${peer_missing} of ${peer_attempted} attempted (limit ${peer_missing_pct}%). That is too many to be closed or merged funds; the price service is probably answering with errors or empty data."
+		status=ATTENTION
+	else
+		missing_note="Peer funds the price service has no history for (closed or merged, not counted as failures): ${peer_missing}."
+	fi
 	if [ -n "$note" ]; then note="$note $missing_note"; else note="$missing_note"; fi
 fi
 

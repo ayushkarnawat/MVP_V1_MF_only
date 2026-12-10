@@ -66,7 +66,10 @@ The MF guide built the backend image by hand before `deploy.sh`, and `deploy.sh`
 | `NOTIFICATION_ALERT failed=` | job-level | yes |
 | `ANALYTICS_RECOMPUTE_ALERT failed_households=` | job-level | yes |
 | `STOCK_FUNDAMENTALS_ALERT stock_refresh_incomplete / stock_refresh_failed / index_refresh_incomplete / index_refresh_failed` | job-level summary | yes |
-| `STOCK_FUNDAMENTALS_ALERT pb_unavailable / bse_file_unusable / nse_close_file_unusable / bulk_fetch_failed / index_failed` | per item or per file (the failures roll up into the summary lines above) | no |
+| `STOCK_FUNDAMENTALS_ALERT pb_unavailable_many / bse_file_unusable / bse_file_stale` | whole-run data problem (many stocks without P/B; no BSE file, or one more than 3 days old) — added 10 Dec 2026 review | yes |
+| `STOCK_FUNDAMENTALS_ALERT nse_close_file_unusable / bulk_fetch_failed / index_failed` | per item or per file (the failures roll up into the summary lines above) | no |
+| `PORTFOLIO_DISCLOSURE_ALERT amc=<house> reason=debt_footer_gap detail=DEBT_FOOTER_GAP` | per house, every run (was `DEBT_FOOTER_MISSING_MANY`, which emailed every run until 10 Dec 2026) | no |
+| `BENCHMARK_ALERT reason=most_fetches_failed` | job-level (nothing succeeded, or most fetches failed) — added 10 Dec 2026 | yes |
 | `PORTFOLIO_DISCLOSURE_ALERT amc=ALL ...` (manual_upload_pending roll-up, day-20 monthly_zero_batch_summary) | job-level | yes |
 | `PORTFOLIO_DISCLOSURE_ALERT amc=<one house> ...`, `kind=market_cap ...` | per item (the market-cap job exits 1 on failure, which emails anyway) | no |
 | `FUND_MANAGER_ALERT` | per house, but monthly and tied to the open factsheet-access question | yes (owner may narrow to `amc=ALL`) |

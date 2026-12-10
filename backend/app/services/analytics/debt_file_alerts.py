@@ -107,8 +107,8 @@ def debt_house_alerts(db: Session, house: str, as_of: date, *, since: datetime |
     once per house per disclosure month (`since` = this run's start: if the house already had
     debt batches for the month before it, an earlier run judged that month). The gap itself is
     always logged per house, which the Admin job record keeps as a warning, without an e-mail.
-    "Printed before" is the house's previous stored month when there is one, else the registry's
-    `prints_debt_footer` flag (seeded from the 9 Dec 2026 run and the 9 Dec file check).
+    "Printed before" is True when the registry's `prints_debt_footer` flag (seeded from the 9 Dec 2026
+    file check) is True; otherwise the house's previous stored month when there is one, else the flag.
     """
     db.flush()
     batches = _debt_batches(db, house)
@@ -127,17 +127,25 @@ def debt_house_alerts(db: Session, house: str, as_of: date, *, since: datetime |
         return lines
     pct = format(share.quantize(Decimal("0.01")), "f").rstrip("0").rstrip(".")
     month = as_of.strftime("%Y-%m")
-    printed_before = None
-    for earlier in sorted({b.as_of_date for _, b in batches if b.as_of_date < as_of}, reverse=True):
-        earlier_families, _ = _footer_month(db, batches, earlier)
-        if earlier_families:
-            printed_before = _gap(earlier_families) is None
-            break
+    # Review M2 (10 Dec 2026): a registry flag of True wins over stored months. Batches written before this
+    # release were read by a reader that missed these houses' footers, so their stored "gap" is our error, not
+    # the house's; letting it win would silence a real stop forever. Stored months decide only when the flag is
+    # False or unknown (a house flagged non-printing that did print and stopped is still news).
+    entry = AMC_DISCLOSURE_RESOLVERS.get(house)
+    flag = entry.prints_debt_footer if entry is not None else None
+    printed_before = True if flag is True else None
     if printed_before is None:
-        entry = AMC_DISCLOSURE_RESOLVERS.get(house)
-        printed_before = entry.prints_debt_footer if entry is not None else None
+        for earlier in sorted({b.as_of_date for _, b in batches if b.as_of_date < as_of}, reverse=True):
+            earlier_families, _ = _footer_month(db, batches, earlier)
+            if earlier_families:
+                printed_before = _gap(earlier_families) is None
+                break
+    if printed_before is None:
+        printed_before = flag
     expected = {True: "printed", False: "not_printed", None: "unknown"}[printed_before]
-    logger.warning("PORTFOLIO_DISCLOSURE_ALERT amc=%s reason=debt_footer_gap detail=DEBT_FOOTER_MISSING_MANY "
+    # Review M1 (10 Dec 2026): this per-house line is a job-record warning only. Its token must not be one
+    # run-job.sh's ATTENTION_PATTERN matches (DEBT_FOOTER_MISSING_MANY was, so every run e-mailed).
+    logger.warning("PORTFOLIO_DISCLOSURE_ALERT amc=%s reason=debt_footer_gap detail=DEBT_FOOTER_GAP "
                    "house=%s month=%s share=%s expected=%s", house, house, month, pct, expected)
     already_judged = since is not None and any(
         batch.written_at is None or _aware(batch.written_at) < _aware(since) for _, batch, _ in month_batches)

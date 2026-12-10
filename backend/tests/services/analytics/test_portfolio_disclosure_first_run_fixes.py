@@ -371,7 +371,7 @@ def test_debt_fund_refresh_stores_footer_and_raises_no_footer_alert(db_session, 
     stored = {(v.metric, v.value) for v in db_session.query(SchemeReportedValuation).filter_by(method="file_footer")}
     assert ("portfolio_ytm", Decimal("7.2")) in {(m, Decimal(str(v))) for m, v in stored}
     assert not [line for line in debt_house_alerts(db_session, amc, date(2026, 11, 30))
-                if line.startswith("DEBT_FOOTER_MISSING_MANY")]
+                if line.startswith(("DEBT_FOOTER_STOPPED", "DEBT_FOOTER_FIRST_SEEN"))]
 
 
 # --- Independent review fixes, 9 Dec 2026 ---------------------------------------------------------------------
