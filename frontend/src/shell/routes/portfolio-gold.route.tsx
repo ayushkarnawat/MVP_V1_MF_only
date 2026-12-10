@@ -11,9 +11,9 @@ const route: ShellRoute = {
   order: 4,
   layout: "app",
   scope: "family-or-member",
-  status: "placeholder",
+  status: "live",
   title: "Gold",
-  page: () => import("../layout/PlaceholderPage"),
+  page: () => import("../../features/gold/GoldDashboardRoute"),
 };
 
 export default route;

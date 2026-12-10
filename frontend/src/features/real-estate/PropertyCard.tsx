@@ -81,7 +81,7 @@ export function PropertyCard({ property, asOf, onOpen, onAddRent, onUpdateValue 
 
   const staleMonths = variant === "under_construction" ? 0 : wholeMonthsBetween(property.as_of, asOf);
   const isStale = variant !== "under_construction" && staleMonths > STALE_VALUE_MONTHS;
-  const formattedDate = formatDataDateParts("propertyValue", property.as_of).value;
+  const formattedDate = formatDataDateParts("propertyValue", property.as_of)?.value ?? "—";
 
   const growthText =
     property.performance_eligible && property.appreciation_pct !== null
@@ -124,7 +124,7 @@ export function PropertyCard({ property, asOf, onOpen, onAddRent, onUpdateValue 
           data-testid="re-property-value"
           className="mt-3 font-heading text-xl font-semibold text-[var(--ui-text)]"
         >
-          {formatCompactRupees(property.current_value)}
+          {property.current_value === null ? "—" : formatCompactRupees(property.current_value)}
         </div>
 
         <div className="mt-1 flex flex-wrap items-center gap-1.5 font-body text-xs text-[var(--ui-text-muted)]">

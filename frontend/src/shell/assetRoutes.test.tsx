@@ -44,9 +44,9 @@ it("keeps off sidebar rows disabled with Soon and enables only the flagged row",
 
 it("does not mutate the registry and leaves other routes unchanged", () => {
   const routes = buildRegistry();
-  const result = withAssetFlags(routes, { gold: true });
-  expect(routes.find(route => route.id === "portfolio-gold")?.status).toBe("placeholder");
-  expect(result.find(route => route.id === "portfolio-gold")?.status).toBe("live");
+  const result = withAssetFlags(routes, { gold: false });
+  expect(routes.find(route => route.id === "portfolio-gold")?.status).toBe("live");
+  expect(result.find(route => route.id === "portfolio-gold")?.status).toBe("placeholder");
   expect(result.find(route => route.id === "home")).toBe(routes.find(route => route.id === "home"));
 });
 

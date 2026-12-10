@@ -20,7 +20,7 @@ export interface PropertyView {
   possession_status: string | null;
   value_mode: string;
   share_pct: string;
-  current_value: string;
+  current_value: string | null;
   invested: string;
   loans: string | null;
   net_value: string | null;

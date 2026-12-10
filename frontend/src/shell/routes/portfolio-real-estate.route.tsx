@@ -11,9 +11,9 @@ const route: ShellRoute = {
   order: 5,
   layout: "app",
   scope: "family-or-member",
-  status: "placeholder",
+  status: "live",
   title: "Real Estate",
-  page: () => import("../layout/PlaceholderPage"),
+  page: () => import("../../features/real-estate/RealEstateDashboardRoute"),
 };
 
 export default route;
