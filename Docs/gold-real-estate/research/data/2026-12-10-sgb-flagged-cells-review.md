@@ -24,3 +24,14 @@ Rule until all 12 are confirmed: H-G3 loads only tranches with a confirmed issue
 
 ## Owner decision (10 Dec): derive unconfirmed issue dates from the subscription window
 Where an issue date is not confirmed, take the CSV date only if it falls 3 to 8 days after the window closes, load it with `issue_date_derived = true`, and replace it when a redemption press release or notification confirms it. Prices and windows must still be confirmed (done for 1, 58, 59, 62 to 67). Still to confirm: tranche 2 (and which tranche carries 2,600), 60, 61, 5, 25. Risk: a wrong derived date shifts the half-yearly interest dates by a few days.
+
+## Confirmation addendum (10 Dec 2026, evening): tranches 2, 5, 25, 60, 61 now confirmed from RBI text
+Checked against the RBI press-release pages themselves (tranches 5, 60 and 61 re-fetched directly by the orchestrator; the CSV rows already match):
+| Tranche | Price (nominal / online) | Window | Issue date | RBI releases (prid) |
+|---|---|---|---|---|
+| 2 | 2,600 | 18-22 Jan 2016 | 8 Feb 2016 | 35997 (price, window), 35980 (issue date). RBI's title is "Sovereign Gold Bond Scheme 2016"; the CSV's series label is ours. |
+| 5 | 3,150 | 1-9 Sep 2016 | 30 Sep 2016 (moved from 23 Sep) | 37918 (price, window), 38117 (the shift) |
+| 25 | 3,119 / 3,069 | 24-28 Dec 2018 | 1 Jan 2019 | 45797 (price), 45177 (calendar). Maturity 1 Jan 2027 (the NSE symbol SGBDEC26 is only a label). |
+| 60 | 5,091 / 5,041 | 20-24 Jun 2022 | 28 Jun 2022 | 53887 (price, window), 53873 (calendar) |
+| 61 | 5,197 / 5,147 | 22-26 Aug 2022 | 30 Aug 2022 | 54237 (price, window), 53873 (calendar) |
+Issue dates for 60, 61 and 25 come from the RBI issuance calendar, not a redemption release: confirmed, so `issue_date_derived` stays false. **All 67 tranches now have a confirmed price and subscription window; H-G3 is unblocked.** (Search-engine summaries were not used as sources.)
