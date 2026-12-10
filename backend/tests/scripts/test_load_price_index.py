@@ -58,7 +58,16 @@ def test_raw_json_kept_for_audit_and_assessment_only(db, snapshots):
     assert run(db, snapshots) == 104
     rows = db.scalars(select(PriceIndexSeries)).all()
     assert {row.index_code for row in rows} == {"NHB_BY2013_ASSESS", "NHB_BY2018_ASSESS", "NHB_BY2024_ASSESS"}
-    assert all(row.raw_payload == snapshots[row.base_period] for row in rows)
+    full = [row for row in rows if 'snapshots' in row.raw_payload]
+    assert len(full) == 1
+    assert full[0].raw_payload == {'snapshots': snapshots}
+    for row in rows:
+        if row is full[0]:
+            continue
+        ref = row.raw_payload['snapshot_ref']
+        target = db.get(PriceIndexSeries, (ref['index_code'], ref['geo_code'],
+                        date.fromisoformat(ref['period_end']), date.fromisoformat(ref['vintage'])))
+        assert target is full[0]
     assert run(db, snapshots) == 0
 
 
@@ -163,3 +172,37 @@ def test_missing_previously_loaded_quarter_alerts(db, snapshots, capsys):
     with pytest.raises(ValueError):
         run(db, snapshots, date(2026, 12, 11))
     assert "PRICE_INDEX_ALERT" in capsys.readouterr().out
+
+
+def test_revision_keeps_one_full_city_payload_per_vintage(db, snapshots):
+    run(db, snapshots)
+    snapshots['BY2024']['data'][-1]['HFC_INDEX'] = '999'
+    assert run(db, snapshots, date(2026, 12, 11)) == 1
+    rows = db.scalars(select(PriceIndexSeries)).all()
+    assert len([row for row in rows if 'snapshots' in row.raw_payload]) == 2
+    assert run(db, snapshots, date(2026, 12, 11)) == 0
+
+
+def test_main_passes_expected_quarter(monkeypatch):
+    from contextlib import nullcontext
+    from scripts.jobs import load_price_index as job
+    seen = {}
+    class Client:
+        def post(self, url, data):
+            raise AssertionError('No network')
+    class Database:
+        def commit(self): pass
+    def load_(db, **kwargs):
+        seen.update(kwargs)
+        return 0
+    monkeypatch.setattr(job, 'PortalClient', Client)
+    monkeypatch.setattr(job, 'SessionLocal', lambda: nullcontext(Database()))
+    monkeypatch.setattr(job, 'load', load_)
+    assert job.main(['--city', '2', 'Pune', '--expected-quarter', '2026-06-30']) == 0
+    assert seen['expected_quarter'] == date(2026, 6, 30)
+
+
+def test_expected_quarter_defaults_to_latest_quarter_after_publication_lag():
+    from scripts.jobs.load_price_index import expected_quarter
+    assert expected_quarter(date(2026, 12, 10)) == date(2026, 6, 30)
+    assert expected_quarter(date(2026, 12, 31)) == date(2026, 9, 30)

@@ -1,4 +1,5 @@
 """NHB assessment indices, linked on their observed overlap without forecasting."""
+import calendar
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -18,9 +19,10 @@ class IndexEstimate:
     revised: bool
 
 
-def _latest(db: Session, geo_code: str) -> tuple[dict[tuple[str, date], PriceIndexSeries], set[tuple[str, date]]]:
+def _latest(db: Session, geo_code: str, on: date | None = None) -> tuple[dict[tuple[str, date], PriceIndexSeries], set[tuple[str, date]]]:
     rows = db.scalars(select(PriceIndexSeries).where(
         PriceIndexSeries.geo_code == geo_code,
+        PriceIndexSeries.vintage <= (on if on is not None else date.today()),
         PriceIndexSeries.index_code.in_(("NHB_BY2018_ASSESS", "NHB_BY2024_ASSESS")),
     ).order_by(PriceIndexSeries.vintage)).all()
     latest: dict[tuple[str, date], PriceIndexSeries] = {}
@@ -42,8 +44,14 @@ def _ratio(rows: dict[tuple[str, date], PriceIndexSeries]) -> Decimal:
     return sum(ratios, Decimal(0)) / Decimal(len(ratios))
 
 
-def link_ratio(db: Session, geo_code: str) -> Decimal:
-    return _ratio(_latest(db, geo_code)[0])
+def _configured_ratio(db: Session, rows: dict[tuple[str, date], PriceIndexSeries], on: date | None) -> Decimal:
+    default = _ratio(rows)
+    ratio = get_setting(db, 're.nhb_link_ratio_by2018_to_by2024', default, on=on)
+    return ratio if ratio > 0 else default
+
+
+def link_ratio(db: Session, geo_code: str, *, on: date | None = None) -> Decimal:
+    return _configured_ratio(db, _latest(db, geo_code, on)[0], on)
 
 
 def _mid_quarter(end: date) -> date:
@@ -54,10 +62,10 @@ def estimate(db: Session, *, geo_code: str, anchor_value: Decimal,
              anchor_date: date, on: date) -> IndexEstimate | None:
     if min(anchor_date, on) < date(2013, 6, 1) or on < anchor_date:
         return None
-    rows, revisions = _latest(db, geo_code)
+    rows, revisions = _latest(db, geo_code, on)
     has_new = any(code == "NHB_BY2024_ASSESS" for code, _ in rows)
     try:
-        ratio = _ratio(rows) if has_new and any(
+        ratio = _configured_ratio(db, rows, on) if has_new and any(
             code == "NHB_BY2018_ASSESS" and end < date(2018, 6, 30) for code, end in rows
         ) else Decimal(1)
     except ValueError:
@@ -97,9 +105,12 @@ def estimate(db: Session, *, geo_code: str, anchor_value: Decimal,
         ("NHB_BY2018_ASSESS", end) in rows and ("NHB_BY2024_ASSESS", end) in rows
         for _, end in revisions
     ) and anchor_date < date(2018, 5, 15)
+    month = ((on.month - 1) // 3 + 1) * 3
+    calendar_quarter = date(on.year, month, calendar.monthrange(on.year, month)[1])
+    label_end = min(calendar_quarter, points[-1][2].period_end)
     return IndexEstimate(
         value=anchor_value * current[0] / anchor[0],
-        quarter_label=f"NHB RESIDEX {current[1].geo_name} · {current[1].period_end.strftime('%b %Y')}",
+        quarter_label=f"NHB RESIDEX {current[1].geo_name} · {label_end.strftime('%b %Y')}",
         lower_confidence=(on.year, on.month, on.day) > (anchor_date.year + 10, anchor_date.month, anchor_date.day),
         revised=anchor[2] or current[2] or revision_in_link,
     )
