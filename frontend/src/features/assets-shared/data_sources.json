@@ -1,0 +1,44 @@
+[
+  {
+    "key": "amfi",
+    "name": "AMFI",
+    "used_for": "Mutual fund NAVs used in gold estimates",
+    "update_cadence": "Daily",
+    "attribution": null
+  },
+  {
+    "key": "rbi",
+    "name": "RBI",
+    "used_for": "Sovereign Gold Bond notices and gold price anchors",
+    "update_cadence": "Weekly notice checks",
+    "attribution": null
+  },
+  {
+    "key": "nhb",
+    "name": "NHB RESIDEX",
+    "used_for": "City house price indices",
+    "update_cadence": "Quarterly",
+    "attribution": null
+  },
+  {
+    "key": "india_post",
+    "name": "India Post",
+    "used_for": "PIN directory",
+    "update_cadence": "Monthly",
+    "attribution": "Source: Department of Posts, Government of India, via data.gov.in. Licensed under the Government Open Data License - India (GODL-India)."
+  },
+  {
+    "key": "maharashtra",
+    "name": "Maharashtra",
+    "used_for": "Ready Reckoner reference rates",
+    "update_cadence": "User-entered rate from the official lookup",
+    "attribution": null
+  },
+  {
+    "key": "delhi",
+    "name": "Delhi",
+    "used_for": "Circle rate reference table",
+    "update_cadence": "Annual review of the manually entered table",
+    "attribution": null
+  }
+]
