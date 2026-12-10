@@ -116,3 +116,15 @@ def test_hard_delete_expired_account_calls_asset_erasure(db_session, populated):
     assert all(db_session.query(model).count() == 0 for model in MODELS)
     assert db_session.get(User, user_id) is None
     assert db_session.query(HouseholdMember).filter_by(user_id=user_id).count() == 0
+
+
+def test_delete_member_portfolio_refuses_before_deleting_when_member_owns_an_asset(db_session, family):
+    """Opus gate 1 finding: the refusal must be a clear domain error raised before any deletion."""
+    import pytest
+    from app.services.import_.deletion import MemberOwnsAssetError, delete_member_portfolio
+
+    user, members, asset = family
+    db_session.add(models.AssetOwner(asset_id=asset.id, household_member_id=members[0].id, share_pct=Decimal("100")))
+    db_session.flush()
+    with pytest.raises(MemberOwnsAssetError):
+        delete_member_portfolio(db_session, user.id, members[0].id, True)

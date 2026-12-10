@@ -42,6 +42,7 @@ def upgrade():
         sa.CheckConstraint("household_member_id IS NOT NULL OR (external_label IS NOT NULL AND length(trim(external_label)) > 0)", name="ck_asset_owners_identity"),
     )
     op.create_index("ix_asset_owners_asset_id", "asset_owners", ["asset_id"])
+    op.create_index("ix_asset_owners_household_member_id", "asset_owners", ["household_member_id"])
     op.create_table("asset_cash_flows",
         sa.Column("id", sa.Uuid, primary_key=True),
         sa.Column("asset_id", sa.Uuid, sa.ForeignKey("assets.id"), nullable=False),

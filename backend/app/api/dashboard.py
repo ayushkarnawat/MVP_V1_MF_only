@@ -47,6 +47,7 @@ from app.services.dashboard.member_profile import MemberProfileRequest, save_mem
 from app.api.imports import claim_and_dispatch_recompute
 from app.services.import_.deletion import (
     ImportNotFoundError,
+    MemberOwnsAssetError,
     MemberRemovalBlockedError,
     delete_member_portfolio,
 )
@@ -175,6 +176,8 @@ def delete_household_member_portfolio(
         result = delete_member_portfolio(db, user.id, member_id, remove_member, background_tasks=background_tasks)
     except ImportNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Household member not found.") from exc
+    except MemberOwnsAssetError as exc:
+        raise HTTPException(status_code=409, detail={"code": "member_owns_asset", "message": str(exc)}) from exc
     except MemberRemovalBlockedError as exc:
         raise HTTPException(
             status_code=409,

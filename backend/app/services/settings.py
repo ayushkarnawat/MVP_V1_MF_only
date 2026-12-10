@@ -50,6 +50,7 @@ KNOWN_SETTING_KEYS: dict[str, tuple[Any, str]] = {
     "gold.unit_break_factor": (3, "factor"),
     "gold.median_outlier_pct": (3, "%"),
     "gold.spread_alert_pct": (Decimal("0.30"), "%"),
+    "re.index_estimate_enabled": (True, "flag"),
     "gold.stale_business_days": (3, "business days"),
     "metal.rate_chain": (["etf_nav_derived", "admin_manual"], "providers"),
     "re.value_nudge_months": (12, "months"),

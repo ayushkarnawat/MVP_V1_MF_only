@@ -43,7 +43,7 @@ class AssetOwner(Base):
     )
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     asset_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("assets.id"), nullable=False, index=True)
-    household_member_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("household_members.id", ondelete="RESTRICT"), nullable=True)
+    household_member_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("household_members.id", ondelete="RESTRICT"), nullable=True, index=True)
     external_label: Mapped[str | None] = mapped_column(String, nullable=True)
     share_pct: Mapped[Decimal] = mapped_column(Numeric(7, 4), nullable=False)
 

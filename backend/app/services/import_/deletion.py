@@ -50,6 +50,10 @@ class ImportNotFoundError(Exception):
     pass
 
 
+class MemberOwnsAssetError(Exception):
+    """The member owns a share of an asset; ownership must be reassigned first (Gold and Real Estate)."""
+
+
 class MemberRemovalBlockedError(Exception):
     """The member took part in a Head of Family change in the last 7 days. `available_after` is the
     UTC moment the lock ends; the message names it as an India date."""
@@ -292,6 +296,12 @@ def delete_member_portfolio(
     if member is None:
         raise ImportNotFoundError()
     if remove_member:
+        from app.services.assets.privacy import on_member_removed
+
+        try:
+            on_member_removed(db, member_id)  # before any deletion, so the user gets a clear refusal
+        except ValueError as exc:
+            raise MemberOwnsAssetError(str(exc)) from exc
         lock_until = _head_change_lock_until(db, member_id)
         if lock_until is not None:
             raise MemberRemovalBlockedError(lock_until)

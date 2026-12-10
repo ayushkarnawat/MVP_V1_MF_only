@@ -192,8 +192,9 @@ def get_asset_user(
     from app.models.enums import ConsentAction, ConsentPurpose
     from app.services.admin import content
     from app.services.legal.consent import latest_state
+    from zoneinfo import ZoneInfo
 
-    doc = content.current(db, "consent", "asset_tracking", on=datetime.now(timezone.utc).date())
+    doc = content.current(db, "consent", "asset_tracking", on=datetime.now(ZoneInfo("Asia/Kolkata")).date())  # IST day, not UTC: a version effective today must be visible from midnight IST
     record = latest_state(db, user.id).get(ConsentPurpose.ASSET_TRACKING)
     if not (doc and record and record.action == ConsentAction.GIVEN
             and record.document_version == str(doc.version)):
