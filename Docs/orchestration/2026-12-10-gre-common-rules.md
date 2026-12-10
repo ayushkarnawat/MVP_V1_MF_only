@@ -33,3 +33,9 @@ Read after `ui-common-rules-codex.md` (Codex) or `ui-common-rules-antigravity.md
 - **Report:** end with the CODEX REPORT block from `wave-common-rules.md`; under 25 lines; Postgres-only and TestClient tests under `For Claude to run:`.
 - **Decide and report, do not stop, on a plan-versus-code conflict** (rule from Scorer V2): when the plan names a function that behaves differently, or the task needs something small that does not exist, follow the spec (section 12 wins), make the smallest change that satisfies it, list it under `Decisions` in the report (what the code did, what you did, why), and carry on. **Stop only** when a public payload, a table the plan names, or something the plan calls untouchable would change, or when two owner decisions contradict each other.
 - **Docs location:** PRDs, schema and ADRs are under `Docs/PRDs/`; Gold and Real Estate docs under `Docs/gold-real-estate/`.
+
+## Fewer blocked reports (added 10 Dec after round 2)
+- **Codex cannot run tests, so "RED first" is Claude's job.** Write the tests, then in the same pass write the implementation. Never stop because you could not observe RED; Claude runs RED/GREEN afterwards. Say in the report that RED was not observed.
+- **Do not stop on a design question.** If the handoff leaves a choice, take the smallest reversible option, record it under "Decisions", and finish. Stop only for: a schema or migration change not named in the handoff, or a file you cannot write.
+- **If a file or section the handoff names is missing, say which one in one line and finish the rest.**
+- The Codex chat's workspace must be the lane folder; if a write fails with EPERM, report that one line and nothing else.

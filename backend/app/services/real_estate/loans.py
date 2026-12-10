@@ -1,0 +1,160 @@
+"""Pure loan schedule estimates. Annual rates are percentages, not fractions."""
+from __future__ import annotations
+
+from calendar import monthrange
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP, localcontext
+
+_ZERO = Decimal(0)
+_MAX_MONTHLY_RATE = Decimal("0.025")
+_RATE_TOLERANCE = Decimal("1e-24")
+
+
+def _decimal(value: Decimal, name: str, *, zero: bool = False) -> None:
+    if not isinstance(value, Decimal):
+        raise TypeError(f"{name} must be Decimal")
+    if not value.is_finite() or value < 0 or (not zero and value == 0):
+        raise ValueError(f"{name} must be finite and {'nonnegative' if zero else 'positive'}")
+
+
+def _payment(amount: Decimal, monthly_rate: Decimal, months: int) -> Decimal:
+    if monthly_rate == 0:
+        return amount / months
+    return amount * monthly_rate / (1 - (1 + monthly_rate) ** -months)
+
+
+def _remaining(terms: LoanTerms, count: int) -> Decimal:
+    if count == 0:
+        return terms.amount
+    with localcontext() as ctx:
+        ctx.prec = 40
+        i = terms.rate / 1200
+        if i == 0:
+            return max(_ZERO, terms.amount - terms.emi * count)
+        growth = (1 + i) ** count
+        return max(_ZERO, terms.amount * growth - terms.emi * (growth - 1) / i)
+
+
+@dataclass(frozen=True)
+class LoanTerms:
+    amount: Decimal
+    emi: Decimal
+    rate: Decimal
+    months: int
+
+    def __post_init__(self) -> None:
+        for name in ("amount", "emi", "rate"):
+            _decimal(getattr(self, name), name, zero=name == "rate")
+        if self.rate > 30:
+            raise ValueError("Annual rate must be from 0 to 30 percent")
+        if type(self.months) is not int or self.months <= 0:
+            raise ValueError("months must be a positive integer")
+        with localcontext() as ctx:
+            ctx.prec = 40
+            if self.rate > 0 and self.emi <= self.amount * (self.rate / 1200):
+                raise ValueError("EMI must exceed the monthly interest to repay the loan")
+
+    @property
+    def displayed_emi(self) -> Decimal:
+        return self.emi.quantize(Decimal(1), rounding=ROUND_HALF_UP)
+
+    @property
+    def final_emi(self) -> Decimal:
+        with localcontext() as ctx:
+            ctx.prec = 40
+            i = self.rate / 1200
+            final_payment = min(self.emi, _remaining(self, self.months - 1) * (1 + i))
+            return final_payment.quantize(Decimal(1), rounding=ROUND_HALF_UP)
+
+
+def _newton_rate(amount: Decimal, emi: Decimal, months: int) -> Decimal | None:
+    rate = Decimal("0.008333333333333333333333333333")
+    for _ in range(50):
+        q = 1 + rate
+        denominator = 1 - q ** -months
+        derivative = amount * (denominator - rate * months * q ** (-months - 1)) / denominator**2
+        if derivative == 0:
+            return None
+        candidate = rate - (_payment(amount, rate, months) - emi) / derivative
+        if not _ZERO < candidate < _MAX_MONTHLY_RATE:
+            return None
+        if abs(candidate - rate) < _RATE_TOLERANCE:
+            return candidate
+        rate = candidate
+    return None
+
+
+def _solve_rate(amount: Decimal, emi: Decimal, months: int) -> Decimal:
+    low_payment = _payment(amount, _ZERO, months)
+    high_payment = _payment(amount, _MAX_MONTHLY_RATE, months)
+    if not low_payment <= emi <= high_payment:
+        raise ValueError("Solved annual rate must be from 0 to 30 percent")
+    if emi == low_payment:
+        return _ZERO
+    if emi == high_payment:
+        return Decimal(30)
+    result = _newton_rate(amount, emi, months)
+    if result is None:
+        low, high = _ZERO, _MAX_MONTHLY_RATE
+        for _ in range(100):
+            result = (low + high) / 2
+            if _payment(amount, result, months) < emi:
+                low = result
+            else:
+                high = result
+            if high - low < _RATE_TOLERANCE:
+                break
+    return result * 1200
+
+
+def solve(*, amount: Decimal | None = None, emi: Decimal | None = None,
+          rate: Decimal | None = None, months: int | None = None) -> LoanTerms:
+    """Solve exactly one missing term; retain the unrounded or typed EMI."""
+    if sum(value is None for value in (amount, emi, rate, months)) != 1:
+        raise ValueError("Supply exactly three loan terms")
+    for name, value in (("amount", amount), ("emi", emi), ("rate", rate)):
+        if value is not None:
+            _decimal(value, name, zero=name == "rate")
+    if rate is not None and rate > 30:
+        raise ValueError("Annual rate must be from 0 to 30 percent")
+    if months is not None and (type(months) is not int or months <= 0):
+        raise ValueError("months must be a positive integer")
+    with localcontext() as ctx:
+        ctx.prec = 40
+        if rate is None:
+            assert amount is not None and emi is not None and months is not None
+            rate = _solve_rate(amount, emi, months)
+        elif amount is None:
+            assert emi is not None and months is not None
+            amount = emi / _payment(Decimal(1), rate / 1200, months)
+        elif emi is None:
+            assert months is not None
+            emi = _payment(amount, rate / 1200, months)
+        else:
+            i = rate / 1200
+            if emi <= amount * i:
+                raise ValueError("EMI must exceed the monthly interest to repay the loan")
+            n = amount / emi if i == 0 else -(1 - amount * i / emi).ln() / (1 + i).ln()
+            nearest = n.to_integral_value(rounding=ROUND_HALF_UP)
+            if abs(n - nearest) < _RATE_TOLERANCE:
+                n = nearest
+            months = int(n.to_integral_value(rounding=ROUND_CEILING))
+    assert amount is not None and emi is not None and rate is not None and months is not None
+    return LoanTerms(amount, emi, rate, months)
+
+
+def balance_after(terms: LoanTerms, first_emi_date: date, today: date) -> Decimal:
+    """Count scheduled EMI dates inclusively, clamping the original day each month."""
+    if today < first_emi_date:
+        return terms.amount
+    elapsed = (today.year - first_emi_date.year) * 12 + today.month - first_emi_date.month
+    due_day = min(first_emi_date.day, monthrange(today.year, today.month)[1])
+    count = elapsed + (today.day >= due_day)
+    return _ZERO if count >= terms.months else _remaining(terms, count)
+
+
+def ltv(outstanding: Decimal, value: Decimal) -> Decimal | None:
+    _decimal(outstanding, "outstanding", zero=True)
+    _decimal(value, "value", zero=True)
+    return outstanding / value * 100 if value else None
