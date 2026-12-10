@@ -34,7 +34,9 @@ def state_file(set_id: str, state: int) -> Path:
 
 def wrap_markup(path: Path) -> str:
     text = path.read_text(encoding="utf-8")
-    start = re.search(r'<div class="m-wrap"[^>]*>', text).start()
+    # GRE frames have no m-wrap (Explore only): start at the container that carries the asset hue id (class mkroot).
+    found = re.search(r'<div class="m-wrap"[^>]*>', text) or re.search(r'<div id="[^"]*" class="mkroot">', text)
+    start = found.start()
     end = text.rfind("</body>")
     return text[start:end].strip()
 
