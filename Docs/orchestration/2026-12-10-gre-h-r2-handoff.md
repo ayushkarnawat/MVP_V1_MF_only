@@ -1,0 +1,19 @@
+# Handoff: gre-h-r2 (H-R2: price index (NHB RESIDEX) and estimate engine)
+**Status:** OPEN (10 Dec 2026, round 1). **Parent plan:** `Docs/superpowers/plans/2026-12-10-gold-real-estate-backend-plan.md` Task H-R2; program rules `Docs/orchestration/2026-12-10-gre-common-rules.md`; lane board `Docs/orchestration/2026-12-10-gre-lane-board.md`.
+**Work in:** `C:\Users\Dell\lanes\unifolio-gre-r2` (new worktree, branch `batch/gre-r2`, cut from `batch/gre`). Never in the main checkout.
+**Worker:** Codex. **Reviewer and committer:** Claude (orchestrator).
+**Read first, in order:** `Docs/orchestration/ui-common-rules-codex.md`, `Docs/orchestration/wave-common-rules.md`, `Docs/orchestration/2026-12-10-gre-common-rules.md` (last bullets: no skills, no sandbox git, decide and report), the plan task named above, then spec sections 3, 6.1, 9, 12.C.3, 12.C.8 of `Docs/gold-real-estate/specs/2026-11-23-gold-real-estate-data-model-and-engines.md` (section 12 wins).
+
+## Your task queue
+Task H-R2 only (all its steps and tests as written in the plan).
+
+## What the plan leaves to you (decisions made here)
+- Files you own: `backend/app/models/price_index.py` (`PriceIndexSeries`, key `(index_code, geo_code, period_end, vintage)`), `backend/scripts/jobs/load_price_index.py`, `backend/app/services/real_estate/{__init__,index_estimate}.py` (create `__init__.py` only if absent), migration `XXXX_gre_price_index.py`, tests, and a note in the report for the crontab line (`price-index-quarterly`, quarterly; Claude adds it).
+- The loader's fetch layer takes an injected `post(url, data) -> dict` callable so tests never touch the network. The real implementation posts the form-encoded body exactly as spec section 9 gives (`reporttype=CITY, lookup=BOTH_INDEX, cityid, pincode=0, wardid=0, pricemtdid=2, locid=0, chkbefore1718=1`), with a browser-like user agent and the portal home-page cookie. Find the portal endpoints (`GetAllCity`, price-trend) in `Docs/gold-real-estate/research/2026-12-01-spike-0b-rbi-hpi-and-nhb-residex.md` and `2026-12-10-spike-0b-v2-no-manual-sources.md`; the sample JSON and CSV the spike saved are under `Docs/gold-real-estate/research/data/` (980 rows for five cities): use them as the test fixtures. Raw JSON is kept in a `raw_payload` column (JSON) for audit.
+- Series: store `NHB_BY2013_ASSESS`, `NHB_BY2018_ASSESS`, `NHB_BY2024_ASSESS` (the `_MARKET` twins are ignored by the estimator and not needed in storage). The link ratio between BY2018 and BY2024 is the mean over the overlapping quarters, computed by a function `link_ratio(db, geo_code) -> Decimal` and returned to the caller; the `app_settings` key `re.nhb_link_ratio_by2018_to_by2024` is H-F2's; if it does not exist yet, compute and use the function's result and say so in the report (do not add the key).
+- Estimator: `estimate(db, *, geo_code, anchor_value, anchor_date, on) -> IndexEstimate(value, quarter_label, lower_confidence, revised) | None`; mid-quarter mapping; held flat after the last published quarter; `None` before Jun 2013; `lower_confidence` when the anchor reaches back more than 10 years; label text exactly `NHB RESIDEX <City> · <Mon YYYY>` (e.g. "NHB RESIDEX Pune · Jun 2026").
+- Alert lines (failed call, schema change, missing quarter) print as `BENCHMARK_ALERT`-style lines with a new prefix `PRICE_INDEX_ALERT`; Claude adds the token to `ATTENTION_PATTERN` in `run-job.sh`.
+- Setting `re.index_estimate_enabled` (the NHB launch gate): read it through `get_setting` with default True in the estimator's public wrapper `estimate_if_enabled`; H-F2 adds the key.
+
+## Report
+End with the CODEX REPORT block from `wave-common-rules.md`: files changed, tests written and run (or BLOCKED with the one-line error), `For Claude to run:` (Postgres-only and TestClient tests), `Decisions`, open questions, drift found. Do not commit; Claude reviews and merges.
