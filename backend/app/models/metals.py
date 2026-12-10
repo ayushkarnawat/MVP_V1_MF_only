@@ -3,7 +3,7 @@ import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, JSON, Numeric, String, Uuid
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, JSON, Numeric, String, Uuid, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -64,3 +64,29 @@ class MetalRateCalibration(Base):
     as_of: Mapped[date] = mapped_column(Date, index=True)
     drift: Mapped[Decimal] = mapped_column(Numeric(20, 12))
     fit_inputs: Mapped[dict] = mapped_column(JSON().with_variant(JSONB(), 'postgresql'))
+
+
+class SgbSeries(Base):
+    __tablename__ = "sgb_series"
+    __table_args__ = (
+        CheckConstraint("issue_price > 0 AND (online_price IS NULL OR online_price > 0)", name="ck_sgb_series_prices"),
+        CheckConstraint("rate_pct > 0", name="ck_sgb_series_rate"),
+        CheckConstraint("subscription_from <= subscription_to AND subscription_to < issue_date", name="ck_sgb_series_subscription"),
+        CheckConstraint("issue_date < first_premature_date AND first_premature_date < maturity_date", name="ck_sgb_series_dates"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String)
+    tranche_code: Mapped[str] = mapped_column(String, unique=True)
+    isin: Mapped[str] = mapped_column(String(12), unique=True)
+    subscription_from: Mapped[date] = mapped_column(Date)
+    subscription_to: Mapped[date] = mapped_column(Date)
+    issue_date: Mapped[date] = mapped_column(Date)
+    issue_date_derived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    issue_price: Mapped[Decimal] = mapped_column(Numeric(12, 4))
+    online_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 4))
+    rate_pct: Mapped[Decimal] = mapped_column(Numeric(9, 6))
+    maturity_date: Mapped[date] = mapped_column(Date)
+    first_premature_date: Mapped[date] = mapped_column(Date)
+    interest_dates: Mapped[list[str]] = mapped_column(JSON().with_variant(JSONB(), "postgresql"))
+    source_url: Mapped[str] = mapped_column(String)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
