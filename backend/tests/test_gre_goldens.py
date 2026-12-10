@@ -58,7 +58,6 @@ def test_total_gold_value_and_invested_match_pdf_to_the_rupee():
     assert sum(grams).quantize(D("0.01"), rounding=ROUND_HALF_UP) == D("258.07")
 
 
-@pytest.mark.skip(reason="engine in H-R5")
 def test_loan_balance_after_63_emis_is_4500648_with_unrounded_emi_4469290():
     from app.services.real_estate.loans import solve, balance_after
     loan = fixture("re_family_x.json")["loan_golden"]
@@ -69,7 +68,6 @@ def test_loan_balance_after_63_emis_is_4500648_with_unrounded_emi_4469290():
     assert abs(balance - D("4500648")) <= D(1)
 
 
-@pytest.mark.skip(reason="engine in H-R5")
 def test_loan_balance_with_rounded_emi_is_4500640_04():
     from app.services.real_estate.loans import solve, balance_after
     loan = fixture("re_family_x.json")["loan_golden"]
