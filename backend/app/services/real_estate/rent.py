@@ -1,4 +1,8 @@
-"""Monthly expected rent and expenses, independent of persistence."""
+"""Monthly expected rent and expenses, independent of persistence.
+
+A lease counts for a month only if it is in force on that month's last day.
+The leaseholder at month end earns the whole month, without proration.
+"""
 from __future__ import annotations
 
 from calendar import monthrange

@@ -1,5 +1,5 @@
 from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 import pytest
 
@@ -33,7 +33,7 @@ def test_emi_shown_rounded_half_up_to_rupee():
 def test_tenure_from_rounded_emi_is_ceiling_with_smaller_last_emi():
     terms = golden(emi=D("44693"))
     assert terms.months == 240
-    assert D("44628") < terms.final_emi < terms.emi
+    assert D("44628") <= terms.final_emi < terms.emi  # final EMI now rounded to the rupee (H-R5b)
     assert loans.balance_after(terms, date(2000, 1, 31), date(2020, 1, 31)) == 0
 
 
@@ -96,3 +96,46 @@ def test_invalid_inputs_rejected(kwargs):
 def test_amount_solver_round_trip():
     terms = golden(months=240)
     assert abs(loans.solve(emi=terms.emi, rate=terms.rate, months=240).amount - terms.amount) < D("1e-18")
+
+
+@pytest.mark.parametrize("emi", [D("100"), D("99")])
+def test_loan_terms_reject_emi_at_or_below_first_month_interest(emi):
+    with pytest.raises(ValueError, match="EMI must exceed the monthly interest"):
+        loans.LoanTerms(D(10000), emi, D(12), 120)
+
+
+@pytest.mark.parametrize("rate", [D("-0.01"), D("30.01")])
+@pytest.mark.parametrize("missing", ["amount", "emi", "months"])
+def test_typed_rate_outside_bounds_rejected_on_every_solve_path(rate, missing):
+    kwargs = dict(amount=D(10000), emi=D(1000), rate=rate, months=12)
+    kwargs.pop(missing)
+    with pytest.raises(ValueError, match="rate"):
+        loans.solve(**kwargs)
+
+
+@pytest.mark.parametrize("rate", [D("-0.01"), D("30.01")])
+def test_loan_terms_reject_rate_outside_bounds(rate):
+    with pytest.raises(ValueError, match="rate"):
+        loans.LoanTerms(D(10000), D(1000), rate, 12)
+
+
+def test_balance_uses_prec_40_for_monthly_rate():
+    terms = loans.LoanTerms(D(5150000), D(44693), D("8.12345678901234567890123456789"), 240)
+    with localcontext() as ctx:
+        ctx.prec = 40
+        expected = loans.balance_after(terms, date(2021, 4, 1), date(2026, 6, 1))
+    with localcontext() as ctx:
+        ctx.prec = 12
+        assert loans.balance_after(terms, date(2021, 4, 1), date(2026, 6, 1)) == expected
+
+
+def test_final_emi_rounds_half_up_to_rupee():
+    assert loans.solve(amount=D(201), rate=D(0), months=2).final_emi == D(101)
+    assert loans.LoanTerms(D("100.5"), D(101), D(0), 1).final_emi == D(101)
+
+
+def test_final_emi_uses_prec_40_before_rounding():
+    terms = loans.LoanTerms(D("1000000.499999"), D(1100000), D("0.00000000012"), 1)
+    with localcontext() as ctx:
+        ctx.prec = 12
+        assert terms.final_emi == D(1000000)

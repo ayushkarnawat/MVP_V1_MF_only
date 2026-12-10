@@ -65,7 +65,7 @@ def rented_yield_table(properties: Sequence[RentalProperty], month: date) -> Ren
     rows = tuple(rental_yields(property, month) for property in properties)
     annual_rent = rented_value = total_value = Decimal(0)
     for property, row in zip(properties, rows):
-        if property.cost_basis_kind not in {"purchase", "estimated_from_rate"} or not property.cost:
+        if property.cost_basis_kind not in {"purchase", "estimated_from_rate"}:
             continue
         share = property.share_pct / 100
         total_value += property.value * share
@@ -78,7 +78,10 @@ def rented_yield_table(properties: Sequence[RentalProperty], month: date) -> Ren
 
 def total_return_with_rent(flows: Sequence[tuple[date, Decimal]], today_value: Decimal,
                            today: date) -> Decimal | None:
-    """Flows are dated signed capital costs and net rent actually received."""
+    """Return annual XIRR as a fraction (0.12 means 12%), or None.
+
+    Flows are dated signed capital costs and net rent actually received.
+    """
     values = list(flows)
     for on, amount in values + [(today, today_value)]:
         if not isinstance(amount, Decimal):
@@ -89,4 +92,5 @@ def total_return_with_rent(flows: Sequence[tuple[date, Decimal]], today_value: D
             raise ValueError("Cash flows must not be later than today")
     if today_value < 0:
         raise ValueError("today_value must be nonnegative")
-    return xirr(values + [(today, today_value)])
+    annual_return_fraction = xirr(values + [(today, today_value)])
+    return annual_return_fraction

@@ -27,9 +27,9 @@ def _payment(amount: Decimal, monthly_rate: Decimal, months: int) -> Decimal:
 def _remaining(terms: LoanTerms, count: int) -> Decimal:
     if count == 0:
         return terms.amount
-    i = terms.rate / 1200
     with localcontext() as ctx:
         ctx.prec = 40
+        i = terms.rate / 1200
         if i == 0:
             return max(_ZERO, terms.amount - terms.emi * count)
         growth = (1 + i) ** count
@@ -43,13 +43,29 @@ class LoanTerms:
     rate: Decimal
     months: int
 
+    def __post_init__(self) -> None:
+        for name in ("amount", "emi", "rate"):
+            _decimal(getattr(self, name), name, zero=name == "rate")
+        if self.rate > 30:
+            raise ValueError("Annual rate must be from 0 to 30 percent")
+        if type(self.months) is not int or self.months <= 0:
+            raise ValueError("months must be a positive integer")
+        with localcontext() as ctx:
+            ctx.prec = 40
+            if self.rate > 0 and self.emi <= self.amount * (self.rate / 1200):
+                raise ValueError("EMI must exceed the monthly interest to repay the loan")
+
     @property
     def displayed_emi(self) -> Decimal:
         return self.emi.quantize(Decimal(1), rounding=ROUND_HALF_UP)
 
     @property
     def final_emi(self) -> Decimal:
-        return min(self.emi, _remaining(self, self.months - 1) * (1 + self.rate / 1200))
+        with localcontext() as ctx:
+            ctx.prec = 40
+            i = self.rate / 1200
+            final_payment = min(self.emi, _remaining(self, self.months - 1) * (1 + i))
+            return final_payment.quantize(Decimal(1), rounding=ROUND_HALF_UP)
 
 
 def _newton_rate(amount: Decimal, emi: Decimal, months: int) -> Decimal | None:
@@ -100,6 +116,8 @@ def solve(*, amount: Decimal | None = None, emi: Decimal | None = None,
     for name, value in (("amount", amount), ("emi", emi), ("rate", rate)):
         if value is not None:
             _decimal(value, name, zero=name == "rate")
+    if rate is not None and rate > 30:
+        raise ValueError("Annual rate must be from 0 to 30 percent")
     if months is not None and (type(months) is not int or months <= 0):
         raise ValueError("months must be a positive integer")
     with localcontext() as ctx:
