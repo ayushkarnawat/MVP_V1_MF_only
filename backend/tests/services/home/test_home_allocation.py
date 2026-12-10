@@ -137,7 +137,7 @@ def test_allocation_classes_are_complete_and_ordered():
         ("equity", "Equity", "live"),
         ("debt", "Debt", "live"),
         ("gold", "Gold", "live"),
-        ("real_estate", "Real Estate (REITs and InvITs)", "live"),
+        ("real_estate", "Real Estate (property and REITs)", "live"),
         ("others", "Others", "live"),
         ("direct_stocks", "Direct stocks", "coming_soon"),
         ("fds_bonds", "FDs and bonds", "coming_soon"),
