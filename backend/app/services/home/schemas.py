@@ -133,6 +133,12 @@ class MemberShareOut(HomeModel):
 
 
 class AllocationResponse(Envelope):
+    by_source: dict[str, dict[str, PlainDecimal]] = Field(default_factory=dict)
+    tracked_wealth: PlainDecimal | None = None
+    footnotes: list[str] = Field(default_factory=list)
+    rough_entry_count: int = 0
+    performance_value: PlainDecimal | None = None
+    performance_excluded_value: PlainDecimal = Decimal('0')
     source: Literal["analytics", "dashboard_buckets"]
     approximate: bool
     total_value: PlainDecimal

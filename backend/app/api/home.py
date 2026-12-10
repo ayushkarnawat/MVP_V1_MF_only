@@ -237,15 +237,22 @@ async def _allocation(db: Session, user: User, member_id: uuid.UUID | None, now_
         household_member_ids=ctx.member_ids,
         members=[(uuid.UUID(member.id), member.name) for member in ctx.members]
         if ctx.scope == "aggregate" else [],
+        on=now_ist.date(),
     )
     return AllocationResponse(
         **_envelope(ctx, inputs, now_ist),
         source=allocation.source,
         approximate=allocation.approximate,
-        total_value=_money(allocation.total_value),
+        total_value=allocation.total_value,
         classes=[ClassRowOut.model_validate(row, from_attributes=True) for row in allocation.classes],
         covered_pct=allocation.covered_pct,
         mix_as_of=allocation.mix_as_of,
+        by_source=allocation.by_source,
+        tracked_wealth=allocation.tracked_wealth,
+        footnotes=list(allocation.footnotes),
+        rough_entry_count=allocation.rough_entry_count,
+        performance_value=allocation.performance_value,
+        performance_excluded_value=allocation.performance_excluded_value,
         members=None if allocation.members is None else [
             {"id": str(row.member_id), "name": row.name, "value": row.value,
              "percentage": row.percentage}

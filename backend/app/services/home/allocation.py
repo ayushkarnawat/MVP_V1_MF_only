@@ -22,7 +22,7 @@ ALLOCATION_CLASSES: tuple[tuple[str, str, Literal["live", "coming_soon"]], ...] 
     ("equity", "Equity", "live"),
     ("debt", "Debt", "live"),
     ("gold", "Gold", "live"),
-    ("real_estate", "Real Estate (REITs and InvITs)", "live"),
+    ("real_estate", "Real Estate (property and REITs)", "live"),
     ("others", "Others", "live"),
     ("direct_stocks", "Direct stocks", "coming_soon"),
     ("fds_bonds", "FDs and bonds", "coming_soon"),
@@ -91,6 +91,12 @@ class Allocation:
     mix_computed_at: datetime | None
     members: tuple[MemberShare, ...] | None
     not_counted: tuple[NotCountedFund, ...] = ()
+    by_source: Mapping[str, Mapping[str, Decimal]] = field(default_factory=dict)
+    tracked_wealth: Decimal | None = None
+    footnotes: tuple[str, ...] = ()
+    rough_entry_count: int = 0
+    performance_value: Decimal | None = None
+    performance_excluded_value: Decimal = Decimal("0")
 
 
 def _zero(value: Decimal) -> Decimal:
@@ -159,14 +165,18 @@ def parse_stored_allocation(
     )
 
 
-def bucket_class(sebi_category: str, scheme_name: str = "") -> Literal["equity", "debt", "gold", "others"]:
+def bucket_class(sebi_category: str, scheme_name: str = "") -> Literal["equity", "debt", "gold", "real_estate", "others"]:
+    text = (sebi_category + " " + scheme_name).lower()
+    if "invit" in text or "infrastructure investment trust" in text:
+        return "others"
+    if "reit" in text or "real estate investment trust" in text:
+        return "real_estate"
     bucket = asset_class_bucket(sebi_category, scheme_name)
     if bucket == "Equity":
         return "equity"
     if bucket == "Debt":
         return "debt"
-    category = sebi_category.lower()
-    if "gold" in category or "silver" in category:
+    if "gold" in text or "silver" in text:
         return "gold"
     return "others"
 
@@ -315,7 +325,7 @@ def build_allocation(
     )
 
 
-async def load_allocation(
+async def _load_mf_allocation(
     db: Session,
     user_id: uuid.UUID,
     *,
@@ -390,3 +400,39 @@ async def load_allocation(
         members=member_values,
         funds=funds,
     ), not_counted=not_counted)
+
+
+async def load_allocation(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    scope: Literal["aggregate", "member"],
+    household_member_ids: Sequence[uuid.UUID],
+    members: Sequence[tuple[uuid.UUID, str]],
+    on: date | None = None,
+) -> Allocation:
+    from app.services.assets.valuations import today_ist
+    from app.services.networth.aggregator import compute_networth
+
+    mf = await _load_mf_allocation(db, user_id, scope=scope,
+        household_member_ids=household_member_ids, members=members)
+    result = await compute_networth(db, household_member_ids, on or today_ist(),
+        user_id=user_id, _mf_allocation=mf)
+    gross = sum((c.gross_value for c in result.classes.values()), Decimal('0'))
+    # Merge after reading: stored analytics payloads and their keys are untouched.
+    classes = tuple(replace(row,
+        value=result.classes[row.key].gross_value if row.key in result.classes else Decimal('0'),
+        percentage=_percentage(result.classes[row.key].gross_value if row.key in result.classes else Decimal('0'), gross),
+        funds=_class_funds(row.funds,
+            result.classes[row.key].gross_value if row.key in result.classes else Decimal('0'),
+            covered_value=min(sum((f.value for f in row.funds), Decimal('0')),
+                              result.classes[row.key].gross_value if row.key in result.classes else Decimal('0'))),
+    ) if row.status == 'live' else row for row in mf.classes)
+    member_rows = None
+    if scope == 'aggregate' and len(members) > 1:
+        member_rows = tuple(MemberShare(mid, name, result.member_values.get(mid, Decimal('0')),
+            _percentage(result.member_values.get(mid, Decimal('0')), result.tracked_wealth)) for mid, name in members)
+    return replace(mf, total_value=gross, classes=classes, members=member_rows,
+        by_source=result.by_source, tracked_wealth=result.tracked_wealth,
+        footnotes=tuple(result.footnotes), rough_entry_count=result.rough_entry_count,
+        performance_value=result.performance_value, performance_excluded_value=result.performance_excluded_value)

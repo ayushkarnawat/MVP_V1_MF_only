@@ -2,6 +2,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -42,3 +43,10 @@ def net_value(asset: Ownership, value: Decimal,
               loans: Sequence[tuple[Decimal, LoanOwnership]]) -> Decimal:
     return value * family_share(asset) - sum(
         (balance * loan_share(asset, liability) for balance, liability in loans), Decimal(0))
+
+
+def selected_loan_share(asset: Ownership, liability: LoanOwnership,
+                        member_ids: Sequence[UUID]) -> Decimal:
+    selected = sum((o.share_pct for o in asset.owners if o.household_member_id in member_ids), Decimal(0)) / 100
+    family = family_share(asset)
+    return loan_share(asset, liability) * selected / family if family else Decimal(0)

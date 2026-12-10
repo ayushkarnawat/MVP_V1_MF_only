@@ -1,17 +1,30 @@
+import asyncio
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 
-from app.models.assets import Asset, AssetLiability, AssetOwner, AssetValuation, LiabilityBalance
+from app.models.assets import Asset, AssetLiability, AssetOwner, AssetValuation, LiabilityBalance, GoldDetail
 from app.models.user import HouseholdMember, User
 from app.services.assets import owners
 from app.services.networth.aggregator import compute_networth
 from app.services.networth.classify import class_of
 
+from app.services.metals.provider import RateQuote
+
 D = Decimal
 ON = date(2026, 12, 10)
+
+
+def networth(db, user_id, ids, on):
+    return asyncio.run(compute_networth(db, ids, on, user_id=user_id))
+
+
+@pytest.fixture(autouse=True)
+def gold_rate(monkeypatch):
+    monkeypatch.setattr('app.services.gold.holdings_reader.EtfDerivedProvider.rate',
+        lambda self, metal, purity, on: RateQuote(D('1'), on, 'test', 'Test rate', False, 0))
 
 
 @pytest.fixture
@@ -38,6 +51,8 @@ def holding(db, member, asset_class='gold', value='100', *, share='100', source=
         db.add(AssetOwner(asset_id=asset.id, external_label='Outside owner', share_pct=D('100') - D(share)))
     if value is not None:
         db.add(AssetValuation(asset_id=asset.id, as_of=ON, value=D(value), source='self'))
+    if asset_class == 'gold' and value is not None:
+        db.add(GoldDetail(asset_id=asset.id, gold_type='physical', gross_weight_g=D(value)))
     db.flush()
     return asset
 
@@ -56,7 +71,7 @@ def test_sum_of_classes_equals_tracked_wealth(db_session, members):
     holding(db_session, members[0], value='123.45')
     property_asset = holding(db_session, members[1], 'real_estate', '1000')
     loan(db_session, property_asset, '250')
-    result = compute_networth(db_session, [m.id for m in members], ON)
+    result = networth(db_session, members[0].user_id, [m.id for m in members], ON)
     assert result.tracked_wealth == D('873.45')
     assert sum((c.net_value for c in result.classes.values()), D('0')) == result.tracked_wealth
     assert result.classes['gold'].gross_value == D('123.45')
@@ -74,7 +89,7 @@ def test_negative_net_property_never_breaks_donut(db_session, members):
     holding(db_session, members[0], value='100')
     asset = holding(db_session, members[0], 'real_estate', '100')
     loan(db_session, asset, '500')
-    result = compute_networth(db_session, [members[0].id], ON)
+    result = networth(db_session, members[0].user_id, [members[0].id], ON)
     assert result.tracked_wealth == D('-300')
     assert result.classes['real_estate'].net_value == D('-400')
     assert [c.allocation_share for c in result.classes.values()] == [D('0.5'), D('0.5')]
@@ -85,7 +100,7 @@ def test_loan_netted_not_shown_again_as_liability(db_session, members):
     asset = holding(db_session, members[0], 'real_estate', '1000')
     loan(db_session, asset, '200')
     loan(db_session, asset, '50')
-    result = compute_networth(db_session, [members[0].id], ON)
+    result = networth(db_session, members[0].user_id, [members[0].id], ON)
     assert set(result.classes) == {'gold', 'real_estate'}
     assert result.classes['real_estate'].liability_value == D('250')
     assert result.classes['real_estate'].gross_value == D('1000')
@@ -97,11 +112,11 @@ def test_outside_co_owner_share_excluded(db_session, members):
     db_session.query(AssetOwner).filter_by(asset_id=asset.id, household_member_id=None).update({'share_pct': D('50')})
     db_session.add(AssetOwner(asset_id=asset.id, household_member_id=members[1].id, share_pct=D('25')))
     loan(db_session, asset, '200')
-    one = compute_networth(db_session, [members[0].id, members[0].id], ON)
+    one = networth(db_session, members[0].user_id, [members[0].id, members[0].id], ON)
     assert one.classes['real_estate'].gross_value == D('250')
     assert one.classes['real_estate'].liability_value == D('50')
     assert one.tracked_wealth == D('200')
-    family = compute_networth(db_session, [m.id for m in members], ON)
+    family = networth(db_session, members[0].user_id, [m.id for m in members], ON)
     assert family.tracked_wealth == D('400')
     assert family.classes['real_estate'].gross_value == D('500')
 
@@ -117,10 +132,11 @@ def test_selected_share_reader(db_session, members):
 def test_rough_entries_count_and_sources_reconcile(db_session, members):
     holding(db_session, members[0], value='100', precision='rough', source='quick_capture')
     holding(db_session, members[0], value='50')
-    result = compute_networth(db_session, [members[0].id], ON)
+    result = networth(db_session, members[0].user_id, [members[0].id], ON)
     assert result.tracked_wealth == D('150')
     assert result.by_source['gold'] == {'quick_capture': D('100'), 'manual': D('50')}
-    assert result.footnotes == ['rough_entries']
+    assert result.footnotes == ['includes 1 rough entry', 'rough_entries']
+    assert result.rough_entry_count == 1
 
 
 def test_scope_excludes_past_future_unselected_and_mf_link(db_session, members):
@@ -131,7 +147,7 @@ def test_scope_excludes_past_future_unselected_and_mf_link(db_session, members):
     future = holding(db_session, members[0], value='999')
     future.acquired_on = date(2027, 1, 1)
     db_session.flush()
-    assert compute_networth(db_session, [members[0].id], ON).tracked_wealth == D('10')
+    assert networth(db_session, members[0].user_id, [members[0].id], ON).tracked_wealth == D('10')
 
 
 def test_latest_values_and_balances_are_as_of_requested_date(db_session, members):
@@ -141,8 +157,8 @@ def test_latest_values_and_balances_are_as_of_requested_date(db_session, members
         db_session.add(AssetValuation(asset_id=asset.id, as_of=day, value=D(value), source='self'))
         db_session.add(LiabilityBalance(liability_id=debt.id, as_on=day, outstanding=D(balance), source='manual'))
     db_session.flush()
-    assert compute_networth(db_session, [members[0].id], date(2026, 6, 1)).tracked_wealth == D('500')
-    assert compute_networth(db_session, [members[0].id], ON).tracked_wealth == D('800')
+    assert networth(db_session, members[0].user_id, [members[0].id], date(2026, 6, 1)).tracked_wealth == D('500')
+    assert networth(db_session, members[0].user_id, [members[0].id], ON).tracked_wealth == D('800')
 
 
 def test_closed_and_future_loans_are_excluded(db_session, members):
@@ -150,14 +166,14 @@ def test_closed_and_future_loans_are_excluded(db_session, members):
     loan(db_session, asset, '500', closed_on=ON)
     loan(db_session, asset, '500', start_date=date(2027, 1, 1))
     loan(db_session, asset, '100', closed_on=date(2027, 1, 1))
-    assert compute_networth(db_session, [members[0].id], ON).tracked_wealth == D('900')
+    assert networth(db_session, members[0].user_id, [members[0].id], ON).tracked_wealth == D('900')
 
 
 def test_missing_observations_have_footnote_codes(db_session, members):
     holding(db_session, members[0], value=None)
     asset = holding(db_session, members[0], 'real_estate', '100')
     loan(db_session, asset, None)
-    result = compute_networth(db_session, [members[0].id], ON)
+    result = networth(db_session, members[0].user_id, [members[0].id], ON)
     assert result.tracked_wealth == D('100')
     assert result.footnotes == ['missing_loan_balances', 'missing_valuations']
 
@@ -166,7 +182,7 @@ def test_missing_observations_have_footnote_codes(db_session, members):
 def test_zero_gross_never_divides_by_zero(db_session, members, scope):
     holding(db_session, members[0], value='0')
     ids = [] if scope == 'empty' else [uuid4()] if scope == 'unknown' else [members[0].id]
-    result = compute_networth(db_session, ids, ON)
+    result = networth(db_session, members[0].user_id, ids, ON)
     assert result.tracked_wealth == D('0')
     assert all(c.allocation_share == D('0') for c in result.classes.values())
     assert result.footnotes == []
