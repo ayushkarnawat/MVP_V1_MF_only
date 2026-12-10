@@ -33,3 +33,5 @@ from app.models import (  # noqa: F401
     user,
     vault,
 )
+
+from app.models.metals import SchemeCorporateAction  # noqa: F401

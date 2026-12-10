@@ -3,7 +3,7 @@ import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, JSON, Numeric, String, Uuid, text
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, JSON, Numeric, String, UniqueConstraint, Uuid, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -90,3 +90,22 @@ class SgbSeries(Base):
     interest_dates: Mapped[list[str]] = mapped_column(JSON().with_variant(JSONB(), "postgresql"))
     source_url: Mapped[str] = mapped_column(String)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+
+
+class SchemeCorporateAction(Base):
+    __tablename__ = "scheme_corporate_actions"
+    __table_args__ = (
+        CheckConstraint("kind = 'split'", name="ck_scheme_actions_kind"),
+        CheckConstraint("ratio_num > 0 AND ratio_den > 0 AND ratio_num <> ratio_den", name="ck_scheme_actions_ratio"),
+        UniqueConstraint("scheme_id", "action_date", "kind", name="uq_scheme_actions_date_kind"),
+        CheckConstraint("(confirmed_by IS NULL) = (confirmed_at IS NULL)", name="ck_scheme_actions_confirmation"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    scheme_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("schemes.id"), nullable=False)
+    action_date: Mapped[date] = mapped_column(Date, nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False, default="split", server_default="split")
+    ratio_num: Mapped[int] = mapped_column(Integer, nullable=False)
+    ratio_den: Mapped[int] = mapped_column(Integer, nullable=False)
+    detected_by: Mapped[str] = mapped_column(String, nullable=False)
+    confirmed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("admin_users.id"), nullable=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
