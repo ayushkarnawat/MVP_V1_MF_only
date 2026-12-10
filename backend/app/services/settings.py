@@ -37,8 +37,29 @@ KNOWN_SETTING_KEYS: dict[str, tuple[Any, str]] = {
     "vault.upload_max_mb": (10, "MB"),
     "notify.quiet_from": ("21:00", "IST"),
     "notify.quiet_until": ("08:00", "IST"),
+    "gold.making_pct.jewellery": (12, "%"),
+    "gold.making_pct.coin": (3, "%"),
+    "gold.making_pct.bar": (1, "%"),
+    "gold.purity_factor.22k": (Decimal("0.916"), "factor"),
+    "gold.purity_factor.18k": (Decimal("0.750"), "factor"),
+    "gold.purity_factor.14k": (Decimal("0.585"), "factor"),
+    "gold.anchor_warn_days": (45, "days"),
+    "gold.anchor_low_confidence_days": (60, "days"),
+    "gold.anchor_stop_days": (120, "days"),
+    "gold.min_clean_etfs": (3, "ETFs"),
+    "gold.unit_break_factor": (3, "factor"),
+    "gold.median_outlier_pct": (3, "%"),
+    "gold.spread_alert_pct": (Decimal("0.30"), "%"),
+    "gold.stale_business_days": (3, "business days"),
+    "metal.rate_chain": (["etf_nav_derived", "admin_manual"], "providers"),
+    "re.value_nudge_months": (12, "months"),
+    "re.reminder_repeat_months": (6, "months"),
+    "re.nhb_link_ratio_by2018_to_by2024": (None, "ratio"),
+    "reminders.family_weekly_cap": (1, "prompts per week"),
+    "reminders.sgb_maturity_days": (60, "days"),
+    "reminders.loan_balance_months": (6, "months"),
 }
-KNOWN_FLAG_KEYS: tuple[str, ...] = ("mfcentral", "vault_forwarding", "scenario_hypotheticals")
+KNOWN_FLAG_KEYS: tuple[str, ...] = ("mfcentral", "vault_forwarding", "scenario_hypotheticals", "gold", "real_estate")
 
 
 def clear_settings_cache() -> None:

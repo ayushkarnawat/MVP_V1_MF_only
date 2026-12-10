@@ -71,6 +71,10 @@ _VM_FIREWALL = ("The fund house's firewall refuses the server's Indian data-cent
                 "since Oct to Dec 2026); the same page opens from a laptop. Its files are imported by hand.")
 
 REGISTRY: tuple[SourceEntry, ...] = (
+    SourceEntry('rbi_sgb_notices', 'https://www.rbi.org.in/Scripts/BS_SwarnaBharat.aspx', 'www.rbi.org.in', SourceKind.HTML, 'SGB issue and redemption gold price notices', cadence='weekly'),
+    SourceEntry('nhb_residex', 'https://residex.nhbonline.org.in/', 'residex.nhbonline.org.in', SourceKind.HTML, 'Property city price indices', cadence='weekly'),
+    SourceEntry('india_post_pin_directory', 'https://www.data.gov.in/catalog/all-india-pincode-directory', 'www.data.gov.in', SourceKind.HTML, 'India Post PIN directory', cadence='weekly'),
+    SourceEntry('nse_sgb_security_list', 'https://nsearchives.nseindia.com/content/cm/NSE_CM_security_09122026.csv.gz', 'nsearchives.nseindia.com', None, 'SGB security identifiers', cadence='weekly'),
     SourceEntry('rbi_tbill_auctions', 'https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62402', 'www.rbi.org.in', SourceKind.HTML, '91-day T-bill auction yield; Source: RBI', cadence='weekly'),
     SourceEntry('cams_soa_request_page', 'https://www.camsonline.com/Investors/Statements/Single-Folio-Account-Statement', 'www.camsonline.com', SourceKind.HTML, 'SOA request: last five transactions only', users_sent_here=True),
     SourceEntry('kfintech_soa_request_page', 'https://mfs.kfintech.com/investor/General/AccountStatement', 'mfs.kfintech.com', SourceKind.HTML, 'SOA request', users_sent_here=True),

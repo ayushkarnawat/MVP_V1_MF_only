@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Literal
 
@@ -60,6 +60,12 @@ def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 1
 
 
 CATALOG: tuple[JobSpec, ...] = (
+    # The owning lanes enable recording and run-now with their scripts and cron lines.
+    replace(_job("gold-rate-daily", "0 7 * * *", "scripts/jobs/refresh_metal_rates_daily.py"), recorded=False, run_now=False),
+    replace(_job("sgb-notices-weekly", "0 7 * * 1", "scripts/jobs/load_sgb_notices.py"), recorded=False, run_now=False),
+    replace(_job("price-index-quarterly", "0 7 1 1,4,7,10 *", "scripts/jobs/load_price_index.py"), recorded=False, run_now=False),
+    replace(_job("pin-directory-monthly", "0 7 1 * *", "scripts/jobs/refresh_pin_directory_monthly.py"), recorded=False, run_now=False),
+    replace(_job("asset-reminders-daily", "0 8 * * *", "scripts/jobs/asset_reminders_daily.py"), recorded=False, run_now=False),
     _job("scorer-v2-monthly", "0 8 22 * *", "scripts/jobs/scorer_v2_monthly.py", expected=30, display="Scorer V2 monthly"),
     _job("partition-guard-yearly", "30 7 * 12 *", "scripts/jobs/partition_guard.py", expected=120),
     _job("classify-funds-daily", "20 6 * * *", "scripts/jobs/classify_funds_daily.py", expected=5),

@@ -73,7 +73,8 @@ def flags(db: Session, actor: AdminUser) -> list[FlagRow]:
                 has_permission(actor.role, f"flags.edit_{environment}"))
         result.append(FlagRow(key=key, label={"mfcentral": "MF Central", "vault_forwarding": "Vault forwarding",
             "scenario_hypotheticals": "Scenario hypotheticals", "tutorial_links": "Tutorial links",
-            "monthly_reminder_email": "Monthly reminder email", "news": "News", "nse_symbol_fill": "NSE symbol fill"}[key],
+            "monthly_reminder_email": "Monthly reminder email", "news": "News", "nse_symbol_fill": "NSE symbol fill",
+            "gold": "Gold", "real_estate": "Real estate"}[key],
             note="Only the current environment can be changed here.", cells=cells,
             last_change=approved[0].at if approved else None))
     return result
