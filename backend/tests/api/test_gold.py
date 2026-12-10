@@ -62,7 +62,7 @@ def seed_family(client, user_id, only=None):
         series_id = None
         if item['type'] in {'etf','fund'}:
             sid = UUID(int=400 + index)
-            db.add(Scheme(id=sid, name=item['name'], amc_name='Synthetic AMC', sebi_category='Gold'))
+            db.add(Scheme(id=sid, name=item['name'], amc_name='Synthetic AMC', sebi_category='Exchange Traded Funds (ETFs) - Gold ETF'))
             db.flush()
             db.add(NavHistory(scheme_id=sid, date=ON, nav=D(item['current_unit_price'])))
         if item['type'] == 'sgb':
