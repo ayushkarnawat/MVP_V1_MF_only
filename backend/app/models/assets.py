@@ -88,9 +88,11 @@ class AssetLiability(Base):
     __tablename__ = "asset_liabilities"
     __table_args__ = (
         CheckConstraint("\"kind\" IN ('home_loan', 'top_up', 'lap', 'gold_loan')", name="ck_asset_liabilities_kind"),
+        CheckConstraint("borrower_share_pct >= 0 AND borrower_share_pct <= 100", name="ck_asset_liabilities_borrower_share"),
     )
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     asset_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("assets.id"), nullable=False, index=True)
+    borrower_share_pct: Mapped[Decimal | None] = mapped_column(Numeric(7, 4), nullable=True)
     lender: Mapped[str | None] = mapped_column(String, nullable=True)
     original_amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)

@@ -1,0 +1,6 @@
+{
+  "amount": "5150000", "emi": "44692.9", "rate": "8.5", "months": 240,
+  "first_emi_date": "2021-07-01", "borrower_share_pct": null,
+  "outstanding": "4500648", "as_on": "2026-09-30", "source": "estimate",
+  "source_label": "Estimated from EMI schedule", "ltv": "33.33813333333333333333333333"
+}
