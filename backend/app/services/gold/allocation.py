@@ -23,10 +23,15 @@ def by_type(holdings: Sequence[GoldHolding], on: date) -> tuple[TypeAllocation, 
         amounts[holding.gold_type] = amounts.get(holding.gold_type, Decimal('0')) + value(holding, holding.quote, on)
     total = sum(amounts.values(), Decimal('0'))
     result = []
-    remaining = Decimal('1') if total else Decimal('0')
+    used = Decimal('0')
     ordered = sorted(amounts.items())
     for index, (kind, amount) in enumerate(ordered):
-        share = remaining if index == len(ordered) - 1 else (amount / total if total else Decimal('0'))
+        if not total:
+            share = Decimal('0')
+        elif index == len(ordered) - 1:
+            share = Decimal('1') - used  # last row absorbs rounding so shares sum to exactly 1
+        else:
+            share = (amount / total).quantize(Decimal('0.000001'))
+        used += share
         result.append(TypeAllocation(kind, amount, share))
-        remaining -= share
     return tuple(result)
