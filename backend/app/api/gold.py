@@ -291,7 +291,7 @@ def build_dashboard(db: Session, user_id: UUID, scope: str, on: date) -> Dashboa
     price_result = performance.family_performance([replace(h, flows=tuple(
         f for f in h.flows if f.kind != 'income')) for h in holdings], on)
     excluded = [r for r in rows if r.cost_basis_kind not in {'purchase','estimated_from_rate'} or r.entry_precision == 'rough']
-    excluded_value = sum((r.value for r in excluded), ZERO) if all(r.value is not None for r in excluded) else None
+    excluded_value = sum((r.value for r in excluded if r.value is not None), ZERO)  # unpriced rows still count in the footnote's N, only their value is unknown
     invested = sum((r.invested or ZERO for r in rows if r not in excluded), ZERO)
     coupons = ZERO
     maturities = []
@@ -302,7 +302,7 @@ def build_dashboard(db: Session, user_id: UUID, scope: str, on: date) -> Dashboa
             series = db.get(SgbSeries, detail.sgb_series_id) if detail.sgb_series_id else None
             if series and series.maturity_date >= on:
                 maturities.append(series.maturity_date)
-    footnote = performance.exclusion_footnote(len(excluded), excluded_value) if excluded_value is not None else None
+    footnote = performance.exclusion_footnote(len(excluded), excluded_value) if excluded else None
     return Dashboard(as_of=on, scope=context.scope_key,
         status='unavailable' if quote is None or not complete else 'stale' if any(r.status == 'stale' for r in rows) else 'current',
         price=PriceView(**vars(quote)) if quote else None,

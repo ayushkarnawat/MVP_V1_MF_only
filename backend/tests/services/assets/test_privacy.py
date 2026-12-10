@@ -7,7 +7,7 @@ from app.services.assets import privacy
 from app.services.assets.owners import OwnerShare, set_owners
 
 MODELS = [getattr(models, name) for name in ['Asset', 'AssetOwner', 'AssetCashFlow', 'AssetValuation',
-          'AssetLiability', 'LiabilityBalance', 'GoldDetail', 'PropertyDetail', 'PropertyRecurringItem', 'PropertyReferenceValue']]
+          'AssetLiability', 'LiabilityBalance', 'GoldDetail', 'PropertyDetail', 'PropertyRecurringItem', 'PropertyReferenceValue', 'AssetReminderState']]
 
 
 def test_every_new_table_in_user_data():
@@ -23,7 +23,7 @@ def test_every_new_table_in_user_data():
 
 def test_delete_for_user_removes_all_rows_and_returns_count(db_session, populated):
     user, _, _ = populated
-    assert privacy.delete_for_user(db_session, user.id) == 10
+    assert privacy.delete_for_user(db_session, user.id) == len(MODELS)
     assert all(db_session.query(model).count() == 0 for model in MODELS)
     assert privacy.delete_for_user(db_session, user.id) == 0
 
@@ -100,7 +100,7 @@ def test_erasure_and_export_are_scoped_to_account(db_session, populated):
     import uuid
     assert privacy.delete_for_user(db_session, uuid.uuid4()) == 0
     assert all(not rows for rows in privacy.export_for_user(db_session, uuid.uuid4()).values())
-    assert sum(db_session.query(m).count() for m in MODELS) == 10
+    assert sum(db_session.query(m).count() for m in MODELS) == len(MODELS)
 
 
 def test_hard_delete_expired_account_calls_asset_erasure(db_session, populated):

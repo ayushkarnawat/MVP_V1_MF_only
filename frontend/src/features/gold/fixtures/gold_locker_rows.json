@@ -1,0 +1,56 @@
+{
+  "pieces": [
+    {
+      "member_id": "00000000-0000-0000-0000-000000000066",
+      "name": "Necklace",
+      "gross_weight_g": "60",
+      "purity_code": "22k",
+      "form": "jewellery",
+      "cost_basis_kind": "estimated_from_rate",
+      "acquired_on": "2015-01-01",
+      "acquired_on_precision": "year",
+      "amount": null
+    },
+    {
+      "member_id": "00000000-0000-0000-0000-000000000066",
+      "name": "Bangles (pair)",
+      "gross_weight_g": "32",
+      "purity_code": "22k",
+      "form": "jewellery",
+      "cost_basis_kind": "gift_or_inheritance",
+      "acquired_on": "1998-01-01",
+      "acquired_on_precision": "year",
+      "amount": "454336"
+    },
+    {
+      "member_id": "00000000-0000-0000-0000-000000000065",
+      "name": "Coins",
+      "gross_weight_g": "40",
+      "purity_code": "24k",
+      "form": "coin",
+      "cost_basis_kind": "purchase",
+      "acquired_on": "2018-01-01",
+      "acquired_on_precision": "year",
+      "amount": "134000"
+    },
+    {
+      "member_id": "00000000-0000-0000-0000-000000000065",
+      "name": "Chain",
+      "gross_weight_g": "12",
+      "purity_code": "22k",
+      "form": "jewellery",
+      "cost_basis_kind": "unknown",
+      "acquired_on": null,
+      "acquired_on_precision": "year",
+      "amount": null
+    }
+  ],
+  "values": [
+    "851880",
+    "454336",
+    "620000",
+    "170376"
+  ],
+  "total_value": "2096592",
+  "gross_grams": "144"
+}

@@ -1,0 +1,69 @@
+{
+  "as_of": "2026-09-30",
+  "scope": "00000000-0000-0000-0000-000000000065",
+  "status": "current",
+  "price": {
+    "price_per_g": "15500",
+    "as_of": "2026-09-30",
+    "method": "etf_nav_derived",
+    "label": "Gold price",
+    "low_confidence": false,
+    "stale_business_days": 0,
+    "anchor_warning": false,
+    "label_blocked": false,
+    "inputs_count": 0,
+    "spread_pct": "0",
+    "description": "Unifolio's estimate of the 24K (999) gold price, before GST and making charges. Usually within 0.5% of the market benchmark. Jewellers' buy and sell prices differ."
+  },
+  "tiles": {
+    "total_value": "310000",
+    "invested": "92780",
+    "profit_loss": "217220",
+    "xirr": "22.28",
+    "gold_quantity": "20",
+    "sgb_interest_received": "13917",
+    "share_of_tracked_wealth": null,
+    "next_sgb_maturity": "2028-04-28",
+    "excluded_count": 0,
+    "excluded_value": "0"
+  },
+  "type_split": [
+    {
+      "gold_type": "sgb",
+      "value": "310000",
+      "share": "1"
+    }
+  ],
+  "holdings": [
+    {
+      "id": "00000000-0000-0000-0000-00000000012d",
+      "name": "SGB 2020-21 Series I",
+      "gold_type": "sgb",
+      "owners": [
+        {
+          "member_id": "00000000-0000-0000-0000-000000000065",
+          "name": "Mr X",
+          "share_pct": "100"
+        }
+      ],
+      "quantity": "20",
+      "fine_grams": "20",
+      "invested": "92780",
+      "value": "310000",
+      "gain": "217220",
+      "return_pct": "234.12",
+      "xirr": "22.28",
+      "status": "current",
+      "as_of": "2026-09-30",
+      "source": "manual",
+      "cost_basis_kind": "purchase",
+      "entry_precision": "exact",
+      "invested_label": "the amount",
+      "return_label": null,
+      "chip": null
+    }
+  ],
+  "excluded_count": 0,
+  "excluded_value": "0",
+  "footnote": null
+}
