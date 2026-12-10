@@ -27,8 +27,9 @@ const EXTRAS: Record<string, string[]> = {
 };
 
 describe("Home golden fixtures", () => {
-  it("has the 29 files the backend generates plus the two Scorer V2 Home card fixtures", () => {
-    expect(FIXTURE_NAMES).toHaveLength(31);
+  it("has the existing 31 fixtures plus the GRE Home allocation fixture", () => {
+    expect(FIXTURE_NAMES).toHaveLength(32);
+    expect(FIXTURE_NAMES).toContain("home_allocation_gre");
     expect(FIXTURE_NAMES).toContain("worth_concentration_with_earlier");
     expect(FIXTURE_NAMES).toContain("worth_weak_v2");
     expect(FIXTURE_NAMES).toContain("worth_band_drop");
@@ -41,7 +42,7 @@ describe("Home golden fixtures", () => {
   const BACKEND = resolve("../backend/tests/fixtures/home");
   it.skipIf(!existsSync(BACKEND))("matches the backend's generated set file for file", () => {
     const backend = readdirSync(BACKEND).filter(file => file.endsWith(".json")).sort();
-    expect(backend.map(file => file.slice(0, -5))).toEqual(FIXTURE_NAMES);
+    expect(backend.map(file => file.slice(0, -5))).toEqual(FIXTURE_NAMES.filter(name => name !== "home_allocation_gre"));
     for (const file of backend) {
       const here = resolve("src/features/home/fixtures", file);
       expect(JSON.parse(readFileSync(here, "utf8")), file).toEqual(JSON.parse(readFileSync(resolve(BACKEND, file), "utf8")));
@@ -59,9 +60,32 @@ describe("Home golden fixtures", () => {
   });
 
   it.each(FIXTURE_NAMES)("%s has exactly the contract's fields", name => {
-    const group = name.split("_")[0];
+    const group = name === "home_allocation_gre" ? "allocation" : name.split("_")[0];
     const body = fixture<Record<string, unknown>>(name);
-    expect(Object.keys(body).sort()).toEqual([...ENVELOPE, ...EXTRAS[group]].sort());
+    const greFields = name === "home_allocation_gre"
+      ? ["by_source", "tracked_wealth", "footnotes", "rough_entry_count", "performance_value", "performance_excluded_value"]
+      : [];
+    expect(Object.keys(body).sort()).toEqual([...ENVELOPE, ...EXTRAS[group], ...greFields].sort());
+  });
+
+  it("adds the GRE fields without changing the family fixture", () => {
+    const {
+      by_source, tracked_wealth, footnotes, rough_entry_count,
+      performance_value, performance_excluded_value, ...family
+    } = fixture<Record<string, unknown>>("home_allocation_gre");
+    expect(family).toEqual(fixture("allocation_family"));
+    expect(by_source).toEqual({
+      equity: { mutual_funds: "2200.00" },
+      debt: { mutual_funds: "2002.00" },
+      gold: { manual: "600.00", mf_folios: "310.00", gold_inside_other_funds: "100.00" },
+      real_estate: { manual: "0.00" },
+      others: {},
+    });
+    expect(tracked_wealth).toBe("5212.00");
+    expect(footnotes).toEqual(["rough_entries", "includes 1 rough entry"]);
+    expect(rough_entry_count).toBe(1);
+    expect(performance_value).toBe("4612.00");
+    expect(performance_excluded_value).toBe("600.00");
   });
 
   it("serialises money and percentages as strings and dates as ISO text", () => {
