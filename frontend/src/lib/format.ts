@@ -158,3 +158,28 @@ export function scoreBand(finalScore: number): ScoreBand {
   if (finalScore >= 25) return { word: "Weak", color: "#EA580C" };
   return { word: "Poor", color: "#C1272D" };
 }
+
+
+export type AreaUnit = "sq_ft" | "sq_m" | "sq_yd" | "acre" | "guntha";
+
+const AREA_LABELS: Record<AreaUnit, string> = {
+  sq_ft: "sq ft", sq_m: "sq m", sq_yd: "sq yd", acre: "acre", guntha: "guntha",
+};
+
+function formatQuantity(value: string, suffix: string): string {
+  const parsed = parseDecimal(value);
+  if (!parsed) return "—";
+  let hundredths = BigInt(parsed.intPartStr) * 100n + BigInt(parsed.fracPartStr.slice(0, 2).padEnd(2, "0"));
+  if ((parsed.fracPartStr[2] ?? "0") >= "5") hundredths += 1n;
+  const whole = formatIndianInteger(hundredths / 100n);
+  const fraction = (hundredths % 100n).toString().padStart(2, "0").replace(/0+$/, "");
+  return (parsed.isNegative && hundredths > 0n ? "-" : "") + whole + (fraction ? "." + fraction : "") + " " + suffix;
+}
+
+export function formatGrams(g: string): string {
+  return formatQuantity(g, "g");
+}
+
+export function formatArea(value: string, unit: AreaUnit): string {
+  return formatQuantity(value, AREA_LABELS[unit]);
+}
