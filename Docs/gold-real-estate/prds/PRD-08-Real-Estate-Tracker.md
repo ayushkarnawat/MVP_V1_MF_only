@@ -80,11 +80,11 @@ v1; Legacy Vault later). Scraping of property portals or captcha-protected state
 |---|---|
 | RR-1 | One "Add property" entry on the Real Estate page, the Investments page row and "+ Add data". |
 | RR-2 | **Step 1 (what and where):** type as tiles in three groups (Residential: Flat, House, Plot; Commercial: Office, Shop, Other; Land: Agricultural, Non-agricultural, Other; RE PDF §01). PIN field: on six digits we show the localities (post offices) of that PIN, with district and state filled. |
-| RR-3 | **Step 2 (what it cost):** purchase price and purchase month (day optional). Stamp duty and registration appear pre-filled as an estimate ("Estimated for Maharashtra: ₹5,00,000 · edit") from `stamp_duty_rules`; other capital items via "+ Add a cost" (brokerage, renovation, other), each with an optional date (RE PDF §02). "Inherited or gifted" replaces the price with the year received and an optional value then. |
-| RR-4 | **Defaults, all editable:** name = type + locality ("Flat · Baner"); owner = member in scope at 100%; occupancy = self-occupied; area optional; current value = index estimate if available, else purchase price (RE PDF §03). |
+| RR-3 | **Step 2 (what it cost):** purchase price and purchase month (day optional). Stamp duty and registration appear pre-filled as an estimate ("Estimated for Pune: ₹5,55,000 · edit"; seeded states are Maharashtra and Delhi only, elsewhere "not available: add the amount"; the source is the state notification, spec 12.C.7) from `stamp_duty_rules`; other capital items via "+ Add a cost" (brokerage, renovation, other), each with an optional date (RE PDF §02). "Inherited or gifted" replaces the price with the year received and an optional value then. |
+| RR-4 | **Defaults, all editable:** name = type + locality ("Flat · Baner"); owner = member in scope at 100%; occupancy = self-occupied; area optional; current value = index estimate if available, else purchase price (RE PDF §03). When no index covers the purchase date, or the purchase is over 5 years old, the flow asks one optional field, "Worth about today?" (RR-37), and appreciation is hidden for purchase-price-only values older than 5 years. Same PIN + type + price within ±10% across two members asks "Is this the same flat?". |
 | RR-5 | **Optional step 3 (skippable, "finish later"):** owners and shares (shares total 100; outside co-owner by label; RE PDF §08), size with the right area field for the type (RE PDF §02), occupancy with rent if rented, loan. |
 | RR-6 | Review shows value with its source and date, appreciation, CAGR or why hidden, net value. |
-| RR-7 | **Quick capture** (after a CAS import and on the empty state): "Does your family own property?" One row per property: type, city or PIN, "worth about" (₹ L or Cr). Saved as rough entries, flagged until refined. |
+| RR-7 | **Quick capture** (after a CAS import and on the empty state): "Does your family own property?" One row per property: type, city or PIN, "worth about" (₹ L or Cr). Saved as rough entries (`value_mode = fixed`), flagged until refined; adding the property properly later asks "Is this your rough entry of about ₹1.35 Cr?" and replaces it (spec 12.A.2). |
 | RR-8 | Under construction: "Payments so far" as dated builder payments; value = amount paid; growth and yield hidden until possession (RE PDF p.18). |
 
 ### 5.2 Value and history
@@ -93,9 +93,9 @@ v1; Legacy Vault later). Scraping of property portals or captcha-protected state
 |---|---|
 | RR-9 | Valuation history append-only; value, date and source always saved together (RE PDF §03). Sources: Self-estimated, Broker, Valuation report, Ready Reckoner, Rate per sq ft, Index estimate (accepted), Purchase. |
 | RR-10 | **Update value sheet** with three ways: "I know the value", "I know the rate per sq ft in my area" (value = rate × area), "Use the index estimate (₹1.38 Cr)". |
-| RR-11 | **Index estimate** per spec §6.1, shown on the card as a dotted line on the chart and as "Index estimate ₹1.38 Cr · RBI HPI Pune · Q1 2026-27" beside the current value. Never forecasts beyond the latest published quarter. Residential flats and houses only; commercial and non-agricultural plots with "residential index used as a guide"; none for agricultural land. |
-| RR-12 | **Value that feeds net worth** per spec §6.3: the typed value while under 12 months old; after that, for properties set to "follow the index" (default for residential in covered cities), the typed value rolled forward by the index, labelled. The user can set "keep my value fixed". (Owner decision N2.) |
-| RR-13 | **One-tap confirm**: when a new index quarter lands and the estimate moves more than 2 percent from the current value, the card asks "Still about ₹1.35 Cr?" with Keep, Use ₹1.38 Cr, Enter a new value. |
+| RR-11 | **Index estimate** per spec §6.1, shown on the card as a dotted line on the chart and as "Index estimate ₹1.38 Cr · NHB RESIDEX Pune · Jun 2026" beside the current value. Never forecasts beyond the latest published quarter. Wording: "Your value moved with the NHB Pune city index; your home may differ". Residential flats and houses only; commercial and non-agricultural plots with "residential index used as a guide"; none for agricultural land. |
+| RR-12 | **Value that feeds net worth** per spec 6.3 and 12.C.3: the typed value, and for properties in `follow_index` mode (default for residential in covered cities) the typed value **moved continuously by the index from the typed value's date** (owner, 10 Dec; never a one-day jump at 12 months), labelled "Estimated". The user can set "keep my value fixed". Launch gate: no NHB-based estimate in production without NHB's written yes (spec 12.C.8). (Owner decisions N2 and H2.) |
+| RR-13 | **One-tap confirm:** when a new index quarter lands and the estimate moves more than 2 percent from the **last typed value**, the card asks "Still about ₹1.35 Cr?" with Keep, Use ₹1.38 Cr, Enter a new value. It is part of the shared reminder budget (RR-13a, spec 12.D). |
 | RR-14 | Staleness nudge at 12 months (configurable) and the dashboard "Oldest valuation" tile (RE PDF §03, §10). |
 | RR-15 | Value per sq ft in the detail view, naming the area used (RE PDF §02). |
 
@@ -119,7 +119,7 @@ v1; Legacy Vault later). Scraping of property portals or captcha-protected state
 
 | ID | Requirement |
 |---|---|
-| RR-22 | Many loans per property (RE PDF §07). The user enters any three of amount, EMI, rate, tenure; the fourth is solved. Start date required. |
+| RR-22 | Many loans per property (RE PDF §07). The user enters any three of amount, EMI, rate, tenure; the fourth is solved. Start date required. Optional **borrower share** (RR-38) for a sole borrower on a flat co-owned with an outside sibling; rounding and edge-case rules in spec 12.C.1. |
 | RR-23 | Outstanding: typed balance with "as on" date wins; otherwise "Estimated from EMI schedule" (RE PDF §07 formula). Nudge at 6 months with "Use estimated ₹45.0 L?". Balance history kept. |
 | RR-24 | LTV, end date, remaining tenure (RE PDF §07). |
 
@@ -127,7 +127,7 @@ v1; Legacy Vault later). Scraping of property portals or captcha-protected state
 
 | ID | Requirement |
 |---|---|
-| RR-25 | Net property value, member share, family net real estate (RE PDF §08). Loans split by ownership share in v1. Negative net value shown in red, never floored. |
+| RR-25 | Net property value, member share, family net real estate (RE PDF §08). Loans split by ownership share unless a borrower share is set (RR-38). Negative net value shown in red, never floored. |
 | RR-26 | Linked loans excluded from Liabilities or shown greyed "already netted in Real Estate" (RE PDF §08). |
 | RR-27 | Ready Reckoner card (RE PDF §09): if our table has the state, pick the zone (pre-narrowed by PIN and district) and see the RR value and the difference; otherwise a field for the rate, unit, area basis and year, with a "Where do I find this?" link to the state portal. Never replaces the current value unless the user chooses it. |
 | RR-28 | Real estate share of tracked wealth, net and gross toggle, net by default (RE PDF §12). |
@@ -154,10 +154,11 @@ estimated value chip, rough chip, under construction chip, error with retry. Nev
 
 | Phase | Contents |
 |---|---|
-| 0 Spikes | 0b RBI HPI and NHB RESIDEX loading; 0d Ready Reckoner PDF parsing |
-| R1 Core | PIN directory, add flow (RR-1 to RR-6, RR-8), stamp-duty estimate, valuation history and update sheet (RR-9, RR-10, RR-14, RR-15), growth (RR-16), ownership and net value (RR-25, RR-26), feed to net worth (RR-28), cards (RR-33), index estimate (RR-11) if spike 0b passes |
-| R2 Income and debt | Rent, rent check, expenses, yields (RR-18 to RR-21), loans (RR-22 to RR-24), total return with rent (RR-17), dashboard, filters, growth chart (RR-29 to RR-32), net worth follows index and one-tap confirm (RR-12, RR-13), quick capture (RR-7), past properties (RR-34) |
-| R3 Reference data | Ready Reckoner tables state by state (RR-27), loan certificate parsing, more states as they publish |
+| 0 Spikes | **Done 1 Dec:** 0b (NHB loads by script, RBI city series manual) and 0d (state PDFs are scans). Nothing left to do before R1 except the owner's emails |
+| R1 Core | PIN directory; RR-1 to RR-6, RR-8 to RR-11, RR-14 to RR-16, RR-25 to RR-28, RR-33, RR-37, RR-39 (duplicate warning and the NHB launch gate), RR-41 (lifecycle hooks). The index estimate (RR-11) is built on NHB; the typed-rate Ready Reckoner card (RR-27) ships with the deep link |
+| R2 Income and debt | RR-7, RR-12, RR-13, **RR-13a**, RR-17 to RR-24, RR-29 to RR-32, RR-34, RR-38, RR-40 (reminders through notifications, shared budget) |
+| X Cross-cutting | **RR-35** (disclaimers and index wording), **RR-36** (data-sources page), consent copy (GR-40), Home and Investments regression |
+| R3 Reference data (small, **in the first program**: Delhi only) | **Delhi Ready Reckoner table, hand-keyed** (8 categories) with a zone picker on the RR-27 card. **Out of the first program:** more states (only if a usable file or a department reply arrives), loan certificate parsing |
 
 ## 8. Acceptance (golden tests)
 
@@ -178,10 +179,28 @@ last quarter, rent escalation across two renewals.
 - **N3 Outreach emails:** the owner sends them this week. NHB and RBI matter most for this module: both spikes found reuse terms unclear.
 - **N5 Area rates from users' own values:** later, with explicit consent, at least 10 properties per PIN, after a privacy review. Not in R1 to R3.
 
-**RR-13a (added from N2): update reminders.** While net worth is using an index estimate instead of a typed value, the property card and the Real Estate page show "We are estimating this value from the NHB city index. Update it for a more accurate net worth." The reminder appears at 12 months after the last typed value, again every 6 months, and clears the moment the user enters a value or taps "Keep this value". Reminders also go through the existing notification path once that exists; until then they are in-app only.
+**RR-13a (added from N2): update reminders.** While net worth is using an index estimate instead of a typed value, the property card and the Real Estate page show "We are estimating this value from the NHB city index. Update it for a more accurate net worth." The reminder appears at 12 months after the last typed value, again every 6 months, and clears the moment the user enters a value or taps "Keep this value". Reminders go through the existing notification system (`notifications.notify()`, shared family budget: spec 12.D and 12.F.5).
 
 ## 10. Phase 0 results that affect this PRD
 
 - **0b:** NHB RESIDEX loads by script (50 cities; about 51 quarters for Pune from Jun 2013, three base years to link). RBI city series is manual. R1's index estimate therefore ships on NHB; reuse needs NHB's written reply. Ask NHB before launch; fall back to a hand-typed quarterly file if they decline the portal endpoints.
 - **0d:** every state rate file tried is a scan. Delhi can be hand-keyed; Haryana and UP need Hindi OCR; Karnataka untested; **Maharashtra, the sample family's state, is lookup-only**, so RR-27 ships in R1 as "find it on the state portal and type it" with a deep link. Detail: plan, "Maharashtra Ready Reckoner" chapter.
+- **IGR Maharashtra, checked 10 Dec in a real browser:** the ASR exists to assess the true market value for stamp duty and is served through e-ASR as "general information"; no captcha seen on landing pages; guideline PDFs are scans; reuse needs IGR's permission (copyright policy). So RR-27 for Maharashtra stays "open the e-ASR page, type the rate", and the app never fetches IGR's pages itself.
 - **Stamp duty rule for the Pune example** (RR-3), per a June 2026 third-party guide, to confirm with IGR: 5% duty + 1% metro cess + 1% local body tax = 7% for a male or joint buyer (6% for a woman buying alone), plus 1% registration capped at ₹30,000. On ₹75 L that is ₹5,55,000, charged on the higher of price and Ready Reckoner value.
+
+## 11. Requirements added by the 10 Dec Opus review
+
+| ID | Requirement | Phase |
+|---|---|---|
+| RR-37 | Optional "Worth about today?" field when no index covers the purchase date or the purchase is over 5 years old (spec 12.C.5) | R1 |
+| RR-38 | Optional **borrower share** on loans; outside co-owners entered as a relation ("Sibling"), tenant names never asked (spec 12.C.6) | R2 |
+| RR-39 | Duplicate-property warning; **NHB launch gate** (no NHB-based estimate in production without written permission; RBI all-India or fixed value otherwise, spec 12.C.8) | R1 |
+| RR-40 | Reminders through notifications with the shared family budget: one combined message for the 12-month nudge and the index reminder (spec 12.D) | R2 |
+| RR-41 | Lifecycle and privacy hooks: `USER_DATA` registration, erasure and export, member removal and merge, consent `get_data_user` (spec 12.F.6) | F |
+
+## 12. Golden tests: rounding rules
+
+- EMI ₹44,693 and outstanding ₹45,00,648 after 63 EMIs hold with the **unrounded** EMI (₹44,692.90); with the bank's rounded EMI the balance is ₹45,00,640.04. Test both (spec 12.C.1).
+- Ready Reckoner worked example: exactly ₹1,07,02,341 and +26.14% (the PDF rounds to 1,07,00,000 and 26.2%).
+- Stamp duty fixture overrides the computed pre-fill (the PDF's ₹5,00,000 versus ₹5,55,000 for Pune).
+- Tolerances: percentages ±0.01 point, money to the rupee.

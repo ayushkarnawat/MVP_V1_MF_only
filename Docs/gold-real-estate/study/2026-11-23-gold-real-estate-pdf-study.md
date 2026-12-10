@@ -87,7 +87,7 @@ staleness, missing data) that Real Estate reuses.
 | 06 | Expenses and net rent | "Do not subtract the EMI from rent" is a correct, important rule. | Keep. |
 | 07 | Loan / EMI | The estimator formula is right. | Ask for whatever the user knows: any three of loan amount, EMI, rate and tenure give the fourth. |
 | 08 | Net worth and ownership | Ownership shares and outside co-owners are correct and often forgotten. | Keep (intern's Q11). |
-| 09 | Ready Reckoner | Correct to keep it beside, never in place of, the user's value. Manual in v1. | Ingest the free published Ready Reckoner tables ourselves, state by state, starting with Maharashtra (the sample family is in Pune and Mumbai). |
+| 09 | Ready Reckoner | Correct to keep it beside, never in place of, the user's value. Manual in v1. | Delhi keyed by hand; elsewhere a deep link and a typed rate (every state rate PDF tried is a scan; Maharashtra is lookup-only) (the sample family is in Pune and Mumbai). |
 | 10 | Dashboard | Good tiles. "Oldest valuation" tile is clever. Growth chart with invested cost as a step line is right. | Keep. The index estimate means the growth chart is filled back to the purchase date even if the user never typed a valuation. |
 | 11 | Property card | Good. | Keep. |
 | 12 | Asset allocation | Net vs gross toggle is right. | Keep. |
@@ -170,7 +170,7 @@ family 20.74%; Baner flat CAGR 9.62%.
 - **A quick first pass.** After the CAS import, the user should be able to say "we have about 200 g of
   jewellery and a flat in Pune worth about 1.3 Cr" in 30 seconds and see a complete net worth at once,
   clearly marked "rough", then refine later. The PDFs assume full entries from the start.
-- **Who keeps the reference data alive.** Both PDFs say "admin panel". We have none. Every reference
+- **Who keeps the reference data alive.** Both PDFs say "admin panel". (The admin site, `app_settings` and feature flags now exist: use them.) Every reference
   table needs a job, a source URL, a staleness alarm and a manual load path.
 
 ## 8. Where the intern's plan stands after this reading
@@ -183,7 +183,7 @@ consent gate), the route and component plan, the tests built from the X family. 
 2. **Historical gold returns**: from Phase 3 to Phase 1, for the same reason.
 3. **Property value**: from "manual plus a hint" to "an index estimate that keeps every property's
    value moving, which the user confirms or overrides".
-4. **Ready Reckoner**: from "manual field and links" to "our own ingested tables, state by state".
+4. **Ready Reckoner**: from "manual field and links" to "Delhi hand-keyed; elsewhere a deep link and a typed rate (every state rate PDF is a scan)".
 5. **Locality**: from "city list and free-text locality" to "our own PIN directory".
 6. **Add flows**: fewer typed fields, smart defaults, and the gift/inheritance and "don't remember"
    paths.

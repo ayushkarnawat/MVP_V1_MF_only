@@ -2,6 +2,8 @@
 
 ## UPDATE 2026-12-09 — read this first
 
+**Build finished 9 Dec (night):** Scorer V2 is built, reviewed (Opus R2, findings fixed) and FROZEN as tag `sv2-rc` = `56265869b949f7f7f04a29ecf36502bd38cd71c9` (Alembic 0084, monthly job on the 22nd). The V1 retirement (migration 0085, back and front end) is prepared as tag `sv2-retire-rc` = `76a0db91fce96f798928dbb3f6e9ec73e97ca38d` and is deployed by the manager's Claude as step 14 of the guide, only after the staging checks pass. Staging guide and manager prompt: `Docs/orchestration/2026-12-09-staging-deploy-guide-scorer-v2.md`. Nothing deployed yet. Known: last full backend run was stopped at 36% by the owner's decision; one front-end cleanup-hang test (FundScoreSection) is open. Next: the manager's staging run and deploy record, then the owner's QA.
+
 **The plans before Scorer V2 are built; Explore built the scorer's groundwork. The scorer itself is not started.**
 MF new features are on staging (`mf-rc`); debt and Explore are built on the integration branch `batch/x4`
 (tag `explore-rc`, to be re-cut; not merged to `leapswitch-redesign`, not deployed). What the code now

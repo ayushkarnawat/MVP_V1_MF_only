@@ -1139,3 +1139,47 @@ The owner said "lets go with your recommendations for all". Each item below is t
 - **H4-13, score methodology text:** Claude drafts `backend/app/content/explore_score_methodology.md` from the X4-14 weights (20, 15, 25, 10, 15, 10, 5 in `score_config.WEIGHTS`) and the methodology spec (sections as listed in H4-13's "Notes for Claude"); the owner reviews it before staging; counsel reads the band words before the commercial launch.
 
 - 8 Dec 2026 (owner, second round): the five X4-26 layout strings in H4-RT4 (cardTitle, cardSub, peersChartName, peersCaption, methodLink) approved as drafted.
+
+- 8 Dec 2026 (owner): the data-date scan (frontend/src/lib/dataDates.test.ts) allowlists features/explore/exploreCopy.ts and its test; the mockup-approved "as of {date}" phrases stay as written.
+
+## 8 Dec 2026, evening (owner: recommendations accepted for all)
+1. VariantSwitch "other" option: show a short note saying why it has no rank.
+2. Fund page section order: the mockup's order.
+3. Cost strip: only where the mockup draws it.
+4. Grey pills: the mockup's drawn style.
+5. Stock names in holdings link to the stock page (built; S22 rule).
+6. Score change line shows its sign (+/-).
+7. A failed nightly metrics (J2) run writes its own row.
+8. Even-count median = average of the two middle values; benchmark labels use the official index name; holding names keep "Ltd" as the source writes it; backfill uses the plan's five NSE indices.
+9. ExpenseHistory gets a visually hidden month-by-month table: caption "Total expense ratio by month", columns "Month", "Expense ratio (%)", empty cell "Not available".
+10. Score methodology text: Claude corrects the six uncertain sentences to match the code; the owner reads the final text once before staging.
+11. Term tooltips corrected (F1, F2): R-squared = "How closely the fund's moves follow its benchmark, from 0 (not at all) to 1 (exactly)."; Volatility = "How much the fund's daily returns swing around their average, scaled to a yearly figure; a bigger number means a bumpier ride."
+12. Methodology page (/explore/methodology): wired, but shown only when the score is switched on (same switch as the score card, explore.score_visible); otherwise the route shows nothing/not-found. Supersedes "stays unwired until the score is switched on".
+13. A hand-set exit load with no extracted scheme facts still shows the scheme details card (with that exit load).
+14. Build now: the four missing Fund at a glance tiles (Category rank behind the rank switch, Riskometer, Min SIP, benchmark "beats it by") plus the NAV-price note (S25); and the Performance tab's "Growth of ₹10,000" chart and Returns table (S14). Codex red tests (and backend fields if missing), then Antigravity cards.
+15. Approved as drafted: H4-17 glance strings (trailsBy, levelWith, rankReasons, history_under_3_years, navPriceNoteGeneric), H4-18 growth/returns strings (growthChartName, growthCaption, growthCaptionNoBenchmark, growthClamped, returnsSubNoPlan, returnsNote, categoryAsOf), and the watchlist button "Compare selected ({count} of 3)". The Category rank tile uses the 3-year-return rank (as S25 labels it).
+16. Before the staging guide: one final whole-build Opus review of Explore; its confirmed issues are fixed, then Claude writes the staging guide.
+17. Full suite runs: none before the Opus review. After the H4-17b/H4-18b cards merge, only their own and neighbouring tests run, then tag explore-rc. ONE full backend run and ONE full front-end run happen on the other account after the Opus fixes, just before the staging guide (required step).
+18. After the final Opus review (owner, 8 Dec, "go with your recommendations on all eight"; triage `Docs/orchestration/2026-12-08-explore-opus-review-triage.md`): (a) the watchlist ships without "what changed" lines and without the manager-change alert until they can be built from reference data; (b) the score card sends its peer score list only when the fund-page rank is visible; (c) the S25 glance differences (day-change headline, sub-lines, "In simple words." inside the card, calculator tile in the grid) are recorded as named differences, built in a later round; (d) stock rows in search link to the stock page, fund-house rows stay inert until the backend sends a key; (e) the calculator's copy-link, save-to-journal and Try-in-What-If actions stay unshown (named difference); (f) the current pager and page-frame wording is approved; month names move into `exploreCopy.ts` later; (g) green filled buttons get a fixed white label token, the contrast ratio is the designer's call; (h) `/explore/search` stays the placeholder page and Enter in the search box no longer goes there.
+
+## 9 Dec 2026 (owner): Scorer V2 wording approvals
+The owner approved all Scorer V2 draft wording: the "Risk diagnostics" title and its eight labels, the two Home headlines ("{Fund} scores Weak", "{Fund} moved down a band"), the band-drop chip word "Band change", the five weak-fund reason lines, "Moved from {previous} to {band} this month", and the two Insights band-change lines. The TODO(copy) markers for these come off at merge (Claude removes them and notes the owner approval in the copy files).
+
+## 9 Dec 2026 (owner): Admin Scorer review mockup approved
+The owner approved the SV6 mockups (list of held scores, confirm with a reason, empty state) and all their wording. Constraint from the owner: the manager is editing the Admin site in parallel, so the card only creates a new folder (`frontend/src/admin/features/scorer-review/`); Claude adds the route and the sidebar entry at integration.
+
+## 9 Dec 2026 (owner): Scorer V2 Postgres tests and V1 retirement timing
+(1) The Postgres-only Scorer V2 tests (`tests/functional_postgres/test_scorer_v2_persist.py`, `test_scorer_v2_monthly.py`) and the shell test `deploy/leapswitch/tests/test-run-job.sh` are run on the manager's laptop during staging; the staging guide must list them. (2) The old V1 Scorer screens and code are KEPT until staging passes; the retirement (SB-16, SF-6) runs only after the manager reports staging passed, as a separate follow-up deployed after it.
+
+## 9 Dec 2026 (owner): V1 retirement is part of the staging run, by the manager's Claude
+The merge of the prepared V1 retirement (`batch/sv2-retire`, Codex-15's SB-16, migration renumbered to 0085) and its front-end half (SF-6) are steps in the Scorer V2 staging guide, done by the manager's Claude while it runs the guide, and only at that time, after the staging checks pass. Claude (orchestrator) therefore must have SF-6 built and the retire branch ready and tested (rebased on `sv2-rc`) before the guide is written. The Admin route and sidebar entry are done before the tag/guide; the owner said to leave the wiring "for later", so it is added before the guide goes out.
+
+## 2026-12-10 - Gold and Real Estate: scope confirmed, three Opus reviews, fixes, owner answers (orchestrator)
+- **Scope statement confirmed:** program = F, G1, G2, R1, R2, X, the typed-rate Ready Reckoner card (R1) and the Delhi table (R3-lite); demat import and silver out. Corrections: the typed-rate card is R1 (not R3); requirement IDs completed (RR-35/36 to X, GR-7a/b/c, GR-27a/b, RR-13a, new GR-37 to GR-43 and RR-37 to RR-41).
+- **Estimate corrected to 125 to 155 dev-days** (14 to 18 weeks with two engineers, 25 to 31 with one): the 103 to 124 figure omitted platform integration (+6 to 9), data loads and ops (+4 to 8), Home/Investments regression (+3 to 5), fixtures (+2 to 3) and release gates (+5 to 8).
+- **Owner answers 10 Dec:** Q15 consent = **both** (separate feature consent plus Privacy Policy wording update); H2 = property value follows the index **continuously from the typed value's date**.
+- **Why "by hand" is not a blocker (intern's question):** NSDL/CDSL demat import is out of the program; DBIE dropped (NHB primary, scripted); the RBI spreadsheet dropped (SGB master 67/67 and ISINs 67/67 rebuilt from RBI HTML and NSE's list); IBJA calibration replaced by RBI anchors (re-verified on raw HTML, median 0.14%). Details: `Docs/gold-real-estate/PROGRAM-SCOPE.md` section 2.
+- **Three Opus reviews (A consistency, B codebase fit at `explore-rc` Alembic 0083, C maths/privacy/legal), all READY AFTER FIXES; fixes applied** in spec section 12, PRD section 11s, ADR-008 (updated, still Proposed), PROGRAM-SCOPE and the plan. Key decisions recorded: base branch = Explore line after `debt-fixes-2`; migration numbers assigned at merge, never in plans; drop `app_config` and re-decide Q14 (admin site, `app_settings`, feature flags exist); reminders via `notifications.notify()` with a shared family budget; family performance excludes holdings without a cost; Home Gold excludes `mf_link` module assets; typed gold ETF units rescaled on splits; NHB estimate needs NHB's written yes before production (a hand-typed copy is not a fallback); never name IBJA in product copy ("usually within 0.5%").
+- **IGR Maharashtra and IBJA checked in a real browser:** IGR's copyright policy requires permission for reproduction (contacts confirmed: complaint@, feedback@, idea@igrmaharashtra.gov.in); the 2026-27 ASR guideline PDFs are scans; e-ASR landing pages show no captcha. IBJA site terms are boilerplate; its API FAQ forbids redistribution.
+- Nothing built, nothing sent.
+
