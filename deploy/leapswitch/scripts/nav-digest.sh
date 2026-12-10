@@ -55,9 +55,25 @@ peer_failed=$(printf '%s' "$peer_line" | sed -n 's/.*failed=\([0-9][0-9]*\) of \
 peer_total=$(printf '%s' "$peer_line" | sed -n 's/.*failed=\([0-9][0-9]*\) of \([0-9][0-9]*\).*/\2/p')
 if [ -n "$peer_failed" ] && [ "${peer_total:-0}" -gt 0 ] \
 	&& [ $((peer_failed * 100)) -ge $((peer_total * peer_pct_limit)) ]; then
-	peer_note="Peer price histories: ${peer_failed} of ${peer_total} could not be fetched (limit ${peer_pct_limit}%). The price service is probably refusing requests; if this repeats, lower the fetch concurrency (Docs/orchestration/2026-11-20-staging-deploy-record-m2.md)."
+	peer_note="Peer price histories: ${peer_failed} of ${peer_total} could not be fetched (limit ${peer_pct_limit}%). The price service is probably still refusing requests after the paced retries; if this repeats, make _PEER_FETCH in backend/scripts/jobs/refresh_nav_daily.py gentler (fewer at once, a longer gap)."
 	status=ATTENTION
 	if [ -n "$note" ]; then note="$note $peer_note"; else note="$peer_note"; fi
+fi
+# Funds the price service has no history for (closed or merged; fix round 2, 9 Dec 2026) are printed as
+# missing=<n> and are left out of the 'of' total. A handful is normal and listed for information; more than
+# PEER_MISSING_PCT percent of everything attempted (failed + fetched + missing) is not closed funds but a price
+# service answering wrongly, so it turns the verdict to ATTENTION (review, 10 Dec 2026).
+peer_missing_pct="${PEER_MISSING_PCT:-10}"
+peer_missing=$(printf '%s' "$peer_line" | sed -n 's/.* missing=\([0-9][0-9]*\).*/\1/p')
+if [ -n "$peer_missing" ] && [ "$peer_missing" -gt 0 ]; then
+	peer_attempted=$(( ${peer_total:-0} + peer_missing ))
+	if [ $((peer_missing * 100)) -gt $((peer_attempted * peer_missing_pct)) ]; then
+		missing_note="Peer funds the price service says it has no history for: ${peer_missing} of ${peer_attempted} attempted (limit ${peer_missing_pct}%). That is too many to be closed or merged funds; the price service is probably answering with errors or empty data."
+		status=ATTENTION
+	else
+		missing_note="Peer funds the price service has no history for (closed or merged, not counted as failures): ${peer_missing}."
+	fi
+	if [ -n "$note" ]; then note="$note $missing_note"; else note="$missing_note"; fi
 fi
 
 body=$(printf 'NAV daily digest for %s: %s\n%s\n\nRuns logged today: %s of %s\n\n%s\n\nLog on the VM: %s\n' \

@@ -89,7 +89,7 @@ def test_changed_source_sends_once_and_resolution_sends_once(db_session, monkeyp
     for status in (404, 404, 200):
         _run(db_session, DAY, (DAILY,), sender, lambda request: httpx.Response(status, text="<html>page</html>"))
     assert len(sender.sent) == 2
-    assert "Resolved" in sender.sent[-1]["body"]
+    assert "Fixed:" in sender.sent[-1]["body"] and "All clear" in sender.sent[-1]["body"]
     assert db_session.query(SourceCheck).one().last_emailed_at is not None
 
 

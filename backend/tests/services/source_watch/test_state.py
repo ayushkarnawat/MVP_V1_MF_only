@@ -85,7 +85,8 @@ def test_registry_edit_rebaselines_without_an_email(db_session):
 def test_registry_edit_resolves_a_previously_changed_source(db_session):
     apply(db_session, MOVED)
     entry = replace(ENTRY, expected_host="new.example", expected_status=301, kind=SourceKind.HTML)
-    assert len(apply(db_session, MOVED, entry=entry).resolved) == 1
+    # fix2-alerts: registry-driven fixes are summarised in one line, kept apart from real fixes.
+    assert len(apply(db_session, MOVED, entry=entry).registry_resolved) == 1
 
 
 def test_one_timeout_cannot_resolve_an_existing_problem(db_session):
@@ -98,8 +99,9 @@ def test_one_timeout_cannot_resolve_an_existing_problem(db_session):
 def test_email_matches_the_spec_sample_shape_and_excludes_urls(db_session):
     outcome = apply(db_session, MOVED, entry=replace(ENTRY, users_sent_here=True))
     subject, body = build_email(outcome, now=DAY)
-    assert subject == "ATTENTION: 1 outside sources changed (source check, 1 Dec 2026)"
-    for expected in ("1.", "Used by:", "Users sent here: yes", "What to do:", "other sources unchanged", "Next check: tomorrow 05:15 IST."):
+    # fix2-alerts: one plain line per source replaced the numbered seven-line blocks.
+    assert subject == "Source check: 1 new problem (1 Dec 2026)"
+    for expected in ("- test (old.example):", "Used by: Test feed", "Users are sent here", "What to do:", "Next check: tomorrow 03:00 IST."):
         assert expected in body
     assert "hidden" not in body and "token" not in body and "/private" not in body
 

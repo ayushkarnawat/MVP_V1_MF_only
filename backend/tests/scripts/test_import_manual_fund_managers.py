@@ -310,3 +310,14 @@ def test_valuation_reference_month_follows_the_files_own_date_when_overridden(do
          patch.object(cli, "import_reported_valuation") as stored:
         cli.run(db_session, "Nippon India Mutual Fund", [downloaded_pdf], today, this_month_only=True, as_of=as_of)
     assert stored.call_args.args[3] == (expected if as_of else today.replace(day=1))
+
+
+def test_old_zerodha_name_imports_under_amfi_house_name(tmp_path, db_session):
+    """The registry key follows AMFI's rename to "Zerodha CASE Mutual Fund"; the old name still works here."""
+    f = tmp_path / "zerodha.pdf"
+    f.write_bytes(b"%PDF-fake")
+    with patch.object(cli, "extract_page_text", return_value=["page"] * 5), \
+         patch.object(cli, "looks_like_current_factsheet", return_value=(True, "ok")), \
+         patch.object(cli, "import_pages", return_value=(1, 0)) as imported:
+        cli.run(db_session, "Zerodha Mutual Fund", [f], today=date(2026, 10, 12), this_month_only=True)
+    assert imported.call_args.args[1] == "Zerodha CASE Mutual Fund"

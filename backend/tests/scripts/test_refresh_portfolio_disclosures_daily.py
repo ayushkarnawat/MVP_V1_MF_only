@@ -44,7 +44,7 @@ def test_job_commits_steps_logs_counts_and_gates_alerts(db_session, monkeypatch,
         assert db is db_session and when == today
         assert asyncio.get_running_loop().is_running()
         calls.append("refresh")
-        return SimpleNamespace(success=False, amcs_processed=41, amcs_failed=1,
+        return SimpleNamespace(success=False, amcs_processed=41, amcs_failed=1, amcs_waiting=2,
                                amcs_not_onboarded=0, schemes_written=123, seconds=0.4)
 
     def prune(db, when):
@@ -83,7 +83,9 @@ def test_job_commits_steps_logs_counts_and_gates_alerts(db_session, monkeypatch,
         assert alerts[-1] == ("ALL", "monthly_zero_batch_summary", "Missing AMC")
     assert calls == expected
     assert len(alerts) == (2 if day == 20 else 1 if day == 10 else 0)
-    assert "refresh_portfolio_disclosures_daily: success=False amcs_processed=41 amcs_failed=1 amcs_not_onboarded=0 schemes_written=123 pruned=7 seconds=0.4" in caplog.messages
+    assert ("refresh_portfolio_disclosures_daily: success=False amcs_processed=41 amcs_failed=1 amcs_waiting=2 "
+            "amcs_not_onboarded=0 schemes_written=123 pruned=7 seconds=0.4 "
+            "(per-house lines: PORTFOLIO_DISCLOSURE_OUTCOME)") in caplog.messages
 
 
 @pytest.mark.parametrize("crash", ["refresh", "prune"])

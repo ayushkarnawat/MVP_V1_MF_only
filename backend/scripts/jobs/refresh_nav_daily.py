@@ -63,6 +63,16 @@ async def fetch_amfi_rows():
     return rows
 
 
+# Fix round 2 (9 Dec 2026): PEER_HISTORY failed=548 of 1563 on 8 and 9 Dec; mfapi.in refuses bursts with HTTP 429
+# (measured 20 Nov). Half the old concurrency, at most four request starts a second, and up to four retries with a
+# doubling pause (2, 4, 8, 16 s, or Retry-After). About 1,600 fetches then take roughly seven minutes.
+# Review M4 (10 Dec 2026): timeouts and 5xx are retried too (retry_errors), but the whole step stops after
+# 20 minutes or after 25 refused/timed-out/5xx answers in a row, whichever comes first; funds not reached count
+# as failed in PEER_HISTORY, so the 14:10 digest turns to ATTENTION instead of the run hanging for hours.
+_PEER_FETCH = {"concurrency": 4, "pace_seconds": 0.25, "retries": 4, "backoff_seconds": 2, "retry_errors": True,
+               "deadline_seconds": 20 * 60, "max_consecutive_failures": 25}
+
+
 async def refresh_peers(
     db: Session, schemes: list[Scheme], amfi_rows: Sequence[UniverseRow] = (),
 ) -> None:
@@ -114,8 +124,12 @@ async def refresh_peers(
                 await _upsert_nav_history(db, peer_id, [price], commit=False)
             await commit_off_loop(db)
 
-    attempted, failed = await warm_nav_history(db, peers.values(), fresh_ids=fresh_ids)
-    print(f"PEER_HISTORY failed={failed} of {attempted}", flush=True)
+    counts = await warm_nav_history(db, peers.values(), fresh_ids=fresh_ids, **_PEER_FETCH)
+    attempted, failed = counts
+    missing = getattr(counts, "missing", 0)
+    # Funds the price service has no history for (closed or merged) are reported apart and left out of the
+    # 'of' total, so the digest's 10 percent limit measures only refusals and timeouts (fix round 2, 9 Dec 2026).
+    print(f"PEER_HISTORY failed={failed} of {attempted - missing}" + (f" missing={missing}" if missing else ""), flush=True)
     logger.info(
         "refresh_nav_daily: held_schemes=%d categories=%d peer_schemes=%d success=True",
         len(schemes), len(groups), len(peers),

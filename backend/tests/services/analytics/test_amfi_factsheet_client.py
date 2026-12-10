@@ -80,6 +80,17 @@ def test_zerodha_two_digit_filename_years_sort_current_before_old_december():
     assert asyncio.run(run())[0].endswith("Aug 26.pdf")
 
 
+def test_zerodha_short_filename_dates_also_read_on_the_new_casefunds_site():
+    # The house moved to www.zerodhacasefunds.com (Dec 2026); its factsheet names keep "Factsheet - Aug 26.pdf".
+    from app.services.analytics.amfi_factsheet_client import _static_link_candidates
+    def handle(request):
+        return httpx.Response(200, text='<a href="https://assets.zerodhafundhouse.com/offer-documents/factsheet/Factsheet - Dec 25.pdf">Download</a><a href="https://assets.zerodhafundhouse.com/offer-documents/factsheet/Factsheet - Aug 26.pdf">Download</a>')
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            return await _static_link_candidates(client, "https://www.zerodhacasefunds.com/resources/fund-documents", None)
+    assert asyncio.run(run())[0].endswith("Aug 26.pdf")
+
+
 def test_box_reader_receives_real_lic_boxes_during_check_and_import(db_session):
     from app.services.analytics.amfi_factsheet_client import FactsheetPages, import_pages, looks_like_current_factsheet
     root = Path(__file__).parents[2] / "fixtures/factsheets"

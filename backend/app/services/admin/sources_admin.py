@@ -26,6 +26,7 @@ class SourceRow(BaseModel):
     first_seen_at: datetime | None = None
     last_checked_at: datetime | None = None
     last_emailed_at: datetime | None = None
+    known_block: str | None = None  # the registry's note for an accepted block (fix2-alerts)
 
 
 def _incident(row: SourceCheck) -> dict:
@@ -45,6 +46,9 @@ def rows(db: Session, *, view: str) -> list[SourceRow]:
     for entry in REGISTRY:
         row = checks.get(entry.name)
         state = row.state if row else "pending"
+        # A source answering with its registry-recorded block is "known" here, like an acknowledged one.
+        if state == "blocked":
+            state = "known"
         if row and state == "changed" and known.get(entry.name) == _incident(row):
             state = "known"
         if view != "all" and state != view:
@@ -53,7 +57,7 @@ def rows(db: Session, *, view: str) -> list[SourceRow]:
             users_sent_here=entry.users_sent_here, state=state, reason=redact(row.reason) if row and row.reason else None,
             last_host=row.last_host if row else None, last_status=row.last_status if row else None,
             first_seen_at=row.first_seen_at if row else None, last_checked_at=row.last_checked_at if row else None,
-            last_emailed_at=row.last_emailed_at if row else None))
+            last_emailed_at=row.last_emailed_at if row else None, known_block=entry.known_block))
     return output
 
 

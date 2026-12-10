@@ -10,6 +10,16 @@ import httpx
 RBI_LISTING_URL = 'https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx'
 USER_AGENT = 'Unifolio/1.0 (RBI weekly T-bill research; Source: RBI)'
 _FIELDS = ('__VIEWSTATE', '__VIEWSTATEGENERATOR', '__EVENTVALIDATION')
+# RBI's listing titles for the weekly 91-day result. To Oct 2019 each tenor had its own release,
+# titled "91-Days Treasury Bills : Full Auction Result" (also "91-Days Treasury Bills: ...",
+# "91- Days ..." and once "91-DaysTreasury ..."); from Nov 2019 one combined release is titled
+# "Treasury Bills: Full Auction Result". The old exact match only knew the combined title, so
+# discovery found nothing before Nov 2019. 182/364-day, MSS and CMB releases stay excluded.
+_TITLE = re.compile(r'(?:91\s*-?\s*days?\s*)?treasury\s*bills\s*:\s*full auction result')
+# RBI answers a burst of requests with 418 (seen 8 Dec 2026) or 429. These are a "slow down",
+# not a broken page: pause, ask once more, and only then give up. Never a way round a bot check.
+TRANSIENT_STATUSES = frozenset({418, 429})
+TRANSIENT_PAUSE_SECONDS = 30
 logger = logging.getLogger(__name__)
 
 
@@ -40,7 +50,7 @@ class _ListingParser(HTMLParser):
     def handle_endtag(self, tag):
         if tag == 'a':
             title = ' '.join(''.join(self._text).split()).casefold()
-            if self._prid is not None and title == 'treasury bills: full auction result':
+            if self._prid is not None and _TITLE.fullmatch(title):
                 self.prids.add(self._prid)
             self._prid = None
 
@@ -63,22 +73,32 @@ def parse_listing(html: str) -> list[int]:
     return sorted(_parse(html).prids)
 
 
+async def _request(http: httpx.AsyncClient, method: str, **kwargs) -> httpx.Response:
+    """One paced request; on 418 or 429 one more after a pause. Anything else, or a second
+    418/429, goes to the caller unchanged (raise_for_status there)."""
+    await asyncio.sleep(1)
+    response = await http.request(method, RBI_LISTING_URL, follow_redirects=False,
+                                  headers={'User-Agent': USER_AGENT}, **kwargs)
+    if response.status_code in TRANSIENT_STATUSES:
+        logger.warning('TBILL_DISCOVERY_THROTTLED status=%s pause=%ss retrying once Source: RBI',
+                       response.status_code, TRANSIENT_PAUSE_SECONDS)
+        await asyncio.sleep(TRANSIENT_PAUSE_SECONDS)
+        response = await http.request(method, RBI_LISTING_URL, follow_redirects=False,
+                                      headers={'User-Agent': USER_AGENT}, **kwargs)
+    return response
+
+
 async def discover_prids(http: httpx.AsyncClient, start: date, end: date) -> list[int]:
     if start > end:
         raise ValueError('RBI discovery start is after end')
-    await asyncio.sleep(1)
-    response = await http.get(RBI_LISTING_URL, follow_redirects=False,
-                              headers={'User-Agent': USER_AGENT})
+    response = await _request(http, 'GET')
     response.raise_for_status()
     fields = parse_form(response.text)
     year, month = start.year, start.month
     prids: set[int] = set()
     while (year, month) <= (end.year, end.month):
-        await asyncio.sleep(1)
-        response = await http.post(RBI_LISTING_URL, follow_redirects=False,
-                                   headers={'User-Agent': USER_AGENT},
-                                   data={**fields, 'hdnYear': str(year), 'hdnMonth': str(month),
-                                         'UsrFontCntr$btn': ''})
+        response = await _request(http, 'POST', data={**fields, 'hdnYear': str(year), 'hdnMonth': str(month),
+                                                     'UsrFontCntr$btn': ''})
         response.raise_for_status()
         if response.status_code != 200:
             raise httpx.HTTPStatusError('RBI month listing did not return 200',

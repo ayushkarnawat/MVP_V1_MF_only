@@ -18,7 +18,8 @@ DISCLAIMER = (
     "They are not investment advice or research."
 )
 ABOUT_CREDIT_TEXT = "News index: GDELT Project"
-ABOUT_CREDIT_URL = "https://www.gdeltproject.org/"
+# 9 Dec 2026: www.gdeltproject.org forwards here; users follow this link, so name the final address.
+ABOUT_CREDIT_URL = "https://gdeltproject.org/"
 
 REASON_TEMPLATES: dict[Kind, str] = {
     "stock": "Mentions {entity}, which your funds invest in",

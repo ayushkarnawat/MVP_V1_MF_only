@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict, dataclass, replace
@@ -11,14 +12,25 @@ from sqlalchemy.orm import Session
 from app.models.contacts import IntermediaryRegister
 from app.services.settings import get_setting
 
+logger = logging.getLogger(__name__)
+
 REGISTER_KINDS: dict[str, int] = {"rta": 10, "ria": 13, "pms": 33, "aif": 16, "broker": 30}
 BROKER_REGISTER_IDS = (30, 31, 32, 37, 38, 2)
 REQUEST_GAP_SECONDS = 3
 FIRST_PAGE_URL = "https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=13"
 NEXT_PAGE_URL = "https://www.sebi.gov.in/sebiweb/ajax/other/getintmfpiinfo.jsp"
-_LABEL = re.compile(r"^(Registration\s+No\.?|Correspondence Address|Contact Person|Fax No\.?|E-mail|Telephone|Validity|Address|Name)\s*(?::\s*(.*))?$", re.I)
+# Website, Exchange Name and Trade Name (fix round 2, 9 Dec 2026) are read only so their text does not run into
+# the field before them (validity for PMS and brokers, the name for brokers); they are not stored.
+_LABEL = re.compile(r"^(Registration\s+No\.?|Correspondence Address|Contact Person|Fax No\.?|E-mail|Telephone|Validity|Address|Website|Exchange Name|Trade Name|Name)\s*(?::\s*(.*))?$", re.I)
 _PAGE = re.compile(r"(\d+)\s+to\s+(\d+)\s+of\s+([\d,]+)\s+records", re.I)
+# A registration number has letters then at least one digit (INR000001773, INA000000001, IN/AIF3/24-25/1234).
+# Fix round 2 (9 Dec 2026): since about 5 Dec the page carries a search form above the records whose
+# 'Registration No.' label is followed by ':' and an empty input; that block is not a record.
+_REG_NO = re.compile(r"[A-Z]{2}[A-Z0-9/.\- ]*\d[A-Z0-9/.\- ]*", re.I)
+# More nameless records than this share of a page (and more than one) means the layout changed: fail.
+_NAMELESS_MAX_SHARE = 0.1
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}|\d{1,2}[-/][A-Za-z]+[-/]\d{4}|\d{1,2}/\d{1,2}/\d{4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]+\s+\d{4}")
+_VALIDITY_HEAD = re.compile(rf"\s*(?:{_DATE.pattern})(?:\s*(?:-|to|till|until)\s*(?:{_DATE.pattern}|perpetual\b))?", re.I)
 
 
 @dataclass(frozen=True)
@@ -61,9 +73,18 @@ class _Text(HTMLParser):
             self.parts.append(value)
 
 
+def _validity_head(raw: str) -> str:
+    """The validity range at the start of the value, without what the page puts after it (fix round 2, 9 Dec 2026:
+    the last record on a page runs into the page numbers and the site's login box, and a label the parser does not
+    know would run into it too). Text that does not start with a date is returned whole, so it still fails."""
+    head = _VALIDITY_HEAD.match(raw)
+    return head.group(0) if head else raw
+
+
 def _validity(raw: str | None) -> tuple[date | None, date | None]:
     if not raw:
         return None, None
+    raw = _validity_head(raw)
     values: list[date] = []
     for token in _DATE.findall(raw):
         for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%d-%B-%Y", "%d/%m/%Y", "%d/%b/%Y", "%b %d, %Y", "%B %d, %Y", "%b %d %Y", "%B %d %Y", "%d %b %Y", "%d %B %Y"):
@@ -94,6 +115,7 @@ def parse_register_page(html: str) -> tuple[list[RegisterRow], bool]:
     if not (0 <= start <= end <= total) or (total and start == 0):
         raise ValueError("Invalid SEBI record count.")
     rows: list[RegisterRow] = []
+    nameless: list[str] = []
     fields: dict[str, str | None] = {}
     label: str | None = None
     parts: list[str] = []
@@ -104,9 +126,14 @@ def parse_register_page(html: str) -> tuple[list[RegisterRow], bool]:
         parts.clear()
 
     def finish() -> None:
-        if fields.get("registration no"):
+        reg_no = (fields.get("registration no") or "").strip()
+        if reg_no and not _REG_NO.fullmatch(reg_no):
+            reg_no = ""  # the search form's label, or an empty row: not a record
+        if reg_no:
             if not fields.get("name"):
-                raise ValueError("SEBI register entry has no name.")
+                nameless.append(reg_no.upper())
+                fields.clear()
+                return
             valid_from, valid_to = _validity(fields.get("validity"))
             rows.append(RegisterRow(
                 reg_no=fields["registration no"].strip().upper(), name=fields["name"],
@@ -131,7 +158,12 @@ def parse_register_page(html: str) -> tuple[list[RegisterRow], bool]:
     flush()
     finish()
     expected = end - start + 1 if total else 0
-    if len(rows) != expected:
+    if nameless:
+        if len(nameless) > max(1, expected * _NAMELESS_MAX_SHARE):
+            raise ValueError(f"SEBI register entry has no name ({len(nameless)} of {expected} on one page).")
+        logger.warning("SEBI register: %d of %d entries on this page have no name; skipped: %s",
+                       len(nameless), expected, ",".join(nameless))
+    if len(rows) + len(nameless) != expected:
         raise ValueError("SEBI register entry count does not match the page.")
     return rows, end < total
 

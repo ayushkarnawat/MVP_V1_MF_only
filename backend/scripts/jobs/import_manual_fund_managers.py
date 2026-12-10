@@ -23,7 +23,7 @@ from app.services.analytics.fund_manager_layouts import LAYOUTS
 from app.services.analytics.benchmark_layouts import NEEDS_BOXES as BENCHMARK_NEEDS_BOXES, read_benchmarks
 from app.services.analytics.fund_valuation_layouts import NEEDS_BOXES, read_valuation
 from app.services.analytics.fund_debt_layouts import read_debt_numbers
-from app.services.analytics.fund_manager_resolvers import AMC_RESOLVERS, ResolverKind
+from app.services.analytics.fund_manager_resolvers import AMC_RESOLVERS, ResolverKind, canonical_amc_name
 
 
 def _file_as_on(pages, entry, today: date) -> date | None:
@@ -36,6 +36,7 @@ def _file_as_on(pages, entry, today: date) -> date | None:
 
 def run(db, amc_name: str, pdfs: list[Path], today: date,
         this_month_only: bool = False, as_of: date | None = None) -> dict[str, int]:
+    amc_name = canonical_amc_name(amc_name)  # a former house name (e.g. "Zerodha Mutual Fund") still works
     entry = AMC_RESOLVERS.get(amc_name)
     if entry is None or (entry.kind is not ResolverKind.MANUAL and not this_month_only):
         sys.exit(f"{amc_name!r} isn't a manual-import AMC; the monthly job handles it.")

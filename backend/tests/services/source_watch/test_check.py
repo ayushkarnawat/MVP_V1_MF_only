@@ -103,3 +103,32 @@ def test_timeout_keeps_exception_text_out_of_the_result():
         raise httpx.ConnectTimeout("private token=hidden", request=request)
     result = _probe(handler)
     assert result.error == "unreachable" and "hidden" not in repr(result)
+
+
+# fix2-alerts: the niftyindices, Axis, BOI and Trust endpoints only answer a POST. A bare GET came
+# back 302 (to an error page), 404, 500 and 405/406 and e-mailed every day.
+def test_post_entry_sends_its_json_body():
+    seen = []
+    entry = replace(ENTRY, method="POST", body='{"cinfo": "x"}', json_keys=())
+
+    def handler(request):
+        seen.append((request.method, request.content, request.headers.get("Content-Type")))
+        return httpx.Response(200, json=[{"a": 1}])
+
+    result = _probe(handler, entry)
+    assert seen == [("POST", b'{"cinfo": "x"}', "application/json")]
+    assert diff(entry, result) is None
+
+
+def test_get_entry_sends_no_body():
+    seen = []
+    _probe(lambda request: seen.append((request.method, request.content)) or httpx.Response(200, json={"a": 1, "b": 2}))
+    assert seen == [("GET", b"")]
+
+
+def test_entry_without_a_kind_accepts_any_body():
+    # Bare-host probes (S3 bucket root, SNS host, Yahoo cookie host) only show that the host answers.
+    entry = replace(ENTRY, kind=None, expected_status=403, json_keys=())
+    assert diff(entry, ProbeResult(403, "old.example", None, (), None)) is None
+    assert diff(entry, ProbeResult(403, "old.example", SourceKind.HTML, (), None)) is None
+    assert diff(entry, ProbeResult(200, "old.example", None, (), None)) == "status_200"
