@@ -4,12 +4,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { formatDataDate, formatDataDateParts, formatDataDateTail, olderDataMarker, type DataDateKind } from "./dataDates";
 
 it("formatDataDateParts splits every kind, matches the joined date and rejects invalid dates", () => {
-  const kinds: DataDateKind[] = ["prices", "holdings", "ratios", "fees", "marketCapList", "factsheet", "managerDetails"];
+  const kinds: DataDateKind[] = ["prices", "holdings", "ratios", "fees", "marketCapList", "factsheet", "managerDetails", "goldRate", "propertyValue", "priceIndex"];
   for (const kind of kinds) {
     const parts = formatDataDateParts(kind, "2026-10-05");
     expect(parts).not.toBeNull();
     expect(`${parts!.label} ${parts!.value}`).toBe(formatDataDate(kind, "2026-10-05"));
-    expect(parts!.value).toBe(["prices", "ratios", "marketCapList"].includes(kind) ? "5 Oct 2026" : "October 2026");
+    expect(parts!.value).toBe(["prices", "ratios", "marketCapList", "goldRate", "propertyValue"].includes(kind) ? "5 Oct 2026" : "October 2026");
     for (const invalid of [null, undefined, "", "bad", "2026-02-30"]) expect(formatDataDateParts(kind, invalid)).toBeNull();
   }
 });
@@ -95,8 +95,11 @@ describe("formatDataDate", () => {
       "marketCapList",
       "factsheet",
       "managerDetails",
+      "goldRate",
+      "propertyValue",
+      "priceIndex",
     ];
-    expect(supportedKinds).toHaveLength(7);
+    expect(supportedKinds).toHaveLength(10);
   });
 
   it("returns an empty string for invalid, empty, or null input", () => {
@@ -191,4 +194,16 @@ describe("olderDataMarker", () => {
       .sort();
     expect(flagged).toEqual([]);
   });
+});
+
+
+it("supports goldRate, propertyValue and priceIndex without changing existing kinds", () => {
+  for (const [kind, label] of [["goldRate", "Prices"], ["propertyValue", "Value"], ["priceIndex", "Index"]] as const) {
+    const expected = kind === "priceIndex" ? "September 2026" : "30 Sep 2026";
+    expect(formatDataDate(kind, "2026-09-30")).toBe(label + " as on " + expected);
+    expect(formatDataDateParts(kind, "2026-09-30")).toEqual({ label: label + " as on", value: expected });
+    expect(formatDataDateTail(kind, "2026-09-30")).toBe("as on " + expected);
+    expect(formatDataDate(kind, "2026-02-30")).toBe("");
+    expect(olderDataMarker(kind, "2020-01-01", new Date(2026, 11, 10))).toEqual({ older: false, label: null });
+  }
 });

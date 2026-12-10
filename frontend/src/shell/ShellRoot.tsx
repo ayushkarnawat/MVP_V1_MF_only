@@ -1,3 +1,5 @@
+import { withAssetFlags } from "./registry/buildRegistry";
+import { useFeatureFlag } from "../features/assets-shared/useFeatureFlag";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import "./theme/shell-tokens.css";
 import type { ShellRoute } from "./registry/types";
@@ -22,7 +24,9 @@ function RedirectKeepingQuery({ to }: { to: string }) {
 
 export function ShellRoutes({ routes: supplied }: { routes?: ShellRoute[] } = {}) {
   const registry = useRegistry();
-  const routes = supplied ?? registry;
+  const gold = useFeatureFlag("gold");
+  const realEstate = useFeatureFlag("real_estate");
+  const routes = withAssetFlags(supplied ?? registry, { gold, real_estate: realEstate });
   const routeElement = (route: ShellRoute) => <Route key={route.id} path={route.path} element={route.redirectTo ? <RedirectKeepingQuery to={route.redirectTo} /> : <LazyPage route={route} />} />;
   return <RegistryContext.Provider value={routes}><Routes>
     <Route element={<AppLayout />}>{routes.filter(route => route.path && route.layout === "app").map(routeElement)}</Route>

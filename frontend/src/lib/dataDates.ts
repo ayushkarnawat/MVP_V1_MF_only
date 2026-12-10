@@ -5,7 +5,10 @@ export type DataDateKind =
   | "fees"
   | "marketCapList"
   | "factsheet"
-  | "managerDetails";
+  | "managerDetails"
+  | "goldRate"
+  | "propertyValue"
+  | "priceIndex";
 
 const SHORT_MONTHS = [
   "Jan",
@@ -66,6 +69,9 @@ type KindFormat =
   | { tier: "month"; noun: string; prep: string };
 
 const KIND_FORMAT: Record<DataDateKind, KindFormat> = {
+  goldRate: { tier: "day", noun: "Prices", prep: "as on" },
+  propertyValue: { tier: "day", noun: "Value", prep: "as on" },
+  priceIndex: { tier: "month", noun: "Index", prep: "as on" },
   prices: { tier: "day", noun: "Prices", prep: "as on" },
   ratios: { tier: "day", noun: "Ratios", prep: "as on" },
   holdings: { tier: "month", noun: "Holdings", prep: "as on" },

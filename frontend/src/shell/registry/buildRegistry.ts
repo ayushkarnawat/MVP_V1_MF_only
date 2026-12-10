@@ -1,3 +1,5 @@
+import { flagEnabled } from "../../lib/featureFlags";
+import { paths } from "../nav/paths";
 import type { ShellRoute } from "./types";
 import { resolveRoute } from "../nav/resolve";
 
@@ -73,4 +75,16 @@ export function validateRegistry(routes: ShellRoute[]): string[] {
     }
   }
   return errors;
+}
+
+
+// Keep the menu rows present while preventing a direct URL from loading a disabled asset page.
+export function withAssetFlags(routes: ShellRoute[], flags: Record<string, boolean>): ShellRoute[] {
+  return routes.map((route): ShellRoute => {
+    const key = route.id === "portfolio-gold" ? "gold" : route.id === "portfolio-real-estate" ? "real_estate" : null;
+    if (!key) return route;
+    return flagEnabled({ flags }, key)
+      ? { ...route, status: "live", redirectTo: undefined }
+      : { ...route, status: "placeholder", page: undefined, redirectTo: paths.portfolio() };
+  });
 }
