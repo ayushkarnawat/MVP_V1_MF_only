@@ -18,3 +18,9 @@
 Decide and report: names of the result type fields, error classes (reuse existing ones where present).
 
 Report line: CODEX REPORT: H-F3b.
+
+## Claude's decisions on your blockers (10 Dec, supersede the items above where they differ)
+1. **Valuation expiry (item 3):** add a new setting key `assets.xirr_valuation_max_age_months` to `KNOWN_SETTING_KEYS` in `app/services/settings.py` (default 12, unit "months", same shape as `re.value_nudge_months`). Adding a key is in scope; no migration. A terminal valuation older than this (as of the XIRR date) hides that asset's XIRR. Gold with a live rate as terminal value is not stale.
+2. **Bonus (item 7):** do not touch the table constraint. Drop the zero-amount `bonus` exception: `amount` stays > 0. Keep the other add_flow checks.
+3. **Ordering (items 4 and 8):** no insertion sequence and no schema change. `AssetValuation.created_at` already has a Python-side microsecond default: order `as_of`, then `created_at`, then `id`. For `LiabilityBalance` (no `created_at`): order `as_of`, then `id`, and reject a second balance for the same liability and `as_of` with a clear error. Lots: the lot model's existing date/created fields only; if none exists for a tie-break, order by acquired date then `id` and say so in the report.
+No other schema or migration work in this task.
