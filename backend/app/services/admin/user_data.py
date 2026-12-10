@@ -13,7 +13,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.db.base import Base
-from app.models.assets import (Asset, AssetOwner, AssetCashFlow, AssetValuation, AssetLiability, LiabilityBalance, GoldDetail, PropertyDetail, PropertyRecurringItem, PropertyReferenceValue)
+from app.models.assets import (AssetReminderState, Asset, AssetOwner, AssetCashFlow, AssetValuation, AssetLiability, LiabilityBalance, GoldDetail, PropertyDetail, PropertyRecurringItem, PropertyReferenceValue)
 from app.models.admin_modules import AdminNote, EmailEvent, PrivacyRequest
 from app.models.analytics import AnalyticsRecomputeStatus, AnalyticsSection
 from app.models.auth import AuthIdentity, ContactChangeEvent, HeadChangeRequest, OtpRequest, PendingIdentityVerification, Session as UserSession
@@ -49,6 +49,7 @@ class UserTable:
 # Children precede their parents. The registry also drives cleanup before the
 # existing cascade, which remains responsible for retained CAS file deletion.
 USER_DATA = (
+    UserTable(AssetReminderState, "asset_id", True),
     UserTable(LiabilityBalance, "liability_id", True),
     UserTable(AssetOwner, "asset_id", True),
     UserTable(AssetCashFlow, "asset_id", True),
@@ -101,11 +102,12 @@ EXCLUDED: dict[str, str] = {
 }
 
 _FIELDS = {
+    "asset_reminder_state":"id user_id asset_id kind value_date created_at",
     "assets":"id user_id asset_class subtype name status acquired_on acquired_on_precision cost_basis_kind entry_precision source created_at updated_at",
     "asset_owners":"id asset_id household_member_id external_label share_pct",
     "asset_cash_flows":"id asset_id flow_date kind item_label quantity unit_price amount charges source is_estimate note",
     "asset_valuations":"id asset_id as_of value source note entered_by created_at",
-    "asset_liabilities":"id asset_id lender original_amount start_date rate_pct tenure_months emi kind closed_on",
+    "asset_liabilities":"id asset_id lender original_amount start_date rate_pct tenure_months emi kind closed_on borrower_share_pct",
     "liability_balances":"id liability_id as_on outstanding source",
     "gold_details":"asset_id gold_type scheme_id isin sgb_series_id held_in form purity_code gross_weight_g fine_weight_g making_charges huid item_preset bought_online_discount pledged joint_note",
     "property_details":"asset_id group type occupancy pin locality city district state_code area_sqft area_basis display_unit possession_status tenure rr_zone_ref value_mode",

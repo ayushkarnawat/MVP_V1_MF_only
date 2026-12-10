@@ -41,6 +41,7 @@ def populated(db_session, family):
         models.PropertyDetail(asset_id=asset.id),
         models.PropertyRecurringItem(asset_id=asset.id, kind='rent', amount=Decimal('1'), frequency='monthly', from_date=date.today()),
         models.PropertyReferenceValue(asset_id=asset.id, rate=Decimal('2'), unit='sqft', area_basis='carpet', year=2026),
+        models.AssetReminderState(user_id=family[0].id, asset_id=asset.id, kind='redemption_asked', value_date=date.today()),
     ])
     db_session.flush()
     return family
