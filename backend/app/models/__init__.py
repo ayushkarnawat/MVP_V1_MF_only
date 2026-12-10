@@ -19,6 +19,7 @@ from app.models import (  # noqa: F401
     news,
     notifications,
     reference,
+    real_estate_ref,
     snapshot,
     source_checks,
     source_difference,

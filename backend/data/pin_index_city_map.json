@@ -1,0 +1,32 @@
+{
+  "MH": {
+    "PUNE": "Pune",
+    "MUMBAI": "Mumbai",
+    "MUMBAI CITY": "Mumbai",
+    "MUMBAI SUBURBAN": "Mumbai"
+  },
+  "DL": {
+    "NEW DELHI": "Delhi",
+    "DELHI": "Delhi",
+    "CENTRAL DELHI": "Delhi",
+    "EAST DELHI": "Delhi",
+    "NORTH DELHI": "Delhi",
+    "NORTH EAST DELHI": "Delhi",
+    "NORTH WEST DELHI": "Delhi",
+    "SHAHDARA": "Delhi",
+    "SOUTH DELHI": "Delhi",
+    "SOUTH EAST DELHI": "Delhi",
+    "SOUTH WEST DELHI": "Delhi",
+    "WEST DELHI": "Delhi"
+  },
+  "KA": {
+    "BENGALURU": "Bengaluru",
+    "BENGALURU URBAN": "Bengaluru",
+    "BANGALORE": "Bengaluru",
+    "BANGALORE URBAN": "Bengaluru"
+  },
+  "TS": {
+    "HYDERABAD": "Hyderabad"
+  },
+  "unmapped": null
+}
