@@ -2,9 +2,8 @@
 from alembic import op
 import sqlalchemy as sa
 
-# NUMBERED AT MERGE
-revision = "XXXX_gre_borrower_share"
-down_revision = "0084"
+revision = "0094"
+down_revision = "0093"
 branch_labels = None
 depends_on = None
 
