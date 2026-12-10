@@ -40,6 +40,8 @@ def rates(metal: Literal['gold'] = 'gold', purity: Literal['24k','22k','18k','14
           db: Session = Depends(get_db), user: User = Depends(get_asset_user)) -> RatesResponse:
     if from_ > to:
         raise HTTPException(status_code=422, detail='from must be on or before to')
+    if (to - from_).days > 400:
+        raise HTTPException(status_code=422, detail='Choose a range of at most 400 days')
     rows = db.scalars(select(MetalRate).where(MetalRate.metal==metal,
         MetalRate.purity_code==purity, MetalRate.rate_date>=from_, MetalRate.rate_date<=to)
         .order_by(MetalRate.rate_date, MetalRate.method)).all()

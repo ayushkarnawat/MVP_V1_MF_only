@@ -1,0 +1,60 @@
+{
+  "as_of": "2026-09-30",
+  "scope": "combined",
+  "holdings": [
+    {
+      "id": "00000000-0000-0000-0000-00000000012d",
+      "name": "SGB 2020-21 Series I",
+      "gold_type": "sgb",
+      "owners": [
+        {
+          "member_id": "00000000-0000-0000-0000-000000000065",
+          "name": "Mr X",
+          "share_pct": "100"
+        }
+      ],
+      "quantity": "0",
+      "fine_grams": "0",
+      "invested": "92780",
+      "value": "0",
+      "gain": "217220",
+      "return_pct": "234.12",
+      "xirr": "22.28",
+      "status": "past",
+      "as_of": null,
+      "source": "manual",
+      "cost_basis_kind": "purchase",
+      "entry_precision": "exact",
+      "invested_label": "the amount",
+      "return_label": null,
+      "chip": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000132",
+      "name": "24K coins",
+      "gold_type": "physical",
+      "owners": [
+        {
+          "member_id": "00000000-0000-0000-0000-000000000065",
+          "name": "Mr X",
+          "share_pct": "100"
+        }
+      ],
+      "quantity": "0",
+      "fine_grams": "0",
+      "invested": "134000",
+      "value": "0",
+      "gain": "486000",
+      "return_pct": "362.69",
+      "xirr": "21.42",
+      "status": "past",
+      "as_of": null,
+      "source": "manual",
+      "cost_basis_kind": "purchase",
+      "entry_precision": "exact",
+      "invested_label": "the amount",
+      "return_label": null,
+      "chip": null
+    }
+  ]
+}

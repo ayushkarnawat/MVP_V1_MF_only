@@ -1,0 +1,17 @@
+{
+  "holding_id": "00000000-0000-0000-0000-00000000012d",
+  "reminders": [
+    {
+      "kind": "sgb_interest",
+      "date": "2026-10-28",
+      "message": "Next interest on 28 Oct",
+      "opt_in_required": false
+    },
+    {
+      "kind": "sgb_maturity",
+      "date": "2028-02-28",
+      "message": "SGB maturity on 28 Apr 2028",
+      "opt_in_required": false
+    }
+  ]
+}

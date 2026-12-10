@@ -1,0 +1,37 @@
+{
+  "holding": {
+    "id": "00000000-0000-0000-0000-000000000130",
+    "name": "SBI Gold Fund Direct Growth",
+    "gold_type": "fund",
+    "owners": [
+      {
+        "member_id": "00000000-0000-0000-0000-000000000066",
+        "name": "Mrs X",
+        "share_pct": "100"
+      }
+    ],
+    "quantity": "19233.333",
+    "fine_grams": "60.31",
+    "invested": "271200",
+    "value": "934740",
+    "gain": "663540",
+    "return_pct": "244.67",
+    "xirr": "23.46",
+    "status": "current",
+    "as_of": "2026-09-30",
+    "source": "mf_link",
+    "cost_basis_kind": "purchase",
+    "entry_precision": "exact",
+    "invested_label": "the amount",
+    "return_label": null,
+    "chip": null
+  },
+  "gross_weight_g": null,
+  "purity_code": null,
+  "purity_factor": null,
+  "honest_number": null,
+  "pledged": false,
+  "schedule": [],
+  "early_exit_date": null,
+  "maturity_date": null
+}
