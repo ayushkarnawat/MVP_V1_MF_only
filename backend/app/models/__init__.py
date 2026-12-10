@@ -3,6 +3,7 @@
 from app.models import (  # noqa: F401
     account_deletion,
     assets,
+    metals,
     admin,
     admin_modules,
     app_settings,

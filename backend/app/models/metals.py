@@ -1,0 +1,66 @@
+"""Shared reference inputs and derived gold rates; no user data."""
+import uuid
+from datetime import date, datetime, timezone
+from decimal import Decimal
+
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, JSON, Numeric, String, Uuid
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+
+
+class MetalRate(Base):
+    __tablename__ = 'metal_rates'
+    __table_args__ = (
+        CheckConstraint("metal IN ('gold','silver')", name='ck_metal_rates_metal'),
+        CheckConstraint("purity_code IN ('24k','22k','18k','14k')", name='ck_metal_rates_purity'),
+        CheckConstraint("method IN ('etf_nav_derived','ibja','admin_manual')", name='ck_metal_rates_method'),
+    )
+    rate_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    metal: Mapped[str] = mapped_column(String, primary_key=True)
+    purity_code: Mapped[str] = mapped_column(String, primary_key=True)
+    method: Mapped[str] = mapped_column(String, primary_key=True)
+    price_per_g: Mapped[Decimal] = mapped_column(Numeric(12, 4))
+    inputs_count: Mapped[int] = mapped_column(Integer)
+    spread_pct: Mapped[Decimal] = mapped_column(Numeric(12, 6))
+    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class MetalRateAnchor(Base):
+    __tablename__ = 'metal_rate_anchors'
+    __table_args__ = (
+        CheckConstraint("metal IN ('gold','silver')", name='ck_metal_anchors_metal'),
+        CheckConstraint("kind IN ('sgb_issue','sgb_premature_redemption','sgb_final_redemption','rbi_statistics','ibja_licensed')", name='ck_metal_anchors_kind'),
+    )
+    anchor_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    window_start: Mapped[date] = mapped_column(Date, primary_key=True)
+    window_end: Mapped[date] = mapped_column(Date, primary_key=True)
+    metal: Mapped[str] = mapped_column(String, primary_key=True)
+    price_per_g_999: Mapped[Decimal] = mapped_column(Numeric(12, 4), primary_key=True)
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
+    window_partial: Mapped[bool] = mapped_column(Boolean, default=False)
+    sgb_series_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    source_url: Mapped[str] = mapped_column(String)
+
+
+class GoldEtfBacking(Base):
+    __tablename__ = 'gold_etf_backing'
+    __table_args__ = (CheckConstraint("kind IN ('rbi_anchor','disclosure_check')", name='ck_gold_backing_kind'),)
+    scheme_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('schemes.id'), primary_key=True)
+    as_of_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
+    grams_held: Mapped[Decimal | None] = mapped_column(Numeric(20, 4))
+    fineness: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
+    gold_value: Mapped[Decimal | None] = mapped_column(Numeric(20, 4))
+    nav_on_date: Mapped[Decimal | None] = mapped_column(Numeric(14, 4))
+    ratio: Mapped[Decimal] = mapped_column(Numeric(20, 8))
+    disclosure_batch_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('disclosure_batches.id', ondelete='SET NULL'))
+
+
+class MetalRateCalibration(Base):
+    __tablename__ = 'metal_rate_calibrations'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    as_of: Mapped[date] = mapped_column(Date, index=True)
+    drift: Mapped[Decimal] = mapped_column(Numeric(20, 12))
+    fit_inputs: Mapped[dict] = mapped_column(JSON().with_variant(JSONB(), 'postgresql'))
