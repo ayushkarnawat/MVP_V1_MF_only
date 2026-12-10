@@ -56,6 +56,20 @@ def rows(db: Session, actor: AdminUser, tab: str, *, status: str | None = None,
         from app.services.admin.cron import IST
         from app.services.admin.today_debt import classes_changed
         return classes_changed(db, since=since, on=on if on is not None else datetime.now(IST).date())
+    if tab == "sgb_series":
+        from app.models.metals import SgbSeries
+        from app.services.gold.sgb_schedule import derived_tranches
+
+        series = derived_tranches(db) if status == "derived" else db.scalars(
+            select(SgbSeries).order_by(SgbSeries.issue_date, SgbSeries.tranche_code))
+        fields = tuple(column.name for column in SgbSeries.__table__.columns)
+        result = []
+        for row in series:
+            item = _view(row, fields)
+            for key in ("issue_price", "online_price", "rate_pct"):
+                item[key] = str(item[key]) if item[key] is not None else None
+            result.append(item)
+        return result
     if tab == "sector_map":
         from app.models.reference import SectorMap
         return [_view(row, ("id", "raw_sector", "canonical_sector", "status"))

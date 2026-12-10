@@ -1,0 +1,8 @@
+# Handoff: gre-h-g4 (H-G4: gold services)
+**Status:** OPEN (round 3 to 4). **Plan:** backend plan, "Task H-G4: Gold services" (files, signatures and tests GP-1 to GP-12 are listed there); rules `2026-12-10-gre-common-rules.md` (including "Fewer blocked reports"); spec 12.A.1, 4.4, 5 (the cost-visibility table in section 5) (section 12 wins).
+**Work in:** `C:\Users\Dell\lanes\unifolio-gre-g1`, branch `batch/gre-h-g4` (cut from `batch/gre`). Worker: Codex. No shell, no git.
+**Read first:** `ui-common-rules-codex.md`, `wave-common-rules.md`, the common rules, the plan section, the merged `services/metals/` (the `RateQuote` shape and `stale_business_days`), `services/gold/sgb_schedule.py` (H-G3), `services/assets/` (H-F3 and H-F3b: use its XIRR adapter, cash flows and lots; do not duplicate), `services/networth/` (H-F5), `tests/fixtures/gre/gold_family_x.json` (the golden family: XIRR 20.72 percent, fine grams 258.07, value 40.00 L), the existing MF look-through reader that exposes gold and silver fund rows.
+## Task queue
+That one task, tests GP-1 to GP-12 in the plan. Tests and implementation in the same pass. If a function the plan names lives under a different name in the merged code, use the merged name and report it (decide and report). If a migration is needed, name it `XXXX_gre_gold_<what>.py` (`revision = "XXXX_gre_gold_<what>"`, double quotes, `# NUMBERED AT MERGE`); none is expected.
+## What the plan leaves to you
+Footnote text for excluded holdings follows the plan's format exactly ("Returns exclude 2 holdings without a cost (₹26 L)"; reuse the foundation's lakh formatter if a Python one exists, else a small helper in the same module, tested). Report line: CODEX REPORT: H-G4.
