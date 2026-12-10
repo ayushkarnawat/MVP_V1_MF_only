@@ -59,3 +59,17 @@ def test_exchange_rolls_back_both_sides_if_new_flow_fails(db_session, gold, monk
     assert db_session.get(Asset, asset.id).status == 'active'
     assert len(list(db_session.scalars(select(Asset)))) == 1
     assert len(list(db_session.scalars(select(AssetCashFlow)))) == 1
+
+
+def test_default_credit_fractional_rate_rounds_both_sides_to_paise(db_session, gold):
+    asset, detail, lot = gold
+    lot.quantity = detail.gross_weight_g = D('10.5')
+    detail.purity_code = '22k'
+    detail.fine_weight_g = D('9.618')
+    db_session.flush()
+    quote = RateQuote(D('7123.456'), date(2022, 1, 1), 'admin_manual', 'Test', False, 0)
+    holding = GoldHolding(asset.id, 'physical', D('10.5'), quote, purity_factor=D('0.916'))
+    result = exchange.exchange(db_session, holding, quantity=D('10.5'), on=quote.as_of,
+        piece=exchange.NewPiece(name='New test coin', quantity=D('4'), purity_code='24k', form='coin'))
+    assert result.outflow.amount == result.inflow.amount == D('68513.40')
+    assert asset.status == 'past'

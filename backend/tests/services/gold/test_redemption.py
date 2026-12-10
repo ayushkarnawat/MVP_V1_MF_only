@@ -67,3 +67,19 @@ def test_denied_redemption_writes_nothing(db_session, bond):
     proposal = redemption.propose(db_session, asset.id, proposed_on=date(2028, 1, 2))
     assert redemption.confirm(db_session, proposal, held=False, on=date(2028, 1, 3)) is None
     assert asset.status == 'active' and len(flows(db_session, asset)) == 1
+
+
+def test_fractional_redemption_proposal_and_confirmation_round_half_up(db_session, bond):
+    asset, series = bond
+    purchase = next(f for f in flows(db_session, asset) if f.kind == 'purchase')
+    purchase.quantity = D('10.5')
+    anchor = db_session.scalar(select(MetalRateAnchor).where(
+        MetalRateAnchor.sgb_series_id == series.id,
+        MetalRateAnchor.kind == 'sgb_final_redemption'))
+    anchor.price_per_g_999 = D('7123.450')
+    db_session.flush()
+    proposal = redemption.propose(db_session, asset.id, proposed_on=date(2028, 1, 2))
+    assert proposal.amount == D('74796.23')
+    result = redemption.confirm(db_session, proposal, held=True, on=date(2028, 1, 3))
+    assert result.amount == D('74796.23') and result.quantity == D('10.5')
+    assert asset.status == 'past'

@@ -338,3 +338,90 @@ def test_invalid_override_and_null_patch_do_not_write(client, family):
     db = _db(client)
     assert db.scalar(select(AssetValuation.id).where(AssetValuation.asset_id == UUID(aid))) is None
     db.close()
+
+
+def test_footnote_counts_rough_and_unpriced_etf_but_only_priced_value(client, family):
+    from app.services.gold.quick_capture import capture
+    seed_family(client, family[1], only='gold_bees')
+    db = _db(client)
+    etf = db.scalar(select(Asset).where(Asset.user_id == family[1], Asset.subtype == 'etf'))
+    etf.cost_basis_kind = 'unknown'
+    db.query(NavHistory).delete()
+    capture(db, user_id=family[1], member_id=MEMBERS[0], grams=D('175'))
+    db.commit()
+    db.close()
+    response = client.get('/gold/dashboard', headers=family[0])
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body['holdings']) == 2 and body['excluded_count'] == 2
+    assert body['excluded_value'] == body['tiles']['excluded_value'] == '2712500'
+    assert body['footnote'] == 'Returns exclude 2 holdings without a cost (₹27.13 L)'
+
+
+def test_patch_pledge_creates_loan_and_unpledge_closes_it(client, family):
+    from app.models.assets import AssetLiability
+    aid = add(client, family[0]).json()['holding']['id']
+    path = f'/gold/holdings/{aid}'
+    response = client.patch(path, headers=family[0], json={'pledged':True})
+    assert response.status_code == 200 and response.json()['pledged'] is True
+    db = _db(client)
+    loan = db.scalar(select(AssetLiability).where(AssetLiability.asset_id == UUID(aid)))
+    assert loan is not None and loan.closed_on is None and loan.kind == 'gold_loan'
+    loan_id = loan.id
+    db.close()
+    response = client.patch(path, headers=family[0], json={'pledged':False})
+    assert response.status_code == 200 and response.json()['pledged'] is False
+    db = _db(client)
+    assert db.get(AssetLiability, loan_id).closed_on == ON
+    assert db.get(GoldDetail, UUID(aid)).pledged is False
+    db.close()
+
+
+@pytest.mark.parametrize('gold_type,held_in', [('etf','demat'), ('fund','mf_folio')])
+@pytest.mark.parametrize('category,name', [
+    ('Equity Scheme - Large Cap Fund','Synthetic equity fund'),
+    ('Exchange Traded Funds (ETFs) - Silver ETF','Synthetic Silver ETF'),
+])
+def test_non_gold_scheme_rejected_without_writing(client, family, gold_type, held_in, category, name):
+    db = _db(client)
+    scheme = Scheme(name=name, amc_name='Synthetic AMC', sebi_category=category)
+    db.add(scheme)
+    db.commit()
+    sid = scheme.id
+    db.close()
+    response = add(client, family[0], gold_type=gold_type, scheme_id=str(sid), held_in=held_in)
+    assert response.status_code == 422
+    assert response.json()['detail'] == 'Choose a gold scheme'
+    db = _db(client)
+    assert db.scalar(select(Asset.id).where(Asset.user_id == family[1])) is None
+    db.close()
+
+
+@pytest.mark.parametrize('gold_type,held_in', [('etf','mf_folio'), ('fund','demat')])
+def test_scheme_holding_location_must_match_type(client, family, gold_type, held_in):
+    seed_family(client, family[1])
+    response = add(client, family[0], gold_type=gold_type, scheme_id=str(UUID(int=403)), held_in=held_in)
+    assert response.status_code == 422
+    assert response.json()['detail'] == 'Choose demat for an ETF or a mutual fund folio for a gold fund'
+
+
+@pytest.mark.parametrize('gold_type,held_in', [('etf','demat'), ('fund','mf_folio')])
+def test_gold_scheme_and_matching_location_can_be_added(client, family, gold_type, held_in):
+    db = _db(client)
+    scheme = Scheme(name='Synthetic Gold ETF' if gold_type == 'etf' else 'Synthetic Gold Fund',
+                    amc_name='Synthetic AMC', sebi_category='Other Scheme - FoF Domestic' if gold_type == 'fund'
+                    else 'Exchange Traded Funds (ETFs) - Gold ETF')
+    db.add(scheme)
+    db.flush()
+    sid = scheme.id
+    db.add(NavHistory(scheme_id=sid, date=ON, nav=D('100')))
+    db.commit()
+    db.close()
+    response = add(client, family[0], gold_type=gold_type, scheme_id=str(sid), held_in=held_in)
+    assert response.status_code == 201
+    row = response.json()['holding']
+    assert row['gold_type'] == gold_type and row['value'] == '1000'
+    db = _db(client)
+    detail = db.get(GoldDetail, UUID(row['id']))
+    assert detail.scheme_id == sid and detail.held_in == held_in
+    db.close()

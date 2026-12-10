@@ -76,7 +76,7 @@ def confirm(db: Session, action_id: UUID, *, confirmed_by: UUID,
                 continue
             changed = False
             for flow in flows:
-                if flow.source == 'manual' and flow.quantity is not None:
+                if flow.source in {'manual', 'estimate'} and flow.quantity is not None:
                     flow.quantity *= factor
                     if flow.unit_price is not None:
                         flow.unit_price /= factor
