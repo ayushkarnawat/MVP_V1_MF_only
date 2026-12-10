@@ -49,7 +49,7 @@ def read_series(path: Path = CSV_PATH) -> list[SgbSeries]:
                 price = _decimal(row["issue_price_inr_per_g"])
                 sub_open = date.fromisoformat(row["sub_open"])
                 sub_close = date.fromisoformat(row["sub_close"])
-                flag = row["issue_date_confirmed_by_redemption_pr"]
+                flag = row["issue_date_confirmed_by_redemption_pr"].strip().split(" ")[0]  # draft has "Y (manual read)" variants
                 if flag not in {"Y", "N"}:
                     raise ValueError("Missing issue-date confirmation flag")
                 issue = date.fromisoformat(row["issue_date"])

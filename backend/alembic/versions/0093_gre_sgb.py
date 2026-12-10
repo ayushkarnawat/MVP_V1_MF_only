@@ -3,9 +3,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
-# NUMBERED AT MERGE
-revision = "XXXX_gre_sgb"
-down_revision = "0084"
+revision = "0093"
+down_revision = "0092"
 branch_labels = None
 depends_on = None
 
