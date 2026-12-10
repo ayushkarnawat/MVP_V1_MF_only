@@ -1,4 +1,5 @@
 """Atomic ownership replacement; shares are percentages of the whole asset."""
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
@@ -49,3 +50,9 @@ def set_owners(db: Session, asset_id: UUID, rows: list[OwnerShare]) -> None:
 def family_share(db: Session, asset_id: UUID) -> Decimal:
     return db.scalar(select(func.sum(AssetOwner.share_pct)).where(
         AssetOwner.asset_id == asset_id, AssetOwner.household_member_id.is_not(None))) or Decimal('0')
+
+
+def selected_share(db: Session, asset_id: UUID, member_ids: Sequence[UUID]) -> Decimal:
+    """Percentage of the whole asset held by the selected members only."""
+    return db.scalar(select(func.sum(AssetOwner.share_pct)).where(
+        AssetOwner.asset_id == asset_id, AssetOwner.household_member_id.in_(member_ids))) or Decimal('0')

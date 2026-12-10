@@ -38,3 +38,5 @@ No local Postgres. Every test marked for Postgres (`TEST_DATABASE_URL`) is liste
 
 ## Gold and Real Estate program (batch/gre), numbered 10 Dec 2026
 Base head 0084 (sv2-rc). 0085 gre_spine (H-F1), 0086 gre_metals (H-G1), 0087 gre_plumbing and 0088 gre_consent_purpose (H-F2), 0089 gre_price_index (H-R2). **Collision to resolve at staging:** `sv2-retire-rc` also uses 0085 and is deliberately not in this base; when it is merged during the staging run, renumber it after the last GRE migration.
+
+0091 gre_consent_document_type (H-X2: adds `asset_tracking` to the consentdocumenttype enum; the Postgres-only ALTER TYPE runs on the VM). Numbered 10 Dec evening.
