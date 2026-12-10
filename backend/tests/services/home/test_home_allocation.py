@@ -137,7 +137,7 @@ def test_allocation_classes_are_complete_and_ordered():
         ("equity", "Equity", "live"),
         ("debt", "Debt", "live"),
         ("gold", "Gold", "live"),
-        ("real_estate", "Real Estate (REITs and InvITs)", "live"),
+        ("real_estate", "Real Estate (property and REITs)", "live"),
         ("others", "Others", "live"),
         ("direct_stocks", "Direct stocks", "coming_soon"),
         ("fds_bonds", "FDs and bonds", "coming_soon"),
@@ -660,7 +660,8 @@ def test_loader_zero_holdings_runs_no_statement(db_session):
             members=[(member_id, member_name)],
         ))
     event.remove(db_session.bind, "before_cursor_execute", listener)
-    assert statements == []
+    # One active-asset existence query is added to the legacy zero-statement MF path.
+    assert len(statements) == 1
     assert result.total_value == Decimal("0.00")
     assert all(row.value == Decimal("0.00") for row in _live_rows(result).values())
 
@@ -686,8 +687,8 @@ def test_loader_statement_budgets_for_analytics_and_fallback(db_session):
         event.remove(db_session.bind, "before_cursor_execute", listener)
         counts.append(len(statements))
         db_session.expire_all()
-    # The shared reader skips the freshness query when no row is stored, so the fallback costs 2 (was 3).
-    assert counts == [2, 2]
+    # Legacy analytics/fallback each cost 2; add exactly one active-asset existence query.
+    assert counts == [3, 3]
 
 
 def test_loader_does_not_mutate_section_or_call_recompute_or_dispatch(db_session):

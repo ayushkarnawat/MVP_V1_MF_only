@@ -11,11 +11,11 @@
     {
       "label": "Mutual Funds",
       "status": "live",
-      "current_value": "3012.00",
-      "percentage": "100.00",
-      "invested": "3000.00",
-      "gain_loss": "12.00",
-      "xirr": "0.02500388494063320481590854151"
+      "current_value": "2002.00",
+      "percentage": "66.47",
+      "invested": "2000.00",
+      "gain_loss": "2.00",
+      "xirr": null
     },
     {
       "label": "Direct Stocks",
@@ -55,11 +55,11 @@
     },
     {
       "label": "Gold",
-      "status": "coming_soon",
-      "current_value": null,
-      "percentage": null,
-      "invested": null,
-      "gain_loss": null,
+      "status": "live",
+      "current_value": "1010.00",
+      "percentage": "33.53",
+      "invested": "1000.00",
+      "gain_loss": "10.00",
       "xirr": null
     },
     {

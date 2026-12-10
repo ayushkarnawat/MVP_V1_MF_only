@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Sequence
 
 from app.core.decimal_utils import quantize_amount
 from app.services.dashboard.portfolio_schemas import InstrumentBucketOut, zero_unsigned
 from app.services.dashboard.schemas import HoldingRow
 from app.services.dashboard.xirr import DashboardXirrSummary
+from app.services.home.allocation import bucket_class
 
 
 _COMING_SOON_LABELS = (
@@ -17,25 +18,26 @@ _COMING_SOON_LABELS = (
 def compute_instrument_allocation(
     holdings: Sequence[HoldingRow], xirr_summary: DashboardXirrSummary
 ) -> list[InstrumentBucketOut]:
-    valued = [
-        row for row in holdings if not row.nav_unavailable and row.current_value is not None
-    ]
-    current_value = sum(
-        (quantize_amount(Decimal(row.current_value)) for row in valued), Decimal("0.00")
-    )
-    invested = sum(
-        (quantize_amount(Decimal(row.amount_invested)) for row in valued), Decimal("0.00")
-    )
-    mutual_funds = InstrumentBucketOut(
-        label="Mutual Funds", status="live",
-        current_value=current_value, percentage=Decimal("100.00") if current_value > 0 else Decimal("0.00"),
-        invested=invested, gain_loss=zero_unsigned(current_value - invested), xirr=xirr_summary.lifetime_xirr,
-    )
-    coming_soon = [
-        InstrumentBucketOut(
-            label=label, status="coming_soon",
-            current_value=None, percentage=None, invested=None, gain_loss=None, xirr=None,
-        )
-        for label in _COMING_SOON_LABELS
-    ]
-    return [mutual_funds, *coming_soon]
+    valued = [row for row in holdings if not row.nav_unavailable and row.current_value is not None]
+    gold = [row for row in valued if bucket_class(row.sebi_category or '', row.scheme_name) == 'gold']
+    gold_ids = {id(row) for row in gold}
+    mutual = [row for row in valued if id(row) not in gold_ids]
+    total = sum((quantize_amount(Decimal(row.current_value)) for row in valued), Decimal('0.00'))
+
+    def bucket(label: str, rows: Sequence[HoldingRow], xirr: str | None) -> InstrumentBucketOut:
+        value = sum((quantize_amount(Decimal(row.current_value)) for row in rows), Decimal('0.00'))
+        invested = sum((quantize_amount(Decimal(row.amount_invested)) for row in rows), Decimal('0.00'))
+        return InstrumentBucketOut(label=label, status='live', current_value=value,
+            percentage=(value / total * 100).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) if total else Decimal('0.00'),
+            invested=invested, gain_loss=zero_unsigned(value - invested), xirr=xirr)
+
+    result = [bucket('Mutual Funds', mutual, None if gold else xirr_summary.lifetime_xirr)]
+    for label in _COMING_SOON_LABELS:
+        if label == 'Gold' and gold:
+            gold_bucket = bucket(label, gold, None)
+            gold_bucket.percentage = Decimal('100.00') - result[0].percentage if total else Decimal('0.00')
+            result.append(gold_bucket)
+        else:
+            result.append(InstrumentBucketOut(label=label, status='coming_soon', current_value=None,
+                percentage=None, invested=None, gain_loss=None, xirr=None))
+    return result

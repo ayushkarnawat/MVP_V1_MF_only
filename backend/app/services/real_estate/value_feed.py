@@ -78,3 +78,13 @@ def current_value(db: Session, asset: Asset, on: date) -> ValueView:
                          needs_worth_about_today=old_purchase)
     return ValueView(value=anchor.value, source_label=anchor.source, as_of=anchor.as_of, mode=mode,
                      needs_worth_about_today=(anchor.source == 'purchase' and (old_purchase or estimate is None)))
+
+
+def gross_value(db: Session, asset: Asset, on: date) -> Decimal | None:
+    """Property page and net worth share the construction and index rules."""
+    from app.services.real_estate.cost import total_invested
+
+    detail = db.get(PropertyDetail, asset.id)
+    if detail is not None and detail.possession_status == 'under_construction':
+        return total_invested(db, asset, on)
+    return current_value(db, asset, on).value

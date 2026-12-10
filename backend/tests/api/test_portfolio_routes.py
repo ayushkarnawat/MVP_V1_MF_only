@@ -196,7 +196,10 @@ def test_portfolio_summary_total_value_matches_home_summary(portfolio_client):
     allocation = client.get("/household/aggregate/portfolio-allocation").json()
     series = client.get("/household/aggregate/portfolio-value-series?days=30").json()
     assert summary["total_value"] == home_summary["total_value"]
-    assert summary["total_value"] == allocation["buckets"][0]["current_value"]
+    assert Decimal(summary["total_value"]) == sum(
+        (Decimal(bucket["current_value"]) for bucket in allocation["buckets"] if bucket["status"] == "live"),
+        Decimal("0.00"),
+    )
     assert series["points"][-1]["value"] == summary["total_value"]
     assert summary["today_gain"] == home_summary["change_amount"]
 
@@ -326,7 +329,10 @@ def test_portfolio_parity_with_home_across_variants(variant, monkeypatch):
                 Decimal("0.00"),
             )
             assert summary["total_value"] == home_summary["total_value"]
-            assert summary["total_value"] == allocation["buckets"][0]["current_value"]
+            assert Decimal(summary["total_value"]) == sum(
+                (Decimal(bucket["current_value"]) for bucket in allocation["buckets"] if bucket["status"] == "live"),
+                Decimal("0.00"),
+            )
             assert Decimal(summary["total_value"]) == holdings_total
             if not series["empty"]:
                 assert series["points"][-1]["value"] == summary["total_value"]

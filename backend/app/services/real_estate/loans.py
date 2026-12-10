@@ -6,6 +6,10 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP, localcontext
 
+from sqlalchemy.orm import Session
+
+from app.models.assets import AssetLiability
+
 _ZERO = Decimal(0)
 _MAX_MONTHLY_RATE = Decimal("0.025")
 _RATE_TOLERANCE = Decimal("1e-24")
@@ -158,3 +162,19 @@ def ltv(outstanding: Decimal, value: Decimal) -> Decimal | None:
     _decimal(outstanding, "outstanding", zero=True)
     _decimal(value, "value", zero=True)
     return outstanding / value * 100 if value else None
+
+
+def current_balance(db: Session, loan: AssetLiability, on: date) -> tuple[Decimal | None, date, str]:
+    from app.services.assets.liabilities import latest_balance
+
+    observation = latest_balance(db, loan.id, on)
+    if observation is not None and observation.source != 'estimate':
+        return observation.outstanding, observation.as_on, observation.source
+    if all(value is not None for value in
+           (loan.original_amount, loan.emi, loan.rate_pct, loan.tenure_months, loan.start_date)):
+        terms = LoanTerms(loan.original_amount, loan.emi, loan.rate_pct, loan.tenure_months)
+        return balance_after(terms, loan.start_date, on), on, 'estimate'
+    if observation is not None:
+        return observation.outstanding, observation.as_on, observation.source
+    return None, on, 'estimate'
+

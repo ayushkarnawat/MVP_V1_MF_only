@@ -20,7 +20,6 @@ from app.models.assets import (Asset, AssetCashFlow, AssetLiability, AssetOwner,
     AssetValuation, LiabilityBalance, PropertyDetail, PropertyRecurringItem)
 from app.models.real_estate_ref import PinDirectory
 from app.services.assets.cash_flows import Money, Quantity, FlowIn, add_flow, _reject_float
-from app.services.assets.liabilities import latest_balance
 from app.services.assets.owners import OwnerShare, set_owners
 from app.services.assets.valuations import ValuationIn, append, today_ist
 from app.services.fund_page.scope import resolve_scope
@@ -243,9 +242,8 @@ def property_view(db: Session, asset: Asset, member_ids: list[UUID], on: date) -
     view = value_feed.current_value(db, asset, on)
     invested = cost.total_invested(db, asset, on)
     construction = detail is not None and detail.possession_status == 'under_construction'
-    gross = invested if construction else view.value
+    gross = value_feed.gross_value(db, asset, on)
     debt = Decimal(0)
-    family_fraction = ownership.family_share(ownership.Ownership(owners))
     for loan in db.scalars(select(AssetLiability).where(AssetLiability.asset_id == asset.id,
         (AssetLiability.start_date.is_(None) | (AssetLiability.start_date <= on)),
         (AssetLiability.closed_on.is_(None) | (AssetLiability.closed_on > on)))):
@@ -253,9 +251,8 @@ def property_view(db: Session, asset: Asset, member_ids: list[UUID], on: date) -
         if balance is None:
             debt = None
             break
-        borrower_fraction = ownership.loan_share(ownership.Ownership(owners),
-            ownership.LoanOwnership(loan.borrower_share_pct))
-        scoped_fraction = borrower_fraction * fraction / family_fraction if family_fraction else Decimal(0)
+        scoped_fraction = ownership.selected_loan_share(ownership.Ownership(owners),
+            ownership.LoanOwnership(loan.borrower_share_pct), member_ids)
         debt += balance * scoped_fraction
     annual = Decimal(0)
     if not construction:
@@ -498,16 +495,7 @@ class LoanView(LoanTermsView):
 
 
 def _loan_balance(db: Session, loan: AssetLiability, on: date) -> tuple[Decimal | None, date, str]:
-    observation = latest_balance(db, loan.id, on)
-    if observation is not None and observation.source != 'estimate':
-        return observation.outstanding, observation.as_on, observation.source
-    if all(value is not None for value in
-           (loan.original_amount, loan.emi, loan.rate_pct, loan.tenure_months, loan.start_date)):
-        terms = loans.LoanTerms(loan.original_amount, loan.emi, loan.rate_pct, loan.tenure_months)
-        return loans.balance_after(terms, loan.start_date, on), on, 'estimate'
-    if observation is not None:
-        return observation.outstanding, observation.as_on, observation.source
-    return None, on, 'estimate'
+    return loans.current_balance(db, loan, on)
 
 
 def _active_property(db: Session, user: User, id: UUID) -> tuple[Asset, PropertyDetail]:
@@ -555,8 +543,7 @@ def add_property_loan(id: UUID, body: LoanIn, user: User = Depends(get_asset_use
                 as_on=balance_date, source=body.source))
             db.flush()
         outstanding, as_on, source = _loan_balance(db, loan, on)
-        gross = (cost.total_invested(db, asset, on) if detail.possession_status == 'under_construction'
-                 else value_feed.current_value(db, asset, on).value)
+        gross = value_feed.gross_value(db, asset, on)
         response = LoanView(id=loan.id, amount=loan.original_amount, emi=loan.emi,
             rate=loan.rate_pct, months=loan.tenure_months, first_emi_date=loan.start_date,
             borrower_share_pct=loan.borrower_share_pct, outstanding=outstanding, as_on=as_on,
