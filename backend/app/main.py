@@ -13,6 +13,7 @@ from starlette.types import Receive, Scope, Send
 
 from app.api import analytics, auth, cas_imports, dashboard, fund_page, fund_xray, home, home_news, imports, legal, portfolio, portfolio_insights, scenarios, search
 from app.api import notifications, vault
+from app.api import assets as gre_assets, gold as gre_gold, metals as gre_metals, networth as gre_networth, places as gre_places, real_estate as gre_real_estate
 from app.api import contacts, folio_health, freshness, reminders
 from app.config import settings
 from app.api import export as report_export
@@ -294,6 +295,8 @@ app.include_router(admin_search.router)
 app.include_router(admin_privacy.router)
 app.include_router(site_banner.router)
 app.include_router(explore_api.router)
+for _gre_router in (gre_assets, gre_gold, gre_metals, gre_networth, gre_places, gre_real_estate):  # Gold and Real Estate program
+    app.include_router(_gre_router.router)
 # Keep the auth-prefixed endpoint and the red-lane shell's sign-out URL.
 app.add_api_route("/admin/api/sign-out", admin_auth.sign_out, methods=["POST"], status_code=204)
 
