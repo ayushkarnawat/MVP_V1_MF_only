@@ -191,6 +191,7 @@ class ConsentAction(str, enum.Enum):
 
 
 class ConsentPurpose(str, enum.Enum):
+    ASSET_TRACKING = "asset_tracking"
     SERVICE_AGREEMENT = "service_agreement"
     ACCOUNT_AND_AUTHENTICATION = "account_and_authentication"
     PORTFOLIO_TRACKING_ANALYTICS = "portfolio_tracking_analytics"
