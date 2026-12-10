@@ -70,6 +70,10 @@ def extract(source: Path = PAGE, output: Path = ROOT) -> list[dict]:
     (output / '_plan.css').write_text(styles(source.read_text(encoding='utf-8')), encoding='utf-8', newline='\n')
     counts = {}
     manifest = []
+    # A reworded caption changes the slug: remove stale state files (and their renders) so none is orphaned.
+    for sid in {f['set'] for f in frames}:
+        for stale in (output / sid).glob('[0-9][0-9]-*'):
+            stale.unlink()
     for frame in sorted(frames, key=state_key):
         sid = frame['set']
         counts[sid] = counts.get(sid, 0) + 1
