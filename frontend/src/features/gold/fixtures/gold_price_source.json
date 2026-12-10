@@ -1,0 +1,12 @@
+{
+  "price_per_g": "15500",
+  "as_of": "2026-09-30",
+  "inputs_count": 14,
+  "spread_pct": "0.21",
+  "low_confidence": true,
+  "price_22k_per_g": "14198",
+  "last_check": {
+    "label": "SGB 2020-21 XII redemption, 9 Sep 2026",
+    "within_pct": "0.3"
+  }
+}
