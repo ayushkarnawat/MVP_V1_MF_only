@@ -1,0 +1,11 @@
+{
+  "estimate": {
+    "value": "14000000",
+    "source_label": "NHB RESIDEX Pune · Jun 2026",
+    "as_of": "2026-09-30",
+    "revised": true,
+    "lower_confidence": false,
+    "residential_index_guide": false,
+    "disclaimer": "Not a valuation; not for tax, loan, legal or sale purposes"
+  }
+}

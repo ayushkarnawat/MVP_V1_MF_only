@@ -1,0 +1,360 @@
+"""H-R4 API contracts. Run with TestClient under Claude, never from the worker."""
+import json
+from datetime import date, datetime, timezone
+from decimal import Decimal
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import pytest
+from sqlalchemy import select
+
+from app.api import real_estate as api
+from app.models.assets import (Asset, AssetCashFlow, AssetLiability, AssetOwner,
+    AssetValuation, LiabilityBalance, PropertyDetail, PropertyRecurringItem)
+from app.models.user import HouseholdMember, User
+from app.services.auth.session import get_asset_user, get_data_user
+from tests.api.test_head_change_consent import _signed_up_and_consented, _withdraw
+from tests.api.test_head_change_routes import _db
+
+FIXTURES = Path(__file__).resolve().parents[1] / 'fixtures' / 'gre'
+ON = date(2026, 9, 30)
+MEMBERS = [UUID(int=101), UUID(int=102)]
+
+
+def payload(name):
+    return json.loads((FIXTURES / 'payloads' / name).read_text())
+
+
+@pytest.fixture
+def family(client):
+    headers, user_id = _signed_up_and_consented(client, '+919300009401')
+    client.app.dependency_overrides[get_asset_user] = get_data_user
+    client.app.dependency_overrides[api.today_ist] = lambda: ON
+    db = _db(client)
+    members = [HouseholdMember(id=mid, user_id=UUID(user_id), name=name,
+               created_at=datetime.now(timezone.utc))
+               for mid, name in zip(MEMBERS, ('Mr X', 'Mrs X'))]
+    db.add_all(members)
+    db.commit()
+    db.close()
+    yield headers, UUID(user_id)
+    client.app.dependency_overrides.pop(get_asset_user, None)
+    client.app.dependency_overrides.pop(api.today_ist, None)
+
+
+def seed_family(client, user_id):
+    source = json.loads((FIXTURES / 're_family_x.json').read_text())
+    db = _db(client)
+    for index, prop in enumerate(source['properties'], 1):
+        aid = UUID(int=200 + index)
+        db.add(Asset(id=aid, user_id=user_id, asset_class='real_estate',
+            subtype=prop['type'], name=prop['name'], status='active',
+            acquired_on=date.fromisoformat(prop['purchase_date']), acquired_on_precision='day',
+            cost_basis_kind='purchase', entry_precision='exact', source='manual'))
+        db.flush()
+        db.add(PropertyDetail(asset_id=aid, group=prop['type'], type=prop['type'],
+            occupancy='rented' if prop['monthly_rent'] != '0' else 'self_occupied',
+            value_mode='fixed'))
+        for owner in prop['owners']:
+            db.add(AssetOwner(asset_id=aid, household_member_id=MEMBERS[owner['member'] == 'Mrs X'],
+                              share_pct=Decimal(owner['share_percent'])))
+        for flow in prop['capital_flows']:
+            db.add(AssetCashFlow(asset_id=aid, flow_date=date.fromisoformat(flow['date']),
+                kind=flow['kind'], amount=abs(Decimal(flow['amount'])), source='manual'))
+        for val in prop['valuations']:
+            db.add(AssetValuation(asset_id=aid, as_of=date.fromisoformat(val['date']),
+                value=Decimal(val['value']), source={'self_estimate':'self',
+                'broker_estimate':'broker'}.get(val['source'], val['source'])))
+        for loan in prop['loans']:
+            liability = AssetLiability(asset_id=aid, kind='home_loan')
+            db.add(liability)
+            db.flush()
+            db.add(LiabilityBalance(liability_id=liability.id, as_on=ON,
+                outstanding=Decimal(loan['balance']), source='manual'))
+        if prop['monthly_rent'] != '0':
+            db.add(PropertyRecurringItem(asset_id=aid, kind='rent', frequency='monthly',
+                amount=Decimal(prop['monthly_rent']), from_date=date(2021,7,1),
+                escalation_pct=Decimal(0)))
+    db.commit()
+    db.close()
+
+
+def add(client, headers, **changes):
+    return client.post('/real-estate/properties', headers=headers, json={
+        'type':'flat', 'pin':'411001', 'purchase_price':'7500000',
+        'purchase_month':'2021-06', **changes})
+
+
+def test_add_property_four_fields_creates_asset_with_estimate_preview(client, family):
+    headers, _ = family
+    response = add(client, headers)
+    assert response.status_code == 201
+    body = response.json()
+    assert body['property']['type'] == 'flat'
+    assert body['property']['current_value'] == '7500000'
+    assert 'estimate_preview' in body
+    db = _db(client)
+    aid = UUID(body['property']['id'])
+    assert db.get(Asset, aid).acquired_on == date(2021,6,1)
+    assert db.scalar(select(AssetOwner).where(AssetOwner.asset_id == aid)).share_pct == 100
+    assert db.scalar(select(AssetValuation).where(AssetValuation.asset_id == aid)).source == 'purchase'
+    db.close()
+
+
+def test_value_date_and_source_saved_atomically(client, family):
+    headers, _ = family
+    aid = add(client, headers).json()['property']['id']
+    url = f'/real-estate/properties/{aid}/valuations'
+    assert client.post(url, headers=headers, json={'value':'9800000', 'as_of':'2023-03-31'}).status_code == 422
+    assert client.post(url, headers=headers, json={'value':'9800000','as_of':'2023-03-31','source':'broker'}).status_code == 201
+    db = _db(client)
+    rows = db.scalars(select(AssetValuation).where(AssetValuation.asset_id == UUID(aid))).all()
+    assert len(rows) == 2
+    assert {(v.value, v.as_of, v.source) for v in rows} >= {(Decimal('9800000'), date(2023,3,31), 'broker')}
+    db.close()
+
+
+def test_duplicate_property_warning_in_response(client, family):
+    headers, _ = family
+    first = add(client, headers, member_id=str(MEMBERS[0])).json()['property']['id']
+    second = add(client, headers, member_id=str(MEMBERS[1]), purchase_price='8000000')
+    assert second.status_code == 201
+    assert second.json()['possible_duplicate_of'] == [first]
+
+
+def test_old_purchase_returns_worth_about_today_prompt_flag(client, family):
+    response = add(client, family[0])
+    assert response.json()['property']['needs_worth_about_today'] is True
+    assert response.json()['property']['appreciation_pct'] is None
+
+
+def test_dashboard_payload_matches_golden_json(client, family):
+    headers, uid = family
+    seed_family(client, uid)
+    response = client.get('/real-estate/dashboard', headers=headers)
+    assert response.status_code == 200
+    assert response.json() == payload('re_dashboard_family.json')
+
+
+def test_empty_payload_matches_golden_json(client, family):
+    assert client.get('/real-estate/dashboard', headers=family[0]).json() == payload('re_empty.json')
+
+
+def test_member_and_aggregate_share_one_function(client, family, monkeypatch):
+    headers, uid = family
+    seed_family(client, uid)
+    calls = []
+    original = api.build_dashboard
+    def record(*args, **kwargs):
+        calls.append(1)
+        return original(*args, **kwargs)
+    monkeypatch.setattr(api, 'build_dashboard', record)
+    combined = client.get('/real-estate/dashboard', headers=headers).json()
+    member = client.get('/real-estate/dashboard', headers=headers, params={'scope':str(MEMBERS[1])}).json()
+    assert len(calls) == 2
+    assert Decimal(combined['tiles']['current_value']) == Decimal('85000000')
+    assert Decimal(member['tiles']['current_value']) == Decimal('12750000')
+    assert len(member['properties']) == 2
+
+
+def test_other_users_member_id_returns_404(client, family):
+    assert client.get('/real-estate/dashboard', headers=family[0], params={'scope':str(uuid4())}).status_code == 404
+    assert add(client, family[0], member_id=str(uuid4())).status_code == 404
+
+
+@pytest.mark.parametrize('suffix,method', [('', 'get'), ('','patch'), ('/growth','get'), ('/valuations','post')])
+def test_missing_property_returns_404(client, family, suffix, method):
+    url = f'/real-estate/properties/{uuid4()}{suffix}'
+    kwargs = {'json':{'value':'1','as_of':'2026-09-30','source':'self'}} if suffix == '/valuations' else ({'json':{'name':'Flat'}} if method == 'patch' else {})
+    assert getattr(client, method)(url, headers=family[0], **kwargs).status_code == 404
+
+
+def test_cross_account_property_is_hidden(client, family):
+    aid = add(client, family[0]).json()['property']['id']
+    other, _ = _signed_up_and_consented(client, '+919300009402')
+    for suffix in ('', '/growth'):
+        assert client.get(f'/real-estate/properties/{aid}{suffix}', headers=other).status_code == 404
+    assert client.patch(f'/real-estate/properties/{aid}', headers=other, json={'name':'Other'}).status_code == 404
+    assert client.post(f'/real-estate/properties/{aid}/valuations', headers=other,
+        json={'value':'1','as_of':'2026-09-30','source':'self'}).status_code == 404
+
+
+def test_no_consent_returns_403(client):
+    headers, uid = _signed_up_and_consented(client, '+919300009403')
+    assert client.get('/real-estate/dashboard', headers=headers).status_code == 403
+    assert add(client, headers).status_code == 403
+    _withdraw(client, uid, 'head_change')
+    assert client.get('/real-estate/dashboard', headers=headers).status_code == 403
+
+
+def test_money_fields_are_strings_and_payload_has_footnote_fields(client, family):
+    seed_family(client, family[1])
+    body = client.get('/real-estate/dashboard', headers=family[0]).json()
+    for key in ('current_value','invested','loans','net_value','annual_rent','excluded_value'):
+        assert isinstance(body['tiles'][key], str)
+    assert body['tiles']['excluded_count'] == 0
+    for prop in body['properties']:
+        for key in ('current_value','invested','loans','net_value','annual_rent'):
+            assert isinstance(prop[key], str)
+
+
+@pytest.mark.parametrize('changes', [{'purchase_price':1.5}, {'purchase_price':'NaN'},
+    {'purchase_price':'-1'}, {'purchase_month':'2027-01'}, {'type':'unknown'}, {'pin':'123'}])
+def test_invalid_add_does_not_write(client, family, changes):
+    assert add(client, family[0], **changes).status_code == 422
+    db = _db(client)
+    assert db.scalar(select(Asset.id).where(Asset.user_id == family[1])) is None
+    db.close()
+
+
+def test_patch_mode_and_valuation_history(client, family):
+    headers, _ = family
+    aid = add(client, headers).json()['property']['id']
+    assert client.patch(f'/real-estate/properties/{aid}', headers=headers,
+        json={'name':'Our flat','value_mode':'fixed','occupancy':'vacant'}).status_code == 200
+    body = client.get(f'/real-estate/properties/{aid}', headers=headers).json()
+    assert body['property']['name'] == 'Our flat'
+    assert body['property']['occupancy'] == 'vacant'
+    assert len(body['valuations']) == 1
+
+
+def test_growth_is_dated_and_keeps_negative_net_value(client, family):
+    headers, uid = family
+    seed_family(client, uid)
+    response = client.get(f'/real-estate/properties/{UUID(int=201)}/growth', headers=headers)
+    assert response.status_code == 200
+    points = response.json()['points']
+    assert points[-1]['gross_value'] == '13500000'
+    assert points[-1]['net_value'] == '9000000'
+    assert points[-1]['invested'] == '8300000'
+
+
+def test_estimate_uncovered_and_agricultural_returns_null(client, family):
+    params = {'pin':'411001','type':'flat','anchor_value':'7500000','anchor_date':'2021-06-01'}
+    assert client.get('/real-estate/estimate', headers=family[0], params=params).json()['estimate'] is None
+    assert client.get('/real-estate/estimate', headers=family[0], params=params | {'type':'agricultural'}).json()['estimate'] is None
+
+
+def test_property_and_growth_goldens_match_live_routes(client, family):
+    seed_family(client, family[1])
+    url = f'/real-estate/properties/{UUID(int=201)}'
+    expected = payload('re_property_valuation.json')
+    # R6 loads the RR provider; the worked example remains explicitly a placeholder.
+    expected['ready_reckoner'] = None
+    assert client.get(url, headers=family[0]).json() == expected
+    assert client.get(url + '/growth', headers=family[0]).json() == payload('re_growth.json')
+
+
+def test_every_hand_authored_payload_validates():
+    api.Dashboard.model_validate(payload('re_dashboard_family.json'))
+    api.Dashboard.model_validate(payload('re_empty.json'))
+    api.PropertyResponse.model_validate(payload('re_property_valuation.json'))
+    api.PropertyValueIn.model_validate(payload('re_update_value_sheet.json'))
+    api.GrowthResponse.model_validate(payload('re_growth.json'))
+    for card in payload('re_card_variants.json'):
+        api.PropertyView.model_validate(card)
+    for name in ('re_index_check.json', 're_index_revised.json'):
+        api.EstimateResponse.model_validate(payload(name))
+    rr = payload('re_property_valuation.json')['ready_reckoner']
+    assert rr['rr_source'] == 'placeholder'
+    assert rr['value'] == '10702341' and rr['difference_percent'] == '26.14'
+
+
+def test_covered_estimate_preview_is_read_only_and_continuous(client, family):
+    from app.models.price_index import PriceIndexSeries
+    from app.models.real_estate_ref import PinDirectory
+    db = _db(client)
+    db.add(PinDirectory(pin='411001', office_name='Synthetic locality', office_type='S.O',
+        district='Pune', state_code='MH', index_geo_code='2'))
+    for end, value in ((date(2026,3,31),'100'), (date(2026,6,30),'120')):
+        db.add(PriceIndexSeries(index_code='NHB_BY2024_ASSESS', geo_code='2', geo_name='Pune',
+            geo_level='city', period_end=end, vintage=date(2026,7,1), value=Decimal(value),
+            base_period='BY2024', source_url='https://residex.nhbonline.org.in/', raw_payload={}))
+    db.commit()
+    db.close()
+    response = add(client, family[0], purchase_month='2026-02-15', purchase_price='1000000')
+    assert response.status_code == 201
+    body = response.json()
+    assert body['estimate_preview']['value'] == '1200000'
+    assert body['property']['current_value'] == '1200000'
+    assert body['property']['value_mode'] == 'follow_index'
+    assert body['property']['needs_worth_about_today'] is False
+    estimate = client.get('/real-estate/estimate', headers=family[0], params={
+        'pin':'411001','type':'flat','anchor_value':'1000000','anchor_date':'2026-02-15'})
+    assert estimate.status_code == 200 and estimate.json()['estimate']['value'] == '1200000'
+    db = _db(client)
+    rows = db.scalars(select(AssetValuation).where(AssetValuation.asset_id == UUID(body['property']['id']))).all()
+    assert len(rows) == 1 and rows[0].source == 'purchase'
+    db.close()
+
+
+def test_outside_owner_and_negative_net_keep_gross_positive(client, family):
+    headers, _ = family
+    response = add(client, headers, owners=[{'member_id':str(MEMBERS[0]), 'share_pct':'50'},
+        {'external_label':'Sibling','share_pct':'50'}], worth_about_today='10000000')
+    assert response.status_code == 201
+    aid = UUID(response.json()['property']['id'])
+    db = _db(client)
+    loan = AssetLiability(asset_id=aid, kind='home_loan')
+    db.add(loan)
+    db.flush()
+    db.add(LiabilityBalance(liability_id=loan.id, as_on=ON, outstanding=Decimal('12000000'), source='manual'))
+    db.commit()
+    db.close()
+    body = client.get(f'/real-estate/properties/{aid}', headers=headers).json()['property']
+    assert body['current_value'] == '5000000'
+    assert body['net_value'] == '-1000000'
+
+
+def test_invalid_ownership_rolls_back_whole_creation(client, family):
+    response = add(client, family[0], owners=[{'member_id':str(MEMBERS[0]),'share_pct':'40'}])
+    assert response.status_code == 422
+    db = _db(client)
+    assert db.scalar(select(Asset.id).where(Asset.user_id == family[1])) is None
+    assert db.scalar(select(AssetValuation.id)) is None
+    db.close()
+
+
+def test_rough_and_unknown_cost_count_in_value_but_not_performance(client, family):
+    headers, _ = family
+    aid = UUID(add(client, headers, worth_about_today='10000000').json()['property']['id'])
+    db = _db(client)
+    db.get(Asset, aid).entry_precision = 'rough'
+    db.get(Asset, aid).cost_basis_kind = 'unknown'
+    db.commit()
+    db.close()
+    body = client.get('/real-estate/dashboard', headers=headers).json()
+    assert body['tiles']['current_value'] == '10000000'
+    assert body['tiles']['excluded_count'] == 1 and body['tiles']['excluded_value'] == '10000000'
+    assert body['tiles']['appreciation_pct'] is None
+
+
+def test_under_construction_uses_payments_and_hides_growth(client, family):
+    body = add(client, family[0], possession_status='under_construction', worth_about_today='9000000').json()
+    assert body['property']['current_value'] == '7500000'
+    assert body['property']['annual_rent'] == '0'
+    assert body['property']['appreciation_pct'] is None
+    assert body['estimate_preview'] is None
+
+
+@pytest.mark.parametrize('method,suffix,body', [
+    ('get','dashboard',None), ('get','properties/00000000-0000-0000-0000-000000000001',None),
+    ('get','properties/00000000-0000-0000-0000-000000000001/growth',None),
+    ('post','properties',{'type':'flat','pin':'411001','purchase_price':'1','purchase_month':'2021-06'}),
+    ('patch','properties/00000000-0000-0000-0000-000000000001',{'name':'Flat'}),
+    ('post','properties/00000000-0000-0000-0000-000000000001/valuations',
+        {'value':'1','as_of':'2026-09-30','source':'self'}),
+    ('get','estimate?pin=411001&type=flat&anchor_value=1&anchor_date=2021-06-01',None),
+])
+def test_every_new_route_requires_auth_and_asset_consent(client, method, suffix, body):
+    kwargs = {'json':body} if body is not None else {}
+    url = '/real-estate/' + suffix
+    assert getattr(client, method)(url, **kwargs).status_code == 401
+    headers, _ = _signed_up_and_consented(client, '+919300009404')
+    assert getattr(client, method)(url, headers=headers, **kwargs).status_code == 403
+
+
+def test_construction_growth_is_hidden_until_possession(client, family):
+    result = add(client, family[0], possession_status='under_construction').json()
+    aid = result['property']['id']
+    assert client.get(f'/real-estate/properties/{aid}/growth', headers=family[0]).json()['points'] == []

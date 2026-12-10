@@ -78,7 +78,6 @@ def test_loan_balance_with_rounded_emi_is_4500640_04():
     assert abs(balance - D("4500640.04")) <= D("0.01")
 
 
-@pytest.mark.skip(reason="engine in H-R6")
 def test_ready_reckoner_example_is_10702341_and_26_14_percent():
     from app.services.real_estate.rr_card import reference_value
     rr = fixture("re_family_x.json")["ready_reckoner"]

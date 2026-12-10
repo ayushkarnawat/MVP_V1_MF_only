@@ -1,0 +1,60 @@
+{
+  "property": {
+    "id": "00000000-0000-0000-0000-0000000000c9",
+    "name": "Baner Flat, Pune",
+    "group": "residential",
+    "type": "residential",
+    "pin": null,
+    "locality": null,
+    "occupancy": "rented",
+    "possession_status": null,
+    "value_mode": "fixed",
+    "share_pct": "100",
+    "current_value": "13500000",
+    "invested": "8300000",
+    "loans": "4500000",
+    "net_value": "9000000",
+    "annual_rent": "540000",
+    "appreciation_pct": "62.6506024096385542168674699",
+    "source_label": "self",
+    "as_of": "2026-09-30",
+    "revised": false,
+    "lower_confidence": false,
+    "needs_worth_about_today": false,
+    "performance_eligible": true
+  },
+  "valuations": [
+    {
+      "value": "7500000",
+      "as_of": "2021-06-15",
+      "source": "purchase",
+      "note": null
+    },
+    {
+      "value": "9800000",
+      "as_of": "2023-03-31",
+      "source": "broker",
+      "note": null
+    },
+    {
+      "value": "12200000",
+      "as_of": "2025-03-31",
+      "source": "valuation_report",
+      "note": null
+    },
+    {
+      "value": "13500000",
+      "as_of": "2026-09-30",
+      "source": "self",
+      "note": null
+    }
+  ],
+  "estimate_preview": null,
+  "possible_duplicate_of": [],
+  "ready_reckoner": {
+    "rr_source": "placeholder",
+    "value": "10702341",
+    "difference_percent": "26.14",
+    "label": "Reference rate for stamp duty, not market value"
+  }
+}

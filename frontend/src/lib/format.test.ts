@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCompactRupees, formatDate, formatPercent, formatRupees, scoreBand } from "./format";
+import { formatArea, formatGrams, formatCompactRupees, formatDate, formatPercent, formatRupees, scoreBand } from "./format";
 
 describe("formatRupees", () => {
   it("groups in the Indian style with a rupee sign", () => {
@@ -133,5 +133,23 @@ describe("scoreBand", () => {
 
   it("treats a non-finite score as Poor rather than throwing", () => {
     expect(scoreBand(Number.NaN)).toEqual({ word: "Poor", color: "#C1272D" });
+  });
+});
+
+
+describe("asset quantities", () => {
+  it("formats grams and area with Indian grouping", () => {
+    expect(formatGrams("258.065")).toBe("258.07 g");
+    expect(formatGrams("123456.0700")).toBe("1,23,456.07 g");
+    expect(formatGrams("999.999")).toBe("1,000 g");
+    expect(formatGrams("9007199254740993.0149")).toBe("9,00,71,99,25,47,40,993.01 g");
+    expect(formatGrams("-0.004")).toBe("0 g");
+    expect(formatArea("1200", "sq_ft")).toBe("1,200 sq ft");
+    expect(formatArea("123456.125", "sq_m")).toBe("1,23,456.13 sq m");
+    expect(formatArea("1200", "sq_yd")).toBe("1,200 sq yd");
+    expect(formatArea("2.5", "acre")).toBe("2.5 acre");
+    expect(formatArea("20", "guntha")).toBe("20 guntha");
+    expect(formatGrams("bad")).toBe("—");
+    expect(formatArea("", "sq_ft")).toBe("—");
   });
 });
