@@ -210,3 +210,12 @@ def test_receipt_flow_values_the_gift_at_the_receipt_date():
 def test_cost_visibility_keeps_the_required_return_qualifiers():
     assert cost_basis.visibility('estimated_from_rate', 'exact').return_label == 'based on estimated cost'
     assert cost_basis.visibility('gift_or_inheritance', 'exact').return_label == 'since received'
+
+
+@pytest.mark.parametrize('days,status', [(91, 'stale'), (89, 'current')])
+def test_manual_override_age_flags_status_without_changing_value(days, status):
+    pinned = holding(override_on=ON-timedelta(days=days), override_value=D('123456.78'))
+    result = valuation.view(pinned, QUOTE, ON)
+    assert result.status == status
+    assert result.as_of == pinned.override_on
+    assert result.value == valuation.value(pinned, QUOTE, ON) == D('123456.78')

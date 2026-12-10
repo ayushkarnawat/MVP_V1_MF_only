@@ -71,3 +71,17 @@ def test_statement_imported_units_untouched_by_split(g6b_family, source):
     confirm(db, propose(db, scheme_id=scheme.id, on=ON).id, confirmed_by=user)
     assert row.quantity == D('10') and row.unit_price == D('1000')
     assert len(list(db.scalars(select(AssetCashFlow)))) == 1
+
+
+def test_confirmed_split_rescales_estimate_purchase_on_manual_etf(g6b_family):
+    db, admin, scheme, asset, row = setup_split(g6b_family)
+    asset.cost_basis_kind = 'estimated_from_rate'
+    row.source, row.is_estimate = 'estimate', True
+    db.flush()
+    action = propose(db, scheme_id=scheme.id, on=ON)
+    confirm(db, action.id, confirmed_by=admin)
+    assert row.quantity == D('100') and row.unit_price == D('100')
+    assert row.amount == D('10000') and row.source == 'estimate' and row.is_estimate
+    confirm(db, action.id, confirmed_by=admin)
+    assert row.quantity == D('100')
+    assert len(list(db.scalars(select(AssetCashFlow)))) == 2

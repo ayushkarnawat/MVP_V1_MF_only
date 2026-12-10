@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.assets import Asset, AssetOwner, GoldDetail
+from app.models.assets import Asset, AssetLiability, AssetOwner, AssetValuation, GoldDetail
 from app.models.user import HouseholdMember
 
 
@@ -57,11 +57,18 @@ def refine(db: Session, *, user_id: UUID, member_id: UUID, fine_grams: Decimal,
         detail.fine_weight_g -= consumed
         remaining -= consumed
         if detail.fine_weight_g == 0:
-            # Quick capture has no cash flows, valuations or liabilities.
-            db.query(AssetOwner).filter_by(asset_id=asset.id).delete(synchronize_session='fetch')
-            db.delete(detail)
-            db.flush()
-            db.delete(asset)
+            has_history = (db.scalar(select(AssetValuation.id).where(
+                AssetValuation.asset_id == asset.id).limit(1)) is not None
+                or db.scalar(select(AssetLiability.id).where(
+                    AssetLiability.asset_id == asset.id).limit(1)) is not None)
+            if has_history:
+                asset.status = 'past'
+                detail.gross_weight_g = Decimal('0')
+            else:
+                db.query(AssetOwner).filter_by(asset_id=asset.id).delete(synchronize_session='fetch')
+                db.delete(detail)
+                db.flush()
+                db.delete(asset)
         if remaining == 0:
             break
     db.flush()

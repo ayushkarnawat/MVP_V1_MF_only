@@ -1,5 +1,5 @@
 """One unknown-cost rough physical holding, with no invented purchase flow."""
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -14,7 +14,10 @@ BANDS = {'Under 50 g': '25', '50 to 100 g': '75', '100 to 250 g': '175',
 
 
 def capture(db: Session, *, user_id: UUID, member_id: UUID, grams: Decimal | str) -> Asset:
-    amount = Decimal(BANDS.get(grams, grams)) if isinstance(grams, str) else grams
+    try:
+        amount = Decimal(BANDS.get(grams, grams)) if isinstance(grams, str) else grams
+    except InvalidOperation as exc:
+        raise ValueError('Fine grams must be positive with up to four decimal places') from exc
     if not isinstance(amount, Decimal) or not amount.is_finite() or amount <= 0 or amount != amount.quantize(Decimal('0.0001')):
         raise ValueError('Fine grams must be positive with up to four decimal places')
     with db.begin_nested():

@@ -20,7 +20,8 @@ from app.services.assets.cash_flows import Money, Quantity, FlowIn, add_flow
 from app.services.assets.owners import OwnerShare, set_owners
 from app.services.assets.valuations import ValuationIn, append, today_ist
 from app.services.fund_page.scope import resolve_scope
-from app.services.gold import allocation, cost_basis, fine_grams, performance, sgb_schedule, valuation
+from app.services.gold import allocation, cost_basis, fine_grams, performance, pledge, sgb_schedule, valuation
+from app.services.fund_classification import AssetClass, classify_fund
 from app.services.gold.fine_grams import GoldHolding, GoldType
 from app.services.gold.holdings_reader import (EtfDerivedProvider, load_holdings,
     selected_assets, quantity, purity_factor)
@@ -45,7 +46,7 @@ class Contract(BaseModel):
 
 
 class HoldingIn(Contract):
-    gold_type: Literal['sgb', 'etf', 'physical']
+    gold_type: Literal['sgb', 'etf', 'fund', 'physical']
     name: Annotated[str, Field(min_length=1, max_length=200)]
     member_id: UUID | None = None
     quantity: Quantity
@@ -64,8 +65,9 @@ class HoldingIn(Contract):
     def required_details(self):
         if self.gold_type == 'sgb' and self.sgb_series_id is None:
             raise ValueError('Choose an SGB series')
-        if self.gold_type == 'etf' and self.scheme_id is None:
-            raise ValueError('Choose an ETF scheme')
+        if self.gold_type in {'etf', 'fund'}:
+            if self.scheme_id is None:
+                raise ValueError('Choose a gold scheme')
         if self.cost_basis_kind != 'unknown' and (self.amount_paid is None or self.amount_paid <= 0):
             raise ValueError('Provide the paid, estimated or received value')
         if self.gold_type != 'physical' and self.cost_basis_kind == 'unknown':
@@ -364,8 +366,16 @@ def add_holding(body: HoldingIn, user: User = Depends(get_asset_user),
         raise HTTPException(404,'SGB series not found')
     if series and not series.issue_date <= body.acquired_on < series.maturity_date:
         raise HTTPException(422,'Purchase date must be within the SGB term')
-    if body.gold_type == 'etf' and db.get(Scheme,body.scheme_id) is None:
-        raise HTTPException(404,'Scheme not found')
+    if body.gold_type in {'etf', 'fund'}:
+        expected = 'demat' if body.gold_type == 'etf' else 'mf_folio'
+        if body.held_in is not None and body.held_in != expected:
+            raise HTTPException(422,'Choose demat for an ETF or a mutual fund folio for a gold fund')
+        body.held_in = expected
+        scheme = db.get(Scheme,body.scheme_id)
+        if scheme is None:
+            raise HTTPException(404,'Scheme not found')
+        if classify_fund(scheme.sebi_category, scheme.name).asset_class != AssetClass.GOLD:
+            raise HTTPException(422,'Choose a gold scheme')
     try:
         asset = Asset(user_id=user.id, asset_class='gold', subtype=body.gold_type, name=body.name,
             status='active', acquired_on=body.acquired_on, acquired_on_precision='day',
@@ -373,7 +383,7 @@ def add_holding(body: HoldingIn, user: User = Depends(get_asset_user),
         db.add(asset)
         db.flush()
         detail = GoldDetail(asset_id=asset.id,gold_type=body.gold_type,
-            scheme_id=body.scheme_id if body.gold_type == 'etf' else None,
+            scheme_id=body.scheme_id if body.gold_type in {'etf', 'fund'} else None,
             sgb_series_id=series.id if series else None, isin=series.isin if series else None,
             held_in=body.held_in, form=body.form if body.gold_type == 'physical' else None,
             purity_code=body.purity_code if body.gold_type == 'physical' else None,
@@ -404,12 +414,19 @@ def patch_holding(id: UUID, body: HoldingPatch, user: User = Depends(get_asset_u
     detail = db.get(GoldDetail,asset.id)
     if detail is None:
         raise HTTPException(404,'Gold holding not found')
-    for key, value in body.model_dump(exclude_unset=True).items():
-        setattr(asset if key == 'name' else detail,key,value)
-    db.flush()
-    response = _holding_response(db,asset,on)
-    db.commit()
-    return response
+    try:
+        for key, value in body.model_dump(exclude_unset=True).items():
+            if key == 'pledged':
+                pledge.set_pledged(db,asset.id,pledged=value,on=on)
+            else:
+                setattr(asset if key == 'name' else detail,key,value)
+        db.flush()
+        response = _holding_response(db,asset,on)
+        db.commit()
+        return response
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422,str(exc)) from exc
 
 
 @router.post('/gold/holdings/{id}/price-override', response_model=HoldingResponse, status_code=201)
