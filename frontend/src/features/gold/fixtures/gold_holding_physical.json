@@ -1,0 +1,37 @@
+{
+  "holding": {
+    "id": "00000000-0000-0000-0000-000000000131",
+    "name": "22K necklace set",
+    "gold_type": "physical",
+    "owners": [
+      {
+        "member_id": "00000000-0000-0000-0000-000000000066",
+        "name": "Mrs X",
+        "share_pct": "100"
+      }
+    ],
+    "quantity": "60",
+    "fine_grams": "54.96",
+    "invested": "172000",
+    "value": "851880",
+    "gain": "679880",
+    "return_pct": "395.28",
+    "xirr": "15.72",
+    "status": "current",
+    "as_of": "2026-09-30",
+    "source": "manual",
+    "cost_basis_kind": "purchase",
+    "entry_precision": "exact",
+    "invested_label": "the amount",
+    "return_label": null,
+    "chip": null
+  },
+  "gross_weight_g": "60",
+  "purity_code": "22k",
+  "purity_factor": "0.916",
+  "honest_number": "851880",
+  "pledged": false,
+  "schedule": [],
+  "early_exit_date": null,
+  "maturity_date": null
+}
