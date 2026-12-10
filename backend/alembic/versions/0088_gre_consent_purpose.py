@@ -1,9 +1,8 @@
 """Add the separate asset tracking consent purpose."""
 from alembic import op
 
-# NUMBERED AT MERGE
-revision = "XXXX_gre_consent_purpose"
-down_revision = "0084"
+revision = "0088"
+down_revision = "0087"
 branch_labels = None
 depends_on = None
 

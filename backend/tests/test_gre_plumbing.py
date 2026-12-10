@@ -31,7 +31,7 @@ JOBS = {
 
 
 def migration(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "alembic/versions" / f"XXXX_gre_{name}.py")
+    spec = importlib.util.spec_from_file_location(name, next((ROOT / "alembic/versions").glob(f"[0-9]*_gre_{name}.py")))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
