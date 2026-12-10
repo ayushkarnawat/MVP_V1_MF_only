@@ -5,7 +5,7 @@ import calendar
 import json
 import sys
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from http.cookiejar import CookieJar
 from pathlib import Path
@@ -141,22 +141,54 @@ def load(db: Session, *, cities: dict[str, str], vintage: date, post: Post,
                 raise ValueError("NHB vintage must preserve the existing snapshot")
             pending.append(PriceIndexSeries(index_code=code, geo_code=geo_code, geo_name=geo_name,
                 geo_level="city", period_end=period, vintage=vintage, value=value, base_period=base,
-                is_provisional=False, source_url=url, raw_payload=_json_safe(payload)))
+                is_provisional=False, source_url=url, raw_payload={}))
+    # Retain all three portal responses once for each city/vintage. Other cells
+    # point at that row by the existing primary key, so no schema change is needed.
+    for geo_code in cities:
+        city_rows = [row for row in pending if row.geo_code == geo_code]
+        if not city_rows:
+            continue
+        prior_snapshot = db.scalar(select(PriceIndexSeries).where(
+            PriceIndexSeries.geo_code == geo_code, PriceIndexSeries.vintage == vintage).limit(1))
+        if prior_snapshot is not None:
+            print("PRICE_INDEX_ALERT conflicting_or_out_of_order_vintage")
+            raise ValueError("NHB vintage must preserve the existing city snapshot")
+        head = city_rows[0]
+        reference = {'index_code': head.index_code, 'geo_code': geo_code,
+                     'period_end': head.period_end.isoformat(), 'vintage': vintage.isoformat()}
+        head.raw_payload = {'snapshots': {base: _json_safe(payload)
+            for city, _, base, _, payload, _ in snapshots if city == geo_code}}
+        for row in city_rows[1:]:
+            row.raw_payload = {'snapshot_ref': reference}
     db.add_all(pending)
     db.flush()
     return len(pending)
+
+
+def expected_quarter(on: date) -> date:
+    """Latest completed quarter allowing 90 days for publication; CLI can override."""
+    cutoff = on - timedelta(days=90)
+    month = ((cutoff.month - 1) // 3 + 1) * 3
+    end = date(cutoff.year, month, calendar.monthrange(cutoff.year, month)[1])
+    if end > cutoff:
+        start_month = month - 2
+        end = date(cutoff.year, start_month, 1) - timedelta(days=1)
+    return end
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Load NHB price-index snapshots.")
     parser.add_argument("--city", nargs=2, action="append", required=True, metavar=("CODE", "NAME"),
                         help="City ID and name from /ApplicationUtilities/GetAllCity; repeat per city.")
+    parser.add_argument('--expected-quarter', type=date.fromisoformat,
+                        help='Latest expected published quarter end (YYYY-MM-DD).')
     args = parser.parse_args(argv)
     try:
         client = PortalClient()
         with SessionLocal() as db:
             inserted = load(db, cities=dict(args.city),
-                vintage=datetime.now(ZoneInfo("Asia/Kolkata")).date(), post=client.post)
+                vintage=datetime.now(ZoneInfo("Asia/Kolkata")).date(), post=client.post,
+                expected_quarter=args.expected_quarter or expected_quarter(datetime.now(ZoneInfo("Asia/Kolkata")).date()))
             db.commit()
         print(f"price-index-quarterly inserted={inserted}")
         return 0
