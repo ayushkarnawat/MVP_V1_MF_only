@@ -15,7 +15,7 @@ from app.models.real_estate_ref import RrRate
 
 SOURCE_URL = 'https://revenue.delhi.gov.in/sites/default/files/revenue/revised_circle-rate-english0001.pdf'
 SOURCE_NOTE = 'Delhi Gazette 22/09/2014, revision pending'
-DEFAULT_CSV = Path(__file__).resolve().parents[3] / 'Docs/gold-real-estate/research/data/2026-12-10-delhi-circle-rates-draft.csv'
+DEFAULT_CSV = Path(__file__).resolve().parents[3] / 'Docs/gold-real-estate/research/data/2026-12-10-delhi-circle-rates.csv'
 
 
 def load(db: Session, path: Path = DEFAULT_CSV, *, fy: str = '2026-27') -> int:

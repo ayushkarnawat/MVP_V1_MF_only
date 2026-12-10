@@ -11,7 +11,7 @@ from app.services.real_estate import rr_card
 from scripts.jobs.load_rr_delhi import load
 from test_property_services import db, property_
 
-CSV = Path(__file__).resolve().parents[4] / 'Docs/gold-real-estate/research/data/2026-12-10-delhi-circle-rates-draft.csv'
+CSV = Path(__file__).resolve().parents[4] / 'Docs/gold-real-estate/research/data/2026-12-10-delhi-circle-rates.csv'
 
 
 def checked(tmp_path):
@@ -34,8 +34,11 @@ def test_card_text_is_reference_rate_not_market_value(db):
 
 def test_delhi_loader_idempotent_and_has_8_categories_residential_and_commercial(db, tmp_path):
     RrRate.__table__.create(db.get_bind())
+    unchecked = tmp_path / 'unchecked.csv'  # the shipped file is owner-checked (10 Dec); a copy without the marker must still be refused
+    unchecked.write_text(''.join(CSV.read_text(encoding='utf-8').splitlines(True)[1:]), encoding='utf-8')
     with pytest.raises(ValueError, match='OWNER-CHECKED'):
-        load(db, CSV)
+        load(db, unchecked)
+    assert CSV.read_text(encoding='utf-8').startswith('# OWNER-CHECKED: 2026-12-10')
     path = checked(tmp_path)
     assert load(db, path) == 16
     ids = set(db.scalars(select(RrRate.id)))
