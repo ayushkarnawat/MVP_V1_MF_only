@@ -17,6 +17,10 @@ CRONTAB = BACKEND.parent / "deploy/leapswitch/crontab.leapswitch"
 
 # Scripts in backend/scripts/jobs that are run by hand, never on a schedule.
 MANUAL_JOB_SCRIPTS = {
+    # One-off reference loaders for Gold and Real Estate: run by hand with the owner-checked file (10 Dec).
+    "scripts/jobs/load_sgb_series.py",
+    "scripts/jobs/load_price_index.py",
+    "scripts/jobs/load_rr_delhi.py",
     # One-off NAV history backfill for schemes, run when a gap is found.
     "scripts/jobs/backfill_scheme_nav_history.py",
     # Imports an operator-prepared fund-manager file for AMCs without automation.
