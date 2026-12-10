@@ -35,3 +35,6 @@ No local Postgres. Every test marked for Postgres (`TEST_DATABASE_URL`) is liste
 3. P1-0b `backend/tests/functional_postgres/test_mfc_quota_concurrency.py` (3 race cases) (0312729d)
 4. Debt P1 `backend/tests/functional_postgres/test_debt_p1_columns_pg.py` (e7bb37f7, batch/debt-p1-be-a; now refers to `0070_debt_p1_columns`)
 5. Debt P3 `backend/tests/functional_postgres/test_debt_p3_migration.py` (43cde23e, batch/debt-p3-be; now refers to `0071_debt_p3_peer_stats_class_log.py`)
+
+## Gold and Real Estate program (batch/gre), numbered 10 Dec 2026
+Base head 0084 (sv2-rc). 0085 gre_spine (H-F1), 0086 gre_metals (H-G1), 0087 gre_plumbing and 0088 gre_consent_purpose (H-F2), 0089 gre_price_index (H-R2). **Collision to resolve at staging:** `sv2-retire-rc` also uses 0085 and is deliberately not in this base; when it is merged during the staging run, renumber it after the last GRE migration.

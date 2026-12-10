@@ -4,11 +4,11 @@ Rules: `2026-12-10-gre-common-rules.md`. Plans: `Docs/superpowers/plans/2026-12-
 
 | Round | Lane | Handoff | Worktree | Branch | Status |
 |---|---|---|---|---|---|
-| R1 | C1 | H-F1 spine and lifecycle (Opus gate 1) | `C:\Users\Dell\lanes\unifolio-gre-f1` | `batch/gre-f1` | OPEN |
-| R1 | C2 | H-G1 gold rate engine (Opus gate 2) | `C:\Users\Dell\lanes\unifolio-gre-g1` | `batch/gre-g1` | OPEN |
-| R1 | C3 | H-F2 plumbing | `C:\Users\Dell\lanes\unifolio-gre-f2` | `batch/gre-f2` | OPEN |
+| R1 | C1 | H-F1 spine and lifecycle (Opus gate 1) | `C:\Users\Dell\lanes\unifolio-gre-f1` | `batch/gre-f1` | MERGED 0085 (Opus gate 1 pending) |
+| R1 | C2 | H-G1 gold rate engine (Opus gate 2) | `C:\Users\Dell\lanes\unifolio-gre-g1` | `batch/gre-g1` | MERGED 0086 (Opus gate 2 pending) |
+| R1 | C3 | H-F2 plumbing | `C:\Users\Dell\lanes\unifolio-gre-f2` | `batch/gre-f2` | MERGED 0087, 0088 |
 | R1 | C4 | H-R1 PIN directory and stamp duty | `C:\Users\Dell\lanes\unifolio-gre-r1` | `batch/gre-r1` | OPEN |
-| R1 | C5 | H-R2 price index and estimate engine | `C:\Users\Dell\lanes\unifolio-gre-r2` | `batch/gre-r2` | OPEN |
+| R1 | C5 | H-R2 price index and estimate engine | `C:\Users\Dell\lanes\unifolio-gre-r2` | `batch/gre-r2` | MERGED 0089 |
 | R2 | C1 to C5 | H-F3, H-G2, H-G3, H-F4, H-FE1a | (cut after R1 merges) | | PLANNED |
 | R3 | | H-G4, H-R3, H-F5, H-R5, H-X2 | | | PLANNED |
 | R4 | | H-G5, H-R4, H-G6a, H-G6b, H-R6 | | | PLANNED |

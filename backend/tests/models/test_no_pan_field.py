@@ -38,7 +38,8 @@ def test_no_pan_shaped_column_on_non_household_member_models():
         if model is HouseholdMember:
             continue
         for column_name in model.__table__.columns.keys():
-            assert "pan" not in column_name.lower(), (
+            # "occupancy" (property occupancy, Gold and Real Estate program) contains "pan" by accident, not a PAN.
+            assert "pan" not in column_name.lower().replace("occupancy", ""), (
                 f"{model.__name__}.{column_name} looks PAN-related — PAN must only ever "
                 "live on HouseholdMember (encrypted), per ADR-004 as reopened 2026-09-18."
             )
