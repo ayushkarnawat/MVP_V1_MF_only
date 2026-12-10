@@ -49,7 +49,7 @@ _MONTHS.update({k[:3]: v for k, v in list(_MONTHS.items())})
 _MONTHS['sept'] = 9
 _DATE = re.compile(r'(' + _MONTH + r')\s+(\d{1,2})(?:,?\s+(\d{4}))?', re.I)
 _PRICE = re.compile(
-    r'(redemption|issue)\s+price\s+(?:(?:shall be|is fixed at|has been fixed at|is|will be|'
+    r'(redemption|issue)\s+price\s+(?:for\s+(?:premature\s+|final\s+)?redemption\s+due\s+on\s+[A-Za-z]+\s+\d{1,2},?\s+20\d{2},?\s+)?(?:(?:shall be|is fixed at|has been fixed at|is|will be|'
     r'has been determined as|has been set at)\s+)?(?:₹|Rs\.?|INR)?\s*'
     r'([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:/-)?\s*'
     r'(?:\(Rupees\s+[^()]*?only\)\s*)?'
@@ -72,6 +72,8 @@ def _dates(text: str) -> list[date]:
 def _window_dates(text: str) -> list[date]:
     text = re.split(r'\b(?:payable|redeemed on)\b', text, maxsplit=1, flags=re.I)[0]
     text = text.strip(' \t\r\n.;,')
+    # Real RBI wording: "the three business days i.e., May 20, May 21, and May 22, 2026"
+    text = re.sub(r'^(?:the\s+)?(?:previous\s+)?(?:three|3)\s+business\s+days?\s*(?:i\.e\.|viz\.|namely)?[,:]?\s*', '', text, flags=re.I)
     average = re.search(r'\s+(?:simple\s+)?average\b', text, re.I)
     has_average = average is not None
     if average:
