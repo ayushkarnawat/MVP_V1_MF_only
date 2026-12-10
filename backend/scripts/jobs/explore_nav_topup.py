@@ -46,7 +46,7 @@ def run(
     min_depth = get_setting(db, "explore.backfill_min_depth", DEFAULT_BACKFILL_MIN_DEPTH, on=today)
     schemes = db.query(Scheme).filter(Scheme.is_active.is_(True),
                                      Scheme.amfi_code.isnot(None), Scheme.amfi_code != "").all()
-    attempted, failed = asyncio.run(warm_nav_history(db, schemes, today=today, min_depth=min_depth, concurrency=20))
+    attempted, failed = asyncio.run(warm_nav_history(db, schemes, today=today, min_depth=min_depth, concurrency=20, retry_errors=True))
     # Every active fund under the depth is retried daily (new launches, dead series), so a few failures
     # are normal; they are logged, not fatal.
     logging.info("explore-nav-topup: history fetches attempted=%s failed=%s", attempted, failed)

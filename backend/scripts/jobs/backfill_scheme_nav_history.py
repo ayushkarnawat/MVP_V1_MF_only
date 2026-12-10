@@ -64,7 +64,7 @@ async def main_async(db: Session, *, today: date | None = None) -> None:
 
     for batch_num, batch in enumerate(batches, start=1):
         try:
-            attempted, failures = await warm_nav_history(db, batch, today=today, min_depth=min_depth, concurrency=20)
+            attempted, failures = await warm_nav_history(db, batch, today=today, min_depth=min_depth, concurrency=20, retry_errors=True)
         except Exception:
             logger.exception("backfill_scheme_nav_history: batch %d/%d raised, aborting", batch_num, len(batches))
             raise

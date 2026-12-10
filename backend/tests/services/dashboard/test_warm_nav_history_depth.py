@@ -54,7 +54,7 @@ def test_one_retry_on_failure(db_session, monkeypatch):
     fetch = AsyncMock(side_effect=[httpx.ConnectError("invented failure"), []])
     monkeypatch.setattr(nav, "_fetch_nav_history", fetch)
     monkeypatch.setattr(nav.asyncio, "sleep", AsyncMock())
-    assert asyncio.run(nav.warm_nav_history(db_session, [fund], today=TODAY, min_depth=60)) == (1, 0)
+    assert asyncio.run(nav.warm_nav_history(db_session, [fund], today=TODAY, min_depth=60, retry_errors=True)) == (1, 0)
     assert fetch.await_count == 2
 
 
@@ -63,7 +63,7 @@ def test_retry_stops_after_second_failure(db_session, monkeypatch):
     fetch = AsyncMock(side_effect=httpx.ConnectError("invented failure"))
     monkeypatch.setattr(nav, "_fetch_nav_history", fetch)
     monkeypatch.setattr(nav.asyncio, "sleep", AsyncMock())
-    assert asyncio.run(nav.warm_nav_history(db_session, [fund], today=TODAY, min_depth=60)) == (1, 1)
+    assert asyncio.run(nav.warm_nav_history(db_session, [fund], today=TODAY, min_depth=60, retry_errors=True)) == (1, 1)
     assert fetch.await_count == 2
 
 
@@ -118,7 +118,8 @@ def test_retries_only_transient_http_statuses(db_session, monkeypatch, status):
     monkeypatch.setattr(nav, "_fetch_nav_history", fetch)
     monkeypatch.setattr(nav.asyncio, "sleep", sleep)
     transient = status == 429 or status >= 500
-    assert asyncio.run(nav.warm_nav_history(db_session, [fund])) == (1, int(not transient))
+    missing = status in (404, 410)  # debt-fixes-2: counted as missing, not as a failed fetch
+    assert asyncio.run(nav.warm_nav_history(db_session, [fund], retry_errors=True)) == (1, int(not transient and not missing))
     assert fetch.await_count == (2 if transient else 1)
     assert sleep.await_count == int(transient)
     assert db_session.query(NavHistory).count() == int(transient)
@@ -161,7 +162,7 @@ def test_retry_releases_slot_during_backoff(db_session, monkeypatch):
 
         monkeypatch.setattr(nav, "_fetch_nav_history", track)
         monkeypatch.setattr(nav.asyncio, "sleep", backoff)
-        return await nav.warm_nav_history(db_session, funds, concurrency=1)
+        return await nav.warm_nav_history(db_session, funds, concurrency=1, retry_errors=True)
 
     assert asyncio.run(exercise()) == (2, 0)
     assert events == ["930000", "930001", "930000"]

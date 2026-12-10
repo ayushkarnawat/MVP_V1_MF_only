@@ -350,9 +350,10 @@ async def warm_nav_history(
 
     async def fetch(scheme: Scheme) -> tuple[Scheme, list[tuple[date, Decimal]] | None | str]:
         nonlocal next_start, consecutive_failures
-        async with slots:
-            attempt = 0
-            while True:
+        # Release the slot while backing off (explore line behaviour): unrelated funds progress meanwhile.
+        attempt = 0
+        while True:
+            async with slots:
                 if (reason := stop_reason()) is not None:
                     return give_up(scheme, reason)
                 await paced()
@@ -382,10 +383,10 @@ async def warm_nav_history(
                     if not may_retry(exc) or attempt >= retries:
                         return scheme, None
                     delay = retry_delay(None, attempt)
-                if deadline is not None and time.monotonic() + delay >= deadline:
-                    return give_up(scheme, "deadline")
-                await asyncio.sleep(delay)
-                attempt += 1
+            if deadline is not None and time.monotonic() + delay >= deadline:
+                return give_up(scheme, "deadline")
+            await asyncio.sleep(delay)
+            attempt += 1
 
     # Instrumented 2026-08-20 to root-cause a reported regression (Category
     # Ranking/Scorer got slower, not faster, after the commit-batching and
