@@ -1,0 +1,11 @@
+# Handoff: gre-h-r6 (H-R6: Ready Reckoner card, Delhi table, growth, one-tap check)
+**Status:** OPEN (round 4, started early: its inputs exist). **Plan:** backend plan, "Task H-R6" (files and the ten tests are listed there); rules `2026-12-10-gre-common-rules.md` (including "Fewer blocked reports"); spec 6.2, 12.C.2, 12.C.4, 12.E.4 (section 12 wins); lane board carry-forward (the H-R6 migration adds the foreign key `property_details.rr_zone_ref -> rr_rates` with an explicit delete rule).
+**Work in:** `C:\Users\Dell\lanes\unifolio-gre-f1`, branch `batch/gre-h-r6` (cut from `batch/gre`). Worker: Codex. No shell, no git.
+**Read first:** `ui-common-rules-codex.md`, `wave-common-rules.md`, the common rules, the plan section, merged `services/real_estate/` (H-R1 to H-R5b), `services/assets/`, and the Delhi inputs: `Docs/gold-real-estate/research/data/2026-12-10-delhi-circle-rates-draft.csv`, `...-delhi-circle-rates-spotcheck.md`, `...-delhi-circle-rate-sources.md`. Golden: `backend/tests/test_gre_goldens.py::test_ready_reckoner_example_is_10702341_and_26_14_percent` (currently skipped for this task; un-skip it and import from `services/real_estate/rr_card.py::reference_value`).
+## Task queue
+That one task. Write tests and implementation in the same pass. The migration file is named `XXXX_gre_rr.py`, `revision = "XXXX_gre_rr"` (double quotes), `# NUMBERED AT MERGE`; Claude numbers it.
+## What the plan leaves to you
+- The Delhi table has categories A to H with residential and commercial land rates per sqm (not colonies). The loader reads the draft CSV, **refuses a file lacking the owner's sign-off marker** (a line `# OWNER-CHECKED: <date>` at the top; the draft CSV does not have it yet, so the loader test uses a temp copy with the marker; the real file is loaded only after the owner spot-checks).
+- Provisional flag: store `source_note = "Delhi Gazette 22/09/2014, revision pending"` on the rows.
+- Colony-to-category mapping is out of scope (a later task); the zone picker offers categories A to H, narrowed by PIN only where the PIN directory (H-R1) has a zone hint, otherwise all eight.
+- Other states return the deep link and no rate (plan test). Decide and report anything open. Report line: CODEX REPORT: H-R6.

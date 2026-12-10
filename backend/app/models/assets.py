@@ -159,7 +159,7 @@ class PropertyDetail(Base):
     display_unit: Mapped[str | None] = mapped_column(String, nullable=True)
     possession_status: Mapped[str | None] = mapped_column(String, nullable=True)
     tenure: Mapped[str | None] = mapped_column(String, nullable=True)
-    rr_zone_ref: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    rr_zone_ref: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("rr_rates.id", name="fk_property_rr_zone_ref", ondelete="SET NULL"), nullable=True)
     value_mode: Mapped[str | None] = mapped_column(String, nullable=True)
 
 

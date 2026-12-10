@@ -2,7 +2,10 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, Date, Numeric, String, Text, UniqueConstraint, Uuid
+from typing import Any
+
+from sqlalchemy import JSON, CheckConstraint, Date, Numeric, String, Text, UniqueConstraint, Uuid
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -45,3 +48,28 @@ class StampDutyRule(Base):
     registration_cap: Mapped[Decimal | None] = mapped_column(Numeric(20, 4))
     source_notification_url: Mapped[str | None] = mapped_column(Text)
     note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class RrRate(Base):
+    __tablename__ = "rr_rates"
+    __table_args__ = (
+        UniqueConstraint("state_code", "fy", "district", "zone_code", "property_kind", name="uq_rr_rate_key"),
+        CheckConstraint("property_kind IN ('residential', 'commercial', 'land')", name="ck_rr_property_kind"),
+        CheckConstraint("unit IN ('sqft', 'sqm', 'sqyd', 'acre', 'guntha')", name="ck_rr_unit"),
+        CheckConstraint("area_basis IN ('carpet', 'built_up', 'super_built_up', 'plot')", name="ck_rr_area_basis"),
+        CheckConstraint("rate > 0", name="ck_rr_positive_rate"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    state_code: Mapped[str] = mapped_column(String(2), nullable=False)
+    fy: Mapped[str] = mapped_column(String(9), nullable=False)
+    district: Mapped[str] = mapped_column(String, nullable=False)
+    zone_code: Mapped[str] = mapped_column(String, nullable=False)
+    zone_label: Mapped[str] = mapped_column(String, nullable=False)
+    property_kind: Mapped[str] = mapped_column(String, nullable=False)
+    rate: Mapped[Decimal] = mapped_column(Numeric(20, 4), nullable=False)
+    unit: Mapped[str] = mapped_column(String, nullable=False)
+    area_basis: Mapped[str] = mapped_column(String, nullable=False)
+    adjustments_json: Mapped[dict[str, Any]] = mapped_column(JSON().with_variant(JSONB(), "postgresql"), nullable=False, default=dict)
+    source_url: Mapped[str] = mapped_column(Text, nullable=False)
+    source_note: Mapped[str] = mapped_column(Text, nullable=False)

@@ -183,6 +183,7 @@ class ConsentDocumentType(str, enum.Enum):
     VAULT_STORING = "vault_storing"
     VAULT_FORWARDING = "vault_forwarding"
     EXPLORE_PORTFOLIO_FIT = "explore_portfolio_fit"
+    ASSET_TRACKING = "asset_tracking"
 
 
 class ConsentAction(str, enum.Enum):

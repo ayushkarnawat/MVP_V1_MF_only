@@ -1,0 +1,515 @@
+[
+  {
+    "set": "G1",
+    "label": "Gold dashboard, family combined",
+    "caption": "Where \"Gold\" in the sidebar lands. Eight headline numbers, type split, benchmark card and the holding list. Every tile and row opens the next level (family → type → holding → transactions).",
+    "narrow": false,
+    "state": 1,
+    "file": "G1/01-where-gold-in-the-sidebar-lands-eight-headline-numbers-type-split-benchmark-card.html",
+    "in_program": true
+  },
+  {
+    "set": "G1b",
+    "label": "Gold dashboard, one member and one type selected",
+    "caption": "The filter bar re-scopes every tile. Same screen, Mrs X, type SGB. The scope switcher is the existing family selector; the type chip filters the list and the donut.",
+    "narrow": false,
+    "state": 1,
+    "file": "G1b/01-the-filter-bar-re-scopes-every-tile-same-screen-mrs-x-type-sgb-the-scope-switche.html",
+    "in_program": true
+  },
+  {
+    "set": "G2",
+    "label": "Empty state: no gold yet",
+    "caption": "Shown on the Gold page and the Gold row on Investments. Three honest ways in, with the automatic one first.",
+    "narrow": false,
+    "state": 1,
+    "file": "G2/01-shown-on-the-gold-page-and-the-gold-row-on-investments-three-honest-ways-in-with.html",
+    "in_program": true
+  },
+  {
+    "set": "G3",
+    "label": "Add gold · step 1 of 3: what and whose",
+    "caption": "Focus layout (no sidebar), like the import flow. The type decides which fields appear next, so nobody sees a field that does not apply.",
+    "narrow": true,
+    "state": 1,
+    "file": "G3/01-focus-layout-no-sidebar-like-the-import-flow-the-type-decides-which-fields-appea.html",
+    "in_program": true
+  },
+  {
+    "set": "G4",
+    "label": "Add gold · step 2: SGB",
+    "caption": "The investor types only the series. Issue price, dates and interest come from the series master.",
+    "narrow": true,
+    "state": 1,
+    "file": "G4/01-the-investor-types-only-the-series-issue-price-dates-and-interest-come-from-the.html",
+    "in_program": true
+  },
+  {
+    "set": "G5",
+    "label": "Add gold · step 2: Gold ETF",
+    "caption": "Search by name or ISIN fills the scheme code and gram factor. Price will come from AMFI NAV.",
+    "narrow": true,
+    "state": 1,
+    "file": "G5/01-search-by-name-or-isin-fills-the-scheme-code-and-gram-factor-price-will-come-fro.html",
+    "in_program": true
+  },
+  {
+    "set": "G6",
+    "label": "Add gold · step 2: physical gold",
+    "caption": "Jewellery, coins, bars. Purity defaults by form. The honest number is the gold content.",
+    "narrow": true,
+    "state": 1,
+    "file": "G6/01-jewellery-coins-bars-purity-defaults-by-form-the-honest-number-is-the-gold-conte.html",
+    "in_program": true
+  },
+  {
+    "set": "G7",
+    "label": "Add gold · step 3: the purchase (and more than one)",
+    "caption": "Ask for the two numbers on the bill; calculate the third. Several purchases are normal (SIPs, top-ups), so every purchase is a dated row and XIRR works.",
+    "narrow": true,
+    "state": 1,
+    "file": "G7/01-ask-for-the-two-numbers-on-the-bill-calculate-the-third-several-purchases-are-no.html",
+    "in_program": true
+  },
+  {
+    "set": "G8",
+    "label": "Add gold · review and save",
+    "caption": "Shows what the user will see before saving: today's value, profit, XIRR preview. Price always carries source and date.",
+    "narrow": true,
+    "state": 1,
+    "file": "G8/01-shows-what-the-user-will-see-before-saving-today-s-value-profit-xirr-preview-pri.html",
+    "in_program": true
+  },
+  {
+    "set": "G9",
+    "label": "Holding detail: SGB",
+    "caption": "All twelve attributes from the brief, adapted to type, with the interest schedule and price history. Status chip shows the one thing worth noticing.",
+    "narrow": false,
+    "state": 1,
+    "file": "G9/01-all-twelve-attributes-from-the-brief-adapted-to-type-with-the-interest-schedule.html",
+    "in_program": true
+  },
+  {
+    "set": "G10",
+    "label": "Holding detail: physical gold, with the honest number and a pledge",
+    "caption": "Jewellery bought last month shows a loss because making charges and GST are not gold. The page explains it in one line instead of hiding it.",
+    "narrow": false,
+    "state": 1,
+    "file": "G10/01-jewellery-bought-last-month-shows-a-loss-because-making-charges-and-gst-are-not.html",
+    "in_program": true
+  },
+  {
+    "set": "G11",
+    "label": "Stale price and manual price override",
+    "caption": "If the newest rate is older than three business days, say so. For physical gold a jeweller's buy-back quote can replace the feed.",
+    "narrow": false,
+    "state": 1,
+    "file": "G11/01-if-the-newest-rate-is-older-than-three-business-days-say-so-for-physical-gold-a.html",
+    "in_program": true
+  },
+  {
+    "set": "G12",
+    "label": "Gold Fund linked from the mutual fund statement",
+    "caption": "No typing and no double entry. The row is read live from the MF tables and tagged.",
+    "narrow": false,
+    "state": 1,
+    "file": "G12/01-no-typing-and-no-double-entry-the-row-is-read-live-from-the-mf-tables-and-tagged.html",
+    "in_program": true
+  },
+  {
+    "set": "G13",
+    "label": "Past holdings tab",
+    "caption": "A fully sold holding moves here with realised profit, so history is kept.",
+    "narrow": false,
+    "state": 1,
+    "file": "G13/01-a-fully-sold-holding-moves-here-with-realised-profit-so-history-is-kept.html",
+    "in_program": true
+  },
+  {
+    "set": "G14",
+    "label": "Reminders panel",
+    "caption": "60 days before maturity and before each early-redemption window, so the family can decide in time.",
+    "narrow": false,
+    "state": 1,
+    "file": "G14/01-60-days-before-maturity-and-before-each-early-redemption-window-so-the-family-ca.html",
+    "in_program": true
+  },
+  {
+    "set": "G15",
+    "label": "Demat statement import review (Phase 3, only if the spike passes)",
+    "caption": "Shows the shape of the bulk path. Units come from the statement; the user adds date and cost.",
+    "narrow": true,
+    "state": 1,
+    "file": "G15/01-shows-the-shape-of-the-bulk-path-units-come-from-the-statement-the-user-adds-dat.html",
+    "in_program": false
+  },
+  {
+    "set": "R1",
+    "label": "Real estate dashboard, family combined",
+    "caption": "Eight headline numbers, allocation by property group, property cards, the weakest-earner table and growth over time. Gross vs net toggle follows the PDF: donuts use gross, the net-worth tile uses net.",
+    "narrow": false,
+    "state": 1,
+    "file": "R1/01-eight-headline-numbers-allocation-by-property-group-property-cards-the-weakest-e.html",
+    "in_program": true
+  },
+  {
+    "set": "R2",
+    "label": "Empty state: no property yet",
+    "caption": "A balance-sheet module, not a property manager. One primary action and a time promise.",
+    "narrow": false,
+    "state": 1,
+    "file": "R2/01-a-balance-sheet-module-not-a-property-manager-one-primary-action-and-a-time-prom.html",
+    "in_program": true
+  },
+  {
+    "set": "R3",
+    "label": "Add property · step 1 of 3: basics",
+    "caption": "Pick a type, say who owns it and where it is. The type controls which size field and analytics appear later.",
+    "narrow": true,
+    "state": 1,
+    "file": "R3/01-pick-a-type-say-who-owns-it-and-where-it-is-the-type-controls-which-size-field-a.html",
+    "in_program": true
+  },
+  {
+    "set": "R4",
+    "label": "Add property · step 2: cost, size and value",
+    "caption": "What the family actually paid, not just the agreement price, and today's value with its source in one go.",
+    "narrow": true,
+    "state": 1,
+    "file": "R4/01-what-the-family-actually-paid-not-just-the-agreement-price-and-today-s-value-wit.html",
+    "in_program": true
+  },
+  {
+    "set": "R5",
+    "label": "Add property · step 3: income and loan (skippable)",
+    "caption": "Everything here is optional and can be finished later from the property page.",
+    "narrow": true,
+    "state": 1,
+    "file": "R5/01-everything-here-is-optional-and-can-be-finished-later-from-the-property-page.html",
+    "in_program": true
+  },
+  {
+    "set": "R6",
+    "label": "Property detail: valuation tab",
+    "caption": "Ten property metrics, source badge, staleness nudge, history. Tabs for Valuation, Rent, Loan and Documents (notes).",
+    "narrow": false,
+    "state": 1,
+    "file": "R6/01-ten-property-metrics-source-badge-staleness-nudge-history-tabs-for-valuation-ren.html",
+    "in_program": true
+  },
+  {
+    "set": "R7",
+    "label": "Update value sheet",
+    "caption": "Value, date and source together. A suggested estimate is offered, never applied silently.",
+    "narrow": false,
+    "state": 1,
+    "file": "R7/01-value-date-and-source-together-a-suggested-estimate-is-offered-never-applied-sil.html",
+    "in_program": true
+  },
+  {
+    "set": "R8",
+    "label": "Loan panel with EMI estimate",
+    "caption": "More than one loan per property is allowed (home loan plus top-up). Outstanding is the sum. Net value is value minus outstanding, counted once.",
+    "narrow": false,
+    "state": 1,
+    "file": "R8/01-more-than-one-loan-per-property-is-allowed-home-loan-plus-top-up-outstanding-is.html",
+    "in_program": true
+  },
+  {
+    "set": "R9",
+    "label": "Rent and expenses panel",
+    "caption": "Two yields because they answer different questions. Family-level yield is always weighted.",
+    "narrow": false,
+    "state": 1,
+    "file": "R9/01-two-yields-because-they-answer-different-questions-family-level-yield-is-always.html",
+    "in_program": true
+  },
+  {
+    "set": "R10",
+    "label": "Ready Reckoner reference, and where to find it",
+    "caption": "A government benchmark shown beside the client's value, never in place of it. v1 is manual: the system only does the arithmetic.",
+    "narrow": false,
+    "state": 1,
+    "file": "R10/01-a-government-benchmark-shown-beside-the-client-s-value-never-in-place-of-it-v1-i.html",
+    "in_program": true
+  },
+  {
+    "set": "R11",
+    "label": "Ownership split with an outside co-owner",
+    "caption": "Family totals count only the family's share. Loans split by the same percentage in v1.",
+    "narrow": true,
+    "state": 1,
+    "file": "R11/01-family-totals-count-only-the-family-s-share-loans-split-by-the-same-percentage-i.html",
+    "in_program": true
+  },
+  {
+    "set": "R12",
+    "label": "Growth over time, full width",
+    "caption": "Built from valuation history: for each year-end, the latest value on or before it for every property owned then.",
+    "narrow": false,
+    "state": 1,
+    "file": "R12/01-built-from-valuation-history-for-each-year-end-the-latest-value-on-or-before-it.html",
+    "in_program": true
+  },
+  {
+    "set": "R13",
+    "label": "Card variants: under construction, vacant, plot",
+    "caption": "Cards hide what does not apply instead of showing zeros.",
+    "narrow": true,
+    "state": 1,
+    "file": "R13/01-cards-hide-what-does-not-apply-instead-of-showing-zeros.html",
+    "in_program": true
+  },
+  {
+    "set": "S1",
+    "label": "Sidebar: before and after",
+    "caption": "The two route files flip from placeholder to live. Nothing else in the sidebar changes.",
+    "narrow": true,
+    "state": 1,
+    "file": "S1/01-the-two-route-files-flip-from-placeholder-to-live-nothing-else-in-the-sidebar-ch.html",
+    "in_program": true
+  },
+  {
+    "set": "S2",
+    "label": "Investments page: Gold and Real Estate rows go live",
+    "caption": "The instrument allocation table already lists these as coming soon. They get numbers. Share is of tracked assets until other classes exist.",
+    "narrow": false,
+    "state": 1,
+    "file": "S2/01-the-instrument-allocation-table-already-lists-these-as-coming-soon-they-get-numb.html",
+    "in_program": true
+  },
+  {
+    "set": "S3",
+    "label": "Home allocation donut and the class dialog",
+    "caption": "The donut keeps its five classes. Gold and Real Estate now include the modules. The dialog says where each rupee comes from, so the user can trust the slice.",
+    "narrow": false,
+    "state": 1,
+    "file": "S3/01-the-donut-keeps-its-five-classes-gold-and-real-estate-now-include-the-modules-th.html",
+    "in_program": true
+  },
+  {
+    "set": "S4",
+    "label": "Add Data entry point",
+    "caption": "Today \"Add Data\" starts a mutual fund statement import. After: one menu, three choices, one disabled.",
+    "narrow": false,
+    "state": 1,
+    "file": "S4/01-today-add-data-starts-a-mutual-fund-statement-import-after-one-menu-three-choice.html",
+    "in_program": true
+  },
+  {
+    "set": "S5",
+    "label": "Share-of-wealth tiles and the \"tracked wealth\" wording",
+    "caption": "Until Equity and Fixed Income are live, \"net worth\" would be wrong. The tile says what it is measuring and why.",
+    "narrow": true,
+    "state": 1,
+    "file": "S5/01-until-equity-and-fixed-income-are-live-net-worth-would-be-wrong-the-tile-says-wh.html",
+    "in_program": true
+  },
+  {
+    "set": "S6",
+    "label": "Profile › Connected accounts rows (deferred page)",
+    "caption": "Your own decision (23 Oct) deferred this page. If it is built later, these two rows read like this instead of \"Coming soon\".",
+    "narrow": true,
+    "state": 1,
+    "file": "S6/01-your-own-decision-23-oct-deferred-this-page-if-it-is-built-later-these-two-rows.html",
+    "in_program": false
+  },
+  {
+    "set": "S7",
+    "label": "Liabilities: loans already netted (future, not in this scope)",
+    "caption": "Shows how \"count each loan once\" will look when the Liabilities page exists.",
+    "narrow": true,
+    "state": 1,
+    "file": "S7/01-shows-how-count-each-loan-once-will-look-when-the-liabilities-page-exists.html",
+    "in_program": false
+  },
+  {
+    "set": "S8",
+    "label": "Loading, partial and error states",
+    "caption": "Same patterns as the existing pages: skeleton, dash with tooltip, retry.",
+    "narrow": true,
+    "state": 1,
+    "file": "S8/01-same-patterns-as-the-existing-pages-skeleton-dash-with-tooltip-retry.html",
+    "in_program": true
+  },
+  {
+    "set": "V1",
+    "label": "SGB in two typed fields",
+    "caption": "One search box takes a series name, an ISIN or a month. The tranche master (all 67 tranches, seeded from RBI press releases) fills the rest.",
+    "narrow": true,
+    "state": 1,
+    "file": "V1/01-one-search-box-takes-a-series-name-an-isin-or-a-month-the-tranche-master-all-67.html",
+    "in_program": true
+  },
+  {
+    "set": "V2",
+    "label": "Physical gold: tap, type the weight, pick how you know the cost",
+    "caption": "Presets and standard weights make the name, form and purity a tap. Three honest ways to record the cost, because most family gold has no bill.",
+    "narrow": true,
+    "state": 1,
+    "file": "V2/01-presets-and-standard-weights-make-the-name-form-and-purity-a-tap-three-honest-wa.html",
+    "in_program": true
+  },
+  {
+    "set": "V3",
+    "label": "Locker list: the whole locker in one go",
+    "caption": "A table entry for families adding many pieces. Defaults copy down; each row can use any of the three cost paths.",
+    "narrow": false,
+    "state": 1,
+    "file": "V3/01-a-table-entry-for-families-adding-many-pieces-defaults-copy-down-each-row-can-us.html",
+    "in_program": true
+  },
+  {
+    "set": "V4",
+    "label": "Quick capture right after the statement import",
+    "caption": "The moment the mutual funds land, two questions complete the family picture. Rough entries count in net worth and are flagged until refined.",
+    "narrow": true,
+    "state": 1,
+    "file": "V4/01-the-moment-the-mutual-funds-land-two-questions-complete-the-family-picture-rough.html",
+    "in_program": true
+  },
+  {
+    "set": "V5",
+    "label": "Where the gold price comes from (tap the price line)",
+    "caption": "Every price line opens this card. It explains the in-house rate in plain words and shows how close it is to RBI's own prices.",
+    "narrow": true,
+    "state": 1,
+    "file": "V5/01-every-price-line-opens-this-card-it-explains-the-in-house-rate-in-plain-words-an.html",
+    "in_program": true
+  },
+  {
+    "set": "V6",
+    "label": "Gold itself, and the same money in gold",
+    "caption": "The benchmark card ships in G1 because the history is ours. The second line answers \"did my gold choices beat plain 24K gold?\"",
+    "narrow": false,
+    "state": 1,
+    "file": "V6/01-the-benchmark-card-ships-in-g1-because-the-history-is-ours-the-second-line-answe.html",
+    "in_program": true
+  },
+  {
+    "set": "V7",
+    "label": "Add a property in four typed fields",
+    "caption": "Type, PIN, price, month. The PIN fills district and state from our India Post directory; stamp duty and today's value are estimated and labelled.",
+    "narrow": true,
+    "state": 1,
+    "file": "V7/01-type-pin-price-month-the-pin-fills-district-and-state-from-our-india-post-direct.html",
+    "in_program": true
+  },
+  {
+    "set": "V8",
+    "label": "When the index moves: one-tap check",
+    "caption": "A new index quarter moved the estimate more than 2% from the user's value. The card asks once; nothing changes without an answer.",
+    "narrow": false,
+    "state": 1,
+    "file": "V8/01-a-new-index-quarter-moved-the-estimate-more-than-2-from-the-user-s-value-the-car.html",
+    "in_program": true
+  },
+  {
+    "set": "V9",
+    "label": "Loan: type what is on the sanction letter",
+    "caption": "Any three of amount, EMI, rate and tenure give the fourth. The balance is estimated until the user types one.",
+    "narrow": true,
+    "state": 1,
+    "file": "V9/01-any-three-of-amount-emi-rate-and-tenure-give-the-fourth-the-balance-is-estimated.html",
+    "in_program": true
+  },
+  {
+    "set": "V10",
+    "label": "Rent check at renewal",
+    "caption": "Rent once; one question every 11 months. The rent ledger and yields fill themselves.",
+    "narrow": true,
+    "state": 1,
+    "file": "V10/01-rent-once-one-question-every-11-months-the-rent-ledger-and-yields-fill-themselve.html",
+    "in_program": true
+  },
+  {
+    "set": "W1",
+    "label": "Gold dashboard: returns leave out holdings without a cost",
+    "caption": "Rough, gift and unknown-cost holdings count in total value (owner N1) but never in profit, return or XIRR. The tiles say exactly what was left out, so the family number is never distorted by an “about 200 g” entry.",
+    "narrow": false,
+    "state": 1,
+    "file": "W1/01-rough-gift-and-unknown-cost-holdings-count-in-total-value-owner-n1-but-never-in.html",
+    "in_program": true
+  },
+  {
+    "set": "W2",
+    "label": "Adding gold when a rough entry already exists",
+    "caption": "A rough entry is replaced, never duplicated. The question appears on every add, locker-list save and new property while a rough entry exists.",
+    "narrow": true,
+    "state": 1,
+    "file": "W2/01-a-rough-entry-is-replaced-never-duplicated-the-question-appears-on-every-add-loc.html",
+    "in_program": true
+  },
+  {
+    "set": "W3",
+    "label": "Unit split: typed units are adjusted, visibly",
+    "caption": "Some gold ETFs change their unit size (four did in 2026). We detect the NAV break, a person at Unifolio confirms it in the admin site, and units the user typed are rescaled with a row that says so.",
+    "narrow": false,
+    "state": 1,
+    "file": "W3/01-some-gold-etfs-change-their-unit-size-four-did-in-2026-we-detect-the-nav-break-a.html",
+    "in_program": true
+  },
+  {
+    "set": "W4",
+    "label": "First time: a separate consent for gold and property data",
+    "caption": "Asked once, the first time the user adds gold or property. It is separate from the sign-up terms, can be withdrawn in Profile, and the Privacy Policy wording is updated alongside (owner decision, 10 Dec).",
+    "narrow": true,
+    "state": 1,
+    "file": "W4/01-asked-once-the-first-time-the-user-adds-gold-or-property-it-is-separate-from-the.html",
+    "in_program": true
+  },
+  {
+    "set": "W5",
+    "label": "Add property: an old purchase, a duplicate check and a state without stamp duty rules",
+    "caption": "Three review-driven details on step 2. The wording is illustrative; the behaviour is the requirement.",
+    "narrow": true,
+    "state": 1,
+    "file": "W5/01-three-review-driven-details-on-step-2-the-wording-is-illustrative-the-behaviour.html",
+    "in_program": true
+  },
+  {
+    "set": "W6",
+    "label": "Ownership and loans: a relation instead of a name, and a borrower share",
+    "caption": "An outside co-owner is entered as a relation, never a full name. When one person alone took the loan, the loan can be assigned to that person instead of following ownership.",
+    "narrow": false,
+    "state": 1,
+    "file": "W6/01-an-outside-co-owner-is-entered-as-a-relation-never-a-full-name-when-one-person-a.html",
+    "in_program": true
+  },
+  {
+    "set": "W7",
+    "label": "Reminders: one message, and a family-wide limit",
+    "caption": "The 12-month value nudge and the index reminder are one message. A family gets at most one prompt a week and a monthly digest, so a typical household is not nagged 10 to 15 times a year.",
+    "narrow": false,
+    "state": 1,
+    "file": "W7/01-the-12-month-value-nudge-and-the-index-reminder-are-one-message-a-family-gets-at.html",
+    "in_program": true
+  },
+  {
+    "set": "W8",
+    "label": "Data sources and attribution",
+    "caption": "Every number says where it came from; this page lists the sources behind gold and property, with the credit the licences ask for.",
+    "narrow": true,
+    "state": 1,
+    "file": "W8/01-every-number-says-where-it-came-from-this-page-lists-the-sources-behind-gold-and.html",
+    "in_program": true
+  },
+  {
+    "set": "W9",
+    "label": "Index estimate: the quarter, the confidence and a revision",
+    "caption": "The label always names the index and quarter. Older estimates are marked lower confidence, and when NHB revises a number the user is told why a value moved.",
+    "narrow": false,
+    "state": 1,
+    "file": "W9/01-the-label-always-names-the-index-and-quarter-older-estimates-are-marked-lower-co.html",
+    "in_program": true
+  },
+  {
+    "set": "W10",
+    "label": "Ready Reckoner for Delhi: pick the category, see the reference value",
+    "caption": "Delhi is the one table we key ourselves from the 2014 notification. The user picks the colony category; everywhere else the card stays the typed-rate version.",
+    "narrow": false,
+    "state": 1,
+    "file": "W10/01-delhi-is-the-one-table-we-key-ourselves-from-the-2014-notification-the-user-pick.html",
+    "in_program": true
+  }
+]

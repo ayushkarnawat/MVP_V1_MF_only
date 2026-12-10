@@ -1,9 +1,10 @@
 import { Coins } from "lucide-react";
+import { paths } from "../nav/paths";
 import type { ShellRoute } from "../registry/types";
 
 const route: ShellRoute = {
   id: "portfolio-gold",
-  path: "/portfolio/gold",
+  path: paths.gold(),
   label: "Gold",
   icon: Coins,
   section: "portfolio",
