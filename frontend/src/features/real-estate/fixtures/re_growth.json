@@ -1,0 +1,40 @@
+{
+  "property_id": "00000000-0000-0000-0000-0000000000c9",
+  "points": [
+    {
+      "date": "2021-06-15",
+      "gross_value": "7500000",
+      "net_value": null,
+      "invested": "8000000",
+      "estimated": false
+    },
+    {
+      "date": "2021-10-01",
+      "gross_value": "7500000",
+      "net_value": null,
+      "invested": "8300000",
+      "estimated": false
+    },
+    {
+      "date": "2023-03-31",
+      "gross_value": "9800000",
+      "net_value": null,
+      "invested": "8300000",
+      "estimated": false
+    },
+    {
+      "date": "2025-03-31",
+      "gross_value": "12200000",
+      "net_value": null,
+      "invested": "8300000",
+      "estimated": false
+    },
+    {
+      "date": "2026-09-30",
+      "gross_value": "13500000",
+      "net_value": "9000000",
+      "invested": "8300000",
+      "estimated": false
+    }
+  ]
+}
