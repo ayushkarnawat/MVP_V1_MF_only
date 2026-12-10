@@ -15,5 +15,11 @@ Task H-R1 only (all its steps and tests as written in the plan).
 - Stamp duty seed: **Maharashtra and Delhi only**, from spec 12.C.7 and `Docs/gold-real-estate/research/` (read `2026-12-01-spike-0d-ready-reckoner-pdfs-and-maharashtra.md` and the real-estate sources note). Where the notes give a rate, use it and fill `source_notification_url`; where a rate is disputed (joint with a woman: 6.5% vs 7%) seed the conservative reading and record the dispute in a `note` column in the seed file. Do not seed any other state. Mumbai is 6%, no local body tax.
 - Estimator returns `None` for an unseeded state; the women's concession is residential only and lost with a male co-owner on the deed.
 
+## Update 10 Dec (after your first report; this overrides the lines above)
+- **Duplicate check is removed from H-R1** (it needs the spine models from H-F1; it moves to H-R3). Do not write `duplicates.py` or its test.
+- **Model registration is authorised:** add the one import line for your models to `backend/app/models/__init__.py`.
+- **Stamp-duty seed (decide and report, do not stop):** build the table, the seed loader and the estimator completely. Seed **Maharashtra** from the research notes you have, each row with `source_notification_url = null` and a `note` of `"third-party guide; verify against the state notification"`; do not invent a URL. **Delhi: no rows yet**: the estimator returns `None` for Delhi until Claude supplies verified rows, and a test (`test_delhi_returns_none_until_seeded`) says so. Never invent a rate. Name the data gap in the report under `Not built because`.
+- Do not run shell commands (including PowerShell `Get-Content`); read files with your file tools.
+
 ## Report
 End with the CODEX REPORT block from `wave-common-rules.md`: files changed, tests written and run (or BLOCKED with the one-line error), `For Claude to run:` (Postgres-only and TestClient tests), `Decisions`, open questions, drift found. Do not commit; Claude reviews and merges.
