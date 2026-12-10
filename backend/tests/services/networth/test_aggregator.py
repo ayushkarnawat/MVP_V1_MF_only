@@ -3,7 +3,6 @@ from datetime import date, datetime, timezone
 from decimal import Decimal as D
 from uuid import uuid4
 from unittest.mock import AsyncMock
-from types import SimpleNamespace
 
 import pytest
 
@@ -12,12 +11,11 @@ from app.models.assets import (Asset, AssetCashFlow, AssetLiability, AssetOwner,
 from app.models.price_index import PriceIndexSeries
 from app.models.real_estate_ref import PinDirectory
 from app.models.user import HouseholdMember, User
-from app.services.home.allocation import build_allocation
+from app.services.home.allocation import ClassFund, build_allocation
 from app.services.metals.provider import RateQuote
 from app.services.networth import aggregator
 
 ON = date(2026, 12, 10)
-REAL_LOOK_THROUGH = aggregator.mf_gold.look_through
 
 
 @pytest.fixture
@@ -30,7 +28,6 @@ def family(db_session, monkeypatch):
     db_session.flush()
     monkeypatch.setattr('app.services.gold.holdings_reader.EtfDerivedProvider.rate',
         lambda *args: RateQuote(D('100'), ON, 'test', 'Test rate', False, 0))
-    monkeypatch.setattr(aggregator.mf_gold, 'look_through', AsyncMock(return_value=D('0')))
     monkeypatch.setattr('app.services.home.allocation._load_mf_allocation', AsyncMock(return_value=
         build_allocation(total_value=D('0'), mix=None, buckets=None, members=None)))
     return user, member
@@ -60,7 +57,6 @@ def test_home_gold_equals_mf_look_through_plus_module_assets_not_mf_link(db_sess
     monkeypatch.setattr('app.services.home.allocation._load_mf_allocation', AsyncMock(return_value=
         build_allocation(total_value=D('1000'), mix=None,
             buckets={'equity': D('700'), 'gold': D('300')}, members=None)))
-    monkeypatch.setattr(aggregator.mf_gold, 'look_through', AsyncMock(return_value=D('300')))
     asset(db_session, family[1], value='200')
     asset(db_session, family[1], value='300', source='mf_link')
     result = compute(db_session, family)
@@ -76,8 +72,8 @@ def test_home_gold_equals_mf_look_through_plus_module_assets_not_mf_link(db_sess
 def test_by_source_reconciles_to_gold_page_with_gold_inside_other_funds_line(db_session, family, monkeypatch):
     monkeypatch.setattr('app.services.home.allocation._load_mf_allocation', AsyncMock(return_value=
         build_allocation(total_value=D('1000'), mix=None,
-            buckets={'equity': D('700'), 'gold': D('300')}, members=None)))
-    monkeypatch.setattr(aggregator.mf_gold, 'look_through', AsyncMock(return_value=D('300')))
+            buckets={'equity': D('700'), 'gold': D('300')}, members=None,
+            funds={'gold': [ClassFund('multi', 'Test Multi Asset', D('300'), D('100'))]})))
     asset(db_session, family[1], value='200')
     result = compute(db_session, family)
     from app.api.gold import build_dashboard
@@ -91,7 +87,6 @@ def test_by_source_reconciles_to_gold_page_with_gold_inside_other_funds_line(db_
 def test_cas_held_gold_fund_appears_once(db_session, family, monkeypatch):
     monkeypatch.setattr('app.services.home.allocation._load_mf_allocation', AsyncMock(return_value=
         build_allocation(total_value=D('300'), mix=None, buckets={'gold': D('300')}, members=None)))
-    monkeypatch.setattr(aggregator.mf_gold, 'look_through', AsyncMock(return_value=D('300')))
     asset(db_session, family[1], value='300', source='mf_link')
     assert compute(db_session, family).tracked_wealth == D('300')
 
@@ -128,8 +123,9 @@ def test_share_tiles_read_of_tracked_wealth(db_session, family):
     db_session.flush()
     result = compute(db_session, family)
     assert result.tracked_wealth == D('100')
-    assert result.classes['gold'].share_of_tracked_wealth == D('2')
-    assert result.classes['real_estate'].share_of_tracked_wealth == D('-1')
+    assert result.member_values[family[1].id] == D('1200')
+    assert result.classes['gold'].share_of_tracked_wealth == D('200') / D('1200')
+    assert result.classes['real_estate'].share_of_tracked_wealth == D('1000') / D('1200')
     assert all(c.allocation_share >= 0 for c in result.classes.values())
     assert sum((c.allocation_share for c in result.classes.values()), D('0')) == D('1')
 
@@ -168,7 +164,6 @@ def test_networth_ignores_assets_and_members_of_another_user(db_session, family,
     result = compute(db_session, family, ids=[stranger.id, family[1].id, family[1].id])
     assert result.tracked_wealth == D('200')
     assert set(result.member_values) == {family[1].id}
-    aggregator.mf_gold.look_through.assert_awaited_with(db_session, [family[1].id], ON)
 
 
 @pytest.mark.parametrize('share', [D('100'), D('50')])
@@ -211,35 +206,76 @@ def test_existing_mf_goldens_unchanged():
     assert [r.value for r in result.classes if r.status == 'live'] == [D('60'), D('20'), D('5'), D('0'), D('15')]
 
 
-def test_native_gold_without_disclosure_still_counts_once(db_session, family, monkeypatch):
-    sid = uuid4()
-    scope = SimpleNamespace(values={sid: D('300')}, selected={}, raw_rows=[], nav_dates={sid: ON},
-        schemes={sid: SimpleNamespace(name='Test Gold Fund', sebi_category='FoF Domestic')})
-    monkeypatch.setattr(aggregator, 'get_disclosure_scope', AsyncMock(return_value=scope))
-    monkeypatch.setattr(aggregator.mf_gold, 'get_disclosure_scope', AsyncMock(return_value=scope))
-    monkeypatch.setattr(aggregator.mf_gold, 'look_through', REAL_LOOK_THROUGH)
-    monkeypatch.setattr('app.services.home.allocation._load_mf_allocation', AsyncMock(return_value=
-        build_allocation(total_value=D('300'), mix=None, buckets={'gold': D('300')}, members=None)))
+def test_stored_mix_is_preserved_without_disclosure_reads(db_session, family, monkeypatch):
+    from app.services.home.allocation import StoredMix
+    fail = AsyncMock(side_effect=AssertionError('No disclosure reads on Home'))
+    monkeypatch.setattr('app.services.analytics.lookthrough.get_disclosure_scope', fail)
+    monkeypatch.setattr('app.services.gold.mf_gold.look_through', fail)
+    mix = StoredMix(equity=D('700'), debt=D('0'), gold=D('300'), others=D('0'),
+        total_value=D('1000'), covered_value=D('1000'), nav_as_of=ON,
+        computed_at=datetime.now(timezone.utc), funds={'gold': (
+            ClassFund('gold', 'Test Gold Fund', D('100'), D('0')),
+            ClassFund('multi', 'Test Multi Asset', D('200'), D('0')))})
+    mf = build_allocation(total_value=D('1000'), mix=mix, buckets=None, members=None)
+    monkeypatch.setattr('app.services.home.allocation._load_mf_allocation', AsyncMock(return_value=mf))
+    result = compute(db_session, family)
+    assert result.classes['equity'].gross_value == D('700')
+    assert result.classes['gold'].gross_value == D('300')
+    assert result.by_source['gold'] == {'mf_folios': D('100'), 'gold_inside_other_funds': D('200')}
+    fail.assert_not_awaited()
+
+
+def test_missing_loan_balance_keeps_gross_and_has_payload_footnote(db_session, family):
+    flat = asset(db_session, family[1], kind='real_estate', value='1000')
+    db_session.add(AssetLiability(asset_id=flat.id, kind='home_loan'))
+    db_session.flush()
+    result = compute(db_session, family)
+    assert result.classes['real_estate'].gross_value == result.tracked_wealth == D('1000')
+    assert 'missing_loan_balance' in result.model_dump(mode='json')['footnotes']
+
+
+def test_module_money_is_rounded_before_totals(db_session, family, monkeypatch):
+    asset(db_session, family[1], value='200')
+    monkeypatch.setattr(aggregator.valuation, 'value', lambda *args: D('10.005'))
+    result = compute(db_session, family)
+    assert result.tracked_wealth == result.member_values[family[1].id] == D('10.01')
+    assert result.classes['gold'].gross_value == D('10.01')
+
+
+def test_zero_gross_shares_stay_zero(db_session, family):
+    result = compute(db_session, family)
+    assert all(c.share_of_tracked_wealth == 0 for c in result.classes.values())
+
+
+def test_overfull_gold_fund_rows_are_capped(db_session, family):
+    from dataclasses import replace
+    mf = build_allocation(total_value=D('100'), mix=None, buckets={'gold': D('100')}, members=None)
+    mf = replace(mf, classes=tuple(replace(r, funds=(
+        ClassFund('gold', 'Test Gold Fund', D('150'), D('150')),)) if r.key == 'gold' else r for r in mf.classes))
+    result = asyncio.run(aggregator.compute_networth(db_session, [family[1].id], ON,
+        user_id=family[0].id, _mf_allocation=mf, trusted_members=True))
+    assert result.by_source['gold'] == {'mf_folios': D('100'), 'gold_inside_other_funds': D('0')}
+
+
+def test_zero_gross_with_debt_has_zero_member_and_class_shares(db_session, family):
+    from app.models.assets import LiabilityBalance
+    flat = asset(db_session, family[1], kind='real_estate', value='0')
+    loan = AssetLiability(asset_id=flat.id, kind='home_loan')
+    db_session.add(loan)
+    db_session.flush()
+    db_session.add(LiabilityBalance(liability_id=loan.id, as_on=ON, outstanding=D('100'), source='manual'))
+    db_session.flush()
+    result = compute(db_session, family)
+    assert result.tracked_wealth == D('-100')
+    assert result.member_values[family[1].id] == 0
+    assert all(c.share_of_tracked_wealth == 0 for c in result.classes.values())
+
+
+def test_native_gold_fund_counts_once_without_a_stored_mix(db_session, family, monkeypatch):
+    mf = build_allocation(total_value=D('300'), mix=None, buckets={'gold': D('300')}, members=None,
+        funds={'gold': [ClassFund('gold', 'Test Gold Fund', D('300'), D('100'))]})
+    monkeypatch.setattr('app.services.home.allocation._load_mf_allocation', AsyncMock(return_value=mf))
     asset(db_session, family[1], value='300', source='mf_link')
     result = compute(db_session, family)
     assert result.tracked_wealth == D('300')
-    assert result.by_source['gold']['mf_folios'] == D('300')
-    assert result.by_source['gold']['gold_inside_other_funds'] == D('0')
-
-
-def test_read_merge_removes_invits_without_changing_stored_class_keys(db_session, family, monkeypatch):
-    from app.models.enums import AssetType
-    sid, batch = uuid4(), uuid4()
-    scope = SimpleNamespace(values={sid: D('1000')}, selected={sid: SimpleNamespace(id=batch)},
-        raw_rows=[SimpleNamespace(batch_id=batch, asset_type=AssetType.REIT_INVIT,
-            instrument_name='Test Infrastructure Investment Trust', pct_to_nav=D('10')),
-            SimpleNamespace(batch_id=batch, asset_type=AssetType.REIT_INVIT,
-                instrument_name='Test REIT', pct_to_nav=D('20'))], schemes={})
-    monkeypatch.setattr(aggregator, 'get_disclosure_scope', AsyncMock(return_value=scope))
-    base = build_allocation(total_value=D('1000'), mix=None,
-        buckets={'equity': D('700'), 'real_estate': D('300')}, members=None)
-    monkeypatch.setattr('app.services.home.allocation._load_mf_allocation', AsyncMock(return_value=base))
-    result = compute(db_session, family)
-    assert result.classes['real_estate'].gross_value == D('200')
-    assert result.classes['others'].gross_value == D('100')
-    assert next(r for r in base.classes if r.key == 'real_estate').value == D('300')
+    assert result.by_source['gold'] == {'mf_folios': D('300'), 'gold_inside_other_funds': D('0')}

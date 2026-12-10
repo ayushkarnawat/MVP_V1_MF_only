@@ -175,7 +175,7 @@ def test_missing_observations_have_footnote_codes(db_session, members):
     loan(db_session, asset, None)
     result = networth(db_session, members[0].user_id, [members[0].id], ON)
     assert result.tracked_wealth == D('100')
-    assert result.footnotes == ['missing_loan_balances', 'missing_valuations']
+    assert result.footnotes == ['missing_loan_balance', 'missing_valuations']
 
 
 @pytest.mark.parametrize('scope', ['empty', 'unknown', 'zero'])

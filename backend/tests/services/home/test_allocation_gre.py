@@ -44,16 +44,16 @@ def test_home_loader_merges_modules_after_reading_stored_mix(monkeypatch):
     merged = NetWorth(classes={'equity': ClassTotal(gross_value=D('700'), net_value=D('700')),
         'gold': ClassTotal(gross_value=D('500'), net_value=D('500')),
         'real_estate': ClassTotal(gross_value=D('1000'), liability_value=D('1100'), net_value=D('-100'))},
-        tracked_wealth=D('1100'), by_source={'gold': {'manual': D('200'), 'gold_inside_other_funds': D('300')}},
+        has_assets=True, tracked_wealth=D('1100'), by_source={'gold': {'manual': D('200'), 'gold_inside_other_funds': D('300')}},
         footnotes=['includes 1 rough entry'], rough_entry_count=1,
-        member_values={mid: D('1100')})
+        member_values={mid: D('2200')})
     monkeypatch.setattr('app.services.networth.aggregator.compute_networth', AsyncMock(return_value=merged))
     result = asyncio.run(allocation.load_allocation(object(), uid, scope='aggregate',
         household_member_ids=[mid], members=[(mid, 'Test investor'), (uuid4(), 'Second investor')]))
     assert result.total_value == D('2200')
     assert result.tracked_wealth == D('1100')
     assert result.by_source == merged.by_source
-    assert result.members[0].value == D('1100') and result.members[0].percentage == D('100')
+    assert result.members[0].value == D('2200') and result.members[0].percentage == D('100')
     assert result.footnotes == tuple(merged.footnotes)
     assert next(r for r in result.classes if r.key == 'gold').value == D('500')
     assert next(r for r in base.classes if r.key == 'gold').value == D('300')
@@ -74,3 +74,68 @@ def test_home_allocation_additive_fields_serialize_as_decimal_strings():
     assert payload['by_source']['gold']['manual'] == '300'
     response.total_value = D('300.1234')
     assert response.model_dump(mode='json')['total_value'] == '300.1234'
+
+
+def test_reit_name_markers_and_invits():
+    for name in ('Test REIT', 'Test Real Estate Investment Trust', 'Test Real Estate Trust', 'Nexus Select Trust'):
+        assert allocation.bucket_class('', name) == 'real_estate'
+    assert allocation.bucket_class('', 'Test Infrastructure Investment Trust') == 'others'
+
+
+def test_instrument_no_gold_keeps_base_xirr_and_percentages_reconcile():
+    summary = DashboardXirrSummary(lifetime_xirr='0.1', current_holdings_xirr=None)
+    def row(name, amount):
+        return SimpleNamespace(nav_unavailable=False, current_value=amount, amount_invested=amount,
+            sebi_category='', scheme_name=name)
+    result = compute_instrument_allocation([row('Equity Fund', '3')], summary)
+    assert result[0].xirr == '0.1'
+    assert result[0].percentage == D('100.00')
+    result = compute_instrument_allocation([row('Equity Fund', '1'), row('Gold Fund', '31')], summary)
+    assert sum(r.percentage for r in result if r.status == 'live') == D('100.00')
+
+
+def test_no_assets_preserves_the_mf_allocation(monkeypatch):
+    uid, mid = uuid4(), uuid4()
+    base = allocation.build_allocation(total_value=D('100'), mix=None,
+        buckets={'gold': D('100')}, members=None)
+    monkeypatch.setattr(allocation, '_load_mf_allocation', AsyncMock(return_value=base))
+    lookup = AsyncMock(return_value=NetWorth(classes={}, tracked_wealth=D('100'),
+        by_source={'gold': {'mf_folios': D('100')}}, footnotes=[]))
+    monkeypatch.setattr('app.services.networth.aggregator.compute_networth', lookup)
+    result = asyncio.run(allocation.load_allocation(object(), uid, scope='member',
+        household_member_ids=[mid], members=[]))
+    assert result.classes is base.classes
+    assert result.members is base.members
+    assert result.total_value == base.total_value
+    assert result.tracked_wealth is None
+    assert result.by_source == {'gold': {'mf_folios': D('100')}}
+    assert lookup.await_args.kwargs['trusted_members'] is True
+
+
+def test_home_route_rounds_money_and_omits_module_fields_without_assets(monkeypatch):
+    from dataclasses import replace
+    from app.api import home
+    uid, mid = uuid4(), uuid4()
+    now = datetime.now(timezone.utc)
+    ctx = SimpleNamespace(scope='member', member_ids=[mid], members=[])
+    monkeypatch.setattr(home, 'resolve_scope', lambda *args: ctx)
+    monkeypatch.setattr(home, '_inputs', AsyncMock(return_value=object()))
+    monkeypatch.setattr(home, '_envelope', lambda *args: dict(scope='member', member_id=str(mid),
+        nav_as_of=None, partial=False, missing_funds=[], computed_at=now))
+    base = allocation.build_allocation(total_value=D('100'), mix=None,
+        buckets={'gold': D('100')}, members=None)
+    for has_assets in (False, True):
+        value = D('100.005') if has_assets else D('100')
+        merged = replace(base, total_value=value,
+            tracked_wealth=value if has_assets else None,
+            by_source={'gold': {'manual': value}},
+            classes=tuple(replace(r, value=value) if r.key == 'gold' else r for r in base.classes))
+        monkeypatch.setattr(home, 'load_allocation', AsyncMock(return_value=merged))
+        response = asyncio.run(home._allocation(object(), SimpleNamespace(id=uid), mid, now))
+        payload = response.model_dump(mode='json', exclude_unset=True)
+        assert payload['total_value'] == ('100.01' if has_assets else '100.00')
+        assert next(r['value'] for r in payload['classes'] if r['key'] == 'gold') == payload['total_value']
+        if has_assets:
+            assert payload['tracked_wealth'] == payload['by_source']['gold']['manual'] == '100.01'
+        else:
+            assert 'tracked_wealth' not in payload and 'by_source' not in payload

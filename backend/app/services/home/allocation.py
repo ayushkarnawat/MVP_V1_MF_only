@@ -165,11 +165,14 @@ def parse_stored_allocation(
     )
 
 
+REIT_NAME_MARKERS = ('reit', 'real estate investment trust', 'real estate trust', 'nexus select trust')
+
+
 def bucket_class(sebi_category: str, scheme_name: str = "") -> Literal["equity", "debt", "gold", "real_estate", "others"]:
     text = (sebi_category + " " + scheme_name).lower()
     if "invit" in text or "infrastructure investment trust" in text:
         return "others"
-    if "reit" in text or "real estate investment trust" in text:
+    if any(marker in text for marker in REIT_NAME_MARKERS):
         return "real_estate"
     bucket = asset_class_bucket(sebi_category, scheme_name)
     if bucket == "Equity":
@@ -417,12 +420,15 @@ async def load_allocation(
     mf = await _load_mf_allocation(db, user_id, scope=scope,
         household_member_ids=household_member_ids, members=members)
     result = await compute_networth(db, household_member_ids, on or today_ist(),
-        user_id=user_id, _mf_allocation=mf)
+        user_id=user_id, _mf_allocation=mf, trusted_members=True)
+    if not result.has_assets:
+        return replace(mf, by_source=result.by_source)
     gross = sum((c.gross_value for c in result.classes.values()), Decimal('0'))
+    percentages = spread_cents(Decimal('100.00'), {k: c.gross_value for k, c in result.classes.items()}) if gross else {}
     # Merge after reading: stored analytics payloads and their keys are untouched.
     classes = tuple(replace(row,
         value=result.classes[row.key].gross_value if row.key in result.classes else Decimal('0'),
-        percentage=_percentage(result.classes[row.key].gross_value if row.key in result.classes else Decimal('0'), gross),
+        percentage=percentages.get(row.key, Decimal('0.00')),
         funds=_class_funds(row.funds,
             result.classes[row.key].gross_value if row.key in result.classes else Decimal('0'),
             covered_value=min(sum((f.value for f in row.funds), Decimal('0')),
@@ -430,8 +436,9 @@ async def load_allocation(
     ) if row.status == 'live' else row for row in mf.classes)
     member_rows = None
     if scope == 'aggregate' and len(members) > 1:
+        member_percentages = spread_cents(Decimal('100.00'), result.member_values) if gross else {}
         member_rows = tuple(MemberShare(mid, name, result.member_values.get(mid, Decimal('0')),
-            _percentage(result.member_values.get(mid, Decimal('0')), result.tracked_wealth)) for mid, name in members)
+            member_percentages.get(mid, Decimal('0.00'))) for mid, name in members)
     return replace(mf, total_value=gross, classes=classes, members=member_rows,
         by_source=result.by_source, tracked_wealth=result.tracked_wealth,
         footnotes=tuple(result.footnotes), rough_entry_count=result.rough_entry_count,

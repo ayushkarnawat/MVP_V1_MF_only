@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime, timedelta, timezone
+from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
@@ -144,9 +145,9 @@ async def _summary(db: Session, user: User, member_id: uuid.UUID | None, now_ist
     )
     return SummaryResponse(
         **_envelope(ctx, inputs, now_ist),
-        **summary.__dict__,
+        **(summary.__dict__ | {"change_amount": _money(summary.change_amount)}),
         has_holdings=bool(inputs.holdings),
-        total_value=_total_value(inputs),
+        total_value=_money(_total_value(inputs)),
         members=list(ctx.members),
     )
 
@@ -164,12 +165,12 @@ def _mover_bars(inputs: HomeInputs, bars) -> list[MoverBarOut]:
         output.append(MoverBarOut(
             key=bar.key,
             label=bar.label,
-            change=bar.change,
+            change=_money(bar.change),
             funds=[
                 MoverFundOut(
                     scheme_id=str(scheme_id),
                     name=funds[scheme_id].name,
-                    change=None if inputs.movers.view == "sector" else funds[scheme_id].change,
+                    change=None if inputs.movers.view == "sector" else _money(funds[scheme_id].change),
                 )
                 for scheme_id in scheme_ids if scheme_id in funds
             ],
@@ -200,14 +201,14 @@ async def _movers(
         fell_back=movers.fell_back,
         estimated=movers.estimated,
         coverage_pct=movers.coverage_pct,
-        net_change=details.net_change if details is not None else movers.net_change,
+        net_change=_money(details.net_change if details is not None else movers.net_change),
         net_pct=net_pct,
         previous_value=_money(movers.previous_value),
         previous_nav_date=movers.previous_nav_date,
         gains=_mover_bars(inputs, preview.gains),
         losses=_mover_bars(inputs, preview.losses),
         others_count=preview.others_count,
-        others_change=preview.others_change,
+        others_change=_money(preview.others_change),
     )
     if details is None:
         return MoversResponse(**payload)
@@ -243,18 +244,23 @@ async def _allocation(db: Session, user: User, member_id: uuid.UUID | None, now_
         **_envelope(ctx, inputs, now_ist),
         source=allocation.source,
         approximate=allocation.approximate,
-        total_value=allocation.total_value,
-        classes=[ClassRowOut.model_validate(row, from_attributes=True) for row in allocation.classes],
+        total_value=_money(allocation.total_value),
+        classes=[ClassRowOut.model_validate(replace(row,
+            value=None if row.value is None else _money(row.value),
+            funds=tuple(replace(fund, value=_money(fund.value)) for fund in row.funds)), from_attributes=True) for row in allocation.classes],
         covered_pct=allocation.covered_pct,
         mix_as_of=allocation.mix_as_of,
-        by_source=allocation.by_source,
-        tracked_wealth=allocation.tracked_wealth,
-        footnotes=list(allocation.footnotes),
-        rough_entry_count=allocation.rough_entry_count,
-        performance_value=allocation.performance_value,
-        performance_excluded_value=allocation.performance_excluded_value,
+        **({
+            'by_source': {key: {source: _money(value) for source, value in sources.items()}
+                          for key, sources in allocation.by_source.items()},
+            'tracked_wealth': _money(allocation.tracked_wealth),
+            'footnotes': list(allocation.footnotes),
+            'rough_entry_count': allocation.rough_entry_count,
+            'performance_value': None if allocation.performance_value is None else _money(allocation.performance_value),
+            'performance_excluded_value': _money(allocation.performance_excluded_value),
+        } if allocation.tracked_wealth is not None else {}),
         members=None if allocation.members is None else [
-            {"id": str(row.member_id), "name": row.name, "value": row.value,
+            {"id": str(row.member_id), "name": row.name, "value": _money(row.value),
              "percentage": row.percentage}
             for row in allocation.members
         ],
@@ -373,11 +379,11 @@ async def _wealth(
         end=wealth.end,
         clamped=wealth.clamped,
         empty=wealth.empty,
-        points=[PointOut(date=point.date, value=point.value) for point in wealth.points],
-        start_value=wealth.start_value,
-        end_value=wealth.end_value,
-        net_contributions=wealth.net_contributions,
-        change_amount=wealth.change_amount,
+        points=[PointOut(date=point.date, value=_money(point.value)) for point in wealth.points],
+        start_value=_money(wealth.start_value),
+        end_value=_money(wealth.end_value),
+        net_contributions=_money(wealth.net_contributions),
+        change_amount=_money(wealth.change_amount),
         change_pct=wealth.change_pct,
         change_method=wealth.change_method,
         benchmark=benchmark_out,
@@ -445,12 +451,12 @@ async def member_wealth(
     return await _wealth(db, user, member_id, now, period, date_from, date_to, benchmark, benchmarks)
 
 
-@router.get("/household/aggregate/home/allocation", response_model=AllocationResponse)
+@router.get("/household/aggregate/home/allocation", response_model=AllocationResponse, response_model_exclude_unset=True)
 async def aggregate_allocation(user: User = Depends(get_data_user), db: Session = Depends(get_db), now: datetime = Depends(get_now_ist)):
     return await _allocation(db, user, None, now)
 
 
-@router.get("/household-members/{member_id}/home/allocation", response_model=AllocationResponse)
+@router.get("/household-members/{member_id}/home/allocation", response_model=AllocationResponse, response_model_exclude_unset=True)
 async def member_allocation(member_id: uuid.UUID, user: User = Depends(get_data_user), db: Session = Depends(get_db), now: datetime = Depends(get_now_ist)):
     return await _allocation(db, user, member_id, now)
 

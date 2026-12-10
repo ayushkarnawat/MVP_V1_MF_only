@@ -20,7 +20,8 @@ def compute_instrument_allocation(
 ) -> list[InstrumentBucketOut]:
     valued = [row for row in holdings if not row.nav_unavailable and row.current_value is not None]
     gold = [row for row in valued if bucket_class(row.sebi_category or '', row.scheme_name) == 'gold']
-    mutual = [row for row in valued if row not in gold]
+    gold_ids = {id(row) for row in gold}
+    mutual = [row for row in valued if id(row) not in gold_ids]
     total = sum((quantize_amount(Decimal(row.current_value)) for row in valued), Decimal('0.00'))
 
     def bucket(label: str, rows: Sequence[HoldingRow], xirr: str | None) -> InstrumentBucketOut:
@@ -33,7 +34,9 @@ def compute_instrument_allocation(
     result = [bucket('Mutual Funds', mutual, None if gold else xirr_summary.lifetime_xirr)]
     for label in _COMING_SOON_LABELS:
         if label == 'Gold' and gold:
-            result.append(bucket(label, gold, None))
+            gold_bucket = bucket(label, gold, None)
+            gold_bucket.percentage = Decimal('100.00') - result[0].percentage if total else Decimal('0.00')
+            result.append(gold_bucket)
         else:
             result.append(InstrumentBucketOut(label=label, status='coming_soon', current_value=None,
                 percentage=None, invested=None, gain_loss=None, xirr=None))
