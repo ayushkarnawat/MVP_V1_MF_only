@@ -197,3 +197,17 @@ class PropertyReferenceValue(Base):
     year: Mapped[int] = mapped_column(Integer, nullable=False)
     zone_label: Mapped[str | None] = mapped_column(String, nullable=True)
     source_label: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class AssetReminderState(Base):
+    __tablename__ = "asset_reminder_state"
+    __table_args__ = (
+        CheckConstraint("kind IN ('redemption_asked', 'sgb_early_exit_opt_in', 'snooze')", name="ck_asset_reminder_state_kind"),
+        UniqueConstraint("asset_id", "kind", name="uq_asset_reminder_state_asset_kind"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False, index=True)
+    asset_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    value_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), server_default=text("CURRENT_TIMESTAMP"))

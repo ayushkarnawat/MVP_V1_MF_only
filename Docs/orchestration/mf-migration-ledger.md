@@ -44,3 +44,4 @@ Base head 0084 (sv2-rc). 0085 gre_spine (H-F1), 0086 gre_metals (H-G1), 0087 gre
 0093 gre_sgb (H-G3: sgb_series master and the `gold_details.sgb_series_id` foreign key, ON DELETE RESTRICT). Numbered 10 Dec evening.
 0094 gre_borrower_share (H-R7: nullable borrower_share on loans, 0 to 1 check). Numbered 10 Dec night.
 0095 gre_gold_splits (H-G6b: scheme_corporate_actions). Numbered 10 Dec night.
+0096 gre_reminder_state (H-G7: asset_reminder_state). Numbered 10 Dec night.
