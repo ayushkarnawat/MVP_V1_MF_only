@@ -182,3 +182,20 @@ def get_data_user(
             },
         )
     return user
+
+
+def get_asset_user(
+    user: User = Depends(get_data_user),
+    db: DbSession = Depends(get_db),
+) -> User:
+    """Data access plus the current, separately published asset consent."""
+    from app.models.enums import ConsentAction, ConsentPurpose
+    from app.services.admin import content
+    from app.services.legal.consent import latest_state
+
+    doc = content.current(db, "consent", "asset_tracking", on=datetime.now(timezone.utc).date())
+    record = latest_state(db, user.id).get(ConsentPurpose.ASSET_TRACKING)
+    if not (doc and record and record.action == ConsentAction.GIVEN
+            and record.document_version == str(doc.version)):
+        raise HTTPException(status_code=403, detail={"code": "asset_consent_required"})
+    return user

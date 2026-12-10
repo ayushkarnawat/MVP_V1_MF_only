@@ -49,6 +49,10 @@ _LINES = {
     "watchlist_exit_load_change": "A fund on your watchlist has an exit load change.",
     "watchlist_big_portfolio_change": "A fund on your watchlist has a portfolio change.",
     "watchlist_month_published": "A new month is available for a fund on your watchlist.",
+    "sgb_maturity": "An SGB redemption date is approaching.",
+    "asset_value_stale": "We are estimating your flat from the city index. Update it for a more accurate net worth.",
+    "rent_renewal": "A rent renewal date is approaching.",
+    "loan_balance_stale": "Your loan balance is due for an update.",
 }
 DEFAULT_TEMPLATES: dict[str, EmailTemplate] = {
     kind.key: EmailTemplate(kind.label, kind.label, (_LINES[kind.key],), "/notifications",
