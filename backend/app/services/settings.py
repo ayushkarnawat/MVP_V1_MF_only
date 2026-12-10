@@ -53,6 +53,7 @@ KNOWN_SETTING_KEYS: dict[str, tuple[Any, str]] = {
     "re.index_estimate_enabled": (True, "flag"),
     "gold.stale_business_days": (3, "business days"),
     "metal.rate_chain": (["etf_nav_derived", "admin_manual"], "providers"),
+    "assets.xirr_valuation_max_age_months": (12, "months"),
     "re.value_nudge_months": (12, "months"),
     "re.reminder_repeat_months": (6, "months"),
     "re.nhb_link_ratio_by2018_to_by2024": (None, "ratio"),

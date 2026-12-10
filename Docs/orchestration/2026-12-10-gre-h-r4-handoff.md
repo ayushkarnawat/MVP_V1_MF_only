@@ -1,0 +1,7 @@
+# Handoff: gre-h-r4 (H-R4: property API and golden payloads)
+**Status:** DRAFT, dispatch after H-R3 is merged (round 4). **Plan:** backend plan, "Task H-R4: Property API and golden payloads" (routes, tests and payload file names are listed there); rules `2026-12-10-gre-common-rules.md` (including "Fewer blocked reports").
+**Work in:** `C:\Users\Dell\lanes\unifolio-gre-r2`, branch `batch/gre-h-r4` (cut from `batch/gre` after H-R3 merges). Worker: Codex. No shell, no git.
+**Read first:** `ui-common-rules-codex.md`, `wave-common-rules.md`, the common rules, the plan section, the merged `services/real_estate/` and `services/assets/`, `api/real_estate.py` (the stub from H-F1/H-F2), and one existing thin API module plus its golden-payload test for the pattern (for example under `api/` for the MF module).
+## Task queue
+That one task. API TestClient tests: write them, do not run them (Claude runs). Routes stay thin: one service function serves member and family-aggregate. All money fields are strings. Golden payloads are written by hand from the H-F4 family fixture (`tests/fixtures/gre/re_family_x.json`) so numbers match the PDF (Ready Reckoner 1,07,02,341 and +26.14 percent stay a placeholder until Delhi data is loaded: put a clearly named `rr_source: "placeholder"` field in that payload). Response shapes use the field names the plan lists; if one is missing, pick the simplest name and report it.
+Report line: CODEX REPORT: H-R4.

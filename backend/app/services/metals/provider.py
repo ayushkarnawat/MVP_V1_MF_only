@@ -3,6 +3,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Protocol
 
+from sqlalchemy.orm import Session
+
 
 @dataclass(frozen=True)
 class RateQuote:
@@ -20,3 +22,18 @@ class RateQuote:
 
 class MetalRateProvider(Protocol):
     def rate(self, metal: str, purity: str, on: date) -> RateQuote | None: ...
+
+
+class EtfDerivedProvider:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def rate(self, metal: str, purity: str, on: date) -> RateQuote | None:
+        from app.services.metals.rate_engine import RateUnavailable, daily_rate
+
+        if metal != 'gold':
+            return None
+        try:
+            return daily_rate(self.db, on, purity)
+        except RateUnavailable:
+            return None

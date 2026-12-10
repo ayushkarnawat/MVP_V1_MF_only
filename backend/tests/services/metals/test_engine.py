@@ -142,7 +142,7 @@ def test_five_day_window_converted_to_three_day_basis(db_session):
     db_session.flush()
     rows=calibrate_anchor(db_session,a)
     assert rows[0].ratio==D('7196')/D('100')
-    assert rows[0].nav_on_date==D('102')
+    assert rows[0].nav_on_date==D('100')
 
 
 def test_issue_price_treated_as_nominal():
@@ -157,7 +157,7 @@ def test_drift_corrected_ratio(db_session):
     row=db_session.scalars(select(MetalRateCalibration)).one()
     row.drift=D('0.0108')
     db_session.flush()
-    assert abs(daily_rate(db_session,ON).price_per_g-D('10000')*D('0.0108').exp())<D('0.00001')
+    assert abs(daily_rate(db_session,ON).price_per_g-D('10000')*D('0.0108').exp())<=D('0.00005')
 
 
 def test_fit_ratio_and_drift():
@@ -165,18 +165,18 @@ def test_fit_ratio_and_drift():
     sid=uuid4()
     rows=[GoldEtfBacking(scheme_id=sid,as_of_date=ON-timedelta(days=365),ratio=D('100')),
           GoldEtfBacking(scheme_id=sid,as_of_date=ON,ratio=D('100')*D('0.0108').exp())]
-    assert abs(fit_drift(rows)-D('0.0108'))<D('1e-20')
+    assert fit_drift(rows)==0
+    assert abs(fit_drift(noisy_drift_rows(sid, D('0.0108')))-D('0.0108'))<D('0.0025')
 
 
 def test_drift_reestimate_alerts_when_it_moves_more_than_0_3_points(db_session,caplog):
     sid=add_scheme(db_session)
-    rows=[GoldEtfBacking(scheme_id=sid,as_of_date=ON-timedelta(days=365),ratio=D('100'),kind='rbi_anchor'),
-          GoldEtfBacking(scheme_id=sid,as_of_date=ON,ratio=D('100')*D('0.015').exp(),kind='rbi_anchor')]
+    rows=noisy_drift_rows(sid, D('0.015'))
     db_session.add_all(rows)
     db_session.add(MetalRateCalibration(as_of=ON-timedelta(days=1),drift=D('0.0108'),fit_inputs={}))
     db_session.flush()
     result=reestimate_drift(db_session,ON)
-    assert abs(result.drift-D('0.015'))<D('1e-8')
+    assert abs(result.drift-D('0.015'))<D('0.0025')
     assert 'METAL_DRIFT_MOVED' in caplog.text
 
 
@@ -191,8 +191,10 @@ def test_purity_rates(db_session,purity,factor):
 
 
 def test_settings_override_thresholds_and_purity():
-    cfg=MetalsConfig.from_settings(lambda key,default: {'gold.min_clean_etfs':4,'gold.purity_22k':D('0.917')}.get(key,default))
+    cfg=MetalsConfig.from_settings(lambda key,default: {'gold.min_clean_etfs':4,
+        'gold.purity_factor.22k':D('0.917'), 'gold.stale_business_days':2}.get(key,default))
     assert cfg.min_clean_etfs==4 and cfg.purity_factor('22k')==D('0.917')
+    assert cfg.stale_business_days == 2
 
 
 def test_error_over_1_5_percent_blocks_unifolio_label(db_session):
@@ -238,13 +240,13 @@ def test_smaller_split_dropped_by_median_until_recalibration(db_session):
     assert daily_rate(db_session,ON).inputs_count==4
 
 
-def test_no_clean_nav_raises_instead_of_reusing_a_stored_rate(db_session):
-    from app.services.metals.rate_engine import RateUnavailable
+def test_no_clean_nav_returns_last_stored_rate(db_session):
     seed(db_session)
-    daily_rate(db_session,ON)
+    stored = daily_rate(db_session,ON)
     db_session.execute(delete(NavHistory).where(NavHistory.date==ON))
-    with pytest.raises(RateUnavailable):
-        daily_rate(db_session,ON)
+    quote = daily_rate(db_session,ON)
+    assert quote.price_per_g == stored.price_per_g
+    assert quote.low_confidence and quote.label == 'Indicative gold price'
 
 
 def test_tracking_error_is_computed_and_persisted(db_session):
@@ -323,3 +325,229 @@ def test_repeated_tracking_checks_keep_one_calibration_per_day_and_retain_block(
     check_anchor_error(db_session,Anchor(ON,days,D('10000'),'sgb_premature_redemption'))
     assert len(db_session.scalars(select(MetalRateCalibration).where(MetalRateCalibration.as_of==ON)).all())==1
     assert daily_rate(db_session,ON).label_blocked
+
+
+def test_sunday_returns_last_rate_with_stale_count(db_session):
+    seed(db_session)
+    previous = daily_rate(db_session, ON)
+    quote = daily_rate(db_session, date(2026, 12, 13))
+    assert quote.price_per_g == previous.price_per_g and quote.as_of == ON
+    assert quote.stale_business_days == 2
+    assert quote.low_confidence and quote.label == 'Indicative gold price'
+
+
+def test_stale_count_exceeds_three_over_a_long_holiday(db_session):
+    seed(db_session)
+    daily_rate(db_session, ON)
+    quote = daily_rate(db_session, date(2026, 12, 21))
+    assert quote.stale_business_days == 8 and quote.low_confidence
+
+
+def test_no_stored_rate_raises(db_session):
+    from app.services.metals.rate_engine import RateUnavailable
+    with pytest.raises(RateUnavailable):
+        daily_rate(db_session, ON)
+
+
+def test_etf_derived_provider_matches_daily_rate(db_session):
+    from app.services.metals.provider import EtfDerivedProvider
+    seed(db_session)
+    provider = EtfDerivedProvider(db_session)
+    assert provider.rate('gold', '24k', ON) == daily_rate(db_session, ON)
+    assert provider.rate('silver', '24k', ON) is None
+
+
+def noisy_drift_rows(sid, drift=D('-0.0108'), count=200):
+    return [GoldEtfBacking(scheme_id=sid, as_of_date=ON-timedelta(days=(count-1-i)*6),
+        ratio=D('100')*(drift*D(i*6)/365).exp()*
+            (1 + (D('0.002') if i % 2 else D('-0.002'))), kind='rbi_anchor')
+        for i in range(count)]
+
+
+def test_noisy_drift_recovers_long_span_slope():
+    rows = noisy_drift_rows(uuid4())
+    assert abs(fit_drift(rows)-D('-0.0108')) <= D('0.0025')
+
+
+@pytest.mark.parametrize('count,spacing', [(11, 30), (12, 6)])
+def test_drift_requires_twelve_anchors_and_180_days(db_session, count, spacing):
+    sid = add_scheme(db_session)
+    db_session.add_all([GoldEtfBacking(scheme_id=sid, as_of_date=ON-timedelta(days=i*spacing),
+        ratio=D('100')*(D('0.01')*D(-i*spacing)/365).exp(), kind='rbi_anchor')
+        for i in range(count)])
+    db_session.flush()
+    result = reestimate_drift(db_session, ON)
+    assert result.drift == 0 and result.fit_inputs['drift_basis'] == 'insufficient'
+
+
+def test_drift_uses_longest_span_between_unit_breaks():
+    rows = noisy_drift_rows(uuid4())
+    for row in rows[:20]:
+        row.ratio *= 10
+    assert abs(fit_drift(rows)-D('-0.0108')) <= D('0.0025')
+
+
+@pytest.mark.parametrize('previous,alert', [('0', True), ('-0.009', False)])
+def test_noisy_drift_alert_only_above_030_points(db_session, caplog, previous, alert):
+    sid = add_scheme(db_session)
+    db_session.add_all(noisy_drift_rows(sid))
+    db_session.add(MetalRateCalibration(as_of=ON-timedelta(days=1), drift=D(previous), fit_inputs={}))
+    db_session.flush()
+    result = reestimate_drift(db_session, ON)
+    assert abs(result.drift-D('-0.0108')) <= D('0.0025')
+    assert ('METAL_DRIFT_MOVED' in caplog.text) == alert
+
+
+def tracking_anchor(db, day, price):
+    from app.services.metals.anchors import Anchor
+    days = tuple(day-timedelta(days=d) for d in (3, 2, 1))
+    for sid in eligible_etf_scheme_ids(db):
+        for nav_day in days + (day,):
+            if db.get(NavHistory, (sid, nav_day)) is None:
+                db.add(NavHistory(scheme_id=sid, date=nav_day, nav=D('100')))
+    db.flush()
+    return Anchor(day, days, D(price), 'sgb_premature_redemption')
+
+
+def test_block_clears_after_two_good_anchors(db_session):
+    from app.services.metals.calibration import check_anchor_error
+    seed(db_session, age=10)
+    check_anchor_error(db_session, tracking_anchor(db_session, ON, '10200'))
+    assert daily_rate(db_session, ON).label_blocked
+    check_anchor_error(db_session, tracking_anchor(db_session, ON+timedelta(days=1), '10000'))
+    assert daily_rate(db_session, ON+timedelta(days=1)).label_blocked
+    check_anchor_error(db_session, tracking_anchor(db_session, ON+timedelta(days=2), '10000'))
+    assert not daily_rate(db_session, ON+timedelta(days=2)).label_blocked
+
+
+def test_block_survives_recalibration_alone(db_session):
+    seed(db_session, age=10)
+    calibrate_anchor(db_session, tracking_anchor(db_session, ON, '10200'))
+    assert daily_rate(db_session, ON).label_blocked
+    reestimate_drift(db_session, ON)
+    assert daily_rate(db_session, ON).label_blocked
+
+
+def test_admin_clear_is_recorded(db_session):
+    from app.services.metals.calibration import check_anchor_error, clear_tracking_block
+    seed(db_session, age=10)
+    check_anchor_error(db_session, tracking_anchor(db_session, ON, '10200'))
+    actor = uuid4()
+    for sid in eligible_etf_scheme_ids(db_session):
+        clear_tracking_block(db_session, sid, actor)
+    latest = db_session.scalars(select(MetalRateCalibration)
+        .order_by(MetalRateCalibration.as_of.desc())).first()
+    audit = str(latest.fit_inputs)
+    assert str(actor) in audit and 'cleared_at' in audit
+    assert not daily_rate(db_session, ON).label_blocked
+
+
+def test_tracking_block_low_confidence_alert_does_not_repeat(db_session, caplog):
+    from app.services.metals.calibration import check_anchor_error
+    seed(db_session, age=10)
+    check_anchor_error(db_session, tracking_anchor(db_session, ON, '10200'))
+    caplog.clear()
+    daily_rate(db_session, ON)
+    tracking_anchor(db_session, ON+timedelta(days=1), '10000')
+    daily_rate(db_session, ON+timedelta(days=1))
+    assert caplog.text.count('METAL_RATE_LOW_CONFIDENCE') <= 1
+
+
+@pytest.mark.parametrize('navs', [('100','50','50'), ('300','100','100'), ('100','100','33.5')])
+def test_calibration_rejects_small_splits_in_window(db_session, navs):
+    from app.services.metals.anchors import Anchor
+    sid = add_scheme(db_session)
+    days = tuple(date(2026, 12, d) for d in (1, 2, 3))
+    db_session.add_all([NavHistory(scheme_id=sid, date=day, nav=D(nav))
+        for day, nav in zip(days, navs)])
+    db_session.flush()
+    assert calibrate_anchor(db_session, Anchor(ON, days, D('10000'), 'sgb_premature_redemption')) == []
+
+
+@pytest.fixture(params=[
+    ('Rs. 6,000 per gram', '08-10 May 2023'),
+    ('₹6,000 per unit', 'May 08-10, 2023'),
+    ('6000 (Rupees six thousand only) per unit of SGB', 'December 27, 28 and 29, 2022'),
+    ('Rs. 6000 per unit of SGB', '27th, 28th and 29th December 2022'),
+    ('₹6000 (Rupees six thousand only) per gram', 'May 08, May 09 and May 10, 2023'),
+    ('6000 per unit', 'May 08, May 09 and May 10, 2023'),
+])
+def accepted_notice_variant(request):
+    price, dates = request.param
+    return f'<p>Redemption due on May 15, 2023. The redemption price is {price}, based on closing prices on {dates}.</p>'
+
+
+def test_parser_accepts_notice_variants(accepted_notice_variant):
+    anchor = parse_notice(accepted_notice_variant)[0]
+    assert anchor.price_per_g_999 == D('6000') and len(anchor.window_dates) == 3
+    expected = ((date(2022, 12, 27), date(2022, 12, 28), date(2022, 12, 29))
+        if 'December' in accepted_notice_variant else
+        (date(2023, 5, 8), date(2023, 5, 9), date(2023, 5, 10)))
+    assert anchor.window_dates == expected
+
+
+@pytest.mark.parametrize('count', [4, 5])
+@pytest.mark.parametrize('suffix,accepted', [('', False), (' average', True), (' simple average', True)])
+def test_explicit_long_date_lists_require_average(count, suffix, accepted):
+    dates = ', '.join(f'December {d:02}, 2026' for d in range(1, count+1))
+    html = f'<p>Redemption due on December 09, 2026. Redemption price Rs. 10000 per gram based on closing prices on {dates}{suffix}; payable December 09, 2026.</p>'
+    if accepted:
+        assert parse_notice(html)[0].window_dates == tuple(date(2026, 12, d) for d in range(1, count+1))
+    else:
+        with pytest.raises(NoticeFormatError):
+            parse_notice(html)
+
+
+@pytest.mark.parametrize('phrase', ['payable', 'redeemed on'])
+def test_due_date_is_never_an_averaging_date(phrase):
+    html = f'<p>Redemption due on December 09, 2026. Redemption price Rs. 10000 per gram based on closing prices on December 01, December 02, December 03, 2026; {phrase} December 09, 2026.</p>'
+    assert parse_notice(html)[0].window_dates == tuple(date(2026, 12, d) for d in (1, 2, 3))
+
+
+@pytest.mark.parametrize('age,warn,low,blocked', [(45,True,False,False), (60,True,True,False), (120,True,True,True)])
+def test_freshness_exact_boundaries(db_session, age, warn, low, blocked):
+    seed(db_session, age=age)
+    quote = daily_rate(db_session, ON)
+    assert (quote.anchor_warning, quote.low_confidence, quote.label_blocked) == (warn, low, blocked)
+
+
+def test_quote_rounds_half_up_to_stored_four_places(db_session):
+    from app.models.metals import MetalRate
+    seed(db_session)
+    for backing in db_session.scalars(select(GoldEtfBacking)):
+        backing.ratio = D('100.0000005')
+    db_session.flush()
+    quote = daily_rate(db_session, ON)
+    assert quote.price_per_g == D('10000.0001')
+    db_session.expire_all()
+    stored = db_session.get(MetalRate, (ON, 'gold', '24k', 'etf_nav_derived'))
+    assert quote.price_per_g == stored.price_per_g
+
+
+def test_duplicate_isin_has_one_vote_in_median(db_session):
+    ids = seed(db_session, prices=[D('100'), D('100'), D('100'), D('100.2'), D('100.2')])
+    for i, sid in enumerate(ids):
+        db_session.get(Scheme, sid).isin = 'SYNTHETIC-A' if i < 3 else f'SYNTHETIC-{i}'
+    db_session.flush()
+    quote = daily_rate(db_session, ON)
+    assert quote.inputs_count == 3 and quote.price_per_g == D('10020.0000')
+
+
+def test_check_anchor_error_never_writes_metal_rates(db_session):
+    from app.models.metals import MetalRate
+    from app.services.metals.calibration import check_anchor_error
+    seed(db_session, age=10)
+    anchor = tracking_anchor(db_session, ON, '10200')
+    assert check_anchor_error(db_session, anchor) is not None
+    assert db_session.scalars(select(MetalRate)).all() == []
+
+
+def test_ratio_audit_uses_actual_window_mean(db_session):
+    sid = add_scheme(db_session)
+    anchor = parse_notice((FIXTURES/'five_day.html').read_text())[0]
+    for day, nav in zip(anchor.window_dates, ['96', '98', '100', '102', '104']):
+        db_session.add(NavHistory(scheme_id=sid, date=day, nav=D(nav)))
+    db_session.flush()
+    row = calibrate_anchor(db_session, anchor)[0]
+    assert row.nav_on_date == D('100')
+    assert abs(row.ratio*row.nav_on_date-anchor.price_per_g_999) < D('0.0001')
