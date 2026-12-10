@@ -1,3 +1,4 @@
+# OWNER-CHECKED: 2026-12-10
 # Headers as in document: "Category of the locality" | "Minimum rates for valuation of land for residential use (in Rs. Per Sq. mtr.)" (Table-1); "Minimum rates of construction for residential use / Commercial use (in Rs. Per Sq. mtr.)" (Table-1.2); "Category of flats depending on plinth area" | "Minimum built-up rate ... DDA colonies and group housing society (residential use)" | "... DDA colonies/co-operative housing societies/flats by private builder (commercial use)" | "Multiplying factors for private colonies" (Table-1.3). Source PDF has NO locality/colony names, only categories A-H. Land commercial/industrial = residential land x3 / x2 (Table-1.1, not stored). Table-1.3 residential/commercial columns are DDA/group-housing and DDA/co-op/builder respectively.
 page,row_no,table,category,rate_residential_per_sqm,rate_commercial_per_sqm,multiplying_factor_private_colonies,confidence
 3,1,Table-1 land,A,774000,,,,high
