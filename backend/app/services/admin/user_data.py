@@ -13,6 +13,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.db.base import Base
+from app.models.assets import (Asset, AssetOwner, AssetCashFlow, AssetValuation, AssetLiability, LiabilityBalance, GoldDetail, PropertyDetail, PropertyRecurringItem, PropertyReferenceValue)
 from app.models.admin_modules import AdminNote, EmailEvent, PrivacyRequest
 from app.models.analytics import AnalyticsRecomputeStatus, AnalyticsSection
 from app.models.auth import AuthIdentity, ContactChangeEvent, HeadChangeRequest, OtpRequest, PendingIdentityVerification, Session as UserSession
@@ -48,6 +49,16 @@ class UserTable:
 # Children precede their parents. The registry also drives cleanup before the
 # existing cascade, which remains responsible for retained CAS file deletion.
 USER_DATA = (
+    UserTable(LiabilityBalance, "liability_id", True),
+    UserTable(AssetOwner, "asset_id", True),
+    UserTable(AssetCashFlow, "asset_id", True),
+    UserTable(AssetValuation, "asset_id", True),
+    UserTable(GoldDetail, "asset_id", True),
+    UserTable(PropertyDetail, "asset_id", True),
+    UserTable(PropertyRecurringItem, "asset_id", True),
+    UserTable(PropertyReferenceValue, "asset_id", True),
+    UserTable(AssetLiability, "asset_id", True),
+    UserTable(Asset, "user_id", True),
     UserTable(JournalAttachment, "note_id", True), UserTable(JournalNoteLink, "note_id", True),
     UserTable(JournalNoteVersion, "note_id", True), UserTable(PortfolioEvent, "user_id", True),
     UserTable(JournalNote, "user_id", True), UserTable(JournalNoteType, "user_id", True),
@@ -90,6 +101,16 @@ EXCLUDED: dict[str, str] = {
 }
 
 _FIELDS = {
+    "assets":"id user_id asset_class subtype name status acquired_on acquired_on_precision cost_basis_kind entry_precision source created_at updated_at",
+    "asset_owners":"id asset_id household_member_id external_label share_pct",
+    "asset_cash_flows":"id asset_id flow_date kind item_label quantity unit_price amount charges source is_estimate note",
+    "asset_valuations":"id asset_id as_of value source note entered_by created_at",
+    "asset_liabilities":"id asset_id lender original_amount start_date rate_pct tenure_months emi kind closed_on",
+    "liability_balances":"id liability_id as_on outstanding source",
+    "gold_details":"asset_id gold_type scheme_id isin sgb_series_id held_in form purity_code gross_weight_g fine_weight_g making_charges huid item_preset bought_online_discount pledged joint_note",
+    "property_details":"asset_id group type occupancy pin locality city district state_code area_sqft area_basis display_unit possession_status tenure rr_zone_ref value_mode",
+    "property_recurring_items":"id asset_id kind amount frequency from_date to_date deposit escalation_pct renewal_months vacancy_months_per_year",
+    "property_reference_values":"id asset_id rate unit area_basis year zone_label source_label",
     "user_watchlist":"user_id scheme_id added_at alerts",
     "journal_attachments":"note_id stored_object_id kind name bytes",
     "journal_note_links":"note_id kind target_id is_explicit",
@@ -155,6 +176,8 @@ def _safe(value):
 
 
 def _scope(db: Session, account_id: uuid.UUID) -> dict[str, object]:
+    assets = select(Asset.id).where(Asset.user_id == account_id)
+    liabilities = select(AssetLiability.id).where(AssetLiability.asset_id.in_(assets))
     members = select(HouseholdMember.id).where(HouseholdMember.user_id == account_id)
     folios = select(Folio.id).where(Folio.household_member_id.in_(members))
     imports = select(Import.id).where(Import.household_member_id.in_(members))
@@ -162,7 +185,7 @@ def _scope(db: Session, account_id: uuid.UUID) -> dict[str, object]:
     notes = select(JournalNote.id).where(JournalNote.user_id == account_id)
     return {"owner_user_id":account_id, "note_id":notes, "id":account_id, "user_id":account_id, "account_id":account_id, "matched_user_id":account_id,
             "household_member_id":members, "member_id":members, "folio_id":folios,
-            "import_id":imports, "delivery_id":deliveries}
+            "import_id":imports, "delivery_id":deliveries, "asset_id":assets, "liability_id":liabilities}
 
 
 def _condition(db: Session, entry: UserTable, account_id: uuid.UUID):

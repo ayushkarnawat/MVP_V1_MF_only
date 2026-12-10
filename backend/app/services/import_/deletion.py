@@ -86,7 +86,10 @@ def _clear_folio_source_data(db: Session, folio_ids: list[uuid.UUID]) -> None:
 def _remove_member(db: Session, member: HouseholdMember) -> None:
     from app.services.vault.privacy import on_member_removed
 
+    from app.services.assets.privacy import on_member_removed as on_asset_member_removed
+
     member_id = member.id
+    on_asset_member_removed(db, member_id)
     on_member_removed(db, member_id=member_id)
     discard_member_reviews(db, [member_id])
     # A removed member cannot leave a waiting CAMS request behind; the foreign key would refuse.

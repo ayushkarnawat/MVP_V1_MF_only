@@ -93,6 +93,8 @@ def merge_member_into(
         (f.scheme_id, f.folio_key): f
         for f in db.query(Folio).filter(Folio.household_member_id == target.id).all()
     }
+    from app.services.assets.privacy import on_member_merged as on_asset_member_merged
+    on_asset_member_merged(db, target.id, source.id)
     from app.services.vault.privacy import on_member_merged
     on_member_merged(db, from_member_id=source.id, into_member_id=target.id)
     folios_moved = 0
