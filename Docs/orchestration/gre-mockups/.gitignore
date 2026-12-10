@@ -1,0 +1,3 @@
+*.png
+*.tree.json
+__pycache__/
