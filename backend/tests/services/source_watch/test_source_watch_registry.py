@@ -55,6 +55,7 @@ def test_every_entry_host_matches_its_url_and_is_used_in_the_code():
         assert covered(host, {entry.expected_host}) or 300 <= entry.expected_status < 400, entry.name
         assert entry.url_setting or "*" in entry.expected_host or host in hosts or host in {
             "www.nseindia.com", "nsearchives.nseindia.in",
+            "residex.nhbonline.org.in",  # watched by hand: no fetcher in code, the monthly index is read by a person
         }, entry.name
 
 
