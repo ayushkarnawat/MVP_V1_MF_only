@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, inspect, text
 
 
 def test_reference_migration_creates_seeds_and_downgrades():
-    path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "XXXX_gre_re_reference.py"
+    path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "0090_gre_re_reference.py"
     spec = importlib.util.spec_from_file_location("gre_re_reference", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)

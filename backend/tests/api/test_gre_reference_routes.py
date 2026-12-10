@@ -4,6 +4,19 @@ from tests.api.test_head_change_consent import _signed_up_and_consented, _withdr
 from tests.api.test_head_change_routes import _db
 
 
+import pytest
+
+from app.services.auth.session import get_asset_user, get_data_user
+
+
+@pytest.fixture(autouse=True)
+def _asset_consent_given(client):
+    # These tests cover the routes' payloads; the asset-consent gate itself is tested in test_gre_plumbing.py.
+    client.app.dependency_overrides[get_asset_user] = get_data_user
+    yield
+    client.app.dependency_overrides.pop(get_asset_user, None)
+
+
 PARAMS = dict(state_code="MH", property_kind="residential", area_kind="urban", buyer_kind="male", price="7500000", on="2026-12-10")
 
 

@@ -130,4 +130,4 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 0 10 * * * $RUN monthly-reminders scripts/jobs/send_monthly_reminders.py
 
 # India Post PIN directory: refresh from the operator-supplied local CSV each month.
-0 6 1 * * $RUN pin-directory-monthly scripts/jobs/refresh_pin_directory_monthly.py
+0 7 1 * * $RUN pin-directory-monthly scripts/jobs/refresh_pin_directory_monthly.py

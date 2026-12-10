@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.user import User
-from app.services.auth.session import get_data_user
+from app.services.auth.session import get_asset_user
 from app.services.real_estate.stamp_duty import AreaKind, BuyerKind, PropertyKind, StampDutyEstimate, estimate
 
 router = APIRouter()
@@ -23,7 +23,7 @@ def stamp_duty_estimate(
     price: Annotated[Decimal, Query(ge=0, allow_inf_nan=False)],
     rr_value: Annotated[Decimal | None, Query(ge=0, allow_inf_nan=False)] = None,
     on: date | None = None,
-    user: User = Depends(get_data_user),  # TODO(gre): get_asset_user after H-F2
+    user: User = Depends(get_asset_user),
     db: Session = Depends(get_db),
 ) -> StampDutyEstimate | None:
     return estimate(db, state_code=state_code, property_kind=property_kind, area_kind=area_kind,
