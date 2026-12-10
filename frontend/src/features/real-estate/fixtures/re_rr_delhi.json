@@ -1,0 +1,22 @@
+{
+  "label": "Reference rate for stamp duty, not market value",
+  "disclaimer": "Not a valuation; not for tax, loan, legal or sale purposes",
+  "rate": "140000",
+  "unit": "sqm",
+  "area_basis": "built_up",
+  "reference_value": "18732000",
+  "difference_pct": "20.11531069827033952594576126",
+  "source_url": "https://revenue.delhi.gov.in/",
+  "source_note": "Placeholder until the Delhi table is signed",
+  "zone_ref": null,
+  "categories": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H"
+  ]
+}
