@@ -48,7 +48,12 @@ _MONTHS = {name.lower(): n for n, name in enumerate(('January','February','March
 _MONTHS.update({k[:3]: v for k, v in list(_MONTHS.items())})
 _MONTHS['sept'] = 9
 _DATE = re.compile(r'(' + _MONTH + r')\s+(\d{1,2})(?:,?\s+(\d{4}))?', re.I)
-_PRICE = re.compile(r'(redemption|issue) price[^.]*?(?:₹|Rs\.?|INR)\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:/-)?\s*(?:per gram|per g|for one gram)', re.I)
+_PRICE = re.compile(
+    r'(redemption|issue)\s+price\s+(?:(?:shall be|is fixed at|has been fixed at|is|will be|'
+    r'has been determined as|has been set at)\s+)?(?:₹|Rs\.?|INR)?\s*'
+    r'([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:/-)?\s*'
+    r'(?:\(Rupees\s+[^()]*?only\)\s*)?'
+    r'(?:per unit of SGB|per gram|per unit|per g|for one gram)\b', re.I)
 
 
 def _dates(text: str) -> list[date]:
@@ -61,6 +66,67 @@ def _dates(text: str) -> list[date]:
         return [date(int(m[3]) if m[3] else year, _MONTHS[m[1].lower()], int(m[2])) for m in matches]
     except ValueError as exc:
         raise NoticeFormatError('Invalid RBI window date') from exc
+
+
+
+def _window_dates(text: str) -> list[date]:
+    text = re.split(r'\b(?:payable|redeemed on)\b', text, maxsplit=1, flags=re.I)[0]
+    text = text.strip(' \t\r\n.;,')
+    average = re.search(r'\s+(?:simple\s+)?average\b', text, re.I)
+    has_average = average is not None
+    if average:
+        if text[average.end():].strip(' .;,'):
+            raise NoticeFormatError('Unrecognised text after RBI averaging dates')
+        text = text[:average.start()].rstrip(' ,')
+    try:
+        weekly = re.fullmatch(r'(' + _MONTH + r')\s+(\d{1,2})\s+to\s+('
+                              + _MONTH + r')\s+(\d{1,2}),?\s+(20\d{2})', text, re.I)
+        if weekly:
+            start = date(int(weekly[5]), _MONTHS[weekly[1].lower()], int(weekly[2]))
+            end = date(int(weekly[5]), _MONTHS[weekly[3].lower()], int(weekly[4]))
+            if start > end or (end - start).days > 6:
+                raise NoticeFormatError('Invalid RBI weekly window')
+            return [start + timedelta(days=d) for d in range((end-start).days+1)
+                    if (start+timedelta(days=d)).weekday() < 5]
+        day_range = re.fullmatch(r'(\d{1,2})\s*-\s*(\d{1,2})\s+(' + _MONTH
+                                 + r')\s+(20\d{2})', text, re.I)
+        month_range = re.fullmatch(r'(' + _MONTH + r')\s+(\d{1,2})\s*-\s*'
+                                   r'(\d{1,2}),?\s+(20\d{2})', text, re.I)
+        if day_range or month_range:
+            if day_range:
+                first, last, month, year = day_range.groups()
+            else:
+                month, first, last, year = month_range.groups()
+            if int(last) < int(first) or int(last)-int(first) > 4:
+                raise NoticeFormatError('Invalid RBI date range')
+            return [date(int(year), _MONTHS[month.lower()], day)
+                    for day in range(int(first), int(last)+1)]
+        day_list = r'\d{1,2}(?:st|nd|rd|th)?(?:\s*,\s*\d{1,2}(?:st|nd|rd|th)?)*'
+        day_list += r'(?:\s*,?\s+and\s+\d{1,2}(?:st|nd|rd|th)?)?'
+        month_first = re.fullmatch(r'(' + _MONTH + r')\s+(' + day_list
+                                   + r'),?\s+(20\d{2})', text, re.I)
+        month_last = re.fullmatch(r'(' + day_list + r')\s+(' + _MONTH
+                                  + r')\s+(20\d{2})', text, re.I)
+        if month_first or month_last:
+            if month_first:
+                month, days, year = month_first.groups()
+            else:
+                days, month, year = month_last.groups()
+            dates = [date(int(year), _MONTHS[month.lower()], int(day))
+                     for day in re.findall(r'\d{1,2}', days)]
+        else:
+            matches = list(_DATE.finditer(text))
+            if not matches or matches[0].start() != 0 or matches[-1].end() != len(text):
+                raise NoticeFormatError('Unrecognised RBI window dates')
+            for left, right in zip(matches, matches[1:]):
+                if not re.fullmatch(r'(?:\s*,\s*(?:and\s+)?|\s+and\s+)', text[left.end():right.start()], re.I):
+                    raise NoticeFormatError('Unrecognised RBI date separator')
+            dates = _dates(text)
+        if len(dates) in (4, 5) and not has_average:
+            raise NoticeFormatError('Long explicit RBI window requires average wording')
+        return dates
+    except ValueError as exc:
+        raise NoticeFormatError('Invalid RBI averaging dates') from exc
 
 
 def parse_notice(html: str) -> list[Anchor]:
@@ -80,12 +146,7 @@ def parse_notice(html: str) -> list[Anchor]:
         window = re.search(r'(?:closing prices?[^\n]*?(?:on|for the (?:week|period) from)|closing prices?[^\n]*?for)\s+([^\n]+)', segment, re.I)
         if window is None:
             raise NoticeFormatError('Unrecognised RBI averaging-window wording')
-        dates = _dates(window[1])
-        if re.search(r'\bto\b', window[1], re.I):
-            if len(dates) != 2 or dates[0] > dates[1] or (dates[1]-dates[0]).days > 6:
-                raise NoticeFormatError('Invalid RBI weekly window')
-            dates = [dates[0] + timedelta(days=d) for d in range((dates[1]-dates[0]).days+1)
-                     if (dates[0]+timedelta(days=d)).weekday()<5]
+        dates = _window_dates(window[1])
         if len(dates) not in (3, 4, 5) or len(set(dates)) != len(dates) or max(dates) > anchor_date:
             raise NoticeFormatError('Unrecognised RBI averaging window')
         nominal = Decimal(price[2].replace(',', ''))
