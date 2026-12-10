@@ -30,7 +30,7 @@ def test_keep_resets_staleness_and_use_estimate_writes_index_estimate_accepted(d
     assert one_tap.check(db, asset, on).last_confirmed_on == on
     accepted = one_tap.use_estimate(db, asset, date(2025, 8, 15))
     assert accepted.source == 'index_estimate_accepted'
-    assert accepted.value == D(1000000) * D(140) / D(120)
+    assert accepted.value == (D(1000000) * D(140) / D(120)).quantize(D('0.01'))  # stored to paise
     assert len(list(db.scalars(select(AssetValuation)))) == 3
 
 
