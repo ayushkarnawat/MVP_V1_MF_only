@@ -1,0 +1,14 @@
+{
+  "property_name": "Flat · Baner",
+  "value_used": "14000000",
+  "typed_value": "13500000",
+  "net_value": "9500000",
+  "source_label": "Estimated from the NHB Pune index · Jun 2026",
+  "message": "We are estimating this value from the NHB city index. Update it for a more accurate net worth.",
+  "family_limit": "one prompt a week, plus a monthly digest",
+  "property_value": "at 12 months, then every 6 months",
+  "loan_balance": "every 6 months",
+  "sgb_maturity": "60 days before",
+  "early_redemption_enabled": false,
+  "privacy_note": "Quiet hours and the weekly limit follow your notification settings. Locker items are never named in a notification or email."
+}
