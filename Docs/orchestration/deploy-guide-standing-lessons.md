@@ -53,3 +53,39 @@ Say "LeapSwitch VM behind ls-redesign" and list exactly what, if anything, was d
 
 ## 15. After installing a crontab, prove each new job runs once (4 Dec 2026)
 Two jobs shipped broken: `record-wrap.sh` lacked the executable bit (cron: "Permission denied", so the wrapped nightly backup would not have run) and `host-stats.sh` used `docker compose exec`, which skips the entrypoint and talks to SQLite. Rules: (a) the guide's cron step ends with "run each new wrapped job once by hand the way cron runs it and show its Admin record"; (b) never use `docker compose exec` for app code that needs `DATABASE_URL`, use `run --rm -T`; (c) install the crontab right after the registry exists and before its first slot, or expect one round of "did not start" emails; (d) check the next 01:00 backup the morning after.
+
+
+## 16. Never let a hand build decide `:previous` (4 Dec 2026, MF release review)
+The MF guide built the backend image by hand before `deploy.sh`, and `deploy.sh` read `:previous` from `:latest`, so it recorded the NEW image as `:previous` and `rollback.sh` became a no-op. Fixed in the scripts: `deploy.sh` now takes `:previous` from the image the running backend container was started from, leaves `:previous` alone when the build reproduces that image, and `rollback.sh` refuses a rollback to the image already running. Rules: a guide that builds before `deploy.sh` also tags `before-<release>` from the running image and checks `:previous` after the deploy; it pauses cron between the build and the deploy (from the build on, every cron job runs the new image on the old schema).
+
+## 17. Which `*_ALERT` lines email on a successful run (4 Dec 2026)
+`run-job.sh` used to email any successful run with a line matching `[A-Z_]+_ALERT`, which made routine per-item lines (one stock's missing P/B every day, the hand-import fund houses on days 1 to 20) into daily emails. It now emails only an explicit allow-list (`ATTENTION_PATTERN` in `run-job.sh`); every `*_ALERT` line still marks the run "attention" in Admin. A new job-level token must be added to that list. Classification at the time of writing:
+
+| Token | Kind | Emails on success |
+|---|---|---|
+| `NOTIFICATION_ALERT failed=` | job-level | yes |
+| `ANALYTICS_RECOMPUTE_ALERT failed_households=` | job-level | yes |
+| `STOCK_FUNDAMENTALS_ALERT stock_refresh_incomplete / stock_refresh_failed / index_refresh_incomplete / index_refresh_failed` | job-level summary | yes |
+| `STOCK_FUNDAMENTALS_ALERT pb_unavailable_many / bse_file_unusable / bse_file_stale` | whole-run data problem (many stocks without P/B; no BSE file, or one more than 3 days old) — added 10 Dec 2026 review | yes |
+| `STOCK_FUNDAMENTALS_ALERT nse_close_file_unusable / bulk_fetch_failed / index_failed` | per item or per file (the failures roll up into the summary lines above) | no |
+| `PORTFOLIO_DISCLOSURE_ALERT amc=<house> reason=debt_footer_gap detail=DEBT_FOOTER_GAP` | per house, every run (was `DEBT_FOOTER_MISSING_MANY`, which emailed every run until 10 Dec 2026) | no |
+| `BENCHMARK_ALERT reason=most_fetches_failed` | job-level (nothing succeeded, or most fetches failed) — added 10 Dec 2026 | yes |
+| `PORTFOLIO_DISCLOSURE_ALERT amc=ALL ...` (manual_upload_pending roll-up, day-20 monthly_zero_batch_summary) | job-level | yes |
+| `PORTFOLIO_DISCLOSURE_ALERT amc=<one house> ...`, `kind=market_cap ...` | per item (the market-cap job exits 1 on failure, which emails anyway) | no |
+| `FUND_MANAGER_ALERT` | per house, but monthly and tied to the open factsheet-access question | yes (owner may narrow to `amc=ALL`) |
+| `BENCHMARK_ALERT index=` | per index; no job-level line exists, so it is the only outage signal | yes (owner decision to narrow) |
+| `FILINGS_BOOK_VALUE_ALERT`, `NSE_SYMBOL_FILL_ALERT` | job-level, weekly | yes |
+| `SEBI_REGISTER_SHORT_ALERT`, `DIRECTORY_CHANGED_ALERT`, `SOURCE_EMPTY_ALERT` | job-level, weekly or monthly | yes |
+| `SOURCE_CHECK_ALERT mail_failed` | job-level (its own email failed) | yes |
+| `SOURCE_CHECK_ALERT source=...`, `unexpected_failure` | per item (the job emails these itself) / exits 1 | no |
+| `SOURCE_MOVED` | job-level | yes |
+| `MISSED_RUN_EMAIL_ALERT send_failed` | the watcher's own summary email failed; visible in Admin | no |
+
+## 18. The missed-run watcher sends one summary per run (4 Dec 2026)
+It used to send one email per missed slot, looking back 36 hours: an hour of downtime was about 80 emails, a day about 1,900 (the SES sandbox allows 200 a day), and a failed send crashed the job into a "watch-missed-runs failed" email every 15 minutes. Now: one summary email per run (job, number of slots, first and last), a look-back from the watcher's last successful run capped at 2 hours (slots older than that are not judged), and a failed send leaves the missed rows in Admin, prints `MISSED_RUN_EMAIL_ALERT` and exits 0. `vault-inbox-worker` is commented out of the crontab and unrecorded while `VAULT_INBOUND_QUEUE_URL` is empty; setting it makes the Admin drift view report the line missing until it is uncommented.
+
+## 19. Proxy and job hygiene (4 Dec 2026)
+- `caddy` gets only the variables its Caddyfile reads (the three domains), never `env_file: .env`: it is the internet-facing container. A change there needs `docker compose up -d --no-deps caddy` (or `--force-recreate caddy`).
+- Caddy adds HSTS (no includeSubDomains), nosniff and Referrer-Policy on every site and X-Frame-Options DENY on the API and admin hosts, as defaults the backend can override; the API host caps request bodies at 30 MB because CAS uploads are allowed up to 25 MB. Raising the admin setting `vault.upload_max_mb` above about 29 MB also needs that cap raised. No Content-Security-Policy until it is checked against the real bundles.
+- Every job started by `run-job.sh` or `record-wrap.sh` holds a non-blocking `flock` on `/run/lock/unifolio-<job>.lock`; a run that finds the previous one still going exits 0 without recording, and the watcher reports the slot as missed.
+- Root-run scripts that call git on a checkout owned by another user pass `-c safe.directory=<path>`; otherwise git's "dubious ownership" check fails silently behind `2>/dev/null` (host-stats recorded version null).
