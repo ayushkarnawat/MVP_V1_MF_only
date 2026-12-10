@@ -1,0 +1,110 @@
+{
+  "holding": {
+    "id": "00000000-0000-0000-0000-00000000012d",
+    "name": "SGB 2020-21 Series I",
+    "gold_type": "sgb",
+    "owners": [
+      {
+        "member_id": "00000000-0000-0000-0000-000000000065",
+        "name": "Mr X",
+        "share_pct": "100"
+      }
+    ],
+    "quantity": "20",
+    "fine_grams": "20",
+    "invested": "92780",
+    "value": "310000",
+    "gain": "217220",
+    "return_pct": "234.12",
+    "xirr": "22.28",
+    "status": "current",
+    "as_of": "2026-09-30",
+    "source": "manual",
+    "cost_basis_kind": "purchase",
+    "entry_precision": "exact",
+    "invested_label": "the amount",
+    "return_label": null,
+    "chip": null
+  },
+  "gross_weight_g": null,
+  "purity_code": null,
+  "purity_factor": null,
+  "honest_number": null,
+  "pledged": false,
+  "schedule": [
+    {
+      "date": "2020-10-28",
+      "amount": "1159.75",
+      "source": "schedule",
+      "received": true
+    },
+    {
+      "date": "2021-04-28",
+      "amount": "1159.75",
+      "source": "schedule",
+      "received": true
+    },
+    {
+      "date": "2021-10-28",
+      "amount": "1159.75",
+      "source": "schedule",
+      "received": true
+    },
+    {
+      "date": "2022-04-28",
+      "amount": "1159.75",
+      "source": "schedule",
+      "received": true
+    },
+    {
+      "date": "2022-10-28",
+      "amount": "1159.75",
+      "source": "schedule",
+      "received": true
+    },
+    {
+      "date": "2023-04-28",
+      "amount": "1159.75",
+      "source": "schedule",
+      "received": true
+    },
+    {
+      "date": "2023-10-28",
+      "amount": "1159.75",
+      "source": "schedule",
+      "received": true
+    },
+    {
+      "date": "2024-04-28",
+      "amount": "1159.75",
+      "source": "schedule",
+      "received": true
+    },
+    {
+      "date": "2024-10-28",
+      "amount": "1159.75",
+      "source": "schedule",
+      "received": true
+    },
+    {
+      "date": "2025-04-28",
+      "amount": "1159.75",
+      "source": "schedule",
+      "received": true
+    },
+    {
+      "date": "2025-10-28",
+      "amount": "1159.75",
+      "source": "schedule",
+      "received": true
+    },
+    {
+      "date": "2026-04-28",
+      "amount": "1159.75",
+      "source": "schedule",
+      "received": true
+    }
+  ],
+  "early_exit_date": "2025-04-28",
+  "maturity_date": "2028-04-28"
+}

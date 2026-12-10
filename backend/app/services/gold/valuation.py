@@ -17,6 +17,9 @@ class HoldingValue:
     status: Literal['current', 'stale']
 
 
+# A typed price override pins the value; after this many days it is flagged stale so it cannot hide the live rate forever.
+OVERRIDE_STALE_DAYS = 90
+
 def value(holding: GoldHolding, quote: RateQuote, on: date) -> Decimal:
     if quote.as_of > on:
         raise ValueError('Gold quote cannot be after the valuation date')
@@ -35,4 +38,4 @@ def view(holding: GoldHolding, quote: RateQuote, on: date) -> HoldingValue:
     override = holding.override_on is not None and holding.override_on <= on
     return HoldingValue(amount, fine_grams.of(replace(holding, quote=quote)),
                         holding.override_on if override else quote.as_of,
-                        'stale' if not override and quote.stale_business_days > 3 else 'current')
+                        'stale' if (override and (on - holding.override_on).days > OVERRIDE_STALE_DAYS) or (not override and quote.stale_business_days > 3) else 'current')

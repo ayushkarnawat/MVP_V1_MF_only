@@ -1,7 +1,7 @@
 """On-demand SGB proposals. Notification state belongs to the reminder service."""
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
 from sqlalchemy import select
@@ -51,7 +51,7 @@ def propose(db: Session, holding_id: UUID, *, proposed_on: date,
     if grams <= 0:
         return None
     return RedemptionProposal(holding_id, series.id, anchor.anchor_date,
-                              grams * anchor.price_per_g_999, proposed_on, premature)
+                              (grams * anchor.price_per_g_999).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP), proposed_on, premature)
 
 
 def confirm(db: Session, proposal: RedemptionProposal, held: bool, on: date) -> AssetCashFlow | None:
