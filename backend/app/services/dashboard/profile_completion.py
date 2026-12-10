@@ -52,6 +52,14 @@ def removed_with_last_import(m: HouseholdMember) -> bool:
     only because of a statement, so it leaves with its last import. Any
     profile data (relationship, phone, email, an edited name, a PAN the user
     typed) keeps it."""
+    from sqlalchemy import select
+    from sqlalchemy.orm import object_session
+    from app.models.assets import AssetOwner
+
+    db = object_session(m)
+    if db is not None and db.scalar(select(AssetOwner.id).where(
+        AssetOwner.household_member_id == m.id).limit(1)) is not None:
+        return False
     return (
         m.origin == MemberOrigin.CAS_DETECTED
         and m.relationship is None
