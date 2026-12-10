@@ -15,9 +15,10 @@ organisation's own page or document. None of these is a dependency: the build us
 | 3 | RBI (DSIM, for DBIE) | HPI bulk export or API, reuse terms | dsimnewdelhi@rbi.org.in | — | no (regional office) | Confirmation of reuse; a stable download path |
 | 4 | RBI (SGB) | Machine-readable list of all SGB tranches and redemption prices, reuse terms | sgb@rbi.org.in | cgmidmd@rbi.org.in | no | Cleaner seed for `sgb_series` |
 | 5 | AMFI | Confirm that displaying values derived from published NAVs and portfolio disclosures is fine | contact@amfiindia.com | — | yes | Comfort on the derived gold rate |
-| 6 | IGR Maharashtra | Annual Ready Reckoner (ASR) rates as Excel or PDF, terms | feedback@igrmaharashtra.gov.in | dig.it@igrmaharashtra.gov.in | partial | Maharashtra ingested like Delhi |
+| 6 | IGR Maharashtra | Annual Ready Reckoner (ASR) rates as Excel or CSV, permission to reuse (their copyright policy requires it), terms | feedback@igrmaharashtra.gov.in | idea@igrmaharashtra.gov.in | **yes, both on IGR's own contact page (10 Dec)**; dig.it@ was not on the page | Maharashtra ingested like Delhi |
 | 7 | data.gov.in (NDSAP) | API keys for the PIN directory and LGD datasets | ndsap@gov.in | — | partial | Monthly refresh by API instead of CSV |
 | 8 | NSE Data & Analytics | Quote for an end-of-day licence (website and app) for SGB and gold ETF closing prices | marketdata@nse.co.in | — | yes | Tariff known: ₹1,00,000 a year per medium; only if we later want exchange prices |
+| 8b | NSE Data & Analytics | Permission to use the public SGB security list (67 ISINs) as reference data (one-off seed, then when a tranche is added) | marketdata@nse.co.in | — | yes (snippets) | Confirms the ISIN seed |
 | 9 | BSE data products | Same, for BSE EOD | datafeed.sales@bseindia.com | — | yes | Comparison quote |
 | 10 | Property data firms (Propstack, PropEquity, Square Yards) | Startup or research tier for locality-level values, as a future option only | sales@propstack.com, info@propequity.in, connect@squareyards.com | — | yes / yes / partial | Prices on file; no commitment |
 
@@ -58,8 +59,9 @@ Placeholders in angle brackets. Keep each email short; send one at a time, not a
 > the 50 cities it covers, always attributed to NHB and labelled as an index estimate, not a valuation.
 >
 > Could you tell us: (1) whether the city-level series (assessment price and market price) are
-> available as CSV or Excel, including history; (2) whether displaying derived estimates to our users
-> with attribution is permitted; (3) whether NHB plans to publish a rental index. We have noticed that
+> available as CSV or Excel, including history; (2) **written permission** to display derived estimates to our
+> users commercially (a city index applied to a family's own property value and labelled as an estimate, with
+> attribution to NHB); (3) whether NHB plans to publish a rental index. We have noticed that
 > the RESIDEX portal serves its quarterly city series through its own data endpoints; may we read them
 > once a quarter for this purpose, or would you prefer to send us the files?
 >
@@ -67,14 +69,15 @@ Placeholders in angle brackets. Keep each email short; send one at a time, not a
 
 ### 2.3 RBI (DSIM, House Price Index)
 
-> **Subject:** Reuse of the RBI House Price Index in a consumer app
+> **Subject:** Using the RBI House Price Index headline in a consumer app
 >
 > Dear Sir or Madam,
 >
-> We would like to use the quarterly city-level RBI House Price Index (base 2022-23) to show families
-> an estimate of how their home's value has moved since purchase, attributed to RBI and clearly
-> labelled as an index estimate. Could you confirm that this reuse is acceptable, and whether the
-> series is available for download as a file or through an API from DBIE?
+> Unifolio helps families track the property they own. We would like to use the quarterly all-India RBI House
+> Price Index headline (published in your press releases) as a fallback guide to how a home's value has moved, always
+> attributed to RBI and labelled as an index-based estimate. Because RBI's reuse terms ask for accurate,
+> unmodified reproduction, may we apply the published index to a family's own value (a derived estimate, labelled as
+> such), and do you have any other requirement for this use?
 >
 > Regards, <name>, Unifolio
 
@@ -147,5 +150,18 @@ Placeholders in angle brackets. Keep each email short; send one at a time, not a
 ## 3. After a reply
 
 Record each reply (date, who, what they allow, price) in `decisions.md` and update the matching row in
-the research files. A licence changes only the provider chain in `app_config` (spec §4.3); no screen
+the research files. A licence changes only the provider chain in `app_settings` (spec §4.3); no screen
 or calculation changes.
+
+### 2.10 NSE Data and Analytics (ISIN list)
+
+> **Subject:** Use of the public SGB security list as reference data
+>
+> Dear Sir or Madam,
+>
+> Unifolio tracks Sovereign Gold Bonds for its users. We would like to seed our own table of the 67 SGB tranches
+> with their ISINs, taken from the public NSE security list, once, and to add a row when a new tranche is listed. No
+> prices are used. Please confirm that using these public identifiers as reference data inside our app is acceptable,
+> and tell us if a different attribution is required.
+>
+> Regards, <name>, Unifolio

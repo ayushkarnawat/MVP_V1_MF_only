@@ -351,7 +351,7 @@ footer.src{margin-top:56px;border-top:1px solid var(--line);padding-top:16px}
 <nav class="rail" id="rail" aria-label="Chapters"></nav>
 <div class="wrap">
 <header class="top">
-  <span class="eyebrow">Unifolio &middot; Planning workbook &middot; 21 Nov 2026 &middot; v2 updated 23 Nov 2026</span>
+  <span class="eyebrow">Unifolio &middot; Planning workbook &middot; 21 Nov 2026 &middot; v2 updated 23 Nov, reviewed and fixed 10 Dec 2026 (see Review chapter)</span>
   <h1><span class="g">Gold</span> and <span class="r">Real Estate</span></h1>
   <p class="lede">How the two requirement PDFs meet the code that exists today, what can be automated and what cannot, what to build in which order, and every screen as a mockup in the live app&rsquo;s look. Open questions are at the end. <b>v2 (23 Nov):</b> rebuilt on the owner&rsquo;s direction &ldquo;in-house first, free and legal sources only, adding must feel effortless&rdquo;. The 21 questions are now decided; five new ones wait for the owner. Start with <a href="#v2">What changed in v2</a>.</p>
   <div class="meta"><span>Plan only. Nothing is built.</span><span>Reads both PDFs and the <b>leapswitch-redesign</b> branch</span><span>Web app only</span><span id="saveState" class="src"></span></div>
@@ -374,10 +374,10 @@ The live branch has <code>Gold</code> and <code>Real Estate</code> rows in the s
 Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap is a <b>legally clean daily IBJA gold rate</b>, which is a paid, enquiry-only licence with a one-year minimum. Real Estate has no free, legal, automatic value feed in India. The best free help is an RBI index-based estimate and a guided manual flow. The PDFs already assume this ("manual entry always works; external data only pre-fills").</div>
 
 <div class="kpis">
-  <div class="kpi"><b>~13</b><span>new tables (9 user data, 4 reference), vs ~17 if built as the PDFs list them</span></div>
+  <div class="kpi"><b>19+2</b><span>new tables (10 user data, 9 reference) plus metal_rate_calibrations and scheme_corporate_actions; the PDFs list about 17</span></div>
   <div class="kpi"><b>0</b><span>changes to existing MF tables or routes</span></div>
-  <div class="kpi"><b>66–81</b><span>dev-days for the core (my estimate), 90–117 with the optional third phases</span></div>
-  <div class="kpi"><b>~10–12 wk</b><span>calendar with two parallel lanes after the shared foundation</span></div>
+  <div class="kpi"><b>125–155</b><span>dev-days for the whole first program (bottom-up incl. integration, data loads, regression and release gates, Opus-reviewed 10 Dec; the 21 Nov figure was 66–81)</span></div>
+  <div class="kpi"><b>14–18 wk</b><span>calendar with two engineers after the foundation (25–31 with one)</span></div>
 </div>
 
 <h3>Automation verdict at a glance</h3>
@@ -471,7 +471,7 @@ Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap
 <tr><td>Gold add</td><td>Four fields plus three purchase fields</td><td>SGB 2, physical 3, funds and folio ETFs 0; three purchase paths</td></tr>
 <tr><td>Tables</td><td>13 (9 user, 4 reference)</td><td>19 (10 user, 9 reference): the free sources are ingested and kept by us; loan balance history split out</td></tr>
 <tr><td>PRD numbers</td><td>PRD-05 and PRD-06</td><td>PRD-07 (Gold) and PRD-08 (Real Estate): 05 and 06 are already used</td></tr>
-<tr><td>Core estimate</td><td>66 to 81 dev-days</td><td>78 to 96 dev-days (the engines and new paths add about 12 to 15); about 100 to 125 with Phase 3</td></tr>
+<tr><td>Core estimate</td><td>66 to 81 dev-days</td><td>125 to 155 dev-days for the first program (corrected twice: 23 Nov 78 to 96 under-counted the engines; 10 Dec Opus review added integration, data loads, regression and release gates)</td></tr>
 </tbody></table></div>
 
 <h3>6. Documents written for v2</h3>
@@ -563,8 +563,10 @@ Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap
 
 <h3>7. What can we download, and what can we only look up?</h3>
 <ul>
-<li><b>Lookup only.</b> IGR describes its <b>e-ASR</b> web application as the place to find the official rate of any property: choose district, taluka, village, then use. We found no district-wise file set on IGR&rsquo;s site and no open-data copy. Third-party sites show rates but are not reliable sources.</li>
-<li><b>Captcha and terms: unknown.</b> The site failed certificate checks from the test machine, and the check was not bypassed, so whether the lookup has a captcha and what IGR&rsquo;s reuse terms say are unverified. We will not automate a lookup form or get round a captcha.</li>
+<li><b>Checked on 10 Dec in a real browser (IGR&rsquo;s own pages).</b> The site loads normally in a browser; a plain script cannot verify its certificate chain, so our own servers should not fetch from it. IGR states the ASR is &ldquo;prepared for assessing True Market Value of the properties for the purpose of stamp duty&rdquo; and is available through the <b>e-ASR web application</b> (SARATHI &gt; Valuation). e-ASR&rsquo;s own notice says it gives <b>general information</b> about rates, asks the user to enter details accurately and to confirm with the local Assistant Director of Town Planning. A newer <b>eASR 2.0 is a beta</b> that tells users to verify against eASR 1.</li>
+<li><b>Lookup only for the rates themselves.</b> The landing pages show <b>no captcha</b> (a full lookup was not walked through, so a captcha at the query step is not ruled out). IGR&rsquo;s Downloads and ASR Guidelines pages do publish <b>PDF guidelines</b> (2026-27 for Mumbai and for the rest of Maharashtra, back to 2013, plus village lists), which hold the adjustment rules, but the 2026-27 file is a <b>34-page scan with no text</b>, so a person reads it once a year. The per-property rates are not offered as a file.</li>
+<li><b>Reuse: permission needed.</b> IGR&rsquo;s copyright policy says the site&rsquo;s contents may not be reproduced, partly or fully, without due permission, and that the source must be acknowledged; its disclaimer says the content is for information only and has no legal sanctity. A link plus a rate the user types is fine; ingesting IGR&rsquo;s rates in bulk is not, without a reply from IGR.</li>
+<li><b>Contacts on IGR&rsquo;s own contact page:</b> <code>complaint@</code>, <code>feedback@</code> and <code>idea@igrmaharashtra.gov.in</code>; office of the Inspector General of Registration and Controller of Stamps, opposite Vidhan Bhavan (Council Hall), New Administrative Building, Pune 411001; SARATHI helpline 8888007777. <code>dig.it@</code> was not on the page (it came from a tender notice).</li>
 </ul>
 
 <h3>8. What Unifolio does</h3>
@@ -582,9 +584,34 @@ Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap
 
 <h3>10. Checks still to do before building</h3>
 <ul>
-<li>Open IGR&rsquo;s site from a normal browser and confirm: captcha or not, terms, contact emails, and whether a downloadable rate file exists.</li>
-<li>Confirm the stamp duty percentages, the female-buyer concession, the registration cap and the floor, age and lift adjustments against IGR&rsquo;s notifications.</li>
-<li>Confirm the FY2027 rates are unchanged and find the notification.</li>
+<li><b>Done 10 Dec:</b> IGR&rsquo;s site opened in a browser: terms, contact emails, guideline PDFs, and no captcha on the landing pages.</li>
+<li>Still open: walk one full e-ASR lookup to see whether a captcha appears at the query step (do not automate it); read the 2026-27 guidelines scan for the floor, age and lift adjustments and the stamp duty percentages; confirm the FY2027 rates are unchanged and find the notification.</li>
+<li>Send the IGR email to <code>feedback@igrmaharashtra.gov.in</code> (confirmed on IGR&rsquo;s own page).</li>
+</ul>
+</section>
+
+<section class="tab" id="t-review" data-tab="review" data-label="Opus review (10 Dec)">
+<h2>Opus review, 10 Dec 2026</h2>
+<p class="lede">Before the intern writes execution plans, three independent Opus reviewers checked the package. All three said <b>ready after fixes</b>; every fix was a document change and none needed a redesign. Full reports: <code>Docs/gold-real-estate/review/</code>. The fixes are recorded in the spec&rsquo;s section 12, the two PRDs (section 11 of each) and <code>PROGRAM-SCOPE.md</code>.</p>
+<div class="tw"><table>
+<thead><tr><th>Reviewer</th><th>Lens</th><th>Top findings (all fixed in the documents)</th></tr></thead>
+<tbody>
+<tr><td><b>A</b></td><td>Consistency and completeness: requirement IDs, PDF coverage, recomputed numbers, estimate</td><td>Entry conditions were empty and the spec described an old codebase. The family XIRR in the PDF (20.74%) cannot be reproduced without purchase dates; with the dates the PDF&rsquo;s own figures imply it is 20.72%. Home &ldquo;Gold&rdquo; would double count gold funds. The estimate under-counted integration, data loads, regression and gates: <b>125 to 155 dev-days</b>. RR-35, RR-36 and RR-13a had no phase; the &ldquo;cut&rdquo; list broke a kept requirement. All other PDF figures reproduced.</td></tr>
+<tr><td><b>B</b></td><td>The plan against the actual code at tag <code>explore-rc</code> (Alembic 0083)</td><td>Base branch and migration numbers were wrong (real heads: 0054 docs only, 0069, 0071, 0083; one linear chain is enforced, so numbers are assigned at merge). Erasure/export registry (<code>USER_DATA</code>) and member removal were missing. The admin site, <code>app_settings</code>, feature flags and the notification system already exist: <b>drop <code>app_config</code>, re-decide Q14, route reminders through notifications</b>. The consent gate is <code>get_data_user</code>. The gold rate job must run after the 06:17 price top-up (07:00 or later). A foreign key into disclosures would break their clean-up. The shares-sum precedent cited was wrong.</td></tr>
+<tr><td><b>C</b></td><td>Maths, net worth, privacy, legal and facts</td><td><b>Blocker:</b> family P/L and XIRR were undefined with rough, gift or unknown-cost holdings (fixed: performance uses only holdings with a cost). A typed gold ETF would show a 90 to 99% loss after a unit split; a property value would jump about 21% at 12 months (owner chose continuous application); rough entries could be double counted; old holdings had no price or index. The accuracy claim was too strong (up to 0.88% freshly calibrated): never name IBJA in product copy. NHB needs written permission before launch, and a hand-typed copy is not a fallback. Maths confirmed: SGB XIRRs, EMI, Baner CAGR and Pune duty reproduce.</td></tr>
+</tbody></table></div>
+<h3>Decisions the owner made on 10 Dec</h3>
+<ul>
+<li><b>Q15 consent:</b> both a separate feature consent and a Privacy Policy wording update.</li>
+<li><b>H2 value jump:</b> the index is applied continuously from the typed value&rsquo;s date.</li>
+</ul>
+<h3>Phase 0 results re-run on 10 Dec (the intern&rsquo;s &ldquo;by hand&rdquo; question)</h3>
+<ul>
+<li><b>Gold rate:</b> re-verified on all 28 anchors read from RBI&rsquo;s raw HTML; PASS holds. The four 2026 NAV unit changes are real splits.</li>
+<li><b>SGB master:</b> built from RBI&rsquo;s HTML press releases without the spreadsheet: 67 of 67 tranches, 67 of 67 ISINs matched to NSE&rsquo;s list.</li>
+<li><b>NHB RESIDEX:</b> still works; the series are longer than first found (BY2018 51 quarters, BY2024 33).</li>
+<li><b>Demat:</b> out of the program; no public sample of a real statement exists.</li>
+<li><b>IGR and IBJA</b> checked in a real browser (see the Maharashtra chapter): IGR requires permission for reproduction; IBJA&rsquo;s site terms are boilerplate and its API FAQ forbids redistribution.</li>
 </ul>
 </section>
 
@@ -700,7 +727,7 @@ Gold Funds and Gold ETF prices can be fully automatic and free. The one real gap
 </section>
 <section class="tab" id="t-backend" data-tab="backend" data-label="Data &amp; backend">
 <h2>Data model and backend</h2>
-<div class="callout info"><b class="t">v2: the current data model lives in the spec.</b>This tab is the 21 Nov reasoning and stays valid for the spine. The v2 tables (19), the two in-house engines, extra APIs and jobs are in <code>Docs/gold-real-estate/specs/2026-11-23-gold-real-estate-data-model-and-engines.md</code> and ADR-008.</div>
+<div class="callout info"><b class="t">v2: the current data model lives in the spec, and this tab is partly superseded by the 10 Dec review.</b>Where this tab says <code>app_config</code> (dropped: <code>app_settings</code> and the admin site exist), <code>get_current_user</code> (the gate is <code>get_data_user</code>), &ldquo;Alembic head 0054&rdquo; (real heads 0069 to 0083; numbers are assigned at merge), a hand-built reminder job (use <code>notifications.notify()</code>) or &ldquo;no admin UI&rdquo;, read spec section 12.This tab is the 21 Nov reasoning and stays valid for the spine. The v2 tables (19), the two in-house engines, extra APIs and jobs are in <code>Docs/gold-real-estate/specs/2026-11-23-gold-real-estate-data-model-and-engines.md</code> and ADR-008.</div>
 <h3>1. What exists today that we build on</h3>
 <div class="tw"><table><thead><tr><th>Area</th><th>Today (leapswitch-redesign)</th><th>How Gold and Real Estate use it</th></tr></thead><tbody>
 <tr><td>Scope and auth</td><td><code>users</code> → <code>household_members</code>. Routes use <code>get_current_user</code> and <code>get_household_member_for_user</code>. Per-member routes plus <code>/household/aggregate/*</code> routes over one <code>compute_*(db, [member_ids])</code> function</td><td>Same pattern. One service function takes a list of member ids; a member route and an aggregate route are thin wrappers</td></tr>
@@ -1047,21 +1074,19 @@ frontend/src/features/networth/  netWorthApi.ts  types.ts   (one place for the s
 
 <section class="tab" id="t-plan" data-tab="plan" data-label="Plan &amp; timeline">
 <h2>Phasing, timeline and feasibility</h2>
-<div class="callout info"><b class="t">v2 phasing (23 Nov)</b><b>Phase 0 ran on 1 Dec: results in the Phase 0 results chapter.</b> Phase 0 has four spikes: 0a demat statements, 0b RBI HPI and NHB RESIDEX loading, 0c Unifolio gold rate accuracy (median error within 0.75% of RBI SGB prices since 2020), 0d Ready Reckoner PDFs. G1 gains the gold rate engine and the benchmark card (moved from G3); G2 gains the no-bill paths, locker list, quick capture, old-gold exchange and automatic SGB redemption; R1 gains the PIN directory, stamp-duty estimate and, if 0b passes, the index estimate; R2 gains the loan solver, rent check and quick capture; R3 becomes Delhi's Ready Reckoner table, hand-keyed (spike 0d: state PDFs are scans). Core estimate 78 to 96 dev-days (about 12 to 15 more than below), about 100 to 125 with the third phases. Requirement IDs per phase: PRD-07 &sect;7 and PRD-08 &sect;7. The table and timeline below are the 21 Nov figures.</div>
+<div class="callout info"><b class="t">v2 phasing (23 Nov)</b><b>Phase 0 ran on 1 Dec: results in the Phase 0 results chapter.</b> Phase 0 has four spikes: 0a demat statements, 0b RBI HPI and NHB RESIDEX loading, 0c Unifolio gold rate accuracy (median error within 0.75% of RBI SGB prices since 2020), 0d Ready Reckoner PDFs. G1 gains the gold rate engine and the benchmark card (moved from G3); G2 gains the no-bill paths, locker list, quick capture, old-gold exchange and automatic SGB redemption; R1 gains the PIN directory, stamp-duty estimate and, if 0b passes, the index estimate; R2 gains the loan solver, rent check and quick capture; R3 becomes Delhi's Ready Reckoner table, hand-keyed (spike 0d: state PDFs are scans). Estimates: see the table below, corrected on 10 Dec to 103 to 124 dev-days for the first program. Requirement IDs per phase: PRD-07 &sect;7 and PRD-08 &sect;7. The table and timeline below are the 21 Nov figures.</div>
 <div class="callout warn"><b class="t">How to read the numbers</b>Dev-days are my estimates for one engineer working test-first with Codex doing boilerplate, in the style of your earlier estimates (Home was 19–22 days). They include tests and review gates but not the external waits (IBJA licence, vendor contracts, lawyer review). Treat them as ±25%.</div>
 <h3>Phases</h3>
-<div class="tw"><table><thead><tr><th>Phase</th><th>Scope</th><th class="r">Dev-days</th><th>Depends on</th><th>Feasibility</th></tr></thead><tbody>
-<tr><td><b>0 · Spikes</b></td><td>(a) Open a real NSDL and CDSL statement through casparser and see how ETF and SGB lines look. (b) Open RBI DBIE and the SGB spreadsheet by hand. (c) Calibrate an ETF-implied gold price against IBJA's xls for a few dates. (d) Email IBJA for price and display permission</td><td class="r">3–4</td><td>Your real files, a human at DBIE</td><td><span class="chip c-use">High</span> cheap, removes four unknowns</td></tr>
-<tr><td><b>F · Foundation</b></td><td>Migrations 0055–0058, asset spine services, ownership rules, cash-flow API, XIRR adapter, networth aggregator skeleton, formatter helper, route flips, fixtures, deletion and merge coverage</td><td class="r">8–10</td><td>Q1, Q3, Q4</td><td><span class="chip c-use">High</span></td></tr>
-<tr><td><b>G1 · Gold core</b></td><td>Price provider and daily job, four-type add flow, valuation, P/L, return, XIRR, dashboard, allocation, net-worth feed, MF-gold link rows</td><td class="r">14–17</td><td>F, Q2</td><td><span class="chip c-use">High</span> if Q2 is settled; <span class="chip c-lic">Medium</span> otherwise</td></tr>
-<tr><td><b>G2 · SGB and physical depth</b></td><td>Series master and loader, interest schedule, maturity and early-exit reminders, purity and making charges, gold loans</td><td class="r">9–11</td><td>G1</td><td><span class="chip c-use">High</span></td></tr>
-<tr><td><b>G3 · Analytics and import</b></td><td>1Y/3Y/5Y/10Y benchmark card, "same money in gold" XIRR, demat statement import</td><td class="r">10–14</td><td>IBJA history licence, spike 0a</td><td><span class="chip c-lic">Medium</span> needs licensed history and a parser result</td></tr>
-<tr><td><b>R1 · Property core</b></td><td>Add flow (8 fields), cost, valuation history, growth and CAGR, net value, ownership, feed to net worth</td><td class="r">14–17</td><td>F</td><td><span class="chip c-use">High</span></td></tr>
-<tr><td><b>R2 · Income and debt</b></td><td>Rent, expenses, yields, loans with EMI estimate, LTV, dashboard, filters, growth-over-time chart</td><td class="r">13–16</td><td>R1</td><td><span class="chip c-use">High</span></td></tr>
-<tr><td><b>R3 · Reference data</b></td><td>Ready Reckoner arithmetic and helper links, Delhi table by hand, NHB RESIDEX quarterly job (RBI cross-check by hand). Vendor API integration is a separate item after a contract</td><td class="r">7–10<br><span class="src">+8–12 vendor</span></td><td>Spike 0b, Q8–Q10</td><td><span class="chip c-lic">Medium</span> index part is easy; a vendor is open-ended</td></tr>
-<tr><td><b>X · Cross-cutting</b></td><td>Investments rows, Home allocation merge with source dialog, Add Data entry, empty states, disclaimers, consent copy, tracking, QA pass, docs (ADR, schema, TDD, flows)</td><td class="r">8–10</td><td>Foundation + both cores</td><td><span class="chip c-use">High</span></td></tr>
-<tr><td colspan="2"><b>Core total</b> (F, G1, G2, R1, R2, X)</td><td class="r"><b>66–81</b></td><td colspan="2"></td></tr>
-<tr><td colspan="2"><b>Everything including G3, R3, spikes</b></td><td class="r"><b>90–117</b></td><td colspan="2"></td></tr>
+<div class="tw"><table><thead><tr><th>Phase</th><th>Scope</th><th class="r">Dev-days</th><th>Depends on</th><th>Feasibility</th></tr></thead><tbody><tr><td><b>0 · Spikes</b></td><td><b>Done.</b> 0c gold rate accuracy PASS (re-verified on raw RBI pages, 10 Dec). 0b NHB loads by script; SGB master 67 of 67 built without the RBI spreadsheet. 0d state Ready Reckoner PDFs are scans; IGR checked in a browser. 0a demat statements: parked, not a dependency (demat import is out of the program).</td><td class="r">0 left</td><td>Owner sends the emails (none blocks the build)</td><td><span class="chip c-use">High</span> no human files needed</td></tr>
+<tr><td><b>F · Foundation</b></td><td>Asset spine tables, owners, cash flows, valuations, liabilities, XIRR adapter, net-worth aggregator, formatters, route flips, fixtures, deletion, merge, consent and reminder coverage</td><td class="r">9–11</td><td>Q1, Q3, Q4</td><td><span class="chip c-use">High</span></td></tr>
+<tr><td><b>G1 · Gold core</b></td><td>Unifolio gold rate engine and daily job, RBI anchor reader, SGB master seeded, four-type add flow, valuation, returns, XIRR, dashboard, allocation, benchmark card, net-worth feed</td><td class="r">20–25</td><td>F</td><td><span class="chip c-use">High</span></td></tr>
+<tr><td><b>G2 · Gold depth</b></td><td>No-bill paths, locker list, quick capture, automatic SGB redemption and reminders, sale, exchange, pledge, past holdings, same money in gold, this month</td><td class="r">18–22</td><td>G1</td><td><span class="chip c-use">High</span></td></tr>
+<tr><td><b>G3 · Bulk (out of the program)</b></td><td>Demat statement import, IBJA as an alternative source</td><td class="r">not planned</td><td>A real demat statement; an IBJA licence</td><td><span class="chip c-lic">Backlog</span></td></tr>
+<tr><td><b>R1 · Property core</b></td><td>PIN directory, 4-field add flow, stamp-duty estimate, valuation history, growth, ownership, net value, NHB index estimate, typed-rate Ready Reckoner card, feed to net worth, cards</td><td class="r">22–26</td><td>F</td><td><span class="chip c-use">High</span></td></tr>
+<tr><td><b>R2 · Income and debt</b></td><td>Rent ledger and renewal check, expenses, yields, loans and solver, total return with rent, dashboard, filters, growth chart, follow the index, one-tap confirm, update reminders, quick capture, past properties</td><td class="r">22–25</td><td>R1</td><td><span class="chip c-use">High</span></td></tr>
+<tr><td><b>R3-lite · Delhi table</b></td><td>Delhi Ready Reckoner table, hand-keyed, zone picker on the card. Other states out</td><td class="r">2–3</td><td>R1</td><td><span class="chip c-man">Manual</span></td></tr>
+<tr><td><b>X · Cross-cutting</b></td><td>Investments rows, Home allocation merge with "By source", Add Data entry, empty states, disclaimers, consent copy, data-sources page, QA, docs</td><td class="r">10–12</td><td>F + both cores</td><td><span class="chip c-use">High</span></td></tr>
+<tr><td colspan="2"><b>Program total</b> (F, G1, G2, R1, R2, R3-lite, X): bottom-up by requirement ID, replaces the 78–96 and 66–81 figures</td><td class="r"><b>103–124</b> + 22–33 integration, loads, regression, gates = <b>125–155</b></td><td colspan="2">About 14–18 calendar weeks with two engineers after F (25–31 with one). Cut order if shorter: <code>PROGRAM-SCOPE.md</code> section 4</td></tr>
 </tbody></table></div>
 
 <h3>Timeline (two lanes after the foundation)</h3>
@@ -1473,22 +1498,22 @@ const DEC={
  Q3:['a','MF screens unchanged; dedupe only in net worth and allocation.'],
  Q4:['a','Merge, with a "By source" tab.'],
  Q5:['a','Dropped. NSE EOD display would cost ₹1,00,000 a year per medium; not needed.'],
- Q6:['a','Spike 0a ran: casparser reads demat holdings only; a gold ETF likely parses, SGBs probably sit in a skipped section. Needs one of your own statements to finish. G3: gold ETF only, SGB stays manual.','1 Dec'],
+ Q6:['a','Demat import is OUT of the first program. casparser 1.3.0 was read and run on third-party and synthetic files (10 Dec): the real layout of a depository statement is unknown and no public sample exists. Backlog: a 15-minute test by a teammate with a demat account.','10 Dec'],
  Q7:['a','"of tracked wealth" with an explainer.'],
  Q8:['d','R1, built on NHB RESIDEX (50 cities, loadable by script). RBI HPI is a manual cross-check: its city series is not scriptable (spike 0b).','1 Dec'],
  Q9:['c','Delhi hand-keyed; everywhere else a deep link plus a typed rate; email IGR Maharashtra. Every state PDF tried is a scan (spike 0d).','1 Dec'],
  Q10:['d','India Post PIN directory, no maps vendor.'],
  Q11:['a','Outside co-owners with a label.'],
- Q12:['a','Notes only in v1; Legacy Vault later.'],
+ Q12:['a','Notes only in v1. The Vault now exists (scope = mf today) and is the future home for property documents; no new document store.','10 Dec'],
  Q13:['a','No partitioning.'],
- Q14:['a','app_config plus scripts; no admin screen.'],
- Q15:['a','Consent lines, the PDFs\' disclaimers plus our derived-rate and index-estimate lines; add IBJA, NSE, AMFI, RBI, NHB and GODL attribution to the lawyer review.'],
+ Q14:['new','RE-DECIDED 10 Dec: use the admin site, app_settings and feature flags that now exist (reference tabs for SGB series, stamp duty, Delhi rates). No new admin screen and no app_config table.','10 Dec'],
+ Q15:['a','BOTH (owner, 10 Dec): a separate feature consent for gold and property data (published from the admin site like the Vault) AND a Privacy Policy wording update at the next planned bump. Every route uses get_data_user. Counsel to confirm the DPDP notice and how minors\' gold is handled.','10 Dec'],
  Q16:['a','Past holdings in G2, together with automatic SGB redemption.'],
  Q17:['a','AMFI NAV, labelled "NAV".'],
  Q18:['a','One "+ Add data" menu: statement, gold, property, quick capture.'],
  Q19:['a','Pledge toggle in G2.'],
  Q20:['a','X family as golden fixtures; derived rate injected through the provider interface in tests.'],
- Q21:['a','Two lanes after the foundation; core now 78 to 96 dev-days.']
+ Q21:['a','Two engineers after the foundation: 14 to 18 weeks, 125 to 155 dev-days (10 Dec); 25 to 31 weeks with one.','10 Dec'],
 };
 Q.forEach(q=>{
  const n=NEWOPT[q.id];
@@ -1505,7 +1530,7 @@ Q.push(
 
 const DEC_N={
  N1:['a','Count them, with a "Rough" chip and a footnote "includes 3 rough entries"; refining replaces the rough row.','1 Dec'],
- N2:['a','Follow the index for flats and houses in covered cities, labelled "Estimated", with a "keep my value fixed" switch, plus reminders to update (12 months, then every 6): the user\'s own value is always preferred (PRD-08 RR-13a).','1 Dec'],
+ N2:['a','Follow the index for flats and houses in covered cities, labelled "Estimated", with a "keep my value fixed" switch, plus reminders to update (12 months, then every 6): the user\'s own value is always preferred (PRD-08 RR-13a). Applied continuously from the typed value\'s date, never as a one-day jump at 12 months (10 Dec).','1 Dec'],
  N3:['a','The owner sends the emails this week, one at a time, from a company address.','1 Dec'],
  N4:['a','After gold is live, as a small follow-up on the same price engine.','1 Dec'],
  N5:['a','Later, with explicit consent, at least 10 properties per PIN and a privacy review.','1 Dec']
@@ -1560,8 +1585,8 @@ async function initDb(){
 function buildNav(){
  const secs=[...document.querySelectorAll('section.tab')];
  secs.forEach(s=>{const e=document.createElement('div');e.className='chapter';e.textContent=s.dataset.label.replace('&amp;','&');s.insertBefore(e,s.firstChild)});
- const groups=[['Start',['summary','v2','spikes','maha','research']],['Build',['backend','frontend','flows']],['Screens',['gold','estate','shared','v2screens']],['Decide',['plan','questions']]];
- const short={spikes:'Phase 0 results',maha:'Maharashtra Ready Reckoner',v2:'What changed in v2',v2screens:'v2 screens',gold:'Gold screens',estate:'Real estate screens',shared:'Shared screens',backend:'Data and backend'};
+ const groups=[['Start',['summary','v2','spikes','maha','review','research']],['Build',['backend','frontend','flows']],['Screens',['gold','estate','shared','v2screens']],['Decide',['plan','questions']]];
+ const short={review:'Opus review (10 Dec)',spikes:'Phase 0 results',maha:'Maharashtra Ready Reckoner',v2:'What changed in v2',v2screens:'v2 screens',gold:'Gold screens',estate:'Real estate screens',shared:'Shared screens',backend:'Data and backend'};
  const rail=document.getElementById('rail');
  let h='<div class="brand"><span class="brandmark pg" role="img" aria-label="Unifolio"></span><div class="cap">Gold and Real Estate plan</div></div>';
  groups.forEach(g=>{h+=`<h4>${g[0]}</h4><div class="grp">`+g[1].map(n=>{const s=document.querySelector(`section[data-tab="${n}"]`);return s?`<button type="button" data-go="${n}" aria-selected="false">${short[n]||s.dataset.label.replace('&amp;','&')}</button>`:''}).join('')+'</div>'});

@@ -10,6 +10,13 @@ paid vendor is never a dependency); make adding gold and property effortless. Th
 stay the authority for **formulas, worked examples and screen content**. The PRDs here are the authority
 for **scope, data sources, add flows and phasing**.
 
+**Start here (10 Dec): [`PROGRAM-SCOPE.md`](PROGRAM-SCOPE.md)** is the document the intern plans from: the confirmed
+scope, what is in and out, the answer to "why not by hand", the estimate (125 to 155 dev-days), the entry conditions
+and the codebase as of 10 Dec. The spec's **section 12** holds the rules fixed by the three Opus reviews
+(`review/`). PRD-07 and PRD-08 section 11 list the requirement IDs the review added.
+
+The intern's question ("why by hand?") is answered in [`INTERN-ANSWER-why-not-by-hand.md`](INTERN-ANSWER-why-not-by-hand.md).
+
 ## Read in this order
 
 | # | File | What it is | Time |
@@ -30,6 +37,7 @@ for **scope, data sources, add flows and phasing**.
 | `plan/` | The planning workbook (HTML). Owner answers saved inside the page are stored with the artifact, not in the file |
 | `prds/` | PRD-07 Gold, PRD-08 Real Estate (PRD-05 and PRD-06 were already taken by Auth Flow and Mutual Funds page redesigns) |
 | `specs/` | Data model, engines, APIs, jobs |
+| `review/` | The three Opus review reports of 10 Dec 2026: A consistency and completeness, B codebase fit, C maths, privacy and legal |
 | `research/` | Source research with confidence levels (gold prices, real estate data) and the four Phase 0 spike reports of 1 Dec 2026: 0a demat statements (unfinished, needs the owner's statement), 0b RBI HPI and NHB RESIDEX, 0c gold rate accuracy (PASS), 0d Ready Reckoner PDFs and Maharashtra |
 | `outreach/` | Who to email and the draft emails |
 
