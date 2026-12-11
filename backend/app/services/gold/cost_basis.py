@@ -3,6 +3,9 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
+from uuid import UUID
+
+from sqlalchemy.orm import Session
 
 if TYPE_CHECKING:
     from app.services.gold.fine_grams import GoldHolding
@@ -55,3 +58,30 @@ def receipt_flow(holding: 'GoldHolding', quote: 'RateQuote', on: date) -> FlowIn
 
     return purchase_flow(kind='gift_or_inheritance', on=on, quantity=holding.quantity,
                          amount=value(holding, quote, on))
+
+
+def correct_payment(db: Session, holding_id: UUID, *, amount_paid: Decimal, as_of: date) -> None:
+    """Append a cost-only SGB adjustment; never add units or rewrite paid history."""
+    from sqlalchemy import select
+    from app.models.assets import Asset, AssetCashFlow, GoldDetail
+    from app.services.assets.cash_flows import add_flow
+
+    asset = db.scalar(select(Asset).where(Asset.id == holding_id).with_for_update())
+    detail = db.get(GoldDetail,holding_id)
+    if asset is None or detail is None or detail.gold_type != 'sgb' or asset.status != 'active':
+        raise ValueError('An active SGB holding is required')
+    if asset.cost_basis_kind != 'purchase':
+        raise ValueError('A paid SGB holding is required')
+    flows = list(db.scalars(select(AssetCashFlow).where(AssetCashFlow.asset_id == holding_id)))
+    if any(f.kind in {'sale','redemption','exchange_out'} for f in flows):
+        raise ValueError('Payment correction is unavailable after a disposal')
+    capital = [f for f in flows if f.kind in {'purchase','capital_cost','charge','exchange_in'}]
+    if any(f.flow_date > as_of for f in capital):
+        raise ValueError('Payment date cannot precede existing payments')
+    paid = sum((f.amount + (f.charges or Decimal('0')) for f in capital),Decimal('0'))
+    difference = amount_paid - paid
+    if difference < 0:
+        raise ValueError('A lower payment needs a ledger correction that is not yet supported')
+    if difference:
+        add_flow(db,holding_id,FlowIn(flow_date=as_of,kind='capital_cost',amount=difference,
+            item_label='Payment correction'))

@@ -72,7 +72,7 @@ def load_holdings(db: Session, user_id: UUID, member_ids: list[UUID], on: date) 
             if nav is None or nav <= 0:
                 continue
         override = db.scalar(select(AssetValuation).where(AssetValuation.asset_id == asset.id,
-            AssetValuation.source == 'manual_override', AssetValuation.as_of <= on)
+            AssetValuation.source.in_(['manual_override', 'jeweller_quote']), AssetValuation.as_of <= on)
             .order_by(AssetValuation.as_of.desc(), AssetValuation.created_at.desc(),
                       AssetValuation.id.desc()).limit(1))
         scaled = tuple(AssetCashFlow(id=f.id, asset_id=f.asset_id, flow_date=f.flow_date,
