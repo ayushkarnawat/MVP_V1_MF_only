@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import * as client from "@/lib/apiClient";
 import consent from "../assets-shared/consent_state.json";
@@ -50,4 +50,14 @@ it("gates on consent and posts agreement", async () => {
   const agree = screen.getByRole("button", { name: "Agree and continue" });
   fireEvent.click(agree);
   await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => String(url).includes("/assets/consent") && (init as RequestInit | undefined)?.method === "POST")).toBe(true));
+});
+
+function Location() { return <output data-testid="gold-location">{useLocation().pathname}</output>; }
+it("opens a holding and the scoped past-holdings page", async () => {
+  mockApi(Response.json(family), true);
+  render(<MemoryRouter><GoldDashboardRoute /><Location /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: family.holdings[0].name }));
+  await waitFor(() => expect(screen.getByTestId("gold-location")).toHaveTextContent("/portfolio/gold/holdings/" + family.holdings[0].id));
+  fireEvent.click(screen.getByRole("link", { name: "Past holdings" }));
+  await waitFor(() => expect(screen.getByTestId("gold-location")).toHaveTextContent("/portfolio/gold/past"));
 });
