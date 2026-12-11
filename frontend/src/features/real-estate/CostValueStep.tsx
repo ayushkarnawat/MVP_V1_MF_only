@@ -10,7 +10,7 @@ import { assetsSharedCopy } from "../assets-shared/assetsSharedCopy";
 import { realEstateCopy } from "./realEstateCopy";
 import { realEstateAddCopy } from "./realEstateAddCopy";
 import { WorthAboutTodayField } from "./WorthAboutTodayField";
-import type { CostValueStepProps } from "./AddPropertyFlow.props";
+import type { CostValueStepProps, PropertyFormState } from "./AddPropertyFlow.props";
 import styles from "./AddPropertyFlow.module.css";
 
 const AREA_UNITS: Array<{ value: AreaUnit; label: string }> = [
@@ -36,6 +36,8 @@ export function CostValueStep({
   stateName,
   onChange,
 }: CostValueStepProps) {
+  const buyerKindId = useId();
+  const areaKindId = useId();
   const priceId = useId();
   const purchaseDateId = useId();
   const stampDutyId = useId();
@@ -83,6 +85,50 @@ export function CostValueStep({
   return (
     <div className={styles.flow}>
       <div className={styles.fgrid}>
+        <div className={styles.field}>
+          <label htmlFor={buyerKindId} className={styles.label}>
+            TODO(copy): Buyer kind
+          </label>
+          <select
+            id={buyerKindId}
+            className={styles.select}
+            value={value.buyer_kind ?? ""}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                buyer_kind: (e.target.value || undefined) as PropertyFormState["buyer_kind"],
+              })
+            }
+          >
+            <option value="">{realEstateAddCopy.step3.optionalPlaceholder}</option>
+            <option value="male">TODO(copy): Male</option>
+            <option value="female">TODO(copy): Female</option>
+            <option value="joint">TODO(copy): Joint</option>
+          </select>
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor={areaKindId} className={styles.label}>
+            TODO(copy): Area kind
+          </label>
+          <select
+            id={areaKindId}
+            className={styles.select}
+            value={value.area_kind ?? ""}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                area_kind: (e.target.value || undefined) as PropertyFormState["area_kind"],
+              })
+            }
+          >
+            <option value="">{realEstateAddCopy.step3.optionalPlaceholder}</option>
+            <option value="urban">TODO(copy): Urban</option>
+            <option value="rural">TODO(copy): Rural</option>
+            <option value="metro_cess">TODO(copy): Metro cess</option>
+          </select>
+        </div>
+
         <div className={styles.field}>
           <label htmlFor={priceId} className={styles.label}>
             {copy.purchasePriceLabel}
