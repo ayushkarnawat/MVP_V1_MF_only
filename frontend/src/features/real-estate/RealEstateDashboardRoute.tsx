@@ -1,8 +1,6 @@
 import { useNavigate } from "react-router";
 import { paths } from "../../shell/nav/paths";
-import { postAssetConsent } from "../assets-shared/api";
-import { AssetConsentScreen } from "../assets-shared/AssetConsentScreen";
-import { useAssetConsent } from "../assets-shared/hooks";
+import { ConsentGate } from "../assets-shared/ConsentGate";
 import { RealEstateDashboardPage } from "./RealEstateDashboardPage";
 import type { DashboardData } from "./RealEstateDashboardPage.props";
 import { useRealEstateDashboard } from "./hooks";
@@ -26,29 +24,22 @@ export function toRealEstateDashboardData(api: RealEstateDashboard): DashboardDa
 }
 
 export default function RealEstateDashboardRoute() {
+  return <ConsentGate><ConsentedDashboard /></ConsentGate>;
+}
+
+function ConsentedDashboard() {
   const navigate = useNavigate();
-  const consent = useAssetConsent();
   const dashboard = useRealEstateDashboard();
 
-  if (consent.status === "ready" && consent.data && !consent.data.accepted) {
-    return (
-      <AssetConsentScreen
-        notice={consent.data}
-        onAgree={() => { void postAssetConsent().then(() => { consent.retry(); dashboard.retry(); }); }}
-        onCancel={() => { void navigate(paths.portfolio()); }}
-      />
-    );
-  }
-
-  const status = consent.status === "loading" || dashboard.status === "loading" ? "loading"
-    : consent.status === "error" || dashboard.status === "error" ? "error" : undefined;
+  const status = dashboard.status === "loading" ? "loading"
+    : dashboard.status === "error" ? "error" : undefined;
   return (
     <RealEstateDashboardPage
       data={dashboard.data ? toRealEstateDashboardData(dashboard.data) : null}
       // The API has growth per property only; no family-level series, so the page shows its own "unavailable" note.
       growth={null}
       status={status}
-      onRetry={() => { consent.retry(); dashboard.retry(); }}
+      onRetry={() => { dashboard.retry(); }}
       onAddProperty={() => { void navigate(paths.realEstateAdd()); }}
       onOpenProperty={id => { void navigate(paths.property(id)); }}
     />
