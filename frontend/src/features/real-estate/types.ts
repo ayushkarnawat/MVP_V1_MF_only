@@ -96,11 +96,24 @@ export interface OwnerIn {
   share_pct: string;
 }
 
+export interface CapitalItemIn {
+  amount: string;
+  flow_date: string;
+  note?: string | null;
+}
+
+export interface DuplicatePropertiesResponse {
+  properties: { id: string; name: string; type: string; pin: string | null; invested: string }[];
+}
+
 export interface PropertyIn {
   type: PropertyType;
   pin: string;
   purchase_price: string;
   purchase_month: string;
+  stamp_duty?: string | null;
+  area_sqft?: string | null;
+  capital_items?: CapitalItemIn[];
   member_id?: string | null;
   name?: string | null;
   locality?: string | null;

@@ -1,5 +1,5 @@
 import { assetGet, assetQuery, assetWrite } from "../assets-shared/api";
-import type { EstimateResponse, GrowthResponse, LoanIn, LoanSolveIn, LoanTermsView, LoanView, PinInfo, PropertyIn, PropertyPatch, PropertyResponse, PropertyType, PropertyValueIn, QuickCaptureIn, RealEstateDashboard, RealEstatePastResponse, RentCheckIn, RentIn, RentResponse, StampDutyEstimate } from "./types";
+import type { DuplicatePropertiesResponse, EstimateResponse, GrowthResponse, LoanIn, LoanSolveIn, LoanTermsView, LoanView, PinInfo, PropertyIn, PropertyPatch, PropertyResponse, PropertyType, PropertyValueIn, QuickCaptureIn, RealEstateDashboard, RealEstatePastResponse, RentCheckIn, RentIn, RentResponse, StampDutyEstimate } from "./types";
 
 export interface RealEstateEstimateQuery {
   pin: string;
@@ -61,4 +61,15 @@ export function postRentCheck(id: string, body: RentCheckIn): Promise<RentRespon
 }
 export function postQuickCaptureProperty(body: QuickCaptureIn): Promise<PropertyResponse> {
   return assetWrite("/assets/quick-capture", "POST", body);
+}
+
+export interface PropertyDuplicatesQuery {
+  pin: string;
+  type: PropertyType;
+  price: string;
+  member_ids: string;
+}
+
+export function getPropertyDuplicates(query: PropertyDuplicatesQuery): Promise<DuplicatePropertiesResponse> {
+  return assetGet("/real-estate/properties/duplicates?" + assetQuery(query), { cache: "no-store" });
 }
