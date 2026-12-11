@@ -3,6 +3,8 @@ from decimal import Decimal as D
 from pathlib import Path
 from unittest.mock import Mock
 
+import pytest
+
 from sqlalchemy import event
 
 from sqlalchemy import select
@@ -99,3 +101,22 @@ def test_new_disclosure_is_copied_as_cross_check(db_session):
     row = db_session.get(GoldEtfBacking, (ids[0], ON, 'disclosure_check'))
     assert row.grams_held == D('100') and row.fineness == D('995')
     assert row.gold_value == D('995000') and row.disclosure_batch_id == batch.id
+
+
+@pytest.mark.parametrize('on', [date(2026, 12, 12), date(2026, 12, 13)], ids=['saturday', 'sunday'])
+@pytest.mark.parametrize('use_cli', [False, True], ids=['injected-date', 'cli-date'])
+def test_job_skips_weekend_without_download_or_writes(db_session, monkeypatch, caplog, on, use_cli):
+    session = Mock(return_value=db_session)
+    downloader = Mock(return_value='')
+    monkeypatch.setattr(job, 'SessionLocal', session)
+    argv = ['--on', on.isoformat()] if use_cli else []
+    with caplog.at_level('INFO', logger=job.__name__):
+        assert job.main(argv, on=ON if use_cli else on, downloader=downloader) == 0
+    downloader.assert_not_called()
+    session.assert_not_called()
+    assert db_session.scalars(select(MetalRate)).all() == []
+    assert db_session.scalars(select(NavHistory)).all() == []
+    records = [record for record in caplog.records if record.name == job.__name__]
+    assert [(record.levelname, record.getMessage()) for record in records] == [
+        ('INFO', 'weekend: no NAV expected, nothing to do')
+    ]
