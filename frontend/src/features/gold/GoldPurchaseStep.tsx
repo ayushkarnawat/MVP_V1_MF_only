@@ -180,7 +180,7 @@ export function GoldPurchaseStep({
             ))}
             <tr
               data-testid="gd-purchase-total"
-              className="border-t border-[var(--ui-border)] font-bold text-[var(--ui-text)]"
+              className="border-t border-[var(--ui-border)] bg-[var(--ui-card)] font-bold text-[var(--ui-text)]"
             >
               <td className="py-[var(--space-3)] pr-[var(--space-2)]">
                 {goldAddCopy.purchase.total}

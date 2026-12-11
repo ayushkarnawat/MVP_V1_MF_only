@@ -39,7 +39,7 @@ export function GoldTypeStep({ members, value, onChange }: GoldTypeStepProps) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-4">
         {TYPE_KEYS.map((key) => {
           const selected = value.gold_type === key;
           const titleId = `${baseId}-type-title-${key}`;
@@ -85,21 +85,37 @@ export function GoldTypeStep({ members, value, onChange }: GoldTypeStepProps) {
             >
               {goldAddCopy.owner.label}
             </label>
-            <select
-              id={ownerId}
-              value={value.member_id ?? ""}
-              aria-required="true"
-              aria-describedby={ownerHintId}
-              onChange={(e) => onChange({ ...value, member_id: e.target.value })}
-              className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
-            >
-              <option value="" disabled hidden />
-              {members.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                id={ownerId}
+                value={value.member_id ?? ""}
+                aria-required="true"
+                aria-describedby={ownerHintId}
+                onChange={(e) => onChange({ ...value, member_id: e.target.value })}
+                className="w-full appearance-none rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] py-[var(--space-2)] pl-[var(--space-3)] pr-[var(--space-8)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+              >
+                <option value="" disabled hidden />
+                {members.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                  </option>
+                ))}
+              </select>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                className="pointer-events-none absolute right-[var(--space-3)] top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ui-text-muted)]"
+              >
+                <path
+                  d="M4 6l4 4 4-4"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
             <p
               id={ownerHintId}
               className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]"
@@ -108,7 +124,7 @@ export function GoldTypeStep({ members, value, onChange }: GoldTypeStepProps) {
             </p>
           </div>
 
-          {value.gold_type !== "fund" && (
+          {value.gold_type === "physical" && (
           <div className="flex flex-col gap-[var(--space-1)]">
             <label
               htmlFor={heldInId}
@@ -116,15 +132,31 @@ export function GoldTypeStep({ members, value, onChange }: GoldTypeStepProps) {
             >
               {goldAddCopy.heldIn.label}
             </label>
-            <select
-              id={heldInId}
-              value={value.held_in ?? ""}
-              aria-describedby={heldInHintId}
-              onChange={(e) => onChange({ ...value, held_in: e.target.value })}
-              className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
-            >
-              <option value="locker_home">{goldAddCopy.heldIn.lockerHome}</option>
-            </select>
+            <div className="relative">
+              <select
+                id={heldInId}
+                value={value.held_in ?? ""}
+                aria-describedby={heldInHintId}
+                onChange={(e) => onChange({ ...value, held_in: e.target.value })}
+                className="w-full appearance-none rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] py-[var(--space-2)] pl-[var(--space-3)] pr-[var(--space-8)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+              >
+                <option value="locker_home">{goldAddCopy.heldIn.lockerHome}</option>
+              </select>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                className="pointer-events-none absolute right-[var(--space-3)] top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ui-text-muted)]"
+              >
+                <path
+                  d="M4 6l4 4 4-4"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
             <p
               id={heldInHintId}
               className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]"

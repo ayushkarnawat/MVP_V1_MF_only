@@ -331,36 +331,36 @@ export function SgbStep({ value, onSearch, onChange }: SgbStepProps) {
         </div>
       )}
 
-      <div className="flex flex-col gap-[var(--space-1)]">
-        <label
-          htmlFor={gramsId}
-          className="text-[length:var(--type-caption-size)] font-bold text-[var(--ui-text)]"
-        >
-          {goldAddCopy.sgb.grams}
-        </label>
-        <input
-          id={gramsId}
-          type="text"
-          inputMode="decimal"
-          value={grams}
-          aria-required="true"
-          aria-describedby={gramsHintId}
-          onChange={(e) => {
-            setGrams(e.target.value);
-            onChange({ ...value, grams: e.target.value });
-          }}
-          className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
-        />
-        <p
-          id={gramsHintId}
-          className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]"
-        >
-          {goldAddCopy.sgb.gramsHint}
-        </p>
-      </div>
+      <div className={pickedSeries ? "grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2" : undefined}>
+        <div className="flex flex-col gap-[var(--space-1)]">
+          <label
+            htmlFor={gramsId}
+            className="text-[length:var(--type-caption-size)] font-bold text-[var(--ui-text)]"
+          >
+            {goldAddCopy.sgb.grams}
+          </label>
+          <input
+            id={gramsId}
+            type="text"
+            inputMode="decimal"
+            value={grams}
+            aria-required="true"
+            aria-describedby={gramsHintId}
+            onChange={(e) => {
+              setGrams(e.target.value);
+              onChange({ ...value, grams: e.target.value });
+            }}
+            className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+          />
+          <p
+            id={gramsHintId}
+            className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]"
+          >
+            {goldAddCopy.sgb.gramsHint}
+          </p>
+        </div>
 
-      {pickedSeries && (
-        <div className="space-y-[var(--space-3)]">
+        {pickedSeries && (
           <div className="flex flex-col gap-[var(--space-2)]">
             <span className="text-[length:var(--type-caption-size)] font-bold text-[var(--ui-text)]">
               {goldAddCopy.sgb.howBought}
@@ -406,6 +406,11 @@ export function SgbStep({ value, onSearch, onChange }: SgbStepProps) {
               </button>
             </div>
           </div>
+        )}
+      </div>
+
+      {pickedSeries && (
+        <div className="space-y-[var(--space-3)]">
 
           <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2">
             <div className="flex flex-col gap-[var(--space-1)]">
