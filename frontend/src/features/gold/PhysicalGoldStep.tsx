@@ -24,9 +24,14 @@ export interface PhysicalPreview {
   holding?: {
     fine_grams?: string | null;
     value?: string | null;
+    invested?: string | null;
   } | null;
   gross_weight_g?: string | null;
+  estimated_cost?: string | null;
+  estimated_cost_formula?: string | null;
 }
+
+const BOUGHT_YEARS = Array.from({ length: 77 }, (_, idx) => String(2026 - idx));
 
 export interface PhysicalGoldStepProps {
   value: PhysicalPiece;
@@ -63,7 +68,16 @@ export function PhysicalGoldStep({
   const selectedPurity = value.purity_code.toUpperCase();
   const fineGrams = preview?.holding?.fine_grams;
   const valueToday = preview?.holding?.value;
+  const estimatedCost = preview?.estimated_cost ?? preview?.holding?.invested ?? null;
   const boughtYear = value.acquired_on ? value.acquired_on.slice(0, 4) : "";
+  const nameLower = value.name.trim().toLowerCase();
+  const matchedPreset = goldPhysicalCopy.physical.presets.find(
+    (p) => p !== "Other" && nameLower.includes(p.toLowerCase()),
+  );
+  const yearOptions =
+    boughtYear && !BOUGHT_YEARS.includes(boughtYear)
+      ? [boughtYear, ...BOUGHT_YEARS]
+      : BOUGHT_YEARS;
 
   return (
     <section className="space-y-[var(--space-4)]">
@@ -80,7 +94,9 @@ export function PhysicalGoldStep({
           className="flex flex-wrap gap-[var(--space-2)]"
         >
           {goldPhysicalCopy.physical.presets.map((preset) => {
-            const pressed = value.name === preset;
+            const pressed = matchedPreset
+              ? preset === matchedPreset
+              : value.name === preset;
             return (
               <button
                 key={preset}
@@ -197,18 +213,30 @@ export function PhysicalGoldStep({
           >
             {goldPhysicalCopy.physical.owner}
           </label>
-          <select
-            id={ownerId}
-            value={value.member_id}
-            onChange={(e) => onChange({ ...value, member_id: e.target.value })}
-            className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
-          >
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.name}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              id={ownerId}
+              value={value.member_id}
+              onChange={(e) => onChange({ ...value, member_id: e.target.value })}
+              className="w-full appearance-none rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] py-[var(--space-2)] pl-[var(--space-3)] pr-[var(--space-8)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+            >
+              {members.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.name}
+                </option>
+              ))}
+            </select>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="pointer-events-none absolute right-[var(--space-3)] top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ui-text-muted)]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+            >
+              <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
         </div>
 
         <div className="flex flex-col gap-[var(--space-1)]">
@@ -279,28 +307,68 @@ export function PhysicalGoldStep({
             >
               {goldPhysicalCopy.physical.boughtAround}
             </label>
-            <input
-              id={boughtId}
-              type="text"
-              inputMode="numeric"
-              value={boughtYear}
-              aria-describedby={boughtHintId}
-              onChange={(e) => {
-                const year = e.target.value.trim();
-                onChange({
-                  ...value,
-                  acquired_on: year ? `${year}-01-01` : null,
-                  acquired_on_precision: "year",
-                });
-              }}
-              className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
-            />
+            <div className="relative">
+              <select
+                id={boughtId}
+                value={boughtYear}
+                aria-describedby={boughtHintId}
+                onChange={(e) => {
+                  const year = e.target.value.trim();
+                  onChange({
+                    ...value,
+                    acquired_on: year ? `${year}-01-01` : null,
+                    acquired_on_precision: "year",
+                  });
+                }}
+                className="w-full appearance-none rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] py-[var(--space-2)] pl-[var(--space-3)] pr-[var(--space-8)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+              >
+                <option value="">{goldPhysicalCopy.physical.selectYear}</option>
+                {yearOptions.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                className="pointer-events-none absolute right-[var(--space-3)] top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ui-text-muted)]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+              >
+                <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
             <span
               id={boughtHintId}
               className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]"
             >
               {goldPhysicalCopy.physical.boughtHint}
             </span>
+          </div>
+          <div className="flex flex-col gap-[var(--space-1)]">
+            <div className="flex items-center justify-between gap-[var(--space-2)]">
+              <span className="text-[length:var(--type-caption-size)] font-bold text-[var(--ui-text)]">
+                {goldPhysicalCopy.physical.estimatedCost}
+              </span>
+              <span
+                aria-hidden="true"
+                className="rounded-full bg-[var(--pos-bg)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--type-caption-size)] font-bold text-[var(--pos-text)]"
+              >
+                {goldAddCopy.auto}
+              </span>
+            </div>
+            <div className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-card)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] tabular-nums text-[var(--ui-text)]">
+              {estimatedCost != null
+                ? `~ ${formatRupees(estimatedCost)}`
+                : goldAddCopy.dash}
+            </div>
+            {preview?.estimated_cost_formula && (
+              <span className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]">
+                {preview.estimated_cost_formula}
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -351,18 +419,30 @@ export function PhysicalGoldStep({
       )}
 
       {fineGrams != null && valueToday != null && (
-        <div className="rounded-[var(--radius-md)] bg-[var(--pos-bg)] px-[var(--space-4)] py-[var(--space-3)] text-[length:var(--type-caption-size)] text-[var(--pos-text)]">
-          <span>{goldPhysicalCopy.physical.fineGold} </span>
-          <strong data-testid="gd-physical-fine-grams">
-            {formatGrams(fineGrams)}
-          </strong>
-          <span> {goldPhysicalCopy.physical.valueToday} </span>
-          <strong data-testid="gd-physical-value">
-            {formatRupees(valueToday)}
-          </strong>
-          {value.cost_basis_kind === "estimated_from_rate" && (
-            <span>{`. ${goldPhysicalCopy.physical.estimateNote}`}</span>
-          )}
+        <div className="flex items-center gap-[var(--space-2)] rounded-[var(--radius-md)] bg-[var(--pos-bg)] px-[var(--space-4)] py-[var(--space-3)] text-[length:var(--type-caption-size)] text-[var(--pos-text)]">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            className="h-4 w-4 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path d="M3.5 8.5L6.5 11.5L12.5 4.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span>
+            <span>{goldPhysicalCopy.physical.fineGold} </span>
+            <strong data-testid="gd-physical-fine-grams">
+              {formatGrams(fineGrams)}
+            </strong>
+            <span> {goldPhysicalCopy.physical.valueToday} </span>
+            <strong data-testid="gd-physical-value">
+              {formatRupees(valueToday)}
+            </strong>
+            {value.cost_basis_kind === "estimated_from_rate" && (
+              <span>{`. ${goldPhysicalCopy.physical.estimateNote}`}</span>
+            )}
+          </span>
         </div>
       )}
     </section>

@@ -36,19 +36,36 @@ function formatUnitsCount(raw: string): string {
   return `${sign}${formatIndianInteger(BigInt(digits))}`;
 }
 
+function formatRupeesWithPaise(value: string): string {
+  const s = value.trim();
+  const match = s.match(/^([+-]?)(\d+)(?:\.(\d*))?$/);
+  if (!match) return goldPhysicalCopy.split.noValue;
+  const isNegative = match[1] === "-";
+  const intPartStr = match[2];
+  const fracPartStr = match[3] ?? "";
+  let paise =
+    BigInt(intPartStr) * 100n +
+    BigInt(fracPartStr.slice(0, 2).padEnd(2, "0"));
+  if ((fracPartStr[2] ?? "0") >= "5") paise += 1n;
+  if (paise === 0n) return "₹0.00";
+  const whole = formatIndianInteger(paise / 100n);
+  const frac = (paise % 100n).toString().padStart(2, "0");
+  return `${isNegative ? "-" : ""}₹${whole}.${frac}`;
+}
+
 export function UnitSplitRow({ data, onReport }: UnitSplitRowProps) {
   return (
     <section className="space-y-[var(--space-3)]">
       <div
         role="status"
         data-testid="gd-split-banner"
-        className="flex flex-wrap items-center justify-between gap-[var(--space-3)] rounded-[var(--radius-md)] bg-[var(--info-bg)] px-[var(--space-4)] py-[var(--space-3)] text-[length:var(--type-caption-size)] text-[var(--info-text)]"
+        className="flex items-center justify-between gap-[var(--space-3)] rounded-[var(--radius-md)] bg-[var(--info-bg)] px-[var(--space-4)] py-[var(--space-3)] text-[length:var(--type-caption-size)] text-[var(--info-text)]"
       >
-        <span>{data.banner}</span>
+        <span className="flex-1">{data.banner}</span>
         <button
           type="button"
           onClick={onReport}
-          className="font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+          className="shrink-0 whitespace-nowrap font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
         >
           {goldCopy.todoCopy.splitHelp}
         </button>
@@ -91,7 +108,12 @@ export function UnitSplitRow({ data, onReport }: UnitSplitRowProps) {
                   <td className="px-[var(--space-3)] py-[var(--space-2)] text-[var(--ui-text)]">
                     {isAdjusted ? (
                       <>
-                        <strong className="font-bold">{row.label}</strong>
+                        <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+                          <strong className="font-bold">{row.label}</strong>
+                          <span className="inline-flex items-center rounded-full bg-[var(--info-bg)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--type-caption-size)] font-bold text-[var(--info-text)]">
+                            {goldPhysicalCopy.split.adjustedChip}
+                          </span>
+                        </div>
                         <div className="text-[var(--ui-text-muted)]">
                           {row.note}
                         </div>
@@ -111,7 +133,7 @@ export function UnitSplitRow({ data, onReport }: UnitSplitRowProps) {
                   </td>
                   <td className="px-[var(--space-3)] py-[var(--space-2)] text-right tabular-nums text-[var(--ui-text)]">
                     {row.price !== null
-                      ? formatRupees(row.price)
+                      ? formatRupeesWithPaise(row.price)
                       : goldPhysicalCopy.split.noValue}
                   </td>
                   <td className="px-[var(--space-3)] py-[var(--space-2)] text-right tabular-nums text-[var(--ui-text)]">
@@ -133,7 +155,7 @@ export function UnitSplitRow({ data, onReport }: UnitSplitRowProps) {
                 {formatUnitsCount(data.total_units)}
               </td>
               <td className="px-[var(--space-3)] py-[var(--space-2)] text-right tabular-nums">
-                {`${formatRupees(data.average_price)} ${goldPhysicalCopy.split.avg}`}
+                {`${formatRupeesWithPaise(data.average_price)} ${goldPhysicalCopy.split.avg}`}
               </td>
               <td className="px-[var(--space-3)] py-[var(--space-2)] text-right tabular-nums">
                 {formatRupees(data.total_amount)}
