@@ -6,10 +6,11 @@ import type { RentData } from "./loanRent.props";
 export interface RentExpensesPanelProps {
   data: RentData;
   occupancy: "rented" | "vacant";
+  investedCost?: string | null;
   onEditRent: () => void;
 }
 
-export function RentExpensesPanel({ data, occupancy, onEditRent }: RentExpensesPanelProps) {
+export function RentExpensesPanel({ data, occupancy, investedCost, onEditRent }: RentExpensesPanelProps) {
   const copy = realEstateLoanRentCopy.rent;
 
   if (occupancy === "vacant") {
@@ -78,6 +79,11 @@ export function RentExpensesPanel({ data, occupancy, onEditRent }: RentExpensesP
           <div data-testid="re-rent-yield-on-cost" className="mt-[var(--space-1)] font-display text-lg font-bold">
             {formatPercent(data.yield_on_cost)}
           </div>
+          {investedCost && (
+            <div className="mt-[var(--space-1)] text-xs text-[var(--ui-text-muted)]">
+              on {formatCompactRupees(investedCost)} invested
+            </div>
+          )}
         </div>
       </div>
 

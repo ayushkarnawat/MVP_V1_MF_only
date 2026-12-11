@@ -32,7 +32,7 @@ export function RemindersSettingsBlock({ data, kinds, onChannelChange }: Reminde
   const editable = (kinds ?? []).filter(item => KIND_LABELS[item.kind] !== undefined);
   return (
     <section className="rounded-[var(--radius-lg)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-4">
-      <h6 className="mb-3 flex flex-wrap items-baseline gap-2 font-heading text-sm font-semibold text-[var(--ui-text)]">
+      <h6 className="mb-3 flex flex-wrap items-baseline justify-between gap-2 font-heading text-sm font-semibold text-[var(--ui-text)]">
         <span>{copy.settings.title}</span>
         <span className="text-xs font-normal text-[var(--ui-text-muted)]">
           {copy.settings.scope}

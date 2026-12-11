@@ -1,8 +1,59 @@
 import { AlertTriangle } from "lucide-react";
 import { Button } from "../../components/Button";
 import { formatCompactRupees, formatPercent, formatRupees } from "../../lib/format";
+import { istToday } from "../../lib/homeToday";
 import { realEstateLoanRentCopy } from "./realEstateLoanRentCopy";
 import type { Loan } from "./loanRent.props";
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function parseIsoYearMonth(iso: string): { year: number; month: number } | null {
+  const m = iso.trim().match(/^(\d{4})-(\d{2})-\d{2}/);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  if (month < 1 || month > 12) return null;
+  return { year, month };
+}
+
+function formatMonthYear(year: number, month: number): string {
+  return `${MONTH_NAMES[month - 1]} ${year}`;
+}
+
+export function loanScheduleSummary(firstEmiDate: string, months: number, asOn: string) {
+  if (months <= 0) return null;
+  const start = parseIsoYearMonth(firstEmiDate);
+  const current = parseIsoYearMonth(asOn);
+  if (!start || !current) return null;
+
+  const rawPaid = (current.year - start.year) * 12 + (current.month - start.month) + 1;
+  const emisPaid = Math.max(0, Math.min(months, rawPaid));
+  const endTotalMonths = start.year * 12 + (start.month - 1) + (months - 1);
+  const endYear = Math.floor(endTotalMonths / 12);
+  const endMonth = (endTotalMonths % 12) + 1;
+  const remaining = Math.max(0, months - emisPaid);
+  const remYears = Math.floor(remaining / 12);
+  const remMonths = remaining % 12;
+  const remParts = [
+    ...(remYears > 0 ? [`${remYears} yrs`] : []),
+    ...(remMonths > 0 ? [`${remMonths} m`] : []),
+  ];
+
+  return {
+    emisPaid,
+    startLabel: formatMonthYear(start.year, start.month),
+    asOnLabel: formatMonthYear(current.year, current.month),
+    endLabel: formatMonthYear(endYear, endMonth),
+    remainingLabel: remParts.length > 0 ? `${remParts.join(" ")} ${realEstateLoanRentCopy.loan.left}` : "",
+  };
+}
+
+function monthsBetweenDates(fromIso: string, toIso: string): number {
+  const from = parseIsoYearMonth(fromIso);
+  const to = parseIsoYearMonth(toIso);
+  if (!from || !to) return 0;
+  return Math.max(0, (to.year - from.year) * 12 + (to.month - from.month));
+}
 
 export interface LoanPanelProps {
   loans: Loan[];
@@ -38,6 +89,14 @@ export function LoanPanel({
           loan.months % 12 === 0
             ? `${rateText} · ${loan.months / 12} ${copy.years}`
             : rateText;
+        const schedule = loanScheduleSummary(loan.first_emi_date, loan.months, loan.as_on);
+        const monthsAgo = monthsBetweenDates(loan.as_on, istToday());
+        const lastUpdatedText =
+          monthsAgo === 1
+            ? copy.lastUpdatedOne
+            : monthsAgo > 1
+              ? copy.lastUpdated.replace("{n}", String(monthsAgo))
+              : null;
 
         return (
           <div key={`${loan.first_emi_date}-${index}`} className="flex flex-col gap-[var(--space-3)]">
@@ -46,6 +105,7 @@ export function LoanPanel({
                 <div className="flex items-center gap-[var(--space-2)]">
                   <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>
+                    {lastUpdatedText ? `${lastUpdatedText} ` : ""}
                     {copy.estimatedNow} <b>{compactOutstanding}</b>.
                   </span>
                 </div>
@@ -70,7 +130,7 @@ export function LoanPanel({
                   </span>
                 </div>
 
-                <dl className="flex flex-col gap-[var(--space-2)] text-sm">
+                <dl className="flex flex-col gap-[var(--space-2)] text-xs">
                   <div className="flex items-center justify-between gap-[var(--space-2)]">
                     <dt className="text-[var(--ui-text-muted)]">{copy.original}</dt>
                     <dd className="font-semibold text-[var(--ui-text)]">
@@ -87,6 +147,14 @@ export function LoanPanel({
                       {formatRupees(loan.emi)} {copy.emiCheck}
                     </dd>
                   </div>
+                  {schedule && (
+                    <div className="flex items-center justify-between gap-[var(--space-2)]">
+                      <dt className="text-[var(--ui-text-muted)]">{copy.emisPaid}</dt>
+                      <dd className="font-semibold text-[var(--ui-text)]">
+                        {schedule.emisPaid} ({schedule.startLabel} → {schedule.asOnLabel})
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-[var(--space-2)]">
                     <dt className="text-[var(--ui-text-muted)]">{copy.outstanding}</dt>
                     <dd
@@ -96,6 +164,16 @@ export function LoanPanel({
                       {formatRupees(loan.outstanding)}
                     </dd>
                   </div>
+                  {schedule && (
+                    <div className="flex items-center justify-between gap-[var(--space-2)]">
+                      <dt className="text-[var(--ui-text-muted)]">{copy.ends}</dt>
+                      <dd className="font-semibold text-[var(--ui-text)]">
+                        {schedule.remainingLabel
+                          ? `${schedule.endLabel} · ${schedule.remainingLabel}`
+                          : schedule.endLabel}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               </section>
 
@@ -104,7 +182,7 @@ export function LoanPanel({
                   {copy.against}
                 </h6>
 
-                <dl className="flex flex-col gap-[var(--space-2)] text-sm">
+                <dl className="flex flex-col gap-[var(--space-2)] text-xs">
                   <div className="flex items-center justify-between gap-[var(--space-2)]">
                     <dt className="text-[var(--ui-text-muted)]">{copy.ltv}</dt>
                     <dd data-testid="re-loan-ltv" className="font-semibold text-[var(--ui-text)]">
