@@ -47,7 +47,13 @@ it("property dashboard tiles and cards (R1)", () => {
   expect(screen.getByText(copy.disclaimer)).toBeInTheDocument();
   view.unmount();
   const tileView = render(<RealEstateTiles tiles={family.tiles} />);
-  expect(screen.getAllByTestId("re-dashboard-tile")).toHaveLength(8);
+  const standaloneTiles = screen.getAllByTestId("re-dashboard-tile");
+  expect(standaloneTiles).toHaveLength(8);
+  expect(standaloneTiles[0].className).toContain("lg:row-span-2");
+  expect(standaloneTiles[0].className).toContain("sm:col-span-2");
+  expect(standaloneTiles[7].className).toContain("sm:col-span-2");
+  expect(standaloneTiles[1].className).not.toContain("justify-between");
+  expect(within(standaloneTiles[0]).getByTestId("re-dashboard-tile-label").className).toContain("uppercase");
   tileView.unmount();
   const onRetry = vi.fn();
   const stateView = render(<RealEstateDashboardPage data={null} growth={null} status="loading" onRetry={onRetry} onAddProperty={onAddProperty} onOpenProperty={onOpenProperty} />);
@@ -68,6 +74,7 @@ it("property dashboard tiles and cards (R1)", () => {
 it("empty state R2", () => {
   const onAddProperty = vi.fn();
   const view = render(<RealEstateEmptyState onAddProperty={onAddProperty} />);
+  expect(view.container.firstElementChild?.className).toContain("border-dashed");
   expect(screen.getByText("Add your first property in 2 to 3 minutes")).toBeInTheDocument();
   for (const text of ["What you will need", "Do not have a value?", "Loans and rent"]) expect(screen.getByText(text)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: copy.add }));

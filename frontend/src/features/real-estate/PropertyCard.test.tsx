@@ -13,6 +13,7 @@ it("card variants under construction, vacant, plot (R13)", () => {
     const onUpdateValue = vi.fn();
     const view = render(<PropertyCard property={property} asOf="2026-09-30" onOpen={onOpen} onAddRent={onAddRent} onUpdateValue={onUpdateValue} />);
     const root = screen.getByTestId("re-property-card");
+    expect(root.className).toContain("shadow-[var(--shadow-sm)]");
     const card = within(root);
     expect(card.getByText(property.name)).toBeInTheDocument();
     expect(card.getByTestId("re-property-value")).toHaveTextContent(formatCompactRupees(property.current_value));
@@ -27,12 +28,15 @@ it("card variants under construction, vacant, plot (R13)", () => {
       expect(card.queryByText("Not rented · add rent")).not.toBeInTheDocument();
       expect(card.getByTestId("re-property-growth")).toHaveTextContent(formatPercent(property.appreciation_pct));
       expect(card.getByTestId("re-property-stale")).toHaveTextContent(/Value last updated/);
+      expect(card.getByTestId("re-property-stale").className).toContain("whitespace-nowrap");
       fireEvent.click(card.getByRole("button", { name: "Update" }));
       expect(onUpdateValue).toHaveBeenCalledWith(property.id);
       expect(onOpen).not.toHaveBeenCalled();
     } else {
       expect(card.getByText("Vacant")).toBeInTheDocument();
-      fireEvent.click(card.getByRole("button", { name: "Not rented · add rent" }));
+      const rentBtn = card.getByRole("button", { name: "Not rented · add rent" });
+      expect(rentBtn.className.split(" ")).not.toContain("underline");
+      fireEvent.click(rentBtn);
       expect(onAddRent).toHaveBeenCalledWith(property.id);
       expect(onOpen).not.toHaveBeenCalled();
       expect(card.queryByTestId("re-property-yield")).not.toBeInTheDocument();

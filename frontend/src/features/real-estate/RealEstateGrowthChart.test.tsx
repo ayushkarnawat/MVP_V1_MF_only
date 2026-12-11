@@ -12,9 +12,15 @@ it("growth chart renders three series (R12)", () => {
   fireEvent.click(screen.getByRole("button", { name: "Both" }));
   expect(screen.getByRole("button", { name: "Both" })).toHaveAttribute("aria-pressed", "true");
   const chart = screen.getByTestId("re-growth-chart");
+  expect(chart.className).toContain("min-w-0");
   expect(within(chart).getByRole("img", { name: "Growth over time" })).toBeInTheDocument();
   expect(within(chart).getAllByTestId("re-growth-series").map(line => line.getAttribute("data-key"))).toEqual(["gross_value", "net_value", "invested"]);
   expect(within(chart).getAllByTestId("re-growth-series")[2]).toHaveAttribute("data-curve", "step");
+  const investedPath = within(chart).getByTestId("re-growth-path-invested");
+  expect(investedPath.getAttribute("d")).not.toContain("C");
+  const xLabels = within(chart).getAllByTestId("x-label");
+  expect(xLabels.map(el => el.textContent)).toEqual(["2021", "2023", "2025", "2026"]);
+  expect(xLabels[xLabels.length - 1]).toHaveAttribute("text-anchor", "end");
   for (const label of ["Gross value", "Net of loans (loan balance history estimated from EMI where not updated)", "Invested cost"]) {
     expect(within(screen.getByTestId("re-growth-legend")).getByText(label)).toBeInTheDocument();
   }
