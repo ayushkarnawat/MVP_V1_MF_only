@@ -204,7 +204,7 @@ function PropertyPanels({ id, data, change, onUpdateValue }: {
     </>}
     {(property.current_value === null || property.net_value === null) && <Button onClick={() => setAddLoan(true)}>{panelCopy.loan.add}</Button>}
     {addLoan && <NewLoan id={id} change={change} onSaved={() => setAddLoan(false)} />}
-    {selectedLoan && <LoanSolveSheet open loan={selectedLoan} initialValue={loanInitial ?? selectedLoan}
+    {selectedLoan && <LoanSolveSheet open loan={selectedLoan} propertyName={property.name} initialValue={loanInitial ?? selectedLoan}
       onSolve={async known => {
         try { return await solveLoan(known); }
         catch (error) {
@@ -217,6 +217,7 @@ function PropertyPanels({ id, data, change, onUpdateValue }: {
       onCancel={() => setSelectedLoan(null)} />}
     {rentData ? <>
       <RentExpensesPanel data={rentData} occupancy={property.occupancy === "rented" ? "rented" : "vacant"}
+        investedCost={property.invested}
         onEditRent={() => editRent(property.occupancy === "rented" ? "changed" : "new")} />
       {property.occupancy === "rented" && <RentCheckCard propertyName={property.name} data={rentData}
         onKeep={() => { void change(() => postRentCheck(id, { action: "same", from_date: istToday() })); }}
@@ -298,7 +299,7 @@ function PropertyReference({ id, currentValue, pin, change }: {
   const complete = rr.rate !== null && rr.reference_value !== null && rr.difference_pct !== null;
   if (rr.rr_source === "delhi_circle_rates" && complete && rr.unit && rr.area_basis && rr.source_url) return <>
     <ReadyReckonerCard mode="delhi" pin={pin ?? ""} category={category ?? rr.category ?? ""} categories={rr.categories ?? []}
-      currentValue={currentValue} onCategoryChange={setCategory}
+      currentValue={currentValue} area={rr.area_sqm ?? undefined} onCategoryChange={setCategory}
       result={{ ...rr, rate: rr.rate!, reference_value: rr.reference_value!, difference_pct: rr.difference_pct!,
         unit: rr.unit, area_basis: rr.area_basis, source_url: rr.source_url, source_note: null }} />
     <Button onClick={() => use(rr.reference_value!)}>{rrCopy.rr.use}</Button>
