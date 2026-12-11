@@ -23,7 +23,6 @@ export const goldBenchmarkCopy = {
     mid: "this month. The gold rate rose",
   },
   excluded: {
-    // TODO(copy): owner approval
     note: "{count} holdings excluded from this comparison",
   },
 } as const;
