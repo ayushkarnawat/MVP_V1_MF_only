@@ -106,3 +106,26 @@ def test_land_rate_does_not_silently_value_a_flat(db, tmp_path):
     load(db, checked(tmp_path))
     card = rr_card.card(db, state_code='DL', zone_code='D', area_sqft=D(1200), area_basis='carpet')
     assert card.rate == D(127680) and card.reference_value is None
+
+
+def test_typed_rr_reuses_area_conversion_and_explicit_basis():
+    assert rr_card.typed_value(rate=D(80000), unit='sqm', area_sqft=D(1200),
+        area_basis='carpet', reference_basis='built_up').quantize(D('0.01')) == D('10702341.14')
+    assert rr_card.typed_value(rate=D(100), unit='sqft', area_sqft=D(1200),
+        area_basis='plot', reference_basis='plot') == D(120000)
+    assert rr_card.typed_value(rate=D(100), unit='sqm', area_sqft=D(1200),
+        area_basis='carpet', reference_basis='plot') is None
+    assert rr_card.difference_pct(D(0), D(100)) == D(-100)
+    assert rr_card.difference_pct(None, D(100)) is None
+
+
+def test_update_current_typed_rate_keeps_one_current_reference(db):
+    PropertyReferenceValue.__table__.create(db.get_bind())
+    asset = property_(db)
+    first = rr_card.save_typed_rate(db, asset.id, rate=D(80000), unit='sqm',
+        area_basis='built_up', year=2026, update_current=True)
+    second = rr_card.save_typed_rate(db, asset.id, rate=D(81000), unit='sqm',
+        area_basis='built_up', year=2026, update_current=True)
+    assert first.id == second.id and second.rate == D(81000)
+    assert len(list(db.scalars(select(PropertyReferenceValue)))) == 1
+    assert len(list(db.scalars(select(AssetValuation)))) == 1

@@ -241,7 +241,11 @@ def test_property_and_growth_goldens_match_live_routes(client, family):
     expected = payload('re_property_valuation.json')
     # R6 loads the RR provider; the worked example remains explicitly a placeholder.
     expected['ready_reckoner'] = None
-    assert client.get(url, headers=family[0]).json() == expected
+    body = client.get(url, headers=family[0]).json()
+    assert {key:value for key,value in body.items() if key not in {'loans','rent','owners'}} == expected
+    assert body['loans'][0]['outstanding'] == '4500000'
+    assert body['rent']['annual_rent'] == '540000'
+    assert body['owners'][0]['member_id'] == str(MEMBERS[0])
     assert client.get(url + '/growth', headers=family[0]).json() == payload('re_growth.json')
 
 
@@ -358,3 +362,252 @@ def test_construction_growth_is_hidden_until_possession(client, family):
     result = add(client, family[0], possession_status='under_construction').json()
     aid = result['property']['id']
     assert client.get(f'/real-estate/properties/{aid}/growth', headers=family[0]).json()['points'] == []
+
+
+# H-R8 contracts: Claude runs RED/GREEN; the worker does not execute TestClient.
+def test_r8_costs_area_and_nested_property_data(client, family):
+    headers, _ = family
+    response = add(client, headers, stamp_duty='500000', area_sqft='1200',
+        capital_items=[{'amount':'300000','flow_date':'2022-01-01','note':'Renovation'}],
+        owners=[{'member_id':str(MEMBERS[0]),'share_pct':'50'},
+                {'external_label':'Sibling','share_pct':'50'}])
+    assert response.status_code == 201
+    body = response.json()
+    assert body['property']['invested'] == '4150000'
+    assert body['loans'] == [] and body['rent']['items'] == []
+    assert body['owners'] == [
+        {'member_id':str(MEMBERS[0]),'name':'Mr X','share_pct':'50','relation':None},
+        {'member_id':None,'name':None,'share_pct':'50','relation':'Sibling'}]
+    db = _db(client)
+    aid = UUID(body['property']['id'])
+    assert db.get(PropertyDetail, aid).area_sqft == Decimal(1200)
+    flows = db.scalars(select(AssetCashFlow).where(AssetCashFlow.asset_id == aid)).all()
+    assert next(f for f in flows if f.kind == 'purchase').charges == Decimal(500000)
+    assert next(f for f in flows if f.kind == 'capital_cost').note == 'Renovation'
+    db.close()
+
+
+@pytest.mark.parametrize('changes', [
+    {'stamp_duty':1.5}, {'area_sqft':'0'},
+    {'capital_items':[{'amount':'10','flow_date':'2020-01-01'}]},
+    {'capital_items':[{'amount':'10','flow_date':'2027-01-01'}]},
+])
+def test_r8_invalid_costs_roll_back(client, family, changes):
+    assert add(client, family[0], **changes).status_code == 422
+    db = _db(client)
+    assert db.scalar(select(Asset.id).where(Asset.user_id == family[1])) is None
+    db.close()
+
+
+def test_r8_duplicate_preview_precedes_uuid_route_and_is_read_only(client, family):
+    headers, _ = family
+    aid = add(client, headers, member_id=str(MEMBERS[0])).json()['property']['id']
+    params = {'pin':'411001','type':'flat','price':'8000000','member_ids':str(MEMBERS[1])}
+    response = client.get('/real-estate/properties/duplicates', headers=headers, params=params)
+    assert response.status_code == 200
+    assert response.json() == {'properties':[{'id':aid,'name':'Flat','type':'flat',
+        'pin':'411001','invested':'7500000'}]}
+    assert client.get('/real-estate/properties/duplicates', headers=headers,
+        params=params | {'member_ids':str(uuid4())}).status_code == 404
+    other, _ = _signed_up_and_consented(client, '+919300009482')
+    assert client.get('/real-estate/properties/duplicates', headers=other,
+        params=params).status_code == 404
+    db = _db(client)
+    assert len(db.scalars(select(Asset)).all()) == 1
+    db.close()
+
+
+def test_r8_typed_rr_is_reference_only_until_used(client, family):
+    headers, _ = family
+    aid = add(client, headers, area_sqft='1200', worth_about_today='13500000').json()['property']['id']
+    url = f'/real-estate/properties/{aid}/ready-reckoner'
+    response = client.post(url, headers=headers,
+        json={'rate':'80000','unit':'sqm','area_basis':'built_up','zone':'Zone 4'})
+    assert response.status_code == 200
+    rr = response.json()
+    assert rr['rr_source'] == 'typed'
+    assert rr['value'] == '10702341.14' and rr['difference_percent'] == '26.14'
+    body = client.get(f'/real-estate/properties/{aid}', headers=headers).json()
+    assert body['property']['current_value'] == '13500000'
+    assert body['ready_reckoner']['rr_source'] == 'typed'
+    assert len(body['valuations']) == 2
+    assert client.get(url, headers=headers).json() == rr
+    used = client.post(url + '/use', headers=headers, json={'value':rr['value'],'on':str(ON)})
+    assert used.status_code == 200
+    assert used.json()['valuations'][-1]['source'] == 'ready_reckoner'
+    assert used.json()['property']['current_value'] == rr['value']
+    assert client.post(url + '/use', headers=headers,
+        json={'value':'10','on':'2027-01-01'}).status_code == 422
+    assert client.post(url, headers=headers, json={'rate':1.5,'unit':'sqm'}).status_code == 422
+
+
+def test_r8_delhi_rr_never_claims_placeholder_and_does_not_guess_basis(client, family):
+    from app.models.real_estate_ref import PinDirectory, RrRate
+    headers, _ = family
+    db = _db(client)
+    db.add(PinDirectory(pin='110001', office_name='Synthetic Delhi', office_type='S.O',
+        district='Delhi', state_code='DL'))
+    row = RrRate(state_code='DL', fy='2026-27', district='Delhi', zone_code='D',
+        zone_label='Category D', property_kind='residential', rate=Decimal(127680),
+        unit='sqm', area_basis='plot', source_url='https://revenue.delhi.gov.in/',
+        source_note='Delhi Gazette 22/09/2014, revision pending')
+    db.add(row)
+    db.commit()
+    rid = row.id
+    db.close()
+    aid = add(client, headers, pin='110001', area_sqft='1200').json()['property']['id']
+    url = f'/real-estate/properties/{aid}/ready-reckoner'
+    rr = client.get(url, headers=headers, params={'zone_code':'D'}).json()
+    assert rr['rr_source'] == 'delhi_circle_rates' and rr['rate'] == '127680'
+    assert rr['categories'] == list('ABCDEFGH') and rr['reference_value'] is None
+    db = _db(client)
+    detail = db.get(PropertyDetail, UUID(aid))
+    detail.area_basis, detail.rr_zone_ref = 'plot', rid
+    db.commit()
+    db.close()
+    rr = client.get(url, headers=headers).json()
+    assert rr['reference_value'] == '14234113.71'
+    body = client.get(f'/real-estate/properties/{aid}', headers=headers).json()
+    assert body['ready_reckoner']['rr_source'] == 'delhi_circle_rates'
+    assert body['property']['current_value'] == '7500000'
+
+
+def r8_loan(client, headers, aid):
+    response = client.post(f'/real-estate/properties/{aid}/loan', headers=headers,
+        json={'amount':'1200','rate':'0','months':12,'first_emi_date':'2026-01-01',
+              'outstanding':'500','as_on':'2026-08-01'})
+    assert response.status_code == 201
+    return response.json()['id']
+
+
+def test_r8_loan_edit_balance_history_and_soft_close(client, family):
+    headers, _ = family
+    aid = add(client, headers).json()['property']['id']
+    lid = r8_loan(client, headers, aid)
+    url = f'/real-estate/properties/{aid}/loan/{lid}'
+    changed = client.patch(url, headers=headers, json={'emi':'110','outstanding':'400','as_on':str(ON)})
+    assert changed.status_code == 200
+    assert changed.json()['emi'] == '110' and changed.json()['outstanding'] == '400'
+    detail = client.get(f'/real-estate/properties/{aid}', headers=headers).json()
+    assert detail['loans'][0]['id'] == lid and detail['property']['loans'] == '400'
+    assert client.delete(url, headers=headers).status_code == 204
+    detail = client.get(f'/real-estate/properties/{aid}', headers=headers).json()
+    assert detail['loans'] == [] and detail['property']['loans'] == '0'
+    db = _db(client)
+    assert db.get(AssetLiability, UUID(lid)).closed_on == ON
+    assert len(db.scalars(select(LiabilityBalance).where(LiabilityBalance.liability_id == UUID(lid))).all()) == 2
+    db.close()
+    assert client.patch(url, headers=headers, json={'rate':'1'}).status_code == 422
+
+
+@pytest.mark.parametrize('body', [{'rate':None}, {'rate':1.5}, {'outstanding':'10','as_on':'2027-01-01'},
+    {'outstanding':'10','as_on':'2025-12-01'}, {'as_on':str(ON)}, {'emi':'0.01','rate':'12'}])
+def test_r8_invalid_loan_patch_keeps_terms_and_history(client, family, body):
+    headers, _ = family
+    aid = add(client, headers).json()['property']['id']
+    lid = r8_loan(client, headers, aid)
+    assert client.patch(f'/real-estate/properties/{aid}/loan/{lid}', headers=headers, json=body).status_code == 422
+    db = _db(client)
+    assert db.get(AssetLiability, UUID(lid)).emi == Decimal(100)
+    assert len(db.scalars(select(LiabilityBalance).where(LiabilityBalance.liability_id == UUID(lid))).all()) == 1
+    db.close()
+
+
+@pytest.mark.parametrize('method,suffix,body', [
+    ('get','ready-reckoner',None), ('post','ready-reckoner',{'rate':'10','unit':'sqm'}),
+    ('post','ready-reckoner/use',{'value':'10','on':str(ON)}), ('get','reminders',None),
+    ('patch','loan/{loan}',{'outstanding':'10'}), ('delete','loan/{loan}',None),
+])
+def test_r8_foreign_property_and_loan_ids_return_404(client, family, method, suffix, body):
+    headers, _ = family
+    aid = add(client, headers).json()['property']['id']
+    lid = r8_loan(client, headers, aid)
+    other, _ = _signed_up_and_consented(client, '+919300009483')
+    suffix = suffix.format(loan=lid)
+    kwargs = {'json':body} if body is not None else {}
+    assert getattr(client, method)(f'/real-estate/properties/{aid}/{suffix}', headers=other, **kwargs).status_code == 404
+    if suffix.startswith('loan/'):
+        second = add(client, headers).json()['property']['id']
+        assert getattr(client, method)(f'/real-estate/properties/{second}/{suffix}', headers=headers, **kwargs).status_code == 404
+
+
+def test_r8_reminders_reuse_due_dates_and_are_read_only(client, family):
+    headers, _ = family
+    aid = add(client, headers, purchase_month='2025-09-30', worth_about_today=None).json()['property']['id']
+    response = client.get(f'/real-estate/properties/{aid}/reminders', headers=headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body['property_name'] == 'Flat' and body['typed_value'] == '7500000'
+    assert body['value_used'] == '7500000' and body['net_value'] == '7500000'
+    assert body['reminders'] == [{'kind':'asset_value_stale','due':'2026-09-30',
+        'dates':['2026-09-30'],'message':body['message']}]
+    db = _db(client)
+    from app.models.notifications import Notification
+    assert db.scalar(select(Notification.id)) is None
+    db.close()
+
+
+def test_r8_reminder_settings_only_write_existing_family_preferences(client, family):
+    from app.services.notifications.kinds import KIND_SEED
+    from app.models.notifications import NotificationKind
+    headers, _ = family
+    db = _db(client)
+    for kind in KIND_SEED:
+        if kind.key in ('asset_value_stale','rent_renewal','loan_balance_stale','sgb_maturity') and db.get(NotificationKind, kind.key) is None:
+            db.add(NotificationKind(**vars(kind)))
+    db.commit()
+    db.close()
+    url = '/assets/reminder-settings'
+    before = client.get(url, headers=headers)
+    assert before.status_code == 200 and before.json()['family_weekly_cap'] == 1
+    response = client.put(url, headers=headers, json={'kinds':[{'kind':'asset_value_stale','in_app':False,'email':False}]})
+    assert response.status_code == 200
+    pref = next(k for k in response.json()['kinds'] if k['kind'] == 'asset_value_stale')
+    assert pref['in_app'] is False and pref['email'] is False
+    assert client.put(url, headers=headers, json={'family_weekly_cap':2}).status_code == 422
+
+
+@pytest.mark.parametrize('method,url,body', [
+    ('get','/assets/reminder-settings',None), ('put','/assets/reminder-settings',{'kinds':[]}),
+    ('get','/real-estate/properties/duplicates?pin=411001&type=flat&price=1',None),
+    ('get','/real-estate/properties/00000000-0000-0000-0000-000000000001/ready-reckoner',None),
+    ('post','/real-estate/properties/00000000-0000-0000-0000-000000000001/ready-reckoner',{'rate':'10','unit':'sqm'}),
+    ('post','/real-estate/properties/00000000-0000-0000-0000-000000000001/ready-reckoner/use',{'value':'10','on':str(ON)}),
+    ('get','/real-estate/properties/00000000-0000-0000-0000-000000000001/reminders',None),
+    ('patch','/real-estate/properties/00000000-0000-0000-0000-000000000001/loan/00000000-0000-0000-0000-000000000002',{'rate':'1'}),
+    ('delete','/real-estate/properties/00000000-0000-0000-0000-000000000001/loan/00000000-0000-0000-0000-000000000002',None),
+])
+def test_r8_routes_require_auth_and_consent(client, method, url, body):
+    kwargs = {'json':body} if body is not None else {}
+    assert getattr(client, method)(url, **kwargs).status_code == 401
+    headers, _ = _signed_up_and_consented(client, '+919300009484')
+    assert getattr(client, method)(url, headers=headers, **kwargs).status_code == 403
+
+
+def test_r8_rr_with_rate_but_without_area_still_fills_reference(client, family):
+    headers, _ = family
+    aid = add(client, headers).json()['property']['id']
+    url = f'/real-estate/properties/{aid}/ready-reckoner'
+    for rate in ('80000', '81000'):
+        response = client.post(url, headers=headers, json={'rate':rate,'unit':'sqm'})
+        assert response.status_code == 200 and response.json()['rate'] == rate
+    rr = client.get(url, headers=headers).json()
+    assert rr['rate'] == '81000' and rr['value'] is None
+    prop = client.get(f'/real-estate/properties/{aid}', headers=headers).json()
+    assert prop['ready_reckoner']['rr_source'] == 'typed'
+    assert prop['ready_reckoner']['value'] is None
+    assert len(prop['valuations']) == 1
+
+
+def test_r8_balance_observation_on_same_day_is_not_replaced(client, family):
+    headers, _ = family
+    aid = add(client, headers).json()['property']['id']
+    lid = r8_loan(client, headers, aid)
+    url = f'/real-estate/properties/{aid}/loan/{lid}'
+    assert client.patch(url, headers=headers, json={'emi':'110','outstanding':'400',
+        'as_on':'2026-08-01'}).status_code == 422
+    db = _db(client)
+    assert db.get(AssetLiability, UUID(lid)).emi == Decimal(100)
+    rows = db.scalars(select(LiabilityBalance).where(LiabilityBalance.liability_id == UUID(lid))).all()
+    assert len(rows) == 1 and rows[0].outstanding == Decimal(500)
+    db.close()

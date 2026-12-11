@@ -54,6 +54,22 @@ def zone_picker(db: Session, *, pin: str | None = None,
     return narrowed or list('ABCDEFGH')
 
 
+def difference_pct(current_value: Decimal | None, value: Decimal | None) -> Decimal | None:
+    return (current_value / value - 1) * 100 if value and current_value is not None else None
+
+
+def typed_value(*, rate: Decimal, unit: str, area_sqft: Decimal,
+                area_basis: str, reference_basis: str) -> Decimal | None:
+    _positive(rate)
+    _positive(area_sqft)
+    if area_basis == reference_basis:
+        return rate * from_sqft(area_sqft, unit)
+    if area_basis == 'carpet' and reference_basis == 'built_up':
+        return reference_value(rate_per_sqm=rate * FACTORS['sqm'] / FACTORS[unit],
+            carpet_sqft=area_sqft, built_up_factor=Decimal('1.2'))
+    return None
+
+
 def card(db: Session, *, state_code: str, zone_code: str | None = None,
          property_kind: str = 'residential', fy: str = '2026-27',
          area_sqft: Decimal | None = None, area_basis: str | None = None,
@@ -69,25 +85,31 @@ def card(db: Session, *, state_code: str, zone_code: str | None = None,
     value = None
     if area_sqft is not None and area_basis == row.area_basis:
         _positive(area_sqft)
-        value = row.rate * from_sqft(area_sqft, row.unit)
+        value = typed_value(rate=row.rate, unit=row.unit, area_sqft=area_sqft,
+            area_basis=area_basis, reference_basis=row.area_basis)
     if current_value is not None:
         _positive(current_value)
     return ReferenceCard(rate=row.rate, unit=row.unit, area_basis=row.area_basis,
-        reference_value=value, difference_pct=(current_value / value - 1) * 100 if value and current_value else None,
+        reference_value=value, difference_pct=difference_pct(current_value, value),
         source_url=row.source_url, source_note=row.source_note, zone_ref=row.id)
 
 
 def save_typed_rate(db: Session, asset_id: UUID, *, rate: Decimal, unit: str,
                     area_basis: str, year: int, zone_label: str | None = None,
-                    source_label: str | None = None) -> PropertyReferenceValue:
+                    source_label: str | None = None, update_current: bool = False) -> PropertyReferenceValue:
     _positive(rate)
     if db.get(PropertyDetail, asset_id) is None:
         raise ValueError('Property not found')
     if unit not in FACTORS or area_basis not in {'carpet', 'built_up', 'super_built_up', 'plot'} or not 1900 <= year <= 9999:
         raise ValueError('Use a supported unit, area basis and year')
-    row = PropertyReferenceValue(asset_id=asset_id, rate=rate, unit=unit, area_basis=area_basis,
-        year=year, zone_label=zone_label, source_label=source_label)
-    db.add(row)
+    row = (db.scalar(select(PropertyReferenceValue).where(PropertyReferenceValue.asset_id == asset_id)
+        .order_by(PropertyReferenceValue.year.desc(), PropertyReferenceValue.id.desc()).limit(1))
+        if update_current else None)
+    if row is None:
+        row = PropertyReferenceValue(asset_id=asset_id)
+        db.add(row)
+    row.rate, row.unit, row.area_basis = rate, unit, area_basis
+    row.year, row.zone_label, row.source_label = year, zone_label, source_label
     db.flush()
     return row
 

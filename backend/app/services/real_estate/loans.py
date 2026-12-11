@@ -178,3 +178,41 @@ def current_balance(db: Session, loan: AssetLiability, on: date) -> tuple[Decima
         return observation.outstanding, observation.as_on, observation.source
     return None, on, 'estimate'
 
+
+
+def edit(db: Session, loan: AssetLiability, changes: dict[str, Decimal | int | str | date], *, on: date) -> None:
+    """Edit terms while appending, never replacing, balance observations."""
+    from app.services.assets.liabilities import BalanceIn, add_balance
+
+    if loan.closed_on is not None:
+        raise ValueError('Loan is already closed')
+    first = changes.get('first_emi_date', loan.start_date)
+    if first is not None and first > on:
+        raise ValueError('First EMI date cannot be in the future')
+    balance_on = changes.get('as_on', on)
+    if 'outstanding' in changes and (balance_on > on or (first is not None and balance_on < first)):
+        raise ValueError('Balance date must be between the first EMI date and today')
+    fields = {'amount':'original_amount', 'emi':'emi', 'rate':'rate_pct', 'months':'tenure_months'}
+    if changes.keys() & fields.keys():
+        values = {key: changes.get(key, getattr(loan, column)) for key, column in fields.items()}
+        terms = solve(**values) if None in values.values() else LoanTerms(**values)
+        for key, column in fields.items():
+            setattr(loan, column, getattr(terms, key))
+    for key, column in (('first_emi_date', 'start_date'), ('lender', 'lender'),
+                        ('borrower_share_pct', 'borrower_share_pct')):
+        if key in changes:
+            setattr(loan, column, changes[key])
+    db.flush()
+    db.refresh(loan)
+    if 'outstanding' in changes:
+        add_balance(db, loan.id, BalanceIn(outstanding=changes['outstanding'],
+            as_on=balance_on, source=changes.get('source', 'manual')))
+
+
+def close(db: Session, loan: AssetLiability, *, on: date) -> None:
+    """Keep the liability and its observations; closed_on removes it from active totals."""
+    if loan.start_date is not None and on < loan.start_date:
+        raise ValueError('Close date cannot precede the first EMI date')
+    if loan.closed_on is None:
+        loan.closed_on = on
+        db.flush()
