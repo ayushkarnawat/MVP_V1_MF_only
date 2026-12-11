@@ -52,27 +52,27 @@ export function GoldFundLinkCard({ data, onOpenFund }: GoldFundLinkCardProps) {
                 <div className="text-[var(--ui-text-muted)]">{goldDashboardCopy.filters.fund}</div>
               </td>
               <td className="px-2.5 py-3 text-[var(--ui-text-muted)]">{ownerNames}</td>
-              <td className="px-2.5 py-3 text-right tabular-nums text-[var(--ui-text)]">
+              <td className="px-2.5 py-3 text-right whitespace-nowrap tabular-nums text-[var(--ui-text)]">
                 {formatUnits(holding.quantity)}
               </td>
-              <td className="px-2.5 py-3 text-right tabular-nums text-[var(--ui-text)]">
+              <td className="px-2.5 py-3 text-right whitespace-nowrap tabular-nums text-[var(--ui-text)]">
                 {holding.invested == null
                   ? goldDashboardCopy.dash
                   : formatCompactRupees(holding.invested)}
               </td>
-              <td className="px-2.5 py-3 text-right font-bold tabular-nums text-[var(--ui-text)]">
+              <td className="px-2.5 py-3 text-right whitespace-nowrap font-bold tabular-nums text-[var(--ui-text)]">
                 {holding.value == null ? goldDashboardCopy.dash : formatCompactRupees(holding.value)}
               </td>
-              <td className={`px-2.5 py-3 text-right tabular-nums ${returnColor}`}>
+              <td className={`px-2.5 py-3 text-right whitespace-nowrap tabular-nums ${returnColor}`}>
                 {holding.return_pct == null
                   ? goldDashboardCopy.dash
                   : formatPercent(holding.return_pct)}
               </td>
-              <td className="px-2.5 py-3 text-right tabular-nums text-[var(--ui-text)]">
+              <td className="px-2.5 py-3 text-right whitespace-nowrap tabular-nums text-[var(--ui-text)]">
                 {holding.xirr == null ? goldDashboardCopy.dash : formatPercent(holding.xirr)}
               </td>
               <td className="px-2.5 py-3">
-                <span className="inline-flex items-center whitespace-nowrap rounded-full bg-[var(--warn-bg)] px-2.5 py-0.5 font-heading text-[length:var(--type-caption-size)] font-bold text-[var(--warn-text)]">
+                <span className="inline-flex items-center whitespace-nowrap rounded-full bg-[var(--ui-card)] px-2.5 py-0.5 font-heading text-[length:var(--type-caption-size)] font-bold text-[var(--ui-text-muted)]">
                   {goldDetailCopy.fund.tag}
                 </span>
               </td>
@@ -83,13 +83,13 @@ export function GoldFundLinkCard({ data, onOpenFund }: GoldFundLinkCardProps) {
 
       <div
         role="note"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--info-border)] bg-[var(--info-bg)] px-4 py-3 text-[length:var(--type-caption-size)] text-[var(--info-text)]"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--info-border)] bg-[var(--info-bg)] px-4 py-3 text-[length:var(--type-caption-size)] text-[var(--ui-text)] sm:flex-nowrap"
       >
         <p>{`${holding.name} ${goldDetailCopy.fund.body}`}</p>
         <button
           type="button"
           onClick={() => onOpenFund(holding.id)}
-          className="font-semibold underline underline-offset-4 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+          className="shrink-0 font-bold text-[var(--ui-text)] hover:underline hover:underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
         >
           {goldDetailCopy.fund.view}
         </button>

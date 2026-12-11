@@ -20,9 +20,9 @@ function badgeToneForKind(kind: string): string {
     return "bg-[var(--warn-bg)] text-[var(--warn-text)]";
   }
   if (kind === "sgb_maturity") {
-    return "bg-[var(--info-bg)] text-[var(--info-text)]";
+    return "border border-[var(--info-border)] bg-[var(--info-bg)] text-[var(--ui-text)]";
   }
-  return "bg-[var(--ui-card)] text-[var(--ui-text-muted)]";
+  return "border border-[var(--ui-border)] bg-[var(--ui-card)] text-[var(--ui-text)]";
 }
 
 export function GoldRemindersPanel({ data, onRemindMe }: GoldRemindersPanelProps) {

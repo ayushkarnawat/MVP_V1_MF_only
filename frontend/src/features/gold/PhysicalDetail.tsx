@@ -58,8 +58,8 @@ export function PhysicalDetail({
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-[var(--radius-md)] bg-[var(--pos)] p-4 text-[var(--ui-on-green)] space-y-1">
-          <div className="text-[length:var(--type-caption-size)] font-medium opacity-90">
+        <div className="rounded-[var(--radius-md)] border border-[var(--warn-border)] bg-[var(--warn-bg)] p-4 text-[var(--ui-text)] space-y-1">
+          <div className="text-[length:var(--type-caption-size)] font-medium text-[var(--warn-text)]">
             {goldDetailCopy.physical.valueToday}
           </div>
           <div
@@ -70,7 +70,7 @@ export function PhysicalDetail({
           </div>
           <div
             data-testid="gd-physical-calculation"
-            className="text-[length:var(--type-caption-size)] opacity-90 tabular-nums"
+            className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)] tabular-nums"
           >
             {holding.fine_grams == null
               ? goldDashboardCopy.dash
@@ -84,6 +84,9 @@ export function PhysicalDetail({
           </div>
           <div className="font-heading text-[length:var(--type-data-large-size)] font-bold tabular-nums text-[var(--ui-text)]">
             {holding.invested == null ? goldDashboardCopy.dash : formatRupees(holding.invested)}
+          </div>
+          <div className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]">
+            {goldDetailCopy.physical.investedSub}
           </div>
         </div>
 
@@ -113,12 +116,12 @@ export function PhysicalDetail({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <section className="rounded-[var(--radius-lg)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-4 space-y-3 lg:col-span-2">
           <h2 className="font-heading text-[length:var(--type-h2-size)] font-semibold text-[var(--ui-text)]">
             {goldDetailCopy.physical.whyHeading}
           </h2>
-          <p className="rounded-[var(--radius-md)] border border-[var(--info-border)] bg-[var(--info-bg)] p-3 text-[length:var(--type-caption-size)] text-[var(--ui-text)]">
+          <p className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-card)] p-3 text-[length:var(--type-caption-size)] text-[var(--ui-text)]">
             {goldDetailCopy.physical.whyBody}
           </p>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-divider)] pb-2 text-[length:var(--type-caption-size)]">
@@ -127,14 +130,21 @@ export function PhysicalDetail({
             </span>
             <PriceSourceLine quote={price} />
           </div>
-          <div>
-            <button
-              type="button"
-              onClick={onAddJewellerQuote}
-              className="text-[length:var(--type-caption-size)] font-medium text-[var(--ui-text)] underline underline-offset-4 hover:text-[var(--pos-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
-            >
-              {goldDetailCopy.physical.addQuote}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[length:var(--type-caption-size)]">
+            <span className="text-[var(--ui-text-muted)]">
+              {goldDetailCopy.physical.resaleDeduction}
+            </span>
+            <span className="flex items-center gap-1.5 text-[var(--ui-text)]">
+              <span>{goldDetailCopy.physical.noneApplied}</span>
+              <span aria-hidden="true" className="text-[var(--ui-text-muted)]">{"\u00B7"}</span>
+              <button
+                type="button"
+                onClick={onAddJewellerQuote}
+                className="font-medium text-[var(--ui-text)] underline underline-offset-4 hover:text-[var(--pos-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+              >
+                {goldDetailCopy.physical.addQuote}
+              </button>
+            </span>
           </div>
         </section>
 

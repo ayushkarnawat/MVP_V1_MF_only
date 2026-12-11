@@ -25,7 +25,7 @@ export function PastHoldingsTab({ data }: PastHoldingsTabProps) {
                 key={column}
                 scope="col"
                 className={
-                  "px-[var(--space-3)] py-[var(--space-2)] font-heading text-xs font-semibold text-[var(--ui-text-muted)] first:pl-0 last:pr-0 " +
+                  "px-[var(--space-3)] py-[var(--space-2)] font-heading text-xs font-semibold uppercase tracking-wider text-[var(--ui-text-muted)] first:pl-0 last:pr-0 " +
                   (index >= 3 ? "text-right" : "text-left")
                 }
               >

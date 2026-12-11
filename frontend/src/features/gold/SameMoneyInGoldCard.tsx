@@ -98,7 +98,7 @@ export function SameMoneyInGoldCard({ data, familyXirr, thisMonth }: SameMoneyIn
           </h6>
           <p
             data-testid="gd-benchmark-this-month"
-            className="mt-[var(--space-3)] rounded-[var(--radius-md)] bg-[var(--info-bg)] p-[var(--space-3)] text-[length:var(--type-caption-size)] text-[var(--ui-text)]"
+            className="mt-[var(--space-3)] rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-card)] p-[var(--space-3)] text-[length:var(--type-caption-size)] text-[var(--ui-text)]"
           >
             {goldBenchmarkCopy.month.up}{" "}
             <strong className="font-bold text-[var(--pos-text)]">{formatRupees(thisMonth.gain)}</strong>{" "}
