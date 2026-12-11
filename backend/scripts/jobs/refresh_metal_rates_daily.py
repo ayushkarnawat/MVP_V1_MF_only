@@ -112,6 +112,9 @@ def main(argv=None, *, on=None, downloader=None) -> int:
     logging.basicConfig(level=logging.INFO)
     # Morning job computes yesterday, whose NAV was published in the evening.
     target = args.on or on or (datetime.now(ZoneInfo('Asia/Kolkata')).date()-timedelta(days=1))
+    if target.weekday() >= 5:
+        logger.info('weekend: no NAV expected, nothing to do')
+        return 0
     try:
         text = args.file.read_text(encoding='utf-8-sig') if args.file else (
             downloader() if downloader else asyncio.run(SchemeUniverseClient()._fetch_nav_all_text()))
