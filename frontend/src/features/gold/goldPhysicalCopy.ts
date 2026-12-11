@@ -36,6 +36,8 @@ export const goldPhysicalCopy = {
     ],
     boughtAround: "Bought around",
     boughtHint: "Month or year is enough",
+    selectYear: "Select year",
+    estimatedCost: "Estimated cost",
     fineGold: "Fine gold",
     valueToday: "· value today",
     estimateNote: 'Returns will say "based on estimated cost".',
@@ -71,6 +73,7 @@ export const goldPhysicalCopy = {
     columns: ["Date", "What", "Units", "Price", "Amount"],
     total: "Total",
     avg: "avg",
+    adjustedChip: "Units adjusted",
     noValue: "–",
   },
 } as const;

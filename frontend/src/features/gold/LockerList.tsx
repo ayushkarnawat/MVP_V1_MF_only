@@ -139,20 +139,32 @@ export function LockerList({
                     />
                   </td>
                   <td className="px-[var(--space-3)] py-[var(--space-2)]">
-                    <select
-                      aria-label={`${goldPhysicalCopy.locker.columns[1]} ${rowNum}`}
-                      value={piece.member_id}
-                      onChange={(e) =>
-                        updatePiece(index, { member_id: e.target.value })
-                      }
-                      className="rounded-[var(--radius-sm)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--ui-text-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
-                    >
-                      {members.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative inline-block">
+                      <select
+                        aria-label={`${goldPhysicalCopy.locker.columns[1]} ${rowNum}`}
+                        value={piece.member_id}
+                        onChange={(e) =>
+                          updatePiece(index, { member_id: e.target.value })
+                        }
+                        className="appearance-none rounded-[var(--radius-sm)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] py-[var(--space-1)] pl-[var(--space-2)] pr-[var(--space-6)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+                      >
+                        {members.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name}
+                          </option>
+                        ))}
+                      </select>
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className="pointer-events-none absolute right-[var(--space-2)] top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ui-text-muted)]"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                      >
+                        <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </div>
                   </td>
                   <td className="px-[var(--space-3)] py-[var(--space-2)] text-right">
                     <input
@@ -192,7 +204,7 @@ export function LockerList({
                         className={`inline-flex items-center whitespace-nowrap rounded-full px-[var(--space-2)] py-[var(--space-1)] font-bold ${
                           cost.tone === "ok"
                             ? "bg-[var(--pos-bg)] text-[var(--pos-text)]"
-                            : "bg-[var(--ui-card)] text-[var(--ui-text-muted)]"
+                            : "bg-[var(--ui-card)] text-[var(--ui-text)]"
                         }`}
                       >
                         {cost.text}
@@ -220,7 +232,7 @@ export function LockerList({
           <tfoot>
             <tr
               data-testid="gd-locker-total"
-              className="font-bold text-[var(--ui-text)]"
+              className="bg-[var(--ui-card)] font-bold text-[var(--ui-text)]"
             >
               <td className="px-[var(--space-3)] py-[var(--space-2)]">
                 {countLabel}
