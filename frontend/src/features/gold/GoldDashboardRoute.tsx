@@ -1,10 +1,15 @@
+import { goldDashboardCopy } from "./goldDashboardCopy";
+import { useState } from "react";
+import { GoldBenchmarkCard } from "./GoldBenchmarkCard";
+import { SameMoneyInGoldCard } from "./SameMoneyInGoldCard";
+import { PriceSourceSheet } from "./PriceSourceSheet";
 import { Link, useNavigate } from "react-router";
 import { paths } from "../../shell/nav/paths";
 import { ConsentGate } from "../assets-shared/ConsentGate";
 import { goldCopy } from "./goldCopy";
 import { GoldDashboardPage } from "./GoldDashboardPage";
 import type { GoldDashboardData, GoldDashboardStatus } from "./goldDashboard.types";
-import { useGoldDashboard } from "./hooks";
+import { useGoldBenchmark, useGoldDashboard } from "./hooks";
 import type { GoldDashboard } from "./types";
 
 // The API allows nulls the page's props type does not; fill them with neutral empties (money stays a string).
@@ -23,6 +28,8 @@ export default function GoldDashboardRoute() {
 function ConsentedDashboard() {
   const navigate = useNavigate();
   const dashboard = useGoldDashboard();
+  const benchmark = useGoldBenchmark();
+  const [sourceOpen, setSourceOpen] = useState(false);
 
   const status: GoldDashboardStatus = dashboard.status === "loading" ? "loading"
     : dashboard.status === "error" ? "error"
@@ -39,6 +46,19 @@ function ConsentedDashboard() {
       onAddCost={() => { /* Add-cost sheet is not wired yet */ }}
       onRetry={() => { dashboard.retry(); }}
     />
+    {dashboard.data?.price && <>
+      <button type="button" onClick={() => setSourceOpen(true)} className="underline decoration-dotted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]">{goldCopy.rateSource}</button>
+      <PriceSourceSheet quote={dashboard.data.price} open={sourceOpen} onClose={() => setSourceOpen(false)} />
+    </>}
+    {benchmark.status === "error" && <button type="button" onClick={benchmark.retry} className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]">{goldDashboardCopy.error.retry}</button>}
+    {benchmark.data?.returns && <>
+      <GoldBenchmarkCard returns={benchmark.data.returns} />
+      <SameMoneyInGoldCard
+        data={benchmark.data.same_money?.xirr != null ? { ...benchmark.data.same_money, xirr: benchmark.data.same_money.xirr } : null}
+        familyXirr={benchmark.data.family_xirr}
+        thisMonth={benchmark.data.this_month}
+      />
+    </>}
     {dashboard.data && <Link to={paths.goldPast()} className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]">{goldCopy.pastHoldings}</Link>}
     </>
   );
