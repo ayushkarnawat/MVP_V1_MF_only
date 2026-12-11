@@ -6,6 +6,7 @@ import type { AddGoldFlowProps } from "./AddGoldFlow";
 import type { LockerListProps } from "./LockerList";
 import type { PhysicalGoldStepProps } from "./PhysicalGoldStep";
 import type { QuickCaptureProps } from "./QuickCapture";
+import { ApiError } from "../../lib/apiClient";
 import * as api from "./api";
 import holding from "./fixtures/gold_holding_physical.json";
 import series from "./fixtures/sgb_series_search.json";
@@ -92,7 +93,7 @@ it("uses live physical fields, asks for refinement, and retries refinement witho
   act(() => state.flow!.onSave({ gold_type: "physical", member_id: "member-a" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Refinement failed");
   expect(api.addGoldHolding).toHaveBeenCalledWith(expect.objectContaining({ name: "Coin", quantity: "8.125", amount_paid: "100000.25" }));
-  expect(api.refineGoldRoughEntry).toHaveBeenCalledWith({ member_id: "member-a", fine_grams: holding.holding.fine_grams, part_of_rough: true });
+  expect(api.refineGoldRoughEntry).toHaveBeenCalledWith({ member_id: "member-a", fine_grams: holding.holding.fine_grams, part_of_rough: false });
   act(() => state.flow!.onSave({ gold_type: "physical", member_id: "member-a" }));
   await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/portfolio\/gold$/));
   expect(api.addGoldHolding).toHaveBeenCalledTimes(1);
@@ -107,7 +108,7 @@ it("preserves approximate dates and unknown costs through atomic locker save", a
   await waitFor(() => expect(api.getGoldRoughPrompts).toHaveBeenCalledWith(locker.pieces[0].member_id));
   await waitFor(() => expect(screen.getAllByText(prompt.text)).toHaveLength(2));
   act(() => state.locker!.onSave(locker.pieces));
-  await waitFor(() => expect(api.saveGoldLocker).toHaveBeenCalledWith({ pieces: locker.pieces, refinement: { [locker.pieces[0].member_id]: true, [locker.pieces[2].member_id]: true } }));
+  await waitFor(() => expect(api.saveGoldLocker).toHaveBeenCalledWith({ pieces: locker.pieces, refinement: { [locker.pieces[0].member_id]: false, [locker.pieces[2].member_id]: false } }));
   expect(api.addGoldHolding).not.toHaveBeenCalled();
   expect(api.refineGoldRoughEntry).not.toHaveBeenCalled();
 });
@@ -136,4 +137,24 @@ it("sends the extra-gold answer without reducing the rough holding", async () =>
   fireEvent.click(screen.getByRole("button", { name: "No, this is extra" }));
   act(() => state.flow!.onSave({ gold_type: "physical", member_id: "member-a" }));
   await waitFor(() => expect(api.refineGoldRoughEntry).toHaveBeenCalledWith({ member_id: "member-a", fine_grams: holding.holding.fine_grams, part_of_rough: false }));
+});
+it("uses up rough grams only after an explicit Yes", async () => {
+  vi.mocked(api.getGoldRoughPrompts).mockResolvedValue({ prompts: [prompt] });
+  mount();
+  act(() => { state.flow!.onChange!({ gold_type: "physical", member_id: "member-a" }); state.physical!.onChange(physical); });
+  await screen.findByText(prompt.text);
+  expect(screen.getByRole("button", { name: "No, this is extra" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Yes, take it out of the rough entry" }));
+  act(() => state.flow!.onSave({ gold_type: "physical", member_id: "member-a" }));
+  await waitFor(() => expect(api.refineGoldRoughEntry).toHaveBeenCalledWith({ member_id: "member-a", fine_grams: holding.holding.fine_grams, part_of_rough: true }));
+});
+it("shows a refine 422 inline after the holding was created and does not leave the page", async () => {
+  vi.mocked(api.getGoldRoughPrompts).mockResolvedValue({ prompts: [prompt] });
+  vi.mocked(api.refineGoldRoughEntry).mockRejectedValueOnce(new ApiError(422, "Rough entry is already refined"));
+  mount();
+  act(() => { state.flow!.onChange!({ gold_type: "physical", member_id: "member-a" }); state.physical!.onChange(physical); });
+  await screen.findByText(prompt.text);
+  act(() => state.flow!.onSave({ gold_type: "physical", member_id: "member-a" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Rough entry is already refined");
+  expect(screen.getByTestId("location")).not.toHaveTextContent(/^\/portfolio\/gold$/);
 });

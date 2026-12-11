@@ -107,6 +107,12 @@ it("edits loan terms through the solve sheet and closes a loan through DELETE", 
   await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => url.endsWith("/loan/loan-1") && init?.method === "PATCH" && JSON.parse(String(init.body)).amount === "5100000.25")).toBe(true));
   await waitFor(() => expect(screen.getByRole("button", { name: "Close" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+  fireEvent.click(await screen.findByRole("button", { name: "Keep loan" }));
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(screen.getByText("Your net value will rise by the outstanding amount.")).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "Close loan" }));
   await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => url.endsWith("/loan/loan-1") && init?.method === "DELETE")).toBe(true));
 });
 it("posts a typed ready reckoner rate only on save, with its decimal string intact", async () => {

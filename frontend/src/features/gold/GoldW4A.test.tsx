@@ -43,7 +43,7 @@ it.each([ ["Override price", "manual_override"], ["Add a jeweller quote", "jewel
   fireEvent.change(sheet.getByLabelText(/Price per gram/), { target: { value: "15200.01" } });
   fireEvent.change(sheet.getByLabelText(/As on/), { target: { value: "2026-09-30" } });
   fireEvent.click(sheet.getByRole("button", { name: "Save override" }));
-  await waitFor(() => expect(posted(fetcher, "/price-override", { source, value: "835392.5496", as_of: "2026-09-30", note: "" })).toBe(true));
+  await waitFor(() => expect(posted(fetcher, "/price-override", { source, value: "835392.55", as_of: "2026-09-30", note: "" })).toBe(true));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
 it("opts into early exit reminders", async () => {

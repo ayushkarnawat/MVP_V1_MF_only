@@ -7,6 +7,13 @@ export const allocationGreCopy = {
       mf_folios: "Gold Fund, from MF statement",
       gold_inside_other_funds: "Gold inside other funds (look-through)",
     },
+    // Sources outside the gold module; Gold keeps its own labels above.
+    otherLabels: {
+      mutual_funds: "Mutual funds",
+      manual: "Added by you",
+      quick_capture: "Quick entry",
+      import: "Imported",
+    },
     mfCountedOnce: "Gold Fund is counted once. It is not also in Mutual Funds here.",
     lookThroughApproximate: "Look-through is approximate and updates monthly with fund disclosures.",
   },

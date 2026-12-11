@@ -13,6 +13,8 @@ export interface AllocationClassDialogProps {
   row: ClassRowOut;
   bySource?: Record<string, string>;
   hideValues?: boolean;
+  /** The row value is net of loans (Real Estate), so the header says so instead of "of your portfolio". */
+  netOfLoans?: boolean;
   /** The element to focus on close. Radix only restores focus to a Dialog.Trigger, and this dialog has none. */
   returnFocusRef?: { current: HTMLElement | null };
 }
@@ -37,8 +39,9 @@ function remainderOf(row: ClassRowOut, funds: ClassFundOut[]) {
 }
 
 const GOLD_SOURCE_LABELS: Record<string, string> = allocationGreCopy.source.labels;
+const OTHER_SOURCE_LABELS: Record<string, string> = allocationGreCopy.source.otherLabels;
 
-export function AllocationClassDialog({ open, onClose, row, bySource, hideValues = false, returnFocusRef }: AllocationClassDialogProps) {
+export function AllocationClassDialog({ open, onClose, row, bySource, hideValues = false, netOfLoans = false, returnFocusRef }: AllocationClassDialogProps) {
   const money = (value: string | null) => (hideValues ? MASK : formatRupees(value));
   const funds = row.funds ?? [];
   const remainder = remainderOf(row, funds);
@@ -88,7 +91,10 @@ export function AllocationClassDialog({ open, onClose, row, bySource, hideValues
         <DialogHeader>
           <DialogTitle>{row.label}</DialogTitle>
           <DialogDescription>
-            {money(row.value)} · {formatLegendPercent(row.percentage)} of your portfolio
+            {netOfLoans
+              // Property amounts here are net of loans, like its source rows and its tile.
+              ? <>{money(row.value)} · {formatLegendPercent(row.percentage)} {allocationGreCopy.tiles.netOfLoans}</>
+              : <>{money(row.value)} · {formatLegendPercent(row.percentage)} of your portfolio</>}
           </DialogDescription>
         </DialogHeader>
         {hasSources ? (
@@ -104,7 +110,7 @@ export function AllocationClassDialog({ open, onClose, row, bySource, hideValues
             <TabsContent value="source">
               <dl className="divide-y divide-[var(--ui-divider)] text-sm">
                 {sourceEntries.map(([key, amount]) => {
-                  const label = row.key === "gold" ? GOLD_SOURCE_LABELS[key] : undefined;
+                  const label = (row.key === "gold" ? GOLD_SOURCE_LABELS[key] : undefined) ?? OTHER_SOURCE_LABELS[key];
                   return (
                     <div key={key} className="flex items-center justify-between gap-[var(--space-3)] py-[var(--space-2)]">
                       <dt className="text-[var(--ui-text-muted)]">{label ?? ""}</dt>

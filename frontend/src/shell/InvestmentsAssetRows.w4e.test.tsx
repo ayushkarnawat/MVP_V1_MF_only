@@ -18,10 +18,11 @@ it.each([{ gold: false, real_estate: false }, { gold: true, real_estate: false }
   render(<MemoryRouter><RegistryContext.Provider value={withAssetFlags(buildRegistry(), flags)}>
     <Sidebar pathname="/portfolio" /><InvestmentsAssetRows data={data} />
   </RegistryContext.Provider></MemoryRouter>);
+  if (!flags.gold && !flags.real_estate) { expect(screen.queryByRole("table")).not.toBeInTheDocument(); return; }
   const table = within(screen.getByRole("table"));
   for (const [label, enabled] of [["Gold", flags.gold], ["Real Estate", flags.real_estate]] as const) {
+    if (!enabled) { expect(table.queryByText(label, { exact: true })).not.toBeInTheDocument(); expect(table.queryByText("Soon")).not.toBeInTheDocument(); continue; }
     const row = table.getByText(label, { exact: true }).closest("tr")!;
-    expect(within(row).queryByText("Soon") !== null).toBe(!enabled);
     expect(within(row).queryByRole("link", { name: label }) !== null).toBe(enabled);
     if (enabled && label === "Real Estate") {
       expect(within(row).getByText("net of loans")).toBeInTheDocument();

@@ -64,3 +64,14 @@ it("revoking a flag removes an already-mounted asset page", async () => {
   await waitFor(() => expect(screen.getByTestId("asset-location").textContent).toBe(paths.portfolio()));
   expect(screen.queryByRole("heading", { name: "Visible gold" })).not.toBeInTheDocument();
 });
+
+it("hides Data sources from users with neither asset flag and keeps it for either flag", () => {
+  const routes = buildRegistry();
+  expect(routes.find(route => route.id === "profile-data-sources")?.status).toBe("live");
+  const off = withAssetFlags(routes, { gold: false, real_estate: false }).find(route => route.id === "profile-data-sources");
+  expect(off).toMatchObject({ status: "placeholder", redirectTo: paths.profile() });
+  expect(off?.page).toBeUndefined();
+  for (const flags of [{ gold: true, real_estate: false }, { gold: false, real_estate: true }]) {
+    expect(withAssetFlags(routes, flags).find(route => route.id === "profile-data-sources")?.status).toBe("live");
+  }
+});

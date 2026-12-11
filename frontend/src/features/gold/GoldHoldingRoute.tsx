@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ApiError } from "../../lib/apiClient";
-import { multiplyDecimalStrings } from "../../lib/decimal";
+import { multiplyDecimalStrings, roundToPaise } from "../../lib/decimal";
 import { formatDate } from "../../lib/format";
 import { Button } from "../../components/Button";
 import { Modal } from "../../components/Modal";
@@ -115,9 +115,13 @@ function Holding({ id }: { id: string }) {
           onSave={payload => {
             if (overrideSource === null) return;
             if (data.holding.fine_grams === null) { setFailed(true); return; }
+            let value: string;
+            // Typed prices may carry commas, a rupee sign or spaces; the API Money field takes 2 decimals.
+            try { value = roundToPaise(multiplyDecimalStrings(payload.price_per_g.replace(/[,\s₹]/g, ""), data.holding.fine_grams!)); }
+            catch { setFailed(true); return; }
             void mutate(() => postGoldPriceOverride(id, {
               source: overrideSource,
-              value: multiplyDecimalStrings(payload.price_per_g, data.holding.fine_grams!),
+              value,
               as_of: payload.as_of, note: payload.note,
             }), () => setOverrideSource(null));
           }} />

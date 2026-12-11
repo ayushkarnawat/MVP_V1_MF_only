@@ -59,3 +59,24 @@ describe("AllocationClassDialog: GRE sources (S3)", () => {
     expect(dialog).not.toHaveTextContent("Gold inside other funds (look-through)");
   });
 });
+
+describe("AllocationClassDialog: source labels and net property header", () => {
+  it("labels every non-gold source and never leaves a blank label", () => {
+    const data = allocation();
+    const bySource = { mutual_funds: "10.00", manual: "20.00", quick_capture: "30.00", import: "40.00" };
+    render(<AllocationClassDialog open row={data.classes.find(row => row.key === "equity")!} bySource={bySource} onClose={vi.fn()} />);
+    const dialog = within(screen.getByRole("dialog"));
+    for (const label of ["Mutual funds", "Added by you", "Quick entry", "Imported"]) expect(dialog.getByText(label)).toBeInTheDocument();
+  });
+
+  it("shows Real Estate net of loans in the header, not the gross class value", () => {
+    const data = allocation();
+    data.tracked_wealth = "1000.00";
+    (data as { real_estate_net?: string }).real_estate_net = "500.00";
+    data.by_source.real_estate = { manual: "500.00" };
+    data.classes = data.classes.map(row => row.key === "real_estate" ? { ...row, value: "750.00", percentage: "75.00" } : row);
+    const dialog = openFromHome(data, "real_estate");
+    expect(dialog).toHaveTextContent(`${formatRupees("500.00")} · 50.0% of tracked wealth · net of loans`);
+    expect(dialog).not.toHaveTextContent(formatRupees("750.00"));
+  });
+});

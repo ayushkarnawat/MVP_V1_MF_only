@@ -136,3 +136,19 @@ it("renders an empty past response without fabricating rows", async () => {
   const table = await screen.findByRole("table", { name: "Past holdings" });
   expect(within(table).getAllByRole("row")).toHaveLength(1);
 });
+it.each([
+  ["7000.123", "384726.76"],
+  ["₹ 7,000", "384720.00"],
+])("sends a 2-decimal total for a typed price of %s", async (typed, expected) => {
+  const fetcher = mockApi(physical); mount(physical.holding.id);
+  fireEvent.click(await screen.findByRole("button", { name: "Override price" }));
+  const sheet = within(screen.getByRole("dialog", { name: "Override price · " + physical.holding.name }));
+  fireEvent.change(sheet.getByLabelText(/Price per gram/), { target: { value: typed } });
+  fireEvent.change(sheet.getByLabelText(/As on/), { target: { value: "2026-09-30" } });
+  fireEvent.click(sheet.getByRole("button", { name: "Save override" }));
+  await waitFor(() => {
+    const call = fetcher.mock.calls.find(([url, init]) => String(url).endsWith("/price-override") && init?.method === "POST");
+    expect(call).toBeTruthy();
+    expect(JSON.parse(String(call![1]!.body)).value).toBe(expected);
+  });
+});

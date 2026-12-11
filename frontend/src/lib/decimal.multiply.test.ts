@@ -15,3 +15,17 @@ describe("multiplyDecimalStrings", () => {
     expect(() => multiplyDecimalStrings("wrong", "2")).toThrow();
   });
 });
+
+import { roundToPaise } from "./decimal";
+describe("roundToPaise", () => {
+  it.each([
+    ["79327.77092", "79327.77"],
+    ["0.005", "0.01"],
+    ["1.994", "1.99"],
+    ["10", "10.00"],
+    ["7.1", "7.10"],
+    ["-0.005", "-0.01"],
+    ["99.999", "100.00"],
+  ])("rounds %s to %s", (input, out) => { expect(roundToPaise(input)).toBe(out); });
+  it("rejects invalid input", () => { expect(() => roundToPaise("x")).toThrow(); });
+});

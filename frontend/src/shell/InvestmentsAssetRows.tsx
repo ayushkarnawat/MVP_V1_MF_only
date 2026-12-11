@@ -1,4 +1,3 @@
-import { assetsSharedCopy } from "../features/assets-shared/assetsSharedCopy";
 import { netPropertyRow, trackedShare } from "../features/home/allocationMapping";
 import type { AllocationPayload } from "../features/home/allocationMapping";
 import { compareDecimalStrings } from "../lib/decimal";
@@ -8,8 +7,8 @@ import { useRegistry } from "./registry/RegistryContext";
 export function InvestmentsAssetRows({ data }: { data: AllocationPayload | null }) {
   const routes = useRegistry();
   const rows: InvestmentsClassRow[] = [];
-  const disabled = routes.filter(route => (route.id === "portfolio-gold" || route.id === "portfolio-real-estate")
-    && route.status === "placeholder");
+  // No "Soon" placeholder rows: these rows are new in the Gold and Real Estate program, so a user with
+  // the flag off sees nothing for that class.
   for (const gross of data?.classes ?? []) {
     if (gross.key !== "gold" && gross.key !== "real_estate") continue;
     const routeId = gross.key === "gold" ? "portfolio-gold" : "portfolio-real-estate";
@@ -22,12 +21,8 @@ export function InvestmentsAssetRows({ data }: { data: AllocationPayload | null 
       share: trackedShare(row.value, data?.tracked_wealth) ?? row.percentage,
       invested: "", gain: "", xirr: null });
   }
-  if (!rows.length && !disabled.length) return null;
+  if (!rows.length) return null;
   return <div className="overflow-x-auto"><table className="w-full"><tbody>
     <InvestmentsClassRows rows={rows} />
-    {disabled.map(route => <tr key={route.id} className="border-b border-[var(--ui-divider)] text-[13px] text-[var(--ui-text-muted)]">
-      <td className="px-2.5 py-[var(--space-3)]">{route.label}</td>
-      <td colSpan={5} className="px-2.5 py-[var(--space-3)] text-right">{assetsSharedCopy.soon}</td>
-    </tr>)}
   </tbody></table></div>;
 }

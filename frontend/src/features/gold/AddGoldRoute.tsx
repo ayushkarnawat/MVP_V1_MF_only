@@ -121,6 +121,7 @@ function AddGoldContent() {
   const [pieces, setPieces] = useState<PhysicalPiece[]>([]);
   const [prompts, setPrompts] = useState<Record<string, GoldRoughPrompt[]>>({});
   const [promptKey, setPromptKey] = useState<string | null>(null);
+  // Rough entry is left untouched unless the user explicitly answers yes.
   const [answers, setAnswers] = useState<Record<string, boolean>>({});
   // Creating and refining are separate API writes. Keep the successful create on a refine retry.
   const created = useRef<{ fingerprint: string; detail: GoldHoldingDetail } | null>(null);
@@ -151,7 +152,7 @@ function AddGoldContent() {
     if (!mapped.length || mapped.some(piece => !piece)) { setError(goldAddCopy.review.invested); return; }
     void run(async () => {
       await saveGoldLocker({ pieces: mapped.filter((piece): piece is GoldLockerPieceIn => piece !== null),
-        refinement: Object.fromEntries(Object.entries(prompts).filter(([, rows]) => rows.length).map(([id]) => [id, answers[id] ?? true])) });
+        refinement: Object.fromEntries(Object.entries(prompts).filter(([, rows]) => rows.length).map(([id]) => [id, answers[id] ?? false])) });
     });
   };
   const save = (next: AddGoldValues) => {
@@ -169,7 +170,7 @@ function AddGoldContent() {
       if (next.gold_type === "physical" && prompts[physical.member_id]?.length) {
         created.current = { fingerprint, detail };
         if (detail.holding.fine_grams === null) throw new Error(goldAddCopy.review.fine);
-        await refineGoldRoughEntry({ member_id: physical.member_id, fine_grams: detail.holding.fine_grams, part_of_rough: answers[physical.member_id] ?? true });
+        await refineGoldRoughEntry({ member_id: physical.member_id, fine_grams: detail.holding.fine_grams, part_of_rough: answers[physical.member_id] ?? false });
       }
       created.current = null;
     });
@@ -189,8 +190,8 @@ function AddGoldContent() {
   };
   const promptChoices = <>{Object.entries(prompts).flatMap(([id, rows]) => rows.map(prompt => <section key={prompt.asset_id} className="space-y-[var(--space-2)]">
     <p>{prompt.text}</p>
-    <Button type="button" variant="secondary" aria-pressed={answers[id] ?? true} onClick={() => setAnswers(previous => ({ ...previous, [id]: true }))}>{goldAddCopy.rough.yes}</Button>
-    <Button type="button" variant="secondary" aria-pressed={!(answers[id] ?? true)} onClick={() => setAnswers(previous => ({ ...previous, [id]: false }))}>{goldCopy.todoCopy.extraGold}</Button>
+    <Button type="button" variant="secondary" aria-pressed={answers[id] ?? false} onClick={() => setAnswers(previous => ({ ...previous, [id]: true }))}>{goldAddCopy.rough.yes}</Button>
+    <Button type="button" variant="secondary" aria-pressed={!(answers[id] ?? false)} onClick={() => setAnswers(previous => ({ ...previous, [id]: false }))}>{goldCopy.todoCopy.extraGold}</Button>
   </section>))}</>;
   return <>
     {mode !== "flow" && error && <p role="alert">{error}</p>}

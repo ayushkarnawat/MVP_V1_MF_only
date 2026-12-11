@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Button } from "../../components/Button";
+import { Modal } from "../../components/Modal";
 import { assetsSharedCopy } from "../assets-shared/assetsSharedCopy";
 import { paths } from "../../shell/nav/paths";
 import { postAssetConsent } from "../assets-shared/api";
@@ -158,6 +159,7 @@ function PropertyPanels({ id, data, change, onUpdateValue }: {
   const [selectedLoan, setSelectedLoan] = useState<(LoanView & Loan) | null>(null);
   const loanInitial = useMemo(() => selectedLoan ? { ...selectedLoan, emi: "" } : null, [selectedLoan]);
   const [addLoan, setAddLoan] = useState(false);
+  const [closingLoan, setClosingLoan] = useState<string | null>(null);
   const [rentMode, setRentMode] = useState<"new" | "changed" | null>(null);
   const [rentAmount, setRentAmount] = useState("");
   const [rentDate, setRentDate] = useState(istToday);
@@ -188,7 +190,7 @@ function PropertyPanels({ id, data, change, onUpdateValue }: {
         }} />
       {loans.map(loan => <div key={loan.id}>
         <Button onClick={() => setSelectedLoan(loan)}>{panelCopy.loan.title}</Button>
-        <Button onClick={() => { void change(() => deletePropertyLoan(id, loan.id)); }}>{assetsSharedCopy.close}</Button>
+        <Button onClick={() => setClosingLoan(loan.id)}>{assetsSharedCopy.close}</Button>
         {loan.borrower_share_pct === null && <BorrowerShareChips owners={data.owners ?? []} value={null} readOnly
           onChange={() => { /* API stores one family share, not the component's per-member shares. */ }} />}
       </div>)}
@@ -202,6 +204,13 @@ function PropertyPanels({ id, data, change, onUpdateValue }: {
           });
         }} />}
     </>}
+    <Modal isOpen={closingLoan !== null} onClose={() => setClosingLoan(null)} title={panelCopy.loan.closeConfirm.title}>
+      <p>{panelCopy.loan.closeConfirm.body}</p>
+      <div className="flex gap-3">
+        <Button onClick={() => { const loanId = closingLoan; setClosingLoan(null); if (loanId) void change(() => deletePropertyLoan(id, loanId)); }}>{panelCopy.loan.closeConfirm.confirm}</Button>
+        <Button onClick={() => setClosingLoan(null)}>{panelCopy.loan.closeConfirm.keep}</Button>
+      </div>
+    </Modal>
     {(property.current_value === null || property.net_value === null) && <Button onClick={() => setAddLoan(true)}>{panelCopy.loan.add}</Button>}
     {addLoan && <NewLoan id={id} change={change} onSaved={() => setAddLoan(false)} />}
     {selectedLoan && <LoanSolveSheet open loan={selectedLoan} propertyName={property.name} initialValue={loanInitial ?? selectedLoan}

@@ -1,6 +1,7 @@
 export const realEstateLoanRentCopy = {
   loan: {
     add: "+ Add another loan",
+    closeConfirm: { title: "Close this loan?", body: "Your net value will rise by the outstanding amount.", confirm: "Close loan", keep: "Keep loan" },
     lastUpdated: "Balance last updated {n} months ago.",
     lastUpdatedOne: "Balance last updated 1 month ago.",
     estimatedNow: "Estimated now:",

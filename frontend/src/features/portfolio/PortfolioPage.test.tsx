@@ -9,6 +9,8 @@ import classAllocation from "../home/fixtures/home_allocation_gre.json";
 import type { PortfolioSummaryResponse } from "./types";
 
 vi.mock("../auth/session", () => ({ getToken: () => "tok-123" }));
+const flags = vi.hoisted(() => ({ on: true }));
+vi.mock("../assets-shared/useFeatureFlag", () => ({ useFeatureFlag: () => flags.on }));
 
 const ASHA = "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef";
 const DEV = "e6b4557c-b0e3-58f9-8642-54da2db3a27d";
@@ -60,7 +62,7 @@ function renderPage(options: { members?: typeof MEMBERS; viewMode?: "aggregate" 
   return { ...view, openImport };
 }
 
-beforeEach(() => invalidateApiCache());
+beforeEach(() => { invalidateApiCache(); flags.on = true; });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("PortfolioPage: the family view", () => {
@@ -282,5 +284,17 @@ describe("PortfolioPage: a household of one", () => {
     expect(await screen.findByTestId("value-total")).toHaveTextContent("₹3,012");
     expect(await screen.findByText(/You're the only member in this household/)).toBeInTheDocument();
     expect(count(`/household-members/${DEV}/portfolio-summary`)).toBe(1);
+  });
+});
+
+describe("PortfolioPage: an MF-only user (Gold and Real Estate flags off)", () => {
+  it("makes no home/allocation call", async () => {
+    flags.on = false;
+    serve();
+    renderPage();
+    await screen.findByTestId("value-total");
+    await screen.findByTestId(`family-row-${ASHA}`);
+    expect(calls.filter(call => call.includes("/home/allocation"))).toEqual([]);
+    expect(calls).toHaveLength(6);
   });
 });

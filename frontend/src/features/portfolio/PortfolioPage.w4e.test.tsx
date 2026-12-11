@@ -8,6 +8,7 @@ import type { AllocationPayload } from "../home/allocationMapping";
 import PortfolioPage from "./PortfolioPage";
 
 vi.mock("./api", () => ({ getPortfolioSummary: () => new Promise(() => {}), getPortfolioAllocation: () => new Promise(() => {}), getPortfolioValueSeries: () => new Promise(() => {}), getPortfolioInsights: () => new Promise(() => {}) }));
+vi.mock("../assets-shared/useFeatureFlag", () => ({ useFeatureFlag: () => true }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 it("loads net property and gold rows from the same scoped Home allocation at /portfolio", async () => {
   const allocation = fixture as AllocationPayload;

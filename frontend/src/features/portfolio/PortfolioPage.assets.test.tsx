@@ -8,6 +8,7 @@ import data from "../home/fixtures/home_allocation_gre.json";
 import type { AllocationResponse } from "../home/types";
 import PortfolioPage from "./PortfolioPage";
 vi.mock("./api", () => ({ getPortfolioSummary: () => new Promise(() => {}), getPortfolioAllocation: () => new Promise(() => {}), getPortfolioValueSeries: () => new Promise(() => {}), getPortfolioInsights: () => new Promise(() => {}) }));
+vi.mock("../assets-shared/useFeatureFlag", () => ({ useFeatureFlag: () => true }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 it("loads allocation for the selected member and mounts the live investment class row", async () => {
   const getAllocation = vi.spyOn(homeApi, "getAllocation").mockResolvedValue(data as AllocationResponse);

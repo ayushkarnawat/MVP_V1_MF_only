@@ -14,6 +14,7 @@ import { FamilyCards } from "../components/FamilyCards";
 import { PartialDataBadge } from "../../../components/PartialDataBadge";
 import { formatCompactRupees } from "../homeFormat";
 import type { AllocationResponse } from "../types";
+import { netPropertyRow } from "../allocationMapping";
 import { useHeldActive } from "../useHeldActive";
 
 export interface AllocationProps {
@@ -147,7 +148,10 @@ export function Allocation({
 
   const soon = soonRows(data.classes);
   // Look the row up in the response, not in liveRows(): that helper keeps only the five display fields.
-  const selectedRow = selected ? data.classes.find((row) => row.key === selected) : undefined;
+  const baseRow = selected ? data.classes.find((row) => row.key === selected) : undefined;
+  // Real Estate: classes[] is gross but the by-source amounts are net of loans, so show the net row (same as its tile).
+  const netRow = baseRow?.key === "real_estate" ? netPropertyRow(data) : null;
+  const selectedRow = netRow && baseRow ? { ...netRow, percentage: netRow.percentage ?? baseRow.percentage } : baseRow;
 
   return (
     <div className="rounded-xl bg-[var(--ui-elevated)] border border-[var(--ui-divider)] p-4">
@@ -217,7 +221,7 @@ export function Allocation({
         </div>
       </div>
 
-      {selectedRow ? <AllocationClassDialog open row={selectedRow} bySource={(data as Partial<AllocationGre>).by_source?.[selectedRow.key]} onClose={() => setSelected(null)} returnFocusRef={openerRef} /> : null}
+      {selectedRow ? <AllocationClassDialog open row={selectedRow} netOfLoans={netRow !== null} bySource={(data as Partial<AllocationGre>).by_source?.[selectedRow.key]} onClose={() => setSelected(null)} returnFocusRef={openerRef} /> : null}
 
       {data.members != null ? (
         <FamilyCards members={data.members} onSelectMember={onSelectMember} />

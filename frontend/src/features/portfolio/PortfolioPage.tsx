@@ -1,6 +1,6 @@
 import { ChevronDown, Plus, TriangleAlert } from "lucide-react";
 import { InvestmentsAssetRows } from "@/shell/InvestmentsAssetRows";
-import { getInvestmentsAllocation } from "@/shell/investmentsAllocation";
+import { getInvestmentsAllocation, useAssetClassesEnabled } from "@/shell/investmentsAllocation";
 import { PageSearch } from "@/components/search/PageSearch";
 import { PageLayout } from "@/shell/layout/PageLayout";
 import { useImport, useScope } from "@/shell/scope/ScopeContext";
@@ -46,9 +46,11 @@ export default function PortfolioPage() {
     [scopeKey]
   );
 
+  // MF-only users (Gold and Real Estate both off) make no class-allocation call at all.
+  const assetClasses = useAssetClassesEnabled();
   const classes = usePortfolioSection(
-    signal => getInvestmentsAllocation(scope, signal),
-    [scopeKey]
+    signal => assetClasses ? getInvestmentsAllocation(scope, signal) : Promise.resolve(null),
+    [scopeKey, assetClasses]
   );
 
   const series = usePortfolioSection(
