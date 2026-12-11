@@ -35,10 +35,21 @@ function ConsentedDashboard() {
     : dashboard.status === "error" ? "error"
     : dashboard.status === "empty" ? "empty"
     : dashboard.status === "unavailable" ? "unavailable" : "ready";
+  const data = dashboard.data ? toGoldDashboardData(dashboard.data) : null;
+  // Slot stays empty while loading/error or with no holdings (the card itself returns null with no periods).
+  const benchmarkSlot = benchmark.status !== "loading" && benchmark.status !== "error" && benchmark.data?.returns && (data?.holdings.length ?? 0) > 0
+    ? <GoldBenchmarkCard returns={benchmark.data.returns} />
+    : undefined;
+  // Backend flags staleness as status "stale" plus price.stale_business_days; passed through unchanged.
+  const stale = dashboard.data?.status === "stale"
+    ? { businessDays: dashboard.data.price?.stale_business_days, asOf: dashboard.data.price?.as_of ?? dashboard.data.as_of }
+    : undefined;
   return (
     <>
     <GoldDashboardPage
-      data={dashboard.data ? toGoldDashboardData(dashboard.data) : null}
+      stale={stale}
+      benchmarkSlot={benchmarkSlot}
+      data={data}
       status={status}
       onAddGold={() => { void navigate(paths.goldAdd()); }}
       onImportStatement={() => { void navigate(paths.import()); }}
@@ -52,7 +63,6 @@ function ConsentedDashboard() {
     </>}
     {benchmark.status === "error" && <button type="button" onClick={benchmark.retry} className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]">{goldDashboardCopy.error.retry}</button>}
     {benchmark.data?.returns && <>
-      <GoldBenchmarkCard returns={benchmark.data.returns} />
       <SameMoneyInGoldCard
         data={benchmark.data.same_money?.xirr != null ? { ...benchmark.data.same_money, xirr: benchmark.data.same_money.xirr } : null}
         familyXirr={benchmark.data.family_xirr}
