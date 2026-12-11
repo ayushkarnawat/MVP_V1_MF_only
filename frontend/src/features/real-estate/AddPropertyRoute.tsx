@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
+import { Modal } from "../../components/Modal";
 import { flagEnabled } from "../../lib/featureFlags";
 import { paths } from "../../shell/nav/paths";
 import { useScope } from "../../shell/scope/ScopeContext";
@@ -8,9 +9,10 @@ import { AssetConsentScreen } from "../assets-shared/AssetConsentScreen";
 import { assetsSharedCopy } from "../assets-shared/assetsSharedCopy";
 import { useAssetConsent } from "../assets-shared/hooks";
 import { AddPropertyFlow } from "./AddPropertyFlow";
-import type { PropertyFormState } from "./AddPropertyFlow.props";
-import { addProperty, postPropertyLoan, postPropertyRent, postPropertyValuation } from "./api";
-import { usePinInfo, useRealEstateEstimate } from "./hooks";
+import type { DuplicatePropertyItem, PropertyFormState } from "./AddPropertyFlow.props";
+import { addProperty, getPropertyDuplicates, postPropertyLoan, postPropertyRent, postPropertyValuation } from "./api";
+import { usePinInfo, useRealEstateEstimate, useStampDuty } from "./hooks";
+import { DuplicatePropertyBanner } from "./DuplicatePropertyBanner";
 import { realEstateAddCopy } from "./realEstateAddCopy";
 import { realEstateDashboardCopy as copy } from "./realEstateDashboardCopy";
 import type { LoanIn, PropertyIn, PropertyValueIn, RentIn } from "./types";
@@ -18,6 +20,19 @@ import type { LoanIn, PropertyIn, PropertyValueIn, RentIn } from "./types";
 function today() {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
   return ["year", "month", "day"].map(type => parts.find(part => part.type === type)?.value).join("-");
+}
+
+function areaSqft(values: PropertyFormState): string | undefined {
+  if (!values.area) return undefined;
+  if (!/^\d+(?:\.\d+)?$/.test(values.area)) throw new Error();
+  // Match services/real_estate/units.py without rounding the stored quantity.
+  const factors = { sq_ft: "1", sq_m: "10.764", sq_yd: "9", acre: "43560", guntha: "1089" };
+  const [whole, fraction = ""] = values.area.split(".");
+  const [factor, factorFraction = ""] = factors[values.area_unit ?? "sq_ft"].split(".");
+  const scale = fraction.length + factorFraction.length;
+  const product = BigInt(whole + fraction) * BigInt(factor + factorFraction);
+  const digits = product.toString().padStart(scale + 1, "0");
+  return scale ? (digits.slice(0, -scale) + "." + digits.slice(-scale)).replace(/\.?0+$/, "") : digits;
 }
 
 function propertyInput(values: PropertyFormState, memberId: string): PropertyIn {
@@ -29,6 +44,9 @@ function propertyInput(values: PropertyFormState, memberId: string): PropertyIn 
   if (possession && possession !== "ready" && possession !== "under_construction") throw new Error();
   return {
     type, pin: values.pin!, purchase_price: values.purchase_price!, purchase_month: values.purchase_date || values.purchase_month!, member_id: memberId,
+    ...(values.stamp_duty ? { stamp_duty: values.stamp_duty } : {}),
+    ...(values.area ? { area_sqft: areaSqft(values) } : {}),
+    ...(values.capital_items?.length ? { capital_items: values.capital_items.map(({ amount, flow_date }) => ({ amount, flow_date })) } : {}),
     ...(values.name ? { name: values.name } : {}),
     ...(values.locality ? { locality: values.locality } : {}),
     ...(occupancy ? { occupancy: occupancy as PropertyIn["occupancy"] } : {}),
@@ -57,6 +75,7 @@ export default function AddPropertyRoute() {
   const consent = useAssetConsent();
   const [asOf] = useState(today);
   const [values, setValues] = useState<PropertyFormState | null>(null);
+  const [duplicates, setDuplicates] = useState<DuplicatePropertyItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [consentFailed, setConsentFailed] = useState(false);
@@ -65,7 +84,6 @@ export default function AddPropertyRoute() {
   const member = scope.members.find(item => item.id === scope.memberId) ?? scope.members[0];
   const enabled = flagEnabled({ flags: scope.flags }, "real_estate");
   const allowed = enabled && consent.status === "ready" && consent.data?.accepted === true;
-  // The flow only exposes a snapshot at Save; live previews need an onChange prop.
   const snapshot = allowed ? values : null;
   const pin = usePinInfo(snapshot && /^[1-9][0-9]{5}$/.test(snapshot.pin ?? "") ? snapshot.pin! : null);
   const previewType = realEstateAddCopy.typeTiles.find(tile => tile.value === snapshot?.type)?.value;
@@ -73,7 +91,10 @@ export default function AddPropertyRoute() {
   const estimate = useRealEstateEstimate(snapshot?.pin && /^[1-9][0-9]{5}$/.test(snapshot.pin) && previewType && /^\d+(?:\.\d+)?$/.test(snapshot.purchase_price ?? "") && /[1-9]/.test(snapshot.purchase_price ?? "") && anchorDate
     ? { pin: snapshot.pin, type: previewType, anchor_value: snapshot.purchase_price!, anchor_date: anchorDate } : null);
 
-  async function save(next: PropertyFormState) {
+  const stampDuty = useStampDuty(snapshot?.pin && /^[1-9][0-9]{5}$/.test(snapshot.pin) && pin.data?.state_code && previewType && /^\d+(?:\.\d+)?$/.test(snapshot.purchase_price ?? "") && /[1-9]/.test(snapshot.purchase_price ?? "") && snapshot.buyer_kind && snapshot.area_kind
+    ? { state_code: pin.data.state_code, property_kind: previewType === "office" ? "commercial" : "residential", buyer_kind: snapshot.buyer_kind, area_kind: snapshot.area_kind, price: snapshot.purchase_price! } : null);
+
+  async function save(next: PropertyFormState, duplicateConfirmed = false) {
     if (busy.current || !allowed || !member) return;
     busy.current = true; setSaving(true); setFailed(false); setValues(next);
     try {
@@ -88,7 +109,14 @@ export default function AddPropertyRoute() {
       }
       if (next.maintenance_amount) recurring.push({ kind: "maintenance", amount: next.maintenance_amount, from_date: from, frequency: next.maintenance_frequency ?? "monthly" });
       if (next.property_tax) recurring.push({ kind: "property_tax", amount: next.property_tax, from_date: from, frequency: "annual" });
-      if (!progress.current.id) progress.current.id = (await addProperty(property)).property.id;
+      if (!progress.current.id) {
+        if (!duplicateConfirmed) {
+          const found = await getPropertyDuplicates({ pin: property.pin, type: property.type, price: property.purchase_price, member_ids: member.id });
+          if (found.properties.length) { setDuplicates(found.properties); return; }
+        }
+        setDuplicates([]);
+        progress.current.id = (await addProperty(property)).property.id;
+      }
       const id = progress.current.id;
       const once = async (key: string, write: () => Promise<unknown>) => {
         if (progress.current.completed.has(key)) return;
@@ -114,5 +142,6 @@ export default function AddPropertyRoute() {
   if (!member) return <><p role="alert">{copy.notAvailable}</p><button onClick={cancel}>{realEstateAddCopy.step1.cancel}</button></>;
   if (saving) return <p role="status">{copy.loadingText}</p>;
   if (failed) return <><p role="alert">{copy.errorText}</p><button onClick={() => { if (values) void save(values); }}>{copy.retry}</button>{!progress.current.id && <button onClick={() => setFailed(false)}>{assetsSharedCopy.steps.back}</button>}<button onClick={cancel}>{realEstateAddCopy.step1.cancel}</button></>;
-  return <AddPropertyFlow asOf={asOf} member={member} initialValues={values ?? undefined} pinLookup={pin.data} estimatePreview={estimate.data} stampDutyEstimate={null} onSave={next => { void save(next); }} onCancel={cancel} onUseExisting={id => { void navigate(paths.property(id)); }} />;
+  if (duplicates.length && values) return <Modal isOpen={true} onClose={cancel} title={realEstateAddCopy.dialogTitle} variant="center"><DuplicatePropertyBanner properties={duplicates} onSame={id => { void navigate(paths.property(id)); }} onAddAnother={() => { void save(values, true); }} /><button onClick={cancel}>{realEstateAddCopy.step1.cancel}</button></Modal>;
+  return <AddPropertyFlow asOf={asOf} member={member} initialValues={values ?? undefined} pinLookup={pin.data} estimatePreview={estimate.data} stampDutyEstimate={stampDuty.data?.total ?? null} onChange={setValues} onSave={next => { void save(next); }} onCancel={cancel} onUseExisting={id => { void navigate(paths.property(id)); }} />;
 }

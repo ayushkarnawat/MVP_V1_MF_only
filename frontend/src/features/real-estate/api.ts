@@ -2,6 +2,7 @@ import { API_BASE_URL, ApiError, cachedFetch, invalidateApiCache, parseErrorDeta
 import { getToken } from "../auth/session";
 import { assetGet, assetQuery, assetWrite } from "../assets-shared/api";
 import type { LoanPatch, ReadyReckonerIn, ReadyReckonerUseIn, ReadyReckonerResponse, PropertyRemindersResponse, ReminderSettingsIn, ReminderSettingsResponse, EstimateResponse, GrowthResponse, LoanIn, LoanSolveIn, LoanTermsView, LoanView, PinInfo, PropertyIn, PropertyPatch, PropertyResponse, PropertyType, PropertyValueIn, QuickCaptureIn, RealEstateDashboard, RealEstatePastResponse, RentCheckIn, RentIn, RentResponse, StampDutyEstimate } from "./types";
+import type { DuplicatePropertiesResponse, EstimateResponse, GrowthResponse, LoanIn, LoanSolveIn, LoanTermsView, LoanView, PinInfo, PropertyIn, PropertyPatch, PropertyResponse, PropertyType, PropertyValueIn, QuickCaptureIn, RealEstateDashboard, RealEstatePastResponse, RentCheckIn, RentIn, RentResponse, StampDutyEstimate } from "./types";
 
 export interface RealEstateEstimateQuery {
   pin: string;
@@ -102,4 +103,13 @@ export function getReminderSettings(): Promise<ReminderSettingsResponse> {
 }
 export async function putReminderSettings(body: ReminderSettingsIn): Promise<ReminderSettingsResponse> {
   return (await detailRequest("/assets/reminder-settings", "PUT", body)).json();
+export interface PropertyDuplicatesQuery {
+  pin: string;
+  type: PropertyType;
+  price: string;
+  member_ids: string;
+}
+
+export function getPropertyDuplicates(query: PropertyDuplicatesQuery): Promise<DuplicatePropertiesResponse> {
+  return assetGet("/real-estate/properties/duplicates?" + assetQuery(query), { cache: "no-store" });
 }
