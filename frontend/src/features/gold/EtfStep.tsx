@@ -15,11 +15,12 @@ export interface EtfStepProps {
   value: EtfStepValue;
   onSearch: (query: string) => Promise<{ schemes: EtfScheme[] }>;
   onChange: (next: EtfStepValue) => void;
+  hideUnits?: boolean;
 }
 
-export function EtfStep({ value, onSearch, onChange }: EtfStepProps) {
+export function EtfStep({ value, onSearch, onChange, hideUnits = false }: EtfStepProps) {
   const baseId = useId();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(value.scheme?.name ?? "");
   const [results, setResults] = useState<EtfScheme[]>([]);
   const [pickedScheme, setPickedScheme] = useState<EtfScheme | undefined>(value.scheme);
   const [gramFactor, setGramFactor] = useState(value.scheme?.gram_factor ?? "");
@@ -38,6 +39,7 @@ export function EtfStep({ value, onSearch, onChange }: EtfStepProps) {
 
   const handlePickScheme = (scheme: EtfScheme) => {
     setPickedScheme(scheme);
+    setQuery(scheme.name);
     setResults([]);
     setGramFactor(scheme.gram_factor);
     onChange({
@@ -124,18 +126,23 @@ export function EtfStep({ value, onSearch, onChange }: EtfStepProps) {
                 {goldAddCopy.auto}
               </span>
             </div>
-            <input
-              id={gramFactorId}
-              type="text"
-              inputMode="decimal"
-              aria-describedby={gramFactorHintId}
-              value={gramFactor}
-              onChange={(e) => {
-                setGramFactor(e.target.value);
-                onChange({ ...value, gram_factor: e.target.value });
-              }}
-              className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--pos-bg)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--pos-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
-            />
+            <div className="flex items-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--pos-bg)] px-[var(--space-3)] py-[var(--space-2)]">
+              <input
+                id={gramFactorId}
+                type="text"
+                inputMode="decimal"
+                aria-describedby={gramFactorHintId}
+                value={gramFactor}
+                onChange={(e) => {
+                  setGramFactor(e.target.value);
+                  onChange({ ...value, gram_factor: e.target.value });
+                }}
+                className="w-full bg-transparent text-[length:var(--type-body-size)] text-[var(--pos-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+              />
+              <span aria-hidden="true" className="whitespace-nowrap text-[length:var(--type-caption-size)] text-[var(--pos-text)]">
+                g
+              </span>
+            </div>
             <p
               id={gramFactorHintId}
               className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]"
@@ -144,6 +151,7 @@ export function EtfStep({ value, onSearch, onChange }: EtfStepProps) {
             </p>
           </div>
 
+          {!hideUnits && (
           <div className="flex flex-col gap-[var(--space-1)]">
             <label
               htmlFor={unitsId}
@@ -164,6 +172,7 @@ export function EtfStep({ value, onSearch, onChange }: EtfStepProps) {
               className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
             />
           </div>
+          )}
 
           <div className="flex flex-col gap-[var(--space-1)] sm:col-span-2">
             <div className="flex items-center justify-between gap-[var(--space-2)]">

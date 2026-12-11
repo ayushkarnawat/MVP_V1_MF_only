@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { Button } from "../../components/Button";
+import { compareDecimalStrings, diffDecimalStrings } from "../../lib/decimal";
 import { assetsSharedCopy } from "../assets-shared/assetsSharedCopy";
 import { goldCopy } from "./goldCopy";
 import { goldAddCopy } from "./goldAddCopy";
@@ -69,7 +70,10 @@ export function AddGoldFlow({
     values.gold_type === "sgb"
       ? Boolean(values.sgb_series_id && values.grams)
       : (values.gold_type === "etf" || values.gold_type === "fund")
-        ? Boolean(values.scheme_id && values.units)
+        ? Boolean(
+            values.scheme_id &&
+              (values.units || values.purchases?.some((p) => p.units.trim() !== "")),
+          )
         : true
   );
 
@@ -170,6 +174,7 @@ export function AddGoldFlow({
             value={values}
             onSearch={onSearchEtf}
             onChange={(next) => mergeValues(next)}
+            hideUnits
           />
           <GoldPurchaseStep
             purchases={values.purchases ?? []}
@@ -202,18 +207,26 @@ export function AddGoldFlow({
           onBack={() => setStep(2)}
           onSave={() => { if (!saving) onSave(values); }}
         >
-          {roughPrompt && (
-            <RoughEntryPrompt
-              prompt={roughPrompt}
-              fineGramsAdded={reviewData.holding.fine_grams}
-              remainingFineGrams={roughPrompt.fine_grams}
-              value={roughAnswer}
-              onAnswer={(yes) => {
-                setRoughAnswer(yes);
-                onRoughAnswer?.(yes);
-              }}
-            />
-          )}
+          {roughPrompt && (() => {
+            const rawRemainder = diffDecimalStrings(
+              roughPrompt.fine_grams,
+              reviewData.holding.fine_grams,
+            );
+            const remainingFineGrams =
+              compareDecimalStrings(rawRemainder, "0") < 0 ? "0" : rawRemainder;
+            return (
+              <RoughEntryPrompt
+                prompt={roughPrompt}
+                fineGramsAdded={reviewData.holding.fine_grams}
+                remainingFineGrams={remainingFineGrams}
+                value={roughAnswer}
+                onAnswer={(yes) => {
+                  setRoughAnswer(yes);
+                  onRoughAnswer?.(yes);
+                }}
+              />
+            );
+          })()}
         </GoldReviewStep> : (
           <section className="space-y-[var(--space-4)]">
             <h6 className="font-bold text-[var(--ui-text)]">{goldCopy.steps[2]}</h6>
