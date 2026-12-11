@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { assetsSharedCopy } from "../assets-shared/assetsSharedCopy";
 import { realEstateAddCopy } from "./realEstateAddCopy";
+import { realEstateLoanRentCopy } from "./realEstateLoanRentCopy";
 import type { IncomeLoanStepProps } from "./AddPropertyFlow.props";
 import styles from "./AddPropertyFlow.module.css";
 
@@ -22,6 +23,7 @@ export function IncomeLoanStep({
   const originalAmountId = useId();
   const startDateId = useId();
   const rateTenureId = useId();
+  const tenureId = useId();
   const emiHintId = useId();
   const outstandingHintId = useId();
 
@@ -225,6 +227,25 @@ export function IncomeLoanStep({
                   onChange({ ...value, loan_rate: e.target.value })
                 }
               />
+            </div>
+
+            <div className={styles.field}>
+              <label htmlFor={tenureId} className={styles.label}>
+                {realEstateLoanRentCopy.solve.tenure}
+              </label>
+              <div className={styles.inlineRow}>
+                <input
+                  id={tenureId}
+                  type="text"
+                  inputMode="numeric"
+                  className={styles.input}
+                  value={value.loan_tenure_years ?? ""}
+                  onChange={(e) =>
+                    onChange({ ...value, loan_tenure_years: e.target.value })
+                  }
+                />
+                <span>{realEstateLoanRentCopy.loan.years}</span>
+              </div>
             </div>
 
             <div className={styles.field}>

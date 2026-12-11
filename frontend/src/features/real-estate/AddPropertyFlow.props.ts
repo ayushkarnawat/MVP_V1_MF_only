@@ -74,6 +74,8 @@ export interface PropertyFormState {
   capital_items?: CapitalItemInput[];
   area?: string;
   area_unit?: AreaUnit;
+  buyer_kind?: "male" | "female" | "joint";
+  area_kind?: "urban" | "rural" | "metro_cess";
   valuation?: ValuationInput;
   monthly_rent?: string;
   rented_since?: string;
@@ -94,6 +96,7 @@ export interface AddPropertyFlowProps {
   pinLookup: PinLookupResult | null;
   estimatePreview: EstimatePreviewResult | null;
   stampDutyEstimate: string | null;
+  onChange?: (values: PropertyFormState) => void;
   onSave: (values: PropertyFormState) => void;
   onCancel: () => void;
   onUseExisting: (id: string) => void;
