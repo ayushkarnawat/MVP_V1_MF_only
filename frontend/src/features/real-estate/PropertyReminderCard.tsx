@@ -81,7 +81,18 @@ export function PropertyReminderCard({
           <circle cx="12" cy="12" r="9" />
           <path d="M12 11v5M12 8h.01" />
         </svg>
-        <span data-testid="re-reminder-message">{data.message}</span>
+        <span data-testid="re-reminder-message">
+          {(() => {
+            const dot = data.message.indexOf(". ");
+            if (dot === -1) return data.message;
+            return (
+              <>
+                <b>{data.message.slice(0, dot + 1)}</b>
+                {data.message.slice(dot + 1)}
+              </>
+            );
+          })()}
+        </span>
       </div>
 
       <div className="mt-2.5 flex flex-wrap gap-2">

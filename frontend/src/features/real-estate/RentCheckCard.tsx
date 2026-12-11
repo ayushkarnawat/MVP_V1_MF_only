@@ -57,8 +57,8 @@ export function RentCheckCard({
 
       <p className="mt-[var(--space-3)] rounded-[var(--radius-md)] bg-[var(--ui-card)] p-[var(--space-3)] text-xs text-[var(--ui-text-muted)]">
         {copy.yields
-          .replace("{gross}", formatPercent(data.gross_yield))
-          .replace("{net}", formatPercent(data.net_yield))}
+          .replace("{gross}", formatPercent(data.gross_yield, { digits: 2 }))
+          .replace("{net}", formatPercent(data.net_yield, { digits: 2 }))}
       </p>
     </section>
   );

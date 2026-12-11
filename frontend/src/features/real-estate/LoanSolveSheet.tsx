@@ -1,16 +1,20 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { Modal } from "../../components/Modal";
-import { formatPercent, formatRupees } from "../../lib/format";
+import { formatDate, formatPercent, formatRupees } from "../../lib/format";
+import { loanScheduleSummary } from "./LoanPanel";
 import { realEstateLoanRentCopy } from "./realEstateLoanRentCopy";
 import type { Loan, LoanSolveInitialValue, LoanSolveValues } from "./loanRent.props";
 
 export interface LoanSolveSheetProps {
   open: boolean;
+  propertyName?: string;
+  lender?: string;
   initialValue: LoanSolveInitialValue;
   loan: Loan;
   onSolve: (known: Partial<LoanSolveValues>) => Promise<LoanSolveValues>;
   onSave: (solution: LoanSolveValues) => void;
+  onKnowBalance?: () => void;
   onCancel: () => void;
 }
 
@@ -50,13 +54,18 @@ function buildKnownExcept(
 
 export function LoanSolveSheet({
   open,
+  propertyName,
+  lender,
   initialValue,
   loan,
   onSolve,
   onSave,
+  onKnowBalance,
   onCancel,
 }: LoanSolveSheetProps) {
   const copy = realEstateLoanRentCopy.solve;
+  const lenderId = useId();
+  const startId = useId();
   const amountId = useId();
   const emiId = useId();
   const rateId = useId();
@@ -142,7 +151,7 @@ export function LoanSolveSheet({
     id: string,
     label: string,
     value: string | number,
-    options: { prefix?: string; type: "text" | "number"; inputMode?: "decimal" },
+    options: { prefix?: string; suffix?: string; type: "text" | "number"; inputMode?: "decimal" },
   ) => {
     const isAuto = autoKey === key;
     return (
@@ -171,6 +180,11 @@ export function LoanSolveSheet({
             onChange={(e) => handleFieldChange(key, e.target.value)}
             className="w-full bg-transparent text-sm font-medium outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
           />
+          {options.suffix && (
+            <span className="shrink-0 whitespace-nowrap text-xs text-[var(--ui-text-muted)]" aria-hidden="true">
+              {options.suffix}
+            </span>
+          )}
           {isAuto && (
             <span className="shrink-0 rounded-full bg-[var(--pos-bg)] px-2 py-0.5 text-xs font-bold text-[var(--pos-text)]">
               {copy.auto}
@@ -186,10 +200,49 @@ export function LoanSolveSheet({
     );
   };
 
+  const title = propertyName ? `${copy.titlePrefix} · ${propertyName}` : copy.titlePrefix;
+  const schedule = loanScheduleSummary(loan.first_emi_date, loan.months, loan.as_on);
+  const tenureSuffix =
+    months !== null && months > 0 && months % 12 === 0
+      ? `${copy.monthsUnit} · ${months / 12} ${copy.yearsUnit}`
+      : copy.monthsUnit;
+
   return (
-    <Modal variant="sheet" isOpen={open} onClose={onCancel}>
+    <Modal variant="sheet" isOpen={open} onClose={onCancel} title={title}>
       <div className="flex flex-col gap-[var(--space-4)] font-body text-[var(--ui-text)]">
         <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-2">
+          {lender !== undefined && (
+            <div className="flex flex-col gap-[var(--space-1)]">
+              <label htmlFor={lenderId} className="text-xs font-medium text-[var(--ui-text-muted)]">
+                {copy.lender}
+              </label>
+              <div className="flex items-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[var(--ui-text)]">
+                <input
+                  id={lenderId}
+                  type="text"
+                  readOnly
+                  value={lender}
+                  className="w-full bg-transparent text-sm font-medium outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
+                />
+              </div>
+            </div>
+          )}
+          {loan.first_emi_date && (
+            <div className="flex flex-col gap-[var(--space-1)]">
+              <label htmlFor={startId} className="text-xs font-medium text-[var(--ui-text-muted)]">
+                {copy.start}
+              </label>
+              <div className="flex items-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[var(--ui-text)]">
+                <input
+                  id={startId}
+                  type="text"
+                  readOnly
+                  value={formatDate(loan.first_emi_date)}
+                  className="w-full bg-transparent text-sm font-medium outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
+                />
+              </div>
+            </div>
+          )}
           {renderField("amount", amountId, copy.amount, amount, {
             prefix: "₹",
             type: "text",
@@ -201,20 +254,37 @@ export function LoanSolveSheet({
             inputMode: "decimal",
           })}
           {renderField("rate", rateId, copy.rate, rate, {
+            suffix: copy.rateUnit,
             type: "text",
             inputMode: "decimal",
           })}
           {renderField("months", tenureId, copy.tenure, months ?? "", {
+            suffix: tenureSuffix,
             type: "number",
           })}
         </div>
 
         <div className="rounded-[var(--radius-md)] bg-[var(--ui-card)] p-[var(--space-3)] text-xs text-[var(--ui-text-muted)]">
-          {copy.outstandingAbout} <b>{formatRupees(loan.outstanding)}</b> · {loan.source_label} ·{" "}
-          {copy.ltv} {formatPercent(loan.ltv)}
+          {schedule ? (
+            <>
+              {copy.afterEmis.replace("{n}", String(schedule.emisPaid))} {copy.outstandingAbout}{" "}
+              <b>{formatRupees(loan.outstanding)}</b> · {loan.source_label} · {copy.endsPrefix}{" "}
+              {schedule.endLabel} · {copy.ltv} {formatPercent(loan.ltv)}
+            </>
+          ) : (
+            <>
+              {copy.outstandingAboutCap} <b>{formatRupees(loan.outstanding)}</b> ·{" "}
+              {loan.source_label} · {copy.ltv} {formatPercent(loan.ltv)}
+            </>
+          )}
         </div>
 
-        <div className="flex justify-end">
+        <div className={`flex items-center gap-[var(--space-3)] ${onKnowBalance ? "justify-between" : "justify-end"}`}>
+          {onKnowBalance && (
+            <Button type="button" variant="secondary" onClick={onKnowBalance}>
+              {copy.knowBalance}
+            </Button>
+          )}
           <Button type="button" variant="primary" onClick={handleSave}>
             {copy.save}
           </Button>

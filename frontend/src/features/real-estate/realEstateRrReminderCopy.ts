@@ -7,7 +7,6 @@ export const realEstateRrReminderCopy = {
     yearZone: "Year · zone",
     areaBasis: "Area basis",
     builtUp: "Built-up (carpet × 1.2)",
-    // TODO(copy) placeholder
     carpet: "Carpet",
     basisHint: "States differ: carpet or built-up",
     areaOnBasis: "Area on RR basis",
@@ -18,7 +17,13 @@ export const realEstateRrReminderCopy = {
     difference: "Difference",
     use: "Use RR as current value",
     find: "Where do I find my state's rate?",
-    links: ["Maharashtra · IGR Ready Reckoner", "Delhi · e-Circle rate"],
+    links: [
+      "Maharashtra · IGR Ready Reckoner",
+      "Karnataka · Kaveri guidance value",
+      "Tamil Nadu · TNREGINET",
+      "Delhi · e-Circle rate",
+      "Other states",
+    ],
     findHint:
       "Opens the state's own site in a new tab. No state publishes a public API that I could find, so this stays manual.",
   },
@@ -28,6 +33,8 @@ export const realEstateRrReminderCopy = {
     category: "Colony category *",
     categoryOption: "Category {letter}",
     categoryHint: "A to H. Not sure? Ask your registry office or check the Delhi e-Circle site.",
+    use: "Use",
+    residential: "Residential",
     rate: "Rate (2014 notification)",
     illustrative: "illustrative",
     footer:
@@ -51,7 +58,6 @@ export const realEstateRrReminderCopy = {
     sgbWindow: "SGB early-redemption window",
     off: "Off",
     offHint: "turn on if you want a nudge",
-    // TODO(copy) new strings: channel names for the edit checkboxes
     inApp: "In-app",
     email: "Email",
   },

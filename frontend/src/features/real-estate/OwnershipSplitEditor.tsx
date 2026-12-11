@@ -136,24 +136,24 @@ export function OwnershipSplitEditor({
             <b data-testid="re-ownership-family-net">{formatCompactRupees(familyNetValue)}</b>
           </span>
         </div>
-      </section>
 
-      <div className="flex items-center justify-end gap-[var(--space-3)]">
-        {!isTotal100 && (
-          <span id={mustTotalId} className="sr-only">
-            {copy.mustTotal}
-          </span>
-        )}
-        <Button
-          type="button"
-          variant="primary"
-          disabled={!isTotal100}
-          aria-describedby={!isTotal100 ? mustTotalId : undefined}
-          onClick={() => onSave(owners)}
-        >
-          {copy.save}
-        </Button>
-      </div>
+        <div className="mt-[var(--space-3)] flex items-center justify-end gap-[var(--space-3)]">
+          {!isTotal100 && (
+            <span id={mustTotalId} className="sr-only">
+              {copy.mustTotal}
+            </span>
+          )}
+          <Button
+            type="button"
+            variant="primary"
+            disabled={!isTotal100}
+            aria-describedby={!isTotal100 ? mustTotalId : undefined}
+            onClick={() => onSave(owners)}
+          >
+            {copy.save}
+          </Button>
+        </div>
+      </section>
     </div>
   );
 }

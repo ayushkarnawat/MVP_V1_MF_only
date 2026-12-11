@@ -50,6 +50,8 @@ export interface ReadyReckonerDelhiProps {
   categories: string[];
   result: ReadyReckonerDelhiResult;
   currentValue: string;
+  use?: string;
+  area?: string;
   onCategoryChange: (letter: string) => void;
   onUse?: (payload: { value: string; source: "ready_reckoner" }) => void;
 }
@@ -58,7 +60,10 @@ export type ReadyReckonerCardProps = ReadyReckonerTypedProps | ReadyReckonerDelh
 
 const STATE_PORTAL_LINKS = [
   { label: copy.rr.links[0], href: "https://igrmaharashtra.gov.in/Home/asr_about" },
-  { label: copy.rr.links[1], href: "https://revenue.delhi.gov.in/" },
+  { label: copy.rr.links[1], href: "https://kaveri.karnataka.gov.in/" },
+  { label: copy.rr.links[2], href: "https://tnreginet.gov.in/" },
+  { label: copy.rr.links[3], href: "https://revenue.delhi.gov.in/" },
+  { label: copy.rr.links[4], href: null },
 ] as const;
 
 const BADGE_OUTLINED_CLASS =
@@ -89,6 +94,8 @@ export function ReadyReckonerCard(props: ReadyReckonerCardProps) {
   const pinId = useId();
   const categoryId = useId();
   const categoryHintId = useId();
+  const delhiUseId = useId();
+  const delhiAreaId = useId();
 
   const [typedInputs, setTypedInputs] = useState<ReadyReckonerTypedInputs>(
     props.mode === "typed"
@@ -97,7 +104,7 @@ export function ReadyReckonerCard(props: ReadyReckonerCardProps) {
   );
 
   if (props.mode === "delhi") {
-    const { pin, category, categories, result, currentValue, onCategoryChange } = props;
+    const { pin, category, categories, result, currentValue, use, area, onCategoryChange } = props;
     return (
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-end">
@@ -148,6 +155,38 @@ export function ReadyReckonerCard(props: ReadyReckonerCardProps) {
                 <p id={categoryHintId} className="text-xs text-[var(--ui-text-muted)]">
                   {copy.delhi.categoryHint}
                 </p>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={delhiUseId} className="text-xs font-medium text-[var(--ui-text-muted)]">
+                  {copy.delhi.use}
+                </label>
+                <div className={FIELD_AUTO_BOX_CLASS}>
+                  <input
+                    id={delhiUseId}
+                    type="text"
+                    readOnly
+                    value={use ?? copy.delhi.residential}
+                    className={`w-full bg-transparent text-sm font-medium text-[var(--pos-text)] ${FOCUS_RING_CLASS}`}
+                  />
+                  <span className={BADGE_AUTO_CLASS}>{copy.rr.auto}</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={delhiAreaId} className="text-xs font-medium text-[var(--ui-text-muted)]">
+                  {copy.rr.areaOnBasis}
+                </label>
+                <div className={FIELD_AUTO_BOX_CLASS}>
+                  <input
+                    id={delhiAreaId}
+                    type="text"
+                    readOnly
+                    value={area ? formatArea(area, "sq_m") : "—"}
+                    className={`w-full bg-transparent text-sm font-medium text-[var(--pos-text)] ${FOCUS_RING_CLASS}`}
+                  />
+                  <span className={BADGE_AUTO_CLASS}>{copy.rr.auto}</span>
+                </div>
               </div>
             </div>
           </section>
@@ -352,17 +391,26 @@ export function ReadyReckonerCard(props: ReadyReckonerCardProps) {
           {copy.rr.find}
         </h6>
         <div className="flex flex-wrap gap-2">
-          {STATE_PORTAL_LINKS.map((link) => (
-            <a
-              key={link.label}
-              href={link.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`inline-flex items-center rounded-full border border-[var(--ui-border)] bg-[var(--ui-card)] px-3 py-1 text-xs font-medium text-[var(--ui-text)] hover:border-[var(--ui-border-hover)] ${FOCUS_RING_CLASS}`}
-            >
-              {link.label}
-            </a>
-          ))}
+          {STATE_PORTAL_LINKS.map((link) =>
+            link.href ? (
+              <a
+                key={link.label}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex items-center rounded-full border border-[var(--ui-border)] bg-[var(--ui-card)] px-3 py-1 text-xs font-medium text-[var(--ui-text)] hover:border-[var(--ui-border-hover)] ${FOCUS_RING_CLASS}`}
+              >
+                {link.label}
+              </a>
+            ) : (
+              <span
+                key={link.label}
+                className="inline-flex items-center rounded-full border border-[var(--ui-border)] bg-[var(--ui-card)] px-3 py-1 text-xs font-medium text-[var(--ui-text)]"
+              >
+                {link.label}
+              </span>
+            ),
+          )}
         </div>
         <p className="mt-1.5 text-xs text-[var(--ui-text-muted)]">{copy.rr.findHint}</p>
       </section>
