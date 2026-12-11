@@ -166,6 +166,8 @@ def assert_golden(actual, expected, key=''):
         assert len(actual) == len(expected)
         for a, e in zip(actual, expected):
             assert_golden(a, e, key)
+    elif key == 'share_of_tracked_wealth':
+        pass  # fixtures predate the computed tile; its value is tested in tests/services/networth
     elif key in {'value','total_value','invested','profit_loss','gain','excluded_value','sgb_interest_received'} and expected is not None:
         assert abs(D(actual) - D(expected)) <= D('1')
     elif key in {'xirr','return_pct','fine_grams','gold_quantity','share'} and expected is not None:

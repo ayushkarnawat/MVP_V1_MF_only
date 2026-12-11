@@ -13,7 +13,7 @@ from app.models.assets import Asset, AssetLiability, AssetOwner, PropertyDetail
 from app.models.user import HouseholdMember
 from app.core.decimal_utils import quantize_amount
 from app.services.gold import valuation
-from app.services.gold.holdings_reader import load_holdings
+from app.services.gold.holdings_reader import load_holdings, not_mf_covered
 from app.services.networth.classify import class_of
 from app.services.real_estate import loans, ownership, value_feed
 
@@ -93,7 +93,8 @@ async def compute_networth(db: Session, member_ids: Sequence[UUID], on: date, *,
     asset_filter = (
         Asset.user_id == user_id, Asset.id.in_(selected_assets), Asset.asset_class.in_(switched_on), Asset.status == 'active',
         or_(Asset.acquired_on.is_(None), Asset.acquired_on <= on),
-        ~((Asset.asset_class == 'gold') & (Asset.source == 'mf_link')))
+        ~((Asset.asset_class == 'gold') & (Asset.source == 'mf_link')),
+        not_mf_covered(allowed))
     has_assets = db.scalar(select(Asset.id).where(*asset_filter).limit(1)) is not None
     if not has_assets:
         gross_total = sum(mf_values.values(), ZERO)

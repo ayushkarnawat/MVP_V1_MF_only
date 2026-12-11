@@ -279,3 +279,46 @@ def test_native_gold_fund_counts_once_without_a_stored_mix(db_session, family, m
     result = compute(db_session, family)
     assert result.tracked_wealth == D('300')
     assert result.by_source['gold'] == {'mf_folios': D('300'), 'gold_inside_other_funds': D('0')}
+
+
+def _manual_gold_fund(db, member):
+    from app.models.reference import NavHistory, Scheme
+    scheme = Scheme(name='Synthetic Gold Fund', amc_name='Synthetic AMC',
+        sebi_category='Other Scheme - FoF Domestic')
+    db.add(scheme)
+    db.flush()
+    db.add(NavHistory(scheme_id=scheme.id, date=ON, nav=D('10')))
+    row = asset(db, member, value='300')
+    detail = db.get(GoldDetail, row.id)
+    detail.gold_type, detail.scheme_id, detail.held_in = 'fund', scheme.id, 'mf_folio'
+    db.add(AssetCashFlow(asset_id=row.id, flow_date=date(2020, 1, 1), kind='purchase',
+        quantity=D('30'), amount=D('300'), source='manual'))
+    db.flush()
+    return row, scheme
+
+
+def test_manual_gold_fund_not_counted_once_cas_folio_arrives(db_session, family):
+    from app.models.folio import Folio
+    from app.services.gold.holdings_reader import selected_assets
+    user, member = family
+    row, scheme = _manual_gold_fund(db_session, member)
+    asset(db_session, member, value='200')
+    assert compute(db_session, family).classes['gold'].gross_value == D('500')
+    db_session.add(Folio(household_member_id=member.id, scheme_id=scheme.id, folio_number='F1'))
+    db_session.flush()
+    result = compute(db_session, family)
+    assert result.classes['gold'].gross_value == D('200')
+    assert result.tracked_wealth == D('200')
+    assert row.id not in [a.id for a, _ in selected_assets(db_session, user.id, [member.id], ON)]
+    from app.api.gold import build_dashboard
+    assert D(build_dashboard(db_session, user.id, 'combined', ON).tiles.total_value) == D('200')
+
+
+def test_share_of_tracked_wealth_tile(db_session, family):
+    from app.api.gold import build_dashboard
+    user, member = family
+    assert build_dashboard(db_session, user.id, 'combined', ON).tiles.share_of_tracked_wealth is None
+    asset(db_session, member, value='300')
+    asset(db_session, member, kind='real_estate', value='700')
+    tiles = build_dashboard(db_session, user.id, 'combined', ON).tiles
+    assert tiles.share_of_tracked_wealth == D('30')

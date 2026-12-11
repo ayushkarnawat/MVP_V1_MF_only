@@ -112,8 +112,19 @@ def test_spine_migration_matches_models_and_round_trips(db_session):
     connection = db_session.connection()
     for table in reversed(tables):
         table.drop(connection)
+    # Later GRE migrations extend the spine's tables (0094: asset_liabilities.borrower_share_pct; 0096: the
+    # asset_reminder_state table); the models describe them together. 0095's table is not part of this model set.
+    later = []
+    for pattern in ('0094_gre_borrower_share.py', '0096_gre_reminder_state.py'):
+        later_path, = (Path(__file__).resolve().parents[2] / 'alembic/versions').glob(pattern)
+        later_spec = importlib.util.spec_from_file_location('gre_later_' + pattern[:4], later_path)
+        later_module = importlib.util.module_from_spec(later_spec)
+        later_spec.loader.exec_module(later_module)
+        later.append(later_module)
     with Operations.context(MigrationContext.configure(connection)):
         migration.upgrade()
+        for module in later:
+            module.upgrade()
         inspector = inspect(connection)
         for table in tables:
             actual = {column['name']: column for column in inspector.get_columns(table.name)}
@@ -123,6 +134,8 @@ def test_spine_migration_matches_models_and_round_trips(db_session):
                 assert str(actual[column.name]['type']) == str(column.type.compile(dialect=connection.dialect))
             expected_checks = {c.name for c in table.constraints if c.__class__.__name__ == 'CheckConstraint'}
             assert {c['name'] for c in inspector.get_check_constraints(table.name)} == expected_checks
+        for module in reversed(later):
+            module.downgrade()
         migration.downgrade()
         assert not set(t.name for t in tables) & set(inspect(connection).get_table_names())
         migration.upgrade()

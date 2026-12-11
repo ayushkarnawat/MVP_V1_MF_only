@@ -22,6 +22,12 @@ LITERAL = re.compile(r"""(["'`])(/[A-Za-z][^"'`\s]*)\1""")
 ALLOW: set[str] = {"/file"}  # a suffix test in export/api.ts (path.endsWith("/file")), not a call
 
 
+# Files that build URLs by string concatenation (`assetGet("/real-estate/properties/" + id + "/growth")`), so the
+# scanner only sees the pieces. A piece from these files is accepted when some route ends with it or starts with it
+# at a segment boundary ("/growth" -> .../properties/{id}/growth; "/places/pin" -> /places/pin/{pin}).
+CONCAT_FILES = {"frontend/src/features/gold/api.ts", "frontend/src/features/real-estate/api.ts"}
+
+
 def normalise(raw: str) -> str:
     """'/scenarios/${id}/results${query}?x=1' -> '/scenarios/{p}/results'."""
     path = raw.split("?", 1)[0]
@@ -42,6 +48,9 @@ def find_unknown(literals: dict[str, list[str]], openapi_paths: list[str]) -> li
     bad = []
     for path, files in sorted(literals.items()):
         if path in ALLOW:
+            continue
+        if set(files) <= CONCAT_FILES and any(
+                sample.endswith(path) or sample.startswith(path + "/") or sample == path for sample in samples):
             continue
         pattern = re.compile("^" + re.escape(path).replace(re.escape("{p}"), "[^/]+") + "$")
         if not any(pattern.match(sample) for sample in samples):

@@ -1,8 +1,9 @@
 """Gold contracts over the shared asset spine and pure gold engines."""
+import asyncio
 from dataclasses import replace
 import datetime as dt
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -452,6 +453,23 @@ def holding_view(db: Session, asset: Asset, share: Decimal, member_ids: list[UUI
         invested_label=visible.invested_label, return_label=visible.return_label, chip=visible.chip)
 
 
+def _share_of_tracked_wealth(db: Session, user_id: UUID, member_ids: list[UUID], on: date) -> Decimal | None:
+    """Gold class value over the Home tracked wealth, as a percent number (46.7 means 46.7%).
+
+    Uses the same net worth aggregator as the Home allocation, so the tile and Home agree.
+    """
+    from app.services.networth.aggregator import compute_networth
+    try:
+        result = asyncio.run(compute_networth(db, member_ids, on, user_id=user_id, trusted_members=True))
+    except RuntimeError:  # already inside an event loop: leave the tile as a dash rather than guess
+        return None
+    if result.tracked_wealth <= ZERO:
+        return None
+    gold = result.classes.get('gold')
+    value = gold.net_value if gold else ZERO
+    return (value * 100 / result.tracked_wealth).quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)
+
+
 def build_dashboard(db: Session, user_id: UUID, scope: str, on: date) -> Dashboard:
     context = resolve_scope(db, user_id, scope)
     selected = selected_assets(db, user_id, context.member_ids, on)
@@ -490,7 +508,9 @@ def build_dashboard(db: Session, user_id: UUID, scope: str, on: date) -> Dashboa
             profit_loss=price_result.gain if complete else None, realised_gain=realised,
             xirr=result.xirr * 100 if complete and result.xirr is not None else None,
             gold_quantity=sum((fine_grams.of(h) for h in holdings), ZERO) if complete else None,
-            sgb_interest_received=coupons, next_sgb_maturity=min(maturities) if maturities else None,
+            sgb_interest_received=coupons,
+            share_of_tracked_wealth=_share_of_tracked_wealth(db, user_id, context.member_ids, on),
+            next_sgb_maturity=min(maturities) if maturities else None,
             excluded_count=excluded_count, excluded_value=excluded_value),
         type_split=[TypeSplit(**vars(r)) for r in allocation.by_type(holdings,on)] if complete else [],
         holdings=rows, excluded_count=excluded_count, excluded_value=excluded_value, footnote=footnote)

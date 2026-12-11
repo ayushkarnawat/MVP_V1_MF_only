@@ -159,7 +159,10 @@ def test_summary_total_is_the_sum_of_per_row_rounded_values_not_a_rounded_sum(mo
     assert exact == Decimal("5212.010"), "the fixture must hold half-paise values for this test to mean anything"
     # 1,210.00 + 990.01 + 2,002.00 + 1,010.01
     assert summary["total_value"] == "5212.02"
-    assert allocation["buckets"][0]["current_value"] == "5212.02"
+    # The gold fund is its own live bucket now (reclassified by name, accepted GRE change), so the live buckets
+    # together carry the headline.
+    live = [b for b in allocation["buckets"] if b["status"] == "live"]
+    assert sum(Decimal(b["current_value"]) for b in live) == Decimal("5212.02")
     assert home["total_value"] == "5212.02"
 
 
@@ -407,7 +410,10 @@ def test_summary_and_allocation_match_an_independent_oracle_on_every_transaction
             expected = {root: oracle_totals(db, ids, FIXED_NOW.date()) for root, ids in scopes.items()}
         for root in scopes:
             summary = _get(runtime, f"{root}/portfolio-summary")
-            bucket = _get(runtime, f"{root}/portfolio-allocation")["buckets"][0]
+            # Gold funds are a separate live bucket (accepted GRE change): total the live buckets.
+            live = [b for b in _get(runtime, f"{root}/portfolio-allocation")["buckets"] if b["status"] == "live"]
+            bucket = {"invested": sum(Decimal(b["invested"]) for b in live),
+                      "gain_loss": sum(Decimal(b["gain_loss"]) for b in live)}
             oracle = expected[root]
             assert Decimal(summary["total_invested"]) == oracle["invested"], root
             assert Decimal(summary["total_value"]) == oracle["value"], root

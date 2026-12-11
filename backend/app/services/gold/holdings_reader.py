@@ -8,9 +8,11 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import func, select
+from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.orm import Session
 
 from app.models.assets import Asset, AssetCashFlow, AssetOwner, AssetValuation, GoldDetail
+from app.models.folio import Folio
 from app.models.reference import NavHistory
 from app.models.user import HouseholdMember
 from app.services.gold.fine_grams import GoldHolding
@@ -22,6 +24,17 @@ PURITY = {'24k': Decimal('1'), '22k': Decimal('0.916'),
           '18k': Decimal('0.750'), '14k': Decimal('0.585')}
 
 
+def not_mf_covered(member_ids: list[UUID]) -> ColumnElement[bool]:
+    """Exclude a manual gold-fund asset whose scheme is held in an MF folio in scope.
+
+    Read-time single-source rule: the MF value stays the only count, whichever of the
+    manual entry or the CAS import came first (the create-time 409 covers the other order).
+    """
+    covered = (select(GoldDetail.asset_id).join(Folio, Folio.scheme_id == GoldDetail.scheme_id)
+        .where(GoldDetail.gold_type == 'fund', Folio.household_member_id.in_(member_ids)))
+    return Asset.id.not_in(covered)
+
+
 def selected_assets(db: Session, user_id: UUID, member_ids: list[UUID], on: date
                     ) -> list[tuple[Asset, Decimal]]:
     shares = (select(AssetOwner.asset_id, func.sum(AssetOwner.share_pct).label('share'))
@@ -30,7 +43,8 @@ def selected_assets(db: Session, user_id: UUID, member_ids: list[UUID], on: date
         .group_by(AssetOwner.asset_id).subquery())
     return list(db.execute(select(Asset, shares.c.share).join(shares, shares.c.asset_id == Asset.id)
         .where(Asset.user_id == user_id, Asset.asset_class == 'gold',
-               Asset.acquired_on.is_(None) | (Asset.acquired_on <= on)).order_by(Asset.id)).all())
+               Asset.acquired_on.is_(None) | (Asset.acquired_on <= on),
+               not_mf_covered(member_ids)).order_by(Asset.id)).all())
 
 
 def quantity(detail: GoldDetail, flows: list[AssetCashFlow]) -> Decimal:

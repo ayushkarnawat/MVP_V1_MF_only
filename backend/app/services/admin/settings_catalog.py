@@ -74,7 +74,8 @@ def flags(db: Session, actor: AdminUser) -> list[FlagRow]:
         result.append(FlagRow(key=key, label={"mfcentral": "MF Central", "vault_forwarding": "Vault forwarding",
             "scenario_hypotheticals": "Scenario hypotheticals", "tutorial_links": "Tutorial links",
             "monthly_reminder_email": "Monthly reminder email", "news": "News", "nse_symbol_fill": "NSE symbol fill",
-            "gold": "Gold", "real_estate": "Real estate"}[key],
+            "gold": "Gold", "real_estate": "Real estate",
+                "assets.minors_enabled": "Minors' assets"}[key],
             note="Only the current environment can be changed here.", cells=cells,
             last_change=approved[0].at if approved else None))
     return result
