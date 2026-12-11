@@ -54,6 +54,6 @@ export const goldDashboardCopy = {
   },
   dash: "\u2013",
   todo: {
-    noValueTitle: "TODO(copy): wording",
+    noValueTitle: "Not enough information to work this out yet",
   },
 } as const;
