@@ -26,7 +26,7 @@ vi.mock("../features/import/ImportFlow", () => ({ ImportFlow: ({ householdMember
 </div> }));
 vi.mock("../features/auth/AuthContext", () => {
   const value = { me: { user_id: "u1", phone_number: "+919999999999", email: "alice@example.com", self_name: "Alice" }, logout: vi.fn() };
-  return { useAuth: () => value };
+  return { useAuth: () => value, useOptionalAuth: () => value };
 });
 
 const alice: HouseholdMember = { id: "m-1", name: "Alice (Me)", relationship: "self", relationship_other_label: null, origin: "onboarding", pan_masked: null, phone_number: null, email: null, name_from_statement: false, pan_conflict: null, pan_editable: false, profile_completion: 100, missing_fields: [], removed_with_last_import: false };
@@ -133,7 +133,7 @@ it("fetches household members and defaults to aggregate with one theme toggle an
 it("renders exactly one theme toggle on Add Data and leaves through Back", async () => {
   vi.mocked(authApi.getHouseholdMembers).mockResolvedValue([alice]);
   mount(); await dashboard();
-  fireEvent.click(screen.getByRole("button", { name: "+ Add data" }));
+  fireEvent.click(screen.getByRole("link", { name: "Mutual fund statement" }));
   await screen.findByTestId("import-for");
   expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/portfolio/mutual-funds");
   expect(screen.getAllByLabelText("Toggle theme")).toHaveLength(1);
@@ -214,7 +214,7 @@ it("all member options are enabled, undecorated and selectable for scope and Add
   const options = await screen.findAllByRole("option");
   for (const option of options) { expect(option.querySelector("svg.lucide-lock")).toBeNull(); expect(option).not.toHaveTextContent("%"); }
   fireEvent.click(screen.getByRole("option", { name: "Family Combined" }));
-  fireEvent.click(screen.getByRole("button", { name: "+ Add data" }));
+  fireEvent.click(screen.getByRole("link", { name: "Mutual fund statement" }));
   // UI round 2: in the family view with two members, Add data first asks whose data it is (the pop-up replaces
   // the choice that the import page's own dropdown used to offer, so the member options are checked there).
   const picker = await screen.findByRole("dialog", { name: "Whose data are you adding?" });
@@ -232,7 +232,7 @@ it("shows and dismisses the duplicate import notice after returning from Analyti
   vi.mocked(authApi.getHouseholdMembers).mockResolvedValue([alice]);
   mount(); await dashboard(); fireEvent.click(screen.getByRole("link", { name: "Analytics" }));
   await screen.findByRole("heading", { name: "Analytics test view" });
-  fireEvent.click(screen.getByRole("button", { name: "+ Add data" }));
+  fireEvent.click(screen.getByRole("link", { name: "Mutual fund statement" }));
   fireEvent.click(await screen.findByText("Close duplicate import"));
   expect(await screen.findByText("This statement was already imported")).toBeVisible();
   expect(screen.getByTestId("url").textContent).toBe("/portfolio/mutual-funds");
@@ -243,10 +243,10 @@ it("shows and dismisses the duplicate import notice after returning from Analyti
 it("does not resurrect an earlier dismissed-then-replaced import notice via Browser back", async () => {
   vi.mocked(authApi.getHouseholdMembers).mockResolvedValue([alice]);
   mount(); await dashboard();
-  fireEvent.click(screen.getByRole("button", { name: "+ Add data" }));
+  fireEvent.click(screen.getByRole("link", { name: "Mutual fund statement" }));
   fireEvent.click(await screen.findByText("Close duplicate import"));
   expect(await screen.findByText("This statement was already imported")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "+ Add data" }));
+  fireEvent.click(screen.getByRole("link", { name: "Mutual fund statement" }));
   fireEvent.click(await screen.findByText("Finish import"));
   expect(await screen.findByText("12 transactions added · 2 already saved")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Dismiss import notice" }));
@@ -257,7 +257,7 @@ it("does not resurrect an earlier dismissed-then-replaced import notice via Brow
 
 it("shows the success notice and family details after returning to Dashboard", async () => {
   vi.mocked(authApi.getHouseholdMembers).mockResolvedValue([alice]);
-  mount(); await dashboard(); fireEvent.click(screen.getByRole("button", { name: "+ Add data" }));
+  mount(); await dashboard(); fireEvent.click(screen.getByRole("link", { name: "Mutual fund statement" }));
   fireEvent.click(await screen.findByText("Finish import"));
   expect(await screen.findByText("12 transactions added · 2 already saved")).toBeVisible();
   for (const text of ["Alice: 3 added", "Ramesh: 9 added, 2 already saved", "History starts mid-year."]) expect(screen.getByText(text)).toBeVisible();
@@ -268,7 +268,7 @@ it("ShellRoot supplies real scope and import providers inside its router", async
   expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
   expect(await screen.findByRole("combobox", { name: "Portfolio scope" })).toHaveTextContent("Family Combined");
-  fireEvent.click(screen.getByRole("button", { name: "+ Add data" }));
+  fireEvent.click(screen.getByRole("link", { name: "Mutual fund statement" }));
   // UI round 2: the family view asks whose data it is before the import page opens.
   const picker = await screen.findByRole("dialog", { name: "Whose data are you adding?" });
   fireEvent.click(within(picker).getAllByRole("radio")[0]);

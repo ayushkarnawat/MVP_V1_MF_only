@@ -7,7 +7,7 @@ import { getScenarioResult, listScenarios } from "./api";
 import PlanningPage from "./PlanningPage";
 
 vi.mock("./api", () => ({ listScenarios: vi.fn(), getScenarioResult: vi.fn() }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "u-1" } }) }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "u-1" } }), useOptionalAuth: () => ({ me: { user_id: "u-1" } }) }));
 
 beforeEach(() => { vi.clearAllMocks(); window.history.replaceState(null, ""); });
 

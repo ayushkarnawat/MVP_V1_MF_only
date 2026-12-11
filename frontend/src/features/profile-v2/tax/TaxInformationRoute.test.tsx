@@ -6,7 +6,7 @@ import * as api from "./taxInfoApi";
 import { taxInfoSharma } from "./taxInfoFixtures";
 
 vi.mock("./taxInfoApi", () => ({ fetchTaxProfiles: vi.fn(), saveTaxProfile: vi.fn() }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => ({ me: null, logout: vi.fn() }) }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => ({ me: null, logout: vi.fn() }), useOptionalAuth: () => ({ me: null, logout: vi.fn() }) }));
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(api.fetchTaxProfiles).mockResolvedValue(structuredClone(taxInfoSharma));

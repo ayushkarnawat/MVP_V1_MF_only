@@ -8,7 +8,7 @@ import { HOUSEHOLD_FIXTURE } from "../fixtures/members";
 import { ChangeHeadDialog } from "./ChangeHeadDialog";
 
 const auth = vi.hoisted(() => ({ me: null as MeResponse | null, logout: vi.fn(), refreshMe: vi.fn() }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("@/features/auth/api", async () => {
   const actual = await vi.importActual<typeof import("@/features/auth/api")>("@/features/auth/api");
   return {

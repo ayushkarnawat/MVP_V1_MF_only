@@ -97,6 +97,8 @@ class Allocation:
     rough_entry_count: int = 0
     performance_value: Decimal | None = None
     performance_excluded_value: Decimal = Decimal("0")
+    # Net (after loans) property class total; classes[].value stays gross. None for MF-only payloads.
+    real_estate_net: Decimal | None = None
 
 
 def _zero(value: Decimal) -> Decimal:
@@ -442,4 +444,5 @@ async def load_allocation(
     return replace(mf, total_value=gross, classes=classes, members=member_rows,
         by_source=result.by_source, tracked_wealth=result.tracked_wealth,
         footnotes=tuple(result.footnotes), rough_entry_count=result.rough_entry_count,
-        performance_value=result.performance_value, performance_excluded_value=result.performance_excluded_value)
+        performance_value=result.performance_value, performance_excluded_value=result.performance_excluded_value,
+        real_estate_net=result.classes['real_estate'].net_value if 'real_estate' in result.classes else Decimal('0'))

@@ -4,7 +4,7 @@ import type { ContactChangeChannel } from "@/features/auth/types";
 import { ContactChangeDialog } from "./ContactChangeDialog";
 
 const auth = vi.hoisted(() => ({ requestContactChange: vi.fn(), verifyContactChange: vi.fn() }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 
 const onClose = vi.fn();
 const onChanged = vi.fn();

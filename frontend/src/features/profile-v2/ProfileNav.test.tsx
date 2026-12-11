@@ -6,7 +6,7 @@ import { renderInShell } from "@/shell/testing";
 import { ProfileNav } from "./ProfileNav";
 
 const auth = vi.hoisted(() => ({ logout: vi.fn() }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 
 function Probe() {
   const location = useLocation();

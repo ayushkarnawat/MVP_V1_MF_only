@@ -8,7 +8,7 @@ vi.mock("../import/ImportFlow", () => ({
 }));
 
 const updateMe = vi.fn();
-vi.mock("./AuthContext", () => ({ useAuth: () => ({ updateMe }) }));
+vi.mock("./AuthContext", () => ({ useAuth: () => ({ updateMe }), useOptionalAuth: () => ({ updateMe }) }));
 
 vi.mock("./api", () => ({
   listHouseholdMembers: vi.fn(async () => [{ id: "self-1", relationship: "self" }]),

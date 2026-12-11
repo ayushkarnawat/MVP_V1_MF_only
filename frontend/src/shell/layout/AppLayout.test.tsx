@@ -8,7 +8,7 @@ import { PageState } from "./PageState";
 import { useFreshness } from "@/lib/freshness/useFreshness";
 import { fxAllCurrent, fxFlagOff } from "@/lib/freshness/fixtures";
 const freshnessAuth = vi.hoisted(() => ({ me: { user_id: "freshness-user-1" } }));
-vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => freshnessAuth }));
+vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => freshnessAuth, useOptionalAuth: () => freshnessAuth }));
 vi.mock("@/lib/freshness/useFreshness");
 beforeEach(() => {
   localStorage.clear();

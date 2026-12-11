@@ -15,7 +15,7 @@ const auth = vi.hoisted(() => ({
   refreshMe: vi.fn(),
   requestAccountDeletion: vi.fn(),
 }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 // The terms block is the existing section, unchanged; it reads the legal documents through this module.
 vi.mock("@/features/legal/api", async importOriginal => ({
   ...(await importOriginal<typeof import("@/features/legal/api")>()),

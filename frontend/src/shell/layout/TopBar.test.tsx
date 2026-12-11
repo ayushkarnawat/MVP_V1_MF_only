@@ -6,7 +6,7 @@ import { TopBar } from "./TopBar";
 vi.mock("../../features/notifications/useNotifications", () => ({ useNotifications: () => ({
   items: [], unread: 3, status: "ready", markRead: vi.fn(), markAllRead: vi.fn(), reload: vi.fn(),
 }) }));
-vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => ({ me: null }) }));
+vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => ({ me: null }), useOptionalAuth: () => ({ me: null }) }));
 
 function mount(path = "/home") {
   const openImport = vi.fn();
@@ -24,8 +24,8 @@ it("shows the frame controls without an avatar and calls openImport", () => {
   expect(screen.getByRole("combobox", { name: "Portfolio scope" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Toggle theme" })).toBeInTheDocument();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "+ Add data" }));
-  expect(openImport).toHaveBeenCalledWith();
+  fireEvent.click(screen.getByRole("link", { name: "Mutual fund statement" }));
+  expect(openImport).toHaveBeenCalledWith(undefined);
 });
 
 it("TopBar has no search input and its Ask Mira button still opens the Mira dialog", async () => {
@@ -47,7 +47,7 @@ it("TopBar control order: Ask Mira left; selector, Add data, bell, divider, them
   mount();
   const mira = screen.getByRole("button", { name: /Ask Mira/ });
   const selector = screen.getByRole("combobox", { name: "Portfolio scope" });
-  const add = screen.getByRole("button", { name: "+ Add data" });
+  const add = screen.getByText("+ Add data");
   const divider = screen.getByRole("separator");
   const theme = screen.getByRole("button", { name: "Toggle theme" });
   expect(divider).toHaveAttribute("aria-orientation", "vertical");
@@ -64,7 +64,7 @@ it("no-selector pages omit the selector without moving the rest", () => {
   mount("/help");
   expect(screen.queryByRole("combobox", { name: "Portfolio scope" })).not.toBeInTheDocument();
   const mira = screen.getByRole("button", { name: /Ask Mira/ });
-  const add = screen.getByRole("button", { name: "+ Add data" });
+  const add = screen.getByText("+ Add data");
   const divider = screen.getByRole("separator");
   const theme = screen.getByRole("button", { name: "Toggle theme" });
   expect(before(mira, add)).toBe(true);

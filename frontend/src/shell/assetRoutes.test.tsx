@@ -9,7 +9,7 @@ import { RegistryContext } from "./registry/RegistryContext";
 import { Sidebar } from "./layout/Sidebar";
 
 const auth = vi.hoisted(() => ({ me: { user_id: "synthetic-user", flags: {} as Record<string, boolean> } }));
-vi.mock("../features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("../features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 function Location() { return <output data-testid="asset-location">{useLocation().pathname}</output>; }
 
 it.each([["gold", "portfolio-gold", paths.gold()], ["real_estate", "portfolio-real-estate", paths.realEstate()]] as const)(

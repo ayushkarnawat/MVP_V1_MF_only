@@ -46,6 +46,9 @@ const SCAN_ALLOWLIST = new Set<string>([
   "features/analytics/OverlapSection.tsx",
   "features/analytics/StockHoldingsSection.tsx",
   "features/analytics/ValuationSection.tsx",
+  // Gold: the price-override field label "As on *" and the ETF gram-factor hint are mockup-approved wording (G11, V3), not data-date labels.
+  "features/gold/goldDetailCopy.ts",
+  "features/gold/goldAddCopy.ts",
 ]);
 
 describe("formatDataDate", () => {

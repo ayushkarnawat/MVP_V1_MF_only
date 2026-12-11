@@ -11,7 +11,7 @@ import { useImport, useScope } from "../scope/ScopeContext";
 import { ImportProvider } from "./ImportProvider";
 
 vi.mock("../../features/import/casResumeState", () => ({ clearCasResumeStep2: vi.fn() }));
-vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "u-1" } }) }));
+vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "u-1" } }), useOptionalAuth: () => ({ me: { user_id: "u-1" } }) }));
 const flow = vi.hoisted(() => ({ mounted: [] as string[], unmounted: [] as string[] }));
 vi.mock("../../features/import/ImportFlow", () => ({ ImportFlow: ({ householdMemberId, onDone }: { householdMemberId: string; onDone: (notice?: { text: string; details?: string[] }) => void }) => {
   useEffect(() => { flow.mounted.push(householdMemberId); return () => { flow.unmounted.push(householdMemberId); }; }, [householdMemberId]);

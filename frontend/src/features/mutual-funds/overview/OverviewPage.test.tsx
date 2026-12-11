@@ -26,7 +26,7 @@ const legacy = vi.hoisted(() => ({
 }));
 const auth = vi.hoisted(() => ({ me: { user_id: "u-1" } as { user_id: string } | null }));
 vi.mock("../../auth/session", () => ({ getToken: () => "t1" }));
-vi.mock("../../auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("../../auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("../api", () => ({ ...mocks, ...wealthApi }));
 // The moved legacy parts call these old API modules themselves (they live in components/mf, outside the feature).
 vi.mock("../../import/api", () => ({ postOpeningBalance: legacy.postOpeningBalance }));

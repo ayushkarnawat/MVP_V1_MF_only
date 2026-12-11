@@ -8,7 +8,7 @@ import { useScope } from "./ScopeContext";
 // Pages may not import the auth feature (only its session file), so the signed-in user's id, which the search
 // recents are keyed by, travels through the scope value.
 const auth = vi.hoisted(() => ({ me: { user_id: "account-a" } as { user_id: string } | null }));
-vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("../../features/auth/api", () => ({ getHouseholdMembers: vi.fn() }));
 vi.mock("../../lib/apiClient", () => ({ invalidateApiCache: vi.fn() }));
 

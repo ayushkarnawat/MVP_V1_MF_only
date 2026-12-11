@@ -8,7 +8,7 @@ import { MemberBanners } from "./MemberBanners";
 import { useScope } from "./ScopeContext";
 import { useLocation } from "react-router";
 
-vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => ({ me: { phone_number: "123", email: "a@example.test" } }) }));
+vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => ({ me: { phone_number: "123", email: "a@example.test" } }), useOptionalAuth: () => ({ me: { phone_number: "123", email: "a@example.test" } }) }));
 vi.mock("../../lib/apiClient", () => ({ invalidateApiCache: vi.fn() }));
 vi.mock("../../features/dashboard/members/CompleteProfileDialog", () => ({ CompleteProfileDialog: (props: CompleteProfileDialogProps) => <div role="dialog" aria-label={props.member.name}>
   <span>{props.accountPhone} {props.accountEmail}</span>

@@ -29,7 +29,7 @@ const api = vi.hoisted(() => ({
 const searchProps = vi.hoisted(() => vi.fn());
 vi.mock("../api", () => api);
 vi.mock("../../auth/session", () => ({ getToken: () => "example-session" }));
-vi.mock("../../auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "example-user" } }) }));
+vi.mock("../../auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "example-user" } }), useOptionalAuth: () => ({ me: { user_id: "example-user" } }) }));
 vi.mock("../../../components/wealth-graph/WealthGraph", () => ({ WealthGraph: () => null }));
 vi.mock("../../../components/wealth-graph/useWealthSeries", () => ({
   useWealthSeries: () => ({ status: "loading", data: null, refreshing: false, retry: vi.fn() }),

@@ -6,7 +6,7 @@ import { fxReminderMembers, fxSettings } from "../../features/notifications/fixt
 import NotificationsSettingsWrapper from "./NotificationsSettingsWrapper";
 
 vi.mock("../../features/notifications/api");
-vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => ({ me: null, logout: vi.fn() }) }));
+vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => ({ me: null, logout: vi.fn() }), useOptionalAuth: () => ({ me: null, logout: vi.fn() }) }));
 beforeEach(() => {
   vi.mocked(api.getPreferences).mockResolvedValue(structuredClone(fxSettings));
   vi.mocked(api.getReminderSettings).mockResolvedValue(structuredClone(fxReminderMembers));

@@ -12,7 +12,8 @@ vi.mock("@/features/explore/components/ScoreCard", () => ({
   ScoreCard: ({ schemeId }: { schemeId: string }) => <div data-testid="shared-score-card" data-scheme-id={schemeId} />,
 }));
 afterEach(cleanup);
-beforeEach(() => vi.mocked(getFundScore).mockReset());
+// Braces: a returned mock would be run by vitest as the hook teardown and hang on the never-resolving implementation.
+beforeEach(() => { vi.mocked(getFundScore).mockReset(); });
 it.each(["ready", "provisional", "small_peer_group", "data_incomplete", "held", "not_scored"] as const)(
   "%s_reuses_explore_card_then_diagnostics_from_the_same_endpoint",
   async (state) => {

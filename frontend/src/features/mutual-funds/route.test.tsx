@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../auth/session", () => ({ getToken: () => "t1" }));
 vi.mock("./api", () => mocks);
-vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ me: null }) }));
+vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ me: null }), useOptionalAuth: () => ({ me: null }) }));
 vi.mock("../analytics/AnalyticsView", () => ({ AnalyticsView: () => <h1>Analytics screen</h1> }));
 vi.mock("../history/HistoryView", () => ({ HistoryView: () => <h1>History screen</h1> }));
 vi.mock("../dashboard/DashboardView", () => ({ DashboardView: () => <h1>Dashboard screen</h1> }));

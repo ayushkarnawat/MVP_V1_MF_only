@@ -17,7 +17,7 @@ const auth = vi.hoisted(() => ({
   requestContactChange: vi.fn(),
   verifyContactChange: vi.fn(),
 }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("@/features/auth/api", () => ({ listHouseholdMembers: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ invalidateApiCache: vi.fn() }));
 

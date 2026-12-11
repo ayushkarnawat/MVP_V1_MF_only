@@ -1,6 +1,6 @@
 import { ChevronDown, Plus, TriangleAlert } from "lucide-react";
 import { InvestmentsAssetRows } from "@/shell/InvestmentsAssetRows";
-import { getAllocation } from "../home/api";
+import { getInvestmentsAllocation } from "@/shell/investmentsAllocation";
 import { PageSearch } from "@/components/search/PageSearch";
 import { PageLayout } from "@/shell/layout/PageLayout";
 import { useImport, useScope } from "@/shell/scope/ScopeContext";
@@ -47,7 +47,7 @@ export default function PortfolioPage() {
   );
 
   const classes = usePortfolioSection(
-    signal => getAllocation(scope, signal),
+    signal => getInvestmentsAllocation(scope, signal),
     [scopeKey]
   );
 

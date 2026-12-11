@@ -139,6 +139,7 @@ class AllocationResponse(Envelope):
     rough_entry_count: int = 0
     performance_value: PlainDecimal | None = None
     performance_excluded_value: PlainDecimal = Decimal('0')
+    real_estate_net: PlainDecimal | None = None
     source: Literal["analytics", "dashboard_buckets"]
     approximate: bool
     total_value: PlainDecimal

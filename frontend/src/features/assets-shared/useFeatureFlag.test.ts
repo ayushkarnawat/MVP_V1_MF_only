@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { useFeatureFlag } from "./useFeatureFlag";
 
 const auth = vi.hoisted(() => ({ me: null as { flags?: Record<string, boolean> } | null }));
-vi.mock("../auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("../auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 
 it("defaults off and follows auth flag changes", () => {
   const { result, rerender } = renderHook(() => useFeatureFlag("gold"));

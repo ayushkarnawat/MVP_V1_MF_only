@@ -7,7 +7,7 @@ import { parsePrintFragment } from "../../print/printFragment";
 import { resetFolioVisibilityForTests } from "../../lib/folioVisibility";
 const api = vi.hoisted(() => ({ createExport: vi.fn(), getExportStatus: vi.fn(), downloadExportFile: vi.fn(), cancelExport: vi.fn() }));
 vi.mock("./api", async original => ({ ...await original<typeof import("./api")>(), ...api }));
-vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ me: { self_name: "Demo Holder" } }) }));
+vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ me: { self_name: "Demo Holder" } }), useOptionalAuth: () => ({ me: { self_name: "Demo Holder" } }) }));
 const members = [{ id: "11111111-1111-4111-8111-111111111111", name: "Demo Holder" }, { id: "22222222-2222-4222-8222-222222222222", name: "Demo Member" }];
 function mount(path = "/portfolio/mutual-funds/performance", household = members) { return renderInShell(<ExportHost />, { path, scope: { members: household } }); }
 function open() { fireEvent.click(screen.getByRole("button", { name: "Export PDF" })); return screen.getByRole("dialog"); }

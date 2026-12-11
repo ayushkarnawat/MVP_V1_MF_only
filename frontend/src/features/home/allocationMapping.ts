@@ -9,6 +9,8 @@ export type AllocationPayload = AllocationResponse & {
   rough_entry_count?: number;
   performance_value?: string | null;
   performance_excluded_value?: string;
+  // Net (after loans) property class total; classes[].value stays gross. Absent without module assets.
+  real_estate_net?: string;
 };
 
 // Display-only ratio, keeping backend decimal strings exact until rounding for the screen.
@@ -29,9 +31,10 @@ export function netPropertyRow(data: AllocationPayload): ClassRowOut | null {
   const row = data.classes.find(candidate => candidate.key === "real_estate" && candidate.status === "live");
   const sources = Object.values(data.by_source?.real_estate ?? {});
   const nonzero = sources.filter(value => compareDecimalStrings(value, "0") !== 0);
-  // Each source is net; classes[].value and percentage are gross. The API has no net class total.
-  // Do not add money on the client when several sources contribute to this class.
-  const value = nonzero.length === 1 ? nonzero[0] : nonzero.length === 0 ? sources[0] : undefined;
+  // classes[].value and percentage are gross; real_estate_net (or the net per-source values) is the net total.
+  // Never add money on the client when only per-source values exist and several contribute.
+  // Prefer the API's net class total; the per-source fallback serves payloads that predate it.
+  const value = data.real_estate_net ?? (nonzero.length === 1 ? nonzero[0] : nonzero.length === 0 ? sources[0] : undefined);
   if (!row || value === undefined) return null;
   return { ...row, value, percentage: trackedShare(value, data.tracked_wealth) };
 }

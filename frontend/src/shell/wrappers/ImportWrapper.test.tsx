@@ -11,7 +11,7 @@ import ImportWrapper from "./ImportWrapper";
 // Design: Docs/orchestration/2026-11-12-batch-c-planning-workbook.html, section 5 ("Which view after an import: every case").
 // Uses the real ScopeProvider so the scope reset rule is part of what is tested. Red until C-9 builds it.
 const auth = vi.hoisted(() => ({ me: { user_id: "account-a" } }));
-vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("../../features/auth/api", () => ({ getHouseholdMembers: vi.fn() }));
 vi.mock("../../lib/apiClient", () => ({ invalidateApiCache: vi.fn() }));
 vi.mock("../../features/import/ImportFlow", () => ({

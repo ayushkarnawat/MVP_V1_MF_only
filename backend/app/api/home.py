@@ -258,6 +258,7 @@ async def _allocation(db: Session, user: User, member_id: uuid.UUID | None, now_
             'rough_entry_count': allocation.rough_entry_count,
             'performance_value': None if allocation.performance_value is None else _money(allocation.performance_value),
             'performance_excluded_value': _money(allocation.performance_excluded_value),
+            **({} if allocation.real_estate_net is None else {'real_estate_net': _money(allocation.real_estate_net)}),
         } if allocation.tracked_wealth is not None else {}),
         members=None if allocation.members is None else [
             {"id": str(row.member_id), "name": row.name, "value": _money(row.value),

@@ -53,6 +53,9 @@ def test_home_loader_merges_modules_after_reading_stored_mix(monkeypatch):
     assert result.total_value == D('2200')
     assert result.tracked_wealth == D('1100')
     assert result.by_source == merged.by_source
+    # Net property total rides next to the gross classes[].value; the gross row is untouched.
+    assert result.real_estate_net == D('-100')
+    assert next(r for r in result.classes if r.key == 'real_estate').value == D('1000')
     assert result.members[0].value == D('2200') and result.members[0].percentage == D('100')
     assert result.footnotes == tuple(merged.footnotes)
     assert next(r for r in result.classes if r.key == 'gold').value == D('500')
@@ -128,7 +131,7 @@ def test_home_route_rounds_money_and_omits_module_fields_without_assets(monkeypa
         value = D('100.005') if has_assets else D('100')
         merged = replace(base, total_value=value,
             tracked_wealth=value if has_assets else None,
-            by_source={'gold': {'manual': value}},
+            by_source={'gold': {'manual': value}}, real_estate_net=D('50.005') if has_assets else None,
             classes=tuple(replace(r, value=value) if r.key == 'gold' else r for r in base.classes))
         monkeypatch.setattr(home, 'load_allocation', AsyncMock(return_value=merged))
         response = asyncio.run(home._allocation(object(), SimpleNamespace(id=uid), mid, now))
@@ -137,5 +140,6 @@ def test_home_route_rounds_money_and_omits_module_fields_without_assets(monkeypa
         assert next(r['value'] for r in payload['classes'] if r['key'] == 'gold') == payload['total_value']
         if has_assets:
             assert payload['tracked_wealth'] == payload['by_source']['gold']['manual'] == '100.01'
+            assert payload['real_estate_net'] == '50.01'
         else:
-            assert 'tracked_wealth' not in payload and 'by_source' not in payload
+            assert 'tracked_wealth' not in payload and 'by_source' not in payload and 'real_estate_net' not in payload

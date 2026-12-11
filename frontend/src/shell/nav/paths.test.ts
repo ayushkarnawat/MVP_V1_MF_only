@@ -67,6 +67,7 @@ const cases = [
   [() => paths.profileFolioHealth(), "/profile/folio-health", "profile-folio-health"],
   [() => paths.profileTax(), "/profile/tax", "profile-tax"],
   [() => paths.profileDataPrivacy(), "/profile/data-privacy", "profile-data-privacy"],
+  [() => paths.dataSources(), "/profile/data-sources", "profile-data-sources"],
   [() => paths.importHealth(), "/profile/import-health", "profile-import-health"],
   [() => paths.contacts(), "/contacts", "contacts"],
   [() => paths.help(), "/help", "help"],

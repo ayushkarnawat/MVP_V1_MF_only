@@ -23,6 +23,11 @@ it("selects an already-net source, ignoring zero sources without adding money", 
     by_source: { real_estate: { manual: "-500.00", mutual_funds: "0.00" } } });
   expect(row).toMatchObject({ value: "-500.00", percentage: "-50.0" });
 });
+it("uses the API net class total when present, even with several sources", () => {
+  const row = netPropertyRow({ ...allocation, tracked_wealth: "1000.00", real_estate_net: "300.00",
+    by_source: { real_estate: { manual: "100", mutual_funds: "200" } } });
+  expect(row).toMatchObject({ value: "300.00", percentage: "30.0" });
+});
 it("keeps missing or multiple net sources unavailable", () => {
   expect(netPropertyRow({ ...allocation, by_source: undefined })).toBeNull();
   expect(netPropertyRow({ ...allocation, by_source: { real_estate: { manual: "100", mutual_funds: "200" } } })).toBeNull();

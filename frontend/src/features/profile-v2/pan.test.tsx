@@ -12,7 +12,7 @@ const auth = vi.hoisted(() => ({
   me: null as MeResponse | null,
   logout: vi.fn(), updateMe: vi.fn(), refreshMe: vi.fn(), requestAccountDeletion: vi.fn(), requestContactChange: vi.fn(), verifyContactChange: vi.fn(),
 }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("@/features/auth/api", () => ({ listHouseholdMembers: vi.fn() }));
 vi.mock("@/features/import/api", () => ({ getHouseholdImportHistory: vi.fn(), deleteHouseholdImport: vi.fn(), deleteMemberPortfolio: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ invalidateApiCache: vi.fn() }));

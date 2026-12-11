@@ -40,7 +40,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../auth/session", () => ({ getToken: () => "t1" }));
-vi.mock("../../auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "u-1" } }) }));
+vi.mock("../../auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "u-1" } }), useOptionalAuth: () => ({ me: { user_id: "u-1" } }) }));
 vi.mock("../api", () => mocks);
 vi.mock("@/features/fund-scores/api", () => ({ fetchFundScores: mocks.fetchFundScores }));
 vi.mock("../../import/api", () => ({ postOpeningBalance: vi.fn().mockResolvedValue({}) }));

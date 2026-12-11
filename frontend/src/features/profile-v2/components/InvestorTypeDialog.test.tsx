@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InvestorTypeDialog } from "./InvestorTypeDialog";
 
 const auth = vi.hoisted(() => ({ updateMe: vi.fn() }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 
 const onClose = vi.fn();
 

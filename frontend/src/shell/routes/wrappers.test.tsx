@@ -19,7 +19,7 @@ const auth = vi.hoisted(() => ({
   me: { user_id: "u-1", email: "alice@example.test", phone_number: "123" } as { user_id: string; email: string | null; phone_number: string | null } | null,
   logout: vi.fn(), requestAccountDeletion: vi.fn(), requestContactChange: vi.fn(), verifyContactChange: vi.fn(),
 }));
-vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("../../lib/apiClient", () => ({ invalidateApiCache: vi.fn() }));
 // The Home page fetches its own data; route tests keep it out of the way like the other live screens.
 vi.mock("../../features/home/HomePage", () => ({ default: () => <h1>Home</h1> }));

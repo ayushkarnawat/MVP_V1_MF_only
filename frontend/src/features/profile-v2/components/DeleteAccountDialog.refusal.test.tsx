@@ -4,7 +4,7 @@ import { ApiError } from "@/lib/apiClient";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
 
 const auth = vi.hoisted(() => ({ requestAccountDeletion: vi.fn() }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 
 const MESSAGE = "The Head of Family was changed in the last 24 hours. You can delete this account after the undo window closes on 6 Nov 2026, 3:33 PM IST.";
 const REFUSAL = new ApiError(409, { code: "head_change_undo_window", message: MESSAGE, available_after: "2026-11-06T10:03:00+00:00" });

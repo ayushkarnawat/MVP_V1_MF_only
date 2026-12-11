@@ -71,6 +71,7 @@ const urlMap = [
   ["profile-subscription", "/profile/subscription"],
   ["profile-tax", "/profile/tax"],
   ["profile-data-privacy", "/profile/data-privacy"],
+  ["profile-data-sources", "/profile/data-sources"],
   ["profile-import-health", "/profile/import-health"],
   ["contacts", "/contacts"],
   ["help", "/help"],

@@ -5,7 +5,7 @@ import { renderInShell } from "@/shell/testing";
 import SubscriptionPage from "./SubscriptionPage";
 
 const auth = vi.hoisted(() => ({ logout: vi.fn() }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 
 const LIVE_ROUTES = buildRegistry().map(route => route.id.startsWith("profile") ? { ...route, status: "live" as const } : route);
 

@@ -21,7 +21,7 @@ const auth = vi.hoisted(() => ({
   me: null as MeResponse | null,
   logout: vi.fn(), updateMe: vi.fn(), refreshMe: vi.fn(), requestAccountDeletion: vi.fn(), requestContactChange: vi.fn(), verifyContactChange: vi.fn(),
 }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("@/features/notifications/api");
 vi.mock("@/features/auth/api", () => ({ listHouseholdMembers: vi.fn(), createHouseholdMember: vi.fn() }));
 vi.mock("@/features/import/api", () => ({ getHouseholdImportHistory: vi.fn(), deleteHouseholdImport: vi.fn(), deleteMemberPortfolio: vi.fn() }));
@@ -53,7 +53,7 @@ const currentLabel = () => {
 const PROFILE_IDS = [
   "profile", "profile-personal", "profile-family", "profile-connected-accounts", "profile-settings",
   "profile-settings-notifications", "profile-settings-preferences", "profile-settings-security", "profile-settings-import-history",
-  "profile-subscription", "profile-tax", "profile-data-privacy", "profile-import-health", "profile-folio-health",
+  "profile-subscription", "profile-tax", "profile-data-privacy", "profile-data-sources", "profile-import-health", "profile-folio-health",
 ];
 
 beforeEach(() => {
@@ -71,7 +71,7 @@ beforeEach(() => {
 });
 
 describe("Profile routes in the real shell registry (contract v1.4)", () => {
-  it("has exactly the fourteen Profile routes, all live", () => {
+  it("has exactly the fifteen Profile routes, all live", () => {
     const profile = buildRegistry().filter(route => route.id === "profile" || route.id.startsWith("profile-"));
     expect(profile.map(route => route.id).sort()).toEqual([...PROFILE_IDS].sort());
     expect(profile.filter(route => route.status !== "live").map(route => route.id)).toEqual([]);
