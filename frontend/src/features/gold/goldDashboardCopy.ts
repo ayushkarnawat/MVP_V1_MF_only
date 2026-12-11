@@ -11,12 +11,23 @@ export const goldDashboardCopy = {
   allocation: {
     title: "By gold type",
     hint: "current value",
+    insight: "{paper} of your gold is in paper form (SGB, ETF, fund); {physical} is physical.",
     legend: {
       sgb: "SGB",
       etf: "Gold ETF",
       fund: "Gold Fund",
       physical: "Physical",
     },
+  },
+  memberScope: {
+    xirrLabel: "XIRR",
+    only: "only",
+  },
+  stale: {
+    feedDelayed: "feed delayed",
+    banner: "Gold rate has not updated for {n} business days. Values use the last price ({date}). We are retrying.",
+    details: "Details",
+    priceDelayed: "Price delayed",
   },
   familyTotal: "Family total",
   fine: "fine",

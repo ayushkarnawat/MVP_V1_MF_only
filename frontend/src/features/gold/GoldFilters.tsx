@@ -31,8 +31,8 @@ export function GoldFilters({ type, onTypeChange }: GoldFiltersProps) {
               onClick={() => onTypeChange(option.value)}
               className={`rounded-full border px-3 py-1 text-[length:var(--type-caption-size)] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)] ${
                 isSelected
-                  ? "border-transparent bg-[var(--pos-bg)] text-[var(--pos-text)]"
-                  : "border-[var(--ui-border)] bg-transparent text-[var(--ui-text-muted)] hover:border-[var(--ui-border-hover)] hover:text-[var(--ui-text)]"
+                  ? "border-transparent bg-[var(--ui-text)] text-[var(--ui-page)]"
+                  : "border-[var(--ui-border)] bg-[var(--ui-card)] text-[var(--ui-text-muted)] hover:border-[var(--ui-border-hover)] hover:text-[var(--ui-text)]"
               }`}
             >
               {option.label}

@@ -1,4 +1,10 @@
-import { formatCompactRupees, formatGrams, formatPercent, formatRupees } from "../../lib/format";
+import {
+  formatCompactRupees,
+  formatDate,
+  formatGrams,
+  formatPercent,
+  formatRupees,
+} from "../../lib/format";
 import { assetsSharedCopy } from "../assets-shared/assetsSharedCopy";
 import { goldCopy } from "./goldCopy";
 import { goldDashboardCopy } from "./goldDashboardCopy";
@@ -8,6 +14,8 @@ export interface GoldTilesProps {
   tiles: GoldTilesData;
   holdingsCount?: number;
   sgbCount?: number;
+  asOf?: string;
+  isMemberScope?: boolean;
 }
 
 interface TileItem {
@@ -31,15 +39,20 @@ function formatMaturityMonth(iso: string): string {
   }).format(new Date(iso));
 }
 
-export function GoldTiles({ tiles, holdingsCount, sgbCount }: GoldTilesProps) {
+export function GoldTiles({ tiles, holdingsCount, sgbCount, asOf, isMemberScope }: GoldTilesProps) {
   const excludedCount = tiles.excluded_count;
   const withCostCount = holdingsCount !== undefined ? Math.max(0, holdingsCount - excludedCount) : undefined;
 
-  const totalValueSub =
+  const holdingsCountText =
     holdingsCount !== undefined
       ? excludedCount > 0
         ? `${formatHoldingsCount(holdingsCount)} · ${goldDashboardCopy.tileSub.includesWithoutCost.replace("{count}", String(excludedCount))}`
         : formatHoldingsCount(holdingsCount)
+      : undefined;
+
+  const totalValueSub =
+    holdingsCountText !== undefined
+      ? [asOf ? formatDate(asOf) : null, holdingsCountText].filter(Boolean).join(" · ")
       : undefined;
 
   const investedSub =
@@ -85,7 +98,7 @@ export function GoldTiles({ tiles, holdingsCount, sgbCount }: GoldTilesProps) {
           : undefined,
     },
     {
-      label: goldCopy.tiles[3],
+      label: isMemberScope ? goldDashboardCopy.memberScope.xirrLabel : goldCopy.tiles[3],
       value: tiles.xirr == null ? goldDashboardCopy.dash : formatPercent(tiles.xirr, { digits: 2 }),
       nullTitle: tiles.xirr == null ? goldDashboardCopy.todo.noValueTitle : undefined,
       sub: xirrSub,
@@ -125,29 +138,35 @@ export function GoldTiles({ tiles, holdingsCount, sgbCount }: GoldTilesProps) {
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {items.map((item) => {
+      {items.map((item, index) => {
         const valueColorClass = item.isHero
-          ? "text-[var(--ui-on-green)]"
+          ? "text-[var(--ui-text)]"
           : item.valueTone === "pos"
             ? "text-[var(--pos-text)]"
             : item.valueTone === "neg"
               ? "text-[var(--neg-text)]"
               : "text-[var(--ui-text)]";
 
+        const gridSpanClass = item.isHero
+          ? "sm:col-span-2 lg:col-span-2 lg:row-span-2"
+          : index === items.length - 1
+            ? "sm:col-span-2 lg:col-span-2"
+            : "";
+
         return (
           <div
             key={item.label}
             data-testid="gd-dashboard-tile"
-            className={`rounded-[var(--radius-md)] border p-4 space-y-1 ${
+            className={`flex flex-col rounded-[var(--radius-md)] border p-4 ${gridSpanClass} ${
               item.isHero
-                ? "border-transparent bg-[var(--pos)] text-[var(--ui-on-green)]"
+                ? "border-[var(--warn-border)] bg-[linear-gradient(150deg,var(--warn-bg),var(--ui-elevated)_78%)] text-[var(--ui-text)]"
                 : "border-[var(--ui-border)] bg-[var(--ui-card)] text-[var(--ui-text)]"
             }`}
           >
             <div
               data-testid="gd-dashboard-tile-label"
-              className={`text-[length:var(--type-caption-size)] font-medium ${
-                item.isHero ? "text-[var(--ui-on-green)] opacity-90" : "text-[var(--ui-text-muted)]"
+              className={`font-heading text-[length:var(--type-caption-size)] font-bold uppercase tracking-[0.09em] ${
+                item.isHero ? "text-[var(--warn-text)]" : "text-[var(--ui-text-muted)]"
               }`}
             >
               {item.label}
@@ -156,16 +175,16 @@ export function GoldTiles({ tiles, holdingsCount, sgbCount }: GoldTilesProps) {
               data-testid="gd-dashboard-tile-value"
               title={item.nullTitle}
               aria-label={item.nullTitle}
-              className={`font-heading text-[length:var(--type-data-large-size)] font-bold tabular-nums ${valueColorClass}`}
+              className={`mt-2 font-heading font-bold tabular-nums leading-tight ${
+                item.isHero
+                  ? "text-[length:var(--type-display-size)]"
+                  : "text-[length:var(--type-data-large-size)]"
+              } ${valueColorClass}`}
             >
               {item.value}
             </div>
             {item.sub && (
-              <div
-                className={`text-[length:var(--type-caption-size)] ${
-                  item.isHero ? "text-[var(--ui-on-green)] opacity-85" : "text-[var(--ui-text-muted)]"
-                }`}
-              >
+              <div className="mt-1.5 text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]">
                 {item.sub}
               </div>
             )}

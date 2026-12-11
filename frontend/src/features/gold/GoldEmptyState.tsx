@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { Button } from "../../components/Button";
 import { goldCopy } from "./goldCopy";
 import { goldDashboardCopy } from "./goldDashboardCopy";
@@ -9,11 +10,11 @@ export interface GoldEmptyStateProps {
 
 export function GoldEmptyState({ onAddGold, onImportStatement }: GoldEmptyStateProps) {
   return (
-    <div className="space-y-6">
-      <span className="inline-flex items-center rounded-full border border-[var(--ui-border)] bg-[var(--ui-card)] px-3 py-1 text-[length:var(--type-caption-size)] font-semibold text-[var(--ui-text-muted)]">
+    <div className="space-y-4">
+      <p className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]">
         {goldDashboardCopy.empty.badge}
-      </span>
-      <div className="rounded-[var(--radius-lg)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-6 text-center space-y-6">
+      </p>
+      <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--ui-border)] bg-[linear-gradient(180deg,var(--warn-bg),var(--ui-elevated)_80%)] p-6 text-center space-y-6">
         <div className="mx-auto max-w-md space-y-2">
           <h2 className="font-heading text-lg font-bold text-[var(--ui-text)]">
             {goldDashboardCopy.empty.title}
@@ -24,7 +25,7 @@ export function GoldEmptyState({ onAddGold, onImportStatement }: GoldEmptyStateP
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="flex flex-col items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-card)] p-4">
+          <div className="flex flex-col items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-4 shadow-[var(--shadow-sm)]">
             <div className="space-y-1">
               <p className="font-heading text-sm font-bold text-[var(--ui-text)]">
                 {goldDashboardCopy.empty.fundsTitle}
@@ -38,7 +39,7 @@ export function GoldEmptyState({ onAddGold, onImportStatement }: GoldEmptyStateP
             </Button>
           </div>
 
-          <div className="flex flex-col items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-card)] p-4">
+          <div className="flex flex-col items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-4 shadow-[var(--shadow-sm)]">
             <div className="space-y-1">
               <p className="font-heading text-sm font-bold text-[var(--ui-text)]">
                 {goldDashboardCopy.empty.handTitle}
@@ -48,11 +49,12 @@ export function GoldEmptyState({ onAddGold, onImportStatement }: GoldEmptyStateP
               </p>
             </div>
             <Button type="button" variant="primary" size="sm" onClick={onAddGold}>
+              <Plus aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
               {goldCopy.add}
             </Button>
           </div>
 
-          <div className="flex flex-col items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-card)] p-4 opacity-60">
+          <div className="flex flex-col items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-4 opacity-60 shadow-[var(--shadow-sm)]">
             <div className="space-y-1">
               <p className="font-heading text-sm font-bold text-[var(--ui-text)]">
                 {goldDashboardCopy.empty.dematTitle}
