@@ -36,6 +36,8 @@ export const paths = {
   debt: () => "/portfolio/debt",
   gold: () => `${portfolio}/gold`,
   realEstate: () => `${portfolio}/real-estate`,
+  // GRE W2-C
+  property: (id: string) => `${portfolio}/real-estate/properties/${encodeURIComponent(id)}`,
   others: () => "/portfolio/others",
   explore: {
     root: () => "/explore",

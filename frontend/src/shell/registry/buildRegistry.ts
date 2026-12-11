@@ -81,7 +81,8 @@ export function validateRegistry(routes: ShellRoute[]): string[] {
 // Keep the menu rows present while preventing a direct URL from loading a disabled asset page.
 export function withAssetFlags(routes: ShellRoute[], flags: Record<string, boolean>): ShellRoute[] {
   return routes.map((route): ShellRoute => {
-    const key = route.id === "portfolio-gold" ? "gold" : route.id === "portfolio-real-estate" ? "real_estate" : null;
+    const key = route.id === "portfolio-gold" ? "gold"
+      : route.id === "portfolio-real-estate" || route.id === "portfolio-real-estate-property" ? "real_estate" : null;
     if (!key) return route;
     return flagEnabled({ flags }, key)
       ? { ...route, status: "live", redirectTo: undefined }
