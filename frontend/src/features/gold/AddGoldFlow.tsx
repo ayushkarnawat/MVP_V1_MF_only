@@ -2,6 +2,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { Button } from "../../components/Button";
 import { assetsSharedCopy } from "../assets-shared/assetsSharedCopy";
 import { goldCopy } from "./goldCopy";
+import { goldAddCopy } from "./goldAddCopy";
 import { GoldTypeStep } from "./GoldTypeStep";
 import { SgbStep } from "./SgbStep";
 import { EtfStep } from "./EtfStep";
@@ -22,6 +23,9 @@ export interface AddGoldFlowProps {
   initialStep?: number;
   initialValues?: AddGoldValues;
   onSave: (values: AddGoldValues) => void;
+  onChange?: (values: AddGoldValues) => void;
+  error?: string | null;
+  saving?: boolean;
   onCancel: () => void;
   roughPrompt?: RoughPromptData;
   onRoughAnswer?: (yes: boolean) => void;
@@ -39,6 +43,9 @@ export function AddGoldFlow({
   initialStep = 1,
   initialValues = {},
   onSave,
+  onChange,
+  error,
+  saving = false,
   onCancel: _onCancel,
   roughPrompt,
   onRoughAnswer,
@@ -52,16 +59,19 @@ export function AddGoldFlow({
   const [roughAnswer, setRoughAnswer] = useState(true);
 
   const mergeValues = (patch: Partial<AddGoldValues>) => {
-    setValues((prev) => ({ ...prev, ...patch }));
+    const next = { ...values, ...patch };
+    setValues(next);
+    onChange?.(next);
   };
 
-  const canContinueStep1 = Boolean(values.gold_type && values.member_id && values.gold_type !== "fund");
-  const canContinueStep2 =
+  const canContinueStep1 = Boolean(reviewData || (values.gold_type && values.member_id && values.gold_type !== "fund"));
+  const canContinueStep2 = Boolean(reviewData) || (
     values.gold_type === "sgb"
       ? Boolean(values.sgb_series_id && values.grams)
       : values.gold_type === "etf"
         ? Boolean(values.scheme_id && values.units)
-        : true;
+        : true
+  );
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-[var(--space-6)] p-[var(--space-6)]">
@@ -104,6 +114,8 @@ export function AddGoldFlow({
           );
         })}
       </ol>
+
+      {error && <p role="alert">{error}</p>}
 
       {step === 1 && (
         <>
@@ -183,11 +195,12 @@ export function AddGoldFlow({
         </>
       )}
 
-      {step === 3 && reviewData && (
-        <GoldReviewStep
+      {step === 3 && (reviewData || (canContinueStep1 && canContinueStep2)) && (
+        <fieldset disabled={saving} aria-busy={saving} className="m-0 min-w-0 border-0 p-0">
+        {reviewData ? <GoldReviewStep
           data={reviewData}
           onBack={() => setStep(2)}
-          onSave={() => onSave(values)}
+          onSave={() => { if (!saving) onSave(values); }}
         >
           {roughPrompt && (
             <RoughEntryPrompt
@@ -201,7 +214,32 @@ export function AddGoldFlow({
               }}
             />
           )}
-        </GoldReviewStep>
+        </GoldReviewStep> : (
+          <section className="space-y-[var(--space-4)]">
+            <h6 className="font-bold text-[var(--ui-text)]">{goldCopy.steps[2]}</h6>
+            <dl className="space-y-[var(--space-2)] text-[length:var(--type-caption-size)]">
+              {[
+                [goldAddCopy.owner.label, members.find(member => member.id === values.member_id)?.name],
+                [goldAddCopy.sgb.name, typeof values.investment_name === "string" ? values.investment_name : values.series?.name ?? values.scheme?.name],
+                [goldAddCopy.sgb.grams, values.grams],
+                [goldAddCopy.etf.units, values.units],
+                [goldAddCopy.sgb.purchaseDate, values.purchase_date],
+                [goldAddCopy.review.invested, values.totals?.amount],
+              ].map(([label, value]) => value && (
+                <div key={label} className="flex justify-between gap-[var(--space-3)]">
+                  <dt className="text-[var(--ui-text-muted)]">{label}</dt>
+                  <dd className="text-[var(--ui-text)]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]">{goldCopy.disclaimer}</p>
+            <div className="flex items-center justify-between pt-[var(--space-2)]">
+              <Button type="button" variant="secondary" onClick={() => setStep(2)}>{assetsSharedCopy.steps.back}</Button>
+              <Button type="button" variant="primary" disabled={saving} onClick={() => { if (!saving) onSave(values); }}>{goldAddCopy.review.save}</Button>
+            </div>
+          </section>
+        )}
+        </fieldset>
       )}
     </div>
   );
