@@ -1,3 +1,4 @@
+import { formatGrams } from "../../lib/format";
 import { goldCopy } from "./goldCopy";
 import { goldDashboardCopy } from "./goldDashboardCopy";
 import { goldDetailCopy } from "./goldDetailCopy";
@@ -9,12 +10,17 @@ export interface GoldHoldingHeaderProps {
 }
 
 export function GoldHoldingHeader({ data, asOf }: GoldHoldingHeaderProps) {
-  const { holding, early_exit_date, pledged } = data;
+  const { holding, early_exit_date, pledged, gross_weight_g, purity_code } = data;
   const typeLabel =
     goldDashboardCopy.filters[holding.gold_type as keyof typeof goldDashboardCopy.filters] ??
     holding.gold_type;
   const showEarlyExit = early_exit_date !== null && asOf >= early_exit_date;
   const ownerNames = holding.owners.map((owner) => owner.name).join(", ");
+  const subParts = [
+    ownerNames,
+    gross_weight_g != null ? formatGrams(gross_weight_g) : null,
+    purity_code != null ? purity_code.toUpperCase() : null,
+  ].filter(Boolean);
 
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
@@ -34,7 +40,7 @@ export function GoldHoldingHeader({ data, asOf }: GoldHoldingHeaderProps) {
           data-testid="gd-detail-owner"
           className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]"
         >
-          {ownerNames}
+          {subParts.join(" \u00B7 ")}
         </div>
       </div>
 

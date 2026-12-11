@@ -57,6 +57,9 @@ export function SgbDetail({ data, onCorrectPayment }: SgbDetailProps) {
       value:
         holding.xirr == null ? goldDashboardCopy.dash : formatPercent(holding.xirr, { digits: 2 }),
     },
+    ...(maturity_date != null
+      ? [{ label: goldDetailCopy.sgb.maturity, value: formatDate(maturity_date) }]
+      : []),
   ];
 
   return (

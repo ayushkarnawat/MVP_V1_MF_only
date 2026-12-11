@@ -27,12 +27,15 @@ export const goldDetailCopy = {
   physical: {
     valueToday: "Value today",
     invested: "Invested",
+    investedSub: "bill incl. making and GST",
     profitLoss: "Profit / loss",
     xirr: "XIRR",
     whyHeading: "Why this number",
     whyBody:
       "Valued on gold content only: fine gold \u00D7 Unifolio gold rate (999). Making charges and GST are not added back. A piece bought recently often shows roughly 10 to 20 percent below what you paid; that is expected.",
     priceSource: "Price source",
+    resaleDeduction: "Resale deduction",
+    noneApplied: "None applied",
     addQuote: "Add a jeweller quote",
     pledgeHeading: "Pledged for a loan",
     lender: "Lender",

@@ -25,7 +25,7 @@ export function PriceSourceSheet({ quote, open, onClose }: PriceSourceSheetProps
           <StatusChip kind="indicative" />
         </div>
         {quote.inputs_count !== undefined && (
-          <div className="rounded-[var(--radius-md)] bg-[var(--info-bg)] p-[var(--space-3)] text-[length:var(--type-caption-size)] text-[var(--ui-text)]">
+          <div className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-card)] p-[var(--space-3)] text-[length:var(--type-caption-size)] text-[var(--ui-text)]">
             {goldCopy.rateMethod.replace("{count}", String(quote.inputs_count))}
           </div>
         )}
