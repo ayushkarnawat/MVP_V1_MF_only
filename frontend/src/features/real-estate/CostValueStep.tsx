@@ -28,6 +28,20 @@ const SOURCE_OPTIONS = [
   "rate_per_sqft",
 ] as const;
 
+function perSqFtRupees(valueStr: string, areaStr: string): string | null {
+  const vMatch = valueStr.trim().match(/^(\d+)(?:\.(\d*))?$/);
+  const aMatch = areaStr.trim().match(/^(\d+)(?:\.(\d*))?$/);
+  if (!vMatch || !aMatch) return null;
+  const vFrac = vMatch[2] ?? "";
+  const aFrac = aMatch[2] ?? "";
+  const scale = Math.max(vFrac.length, aFrac.length);
+  const vInt = BigInt(vMatch[1] + vFrac.padEnd(scale, "0"));
+  const aInt = BigInt(aMatch[1] + aFrac.padEnd(scale, "0"));
+  if (vInt <= 0n || aInt <= 0n) return null;
+  const whole = vInt / aInt + (2n * (vInt % aInt) >= aInt ? 1n : 0n);
+  return whole.toString();
+}
+
 export function CostValueStep({
   value,
   investedCost,
@@ -82,53 +96,11 @@ export function CostValueStep({
     });
   };
 
+  const perSqFt = perSqFtRupees(currentValuation.value, value.area ?? "");
+
   return (
     <div className={styles.flow}>
       <div className={styles.fgrid}>
-        <div className={styles.field}>
-          <label htmlFor={buyerKindId} className={styles.label}>
-            TODO(copy): Buyer kind
-          </label>
-          <select
-            id={buyerKindId}
-            className={styles.select}
-            value={value.buyer_kind ?? ""}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                buyer_kind: (e.target.value || undefined) as PropertyFormState["buyer_kind"],
-              })
-            }
-          >
-            <option value="">{realEstateAddCopy.step3.optionalPlaceholder}</option>
-            <option value="male">TODO(copy): Male</option>
-            <option value="female">TODO(copy): Female</option>
-            <option value="joint">TODO(copy): Joint</option>
-          </select>
-        </div>
-
-        <div className={styles.field}>
-          <label htmlFor={areaKindId} className={styles.label}>
-            TODO(copy): Area kind
-          </label>
-          <select
-            id={areaKindId}
-            className={styles.select}
-            value={value.area_kind ?? ""}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                area_kind: (e.target.value || undefined) as PropertyFormState["area_kind"],
-              })
-            }
-          >
-            <option value="">{realEstateAddCopy.step3.optionalPlaceholder}</option>
-            <option value="urban">TODO(copy): Urban</option>
-            <option value="rural">TODO(copy): Rural</option>
-            <option value="metro_cess">TODO(copy): Metro cess</option>
-          </select>
-        </div>
-
         <div className={styles.field}>
           <label htmlFor={priceId} className={styles.label}>
             {copy.purchasePriceLabel}
@@ -262,11 +234,59 @@ export function CostValueStep({
             <span data-testid="re-add-area-preview">
               {value.area
                 ? formatArea(value.area, value.area_unit ?? "sq_ft")
-                : "—"}
+                : ""}
             </span>
-            {" · "}
+            {value.area ? " · " : ""}
             <span>{copy.areaUnitHint}</span>
           </div>
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor={buyerKindId} className={styles.label}>
+            {copy.buyerKindLabel}
+          </label>
+          <select
+            id={buyerKindId}
+            className={styles.select}
+            value={value.buyer_kind ?? ""}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                buyer_kind: (e.target.value || undefined) as PropertyFormState["buyer_kind"],
+              })
+            }
+          >
+            <option value="">{realEstateAddCopy.step3.optionalPlaceholder}</option>
+            {copy.buyerKindOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor={areaKindId} className={styles.label}>
+            {copy.areaKindLabel}
+          </label>
+          <select
+            id={areaKindId}
+            className={styles.select}
+            value={value.area_kind ?? ""}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                area_kind: (e.target.value || undefined) as PropertyFormState["area_kind"],
+              })
+            }
+          >
+            <option value="">{realEstateAddCopy.step3.optionalPlaceholder}</option>
+            {copy.areaKindOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -384,7 +404,14 @@ export function CostValueStep({
               <div className={styles.field}>
                 <span className={styles.label}>{copy.valuePerSqFtLabel}</span>
                 <div className={styles.inputAuto}>
-                  <span aria-hidden="true">—</span>
+                  {perSqFt && value.area ? (
+                    <span>
+                      {formatRupees(perSqFt)} on{" "}
+                      {formatArea(value.area, value.area_unit ?? "sq_ft")}
+                    </span>
+                  ) : (
+                    <span aria-hidden="true">—</span>
+                  )}
                   <span className={styles.autoBadge}>
                     {realEstateAddCopy.step1.autoBadge}
                   </span>

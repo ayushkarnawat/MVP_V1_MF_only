@@ -101,3 +101,22 @@ it('one-tap check buttons Keep, Use, Enter, "I know the rate per sq ft" (V8)', (
   fireEvent.click(screen.getByRole("button", { name: "I know the rate per sq ft" }));
   expect(onRatePerSqFt).toHaveBeenCalledOnce();
 });
+
+it("valuation tab renders appreciation and last valuation report tiles (R6)", () => {
+  render(<PropertyValuationTab data={valuation} estimate={indexCheck.estimate} onUpdateValue={vi.fn()} />);
+  expect(screen.getByText("Appreciation")).toBeInTheDocument();
+  expect(screen.getByText("62.7%")).toBeInTheDocument();
+  expect(screen.getByText("Last valuation report")).toBeInTheDocument();
+  expect(screen.getByText("₹1.22 Cr")).toBeInTheDocument();
+});
+
+it("update sheet shows formatted date display and illustrative chip (R7)", () => {
+  render(<UpdateValueSheet open initialValue={updateValue} estimate={indexCheck.estimate} onSave={vi.fn()} onCancel={vi.fn()} />);
+  expect(screen.getByText("30 Sep 2026")).toBeInTheDocument();
+  expect(screen.getByText("illustrative")).toBeInTheDocument();
+});
+
+it("index estimate block renders disclaimer (W9)", () => {
+  render(<IndexEstimateBlock estimate={indexCheck.estimate} previousEstimate={null} fixed={false} onFixedChange={vi.fn()} />);
+  expect(screen.getByText(indexCheck.estimate.disclaimer)).toBeInTheDocument();
+});

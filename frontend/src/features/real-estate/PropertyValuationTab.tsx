@@ -1,5 +1,5 @@
 import { LineAreaChart } from "../../components/ui/charts/line-area-chart";
-import { formatCompactRupees, formatDate, formatRupees } from "../../lib/format";
+import { formatCompactRupees, formatDate, formatPercent, formatRupees } from "../../lib/format";
 import { SourceBadge } from "../assets-shared/SourceBadge";
 import type { ValuationSource } from "../assets-shared/SourceBadge.props";
 import { realEstateCopy } from "./realEstateCopy";
@@ -10,6 +10,7 @@ export function PropertyValuationTab({ data, estimate, onUpdateValue }: Property
   const { property, valuations } = data;
   const newestFirst = [...valuations].sort((a, b) => b.as_of.localeCompare(a.as_of));
   const oldestFirst = [...valuations].sort((a, b) => a.as_of.localeCompare(b.as_of));
+  const lastReport = newestFirst.find((v) => v.source === "valuation_report") ?? null;
 
   return (
     <div className="space-y-4">
@@ -84,6 +85,30 @@ export function PropertyValuationTab({ data, estimate, onUpdateValue }: Property
             </div>
           </div>
         )}
+
+        <div className="flex flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-4 shadow-[var(--shadow-sm)]">
+          <div className="font-body text-xs font-medium text-[var(--ui-text-muted)]">
+            {copy.tab.appreciation}
+          </div>
+          <div className="mt-1 font-heading text-xl font-semibold text-[var(--pos-text)]">
+            {formatPercent(property.appreciation_pct)}
+          </div>
+          <div className="mt-1 font-body text-xs text-[var(--ui-text-muted)]">
+            {copy.tab.investedSub}
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-4 shadow-[var(--shadow-sm)]">
+          <div className="font-body text-xs font-medium text-[var(--ui-text-muted)]">
+            {copy.tab.lastValuationReport}
+          </div>
+          <div className="mt-1 font-heading text-xl font-semibold text-[var(--ui-text)]">
+            {lastReport ? formatCompactRupees(lastReport.value) : "—"}
+          </div>
+          <div className="mt-1 font-body text-xs text-[var(--ui-text-muted)]">
+            {lastReport ? formatDate(lastReport.as_of) : copy.tab.noReport}
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -99,7 +124,7 @@ export function PropertyValuationTab({ data, estimate, onUpdateValue }: Property
           <div className="mt-3 overflow-x-auto">
             <table aria-label={copy.tab.historyTitle} className="w-full border-collapse text-left font-body text-sm">
               <thead>
-                <tr className="border-b border-[var(--ui-divider)] text-xs text-[var(--ui-text-muted)]">
+                <tr className="border-b border-[var(--ui-divider)] text-[11px] uppercase tracking-wider text-[var(--ui-text-muted)]">
                   <th scope="col" className="py-2 pr-3 font-medium">
                     {copy.tab.historyColumns[0]}
                   </th>
@@ -148,7 +173,7 @@ export function PropertyValuationTab({ data, estimate, onUpdateValue }: Property
                   name: copy.tab.chartTitle,
                   color: "var(--pos)",
                   values: oldestFirst.map((v) => Number(v.value)),
-                  area: true,
+                  area: false,
                 },
               ]}
               dates={oldestFirst.map((v) => v.as_of)}

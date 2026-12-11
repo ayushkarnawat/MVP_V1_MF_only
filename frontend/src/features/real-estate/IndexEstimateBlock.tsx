@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { AlertTriangle, Info } from "lucide-react";
 import { formatCompactRupees } from "../../lib/format";
 import { StatusChip } from "../assets-shared/StatusChip";
 import { realEstateCopy } from "./realEstateCopy";
@@ -33,25 +34,31 @@ export function IndexEstimateBlock({
       {estimate.revised && previousEstimate !== null && (
         <div
           role="status"
-          className="rounded-[var(--radius-md)] border border-[var(--info-border)] bg-[var(--info-bg)] px-3 py-2.5 font-body text-xs text-[var(--info-text)]"
+          className="flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--info-border)] bg-[var(--info-bg)] px-3 py-2.5 font-body text-xs text-[var(--info-text)]"
         >
-          <strong className="font-semibold">{realEstateCopy.todoCopy.indexRevised}</strong>{" "}
-          <span data-testid="re-index-revision">
-            {copy.block.revisionTail
-              .replace("{from}", formatCompactRupees(previousEstimate.value))
-              .replace("{to}", formatCompactRupees(estimate.value))}
-          </span>
+          <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+          <div>
+            <strong className="font-semibold">{realEstateCopy.todoCopy.indexRevised}</strong>{" "}
+            <span data-testid="re-index-revision">
+              {copy.block.revisionTail
+                .replace("{from}", formatCompactRupees(previousEstimate.value))
+                .replace("{to}", formatCompactRupees(estimate.value))}
+            </span>
+          </div>
         </div>
       )}
 
       {estimate.lower_confidence && (
         <div
           role="status"
-          className="rounded-[var(--radius-md)] border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2.5 font-body text-xs text-[var(--warn-text)]"
+          className="flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2.5 font-body text-xs text-[var(--warn-text)]"
         >
-          <span>{copy.block.lowerLead} </span>
-          <StatusChip kind="lower_confidence" />
-          <span>{copy.block.lowerTail}</span>
+          <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+          <div>
+            <span>{copy.block.lowerLead} </span>
+            <StatusChip kind="lower_confidence" />
+            <span>{copy.block.lowerTail}</span>
+          </div>
         </div>
       )}
 
@@ -85,7 +92,7 @@ export function IndexEstimateBlock({
               className={
                 "rounded-full px-2.5 py-0.5 font-body text-xs font-medium " +
                 (!fixed
-                  ? "bg-[var(--ui-elevated)] text-[var(--ui-text)] shadow-[var(--shadow-sm)]"
+                  ? "bg-[var(--ui-text)] text-[var(--ui-elevated)] shadow-[var(--shadow-sm)]"
                   : "text-[var(--ui-text-muted)]")
               }
             >
@@ -97,6 +104,12 @@ export function IndexEstimateBlock({
           {realEstateCopy.todoCopy.fixedExplanation}
         </div>
       </section>
+
+      {estimate.disclaimer && (
+        <div className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-card)] px-3 py-2 font-body text-xs text-[var(--ui-text-muted)]">
+          {estimate.disclaimer}
+        </div>
+      )}
     </div>
   );
 }
