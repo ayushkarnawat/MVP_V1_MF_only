@@ -41,15 +41,15 @@ it("update sheet Save disabled until a source chip is chosen (R7)", () => {
   fireEvent.click(save);
   expect(onSave).not.toHaveBeenCalled();
   for (const name of ["Self-estimated", "Broker estimate", "Valuation report", "Ready Reckoner", "Index estimate", "Other"]) {
-    const chip = screen.getByRole("button", { name, exact: true });
+    const chip = screen.getByRole("button", { name });
     expect(chip).toHaveAttribute("aria-pressed", "false");
   }
-  fireEvent.click(screen.getByRole("button", { name: "Self-estimated", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Self-estimated" }));
   expect(save).toBeEnabled();
   fireEvent.click(save);
   expect(onSave).toHaveBeenCalledWith(updateValue);
-  fireEvent.click(screen.getByRole("button", { name: "Index estimate", exact: true }));
-  fireEvent.click(screen.getByRole("button", { name: "Use", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Index estimate" }));
+  fireEvent.click(screen.getByRole("button", { name: "Use" }));
   expect(screen.getByLabelText(/Current estimated value/)).toHaveValue(indexCheck.estimate.value);
   fireEvent.click(save);
   expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ value: indexCheck.estimate.value, source: "index_estimate_accepted" }));
@@ -92,9 +92,9 @@ it('one-tap check buttons Keep, Use, Enter, "I know the rate per sq ft" (V8)', (
   expect(onKeep).not.toHaveBeenCalled();
   expect(onUse).not.toHaveBeenCalled();
   expect(screen.getByText(indexCheck.estimate.source_label)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Keep " + formatCompactRupees(valuation.property.current_value), exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Keep " + formatCompactRupees(valuation.property.current_value) }));
   expect(onKeep).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole("button", { name: "Use " + formatCompactRupees(indexCheck.estimate.value), exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Use " + formatCompactRupees(indexCheck.estimate.value) }));
   expect(onUse).toHaveBeenCalledWith({ value: indexCheck.estimate.value, as_of: indexCheck.estimate.as_of, source: "index_estimate_accepted" });
   fireEvent.click(screen.getByRole("button", { name: "Enter a new value" }));
   expect(onEnter).toHaveBeenCalledOnce();

@@ -12,7 +12,7 @@ it("quick capture chips 1, 2, 5, 8, 10, 20, 50, 100 g (V4)", () => {
   const onSubmit = vi.fn();
   render(<QuickCapture memberId={memberId} onSubmit={onSubmit} onSkip={vi.fn()} />);
   for (const grams of ["1", "2", "5", "8", "10", "20", "50", "100"]) {
-    fireEvent.click(screen.getByRole("button", { name: grams + " g", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: grams + " g" }));
     fireEvent.click(screen.getByRole("button", { name: "Add to my net worth" }));
     expect(onSubmit).toHaveBeenLastCalledWith({ member_id: memberId, grams });
   }
@@ -21,14 +21,14 @@ it("quick capture chips 1, 2, 5, 8, 10, 20, 50, 100 g (V4)", () => {
     ["100–250 g", "100 to 250 g"], ["250–500 g", "250 to 500 g"], ["500 g+", "500 g+"],
   ];
   for (const [label, key] of bands) {
-    fireEvent.click(screen.getByRole("button", { name: label, exact: true }));
-    expect(screen.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
     if (label === "500 g+") expect(screen.getByTestId("gd-capture-preview")).toHaveTextContent("600 g");
     fireEvent.click(screen.getByRole("button", { name: "Add to my net worth" }));
     expect(onSubmit).toHaveBeenLastCalledWith({ member_id: memberId, grams: key });
   }
-  expect(screen.getByRole("button", { name: "None", exact: true })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Type a number", exact: true })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "None" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Type a number" })).toBeInTheDocument();
 });
 
 it('split row "Units adjusted for 10:1 split on 6 Feb" is visible (W3)', () => {

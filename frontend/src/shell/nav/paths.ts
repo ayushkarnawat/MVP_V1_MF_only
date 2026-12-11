@@ -61,6 +61,8 @@ export const paths = {
   liabilities: () => "/liabilities",
   planning: () => "/planning",
   scenarios: () => "/planning",
+  // GRE W2-E
+  dataSources: () => "/profile/data-sources",
   profile: () => "/profile",
   profilePersonal: () => "/profile/personal",
   profileFamily: () => "/profile/family",

@@ -25,6 +25,7 @@ export function AddPropertyFlow({
   pinLookup,
   estimatePreview,
   stampDutyEstimate,
+  onChange,
   onSave,
   onCancel,
   onUseExisting,
@@ -37,6 +38,11 @@ export function AddPropertyFlow({
     initialValues ?? {}
   );
   const [duplicateDismissed, setDuplicateDismissed] = useState(false);
+
+  const handleChange = (values: PropertyFormState) => {
+    setFormState(values);
+    onChange?.(values);
+  };
 
   const titleRef = useRef<HTMLHeadingElement>(null);
   const didMountRef = useRef(false);
@@ -125,7 +131,7 @@ export function AddPropertyFlow({
             <PropertyBasicsStep
               value={formState}
               pinLookup={pinLookup}
-              onChange={setFormState}
+              onChange={handleChange}
               asOf={asOf}
             />
 
@@ -252,7 +258,7 @@ export function AddPropertyFlow({
               estimatePreview={estimatePreview}
               stampDutyEstimate={stampDutyEstimate}
               stateName={stateName}
-              onChange={setFormState}
+              onChange={handleChange}
             />
 
             <div className={styles.footer}>
@@ -277,7 +283,7 @@ export function AddPropertyFlow({
         {step === 3 && (
           <IncomeLoanStep
             value={formState}
-            onChange={setFormState}
+            onChange={handleChange}
             onSkip={() => onSave(formState)}
             onSave={() => onSave(formState)}
             onBack={() => setStep(2)}

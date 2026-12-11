@@ -32,7 +32,7 @@ it("price source sheet shows approved rate sentence and never the word IBJA (V5)
   expect(sheet.getByTestId("gd-source-last-check")).toHaveTextContent("within " + formatPercent(quoteFixture.last_check.within_pct));
   expect(sheet.getByText(copy.purity22k)).toBeInTheDocument();
   expect(sheet.getByTestId("gd-source-22k")).toHaveTextContent(formatRupees(quote.price_22k_per_g));
-  fireEvent.click(sheet.getByRole("button", { name: "Close", exact: true }));
+  fireEvent.click(sheet.getByRole("button", { name: "Close" }));
   expect(onClose).toHaveBeenCalledOnce();
   view.rerender(<PriceSourceSheet quote={quote} open={false} onClose={onClose} />);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

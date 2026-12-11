@@ -61,7 +61,7 @@ it("combined reminder message and family limit (W7)", () => {
   expect(screen.getByTestId("re-reminder-typed-value")).toHaveTextContent(formatCompactRupees(reminders.typed_value));
   expect(screen.getByTestId("re-reminder-net-value")).toHaveTextContent(formatCompactRupees(reminders.net_value));
   for (const [name, callback] of [["Update value", onUpdateValue], ["Keep this value", onKeep], ["Snooze for 3 months", onSnooze]] as const) {
-    fireEvent.click(screen.getByRole("button", { name, exact: true }));
+    fireEvent.click(screen.getByRole("button", { name }));
     expect(callback).toHaveBeenCalledOnce();
   }
   expect(onSnooze).toHaveBeenCalledWith(3);
