@@ -1,4 +1,4 @@
-# Gold and Real Estate: lane board (10 Dec 2026)
+# Gold and Real Estate: lane board (10 Dec 2026; closed 11 Dec 2026)
 
 Rules: `2026-12-10-gre-common-rules.md`. Plans: `Docs/superpowers/plans/2026-12-10-gold-real-estate-*-plan.md`. Base `batch/gre`. Up to 5 Codex and 4 Antigravity lanes at once; a round ends only when every handoff in it is reviewed and merged. Slip rule: a handoff that fails review twice stops its lane. Each row: worker, worktree, branch, status.
 
@@ -26,3 +26,6 @@ Base state (10 Dec): `batch/gre` = `sv2-rc` + `batch/debt-fixes-2` + `leapswitch
 
 ## Owner decision 11 Dec: primary button colour
 Primary buttons stay #22C55E (the existing token, hsl 142 71% 45%). White text on it measures 2.28:1; the owner keeps the brand colour. Do not change the token or flag this again in fidelity passes.
+
+## Status 11 Dec 2026: build complete
+All rows above are MERGED on `batch/gre` (wiring phases 1 and 2, W3, W4, fidelity and fix rounds, two Opus review rounds). Alembic head 0096. M-7 docs done. Remaining: third Opus whole-branch review, tag `gre-rc`, staging guide SHA and evidence (draft `2026-12-11-staging-deploy-guide-gre.md`), deploy only on the owner's word. Known gaps: `DEFERRED_FEATURES.md`.

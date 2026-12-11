@@ -1,4 +1,4 @@
-# Session state — 2026-12-04
+# Session state — 2026-12-11
 
 Working notes for picking this project back up cold. Not a planning doc — see
 `Docs/superpowers/plans/` for those. This file tracks *where things stand*,
@@ -8,7 +8,13 @@ permanent, append-only record is `log.md` (session-by-session),
 Older "Latest"/"Previous" sections were dropped from here on 2026-11-03; their full detail lives in `log.md` and, for the UI
 redesign, in `Docs/orchestration/ui-redesign-decisions-register.md`.
 
-## Latest (2026-12-04): the MF new features release is DEPLOYED to staging (`mf-rc` = `35da28c8`, Alembic 0069) on the LeapSwitch VM behind `ls-redesign.unifolio.in`; first admin Owner created
+## Latest (2026-12-11): the Gold and Real Estate (GRE) build is COMPLETE and review-frozen on local branch `batch/gre` (never pushed); nothing deployed
+
+- **State:** Alembic head `0096_gre_reminder_state` (GRE migrations 0085 to 0096 on top of `sv2-rc` 0084; ledger `Docs/orchestration/mf-migration-ledger.md`). Gold (SGB, ETF, fund, physical, rough entry, locker, quick capture, benchmark), real estate (property, loans, rent, Ready Reckoner with the real signed-off Delhi table, ownership, valuation), net worth on Home and Investments, the Add data menu, `/profile/data-sources`, feature flags `gold` and `real_estate` (default off, enforced server side, sent through `/me`) plus `assets.minors_enabled`, the `ASSET_TRACKING` consent and reminders. Wiring, fidelity and fix rounds merged; two Opus review rounds done.
+- **Open:** the third Opus whole-branch review; the orchestrator creates tag `gre-rc` and fills the SHA and evidence in the staging guide; the owner's word to deploy; known gaps are listed in `DEFERRED_FEATURES.md` (GRE section).
+- **Pointers:** lane board `Docs/orchestration/2026-12-10-gre-lane-board.md`; handoff `2026-12-10-gre-orchestrator-handoff-new-account.md`; staging guide DRAFT `Docs/orchestration/2026-12-11-staging-deploy-guide-gre.md` (run `load_rr_delhi.py` once on the VM; `sv2-retire-rc` also uses 0085, collision resolved at staging); owner decisions in `decisions.md` (10 to 11 Dec).
+
+## Earlier (2026-12-04): the MF new features release is DEPLOYED to staging (`mf-rc` = `35da28c8`, Alembic 0069) on the LeapSwitch VM behind `ls-redesign.unifolio.in`; first admin Owner created
 
 - **Build finished 9 Dec (night):** Scorer V2 is built, reviewed (Opus R2, findings fixed) and FROZEN as tag `sv2-rc` = `56265869b949f7f7f04a29ecf36502bd38cd71c9` (Alembic 0084, monthly job on the 22nd). The V1 retirement (migration 0085, back and front end) is prepared as tag `sv2-retire-rc` = `76a0db91fce96f798928dbb3f6e9ec73e97ca38d` and is deployed by the manager's Claude as step 14 of the guide, only after the staging checks pass. Staging guide and manager prompt: `Docs/orchestration/2026-12-09-staging-deploy-guide-scorer-v2.md`. Nothing deployed yet. Known: last full backend run was stopped at 36% by the owner's decision; one front-end cleanup-hang test (FundScoreSection) is open. Next: the manager's staging run and deploy record, then the owner's QA.
 - **State:** steps 1 to 8 and 10 to 12 of `Docs/orchestration/2026-12-03-staging-deploy-guide-mf-release.md` done; step 9 done (Owner invited). `admin.unifolio.in` live. Record and the honest list of differences: `Docs/orchestration/2026-12-04-staging-deploy-record-mf-release.md`.

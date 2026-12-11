@@ -68,6 +68,8 @@ trimmed), `backend.md`/`database.md` (backend/schema changes only), `decisions.m
 `Docs/orchestration/delegation-log.md`. Deferred/not-yet-built features:
 `DEFERRED_FEATURES.md`.)*
 
+**Latest (2026-12-11):** the Gold and Real Estate build is complete and review-frozen on local branch `batch/gre` (Alembic 0096, tag `gre-rc` to come, never pushed, nothing deployed); third Opus review and the staging deploy wait. Read `session.md` and `Docs/orchestration/2026-12-10-gre-lane-board.md`; staging guide draft `Docs/orchestration/2026-12-11-staging-deploy-guide-gre.md`.
+
 **Latest (2026-12-08, evening, account switch):** read `Docs/orchestration/2026-12-08-explore-orchestrator-handoff-5.md` first (after handoffs 3 and 4): all Antigravity cards are merged into `batch/x4`, Codex review findings are listed unverified, H3-RT3 red tests wait to be merged, integration wiring and the "as of" scan decision are next.
 
 **Latest (2026-12-08, Explore build):** read `Docs/orchestration/2026-12-08-explore-orchestrator-handoff-3.md` after the 7 Dec handoff: it holds the state after J2, the X1 cards, the X0-to-X4 merge chain, the six finished Codex lanes to review, and the next dispatches.

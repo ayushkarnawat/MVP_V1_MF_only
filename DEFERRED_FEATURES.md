@@ -513,3 +513,15 @@ Deferred until manual Add Member is built (see "Profile redesign planning, manua
 | New indices are `active=True` before the printed-return check (L7) | Accepted by the handoff | the owner reviews the L7 report; switch a row off with one update if it fails |
 | UTI and Groww return tie check tolerance (1 percent) | Accepted | a wrong column is unlikely given the header proof |
 | A first-time deadlock between two accounts' locks in the Google auto-link loop | Very unlikely | needs mirror-image concurrent sign-ins |
+
+## Added 2026-12-11 (Gold and Real Estate program: known gaps, not built)
+
+- Reminder Keep and Snooze buttons on properties are no-ops (no endpoint).
+- The gold redemption question and the unit-split report control have no endpoint; the unit-split confirmation has no data source.
+- No rent-renewal reminder label on the front end.
+- Loan lender name and the "I know the balance" option are absent.
+- Ready Reckoner difference amount and per-owner value shares need new backend fields.
+- Physical-gold estimated cost needs preview fields from the backend.
+- SGB payloads lack the interest-card rows, scheme code and ISIN, subscription window and held-since fields.
+- The PIN directory CSV is not seeded (the monthly job loads it).
+- The add screen has no rough-entry remainder text.

@@ -1183,3 +1183,10 @@ The merge of the prepared V1 retirement (`batch/sv2-retire`, Codex-15's SB-16, m
 - **IGR Maharashtra and IBJA checked in a real browser:** IGR's copyright policy requires permission for reproduction (contacts confirmed: complaint@, feedback@, idea@igrmaharashtra.gov.in); the 2026-27 ASR guideline PDFs are scans; e-ASR landing pages show no captcha. IBJA site terms are boilerplate; its API FAQ forbids redistribution.
 - Nothing built, nothing sent.
 
+
+## 10 to 11 Dec 2026 (owner): Gold and Real Estate build decisions
+
+- Delhi Ready Reckoner real table (`load_rr_delhi.py`, `# OWNER-CHECKED` csv) signed off; no "illustrative" hint on Delhi rows.
+- SGB payment correction raises only (a lower amount returns 422; revisit later). Unit-split confirmation stays admin-only. Per-family reminder cap not built (platform-wide, shown read-only). Minors' gold is out. Primary button stays #22C55E (do not flag again).
+- Accepted changes that reach MF-only users: the Home label "Real Estate (property and REITs)"; gold/silver and REIT fund-of-funds reclassified by name on the Home fallback path; MF XIRR blank for gold-fund holders; Home values rounded half-up to paise; the Portfolio family total changes for gold-fund holders.
+- The weekday market-holiday failure email on the daily gold rate job is left as is. The "+ Add data" dropdown is kept for MF-only users. Reminder wording "In-app" and "Email" and the indigo info colour approved. All pending wording and new backend error messages approved (record `Docs/orchestration/2026-12-10-gre-lane-board.md`).
