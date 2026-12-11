@@ -73,6 +73,16 @@ it("borrower share chips (W6)", () => {
   expect(onChange).toHaveBeenLastCalledWith(null);
 });
 
+it("borrower share chips are inert when read-only", () => {
+  const onChange = vi.fn();
+  render(<BorrowerShareChips owners={owners} value={null} onChange={onChange} readOnly />);
+  const only = screen.getByRole("button", { name: "Only Mr X" });
+  expect(only).toBeDisabled();
+  fireEvent.click(only);
+  expect(onChange).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Same as ownership" })).toHaveAttribute("aria-pressed", "true");
+});
+
 it("outside co-owner entered as relation, no name field (R11, W6)", () => {
   const onChange = vi.fn();
   const row = render(<OwnershipRelationRow value={owners[2]} onChange={onChange} />);

@@ -115,7 +115,7 @@ def test_typed_rr_reuses_area_conversion_and_explicit_basis():
         area_basis='plot', reference_basis='plot') == D(120000)
     assert rr_card.typed_value(rate=D(100), unit='sqm', area_sqft=D(1200),
         area_basis='carpet', reference_basis='plot') is None
-    assert rr_card.difference_pct(D(0), D(100)) == D(-100)
+    assert rr_card.difference_pct(D(0), D(100)) is None  # zero current value: null, not -100%
     assert rr_card.difference_pct(None, D(100)) is None
 
 

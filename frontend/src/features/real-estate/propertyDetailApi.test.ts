@@ -11,7 +11,7 @@ it("uses property detail contracts, encoding ids and preserving decimal strings"
   await api.deletePropertyLoan("a/b", "c/d");
   await api.getReadyReckoner("a/b", "B");
   await api.postReadyReckoner("a/b", { rate: "12500.123456", unit: "sqm", area_basis: "carpet", zone: "B" });
-  await api.useReadyReckoner("a/b", { value: "10000000.25", on: "2026-12-11" });
+  await api.postReadyReckonerUse("a/b", { value: "10000000.25", on: "2026-12-11" });
   await api.getPropertyReminders("a/b");
   await api.getReminderSettings();
   const settings = { kinds: [{ kind: "rent_renewal", in_app: true, email: false }] } as const;

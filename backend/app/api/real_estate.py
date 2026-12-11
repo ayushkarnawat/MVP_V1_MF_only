@@ -23,6 +23,7 @@ from app.services.assets.cash_flows import Money, Quantity, FlowIn, add_flow, _r
 from app.services.assets.owners import OwnerShare, set_owners
 from app.services.assets.valuations import ValuationIn, append, today_ist
 from app.services.fund_page.scope import resolve_scope
+from app.services.real_estate.units import from_sqft
 from app.services.real_estate import appreciation, cost, duplicates, ownership, value_feed, loans, returns, rr_card, one_tap
 from app.services.real_estate.index_estimate import estimate_if_enabled
 from app.services.assets import reminders
@@ -86,7 +87,7 @@ class PropertyIn(Contract):
     purchase_month: date
     stamp_duty: Money | None = None
     area_sqft: Quantity | None = None
-    capital_items: list[CapitalItemIn] = Field(default_factory=list)
+    capital_items: list[CapitalItemIn] = Field(default_factory=list, max_length=50)
     member_id: UUID | None = None
     name: Annotated[str | None, Field(min_length=1, max_length=200)] = None
     locality: Annotated[str | None, Field(max_length=200)] = None
@@ -519,6 +520,8 @@ def add_property(body: PropertyIn, user: User = Depends(get_asset_user),
                  db: Session = Depends(get_db), on: date = Depends(today_ist)):
     if any(item.flow_date > on for item in body.capital_items):
         raise HTTPException(422, 'Capital cost date cannot be in the future')
+    if any(item.flow_date < body.purchase_month for item in body.capital_items):
+        raise HTTPException(422, 'Capital cost date cannot be before the purchase month')
     if body.purchase_month > on:
         raise HTTPException(422, 'Purchase date cannot be in the future')
     members = _member_ids(db, user.id)
@@ -900,6 +903,13 @@ class ReadyReckonerResponse(Contract):
     source_note: str | None = None
     zone_ref: UUID | None = None
     categories: list[str] = Field(default_factory=list)
+    # Additive: the card shows the area it computed on, the stored typed-rate year
+    # and zone label, and the Delhi category the figures belong to.
+    area_sqft: Number | None = None
+    area_sqm: Number | None = None
+    year: int | None = None
+    zone_label: str | None = None
+    category: str | None = None
 
 
 def _paise(value: Decimal | None) -> Decimal | None:
@@ -912,6 +922,8 @@ def _ready_reckoner(db: Session, asset: Asset, on: date,
     if detail is None:
         return ReadyReckonerResponse()
     categories = rr_card.zone_picker(db, pin=detail.pin)
+    area_sqft = detail.area_sqft
+    area_sqm = _paise(from_sqft(area_sqft, 'sqm')) if area_sqft is not None and area_sqft > 0 else None
     current = value_feed.current_value(db, asset, on).value
     # An explicit category previews the Delhi table; otherwise prefer the latest typed rate.
     typed = db.scalar(select(PropertyReferenceValue).where(PropertyReferenceValue.asset_id == asset.id)
@@ -926,7 +938,8 @@ def _ready_reckoner(db: Session, asset: Asset, on: date,
         return ReadyReckonerResponse(rr_source='typed', rate=typed.rate, unit=typed.unit,
             area_basis=typed.area_basis, reference_value=_paise(value), value=_paise(value),
             difference_pct=_paise(difference), difference_percent=_paise(difference),
-            source_note=typed.source_label, categories=categories)
+            source_note=typed.source_label, categories=categories, area_sqft=area_sqft,
+            area_sqm=area_sqm, year=typed.year, zone_label=typed.zone_label)
     stored = db.get(RrRate, detail.rr_zone_ref) if detail.rr_zone_ref else None
     result = rr_card.card(db, state_code=detail.state_code or '',
         zone_code=zone_code or (stored.zone_code if stored else None),
@@ -935,7 +948,9 @@ def _ready_reckoner(db: Session, asset: Asset, on: date,
         current_value=current if current and current > 0 else None)
     data = result.model_dump()
     data.update(reference_value=_paise(result.reference_value), difference_pct=_paise(result.difference_pct))
-    return ReadyReckonerResponse(**data, categories=categories,
+    chosen = zone_code or (stored.zone_code if stored else None)
+    return ReadyReckonerResponse(**data, categories=categories, area_sqft=area_sqft, area_sqm=area_sqm,
+        category=chosen if result.rate is not None else None,
         rr_source='delhi_circle_rates' if result.rate is not None else None,
         value=data['reference_value'], difference_percent=data['difference_pct'])
 
@@ -1066,8 +1081,10 @@ class PropertyRemindersResponse(Contract):
 def property_reminders(id: UUID, user: User = Depends(get_asset_user),
     db: Session = Depends(get_db), on: date = Depends(today_ist)):
     asset = _asset(db, user.id, id)
+    # Unknown kinds (no template line yet) are skipped rather than failing the whole card.
     due = [DueReminderView(kind=item.kind, due=item.due, dates=list(item.dates), message=_LINES[item.kind])
-           for item in reminders._candidates(db, user.id, on, digest=False) if item.asset_id == id]
+           for item in reminders._candidates(db, user.id, on, digest=False)
+           if item.asset_id == id and _LINES.get(item.kind) is not None]
     view = property_view(db, asset, _member_ids(db, user.id), on)
     typed = one_tap.check(db, asset, on)
     return PropertyRemindersResponse(property_name=asset.name, value_used=_paise(view.current_value),

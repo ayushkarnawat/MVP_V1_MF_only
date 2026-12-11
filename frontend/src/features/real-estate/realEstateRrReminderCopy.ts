@@ -51,5 +51,8 @@ export const realEstateRrReminderCopy = {
     sgbWindow: "SGB early-redemption window",
     off: "Off",
     offHint: "turn on if you want a nudge",
+    // TODO(copy) new strings: channel names for the edit checkboxes
+    inApp: "In-app",
+    email: "Email",
   },
 } as const;

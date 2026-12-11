@@ -427,6 +427,9 @@ def test_r8_typed_rr_is_reference_only_until_used(client, family):
     rr = response.json()
     assert rr['rr_source'] == 'typed'
     assert rr['value'] == '10702341.14' and rr['difference_percent'] == '26.14'
+    # Additive fields the card needs: the area computed on, stored year and zone label.
+    assert rr['area_sqft'] == '1200' and rr['area_sqm'] == '111.48'
+    assert rr['zone_label'] == 'Zone 4' and isinstance(rr['year'], int) and rr['category'] is None
     body = client.get(f'/real-estate/properties/{aid}', headers=headers).json()
     assert body['property']['current_value'] == '13500000'
     assert body['ready_reckoner']['rr_source'] == 'typed'
@@ -460,6 +463,7 @@ def test_r8_delhi_rr_never_claims_placeholder_and_does_not_guess_basis(client, f
     rr = client.get(url, headers=headers, params={'zone_code':'D'}).json()
     assert rr['rr_source'] == 'delhi_circle_rates' and rr['rate'] == '127680'
     assert rr['categories'] == list('ABCDEFGH') and rr['reference_value'] is None
+    assert rr['category'] == 'D' and rr['area_sqft'] == '1200' and rr['year'] is None
     db = _db(client)
     detail = db.get(PropertyDetail, UUID(aid))
     detail.area_basis, detail.rr_zone_ref = 'plot', rid
@@ -611,3 +615,48 @@ def test_r8_balance_observation_on_same_day_is_not_replaced(client, family):
     rows = db.scalars(select(LiabilityBalance).where(LiabilityBalance.liability_id == UUID(lid))).all()
     assert len(rows) == 1 and rows[0].outstanding == Decimal(500)
     db.close()
+
+
+def test_total_invested_counts_stamp_duty_once_and_capital_items_once(client, family):
+    headers, _ = family
+    response = add(client, headers, stamp_duty='450000',
+        capital_items=[{'amount':'100000','flow_date':'2021-07-01'}])
+    assert response.status_code == 201
+    aid = response.json()['property']['id']
+    db = _db(client)
+    asset = db.get(Asset, UUID(aid))
+    from app.services.real_estate import cost
+    assert cost.total_invested(db, asset, ON) == Decimal('8050000')
+    db.close()
+
+
+def test_capital_items_limits(client, family):
+    headers, _ = family
+    item = {'amount':'1','flow_date':'2021-07-01'}
+    assert add(client, headers, capital_items=[item] * 51).status_code == 422
+    assert add(client, headers, capital_items=[{'amount':'1','flow_date':'2021-05-01'}]).status_code == 422
+    assert add(client, headers, capital_items=[{'amount':'1','flow_date':'2027-01-01'}]).status_code == 422
+
+
+def test_loan_edit_rejects_outstanding_above_amount_and_late_first_emi(client, family):
+    headers, _ = family
+    aid = add(client, headers).json()['property']['id']
+    lid = r8_loan(client, headers, aid)
+    url = f'/real-estate/properties/{aid}/loan/{lid}'
+    assert client.patch(url, headers=headers, json={'outstanding':'1300','as_on':'2026-08-02'}).status_code == 422
+    assert client.patch(url, headers=headers, json={'first_emi_date':'2026-09-01'}).status_code == 422
+
+
+def test_rr_use_same_value_same_day_is_idempotent(client, family):
+    headers, _ = family
+    aid = add(client, headers).json()['property']['id']
+    url = f'/real-estate/properties/{aid}/ready-reckoner/use'
+    for _ in range(2):
+        assert client.post(url, headers=headers, json={'value':'9000000','on':str(ON)}).status_code == 200
+    body = client.get(f'/real-estate/properties/{aid}', headers=headers).json()
+    assert [v['source'] for v in body['valuations']].count('ready_reckoner') == 1
+
+
+def test_difference_pct_zero_current_value_is_null():
+    from app.services.real_estate import rr_card
+    assert rr_card.difference_pct(Decimal(0), Decimal(100)) is None

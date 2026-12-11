@@ -6,9 +6,12 @@ export interface BorrowerShareChipsProps {
   owners: Owner[];
   value: BorrowerShare[] | null;
   onChange: (next: BorrowerShare[] | null) => void;
+  // The loan API stores one family percentage, not per-member shares, so the
+  // detail page shows these read-only (controls disabled, no change emitted).
+  readOnly?: boolean;
 }
 
-export function BorrowerShareChips({ owners, value, onChange }: BorrowerShareChipsProps) {
+export function BorrowerShareChips({ owners, value, onChange, readOnly = false }: BorrowerShareChipsProps) {
   const copy = realEstateLoanRentCopy.borrower;
   const headingId = useId();
   const [chooseOpen, setChooseOpen] = useState(false);
@@ -18,11 +21,13 @@ export function BorrowerShareChips({ owners, value, onChange }: BorrowerShareChi
   );
 
   const handleSameClick = () => {
+    if (readOnly) return;
     setChooseOpen(false);
     onChange(null);
   };
 
   const handleOnlyClick = (memberId: string) => {
+    if (readOnly) return;
     setChooseOpen(false);
     onChange([{ member_id: memberId, share_pct: "100" }]);
   };
@@ -32,6 +37,7 @@ export function BorrowerShareChips({ owners, value, onChange }: BorrowerShareChi
   };
 
   const handleShareChange = (memberId: string, sharePct: string) => {
+    if (readOnly) return;
     const base = familyOwners.map((owner) => {
       const existing = value?.find((v) => v.member_id === owner.member_id);
       return {
@@ -61,6 +67,7 @@ export function BorrowerShareChips({ owners, value, onChange }: BorrowerShareChi
       <div role="group" aria-labelledby={headingId} className="flex flex-wrap gap-[var(--space-2)]">
         <button
           type="button"
+          disabled={readOnly}
           aria-pressed={!chooseOpen && value === null}
           onClick={handleSameClick}
           className={chipClass(!chooseOpen && value === null)}
@@ -80,6 +87,7 @@ export function BorrowerShareChips({ owners, value, onChange }: BorrowerShareChi
             <button
               key={owner.member_id}
               type="button"
+              disabled={readOnly}
               aria-pressed={isOnly}
               onClick={() => handleOnlyClick(owner.member_id)}
               className={chipClass(isOnly)}
@@ -91,6 +99,7 @@ export function BorrowerShareChips({ owners, value, onChange }: BorrowerShareChi
 
         <button
           type="button"
+          disabled={readOnly}
           aria-pressed={chooseOpen}
           onClick={handleChooseClick}
           className={chipClass(chooseOpen)}

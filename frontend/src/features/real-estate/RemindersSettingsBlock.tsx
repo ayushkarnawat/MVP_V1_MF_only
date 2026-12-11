@@ -9,11 +9,27 @@ export interface RemindersSettingsData {
   privacy_note: string;
 }
 
+export type ReminderKind = "sgb_maturity" | "asset_value_stale" | "rent_renewal" | "loan_balance_stale";
+export type ReminderChannel = "in_app" | "email";
+export interface ReminderKindPreference { kind: ReminderKind; in_app?: boolean | null; email?: boolean | null }
+
 export interface RemindersSettingsBlockProps {
   data: RemindersSettingsData;
+  // Optional edit mode: when both are given, per-kind channel checkboxes appear.
+  // The family weekly cap stays read-only (platform-wide, not a user setting).
+  kinds?: ReminderKindPreference[];
+  onChannelChange?: (kind: ReminderKind, channel: ReminderChannel, on: boolean) => void;
 }
 
-export function RemindersSettingsBlock({ data }: RemindersSettingsBlockProps) {
+// Only kinds that already have an on-screen label are editable here.
+const KIND_LABELS: Partial<Record<ReminderKind, keyof typeof copy.settings>> = {
+  asset_value_stale: "propertyValue",
+  loan_balance_stale: "loanBalance",
+  sgb_maturity: "sgbMaturity",
+};
+
+export function RemindersSettingsBlock({ data, kinds, onChannelChange }: RemindersSettingsBlockProps) {
+  const editable = (kinds ?? []).filter(item => KIND_LABELS[item.kind] !== undefined);
   return (
     <section className="rounded-[var(--radius-lg)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-4">
       <h6 className="mb-3 flex flex-wrap items-baseline gap-2 font-heading text-sm font-semibold text-[var(--ui-text)]">
@@ -54,6 +70,24 @@ export function RemindersSettingsBlock({ data }: RemindersSettingsBlockProps) {
           </dd>
         </div>
       </dl>
+
+      {onChannelChange && editable.length > 0 && <ul className="mt-2 flex flex-col gap-1 text-xs text-[var(--ui-text)]">
+        {editable.map(item => {
+          const label = copy.settings[KIND_LABELS[item.kind]!];
+          return <li key={item.kind} className="flex items-center justify-between gap-2">
+            <span>{label}</span>
+            <span className="flex items-center gap-3">
+              {(["in_app", "email"] as const).filter(channel => item[channel] !== null && item[channel] !== undefined).map(channel =>
+                <label key={channel} className="flex items-center gap-1">
+                  <input type="checkbox" checked={item[channel] === true}
+                    aria-label={`${label} ${channel === "in_app" ? copy.settings.inApp : copy.settings.email}`}
+                    onChange={event => onChannelChange(item.kind, channel, event.target.checked)} />
+                  <span>{channel === "in_app" ? copy.settings.inApp : copy.settings.email}</span>
+                </label>)}
+            </span>
+          </li>;
+        })}
+      </ul>}
 
       <p className="mt-2 text-xs text-[var(--ui-text-muted)]">{data.privacy_note}</p>
     </section>

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.assets import PropertyDetail, PropertyReferenceValue
+from app.models.assets import AssetValuation, PropertyDetail, PropertyReferenceValue
 from app.models.real_estate_ref import RrRate
 from app.services.assets.valuations import ValuationIn, append
 from app.services.real_estate.units import FACTORS, from_sqft
@@ -55,7 +55,8 @@ def zone_picker(db: Session, *, pin: str | None = None,
 
 
 def difference_pct(current_value: Decimal | None, value: Decimal | None) -> Decimal | None:
-    return (current_value / value - 1) * 100 if value and current_value is not None else None
+    # A zero or missing current value has no meaningful difference (not -100%).
+    return (current_value / value - 1) * 100 if value and current_value is not None and current_value > 0 else None
 
 
 def typed_value(*, rate: Decimal, unit: str, area_sqft: Decimal,
@@ -102,6 +103,7 @@ def save_typed_rate(db: Session, asset_id: UUID, *, rate: Decimal, unit: str,
         raise ValueError('Property not found')
     if unit not in FACTORS or area_basis not in {'carpet', 'built_up', 'super_built_up', 'plot'} or not 1900 <= year <= 9999:
         raise ValueError('Use a supported unit, area basis and year')
+    # update_current keeps ONE current typed rate: it overwrites the latest row (no rate history by design).
     row = (db.scalar(select(PropertyReferenceValue).where(PropertyReferenceValue.asset_id == asset_id)
         .order_by(PropertyReferenceValue.year.desc(), PropertyReferenceValue.id.desc()).limit(1))
         if update_current else None)
@@ -118,4 +120,9 @@ def use_as_current_value(db: Session, asset_id: UUID, *, value: Decimal, on: dat
     _positive(value)
     if db.get(PropertyDetail, asset_id) is None:
         raise ValueError('Property not found')
+    # Re-posting the same value on the same day is a no-op, not a duplicate valuation.
+    existing = db.scalar(select(AssetValuation).where(AssetValuation.asset_id == asset_id,
+        AssetValuation.as_of == on, AssetValuation.value == value, AssetValuation.source == 'ready_reckoner').limit(1))
+    if existing is not None:
+        return existing
     return append(db, asset_id, ValuationIn(as_of=on, value=value, source='ready_reckoner', note=LABEL))

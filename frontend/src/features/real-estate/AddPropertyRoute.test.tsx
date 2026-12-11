@@ -27,9 +27,9 @@ beforeEach(() => {
   state.accepted = true; state.flag = true; state.consentStatus = "ready"; state.memberId = "member-2"; state.props = null;
   state.values = { type: "flat", pin: "411045", purchase_price: "7500000.25", purchase_month: "2021-06" };
   vi.mocked(api.getPropertyDuplicates).mockResolvedValue({ properties: [] });
-  vi.mocked(usePinInfo).mockReturnValue({ data: null } as ReturnType<typeof usePinInfo>);
-  vi.mocked(useRealEstateEstimate).mockReturnValue({ data: null } as ReturnType<typeof useRealEstateEstimate>);
-  vi.mocked(useStampDuty).mockReturnValue({ data: null } as ReturnType<typeof useStampDuty>);
+  vi.mocked(usePinInfo).mockReturnValue({ data: null } as unknown as ReturnType<typeof usePinInfo>);
+  vi.mocked(useRealEstateEstimate).mockReturnValue({ data: null } as unknown as ReturnType<typeof useRealEstateEstimate>);
+  vi.mocked(useStampDuty).mockReturnValue({ data: null } as unknown as ReturnType<typeof useStampDuty>);
   vi.mocked(api.addProperty).mockResolvedValue(result);
   vi.mocked(api.postPropertyValuation).mockResolvedValue(result);
   vi.mocked(api.postPropertyLoan).mockResolvedValue({} as Awaited<ReturnType<typeof api.postPropertyLoan>>);
@@ -92,9 +92,9 @@ it("rejects an incomplete loan before creating a property", async () => {
 it("queries live PIN, index and stamp duty before saving", () => {
   const pin = { offices: [], district: "Pune", state_code: "MH", index_geo_code: null, sources: [] };
   const estimate = { estimate: { value: "9500000.25", source_label: "Index estimate", as_of: "2026-12-11" } };
-  vi.mocked(usePinInfo).mockReturnValue({ data: pin } as ReturnType<typeof usePinInfo>);
-  vi.mocked(useRealEstateEstimate).mockReturnValue({ data: estimate } as ReturnType<typeof useRealEstateEstimate>);
-  vi.mocked(useStampDuty).mockReturnValue({ data: { total: "525000.75" } } as ReturnType<typeof useStampDuty>);
+  vi.mocked(usePinInfo).mockReturnValue({ data: pin } as unknown as ReturnType<typeof usePinInfo>);
+  vi.mocked(useRealEstateEstimate).mockReturnValue({ data: estimate } as unknown as ReturnType<typeof useRealEstateEstimate>);
+  vi.mocked(useStampDuty).mockReturnValue({ data: { total: "525000.75" } } as unknown as ReturnType<typeof useStampDuty>);
   state.values = { ...state.values, buyer_kind: "female", area_kind: "rural" };
   show(); expect(usePinInfo).toHaveBeenLastCalledWith(null); expect(useStampDuty).toHaveBeenLastCalledWith(null);
   fireEvent.click(screen.getByText("change"));
@@ -148,7 +148,7 @@ it.each(["0", "101", "1.5", "-1"])("rejects invalid loan tenure %s before any cr
 });
 
 it("uses the PIN state and commercial kind for an office preview", () => {
-  vi.mocked(usePinInfo).mockReturnValue({ data: { offices: [], district: "Delhi", state_code: "DL", index_geo_code: null, sources: [] } } as ReturnType<typeof usePinInfo>);
+  vi.mocked(usePinInfo).mockReturnValue({ data: { offices: [], district: "Delhi", state_code: "DL", index_geo_code: null, sources: [] } } as unknown as ReturnType<typeof usePinInfo>);
   state.values = { ...state.values, type: "office", buyer_kind: "joint", area_kind: "metro_cess" };
   show(); fireEvent.click(screen.getByText("change"));
   expect(useStampDuty).toHaveBeenLastCalledWith({ state_code: "DL", property_kind: "commercial", buyer_kind: "joint", area_kind: "metro_cess", price: "7500000.25" });

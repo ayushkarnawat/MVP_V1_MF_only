@@ -333,6 +333,12 @@ export interface ReadyReckonerResponse {
   source_note: string | null;
   zone_ref: string | null;
   categories: string[];
+  // Additive; absent in older payloads.
+  area_sqft?: string | null;
+  area_sqm?: string | null;
+  year?: number | null;
+  zone_label?: string | null;
+  category?: string | null;
 }
 export interface PropertyRemindersResponse {
   property_name: string;

@@ -1,8 +1,7 @@
 import { API_BASE_URL, ApiError, cachedFetch, invalidateApiCache, parseErrorDetail } from "@/lib/apiClient";
 import { getToken } from "../auth/session";
 import { assetGet, assetQuery, assetWrite } from "../assets-shared/api";
-import type { LoanPatch, ReadyReckonerIn, ReadyReckonerUseIn, ReadyReckonerResponse, PropertyRemindersResponse, ReminderSettingsIn, ReminderSettingsResponse, EstimateResponse, GrowthResponse, LoanIn, LoanSolveIn, LoanTermsView, LoanView, PinInfo, PropertyIn, PropertyPatch, PropertyResponse, PropertyType, PropertyValueIn, QuickCaptureIn, RealEstateDashboard, RealEstatePastResponse, RentCheckIn, RentIn, RentResponse, StampDutyEstimate } from "./types";
-import type { DuplicatePropertiesResponse, EstimateResponse, GrowthResponse, LoanIn, LoanSolveIn, LoanTermsView, LoanView, PinInfo, PropertyIn, PropertyPatch, PropertyResponse, PropertyType, PropertyValueIn, QuickCaptureIn, RealEstateDashboard, RealEstatePastResponse, RentCheckIn, RentIn, RentResponse, StampDutyEstimate } from "./types";
+import type { DuplicatePropertiesResponse, LoanPatch, ReadyReckonerIn, ReadyReckonerUseIn, ReadyReckonerResponse, PropertyRemindersResponse, ReminderSettingsIn, ReminderSettingsResponse, EstimateResponse, GrowthResponse, LoanIn, LoanSolveIn, LoanTermsView, LoanView, PinInfo, PropertyIn, PropertyPatch, PropertyResponse, PropertyType, PropertyValueIn, QuickCaptureIn, RealEstateDashboard, RealEstatePastResponse, RentCheckIn, RentIn, RentResponse, StampDutyEstimate } from "./types";
 
 export interface RealEstateEstimateQuery {
   pin: string;
@@ -92,7 +91,7 @@ export function getReadyReckoner(id: string, zoneCode?: string): Promise<ReadyRe
 export function postReadyReckoner(id: string, body: ReadyReckonerIn): Promise<ReadyReckonerResponse> {
   return assetWrite(propertyPath(id) + "/ready-reckoner", "POST", body);
 }
-export function useReadyReckoner(id: string, body: ReadyReckonerUseIn): Promise<PropertyResponse> {
+export function postReadyReckonerUse(id: string, body: ReadyReckonerUseIn): Promise<PropertyResponse> {
   return assetWrite(propertyPath(id) + "/ready-reckoner/use", "POST", body);
 }
 export function getPropertyReminders(id: string): Promise<PropertyRemindersResponse> {
@@ -103,6 +102,7 @@ export function getReminderSettings(): Promise<ReminderSettingsResponse> {
 }
 export async function putReminderSettings(body: ReminderSettingsIn): Promise<ReminderSettingsResponse> {
   return (await detailRequest("/assets/reminder-settings", "PUT", body)).json();
+}
 export interface PropertyDuplicatesQuery {
   pin: string;
   type: PropertyType;

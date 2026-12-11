@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP, localcontext
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.assets import AssetLiability
@@ -192,6 +193,13 @@ def edit(db: Session, loan: AssetLiability, changes: dict[str, Decimal | int | s
     balance_on = changes.get('as_on', on)
     if 'outstanding' in changes and (balance_on > on or (first is not None and balance_on < first)):
         raise ValueError('Balance date must be between the first EMI date and today')
+    from app.models.assets import LiabilityBalance
+    amount = changes.get('amount', loan.original_amount)
+    if 'outstanding' in changes and amount is not None and changes['outstanding'] > amount:
+        raise ValueError('Outstanding cannot exceed the loan amount')
+    if 'first_emi_date' in changes and db.scalar(select(LiabilityBalance.id).where(
+            LiabilityBalance.liability_id == loan.id, LiabilityBalance.as_on < first).limit(1)) is not None:
+        raise ValueError('First EMI date cannot be after an existing balance date')
     fields = {'amount':'original_amount', 'emi':'emi', 'rate':'rate_pct', 'months':'tenure_months'}
     if changes.keys() & fields.keys():
         values = {key: changes.get(key, getattr(loan, column)) for key, column in fields.items()}

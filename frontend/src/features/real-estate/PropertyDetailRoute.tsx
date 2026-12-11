@@ -7,7 +7,7 @@ import { postAssetConsent } from "../assets-shared/api";
 import { AssetConsentScreen } from "../assets-shared/AssetConsentScreen";
 import { useAssetConsent } from "../assets-shared/hooks";
 import { patchProperty, postPropertyValuation, patchPropertyLoan, postPropertyLoan,
-  postPropertyRent, postRentCheck, solveLoan, postReadyReckoner, useReadyReckoner, deletePropertyLoan } from "./api";
+  postPropertyRent, postRentCheck, solveLoan, postReadyReckoner, postReadyReckonerUse, deletePropertyLoan, putReminderSettings } from "./api";
 import { useProperty, useReadyReckoner, usePropertyReminders, useReminderSettings } from "./hooks";
 import { istToday } from "../../lib/homeToday";
 import { LoanPanel } from "./LoanPanel";
@@ -189,10 +189,8 @@ function PropertyPanels({ id, data, change, onUpdateValue }: {
       {loans.map(loan => <div key={loan.id}>
         <Button onClick={() => setSelectedLoan(loan)}>{panelCopy.loan.title}</Button>
         <Button onClick={() => { void change(() => deletePropertyLoan(id, loan.id)); }}>{assetsSharedCopy.close}</Button>
-        {loan.borrower_share_pct === null && <fieldset disabled className="border-0 p-0">
-          <BorrowerShareChips owners={data.owners ?? []} value={null}
-            onChange={() => { /* API stores one family share, not the component's per-member shares. */ }} />
-        </fieldset>}
+        {loan.borrower_share_pct === null && <BorrowerShareChips owners={data.owners ?? []} value={null} readOnly
+          onChange={() => { /* API stores one family share, not the component's per-member shares. */ }} />}
       </div>)}
       {owners.length > 0 && <OwnershipSplitEditor owners={owners} familyNetValue={property.net_value}
         onChange={setOwnersDraft} onSave={next => {
@@ -248,7 +246,11 @@ function PropertyPanels({ id, data, change, onUpdateValue }: {
         onUpdateValue={onUpdateValue}
         onKeep={() => { /* No property reminder answer endpoint. */ }}
         onSnooze={() => { /* No property reminder snooze endpoint. */ }} />}
-    {settings.data?.family_limit && <RemindersSettingsBlock data={settings.data} />}
+    {settings.data?.family_limit && <RemindersSettingsBlock data={settings.data} kinds={settings.data.kinds}
+      onChannelChange={(kind, channel, on) => {
+        // Send only the changed channel; the backend skips null channels.
+        void change(async () => { await putReminderSettings({ kinds: [{ kind, [channel]: on }] }); settings.retry(); });
+      }} />}
     {[reminders, settings].filter(resource => resource.status === "error").map((resource, index) =>
       <p key={index} role="alert">{copy.errorText}<Button onClick={resource.retry}>{copy.retry}</Button></p>)}
   </>;
@@ -290,12 +292,12 @@ function PropertyReference({ id, currentValue, pin, change }: {
   const [draft, setDraft] = useState<ReadyReckonerTypedInputs | null>(null);
   const resource = useReadyReckoner(id, category);
   const rr = resource.data;
-  const use = (value: string) => { void change(() => useReadyReckoner(id, { value, on: istToday() })); };
+  const use = (value: string) => { void change(() => postReadyReckonerUse(id, { value, on: istToday() })); };
   if (resource.status === "error") return <p role="alert">{copy.errorText}<Button onClick={resource.retry}>{copy.retry}</Button></p>;
   if (!rr || currentValue === null || rr.rr_source === undefined) return null;
   const complete = rr.rate !== null && rr.reference_value !== null && rr.difference_pct !== null;
   if (rr.rr_source === "delhi_circle_rates" && complete && rr.unit && rr.area_basis && rr.source_url) return <>
-    <ReadyReckonerCard mode="delhi" pin={pin ?? ""} category={category ?? ""} categories={rr.categories ?? []}
+    <ReadyReckonerCard mode="delhi" pin={pin ?? ""} category={category ?? rr.category ?? ""} categories={rr.categories ?? []}
       currentValue={currentValue} onCategoryChange={setCategory}
       result={{ ...rr, rate: rr.rate!, reference_value: rr.reference_value!, difference_pct: rr.difference_pct!,
         unit: rr.unit, area_basis: rr.area_basis, source_url: rr.source_url, source_note: null }} />
@@ -304,14 +306,14 @@ function PropertyReference({ id, currentValue, pin, change }: {
   if (rr.rr_source === "typed" && rr.unit === "sqm" && rr.value !== null && rr.difference_percent !== null) return <>
     <ReadyReckonerCard mode="typed" currentValue={currentValue}
       initialInputs={{ rate: rr.rate ?? "", unit: "sqm", area_basis: rr.area_basis === "built_up" ? "built_up" : "carpet",
-        year: Number(istToday().slice(0, 4)), zone_label: "", area: "" }}
+        year: rr.year ?? Number(istToday().slice(0, 4)), zone_label: rr.zone_label ?? "", area: rr.area_sqm ?? "" }}
       result={{ rr_source: rr.rr_source, value: rr.value, difference_percent: rr.difference_percent, label: rr.label }}
       onCalculate={setDraft} onUse={() => {
         if (!draft) { use(rr.value!); return; }
         void change(async () => {
           const result = await postReadyReckoner(id, { rate: draft.rate, unit: draft.unit, area_basis: draft.area_basis });
           if (result.value === null) throw new Error(copy.notAvailable);
-          await useReadyReckoner(id, { value: result.value, on: istToday() });
+          await postReadyReckonerUse(id, { value: result.value, on: istToday() });
         });
       }} />
     {draft && <Button onClick={() => { void change(() => postReadyReckoner(id, {
