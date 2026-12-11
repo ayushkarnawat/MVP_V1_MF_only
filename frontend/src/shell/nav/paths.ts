@@ -34,6 +34,8 @@ export const paths = {
     fundInsights: (schemeId: string) => `${fund(schemeId)}/insights`,
   },
   debt: () => "/portfolio/debt",
+  // GRE W2-B
+  goldAdd: () => `${portfolio}/gold/add`,
   gold: () => `${portfolio}/gold`,
   realEstate: () => `${portfolio}/real-estate`,
   others: () => "/portfolio/others",
