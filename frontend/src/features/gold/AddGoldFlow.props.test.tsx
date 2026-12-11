@@ -18,9 +18,9 @@ it("reports merged values once per edit without losing earlier fields", () => {
   const onChange = vi.fn();
   render(<StrictMode><AddGoldFlow members={members} initialValues={{ member_id: members[0].id }} onChange={onChange} onSave={vi.fn()} onCancel={vi.fn()} /></StrictMode>);
   expect(onChange).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: goldCopy.types.sgb, exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: goldCopy.types.sgb }));
   expect(onChange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ member_id: members[0].id, gold_type: "sgb" }));
-  fireEvent.click(screen.getByRole("button", { name: "Continue", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fireEvent.change(screen.getByLabelText("Grams *"), { target: { value: "12.5" } });
   expect(onChange).toHaveBeenCalledTimes(2);
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ member_id: members[0].id, gold_type: "sgb", grams: "12.5" }));
@@ -53,7 +53,7 @@ it("reaches Save from complete details without reviewData and respects saving", 
   const onSave = vi.fn();
   const props = { members, initialStep: 2, initialValues: values, onSave, onCancel: vi.fn() };
   const view = render(<AddGoldFlow {...props} />);
-  fireEvent.click(screen.getByRole("button", { name: "Continue", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect(screen.getByRole("button", { name: "Save holding" })).toBeEnabled();
   view.rerender(<AddGoldFlow {...props} saving />);
   expect(screen.getByRole("button", { name: "Save holding" })).toBeDisabled();
@@ -64,7 +64,7 @@ it("reaches Save from complete details without reviewData and respects saving", 
 
 it("reaches a supplied review even when local details are missing", () => {
   render(<AddGoldFlow members={members} initialStep={2} initialValues={{ gold_type: "sgb" }} reviewData={sgb} onSave={vi.fn()} onCancel={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Continue", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect(screen.getByTestId("gd-review-value")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Save holding" })).toBeEnabled();
 });

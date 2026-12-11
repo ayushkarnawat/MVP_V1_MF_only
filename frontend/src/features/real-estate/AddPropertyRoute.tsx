@@ -31,8 +31,8 @@ function propertyInput(values: PropertyFormState, memberId: string): PropertyIn 
     type, pin: values.pin!, purchase_price: values.purchase_price!, purchase_month: values.purchase_date || values.purchase_month!, member_id: memberId,
     ...(values.name ? { name: values.name } : {}),
     ...(values.locality ? { locality: values.locality } : {}),
-    ...(occupancy ? { occupancy } : {}),
-    ...(possession ? { possession_status: possession } : {}),
+    ...(occupancy ? { occupancy: occupancy as PropertyIn["occupancy"] } : {}),
+    ...(possession ? { possession_status: possession as PropertyIn["possession_status"] } : {}),
   };
 }
 

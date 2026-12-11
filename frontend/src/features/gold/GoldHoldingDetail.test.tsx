@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { formatDate, formatGrams, formatRupees } from "../../lib/format";
-import sgb from "./fixtures/gold_holding_sgb.json";
-import physical from "./fixtures/gold_holding_physical.json";
-import fund from "./fixtures/gold_holding_fund_link.json";
+import sgbJson from "./fixtures/gold_holding_sgb.json";
+import physicalJson from "./fixtures/gold_holding_physical.json";
+import fundJson from "./fixtures/gold_holding_fund_link.json";
 import stale from "./fixtures/gold_stale.json";
 import family from "./fixtures/gold_dashboard_family.json";
 import { GoldHoldingHeader } from "./GoldHoldingHeader";
@@ -11,6 +11,12 @@ import { SgbDetail } from "./SgbDetail";
 import { PhysicalDetail } from "./PhysicalDetail";
 import { StalePriceSheet } from "./StalePriceSheet";
 import { GoldFundLinkCard } from "./GoldFundLinkCard";
+import type { GoldHoldingDetail } from "./types";
+
+// JSON fixtures widen string-union fields (gold_type, status) to string; the components want the unions.
+const sgb = sgbJson as unknown as GoldHoldingDetail;
+const physical = physicalJson as unknown as GoldHoldingDetail;
+const fund = fundJson as unknown as GoldHoldingDetail;
 
 afterEach(cleanup);
 
@@ -47,7 +53,7 @@ it("physical detail shows honest number and pledge", () => {
   const view = render(<PhysicalDetail {...props} />);
   expect(screen.getByText("Why this number")).toBeInTheDocument();
   expect(screen.getByTestId("gd-physical-honest-number")).toHaveTextContent(formatRupees(physical.honest_number));
-  expect(screen.getByTestId("gd-physical-calculation")).toHaveTextContent(formatGrams(physical.holding.fine_grams));
+  expect(screen.getByTestId("gd-physical-calculation")).toHaveTextContent(formatGrams(physical.holding.fine_grams!));
   expect(screen.getByTestId("gd-physical-calculation")).toHaveTextContent("×");
   expect(screen.getByTestId("gd-physical-calculation")).toHaveTextContent(formatRupees(family.price.price_per_g));
   expect(screen.getByRole("switch", { name: "Pledged" })).not.toBeChecked();
@@ -92,8 +98,8 @@ it("Gold Fund link opens fund page (G12)", () => {
   expect(screen.getByText(fund.holding.name)).toBeInTheDocument();
   expect(screen.getByText("From MF statement")).toBeInTheDocument();
   for (const name of ["Edit", "Add purchase", "Record sale", "Override price"]) {
-    expect(screen.queryByRole("button", { name, exact: true })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name, exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
   }
   fireEvent.click(screen.getByRole("button", { name: "View in Mutual Funds" }));
   expect(onOpenFund).toHaveBeenCalledWith(fund.holding.id);

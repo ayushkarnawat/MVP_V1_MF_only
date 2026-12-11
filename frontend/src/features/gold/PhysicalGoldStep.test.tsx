@@ -20,18 +20,18 @@ it('physical step shows purity list and the three "how do you know the cost" opt
   const value = { ...locker.pieces[0], name: physical.holding.name, gross_weight_g: physical.gross_weight_g };
   const onChange = vi.fn();
   render(<PhysicalGoldStep value={value} members={members} preview={physical} onChange={onChange} />);
-  for (const name of ["Necklace", "Chain", "Bangles", "Ring", "Earrings", "Mangalsutra", "Coin", "Bar", "Other"]) expect(screen.getByRole("button", { name, exact: true })).toBeInTheDocument();
-  for (const name of ["24K", "22K", "18K", "14K"]) expect(screen.getByRole("button", { name, exact: true })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "22K", exact: true })).toHaveAttribute("aria-pressed", "true");
+  for (const name of ["Necklace", "Chain", "Bangles", "Ring", "Earrings", "Mangalsutra", "Coin", "Bar", "Other"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+  for (const name of ["24K", "22K", "18K", "14K"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "22K" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByLabelText(/Gold weight/)).toHaveValue(physical.gross_weight_g);
-  for (const name of ["I know what I paid", "Estimate it for me", "Gift or inheritance"]) expect(screen.getByRole("button", { name, exact: true })).toBeInTheDocument();
+  for (const name of ["I know what I paid", "Estimate it for me", "Gift or inheritance"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
   expect(screen.getByTestId("gd-physical-fine-grams")).toHaveTextContent(formatGrams(physical.holding.fine_grams));
   expect(screen.getByTestId("gd-physical-value")).toHaveTextContent(formatRupees(physical.holding.value));
   for (const [label, kind] of [["I know what I paid", "purchase"], ["Estimate it for me", "estimated_from_rate"], ["Gift or inheritance", "gift_or_inheritance"]]) {
-    fireEvent.click(screen.getByRole("button", { name: label, exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: label }));
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ cost_basis_kind: kind }));
   }
-  fireEvent.click(screen.getByRole("button", { name: "18K", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "18K" }));
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ purity_code: "18k" }));
 });
 
