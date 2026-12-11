@@ -130,8 +130,9 @@ export interface GoldHoldingIn {
   gold_type: GoldType;
   name: string;
   member_id?: string | null;
-  quantity: string;
-  acquired_on: string;
+  quantity?: string;
+  acquired_on?: string;
+  purchases?: GoldPurchaseIn[];
   amount_paid?: string | null;
   cost_basis_kind?: "purchase" | "estimated_from_rate" | "gift_or_inheritance" | "unknown";
   sgb_series_id?: string | null;
@@ -172,3 +173,32 @@ export interface GoldRatesResponse {
 }
 
 export interface GoldErrorResponse { detail: string }
+
+export interface GoldPurchaseIn { date: string; units: string; amount: string }
+export interface GoldSchemeView {
+  scheme_id: string;
+  name: string;
+  gram_factor: string | null;
+  nav: string | null;
+  nav_date: string | null;
+}
+export interface GoldSchemesResponse { schemes: GoldSchemeView[] }
+export interface GoldQuickCaptureIn { member_id: string; grams: string }
+export interface GoldRoughPrompt { asset_id: string; fine_grams: string; text: string }
+export interface GoldRoughPromptsResponse { prompts: GoldRoughPrompt[] }
+export interface GoldRoughRefineIn { member_id: string; fine_grams: string; part_of_rough: boolean }
+export interface GoldLockerPieceIn {
+  member_id: string;
+  name: string;
+  gross_weight_g: string;
+  purity_code: "24k" | "22k" | "18k" | "14k";
+  form: "jewellery" | "coin" | "bar";
+  item_preset?: string | null;
+  held_in?: "locker_home" | "bank_locker";
+  acquired_on: string | null;
+  acquired_on_precision: "day" | "month" | "year";
+  cost_basis_kind: NonNullable<GoldHoldingIn["cost_basis_kind"]>;
+  amount: string | null;
+}
+export interface GoldLockerIn { pieces: GoldLockerPieceIn[]; refinement?: Record<string, boolean> }
+export interface GoldLockerResponse { holdings: GoldHoldingDetail[] }

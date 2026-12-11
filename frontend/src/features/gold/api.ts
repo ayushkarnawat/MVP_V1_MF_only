@@ -28,3 +28,19 @@ export function patchGoldHolding(id: string, body: GoldHoldingPatch): Promise<Go
 export function postGoldPriceOverride(id: string, body: GoldPriceOverrideIn): Promise<GoldHoldingDetail> {
   return assetWrite("/gold/holdings/" + encodeURIComponent(id) + "/price-override", "POST", body);
 }
+
+export function searchGoldSchemes(q: string): Promise<import("./types").GoldSchemesResponse> {
+  return assetGet("/gold/schemes?" + assetQuery({ q }));
+}
+export function quickCaptureGold(body: import("./types").GoldQuickCaptureIn): Promise<GoldHoldingDetail> {
+  return assetWrite("/gold/quick-capture", "POST", body);
+}
+export function getGoldRoughPrompts(member_id: string): Promise<import("./types").GoldRoughPromptsResponse> {
+  return assetGet("/gold/rough-prompts?" + assetQuery({ member_id }));
+}
+export function refineGoldRoughEntry(body: import("./types").GoldRoughRefineIn): Promise<import("./types").GoldRoughPromptsResponse> {
+  return assetWrite("/gold/rough-refine", "POST", body);
+}
+export function saveGoldLocker(body: import("./types").GoldLockerIn): Promise<import("./types").GoldLockerResponse> {
+  return assetWrite("/gold/locker", "POST", body);
+}
