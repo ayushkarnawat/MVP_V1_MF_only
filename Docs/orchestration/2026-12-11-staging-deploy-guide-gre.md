@@ -164,7 +164,7 @@ Report any "Refusing to start" line. After the deploy re-check `/app/data` in th
 Search every built file, not only the index's list (lesson 2). Each count must be at least 1:
 ```bash
 cd /opt/unifolio-redesign/deploy/leapswitch
-for p in 'Real Estate (property and REITs)' 'already in your mutual fund holdings' 'Ready Reckoner'; do printf '%s: ' "$p"; sudo docker compose exec -T caddy sh -c "grep -rlF '$p' /srv/frontend-redesign/assets | wc -l" </dev/null; done
+for p in 'Ready Reckoner reference' 'already in your mutual fund holdings' 'Ready Reckoner'; do printf '%s: ' "$p"; sudo docker compose exec -T caddy sh -c "grep -rlF '$p' /srv/frontend-redesign/assets | wc -l" </dev/null; done
 ```
 TO CONFIRM: the exact visible strings (the back-end sentence 'This fund is already in your mutual fund holdings.' is in `backend/app/api/gold.py`; the front-end labels come from the front-end packets). If a phrase is not found, report it; the owner judges.
 
@@ -324,3 +324,7 @@ Run the Postgres-only tests yourself on this laptop against a throw-away Postgre
 The features stay OFF for everyone except the account I name in step 12; I publish the consent text myself. Where the guide says TO CONFIRM, read the code or the VM, tell me, and wait if it changes the plan. In steps 12 and 13 I am in Chrome with you: tell me exactly what to click and what to look for, and ask me for the result of each row before moving on.
 When finished, write Docs/orchestration/2026-12-11-staging-deploy-record-gre.md as the guide says and report what differed.
 ```
+
+## Notes added after the last Opus review (11 Dec)
+- `/profile/data-sources` has no link anywhere in the app: testers open it by typing the address (row GRE-15). It redirects to `/profile` when both flags are off.
+- Known gap: a manual gold fund entry is hidden whenever any folio of the same fund exists, even a fully redeemed one (the folio table has no units column). Re-adding the same fund by hand then returns 409. There is no gold delete route yet.

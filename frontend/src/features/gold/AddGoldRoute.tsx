@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { Button } from "../../components/Button";
-import { sumDecimalStrings } from "../../lib/decimal";
+import { roundToPaise, sumDecimalStrings } from "../../lib/decimal";
 import { flagEnabled } from "../../lib/featureFlags";
 import { paths } from "../../shell/nav/paths";
 import { useScope } from "../../shell/scope/ScopeContext";
@@ -63,7 +63,8 @@ export function toGoldHoldingInput(values: AddGoldValues, physical: PhysicalPiec
   if (!values.member_id) return null;
   if (values.gold_type === "sgb") {
     const price = values.purchase_price ?? (values.bought_online_discount ? values.series?.online_price : values.series?.issue_price);
-    const amount = price && values.grams ? multiplyGoldDecimals(price, values.grams) : null;
+    const product = price && values.grams ? multiplyGoldDecimals(price, values.grams) : null;
+    const amount = product ? roundToPaise(product) : null;
     if (!values.sgb_series_id || !values.grams || !values.purchase_date || !amount) return null;
     return {
       gold_type: "sgb", name: typeof values.investment_name === "string" ? values.investment_name : values.series?.name ?? "",

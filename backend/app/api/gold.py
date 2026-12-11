@@ -19,6 +19,7 @@ from app.models.metals import SgbSeries, SchemeCorporateAction
 from app.models.folio import Folio
 from app.models.reference import Scheme, NavHistory
 from app.models.user import HouseholdMember, User
+from app.services.settings import get_setting
 from app.services.assets import flag_gate
 from app.services.auth.session import get_asset_user
 from app.services.assets.cash_flows import Money, Quantity, FlowIn, add_flow
@@ -668,7 +669,7 @@ def reminders(id: UUID, user: User = Depends(get_asset_user),
     series = db.get(SgbSeries,detail.sgb_series_id) if detail and detail.sgb_series_id else None
     rows = []
     if series and asset.status == 'active':
-        maturity_notice = series.maturity_date - timedelta(days=60)
+        maturity_notice = series.maturity_date - timedelta(days=max(0, get_setting(db, 'reminders.sgb_maturity_days', 60, on=on)))
         if series.maturity_date >= on:
             rows.append(ReminderView(kind='sgb_maturity',date=maturity_notice,
                 message='SGB maturity on ' + series.maturity_date.strftime('%d %b %Y').lstrip('0')))

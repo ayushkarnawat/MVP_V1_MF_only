@@ -6,6 +6,7 @@ import type { AddGoldFlowProps } from "./AddGoldFlow";
 import type { LockerListProps } from "./LockerList";
 import type { PhysicalGoldStepProps } from "./PhysicalGoldStep";
 import type { QuickCaptureProps } from "./QuickCapture";
+import { roundToPaise } from "../../lib/decimal";
 import { ApiError } from "../../lib/apiClient";
 import * as api from "./api";
 import holding from "./fixtures/gold_holding_physical.json";
@@ -42,10 +43,10 @@ it("multiplies SGB decimals exactly and rejects invalid input", () => {
 });
 it.each([false, true])("computes issue and online totals without requiring a totals prop (%s)", online => {
   const row = { ...series.series[0], online_price: "4589" };
-  expect(toGoldHoldingInput({ gold_type: "sgb", member_id: "member-a", sgb_series_id: row.id, series: row, grams: "1.125", bought_online_discount: online, purchase_date: row.issue_date }, null)?.amount_paid).toBe(multiplyGoldDecimals(online ? row.online_price! : row.issue_price, "1.125"));
+  expect(toGoldHoldingInput({ gold_type: "sgb", member_id: "member-a", sgb_series_id: row.id, series: row, grams: "1.125", bought_online_discount: online, purchase_date: row.issue_date }, null)?.amount_paid).toBe(roundToPaise(multiplyGoldDecimals(online ? row.online_price! : row.issue_price, "1.125")!));
 });
 it("uses the typed per-gram exchange price and carries held_in", () => {
-  expect(toGoldHoldingInput({ gold_type: "sgb", member_id: "member-a", held_in: "bank", sgb_series_id: "series-a", grams: "2.125", purchase_price: "4678.25", purchase_date: "2026-01-01" }, null)).toMatchObject({ amount_paid: "9941.28125", held_in: "bank" });
+  expect(toGoldHoldingInput({ gold_type: "sgb", member_id: "member-a", held_in: "bank", sgb_series_id: "series-a", grams: "2.125", purchase_price: "4678.25", purchase_date: "2026-01-01" }, null)).toMatchObject({ amount_paid: "9941.28", held_in: "bank" });
 });
 it("posts all purchases once and passes saving and error props", async () => {
   let finish!: (value: Awaited<ReturnType<typeof api.addGoldHolding>>) => void;

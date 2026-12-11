@@ -67,5 +67,5 @@ it.each(["etf", "fund"])("maps %s to its required holding location", gold_type =
   expect(toGoldHoldingInput({ gold_type, member_id: "member-a", held_in: "locker_home", scheme_id: "scheme-a", purchases: [{ date: "2026-01-01", units: "1.125", price: "100", amount: "112.50" }] }, null)).toMatchObject({ gold_type, held_in: gold_type === "etf" ? "demat" : "mf_folio", amount_paid: "112.50" });
 });
 it("maps an SGB total supplied as a decimal string without using its unit price", () => {
-  expect(toGoldHoldingInput({ gold_type: "sgb", member_id: "member-a", sgb_series_id: "series-a", grams: "20", purchase_price: "4639", purchase_date: "2020-04-28", totals: { units: "20", average_price: "4639", amount: "92780" } }, null)).toMatchObject({ quantity: "20", amount_paid: "92780", sgb_series_id: "series-a" });
+  expect(toGoldHoldingInput({ gold_type: "sgb", member_id: "member-a", sgb_series_id: "series-a", grams: "20", purchase_price: "4639", purchase_date: "2020-04-28", totals: { units: "20", average_price: "4639", amount: "92780" } }, null)).toMatchObject({ quantity: "20", amount_paid: "92780.00", sgb_series_id: "series-a" });
 });
