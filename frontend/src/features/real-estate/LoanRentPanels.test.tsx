@@ -88,12 +88,12 @@ it("outside co-owner entered as relation, no name field (R11, W6)", () => {
   expect(screen.getByText("We never ask for the co-owner’s name. Their share is not counted in your family totals.")).toBeInTheDocument();
   expect(screen.getByTestId("re-ownership-family-net")).toHaveTextContent(formatCompactRupees("6750000"));
   expect(screen.queryByLabelText(/name/i)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Save", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(onSave).toHaveBeenCalledWith(owners);
   editor.rerender(<OwnershipSplitEditor owners={owners.map((owner, index) => index === 2 ? { ...owner, share_pct: "20" } : owner)} familyNetValue="6750000" onChange={onChange} onSave={onSave} />);
-  expect(screen.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   expect(screen.getByTestId("re-ownership-total")).toHaveTextContent("95%");
-  expect(screen.getByRole("button", { name: "Save", exact: true })).toHaveAccessibleDescription(/100%/);
+  expect(screen.getByRole("button", { name: "Save" })).toHaveAccessibleDescription(/100%/);
 });
 
 it("rent panel and rent check (R9, V10)", () => {
@@ -121,7 +121,7 @@ it("rent panel and rent check (R9, V10)", () => {
   render(<RentCheckCard propertyName="Flat · Baner" data={rent} onKeep={onKeep} onChanged={onChanged} onVacant={onVacant} />);
   expect(screen.getByText("Is the rent still " + formatRupees(rent.items[0].amount) + " a month?")).toBeInTheDocument();
   for (const [name, callback] of [["Yes", onKeep], ["It changed", onChanged], ["Vacant now", onVacant]] as const) {
-    fireEvent.click(screen.getByRole("button", { name, exact: true }));
+    fireEvent.click(screen.getByRole("button", { name }));
     expect(callback).toHaveBeenCalledOnce();
   }
 });

@@ -20,9 +20,9 @@ const members = [...sgb.holding.owners, ...physical.holding.owners].map(owner =>
 it("step indicator shows Type, Details, Review", () => {
   const onChange = vi.fn();
   const type = render(<GoldTypeStep members={members} value={{ gold_type: "physical", member_id: members[1].id, held_in: "locker_home" }} onChange={onChange} />);
-  for (const label of Object.values(copy.types)) expect(screen.getByRole("button", { name: label, exact: true })).toBeInTheDocument();
+  for (const label of Object.values(copy.types)) expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
   expect(screen.getByLabelText(/Owner/)).toHaveValue(members[1].id);
-  fireEvent.click(screen.getByRole("button", { name: copy.types.sgb, exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: copy.types.sgb }));
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ gold_type: "sgb" }));
   type.unmount();
   render(<AddGoldFlow members={members} initialStep={1} initialValues={{}} onSave={vi.fn()} onCancel={vi.fn()} />);

@@ -4,7 +4,8 @@ import { ThemeToggle } from "../../components/ThemeToggle";
 import { Button } from "../../components/ui/button";
 import { ExportHost } from "../../features/export/ExportHost";
 import { openNote } from "../../lib/journal/noteIntent";
-import { useImport, useScope } from "../scope/ScopeContext";
+import { AddDataMenu } from "../AddDataMenu";
+import { useScope } from "../scope/ScopeContext";
 import { MiraComingSoonDialog } from "../mira/MiraComingSoonDialog";
 import { BellButton } from "../../features/notifications/BellButton";
 import { FamilySelector } from "./FamilySelector";
@@ -19,7 +20,6 @@ const MIRA_PILL = "group flex h-11 min-w-64 flex-1 items-center gap-3 rounded-xl
   + "hover:bg-[color-mix(in_srgb,var(--shell-accent)_16%,var(--shell-card))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--shell-accent)]";
 
 export function TopBar() {
-  const { openImport } = useImport();
   const { viewMode, memberId, members } = useScope();
   const [miraOpen, setMiraOpen] = useState(false);
   const handleNewNote = () => {
@@ -40,7 +40,7 @@ export function TopBar() {
     <div className="ml-auto flex flex-wrap items-center gap-3">
       <ExportHost />
       <FamilySelector />
-      <Button variant="outline" onClick={() => openImport()} className="rounded-xl border-[var(--shell-border-input)] text-[var(--shell-text)] hover:bg-[var(--shell-page)] focus-visible:ring-[var(--shell-accent)]">+ Add data</Button>
+      <AddDataMenu />
       <BellButton />
       <Button
         variant="outline"

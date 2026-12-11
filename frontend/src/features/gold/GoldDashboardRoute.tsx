@@ -1,8 +1,6 @@
 import { Link, useNavigate } from "react-router";
 import { paths } from "../../shell/nav/paths";
-import { postAssetConsent } from "../assets-shared/api";
-import { AssetConsentScreen } from "../assets-shared/AssetConsentScreen";
-import { useAssetConsent } from "../assets-shared/hooks";
+import { ConsentGate } from "../assets-shared/ConsentGate";
 import { goldCopy } from "./goldCopy";
 import { GoldDashboardPage } from "./GoldDashboardPage";
 import type { GoldDashboardData, GoldDashboardStatus } from "./goldDashboard.types";
@@ -19,23 +17,14 @@ export function toGoldDashboardData(api: GoldDashboard): GoldDashboardData {
 }
 
 export default function GoldDashboardRoute() {
+  return <ConsentGate><ConsentedDashboard /></ConsentGate>;
+}
+
+function ConsentedDashboard() {
   const navigate = useNavigate();
-  const consent = useAssetConsent();
   const dashboard = useGoldDashboard();
 
-  if (consent.status === "ready" && consent.data && !consent.data.accepted) {
-    return (
-      <AssetConsentScreen
-        notice={consent.data}
-        onAgree={() => { void postAssetConsent().then(() => { consent.retry(); dashboard.retry(); }); }}
-        onCancel={() => { void navigate(paths.portfolio()); }}
-      />
-    );
-  }
-
-  const status: GoldDashboardStatus = consent.status === "loading" ? "loading"
-    : consent.status === "error" ? "error"
-    : dashboard.status === "loading" ? "loading"
+  const status: GoldDashboardStatus = dashboard.status === "loading" ? "loading"
     : dashboard.status === "error" ? "error"
     : dashboard.status === "empty" ? "empty"
     : dashboard.status === "unavailable" ? "unavailable" : "ready";
@@ -48,9 +37,9 @@ export default function GoldDashboardRoute() {
       onImportStatement={() => { void navigate(paths.import()); }}
       onOpenHolding={id => { void navigate(paths.goldHolding(id)); }}
       onAddCost={() => { /* Add-cost sheet is not wired yet */ }}
-      onRetry={() => { consent.retry(); dashboard.retry(); }}
+      onRetry={() => { dashboard.retry(); }}
     />
-    {consent.status === "ready" && consent.data?.accepted && dashboard.data && <Link to={paths.goldPast()} className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]">{goldCopy.pastHoldings}</Link>}
+    {dashboard.data && <Link to={paths.goldPast()} className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]">{goldCopy.pastHoldings}</Link>}
     </>
   );
 }

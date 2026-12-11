@@ -24,6 +24,7 @@ import {
 import type { DateRange } from "./components/DateRangeCalendar";
 import { istToday } from "../../lib/homeToday";
 import { Allocation } from "./sections/Allocation";
+import { ShareOfWealth } from "./ShareOfWealth";
 import { Glance } from "./sections/Glance";
 import { Greeting } from "./sections/Greeting";
 import { Movers } from "./sections/Movers";
@@ -175,6 +176,8 @@ export function HomePage({ today }: { today?: string } = {}) {
           onInfo={() => setMiraOpen(true)}
         />
       </div>
+
+      {allocation.status === "data" && <ShareOfWealth data={allocation.data} />}
 
       {!noHoldings && (
         <>

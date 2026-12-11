@@ -5,6 +5,7 @@ import { renderInShell } from "@/shell/testing";
 import { fixture } from "./fixtures";
 import { fixture as insightsFixture } from "./fixtures/insights";
 import PortfolioPage from "./PortfolioPage";
+import classAllocation from "../home/fixtures/home_allocation_gre.json";
 import type { PortfolioSummaryResponse } from "./types";
 
 vi.mock("../auth/session", () => ({ getToken: () => "tok-123" }));
@@ -25,6 +26,8 @@ function memberSummary(id: string, totalValue: string) {
 
 function defaultResponse(path: string): Response {
   switch (path) {
+    case "/household/aggregate/home/allocation": return json(classAllocation);
+    case `/household-members/${DEV}/home/allocation`: return json(classAllocation);
     case "/household/aggregate/portfolio-summary": return json(fixture("summary_family"));
     case "/household/aggregate/portfolio-allocation": return json(fixture("allocation_family"));
     case "/household/aggregate/portfolio-value-series?days=30": return json(fixture("series_family_30d"));
@@ -61,7 +64,7 @@ beforeEach(() => invalidateApiCache());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("PortfolioPage: the family view", () => {
-  it("fetches the four sections for the family and one summary per member", async () => {
+  it("fetches portfolio sections, wealth classes and one summary per member", async () => {
     serve();
     renderPage();
     await screen.findByTestId("value-total");
@@ -75,7 +78,7 @@ describe("PortfolioPage: the family view", () => {
       `/household-members/${ASHA}/portfolio-summary`,
       `/household-members/${DEV}/portfolio-summary`,
     ]));
-    expect(calls).toHaveLength(6);
+    expect(calls).toHaveLength(7);
   });
 
   it("draws the header, the summary, the allocation and the family", async () => {
