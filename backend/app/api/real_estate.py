@@ -1,9 +1,9 @@
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -17,14 +17,18 @@ from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, BeforeValida
 from sqlalchemy import select
 
 from app.models.assets import (Asset, AssetCashFlow, AssetLiability, AssetOwner,
-    AssetValuation, LiabilityBalance, PropertyDetail, PropertyRecurringItem)
-from app.models.real_estate_ref import PinDirectory
+    AssetValuation, LiabilityBalance, PropertyDetail, PropertyRecurringItem, PropertyReferenceValue, AssetReminderState)
+from app.models.real_estate_ref import PinDirectory, RrRate
 from app.services.assets.cash_flows import Money, Quantity, FlowIn, add_flow, _reject_float
 from app.services.assets.owners import OwnerShare, set_owners
 from app.services.assets.valuations import ValuationIn, append, today_ist
 from app.services.fund_page.scope import resolve_scope
-from app.services.real_estate import appreciation, cost, duplicates, ownership, value_feed, loans, returns
+from app.services.real_estate import appreciation, cost, duplicates, ownership, value_feed, loans, returns, rr_card, one_tap
 from app.services.real_estate.index_estimate import estimate_if_enabled
+from app.services.assets import reminders
+from app.services.notifications import preferences
+from app.services.notifications.templates import _LINES
+from app.services.settings import get_setting
 from app.services.real_estate.rent import RecurringItem, monthly_amount
 
 
@@ -69,11 +73,20 @@ class OwnerIn(Contract):
     share_pct: Annotated[Quantity, Field(le=100)]
 
 
+class CapitalItemIn(Contract):
+    amount: Annotated[Money, Field(gt=0)]
+    flow_date: date
+    note: Annotated[str | None, Field(max_length=2000)] = None
+
+
 class PropertyIn(Contract):
     type: PropertyType
     pin: Annotated[str, Field(pattern=r'^[1-9][0-9]{5}$')]
     purchase_price: Annotated[Money, Field(gt=0)]
     purchase_month: date
+    stamp_duty: Money | None = None
+    area_sqft: Quantity | None = None
+    capital_items: list[CapitalItemIn] = Field(default_factory=list)
     member_id: UUID | None = None
     name: Annotated[str | None, Field(min_length=1, max_length=200)] = None
     locality: Annotated[str | None, Field(max_length=200)] = None
@@ -178,15 +191,131 @@ class ValuationView(Contract):
     note: str | None = None
 
 
+Rate = Annotated[Decimal, BeforeValidator(_reject_float), Field(ge=0, le=30, allow_inf_nan=False)]
+Percent = Annotated[Decimal, BeforeValidator(_reject_float),
+                    Field(ge=0, le=100, allow_inf_nan=False, max_digits=7, decimal_places=4)]
+
+
+class LoanSolveIn(Contract):
+    amount: Annotated[Money, Field(gt=0)] | None = None
+    emi: Annotated[Money, Field(gt=0)] | None = None
+    rate: Rate | None = None
+    months: Annotated[int, Field(gt=0, le=1200, strict=True)] | None = None
+
+
+class LoanTermsView(Contract):
+    amount: Number
+    emi: Number
+    rate: Number
+    months: int
+
+
+class LoanIn(LoanSolveIn):
+    first_emi_date: date
+    lender: Annotated[str | None, Field(max_length=200)] = None
+    kind: Literal['home_loan', 'top_up', 'lap'] = 'home_loan'
+    borrower_share_pct: Percent | None = None
+    outstanding: Money | None = None
+    as_on: date | None = None
+    source: Literal['manual', 'certificate'] = 'manual'
+
+    @model_validator(mode='after')
+    def balance_date(self):
+        if self.as_on is not None and self.outstanding is None:
+            raise ValueError('A balance is required with its date')
+        return self
+
+
+class LoanView(LoanTermsView):
+    amount: Number | None = None
+    emi: Number | None = None
+    rate: Number | None = None
+    months: int | None = None
+    id: UUID
+    first_emi_date: date | None = None
+    borrower_share_pct: Number | None = None
+    outstanding: Number | None = None
+    as_on: date
+    source: str
+    source_label: str
+    ltv: Number | None = None
+
+
+
+class RentIn(Contract):
+    kind: Literal['rent', 'maintenance', 'property_tax', 'insurance', 'repairs'] = 'rent'
+    amount: Money
+    from_date: date
+    to_date: date | None = None
+    frequency: Literal['monthly', 'annual'] = 'monthly'
+    deposit: Money = Decimal(0)
+    escalation_pct: Annotated[Decimal, BeforeValidator(_reject_float),
+        Field(ge=0, allow_inf_nan=False, max_digits=9, decimal_places=6)] = Decimal(5)
+    renewal_months: Annotated[int, Field(gt=0, strict=True)] = 11
+    vacancy_months_per_year: Annotated[int, Field(ge=0, le=12, strict=True)] = 0
+
+    @model_validator(mode='after')
+    def valid_period(self):
+        if self.to_date is not None and self.to_date < self.from_date:
+            raise ValueError('End date cannot precede start date')
+        return self
+
+
+class RentCheckIn(Contract):
+    action: Literal['same', 'changed', 'vacant']
+    from_date: date
+    amount: Money | None = None
+
+    @model_validator(mode='after')
+    def changed_amount(self):
+        if (self.action == 'changed') != (self.amount is not None):
+            raise ValueError('Supply an amount only when rent changed')
+        return self
+
+
+class RentItemView(Contract):
+    kind: str
+    amount: Number
+    from_date: date
+    to_date: date | None = None
+    frequency: str
+    deposit: Number
+    escalation_pct: Number
+    renewal_months: int
+    vacancy_months_per_year: int
+
+
+class RentResponse(Contract):
+    as_of: date
+    items: list[RentItemView] = Field(default_factory=list)
+    annual_rent: Number
+    annual_net_rent: Number
+    total_return_with_rent_pct: Number | None = None
+    gross_yield: Number | None = None
+    yield_on_cost: Number | None = None
+    net_yield: Number | None = None
+
+
+
 class ReadyReckonerReference(Contract):
-    rr_source: Literal['placeholder']
-    value: Number
-    difference_percent: Number
+    rr_source: Literal['placeholder', 'delhi_circle_rates', 'typed']
+    value: Number | None = None
+    difference_percent: Number | None = None
     label: str = 'Reference rate for stamp duty, not market value'
+
+
+class OwnerView(Contract):
+    member_id: UUID | None = None
+    name: str | None = None
+    share_pct: Number
+    relation: str | None = None
 
 
 class PropertyResponse(Contract):
     property: PropertyView
+    loans: list[LoanView] = Field(default_factory=list)
+    rent: RentResponse | None = None
+    owners: list[OwnerView] = Field(default_factory=list)
     valuations: list[ValuationView] = Field(default_factory=list)
     estimate_preview: EstimateView | None = None
     possible_duplicate_of: list[UUID] = Field(default_factory=list)
@@ -309,7 +438,23 @@ def _property_response(db: Session, asset: Asset, on: date,
     anchor = value_feed.latest_on(db, asset, on)
     preview = (_estimate(db, detail.pin, detail.type, anchor.value, anchor.as_of, on)
                if detail is not None and anchor is not None and detail.possession_status != 'under_construction' else None)
+    owner_views = []
+    for owner in db.scalars(select(AssetOwner).where(AssetOwner.asset_id == asset.id)
+            .order_by(AssetOwner.household_member_id.is_(None), AssetOwner.household_member_id, AssetOwner.id)):
+        member = db.get(HouseholdMember, owner.household_member_id) if owner.household_member_id else None
+        owner_views.append(OwnerView(member_id=owner.household_member_id,
+            name=member.name if member else None, share_pct=owner.share_pct,
+            relation=(member.relationship.value if hasattr(member.relationship, 'value') else member.relationship)
+                     if member else owner.external_label))
+    reference = _ready_reckoner(db, asset, on)
     return PropertyResponse(property=property_view(db, asset, members, on),
+        loans=[_loan_view(db, asset, loan, on) for loan in db.scalars(select(AssetLiability).where(
+            AssetLiability.asset_id == asset.id,
+            (AssetLiability.start_date.is_(None) | (AssetLiability.start_date <= on)),
+            (AssetLiability.closed_on.is_(None) | (AssetLiability.closed_on > on))).order_by(AssetLiability.id))],
+        rent=_rent_response(db, asset, on) if detail else None, owners=owner_views,
+        ready_reckoner=ReadyReckonerReference(rr_source=reference.rr_source, value=reference.value,
+            difference_percent=reference.difference_percent) if reference.rr_source is not None else None,
         valuations=[ValuationView(value=v.value, as_of=v.as_of, source=v.source, note=v.note) for v in valuations],
         estimate_preview=preview, possible_duplicate_of=possible_duplicates or [])
 
@@ -329,6 +474,40 @@ def estimate_preview(pin: Annotated[str, Query(pattern=r'^[1-9][0-9]{5}$')], typ
     return EstimateResponse(estimate=_estimate(db, pin, type, anchor_value, anchor_date, on))
 
 
+class DuplicatePropertyView(Contract):
+    id: UUID
+    name: str
+    type: str
+    pin: str | None = None
+    invested: Number
+
+
+class DuplicatePropertiesResponse(Contract):
+    properties: list[DuplicatePropertyView] = Field(default_factory=list)
+
+
+@router.get('/real-estate/properties/duplicates', response_model=DuplicatePropertiesResponse)
+def duplicate_properties(pin: Annotated[str, Query(pattern=r'^[1-9][0-9]{5}$')],
+    type: PropertyType, price: Annotated[Decimal, Query(gt=0, allow_inf_nan=False)],
+    member_ids: str = '', user: User = Depends(get_asset_user),
+    db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    members = _member_ids(db, user.id)
+    try:
+        adding = [UUID(value.strip()) for value in member_ids.split(',') if value.strip()]
+    except ValueError as exc:
+        raise HTTPException(422, 'Use comma-separated member IDs') from exc
+    if not set(adding).issubset(members):
+        raise HTTPException(404, 'Household member not found')
+    ids = duplicates.find(db, members, pin, type, price, adding_member_ids=adding)
+    properties = []
+    for aid in ids:
+        asset = _asset(db, user.id, aid)
+        detail = db.get(PropertyDetail, aid)
+        properties.append(DuplicatePropertyView(id=aid, name=asset.name, type=detail.type,
+            pin=detail.pin, invested=cost.total_invested(db, asset, on)))
+    return DuplicatePropertiesResponse(properties=properties)
+
+
 @router.get('/real-estate/properties/{id}', response_model=PropertyResponse)
 def property_detail(id: UUID, user: User = Depends(get_asset_user),
                     db: Session = Depends(get_db), on: date = Depends(today_ist)):
@@ -338,6 +517,8 @@ def property_detail(id: UUID, user: User = Depends(get_asset_user),
 @router.post('/real-estate/properties', response_model=PropertyResponse, status_code=201)
 def add_property(body: PropertyIn, user: User = Depends(get_asset_user),
                  db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    if any(item.flow_date > on for item in body.capital_items):
+        raise HTTPException(422, 'Capital cost date cannot be in the future')
     if body.purchase_month > on:
         raise HTTPException(422, 'Purchase date cannot be in the future')
     members = _member_ids(db, user.id)
@@ -367,10 +548,14 @@ def add_property(body: PropertyIn, user: User = Depends(get_asset_user),
         detail = PropertyDetail(asset_id=asset.id, group=group, type=body.type, pin=body.pin,
             locality=locality, district=place.district if place else None,
             state_code=place.state_code if place else None, occupancy=body.occupancy,
-            possession_status=body.possession_status, value_mode=body.value_mode)
+            possession_status=body.possession_status, value_mode=body.value_mode, area_sqft=body.area_sqft)
         db.add(detail)
         set_owners(db, asset.id, [OwnerShare(o.member_id, o.external_label, o.share_pct) for o in owner_rows])
-        add_flow(db, asset.id, FlowIn(flow_date=body.purchase_month, kind='purchase', amount=body.purchase_price))
+        add_flow(db, asset.id, FlowIn(flow_date=body.purchase_month, kind='purchase',
+            amount=body.purchase_price, charges=body.stamp_duty))
+        for item in body.capital_items:
+            add_flow(db, asset.id, FlowIn(flow_date=item.flow_date, kind='capital_cost',
+                amount=item.amount, note=item.note))
         append(db, asset.id, ValuationIn(value=body.purchase_price, as_of=body.purchase_month,
                                         source='purchase', entered_by=user.id))
         if body.worth_about_today is not None:
@@ -448,50 +633,6 @@ def property_growth(id: UUID, user: User = Depends(get_asset_user),
     return GrowthResponse(property_id=id, points=points)
 
 
-Rate = Annotated[Decimal, BeforeValidator(_reject_float), Field(ge=0, le=30, allow_inf_nan=False)]
-Percent = Annotated[Decimal, BeforeValidator(_reject_float),
-                    Field(ge=0, le=100, allow_inf_nan=False, max_digits=7, decimal_places=4)]
-
-
-class LoanSolveIn(Contract):
-    amount: Annotated[Money, Field(gt=0)] | None = None
-    emi: Annotated[Money, Field(gt=0)] | None = None
-    rate: Rate | None = None
-    months: Annotated[int, Field(gt=0, le=1200, strict=True)] | None = None
-
-
-class LoanTermsView(Contract):
-    amount: Number
-    emi: Number
-    rate: Number
-    months: int
-
-
-class LoanIn(LoanSolveIn):
-    first_emi_date: date
-    lender: Annotated[str | None, Field(max_length=200)] = None
-    kind: Literal['home_loan', 'top_up', 'lap'] = 'home_loan'
-    borrower_share_pct: Percent | None = None
-    outstanding: Money | None = None
-    as_on: date | None = None
-    source: Literal['manual', 'certificate'] = 'manual'
-
-    @model_validator(mode='after')
-    def balance_date(self):
-        if self.as_on is not None and self.outstanding is None:
-            raise ValueError('A balance is required with its date')
-        return self
-
-
-class LoanView(LoanTermsView):
-    id: UUID
-    first_emi_date: date
-    borrower_share_pct: Number | None = None
-    outstanding: Number
-    as_on: date
-    source: str
-    source_label: str
-    ltv: Number | None = None
 
 
 def _loan_balance(db: Session, loan: AssetLiability, on: date) -> tuple[Decimal | None, date, str]:
@@ -556,58 +697,6 @@ def add_property_loan(id: UUID, body: LoanIn, user: User = Depends(get_asset_use
         raise HTTPException(422, str(exc)) from exc
 
 
-class RentIn(Contract):
-    kind: Literal['rent', 'maintenance', 'property_tax', 'insurance', 'repairs'] = 'rent'
-    amount: Money
-    from_date: date
-    to_date: date | None = None
-    frequency: Literal['monthly', 'annual'] = 'monthly'
-    deposit: Money = Decimal(0)
-    escalation_pct: Annotated[Decimal, BeforeValidator(_reject_float),
-        Field(ge=0, allow_inf_nan=False, max_digits=9, decimal_places=6)] = Decimal(5)
-    renewal_months: Annotated[int, Field(gt=0, strict=True)] = 11
-    vacancy_months_per_year: Annotated[int, Field(ge=0, le=12, strict=True)] = 0
-
-    @model_validator(mode='after')
-    def valid_period(self):
-        if self.to_date is not None and self.to_date < self.from_date:
-            raise ValueError('End date cannot precede start date')
-        return self
-
-
-class RentCheckIn(Contract):
-    action: Literal['same', 'changed', 'vacant']
-    from_date: date
-    amount: Money | None = None
-
-    @model_validator(mode='after')
-    def changed_amount(self):
-        if (self.action == 'changed') != (self.amount is not None):
-            raise ValueError('Supply an amount only when rent changed')
-        return self
-
-
-class RentItemView(Contract):
-    kind: str
-    amount: Number
-    from_date: date
-    to_date: date | None = None
-    frequency: str
-    deposit: Number
-    escalation_pct: Number
-    renewal_months: int
-    vacancy_months_per_year: int
-
-
-class RentResponse(Contract):
-    as_of: date
-    items: list[RentItemView] = Field(default_factory=list)
-    annual_rent: Number
-    annual_net_rent: Number
-    total_return_with_rent_pct: Number | None = None
-    gross_yield: Number | None = None
-    yield_on_cost: Number | None = None
-    net_yield: Number | None = None
 
 
 def _recurring(row: PropertyRecurringItem) -> RecurringItem:
@@ -782,3 +871,269 @@ def quick_capture_property(body: QuickCaptureIn, user: User = Depends(get_asset_
     response = _property_response(db, asset, on)
     db.commit()
     return response
+
+
+class ReadyReckonerIn(Contract):
+    rate: Annotated[Money, Field(gt=0)]
+    unit: Literal['sqft', 'sqm', 'sqyd', 'acre', 'guntha']
+    area_basis: Literal['carpet', 'built_up', 'super_built_up', 'plot'] | None = None
+    zone: Annotated[str | None, Field(max_length=200)] = None
+
+
+class ReadyReckonerUseIn(Contract):
+    value: Annotated[Money, Field(gt=0)]
+    on: date
+
+
+class ReadyReckonerResponse(Contract):
+    rr_source: Literal['delhi_circle_rates', 'typed'] | None = None
+    label: str = rr_card.LABEL
+    disclaimer: str = 'Not a valuation; not for tax, loan, legal or sale purposes'
+    rate: Number | None = None
+    unit: str | None = None
+    area_basis: str | None = None
+    reference_value: Number | None = None
+    difference_pct: Number | None = None
+    value: Number | None = None
+    difference_percent: Number | None = None
+    source_url: str | None = None
+    source_note: str | None = None
+    zone_ref: UUID | None = None
+    categories: list[str] = Field(default_factory=list)
+
+
+def _paise(value: Decimal | None) -> Decimal | None:
+    return value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) if value is not None else None
+
+
+def _ready_reckoner(db: Session, asset: Asset, on: date,
+                    zone_code: str | None = None) -> ReadyReckonerResponse:
+    detail = db.get(PropertyDetail, asset.id)
+    if detail is None:
+        return ReadyReckonerResponse()
+    categories = rr_card.zone_picker(db, pin=detail.pin)
+    current = value_feed.current_value(db, asset, on).value
+    # An explicit category previews the Delhi table; otherwise prefer the latest typed rate.
+    typed = db.scalar(select(PropertyReferenceValue).where(PropertyReferenceValue.asset_id == asset.id)
+        .order_by(PropertyReferenceValue.year.desc(), PropertyReferenceValue.id.desc()).limit(1))
+    if typed is not None and zone_code is None:
+        value = None
+        basis = detail.area_basis or 'carpet'
+        if detail.area_sqft is not None:
+            value = rr_card.typed_value(rate=typed.rate, unit=typed.unit, area_sqft=detail.area_sqft,
+                area_basis=basis, reference_basis=typed.area_basis)
+        difference = rr_card.difference_pct(current, value)
+        return ReadyReckonerResponse(rr_source='typed', rate=typed.rate, unit=typed.unit,
+            area_basis=typed.area_basis, reference_value=_paise(value), value=_paise(value),
+            difference_pct=_paise(difference), difference_percent=_paise(difference),
+            source_note=typed.source_label, categories=categories)
+    stored = db.get(RrRate, detail.rr_zone_ref) if detail.rr_zone_ref else None
+    result = rr_card.card(db, state_code=detail.state_code or '',
+        zone_code=zone_code or (stored.zone_code if stored else None),
+        property_kind=detail.group or 'residential', fy=stored.fy if stored else '2026-27',
+        area_sqft=detail.area_sqft, area_basis=detail.area_basis,
+        current_value=current if current and current > 0 else None)
+    data = result.model_dump()
+    data.update(reference_value=_paise(result.reference_value), difference_pct=_paise(result.difference_pct))
+    return ReadyReckonerResponse(**data, categories=categories,
+        rr_source='delhi_circle_rates' if result.rate is not None else None,
+        value=data['reference_value'], difference_percent=data['difference_pct'])
+
+
+@router.get('/real-estate/properties/{id}/ready-reckoner', response_model=ReadyReckonerResponse)
+def get_ready_reckoner(id: UUID, zone_code: Annotated[str | None, Query(pattern=r'^[A-H]$')] = None,
+    user: User = Depends(get_asset_user), db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    return _ready_reckoner(db, _asset(db, user.id, id), on, zone_code)
+
+
+@router.post('/real-estate/properties/{id}/ready-reckoner', response_model=ReadyReckonerResponse)
+def save_ready_reckoner(id: UUID, body: ReadyReckonerIn, user: User = Depends(get_asset_user),
+    db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    asset, detail = _active_property(db, user, id)
+    try:
+        rr_card.save_typed_rate(db, id, rate=body.rate, unit=body.unit,
+            area_basis=body.area_basis or detail.area_basis or 'carpet', year=on.year, zone_label=body.zone, update_current=True)
+        response = _ready_reckoner(db, asset, on)
+        db.commit()
+        return response
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post('/real-estate/properties/{id}/ready-reckoner/use', response_model=PropertyResponse)
+def use_ready_reckoner(id: UUID, body: ReadyReckonerUseIn, user: User = Depends(get_asset_user),
+    db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    asset, _ = _active_property(db, user, id)
+    if body.on > on or (asset.acquired_on is not None and body.on < asset.acquired_on):
+        raise HTTPException(422, 'Value date must be between acquisition and today')
+    try:
+        rr_card.use_as_current_value(db, id, value=body.value, on=body.on)
+        response = _property_response(db, asset, on)
+        db.commit()
+        return response
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+
+
+class LoanPatch(Contract):
+    amount: Annotated[Money, Field(gt=0)] | None = None
+    emi: Annotated[Money, Field(gt=0)] | None = None
+    rate: Rate | None = None
+    months: Annotated[int, Field(gt=0, le=1200, strict=True)] | None = None
+    first_emi_date: date | None = None
+    lender: Annotated[str, Field(max_length=200)] | None = None
+    borrower_share_pct: Percent | None = None
+    outstanding: Money | None = None
+    as_on: date | None = None
+    source: Literal['manual', 'certificate'] = 'manual'
+
+    @model_validator(mode='after')
+    def valid_changes(self):
+        if any(getattr(self, key) is None for key in self.model_fields_set):
+            raise ValueError('Updated fields cannot be null')
+        if self.outstanding is None and self.model_fields_set & {'as_on', 'source'}:
+            raise ValueError('A balance is required with its date and source')
+        return self
+
+
+def _loan_view(db: Session, asset: Asset, loan: AssetLiability, on: date) -> LoanView:
+    outstanding, as_on, source = _loan_balance(db, loan, on)
+    gross = value_feed.gross_value(db, asset, on)
+    return LoanView(id=loan.id, amount=loan.original_amount, emi=loan.emi, rate=loan.rate_pct,
+        months=loan.tenure_months, first_emi_date=loan.start_date, borrower_share_pct=loan.borrower_share_pct,
+        outstanding=_paise(outstanding), as_on=as_on, source=source,
+        source_label='Estimated from EMI schedule' if source == 'estimate' else source,
+        ltv=loans.ltv(outstanding, gross) if gross is not None and outstanding is not None else None)
+
+
+def _property_loan(db: Session, asset_id: UUID, loan_id: UUID) -> AssetLiability:
+    loan = db.scalar(select(AssetLiability).where(AssetLiability.id == loan_id,
+        AssetLiability.asset_id == asset_id).with_for_update())
+    if loan is None:
+        raise HTTPException(404, 'Loan not found')
+    return loan
+
+
+@router.patch('/real-estate/properties/{id}/loan/{loan_id}', response_model=LoanView)
+def patch_property_loan(id: UUID, loan_id: UUID, body: LoanPatch, user: User = Depends(get_asset_user),
+    db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    asset, _ = _active_property(db, user, id)
+    loan = _property_loan(db, id, loan_id)
+    try:
+        loans.edit(db, loan, body.model_dump(exclude_unset=True), on=on)
+        response = _loan_view(db, asset, loan, on)
+        db.commit()
+        return response
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.delete('/real-estate/properties/{id}/loan/{loan_id}', status_code=204)
+def delete_property_loan(id: UUID, loan_id: UUID, user: User = Depends(get_asset_user),
+    db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    _active_property(db, user, id)
+    loan = _property_loan(db, id, loan_id)
+    try:
+        loans.close(db, loan, on=on)
+        db.commit()
+        return Response(status_code=204)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+
+
+class DueReminderView(Contract):
+    kind: str
+    due: date
+    dates: list[str]
+    message: str
+
+
+class PropertyRemindersResponse(Contract):
+    property_name: str
+    value_used: Number | None = None
+    typed_value: Number | None = None
+    net_value: Number | None = None
+    source_label: str | None = None
+    message: str | None = None
+    reminders: list[DueReminderView] = Field(default_factory=list)
+
+
+@router.get('/real-estate/properties/{id}/reminders', response_model=PropertyRemindersResponse)
+def property_reminders(id: UUID, user: User = Depends(get_asset_user),
+    db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    asset = _asset(db, user.id, id)
+    due = [DueReminderView(kind=item.kind, due=item.due, dates=list(item.dates), message=_LINES[item.kind])
+           for item in reminders._candidates(db, user.id, on, digest=False) if item.asset_id == id]
+    view = property_view(db, asset, _member_ids(db, user.id), on)
+    typed = one_tap.check(db, asset, on)
+    return PropertyRemindersResponse(property_name=asset.name, value_used=_paise(view.current_value),
+        typed_value=typed.typed_value, net_value=_paise(view.net_value), source_label=view.source_label,
+        message=due[0].message if due else None, reminders=due)
+
+
+ReminderKind = Literal['sgb_maturity', 'asset_value_stale', 'rent_renewal', 'loan_balance_stale']
+
+
+class ReminderKindView(Contract):
+    kind: ReminderKind
+    in_app: bool | None = None
+    email: bool | None = None
+
+
+class ReminderSettingsIn(Contract):
+    kinds: list[ReminderKindView] = Field(default_factory=list)
+
+
+class ReminderSettingsResponse(ReminderSettingsIn):
+    family_weekly_cap: int
+    family_limit: str
+    property_value: str
+    loan_balance: str
+    sgb_maturity: str
+    early_redemption_enabled: bool = False
+    privacy_note: str = ('Quiet hours and the weekly limit follow your notification settings. '
+        'Locker items are never named in a notification or email.')
+
+
+def _reminder_settings(db: Session, user_id: UUID, on: date) -> ReminderSettingsResponse:
+    stored = preferences.read_preferences(db, user_id)
+    cap = get_setting(db, 'reminders.family_weekly_cap', 1, on=on)
+    nudge = get_setting(db, 're.value_nudge_months', 12, on=on)
+    repeat = get_setting(db, 're.reminder_repeat_months', 6, on=on)
+    loan = get_setting(db, 'reminders.loan_balance_months', 6, on=on)
+    lead = get_setting(db, 'reminders.sgb_maturity_days', 60, on=on)
+    early = db.scalar(select(AssetReminderState.id).where(AssetReminderState.user_id == user_id,
+        AssetReminderState.kind == 'sgb_early_exit_opt_in').limit(1)) is not None
+    return ReminderSettingsResponse(family_weekly_cap=cap,
+        family_limit='one prompt a week, plus a monthly digest' if cap == 1 else
+                     f'{cap} prompts a week, plus a monthly digest',
+        property_value=f'at {nudge} months, then every {repeat} months',
+        loan_balance=f'every {loan} months', sgb_maturity=f'{lead} days before',
+        early_redemption_enabled=early, kinds=[ReminderKindView(kind=kind.kind,
+            in_app=kind.in_app.on if kind.in_app else None, email=kind.email.on if kind.email else None)
+            for kind in stored.kinds if kind.kind in reminders.KINDS])
+
+
+@router.get('/assets/reminder-settings', response_model=ReminderSettingsResponse)
+def get_reminder_settings(user: User = Depends(get_asset_user), db: Session = Depends(get_db),
+    on: date = Depends(today_ist)):
+    return _reminder_settings(db, user.id, on)
+
+
+@router.put('/assets/reminder-settings', response_model=ReminderSettingsResponse)
+def put_reminder_settings(body: ReminderSettingsIn, user: User = Depends(get_asset_user),
+    db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    items = [preferences.PreferenceItem(kind=kind.kind, channel=channel, on=getattr(kind, channel))
+             for kind in body.kinds for channel in ('in_app', 'email') if getattr(kind, channel) is not None]
+    try:
+        preferences.write_preferences(db, user.id, preferences.PreferencesIn(items=items))
+        response = _reminder_settings(db, user.id, on)
+        db.commit()
+        return response
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
