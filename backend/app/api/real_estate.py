@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.user import HouseholdMember, User
+from app.services.assets import flag_gate
 from app.services.auth.session import get_asset_user
 from app.services.real_estate.stamp_duty import AreaKind, BuyerKind, PropertyKind, StampDutyEstimate, estimate
 
@@ -33,7 +34,7 @@ from app.services.settings import get_setting
 from app.services.real_estate.rent import RecurringItem, monthly_amount
 
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(flag_gate.require_real_estate)])
 
 
 @router.get("/real-estate/stamp-duty", response_model=StampDutyEstimate | None)

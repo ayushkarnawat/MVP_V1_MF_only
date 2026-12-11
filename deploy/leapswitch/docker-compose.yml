@@ -65,6 +65,7 @@ services:
     volumes:
       - ../../backend/alembic.ini:/app/alembic.ini:ro
       - ../../backend/alembic:/app/alembic:ro
+      - ../../backend/data:/app/data:ro
       - /var/lib/unifolio:/var/lib/unifolio:ro
     depends_on:
       postgres:

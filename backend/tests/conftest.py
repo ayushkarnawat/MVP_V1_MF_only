@@ -27,6 +27,19 @@ def _enforce_sqlite_foreign_keys(engine):
 
 
 @pytest.fixture(autouse=True)
+def _gold_and_real_estate_flags_on(request, monkeypatch):
+    """The gold and real_estate flags default OFF in production. Switch them on for every test so the
+    asset suites stay green, except tests marked `real_asset_flags`, which exercise the real reader."""
+    if request.node.get_closest_marker("real_asset_flags"):
+        return
+    from app.services.assets import flag_gate
+
+    real = flag_gate.flag_enabled
+    monkeypatch.setattr(flag_gate, "flag_enabled",
+                        lambda db, key, **kw: True if key in flag_gate.ASSET_CLASS_FLAGS.values() else real(db, key, **kw))
+
+
+@pytest.fixture(autouse=True)
 def _default_stub_delivery_mode(monkeypatch):
     """Forces OTP_DELIVERY_MODE and EMAIL_DELIVERY_MODE back to "stub" before
     every test, regardless of what a developer's local backend/.env has set

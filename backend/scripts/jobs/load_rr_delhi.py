@@ -15,10 +15,13 @@ from app.models.real_estate_ref import RrRate
 
 SOURCE_URL = 'https://revenue.delhi.gov.in/sites/default/files/revenue/revised_circle-rate-english0001.pdf'
 SOURCE_NOTE = 'Delhi Gazette 22/09/2014, revision pending'
-DEFAULT_CSV = Path(__file__).resolve().parents[3] / 'Docs/gold-real-estate/research/data/2026-12-10-delhi-circle-rates.csv'
+# Copy of the owner-checked CSV kept under backend/data so it ships in the image (Docs/ is not copied into it).
+DEFAULT_CSV = Path(__file__).resolve().parents[2] / 'data/delhi_circle_rates.csv'
 
 
 def load(db: Session, path: Path = DEFAULT_CSV, *, fy: str = '2026-27') -> int:
+    if not Path(path).is_file():
+        raise FileNotFoundError(f'Delhi circle-rate CSV not found at {path}; pass --csv /path/to/file.csv')
     lines = Path(path).read_text(encoding='utf-8').splitlines()
     if not lines or not lines[0].startswith('# OWNER-CHECKED: '):
         raise ValueError('Delhi rates require an OWNER-CHECKED marker at the top')
@@ -53,11 +56,12 @@ def main() -> None:
     from app.db.session import SessionLocal
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('path', nargs='?', type=Path, default=DEFAULT_CSV)
+    parser.add_argument('path', nargs='?', type=Path, default=None, help='CSV path (same as --csv)')
+    parser.add_argument('--csv', type=Path, default=None)
     parser.add_argument('--fy', default='2026-27')
     args = parser.parse_args()
     with SessionLocal() as db:
-        load(db, args.path, fy=args.fy)
+        load(db, args.csv or args.path or DEFAULT_CSV, fy=args.fy)
         db.commit()
 
 

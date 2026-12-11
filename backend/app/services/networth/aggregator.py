@@ -87,9 +87,11 @@ async def compute_networth(db: Session, member_ids: Sequence[UUID], on: date, *,
     performance = mf.total_value
     excluded = ZERO
     rough_count = 0
+    from app.services.assets.flag_gate import enabled_classes
+    switched_on = enabled_classes(db, user_id)  # flag-off account: no tracked assets, MF-only Home as before
     selected_assets = select(AssetOwner.asset_id).where(AssetOwner.household_member_id.in_(allowed))
     asset_filter = (
-        Asset.user_id == user_id, Asset.id.in_(selected_assets), Asset.status == 'active',
+        Asset.user_id == user_id, Asset.id.in_(selected_assets), Asset.asset_class.in_(switched_on), Asset.status == 'active',
         or_(Asset.acquired_on.is_(None), Asset.acquired_on <= on),
         ~((Asset.asset_class == 'gold') & (Asset.source == 'mf_link')))
     has_assets = db.scalar(select(Asset.id).where(*asset_filter).limit(1)) is not None

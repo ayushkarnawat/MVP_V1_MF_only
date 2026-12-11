@@ -24,7 +24,7 @@ def main() -> int:
     if result.accounts_failed:
         print(f'ASSET_REMINDER_ALERT failed={result.accounts_failed}')
     emit_summary(**asdict(result))
-    return 0
+    return 1 if result.accounts_failed else 0  # non-zero so run-job.sh raises its failure email
 
 
 if __name__ == '__main__':

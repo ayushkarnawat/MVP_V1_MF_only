@@ -277,7 +277,7 @@ def test_failed_account_rolls_back_and_job_reports_alert(db_session, family, mon
     monkeypatch.setattr(reminders, '_send_account', fail)
     monkeypatch.setattr(job, 'SessionLocal', lambda: db_session)
     monkeypatch.setattr('sys.argv', ['asset_reminders_daily', '--day', '2026-12-10'])
-    assert job.main() == 0
+    assert job.main() == 1  # failed accounts: non-zero so run-job.sh sends its failure email
     output = capsys.readouterr().out
     assert output.startswith('ASSET_REMINDER_ALERT failed=1\nJOB_SUMMARY ')
     assert 'private text' not in output

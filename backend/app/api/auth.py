@@ -709,6 +709,9 @@ def _me_response(user: User, db: DbSession) -> MeResponse:
         flags = {
             "mfcentral": flag_enabled(db, "mfcentral", account_id=user.id),
             "vault_forwarding": flag_enabled(db, "vault_forwarding", account_id=user.id),
+            # gold / real_estate gate the asset screens (useFeatureFlag, AddGoldRoute, AddPropertyRoute).
+            "gold": flag_enabled(db, "gold", account_id=user.id),
+            "real_estate": flag_enabled(db, "real_estate", account_id=user.id),
         }
     except FlagReadError:
         flags = {}

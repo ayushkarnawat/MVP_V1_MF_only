@@ -131,11 +131,14 @@ def _cycle(anchor: date, initial: int, repeat: int, on: date) -> date | None:
 def _candidates(db: Session, user_id: UUID, on: date, *, digest: bool) -> list[_Reminder]:
     result = []
     previous_month = add_months(on.replace(day=1), -1)
+    from app.services.assets.flag_gate import enabled_classes
+    switched_on = enabled_classes(db, user_id)  # flag-off class: no reminders
     lead = max(0, get_setting(db, 'reminders.sgb_maturity_days', 60, on=on))
     nudge = get_setting(db, 're.value_nudge_months', 12, on=on)
     repeat = get_setting(db, 're.reminder_repeat_months', 6, on=on)
     loan_months = get_setting(db, 'reminders.loan_balance_months', 6, on=on)
-    for asset in db.scalars(select(Asset).where(Asset.user_id == user_id, Asset.status == 'active').order_by(Asset.id)):
+    for asset in db.scalars(select(Asset).where(Asset.user_id == user_id, Asset.status == 'active',
+                                          Asset.asset_class.in_(switched_on)).order_by(Asset.id)):
         snoozed = _state(db, asset.id, 'snooze')
         if snoozed is not None and snoozed.value_date is not None and snoozed.value_date > on:
             continue

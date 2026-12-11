@@ -93,6 +93,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", type=Path, default=DATA / "pin_directory.csv")
     args = parser.parse_args()
+    if not args.csv.is_file():
+        # No operator CSV has been supplied yet: the table stays empty until seeded. Not a failure,
+        # so the monthly cron stays quiet instead of emailing a false alarm.
+        print(f"INFO pin-directory-monthly: no CSV at {args.csv}; nothing loaded (operator seeds the file or passes --csv)")
+        return 0
     from app.db.session import SessionLocal
     with SessionLocal() as db:
         try:

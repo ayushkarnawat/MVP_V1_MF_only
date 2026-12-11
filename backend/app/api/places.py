@@ -5,10 +5,11 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.user import User
+from app.services.assets import flag_gate
 from app.services.auth.session import get_asset_user
 from app.services.places.pin import PinInfo, lookup
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(flag_gate.require_real_estate)])
 
 
 @router.get("/places/pin/{pin}", response_model=PinInfo | None)

@@ -15,8 +15,10 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.assets import Asset, AssetCashFlow, AssetOwner, GoldDetail
 from app.models.metals import SgbSeries, SchemeCorporateAction
+from app.models.folio import Folio
 from app.models.reference import Scheme, NavHistory
 from app.models.user import HouseholdMember, User
+from app.services.assets import flag_gate
 from app.services.auth.session import get_asset_user
 from app.services.assets.cash_flows import Money, Quantity, FlowIn, add_flow
 from app.services.assets.owners import OwnerShare, set_owners
@@ -32,7 +34,7 @@ from app.services.gold.holdings_reader import (EtfDerivedProvider, load_holdings
     selected_assets, quantity, purity_factor)
 from app.services.metals.provider import RateQuote
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(flag_gate.require_gold)])
 ZERO = Decimal('0')
 RATE_COPY = ("Unifolio's estimate of the 24K (999) gold price, before GST and making charges. "
              "Usually within 0.5% of the market benchmark. Jewellers' buy and sell prices differ.")
@@ -554,6 +556,13 @@ def add_holding(body: HoldingIn, user: User = Depends(get_asset_user),
             raise HTTPException(404,'Scheme not found')
         if classify_fund(scheme.sebi_category, scheme.name).asset_class != AssetClass.GOLD:
             raise HTTPException(422,'Choose a gold scheme')
+        if body.gold_type == 'fund':
+            # A gold fund in a CAS-imported folio is already counted through the mutual fund holdings;
+            # the aggregator only excludes source='mf_link', so a manual copy would double count.
+            held = db.scalar(select(Folio.id).where(Folio.scheme_id == body.scheme_id,
+                Folio.household_member_id.in_(members)).limit(1))
+            if held is not None:
+                raise HTTPException(409,'This fund is already in your mutual fund holdings.')
     try:
         asset = Asset(user_id=user.id, asset_class='gold', subtype=body.gold_type, name=body.name,
             status='active', acquired_on=body.acquired_on, acquired_on_precision='day',

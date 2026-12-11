@@ -11,12 +11,13 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.metals import MetalRate, MetalRateAnchor, MetalRateCalibration
 from app.models.user import User
+from app.services.assets import flag_gate
 from app.services.auth.session import get_asset_user
 from app.services.metals.quality import MetalsConfig, business_days_since, clean_etfs
 from app.services.metals.rate_engine import _etf_inputs, _tracking_blocked
 from app.services.settings import get_setting
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(flag_gate.require_gold)])
 
 
 class RatePoint(BaseModel):
