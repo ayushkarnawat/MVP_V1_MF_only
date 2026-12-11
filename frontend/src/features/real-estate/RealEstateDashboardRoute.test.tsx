@@ -24,7 +24,8 @@ const ui = <MemoryRouter><RealEstateDashboardRoute /></MemoryRouter>;
 it("shows the loading state, then the real estate dashboard with decimal-string money", async () => {
   mockApi(Response.json(family), true);
   render(ui);
-  expect(screen.getByTestId("re-dashboard-loading")).toBeInTheDocument();
+  expect(screen.getByText("Loading…")).toBeInTheDocument();
+  await screen.findByRole("heading", { level: 1 });
   await waitFor(() => expect(screen.queryByTestId("re-dashboard-loading")).not.toBeInTheDocument());
   expect(screen.queryByTestId("re-dashboard-error")).not.toBeInTheDocument();
   expect(screen.getAllByRole("heading").length).toBeGreaterThan(0);
@@ -33,6 +34,7 @@ it("shows the loading state, then the real estate dashboard with decimal-string 
 it("shows the empty state for an empty payload", async () => {
   mockApi(Response.json(empty), true);
   render(ui);
+  await screen.findByRole("heading", { level: 1 });
   await waitFor(() => expect(screen.queryByTestId("re-dashboard-loading")).not.toBeInTheDocument());
   expect(screen.queryByTestId("re-dashboard-error")).not.toBeInTheDocument();
 });
