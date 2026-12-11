@@ -199,15 +199,21 @@ export function AddPropertyFlow({
                       {step1Copy.autoBadge}
                     </span>
                   </div>
-                  <div className={styles.hint}>{estimate.source_label}</div>
+                  <div className={styles.hint}>
+                    {estimate.source_label} · {realEstateAddCopy.step2.illustrativeBadge}
+                  </div>
                 </div>
               )}
             </div>
 
             <div className={styles.bannerInfo}>
               <div className={styles.bannerContent}>
-                <Info size={16} aria-hidden="true" />
-                <span>{step1Copy.quickBanner}</span>
+                <Info size={20} aria-hidden="true" className={styles.bannerIcon} />
+                <span>
+                  {step1Copy.quickBannerLead}
+                  <strong>{step1Copy.quickBannerBold}</strong>{" "}
+                  <span className={styles.bannerLink}>{step1Copy.quickBannerLink}</span>.
+                </span>
               </div>
             </div>
 

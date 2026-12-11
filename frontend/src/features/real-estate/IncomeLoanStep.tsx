@@ -218,22 +218,21 @@ export function IncomeLoanStep({
               <label htmlFor={rateTenureId} className={styles.label}>
                 {copy.rateTenureLabel}
               </label>
-              <input
-                id={rateTenureId}
-                type="text"
-                className={styles.input}
-                value={value.loan_rate ?? ""}
-                onChange={(e) =>
-                  onChange({ ...value, loan_rate: e.target.value })
-                }
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor={tenureId} className={styles.label}>
-                {realEstateLoanRentCopy.solve.tenure}
-              </label>
               <div className={styles.inlineRow}>
+                <input
+                  id={rateTenureId}
+                  type="text"
+                  inputMode="decimal"
+                  className={styles.input}
+                  value={value.loan_rate ?? ""}
+                  onChange={(e) =>
+                    onChange({ ...value, loan_rate: e.target.value })
+                  }
+                />
+                <span aria-hidden="true">·</span>
+                <label htmlFor={tenureId} className={styles.srOnly}>
+                  {realEstateLoanRentCopy.solve.tenure}
+                </label>
                 <input
                   id={tenureId}
                   type="text"
@@ -244,7 +243,7 @@ export function IncomeLoanStep({
                     onChange({ ...value, loan_tenure_years: e.target.value })
                   }
                 />
-                <span>{realEstateLoanRentCopy.loan.years}</span>
+                <span className={styles.hint}>{realEstateLoanRentCopy.loan.years}</span>
               </div>
             </div>
 

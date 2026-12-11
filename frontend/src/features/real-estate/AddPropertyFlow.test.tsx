@@ -143,3 +143,18 @@ it("stamp duty field empty with hint for an unseeded state (W5)", () => {
   fireEvent.change(field, { target: { value: "180000" } });
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ stamp_duty: "180000" }));
 });
+
+it("computes value per sq ft and removes TODO(copy) from buyer/area options (R4)", () => {
+  render(<CostValueStep value={costValue} investedCost={valuation.property.invested} estimatePreview={estimatePreview} stampDutyEstimate={defaults.stampDutyEstimate} onChange={vi.fn()} />);
+  expect(screen.getByText(/₹11,250 on 1,200 sq ft/)).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Male" })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Urban" })).toBeInTheDocument();
+  expect(screen.queryByText(/TODO\(copy\): Male/)).not.toBeInTheDocument();
+});
+
+it("rewords duplicate banner without using property name as owner (W5)", () => {
+  const properties = [{ ...family.properties[3], name: "Baner Flat", pin: "411045", type: "flat" }];
+  render(<DuplicatePropertyBanner properties={properties} onSame={vi.fn()} onAddAnother={vi.fn()} />);
+  expect(screen.queryByText(/Baner Flat already has/)).not.toBeInTheDocument();
+  expect(screen.getByText(/A flat you added, Baner Flat,/)).toBeInTheDocument();
+});

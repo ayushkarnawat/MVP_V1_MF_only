@@ -34,10 +34,26 @@ export const realEstateAddCopy = {
     autoBadge: "auto",
     quickBanner:
       "Know the value yourself, or the rate per sq ft in your area? You can set it now or later. Rent, loan and size are optional: finish later from the property page.",
+    quickBannerLead:
+      "Know the value yourself, or the rate per sq ft in your area? You can set it now or later. Rent, loan and size are optional: ",
+    quickBannerBold: "finish later",
+    quickBannerLink: "from the property page",
     cancel: "Cancel",
     saveProperty: "Save property",
   },
   step2: {
+    buyerKindLabel: "TODO(copy): Buyer kind",
+    buyerKindOptions: [
+      { value: "male", label: "Male" },
+      { value: "female", label: "Female" },
+      { value: "joint", label: "Joint" },
+    ] as const,
+    areaKindLabel: "TODO(copy): Area kind",
+    areaKindOptions: [
+      { value: "urban", label: "Urban" },
+      { value: "rural", label: "Rural" },
+      { value: "metro_cess", label: "Metro cess" },
+    ] as const,
     purchasePriceLabel: "Purchase price *",
     purchaseDateLabel: "Purchase date *",
     stampDutyLabel: "Stamp duty + registration",
@@ -91,7 +107,7 @@ export const realEstateAddCopy = {
     saveProperty: "Save property",
   },
   duplicate: {
-    sentence: "{name} already has a {type} in {pin} bought for about {amount}.",
+    sentence: "A {type} you added, {name}, in {pin} bought for about {amount}.",
     sameAction: "Yes, it is the same",
     addAnotherAction: "No, add another",
   },
