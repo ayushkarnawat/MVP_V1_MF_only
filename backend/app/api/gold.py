@@ -1,5 +1,6 @@
 """Gold contracts over the shared asset spine and pure gold engines."""
 from dataclasses import replace
+import datetime as dt
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -12,15 +13,18 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.assets import Asset, AssetCashFlow, AssetOwner, GoldDetail
-from app.models.metals import SgbSeries
-from app.models.reference import Scheme
+from app.models.metals import SgbSeries, SchemeCorporateAction
+from app.models.reference import Scheme, NavHistory
 from app.models.user import HouseholdMember, User
 from app.services.auth.session import get_asset_user
 from app.services.assets.cash_flows import Money, Quantity, FlowIn, add_flow
 from app.services.assets.owners import OwnerShare, set_owners
+from app.services.assets import reminders as asset_reminders
+from app.services.assets.xirr_adapter import to_cashflows
 from app.services.assets.valuations import ValuationIn, append, today_ist
 from app.services.fund_page.scope import resolve_scope
-from app.services.gold import allocation, cost_basis, fine_grams, performance, pledge, sgb_schedule, valuation
+from app.services.gold import (allocation, benchmark, cost_basis, fine_grams, locker,
+    performance, pledge, quick_capture, redemption, rough_entry, same_money, sgb_schedule, splits, valuation)
 from app.services.fund_classification import AssetClass, classify_fund
 from app.services.gold.fine_grams import GoldHolding, GoldType
 from app.services.gold.holdings_reader import (EtfDerivedProvider, load_holdings,
@@ -45,12 +49,24 @@ class Contract(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
 
+class QuantityTotal(Contract):
+    quantity: Quantity
+    amount: Money
+
+
+class PurchaseIn(Contract):
+    date: dt.date
+    units: Quantity
+    amount: Annotated[Money, Field(gt=0)]
+
+
 class HoldingIn(Contract):
     gold_type: Literal['sgb', 'etf', 'fund', 'physical']
     name: Annotated[str, Field(min_length=1, max_length=200)]
     member_id: UUID | None = None
-    quantity: Quantity
-    acquired_on: date
+    quantity: Quantity | None = None
+    acquired_on: date | None = None
+    purchases: Annotated[list[PurchaseIn], Field(min_length=1, max_length=200)] | None = None
     amount_paid: Money | None = None
     cost_basis_kind: Literal['purchase','estimated_from_rate','gift_or_inheritance','unknown'] = 'purchase'
     sgb_series_id: UUID | None = None
@@ -63,6 +79,18 @@ class HoldingIn(Contract):
 
     @model_validator(mode='after')
     def required_details(self):
+        if self.purchases is not None:
+            if self.gold_type not in {'etf', 'fund'} or self.cost_basis_kind != 'purchase':
+                raise ValueError('Several purchases are supported for paid ETF and fund holdings only')
+            if self.model_fields_set & {'quantity', 'acquired_on', 'amount_paid'}:
+                raise ValueError('Use purchases or the single purchase fields')
+            self.quantity = sum((p.units for p in self.purchases), ZERO)
+            self.amount_paid = sum((p.amount for p in self.purchases), ZERO)
+            self.acquired_on = min(p.date for p in self.purchases)
+            # Validate aggregate limits as well as each individual purchase.
+            QuantityTotal(quantity=self.quantity, amount=self.amount_paid)
+        elif self.quantity is None or self.acquired_on is None:
+            raise ValueError('Provide quantity and purchase date')
         if self.gold_type == 'sgb' and self.sgb_series_id is None:
             raise ValueError('Choose an SGB series')
         if self.gold_type in {'etf', 'fund'}:
@@ -91,6 +119,7 @@ class HoldingPatch(Contract):
 
 
 class PriceOverrideIn(Contract):
+    source: Literal['manual_override','jeweller_quote'] = 'manual_override'
     value: Money
     as_of: date
     note: Annotated[str, Field(max_length=2000)] | None = None
@@ -117,6 +146,7 @@ class PriceView(Contract):
 
 
 class HoldingView(Contract):
+    scheme_id: UUID | None = None
     id: UUID
     name: str
     gold_type: GoldType
@@ -179,6 +209,7 @@ class ScheduleRow(Contract):
 
 
 class HoldingResponse(Contract):
+    scheme_id: UUID | None = None
     holding: HoldingView
     gross_weight_g: Number | None = None
     purity_code: str | None = None
@@ -206,6 +237,119 @@ class ReminderView(Contract):
 class RemindersResponse(Contract):
     holding_id: UUID
     reminders: list[ReminderView] = Field(default_factory=list)
+
+
+class ReminderIn(Contract):
+    kind: Literal['snooze','redemption_asked','sgb_early_exit_opt_in']
+    date: dt.date | None = None
+    held: bool | None = None
+
+    @model_validator(mode='after')
+    def answer_required(self):
+        if self.kind == 'snooze':
+            if self.date is None or self.held is not None:
+                raise ValueError('Provide a snooze date')
+        elif self.held is None or self.date is not None:
+            raise ValueError('Provide a yes or no answer')
+        return self
+
+
+class PaymentCorrectionIn(Contract):
+    amount_paid: Annotated[Money, Field(gt=0)]
+    as_of: date
+
+
+class SameMoneyView(Contract):
+    invested: Number
+    fine_grams: Number
+    value: Number
+    xirr: Number | None
+    excluded_count: int
+
+
+class MonthView(Contract):
+    gain: Number
+    rate_change_pct: Number
+
+
+class BenchmarkResponse(Contract):
+    returns: dict[Literal['1Y','3Y','5Y','10Y'], Number]
+    same_money: SameMoneyView | None = None
+    family_xirr: Number | None = None
+    this_month: MonthView | None = None
+    excluded_count: int = 0
+
+
+class QuickCaptureIn(Contract):
+    member_id: UUID
+    grams: str
+
+
+class RoughPromptView(Contract):
+    asset_id: UUID
+    fine_grams: Number
+    text: str
+
+
+class RoughPromptsResponse(Contract):
+    prompts: list[RoughPromptView] = Field(default_factory=list)
+
+
+class RoughRefineIn(Contract):
+    member_id: UUID
+    fine_grams: Quantity
+    part_of_rough: bool
+
+
+class LockerIn(Contract):
+    pieces: Annotated[list[locker.PieceIn], Field(min_length=1, max_length=200)]
+    refinement: dict[UUID, bool] = Field(default_factory=dict)
+
+
+class LockerResponse(Contract):
+    holdings: list[HoldingResponse]
+
+
+class SchemeView(Contract):
+    scheme_id: UUID
+    name: str
+    gram_factor: Number | None = None
+    nav: Number | None = None
+    nav_date: date | None = None
+
+
+class SchemesResponse(Contract):
+    schemes: list[SchemeView]
+
+
+class SplitProposalView(Contract):
+    id: UUID
+    date: dt.date
+    ratio_num: int
+    ratio_den: int
+    confirmed: bool
+
+
+class SplitRowView(Contract):
+    date: dt.date
+    label: str
+    units: Number
+    price: Number | None = None
+    amount: Number | None = None
+    note: str | None = None
+
+
+class SplitsResponse(Contract):
+    banner: str
+    rows: list[SplitRowView]
+    total_units: Number
+    average_price: Number
+    total_amount: Number
+    proposals: list[SplitProposalView] = Field(default_factory=list)
+
+
+class SplitConfirmIn(Contract):
+    action_id: UUID
 
 
 class SeriesView(Contract):
@@ -274,7 +418,7 @@ def holding_view(db: Session, asset: Asset, share: Decimal, member_ids: list[UUI
     invested *= fraction
     realised *= fraction
     return HoldingView(id=asset.id, name=asset.name, gold_type=detail.gold_type if detail else asset.subtype,
-        owners=_owners(db, asset, member_ids), quantity=qty,
+        owners=_owners(db, asset, member_ids), quantity=qty, scheme_id=detail.scheme_id if detail else None,
         fine_grams=fine_grams.of(holding) if holding else None,
         invested=invested if visible.show_return else None,
         value=current.value if current else (ZERO if asset.status == 'past' else None),
@@ -345,6 +489,7 @@ def _holding_response(db: Session, asset: Asset, on: date) -> HoldingResponse:
         for f in db.scalars(select(AssetCashFlow).where(AssetCashFlow.asset_id == asset.id,
             AssetCashFlow.kind == 'income').order_by(AssetCashFlow.flow_date,AssetCashFlow.id))] if series else []
     return HoldingResponse(holding=holding_view(db,asset,share,members,holding,on),
+        scheme_id=detail.scheme_id if detail else None,
         gross_weight_g=detail.gross_weight_g * share / 100 if detail and detail.gross_weight_g is not None else None,
         purity_code=detail.purity_code if detail else None,
         purity_factor=purity_factor(db,detail,on) if detail and detail.gold_type == 'physical' else None,
@@ -369,7 +514,7 @@ def holding_detail(id: UUID, user: User = Depends(get_asset_user),
 @router.post('/gold/holdings', response_model=HoldingResponse, status_code=201)
 def add_holding(body: HoldingIn, user: User = Depends(get_asset_user),
                 db: Session = Depends(get_db), on: date = Depends(today_ist)):
-    if body.acquired_on > on:
+    if body.acquired_on > on or any(p.date > on for p in body.purchases or []):
         raise HTTPException(422,'Purchase date cannot be in the future')
     members = _members(db,user.id)
     member_id = body.member_id or (members[0] if members else None)
@@ -405,7 +550,11 @@ def add_holding(body: HoldingIn, user: User = Depends(get_asset_user),
             making_charges=body.making_charges, bought_online_discount=body.bought_online_discount)
         db.add(detail)
         set_owners(db,asset.id,[OwnerShare(member_id,None,Decimal('100'))])
-        if body.cost_basis_kind != 'unknown':
+        if body.purchases is not None:
+            for purchase in sorted(body.purchases, key=lambda p: p.date):
+                add_flow(db,asset.id,cost_basis.purchase_flow(kind='purchase',
+                    on=purchase.date,quantity=purchase.units,amount=purchase.amount))
+        elif body.cost_basis_kind != 'unknown':
             add_flow(db,asset.id,cost_basis.purchase_flow(kind=body.cost_basis_kind,
                 on=body.acquired_on,quantity=body.quantity,amount=body.amount_paid))
         if series:
@@ -450,7 +599,7 @@ def price_override(id: UUID, body: PriceOverrideIn, user: User = Depends(get_ass
     if body.as_of > on or (asset.acquired_on and body.as_of < asset.acquired_on):
         raise HTTPException(422,'Value date must be between purchase and today')
     try:
-        append(db,asset.id,ValuationIn(**body.model_dump(),source='manual_override',entered_by=user.id))
+        append(db,asset.id,ValuationIn(**body.model_dump(),entered_by=user.id))
         response = _holding_response(db,asset,on)
         db.commit()
         return response
@@ -501,3 +650,262 @@ def series_search(q: Annotated[str, Query(max_length=100)] = '', user: User = De
     return SeriesResponse(series=[SeriesView(**{key:getattr(s,key) for key in SeriesView.model_fields})
         for s in rows if not query or query in ' '.join((s.name,s.isin,s.issue_date.isoformat(),
             s.issue_date.strftime('%b %Y'),s.issue_date.strftime('%B %Y'))).casefold()][:100])
+
+
+@router.post('/gold/holdings/{id}/reminders', response_model=RemindersResponse)
+def update_reminders(id: UUID, body: ReminderIn, user: User = Depends(get_asset_user),
+                     db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    _asset(db,user.id,id)
+    try:
+        if body.kind == 'snooze':
+            if body.date <= on:
+                raise ValueError('Snooze date must be after today')
+            asset_reminders.snooze(db,user.id,id,body.date)
+        elif body.kind == 'sgb_early_exit_opt_in':
+            asset_reminders.set_early_exit_opt_in(db,user.id,id,body.held)
+        else:
+            asset = asset_reminders._owned(db,user.id,id)
+            state = asset_reminders._state(db,id,'redemption_asked')
+            if state is None or state.value_date is not None:
+                proposal = redemption.propose(db,id,proposed_on=state.value_date if state else on)
+                if proposal is None:
+                    raise ValueError('Redemption price is not available')
+                redemption.confirm(db,proposal,body.held,on)
+                if state is None:
+                    asset_reminders._put(db,asset,'redemption_asked',on)
+                asset_reminders.mark_redemption_answered(db,user.id,id)
+        response = reminders(id,user,db,on)
+        db.commit()
+        return response
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422,str(exc)) from exc
+
+
+@router.post('/gold/holdings/{id}/payment-correction', response_model=HoldingResponse)
+def payment_correction(id: UUID, body: PaymentCorrectionIn, user: User = Depends(get_asset_user),
+                       db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    asset = _asset(db,user.id,id)
+    if body.as_of > on or asset.acquired_on is None or body.as_of < asset.acquired_on:
+        raise HTTPException(422,'Payment date must be between purchase and today')
+    try:
+        cost_basis.correct_payment(db,id,amount_paid=body.amount_paid,as_of=body.as_of)
+        response = _holding_response(db,asset,on)
+        db.commit()
+        return response
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422,str(exc)) from exc
+
+
+@router.get('/gold/benchmark', response_model=BenchmarkResponse)
+def gold_benchmark(scope: str = 'combined', user: User = Depends(get_asset_user),
+                   db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    context = resolve_scope(db,user.id,scope)
+    selected = selected_assets(db,user.id,context.member_ids,on)
+    holdings = load_holdings(db,user.id,context.member_ids,on)
+    excluded = sum(a.cost_basis_kind != 'purchase' or a.entry_precision == 'rough' for a,_ in selected)
+    result = BenchmarkResponse(returns=benchmark.gold_returns(db,on),excluded_count=excluded)
+    # Missing NAVs or rates must not silently turn a partial portfolio into a comparison.
+    if len(holdings) != len(selected):
+        return result
+    family = performance.family_performance(holdings,on)
+    result.family_xirr = family.xirr * 100 if family.xirr is not None else None
+    current_rate = benchmark._rate(db,on)
+    if current_rate is None:
+        return result
+    eligible = [h for h in holdings if h.cost_basis_kind == 'purchase' and h.entry_precision == 'exact']
+    def rate_on(day: date) -> Decimal:
+        rate = benchmark._rate(db,day)
+        if rate is None:
+            raise ValueError('Historical gold price is not available')
+        return rate
+    try:
+        comparison = same_money.compare(holdings,on=on,current_rate=current_rate,rate_on=rate_on)
+        if eligible and comparison.invested > ZERO:
+            result.same_money = SameMoneyView(**{**vars(comparison),
+                'xirr':comparison.xirr * 100 if comparison.xirr is not None else None,
+                'excluded_count':excluded})
+    except ValueError:
+        pass
+    opening_day = on.replace(day=1) - timedelta(days=1)
+    opening_selected = selected_assets(db,user.id,context.member_ids,opening_day)
+    opening = load_holdings(db,user.id,context.member_ids,opening_day)
+    opening_rate = benchmark._rate(db,opening_day)
+    if any(h.cost_basis_kind in {'purchase','estimated_from_rate'} and h.entry_precision == 'exact'
+           for h in holdings) and len(opening) == len(opening_selected) and opening_rate is not None:
+        month_flows = [f for h in holdings if h.cost_basis_kind in {'purchase','estimated_from_rate'}
+            and h.entry_precision == 'exact' for f in h.flows if opening_day < f.flow_date <= on]
+        capital = [f for f in month_flows if f.kind != 'income']
+        contributions = -sum((amount for _,amount in to_cashflows(capital,None)),ZERO)
+        income = sum((f.amount for f in month_flows if f.kind == 'income'),ZERO)
+        change = same_money.this_month(
+            opening_value=performance.family_performance(opening,opening_day).performance_value,
+            closing_value=family.performance_value + income,net_contributions=contributions,
+            opening_rate=opening_rate,closing_rate=current_rate)
+        result.this_month = MonthView(**vars(change))
+    return result
+
+
+def _require_member(db: Session, user_id: UUID, member_id: UUID) -> None:
+    if member_id not in _members(db,user_id):
+        raise HTTPException(404,'Household member not found')
+
+
+def _rough_prompts(db: Session, user_id: UUID, member_id: UUID) -> RoughPromptsResponse:
+    return RoughPromptsResponse(prompts=[RoughPromptView(**vars(p))
+        for p in rough_entry.prompts(db,user_id=user_id,member_id=member_id)])
+
+
+@router.post('/gold/quick-capture', response_model=HoldingResponse, status_code=201)
+def capture_gold(body: QuickCaptureIn, user: User = Depends(get_asset_user),
+                 db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    _require_member(db,user.id,body.member_id)
+    try:
+        asset = quick_capture.capture(db,user_id=user.id,member_id=body.member_id,grams=body.grams)
+        db.flush()
+        response = _holding_response(db,asset,on)
+        db.commit()
+        return response
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422,str(exc)) from exc
+
+
+@router.get('/gold/rough-prompts', response_model=RoughPromptsResponse)
+def rough_prompts(member_id: UUID, user: User = Depends(get_asset_user), db: Session = Depends(get_db)):
+    _require_member(db,user.id,member_id)
+    return _rough_prompts(db,user.id,member_id)
+
+
+@router.post('/gold/rough-refine', response_model=RoughPromptsResponse)
+def refine_rough(body: RoughRefineIn, user: User = Depends(get_asset_user), db: Session = Depends(get_db)):
+    _require_member(db,user.id,body.member_id)
+    try:
+        rough_entry.refine(db,user_id=user.id,**body.model_dump())
+        response = _rough_prompts(db,user.id,body.member_id)
+        db.commit()
+        return response
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422,str(exc)) from exc
+
+
+@router.post('/gold/locker', response_model=LockerResponse, status_code=201)
+def save_locker(body: LockerIn, user: User = Depends(get_asset_user),
+                db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    for member_id in {p.member_id for p in body.pieces} | body.refinement.keys():
+        _require_member(db,user.id,member_id)
+    if any(p.acquired_on is not None and p.acquired_on > on for p in body.pieces):
+        raise HTTPException(422,'Purchase date cannot be in the future')
+    try:
+        assets = locker.save_bulk(db,user_id=user.id,**body.model_dump(exclude={'pieces'}),pieces=body.pieces)
+        db.flush()
+        response = LockerResponse(holdings=[_holding_response(db,a,on) for a in assets])
+        db.commit()
+        return response
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422,str(exc)) from exc
+
+
+@router.get('/gold/schemes', response_model=SchemesResponse)
+def scheme_search(q: Annotated[str, Query(max_length=100)] = '', user: User = Depends(get_asset_user),
+                  db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    query = q.strip().casefold()
+    schemes = db.scalars(select(Scheme).order_by(Scheme.name,Scheme.id))
+    quote = EtfDerivedProvider(db).rate('gold','24k',on)
+    rows = []
+    for scheme in schemes:
+        if query not in scheme.name.casefold() or classify_fund(scheme.sebi_category,scheme.name).asset_class != AssetClass.GOLD:
+            continue
+        nav = db.scalar(select(NavHistory).where(NavHistory.scheme_id == scheme.id,NavHistory.date <= on)
+            .order_by(NavHistory.date.desc()).limit(1))
+        rows.append(SchemeView(scheme_id=scheme.id,name=scheme.name,
+            nav=nav.nav if nav else None,nav_date=nav.date if nav else None,
+            gram_factor=nav.nav / quote.price_per_g if nav and quote and quote.price_per_g > ZERO else None))
+        if len(rows) == 20:
+            break
+    return SchemesResponse(schemes=rows)
+
+
+def _split_detail(db: Session, asset: Asset) -> GoldDetail:
+    detail = db.get(GoldDetail,asset.id)
+    if detail is None or detail.gold_type not in {'etf','fund'} or detail.scheme_id is None:
+        raise HTTPException(422,'An ETF or gold fund holding is required')
+    return detail
+
+
+def _split_view(db: Session, asset: Asset, detail: GoldDetail, on: date) -> SplitsResponse:
+    actions = list(db.scalars(select(SchemeCorporateAction).where(
+        SchemeCorporateAction.scheme_id == detail.scheme_id,SchemeCorporateAction.action_date <= on)
+        .order_by(SchemeCorporateAction.action_date,SchemeCorporateAction.id)))
+    flows = _flows(db,asset,on)
+    # Only actions with a visible adjustment row actually touched this holding.
+    adjusted = {a.action_date:a for a in actions if a.confirmed_at is not None
+        and any(f.flow_date == a.action_date and f.item_label and
+                f.item_label.startswith('Units adjusted for ') for f in flows)}
+    def later_factor(day: date, *, include_day: bool = False) -> Decimal:
+        factor = Decimal('1')
+        for action_day, action in adjusted.items():
+            if action_day > day or (include_day and action_day == day):
+                factor *= Decimal(action.ratio_num) / action.ratio_den
+        return factor
+    rows = []
+    for flow in flows:
+        action = adjusted.get(flow.flow_date)
+        if action and flow.item_label and flow.item_label.startswith('Units adjusted for '):
+            prior_units = sum(((f.quantity or ZERO) *
+                (-1 if f.kind in {'sale','redemption','exchange_out'} else 1)
+                for f in flows if f.flow_date < action.action_date and f.quantity is not None),ZERO)
+            prior_units /= later_factor(action.action_date,include_day=True)
+            added = prior_units * (Decimal(action.ratio_num) / action.ratio_den - 1)
+            rows.append(SplitRowView(date=flow.flow_date,label=flow.item_label,units=added,
+                note='added by Unifolio, not by you'))
+        elif flow.quantity is not None:
+            units = flow.quantity / later_factor(flow.flow_date)
+            rows.append(SplitRowView(date=flow.flow_date,label=flow.item_label or flow.kind.capitalize(),
+                units=units,price=flow.amount / units if units else None,amount=flow.amount))
+    units = quantity(detail,flows)
+    invested = performance.cost_totals(flows)[0]
+    banner = ''
+    if adjusted:
+        latest = adjusted[max(adjusted)]
+        scheme = db.get(Scheme,detail.scheme_id)
+        day = latest.action_date
+        banner = (f'{scheme.name} changed its unit size {latest.ratio_num} for {latest.ratio_den} on '
+            f'{day.day} {day:%b %Y}. We adjusted the units you typed so your value stays right. '
+            'Your invested amount did not change.')
+    return SplitsResponse(banner=banner,rows=rows,total_units=units,average_price=invested / units if units else ZERO,
+        total_amount=invested,proposals=[SplitProposalView(id=a.id,date=a.action_date,ratio_num=a.ratio_num,
+            ratio_den=a.ratio_den,confirmed=a.confirmed_at is not None) for a in actions])
+
+
+@router.get('/gold/holdings/{id}/splits', response_model=SplitsResponse)
+def holding_splits(id: UUID, user: User = Depends(get_asset_user),
+                   db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    asset = _asset(db,user.id,id)
+    detail = _split_detail(db,asset)
+    try:
+        splits.propose(db,scheme_id=detail.scheme_id,on=on)
+        response = _split_view(db,asset,detail,on)
+        db.commit()
+        return response
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422,str(exc)) from exc
+
+
+@router.post('/gold/holdings/{id}/splits/confirm', response_model=SplitsResponse)
+def confirm_holding_split(id: UUID, body: SplitConfirmIn, user: User = Depends(get_asset_user),
+                          db: Session = Depends(get_db), on: date = Depends(today_ist)):
+    asset = _asset(db,user.id,id)
+    detail = _split_detail(db,asset)
+    action = db.scalar(select(SchemeCorporateAction).where(SchemeCorporateAction.id == body.action_id,
+        SchemeCorporateAction.scheme_id == detail.scheme_id,SchemeCorporateAction.action_date <= on))
+    if action is None:
+        raise HTTPException(404,'Split proposal not found')
+    # Spec 12.B.1: only a separate admin session may confirm a global corporate action.
+    if action.confirmed_at is None:
+        raise HTTPException(403,'Split confirmation requires the admin site')
+    return _split_view(db,asset,detail,on)

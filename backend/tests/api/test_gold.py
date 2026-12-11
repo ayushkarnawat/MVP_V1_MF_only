@@ -496,3 +496,303 @@ def test_costless_disposal_keeps_null_gain_and_exclusion(client, family, rough, 
     assert body['tiles']['xirr'] is None
     past = client.get('/gold/past', headers=family[0]).json()['holdings'][0]
     assert past['gain'] is None and past['invested'] is None and past['xirr'] is None
+
+
+# H-G10: written with routes; Claude observes RED/GREEN.
+@pytest.mark.parametrize('method,suffix,body', [
+    ('post', 'reminders', {'kind':'snooze','date':'2026-10-01'}),
+    ('post', 'payment-correction', {'amount_paid':'60000','as_of':str(ON)}),
+    ('get', 'splits', None),
+    ('post', 'splits/confirm', {'action_id':str(UUID(int=901))}),
+])
+def test_g10_foreign_holding_routes_return_404(client, family, method, suffix, body):
+    seed_family(client, family[1])
+    headers, _ = _signed_up_and_consented(client, '+919300009510')
+    kwargs = {'json':body} if body is not None else {}
+    response = getattr(client, method)(f'/gold/holdings/{UUID(int=301)}/{suffix}', headers=headers, **kwargs)
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize('method,path,body', [
+    ('get','benchmark',None), ('get','schemes?q=Gold',None),
+    ('get',f'rough-prompts?member_id={MEMBERS[0]}',None),
+    ('post','quick-capture',{'member_id':str(MEMBERS[0]),'grams':'10'}),
+    ('post','rough-refine',{'member_id':str(MEMBERS[0]),'fine_grams':'1','part_of_rough':True}),
+    ('post','locker',{'pieces':[]}),
+    ('post',f'holdings/{UUID(int=301)}/reminders',{'kind':'snooze','date':'2026-10-01'}),
+    ('post',f'holdings/{UUID(int=301)}/payment-correction',{'amount_paid':'1','as_of':str(ON)}),
+    ('get',f'holdings/{UUID(int=301)}/splits',None),
+    ('post',f'holdings/{UUID(int=301)}/splits/confirm',{'action_id':str(UUID(int=901))}),
+])
+def test_g10_routes_require_asset_consent(client, method, path, body):
+    kwargs = {'json':body} if body is not None else {}
+    assert getattr(client, method)('/gold/'+path, **kwargs).status_code == 401
+    headers, _ = _signed_up_and_consented(client, '+919300009511')
+    assert getattr(client, method)('/gold/'+path, headers=headers, **kwargs).status_code == 403
+
+
+def test_g10_jeweller_quote_is_applied_and_persisted(client, family):
+    aid = add(client, family[0]).json()['holding']['id']
+    result = client.post(f'/gold/holdings/{aid}/price-override', headers=family[0],
+        json={'value':'90000','as_of':str(ON),'source':'jeweller_quote'})
+    assert result.status_code == 201 and result.json()['holding']['value'] == '90000'
+    db = _db(client)
+    assert db.scalar(select(AssetValuation).where(AssetValuation.asset_id == UUID(aid))).source == 'jeweller_quote'
+    db.close()
+
+
+def test_g10_reminder_state_upserts_and_opt_out(client, family):
+    from app.models.assets import AssetReminderState
+    seed_family(client, family[1])
+    path = f'/gold/holdings/{UUID(int=301)}/reminders'
+    for day in ('2026-10-01','2026-10-10'):
+        result = client.post(path, headers=family[0], json={'kind':'snooze','date':day})
+        assert result.status_code == 200 and 'reminders' in result.json()
+    assert client.post(path, headers=family[0], json={'kind':'snooze'}).status_code == 422
+    for held in (True,False):
+        assert client.post(path, headers=family[0], json={'kind':'sgb_early_exit_opt_in','held':held}).status_code == 200
+    db = _db(client)
+    rows = db.scalars(select(AssetReminderState).where(AssetReminderState.asset_id == UUID(int=301))).all()
+    assert len(rows) == 1 and rows[0].value_date == date(2026,10,10)
+    db.close()
+
+
+def test_g10_redemption_answer_uses_proposal_and_confirmation(client, family, monkeypatch):
+    from app.services.gold.redemption import RedemptionProposal
+    seed_family(client, family[1])
+    proposal = RedemptionProposal(UUID(int=301),UUID(int=501),ON,D('310000'),ON)
+    calls = []
+    monkeypatch.setattr(api.redemption,'propose',lambda *a, **kw: proposal)
+    monkeypatch.setattr(api.redemption,'confirm',lambda db,p,held,on: calls.append((p,held,on)))
+    path = f'/gold/holdings/{UUID(int=301)}/reminders'
+    response = client.post(path,headers=family[0],json={'kind':'redemption_asked','held':False})
+    assert response.status_code == 200 and calls == [(proposal,False,ON)]
+
+
+def test_g10_payment_adjustment_is_idempotent_and_preserves_units(client, family):
+    seed_family(client, family[1])
+    aid = UUID(int=301)
+    db = _db(client)
+    original = db.scalar(select(AssetCashFlow).where(AssetCashFlow.asset_id == aid, AssetCashFlow.kind == 'purchase')).amount
+    db.close()
+    path = f'/gold/holdings/{aid}/payment-correction'
+    for _ in range(2):
+        response = client.post(path,headers=family[0],json={'amount_paid':str(original+D('100')),'as_of':str(ON)})
+        assert response.status_code == 200
+        assert D(response.json()['holding']['invested']) == original+D('100')
+        assert response.json()['holding']['quantity'] == '20'
+    db = _db(client)
+    corrections = db.scalars(select(AssetCashFlow).where(AssetCashFlow.asset_id == aid,AssetCashFlow.kind == 'capital_cost')).all()
+    assert len(corrections) == 1 and corrections[0].amount == D('100')
+    db.close()
+    assert client.post(path,headers=family[0],json={'amount_paid':'1','as_of':str(ON)}).status_code == 422
+    assert client.post(f'/gold/holdings/{UUID(int=305)}/payment-correction',headers=family[0],
+        json={'amount_paid':'60000','as_of':str(ON)}).status_code == 422
+
+
+def test_g10_quick_capture_refine_and_household_scope(client, family):
+    body = {'member_id':str(MEMBERS[0]),'grams':'500 g+'}
+    response = client.post('/gold/quick-capture',headers=family[0],json=body)
+    assert response.status_code == 201
+    assert response.json()['holding']['fine_grams'] == '600'
+    assert client.post('/gold/quick-capture',headers=family[0],json=body).status_code == 422
+    params = {'member_id':str(MEMBERS[0])}
+    prompts = client.get('/gold/rough-prompts',headers=family[0],params=params).json()['prompts']
+    assert len(prompts) == 1 and prompts[0]['fine_grams'] == '600'
+    result = client.post('/gold/rough-refine',headers=family[0],json={**params,'fine_grams':'50','part_of_rough':True})
+    assert result.status_code == 200 and result.json()['prompts'][0]['fine_grams'] == '550'
+    for path, body in [('quick-capture',{'grams':'10'}),('rough-refine',{'fine_grams':'1','part_of_rough':True})]:
+        assert client.post('/gold/'+path,headers=family[0],json={**body,'member_id':str(uuid4())}).status_code == 404
+    assert client.get('/gold/rough-prompts',headers=family[0],params={'member_id':str(uuid4())}).status_code == 404
+
+
+def test_g10_locker_is_atomic_and_refines_rough(client, family):
+    headers = family[0]
+    client.post('/gold/quick-capture',headers=headers,json={'member_id':str(MEMBERS[0]),'grams':'100'})
+    piece = {'member_id':str(MEMBERS[0]),'name':'Coins','gross_weight_g':'10','purity_code':'24k','form':'coin'}
+    path = '/gold/locker'
+    assert client.post(path,headers=headers,json={'pieces':[piece]}).status_code == 422
+    body = {'pieces':[piece,piece],'refinement':{str(MEMBERS[0]):True}}
+    result = client.post(path,headers=headers,json=body)
+    assert result.status_code == 201 and len(result.json()['holdings']) == 2
+    rough = client.get('/gold/rough-prompts',headers=headers,params={'member_id':str(MEMBERS[0])}).json()
+    assert rough['prompts'][0]['fine_grams'] == '80'
+    assert client.post(path,headers=headers,json={'pieces':[{**piece,'member_id':str(uuid4())}]}).status_code == 404
+    result = client.post(path,headers=headers,json={'pieces':[piece,{**piece,'cost_basis_kind':'purchase'}],
+        'refinement':{str(MEMBERS[0]):False}})
+    assert result.status_code == 422
+    db = _db(client)
+    assert len(db.scalars(select(Asset).where(Asset.user_id == family[1])).all()) == 3
+    db.close()
+
+
+def test_g10_multiple_purchases_and_scheme_id(client, family):
+    seed_family(client,family[1])
+    body = {'gold_type':'etf','name':'Typed ETF','member_id':str(MEMBERS[0]),'scheme_id':str(UUID(int=403)),
+        'purchases':[{'date':'2024-01-01','units':'10','amount':'1000'},
+                     {'date':'2025-01-01','units':'20','amount':'3000'}]}
+    result = client.post('/gold/holdings',headers=family[0],json=body)
+    assert result.status_code == 201
+    data = result.json()
+    assert data['scheme_id'] == data['holding']['scheme_id'] == str(UUID(int=403))
+    assert data['holding']['quantity'] == '30' and data['holding']['invested'] == '4000'
+    db = _db(client)
+    flows = db.scalars(select(AssetCashFlow).where(AssetCashFlow.asset_id == UUID(data['holding']['id']))).all()
+    assert len(flows) == 2 and sum((f.amount for f in flows),D('0')) == D('4000')
+    db.close()
+    for change in ({'quantity':'1'}, {'acquired_on':'2024-01-01'}, {'amount_paid':'1'}, {'purchases':[]},
+                   {'purchases':[{'date':'2027-01-01','units':'1','amount':'1'}]}):
+        assert client.post('/gold/holdings',headers=family[0],json={**body,**change}).status_code == 422
+
+
+def test_g10_multi_purchase_failure_rolls_back(client, family, monkeypatch):
+    seed_family(client,family[1])
+    original = api.add_flow
+    calls = []
+    def fail_second(*args):
+        calls.append(1)
+        if len(calls) == 2:
+            raise ValueError('Synthetic failure')
+        return original(*args)
+    monkeypatch.setattr(api,'add_flow',fail_second)
+    body = {'gold_type':'etf','name':'Atomic ETF','scheme_id':str(UUID(int=403)),
+        'purchases':[{'date':'2024-01-01','units':'1','amount':'100'},
+                     {'date':'2025-01-01','units':'1','amount':'200'}]}
+    assert client.post('/gold/holdings',headers=family[0],json=body).status_code == 422
+    db = _db(client)
+    assert db.scalar(select(Asset.id).where(Asset.name == 'Atomic ETF')) is None
+    db.close()
+
+
+def test_g10_scheme_search_filters_gold_and_limits_to_twenty(client, family):
+    db = _db(client)
+    for index in range(25):
+        db.add(Scheme(name=f'Synthetic Gold ETF {index:02}',amc_name='Synthetic AMC',
+            sebi_category='Exchange Traded Funds (ETFs) - Gold ETF'))
+    db.add(Scheme(name='Synthetic Silver ETF',amc_name='Synthetic AMC',sebi_category='Exchange Traded Funds (ETFs) - Silver ETF'))
+    db.commit()
+    db.close()
+    result = client.get('/gold/schemes',headers=family[0],params={'q':'Synthetic'})
+    assert result.status_code == 200 and len(result.json()['schemes']) == 20
+    assert all('Gold' in s['name'] for s in result.json()['schemes'])
+    assert client.get('/gold/schemes',headers=family[0],params={'q':'Silver'}).json() == {'schemes':[]}
+
+
+def test_g10_benchmark_scope_exclusions_and_decimal_strings(client, family, monkeypatch):
+    seed_family(client,family[1])
+    monkeypatch.setattr(EtfDerivedProvider,'rate',lambda self,metal,purity,on: replace(QUOTE,as_of=on))
+    db = _db(client)
+    for sid in (UUID(int=403),UUID(int=404)):
+        nav = db.get(NavHistory,(sid,ON))
+        db.add(NavHistory(scheme_id=sid,date=date(2026,8,31),nav=nav.nav))
+    db.commit()
+    db.close()
+    monkeypatch.setattr(api.benchmark,'_rate',lambda db,on: D('10000') if on < ON else D('15500'))
+    result = client.get('/gold/benchmark',headers=family[0])
+    assert result.status_code == 200
+    data = result.json()
+    assert set(data['returns']) == {'1Y','3Y','5Y','10Y'}
+    assert all(isinstance(v,str) for v in data['returns'].values())
+    assert isinstance(data['same_money']['xirr'],str) and isinstance(data['this_month']['gain'],str)
+    assert data['excluded_count'] == 0
+    member = client.get('/gold/benchmark',headers=family[0],params={'scope':str(MEMBERS[0])}).json()
+    assert D(member['same_money']['invested']) < D(data['same_money']['invested'])
+    assert client.get('/gold/benchmark',headers=family[0],params={'scope':str(uuid4())}).status_code == 404
+    db = _db(client)
+    db.get(Asset,UUID(int=305)).cost_basis_kind = 'estimated_from_rate'
+    db.commit()
+    db.close()
+    data = client.get('/gold/benchmark',headers=family[0]).json()
+    assert data['excluded_count'] == data['same_money']['excluded_count'] == 1
+    monkeypatch.setattr(api.benchmark,'_rate',lambda db,on: None)
+    data = client.get('/gold/benchmark',headers=family[0]).json()
+    assert data['returns'] == {} and data['same_money'] is None and data['this_month'] is None
+
+
+def test_g10_split_proposal_and_confirmation_preserve_admin_boundary(client, family):
+    from app.models.metals import SchemeCorporateAction
+    seed_family(client,family[1])
+    db = _db(client)
+    db.add(NavHistory(scheme_id=UUID(int=403),date=date(2026,9,29),nav=D('1364')))
+    db.commit()
+    db.close()
+    path = f'/gold/holdings/{UUID(int=303)}/splits'
+    result = client.get(path,headers=family[0])
+    assert result.status_code == 200
+    data = result.json()
+    assert 'rows' in data and data['total_units'] == '6000'
+    action = data['proposals'][0]
+    assert action['ratio_num'] == 10 and action['confirmed'] is False
+    assert client.post(path+'/confirm',headers=family[0],json={'action_id':action['id']}).status_code == 403
+    assert client.post(path+'/confirm',headers=family[0],json={'action_id':str(uuid4())}).status_code == 404
+    db = _db(client)
+    assert db.get(SchemeCorporateAction,UUID(action['id'])).confirmed_at is None
+    db.close()
+
+
+@pytest.mark.parametrize('held',[True,False])
+def test_g10_redemption_answer_is_persisted_and_idempotent(client, family, held):
+    from app.models.assets import AssetReminderState
+    from app.models.metals import MetalRateAnchor
+    seed_family(client,family[1])
+    db = _db(client)
+    series = db.get(SgbSeries,UUID(int=501))
+    series.maturity_date = ON
+    db.add(MetalRateAnchor(anchor_date=ON,window_start=ON.replace(day=27),window_end=ON.replace(day=29),
+        metal='gold',price_per_g_999=D('15500'),kind='sgb_final_redemption',sgb_series_id=series.id,
+        source_url='https://example.invalid/redemption'))
+    db.commit()
+    db.close()
+    path = f'/gold/holdings/{UUID(int=301)}/reminders'
+    for _ in range(2):
+        response = client.post(path,headers=family[0],json={'kind':'redemption_asked','held':held})
+        assert response.status_code == 200
+    db = _db(client)
+    state = db.scalar(select(AssetReminderState).where(AssetReminderState.asset_id == UUID(int=301),
+        AssetReminderState.kind == 'redemption_asked'))
+    assert state.value_date is None
+    assert db.get(Asset,UUID(int=301)).status == ('past' if held else 'active')
+    rows = db.scalars(select(AssetCashFlow).where(AssetCashFlow.asset_id == UUID(int=301),
+        AssetCashFlow.kind == 'redemption')).all()
+    assert len(rows) == int(held)
+    if held:
+        assert rows[0].amount == D('310000')
+    db.close()
+
+
+def test_g10_confirmed_split_display_uses_original_purchases_and_adjustment(client, family):
+    from app.models.admin import AdminUser
+    seed_family(client,family[1])
+    path = f'/gold/holdings/{UUID(int=303)}/splits'
+    db = _db(client)
+    admin = AdminUser(email='synthetic-split@example.invalid',name='Synthetic Admin',role='owner',status='active')
+    db.add(admin)
+    db.add(NavHistory(scheme_id=UUID(int=403),date=date(2026,9,29),nav=D('1364')))
+    db.flush()
+    action = api.splits.propose(db,scheme_id=UUID(int=403),on=ON)
+    action_id = str(action.id)
+    before = api._split_view(db,db.get(Asset,UUID(int=303)),db.get(GoldDetail,UUID(int=303)),ON)
+    api.splits.confirm(db,action.id,confirmed_by=admin.id)
+    db.commit()
+    db.close()
+    data = client.get(path,headers=family[0]).json()
+    assert data['total_units'] == '60000' and D(data['total_amount']) == before.total_amount
+    assert sum((D(r['units']) for r in data['rows'] if r['note'] is None),D('0')) == D('6000')
+    adjusted = [r for r in data['rows'] if r['note'] is not None]
+    assert len(adjusted) == 1 and adjusted[0]['units'] == '54000'
+    assert adjusted[0]['price'] is None and adjusted[0]['amount'] is None
+    assert '10 for 1' in data['banner']
+    result = client.post(path+'/confirm',headers=family[0],json={'action_id':action_id})
+    assert result.status_code == 200 and result.json()['total_units'] == '60000'
+
+
+@pytest.mark.parametrize('path,body',[
+    ('quick-capture',{'member_id':str(MEMBERS[0]),'grams':'NaN'}),
+    ('rough-refine',{'member_id':str(MEMBERS[0]),'fine_grams':1.5,'part_of_rough':True}),
+    ('locker',{'pieces':[{'member_id':str(MEMBERS[0]),'name':'Coins','gross_weight_g':1.5}]}),
+])
+def test_g10_invalid_quantities_do_not_create_holdings(client, family, path, body):
+    assert client.post('/gold/'+path,headers=family[0],json=body).status_code == 422
+    db = _db(client)
+    assert db.scalar(select(Asset.id).where(Asset.user_id == family[1])) is None
+    db.close()
