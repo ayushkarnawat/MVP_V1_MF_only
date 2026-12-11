@@ -1,19 +1,36 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Button } from "../../components/Button";
+import { assetsSharedCopy } from "../assets-shared/assetsSharedCopy";
 import { paths } from "../../shell/nav/paths";
 import { postAssetConsent } from "../assets-shared/api";
 import { AssetConsentScreen } from "../assets-shared/AssetConsentScreen";
 import { useAssetConsent } from "../assets-shared/hooks";
-import { patchProperty, postPropertyValuation } from "./api";
-import { useProperty } from "./hooks";
+import { patchProperty, postPropertyValuation, patchPropertyLoan, postPropertyLoan,
+  postPropertyRent, postRentCheck, solveLoan, postReadyReckoner, useReadyReckoner, deletePropertyLoan } from "./api";
+import { useProperty, useReadyReckoner, usePropertyReminders, useReminderSettings } from "./hooks";
+import { istToday } from "../../lib/homeToday";
+import { LoanPanel } from "./LoanPanel";
+import { LoanSolveSheet } from "./LoanSolveSheet";
+import { RentExpensesPanel } from "./RentExpensesPanel";
+import { RentCheckCard } from "./RentCheckCard";
+import { OwnershipSplitEditor } from "./OwnershipSplitEditor";
+import { BorrowerShareChips } from "./BorrowerShareChips";
+import { ReadyReckonerCard } from "./ReadyReckonerCard";
+import type { ReadyReckonerTypedInputs } from "./ReadyReckonerCard";
+import { PropertyReminderCard } from "./PropertyReminderCard";
+import { RemindersSettingsBlock } from "./RemindersSettingsBlock";
+import { realEstateLoanRentCopy as panelCopy } from "./realEstateLoanRentCopy";
+import { realEstateAddCopy as addCopy } from "./realEstateAddCopy";
+import { realEstateRrReminderCopy as rrCopy } from "./realEstateRrReminderCopy";
+import type { Loan, Owner } from "./loanRent.props";
 import { IndexCheckCard } from "./IndexCheckCard";
 import { IndexEstimateBlock } from "./IndexEstimateBlock";
 import { PropertyValuationTab } from "./PropertyValuationTab";
 import type { PropertyValuationProperty, UpdateValuePayload } from "./PropertyValuationTab.props";
 import { realEstateDashboardCopy as copy } from "./realEstateDashboardCopy";
 import { realEstateValuationCopy } from "./realEstateValuationCopy";
-import type { PropertyValueIn, PropertyView } from "./types";
+import type { LoanView, PropertyResponse, PropertyValueIn, PropertyView } from "./types";
 import { UpdateValueSheet } from "./UpdateValueSheet";
 
 // These presentation props cannot represent unknown amounts. Keep the update action
@@ -87,6 +104,7 @@ function PropertyDetail({ id }: { id: string }) {
         onUse={body => { void change(() => postPropertyValuation(id, body)); }}
         onEnter={() => setSheetOpen(true)}
         onRatePerSqFt={() => { /* No rate/area entry component or calculation endpoint. */ }} />}
+      <PropertyPanels id={id} data={resource.data} change={change} onUpdateValue={() => setSheetOpen(true)} />
     </fieldset>
     {sheetOpen && <fieldset disabled={saving} className="border-0 p-0" aria-busy={saving}>
       <UpdateValueSheet open initialValue={initial} estimate={estimate} onSave={saveValue}
@@ -122,4 +140,205 @@ export default function PropertyDetailRoute() {
     </fieldset>
   </>;
   return id ? <PropertyDetail key={id} id={id} /> : <p>{copy.notAvailable}</p>;
+}
+
+function completeLoan(loan: LoanView): loan is LoanView & Loan {
+  return loan.amount !== null && loan.emi !== null && loan.rate !== null && loan.months !== null
+    && loan.first_emi_date !== null && loan.outstanding !== null && loan.ltv !== null;
+}
+
+const detailInputClass = "rounded-[var(--radius-sm)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-3 py-2 text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]";
+
+type Change = (action: () => Promise<unknown>) => Promise<void>;
+function PropertyPanels({ id, data, change, onUpdateValue }: {
+  id: string; data: PropertyResponse; change: Change; onUpdateValue: () => void;
+}) {
+  const { property } = data;
+  const [ownersDraft, setOwnersDraft] = useState<Owner[] | null>(null);
+  const [selectedLoan, setSelectedLoan] = useState<(LoanView & Loan) | null>(null);
+  const loanInitial = useMemo(() => selectedLoan ? { ...selectedLoan, emi: "" } : null, [selectedLoan]);
+  const [addLoan, setAddLoan] = useState(false);
+  const [rentMode, setRentMode] = useState<"new" | "changed" | null>(null);
+  const [rentAmount, setRentAmount] = useState("");
+  const [rentDate, setRentDate] = useState(istToday);
+  const reminders = usePropertyReminders(id);
+  const settings = useReminderSettings();
+  const owners = ownersDraft ?? data.owners ?? [];
+  const loans = (data.loans ?? []).filter(completeLoan);
+  const rent = data.rent;
+  const rentData = rent && rent.gross_yield !== null && rent.yield_on_cost !== null && rent.net_yield !== null
+    ? { ...rent, gross_yield: rent.gross_yield, yield_on_cost: rent.yield_on_cost, net_yield: rent.net_yield } : null;
+  const reminder = reminders.data;
+
+  function editRent(mode: "new" | "changed") {
+    setRentMode(mode);
+    setRentAmount(rent?.items.find(item => item.kind === "rent" && item.to_date === null)?.amount ?? "");
+    setRentDate(istToday());
+  }
+
+  return <>
+    {property.current_value !== null && property.net_value !== null && <>
+      <LoanPanel loans={loans} propertyValue={property.current_value} netValue={property.net_value}
+        onAddLoan={() => setAddLoan(true)}
+        onUseEstimate={loan => {
+          const original = loans.find(item => item === loan);
+          if (original) void change(() => patchPropertyLoan(id, original.id, {
+            outstanding: original.outstanding, as_on: original.as_on, source: "manual",
+          }));
+        }} />
+      {loans.map(loan => <div key={loan.id}>
+        <Button onClick={() => setSelectedLoan(loan)}>{panelCopy.loan.title}</Button>
+        <Button onClick={() => { void change(() => deletePropertyLoan(id, loan.id)); }}>{assetsSharedCopy.close}</Button>
+        {loan.borrower_share_pct === null && <fieldset disabled className="border-0 p-0">
+          <BorrowerShareChips owners={data.owners ?? []} value={null}
+            onChange={() => { /* API stores one family share, not the component's per-member shares. */ }} />
+        </fieldset>}
+      </div>)}
+      {owners.length > 0 && <OwnershipSplitEditor owners={owners} familyNetValue={property.net_value}
+        onChange={setOwnersDraft} onSave={next => {
+          void change(async () => {
+            await patchProperty(id, { owners: next.map(owner => owner.member_id
+              ? { member_id: owner.member_id, share_pct: owner.share_pct }
+              : { external_label: owner.relation ?? owner.name, share_pct: owner.share_pct }) });
+            setOwnersDraft(null);
+          });
+        }} />}
+    </>}
+    {(property.current_value === null || property.net_value === null) && <Button onClick={() => setAddLoan(true)}>{panelCopy.loan.add}</Button>}
+    {addLoan && <NewLoan id={id} change={change} onSaved={() => setAddLoan(false)} />}
+    {selectedLoan && <LoanSolveSheet open loan={selectedLoan} initialValue={loanInitial ?? selectedLoan}
+      onSolve={async known => {
+        try { return await solveLoan(known); }
+        catch (error) {
+          // The sheet does not catch solve failures; surface the shared error and keep its inputs.
+          await change(() => Promise.reject(error));
+          return new Promise<never>(() => {});
+        }
+      }}
+      onSave={solution => { void change(async () => { await patchPropertyLoan(id, selectedLoan.id, solution); setSelectedLoan(null); }); }}
+      onCancel={() => setSelectedLoan(null)} />}
+    {rentData ? <>
+      <RentExpensesPanel data={rentData} occupancy={property.occupancy === "rented" ? "rented" : "vacant"}
+        onEditRent={() => editRent(property.occupancy === "rented" ? "changed" : "new")} />
+      {property.occupancy === "rented" && <RentCheckCard propertyName={property.name} data={rentData}
+        onKeep={() => { void change(() => postRentCheck(id, { action: "same", from_date: istToday() })); }}
+        onVacant={() => { void change(() => postRentCheck(id, { action: "vacant", from_date: istToday() })); }}
+        onChanged={() => editRent("changed")} />}
+    </> : <Button onClick={() => editRent(property.occupancy === "rented" ? "changed" : "new")}>{panelCopy.rent.edit}</Button>}
+    {rentMode && <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
+      event.preventDefault();
+      void change(async () => {
+        if (rentMode === "changed") await postRentCheck(id, { action: "changed", from_date: rentDate, amount: rentAmount });
+        else await postPropertyRent(id, { amount: rentAmount, from_date: rentDate });
+        setRentMode(null);
+      });
+    }}>
+      <label>{addCopy.step3.monthlyRentLabel}<input className={detailInputClass} required inputMode="decimal" value={rentAmount}
+        onChange={event => setRentAmount(event.target.value)} /></label>
+      <label>{addCopy.step3.rentedSinceLabel}<input className={detailInputClass} required type="date" max={istToday()} value={rentDate}
+        onChange={event => setRentDate(event.target.value)} /></label>
+      <Button type="submit">{panelCopy.owners.save}</Button>
+      <Button type="button" onClick={() => setRentMode(null)}>{addCopy.step1.cancel}</Button>
+    </form>}
+    <PropertyReference id={id} currentValue={property.current_value} pin={property.pin} change={change} />
+    {reminder && typeof reminder.value_used === "string" && typeof reminder.typed_value === "string" && typeof reminder.net_value === "string"
+      && typeof reminder.source_label === "string" && typeof reminder.message === "string" && <PropertyReminderCard
+        data={{ ...reminder, value_used: reminder.value_used, typed_value: reminder.typed_value,
+          net_value: reminder.net_value, source_label: reminder.source_label, message: reminder.message }}
+        onUpdateValue={onUpdateValue}
+        onKeep={() => { /* No property reminder answer endpoint. */ }}
+        onSnooze={() => { /* No property reminder snooze endpoint. */ }} />}
+    {settings.data?.family_limit && <RemindersSettingsBlock data={settings.data} />}
+    {[reminders, settings].filter(resource => resource.status === "error").map((resource, index) =>
+      <p key={index} role="alert">{copy.errorText}<Button onClick={resource.retry}>{copy.retry}</Button></p>)}
+  </>;
+}
+
+function NewLoan({ id, change, onSaved }: { id: string; change: Change; onSaved: () => void }) {
+  const [amount, setAmount] = useState("");
+  const [emi, setEmi] = useState("");
+  const [rate, setRate] = useState("");
+  const [months, setMonths] = useState("");
+  const [firstEmi, setFirstEmi] = useState("");
+  return <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
+    event.preventDefault();
+    const tenure = months === "" ? undefined : Number(months);
+    if (tenure !== undefined && (!Number.isInteger(tenure) || tenure <= 0)) return;
+    void change(async () => {
+      const known = { ...(amount ? { amount } : {}), ...(emi ? { emi } : {}),
+        ...(rate ? { rate } : {}), ...(tenure !== undefined ? { months: tenure } : {}) };
+      if (Object.keys(known).length < 3) throw new Error(copy.notAvailable);
+      const terms = Object.keys(known).length === 3 ? await solveLoan(known) : known;
+      await postPropertyLoan(id, { amount: terms.amount, emi: terms.emi, rate: terms.rate, months: terms.months, first_emi_date: firstEmi });
+      onSaved();
+    });
+  }}>
+    <label>{panelCopy.solve.amount}<input className={detailInputClass} inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>
+    <label>{panelCopy.solve.emi}<input className={detailInputClass} inputMode="decimal" value={emi} onChange={event => setEmi(event.target.value)} /></label>
+    <label>{panelCopy.solve.rate}<input className={detailInputClass} inputMode="decimal" value={rate} onChange={event => setRate(event.target.value)} /></label>
+    <label>{panelCopy.solve.tenure}<input className={detailInputClass} type="number" min="1" max="1200" step="1" value={months} onChange={event => setMonths(event.target.value)} /></label>
+    <label>{addCopy.step3.startDateLabel}<input className={detailInputClass} required type="date" value={firstEmi} max={istToday()} onChange={event => setFirstEmi(event.target.value)} /></label>
+    <Button type="submit">{panelCopy.solve.save}</Button>
+    <Button type="button" onClick={onSaved}>{addCopy.step1.cancel}</Button>
+  </form>;
+}
+
+function PropertyReference({ id, currentValue, pin, change }: {
+  id: string; currentValue: string | null; pin: string | null; change: Change;
+}) {
+  const [category, setCategory] = useState<string>();
+  const [draft, setDraft] = useState<ReadyReckonerTypedInputs | null>(null);
+  const resource = useReadyReckoner(id, category);
+  const rr = resource.data;
+  const use = (value: string) => { void change(() => useReadyReckoner(id, { value, on: istToday() })); };
+  if (resource.status === "error") return <p role="alert">{copy.errorText}<Button onClick={resource.retry}>{copy.retry}</Button></p>;
+  if (!rr || currentValue === null || rr.rr_source === undefined) return null;
+  const complete = rr.rate !== null && rr.reference_value !== null && rr.difference_pct !== null;
+  if (rr.rr_source === "delhi_circle_rates" && complete && rr.unit && rr.area_basis && rr.source_url) return <>
+    <ReadyReckonerCard mode="delhi" pin={pin ?? ""} category={category ?? ""} categories={rr.categories ?? []}
+      currentValue={currentValue} onCategoryChange={setCategory}
+      result={{ ...rr, rate: rr.rate!, reference_value: rr.reference_value!, difference_pct: rr.difference_pct!,
+        unit: rr.unit, area_basis: rr.area_basis, source_url: rr.source_url, source_note: null }} />
+    <Button onClick={() => use(rr.reference_value!)}>{rrCopy.rr.use}</Button>
+  </>;
+  if (rr.rr_source === "typed" && rr.unit === "sqm" && rr.value !== null && rr.difference_percent !== null) return <>
+    <ReadyReckonerCard mode="typed" currentValue={currentValue}
+      initialInputs={{ rate: rr.rate ?? "", unit: "sqm", area_basis: rr.area_basis === "built_up" ? "built_up" : "carpet",
+        year: Number(istToday().slice(0, 4)), zone_label: "", area: "" }}
+      result={{ rr_source: rr.rr_source, value: rr.value, difference_percent: rr.difference_percent, label: rr.label }}
+      onCalculate={setDraft} onUse={() => {
+        if (!draft) { use(rr.value!); return; }
+        void change(async () => {
+          const result = await postReadyReckoner(id, { rate: draft.rate, unit: draft.unit, area_basis: draft.area_basis });
+          if (result.value === null) throw new Error(copy.notAvailable);
+          await useReadyReckoner(id, { value: result.value, on: istToday() });
+        });
+      }} />
+    {draft && <Button onClick={() => { void change(() => postReadyReckoner(id, {
+      rate: draft.rate, unit: draft.unit, area_basis: draft.area_basis,
+    })); }}>{panelCopy.owners.save}</Button>}
+  </>;
+  return <>
+    {(rr.categories ?? []).length > 0 && <label>{rrCopy.delhi.category}<select className={detailInputClass} value={category ?? ""}
+      onChange={event => setCategory(event.target.value)}>
+      <option value="">{copy.notAvailable}</option>
+      {rr.categories.map(letter => <option key={letter} value={letter}>{rrCopy.delhi.categoryOption.replace("{letter}", letter)}</option>)}
+    </select></label>}
+    <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); if (draft) void change(() => postReadyReckoner(id, {
+      rate: draft.rate, unit: "sqm", area_basis: draft.area_basis,
+    })); }}>
+      <label>{rrCopy.rr.rate}<input className={detailInputClass} required inputMode="decimal" value={draft?.rate ?? ""}
+        onChange={event => setDraft({ rate: event.target.value, unit: "sqm", area_basis: draft?.area_basis ?? "carpet",
+          year: Number(istToday().slice(0, 4)), zone_label: "", area: "" })} /></label>
+      <span>{rrCopy.rr.perSqm}</span>
+      <label>{rrCopy.rr.areaBasis}<select className={detailInputClass} value={draft?.area_basis ?? "carpet"}
+        onChange={event => setDraft({ rate: draft?.rate ?? "", unit: "sqm",
+          area_basis: event.target.value === "built_up" ? "built_up" : "carpet",
+          year: Number(istToday().slice(0, 4)), zone_label: "", area: "" })}>
+        <option value="carpet">{rrCopy.rr.carpet}</option>
+        <option value="built_up">{rrCopy.rr.builtUp}</option>
+      </select></label>
+      <Button type="submit">{panelCopy.owners.save}</Button>
+    </form>
+  </>;
 }

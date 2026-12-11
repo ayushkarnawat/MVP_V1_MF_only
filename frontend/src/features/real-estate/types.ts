@@ -66,13 +66,24 @@ export interface EstimateView {
 export interface EstimateResponse { estimate: EstimateView | null }
 
 export interface ReadyReckonerReference {
-  rr_source: "placeholder";
-  value: string;
-  difference_percent: string;
+  rr_source: "placeholder" | "delhi_circle_rates" | "typed";
+  value: string | null;
+  difference_percent: string | null;
   label: string;
 }
 
+export interface OwnerView {
+  member_id: string | null;
+  name: string | null;
+  share_pct: string;
+  relation: string | null;
+}
+
 export interface PropertyResponse {
+  // Optional for the original golden payloads, before these additive fields.
+  loans?: LoanView[];
+  rent?: RentResponse | null;
+  owners?: OwnerView[];
   property: PropertyView;
   valuations: ValuationView[];
   estimate_preview: EstimateView | null;
@@ -146,11 +157,15 @@ export interface LoanIn extends LoanSolveIn {
   source?: "manual" | "certificate";
 }
 
-export interface LoanView extends LoanTermsView {
+export interface LoanView {
+  amount: string | null;
+  emi: string | null;
+  rate: string | null;
+  months: number | null;
   id: string;
-  first_emi_date: string;
+  first_emi_date: string | null;
   borrower_share_pct: string | null;
-  outstanding: string;
+  outstanding: string | null;
   as_on: string;
   source: string;
   source_label: string;
@@ -263,6 +278,66 @@ export interface PropertyReminderReference {
   net_value: string;
   source_label: string;
   message: string;
+  family_limit: string;
+  property_value: string;
+  loan_balance: string;
+  sgb_maturity: string;
+  early_redemption_enabled: boolean;
+  privacy_note: string;
+}
+
+export interface LoanPatch {
+  amount?: string;
+  emi?: string;
+  rate?: string;
+  months?: number;
+  first_emi_date?: string;
+  lender?: string;
+  borrower_share_pct?: string;
+  outstanding?: string;
+  as_on?: string;
+  source?: "manual" | "certificate";
+}
+export interface ReadyReckonerIn {
+  rate: string;
+  unit: "sqft" | "sqm" | "sqyd" | "acre" | "guntha";
+  area_basis?: "carpet" | "built_up" | "super_built_up" | "plot" | null;
+  zone?: string | null;
+}
+export interface ReadyReckonerUseIn { value: string; on: string }
+export interface ReadyReckonerResponse {
+  rr_source: "delhi_circle_rates" | "typed" | null;
+  label: string;
+  disclaimer: string;
+  rate: string | null;
+  unit: string | null;
+  area_basis: string | null;
+  reference_value: string | null;
+  difference_pct: string | null;
+  value: string | null;
+  difference_percent: string | null;
+  source_url: string | null;
+  source_note: string | null;
+  zone_ref: string | null;
+  categories: string[];
+}
+export interface PropertyRemindersResponse {
+  property_name: string;
+  value_used: string | null;
+  typed_value: string | null;
+  net_value: string | null;
+  source_label: string | null;
+  message: string | null;
+  reminders: { kind: string; due: string; dates: string[]; message: string }[];
+}
+export interface ReminderPreference {
+  kind: "sgb_maturity" | "asset_value_stale" | "rent_renewal" | "loan_balance_stale";
+  in_app?: boolean | null;
+  email?: boolean | null;
+}
+export interface ReminderSettingsIn { kinds: ReminderPreference[] }
+export interface ReminderSettingsResponse extends ReminderSettingsIn {
+  family_weekly_cap: number;
   family_limit: string;
   property_value: string;
   loan_balance: string;

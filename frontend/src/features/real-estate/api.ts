@@ -1,5 +1,7 @@
+import { API_BASE_URL, ApiError, cachedFetch, invalidateApiCache, parseErrorDetail } from "@/lib/apiClient";
+import { getToken } from "../auth/session";
 import { assetGet, assetQuery, assetWrite } from "../assets-shared/api";
-import type { EstimateResponse, GrowthResponse, LoanIn, LoanSolveIn, LoanTermsView, LoanView, PinInfo, PropertyIn, PropertyPatch, PropertyResponse, PropertyType, PropertyValueIn, QuickCaptureIn, RealEstateDashboard, RealEstatePastResponse, RentCheckIn, RentIn, RentResponse, StampDutyEstimate } from "./types";
+import type { LoanPatch, ReadyReckonerIn, ReadyReckonerUseIn, ReadyReckonerResponse, PropertyRemindersResponse, ReminderSettingsIn, ReminderSettingsResponse, EstimateResponse, GrowthResponse, LoanIn, LoanSolveIn, LoanTermsView, LoanView, PinInfo, PropertyIn, PropertyPatch, PropertyResponse, PropertyType, PropertyValueIn, QuickCaptureIn, RealEstateDashboard, RealEstatePastResponse, RentCheckIn, RentIn, RentResponse, StampDutyEstimate } from "./types";
 
 export interface RealEstateEstimateQuery {
   pin: string;
@@ -61,4 +63,43 @@ export function postRentCheck(id: string, body: RentCheckIn): Promise<RentRespon
 }
 export function postQuickCaptureProperty(body: QuickCaptureIn): Promise<PropertyResponse> {
   return assetWrite("/assets/quick-capture", "POST", body);
+}
+
+function propertyPath(id: string): string {
+  return "/real-estate/properties/" + encodeURIComponent(id);
+}
+export function patchPropertyLoan(id: string, loanId: string, body: LoanPatch): Promise<LoanView> {
+  return assetWrite(propertyPath(id) + "/loan/" + encodeURIComponent(loanId), "PATCH", body);
+}
+// assetWrite supports JSON POST/PATCH only. DELETE has no response body.
+async function detailRequest(path: string, method: "DELETE" | "PUT", body?: object): Promise<Response> {
+  const headers = new Headers();
+  const token = getToken();
+  if (token) headers.set("Authorization", "Bearer " + token);
+  if (body) headers.set("Content-Type", "application/json");
+  const response = await cachedFetch(API_BASE_URL + path, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+  if (!response.ok) throw new ApiError(response.status, await parseErrorDetail(response));
+  invalidateApiCache();
+  return response;
+}
+export async function deletePropertyLoan(id: string, loanId: string): Promise<void> {
+  await detailRequest(propertyPath(id) + "/loan/" + encodeURIComponent(loanId), "DELETE");
+}
+export function getReadyReckoner(id: string, zoneCode?: string): Promise<ReadyReckonerResponse> {
+  return assetGet(propertyPath(id) + "/ready-reckoner" + (zoneCode ? "?" + assetQuery({ zone_code: zoneCode }) : ""));
+}
+export function postReadyReckoner(id: string, body: ReadyReckonerIn): Promise<ReadyReckonerResponse> {
+  return assetWrite(propertyPath(id) + "/ready-reckoner", "POST", body);
+}
+export function useReadyReckoner(id: string, body: ReadyReckonerUseIn): Promise<PropertyResponse> {
+  return assetWrite(propertyPath(id) + "/ready-reckoner/use", "POST", body);
+}
+export function getPropertyReminders(id: string): Promise<PropertyRemindersResponse> {
+  return assetGet(propertyPath(id) + "/reminders");
+}
+export function getReminderSettings(): Promise<ReminderSettingsResponse> {
+  return assetGet("/assets/reminder-settings");
+}
+export async function putReminderSettings(body: ReminderSettingsIn): Promise<ReminderSettingsResponse> {
+  return (await detailRequest("/assets/reminder-settings", "PUT", body)).json();
 }

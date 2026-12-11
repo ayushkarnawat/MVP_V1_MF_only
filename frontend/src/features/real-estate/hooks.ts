@@ -1,7 +1,7 @@
 import { useAssetResource, useAssetScope } from "../assets-shared/hooks";
 import { assetQuery } from "../assets-shared/api";
 import type { RealEstateEstimateQuery, StampDutyQuery } from "./api";
-import type { EstimateResponse, GrowthResponse, PinInfo, PropertyResponse, RealEstateDashboard, RealEstatePastResponse, StampDutyEstimate } from "./types";
+import type { ReadyReckonerResponse, PropertyRemindersResponse, ReminderSettingsResponse, EstimateResponse, GrowthResponse, PinInfo, PropertyResponse, RealEstateDashboard, RealEstatePastResponse, StampDutyEstimate } from "./types";
 
 export function useRealEstateDashboard() {
   const scope = useAssetScope();
@@ -28,4 +28,15 @@ export function usePinInfo(pin: string | null) {
 }
 export function useStampDuty(query: StampDutyQuery | null) {
   return useAssetResource<StampDutyEstimate>(query === null ? null : "/real-estate/stamp-duty?" + assetQuery(query));
+}
+
+export function useReadyReckoner(id: string, zoneCode?: string) {
+  return useAssetResource<ReadyReckonerResponse>("/real-estate/properties/" + encodeURIComponent(id) + "/ready-reckoner"
+    + (zoneCode ? "?" + assetQuery({ zone_code: zoneCode }) : ""));
+}
+export function usePropertyReminders(id: string) {
+  return useAssetResource<PropertyRemindersResponse>("/real-estate/properties/" + encodeURIComponent(id) + "/reminders");
+}
+export function useReminderSettings() {
+  return useAssetResource<ReminderSettingsResponse>("/assets/reminder-settings");
 }
