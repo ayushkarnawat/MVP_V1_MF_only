@@ -1,8 +1,9 @@
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { paths } from "../../shell/nav/paths";
 import { postAssetConsent } from "../assets-shared/api";
 import { AssetConsentScreen } from "../assets-shared/AssetConsentScreen";
 import { useAssetConsent } from "../assets-shared/hooks";
+import { goldCopy } from "./goldCopy";
 import { GoldDashboardPage } from "./GoldDashboardPage";
 import type { GoldDashboardData, GoldDashboardStatus } from "./goldDashboard.types";
 import { useGoldDashboard } from "./hooks";
@@ -39,14 +40,17 @@ export default function GoldDashboardRoute() {
     : dashboard.status === "empty" ? "empty"
     : dashboard.status === "unavailable" ? "unavailable" : "ready";
   return (
+    <>
     <GoldDashboardPage
       data={dashboard.data ? toGoldDashboardData(dashboard.data) : null}
       status={status}
       onAddGold={() => { /* Add gold flow is not wired yet (needs member list and save mapping) */ }}
       onImportStatement={() => { void navigate(paths.import()); }}
-      onOpenHolding={() => { /* No gold holding detail route yet */ }}
+      onOpenHolding={id => { void navigate(paths.goldHolding(id)); }}
       onAddCost={() => { /* Add-cost sheet is not wired yet */ }}
       onRetry={() => { consent.retry(); dashboard.retry(); }}
     />
+    {consent.status === "ready" && consent.data?.accepted && dashboard.data && <Link to={paths.goldPast()} className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]">{goldCopy.pastHoldings}</Link>}
+    </>
   );
 }
