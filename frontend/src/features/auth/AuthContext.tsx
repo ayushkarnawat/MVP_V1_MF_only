@@ -135,6 +135,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Like useAuth but returns null outside a provider (shell route gating renders in provider-less tests; flags default to off). */
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
+}
+
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) {
