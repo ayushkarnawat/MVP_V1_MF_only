@@ -7,7 +7,7 @@ export interface SameMoneyData {
   invested: string;
   fine_grams: string;
   value: string;
-  xirr: string;
+  xirr: string | null;
   excluded_count: number;
 }
 
@@ -68,7 +68,7 @@ export function SameMoneyInGoldCard({ data, familyXirr, thisMonth }: SameMoneyIn
                 data-testid="gd-benchmark-same-money-xirr"
                 className="mt-[var(--space-1)] font-[family-name:var(--font-display)] text-[length:var(--type-data-large-size)] font-bold tabular-nums text-[var(--ui-text)]"
               >
-                {formatPercent(data.xirr)}
+                {data.xirr === null ? goldDashboardCopy.dash : formatPercent(data.xirr)}
               </div>
               <div className="mt-[var(--space-1)] text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]">
                 {goldBenchmarkCopy.sameMoney.sameDates}

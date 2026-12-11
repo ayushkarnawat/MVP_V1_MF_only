@@ -64,11 +64,11 @@ export function AddGoldFlow({
     onChange?.(next);
   };
 
-  const canContinueStep1 = Boolean(reviewData || (values.gold_type && values.member_id && values.gold_type !== "fund"));
+  const canContinueStep1 = Boolean(reviewData || (values.gold_type && values.member_id));
   const canContinueStep2 = Boolean(reviewData) || (
     values.gold_type === "sgb"
       ? Boolean(values.sgb_series_id && values.grams)
-      : values.gold_type === "etf"
+      : (values.gold_type === "etf" || values.gold_type === "fund")
         ? Boolean(values.scheme_id && values.units)
         : true
   );
@@ -164,7 +164,7 @@ export function AddGoldFlow({
         </>
       )}
 
-      {step === 2 && values.gold_type === "etf" && (
+      {step === 2 && (values.gold_type === "etf" || values.gold_type === "fund") && (
         <div className="space-y-[var(--space-6)]">
           <EtfStep
             value={values}

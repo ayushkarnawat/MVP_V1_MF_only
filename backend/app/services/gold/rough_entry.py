@@ -51,8 +51,16 @@ def refine(db: Session, *, user_id: UUID, member_id: UUID, fine_grams: Decimal,
         raise RefinementRequired(pending)
     if not part_of_rough:
         return
+    # Idempotence rule: an answer is new only while rough grams remain to take it from. A replay of an
+    # already-applied answer finds nothing left (no-op) or too little (422), so it can never consume or
+    # delete a further rough entry; grams above the total rough grams are always refused.
+    rows = _rows(db, user_id=user_id, member_id=member_id)
+    if not rows:
+        return
+    if fine_grams > sum((detail.fine_weight_g for _, detail in rows), Decimal('0')):
+        raise ValueError('Fine grams exceed the rough gold on record')
     remaining = fine_grams
-    for asset, detail in _rows(db, user_id=user_id, member_id=member_id):
+    for asset, detail in rows:
         consumed = min(remaining, detail.fine_weight_g)
         detail.fine_weight_g -= consumed
         remaining -= consumed

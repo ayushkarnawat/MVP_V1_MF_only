@@ -75,7 +75,8 @@ export function GoldTypeStep({ members, value, onChange }: GoldTypeStepProps) {
         })}
       </div>
 
-      {value.gold_type !== "fund" && (
+      {(
+        // A fund-of-funds still needs an owner; only the "Held in" choice is skipped because it is always a folio.
         <div className="grid grid-cols-1 gap-[var(--space-4)] pt-[var(--space-2)] sm:grid-cols-2">
           <div className="flex flex-col gap-[var(--space-1)]">
             <label
@@ -107,6 +108,7 @@ export function GoldTypeStep({ members, value, onChange }: GoldTypeStepProps) {
             </p>
           </div>
 
+          {value.gold_type !== "fund" && (
           <div className="flex flex-col gap-[var(--space-1)]">
             <label
               htmlFor={heldInId}
@@ -130,6 +132,7 @@ export function GoldTypeStep({ members, value, onChange }: GoldTypeStepProps) {
               {goldAddCopy.heldIn.hint}
             </p>
           </div>
+          )}
         </div>
       )}
     </section>

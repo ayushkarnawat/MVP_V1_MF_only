@@ -8,7 +8,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_validator
-from sqlalchemy import select
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -103,6 +104,23 @@ class HoldingIn(Contract):
         if self.gold_type != 'physical' and self.amount_paid is None:
             raise ValueError('Provide the amount paid')
         return self
+
+
+# Where each gold type can actually be held. SGBs are legitimately held in demat, with RBI Retail Direct or at a bank,
+# so only the folio and the home locker are refused for them.
+ALLOWED_HELD_IN = {
+    'sgb': {'demat', 'rbi_retail_direct', 'bank'},
+    'etf': {'demat'},
+    'fund': {'mf_folio'},
+    'physical': {'locker_home', 'bank_locker'},
+}
+
+
+def _check_held_in(gold_type: str, held_in: str | None) -> None:
+    if gold_type in {'etf', 'fund'}:
+        return  # the create route reports these with its own message
+    if held_in is not None and held_in not in ALLOWED_HELD_IN.get(gold_type, set()):
+        raise HTTPException(422, 'This holding location does not fit the type of gold')
 
 
 class HoldingPatch(Contract):
@@ -282,7 +300,7 @@ class BenchmarkResponse(Contract):
 
 class QuickCaptureIn(Contract):
     member_id: UUID
-    grams: str
+    grams: Annotated[str, Field(min_length=1, max_length=40)]
 
 
 class RoughPromptView(Contract):
@@ -516,6 +534,7 @@ def add_holding(body: HoldingIn, user: User = Depends(get_asset_user),
                 db: Session = Depends(get_db), on: date = Depends(today_ist)):
     if body.acquired_on > on or any(p.date > on for p in body.purchases or []):
         raise HTTPException(422,'Purchase date cannot be in the future')
+    _check_held_in(body.gold_type, body.held_in)
     members = _members(db,user.id)
     member_id = body.member_id or (members[0] if members else None)
     if member_id not in members:
@@ -565,7 +584,10 @@ def add_holding(body: HoldingIn, user: User = Depends(get_asset_user),
         response = _holding_response(db,asset,on)
         db.commit()
         return response
-    except ValueError as exc:
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409,'This holding conflicts with an existing record') from exc
+    except (ValueError, ArithmeticError) as exc:
         db.rollback()
         raise HTTPException(422,str(exc)) from exc
 
@@ -577,6 +599,7 @@ def patch_holding(id: UUID, body: HoldingPatch, user: User = Depends(get_asset_u
     detail = db.get(GoldDetail,asset.id)
     if detail is None:
         raise HTTPException(404,'Gold holding not found')
+    _check_held_in(detail.gold_type, body.held_in)
     try:
         for key, value in body.model_dump(exclude_unset=True).items():
             if key == 'pledged':
@@ -587,7 +610,7 @@ def patch_holding(id: UUID, body: HoldingPatch, user: User = Depends(get_asset_u
         response = _holding_response(db,asset,on)
         db.commit()
         return response
-    except ValueError as exc:
+    except (ValueError, ArithmeticError) as exc:
         db.rollback()
         raise HTTPException(422,str(exc)) from exc
 
@@ -603,7 +626,7 @@ def price_override(id: UUID, body: PriceOverrideIn, user: User = Depends(get_ass
         response = _holding_response(db,asset,on)
         db.commit()
         return response
-    except ValueError as exc:
+    except (ValueError, ArithmeticError) as exc:
         db.rollback()
         raise HTTPException(422,str(exc)) from exc
 
@@ -660,6 +683,8 @@ def update_reminders(id: UUID, body: ReminderIn, user: User = Depends(get_asset_
         if body.kind == 'snooze':
             if body.date <= on:
                 raise ValueError('Snooze date must be after today')
+            if body.date > on + timedelta(days=365):
+                raise ValueError('Snooze date cannot be more than a year away')
             asset_reminders.snooze(db,user.id,id,body.date)
         elif body.kind == 'sgb_early_exit_opt_in':
             asset_reminders.set_early_exit_opt_in(db,user.id,id,body.held)
@@ -667,17 +692,19 @@ def update_reminders(id: UUID, body: ReminderIn, user: User = Depends(get_asset_
             asset = asset_reminders._owned(db,user.id,id)
             state = asset_reminders._state(db,id,'redemption_asked')
             if state is None or state.value_date is not None:
-                proposal = redemption.propose(db,id,proposed_on=state.value_date if state else on)
-                if proposal is None:
-                    raise ValueError('Redemption price is not available')
-                redemption.confirm(db,proposal,body.held,on)
+                # A no answer records nothing against the holding, so it never needs a redemption price.
+                if body.held:
+                    proposal = redemption.propose(db,id,proposed_on=state.value_date if state else on)
+                    if proposal is None:
+                        raise ValueError('Redemption price is not available')
+                    redemption.confirm(db,proposal,body.held,on)
                 if state is None:
                     asset_reminders._put(db,asset,'redemption_asked',on)
                 asset_reminders.mark_redemption_answered(db,user.id,id)
         response = reminders(id,user,db,on)
         db.commit()
         return response
-    except ValueError as exc:
+    except (ValueError, ArithmeticError) as exc:
         db.rollback()
         raise HTTPException(422,str(exc)) from exc
 
@@ -693,7 +720,7 @@ def payment_correction(id: UUID, body: PaymentCorrectionIn, user: User = Depends
         response = _holding_response(db,asset,on)
         db.commit()
         return response
-    except ValueError as exc:
+    except (ValueError, ArithmeticError) as exc:
         db.rollback()
         raise HTTPException(422,str(exc)) from exc
 
@@ -767,7 +794,7 @@ def capture_gold(body: QuickCaptureIn, user: User = Depends(get_asset_user),
         response = _holding_response(db,asset,on)
         db.commit()
         return response
-    except ValueError as exc:
+    except (ValueError, ArithmeticError) as exc:
         db.rollback()
         raise HTTPException(422,str(exc)) from exc
 
@@ -786,7 +813,7 @@ def refine_rough(body: RoughRefineIn, user: User = Depends(get_asset_user), db: 
         response = _rough_prompts(db,user.id,body.member_id)
         db.commit()
         return response
-    except ValueError as exc:
+    except (ValueError, ArithmeticError) as exc:
         db.rollback()
         raise HTTPException(422,str(exc)) from exc
 
@@ -804,7 +831,7 @@ def save_locker(body: LockerIn, user: User = Depends(get_asset_user),
         response = LockerResponse(holdings=[_holding_response(db,a,on) for a in assets])
         db.commit()
         return response
-    except ValueError as exc:
+    except (ValueError, ArithmeticError) as exc:
         db.rollback()
         raise HTTPException(422,str(exc)) from exc
 
@@ -813,7 +840,10 @@ def save_locker(body: LockerIn, user: User = Depends(get_asset_user),
 def scheme_search(q: Annotated[str, Query(max_length=100)] = '', user: User = Depends(get_asset_user),
                   db: Session = Depends(get_db), on: date = Depends(today_ist)):
     query = q.strip().casefold()
-    schemes = db.scalars(select(Scheme).order_by(Scheme.name,Scheme.id))
+    # Cheap SQL superset of the gold rules (a gold category or the word gold in the name), so the
+    # Python classifier only sees plausible rows instead of every scheme.
+    schemes = db.scalars(select(Scheme).where(or_(Scheme.name.ilike('%gold%'),
+        Scheme.sebi_category.ilike('%gold%'))).order_by(Scheme.name,Scheme.id))
     quote = EtfDerivedProvider(db).rate('gold','24k',on)
     rows = []
     for scheme in schemes:
@@ -889,9 +919,10 @@ def holding_splits(id: UUID, user: User = Depends(get_asset_user),
     try:
         splits.propose(db,scheme_id=detail.scheme_id,on=on)
         response = _split_view(db,asset,detail,on)
-        db.commit()
+        # A GET never writes: the detected proposal is shown from this transaction and then discarded.
+        db.rollback()
         return response
-    except ValueError as exc:
+    except (ValueError, ArithmeticError) as exc:
         db.rollback()
         raise HTTPException(422,str(exc)) from exc
 

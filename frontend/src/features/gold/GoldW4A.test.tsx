@@ -16,7 +16,7 @@ import GoldDashboardRoute from "./GoldDashboardRoute";
 vi.mock("../individual-fund/useFundSection", () => ({ useFundPageScope: () => "combined" }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 function mockApi(detail: unknown, rejectPayment = false) {
-  return vi.spyOn(client, "cachedFetch").mockImplementation(async (url: string, init?: RequestInit) => {
+  return vi.spyOn(client, "cachedFetch").mockImplementation(async (url: string) => {
     if (url.includes("/assets/consent")) return Response.json({ ...consent, accepted: true });
     if (url.includes("/benchmark")) return Response.json(benchmark);
     if (url.includes("/dashboard")) return Response.json(stale);
@@ -30,7 +30,7 @@ function Location() { return <output data-testid="location">{useLocation().pathn
 function mount(id: string) {
   render(<MemoryRouter initialEntries={["/portfolio/gold/holdings/" + id]}><Routes>
     <Route path="/portfolio/gold/holdings/:id" element={<GoldHoldingRoute />} />
-    <Route path="/explore/funds/:id" element={<Location />} />
+    <Route path="/portfolio/mutual-funds/funds/:id" element={<Location />} />
   </Routes></MemoryRouter>);
 }
 function posted(fetcher: ReturnType<typeof mockApi>, suffix: string, body: object) {
@@ -53,7 +53,7 @@ it("opts into early exit reminders", async () => {
 });
 it.each([ ["Yes", true], ["No", false] ])("posts the %s redemption answer", async (label, held) => {
   const fetcher = mockApi({ ...sgb, maturity_date: "2026-09-01" }); mount(sgb.holding.id);
-  fireEvent.click(await screen.findByRole("button", { name: label, exact: true }));
+  fireEvent.click(await screen.findByRole("button", { name: label }));
   await waitFor(() => expect(posted(fetcher, "/reminders", { kind: "redemption_asked", held })).toBe(true));
 });
 it("shows the backend payment correction error and retains the form", async () => {
@@ -75,7 +75,7 @@ it("opens the fund by scheme id and renders read-only splits", async () => {
   expect(screen.queryByRole("button", { name: /confirm/i })).not.toBeInTheDocument();
   expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "View in Mutual Funds" }));
-  expect(await screen.findByTestId("location")).toHaveTextContent("/explore/funds/" + schemeId);
+  expect(await screen.findByTestId("location")).toHaveTextContent("/portfolio/mutual-funds/funds/" + schemeId);
 });
 it("loads scoped benchmark cards and mounts the dashboard price source sheet", async () => {
   const fetcher = mockApi(sgb);

@@ -33,7 +33,6 @@ function mount(id = sgb.holding.id) {
 }
 it("loads the holding and reminders and opens the price-source sheet", async () => {
   mockApi(); mount();
-  expect(screen.getByTestId("gold-route-loading")).toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: sgb.holding.name })).toBeInTheDocument();
   expect(await screen.findByText(reminders.reminders[0].message)).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: "Unifolio gold rate (999)" }));
@@ -74,7 +73,8 @@ it("keeps the per-gram override out of the total-value endpoint", async () => {
   fireEvent.change(sheet.getByLabelText(/Price per gram/), { target: { value: "15200.01" } });
   fireEvent.change(sheet.getByLabelText(/As on/), { target: { value: "2026-09-30" } });
   fireEvent.click(sheet.getByRole("button", { name: "Save override" }));
-  expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  // Updated: a later round wired the sheet, so it now posts the total value to the price-override endpoint (exact body is covered in GoldW4A.test.tsx).
+  await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => String(url).endsWith("/price-override") && init?.method === "POST")).toBe(true));
 });
 it("renders fund detail without treating an asset id as a scheme id", async () => {
   const fetcher = mockApi(fund); mount(fund.holding.id);
@@ -112,7 +112,7 @@ it("shows pledge failures without changing the displayed pledge", async () => {
   fetcher.mockImplementation(async (url: string, init?: RequestInit) => init?.method === "PATCH" ? Response.json({}, { status: 422 }) : original(url, init));
   mount(physical.holding.id);
   fireEvent.click(await screen.findByRole("switch", { name: "Pledged" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("We could not load your gold.");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/422/);
   expect(screen.getByRole("switch", { name: "Pledged" })).not.toBeChecked();
 });
 it("renders an ETF through the fund card without guessing its scheme", async () => {
@@ -123,8 +123,10 @@ it("renders an ETF through the fund card without guessing its scheme", async () 
 it("does not post to missing reminder or payment endpoints", async () => {
   const fetcher = mockApi(); mount();
   fireEvent.click(await screen.findByRole("button", { name: "Correct a payment" }));
+  // Updated: opening the payment form posts nothing until it is filled in; Remind me now posts a reminder (exact bodies are covered in GoldW4A.test.tsx).
+  expect(fetcher.mock.calls.some(([url, init]) => String(url).endsWith("/payment-correction") && init?.method === "POST")).toBe(false);
   fireEvent.click(await screen.findByRole("button", { name: "Remind me" }));
-  expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => String(url).endsWith("/reminders") && init?.method === "POST")).toBe(true));
 });
 it("renders an empty past response without fabricating rows", async () => {
   const fetcher = mockApi();

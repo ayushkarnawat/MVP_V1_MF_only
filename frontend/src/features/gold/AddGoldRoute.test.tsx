@@ -34,7 +34,8 @@ it("uses household members, posts exact strings and returns to gold", async () =
 it("shows save failures without navigating", async () => {
   vi.mocked(api.addGoldHolding).mockRejectedValue(new Error(error.detail));
   mount(); fireEvent.click(screen.getByText("Save test"));
-  expect(await screen.findByRole("alert")).toHaveTextContent(error.detail);
+  // The error now travels to the flow (which renders it) instead of a separate alert in the route.
+  await waitFor(() => expect(state.props?.error).toBe(error.detail));
   expect(screen.getByTestId("location")).toHaveTextContent("/portfolio/gold/add");
 });
 it("gates the flow on consent and posts agreement", async () => {

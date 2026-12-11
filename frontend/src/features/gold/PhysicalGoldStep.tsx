@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { formatGrams, formatRupees } from "../../lib/format";
 import { goldPhysicalCopy } from "./goldPhysicalCopy";
+import { goldAddCopy } from "./goldAddCopy";
 import type { GoldMember } from "./goldAdd.types";
 
 const COIN_BAR_WEIGHTS = ["1", "2", "5", "8", "10", "20", "50", "100"] as const;
@@ -55,6 +56,8 @@ export function PhysicalGoldStep({
   const nameId = `${baseId}-name`;
   const boughtId = `${baseId}-bought`;
   const boughtHintId = `${baseId}-bought-hint`;
+  const dateId = `${baseId}-date`;
+  const amountId = `${baseId}-amount`;
 
   const isCoinOrBar = value.form === "coin" || value.form === "bar";
   const selectedPurity = value.purity_code.toUpperCase();
@@ -299,6 +302,51 @@ export function PhysicalGoldStep({
               {goldPhysicalCopy.physical.boughtHint}
             </span>
           </div>
+        </div>
+      )}
+
+      {(value.cost_basis_kind === "purchase" || value.cost_basis_kind === "gift_or_inheritance") && (
+        <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-2">
+          <div className="flex flex-col gap-[var(--space-1)]">
+            <label
+              htmlFor={dateId}
+              className="text-[length:var(--type-caption-size)] font-bold text-[var(--ui-text)]"
+            >
+              {goldAddCopy.purchase.date}
+            </label>
+            <input
+              id={dateId}
+              type="date"
+              value={value.acquired_on ?? ""}
+              onChange={(e) =>
+                onChange({
+                  ...value,
+                  acquired_on: e.target.value || null,
+                  acquired_on_precision: "day",
+                })
+              }
+              className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+            />
+          </div>
+          {value.cost_basis_kind === "purchase" && (
+            <div className="flex flex-col gap-[var(--space-1)]">
+              <label
+                htmlFor={amountId}
+                className="text-[length:var(--type-caption-size)] font-bold text-[var(--ui-text)]"
+              >
+                {goldAddCopy.purchase.amount}
+              </label>
+              {/* Decimal string end to end: never parsed to a number. */}
+              <input
+                id={amountId}
+                type="text"
+                inputMode="decimal"
+                value={value.amount ?? ""}
+                onChange={(e) => onChange({ ...value, amount: e.target.value.trim() || null })}
+                className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+              />
+            </div>
+          )}
         </div>
       )}
 

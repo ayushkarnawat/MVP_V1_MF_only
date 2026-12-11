@@ -41,6 +41,7 @@ export function getGoldBenchmark(scope: string): Promise<GoldBenchmarkResponse> 
 }
 export function getGoldSplits(id: string): Promise<GoldSplitsResponse> {
   return assetGet("/gold/holdings/" + encodeURIComponent(id) + "/splits");
+}
 export function searchGoldSchemes(q: string): Promise<import("./types").GoldSchemesResponse> {
   return assetGet("/gold/schemes?" + assetQuery({ q }));
 }

@@ -1,7 +1,7 @@
 """H-G5 contracts. Claude runs RED and GREEN, including TestClient cases."""
 import json
 from dataclasses import replace
-from datetime import date, datetime, timezone
+from datetime import timedelta, date, datetime, timezone
 from decimal import Decimal as D
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -566,7 +566,8 @@ def test_g10_redemption_answer_uses_proposal_and_confirmation(client, family, mo
     monkeypatch.setattr(api.redemption,'confirm',lambda db,p,held,on: calls.append((p,held,on)))
     path = f'/gold/holdings/{UUID(int=301)}/reminders'
     response = client.post(path,headers=family[0],json={'kind':'redemption_asked','held':False})
-    assert response.status_code == 200 and calls == [(proposal,False,ON)]
+    # A no answer needs no redemption price, so it never proposes or confirms anything.
+    assert response.status_code == 200 and calls == []
 
 
 def test_g10_payment_adjustment_is_idempotent_and_preserves_units(client, family):
@@ -796,3 +797,60 @@ def test_g10_invalid_quantities_do_not_create_holdings(client, family, path, bod
     db = _db(client)
     assert db.scalar(select(Asset.id).where(Asset.user_id == family[1])) is None
     db.close()
+
+
+@pytest.mark.parametrize('grams', ['1E+30', '99999999999999999999', '1000001', '0', '-5', '1.00001'])
+def test_quick_capture_rejects_overflowing_or_invalid_grams(client, family, grams):
+    response = client.post('/gold/quick-capture', headers=family[0], json={'member_id': str(MEMBERS[0]), 'grams': grams})
+    assert response.status_code == 422
+
+
+def test_rough_refine_is_capped_and_replay_is_a_no_op(client, family):
+    h = family[0]
+    params = {'member_id': str(MEMBERS[0])}
+    assert client.post('/gold/quick-capture', headers=h, json={**params, 'grams': '100'}).status_code == 201
+    too_much = client.post('/gold/rough-refine', headers=h, json={**params, 'fine_grams': '100.0001', 'part_of_rough': True})
+    assert too_much.status_code == 422
+    answer = {**params, 'fine_grams': '100', 'part_of_rough': True}
+    assert client.post('/gold/rough-refine', headers=h, json=answer).json() == {'prompts': []}
+    # Replaying the same answer finds no rough gold left and changes nothing.
+    assert client.post('/gold/rough-refine', headers=h, json=answer).status_code == 200
+
+
+def test_held_in_must_match_gold_type_on_create_and_patch(client, family):
+    h = family[0]
+    assert add(client, h, held_in='mf_folio').status_code == 422
+    assert add(client, h, held_in='demat').status_code == 422
+    created = add(client, h, held_in='bank_locker')
+    assert created.status_code == 201
+    asset_id = created.json()['holding']['id']
+    assert client.patch(f'/gold/holdings/{asset_id}', headers=h, json={'held_in': 'mf_folio'}).status_code == 422
+    assert client.patch(f'/gold/holdings/{asset_id}', headers=h, json={'held_in': 'locker_home'}).status_code == 200
+
+
+def test_snooze_is_limited_to_one_year(client, family):
+    seed_family(client, family[1])
+    path = f'/gold/holdings/{UUID(int=301)}/reminders'
+    far = str(ON + timedelta(days=400))
+    assert client.post(path, headers=family[0], json={'kind': 'snooze', 'date': far}).status_code == 422
+
+
+def test_splits_get_does_not_persist(client, family):
+    from app.models.metals import SchemeCorporateAction
+    seed_family(client, family[1])
+    db = _db(client)
+    before = len(db.scalars(select(SchemeCorporateAction)).all())
+    db.close()
+    for item in db_gold_scheme_holdings(client):
+        client.get(f'/gold/holdings/{item}/splits', headers=family[0])
+    db = _db(client)
+    assert len(db.scalars(select(SchemeCorporateAction)).all()) == before
+    db.close()
+
+
+def db_gold_scheme_holdings(client):
+    from app.models.assets import GoldDetail
+    db = _db(client)
+    ids = [d.asset_id for d in db.scalars(select(GoldDetail)).all() if d.gold_type in {'etf', 'fund'} and d.scheme_id]
+    db.close()
+    return ids
