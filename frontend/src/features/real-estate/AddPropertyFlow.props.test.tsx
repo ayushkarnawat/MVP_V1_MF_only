@@ -25,8 +25,8 @@ it("reports full form changes across steps and saves the selected fields", () =>
   fireEvent.click(screen.getByRole("button", { name: "Flat" }));
   expect(onChange).toHaveBeenLastCalledWith({ ...initialValues, type: "flat" });
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  fireEvent.change(screen.getByLabelText("TODO(copy): Buyer kind"), { target: { value: "joint" } });
-  fireEvent.change(screen.getByLabelText("TODO(copy): Area kind"), { target: { value: "rural" } });
+  fireEvent.change(screen.getByLabelText("Buyer kind"), { target: { value: "joint" } });
+  fireEvent.change(screen.getByLabelText("Area kind"), { target: { value: "rural" } });
   const expected = { ...initialValues, type: "flat", buyer_kind: "joint", area_kind: "rural" };
   expect(onChange).toHaveBeenLastCalledWith(expected);
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -34,8 +34,8 @@ it("reports full form changes across steps and saves the selected fields", () =>
   expect(onChange).toHaveBeenLastCalledWith({ ...expected, loan_tenure_years: "20" });
   expect(screen.getByLabelText("Tenure")).toHaveValue("20");
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
-  expect(screen.getByLabelText("TODO(copy): Buyer kind")).toHaveValue("joint");
-  expect(screen.getByLabelText("TODO(copy): Area kind")).toHaveValue("rural");
+  expect(screen.getByLabelText("Buyer kind")).toHaveValue("joint");
+  expect(screen.getByLabelText("Area kind")).toHaveValue("rural");
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fireEvent.click(screen.getByRole("button", { name: "Save property" }));
   expect(onSave).toHaveBeenCalledWith({ ...expected, loan_tenure_years: "20" });
@@ -45,7 +45,7 @@ it("reports full form changes across steps and saves the selected fields", () =>
 it("keeps new fields optional and supports editing without an onChange prop", () => {
   const onSave = vi.fn();
   render(<AddPropertyFlow {...defaults} initialStep={2} onSave={onSave} />);
-  for (const label of ["TODO(copy): Buyer kind", "TODO(copy): Area kind"]) {
+  for (const label of ["Buyer kind", "Area kind"]) {
     expect(screen.getByLabelText(label)).toHaveValue("");
     expect(screen.getByLabelText(label)).not.toBeRequired();
   }
@@ -62,8 +62,8 @@ it("retains initial buyer kind, area kind and loan tenure", () => {
   const onSave = vi.fn();
   const initialValues: PropertyFormState = { buyer_kind: "female", area_kind: "metro_cess", loan_tenure_years: "25" };
   render(<AddPropertyFlow {...defaults} initialStep={2} initialValues={initialValues} onSave={onSave} />);
-  expect(screen.getByLabelText("TODO(copy): Buyer kind")).toHaveValue("female");
-  expect(screen.getByLabelText("TODO(copy): Area kind")).toHaveValue("metro_cess");
+  expect(screen.getByLabelText("Buyer kind")).toHaveValue("female");
+  expect(screen.getByLabelText("Area kind")).toHaveValue("metro_cess");
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect(screen.getByLabelText("Tenure")).toHaveValue("25");
   fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));

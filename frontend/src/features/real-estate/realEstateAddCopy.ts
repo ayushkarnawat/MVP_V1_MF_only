@@ -42,13 +42,13 @@ export const realEstateAddCopy = {
     saveProperty: "Save property",
   },
   step2: {
-    buyerKindLabel: "TODO(copy): Buyer kind",
+    buyerKindLabel: "Buyer kind",
     buyerKindOptions: [
       { value: "male", label: "Male" },
       { value: "female", label: "Female" },
       { value: "joint", label: "Joint" },
     ] as const,
-    areaKindLabel: "TODO(copy): Area kind",
+    areaKindLabel: "Area kind",
     areaKindOptions: [
       { value: "urban", label: "Urban" },
       { value: "rural", label: "Rural" },
