@@ -37,6 +37,8 @@ export const paths = {
   // GRE W2-A
   goldHolding: (id: string) => `${portfolio}/gold/holdings/${encodeURIComponent(id)}`,
   goldPast: () => `${portfolio}/gold/past`,
+  // GRE W2-B
+  goldAdd: () => `${portfolio}/gold/add`,
   gold: () => `${portfolio}/gold`,
   realEstate: () => `${portfolio}/real-estate`,
   others: () => "/portfolio/others",

@@ -127,7 +127,7 @@ export interface SgbSeriesView {
 export interface SgbSeriesResponse { series: SgbSeriesView[] }
 
 export interface GoldHoldingIn {
-  gold_type: Exclude<GoldType, "fund">;
+  gold_type: GoldType;
   name: string;
   member_id?: string | null;
   quantity: string;

@@ -44,7 +44,7 @@ export default function GoldDashboardRoute() {
     <GoldDashboardPage
       data={dashboard.data ? toGoldDashboardData(dashboard.data) : null}
       status={status}
-      onAddGold={() => { /* Add gold flow is not wired yet (needs member list and save mapping) */ }}
+      onAddGold={() => { void navigate(paths.goldAdd()); }}
       onImportStatement={() => { void navigate(paths.import()); }}
       onOpenHolding={id => { void navigate(paths.goldHolding(id)); }}
       onAddCost={() => { /* Add-cost sheet is not wired yet */ }}
