@@ -84,37 +84,46 @@ export function RealEstateTiles({ tiles }: RealEstateTilesProps) {
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {items.map(item => (
-        <div
-          key={item.label}
-          data-testid="re-dashboard-tile"
-          className={
-            "flex flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-4 shadow-[var(--shadow-sm)] " +
-            (item.hero ? "sm:col-span-2" : "")
-          }
-        >
+      {items.map((item, index) => {
+        const isLastWide = index === items.length - 1 && !item.hero;
+        return (
           <div
-            data-testid="re-dashboard-tile-label"
-            className="font-body text-xs font-medium text-[var(--ui-text-muted)]"
-          >
-            {item.label}
-          </div>
-          <div
-            data-testid="re-dashboard-tile-value"
-            title={item.missingTitle}
+            key={item.label}
+            data-testid="re-dashboard-tile"
             className={
-              "mt-1 font-heading font-semibold " +
-              (item.hero ? "text-2xl " : "text-xl ") +
-              (item.tone === "pos" ? "text-[var(--pos-text)]" : "text-[var(--ui-text)]")
+              "flex flex-col rounded-[var(--radius-lg)] border p-4 shadow-[var(--shadow-sm)] " +
+              (item.hero
+                ? "border-[var(--info-border)] bg-[linear-gradient(150deg,var(--info-bg),var(--ui-elevated)_78%)] sm:col-span-2 lg:row-span-2 "
+                : "border-[var(--ui-border)] bg-[var(--ui-elevated)] ") +
+              (isLastWide ? "sm:col-span-2" : "")
             }
           >
-            {item.value}
+            <div
+              data-testid="re-dashboard-tile-label"
+              className={
+                "font-heading text-[11px] font-bold uppercase tracking-wider " +
+                (item.hero ? "text-[var(--info-text)]" : "text-[var(--ui-text-muted)]")
+              }
+            >
+              {item.label}
+            </div>
+            <div
+              data-testid="re-dashboard-tile-value"
+              title={item.missingTitle}
+              className={
+                "font-heading " +
+                (item.hero ? "mt-2.5 text-3xl font-bold sm:text-4xl " : "mt-2 text-xl font-semibold ") +
+                (item.tone === "pos" ? "text-[var(--pos-text)]" : "text-[var(--ui-text)]")
+              }
+            >
+              {item.value}
+            </div>
+            {item.subline && (
+              <div className="mt-1 font-body text-xs text-[var(--ui-text-muted)]">{item.subline}</div>
+            )}
           </div>
-          {item.subline && (
-            <div className="mt-1 font-body text-xs text-[var(--ui-text-muted)]">{item.subline}</div>
-          )}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

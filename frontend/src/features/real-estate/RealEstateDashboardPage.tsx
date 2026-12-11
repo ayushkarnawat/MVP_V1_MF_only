@@ -31,8 +31,21 @@ export function RealEstateDashboardPage({
     <button
       type="button"
       onClick={onAddProperty}
-      className="inline-flex items-center justify-center rounded-[var(--radius-md)] bg-[var(--pos)] px-4 py-2 font-heading text-sm font-semibold text-[var(--ui-on-green)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+      className="inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--pos)] px-4 py-2 font-heading text-sm font-semibold text-[var(--ui-on-green)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
     >
+      <svg
+        viewBox="0 0 24 24"
+        width="14"
+        height="14"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 5v14M5 12h14" />
+      </svg>
       {realEstateCopy.add}
     </button>
   );
@@ -156,27 +169,35 @@ export function RealEstateDashboardPage({
             {copy.propertiesHeading}
           </h2>
           <div data-testid="re-dashboard-filters" className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label={copy.filterGroup}
-              defaultValue="all"
-              className="rounded-[var(--radius-sm)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-2.5 py-1 font-body text-xs text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
-            >
-              <option value="all">{copy.filterGroup}</option>
-            </select>
-            <select
-              aria-label={copy.filterUse}
-              defaultValue="all"
-              className="rounded-[var(--radius-sm)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-2.5 py-1 font-body text-xs text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
-            >
-              <option value="all">{copy.filterUse}</option>
-            </select>
-            <select
-              aria-label={copy.filterSort}
-              defaultValue="value"
-              className="rounded-[var(--radius-sm)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-2.5 py-1 font-body text-xs text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
-            >
-              <option value="value">{copy.filterSort}</option>
-            </select>
+            {[
+              { label: copy.filterGroup, defaultValue: "all" },
+              { label: copy.filterUse, defaultValue: "all" },
+              { label: copy.filterSort, defaultValue: "value" },
+            ].map(filter => (
+              <span key={filter.label} className="relative inline-flex items-center">
+                <select
+                  aria-label={filter.label}
+                  defaultValue={filter.defaultValue}
+                  className="rounded-[var(--radius-sm)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] py-1 pl-2.5 pr-6 font-body text-xs text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+                >
+                  <option value={filter.defaultValue}>{filter.label}</option>
+                </select>
+                <svg
+                  viewBox="0 0 16 16"
+                  width="12"
+                  height="12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2 text-[var(--ui-text-muted)]"
+                >
+                  <path d="M4 6l4 4 4-4" />
+                </svg>
+              </span>
+            ))}
           </div>
         </div>
 
@@ -194,7 +215,7 @@ export function RealEstateDashboardPage({
         </div>
       </section>
 
-      <div data-testid="re-dashboard-growth">
+      <div data-testid="re-dashboard-growth" className="min-w-0">
         {growth ? (
           <RealEstateGrowthChart data={growth} />
         ) : (
@@ -205,7 +226,9 @@ export function RealEstateDashboardPage({
         )}
       </div>
 
-      <p className="font-body text-xs text-[var(--ui-text-muted)]">{realEstateCopy.disclaimer}</p>
+      <p className="border-t border-[var(--ui-divider)] pt-3 font-body text-xs text-[var(--ui-text-muted)]">
+        {realEstateCopy.disclaimer}
+      </p>
     </PageLayout>
   );
 }

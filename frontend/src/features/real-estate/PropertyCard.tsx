@@ -95,7 +95,7 @@ export function PropertyCard({ property, asOf, onOpen, onAddRent, onUpdateValue 
     <div
       data-testid="re-property-card"
       onClick={() => onOpen(property.id)}
-      className="flex cursor-pointer flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-4 transition-colors hover:border-[var(--ui-border-hover)]"
+      className="flex cursor-pointer flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-4 shadow-[var(--shadow-sm)] transition-colors hover:border-[var(--ui-border-hover)]"
     >
       <div>
         <div className="flex items-start justify-between gap-2">
@@ -153,7 +153,7 @@ export function PropertyCard({ property, asOf, onOpen, onAddRent, onUpdateValue 
         {isStale && (
           <div
             data-testid="re-property-stale"
-            className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-[var(--warn-bg)] px-2.5 py-0.5 font-body text-xs font-medium text-[var(--warn-text)]"
+            className="mt-2 inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--warn-bg)] px-2.5 py-0.5 font-body text-xs font-medium text-[var(--warn-text)]"
           >
             <span>{copy.staleValue(staleMonths)}</span>
             <span aria-hidden="true">·</span>
@@ -171,7 +171,7 @@ export function PropertyCard({ property, asOf, onOpen, onAddRent, onUpdateValue 
         )}
       </div>
 
-      <div className="mt-3 space-y-1.5 border-t border-[var(--ui-divider)] pt-3 font-body text-xs">
+      <div className="mt-3 space-y-1.5 pt-1 font-body text-xs">
         {variant === "under_construction" && (
           <>
             <div className="flex items-center justify-between text-[var(--ui-text-muted)]">
@@ -221,7 +221,7 @@ export function PropertyCard({ property, asOf, onOpen, onAddRent, onUpdateValue 
                   e.stopPropagation();
                   onAddRent(property.id);
                 }}
-                className="font-semibold text-[var(--ui-text)] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+                className="font-semibold text-[var(--ui-text)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
               >
                 {copy.notRented}
               </button>
