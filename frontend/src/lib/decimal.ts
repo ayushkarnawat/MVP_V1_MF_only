@@ -124,3 +124,17 @@ export function formatDecimal(value: string): string {
   const formatted = `${digits.slice(0, -2)}.${digits.slice(-2)}`;
   return negative && scaled !== 0n ? `-${formatted}` : formatted;
 }
+
+/** Exact multiplication for decimal-string rates and quantities, without rounding. */
+export function multiplyDecimalStrings(a: string, b: string): string {
+  const valid = /^[+-]?\d+(?:\.\d*)?$/;
+  if (!valid.test(a.trim()) || !valid.test(b.trim())) throw new Error("Invalid decimal");
+  const left = decimalParts(a.trim());
+  const right = decimalParts(b.trim());
+  const scale = left.fraction.length + right.fraction.length;
+  const product = BigInt(left.whole + left.fraction) * BigInt(right.whole + right.fraction);
+  const digits = product.toString().padStart(scale + 1, "0");
+  const fraction = scale ? digits.slice(-scale).replace(/0+$/, "") : "";
+  const whole = scale ? digits.slice(0, -scale) : digits;
+  return (product !== 0n && left.negative !== right.negative ? "-" : "") + whole + (fraction ? "." + fraction : "");
+}

@@ -40,6 +40,7 @@ export interface GoldTypeSplit {
 }
 
 export interface GoldHoldingView {
+  scheme_id?: string | null;
   id: string;
   name: string;
   gold_type: GoldType;
@@ -82,6 +83,7 @@ export interface GoldScheduleRow {
 }
 
 export interface GoldHoldingDetail {
+  scheme_id?: string | null;
   holding: GoldHoldingView;
   gross_weight_g: string | null;
   purity_code: string | null;
@@ -151,6 +153,7 @@ export interface GoldHoldingPatch {
 }
 
 export interface GoldPriceOverrideIn {
+  source?: "manual_override" | "jeweller_quote";
   value: string;
   as_of: string;
   note?: string | null;
@@ -172,3 +175,24 @@ export interface GoldRatesResponse {
 }
 
 export interface GoldErrorResponse { detail: string }
+
+export type GoldReminderIn =
+  | { kind: "snooze"; date: string }
+  | { kind: "redemption_asked" | "sgb_early_exit_opt_in"; held: boolean };
+
+export interface GoldPaymentCorrectionIn { amount_paid: string; as_of: string }
+export interface GoldBenchmarkResponse {
+  returns: Partial<Record<"1Y" | "3Y" | "5Y" | "10Y", string>>;
+  same_money: { invested: string; fine_grams: string; value: string; xirr: string | null; excluded_count: number } | null;
+  family_xirr: string | null;
+  this_month: { gain: string; rate_change_pct: string } | null;
+  excluded_count: number;
+}
+export interface GoldSplitsResponse {
+  banner: string;
+  rows: { date: string; label: string; units: string; price: string | null; amount: string | null; note?: string | null }[];
+  total_units: string;
+  average_price: string;
+  total_amount: string;
+  proposals: { id: string; date: string; ratio_num: number; ratio_den: number; confirmed: boolean }[];
+}

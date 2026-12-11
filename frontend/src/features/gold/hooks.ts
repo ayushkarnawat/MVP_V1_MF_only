@@ -1,3 +1,4 @@
+import type { GoldBenchmarkResponse, GoldSplitsResponse } from "./types";
 import { useAssetResource, useAssetScope } from "../assets-shared/hooks";
 import { assetQuery } from "../assets-shared/api";
 import { useDebouncedValue } from "../explore/useDebouncedValue";
@@ -23,4 +24,12 @@ export function useSgbSeriesSearch(q: string) {
 }
 export function useGoldRates(from: string, to: string) {
   return useAssetResource<GoldRatesResponse>("/metals/rates?" + assetQuery({ metal: "gold", from, to, purity: "24k" }), { isEmpty: data => data.rates.length === 0 });
+}
+
+export function useGoldBenchmark() {
+  const scope = useAssetScope();
+  return useAssetResource<GoldBenchmarkResponse>("/gold/benchmark?" + assetQuery({ scope }));
+}
+export function useGoldSplits(id: string | null) {
+  return useAssetResource<GoldSplitsResponse>(id === null ? null : "/gold/holdings/" + encodeURIComponent(id) + "/splits");
 }
