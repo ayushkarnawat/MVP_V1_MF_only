@@ -43,6 +43,8 @@ export const paths = {
   realEstate: () => `${portfolio}/real-estate`,
   // GRE W2-C
   property: (id: string) => `${portfolio}/real-estate/properties/${encodeURIComponent(id)}`,
+  // GRE W2-D
+  realEstateAdd: () => `${portfolio}/real-estate/add`,
   others: () => "/portfolio/others",
   explore: {
     root: () => "/explore",

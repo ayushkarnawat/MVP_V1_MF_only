@@ -49,8 +49,13 @@ export default function RealEstateDashboardRoute() {
       growth={null}
       status={status}
       onRetry={() => { consent.retry(); dashboard.retry(); }}
+<<<<<<< HEAD
       onAddProperty={() => { /* Add property flow is not wired yet (needs member, PIN lookup, save mapping) */ }}
       onOpenProperty={id => { void navigate(paths.property(id)); }}
+=======
+      onAddProperty={() => { void navigate(paths.realEstateAdd()); }}
+      onOpenProperty={() => { /* No property detail route yet */ }}
+>>>>>>> batch/gre-h-w2d
     />
   );
 }
