@@ -8,7 +8,7 @@ Replaces `2026-12-04-owner-action-guide.md`. Do the steps in order. Tell me afte
 - The blank page after the code could not be reproduced: I ran the real admin page in a real browser with the real server data and the real permission list, and it showed the Today page correctly. The fix release `mf-rc3` makes any failure visible on screen (loading text, a visible error with its technical reason, a 20-second time limit). Once it is on staging, a blank page can no longer be blank: it will say what failed.
 
 ## Step 1. Sign in to admin (after I tell you `mf-rc3` is deployed)
-1. Open https://admin.unifolio.in/ in your normal browser window (not InPrivate, no ad-block for this site).
+1. Open https://admin.unifolio.in/ in your normal browser window (not InPrivate, no ad-block for this site), then press **Ctrl+F5** once (hard refresh). Why: before 14 Dec the server let browsers keep an old copy of the page for days; I fixed that, but a copy your browser saved earlier stays until you hard-refresh. If it is still empty after that, also try an InPrivate window.
 2. Type `ayush.karnawat@unifolio.in`; the green **Send email code** button appears once an address is typed. Enter the six digits from the email.
 3. If anything looks wrong, **press F12, open the Console tab, take a screenshot of the Console and of the page, and send it to me.** If the Network tab is open, filter on `admin` and screenshot that too. This is the one thing I need if the page is still empty.
 
