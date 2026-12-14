@@ -6,7 +6,7 @@ import { DataTable } from "../../ui/DataTable";
 import { ReasonField } from "../../ui/ReasonField";
 import { EraseDialog } from "./EraseDialog";
 import { LogRequestDialog } from "./LogRequestDialog";
-import { approveExport, closeRequest, exportRequest, fetchPrivacy, type PrivacyRow } from "./privacyApi";
+import { approveExport, closeRequest, exportRequest, fetchPrivacy, toPrivacyRow, type PrivacyRow } from "./privacyApi";
 import { privacyCopy as copy } from "./privacyCopy";
 import "./privacyPage.css";
 
@@ -331,17 +331,7 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
             triggerRef.current?.focus();
           }}
           onSaved={(created) => {
-            setRows((prev) => [
-              {
-                ...created,
-                received_label: created.received_at,
-                kind_label: created.detail || created.kind,
-                due_label: created.due_at,
-                status_label: created.status,
-                action_label: copy.open,
-              },
-              ...prev,
-            ]);
+            setRows((prev) => [toPrivacyRow(created), ...prev]);
             setLogOpen(false);
             triggerRef.current?.focus();
           }}

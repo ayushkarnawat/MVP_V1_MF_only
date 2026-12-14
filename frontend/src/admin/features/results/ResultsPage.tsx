@@ -120,7 +120,7 @@ export function ResultsPage({ initialData, me }: ResultsPageProps) {
   const execution = data?.execution ?? null;
   const pct =
     execution && execution.total > 0
-      ? Math.min(100, Math.max(0, Math.round((execution.done / execution.total) * 100)))
+      ? Math.min(100, Math.max(0, Math.round(((execution.done + execution.failed + execution.skipped) / execution.total) * 100)))
       : 0;
 
   const executionTiles: KpiTileItem[] = execution
@@ -221,7 +221,7 @@ export function ResultsPage({ initialData, me }: ResultsPageProps) {
 
       <DataTable
         compact
-        heads={[copy.NEW_account, "", ""]}
+        heads={[copy.NEW_familyHead, copy.NEW_stuckSince, ""]}
         rows={stuckRows}
         rowTestIds={(data?.stuck ?? []).map(() => "mf-ad-results-stuck-row")}
         empty={<div className="ad-res-empty">{copy.NEW_stuckEmpty}</div>}

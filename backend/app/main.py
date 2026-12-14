@@ -231,7 +231,10 @@ async def lifespan(app: FastAPI):
     await close_pool()
 
 
-app = FastAPI(title="Unifolio API", lifespan=lifespan)
+# The interactive docs and the schema list every route, admin ones included. Useful on a developer's machine,
+# but on a public host they hand a scanner the whole map, so they exist only in development.
+_PUBLIC_DOCS = {} if settings.environment == "development" else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+app = FastAPI(title="Unifolio API", lifespan=lifespan, **_PUBLIC_DOCS)
 
 app.add_middleware(
     CustomerCORSMiddleware,

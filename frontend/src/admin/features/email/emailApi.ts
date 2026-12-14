@@ -38,5 +38,14 @@ export async function fetchEmailLog(cursor?: string): Promise<EmailRow[]> {
 // NOTE: the backend has no route that adds a suppression (only GET /email/suppressions),
 // so this call is refused (405) until one is built. Left in place, reported to the owner.
 export async function suppressEmail(email: string, reason: string): Promise<void> { requireReason(reason); return adminFetch("/email/suppressions", { method: "POST", body: JSON.stringify({ email, reason }) }); }
-export async function setBanner(body: SetBannerBody): Promise<BannerRecord> { requireReason(body.reason); return adminFetch("/email/banner", { method: "POST", body: JSON.stringify(body) }); }
+// fix/admin-rc6: the backend answers {"id"} only and refuses an empty end date ("" is not a datetime;
+// leaving it out means "until ended"). The saved record is rebuilt from what was sent so the editor
+// reopens with the text, tone and dates instead of blanks.
+export async function setBanner(body: SetBannerBody): Promise<BannerRecord> {
+  requireReason(body.reason);
+  const sent = { ...body, ends_at: body.ends_at ? body.ends_at : null };
+  const saved = await adminFetch<{ id: string }>("/email/banner", { method: "POST", body: JSON.stringify(sent) });
+  return { id: saved.id, text: body.text, tone: body.tone, starts_at: body.starts_at, ends_at: body.ends_at ?? "",
+    created_by: "", ended_at: null };
+}
 export async function endBanner(id: string, reason: string): Promise<void> { requireReason(reason); return adminFetch(`/email/banner/${encodeURIComponent(id)}/end`, { method: "POST", body: JSON.stringify({ reason }) }); }

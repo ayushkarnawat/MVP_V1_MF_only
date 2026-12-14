@@ -57,7 +57,9 @@ def _system(db, now):
     row = system.snapshot(db, now)
     lines = [_line("System", text, "system") for alert, text in (
         (row.backup.alert, "Backup needs attention"), (row.disk.alert, "Disk needs attention"),
-        (row.memory.alert, "Memory needs attention"), (bool(row.secrets.missing), "Required settings are missing"),
+        (row.memory.alert, "Memory needs attention"), (bool(row.secrets.missing),
+            # Names only (never values), so the owner knows which server settings to add.
+            "Required settings are missing: " + ", ".join(row.secrets.missing)),
         (not row.cron.matches or row.cron.stale, "Schedules need attention")) if alert]
     return view.TodayContribution(None, lines, [])
 

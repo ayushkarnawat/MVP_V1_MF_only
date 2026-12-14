@@ -53,7 +53,10 @@ def _manager(db, scheme, period):
 
 def _seed(url):
     engine = create_engine(url)
-    Base.metadata.create_all(engine)
+    # Postgres: the search path is "<private schema>, public" (public only for pg_trgm's
+    # operator class). Skip the existence check so tables of the same name that a migrated
+    # public schema holds are not mistaken for this fresh schema's; CREATE goes to the first schema.
+    Base.metadata.create_all(engine, checkfirst=engine.dialect.name != "postgresql")
     with Session(engine) as db:
         l1 = _scheme(db, "Lic Equity Fund - Direct", "Lic Mutual Fund", "Lic Equity Fund")
         l1r = _scheme(db, "Lic Equity Fund - Regular", "Lic Mutual Fund", "Lic Equity Fund")
@@ -88,8 +91,10 @@ def database_url(request, tmp_path):
         admin = create_engine(base)
         with admin.begin() as conn:
             conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+            # Migration 0076 installs pg_trgm in public; a fresh test database may not have run it yet.
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public"))
         admin.dispose()
-        url = base + ("&" if "?" in base else "?") + f"options=-csearch_path%3D{schema}"
+        url = base + ("&" if "?" in base else "?") + f"options=-csearch_path%3D{schema}%2Cpublic"
     _seed(url)
     yield url
     if schema is not None:

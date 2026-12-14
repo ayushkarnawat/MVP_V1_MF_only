@@ -31,7 +31,13 @@ def test_two_threads_reserving_last_hit_only_one_succeeds(monkeypatch, cap):
     admin = create_engine(url)
     with admin.begin() as conn:
         conn.execute(text(f'CREATE SCHEMA "{schema}"'))
-    engine = create_engine(url, connect_args={"options": f"-csearch_path={schema}"}, pool_size=3)
+        # Migration 0076 installs pg_trgm in public; a fresh test database may not have run it yet.
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public"))
+    # `public` stays on the path for extension objects (pg_trgm's gin_trgm_ops, used by the
+    # schemes trigram index); the translate map keeps every table, and create_all's existence
+    # check, inside the private schema even when public holds migrated tables of the same name.
+    engine = create_engine(url, connect_args={"options": f"-csearch_path={schema},public"}, pool_size=3,
+                           execution_options={"schema_translate_map": {None: schema}})
     factory = sessionmaker(bind=engine, autoflush=False)
     try:
         Base.metadata.create_all(engine)

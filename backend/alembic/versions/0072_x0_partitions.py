@@ -60,6 +60,11 @@ def downgrade() -> None:
             count = bind.scalar(text(f"SELECT count(*) FROM {partition}"))
             if count:
                 raise RuntimeError(f"Cannot drop {partition}: holds {count} rows; manual resolution required")
+    # Detach before dropping: transaction_imports has a foreign key to the partitioned
+    # transactions table, and Postgres clones it onto every partition. A plain DROP TABLE of a
+    # partition fails ("other objects depend on it"); DETACH removes only that partition's clone
+    # and leaves the parent-level foreign key intact (the partitions are empty, checked above).
     for table in reversed(_TABLES):
         for year in reversed(_YEARS):
+            op.execute(f"ALTER TABLE {table} DETACH PARTITION {table}_{year}")
             op.execute(f"DROP TABLE {table}_{year}")

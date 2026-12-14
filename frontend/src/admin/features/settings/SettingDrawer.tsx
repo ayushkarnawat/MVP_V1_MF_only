@@ -3,13 +3,14 @@ import type { HistoryRow } from "../../lib/adminModulesTypes";
 import { Banner } from "../../ui/Banner";
 import { Drawer } from "../../ui/Drawer";
 import { ReasonField } from "../../ui/ReasonField";
-import { fetchSettingHistory, scheduleSetting, type SettingRow } from "./settingsApi";
+import { fetchSettingHistory, scheduleSetting, settingValueText, type SettingRow } from "./settingsApi";
 import { settingsCopy as copy } from "./settingsCopy";
 import "./settingsPage.css";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export function formatAdminDate(isoDate: string): string {
+export function formatAdminDate(isoDate: string | null | undefined): string {
+  if (!isoDate) return "—";
   const parts = isoDate.split("-");
   if (parts.length !== 3) return isoDate;
   const year = parts[0];
@@ -112,7 +113,7 @@ export function SettingDrawer({
           <div key={`${item.state}-${idx}`} className="ad-set-hist-row">
             <div>
               <div>
-                <b>{item.state === "seed" ? "—" : String(item.value)}</b>{" "}
+                <b>{item.state === "seed" ? "—" : settingValueText(item.value)}</b>{" "}
                 <span className="ad-set-xs-mu">
                   {item.from_ ? `${formatAdminDate(item.from_)} →` : copy.created}
                 </span>

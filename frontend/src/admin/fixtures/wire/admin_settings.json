@@ -1,0 +1,458 @@
+[
+  {
+    "by": null,
+    "from_": null,
+    "key": "admin.flag_approval_max_hours",
+    "reason": null,
+    "state": "seed",
+    "value": 24
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "admin.invite_expiry_days",
+    "reason": null,
+    "state": "seed",
+    "value": 7
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "admin.session_idle_minutes",
+    "reason": null,
+    "state": "seed",
+    "value": 30
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "admin.session_max_hours",
+    "reason": null,
+    "state": "seed",
+    "value": 8
+  },
+  {
+    "by": "81ca3383-ad5f-56e7-a80c-8ee1cf134606",
+    "from_": "2007-01-01",
+    "key": "classifier.override.edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+    "reason": "Synthetic wire override",
+    "state": "now",
+    "value": "{\"asset_class\": \"debt\", \"debt_type\": \"medium_long\", \"tax_class\": \"specified\", \"reason\": \"Synthetic wire override\"}"
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "contacts.register_short_pct",
+    "reason": null,
+    "state": "seed",
+    "value": 80
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "debt.peer_min_funds",
+    "reason": null,
+    "state": "seed",
+    "value": 6
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "debt.stale_nav_days",
+    "reason": null,
+    "state": "seed",
+    "value": 30
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.backfill_min_depth",
+    "reason": null,
+    "state": "seed",
+    "value": 60
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.gap_repair_done",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.rank_visible.category",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.rank_visible.compare",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.rank_visible.fund_page",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.rank_visible.home",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.rank_visible.screener",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.score_visible",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "freshness.amber_days",
+    "reason": null,
+    "state": "seed",
+    "value": 30
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "freshness.red_days",
+    "reason": null,
+    "state": "seed",
+    "value": 35
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "journal.overlap_rise_pct",
+    "reason": null,
+    "state": "seed",
+    "value": "10"
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "journal.silence_months",
+    "reason": null,
+    "state": "seed",
+    "value": 12
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "journal.stock_line_pct",
+    "reason": null,
+    "state": "seed",
+    "value": "5"
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "mfc.quota.family_pulls_per_month",
+    "reason": null,
+    "state": "seed",
+    "value": 6
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "mfc.quota.member_period_days",
+    "reason": null,
+    "state": "seed",
+    "value": 30
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "mfc.quota.member_pulls",
+    "reason": null,
+    "state": "seed",
+    "value": 2
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "mfc.quota.reserve",
+    "reason": null,
+    "state": "seed",
+    "value": 500
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "mfc.quota.warn_levels_pct",
+    "reason": null,
+    "state": "seed",
+    "value": [
+      70,
+      90
+    ]
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "mfc.quota.year_start",
+    "reason": null,
+    "state": "seed",
+    "value": "01-01"
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "mfc.quota.yearly_budget",
+    "reason": null,
+    "state": "seed",
+    "value": 12500
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "notify.quiet_from",
+    "reason": null,
+    "state": "seed",
+    "value": "21:00"
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "notify.quiet_until",
+    "reason": null,
+    "state": "seed",
+    "value": "08:00"
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "overview.small_holding_pct",
+    "reason": null,
+    "state": "seed",
+    "value": 2
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "privacy.due_days",
+    "reason": null,
+    "state": "seed",
+    "value": 30
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "reminders.day_of_month",
+    "reason": null,
+    "state": "seed",
+    "value": 10
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "reminders.weekly_cap",
+    "reason": null,
+    "state": "seed",
+    "value": 1
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "risk_free.max_age_days",
+    "reason": null,
+    "state": "seed",
+    "value": 10
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "risk_free.series",
+    "reason": null,
+    "state": "seed",
+    "value": "tbill_91d"
+  },
+  {
+    "by": "81ca3383-ad5f-56e7-a80c-8ee1cf134606",
+    "from_": "2007-01-01",
+    "key": "scenario.28ab1499-6985-5251-bd70-3c9b9358afad.rate_change_pp",
+    "reason": "Synthetic wire assumption",
+    "state": "now",
+    "value": "1"
+  },
+  {
+    "by": "81ca3383-ad5f-56e7-a80c-8ee1cf134606",
+    "from_": "2007-01-01",
+    "key": "scenario.28ab1499-6985-5251-bd70-3c9b9358afad.spread_pp.a_and_below",
+    "reason": "Synthetic wire assumption",
+    "state": "now",
+    "value": "1.5"
+  },
+  {
+    "by": "81ca3383-ad5f-56e7-a80c-8ee1cf134606",
+    "from_": "2007-01-01",
+    "key": "scenario.28ab1499-6985-5251-bd70-3c9b9358afad.spread_pp.aa",
+    "reason": "Synthetic wire assumption",
+    "state": "now",
+    "value": "0.4"
+  },
+  {
+    "by": "81ca3383-ad5f-56e7-a80c-8ee1cf134606",
+    "from_": "2007-01-01",
+    "key": "scenario.28ab1499-6985-5251-bd70-3c9b9358afad.spread_pp.aaa_a1plus",
+    "reason": "Synthetic wire assumption",
+    "state": "now",
+    "value": "0.1"
+  },
+  {
+    "by": "81ca3383-ad5f-56e7-a80c-8ee1cf134606",
+    "from_": "2007-01-01",
+    "key": "scenario.28ab1499-6985-5251-bd70-3c9b9358afad.spread_pp.sovereign",
+    "reason": "Synthetic wire assumption",
+    "state": "now",
+    "value": "0"
+  },
+  {
+    "by": "81ca3383-ad5f-56e7-a80c-8ee1cf134606",
+    "from_": "2007-01-01",
+    "key": "scenario.28ab1499-6985-5251-bd70-3c9b9358afad.spread_pp.unrated",
+    "reason": "Synthetic wire assumption",
+    "state": "now",
+    "value": "2"
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "tax.turning_long_term_days",
+    "reason": null,
+    "state": "seed",
+    "value": 60
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "vault.held_cas_hours",
+    "reason": null,
+    "state": "seed",
+    "value": 24
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "vault.inbox_per_hour",
+    "reason": null,
+    "state": "seed",
+    "value": 30
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "vault.registrar_by_amc",
+    "reason": null,
+    "state": "seed",
+    "value": {}
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "vault.request_expire_hours",
+    "reason": null,
+    "state": "seed",
+    "value": 72
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "vault.request_overdue_hours",
+    "reason": null,
+    "state": "seed",
+    "value": 24
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "vault.sender_allow_list",
+    "reason": null,
+    "state": "seed",
+    "value": [
+      "camsonline.com",
+      "kfintech.com",
+      "nsdl.co.in",
+      "cdslindia.com"
+    ]
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "vault.storage_mb",
+    "reason": null,
+    "state": "seed",
+    "value": 500
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "vault.upload_max_mb",
+    "reason": null,
+    "state": "seed",
+    "value": 10
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "xray.change_pct",
+    "reason": null,
+    "state": "seed",
+    "value": "0.25"
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "xray.corporate_actions",
+    "reason": null,
+    "state": "seed",
+    "value": []
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "xray.exposure_pct",
+    "reason": null,
+    "state": "seed",
+    "value": "0.1"
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "xray.highlight_pct",
+    "reason": null,
+    "state": "seed",
+    "value": 1
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "xray.highlight_sector_pct",
+    "reason": null,
+    "state": "seed",
+    "value": 2
+  }
+]

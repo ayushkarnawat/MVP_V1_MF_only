@@ -268,3 +268,18 @@
     animation: none;
   }
 }
+
+/* fix/admin-rc6: a long list of names in a Needs-a-person line folds behind "Show all N". */
+.ad-today-more {
+  display: inline;
+  margin-left: 4px;
+}
+.ad-today-more > summary {
+  display: inline;
+  cursor: pointer;
+  color: var(--pos-text);
+}
+.ad-today-more[open] > span {
+  display: block;
+  margin-top: 4px;
+}

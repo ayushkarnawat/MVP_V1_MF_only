@@ -1,0 +1,23 @@
+[
+  {
+    "email": "old-desk@example.invalid",
+    "fetched_at": "2026-12-04T12:00:00",
+    "fetched_value": {
+      "email": "new-desk@example.invalid",
+      "name": "Invented Wire Mutual Fund",
+      "phone": "1800 000 000",
+      "source_url": "https://example.invalid/contact",
+      "url": "https://example.invalid/contact"
+    },
+    "id": "968164a3-4abd-5481-b358-815a692a8bbb",
+    "kind": "amc",
+    "name": "Invented Wire Mutual Fund",
+    "phone": "1800 000 000",
+    "ref_key": "invented-amc",
+    "source_url": "https://example.invalid/contact",
+    "status": "changed",
+    "url": "https://example.invalid/contact",
+    "verified_by": "wire-owner",
+    "verified_on": "2026-12-04"
+  }
+]

@@ -29,9 +29,13 @@ def pg_session_factory():
     schema = "head_swap_" + uuid.uuid4().hex
     with admin.begin() as conn:
         conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+        # Migration 0076 installs pg_trgm in public; a fresh test database may not have run it yet.
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public"))
     engine = create_engine(
         url,
-        connect_args={"options": f"-csearch_path={schema}"},
+        # `public` for extension objects (pg_trgm); translate map keeps tables in the schema.
+        connect_args={"options": f"-csearch_path={schema},public"},
+        execution_options={"schema_translate_map": {None: schema}},
         pool_size=5,
     )
     Base.metadata.create_all(engine)

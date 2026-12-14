@@ -64,7 +64,9 @@ def contribution(db: Session, now: datetime) -> TodayContribution:
     if houses:
         lines.append(_line("Debt files", "Debt files read without a rating column: "
                            f"{len(houses)} house{'s' if len(houses) != 1 else ''} ({', '.join(houses)})",
-                           "pipelines"))
+                           # Jobs, not Data pipelines: that admin page is not built yet (fix/admin-rc6), and
+                           # the monthly disclosure job's warnings on the Jobs page name the same houses.
+                           "jobs"))
     newest = risk_free_latest(db, on)
     limit = get_setting(db, "risk_free.max_age_days", 10, on=on)
     days = (on-newest[0]).days if newest is not None else None

@@ -1,0 +1,26 @@
+{
+  "by_day": {
+    "2026-12-02": 1,
+    "2026-12-03": 1,
+    "2026-12-04": 1
+  },
+  "by_member": {
+    "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef": 2,
+    "e6b4557c-b0e3-58f9-8642-54da2db3a27d": 1
+  },
+  "limit": 12000,
+  "pct": "0.025",
+  "policy": {
+    "mfc.quota.family_pulls_per_month": 6,
+    "mfc.quota.member_period_days": 30,
+    "mfc.quota.member_pulls": 2,
+    "mfc.quota.reserve": 500,
+    "mfc.quota.warn_levels_pct": [
+      70,
+      90
+    ],
+    "mfc.quota.year_start": "01-01",
+    "mfc.quota.yearly_budget": 12500
+  },
+  "used": 3
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "account_id": "62a8ae23-90b9-5953-b479-a696d9c0a9ca",
+    "account_label": "Invented household",
+    "approved_by": null,
+    "closed_at": null,
+    "detail": "Invented request for a copy of the data",
+    "download_approved": false,
+    "download_status": "Waiting for an Owner's approval",
+    "due_at": "2026-12-31T12:00:00",
+    "id": "524e4b9e-0477-59b6-a3b9-a12954a3200a",
+    "kind": "access",
+    "logged_by": null,
+    "received_at": "2026-12-01T12:00:00",
+    "status": "open"
+  }
+]

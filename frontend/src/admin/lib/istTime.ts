@@ -1,6 +1,9 @@
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const ist = (iso: string) => new Date(Date.parse(iso) + 330 * 60_000);
+// The API sends naive UTC from SQLite and offset-aware UTC from Postgres; a naive value
+// must not be read in the browser's own zone, so both are read as UTC.
+export const asUtc = (iso: string) => (/T/.test(iso) && !/([zZ]|[+-]\d\d:?\d\d)$/.test(iso) ? `${iso}Z` : iso);
+const ist = (iso: string) => new Date(Date.parse(asUtc(iso)) + 330 * 60_000);
 const pad = (value: number) => String(value).padStart(2, "0");
 const dayLabel = (date: Date) => `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 

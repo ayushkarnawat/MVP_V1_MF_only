@@ -36,7 +36,7 @@
         "kind_label": "System",
         "link": "/admin/system",
         "link_label": "Review →",
-        "text": "Required settings are missing",
+        "text": "Required settings are missing: ADMIN_IP_ALLOWLIST, SES_FEEDBACK_TOPIC_ARN",
         "tone": "warn"
       },
       {
@@ -48,7 +48,7 @@
       },
       {
         "kind_label": "Debt files",
-        "link": "/admin/pipelines",
+        "link": "/admin/jobs",
         "link_label": "Review →",
         "text": "Debt files read without a rating column: 1 house (Invented Wire Mutual Fund)",
         "tone": "warn"
