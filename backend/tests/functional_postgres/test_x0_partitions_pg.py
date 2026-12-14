@@ -128,3 +128,60 @@ def test_guard_checks_inheritance_not_just_table_names(partitions):
         conn.execute(text("DROP TABLE nav_history_2028"))
         migration.upgrade()
         assert missing_partitions(db, date(2027, 12, 1)) == []
+
+
+def test_downgrade_with_transaction_imports_foreign_key(partitions):
+    """transaction_imports (migration 0027) references the partitioned transactions table, so
+    Postgres clones its foreign key onto every partition; a plain DROP of a partition fails."""
+    conn, migration = partitions
+    conn.execute(text(
+        "CREATE TABLE transaction_imports (transaction_id UUID NOT NULL, transaction_date DATE NOT NULL, "
+        "import_id UUID NOT NULL REFERENCES imports(id) ON DELETE CASCADE, "
+        "PRIMARY KEY (transaction_id, import_id), "
+        "FOREIGN KEY (transaction_id, transaction_date) REFERENCES transactions (id, date) ON DELETE CASCADE)"))
+    migration.upgrade()
+    migration.downgrade()
+    assert created_partitions(conn) == []
+    migration.upgrade()
+    assert len(created_partitions(conn)) == 4
+    # The parent-level foreign key survived and covers the re-created 2027 partition.
+    insert_row(conn, "transactions", 2027)
+    tid = conn.scalar(text("SELECT id FROM transactions"))
+    conn.execute(text("INSERT INTO transaction_imports VALUES (:t, :d, :i)"),
+                 {"t": tid, "d": date(2027, 1, 2), "i": uuid.UUID(int=1)})
+    conn.execute(text("DELETE FROM transactions"))
+    assert conn.scalar(text("SELECT count(*) FROM transaction_imports")) == 0
+
+
+def test_alembic_0072_round_trip_on_full_schema():
+    """upgrade to 0072, downgrade to 0071, upgrade to 0072 again, on the real migration chain."""
+    import subprocess
+    import sys
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL unset")
+    backend = Path(__file__).resolve().parents[2]
+    env = {**os.environ, "DATABASE_URL": url}
+
+    def alembic(*args):
+        result = subprocess.run([sys.executable, "-m", "alembic", *args], cwd=backend, env=env,
+                                capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr[-3000:]
+
+    alembic("downgrade", "base")
+    alembic("upgrade", "0072")
+    alembic("downgrade", "0071")
+    engine = create_engine(url)
+    try:
+        with engine.connect() as conn:
+            assert conn.scalar(text("SELECT to_regclass('public.transactions_2028')")) is None
+        alembic("upgrade", "0072")
+        with engine.connect() as conn:
+            assert conn.scalar(text(
+                "SELECT count(*) FROM pg_constraint WHERE contype = 'f' "
+                "AND conrelid = 'transaction_imports'::regclass "
+                "AND confrelid = 'transactions_2028'::regclass")) == 1
+        alembic("upgrade", "head")
+    finally:
+        engine.dispose()

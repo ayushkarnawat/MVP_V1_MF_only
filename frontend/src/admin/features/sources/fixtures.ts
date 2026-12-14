@@ -6,5 +6,5 @@ export const sourcesOneMoved: { rows: SourceRow[] } = { rows: [
   { name: "amfi-nav", label: "AMFI NAV file", note: "", expected: "200 · TEXT", seen_today: "Same", used_by: "nav-daily", first_seen: "—", emailed: "—", action: null },
   { name: "mfapi", label: "mfapi.in", note: "", expected: "200 · JSON · keys ok", seen_today: "Same", used_by: "NAV history", first_seen: "—", emailed: "—", action: null },
 ] };
-export const sourcesOps: AdminMe = { id: "ops-alpha", name: "Alpha", email: "alpha@example.test", role: "ops", permissions: ["sources.view", "sources.manage", "jobs.run"], environment: "staging", idle_seconds_left: 1440, session_seconds_left: 28000, features: { mfcentral: true } };
-export const sourcesSupport: AdminMe = { ...sourcesOps, role: "support", permissions: ["sources.view"] };
+export const sourcesOps: AdminMe = { id: "ops-alpha", name: "Alpha", email: "alpha@example.test", role: "ops", permissions: ["jobs.view", "dataquality.run", "jobs.run"], environment: "staging", idle_seconds_left: 1440, session_seconds_left: 28000, features: { mfcentral: true } };
+export const sourcesSupport: AdminMe = { ...sourcesOps, role: "support", permissions: ["jobs.view"] };

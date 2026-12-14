@@ -4,7 +4,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { SettingsPage } from "./SettingsPage";
 import { settingsMockup, settingsHistory, settingsOwner, settingsSupport } from "./fixtures";
 import { settingsCopy as copy } from "./settingsCopy";
-import { fetchSettings, fetchSettingHistory, scheduleSetting } from "./settingsApi";
+import { fetchSettings, fetchSettingHistory, scheduleSetting, toSettingRow, type WireSettingRow } from "./settingsApi";
+import wireJson from "../../fixtures/wire/admin_settings.json";
+const wire = wireJson as WireSettingRow[];
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function show(me = settingsOwner) { return render(<MemoryRouter><SettingsPage initialData={settingsMockup} me={me} now="2026-12-01" /></MemoryRouter>); }
 it("state 8 shows six contract-key rows and the exact table copy", () => {
@@ -33,8 +35,19 @@ it("History opens the drawer; scheduling requires value, a date today or later, 
 });
 it("Support has no setting write controls", () => { show(settingsSupport); expect(screen.queryByRole("button", { name: copy.schedule })).not.toBeInTheDocument(); expect(screen.queryByTestId("mf-ad-settings-schedule")).not.toBeInTheDocument(); });
 it("settings API uses the existing settings writer and per-key history route", async () => {
-  const calls: { path: string; init: RequestInit }[] = []; vi.stubGlobal("fetch", async (path: string, init: RequestInit) => { calls.push({ path, init }); return new Response(JSON.stringify(path.endsWith("/history") ? settingsHistory : init.method === "POST" ? { id: 42 } : settingsMockup)); });
-  await expect(fetchSettings()).resolves.toEqual(settingsMockup); await expect(fetchSettingHistory("overview.small_holding_pct")).resolves.toEqual(settingsHistory); await scheduleSetting("overview.small_holding_pct", { value: "1.5", effective_from: "2027-01-01", reason: "Reviewed" });
+  const calls: { path: string; init: RequestInit }[] = []; vi.stubGlobal("fetch", async (path: string, init: RequestInit) => { calls.push({ path, init }); return new Response(JSON.stringify(path.endsWith("/history") ? settingsHistory : init.method === "POST" ? { id: 42 } : wire)); });
+  await expect(fetchSettings()).resolves.toEqual(wire.map(toSettingRow)); await expect(fetchSettingHistory("overview.small_holding_pct")).resolves.toEqual(settingsHistory); await scheduleSetting("overview.small_holding_pct", { value: "1.5", effective_from: "2027-01-01", reason: "Reviewed" });
   expect(calls.map(call => call.path)).toEqual(["/admin/api/settings", "/admin/api/settings/overview.small_holding_pct/history", "/admin/api/settings"]);
   expect(JSON.parse(String(calls[2].init.body))).toEqual({ key: "overview.small_holding_pct", value: "1.5", effective_from: "2027-01-01", reason: "Reviewed" });
+});
+// fix/admin-rc6: the real GET /admin/api/settings payload has from_/by/state, not since/used_by; the page threw on `since.split`.
+it("real payload: every setting row renders with its value and date", async () => {
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify(wire)));
+  render(<MemoryRouter><SettingsPage me={settingsSupport} /></MemoryRouter>);
+  await waitFor(() => expect(screen.getByText("admin.session_idle_minutes")).toBeVisible());
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  const override = wire.find((row) => row.from_ !== null)!;
+  expect(screen.getByText(override.key)).toBeVisible();
+  expect(screen.getAllByText("1 Jan 2007").length).toBeGreaterThan(0);
+  expect(screen.queryByText("[object Object]")).not.toBeInTheDocument();
 });

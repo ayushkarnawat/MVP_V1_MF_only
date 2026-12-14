@@ -11,7 +11,9 @@ export const todayCopy = {
   signOut: "Sign out",
   navLabels: ["Today", "Jobs & schedules", "Stored results", "Data pipelines", "Imports & data quality", "Source checks", "Rules & settings", "Reference data", "Feature flags", "Users & support", "Privacy requests", "Email & messages", "MF Central", "System", "Content", "Admins & audit"],
   title: "Today",
-  subtitle: "Monday 30 Nov 2026, 09:12 IST. Everything that needs a person today, on one page.",
+  // fix/admin-rc6: this used to carry the mockup's date ("Monday 30 Nov 2026, 09:12 IST"), shown on the live
+  // site while the page loaded or when the call failed. The date now only ever comes from the server's answer.
+  subtitle: "Everything that needs a person today, on one page.",
   subtitleSuffix: ". Everything that needs a person today, on one page.",
   refresh: "Refresh",
   needsAPerson: "Needs a person",
@@ -24,6 +26,9 @@ export const todayCopy = {
   openCount: (count: number) => `${count} open`,
   // NEW: these states have no mockup; supplied for owner review.
   NEW_noNeeds: "Nothing needs a person today.",
+  NEW_noData: "Nothing is counted here yet. No job reports monthly totals to this card.",
+  NEW_loadError: "Today could not be loaded. Use Refresh to try again.",
+  NEW_showAll: (count: number) => `Show all ${count}`,
   NEW_couldNotRead: "Could not be read",
   NEW_directoryQuiet: "212 rows · 0 to verify",
 } as const;

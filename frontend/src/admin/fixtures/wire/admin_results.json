@@ -1,0 +1,26 @@
+{
+  "runs": [
+    {
+      "counts": {
+        "done": 11,
+        "failed": 0,
+        "skipped": 1
+      },
+      "ended_at": "2026-12-04T07:20:40Z",
+      "id": 4,
+      "job": "analytics-recompute-all",
+      "started_at": "2026-12-04T07:20:00Z",
+      "status": "ok",
+      "took_seconds": 40,
+      "triggered_by": "cron",
+      "warnings": []
+    }
+  ],
+  "stuck": [
+    {
+      "account_id": "62a8ae23-90b9-5953-b479-a696d9c0a9ca",
+      "account_label": "Family 62a8ae23",
+      "started_at": "2026-12-04T10:00:00"
+    }
+  ]
+}

@@ -23,6 +23,24 @@ function renderNeedText(text: string) {
   );
 }
 
+// A line like "Debt files read without a rating column: 31 houses (A, B, C, ...)" lists every house;
+// keep the count in the row and fold the names away so the card stays readable.
+const LONG_LIST = /^(.*?) \(([^()]+)\)$/;
+function renderLine(text: string) {
+  const match = text.match(LONG_LIST);
+  const names = match ? match[2].split(", ") : [];
+  if (!match || names.length <= 3) return renderNeedText(text);
+  return (
+    <span>
+      {renderNeedText(match[1])}
+      <details className="ad-today-more" data-testid="mf-ad-today-need-more">
+        <summary>{copy.NEW_showAll(names.length)}</summary>
+        <span>{names.join(", ")}</span>
+      </details>
+    </span>
+  );
+}
+
 function isDebtKind(kindLabel: string): boolean {
   return (copy.debtKinds as readonly string[]).includes(kindLabel);
 }
@@ -50,7 +68,7 @@ export function NeedsAPerson({ count, lines }: NeedsAPersonProps) {
             >
               <span className="ad-today-need-left">
                 <Chip tone={line.tone}>{line.kind_label}</Chip>
-                <span>{renderNeedText(line.text)}</span>
+                <span>{renderLine(line.text)}</span>
               </span>
               <Link
                 className="ad-today-link"

@@ -32,7 +32,9 @@ def test_metrics_postgres_trigram_and_prefix_indexes():
                 with Operations.context(MigrationContext.configure(connection)):
                     migration.upgrade()
                     assert connection.execute(text("SELECT count(*) FROM explore_fund_metrics")).scalar_one() == 0
-                    columns = {column["name"]: column for column in inspect(connection).get_columns("explore_fund_metrics")}
+                    # The inspector's default schema is fixed at connect time (public), not this
+                    # SET LOCAL path, and public holds a migrated explore_fund_metrics: name the schema.
+                    columns = {column["name"]: column for column in inspect(connection).get_columns("explore_fund_metrics", schema=schema)}
                     assert columns["computed_at"]["type"].timezone
                     indexes = dict(connection.execute(text(
                         "SELECT indexname, indexdef FROM pg_indexes WHERE schemaname=:schema"
@@ -67,7 +69,7 @@ def test_metrics_postgres_trigram_and_prefix_indexes():
                     )).scalars().all()
                     assert "ix_explore_fund_metrics_search_key_prefix" in " ".join(prefix_plan)
                     migration.downgrade()
-                    assert "explore_fund_metrics" not in inspect(connection).get_table_names()
+                    assert "explore_fund_metrics" not in inspect(connection).get_table_names(schema=schema)
                     assert connection.execute(text("SELECT count(*) FROM schemes")).scalar_one() == 1
                     migration.upgrade()
                     assert connection.execute(text("SELECT count(*) FROM explore_fund_metrics")).scalar_one() == 0

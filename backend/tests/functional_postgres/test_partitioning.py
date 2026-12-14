@@ -26,10 +26,11 @@ def postgres_url():
 
 def test_transactions_and_nav_history_are_partitioned(postgres_url, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", postgres_url)
-    subprocess.run(
+    reset = subprocess.run(
         [sys.executable, "-m", "alembic", "downgrade", "base"],
         cwd=BACKEND_DIR, capture_output=True, text=True,
     )
+    assert reset.returncode == 0, reset.stderr
     result = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=BACKEND_DIR, capture_output=True, text=True,
@@ -64,10 +65,11 @@ def test_transaction_orm_insert_round_trips_on_partitioned_table(postgres_url, m
     from app.models.user import HouseholdMember, User
 
     monkeypatch.setenv("DATABASE_URL", postgres_url)
-    subprocess.run(
+    reset = subprocess.run(
         [sys.executable, "-m", "alembic", "downgrade", "base"],
         cwd=BACKEND_DIR, capture_output=True, text=True,
     )
+    assert reset.returncode == 0, reset.stderr
     result = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=BACKEND_DIR, capture_output=True, text=True,
@@ -130,10 +132,11 @@ def test_enum_drift_values_are_writable_after_migration(postgres_url, monkeypatc
     from datetime import date, datetime, timezone
 
     monkeypatch.setenv("DATABASE_URL", postgres_url)
-    subprocess.run(
+    reset = subprocess.run(
         [sys.executable, "-m", "alembic", "downgrade", "base"],
         cwd=BACKEND_DIR, capture_output=True, text=True,
     )
+    assert reset.returncode == 0, reset.stderr
     result = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=BACKEND_DIR, capture_output=True, text=True,
@@ -233,10 +236,11 @@ def test_upsert_nav_history_is_conflict_safe_on_postgres(postgres_url, monkeypat
     from app.services.dashboard.nav import _upsert_nav_history
 
     monkeypatch.setenv("DATABASE_URL", postgres_url)
-    subprocess.run(
+    reset = subprocess.run(
         [sys.executable, "-m", "alembic", "downgrade", "base"],
         cwd=BACKEND_DIR, capture_output=True, text=True,
     )
+    assert reset.returncode == 0, reset.stderr
     result = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=BACKEND_DIR, capture_output=True, text=True,
@@ -277,10 +281,11 @@ def test_household_members_one_self_row_per_user_on_postgres(postgres_url, monke
     from app.models.user import HouseholdMember, User
 
     monkeypatch.setenv("DATABASE_URL", postgres_url)
-    subprocess.run(
+    reset = subprocess.run(
         [sys.executable, "-m", "alembic", "downgrade", "base"],
         cwd=BACKEND_DIR, capture_output=True, text=True,
     )
+    assert reset.returncode == 0, reset.stderr
     result = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=BACKEND_DIR, capture_output=True, text=True,

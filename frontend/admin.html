@@ -16,7 +16,35 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><p id="boot" style="font:15px sans-serif;padding:24px;color:#333">Loading the admin panel…</p></div>
+    <script>
+      /* Staff-only site: if the page is still empty after 5 seconds, print why instead of a white screen. */
+      (function () {
+        var errs = [];
+        window.addEventListener("error", function (e) {
+          errs.push("error: " + (e.message || (e.target && e.target.src) || "?"));
+        });
+        window.addEventListener("unhandledrejection", function (e) {
+          errs.push("rejection: " + ((e.reason && e.reason.message) || e.reason));
+        });
+        setTimeout(function () {
+          var root = document.getElementById("root");
+          var text = root ? root.innerText.trim() : "";
+          if (text !== "" && !document.getElementById("boot")) return;
+          var box = document.createElement("pre");
+          box.setAttribute("data-testid", "mf-ad-boot-diagnostic");
+          box.style.cssText =
+            "position:fixed;inset:16px;padding:16px;background:#fff;color:#b00020;font:13px monospace;white-space:pre-wrap;overflow:auto;z-index:99999;border:2px solid #b00020";
+          box.textContent =
+            "The admin page did not draw. Send this text to Claude.\n\n" +
+            (errs.length ? errs.join("\n") : "no script error was seen") +
+            "\n\npage: " + location.pathname +
+            "\nroot text length: " + text.length +
+            "\nagent: " + navigator.userAgent;
+          document.body.appendChild(box);
+        }, 5000);
+      })();
+    </script>
     <script type="module" src="/src/admin/main.tsx"></script>
   </body>
 </html>

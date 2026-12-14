@@ -68,15 +68,61 @@ REQUESTS = {
     _file('admin', 'classes_changed'): FixtureSpec('GET', '/admin/api/reference/classes_changed?since=2026-11-01'),
     _file('admin', 'today_debt'): FixtureSpec('GET', '/admin/api/today'),
     _file('admin', 'class_overrides'): FixtureSpec('GET', '/admin/api/reference/class_overrides'),
+    # fix/admin-rc6: one real sample per admin page whose shape the front end reads.
+    **{
+        _file('admin', name): FixtureSpec('GET', path, 'admin')
+        for name, path in (
+            ('admin_today', '/admin/api/today'),
+            ('admin_jobs', '/admin/api/jobs'),
+            ('admin_sources_all', '/admin/api/sources?view=all'),
+            ('admin_system', '/admin/api/system'),
+            ('admin_mf_central', '/admin/api/mf-central'),
+            ('admin_settings', '/admin/api/settings'),
+            ('admin_reference_escalation', '/admin/api/reference/escalation'),
+            ('admin_reference_exit_loads', '/admin/api/reference/exit_loads'),
+            ('admin_reference_sebi_registers', '/admin/api/reference/sebi_registers'),
+            ('admin_reference_arn_cache', '/admin/api/reference/arn_cache'),
+            ('admin_results', '/admin/api/results'),
+            ('admin_quality', '/admin/api/quality'),
+            ('admin_quality_queue', '/admin/api/quality/queue'),
+            ('admin_privacy', '/admin/api/privacy'),
+            ('admin_email_tiles', '/admin/api/email/tiles'),
+            ('admin_user_account', f"/admin/api/users/{uuid5(_HOME_NAMESPACE, 'user')}"),
+        )
+    },
 }
 
 
 def write_fixture_set(root: Path, *, check: bool = False) -> int:
+    from tests.api.admin_wire_fixture import build_admin_fixture
     from tests.api.debt_fixture import build_debt_fixture
+
+    from contextlib import ExitStack
+    from unittest.mock import patch
+
+    from app.config import settings
+    from app.services.admin.system import REQUIRED_SECRETS
 
     errors = []
     for variant in dict.fromkeys(spec.variant for spec in REQUESTS.values()):
-        runtime = build_debt_fixture(variant=variant)
+        # Today and System name the missing required settings, so pin which ones are set: the
+        # samples must not depend on the shell or test conftest that runs this. Two are left empty,
+        # as on staging (an empty IP allowlist and no SES feedback topic yet).
+        # Only the System snapshot's view is pinned; the app's real settings are untouched.
+        class _PinnedSecrets:
+            def __getattr__(self, name):
+                if name in REQUIRED_SECRETS:
+                    return '' if name in {'admin_ip_allowlist', 'ses_feedback_topic_arn'} else 'set'
+                return getattr(settings, name)
+
+        pinned = ExitStack()
+        pinned.enter_context(patch('app.services.admin.system.settings', _PinnedSecrets()))
+        try:
+            runtime = build_admin_fixture() if variant == 'admin' else build_debt_fixture(variant=variant)
+        except BaseException:
+            pinned.close()
+            raise
+        runtime.patches.push(pinned)
         try:
             for filename, spec in REQUESTS.items():
                 if spec.variant != variant:
