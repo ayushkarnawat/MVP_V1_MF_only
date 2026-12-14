@@ -447,6 +447,19 @@
     },
     {
       "can_run_now": true,
+      "display_name": "Scorer V2 monthly",
+      "group": "scorer-v2-monthly",
+      "has_dry_run": false,
+      "job": "scorer-v2-monthly",
+      "last_run_at": null,
+      "next_at": "2026-12-22T02:30:00Z",
+      "schedule_text": "22nd, 08:00",
+      "status": "ok",
+      "took_seconds": null,
+      "warnings": []
+    },
+    {
+      "can_run_now": true,
       "display_name": "Sebi register weekly",
       "group": "sebi-register-weekly",
       "has_dry_run": false,
