@@ -25,6 +25,9 @@ ATTENTION_PATTERN="$ATTENTION_PATTERN"'|SOURCE_CHECK_ALERT mail_failed( |$)|SOUR
 ATTENTION_PATTERN="$ATTENTION_PATTERN"'|DEBT_FILE_NO_RATING_COLUMN( |$)|TBILL_SERIES_STALE( |$)'
 ATTENTION_PATTERN="$ATTENTION_PATTERN"'|EXPLORE_METRICS_ALERT( |$)|FUND_NEWS_ALERT( |$)'
 ATTENTION_PATTERN="$ATTENTION_PATTERN"'|SCORER_V2_ALERT( |$)'
+# Gold and Real Estate jobs (14 Dec 2026): asset reminders, the NHB price index and the metals rate engine. They
+# exit 1 on most of these, but a run that prints one and still exits 0 must email too.
+ATTENTION_PATTERN="$ATTENTION_PATTERN"'|ASSET_REMINDER_ALERT( |$)|PRICE_INDEX_ALERT( |$)|METAL_RATE_LOW_CONFIDENCE( |$)'
 # The per-house DEBT_FOOTER_GAP line is deliberately NOT here (job record only); the footer e-mails are the
 # DEBT_FOOTER_STOPPED / DEBT_FOOTER_FIRST_SEEN lines, printed as PORTFOLIO_DISCLOSURE_ALERT amc=ALL above.
 

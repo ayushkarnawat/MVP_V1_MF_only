@@ -80,6 +80,7 @@ The MF guide built the backend image by hand before `deploy.sh`, and `deploy.sh`
 | `SOURCE_CHECK_ALERT source=...`, `unexpected_failure` | per item (the job emails these itself) / exits 1 | no |
 | `SOURCE_MOVED` | job-level | yes |
 | `MISSED_RUN_EMAIL_ALERT send_failed` | the watcher's own summary email failed; visible in Admin | no |
+| `ASSET_REMINDER_ALERT failed=`, `PRICE_INDEX_ALERT ...`, `METAL_RATE_LOW_CONFIDENCE` | job-level (Gold and Real Estate jobs; most also exit 1) — added 14 Dec 2026, `gre-rc3` | yes |
 
 ## 18. The missed-run watcher sends one summary per run (4 Dec 2026)
 It used to send one email per missed slot, looking back 36 hours: an hour of downtime was about 80 emails, a day about 1,900 (the SES sandbox allows 200 a day), and a failed send crashed the job into a "watch-missed-runs failed" email every 15 minutes. Now: one summary email per run (job, number of slots, first and last), a look-back from the watcher's last successful run capped at 2 hours (slots older than that are not judged), and a failed send leaves the missed rows in Admin, prints `MISSED_RUN_EMAIL_ALERT` and exits 0. `vault-inbox-worker` is commented out of the crontab and unrecorded while `VAULT_INBOUND_QUEUE_URL` is empty; setting it makes the Admin drift view report the line missing until it is uncommented.
