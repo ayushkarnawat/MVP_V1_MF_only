@@ -46,3 +46,16 @@ Everything else in the tax review waits for the accountant meeting (`2026-12-14-
 - **Outside penetration test (Q18).** **A** before production; **B** never.
 - **Is AWS staging or production still live (decides three of the intern's items)?**
 - **Who checks SPF/DKIM/DMARC?** (SES is signing correctly; I checked. Your SPF record does not list Amazon SES, which is fine while DKIM carries DMARC, but the owner of the domain should confirm.)
+
+---
+
+# DECIDED by the owner, 14 Dec 2026 (in chat)
+
+1. **Admin access (decision 1):** stays as is for now (anyone who can read the owner's mailbox, or someone the owner gives access, signs in). Before production: IP allowlist plus break-glass plus authenticator app, all together.
+2. **Staging login wall (decision 2):** risk accepted during testing (few testers). Before production a real SMS provider replaces the stub. A tester allowlist can be added later if needed.
+3. **Vault consent withdrawal (decision 3):** the owner asked for the best option under the DPDP Act = option A (Withdraw button: forwarding stops at once, documents kept 30 days with an offer to delete now, then removed; no reading of a statement before consent). To be built; a counsel question list is in `2026-12-14-legal-counsel-questions-consolidated.md`.
+4. **Tax D4 and D3 (decision 6):** go on both, as a separate small release after the three staging lines. Everything else in the tax review waits for the accountant.
+5. **Orchestrator defaults for the minor items (the owner may overrule any):** "See all" opens the Journal timeline filtered to suggestions; "Manage" opens Profile > Settings > Notifications > Journal prompts; the Worth noting bar shows on a first visit too; login token moves to a cookie with CSRF protection before production; Content-Security-Policy report-only first, then enforce; backups encrypted with an `age` key kept offline too; outside penetration test before production.
+6. **Scorer V1 retirement:** to be done, last in the order (Explore, Scorer V2, Gold and Real Estate, then retire V1), renumbered after the Gold and Real Estate migrations, with a fresh backup first and the owner's yes at that step.
+7. **Disclosure archive bucket:** the orchestrator creates the private bucket `unifolio-staging-disclosures` the same way as the Vault bucket (VM storage profile) and sets `PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET`, at the Explore deploy. The code uses the generic S3-style settings, so the same code works on AWS S3 at production.
+8. **Scorer V2 data:** run the monthly valuation fill for Aug to Nov 2026 (public downloads approved), then score.
