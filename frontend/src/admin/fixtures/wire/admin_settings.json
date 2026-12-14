@@ -66,6 +66,70 @@
   {
     "by": null,
     "from_": null,
+    "key": "explore.backfill_min_depth",
+    "reason": null,
+    "state": "seed",
+    "value": 60
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.gap_repair_done",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.rank_visible.category",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.rank_visible.compare",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.rank_visible.fund_page",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.rank_visible.home",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.rank_visible.screener",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "explore.score_visible",
+    "reason": null,
+    "state": "seed",
+    "value": false
+  },
+  {
+    "by": null,
+    "from_": null,
     "key": "freshness.amber_days",
     "reason": null,
     "state": "seed",
