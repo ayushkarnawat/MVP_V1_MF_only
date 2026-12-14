@@ -1,4 +1,4 @@
-# Combined QA checklist (the one QA round, after M4; M1 to M4 sections all written, 24 Nov 2026)
+# Combined QA checklist (the one QA round; M1 to M4 and the MF release written, Debt Explorer and Scorer sections to follow)
 
 **Living document.** Started 19 Nov 2026 when M1 went to staging. Each milestone adds its section when it is frozen (the deploy guide's "facts for the checklist"), so by the end of M4 this is the one list for the single QA round the program plan calls for (`2026-11-17-program-execution-and-deployment-plan.html`, section 10). Milestones get only a quick verify when they deploy; everything below is checked **once, together, after M4**, then each defect becomes a failing test first, then a fix, then a patch deploy.
 
@@ -226,3 +226,50 @@ The owner's QA of qa-rc failed the waiting page (D-2) and the email pictures (D-
 
 ## Cross-batch regression list (kept from the program plan, section 10)
 Sign-up, sign-in and OTP with a real inbox and a real phone; import and the new member (the drop-down, the landing, the wrong-person case, the tutorial link); the numbers (XIRR tile and column, a rank and its total, the category average, the same household before and after); folios (eye and Copy); charts; search; navigation and dates; PDF; browser and size (Chrome and Edge at three laptop sizes, light and dark).
+
+---
+## MF new features release (deployed to staging 4 Dec 2026, tag `mf-rc` = `35da28c884027f082fe28af05de0ff69f9d2e971`, Alembic 0069)
+
+**For the intern.** QA runs once, after the Debt Explorer and Scorer work is also on staging; do the rows in order. Record: `2026-12-04-staging-deploy-record-mf-release.md`. Where: `https://ls-redesign.unifolio.in/` and the admin site `https://admin.unifolio.in/`, in Chrome, light and dark, plus one pass in a private window. Data: the synthetic statements only (`Docs/CAS Files/synthetic/pdfs/realistic/`, password `MF@123`); never a real folio, PAN, name, email or phone. Mark each row Pass / Fail / Blocked and write what you saw, with a screenshot for every Fail. Give a failure its row ID in the bug report.
+
+### Before any row: the owner publishes the Vault consent text (done once, by the owner, in Admin)
+Migration 0069 loaded the new Vault consent wording as **drafts**. Until the owner publishes it, users are not asked to accept it and the Vault is not properly gated.
+1. Open `https://admin.unifolio.in/` and enter the owner's email. The code arrives by email; type it in.
+2. Admin, **Content**, **Consent texts**.
+3. Open the Vault consent text. It should show a **draft** version and the older published one. Read the draft through (it must match the wording the owner approved).
+4. Press the publish action on the draft (the exact button label is not recorded here; note it when you see it and fix this line).
+5. The page should now show the new version as the **published** one and the old one as superseded.
+6. Check: sign in as a normal test account; opening Vault must ask to accept the new text. Then check Admin's journal of actions: it must list your publish.
+Do not publish any other text in the same sitting.
+
+### Switches
+Features behind switches stay off until turned on in Admin, Settings. Turn on the ones under test (not email forwarding to the Vault, which is a later step). Record each switch you turned on.
+
+### Rows
+| # | Where | Steps | Expected | Result |
+|---|---|---|---|---|
+| MF-01 | Sign in, Home | Sign in with an existing test account (email code). Look at Home and Mutual Funds holdings | Holdings and totals are as before the release; the family data chip shows | |
+| MF-02 | Upload | Upload one synthetic statement, wait for it to finish, then upload the same file again | Imports once; the second upload adds nothing twice and says so | |
+| MF-03 | Mutual Funds tabs | Open Tax & Gains, What-If, Journal, Vault | All four open with no error banner and no blank screen | |
+| MF-04 | Tax & Gains | Read the figures; create the report; download it | Figures, or a plain reason why not; the report downloads and opens. Index funds, ETFs, aggressive hybrid and arbitrage funds show "We can't work out tax for this fund yet." (known limit, waiting for the CA) | |
+| MF-05 | What-If | Go through all five steps | Every step opens; **no buy or sell advice** anywhere in the wording | |
+| MF-06 | Journal | Add a note; make a draft from a suggestion and save it twice; export the PDF | Note saved; the draft is saved once, not twice; the PDF opens | |
+| MF-07 | Vault | Upload a small test document; view it; download it; move it to another folder; delete it | Each action works; the downloaded file equals the uploaded one; after delete it is gone | |
+| MF-08 | Profile | Add and remove a family member; open Folio health, Documents, Tax Information, notification settings | All five parts open; add and remove work | |
+| MF-09 | Contacts | Add, edit and delete a contact | Each works and the list updates | |
+| MF-10 | A second, separate account | Sign in as another test account in another browser | Sees nothing of the first account's family, documents, notes or contacts | |
+| MF-11 | Admin | Sign in by email code; make one harmless change; open the journal of actions; then try to sign in to Admin with a normal (non-admin) account | The change appears in the journal with your name; the normal account cannot get in | |
+| MF-12 | Emails | Trigger a notification email (a statement reminder or a Vault notice); open it; press its unsubscribe link | The email arrives; the link opens a confirmation and stops that kind of email | |
+| MF-13 | Delete a test account | Delete a test account that holds a Vault document | Its data and its Vault documents are gone (the document link no longer opens) | |
+| MF-14 | Old link | `https://ls-staging.unifolio.in/`: sign in, open holdings | Works as before (it shares this back end) | |
+| MF-15 | Closed port | Open `http://ls-redesign.unifolio.in:8000/health` | Does **not** load (the back end is reachable only through the proxy) | |
+
+### Known limits to tell testers
+Index funds, ETFs, aggressive hybrid and arbitrage funds show "We can't work out tax for this fund yet." Email forwarding into the Vault is not on.
+
+---
+## Debt Explorer (section to be written when the debt release is frozen)
+Placeholder for the intern's checklist. Source: `2026-11-28-debt-funds-plan.html` (spec, 44 decisions) and the debt phase plans P0 to P5 under `Docs/superpowers/plans/` (2026-12-02). Nothing is built yet (3 Dec 2026). Rows are added from each phase's "facts for the checklist" when the deploy guide is frozen.
+
+## Scorer (section to be written when the Scorer work is frozen)
+Placeholder. Source: `Docs/Scorer-V2/` (`00-RESUME-HERE.md` and the approved methodology) and `Docs/Scorer-Methodology-Unifolio.md`. Rows are added when the Scorer release's deploy guide is frozen.

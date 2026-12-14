@@ -1,0 +1,192 @@
+[
+ {
+  "set": "FP",
+  "setTitle": "Fund page: a debt fund",
+  "state": 1,
+  "label": "Today",
+  "caption": "A corporate bond fund as the live code draws it: no daily benchmark line, Top Holdings empty (equity rows only), Market Cap and Sector tabs empty, risk numbers without bands, an equity-style score.",
+  "route": "/funds/alpha-corporate-bond-fund-direct-growth",
+  "file": "FP/01-today.html",
+  "bytes": 10096
+ },
+ {
+  "set": "FP",
+  "setTitle": "Fund page: a debt fund",
+  "state": 2,
+  "label": "Proposed: top of page",
+  "caption": "YTM and duration join the stat band. The chart adds a peer-median line (our own NAV data, labelled \"not an index\") with the printed benchmark returns below. Top holdings become bonds with rating, yield and maturity. Debt profile, credit quality and maturity ladder fill the right column.",
+  "route": "/funds/alpha-corporate-bond-fund-direct-growth",
+  "file": "FP/02-proposed-top-of-page.html",
+  "bytes": 15844
+ },
+ {
+  "set": "FP",
+  "setTitle": "Fund page: a debt fund",
+  "state": 3,
+  "label": "Proposed: lower half",
+  "caption": "Fund allocation tabs become Rating · Instrument · Maturity. Risk metrics get debt bands, a dated T-bill rate and modified duration in place of beta. The score card says plainly why the fund is not scored yet.",
+  "route": "/funds/alpha-corporate-bond-fund-direct-growth",
+  "file": "FP/03-proposed-lower-half.html",
+  "bytes": 11785
+ },
+ {
+  "set": "FP",
+  "setTitle": "Fund page: a debt fund",
+  "state": 4,
+  "label": "Proposed: liquid fund",
+  "caption": "A liquid fund uses the same cards with money-market content: CP, CD and T-bills by name, maturity in days, Sharpe hidden with a reason.",
+  "route": "/funds/alpha-corporate-bond-fund-direct-growth",
+  "file": "FP/04-proposed-liquid-fund.html",
+  "bytes": 13205
+ },
+ {
+  "set": "FP",
+  "setTitle": "Fund page: a debt fund",
+  "state": 5,
+  "label": "Proposed: late or partial data",
+  "caption": "When the month's file is late, the page says which date each card uses and where each number came from (file footer, factsheet, or computed).",
+  "route": "/funds/alpha-corporate-bond-fund-direct-growth",
+  "file": "FP/05-proposed-late-or-partial-data.html",
+  "bytes": 11381
+ },
+ {
+  "set": "AL",
+  "setTitle": "Allocation tab",
+  "state": 1,
+  "label": "Today",
+  "caption": "Look-through with the arbitrage switch hidden (no category matches \"Arbitrage Fund\"). Equity includes arbitrage and all of Equity Savings; target-maturity index funds count as Other.",
+  "route": "/portfolio/mutual-funds/allocation",
+  "file": "AL/01-today.html",
+  "bytes": 9575
+ },
+ {
+  "set": "AL",
+  "setTitle": "Allocation tab",
+  "state": 2,
+  "label": "Proposed",
+  "caption": "One classifier: equity savings split by look-through, index funds counted as debt, arbitrage funds in their own \"Arbitrage (cash-like)\" slice by default (Q2), with the switch to show them as disclosed equity. A new \"Your debt\" card: money by debt type, weighted YTM and duration, credit share, and a labelled rate-rise estimate.",
+  "route": "/portfolio/mutual-funds/allocation",
+  "file": "AL/02-proposed.html",
+  "bytes": 10926
+ },
+ {
+  "set": "AL",
+  "setTitle": "Allocation tab",
+  "state": 3,
+  "label": "Proposed: arbitrage as disclosed equity",
+  "caption": "With the switch on, arbitrage funds go back into Equity, as the fund houses disclose them, and the cash-like slice disappears.",
+  "route": "/portfolio/mutual-funds/allocation",
+  "file": "AL/03-proposed-arbitrage-as-disclosed-equity.html",
+  "bytes": 10713
+ },
+ {
+  "set": "AL",
+  "setTitle": "Allocation tab",
+  "state": 4,
+  "label": "Proposed: credit drill",
+  "caption": "Credit quality across all debt funds, and which funds hold AA or lower, in rupees.",
+  "route": "/portfolio/mutual-funds/allocation",
+  "file": "AL/04-proposed-credit-drill.html",
+  "bytes": 9534
+ },
+ {
+  "set": "HT",
+  "setTitle": "Holdings table and special cases",
+  "state": 1,
+  "label": "Today",
+  "caption": "Categories as AMFI headings; equity savings, index funds and the FMP land in different buckets on different screens; the side pocket carries zero cost.",
+  "route": "/portfolio/mutual-funds",
+  "file": "HT/01-today.html",
+  "bytes": 8291
+ },
+ {
+  "set": "HT",
+  "setTitle": "Holdings table and special cases",
+  "state": 2,
+  "label": "Proposed",
+  "caption": "Class and debt type from one classifier; FMPs and target-maturity funds show their maturity; wound-up funds and side pockets are marked; cost is split between main fund and side pocket. Matured plans move to Closed holdings.",
+  "route": "/portfolio/mutual-funds",
+  "file": "HT/02-proposed.html",
+  "bytes": 9111
+ },
+ {
+  "set": "HT",
+  "setTitle": "Holdings table and special cases",
+  "state": 3,
+  "label": "Proposed: side-pocket detail",
+  "caption": "Clicking the side-pocket chip explains the split in plain words, with the numbers.",
+  "route": "/portfolio/mutual-funds",
+  "file": "HT/03-proposed-side-pocket-detail.html",
+  "bytes": 10134
+ },
+ {
+  "set": "SC",
+  "setTitle": "Scenarios for debt",
+  "state": 1,
+  "label": "Today",
+  "caption": "Two debt buckets with guessed percentages (feature switched off); crisis windows use the category average for every debt fund.",
+  "route": "/planning",
+  "file": "SC/01-today.html",
+  "bytes": 6860
+ },
+ {
+  "set": "SC",
+  "setTitle": "Scenarios for debt",
+  "state": 2,
+  "label": "Proposed",
+  "caption": "Rate shock per fund from its own duration, in rupees; spread shock by rating; crisis windows use the fund's own NAV and say when a stand-in is used.",
+  "route": "/planning",
+  "file": "SC/02-proposed.html",
+  "bytes": 9050
+ },
+ {
+  "set": "UK",
+  "setTitle": "Fund page: unknown, and why",
+  "state": 1,
+  "label": "A fund with partial data",
+  "caption": "Every number says where it comes from (the file, the factsheet, or computed) and every unknown says why. Nothing is a bare dash.",
+  "route": "/funds/alpha-corporate-bond-fund-direct-growth",
+  "file": "UK/01-a-fund-with-partial-data.html",
+  "bytes": 11325
+ },
+ {
+  "set": "UK",
+  "setTitle": "Fund page: unknown, and why",
+  "state": 2,
+  "label": "A matured plan with no price",
+  "caption": "Holdings shows the fund with the reason; Home and the totals say how many funds are not counted.",
+  "route": "/funds/alpha-corporate-bond-fund-direct-growth",
+  "file": "UK/02-a-matured-plan-with-no-price.html",
+  "bytes": 7732
+ },
+ {
+  "set": "DA",
+  "setTitle": "Admin panel: debt screens",
+  "state": 1,
+  "label": "Today",
+  "caption": "Three debt lines join the Admin home: files without a rating column, a stale T-bill series, and classes that changed.",
+  "route": "admin.unifolio.in",
+  "file": "DA/01-today.html",
+  "bytes": 3861
+ },
+ {
+  "set": "DA",
+  "setTitle": "Admin panel: debt screens",
+  "state": 2,
+  "label": "Data pipelines › Debt files",
+  "caption": "Per house: file read, rating column, yield column and footer, with the alert line that was emailed.",
+  "route": "admin.unifolio.in",
+  "file": "DA/02-data-pipelines-debt-files.html",
+  "bytes": 4161
+ },
+ {
+  "set": "DA",
+  "setTitle": "Admin panel: debt screens",
+  "state": 3,
+  "label": "Reference data › Classes changed",
+  "caption": "Funds whose class changed after an AMFI rename or a new heading, with before and now and an action. Overrides carry a reason.",
+  "route": "admin.unifolio.in",
+  "file": "DA/03-reference-data-classes-changed.html",
+  "bytes": 4136
+ }
+]

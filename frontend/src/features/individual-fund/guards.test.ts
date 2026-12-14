@@ -67,7 +67,14 @@ describe("Individual Fund front-end guards", () => {
     const offenders: string[] = [];
     for (const file of FILES) {
       for (const match of read(file).matchAll(/from\s+["']@\/features\/([^"']+)["']/g)) {
-        const allowed = match[1] === "individual-fund" || match[1].startsWith("individual-fund/") || match[1] === "auth/session";
+        const allowed =
+          match[1] === "individual-fund" ||
+          match[1].startsWith("individual-fund/") ||
+          match[1] === "auth/session" ||
+          match[1] === "explore/api" ||
+          match[1] === "explore/types" ||
+          match[1] === "explore/components/ScoreCard" ||
+          match[1] === "explore/exploreCopy";
         if (!allowed) offenders.push(`${name(file)} -> @/features/${match[1]}`);
       }
     }

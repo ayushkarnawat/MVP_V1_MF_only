@@ -390,7 +390,8 @@ def test_malformed_stored_sections_are_reported_unavailable():
 
         _edit(runtime, corrupt)
         worth = _get(runtime, "/household/aggregate/home/worth-a-look")
-        assert "score" in worth["unavailable"] and "stock_holdings" in worth["unavailable"]
+        assert "score" not in worth["unavailable"] and "stock_holdings" in worth["unavailable"]
+        assert worth["cards"][0]["evidence"]["band"] == "Weak"
         benchmarks = _get(runtime, "/household/aggregate/home/benchmarks")
         assert benchmarks["reason"] == "unavailable"
     finally:

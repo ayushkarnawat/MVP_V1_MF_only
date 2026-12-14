@@ -1,0 +1,24 @@
+{
+  "status": "ready",
+  "counts": {
+    "scored": 1,
+    "total": 1,
+    "not_scored": 0
+  },
+  "rows": [
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000001",
+      "fund_name": "Example Diversified Equity Opportunities and Long Term Growth Regular Plan Growth Fund With An Intentionally Long Synthetic Name",
+      "member": "Asha Example",
+      "state": "ready",
+      "band": "Excellent",
+      "score": "85.0",
+      "rank": 3,
+      "peer_count": 25,
+      "change": "+1.2",
+      "flags": [],
+      "text_key": null,
+      "idcw_growth_twin": false
+    }
+  ]
+}

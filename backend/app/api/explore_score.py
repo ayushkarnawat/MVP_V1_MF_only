@@ -13,7 +13,7 @@ from app.services.auth.session import get_data_user
 from app.services.explore.methodology import MethodologySection, methodology_sections
 from app.services.explore.score_card import ScoreCard, Unavailable, score_card
 from app.services.explore.score_config import METHODOLOGY_VERSION
-from app.services.settings import get_setting
+from app.services.analytics.scorer_v2.visibility import score_visible
 
 router = APIRouter()
 
@@ -43,7 +43,7 @@ def get_methodology(
 ) -> MethodologyResult | MethodologyUnavailable | Unavailable:
     # Owner decision 8 Dec: the methodology is shown only while the score card's switch is on,
     # so the text is not even read while it is off.
-    if not get_setting(db, "explore.score_visible", False, on=now.date()):
+    if not score_visible(db, now.date()):
         return Unavailable()
     sections = methodology_sections()
     return MethodologyResult(sections=sections) if sections else MethodologyUnavailable()

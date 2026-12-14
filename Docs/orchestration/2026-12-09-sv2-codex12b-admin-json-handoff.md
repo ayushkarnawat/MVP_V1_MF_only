@@ -1,0 +1,11 @@
+# Handoff: sv2-codex12b-admin-json (Codex-12 follow-up: make the Admin API match the JSON the Admin page tests are written against)
+**Status:** OPEN (9 Dec 2026). Same clone and branch as before: `C:\Users\Dell\lanes\unifolio-sv2-admin`, branch `batch/sv2-admin`. Rules: `Docs/orchestration/2026-12-09-sv2-common-rules.md`. Claude commits; you never do. First run `git merge batch/sv2` (it now has the job and the red tests).
+
+Your SB-9 report is accepted except for one thing: the response shapes differ from the "Exact JSON" paragraph in `Docs/orchestration/2026-12-09-sv2-codex12-admin-handoff.md` (Part A), and the Admin page tests (Codex-13) are written against that paragraph. Do not argue the shape; change the backend to match it, and update your tests:
+
+1. `GET /admin/api/scorer-v2/held` returns the object `{ "as_of": "YYYY-MM-DD" | null, "rows": [ ... ] }` (not a bare list). `as_of` is the month of the held rows (null when none). Each row has exactly: `scheme_id`, `fund_name`, `plan` (`"Direct"` or `"Regular"`, title case; the table stores `DIRECT`/`REGULAR`), `old_score`, `old_band`, `new_score`, `new_band`, `move` (a signed 1 dp string with a true minus `−` for negatives, for example `+17.0` and `−18.7`; null only when there is no old score), `held_reason`, `why`. Scores are 1 dp strings, not Decimal numbers. Drop `category` and the per-row `as_of` from the row (they are not in the contract). `why` is the plain line: `Moved more than 15 points` when `held_reason` is the QA-move reason, otherwise the reason in words (map each `held_reason` value the pipeline writes; read `persist.py` and `qa_hold.py` for the values; the data-gap one reads `Data was missing for this fund`).
+2. `POST /publish` and `POST /keep` return `{ "changed": <int> }` (not `count`).
+3. Everything else stays (owner only, reason required, audit, Today provider, the all-or-selected semantics you chose: `scheme_ids` omitted or null means all unresolved rows of that month, `[]` means none; the page always sends ids).
+4. Update `test_scorer_v2_admin.py` and `test_scorer_v2_routes.py` for the new shapes (a test that pins the exact key set of a row, one for the `why` mapping, one for the `move` string with the minus sign).
+
+Report: CODEX REPORT block; list `For Claude to run:` (the TestClient route tests).

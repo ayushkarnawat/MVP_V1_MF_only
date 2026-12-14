@@ -17,6 +17,7 @@ export const ADMIN_NAV: readonly { id: string; label: string; route: string; ico
   { id: "mf-central", label: "MF Central", route: "/admin/mf-central", icon: "Network", permission: "settings.draft" },
   { id: "system", label: "System", route: "/admin/system", icon: "Server", permission: "system.view" },
   { id: "content", label: "Content", route: "/admin/content", icon: "FileText", permission: "refdata.edit" },
+  { id: "scorer-review", label: "Scorer review", route: "/admin/scorer-review", icon: "Gauge", permission: "scorer.review" },
   { id: "audit", label: "Admins & audit", route: "/admin/audit", icon: "ScrollText", permission: "audit.view" },
 ];
 export function visibleNav(me: AdminMe): typeof ADMIN_NAV[number][] {

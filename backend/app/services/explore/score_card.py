@@ -5,11 +5,12 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.reference import ExploreFundMetrics, FundScoreV2, NavHistory, Scheme
 from app.services.analytics.risk_metrics import years_ago
+from app.services.analytics.scorer_v2.visibility import score_visible
 from app.services.analytics.scheme_universe import canonical_category
 from app.services.explore.benchmarks import CATEGORY_BENCHMARK
 from app.services.explore.peer_rule import peer_flag
@@ -92,7 +93,7 @@ def _not_scored_reason(db: Session, scheme: Scheme, today: date) -> str:
     if scheme.plan_type is None:
         return "plan_unknown"
     category = canonical_category(scheme.sebi_category)
-    if category not in CATEGORY_BENCHMARK:
+    if not scheme.is_active or category not in CATEGORY_BENCHMARK:
         return "out_of_scope"
     count = db.scalar(select(func.count()).select_from(ExploreFundMetrics).where(
         ExploreFundMetrics.category_key == category, ExploreFundMetrics.plan_type == scheme.plan_type.value,
@@ -122,7 +123,7 @@ def _bars(row: FundScoreV2 | None, flags: list[str]) -> list[ScoreBar]:
 def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> ScoreCard | Unavailable:
     now = now if now is not None else datetime.now(timezone.utc)
     today = now.date()
-    if not get_setting(db, "explore.score_visible", False, on=today):
+    if not score_visible(db, today):
         return Unavailable()
     scheme = db.get(Scheme, scheme_id)
     if scheme is None:
@@ -130,7 +131,7 @@ def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> 
     basis = _basis(db, scheme)
     rank_visible = get_setting(db, "explore.rank_visible.fund_page", False, on=today)
     category = canonical_category(basis.sebi_category)
-    snapshot_basis = (FundScoreV2.plan_type == (basis.plan_type.value if basis.plan_type else None),
+    snapshot_basis = (func.upper(FundScoreV2.plan_type) == (basis.plan_type.value.upper() if basis.plan_type else None),  # writer stores DIRECT/REGULAR
                       FundScoreV2.sebi_category.in_({category, category.rsplit(" - ", 1)[-1]}))
     published = db.scalars(select(FundScoreV2).where(
         FundScoreV2.scheme_id == basis.id, FundScoreV2.status == "PUBLISHED", FundScoreV2.as_of <= today,
@@ -138,13 +139,14 @@ def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> 
     ).order_by(FundScoreV2.as_of.desc()).limit(1)).first() if basis.plan_type is not None else None
     common = dict(scheme_id=scheme_id, basis_scheme_id=basis.id, idcw_growth_twin=basis.id != scheme_id,
                   as_of=today, computed_at=now, rank_visible=rank_visible)
-    if published is None:
-        reason = _not_scored_reason(db, basis, today)
+    reason = _not_scored_reason(db, basis, today)
+    if published is None or reason in {'plan_unknown', 'out_of_scope', 'small_group'}:
         return ScoreCard(**common, state="not_scored", reason=reason,
                          text_key=NOT_SCORED_TEXT_KEYS[reason], bars=_bars(None, []))
     held = db.scalars(select(FundScoreV2).where(
         FundScoreV2.scheme_id == basis.id, FundScoreV2.status == "HELD", FundScoreV2.as_of > published.as_of,
         FundScoreV2.as_of <= today,
+        or_(FundScoreV2.held_reason.is_(None), FundScoreV2.held_reason != 'owner_kept'),
         *snapshot_basis,
     ).order_by(FundScoreV2.as_of.desc()).limit(1)).first()
     flags = [flag.lower() for flag in (published.flags or [])]

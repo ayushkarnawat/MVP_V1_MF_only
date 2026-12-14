@@ -25,6 +25,7 @@ from app.services.fund_classification import classify_fund, legacy_bucket
 from app.services.fund_page.risk_bands import band_for
 from app.services.fund_page.schemas import plain
 from app.services.settings import get_setting
+from app.services.analytics.scorer_v2.visibility import score_visible as scores_visible
 
 Plan = Literal["direct", "regular"]
 Measure = Literal["ret_3y", "ret_1y", "ret_5y", "risk_adjusted"]
@@ -325,7 +326,7 @@ def _decorate(db: Session, user_id: UUID, rows: list[StoredRow], now: datetime,
     overrides = overrides_for(db, on=ist_today(now)) if siblings is not None else {}
     # AMC lists use the category rank flag because settings.py has no AMC key.
     rank_visible = get_setting(db, f"explore.rank_visible.{page_key}", False, on=ist_today(now))
-    score_visible = get_setting(db, "explore.score_visible", False, on=ist_today(now))
+    score_visible = scores_visible(db, ist_today(now))
     result = []
     for stored in rows:
         data = stored.model_dump(include=set(Row.model_fields))
@@ -375,7 +376,8 @@ def _funds(db: Session, user_id: UUID, kind: str, key: str, *, plan: Plan = "dir
         q = " ".join(q.split()).lower()
     if sort in ("rank", "score"):
         setting = "explore.rank_visible.category" if sort == "rank" else "explore.score_visible"
-        if not get_setting(db, setting, False, on=ist_today(now)):
+        if not (scores_visible(db, ist_today(now)) if setting == "explore.score_visible" else
+                get_setting(db, setting, False, on=ist_today(now))):
             raise HTTPException(422, "Sort is unavailable.")
     snapshot = _read(db, kind, key, plan, sort, dir, page, size, group, q)
     return FundList(**_envelope(snapshot, plan, now, key if kind == "category" else None),
@@ -468,7 +470,7 @@ def categories(db: Session, user_id: UUID, *, plan: Plan = "direct", now: dateti
     summaries = []
     selections = []
     for (group, key), funds in sorted(grouped.items()):
-        summary = _summaries(funds, "category", get_setting(db, "explore.score_visible", False, on=ist_today(now)))[0]
+        summary = _summaries(funds, "category", scores_visible(db, ist_today(now)))[0]
         top, notes = _top_selection(funds, measure, 5)
         summaries.append(CategorySummary(**summary.model_dump(), group=group, criterion=measure, notes=notes))
         selections.append(top)
@@ -492,4 +494,4 @@ def categories(db: Session, user_id: UUID, *, plan: Plan = "direct", now: dateti
 def amcs(db: Session, *, plan: Plan = "direct", now: datetime) -> Directory:
     _validate(plan, "ret_3y", "desc", 1, 25)
     snapshot = _read(db, "all", None, plan, size=None)
-    return Directory(**_envelope(snapshot, plan, now), rows=_summaries(snapshot.rows, "amc", get_setting(db, "explore.score_visible", False, on=ist_today(now))))
+    return Directory(**_envelope(snapshot, plan, now), rows=_summaries(snapshot.rows, "amc", scores_visible(db, ist_today(now))))

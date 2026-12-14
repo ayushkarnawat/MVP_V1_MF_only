@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scorer V2 Build Plan</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700&family=DM+Mono:wght@500&display=swap">
+<style>
+/* Same house style as the 1 Dec Explore v3 workbook: sticky contents rail + one reading column. */
+:root{
+  --bg:#f6f8f6; --surface:#ffffff; --surface-2:#eef2ee; --line:#d9e0d9;
+  --fg:#16211a; --muted:#566259; --accent:#128a4a; --accent-soft:#e1f3e8;
+  --locked:#2f5fb3; --locked-soft:#e6eefb; --open:#a8610a; --open-soft:#fbefd9;
+  --danger:#b3321f; --danger-soft:#fbe9e5;
+  --f-display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --f-body:'DM Sans','Segoe UI',system-ui,sans-serif;
+  --f-mono:'DM Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1511; --surface:#17201a; --surface-2:#1e2a22; --line:#2c3a30;
+  --fg:#e6efe8; --muted:#98a89c; --accent:#4cc582; --accent-soft:#17301f;
+  --locked:#8ab4f5; --locked-soft:#1a2740; --open:#f0b25a; --open-soft:#3a2a12;
+  --danger:#f08a78; --danger-soft:#3a1d18; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1511; --surface:#17201a; --surface-2:#1e2a22; --line:#2c3a30;
+  --fg:#e6efe8; --muted:#98a89c; --accent:#4cc582; --accent-soft:#17301f;
+  --locked:#8ab4f5; --locked-soft:#1a2740; --open:#f0b25a; --open-soft:#3a2a12;
+  --danger:#f08a78; --danger-soft:#3a1d18; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;margin:0;padding:0 16px}
+h1,h2,h3,h4{font-family:var(--f-display);text-wrap:balance;line-height:1.15;margin:0}
+a{color:var(--accent)}
+code,pre{font:500 12.5px var(--f-mono)}
+code{background:var(--surface-2);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;line-height:1.5;margin:10px 0;max-width:100%}
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;padding:32px 0 90px}
+nav.toc{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;font-size:13px}
+nav.toc h4{font:500 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+nav.toc h4:first-child{margin-top:0}
+nav.toc a{display:block;padding:3px 0;color:var(--fg);text-decoration:none}
+nav.toc a:hover{color:var(--accent)}
+main{min-width:0}
+.hero h1{font-size:clamp(30px,4.5vw,44px);font-weight:700;margin-bottom:10px}
+.hero p{color:var(--muted);max-width:74ch;margin:0 0 10px}
+section{margin-top:56px}
+section>h2{font-size:27px;margin-bottom:6px}
+section>p.lead{color:var(--muted);margin:0 0 18px;max-width:76ch}
+h3.sub{font-size:18px;margin:26px 0 8px}
+p{max-width:82ch}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:10px 0}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:13.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--surface-2)}
+tr:last-child td{border-bottom:0}
+td.k{font-weight:700}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;font:500 11px var(--f-mono);padding:2px 8px;border-radius:99px;letter-spacing:.03em;white-space:nowrap}
+.tag.ok{background:var(--accent-soft);color:var(--accent)}
+.tag.gap{background:var(--open-soft);color:var(--open)}
+.tag.new{background:var(--locked-soft);color:var(--locked)}
+.tag.no{background:var(--danger-soft);color:var(--danger)}
+.box{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 16px;margin:12px 0;max-width:86ch}
+.box.green{border-color:var(--accent);background:var(--accent-soft)}
+.box.amber{border-color:var(--open);background:var(--open-soft)}
+.box.red{border-color:var(--danger);background:var(--danger-soft)}
+.box.blue{border-color:var(--locked);background:var(--locked-soft)}
+.box b.t{display:block;margin-bottom:4px}
+.box.green b.t{color:var(--accent)} .box.amber b.t{color:var(--open)} .box.red b.t{color:var(--danger)} .box.blue b.t{color:var(--locked)}
+ul,ol{max-width:82ch;padding-left:22px}
+li{margin:4px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:16px 0}
+.stat{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 14px}
+.stat .n{font:700 26px var(--f-display);color:var(--accent);line-height:1}
+.stat .l{font-size:12.5px;color:var(--muted);margin-top:6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
+.card{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:14px 16px}
+.card h4{font-size:15px;margin-bottom:6px}
+.card p,.card li{font-size:14px}
+/* score-card mock */
+.mock{border:1px dashed var(--line);border-radius:14px;padding:16px;background:var(--surface);max-width:560px}
+.mock .head{display:flex;gap:14px;align-items:center}
+.ring{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;font:700 22px var(--f-display);border:7px solid var(--accent);flex:none}
+.bar{display:grid;grid-template-columns:150px 1fr 54px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.bar .track{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden}
+.bar .fill{height:100%;background:var(--accent)}
+.bar .fill.ph{background:var(--open)}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+/* calculator */
+.calc{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:14px 16px;max-width:760px}
+.calc label{display:grid;grid-template-columns:200px 1fr 56px;gap:10px;align-items:center;font-size:13.5px;margin:6px 0}
+.calc input[type=range]{width:100%}
+.calc .out{font:700 30px var(--f-display);color:var(--accent);margin-top:8px}
+.muted{color:var(--muted)}
+.phase{border-left:3px solid var(--accent);padding:4px 0 4px 14px;margin:18px 0}
+.phase h3{font-size:17px;margin-bottom:4px}
+details{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 14px;margin:10px 0}
+summary{cursor:pointer;font-weight:700}
+@media (max-width:860px){.wrap{grid-template-columns:1fr}nav.toc{position:static;max-height:none}.bar{grid-template-columns:110px 1fr 44px}.calc label{grid-template-columns:1fr}}
+.grid2>*{min-width:0}.card{overflow-wrap:anywhere}.badges .tag{white-space:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <h4>Start</h4>
+  <a href="#verdict">Verdict</a>
+  <a href="#stopped">Where we stopped</a>
+  <h4>The spec</h4>
+  <a href="#changes">What v2.0 changes</a>
+  <a href="#annex">Old questions, now</a>
+  <a href="#spec">Spec, transcribed</a>
+  <a href="#arith">Arithmetic check</a>
+  <a href="#calc">Try the formula</a>
+  <h4>Fit</h4>
+  <a href="#code">Codebase fit</a>
+  <a href="#mfc">MF Central and CAS</a>
+  <a href="#roadmap">Roadmap fit</a>
+  <h4>Settled</h4>
+  <a href="#pratik">Pratik's questions</a>
+  <a href="#owner">Your decisions</a>
+  <h4>Build</h4>
+  <a href="#arch">Architecture</a>
+  <a href="#ui">Where the score shows</a>
+  <a href="#retire">Scorers to retire</a>
+  <a href="#phases">Build phases</a>
+  <a href="#tests">Tests and gates</a>
+  <a href="#risks">Risks</a>
+  <h4>Reference</h4>
+  <a href="#inventory">Every scorer document</a>
+  <a href="#folder">What changed in this folder</a>
+</nav>
+<main>
+
+<header class="hero">
+  <p class="muted" style="font:500 12px var(--f-mono);letter-spacing:.08em;text-transform:uppercase">Scorer V2 · 1 Dec 2026, updated 3 Dec · planning only, no code</p>
+  <h1>Scorer V2: where we stopped, what Pratik's v2.0 spec settles, and the build plan</h1>
+  <div class="box blue"><b class="t">Status 9 Dec 2026: the plans before this one are built; Scorer V2's groundwork is built inside Explore. The scorer itself is not started.</b>
+  <ul>
+  <li><b>Built, on the Explore integration branch <code>batch/x4</code> (tag <code>explore-rc</code>, re-cut after the Opus fixes).</b> The MF new features release is on staging (tag <code>mf-rc</code>, 4 Dec). The debt plan and Explore are built on the integration branch; their combined staging deploy has a written guide but has not been run. This docs branch does not contain the Explore code; everything below was read from <code>batch/x4</code>.</li>
+  <li><b>Explore built the groundwork exactly as decided on 3 Dec</b> (table below). The score is off: <code>explore.score_visible</code> defaults to false and <code>fund_score_v2</code> is empty.</li>
+  <li><b>Still to build (this plan):</b> the monthly pipeline and job (Phase 3), the Admin pieces (held list, publish and keep-held, alert), the re-pointing of every old score surface, the PDF section, and the release-day deletion of V1. V1 (<code>scorer.py</code>, <code>fund_page/score.py</code>) is still live and still imported, so nothing in the retire list has been removed.</li>
+  <li><b>Nothing in the 3 Dec decisions changed.</b> The record is still <code>2026-12-03-scorer-v2-decisions-and-resolutions.md</code>; its new section 14 lists what the code now contains and three small points to settle at the start of Phase 3.</li>
+  </ul>
+  <table>
+  <tr><th>Groundwork item (Explore v3, section 13)</th><th>State on <code>batch/x4</code></th></tr>
+  <tr><td><code>option_kind</code> normaliser and column</td><td>Built (<code>explore/normalise.py</code>, migration 0076)</td></tr>
+  <tr><td>Peer rule: under 6 not scored, 6 to 9 flagged, never merged</td><td>Built (<code>explore/peer_rule.py</code>; the minimum is the setting <code>debt.peer_min_funds</code>, default 6)</td></tr>
+  <tr><td>Fixed benchmark per category, Multi Cap = Nifty 500 Multicap 50:25:25</td><td>Built (<code>explore/benchmarks.py</code>, 11 categories, all marked verified); TER gap in bps built</td></tr>
+  <tr><td>Shared metric library</td><td>Built test-first (<code>services/metrics/library.py</code>: rolling returns, recency weights, weighted median, hit rate, capture, information ratio, Sortino, alpha, beta, R&sup2;, max drawdown, average-rank percentile, P/E score), with cross-check tests and Pratik's &sect;9.4 fixture</td></tr>
+  <tr><td>Weights, bands, missing-component rule</td><td>Built (<code>explore/score_config.py</code>: weights sum to 1.00, neutral 50, 25% missing cap, band floors); tests reproduce Nippon 77.7 and DSP 84.2 and all 25 example rows</td></tr>
+  <tr><td>Monthly P/E tables: stock, fund, index</td><td>Tables built (migration 0081); the <code>valuation-monthly</code> job (21st, 07:15), the NSE-archive backfill script and the Multi Cap blend are built. The staging backfill has not been run</td></tr>
+  <tr><td>Empty <code>fund_score_v2</code> table; J2 copies its published row</td><td>Built (migration 0079); J2 is the <code>explore-metrics</code> job and never computes a score</td></tr>
+  <tr><td>Score screens: card with 7 bars and every state, methodology page, band chip, columns and sort</td><td>Built behind the switch (<code>GET /explore/funds/{id}/score</code>, <code>/explore/score/methodology</code>, ScoreCard, methodology text for the owner to read once)</td></tr>
+  <tr><td>T-bill series (debt W6)</td><td>Built (<code>tbill-series-daily</code>, <code>tbill_backfill.py</code>, settings <code>risk_free.series</code> and <code>risk_free.max_age_days</code>, stale alert); the fund page Sharpe reads it</td></tr>
+  </table>
+  <p>Alembic head on <code>batch/x4</code> is 0083; the Scorer V2 migration takes the next number from the ledger at merge.</p>
+</div>
+<div class="box green"><b class="t">Updated 3 Dec 2026: the spec is locked. Read this box first.</b>
+  <ul>
+  <li><b>Weights corrected.</b> The PDF's weights summed to 90%, so all 25 of its example scores were on a 90-point scale. I had wrongly marked test T9 as passing on 1 Dec. Pratik confirmed on 3 Dec: Sortino becomes 15% and P/E becomes 10%. The example order barely moves; Nippon is now <b>77.7, Good, rank 2 of 25</b> (<a href="#arith">arithmetic</a>).</li>
+  <li><b>Nothing is open.</b> All 10 owner decisions are made; all 16 of Pratik's questions are closed (12 by us or you, the weights by Pratik, the last 4 from his own spec text). The PDF section, the two extras and the copy list were approved in a second pass (<a href="#pratik">list</a>). What remains is execution: staging counts, the T-bill source spike, counsel before commercial launch, the build.</li>
+  <li><b>Switchover:</b> V2 replaces V1 everywhere as soon as its first values exist, and all older scorer code is deleted in the same release (<a href="#retire">scorers to retire</a>).</li>
+  <li><b>Explore builds the scorer's foundations</b> (it comes just before the scorer): the metric library, peer rule, benchmark map, monthly P/E data, the empty score table and the score display, switched off until V2's first month. The built Admin and MF new features plans do not change.</li>
+  <li>The single record of everything settled is <code>2026-12-03-scorer-v2-decisions-and-resolutions.md</code> (this folder). The Explore, debt and MF Central plans were aligned to it on 3 Dec; the intern change note is <code>2026-12-03-scorer-v2-change-note-for-intern.md</code>.</li>
+  </ul></div>
+  <p>This reconciles the October Scorer V2 planning (paused 22 Oct) with Pratik's <i>Unifolio Fund Score v2.0 Developer Specification</i> (Nov 2026, now in this folder as <code>Unifolio_Fund_Score_v2_Developer_Specification_2026-11.pdf</code>). It also checks the spec against the code on <code>leapswitch-redesign</code> (d5c9f75b, Alembic 0054) and the plans written since: MF new features, debt funds, Explore v3, admin core and MF Central.</p>
+</header>
+
+<section id="verdict">
+<h2>Verdict</h2>
+<div class="box green"><b class="t">Pratik's v2.0 is buildable, it closes nearly every October question, and it is smaller than the October design.</b>
+It replaces the 11-component design (which his document calls "Version 1.0") with 7 metrics in 5 buckets. It limits scope to the 11 diversified-equity SEBI categories, which have clean NSE benchmarks. It replaces every "judgment call" with a fixed rule: missing = 50 plus a flag, never merge categories, one common window, Direct and Regular scored apart. All 25 rows of his Large Cap example reproduce from his component values, but on 90 points: his weights summed to 0.90, not 1.00 (corrected 3 Dec, see the box above).</div>
+<div class="stats">
+  <div class="stat"><div class="n">13 of 13</div><div class="l">October annex items settled or made moot (item 8 by decision O7)</div></div>
+  <div class="stat"><div class="n">25 / 25</div><div class="l">example scores reproduced, then recomputed at 100% weights</div></div>
+  <div class="stat"><div class="n">6</div><div class="l">benchmark TRIs needed; all 6 in the registry, Multi Cap checked live 1 Dec</div></div>
+  <div class="stat"><div class="n">16 of 16</div><div class="l">Pratik's questions closed; nothing waits on him</div></div>
+  <div class="stat"><div class="n">10 / 10</div><div class="l">product decisions made by you (1 to 3 Dec)</div></div>
+</div>
+<h3 class="sub">What we need, in order</h3>
+<ol>
+  <li><b>Pratik: nothing to answer.</b> The last four items are closed from his own spec text. The FYI note (<a href="#pratik">below</a>) is <b>not sent</b> (your call, 3 Dec); it stays as a record of what we assumed.</li>
+  <li><b>Phase 0 staging counts run 3 Dec</b> (<a href="#phases">results</a>): 9 of 11 categories score in both plans (Multi Cap with the "small peer group" flag); Contra and Dividend Yield have under 6 full-history funds, so they show "Not scored: fewer than 6 funds in this group"; 128 schemes need a price gap repair before the first run; 111 have no holdings file yet, so their P/E is set to neutral and flagged.</li>
+  <li><b>Your 10 decisions are made</b> (<a href="#owner">list</a>): out-of-scope funds show "Not scored yet"; one metric definition (V2's) everywhere; fund level only; one peer rule; one T-bill series; switch at once and delete V1.</li>
+  <li><b>The data gaps have designs</b>: the T-bill series (shared with the debt plan, history from RBI's weekly auctions); monthly stock, fund and index P/E with a backfill from NSE's archive so the 3-month average works from day one; Multi Cap 50:25:25 (series checked live, P/E built from its three parts); TER checked (the Apr 2026 definition change is harmless because V2 uses one month).</li>
+  <li><b>Build after Explore</b>, as you planned. V2 writes a new monthly table; Explore reads the published month and never computes a score itself.</li>
+</ol>
+<div class="box green"><b class="t">Settled 3 Dec: Explore uses V2's metric definitions (O2).</b>
+Explore v3 adds Sortino, alpha, up/down capture and rolling-return statistics. They now follow Pratik's §5 through one shared metric library, built once by whichever of Explore Phase 4 or V2 comes first, so the fund page never shows two Sortinos. The Explore plan was updated on 3 Dec.</div>
+<div class="box blue"><b class="t">MF Central and CAS do not change the score.</b>
+Neither touches the score formula, peer sets or inputs (NAV, TER, holdings, benchmarks). They only affect which fund row a user's holding maps to, so which score it shows, and how many holdings get one. Details <a href="#mfc">below</a>. The debt plan does touch shared code: its new category aliases change <code>canonical_category()</code>.</div>
+</section>
+
+<section id="stopped">
+<h2>Where we stopped (22 Oct)</h2>
+<p class="lead">From <code>00-RESUME-HERE.md</code> and the annex. Zero V2 code exists. The live score is still V1.</p>
+<div class="scroll"><table>
+<tr><th>Thread</th><th>State on 22 Oct</th><th>State after v2.0</th></tr>
+<tr><td class="k">Annex Section A (items 1 to 9)</td><td>All resolved except item 8's sub-question: does the Sectoral/Thematic reclassifier fix the shared <code>canonical_category()</code> (A) or apply only to V2 (B)?</td><td>Moot for V2.0: sectoral and thematic funds are out of scope. It is still open for Explore, whose Sectoral pool reads the same function (Explore v3 notes this).</td></tr>
+<tr><td class="k">Annex Section B (10 to 12) and C (13)</td><td>Not started</td><td>Answered by the spec (direct sum, 5 named bands, 25% missing-weight limit)</td></tr>
+<tr><td class="k">Task 10: frontend</td><td>Not started</td><td>Planned in <a href="#ui">Where the score shows</a></td></tr>
+<tr><td class="k">Task 11: data/compute architecture</td><td>Not started</td><td>Planned in <a href="#arch">Architecture</a></td></tr>
+<tr><td class="k">Task 12: <code>jugaad-data</code> evaluation</td><td>Not started</td><td>Not needed for V2.0: the 6 benchmarks are NSE indices already fetched through the discovery and TRI endpoints</td></tr>
+<tr><td class="k">PE/PB feasibility</td><td>Closed; paste-ready <code>compute_scheme_valuation</code></td><td>The concept is reusable, but the snippet is stale. The code moved: coverage is now 0.60 (not 0.70), factsheet P/E is read first, and the pure function <code>fund_valuation()</code> exists. V2 needs a computed-only P/E (see P6).</td></tr>
+<tr><td class="k">Benchmark research</td><td>Closed: Hybrid blend, Gold LBMA, International S&amp;P TRI × FX, Corporate Bond excluded, <code>external_series_history</code></td><td>Parked for v2.1+. None of it is needed for the 11 equity categories.</td></tr>
+</table></div>
+<p>Since 22 Oct the score has also changed on screen. On 30 Oct the Fund Quality Scorer group on Other Analytics was hidden (<code>SHOW_FUND_QUALITY_SCORES = false</code>). The V1 score is still live on the fund page, the Home "Worth a look" chip, the mobile analytics view and the legacy print view. Explore v3 (Q4 = C) will show scores and ranks everywhere behind a legal gate, using V1 until V2 lands.</p>
+</section>
+
+<section id="changes">
+<h2>What v2.0 changes: three formulas side by side</h2>
+<p class="lead">"V1 live" is the code in <code>scorer.py</code>. "v1.0 (Oct design)" is <code>Updated_and_Approved_…md</code>, the 11-component document Pratik's v2.0 calls Version 1.0.</p>
+<div class="scroll"><table>
+<tr><th>Area</th><th>V1 live (code)</th><th>v1.0 (Oct design)</th><th>v2.0 (Pratik, Nov)</th></tr>
+<tr><td class="k">Structure</td><td>Return 45 / downside risk 30 / consistency 25, re-ranked, ±0.25 TER nudge</td><td>11 components, 7 buckets</td><td>7 metrics, 5 buckets, direct weighted sum, no re-rank</td></tr>
+<tr><td class="k">Returns</td><td>0.4×3Y + 0.6×5Y CAGR</td><td>Recency-weighted mean of rolling 12m returns (linear decay, half-life 24)</td><td><b>Weighted median</b> of rolling 12/36/60m annualised returns, exponential half-life 36, blended 20/40/40 (20%)</td></tr>
+<tr><td class="k">Consistency</td><td>% of 12m windows at or above category median</td><td>Beats category average 12% + top-quartile frequency 8%</td><td><b>Hit rate vs benchmark TRI</b>, same windows and weights (15%)</td></tr>
+<tr><td class="k">Capture</td><td>None</td><td>Down Capture 7.5% + Up Capture 5%, separate</td><td><b>One ratio, Up ÷ Down</b> (25%, the largest weight), bounds [20%, 200%]</td></tr>
+<tr><td class="k">Downside</td><td>Downside deviation, MAR 0</td><td>Max drawdown 7.5%</td><td>Max drawdown <b>shown, not scored</b></td></tr>
+<tr><td class="k">Risk-adjusted</td><td>None</td><td>Sortino 10% + IR 10%</td><td>Sortino <b>15%</b> (PDF 10%, corrected 3 Dec) + IR 10%; Sortino MAR = 91-day T-bill; Jensen's alpha display only</td></tr>
+<tr><td class="k">Valuation</td><td>None</td><td>PE and PB vs category average, percentile, cheaper = higher (5%)</td><td><b>PE vs benchmark PE, penalty only</b> above 1.30×, zero at 1.80×; cheapness never rewarded (<b>10%</b>; PDF 5%, corrected 3 Dec)</td></tr>
+<tr><td class="k">Cost</td><td>±0.25 nudge</td><td>Level 6% + 24-month trend 4% (9-box matrix)</td><td><b>TER percentile within category and plan</b> (5%); trend dropped</td></tr>
+<tr><td class="k">Missing data</td><td>Fund unscored if a component is missing</td><td>Exclude and rescale weights; unscored below 50% available</td><td><b>Set to 50 + DATA_INCOMPLETE flag</b>; unscored if more than 25% of the weight is missing; never rescale</td></tr>
+<tr><td class="k">Window</td><td>Each fund's own 3–5Y history</td><td>Each fund's own history</td><td><b>One common 84-month window per category</b>; 36–84 months = provisional on a shared 36-month window; under 36 not scored</td></tr>
+<tr><td class="k">Peers</td><td>Category + plan; one Growth series per fund</td><td>Widen small categories (Gilt/CMD, duration ladder); else low-confidence</td><td><b>Never merge.</b> N under 6: no score. 6 to 9: LOW_CONFIDENCE. Direct and Regular scored separately on their own NAV</td></tr>
+<tr><td class="k">Scope</td><td>All categories</td><td>All categories, special benchmarks for each</td><td><b>11 diversified-equity categories only</b></td></tr>
+<tr><td class="k">Bands</td><td>Tier 1–5 at 80/60/40/20</td><td>Not specified</td><td>Excellent ≥80 · Good ≥65 · Average ≥50 · Below Average ≥35 · Weak</td></tr>
+<tr><td class="k">Cadence</td><td>Daily, on request, cached 15 minutes</td><td>Not specified</td><td><b>Monthly</b> as of month-end; QA hold on any move over 15 points</td></tr>
+</table></div>
+<div class="box amber"><b class="t">What v2.0 drops that the October work valued (so you can confirm it is deliberate)</b>
+<ul>
+<li>The cost <i>trend</i> ("passing on scale benefits"), with its calibrated 5 bps and 20% dead zones.</li>
+<li>Rewarding cheap valuation. v2.0 only punishes expensive valuation.</li>
+<li>Comparing consistency against peers. v2.0 compares against the benchmark, so in a year when most funds trail the index, hit rates are low across the whole category. Ranking is still relative, so the scores stay fair.</li>
+<li>Exclude-and-rescale for missing data. v2.0's 50-plus-flag is simpler, and the flag still meets October's "visible disclosure for every substitution" rule.</li>
+</ul>
+These read as Pratik's deliberate choices, listed in his §1.1. I recommend accepting them as written. The October research stays in this folder for a later version.</div>
+</section>
+
+<section id="annex">
+<h2>Every October question, now</h2>
+<div class="scroll"><table>
+<tr><th>#</th><th>October question</th><th>Status after v2.0</th></tr>
+<tr><td>1</td><td>Rolling horizons</td><td><span class="tag ok">settled</span> 12, 36 and 60-month windows, annualised, every month-end inside the 84-month window (73/49/25 windows). Reuse <code>month_end_dates</code> and <code>build_monthly_series</code>; <code>rolling_12m_returns</code> needs an h-month generalisation.</td></tr>
+<tr><td>2</td><td>Recency curve</td><td><span class="tag ok">superseded</span> Exponential, <code>w = 0.5^(age/36)</code>, normalised. The October linear-with-floor curve (half-life 24) is retired.</td></tr>
+<tr><td>3</td><td>Sampling</td><td><span class="tag ok">settled</span> Monthly, last NAV in the month (same as V1's helpers)</td></tr>
+<tr><td>4</td><td>"Category average"</td><td><span class="tag ok">moot</span> No component uses a category average any more (hit rate is vs benchmark; TER is a percentile). TER display shows the gap to the <i>median</i> in bps.</td></tr>
+<tr><td>5</td><td>Expense trend formula</td><td><span class="tag ok">moot</span> Trend dropped. The Jan–Apr 2026 TER schema caveat still matters for "total TER" (D-4).</td></tr>
+<tr><td>6</td><td>PE/PB combination and direction</td><td><span class="tag ok">superseded</span> PE only, relative to benchmark PE (3-month means), fixed penalty curve, not a percentile</td></tr>
+<tr><td>7</td><td>Benchmark per category</td><td><span class="tag ok">settled for scope</span> Six equity TRIs (§4.2). Large Cap: <b>Nifty 100</b> (decided 3 Dec, P4).</td></tr>
+<tr><td>8</td><td>Peer widening, Sectoral/Thematic A or B</td><td><span class="tag ok">decided 3 Dec</span> Never merge; 6/10 thresholds, applied everywhere (O9). Sectoral/thematic: one pool, flagged, in Explore; the 255-fund reclassifier is dropped (O7). The alias bugs (Gold ETF, Children's Fund) and the debt plan's new aliases are a separate fix, not V2's.</td></tr>
+<tr><td>9</td><td>Provisional eligibility</td><td><span class="tag ok">superseded</span> 36–84 months: provisional, scored on the shared 36-month window with horizons {12: ⅓, 36: ⅔}. Under 36 months: data only.</td></tr>
+<tr><td>10</td><td>Direct sum vs re-rank</td><td><span class="tag ok">confirmed</span> Direct weighted sum</td></tr>
+<tr><td>11</td><td>Tier bands</td><td><span class="tag ok">settled</span> 5 named bands at 80/65/50/35. Pratik's words plus a counsel check (O6).</td></tr>
+<tr><td>12</td><td>Minimum available weight</td><td><span class="tag ok">settled</span> Unscored if more than 25% of the weight is NULL</td></tr>
+<tr><td>13</td><td>"Ten components / six buckets" typo</td><td><span class="tag ok">moot</span></td></tr>
+</table></div>
+</section>
+
+<section id="spec">
+<h2>The spec, transcribed for engineers</h2>
+<p class="lead">Text extraction loses the PDF's maths symbols, so this is a clean transcription. Where this page and the PDF disagree, the PDF wins. Ambiguities go to Pratik.</p>
+<h3 class="sub">Score</h3>
+<pre>Score(f,t) = 0.20·P(Median) + 0.15·P(Hit) + 0.25·P(Capture)
+           + 0.10·P(IR)     + 0.15·P(Sortino)
+           + 0.10·S(PE)     + 0.05·P(TER)          # 0–100; round to 1 dp for display only
+# The PDF prints Sortino 0.10 and S(PE) 0.05 (sum 0.90). Pratik corrected both on 3 Dec.</pre>
+<p>P(x) is the percentile within (SEBI category, plan type) at month-end t, among eligible funds with a non-NULL x:</p>
+<pre>P(x) = (rank(x) − 1) / (N_x − 1) × 100     # rank 1 = worst, N_x = best, ties take the average rank
+TER is inverted before ranking (lower TER = higher P).</pre>
+<h3 class="sub">Configuration</h3>
+<div class="scroll"><table>
+<tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>WEIGHTS</code></td><td>20 / 15 / 25 / 10 / 15 / 10 / 5</td><td>Median, Hit, Capture, IR, Sortino, PE, TER. Asserted to sum to 1.00 at import (T9)</td></tr>
+<tr><td><code>EVAL_MONTHS</code></td><td>84</td><td>Common window (85 month-end NAVs give 84 returns)</td></tr>
+<tr><td><code>PROV_MONTHS</code></td><td>36</td><td>Window for provisional funds</td></tr>
+<tr><td><code>HORIZONS</code></td><td>{12: 0.20, 36: 0.40, 60: 0.40}</td><td>Provisional: {12: 1/3, 36: 2/3}</td></tr>
+<tr><td><code>HALF_LIFE</code></td><td>36</td><td>Months</td></tr>
+<tr><td><code>PE_SAFE / PE_ZERO</code></td><td>1.30 / 1.80</td><td>Penalty band</td></tr>
+<tr><td><code>PE_AVG_MONTHS</code></td><td>3</td><td>Months averaged for fund and benchmark PE</td></tr>
+<tr><td><code>MIN_DOWN_MONTHS</code></td><td>12</td><td>Minimum benchmark down-months for capture</td></tr>
+<tr><td><code>CAPTURE_BOUNDS</code></td><td>[20, 200]</td><td>Up or Down Capture % outside this range is a data error, so NULL</td></tr>
+<tr><td><code>MAX_MISSING_WEIGHT</code></td><td>0.25</td><td>Above this, not scored</td></tr>
+<tr><td><code>MIN_CATEGORY_N</code></td><td>10 (flag) / 6 (score)</td><td>Peer-set thresholds</td></tr>
+</table></div>
+<h3 class="sub">Metrics (§5)</h3>
+<pre># monthly returns, same 84-month window for every fund in the category
+r_t = NAV_t / NAV_(t−1) − 1         # benchmark: same from TRI (never the price index)
+
+# 5.1 Median rolling return
+for h in (12, 36, 60):
+    R_h(i) = (NAV[i] / NAV[i−h]) ** (12/h) − 1          # every month-end i with i−h inside the window
+    w(i)   = 0.5 ** (age(i) / 36), normalised to sum 1  # age 0 = latest month-end
+    Median_h = weighted_median(R_h, w)                  # first value (ascending) where cumulative weight ≥ 0.5
+Median = 0.20·Median_12 + 0.40·Median_36 + 0.40·Median_60
+
+# 5.2 Hit rate vs benchmark (same windows, same dates as the fund)
+Hit_h = Σ w(i) · 1[R_h,fund(i) > R_h,bench(i)]          # strict >
+Hit   = 0.20·Hit_12 + 0.40·Hit_36 + 0.40·Hit_60          # stored as %
+
+# 5.3 Capture ratio
+U = {months: r_bench > 0};  D = {months: r_bench < 0}   # zero months in neither
+G_X(r) = (Π_{t∈X} (1 + r_t)) ** (1/|X|) − 1              # monthly geometric mean, NOT annualised
+UpCap = G_U(fund) / G_U(bench);  DownCap = G_D(fund) / G_D(bench)
+Capture = UpCap / DownCap
+NULL if |D| &lt; 12, or UpCap% or DownCap% outside [20, 200]
+
+# 5.4 Information Ratio
+e_t = r_fund,t − r_bench,t
+TE  = stdev(e_t, ddof=1) · √12        # TE = 0 → NULL
+IR  = mean(e_t) · 12 / TE
+# Option: Jensen's alpha (OLS of excess returns) for a whole category, only if every scored fund has R² ≥ 0.70
+
+# 5.5 Sortino
+MAR = (1 + rf_annual) ** (1/12) − 1   # rf = mean of month-end 91-day T-bill yields over the window, as effective annual
+DD  = sqrt(mean(min(r_t − MAR, 0)²)) · √12   # mean over ALL months; DD = 0 → NULL
+Sortino = (CAGR_fund − rf_annual) / DD
+
+# 5.6 Valuation penalty (not a percentile)
+RelPE = mean_3m(PE_fund) / mean_3m(PE_bench)
+S(PE) = 100                           if RelPE ≤ 1.30
+      = 100 · (1.80 − RelPE) / 0.50   if 1.30 &lt; RelPE &lt; 1.80
+      = 0                             if RelPE ≥ 1.80
+RelPE &lt; 0.60 → keep the score, raise PE_DATA_CHECK
+
+# 5.7 Cost
+P(TER) = percentile of −ter_total within category and plan; store (ter − same-plan median) in bps for display</pre>
+<h3 class="sub">Gating (§6)</h3>
+<div class="scroll"><table>
+<tr><th>Rule</th><th>Condition</th><th>Action</th></tr>
+<tr><td class="k">Full</td><td>History ≥ 84 months</td><td>Score on the 84-month window</td></tr>
+<tr><td class="k">Provisional</td><td>36 ≤ history &lt; 84</td><td>Score on the latest 36 months with horizons {12: ⅓, 36: ⅔}, ranked against <b>all</b> peers recomputed on the same 36 months. Flag PROVISIONAL.</td></tr>
+<tr><td class="k">Not scored</td><td>History &lt; 36</td><td>Show data only</td></tr>
+<tr><td class="k">Small peer set</td><td>6 ≤ N &lt; 10</td><td>Score, with LOW_CONFIDENCE</td></tr>
+<tr><td class="k">Too few peers</td><td>N &lt; 6</td><td>No score. Never merge categories.</td></tr>
+<tr><td class="k">Missing component</td><td>NULL (not computable or failed a bound)</td><td>Set to 50 and flag <code>DATA_INCOMPLETE:&lt;component&gt;</code>. Over 25% of the weight NULL means not scored.</td></tr>
+</table></div>
+<h3 class="sub">Scope (§4.2)</h3>
+<div class="scroll"><table>
+<tr><th>SEBI category</th><th>Benchmark TRI</th><th>In our registry?</th></tr>
+<tr><td>Large Cap</td><td>Nifty 100 TRI <i>or</i> BSE 100 TRI (never mix)</td><td><span class="tag ok">Nifty 100</span> <span class="tag no">no BSE source</span></td></tr>
+<tr><td>Large &amp; Mid Cap</td><td>Nifty LargeMidcap 250 TRI</td><td><span class="tag ok">yes</span></td></tr>
+<tr><td>Mid Cap</td><td>Nifty Midcap 150 TRI</td><td><span class="tag ok">yes</span></td></tr>
+<tr><td>Small Cap</td><td>Nifty Smallcap 250 TRI</td><td><span class="tag ok">yes</span></td></tr>
+<tr><td>Multi Cap</td><td>Nifty 500 Multicap 50:25:25 TRI</td><td><span class="tag gap">registered, unverified</span> today Multi Cap maps to Nifty 500</td></tr>
+<tr><td>Flexi Cap, Focused, ELSS, Value, Contra, Dividend Yield</td><td>Nifty 500 TRI</td><td><span class="tag ok">yes</span></td></tr>
+</table></div>
+<p>Out of scope and never passed to the scorer: debt, hybrid, index funds and ETFs, sectoral and thematic, solution-oriented, FoF and international.</p>
+<h3 class="sub">Output record (§8) and display-only metrics (§11)</h3>
+<p>Per fund, plan and month-end: <code>tier</code> (FULL/PROVISIONAL), 7 raw values, 7 component scores, <code>score</code>, <code>band</code>, <code>rank</code>, <code>peer_count</code>, <code>flags[]</code> (PROVISIONAL, LOW_CONFIDENCE, DATA_INCOMPLETE:x, PE_DATA_CHECK), and <code>display_only</code> JSON: max drawdown, up capture, down capture, alpha, beta, R², tracking error, TER vs median (bps), style tag.</p>
+</section>
+
+<section id="arith">
+<h2>Arithmetic check</h2>
+<p class="lead">Recomputed independently from the spec's own numbers on 1 Dec; corrected on 3 Dec.</p>
+<div class="box amber"><b class="t">Correction (3 Dec): the PDF's weights sum to 0.90, and I missed it on 1 Dec.</b>
+20 + 15 + 25 + 10 + 10 + 5 + 5 = 90. Every score in §9.3 and §9.4 is on a 90-point scale, so a fund that topped every component would score 90, and test T9 ("weights sum to 1.00") fails against the PDF's own table. Reproducing the example only proved the arithmetic was consistent with itself, not that the weights were right. Pratik confirmed on 3 Dec: the missing 10% goes 5% to Sortino (now 15%) and 5% to valuation (now 10%).</div>
+<h3 class="sub">The example at the corrected weights</h3>
+<p>Same component percentiles as the PDF, kept unrounded. The order barely moves: the top 11 keep their places, and three pairs lower down swap by one place (Baroda/Franklin, ABSL/SBI, Kotak/Groww). Every score rises by 5 to 10 points (5 from P/E, because all 25 funds score 100 there, plus 5% of the Sortino percentile), and eleven funds move up one band. That is why question R2 below matters.</p>
+<div class="scroll"><table>
+<tr><th>Rank</th><th>Fund</th><th>PDF (90 points)</th><th>Corrected</th><th>Band now</th></tr>
+<tr><td>1</td><td>DSP</td><td>74.5 Good</td><td><b>84.2</b></td><td>Excellent</td></tr>
+<tr><td>2</td><td>Nippon (the worked fund)</td><td>70.8 Good</td><td><b>77.7</b></td><td>Good</td></tr>
+<tr><td>3</td><td>Bandhan</td><td>67.8 Good</td><td>74.0</td><td>Good</td></tr>
+<tr><td>4</td><td>Invesco</td><td>65.2 Good</td><td>72.8</td><td>Good</td></tr>
+<tr><td>5</td><td>Taurus (capture missing, 50)</td><td>63.3 Average</td><td>68.8</td><td>Good</td></tr>
+<tr><td>6–8</td><td>Edelweiss, Canara, HSBC</td><td>60.4, 60.0, 56.7 Average</td><td>68.5, 67.6, 66.4</td><td>Good</td></tr>
+<tr><td>9–11</td><td>Axis, ICICI, PGIM</td><td>53.8, 51.4, 50.6</td><td>61.0, 59.9, 59.5</td><td>Average</td></tr>
+<tr><td>12–15</td><td>Baroda, Franklin, HDFC, ABSL</td><td>49.6, 50.4, 46.3, 41.7</td><td>58.4, 57.6, 55.4, 51.7</td><td>Average</td></tr>
+<tr><td>16–19</td><td>SBI, Mirae, Tata, UTI</td><td>42.9, 40.8, 40.6, 38.3</td><td>49.3, 49.1, 48.6, 43.3</td><td>Below Average</td></tr>
+<tr><td>20–22</td><td>Union, Kotak, Groww</td><td>32.2, 27.8, 30.7 Weak</td><td>38.0, 37.1, 36.8</td><td>Below Average</td></tr>
+<tr><td>23–25</td><td>JM, LIC, Mahindra</td><td>27.2, 25.0, 19.5</td><td>32.4, 30.6, 26.1</td><td>Weak</td></tr>
+</table></div>
+<div class="grid2">
+<div class="card"><h4>Worked example (Nippon India Large Cap, Regular)</h4>
+<ul>
+<li>Median = 0.2×0.97 + 0.4×12.93 + 0.4×14.22 = <b>11.05%</b> ✓</li>
+<li>Hit: z = −0.384, +0.340, +1.575 → Φ = 35.0, 63.3, 94.2 → blend <b>70.0%</b> ✓</li>
+<li>PDF weights: 18.33 + 14.38 + 18.48 + 6.52 + 3.75 + 5.00 + 4.38 = 70.83 → 70.8 (on 90 points)</li>
+<li>Corrected weights: 18.33 + 14.38 + 18.48 + 6.52 + <b>5.63</b> + <b>10.00</b> + 4.38 = <b>77.71 → 77.7</b>, Good, rank 2 of 25</li>
+</ul></div>
+<div class="card"><h4>All 25 rows of §9.4</h4>
+<p>Every stated score reproduces to within 0.05 once each percentile is snapped back to its exact rank fraction (k/24 or k/23).</p>
+<p><b>Implementation rule this proves:</b> keep percentiles unrounded and round only the final score. On the PDF's weights, DSP from the rounded table values gives 74.56 (would display 74.6); from exact ranks 74.54, the spec's 74.5.</p></div>
+<div class="card"><h4>Unit tests T1–T9, T12</h4>
+<ul>
+<li>T1–T3: pe_score(1.20)=100, (1.30)=100, (1.55)=50.0, (1.80)=0, (2.40)=0 ✓</li>
+<li>T4: ranks 1, 2.5, 2.5, 4 → [0, 50, 50, 100] ✓</li>
+<li>T5: TER [1.5, 2.0, 2.5] inverted → [100, 50, 0] ✓</li>
+<li>T7/T8: missing weights 0.10 (scored) and 0.45 (not scored) ✓</li>
+<li>T9: weights sum to 1.00 <b>✗ against the PDF (0.90)</b>; ✓ with the 3 Dec correction</li>
+<li>T10/T11 expected values change to the corrected weights: Nippon 77.7, DSP 84.2 (with DATA_INCOMPLETE:ir)</li>
+</ul></div>
+<div class="card"><h4>Caveats in the example (Pratik says so himself)</h4>
+<p>The capture, IR and Sortino values come from an NGEN export, not our formulas. The rolling metrics are approximated with Φ(·), and benchmark returns and PE are assumed. So T10 and T11 test <b>aggregation</b> from given components, not our metric code. Production numbers will not match NGEN's.</p></div>
+</div>
+</section>
+
+<section id="calc">
+<h2>Try the formula</h2>
+<p class="lead">Seven component scores in, the score and band out, at the corrected weights. The starting values are Nippon's from §9.3.</p>
+<div class="calc" id="calcbox">
+  <label>P(Median) · 20% <input type="range" min="0" max="100" step="0.1" value="91.7" data-w="0.20"><span>91.7</span></label>
+  <label>P(Hit) · 15% <input type="range" min="0" max="100" step="0.1" value="95.8" data-w="0.15"><span>95.8</span></label>
+  <label>P(Capture) · 25% <input type="range" min="0" max="100" step="0.1" value="73.9" data-w="0.25"><span>73.9</span></label>
+  <label>P(IR) · 10% <input type="range" min="0" max="100" step="0.1" value="65.2" data-w="0.10"><span>65.2</span></label>
+  <label>P(Sortino) · 15% <input type="range" min="0" max="100" step="0.1" value="37.5" data-w="0.15"><span>37.5</span></label>
+  <label>RelPE → S(PE) · 10% <input type="range" min="0.5" max="2.2" step="0.01" value="1.06" data-w="0.10" data-pe="1"><span>1.06</span></label>
+  <label>P(TER) · 5% <input type="range" min="0" max="100" step="0.1" value="87.5" data-w="0.05"><span>87.5</span></label>
+  <div class="out" id="calcout">77.7 · Good</div>
+  <div class="muted" id="calcpe" style="font-size:13px"></div>
+</div>
+</section>
+
+<section id="code">
+<h2>Codebase fit: what exists, what's missing</h2>
+<p class="lead">Read from the code on 1 Dec (d5c9f75b), not from older docs.</p>
+<div class="scroll"><table>
+<tr><th>Spec input</th><th>Today</th><th>Gap to close</th></tr>
+<tr><td class="k">fund_master: plan type</td><td><span class="tag ok">exists</span> <code>schemes.plan_type</code> (DIRECT/REGULAR, nullable, regex-derived)</td><td>A NULL plan must be "not scored", never pooled. V1 passes a NULL plan into <code>get_category_peers</code>, which then mixes both plans. <code>performance_ranking.is_rankable</code> already refuses NULL; V2 must too.</td></tr>
+<tr><td class="k">fund_master: option</td><td><span class="tag gap">no column</span> Inferred in memory (<code>_is_growth_option</code>, <code>ter._option_key</code>)</td><td>Add <code>schemes.option_kind</code>. Explore v3 plans the same field (<code>option_kind</code>), so build it once in whichever lands first.</td></tr>
+<tr><td class="k">fund_master: inception</td><td><span class="tag gap">not stored</span> The fund page uses the first <code>nav_history</code> date</td><td>Use the first NAV date as history start; it is safe for the 84/36 gates. Optionally store <code>first_nav_date</code>.</td></tr>
+<tr><td class="k">Peer set per plan, Growth only</td><td><span class="tag ok">mostly</span> <code>get_category_peers()</code> groups by (AMC, base name), filters by plan, picks one Growth series</td><td>V2 scores <i>each plan's own Growth NAV</i>: a Regular plan is ranked on Regular NAV against Regular peers. The current function already does this when a plan is given. Add a test for T12.</td></tr>
+<tr><td class="k">nav_daily</td><td><span class="tag ok">exists</span> <code>nav_history</code>, full mfapi history; universe backfill script (manual)</td><td>Confirm that every in-scope Growth Direct and Regular scheme has 85 month-ends on staging (a one-off query, Phase 0).</td></tr>
+<tr><td class="k">benchmark_tri</td><td><span class="tag ok">5 of 6</span> 79-index registry; TRI history from 1990, daily at 06:00</td><td>Multicap 50:25:25 TRI checked live 1 Dec (daily from 1 Apr 2005, 5,374 rows): mark it verified (one line). Add a V2 category-to-benchmark map; V2 must not fall back silently ("never mix").</td></tr>
+<tr><td class="k">benchmark_valuation (index PE)</td><td><span class="tag gap">2 indices</span> Nifty 50 and Nifty 500 only, last 9 days per run, no backfill</td><td>Extend to the 5 published V2 indices and backfill (the NSE endpoint returned 2019–2026 in one call). Multi Cap has no NSE P/E: built from its three parts, 1/(0.5/PE<sub>N100</sub> + 0.25/PE<sub>Mid150</sub> + 0.25/PE<sub>Small250</sub>). Extract month-end values.</td></tr>
+<tr><td class="k">portfolio_valuation (fund PE monthly)</td><td><span class="tag gap">partial</span> Harmonic-mean code exists (<code>fund_valuation</code>), but stock P/E is overwritten daily and reads factsheet P/E first</td><td>New monthly snapshot of the <i>computed</i> fund P/E per scheme at each month-end, from that month's disclosure and that day's stock P/E. New <code>stock_valuation_monthly</code> snapshot at each month-end, backfilled from NSE's archive of the daily <code>PE_{DDMMYY}.csv</code> files (back to at least Nov 2024); with the 6 months of holdings we keep, the 3-month average works on the first run (P7).</td></tr>
+<tr><td class="k">fund_ter</td><td><span class="tag ok">exists</span> <code>scheme_ter</code> per month, AMFI R_TER/D_TER as-is</td><td>Checked 2 Dec: AMFI's <code>R_TER</code>/<code>D_TER</code> is the total for every month. The definition changed Mar→Apr 2026 (BaseTER + 6A(b) + 6A(c) + GST, then BER + brokerage + transaction cost + statutory levies); harmless because V2 ranks one month, all funds on the same basis. Use the TER for month t, not "latest".</td></tr>
+<tr><td class="k">risk_free</td><td><span class="tag no">missing</span> Constant 6.5% in config (Sharpe only); V1 downside uses MAR 0</td><td>One dated 91-day T-bill series for the whole app (O8): the debt plan's <code>tbill-series-daily</code> job going forward, RBI weekly auction yields as the history backfill. See the decisions file, section 6.</td></tr>
+<tr><td class="k">Metrics</td><td><span class="tag gap">partial</span> Month-end helpers, 12m rolling; drawdown, beta and Sharpe only on the fund page (daily)</td><td>New: h-month rolling, weighted median, hit vs benchmark, capture, IR, Sortino (rf), alpha/beta/R² (monthly OLS), monthly max drawdown, average-rank percentile.</td></tr>
+<tr><td class="k">Persistence</td><td><span class="tag gap">V1 only</span> <code>fund_scores</code> (final score, tier) per scheme per day, held schemes only; per-user <code>analytics_sections.score</code></td><td>New table <code>fund_score_v2</code> (§8 record), monthly, whole in-scope universe, with <code>formula_version</code> and publication status</td></tr>
+<tr><td class="k">Jobs and admin</td><td><span class="tag gap">planned</span> VM cron + <code>run-job.sh</code>; Admin Jobs (AD1-19) is a plan only: JobRegistry, "attention" status, "Needs a person" list</td><td>A monthly <code>scorer-v2-monthly</code> job, registered in the Admin job catalog. The QA hold is reviewed by you on the Admin "Needs a person" list, with a <code>SCORER_V2_ALERT held=…</code> line that sends the ATTENTION email (O5).</td></tr>
+<tr><td class="k">Frontend</td><td>V1 score live on the fund page ScoreCard, Home chip, mobile analytics and legacy print; Other Analytics group hidden</td><td>See <a href="#ui">Where the score shows</a></td></tr>
+</table></div>
+<div class="box amber"><b class="t">Pre-existing gap noticed along the way (not V2's job, worth a ticket)</b>
+The 30 Oct "hide Fund Quality Scores" flag covers Other Analytics only, but the <b>mobile</b> analytics view (<code>MobileAnalyticsView.tsx:185</code>) still renders <code>ScorerSection</code>. If the intent was "no portfolio-level scorer group anywhere", mobile is inconsistent. The legacy <code>/print/analytics</code> view also renders it. The Batch I PDF export skips it correctly.</div>
+</section>
+
+<section id="mfc">
+<h2>How MF Central and CAS import affect the score</h2>
+<div class="grid2">
+<div class="card"><h4>No effect on the formula</h4><p>MF Central returns an investor's CAS (folios, schemes by ISIN, transactions). It has no scheme master, NAV history, TER, holdings disclosure or benchmark. Its plan adds request, call and token tables, plus the P1-0b ledger tables (<code>folio_facts</code>, <code>member_coverage</code>, …), and leaves schemes untouched. The new-features plan says it outright: the Fund Score "does not touch this plan". MF Central execution is also on hold pending the CAS Agreement.</p></div>
+<div class="card"><h4>Effect on which score a user sees</h4>
+<ul>
+<li><b>Mapping</b>: a holding's score comes from the Scheme row its ISIN maps to. MF Central gives ISIN but no AMFI code, so empty-ISIN rows fall back to name plus AMC and land in "needs a match". Under V2 the exact plan matters more, because Direct and Regular have different scores.</li>
+<li><b>Plan unknown</b>: CAS rows can end up <code>plan_type = unclassified</code>. V2 shows "Not scored: plan type unknown" rather than guessing (V1 currently mixes plans here).</li>
+<li><b>IDCW holdings</b>: these show the score of the Growth plan of the same plan type, with V1's existing "ranked as" note.</li>
+<li><b>Coverage</b>: MF Central may surface demat and closed folios that a PDF misses, so more holdings get a score in the portfolio roll-up. The market-wide universe is unchanged.</li>
+</ul></div>
+</div>
+</section>
+
+<section id="roadmap">
+<h2>Roadmap fit</h2>
+<p class="lead">Your order: MF new features program (13 batches), then Explore (v3, 1 Dec), then Scorer V2. The debt plan runs inside the same program.</p>
+<div class="scroll"><table>
+<tr><th>Plan</th><th>Touches the scorer how</th><th>What V2 should do</th></tr>
+<tr><td class="k">MF new features master plan (1 Dec)</td><td>Lists Scorer V2 as restarted (3 Dec), built after this plan and Explore. Admin core (built) adds Jobs, settings and the "Needs a person" list with hooks other plans register into; its plan is not changed. None of its features needs a scorer change.</td><td>Use the job catalog, the setting specs and the attention status. Build no admin pieces of its own.</td></tr>
+<tr><td class="k">Debt funds plan (28 Nov)</td><td>Builds a <b>dated T-bill series job</b>. Adds category aliases (Low Duration, Floater, Sectoral Debt) to <code>canonical_category()</code>. Debt funds show "Not scored yet: our score covers diversified equity funds for now" (updated 3 Dec). The October merge-to-15 peer groups are dropped; the peer-median line uses the one peer rule (6).</td><td>Reuse the T-bill series as <code>risk_free</code>. Use the same "Not scored yet" wording for every out-of-scope category (O1).</td></tr>
+<tr><td class="k">Explore v3 (1 Dec)</td><td>Q4 = C: scores and ranks everywhere, behind a per-page Admin switch, legal review and a methodology page. New nightly <code>explore_fund_metrics</code> table with a Score column group and <code>formula_version</code>. Adds Sortino, alpha and capture; uses V1 until V2. Pools under 5 funds show no score.</td><td>V2 writes <code>fund_score_v2</code>; J2 copies the published month's V2 row into the metrics table and flips <code>formula_version</code>. Updated 3 Dec: one metric library (O2), pool minimum 6 with the 6–9 flag (O9), band words, fixed category benchmarks, computed P/E, the T-bill series.</td></tr>
+<tr><td class="k">MF Central (on hold)</td><td>None, see above</td><td>Nothing</td></tr>
+<tr><td class="k">Gold and Real Estate</td><td>None</td><td>Nothing</td></tr>
+</table></div>
+</section>
+
+<section id="pratik">
+<h2>Pratik's 16 questions: all closed</h2>
+<p class="lead">On 1 Dec these were 16 open questions. On 2 and 3 Dec we resolved them from the spec, the code and live data, or you decided them. P2 (the weights) was answered by Pratik himself. The four items that were left on 3 Dec morning were closed the same day from his own spec text (table below). Nothing waits on him.</p>
+<div class="scroll"><table>
+<tr><th>#</th><th>Question</th><th>Answer</th><th>By</th></tr>
+<tr><td>P1</td><td>Sortino's risk-free rate</td><td>Mean of the month-end 91-day T-bill yields over the scoring window, as an effective annual rate. Ranks barely move against a flat 6.5% (Spearman 0.998)</td><td>Us; you chose the series (O8)</td></tr>
+<tr><td>P2</td><td>Weights sum to 90%</td><td>Sortino 15%, P/E 10%</td><td><b>Pratik, 3 Dec</b></td></tr>
+<tr><td>P3</td><td>Missing fixture CSV</td><td>Built from §9.4 at the corrected weights</td><td>Us</td></tr>
+<tr><td>P4</td><td>Large Cap benchmark</td><td>Nifty 100 TRI (we have no BSE source)</td><td>You, 3 Dec</td></tr>
+<tr><td>P5</td><td>Fund P/E source</td><td>Computed by us from holdings only; never the factsheet P/E ("one provider for all funds")</td><td>You, 3 Dec</td></tr>
+<tr><td>P6</td><td>Benchmark P/E basis</td><td>NSE's published index P/E; Multi Cap built from its three parts; the 0.60 PE_DATA_CHECK flag catches gross bias</td><td>Us (FYI to Pratik)</td></tr>
+<tr><td>P7</td><td>3-month P/E history at launch</td><td>Backfilled from NSE's daily P/E archive plus the 6 months of holdings we keep; full 3 months on the first run</td><td>You, 3 Dec ("works")</td></tr>
+<tr><td>P8</td><td>Low holdings coverage</td><td>Below 60% of equity value: P/E NULL, so 50 + flag</td><td>Us</td></tr>
+<tr><td>P9</td><td>What "84 months" counts</td><td>85 month-end points, 84 monthly returns</td><td>Us</td></tr>
+<tr><td>P10</td><td>Provisional rule</td><td>As the spec says: shared 36-month window, horizons 12 and 36</td><td>You, 3 Dec (confirm R3)</td></tr>
+<tr><td>P11</td><td>Ranks</td><td>Full-history funds ranked; provisional funds scored, not ranked; equal scores share the rank (1, 2, 2, 4)</td><td>Us</td></tr>
+<tr><td>P12</td><td>IR or alpha</td><td>Always IR; alpha, beta, R² display only</td><td>Us</td></tr>
+<tr><td>P13</td><td>Style tag</td><td>Not in V2.0</td><td>Us</td></tr>
+<tr><td>P14</td><td>QA hold</td><td>A held fund shows last month's published score with "Being reviewed"; the first month has nothing to compare and is exempt; you release it (O5)</td><td>Us and you</td></tr>
+<tr><td>P15</td><td>TER basis</td><td>AMFI total TER for month t; the Apr 2026 definition change is harmless for a one-month rank</td><td>Us (checked 2 Dec)</td></tr>
+<tr><td>P16</td><td>Index funds with an equity label</td><td>Excluded by category plus the index flag (name as a backstop)</td><td>Us</td></tr>
+</table></div>
+<h3 class="sub">The last four, closed from the spec text (3 Dec)</h3>
+<div class="scroll"><table>
+<tr><th>#</th><th>Item</th><th>Why it looked open</th><th>Closed by</th></tr>
+<tr><td>R2</td><td>A fund with no P/E scores 50 while almost every peer scores 100. Intended?</td><td>At 10% weight that costs 5 points. And because nearly every fund scores 100, the metric adds about 10 points to everyone; in his example, with the Sortino change, eleven of 25 funds move up a band</td><td>§6.3 sets every missing component to 50 and Pratik confirmed it on 3 Dec; §9.5 says himself the penalty is rarely triggered and S(PE) is 100 for every full fund, and he still raised its weight. Intended</td></tr>
+<tr><td>R3</td><td>A provisional fund has exactly one 36-month window, so two thirds of its hit rate is one pass or fail (0% or 100%). Intended?</td><td>Provisional hit rates cluster at the extremes</td><td>§6 states the 36-month window and horizons {12: ⅓, 36: ⅔} explicitly; provisional funds are flagged and unranked</td></tr>
+<tr><td>Confirm</td><td>Up and down capture from <i>monthly</i> geometric means, not annualised</td><td>On his example the choice reorders up to about 10 of 25 funds</td><td>§5.3's formula has exponent 1/|X|: monthly. His example used NGEN's values, which he flags in §9.1</td></tr>
+<tr><td>FYI</td><td>NSE's index P/E includes loss-makers and uses consolidated earnings; our fund P/E excludes loss-makers. Multi Cap P/E built from its parts. Risk-free = T-bill average over the window</td><td>Information only</td><td>Optional FYI below</td></tr>
+</table></div>
+<div class="box"><b class="t">FYI note to Pratik: not sent (your call, 3 Dec). Kept as a record of what we assumed.</b>
+<p>Hi Pratik, thanks for the weight fix (Sortino 15%, valuation 10%). We are building v2.0 exactly as written. For your information: (1) Large Cap uses Nifty 100 TRI; (2) fund P/E is computed by us from holdings for every fund (no factsheet P/E); benchmark P/E is NSE's published index P/E, which includes loss-makers, while our fund P/E excludes them, and the 0.60 PE_DATA_CHECK flag watches for bias; (3) Multi Cap's P/E is built from its parts, 1/(0.5/PE<sub>Nifty100</sub> + 0.25/PE<sub>Midcap150</sub> + 0.25/PE<sub>Smallcap250</sub>), as NSE publishes none for the 50:25:25 index; (4) the risk-free rate is the average month-end 91-day T-bill yield over each fund's window; (5) capture uses monthly geometric means as in §5.3, so our values will differ from NGEN's; (6) at the corrected weights your example gives Nippon 77.7 (Good, rank 2) and DSP 84.2 (Excellent). Shout if any of this is not what you intended.</p></div>
+<div class="box blue"><b class="t">Missing data, in depth (settled: as the spec says, Pratik confirmed 3 Dec)</b>
+A component that cannot be computed scores a neutral 50 and the record carries <code>DATA_INCOMPLETE:&lt;metric&gt;</code>; the other weights are never stretched over the gap. Why: in his example DSP has no information ratio. With 50 it scores 74.5 (PDF basis); dropping the component and re-spreading the weights (our October rule) would have given 77.3, so the gap would have helped it. If more than 25% of the weight is missing the fund is not scored; exactly 25% still scores (Taurus, missing only capture, scores).</div>
+</section>
+
+<section id="owner">
+<h2>Your decisions (made 1 to 3 Dec)</h2>
+<div class="scroll"><table>
+<tr><th>#</th><th>Decision</th><th>Your answer</th><th>What it means in the build</th></tr>
+<tr><td>O1</td><td>Funds outside the 11 categories</td><td>"Not scored yet"</td><td>Hybrid, index, debt, sectoral, international, solution funds show the reason, never a blank or another formula. Hybrid and sectoral holders lose today's V1 number; the release note says so</td></tr>
+<tr><td>O2</td><td>Metric definitions</td><td>One definition: V2's</td><td>One shared metric library (Pratik §5) for V2, Explore and the fund page</td></tr>
+<tr><td>O3</td><td>Portfolio score</td><td>Fund level only</td><td>No portfolio or household roll-up number. V2 appears everywhere an older score ever appeared, in a better form (<a href="#ui">surfaces</a>)</td></tr>
+<tr><td>O4</td><td>IDCW plans</td><td>Growth twin, else not scored</td><td>"Scored on the Growth plan of this fund"</td></tr>
+<tr><td>O5</td><td>Who reviews a QA hold</td><td>You, in Admin, plus an email alert</td><td><code>SCORER_V2_ALERT held=…</code> line sets the job to "attention" and sends the ATTENTION email; release or keep on the "Needs a person" list</td></tr>
+<tr><td>O6</td><td>Band words</td><td>Pratik's words plus counsel</td><td>Excellent, Good, Average, Below Average, Weak; Explore's "Strong" goes</td></tr>
+<tr><td>O7</td><td>Sectoral / thematic</td><td>One pool, flagged</td><td>Explore keeps one Sectoral/Thematic pool with a flag; the 255-fund reclassifier is dropped (V2.0 does not score sectoral funds)</td></tr>
+<tr><td>O8</td><td>Risk-free rate</td><td>One dated 91-day T-bill series (my recommendation; deep dive in the decisions file, section 6)</td><td>Debt plan's daily job going forward, RBI weekly auctions for history; Admin holds which series and the stale limit, never a typed rate; the 6.5% in <code>config.py</code> is removed</td></tr>
+<tr><td>O9</td><td>Peer groups</td><td>One rule everywhere</td><td>Below 6 funds: no score or rank; 6 to 9: "small peer group" flag; never merge. Applies to V2, Explore pools, the category card and the debt peer-median line</td></tr>
+<tr><td>O10</td><td>Switchover</td><td>Replace V1 at once, delete old code</td><td>The release that ships V2 runs the first month on deploy day, switches every surface and deletes all older scorer code (<a href="#retire">list</a>). No shadow period, no beta badge</td></tr>
+</table></div>
+</section>
+
+<section id="arch">
+<h2>Architecture</h2>
+<h3 class="sub">Data flow (monthly)</h3>
+<pre>month-end t
+  ├─ nav_history ───────────────┐   (daily job, already running)
+  ├─ benchmark_index_history TRI┤   (daily job, +Multi Cap verified)
+  ├─ benchmark PE (6 indices) ──┤   (extend refresh_index_valuations, backfill)
+  ├─ fund_pe_monthly ───────────┤   NEW: computed harmonic P/E per scheme at t
+  ├─ scheme_ter (month t) ──────┤   (existing monthly)
+  └─ risk_free (T-bill) ────────┘   (tbill-series-daily, shared with the debt plan)
+                │
+     scorer-v2-monthly job (≈ 12th of t+1, after disclosures land ~10th)
+                │  for C in 11 categories × p in {Direct, Regular}:
+                │     full run (84m) → percentiles → components → score/band/flags
+                │     provisional run (36m, all ≥36m funds) → provisional rows
+                │     QA: |score − last published| &gt; 15 → status HELD
+                ▼
+     fund_score_v2  (status: DRAFT → PUBLISHED / HELD; formula_version='v2.0')
+                │
+     ├─ API: /fund-page/{id}/score, /analytics/funds/{id}/score (v2 payload)
+     ├─ explore_fund_metrics (J2 copies the published month)
+     └─ Home chip and card, Other Analytics "Fund scores", mobile, PDF (fund level only, no roll-up)</pre>
+<h3 class="sub">New tables (one migration)</h3>
+<div class="scroll"><table>
+<tr><th>Table</th><th>Key</th><th>Columns</th></tr>
+<tr><td class="k"><code>fund_score_v2</code></td><td>(scheme_id, as_of, formula_version)</td><td>plan_type, category, tier, 7 raw values, 7 component scores, score, band, rank, peer_count, flags[], display_only JSON, status (DRAFT/PUBLISHED/HELD), held_reason, computed_at, published_at</td></tr>
+<tr><td class="k"><code>fund_pe_monthly</code></td><td>(scheme_id, month_end)</td><td>pe, coverage_pct, disclosure_as_of, source='computed'</td></tr>
+<tr><td class="k"><code>stock_valuation_monthly</code></td><td>(isin, month_end)</td><td>pe, pb, source ('daily_snapshot' or 'nse_archive')</td></tr>
+<tr><td class="k"><code>scorer_category_benchmark</code> (or a constant map in code)</td><td>canonical category</td><td>index_code; in-scope flag</td></tr>
+<tr><td class="k"><code>schemes.option_kind</code></td><td>column</td><td>growth / idcw_payout / idcw_reinvest / unknown (shared with Explore)</td></tr>
+</table></div>
+<h3 class="sub">Code layout</h3>
+<ul>
+<li><code>services/analytics/scorer_v2/config.py</code>: §4.3 constants with the corrected weights (Sortino 0.15, PE 0.10), asserted to sum to 1.00 at import (T9)</li>
+<li><code>scorer_v2/metrics.py</code>: pure functions over month-end arrays, no DB access (rolling, weighted median, hit, capture, IR, Sortino, OLS, drawdown, pe_score, pct_rank)</li>
+<li><code>scorer_v2/universe.py</code>: in-scope categories, eligible funds per (category, plan), history gates, benchmark map</li>
+<li><code>scorer_v2/pipeline.py</code>: §7, bulk-loads series and writes rows; idempotent per (t, formula_version)</li>
+<li><code>scripts/jobs/scorer_v2_monthly.py</code> (job name <code>scorer-v2-monthly</code>): cron plus Admin catalog entry; <code>--as-of</code> for the deploy-day run and reruns</li>
+<li><code>scorer.py</code> (V1) and every other older scorer file are deleted in the V2 release (<a href="#retire">list</a>)</li>
+</ul>
+</section>
+
+<section id="ui">
+<h2>Where the score shows, and how</h2>
+<p class="lead">Your rule (O3, O10): fund level only, and V2 returns to every place any older score was ever shown, in a better form. The list below comes from a full search of the code and its history on 3 Dec. There have been exactly two scorers: the V1 Fund Quality Score (live) and the A09 five-factor composite ranking (removed 31 Oct, replaced by Performance Ranking). Nothing else in the app is a score.</p>
+<div class="scroll"><table>
+<tr><th>Surface</th><th>What was there</th><th>Status today</th><th>V2 form</th></tr>
+<tr><td class="k">Fund page, Overview score card (<code>ScoreCard.tsx</code> via <code>StatBand</code>)</td><td>V1 ring, tier, three ingredient bars</td><td>Live (26 Oct)</td><td>Ring with score and band (copy approved 3 Dec), "Rank 2 of 25 · Large Cap, Regular · as of 30 Nov 2026", a peer strip (every fund in the group as a dot, this one highlighted), the 7 bars in plain words, the change since last month, and all states below</td></tr>
+<tr><td class="k">Home "Worth a look" (<code>worth.py</code> <code>weak_fund</code> card, <code>scoreChip</code>)</td><td>"Score: &lt;word&gt;" chip; the weak-fund card fires on V1 tier 1</td><td>Live (26 Oct)</td><td>The chip shows the V2 band; the card fires on band Weak, with one reason line from the weakest bucket ("Weak: trailed the Nifty 100 in most rolling 3-year periods"). A second card fires when a held fund drops a band month on month (approved 3 Dec)</td></tr>
+<tr><td class="k">Mobile Analytics tab (<code>MobileAnalyticsView.tsx</code> scorer section)</td><td>V1 portfolio roll-up plus per-fund cards</td><td>Live (never hidden: the 31 Oct flag covered desktop only)</td><td>"Your funds' scores": one row per held fund with band chip, score and rank, sorted by score; a count line "7 of 9 funds scored; 2 not scored yet (hybrid)". No portfolio number</td></tr>
+<tr><td class="k">Other Analytics "Fund Quality Scorer" group (<code>ScorerGroup.tsx</code>)</td><td>V1 portfolio roll-up and per-fund cards</td><td>Hidden since 31 Oct (<code>SHOW_FUND_QUALITY_SCORES = false</code>)</td><td>Re-shown as "Fund scores": a table of held funds (fund, member, band, score, rank of N, change since last month, flags), the same count line, each row opening the fund page card. The flag is deleted</td></tr>
+<tr><td class="k">Other Analytics "Fund Ranking" group (A09 composite)</td><td>Composite score, category rank, percentile</td><td>Removed 31 Oct; the slot now shows Performance Ranking</td><td>Performance Ranking stays as it is (a plain return rank, not a score). V2's rank lives in the "Fund scores" group, so there is no second composite</td></tr>
+<tr><td class="k">Fund page Insights (<code>insights/engine.py</code>)</td><td>Uses V1's return fields, no score text</td><td>Live</td><td>Rewired off <code>scorer.py</code>; one new insight when the score changes a band ("Score fell from Good to Average this month: capture weakened"; approved 3 Dec)</td></tr>
+<tr><td class="k">Legacy desktop analytics view and <code>/print/analytics</code> PDF</td><td>V1 portfolio score and "Fund Score Detail, every held fund"</td><td>Unreachable since 27 Oct</td><td>Deleted with V1, not rebuilt</td></tr>
+<tr><td class="k">M4 PDF export (<code>frontend/src/print</code>)</td><td>No score</td><td>Live</td><td>A "Fund scores" section at the end, the same table as Other Analytics (approved 3 Dec). Existing pages keep the image comparison rule</td></tr>
+<tr><td class="k">Explore (not built yet)</td><td>Planned V1 columns</td><td>Plan</td><td>Score and band columns on category pages, the same card on Explore's fund view, behind Explore's legal gate; reads the published month only</td></tr>
+<tr><td class="k">Methodology page (new)</td><td>None</td><td>Plan</td><td>Public page: inputs, peer groups, the percentile method, monthly cadence, exclusions, Pratik's §12 disclaimer; linked from every card's "How is this calculated"</td></tr>
+</table></div>
+<div class="grid2">
+<div class="card"><h4>Fund page card at the corrected weights</h4>
+<div class="mock">
+  <div class="head"><div class="ring">77.7</div><div><b>Unifolio Fund Score · Good</b><div class="muted" style="font-size:13px">Rank 2 of 25 · Large Cap, Regular plans · as of 30 Nov 2026 · up 1.2 since October</div></div></div>
+  <div style="margin-top:12px">
+    <div class="bar"><span>Rolling returns</span><span class="track"><span class="fill" style="width:91.7%;display:block"></span></span><span>91.7</span></div>
+    <div class="bar"><span>Beats benchmark</span><span class="track"><span class="fill" style="width:95.8%;display:block"></span></span><span>95.8</span></div>
+    <div class="bar"><span>Market capture</span><span class="track"><span class="fill" style="width:73.9%;display:block"></span></span><span>73.9</span></div>
+    <div class="bar"><span>Information ratio</span><span class="track"><span class="fill" style="width:65.2%;display:block"></span></span><span>65.2</span></div>
+    <div class="bar"><span>Sortino</span><span class="track"><span class="fill" style="width:37.5%;display:block"></span></span><span>37.5</span></div>
+    <div class="bar"><span>Valuation</span><span class="track"><span class="fill" style="width:100%;display:block"></span></span><span>100</span></div>
+    <div class="bar"><span>Cost</span><span class="track"><span class="fill" style="width:87.5%;display:block"></span></span><span>87.5</span></div>
+  </div>
+  <div class="badges"><span class="tag new">Weights 20 · 15 · 25 · 10 · 15 · 10 · 5</span><span class="tag ok">How is this calculated</span></div>
+</div>
+<p style="font-size:13px" class="muted">Each bar opens the raw value in plain words, for example "Captured 85% of the benchmark's up months and 87% of its down months." The "up 1.2 since October" line is mock text.</p></div>
+<div class="card"><h4>States every surface must handle</h4>
+<ul>
+<li><b>Provisional</b>: "Provisional: under 7 years of history, scored on 3 years", no rank.</li>
+<li><b>Small peer group</b>: "Only 8 funds in this group" (6 to 9).</li>
+<li><b>Data incomplete</b>: that bar drawn amber at 50, "Not computable: no information ratio, set to neutral".</li>
+<li><b>Held</b>: last month's score with "Being reviewed".</li>
+<li><b>Not scored</b>, one reason each: under 3 years; fewer than 6 peers; too much data missing; plan type unknown; "Not scored yet: our score covers diversified equity funds for now".</li>
+<li><b>IDCW</b>: "Scored on the Growth plan of this fund".</li>
+</ul>
+<div class="mock" style="margin-top:8px">
+  <div class="bar"><span>Information ratio</span><span class="track"><span class="fill ph" style="width:50%;display:block"></span></span><span>50*</span></div>
+  <div class="badges"><span class="tag gap">DATA INCOMPLETE: IR</span><span class="tag gap">PROVISIONAL</span><span class="tag gap">SMALL PEER GROUP</span></div>
+</div></div>
+<div class="card"><h4>Risk diagnostics (display only)</h4><p>Under the card or on the fund page Risk tab: max drawdown, up capture, down capture, alpha, beta, R², tracking error, TER against the same-plan median in bps. One metric library computes them for V2, Explore and the fund page (O2).</p></div>
+<div class="card"><h4>Copy</h4><p>The band words, state lines, group title and count line were approved on 3 Dec (list in the decisions file, section 12). The Home card and Insight sentences are drafted at build and go to you before merge. Counsel reads the band words before commercial launch (Explore 0G O1). Built wording elsewhere is not changed.</p></div>
+</div>
+</section>
+
+<section id="retire">
+<h2>Scorers to retire (O10)</h2>
+<p class="lead">Deleted in the same release that switches to V2, after the first V2 month is written. From the 3 Dec code search at <code>a8297469</code>; re-check the list when the release branch is cut.</p>
+<div class="scroll"><table>
+<tr><th>Scorer</th><th>Backend</th><th>Frontend</th><th>Data</th></tr>
+<tr><td class="k">V1 Fund Quality Score</td><td>Delete <code>analytics/scorer.py</code> (move <code>_category_ter_context</code>, which Insights uses) and <code>fund_page/score.py</code>; remove <code>FundScoreRow</code>, <code>PortfolioScoreSummary</code>, <code>AggregatePortfolioScoreResponse</code>, <code>ScoreResponse</code>; both <code>/score</code> routes; the <code>score</code> section in <code>recompute.py</code>. Rewire <code>home/worth.py</code>, <code>home/stored.py</code>, <code>fund_page/sections.py</code>, <code>insights/engine.py</code> to V2. Fix <code>measure_fund_page_staging.py</code> and both clean-db scripts. Replace the V1 tests</td><td>Delete <code>ScorerSection</code>, <code>FundScoreCard</code>, <code>FundScoreDetailModal</code>, <code>ScoreExplainer</code>, <code>scoreExplainerCopy</code>, <code>fundScoreVerdicts</code>, <code>tierStyle</code>, <code>ScorerGroup</code>, the scorer block of <code>otherLogic.ts</code> (lines 468–659) and the flag; re-point <code>ScoreCard</code>, <code>fundCopy</code>, <code>scoreChip</code>, <code>scoreBand</code> and the mobile section to V2; remove <code>score</code> from both types files, <code>analyticsStore.ts</code> and <code>AnalyticsExportPayload</code></td><td>Migration (number from the ledger): drop <code>fund_scores</code> and the <code>FundScore</code> model; delete <code>analytics_sections</code> rows with <code>section='score'</code></td></tr>
+<tr><td class="k">Legacy chain that only V1 used</td><td><code>POST /analytics/export/pdf</code> and <code>analytics/pdf_export.py</code></td><td><code>AnalyticsView</code>, <code>AnalyticsWrapper</code>, <code>PrintAnalyticsView</code>, the <code>/print/analytics</code> route in <code>main.tsx</code></td><td>None</td></tr>
+<tr><td class="k">A09 composite ranking (removed 31 Oct)</td><td>Nothing live. Keep migrations 0034 and 0048 and their guard tests</td><td>Delete the dead <code>FundRanking*</code> types (both types files) and <code>fundRanking</code> on the export payload; optionally rename <code>FundRankingSection</code> (it renders Performance Ranking)</td><td>Old <code>section='ranking'</code> rows with composite payloads, if any remain: delete in the same migration</td></tr>
+</table></div>
+<p><b>Stays (not scores):</b> Category Average Comparison (<code>category_ranking.py</code>, whose helpers V1 imports, so keep them when deleting V1), Performance Ranking, the percentile tones in <code>otherLogic.ts</code> (lines 114–135), <code>risk_metrics.py</code> (check its other callers), news ranking, search relevance, credit ratings of holdings.</p>
+</section>
+
+<section id="phases">
+<h2>Build phases</h2>
+<p class="lead">Starts after Explore. Phase 0 is done, staging counts included (3 Dec). Worker split per the orchestration skill: Codex backend, Antigravity/Gemini frontend, Claude orchestrates and reviews. Revised 3 Dec for the switchover decision (O10): no shadow months.</p>
+<div class="phase"><h3>Phase 0: Lock the spec and count staging (done 3 Dec)</h3>
+<ul><li>Done: your 10 decisions plus the PDF, extras and copy; all 16 of Pratik's questions closed (the FYI note not sent, your call); weights corrected by Pratik; the decisions file; other plans aligned.</li>
+<li>Done: the staging counts, read-only on 3 Dec (decisions file, section 13.1). The peer set counts full-history funds only (spec &sect;9.1 and &sect;7).</li></ul>
+<div class="tablewrap"><table>
+<thead><tr><th>Category</th><th>Direct full / provisional</th><th>Regular full / provisional</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Large Cap</td><td>24 / 6</td><td>24 / 6</td><td>Scored</td></tr>
+<tr><td>Large &amp; Mid Cap</td><td>23 / 3</td><td>23 / 3</td><td>Scored</td></tr>
+<tr><td>Mid Cap</td><td>19 / 9</td><td>19 / 9</td><td>Scored</td></tr>
+<tr><td>Small Cap</td><td>18 / 8</td><td>17 / 8</td><td>Scored</td></tr>
+<tr><td>Multi Cap</td><td>7 / 16</td><td>8 / 17</td><td>Scored, "small peer group" flag</td></tr>
+<tr><td>Flexi Cap</td><td>23 / 14</td><td>23 / 14</td><td>Scored</td></tr>
+<tr><td>Focused</td><td>16 / 11</td><td>16 / 11</td><td>Scored</td></tr>
+<tr><td>ELSS</td><td>30 / 7</td><td>30 / 7</td><td>Scored</td></tr>
+<tr><td>Value</td><td>12 / 8</td><td>13 / 8</td><td>Scored</td></tr>
+<tr><td>Contra</td><td>3 / 0</td><td>3 / 0</td><td>Not scored: fewer than 6 funds</td></tr>
+<tr><td>Dividend Yield</td><td>4 / 5</td><td>4 / 5</td><td>Not scored (whole group; starts scoring by itself at 6 full-history funds, from 2027)</td></tr>
+</tbody></table></div>
+<ul><li><b>Prices:</b> 128 of 655 in-scope rows have no NAV after 8 Oct to 23 Nov, because <code>refresh_nav_daily.py</code> refreshes only categories someone holds. Explore's J1 (every live fund, daily) and a one-off gap repair fix it; both are gates before J2 and before Phase 3.</li>
+<li><b>Fund P/E:</b> all 544 rows with holdings pass the 60% line (89% to 97% average); 111 rows have no holdings (hand-upload houses: Bandhan, Mahindra Manulife, Invesco, HSBC, JM Financial, Taurus, Sundaram and others), so P/E is 50 with <code>DATA_INCOMPLETE:pe</code> and they are still scored.</li>
+<li><b>Inputs:</b> all six TRI series current to 2 Dec 2026; index P/E only for Nifty 500 so far (Explore Phase 4 backfills); T-bill series not yet loaded (debt W6). Archive ranges are enough by arithmetic: 3 months of P/E and T-bill values back to Nov 2019.</li>
+<li><b>Edge rows:</b> 2 rows with no plan type ("Not scored: plan type unknown"); 3 duplicate Growth rows (one row per fund and plan counts: legacy plans out, then the latest NAV, then the longer history); renamed funds count history from their current code and are listed in the dry run.</li></ul>
+<div class="box"><b class="t">Execution gates, each with its rule if it fails (decisions file, section 13.2)</b>
+<ul>
+<li><b>T-bill daily source spike</b> (debt W6): if no daily source passes, the job loads RBI's weekly auction result each week and the stale limit starts at 10 days. Never a typed rate.</li>
+<li><b>J1 and the price gap repair</b> (Explore Phase 1, then before J2): J2 and the scorer do not start until done.</li>
+<li><b>Monthly hand upload of holdings</b>: if a file is missing, that fund's P/E is neutral and flagged; it is still scored.</li>
+<li><b>Phase 3 dry run</b>: 85 month-ends, peer counts against the table above, T10/T11 = 77.7 and 84.2; no release until it passes.</li>
+<li><b>A gap in a later month</b>: that fund keeps last month's score with "Being reviewed" and is listed in the run summary.</li>
+<li><b>MF Central plan fields</b> (first UAT payload): unmapped means "Not scored: plan type unknown".</li>
+<li><b>Counsel</b> before the commercial launch: wording changes come to you; scores or ranks can be hidden at once from Admin.</li>
+</ul></div>
+</div>
+<div class="box green"><b class="t">Phases 1 and 2: built inside Explore (checked 9 Dec).</b> What remains in them is verification, not building: run the P/E backfills and the T-bill history on staging and confirm all inputs for the last 3 month-ends; confirm the Opus formula review that Explore's final review gave the metric library, and repeat it for the pipeline code only. Phase 4's score display, methodology page and switch are also built; what remains there is Admin, re-pointing the old surfaces and the PDF section. Phase 3 and Phase 5 are untouched. Start of Phase 3: settle the three points in decisions section 14.</div>
+<div class="phase"><h3>Phase 1: Data layer</h3>
+<ul><li><code>option_kind</code> column (shared with Explore).</li>
+<li>Index P/E for the 5 published indices plus backfill; Multi Cap P/E from its parts; Multicap TRI marked verified.</li>
+<li><code>stock_valuation_monthly</code> and <code>fund_pe_monthly</code> with the NSE archive backfill.</li>
+<li>T-bill series: the debt plan's job, plus the RBI auction backfill from Jan 2016 if the debt plan has not done it.</li>
+<li>V2 category-to-benchmark map.</li>
+<li>Exit: all inputs present for the last 3 month-ends on staging.</li></ul></div>
+<div class="phase"><h3>Phase 2: Metric library (pure, TDD)</h3>
+<ul><li>One shared library (O2), test-first: T1–T12 at the corrected weights, plus property tests (weights sum to 1, percentile bounds, ties). If Explore Phase 4 built it first, V2 reuses it and adds what is missing.</li>
+<li>Exit: Opus review of the formulas against this page, the decisions file and the PDF.</li></ul></div>
+<div class="phase"><h3>Phase 3: Pipeline and persistence</h3>
+<ul><li><code>fund_score_v2</code> migration, pipeline (full and provisional runs), flags, QA hold with the <code>SCORER_V2_ALERT</code> line, monthly job with <code>--as-of</code>.</li>
+<li>Exit: an idempotent rerun produces identical rows; a staging dry run for the latest month-end with a sanity report (band spread per category, flags per component, RelPE distribution, Large Cap Regular order against Pratik's example). This is a build check, not a shadow period.</li></ul></div>
+<div class="phase"><h3>Phase 4: API, front end, Admin</h3>
+<ul><li>V2 score payload; the fund page card with all states; Home chip and cards; "Fund scores" on Other Analytics and mobile; Insights rewired; the PDF section (with your OK); methodology page; Explore's columns read the published month.</li>
+<li>Admin (added here, not to the AD-2 plan, which is already built): the <code>scorer-v2-monthly</code> job as a <code>JobSpec</code> in <code>job_catalog</code>; a <code>register_today_provider</code> entry that lists held scores on the Admin home ("Needs a person"); publish and keep-held actions for the owner (O5); the <code>SCORER_V2_ALERT held=…</code> line, which <code>run-job.sh</code> turns into "attention" plus the ATTENTION email; and, if Phase 1 needs one, a setting registered with <code>register_setting_spec</code>. The risk-free settings come earlier, with the debt plan's W6.</li>
+<li>Exit: browser checks of every state on staging.</li></ul></div>
+<div class="phase"><h3>Phase 5: Switch and retire, one release</h3>
+<ul><li>Deploy: migrations, backfills, run <code>scorer-v2-monthly</code> for the latest month-end, then the front end that reads only V2.</li>
+<li>Delete every older scorer in the same release (<a href="#retire">list</a>), with the migration that drops <code>fund_scores</code>.</li>
+<li>Then the QA round and the stakeholder message.</li></ul></div>
+</section>
+
+<section id="tests">
+<h2>Tests and gates</h2>
+<div class="scroll"><table>
+<tr><th>Gate</th><th>What passes it</th></tr>
+<tr><td class="k">Spec tests T1–T12</td><td>From §10 at the corrected weights; T9 asserts the sum is 1.00; T10 = 77.7 ± 0.05 (Nippon), T11 = 84.2 with DATA_INCOMPLETE:ir (DSP)</td></tr>
+<tr><td class="k">Rounding</td><td>Percentiles kept unrounded; only the final score is rounded (on the PDF weights, DSP gives 74.5, not 74.6)</td></tr>
+<tr><td class="k">Plan isolation</td><td>Direct and Regular never share a peer set; a NULL plan is not scored (T12 plus a NULL-plan test)</td></tr>
+<tr><td class="k">IDCW twin</td><td>An IDCW holding returns the same row as its Growth twin of the same plan</td></tr>
+<tr><td class="k">Scope guard</td><td>An out-of-scope category raises or is skipped. It is never scored against Nifty 500 by fallback.</td></tr>
+<tr><td class="k">Window alignment</td><td>Benchmark windows use identical start and end dates (property test)</td></tr>
+<tr><td class="k">Idempotence</td><td>Rerunning a month gives identical rows; a HELD row is never overwritten silently</td></tr>
+<tr><td class="k">Retirement</td><td>After the release, a search finds no reference to <code>scorer.py</code>, <code>fund_scores</code>, <code>FundScore</code>, <code>SHOW_FUND_QUALITY_SCORES</code> or the <code>FundRanking*</code> types</td></tr>
+<tr><td class="k">Peer rule</td><td>One shared helper: 5 funds give no score or rank, 6 give a flagged score, 10 give no flag; no category is ever merged</td></tr>
+<tr><td class="k">Review</td><td>Sonnet mid-PR reviews; one Opus whole-branch review before staging</td></tr>
+</table></div>
+</section>
+
+<section id="risks">
+<h2>Risks</h2>
+<div class="scroll"><table>
+<tr><th>Risk</th><th>Effect</th><th>Mitigation</th></tr>
+<tr><td class="k">P/E bases differ (ours vs NSE)</td><td>RelPE drifts systematically, and penalties fire wrongly or never</td><td>The Phase 3 dry run's RelPE distribution, the PE_DATA_CHECK flag, P6. The weight is now 10%, so this matters more.</td></tr>
+<tr><td class="k">S(PE) is nearly constant</td><td>Almost every fund scores 100, so the metric adds about 10 points to everyone and a missing P/E costs 5</td><td>Intended by the spec (§9.5); the Phase 0 count shows how many funds miss a P/E</td></tr>
+<tr><td class="k">No shadow period (O10)</td><td>The first real-data run is also the first public one</td><td>The Phase 3 staging dry run and sanity report; the deploy-day run summary email to you; the QA hold applies from the second month</td></tr>
+<tr><td class="k">Two metric definitions (Explore vs V2)</td><td>Different Sortino or capture values on one fund page</td><td>O2: one definition, built once</td></tr>
+<tr><td class="k">Out-of-scope users lose a score</td><td>Hybrid and sectoral holders see "Not scored yet"</td><td>Clear copy, a release note, and a v2.1 scope plan (October research is ready)</td></tr>
+<tr><td class="k">Thin categories</td><td>Some plan-level pools (e.g. Dividend Yield Regular) fall between 6 and 10 or below 6</td><td>Count them in Phase 0; the LOW_CONFIDENCE and no-score copy covers it</td></tr>
+<tr><td class="k">Legal</td><td>Ranks and "Excellent/Weak" read as advice</td><td>Explore's counsel gate covers V2; methodology page; §12 disclaimer</td></tr>
+<tr><td class="k">Multi Cap TRI goes stale</td><td>Multi Cap can't be scored correctly</td><td>Series checked live 1 Dec. If it ever goes stale, Multi Cap is unscored that month, never silently benchmarked to Nifty 500.</td></tr>
+</table></div>
+</section>
+
+<section id="inventory">
+<h2>Every scorer document in the repo</h2>
+<p class="lead">Found by searching filenames, contents and git history on 1 Dec. V1 = live scorer; V2 = this work; A09 = the separate, retired 5-factor fund ranking.</p>
+<details open><summary>Scorer V2 (this folder)</summary>
+<ul>
+<li><code>Docs/Scorer-V2/Unifolio_Fund_Score_v2_Developer_Specification_2026-11.pdf</code>: <b>Pratik's v2.0, the current spec</b> (added 1 Dec)</li>
+<li><code>Docs/Scorer-V2/2026-12-01-scorer-v2-reconciliation-and-build-plan.html</code>: this page</li>
+<li><code>Docs/Scorer-V2/00-RESUME-HERE.md</code>: updated 1 Dec to point here</li>
+<li><code>Docs/Scorer-V2/Updated_and_Approved_Unifolio_Fund_Scoring_Methodology.md</code>: Pratik's earlier 11-component design ("v1.0"), now superseded</li>
+<li><code>Docs/Scorer-V2/Scorer-v2-Calculation-Annex-Open-Questions.md</code>: October annex, now historical (status table above)</li>
+<li><code>Docs/Scorer-V2/scorer-v2-benchmark-coverage-expansion-research.md</code>: parked for v2.1 (debt, hybrid, gold, international)</li>
+<li><code>Docs/Scorer-V2/scorer-v2-pe-pb-feasibility-findings.md</code>: P/E aggregation background (snippet stale; see the codebase table)</li>
+</ul></details>
+<details><summary>V1 live scorer: methodology, build and UI</summary>
+<ul>
+<li><code>Docs/Scorer-Methodology-Unifolio.md</code>: plain-language V1</li>
+<li><code>Docs/superpowers/plans/2026-08-13-phase-4-analytics-backend-part5-scorer.md</code>, <code>2026-08-10-phase-4-analytics-backend-design.md</code>: V1 build</li>
+<li><code>Docs/orchestration/phase4-scorer-{risk-metrics,composite-score,portfolio-rollup,api-routes}-handoff.md</code>: V1 Codex handoffs</li>
+<li><code>Docs/superpowers/specs/2026-09-11-fund-score-card-redesign-design.md</code>, <code>plans/2026-09-11-fund-score-card-redesign.md</code>: score card UI</li>
+<li><code>Docs/orchestration/2026-10-20-score-explainer-check.md</code>, <code>ux-fixes-handoff.md</code>, <code>plans/2026-10-19-analytics-ux-fixes-plan.md</code>: "How is this calculated"</li>
+<li><code>Docs/superpowers/specs/2026-08-14-analytics-frontend-design.md</code>, <code>orchestration/analytics-phase{1,2}-frontend-brief.md</code>: scorer section UI</li>
+<li><code>Docs/superpowers/plans/2026-09-02-analytics-precompute-architecture.md</code> and the related migration and handoff docs: stored score section</li>
+<li><code>Docs/Analytics-Dashboard-Formula-Implementation-Review.md</code>, <code>Analytics-Dashboard-Internal-Correction-Plan.md</code>, <code>orchestration/analytics-correction-plan-status.md</code>: P1.3 scorer governance, P2.4 clamping</li>
+<li><code>Docs/superpowers/specs/2026-08-20-index-fund-mega-category-split-deferred.md</code>: index fund peers (deferred)</li>
+<li><code>Docs/orchestration/2026-10-23-individual-fund-*</code>, <code>plans/2026-10-23-individual-fund-{backend,frontend}-plan.md</code>: fund page score card</li>
+<li><code>Docs/PRD-04-MF-Analytics-Dashboard.md</code>: FR-5/6/7</li>
+</ul></details>
+<details><summary>Hiding and gating decisions</summary>
+<ul>
+<li><code>Docs/orchestration/unifolio-change-briefing.html</code> (D2/D11/D32, item 10), <code>cr-r2-hide-quality-scores-handoff.md</code>, <code>2026-11-01-orchestrator-handoff-change-requests.md</code>: hide on Other Analytics (30–31 Oct)</li>
+<li><code>Docs/orchestration/2026-11-20-section-audit.md</code>, <code>2026-11-20-f34-section-list-and-anchors-packet.md</code>, <code>2026-11-24-print-audit.md</code>, <code>2026-11-24-i7-analytics-print-handoff.md</code>: the flag in sections and PDF</li>
+<li><code>Docs/orchestration/2026-11-19-debt-funds-open-items-for-ca.md</code> §4, <code>2026-11-28-debt-funds-plan.html</code>: debt shows "Not scored yet"</li>
+<li><code>Docs/orchestration/2026-12-01-explore-feature-decisions-v3.html</code> (and v1, v2, stakeholder version, handoff): Q4 = C, legal gate, <code>formula_version</code></li>
+<li><code>Docs/orchestration/2026-11-26-mf-new-features-plan.html</code>: "Scorer V2 comes later"</li>
+</ul></details>
+<details><summary>A09 fund ranking (not the scorer; retired 3 Nov)</summary>
+<ul>
+<li><code>Docs/analytics/2026-10-08-attribute-09-fund-ranking-spec.md</code>, <code>analytics/plans/2026-10-09-attribute-09-fund-ranking-plan.md</code>, <code>orchestration/a09-fund-ranking-handoff.md</code>, <code>cr-r2-performance-ranking-handoff.md</code></li>
+<li><code>Docs/Unifolio_MF_Portfolio_Analytics_Requirements.pdf</code>: the analytics PDF (Attribute 09 source)</li>
+</ul></details>
+<details><summary>Root records</summary>
+<ul>
+<li><code>decisions.md</code>: scorer entries 13 Aug, 6 Oct, 20 Oct, 20/23/24/25 Nov. There is no entry for the 22 Oct pause or for v2.0 yet.</li>
+<li><code>DEFERRED_FEATURES.md</code>: the Scorer V2 row (updated 1 Dec) and the category-alias bug (still not fixed in <code>_CATEGORY_ALIASES</code>)</li>
+<li><code>Docs/data-resources-reference.md</code>, <code>log.md</code>, <code>backend.md</code>, <code>PRODUCT.md</code></li>
+</ul></details>
+</section>
+
+<section id="folder">
+<h2>What changed in this folder</h2>
+<ul>
+<li>Added Pratik's PDF and this page.</li>
+<li><code>00-RESUME-HERE.md</code>: status changed from "on hold, paused mid item 8" to "restarted on v2.0; next is Phase 0".</li>
+<li>The annex, the approved-methodology md and both research docs got a header saying what v2.0 supersedes. Their bodies are untouched, to keep the history.</li>
+<li><code>DEFERRED_FEATURES.md</code>: the Scorer V2 row now points to v2.0 and this page.</li>
+<li>Nothing in code, nothing committed.</li>
+</ul>
+<h3 class="sub">9 Dec</h3>
+<ul><li>Added the status box at the top and decisions section 14: the MF new features, the debt plan's risk-free pieces and Explore are built (Explore on <code>batch/x4</code>), and Explore built the scorer's groundwork. Phases 1 and 2 marked built; Phases 3 to 5 untouched. No decision changed.</li>
+<li>Code layout and table lists below are as planned on 3 Dec; where the built code differs, section 14 of the decisions file says how.</li></ul>
+<h3 class="sub">3 Dec</h3>
+<ul>
+<li>Added <code>2026-12-03-scorer-v2-decisions-and-resolutions.md</code> (the record of everything settled) and <code>2026-12-03-scorer-v2-change-note-for-intern.md</code>.</li>
+<li>This page: weights corrected, example recomputed, Pratik's and your sections rewritten as settled, surfaces and the retirement list added, phases revised for the switchover.</li>
+<li>Aligned outside this folder: the Explore v3, debt funds, debt CA open items, P1-0b and MF Central plans (the built MF new features and Admin AD-2 plans were left unchanged; their 3 Dec edits were undone); <code>decisions.md</code>; <code>DEFERRED_FEATURES.md</code>.</li>
+<li>Nothing in code, nothing committed.</li>
+</ul>
+</section>
+
+</main>
+</div>
+<script>
+(function(){
+  var box=document.getElementById('calcbox'); if(!box) return;
+  var ins=box.querySelectorAll('input'), out=document.getElementById('calcout'), pe=document.getElementById('calcpe');
+  function peScore(r){ if(r<=1.30) return 100; if(r>=1.80) return 0; return 100*(1.80-r)/0.50; }
+  function band(s){ return s>=80?'Excellent':s>=65?'Good':s>=50?'Average':s>=35?'Below Average':'Weak'; }
+  function run(){
+    var s=0;
+    ins.forEach(function(i){
+      var v=parseFloat(i.value); i.nextElementSibling.textContent=i.dataset.pe?v.toFixed(2):v.toFixed(1);
+      var c=i.dataset.pe?peScore(v):v;
+      if(i.dataset.pe) pe.textContent='RelPE '+v.toFixed(2)+' gives S(PE) = '+c.toFixed(1)+(v<0.60?' (PE_DATA_CHECK flag)':'');
+      s+=parseFloat(i.dataset.w)*c;
+    });
+    out.textContent=s.toFixed(1)+' · '+band(s);
+  }
+  ins.forEach(function(i){ i.addEventListener('input',run); }); run();
+})();
+</script>
+</body>
+</html>

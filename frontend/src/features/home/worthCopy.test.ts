@@ -10,6 +10,8 @@ import {
   worthChip,
   worthDetail,
   worthHeadline,
+  weakHeadline,
+  bandDropHeadline,
 } from "./worthCopy";
 
 const cards = () => fixture<WorthResponse>("worth_three_cards").cards;
@@ -34,6 +36,7 @@ describe("percentPointDifference", () => {
 
 describe("worthChip, scoreChip and headlines", () => {
   it("names the kind of card", () => {
+    expect(worthChip("band_drop")).toBe("Band change");
     expect(worthChip("weak_fund")).toBe("Performance");
     expect(worthChip("underperforming")).toBe("Performance");
     expect(worthChip("high_expense")).toBe("Cost");
@@ -42,7 +45,7 @@ describe("worthChip, scoreChip and headlines", () => {
 
   it("writes a headline for each kind", () => {
     const [weak, under, concentration] = cards();
-    expect(worthHeadline(weak)).toBe("Asha Large Cap is among the weakest in its category");
+    expect(worthHeadline(weak)).toBe("Asha Large Cap scores Weak");
     expect(worthHeadline(under)).toBe("Asha Flexi Cap is lagging its category");
     expect(worthHeadline(expense)).toBe("Summit Small Cap Fund costs more than its category");
     expect(worthHeadline(concentration)).toBe("A large share of your portfolio sits in a few stocks");
@@ -55,12 +58,19 @@ describe("worthChip, scoreChip and headlines", () => {
     expect(worthHeadline(same)).toBe("A large share of your portfolio sits in a few stocks");
   });
 
-  it("gives the score chip of a weak fund from its final score, with the kit's band colour", () => {
-    const chip = scoreChip(cards()[0]);
-    expect(chip?.text).toBe("Score: Weak");
-    expect(chip?.color).toBe("#EA580C");
+  it("uses the payload band, never a numeric score or final_score", () => {
+    const weak = fixture<WorthResponse>("worth_weak_v2").cards[0];
+    expect(scoreChip(weak)).toEqual({ text: "Score: Weak", band: "Weak" });
+    expect(scoreChip({ ...weak, evidence: { ...weak.evidence, score: "99", final_score: "99" } })).toEqual({ text: "Score: Weak", band: "Weak" });
+    expect(scoreChip(cards()[0])).toBeNull();
     expect(scoreChip(cards()[1])).toBeNull();
-    expect(scoreChip({ ...cards()[0], evidence: { ...cards()[0].evidence, final_score: null } })).toBeNull();
+    expect(scoreChip({ ...weak, evidence: { band: null } })).toBeNull();
+    expect(scoreChip({ ...weak, evidence: { band: "unknown" } })).toBeNull();
+  });
+  it("provides both draft headlines and dispatches the band-drop kind", () => {
+    expect(weakHeadline("Held")).toBe("Held scores Weak");
+    expect(bandDropHeadline("Held")).toBe("Held moved down a band");
+    expect(worthHeadline(fixture<WorthResponse>("worth_band_drop").cards[0])).toBe("Held moved down a band");
   });
 });
 

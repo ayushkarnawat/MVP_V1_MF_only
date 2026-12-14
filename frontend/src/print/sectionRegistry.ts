@@ -10,7 +10,7 @@ import { performancePrintSections } from "./groups/performancePrint";
 import { taxGainsPrintSections } from "./groups/taxGainsPrint";
 import { transactionsPrintSections } from "./groups/transactionsPrint";
 
-interface PrintSection { tab: MfTabId; title: string; render: () => ReactNode }
+interface PrintSection { tab: MfTabId; title: string; render: () => ReactNode; skip?: boolean }
 function entry(tab: MfTabId, id: string, title: string): PrintSection {
   return { tab, title, render: () => createElement(PrintPlaceholder, { id, title }) };
 }
@@ -40,6 +40,7 @@ export const PRINT_SECTIONS: Record<string, PrintSection> = {
   "overlap-heatmap": entry("overlap", "overlap-heatmap", "Overlap Heatmap"),
   "overlap-top-pairs": entry("overlap", "overlap-top-pairs", "Top Overlapping Fund Pairs"),
   "overlap-impact": entry("overlap", "overlap-impact", "Overlap Impact"),
+  "analytics-scores": { ...entry("analytics", "analytics-scores", "Fund scores"), skip: true },
   "analytics-cost": entry("analytics", "analytics-cost", "Cost & Valuation"),
   "analytics-category": entry("analytics", "analytics-category", "Category Average Comparison"),
   "analytics-ranking": entry("analytics", "analytics-ranking", "Performance Ranking"),

@@ -18,7 +18,7 @@ import {
   planPill,
   shareLine,
 } from "../fundFormat";
-import { ScoreCard } from "./ScoreCard";
+import { FundScoreSection } from "./FundScoreSection";
 import { TileDialog } from "./TileDialog";
 
 export interface StatBandProps {
@@ -29,7 +29,7 @@ export interface StatBandProps {
   composition?: CompositionResponse | null;
 }
 
-export function StatBand({ summary, score, refreshing, composition, mode = "portfolio" }: StatBandProps) {
+export function StatBand({ summary, refreshing, composition, mode = "portfolio" }: StatBandProps) {
   const { viewMode, selectedMember, setAggregate } = useScope();
   const [tile, setTile] = useState<TileId | null>(null);
 
@@ -323,7 +323,7 @@ export function StatBand({ summary, score, refreshing, composition, mode = "port
       <div className="rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-4">
         {renderFigures()}
       </div>
-      {mode === "portfolio" && <ScoreCard score={score} />}
+      {mode === "portfolio" && <FundScoreSection schemeId={summary.scheme.id} />}
       <TileDialog
         tile={tile}
         summary={summary}

@@ -82,7 +82,7 @@ Each name below is defined in the plan named; that plan's task is the source of 
 - `services/source_watch/registry.py`: `SourceEntry(name, url, expected_host, kind, used_by, users_sent_here=False, cadence="daily", expected_status=200, json_keys=(), url_setting=None)` and `REGISTRY: tuple[SourceEntry, ...]`. Every plan that adds an outside address adds an entry (a test enforces it).
 
 **P1-0b (two ways in)**
-- `services/import_/sources.py`: `SourceRow` (frozen) and `normalise_row(row: SourceRow) -> NormalizedTransaction`.
+- `services/import_/source_rows.py`: `SourceRow` (frozen) and `normalise_row(row: SourceRow) -> NormalizedTransaction`.
 - `services/import_/facts.py`: `FACTS`, `PERSONAL_FACTS`, `SOURCES = ("cas_cams", "cas_kfintech", "mfcentral_detailed", "mfcentral_summary")`, `RICHNESS`, `FactDraft`, `fact_history(db, folio_id: uuid.UUID, fact: str) -> list[FolioFactView]`, `rollback_import_facts(db, import_ids) -> int`; nominee shape `{"registered": bool, "names": list[str] | None}`.
 - `services/import_/coverage.py`: `source_of(import_rec) -> Literal["cas","mfcentral"] | None`, `update_coverage(db, member_id, import_rec) -> None`, `latest_statement_end(db, member_id) -> date | None`.
 - `services/import_/differences.py` (table `source_differences`): `held_counts`, `list_open_differences`, `resolve_difference`.
@@ -154,3 +154,8 @@ Each name below is defined in the plan named; that plan's task is the source of 
 - `services/tax/`: `estimate_member`, `MemberEstimate`, `EstimateLine`; `TaxReport`, `MemberTaxPart`, `LotLine`, `AmcGain`; `tax_year_bounds`, `available_tax_years`; routes `GET /household/aggregate/tax-gains`, `GET /household-members/{member_id}/tax-gains`, `GET /tax-gains/years`.
 - Reports: `PrintDocument`, `ReportBuilder`, `register_report_kind` (Journal and What-If register their kinds), `run_document`, `rename_report`, `again_params`; routes `POST /reports`, `GET|DELETE /reports/jobs/{id}`, `/reports/jobs/{id}/file`, `/reports/jobs/{id}/document`, `PATCH /reports/{document_id}`, `POST /reports/{document_id}/again`, `POST /what-if/report {request, title}` (503 until P3 merges); print page `/print/document`.
 - Front end: `lib/reports/*` (`createReport`, `createWhatIfReport`, `useReportJob`), `components/reports/*`, `GROUP_BADGES`, `paths.mutualFunds.taxAndGains`, `MfTabId "tax-and-gains"`; section ids `tax-and-gains-summary`, `holdings-xray`.
+
+**Additions during wave 1 (owner-approved answers to worker questions, 1 Dec)**
+- P1-a: `FundWeightOut.member_names: list[str]` (members holding the fund in the scope, household order; PA-10). `SynopsisOut` gains `plan_split` and `sips`, reusing the existing insights shapes (PA-11), so `SynopsisBand` takes one payload.
+- P1-c1: `FundXrayResponse.thresholds: {change_pct, highlight_pct, highlight_sector_pct, exposure_pct}` (Decimal strings from settings).
+- P1-0b: the normaliser module is `services/import_/source_rows.py`; `PersonConfirmResult.held: int = 0` (IN-5).

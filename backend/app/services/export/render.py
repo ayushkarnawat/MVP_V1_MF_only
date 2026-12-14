@@ -286,7 +286,7 @@ async def _print_pdf(job_id: str, user_id: uuid.UUID, *, path: str, fragment: di
 
 
 async def run_export(job_id: str, user_id: uuid.UUID, options: ExportOptions,
-                     members: list[PrintMember], meta: PrintMeta) -> None:
+                     members: list[PrintMember], meta: PrintMeta, fund_scores: dict | None = None) -> None:
     from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
     started = _clock()
@@ -299,6 +299,8 @@ async def run_export(job_id: str, user_id: uuid.UUID, options: ExportOptions,
         fragment = {"scope": options.scope, "sectionIds": options.section_ids, "cover": options.cover,
                     "dataDates": options.data_dates, "showFolios": options.show_folios, "jobId": job_id,
                     "members": members, "meta": meta}
+        if fund_scores is not None:
+            fragment["fund_scores"] = fund_scores
         data = await _print_pdf(job_id, user_id, path='/print/report', fragment=fragment,
                                 options=options, timings=timings, stats=blocked)
         two_pass = timings.contents_outcome == 'done'

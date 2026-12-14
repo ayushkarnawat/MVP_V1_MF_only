@@ -19,6 +19,8 @@ import { Cover } from "./Cover";
 import { Contents } from "./Contents";
 import { TabHeading } from "./TabHeading";
 import { NotesPage } from "./NotesPage";
+import { FundScoresPage } from "./FundScoresPage";
+import type { FundScoresPageProps } from "./FundScoresPage.props";
 import { RunningHeader } from "./RunningHeader";
 import { RunningFooter } from "./RunningFooter";
 import "./print-runtime.css";
@@ -53,19 +55,23 @@ function ReportAssembly({ options, browser }: { options: PrintOptions; browser: 
     window.__unifolioSetPrintPages = setPrintPages;
     return () => { if (window.__unifolioSetPrintPages === setPrintPages) delete window.__unifolioSetPrintPages; };
   }, []);
-  const requested = new Set(options.sectionIds);
-  const full = options.sectionIds.length === Object.keys(PRINT_SECTIONS).length && requested.size === options.sectionIds.length && Object.keys(PRINT_SECTIONS).every(id => requested.has(id));
+  // Sections flagged `skip` (Fund scores) have no body in this flow: the scores print as the separate last page below.
+  const printedIds = options.sectionIds.filter(id => !PRINT_SECTIONS[id].skip);
+  const requested = new Set(printedIds);
+  const registered = Object.keys(PRINT_SECTIONS).filter(id => !PRINT_SECTIONS[id].skip);
+  const full = printedIds.length === registered.length && requested.size === printedIds.length && registered.every(id => requested.has(id));
   const scopeName = options.scope === "family" && options.meta.holderName ? `${options.meta.holderName} and family` : options.meta.scopeName;
-  const scopeLabel = full ? `${options.scope === "family" ? "Family Combined" : options.meta.scopeName}, full report` : `${options.meta.scopeName}, ${options.sectionIds.length} sections`;
+  const scopeLabel = full ? `${options.scope === "family" ? "Family Combined" : options.meta.scopeName}, full report` : `${options.meta.scopeName}, ${printedIds.length} sections`;
   const dataDates = options.dataDates ? [formatDataDateParts("prices", dates.pricesIso), formatDataDateParts("holdings", dates.holdingsIso)].filter(part => part !== null) : [];
-  const entries = options.sectionIds.map(id => ({ tab: TAB_LABELS[PRINT_SECTIONS[id].tab], title: PRINT_SECTIONS[id].title, page: pages[id] ?? null }));
+  const entries = printedIds.map(id => ({ tab: TAB_LABELS[PRINT_SECTIONS[id].tab], title: PRINT_SECTIONS[id].title, page: pages[id] ?? null }));
   entries.push({ tab: "Notes", title: "Notes", page: pages.notes ?? null });
+  const fundScores: FundScoresPageProps["data"] = options.fund_scores ?? null;
   return <><style>{"@media print { .print-browser-message { display: none !important; } }"}</style>
     {browser && <p className="print-browser-message text-sm" style={{ textAlign: "center" }}>Preparing your report. When it is ready the print window opens: choose Save as PDF.</p>}
     <PrintTemplate>
     {options.cover && <Cover holderName={options.meta.holderName} scope={options.scope === "family" ? { kind: "family" } : { kind: "member", memberName: options.meta.scopeName }} memberCount={options.meta.memberCount} fundCount={dates.fundCount} folioCount={dates.folioCount} generatedOn={generatedOn} scopeLabel={scopeLabel} dataDates={dataDates} />}
     <div data-print-root style={{ width: "680px", margin: "0 auto" }}>
-    {options.cover && <Contents entries={entries} />}
+    {options.cover && <Contents entries={entries} fund_scores={fundScores} />}
     <PrintSettledContext.Provider value={onSectionSettled}>
       {(Object.keys(SECTION_LISTS) as MfTabId[]).map(tab => {
         const sections = SECTION_LISTS[tab].filter(section => requested.has(section.id));
@@ -76,6 +82,12 @@ function ReportAssembly({ options, browser }: { options: PrintOptions; browser: 
       })}
     </PrintSettledContext.Provider>
     <div data-print-notes><p data-print-marker aria-hidden="true" className="print-section-marker">[[sec:notes]]</p><NotesPage priceDate={dates.pricesIso} marketCapDate={dates.marketCapIso} /></div>
+    {fundScores?.status === "ready" && (
+      <div data-print-fund-scores>
+        <p data-print-marker aria-hidden="true" className="print-section-marker">[[sec:fund-scores]]</p>
+        <FundScoresPage data={fundScores} />
+      </div>
+    )}
     <RunningHeader scopeName={scopeName} />
     <RunningFooter generatedOn={generatedOn} priceNote={options.dataDates ? formatDataDate("prices", dates.pricesIso) || null : null} />
   </div></PrintTemplate></>;

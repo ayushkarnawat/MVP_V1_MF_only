@@ -1,22 +1,22 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import fundScoresReady from "@/features/fund-scores/fixtures/fund_scores.json";
+import fundScoresHidden from "@/features/fund-scores/fixtures/fund_scores_hidden.json";
+import type { FundScoresPayload, FundScoresUnavailable } from "@/features/fund-scores/types";
 import * as fc from "../fixtures/mfC";
 import { renderInShell } from "../../../shell/testing";
 import { expectInteractivity } from "../testing";
 
-const controls = vi.hoisted(() => ({ showScores: true as boolean | undefined, requested: vi.fn() }));
+const controls = vi.hoisted(() => ({ requested: vi.fn() }));
 
 const mocks = vi.hoisted(() => ({
   getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn(), getHoldingsBundle: vi.fn(), getAllocation: vi.fn(), getSips: vi.fn(),
-  getSipsMonthly: vi.fn(), getCoverageGaps: vi.fn(), getHistoryPoints: vi.fn(), getMonthDetail: vi.fn(),
+  getSipsMonthly: vi.fn(), getCoverageGaps: vi.fn(), getHistoryPoints: vi.fn(), getMonthDetail: vi.fn(), fetchFundScores: vi.fn(),
 }));
 vi.mock("../../auth/session", () => ({ getToken: () => "t1" }));
 vi.mock("../api", () => mocks);
+vi.mock("@/features/fund-scores/api", () => ({ fetchFundScores: mocks.fetchFundScores }));
 
-vi.mock("./otherLogic", async importOriginal => {
-  const actual = await importOriginal<typeof import("./otherLogic")>();
-  return { ...actual, get SHOW_FUND_QUALITY_SCORES() { return controls.showScores ?? actual.SHOW_FUND_QUALITY_SCORES; } };
-});
 vi.mock("../data/analyticsStore", async importOriginal => {
   const actual = await importOriginal<typeof import("../data/analyticsStore")>();
   return { ...actual, useMfAnalytics: (name: Parameters<typeof actual.useMfAnalytics>[0]) => {
@@ -31,17 +31,20 @@ import OtherAnalyticsPage from "./OtherAnalyticsPage";
 const members = [{ id: "m1", name: "Siddharth" }, { id: "m2", name: "Aarohi" }, { id: "m3", name: "Parents" }];
 const mount = (opts: Parameters<typeof renderInShell>[1] = {}) =>
   renderInShell(<OtherAnalyticsPage />, { path: "/portfolio/mutual-funds/analytics", scope: { members }, ...opts });
-const ready = () => screen.findByTestId("score-weighted");
+const ready = async () => {
+  await screen.findByTestId("fund-scores-group");
+  await screen.findByTestId("ter-weighted");
+};
 const FAILED = { payload: null, computed_at: null, failed_at: "2026-10-26T00:00:00Z" };
 const UNSETTLED = { payload: null, computed_at: null, failed_at: null };
 
 beforeEach(() => {
-  controls.showScores = true; // Existing four-group tests also pin the reversible on state.
   controls.requested.mockClear();
   Object.values(mocks).forEach(m => m.mockReset());
   analyticsStore.invalidate();
   mocks.getAnalyticsScope.mockResolvedValue(fc.analyticsMfC());
   mocks.retryAnalyticsScope.mockResolvedValue({ dispatched: true });
+  mocks.fetchFundScores.mockResolvedValue(structuredClone(fundScoresReady) as FundScoresPayload);
 });
 
 describe("the page", () => {
@@ -58,11 +61,10 @@ describe("the page", () => {
     await ready();
     const groups = [...screen.getByTestId("analytics-groups").children];
     expect(groups.map(group => group.getAttribute("data-testid"))).toEqual(["group-cost", "group-scorer", "group-category", "group-ranking"]);
-    const titles = ["Cost & Valuation", "Fund Quality Scorer", "Category Average Comparison", "Performance Ranking"];
+    const titles = ["Cost & Valuation", "Fund scores", "Category Average Comparison", "Performance Ranking"];
     expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.id)).toEqual(["heading-cost", "heading-scorer", "heading-category", "heading-ranking"]);
     titles.forEach((name, index) => expect(screen.getAllByRole("heading", { level: 2 })[index]).toHaveAccessibleName(name));
     expect(screen.getByText("How expensive your funds are to hold, and how richly their holdings are priced.")).toBeInTheDocument();
-    expect(screen.getByText("Unifolio's proprietary score — 45% Return, 30% Downside Risk, 25% Consistency vs. SEBI category peers, with a small TER cost nudge. Click a fund for its full breakdown.")).toBeInTheDocument();
     expect(screen.getByText("Your fund returns compared with the average of funds in the same category and plan type, weighted by fund size.")).toBeInTheDocument();
     expect(screen.getByText("Each period compares funds in the same SEBI category and plan type.")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.querySelector("[aria-hidden=true]")?.textContent)).toEqual(["1", "2", "3", "4"]);
@@ -72,7 +74,7 @@ describe("the page", () => {
     await ready();
     const titles = (id: string) => within(screen.getByTestId(id)).getAllByRole("heading", { level: 3 }).map(heading => heading.textContent);
     expect(titles("group-cost")).toEqual(["Total Expense Ratio (TER) & Cost Analysis", "Portfolio Valuation vs. Benchmarks"]);
-    expect(titles("group-scorer")).toEqual(["Fund Quality Scores"]);
+    expect(titles("group-scorer")).toEqual(["Fund scores"]);
     expect(titles("group-category")).toEqual(["Returns against the category average"]);
     expect(titles("group-ranking")).toEqual(["Rank in your fund's category"]);
   });
@@ -81,8 +83,6 @@ describe("the page", () => {
     await ready();
     fireEvent.click(screen.getByTestId("ladder-toggle-S-KOTAK"));
     fireEvent.click(screen.getByRole("radio", { name: "Bar Chart" }));
-    fireEvent.click(screen.getByTestId("score-card-S-JM"));
-    fireEvent.click(screen.getByTestId("acc-evidence"));
     expect(screen.getByTestId("comparison-S-KOTAK-3y")).toBeInTheDocument();
     expect(screen.getByTestId("performance-row-S-KOTAK")).toBeInTheDocument();
     expect(mocks.getAnalyticsScope).toHaveBeenCalledTimes(1);
@@ -95,8 +95,8 @@ describe("the page", () => {
     mount({ scope: { members, viewMode: "member", memberId: "m1" } });
     await ready();
     expect(mocks.getAnalyticsScope.mock.calls[0][0]).toBe("m1");
+    expect(mocks.fetchFundScores).toHaveBeenCalledWith("m1");
     expect(screen.getByTestId("ter-weighted")).toHaveTextContent("0.64%");
-    expect(screen.getByTestId("score-verdict")).toHaveTextContent("High Quality Portfolio");
     expect(screen.getByTestId("performance-row-S-KOTAK")).toBeInTheDocument();
   });
 });
@@ -115,18 +115,17 @@ describe("failure, loading and retry", () => {
     expect(mocks.retryAnalyticsScope).toHaveBeenCalledWith("combined");
   });
   it("lets one section fail without touching the rest: one Retry, every other group whole", async () => {
-    const response = fc.analyticsMfC();
-    response.sections.score = FAILED;
-    mocks.getAnalyticsScope.mockResolvedValue(response);
+    mocks.fetchFundScores.mockRejectedValueOnce(new Error("x"));
     mount();
     await screen.findByTestId("ter-weighted");
+    expect(await within(screen.getByTestId("group-scorer")).findByRole("button", { name: "Retry" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Retry" })).toHaveLength(1);
-    expect(within(screen.getByTestId("group-scorer")).getByRole("button", { name: "Retry" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Fund Quality Scorer" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Fund scores" })).toBeInTheDocument();
     expect(screen.getByTestId("performance-row-S-KOTAK")).toBeInTheDocument();
     expect(screen.getByTestId("cat-row-S-KOTAK")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(mocks.retryAnalyticsScope).toHaveBeenCalledWith("combined");
+    expect(mocks.fetchFundScores).toHaveBeenCalledTimes(2);
+    expect(await screen.findByTestId("fund-scores-group")).toBeInTheDocument();
   });
   it("gives each failed section its own Retry, with the heading of its card kept", async () => {
     const response = fc.analyticsMfC();
@@ -141,13 +140,14 @@ describe("failure, loading and retry", () => {
   });
   it("shows a loading status in each card whose section has not settled", async () => {
     const response = fc.analyticsMfC();
-    for (const name of ["ter", "valuation", "score", "category_ranking", "ranking"] as const) response.sections[name] = UNSETTLED;
+    for (const name of ["ter", "valuation", "category_ranking", "ranking"] as const) response.sections[name] = UNSETTLED;
     mocks.getAnalyticsScope.mockResolvedValue(response);
+    mocks.fetchFundScores.mockReturnValue(new Promise(() => {}));
     mount();
     await screen.findByRole("status", { name: "Loading Rank in your fund's category" });
     // The search box keeps its own unnamed live region mounted (it announces result counts); only the named loading statuses are the cards'.
     expect(screen.getAllByRole("status").map(status => status.getAttribute("aria-label")).filter(Boolean)).toEqual([
-      "Loading Total Expense Ratio (TER) & Cost Analysis", "Loading Portfolio Valuation vs. Benchmarks", "Loading Fund Quality Scores", "Loading Returns against the category average", "Loading Rank in your fund's category",
+      "Loading Total Expense Ratio (TER) & Cost Analysis", "Loading Portfolio Valuation vs. Benchmarks", "Loading Fund scores", "Loading Returns against the category average", "Loading Rank in your fund's category",
     ]);
     expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(4);
   });
@@ -179,50 +179,35 @@ describe("every control on the page", () => {
     const { container } = mount();
     await ready();
     fireEvent.click(screen.getByTestId("ladder-toggle-S-JM"));
-    fireEvent.click(screen.getByTestId("score-card-S-HDFC"));
-    fireEvent.click(screen.getByTestId("acc-methodology"));
     expect(screen.getByTestId("comparison-S-JM-3y")).toBeInTheDocument();
     expect(screen.getByTestId("performance-row-S-JM")).toBeInTheDocument();
     expectInteractivity(container, 15);
-    // 15 buttons plus the "i" marks, which are clickable since E-7 (they open a popover): 4 on the cards and 1 on the date strip (E-5b).
-    expect(container.querySelectorAll("[data-clickable]")).toHaveLength(20);
+    expect(container.querySelectorAll("[data-clickable]")).toHaveLength(22);
   });
 });
 
 
-describe("Fund Quality Scores switch", () => {
-  it("constant_off_renders_other_groups_and_no_quality_scores_and_no_score_request_from_this_page", async () => {
-    controls.showScores = undefined; // Use the real exported default, rather than a test override.
-    const actual = await vi.importActual<typeof import("./otherLogic")>("./otherLogic");
-    expect(actual.SHOW_FUND_QUALITY_SCORES).toBe(false);
-    const { container } = mount();
+describe("Fund scores availability", () => {
+  it("unavailable_payload_shows_no_scores_group_and_the_other_groups", async () => {
+    mocks.fetchFundScores.mockResolvedValue(structuredClone(fundScoresHidden) as FundScoresUnavailable);
+    mount();
     await screen.findByTestId("ter-weighted");
     expect(screen.getByTestId("group-cost")).toBeInTheDocument();
     expect(screen.getByTestId("group-category")).toBeInTheDocument();
     expect(screen.getByTestId("group-ranking")).toBeInTheDocument();
     expect(screen.queryByTestId("group-scorer")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Fund Quality Scores" })).not.toBeInTheDocument();
-    expect(controls.requested).not.toHaveBeenCalledWith("score");
-    expect(mocks.getAnalyticsScope).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("heading", { name: "Fund scores" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.id)).toEqual(["heading-cost", "heading-category", "heading-ranking"]);
     expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.querySelector("[aria-hidden=true]")?.textContent)).toEqual(["1", "2", "3"]);
-    expect(container.querySelector('a[href*="scorer"]')).toBeNull();
   });
-  it("constant_on_brings_the_group_back", async () => {
-    controls.showScores = false;
-    const view = mount();
-    await screen.findByTestId("ter-weighted");
-    expect(screen.queryByTestId("group-scorer")).not.toBeInTheDocument();
-    expect(controls.requested).not.toHaveBeenCalledWith("score");
-    controls.showScores = true;
-    view.rerender(<OtherAnalyticsPage />);
-    expect(await screen.findByTestId("score-weighted")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Fund Quality Scorer" })).toBeInTheDocument();
-    expect(controls.requested).toHaveBeenCalledWith("score");
+  it("ready_payload_shows_the_scores_group", async () => {
+    mount();
+    await ready();
+    expect(screen.getByRole("heading", { level: 2, name: "Fund scores" })).toBeInTheDocument();
+    expect(screen.getByTestId("group-scorer")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.querySelector("[aria-hidden=true]")?.textContent)).toEqual(["1", "2", "3", "4"]);
   });
   it("individual_fund_page_still_shows_the_score_card", async () => {
-    controls.showScores = undefined;
     const { ScoreCard } = await import("../../individual-fund/overview/ScoreCard");
     const { fixture } = await import("../../individual-fund/fixtures");
     const data = fixture<import("../../individual-fund/types").ScoreResponse>("score_stored");
@@ -231,7 +216,6 @@ describe("Fund Quality Scores switch", () => {
     expect(screen.getByTestId("score-number")).toHaveTextContent("79");
   });
   it("home_worth_a_look_still_gets_its_tier", async () => {
-    controls.showScores = undefined;
     const { WorthALook } = await import("../../home/sections/WorthALook");
     const { fixture } = await import("../../home/fixtures");
     const data = fixture<import("../../home/types").WorthResponse>("worth_three_cards");

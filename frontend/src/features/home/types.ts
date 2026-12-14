@@ -1,3 +1,5 @@
+import type { ScoreBand } from "@/features/explore/types";
+
 // Home API contract (orchestrator-owned: do not edit). Mirrors backend/app/services/home/schemas.py
 // (HB5 handoff, Task 0). Money and percentages are decimal STRINGS; dates are ISO "YYYY-MM-DD";
 // instants are ISO UTC. Formatting is the front end's job (format.ts, homeFormat.ts).
@@ -133,12 +135,36 @@ export interface MoversAllResponse extends MoversResponse {
   waiting_for_price: MoverWaitingOut[];
 }
 
+export interface WeakFundEvidence extends Record<string, unknown> {
+  band: ScoreBand;
+  score: string;
+  reason_line: string;
+  share_pct: string;
+  category: string;
+  tier?: null;
+  final_score?: null;
+}
+export interface BandDropEvidence extends Record<string, unknown> {
+  band: ScoreBand;
+  previous_band: ScoreBand;
+  score: string;
+  drop_line: string;
+}
+
 export interface WorthCardOut {
-  kind: "weak_fund" | "underperforming" | "high_expense" | "concentration";
+  kind: "weak_fund" | "band_drop" | "underperforming" | "high_expense" | "concentration";
   rank: number;
   scheme_id: string | null;
   scheme_name: string | null;
   evidence: Record<string, unknown>;
+}
+export interface WeakFundCardOut extends WorthCardOut {
+  kind: "weak_fund";
+  evidence: WeakFundEvidence;
+}
+export interface BandDropCardOut extends WorthCardOut {
+  kind: "band_drop";
+  evidence: BandDropEvidence;
 }
 export interface WorthResponse extends Envelope {
   cards: WorthCardOut[];

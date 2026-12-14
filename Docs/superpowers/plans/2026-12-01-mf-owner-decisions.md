@@ -42,7 +42,7 @@
 | C4 | What-If: no "pick a member" state in set `03` | Plainest member list, new strings | P3 13 |
 | C5 | Journal: state 14 contradicts state 5 (the Q64 rethink) | Build 5 and 6 only | P1-c2 |
 | C6 | Journal: Timeline, Drafts, Collections, context panel, attachments, Note drawer and top-bar button have no mockup state | Built from shell parts, new strings, fidelity gate skipped for them | P1-c2 |
-| C7 | Contacts: no mockup for the fund-houses view, card menu, "Draft an email", "Note a meeting" | As above | P1-c3 |
+| C7 | **Answered 1 Dec: build from parts already drawn; new wording approved later.** Contacts: no mockup for the fund-houses view, card menu, "Draft an email", "Note a meeting" | As above | P1-c3 |
 | C8 | Admins screen (module 16) not drawn | Plain table and dialogs | P1-ad-1 C6 |
 | C9 | Break-glass: roles table needs the Owner's OK; AD state 13 lets Support open it directly | Follow the roles table; grants kept as audit lines | P1-ad-2 C4 |
 | C10 | Family Members page: mockup table versus live member cards | P1-a's table design; P1-b adds only the "Last statement" cell | P1-a C3, P1-b 4 |
@@ -57,7 +57,7 @@
 
 | # | Decision | Default | Plan |
 |---|---|---|---|
-| D1 | People matching: a later statement that matches a manual member | Ask (today's "asked, never assumed"), not silent fill | P1-a C1 |
+| D1 | **Answered 1 Dec: (b) match silently only when the statement carries a PAN AND the name is an exact match to a manually added member who has no PAN and is not Self; every other case still asks.** People matching: a later statement that matches a manual member | (was: ask) | P1-a C1 |
 | D2 | Vault forwarding: "SPF and DKIM must pass" cannot hold for forwarded mail | Require a DKIM pass from the sender's own domain | P2-b2 |
 | D3 | Forwarded CAS held 24 hours; no OCR; fund-house to registrar map not yet verified | As stated; map is an Admin setting `vault.registrar_by_amc` | P2-b2 |
 | D4 | Vault table names: spec `statement_*` or ledger `vault_requests` | Spec names (ledger updated) | P2-b2 |
@@ -98,6 +98,53 @@
 | E8 | Journal Note button on Tax & Gains (P1-c2 hook 9) not drawn in 07 | Leave it out of v1 | P2-b1, P1-c2 |
 | E9 | New strings: Vault-full line, report row menu, "Export notes" button | Marked new; you approve per packet | P2-b1 |
 
+## Program decisions (owner, 1 Dec)
+
+- 2 Dec (What-If wording, approved): "Whose funds do you want to test?"; "Set your tax slab to see the tax on debt fund gains."; "That's more than you can sell."; "Choose between 1 and 30 years."; "The split must add up to 100%."; "Pick up to three funds."; "Enter a return between -20% and 30%."; "Choose a family member first."; "We don't have this fund's value on 31 Jan 2018, so we can't work out the tax on these units."; "Working it out…"; "We couldn't work this out." + "Try again"; "Finish the comparison to download it." Stated limits must be checked against the plan.
+- 2 Dec (Tax tab wording, approved): "{n} sales can't be counted yet."; "{fund} units were in {member}'s opening balance, so the statement has no purchase date or cost. Upload an older statement that covers the purchase."; "Loading your gains…"; "We couldn't load your gains." + "Try again".
+
+- 2 Dec (Vault): forwarding help line "With forwarding on, it reaches your vault by itself. Otherwise, upload it here and type the same password." (transcript: "lands in"); a locked forwarded file waits 24 hours for the password, then is deleted (unlock accepts the inbox item); the three tutorial videos are made now, built by Claude.
+
+- 2 Dec (Vault, approved): viewer caption "{member} · {registrar} · {period} · came to your forwarding address on {date}"; forwarding setup note "Older statements already in your inbox aren't forwarded by a new filter. Forward them by hand."
+
+- 2 Dec (Vault VX/06, approved): "{file} came in at your forwarding address. The PAN in it doesn't belong to anyone in your family on Unifolio yet, and we don't know folio ••••{last 4}." No part of the PAN is shown.
+
+- 2 Dec (Vault wording, approved): request with forwarding on "Request the statement from the registrar. When it reaches your forwarding address, we file it in your Vault."; off "Request the statement from the registrar. When it arrives in your email, upload it here."; "Remember this password for statements like this"; consent heading "Keep documents in your Vault" with the draft's points; checkbox "I agree to Unifolio storing these documents"; button "Agree and continue"; errors "That password didn't open the file. Check it and try again.", "This file is over 10 MB. Choose a smaller one.", "Your Vault is full. Delete some documents to add more.", "This document is already in your Vault.", "We couldn't upload this file. Try again.", "We couldn't create the request. Try again."
+
+- 2 Dec: the CA has approved the tax rules and cases (owner's statement).
+- 2 Dec: Vault statement reading is built against invented samples (tests/fixtures/vault); real CAMS/KFintech layouts are unproven.
+- 2 Dec: release Admin without the pipelines screen (AD2-4 deferred to the AMC pipelines work).
+- 2 Dec: What-If disclaimer and Vault consent use the recommended wording (Docs/orchestration/2026-12-02-vault-whatif-wording-draft.md); may change later.
+
+- 2 Dec (Vault wording, approved): "Forwarded" replaces "Email sync"; Activity subtitle "What arrived at your forwarding address, and what happened to it."; Created-by-Unifolio line "Reports saved to your Vault appear here. Make a new one from Export in the top bar."; loading "Loading your documents…"; error "We couldn't load your Vault." with "Try again"; empty "No documents yet. Upload a statement or get one from your registrar."
+- 2 Dec (privacy requests): 30-day due period (setting privacy.due_days); data export is a ZIP the admin downloads from the Admin panel.
+- 2 Dec (D24): add a "keep old value" action to the contacts directory verify queue.
+- 2 Dec (break-glass, per spec): 30 minutes for everyone; no 120-minute option.
+
+- 2 Dec (Journal): a dismissed threshold card (stock exposure, small fund) does not repeat for the same subject within the same calendar quarter.
+- 2 Dec (Journal): "largest market move this year" needs at least 20 trading days of the year first.
+- 2 Dec (tax): equity index funds and ETFs have no tax class yet; it goes to the CA in the tax pack; the Admin override covers it meanwhile.
+
+- 2 Dec (Vault): drop `pan_masked` from `statement_inbox_items`; a waiting statement shows the name only; no part of a PAN is stored.
+
+- 2 Dec (tax engine gate): option (b). P2-a starts now without waiting for the debt plan's W9: fund tax class from today's category rules plus an Admin override (stored as the P2-a plan says); P2-a builds the TDS type; segregated units stay as today; the debt classifier plugs in later. This settles debt Q33 and Q34 for now. CA sign-off still gates the P2-b1 and P3 merges.
+
+- 2 Dec (Journal, sip_changed): one SIP-changed event only when, for the same fund and folio, exactly one SIP stops and exactly one new SIP starts in the following month; every other case (including parallel SIPs) shows stopped and started separately.
+
+- 2 Dec: a CAS arriving after a newer MF Central pull, with no new transactions, is accepted as a facts-only import when it adds missing or richer folio facts (it keeps its own date; never overrides newer status).
+- 2 Dec: the Admin modules back end (P1-ad-2) starts now.
+
+- Wave 2 red tests (P1-c2 Journal, P1-ad-2 Admin modules) start now on idle red-test lanes, before the wave 2 gate.
+- Postgres-only tests run on staging. Warning borders use `--warn` (no new token). Codex prompts carry 2 to 3 low-risk tasks; 8 Codex and 4 Antigravity lanes.
+
+## Status of earlier rows (1 Dec, later)
+
+- B3 (new wording): **approved as written by the owner, 1 Dec** (`2026-12-01-mf-new-wording-for-approval.md`, 198 strings so far; later-flagged strings follow the same rule).
+- C8 (Admins screen): built from drawn parts, all strings NEW_ (in the wording list).
+- C14 (R4 connect email in Vault): hidden; replacements are in the Vault plan (not built yet).
+- A1 to A14: all defaults in force; A4 (store wording), A6 (id uniqueness), A7 (quota placeholders), A12 (unsubscribe POST) are implemented in the lanes as written.
+- D5 (STT): still dropped; owner call open for the tax plan.
+
 ## Already settled by Claude (wiring only, no owner choice)
 
 - Every id is `uuid.UUID`; the contracts file is corrected.
@@ -106,3 +153,5 @@
 - Admin verify-queue names follow P1-c3; P2-a implements P1-ad-2's tax adapters; P1-c2's `create_note` matches P3's call; the one data-export registry is P1-ad-2's `USER_DATA`.
 - Who builds: Claude orchestrates in this account (owner, 1 Dec), not the manager's Claude.
 - 6 Codex and 4 Antigravity lanes (your call, 1 Dec); Contacts moved to Codex-6.
+- 3 Dec: reviews A-E approved; exact wording and rules in orchestration/mf-codex-queue.md ("3 Dec owner decisions A-E").
+- 3 Dec: decision I changes D8 for short-term loss against long-term gain (apply in the Tax & Gains tab as What-If does); CA to confirm.

@@ -32,9 +32,13 @@ router = APIRouter(prefix="/export", tags=["export"], route_class=_PrivateValida
 _tasks: set[asyncio.Task[None]] = set()
 
 
-async def _run(job_id: str, user_id: uuid.UUID, options: ExportOptions, members: list[PrintMember], meta: PrintMeta) -> None:
+async def _run(job_id: str, user_id: uuid.UUID, options: ExportOptions, members: list[PrintMember], meta: PrintMeta,
+               fund_scores: dict | None = None) -> None:
     try:
-        await run_export(job_id, user_id, options, members, meta)
+        if fund_scores is None:
+            await run_export(job_id, user_id, options, members, meta)
+        else:
+            await run_export(job_id, user_id, options, members, meta, fund_scores=fund_scores)
     except asyncio.CancelledError:
         jobs.request_cancel(job_id)
         raise
@@ -86,13 +90,27 @@ def _create_job(options: ExportOptions, user: User, db: Session):
     return job_id, options, members, meta
 
 
+def _fund_scores_for(options: ExportOptions, user: User, db: Session) -> dict | None:
+    """The Fund scores page of the PDF: read here, on the server, from the same reader as the screen (so the setting,
+    the HELD rule and the scope checks all apply); nothing is taken from the browser."""
+    if "analytics-scores" not in options.section_ids:
+        return None
+    from app.api.home import get_now_ist
+    from app.services.analytics.scorer_v2.held_funds import ScopeRef, held_fund_scores
+    member_id = None if options.scope == "family" else uuid.UUID(options.scope)
+    payload = held_fund_scores(db, ScopeRef(user.id, member_id), get_now_ist().date())
+    data = payload.model_dump(mode="json")
+    return data if data.get("status") == "ready" else None
+
+
 @router.post("/report")
 async def create_report(options: ExportOptions, user: User = Depends(get_data_user), db: Session = Depends(get_db)):
     created = await asyncio.to_thread(_create_job, options, user, db)
     if isinstance(created, JSONResponse):
         return created
     job_id, options, members, meta = created
-    task = asyncio.create_task(_run(job_id, user.id, options, members, meta))
+    fund_scores = await asyncio.to_thread(_fund_scores_for, options, user, db)
+    task = asyncio.create_task(_run(job_id, user.id, options, members, meta, fund_scores))
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
     return {"job_id": job_id, "status": "preparing"}

@@ -1,3 +1,5 @@
+> **Superseded 2026-12-01.** Pratik's v2.0 spec (`Unifolio_Fund_Score_v2_Developer_Specification_2026-11.pdf`) settles or moots every item below. The item-by-item status is in `2026-12-01-scorer-v2-reconciliation-and-build-plan.html`, section "Every October question, now". The body is kept unchanged as history.
+
 # Scorer v2 — Calculation Annex: Open Questions for Sign-Off
 
 The approved methodology (`Docs/Scorer-V2/Updated_and_Approved_Unifolio_Fund_Scoring_Methodology.md`)

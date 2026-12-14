@@ -1,0 +1,142 @@
+{
+  "status": "ready",
+  "counts": {
+    "scored": 7,
+    "total": 9,
+    "not_scored": 2
+  },
+  "rows": [
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000001",
+      "fund_name": "Example Fund 1",
+      "member": "Asha Example",
+      "state": "ready",
+      "band": "Excellent",
+      "score": "85.0",
+      "rank": 3,
+      "peer_count": 25,
+      "change": "+1.2",
+      "flags": [],
+      "text_key": null,
+      "idcw_growth_twin": false
+    },
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000002",
+      "fund_name": "Example Fund 2",
+      "member": "Asha Example",
+      "state": "provisional",
+      "band": "Excellent",
+      "score": "80.0",
+      "rank": null,
+      "peer_count": 25,
+      "change": null,
+      "flags": [
+        "provisional"
+      ],
+      "text_key": null,
+      "idcw_growth_twin": false
+    },
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000003",
+      "fund_name": "Example Fund 3",
+      "member": "Asha Example",
+      "state": "small_peer_group",
+      "band": "Good",
+      "score": "75.0",
+      "rank": 3,
+      "peer_count": 8,
+      "change": null,
+      "flags": [
+        "small_peer_group"
+      ],
+      "text_key": null,
+      "idcw_growth_twin": false
+    },
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000004",
+      "fund_name": "Example Fund 4",
+      "member": "Asha Example",
+      "state": "data_incomplete",
+      "band": "Good",
+      "score": "70.0",
+      "rank": 3,
+      "peer_count": 25,
+      "change": null,
+      "flags": [
+        "data_incomplete:pe"
+      ],
+      "text_key": null,
+      "idcw_growth_twin": false
+    },
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000005",
+      "fund_name": "Example Fund 5",
+      "member": "Asha Example",
+      "state": "ready",
+      "band": "Good",
+      "score": "65.0",
+      "rank": 3,
+      "peer_count": 25,
+      "change": null,
+      "flags": [],
+      "text_key": null,
+      "idcw_growth_twin": false
+    },
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000006",
+      "fund_name": "Example Fund 6",
+      "member": "Bela Example",
+      "state": "ready",
+      "band": "Average",
+      "score": "60.0",
+      "rank": 3,
+      "peer_count": 25,
+      "change": null,
+      "flags": [],
+      "text_key": null,
+      "idcw_growth_twin": false
+    },
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000007",
+      "fund_name": "Example Fund 7",
+      "member": "Bela Example",
+      "state": "ready",
+      "band": "Average",
+      "score": "55.0",
+      "rank": 3,
+      "peer_count": 25,
+      "change": null,
+      "flags": [],
+      "text_key": null,
+      "idcw_growth_twin": false
+    },
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000008",
+      "fund_name": "Example Fund 8",
+      "member": "Bela Example",
+      "state": "not_scored",
+      "band": null,
+      "score": null,
+      "rank": null,
+      "peer_count": null,
+      "change": null,
+      "flags": [],
+      "text_key": "not_scored.out_of_scope",
+      "idcw_growth_twin": false
+    },
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000009",
+      "fund_name": "Example Fund 9",
+      "member": "Bela Example",
+      "state": "not_scored",
+      "band": null,
+      "score": null,
+      "rank": null,
+      "peer_count": null,
+      "change": null,
+      "flags": [],
+      "text_key": "not_scored.out_of_scope",
+      "idcw_growth_twin": false
+    }
+  ]
+}

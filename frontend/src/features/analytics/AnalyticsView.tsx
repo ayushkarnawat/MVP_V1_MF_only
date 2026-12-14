@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertCircle, RefreshCw, TrendingUp } from "lucide-react";
 import { postExportPdf } from "./api";
+import { fetchFundScores } from "@/features/fund-scores/api";
 import { isSectionSettled, useAnalyticsScope } from "./useAnalyticsScope";
 import { AllocationSection } from "./AllocationSection";
 import { StockHoldingsSection } from "./StockHoldingsSection";
@@ -133,6 +134,7 @@ export function AnalyticsView({
     setIsExporting(true);
     setExportError(null);
     try {
+      const scores = scope ? await fetchFundScores(scope).catch(() => null) : null;
       const payload: AnalyticsExportPayload = {
         scopeName: isAggregate ? "Family Aggregate" : activeMemberName ?? "Member",
         allocation,
@@ -150,6 +152,7 @@ export function AnalyticsView({
         overlap,
         valuation,
         investmentWithdrawal,
+        fund_scores: scores?.status === "ready" ? scores : null,
       };
       const blob = await postExportPdf({ scope: viewMode, memberId, payload });
       const url = URL.createObjectURL(blob);

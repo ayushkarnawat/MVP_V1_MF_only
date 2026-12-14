@@ -95,6 +95,7 @@ def test_score_null_when_flag_off(db_session, samples):
 
 def test_flags_enabled_after_cached_read(db_session, samples, monkeypatch):
     funds(db_session)
+    _enable_scores(db_session)
     monkeypatch.setattr(lists, "get_setting", lambda db, key, default, **kw: True)
     assert funds(db_session).rows[0].rank == 1
     assert funds(db_session).rows[0].score == Decimal("75")
@@ -141,6 +142,7 @@ def test_side_pocket_separator_variants_hidden(db_session, changes):
 @pytest.mark.parametrize("option", ["idcw_payout", "idcw_reinvest", "bonus", "other"])
 def test_idcw_and_bonus_not_ranked(db_session, monkeypatch, option):
     add(db_session, 1, option_kind=option)
+    _enable_scores(db_session)
     monkeypatch.setattr(lists, "get_setting", lambda db, key, default, **kw: True)
     row = funds(db_session).rows[0]
     assert row.option_kind == option
@@ -150,6 +152,7 @@ def test_idcw_and_bonus_not_ranked(db_session, monkeypatch, option):
 @pytest.mark.parametrize("changes", [dict(cat_size=5), dict(peer_flag="not_ranked"), dict(is_index_fund=True)])
 def test_unranked_pool_stays_unranked(db_session, monkeypatch, changes):
     add(db_session, 1, **changes)
+    _enable_scores(db_session)
     monkeypatch.setattr(lists, "get_setting", lambda db, key, default, **kw: True)
     row = funds(db_session).rows[0]
     assert row.rank is None and row.score is None
@@ -265,6 +268,7 @@ def test_ineligible_sort_values_are_null_and_last(db_session, monkeypatch, sort,
         add(db_session, number, cat_rank=number, score=Decimal(100 - number), **changes)
     add(db_session, 6, cat_rank=2, score=Decimal("50"))
     add(db_session, 7, cat_rank=3, score=Decimal("60"), peer_flag=None, cat_size=None)
+    _enable_scores(db_session)
     rows = funds(db_session, sort=sort, dir=direction).rows
     assert [r.scheme_id.int for r in rows] == ([6, 7] if direction == "asc" else [7, 6]) + [1, 2, 3, 4, 5]
     assert all(getattr(row, sort) is None for row in rows[2:])
@@ -404,6 +408,12 @@ def _setting(db, key, value=True, effective_from=ON):
     db.flush()
 
 
+def _enable_scores(db):
+    from tests.services.explore.test_score_card import record, setting
+    setting(db, "explore.score_visible", True)
+    record(db, UUID(int=1))
+
+
 def test_flags_take_effect_on_the_ist_day(db_session):
     # 02:00 IST on 7 Dec is still 6 Dec in UTC; a setting effective 7 Dec must already be seen.
     add(db_session, 1)
@@ -419,6 +429,8 @@ def test_scorer_flags_follow_score_visibility(db_session, visible):
     add(db_session, 1, flags=["provisional", "data_incomplete:ir", "stale_vs_pool"])
     if visible:
         _setting(db_session, "explore.score_visible")
+        from tests.services.explore.test_score_card import record
+        record(db_session, UUID(int=1), as_of=date(2026, 11, 30))
     flags = lists.category_funds(db_session, USER, "flexi_cap", now=NOW).rows[0].data_flags
     assert ("provisional" in flags) is visible and ("data_incomplete:ir" in flags) is visible
     assert "stale_vs_pool" in flags

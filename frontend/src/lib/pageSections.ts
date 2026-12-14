@@ -66,6 +66,7 @@ export const SECTION_LISTS: Record<MfTabId, PageSection[]> = {
   "what-if": [],
   analytics: [
     section("analytics-cost", "Cost & Valuation"),
+    section("analytics-scores", "Fund scores"),
     section("analytics-category", "Category Average Comparison"),
     section("analytics-ranking", "Performance Ranking"),
   ],

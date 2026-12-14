@@ -35,6 +35,12 @@ const NAV_ICONS: Record<string, ReactNode> = {
       <path d="M4 16v4h16v-4" />
     </>
   ),
+  "scorer-review": (
+    <>
+      <path d="M4 18a8 8 0 1 1 16 0" />
+      <path d="M12 18l4-6" />
+    </>
+  ),
   imports: (
     <>
       <path d="M12 3 2 20h20z" />

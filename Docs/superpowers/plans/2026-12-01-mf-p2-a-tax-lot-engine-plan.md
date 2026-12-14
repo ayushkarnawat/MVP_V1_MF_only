@@ -124,7 +124,7 @@ def test_specified_variant_and_other_debt(db_session, seeded):
 
 | Id | Inputs | Expected |
 |---|---|---|
-| L1 | Alpha 100 u @100 (1 Apr 2024), 100 u @120 (1 Apr 2025); sell 150 u for 19,500 (2 Jun 2026) | gains 3,000 + 750 LT; open 50 u cost 6,000 |
+| L1 | Alpha 100 u @100 (1 Apr 2024), 100 u @120 (1 Apr 2025); sell 150 u for 19,500 (2 Jun 2026) | gains 3,000 + 500 LT; open 50 u cost 6,000 |
 | L2 | Stamp duty: buy 10,000 + 0.50 | cost 10,000.50 |
 | L3 | 12 months: buy 15 Jun 2025; sell 15 / 16 Jun 2026 | ST / LT |
 | L4 | 29 Feb: buy 29 Feb 2024; sell 28 Feb / 1 Mar 2025 | ST / LT |

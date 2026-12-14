@@ -1,0 +1,36 @@
+# Explore final Opus review: triage (8 Dec 2026, late)
+
+Four Opus reviewers (R1 backend services and jobs, R2 API/models/migrations/security, R3 front-end data and state, R4 front-end UI/a11y/fidelity) read `batch/x4` at `668d81c8` (tag `explore-rc`, first cut). R2 and R3 and R1 each found the same stale-benchmark crash independently. Verdicts below come from the reviewers' traced evidence; the fixes carry their own red tests.
+
+## 1. Being fixed now (Sonnet fixers, red test first)
+**Backend (lane `unifolio-explore-fixbe2`, branch `batch/fix-be2`):**
+1. Overview 500 when the 3Y benchmark is stale (`glance.py`: `GlanceBenchmarkUnavailable.reason` lacked `benchmark_stale`; `price_data_invalid` mislabelled). R1-01, R2-01, R3-02. HIGH.
+2. Growth chart and Returns table accept a stale benchmark feed (`returns_table.py`, `growth.py`). R1-02, R2-03.
+3. A refused J2 night emails nobody (`EXPLORE_METRICS_ALERT` not in `ATTENTION_PATTERN`); freshness check blind to a frozen pool and to a future-dated NAV; fund-news failures silent; facts job uses `date.today()`. R1-07, R1-15, R1-16, R1-14.
+4. Watchlist stale threshold 3 days vs `STALE_FEED_DAYS`; list/screener/similar/stock/search routes use the UTC date for flags (wrong for 5.5 hours a day). R1-17, R2-06.
+5. Scorer flags in list rows while `explore.score_visible` is off (`lists._data_flags`). R2-08.
+6. Screener `size_min` unbounded (Postgres overflow 500). R2-05.
+**Front end A (lane `unifolio-explore-fixfe-a`):** Overview "Fund size" tile shows lakh as rupees (R3-01, R4-01, HIGH); the stale-benchmark contract in the FE type, schema and tile (R3-02); member scope ignored on lists, compare, screener, stock page, watchlist (R3-03); compare tray survives logout (R3-04); page number above 10000 loops on Retry (R3-06); watchlist names not links (R4-13); "Showing 2 year." plural (R4-07); home Watchlist button should be a link (R4-20).
+**Front end B (lane `unifolio-explore-fixfe-b`):** AUM flows chart has no text alternative (R4-02, HIGH); Returns title missing outside ready (R4-12); search Enter lands on the placeholder, live region announces a bare number, Retry unreachable by keyboard (R3-05, R4-10, R4-11); tray chip removal loses focus (R4-09); "Open calculator" loses focus (R4-08); card gaps, tablist name, heading order (R4-15, R4-16); Fit overlay `color-mix` literals to a token (R4-06); screener sliders announce raw numbers (R4-19).
+
+## 2. Owner decisions (not changed; Claude's recommendation first)
+1. **Watchlist "what changed" lines and alerts (R1-08, R2-02).** They are built from other households' journal events, so a fund nobody holds never shows a manager change, and a line that appears tells the watcher that some account holds the fund. *Recommend:* build them from reference data (fund-manager period changes) in a follow-up; until then ship the watchlist without "what changed" lines and without the manager alert (small, safe change). *Alternative:* ship as built (weak signal, aggregate only).
+2. **Score distribution with rank hidden (R2-07).** With the score on and the rank hidden, the card still sends the peer score list, so a browser can work out the rank. Both score and rank are off by default. *Recommend:* send the distribution only when the rank is visible. *Alternative:* accept.
+3. **Overview glance card vs mockup S25 (R4-03).** S25 draws the NAV with day change as the headline, "In simple words." inside the card, size/plan/52-week sub-lines, and the calculator tile inside the tile grid. The build has plain tiles, empty sub-lines, an extra 3Y tile and the calculator tile at the bottom; the day change needs a backend field. *Recommend:* record these as named differences for staging, build in a follow-up round. *Alternative:* build now (about one Antigravity card plus one backend field).
+4. **Search rows for stocks and fund houses are still inert (R4-04).** The stock page and the fund-house page exist but nothing links to them. *Recommend:* link stock rows to the stock page now (small); the fund-house link needs an AMC key from the backend search (follow-up). *Alternative:* leave both inert for staging.
+5. **Calculator "Copy link / Save to Journal / Try in What-If" never shown (R4-05).** Handlers are not passed at the mount. *Recommend:* named difference now; wire What-If only after the What-If `?buy=` seed exists. *Alternative:* wire now.
+6. **Unapproved strings (R4-14):** list pager ("Previous", "Next", "Page n of m", S3 and S5 draw a numbered pager), page-frame sentences ("Back to Explore", "Not held by anyone in your family", "We couldn't find this fund. The link may be wrong."), month names in a component, stale "approval pending" markers. *Recommend:* approve the current words as they are (they match the rest of the app), move the month names into `exploreCopy.ts` in a follow-up.
+7. **Green button contrast (R4-18):** labels on the green are white in the rule but the surface token flips in dark mode; light-theme white on `#22C55E` is about 2.2:1. *Recommend:* fixed white label token now; the contrast ratio itself is the designer's call.
+8. **`/explore/search` is a placeholder page.** S2 shows a dropdown only; the fix lane stops Enter from going there. *Recommend:* leave the route as the placeholder.
+
+## 3. To measure on staging (performance; real data decides)
+Put each timing in the staging guide's verification step; fix only if over budget.
+- J2 price read has no static date bound after FIX-BE's per-scheme CASE (R1-04): scans every partition; measure J2 run time and `EXPLAIN` one large pool.
+- Fund Overview and Risk tab read months of daily NAV for the whole peer pool on every view (R1-05; about 60k to 225k rows): measure a cold Overview and Risk tab for the largest category (Sectoral/Thematic Direct); the fix is to store the consistency and risk metrics in J2.
+- Watchlist GET scans each watched fund's whole NAV history four times (R1-06, R2-04): measure a 100-fund watchlist; the fix is per-scheme index seeks.
+- Hidden Portfolio and Performance panels fetch on every fund-page load (R3-12, 7 calls): measure the cold fund page; the fix is to gate on the active tab.
+- Compare tray calls the full compare endpoint only for names, uncached (R3-13).
+- Stale benchmark, T-bill or NAV carried forward as flat 0% months in risk and consistency (R1-03): data-dependent; check the benchmark and T-bill feeds are current before staging.
+
+## 4. Low items left as known (listed, not fixed)
+R1-09 subject always appended to its peer pool even when ineligible; R1-10 and R1-11 category spelling (raw vs canonical) in J2 and score card; R1-12 home category count counts raw headings; R1-13 TER median and gap from different peer sets; R1-18 tenure 365 vs 365.25; R3-07 overlapping watchlist writes undo; R3-08 screener count during a filter change; R3-09 compare page flashes the previous result; R3-10 tone from `Number()` in three places; R3-11 NAV note rounds first; R4-17 growth lines differ by colour only; R4-14 month names in a component. Outside-scope notes: `SectionState` uses `--neg-border`/`--neg-surface` tokens that no token file defines (error boxes render untinted); `sectors.canonical_sector` inserts rows during a GET; `Combobox.tsx` is dead code; the GET cache relies on `logout()` for user separation; 30 hand-made fixtures have no golden.

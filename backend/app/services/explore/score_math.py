@@ -37,7 +37,8 @@ def rank_scores(scores: Mapping[str, Decimal | None]) -> dict[str, int | None]:
     result: dict[str, int | None] = {key: None for key in scores}
     previous: Decimal | None = None
     rank = 0
-    scored = [(key, score) for key, score in scores.items() if score is not None]
+    scored = [(key, score.quantize(Decimal('0.1'), rounding=ROUND_HALF_UP))
+              for key, score in scores.items() if score is not None]
     for position, (key, score) in enumerate(sorted(scored, key=lambda pair: pair[1], reverse=True), 1):
         if score != previous:
             rank = position

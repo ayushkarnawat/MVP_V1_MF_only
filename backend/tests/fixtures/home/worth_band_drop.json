@@ -1,0 +1,12 @@
+{
+  "kind": "band_drop",
+  "rank": 1,
+  "scheme_id": "00000000-0000-0000-0000-000000000001",
+  "scheme_name": "Held",
+  "evidence": {
+    "band": "Average",
+    "previous_band": "Good",
+    "score": "55.0",
+    "drop_line": "Moved from Good to Average this month"
+  }
+}

@@ -12,6 +12,7 @@
 
 ## Front-end specifics
 - You write types, copy files, API functions, fixtures and **red tests** only; never a component an Antigravity packet builds. You cannot run WSL or Vitest here: write the tests, and Claude runs them through `wave-fe-check.sh` and tells you the result.
+- **Strings** come verbatim from the mockup state named by the plan task; **test ids** (`mf-<item>-<element>`) come from the plan task (the mockups carry no test ids; 1 Dec).
 - Every string comes verbatim from the mockup state named by the plan task. The extracted states are in `Docs/orchestration/mf-mockups/<set>/<NN>-<slug>.html` inside your worktree (Claude copies them in; they are git-ignored). Read the state file, not the plan prose, for strings and test ids.
 - Packet standard: `Docs/superpowers/plans/2026-12-01-mf-antigravity-packet-standard.md` ("Red tests" and "Fixtures and states").
 

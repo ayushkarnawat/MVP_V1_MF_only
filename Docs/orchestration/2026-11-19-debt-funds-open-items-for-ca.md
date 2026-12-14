@@ -75,11 +75,13 @@
 **3.4 Fixed 6.5% "risk-free rate" in risk ratios.**
 - The Sharpe-type figure on the fund page uses a flat 6.5% risk-free rate for all periods and all funds (a setting in the code).
 - Liquid and short debt funds earn close to the risk-free rate. A wrong fixed number can make their risk-adjusted ratios look strange or unstable. Not reviewed for debt.
-- *Please advise:* what risk-free rate should we use (91-day T-bill? repo? changing with the year?).
+- *Please advise:* what risk-free rate should we use (91-day T-bill? repo? changing with the year?). *(Decided 2 to 3 Dec 2026: a dated 91-day T-bill series, debt plan Q12/Q37 and Scorer V2 O8.)*
 
 ---
 
 ## 4. Scoring (the Unifolio Fund Score): not finished, and built around equity
+
+> **Changed 3 Dec 2026 for Scorer V2.** Scorer V2 restarted on Pratik's v2.0 spec (decisions: `Docs/Scorer-V2/2026-12-03-scorer-v2-decisions-and-resolutions.md`). V2.0 scores only the 11 diversified-equity categories; **debt funds are not scored in V2.0** and show "Not scored yet: our score covers diversified equity funds for now". V2.0 **never merges categories** (below 6 funds no score, 6 to 9 flagged "small peer group"), so the merge proposals below (Gilt with 10-year constant duration, Long with Medium-to-Long, Medium into Short, the 15-fund minimum) are **superseded** and no longer need advice. The risk-free rate (3.4) is decided: one dated 91-day T-bill series for the whole app. The rest of this section is kept as the October record; it matters again only when a debt score is planned.
 
 - **Scorer V2 is not built.** Work was **paused on 22 Oct 2026** with one decision waiting for the owner. Only the older scorer is live.
 - The score has 11 equity-style parts. For debt funds these are doubtful or not answered anywhere in the documents:
@@ -94,7 +96,7 @@
   - Medium Duration (14) is merged into Short Duration (27).
   - These merges are our judgement that adjacent maturity bands can be compared. The plan does not merge Credit Risk with Corporate Bond because they differ in credit risk.
   - Categories left as "low confidence" (not merged): Floating Rate, Credit Risk (borderline, exactly 15), Fixed Term Plans, Life Cycle funds, Retirement and Children's funds, "Other" debt.
-  - *Please advise:* is merging adjacent maturity bands acceptable, and does a "low confidence" tag protect the user enough?
+  - *Please advise:* is merging adjacent maturity bands acceptable, and does a "low confidence" tag protect the user enough? *(Superseded 3 Dec 2026: Scorer V2 never merges categories.)*
 - SEBI's **26 Feb 2026** circular changed some categories (new "Life Cycle" funds, Solution-Oriented schemes closed to new money). I did not check whether it changed any debt categories. Many AMCs have not relabelled their funds yet.
 - The expense-ratio part compares a fund with its category average. For debt funds the ratio is small and differences matter a lot; not reviewed for debt. A matured fixed-maturity plan has no expense ratio and is marked "never matches".
 

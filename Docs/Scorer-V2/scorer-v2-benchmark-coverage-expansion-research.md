@@ -1,3 +1,5 @@
+> **Status 2026-12-01: parked for a later version.** Scorer v2.0 covers diversified equity only (6 NSE TRIs). The Hybrid, Gold, International and Corporate Bond work below is kept for v2.1+. Two parts still apply to v2.0: the IDCW-to-Growth representative rule (now per plan type) and the IR formula. Capture in v2.0 is a single Up/Down ratio of monthly geometric means; see the 1 Dec plan HTML.
+
 # Scorer v2 — Benchmark Coverage Expansion Research
 
 Investigation date: 2026-10-20/21. Question: can the 4-index benchmark coverage in
