@@ -116,12 +116,93 @@ def _other_groups(db: Session, tokens: list[str], limit: int):
     return house_rows, manager_rows, [StockGroup(isin=isin, name=name, fund_count=count) for isin, name, count in stocks]
 
 
+# Short-query typo help (owner-approved, 14 Dec). Trigrams barely overlap on a 3 or 4
+# letter word with two letters swapped ("danw" shares one trigram with "dawn"), so a
+# short misspelled name can sink below funds that only match the query's other words.
+# A bounded Damerau-Levenshtein distance (optimal string alignment: a swap of two
+# neighbouring letters costs 1) ranks such near misses first among the fuzzy-only
+# matches, and swapped-letter spellings of a short word are also matched in SQL so a
+# fund trigram similarity misses entirely can still be found. Everything else ranks
+# exactly as before.
+SHORT_TOKEN_MAX = 6
+SHORT_QUERY_MAX_TOKENS = 3
+MAX_SWAP_VARIANTS = 12
+
+
+def edit_distance(a: str, b: str, max_distance: int = 2) -> int:
+    """Damerau-Levenshtein distance (OSA) of two strings, capped at max_distance + 1."""
+    if a == b:
+        return 0
+    cap = max_distance + 1
+    if abs(len(a) - len(b)) > max_distance:
+        return cap
+    previous_previous: list[int] = []
+    previous = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        current = [i] + [0] * len(b)
+        for j in range(1, len(b) + 1):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                current[j] = min(current[j], previous_previous[j - 2] + 1)
+        if min(current) > max_distance:
+            return cap
+        previous_previous, previous = previous, current
+    return min(previous[-1], cap)
+
+
+def _token_budget(token: str) -> int:
+    return 1 if len(token) <= 4 else 2
+
+
+def _short_tokens(tokens: list[str]) -> list[str]:
+    if len(tokens) > SHORT_QUERY_MAX_TOKENS:
+        return []
+    return [t for t in tokens if t.isalpha() and 3 <= len(t) <= SHORT_TOKEN_MAX]
+
+
+def typo_distance(search: str, tokens: list[str]) -> int | None:
+    """Summed distance of the query's short words to the closest words of a search key.
+
+    None when the query has no short words or one of them is not within its budget
+    (1 edit up to 4 letters, 2 for 5 or 6). A word is compared whole and as the
+    prefix of the same length, so "danw" reaches both "dawn" and "dawnstar".
+    """
+    short = _short_tokens(tokens)
+    if not short:
+        return None
+    words = search.split()
+    total = 0
+    for token in short:
+        budget = _token_budget(token)
+        best = min((min(edit_distance(token, word, budget), edit_distance(token, word[:len(token)], budget))
+                    for word in words), default=budget + 1)
+        if best > budget:
+            return None
+        total += best
+    return total
+
+
+def _swap_variants(tokens: list[str]) -> list[list[str]]:
+    variants = []
+    for index, token in enumerate(tokens):
+        if token not in _short_tokens(tokens):
+            continue
+        for i in range(len(token) - 1):
+            if token[i] != token[i + 1]:
+                swapped = token[:i] + token[i + 1] + token[i] + token[i + 2:]
+                variants.append([*tokens[:index], swapped, *tokens[index + 1:]])
+    return variants[:MAX_SWAP_VARIANTS]
+
+
 def _key_matches(dialect: str, key: str, tokens: list[str], column):
     similarity = literal(Decimal("0"), type_=Numeric(8, 6))
     condition = _token_match(column, tokens)
     if dialect == "postgresql":
         similarity = func.word_similarity(key, column).cast(Numeric(8, 6))
-        condition = or_(condition, literal(key).bool_op("<%")(column))
+        # SQLite deliberately keeps no fuzzy fallback, so the swap rescue is Postgres only.
+        condition = or_(condition, literal(key).bool_op("<%")(column),
+                        *(_token_match(column, variant) for variant in _swap_variants(tokens)))
     return similarity, condition
 
 
@@ -186,7 +267,11 @@ def search_funds(db: Session, user_id: UUID, q: str, limit: int = 8, *, now: dat
         search = search_keys.get(scheme.id) or ""
         tier = (0 if normalise_name(scheme.name) == key else 1 if search.startswith(key)
                 else 2 if _matches(search, tokens) else 3)
-        return tier, not scheme.is_active, -(fuzzy.get(scheme.id) or Decimal("0")), scheme.name.casefold(), str(scheme.id)
+        # Only fuzzy-only matches (tier 3) take the typo tie-break; tiers 0 to 2 are untouched.
+        typo = typo_distance(search, tokens) if tier == 3 else None
+        near = (0, typo) if typo is not None else (1, 0)
+        return (tier, near, not scheme.is_active, -(fuzzy.get(scheme.id) or Decimal("0")),
+                scheme.name.casefold(), str(scheme.id))
 
     best_match: dict[str, Scheme] = {}
     best_rank = {}
