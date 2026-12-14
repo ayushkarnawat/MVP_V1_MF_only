@@ -21,8 +21,18 @@
 	header ?X-Frame-Options DENY
 }
 
+# The page itself (index.html / admin.html, also served for every deep link) must be re-checked on every
+# visit: it names the hashed files under /assets/. Without this a browser kept an old page for days after a
+# deploy (heuristic caching from Last-Modified) and then asked for files the new build had replaced, which
+# shows as a blank page. The hashed /assets/* files never change, so they stay cacheable.
+(page_no_cache) {
+	@page not path /assets/*
+	header @page Cache-Control "no-cache"
+}
+
 {$LS_FRONTEND_DOMAIN:ls-staging.unifolio.in} {
 	import security_headers
+	import page_no_cache
 	root * /srv/frontend
 	encode gzip
 	try_files {path} /index.html
@@ -47,6 +57,7 @@
 # the redesign is merged into feat/leapswitch-staging.
 {$LS_REDESIGN_DOMAIN:ls-redesign.unifolio.in} {
 	import security_headers
+	import page_no_cache
 	root * /srv/frontend-redesign
 	encode gzip
 	header X-Robots-Tag "noindex, nofollow"
@@ -58,6 +69,7 @@
 admin.unifolio.in {
     import security_headers
     import no_framing
+    import page_no_cache
     encode gzip
     header X-Robots-Tag "noindex, nofollow"
     handle /admin/api/* {
