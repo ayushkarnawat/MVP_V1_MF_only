@@ -73,6 +73,61 @@ class _Text(HTMLParser):
             self.parts.append(value)
 
 
+class _Cards(HTMLParser):
+    """One list of (title, value) pairs per record block (fix round 3, 14 Dec 2026).
+
+    sebi.gov.in renders each record as <div class="fixed-table-body card-table"> holding one
+    <div class="card-view"> per field, a title div and a value div, and leaves a card out entirely when its value is
+    empty (a record with no name has no Name card). Reading the blocks keeps every field inside its own record, so a
+    missing card cannot glue two records together, and the number of blocks is what the page actually delivered."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.records: list[list[tuple[str, str]]] = []
+        self._stack: list[str] = []  # the role of each open div: "record", "title", "value" or ""
+        self._title: list[str] = []
+        self._value: list[str] = []
+        self._pending_title = ""
+        self._ignored = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in ("script", "style"):
+            self._ignored += 1
+        if tag != "div":
+            return
+        classes = (dict(attrs).get("class") or "").split()
+        role = ""
+        if "fixed-table-body" in classes:
+            role = "record"
+            self.records.append([])
+        elif self.records and "record" in self._stack and "title" in classes:
+            role, self._title = "title", []
+        elif self.records and "record" in self._stack and "value" in classes:
+            role, self._value = "value", []
+        self._stack.append(role)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("script", "style") and self._ignored:
+            self._ignored -= 1
+        if tag != "div" or not self._stack:
+            return
+        role = self._stack.pop()
+        if role == "title":
+            self._pending_title = " ".join(self._title)
+        elif role == "value":
+            self.records[-1].append((self._pending_title, " ".join(self._value)))
+            self._pending_title = ""
+
+    def handle_data(self, data: str) -> None:
+        value = " ".join(data.split())
+        if not value or self._ignored or not self._stack:
+            return
+        if "value" in self._stack:
+            self._value.append(value)
+        elif "title" in self._stack:
+            self._title.append(value)
+
+
 def _validity_head(raw: str) -> str:
     """The validity range at the start of the value, without what the page puts after it (fix round 2, 9 Dec 2026:
     the last record on a page runs into the page numbers and the site's login box, and a label the parser does not
@@ -114,6 +169,11 @@ def parse_register_page(html: str) -> tuple[list[RegisterRow], bool]:
     start, end, total = (int(value.replace(",", "")) for value in summary.groups())
     if not (0 <= start <= end <= total) or (total and start == 0):
         raise ValueError("Invalid SEBI record count.")
+    cards = _Cards()
+    cards.feed(html)
+    if cards.records:
+        return _rows_from_cards(cards.records, end - start + 1 if total else 0), end < total
+    # No record blocks: the older label-and-text reading below (kept for pages without the card markup).
     rows: list[RegisterRow] = []
     nameless: list[str] = []
     fields: dict[str, str | None] = {}
@@ -166,6 +226,45 @@ def parse_register_page(html: str) -> tuple[list[RegisterRow], bool]:
     if len(rows) + len(nameless) != expected:
         raise ValueError("SEBI register entry count does not match the page.")
     return rows, end < total
+
+
+def _rows_from_cards(records: list[list[tuple[str, str]]], expected: int) -> list[RegisterRow]:
+    # The safety check: every record the page says it shows must be a block on the page, so a cut-off page fails.
+    if len(records) != expected:
+        raise ValueError(f"SEBI register entry count does not match the page ({len(records)} record blocks, page says {expected}).")
+    rows: list[RegisterRow] = []
+    nameless: list[str] = []
+    unnumbered = 0
+    for cells in records:
+        fields: dict[str, str] = {}
+        for title, value in cells:
+            match = _LABEL.fullmatch(title)
+            # Cards whose title is not a known label (Website, Exchange Name, a new one) are ignored, not glued on.
+            if match and not match[2] and value:
+                fields.setdefault(" ".join(match[1].lower().rstrip(".").split()), value)
+        reg_no = fields.get("registration no", "").strip()
+        if not _REG_NO.fullmatch(reg_no):
+            unnumbered += 1
+        elif not fields.get("name"):
+            nameless.append(reg_no.upper())
+        else:
+            valid_from, valid_to = _validity(fields.get("validity"))
+            rows.append(RegisterRow(
+                reg_no=reg_no.upper(), name=fields["name"], email=fields.get("e-mail"), phone=fields.get("telephone"),
+                address=fields.get("address") or fields.get("correspondence address"),
+                contact_person=fields.get("contact person"), valid_from=valid_from, valid_to=valid_to,
+            ))
+    # More unusable records than _NAMELESS_MAX_SHARE of a page (and more than one) means the layout changed: fail.
+    limit = max(1, expected * _NAMELESS_MAX_SHARE)
+    if len(nameless) + unnumbered > limit:
+        raise ValueError(f"SEBI register entry has no name or number ({len(nameless)} with no name, {unnumbered} with no "
+                         f"registration number, of {expected} on one page).")
+    if nameless:
+        logger.warning("SEBI register: %d of %d entries on this page have no name; skipped: %s",
+                       len(nameless), expected, ",".join(nameless))
+    if unnumbered:
+        logger.warning("SEBI register: %d of %d entries on this page have no registration number; skipped.", unnumbered, expected)
+    return rows
 
 
 async def fetch_kind(
