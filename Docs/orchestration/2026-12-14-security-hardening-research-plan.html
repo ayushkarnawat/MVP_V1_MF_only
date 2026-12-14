@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unifolio Security, Dark Factory and Post-Quantum Research Plan</title>
+<meta name="claude:search" content="A three-tab research and planning report for a mutual fund tracking web app: Investigation (fact-check and one ranked list of 30 security findings), Plan (file-by-file fixes, dark factory test lane, post-quantum and anti-scraping steps) and Decisions (radio questions with a copy button). Single column, tables, collapsible detail blocks.">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=DM+Sans:wght@500;600;700&display=swap">
+<style>
+:root{--bg:#f6f7f5;--surface:#fff;--ink:#16201a;--muted:#5d6a62;--line:#dfe4e0;--green:#16a34a;--greenbg:#e6f5ec;--warn:#b45309;--warnbg:#fdf1de;--neg:#b42318;--negbg:#fdecec;--blue:#1d4ed8;--bluebg:#e8eefc;--code:#eef1ee}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1511;--surface:#171f19;--ink:#e8eee9;--muted:#9aa99f;--line:#2a352d;--green:#4ade80;--greenbg:#173424;--warn:#f0b35a;--warnbg:#3a2a12;--neg:#f58a80;--negbg:#3a1a18;--blue:#8fb0ff;--bluebg:#1b2a52;--code:#202a23;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.55;padding-block:24px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font-family:'DM Sans',Inter,sans-serif;font-size:28px;margin:0;line-height:1.2;text-wrap:balance}
+h2{font-family:'DM Sans',Inter,sans-serif;font-size:20px;margin:0 0 10px;text-wrap:balance}
+h3{font-size:15px;margin:16px 0 6px}
+p{margin:0 0 10px;max-width:78ch}
+ul,ol{margin:0 0 10px;padding-left:22px}li{margin-bottom:4px}
+.sub{color:var(--muted);margin:6px 0 0}
+section.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;min-width:0}
+code{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);padding:12px;border-radius:10px;overflow-x:auto;margin:0 0 10px;line-height:1.5}
+.pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--code);color:var(--muted);white-space:nowrap}
+.pill.g{background:var(--greenbg);color:var(--green)}.pill.w{background:var(--warnbg);color:var(--warn)}.pill.b{background:var(--bluebg);color:var(--blue)}.pill.r{background:var(--negbg);color:var(--neg)}
+.callout{border-left:4px solid var(--warn);background:var(--warnbg);padding:12px 16px;border-radius:0 10px 10px 0;margin-bottom:10px}
+.callout.ok{border-color:var(--green);background:var(--greenbg)}.callout.info{border-color:var(--blue);background:var(--bluebg)}.callout.bad{border-color:var(--neg);background:var(--negbg)}
+.callout p:last-child,.callout ul:last-child{margin-bottom:0}
+.tablewrap{overflow-x:auto;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);white-space:nowrap}
+td.id{font-family:"JetBrains Mono",monospace;font-weight:600;white-space:nowrap}
+.small{font-size:12.5px;color:var(--muted)}
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{font:inherit;font-weight:600;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 16px;border-radius:99px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.panel[hidden]{display:none}
+.panel{display:flex;flex-direction:column;gap:18px}
+details{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+details>summary{cursor:pointer;padding:12px 16px;font-weight:600;font-family:'DM Sans',Inter,sans-serif;font-size:16px;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"+";font-size:20px;color:var(--muted);flex:none}
+details[open]>summary::after{content:"\2212"}
+details[open]>summary{border-bottom:1px solid var(--line)}
+details>.body{padding:14px 18px}
+details>summary .hint{font-weight:400;font-size:12.5px;color:var(--muted);font-family:Inter,sans-serif}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-family:'DM Sans',Inter,sans-serif;font-size:24px;line-height:1.1}
+.stat span{font-size:12px;color:var(--muted)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filters button{font:inherit;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:5px 12px;border-radius:99px;cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+tr[hidden]{display:none}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:10px}
+.opt{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.opt.rec{border-color:var(--green);background:var(--greenbg)}
+.opt h3{margin:0 0 4px}
+.ba{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px;margin-bottom:10px}
+.ba>div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.ba h3{margin:0 0 6px}.ba ol{margin:0;padding-left:20px}
+.ba li.new{background:var(--greenbg);border-radius:6px;padding:2px 6px}
+.ui{font-family:Inter,sans-serif;color:#111;background:#FCFCFC;border:1px solid #ECECEC;border-radius:12px;padding:14px;font-size:13px;line-height:1.4;margin-bottom:10px}
+.ui .tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px;color:#717171;display:block}
+.ui .mut{color:#717171;font-size:12px}
+.ui .box{background:#fff;border:1px solid #ECECEC;border-radius:12px;padding:12px}
+.ui .big{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:22px}
+.ui .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:10px}
+.ui .bar{height:8px;border-radius:99px;background:#ECECEC;overflow:hidden;margin:3px 0 0}.ui .bar i{display:block;height:100%;background:#22C55E}.ui .bar i.b{background:#2563EB}
+.ui .chip{display:inline-block;font-size:11px;font-weight:600;border-radius:99px;padding:2px 8px;background:#F0F0F0;color:#4B4B4B}.ui .chip.r{background:#FDECEC;color:#B42318}
+.ui .note{background:#fff;border-radius:0 10px 10px 0;padding:8px 10px;margin-bottom:8px;border:1px solid #ECECEC;border-left:3px solid #B42318}
+.ui .note.o{border-left-color:#C2410C}
+.ui .nt{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#717171}
+.ui .disc{font-size:11px;color:#717171;margin-top:8px}
+.q{border-top:1px solid var(--line);padding:16px 0}
+.q h3{font-size:15.5px;margin:0 0 4px}
+.why{font-size:13px;color:var(--muted);margin:0 0 10px;max-width:78ch}
+.o{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:var(--surface)}
+.o:has(input:checked){border-color:var(--green);background:var(--greenbg)}
+.o input{margin-top:4px;flex:none}
+.o b{display:block;font-size:14px}
+.o span.d{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.badge{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--surface);background:var(--green);padding:1px 8px;border-radius:99px;margin-left:6px}
+.badge[hidden]{display:none}
+.badge.ans{background:var(--blue);color:#fff}
+.badge.chosen{background:var(--ink);color:var(--surface)}
+.q input[type=text]{width:100%;margin-top:4px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.qgroup{font-family:'DM Sans',Inter,sans-serif;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--green);margin:22px 0 0}
+#out{width:100%;font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}
+.btnrow{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#copy{background:var(--green);color:#fff;border:0;border-radius:9px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+button:focus-visible,summary:focus-visible,.o:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+<h1>Security, Dark Factory and Post-Quantum</h1>
+<p class="sub">14 Dec 2026 · Research only, nothing built or changed · Checked against tag <code>gre-rc</code> (11 Dec) and your repo's two security briefs</p>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Sections">
+<button type="button" role="tab" data-tab="investigation">1. Investigation: what we found</button>
+<button type="button" role="tab" data-tab="plan">2. Plan: how we build it</button>
+<button type="button" role="tab" data-tab="decisions">3. Decisions for you</button>
+</nav>
+
+<!-- TAB 1 -->
+<div class="panel" id="p-investigation" role="tabpanel">
+
+<section class="card">
+<h2>The short version</h2>
+<div class="stats">
+<div class="stat"><b>30</b><span>findings, one list below</span></div>
+<div class="stat"><b>6</b><span>High</span></div>
+<div class="stat"><b>18</b><span>Medium</span></div>
+<div class="stat"><b>6</b><span>Low</span></div>
+<div class="stat"><b>0</b><span>secrets found in code or git history</span></div>
+</div>
+<div class="callout ok"><p>The app is better built than most at this stage: encrypted PANs, hashed session tokens, an OTP abuse guard, ownership checks on all 413 routes, a locked-down admin cookie. The gaps are mostly <b>basics and owner decisions</b>, not a rewrite.</p></div>
+<div class="callout bad"><p><b>Do these first (all small):</b> upgrade <code>pypdf</code> (F3); set the admin IP allowlist and take an encrypted two-person backup of <code>VAULT_MASTER_KEY</code> (F1, F2); wall off staging, because you confirmed its phone OTP runs in stub mode (F5). The head-of-family Vault question (F6) is decided; the build is pending.</p></div>
+</section>
+
+<section class="card">
+<h2>Your four ideas, fact-checked</h2>
+<div class="tablewrap"><table>
+<tr><th>You understood</th><th>Verdict</th><th>What is actually true</th></tr>
+<tr><td>"RSA / AES-256 has been compromised, and AI can decrypt it."</td><td><span class="pill w">Partly real</span></td><td>No one has broken RSA-2048 or AES-256, and no AI agent can decrypt them on its own. But on 2 Dec 2026 the US ONCD, NSA and CISA published a joint statement (White House PDF) saying AI companies disclosed discoveries that "impact the security of some cryptographic systems currently in use", and that this is <b>not an immediate, widespread threat</b>. The algorithms were not named. NSA's guidance hints at DSA, curves other than P-384/P-521, EdDSA, old Diffie-Hellman and pairing-based cryptography (my inference, not a stated finding). AES-256 is not on that list.</td></tr>
+<tr><td>"Move our certificate from RSA to a Post-Quantum Web Certification."</td><td><span class="pill w">Different thing</span></td><td>There is no such certification to buy. The urgent part is the <b>key exchange</b> inside HTTPS ("harvest now, decrypt later"), and the hybrid fix (X25519MLKEM768, RFC 10024) is already default in current Caddy, Go and browsers. Post-quantum <b>certificates</b> (ML-DSA) are not supported by Go or Caddy and not trusted by browsers yet. CERT-In advisory CIAD-2026-0063 (4 Dec; confirmed through several outlets, original not opened) asks for TLS 1.3 plus the hybrid group, with P-384 as the fallback.</td></tr>
+<tr><td>"Dark Factory: isolate the code from Claude and test with imagined users."</td><td><span class="pill w">Slightly reversed</span></td><td>Agents write the code and humans do not read it. What is <b>hidden</b> is the <b>test scenarios</b>, which the builder never sees (an exam it never saw). Imagined users and fake outside services run those tests.</td></tr>
+<tr><td>"Stop reverse engineering and scraping."</td><td><span class="pill b">Reframe</span></td><td>Anything that reaches a browser can be read. Protect the valuable part (scoring, analytics, curated data) and the bulk download of it, not the JavaScript.</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>One list of every finding</h2>
+<p class="small">Merged from my code audit, your 16 Oct and 4 Dec security documents, and the scanner runs. "Was" shows the old ID from earlier versions of this page. File-by-file fixes are on the Plan tab.</p>
+<div class="filters" role="group" aria-label="Filter by level">
+<button type="button" data-f="all" aria-pressed="true">All 30</button>
+<button type="button" data-f="High" aria-pressed="false">High</button>
+<button type="button" data-f="Medium" aria-pressed="false">Medium</button>
+<button type="button" data-f="Low" aria-pressed="false">Low</button>
+<button type="button" data-f="Owner" aria-pressed="false">Needs your decision</button>
+</div>
+<div class="tablewrap"><table id="reg">
+<tr><th>ID</th><th>Level</th><th>Finding</th><th>Evidence</th><th>Fix in one line</th><th>Was</th></tr>
+
+<tr data-sev="High"><td class="id">F1</td><td><span class="pill r">High</span></td><td><b>Admin site is weakly protected.</b> Sign-in is an email code only, no second factor, and an empty IP allowlist means everyone is allowed. Staging holds testers' real PAN and CAS data</td><td>4 Dec brief #2; <code>services/admin/signin.py:64</code></td><td>Set the allowlist now; add TOTP or WebAuthn before production</td><td>N1</td></tr>
+<tr data-sev="High"><td class="id">F2</td><td><span class="pill r">High</span></td><td><b>Secrets safekeeping.</b> <code>VAULT_MASTER_KEY</code> loss makes every Vault file unreadable for good. A plain <code>.env</code> sits on your laptop. The <code>docker</code> group on the VM equals root</td><td>4 Dec brief §1, §2</td><td>Encrypted copy held by two named people, BitLocker, delete the plain copy</td><td>N8</td></tr>
+<tr data-sev="High"><td class="id">F3</td><td><span class="pill r">High</span></td><td><b>Old PDF library.</b> pypdf 5.1.0 has 103 published advisories and reads untrusted PDFs in the import parser, Vault reading and export. Typical pypdf issues let a crafted file hang or exhaust memory (I did not read each)</td><td><code>pip-audit</code> on <code>requirements.txt</code></td><td>Upgrade (fixes listed up to 6.21.4), rerun import gate and Vault tests</td><td>N9</td></tr>
+<tr data-sev="High"><td class="id">F4</td><td><span class="pill r">High</span></td><td><b>Login token in <code>localStorage</code>.</b> Any script injection or bad npm package can steal a 30-day login</td><td><code>frontend/.../auth/session.ts:17,22</code>; 4 Dec brief #3</td><td>Move to an HttpOnly cookie plus CSRF protection</td><td>S2</td></tr>
+<tr data-sev="High"><td class="id">F5</td><td><span class="pill r">High on staging</span></td><td><b>Sign-in code returned in the reply in "stub" mode.</b> Production is guarded at request time; staging is not. <b>You confirmed (Q3) that phone OTP is in stub mode on staging</b>, so anyone who can reach staging can sign in as any phone number there, and staging holds real tester data. Email codes go out through SES and are not affected. Real mode returns no code</td><td><code>otp.py:118, 235</code>; <code>config.py:15</code>. Live value confirmed by you, 14 Dec</td><td>Startup check; wall off staging until phone OTP is real</td><td>S0</td></tr>
+<tr data-sev="High" data-owner="1"><td class="id">F6</td><td><span class="pill r">High</span> <span class="pill b">You decide</span></td><td><b>Head-of-family change hands everything to the new head</b>: Vault consent, forwarding inbox, saved PDF passwords, documents, Journal, Contacts. Only sign-up consents are withdrawn</td><td>4 Dec brief #1; <code>head_change.py</code></td><td><b>Decided (Q9):</b> hold until the undo window ends, then move, and ask the new head for consent again. Build pending</td><td>N2</td></tr>
+
+<tr data-sev="Medium"><td class="id">F7</td><td><span class="pill w">Medium</span></td><td><b>Security headers half done.</b> HSTS, nosniff, referrer policy on all hosts and frame denial on the API are in. Missing: Content-Security-Policy, frame denial on the website host, Permissions-Policy</td><td><code>deploy/leapswitch/Caddyfile:13-22</code></td><td>Add CSP (report-only first); the inline theme script needs a hash</td><td>S1</td></tr>
+<tr data-sev="Medium"><td class="id">F8</td><td><span class="pill w">Medium</span></td><td><b>No shared rate limiter or SMS spend cap.</b> Limits exist per feature. The OTP guard allows 10 recipients and 30 checks per address per 10 minutes, one resend per 60 s, 5 guesses per code. Missing: a cap across all addresses, a per-number daily cap, a spend alert. Production runs 3 workers, so a limiter must be shared</td><td><code>request_guard.py</code>; <code>config.py:27-31</code>; compose <code>--workers 3</code></td><td>Database-backed limiter, daily SMS cap and alert</td><td>S3</td></tr>
+<tr data-sev="Medium" data-owner="1"><td class="id">F9</td><td><span class="pill w">Medium</span> <span class="pill b">You decide</span></td><td><b>No Vault consent withdrawal</b>, and statement reading runs before consent</td><td>4 Dec brief #5</td><td>Withdrawal pauses forwarding and offers deletion; ask consent first</td><td>N3</td></tr>
+<tr data-sev="Medium"><td class="id">F10</td><td><span class="pill w">Medium</span></td><td><b>CORS too open.</b> All methods and headers with credentials, and a localhost regex in every environment</td><td><code>main.py:240-243</code></td><td>Exact lists; localhost only in development</td><td>S4</td></tr>
+<tr data-sev="Medium"><td class="id">F11</td><td><span class="pill w">Medium</span></td><td><b>No security checks in CI.</b> Only tests and build run; no dependency audit, secret scan, code scan or Dependabot</td><td><code>.github/workflows/ci.yml</code></td><td>Add pip-audit, npm audit, gitleaks, bandit, Dependabot</td><td>S5</td></tr>
+<tr data-sev="Medium"><td class="id">F12</td><td><span class="pill w">Medium</span></td><td><b>PAN and lookup keys cannot be rotated.</b> One key, ciphertext has no key id (the Vault key does it right). Some secrets serve several purposes and the start-up check does not require them to differ</td><td><code>import_/crypto.py</code>; 4 Dec brief #8</td><td>Copy the Vault pattern: version, previous-key slot, rewrap script</td><td>S6, N4</td></tr>
+<tr data-sev="Medium"><td class="id">F13</td><td><span class="pill w">Medium</span></td><td><b>Container runs as root,</b> and Chromium (PDF export) sits in the same container as the keys</td><td><code>backend/Dockerfile</code>; <code>export/browser_pool.py:103</code></td><td>Non-root, locked down, browser in the worker</td><td>S7</td></tr>
+<tr data-sev="Medium"><td class="id">F14</td><td><span class="pill w">Medium</span></td><td><b>Untrusted PDF parsed inside the API process</b></td><td><code>api/imports.py:361</code></td><td>Child process with CPU, memory and time limits</td><td>S8</td></tr>
+<tr data-sev="Medium"><td class="id">F15</td><td><span class="pill w">Medium</span></td><td><b>No customer-side security event log or alerts.</b> Admin actions are audited; failed logins, rate hits, rejected uploads are not</td><td><code>services/admin/audit.py</code> only</td><td>New <code>security_events</code> table, daily digest</td><td>S9</td></tr>
+<tr data-sev="Medium"><td class="id">F16</td><td><span class="pill w">Medium</span></td><td><b>No cross-user access test sweep.</b> Static scan shows every id route uses an ownership resolver, but no test proves user B cannot read user A</td><td>Route sweep (see "How I checked")</td><td>One test walks every id route as user B</td><td>S11</td></tr>
+<tr data-sev="Medium"><td class="id">F17</td><td><span class="pill w">Medium</span></td><td><b>Backups are plain database dumps</b> uploaded to object storage; they hold every user's data and wrapped Vault keys</td><td><code>deploy/leapswitch/scripts/backup.sh</code></td><td>Encrypt with <code>age</code> before upload</td><td>N10</td></tr>
+<tr data-sev="Medium"><td class="id">F18</td><td><span class="pill w">Medium</span></td><td><b>App to database traffic not forced to use TLS</b> (AWS)</td><td>16 Oct audit; no <code>rds.force_ssl</code>, no <code>sslmode</code></td><td>Parameter group plus <code>sslmode=require</code></td><td>N5</td></tr>
+<tr data-sev="Medium"><td class="id">F19</td><td><span class="pill w">Medium</span></td><td><b>8 npm advisories</b> (5 high). Mostly build tools; <code>react-router</code> is shipped but its two items concern server rendering, which this app does not use (to confirm)</td><td><code>npm audit</code></td><td>Update lock file, run frontend tests</td><td>N14</td></tr>
+<tr data-sev="Medium"><td class="id">F20</td><td><span class="pill w">Medium</span></td><td><b>Static AWS key for email in the VM <code>.env</code>;</b> its permissions are unknown</td><td><code>deploy/leapswitch/.env.example</code></td><td>Confirm it can only send from the verified address</td><td>N12</td></tr>
+<tr data-sev="Medium"><td class="id">F21</td><td><span class="pill w">Medium</span></td><td><b>VM facts not visible from files:</b> disk and backup encryption, SSH hardening (root and password login are not set by the bootstrap script), real file permissions</td><td><code>bootstrap-vm.sh</code></td><td>Check on the live VM; add to the script</td><td>S12, N17</td></tr>
+<tr data-sev="Medium" data-owner="1"><td class="id">F22</td><td><span class="pill w">Medium</span> <span class="pill b">You decide</span></td><td><b>No written breach plan.</b> CERT-In expects a report within 6 hours; DPDP expects breach handling (sources say 72 hours to notify; counsel to confirm)</td><td>4 Dec brief §3, §5</td><td>One-page runbook with a named owner</td><td>S14</td></tr>
+<tr data-sev="Medium" data-owner="1"><td class="id">F23</td><td><span class="pill w">Medium</span> <span class="pill b">You decide</span></td><td><b>DPDP product gaps</b> (as of the 16 Oct audit, re-check): privacy policy and terms were placeholders, no data-export feature, consent withdrawal only through account deletion, 7-day log retention against a one-year expectation. Duties start May 2027 (13th or 14th, counsel to settle)</td><td>16 Oct audit §10</td><td>Wire in the policy, build export, set retention</td><td>(Oct)</td></tr>
+<tr data-sev="Medium"><td class="id">F24</td><td><span class="pill w">Medium</span></td><td><b>No live data-quality watcher.</b> The import gate checks every fund at upload, but nothing watches stale NAV, jumps, duplicates or broken invariants afterwards</td><td>No such job found</td><td>Daily checks and invariants</td><td>(new)</td></tr>
+
+<tr data-sev="Low"><td class="id">F25</td><td><span class="pill">Low</span></td><td><b>No AWS audit trail:</b> no CloudTrail, VPC Flow Logs, WAF, GuardDuty or database audit logging</td><td><code>infra/</code> search</td><td>Add for the AWS environment</td><td>N7</td></tr>
+<tr data-sev="Low"><td class="id">F26</td><td><span class="pill">Low</span></td><td><b>RDS safety settings:</b> <code>deletion_protection = false</code>, 3-day backups; EBS and frontend bucket encryption not declared</td><td><code>infra/modules/database</code></td><td>Turn on, declare</td><td>N13</td></tr>
+<tr data-sev="Low"><td class="id">F27</td><td><span class="pill">Low</span></td><td><b>Worker <code>POST /recompute/{user_id}</code> has no token</b> (internal network only)</td><td><code>worker_server.py:91</code></td><td>Require the same token as <code>/jobs/run</code></td><td>N11</td></tr>
+<tr data-sev="Low"><td class="id">F28</td><td><span class="pill">Low</span></td><td><b>Minor Python advisories:</b> urllib3 (3), certifi (2), pyasn1 (4)</td><td><code>pip-audit</code></td><td>Bump with the same release</td><td>N15</td></tr>
+<tr data-sev="Low"><td class="id">F29</td><td><span class="pill">Low</span></td><td><b>Uploads are not virus-scanned</b></td><td>Format and size checks only</td><td>Optional; low value once F14 is done</td><td>S13</td></tr>
+<tr data-sev="Low"><td class="id">F30</td><td><span class="pill">Low</span></td><td><b>Small items from your 4 Dec brief:</b> unsubscribe links never expire; deleted Vault rows keep title and issuer; an unreachable bucket shows a 500</td><td>4 Dec brief #9, #10</td><td>Follow-ups</td><td>(Dec)</td></tr>
+</table></div>
+<p class="small"><b>Checked and fine:</b> OTP wrong-guess cap is 5 per code (<code>otp.py:34, 294</code>). Already fixed in the 4 Dec release: proxy no longer gets every secret, Vault refuses local disk outside development, 30 MB upload limit at the proxy.</p>
+</section>
+
+<section class="card">
+<h2>What is already good</h2>
+<ul>
+<li><b>PAN and files:</b> AES-256-GCM with a fresh nonce each time; PAN lookup by a secret-peppered HMAC; CAS files encrypted and expire after 30 days; the app refuses to start without its keys.</li>
+<li><b>Sessions and sign-in:</b> random tokens stored only as hashes, revocable; OTP guard limits recipients per address; constant-time token checks; admin cookie is <code>__Host-</code>, HttpOnly, Secure, SameSite=Strict with lockouts.</li>
+<li><b>Vault:</b> per-file keys bound to the owner, instant key shredding on delete, type checks, files served only through the API.</li>
+<li><b>Routes:</b> all 413 reviewed; every household-member route goes through <code>require_member</code>; no SQL built from user text.</li>
+<li><b>Infra:</b> RDS KMS-encrypted and private; KMS key rotation on; ECR image scanning; VM firewall (22, 80, 443), fail2ban, automatic security updates; Postgres and worker not published.</li>
+<li><b>Clean scans:</b> no secrets in the current code or in the full git history; semgrep found nothing in the frontend; bandit found nothing high.</li>
+</ul>
+</section>
+
+<details>
+<summary>How I checked <span class="hint">Scanners, route sweep, infra, VM, web sources</span></summary>
+<div class="body">
+<div class="callout"><p><b>Correction history.</b> My first pass read an older branch (<code>leapswitch-redesign</code>) that predates the MF release. Everything on this page is re-checked on tag <code>gre-rc</code> (11 Dec, includes <code>mf-rc2</code>). All checks were read-only: I copied the tag into a scratch folder outside the repo and installed scanners there.</p></div>
+<div class="tablewrap"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Access checks on all routes</td><td>413 routes scanned. 393 require sign-in via a dependency. 20 do not, all explained: 6 sign-in routes, 2 admin sign-in routes, 5 signed-token routes (export payload, contact-change reverse, head-change undo, unsubscribe twice), the SES bounce webhook (checks the SNS signature), 3 public routes, and the worker. The one real item is F27. A second pass on the 150 routes with an id in the path found ownership resolvers throughout. This is static analysis, not proof that every query filters by user (that is F16).</td></tr>
+<tr><td>pip-audit</td><td>pypdf 5.1.0 (103 advisories), pyasn1 (4), urllib3 (3), certifi (2).</td></tr>
+<tr><td>npm audit</td><td>8 advisories (5 high, 3 moderate): react-router, vite, vitest, nanoid, source-map-js, undici.</td></tr>
+<tr><td>bandit and semgrep</td><td>Bandit: 43 low or medium, none high (XML parser already blocks DOCTYPE; SHA-1 only verifies AWS SNS v1 signatures, which AWS requires; one fixed <code>/tmp</code> lock directory). Semgrep backend: 2 explained hits; frontend: none.</td></tr>
+<tr><td>Secrets</td><td>Pattern searches of the current tree and full git history: none. <code>detect-secrets</code>: about 30 hits, all false positives (test logins in CI and examples, enum names, consent-text hashes). gitleaks itself could not be installed here.</td></tr>
+<tr><td>AWS Terraform</td><td>Every claim in the 16 Oct audit holds, plus RDS deletion protection off and 3-day backups.</td></tr>
+<tr><td>The VM (deploy files only)</td><td>Good: auto-updates, firewall, fail2ban. Gaps: F17, F20, F21. Caddy replaces the forwarded-address header and the app reads the last entry, so the OTP guard sees real client addresses.</td></tr>
+<tr><td>Web sources</td><td>On the source: RFC 10024 (rfc-editor.org) and the 2 Dec joint statement (whitehouse.gov PDF). Through several outlets only: CERT-In CIAD-2026-0063, DPDP Rule 6 (one-year logs). Legal points need your lawyer.</td></tr>
+</table></div>
+<h3>Not covered, and why</h3>
+<ul>
+<li>No live attack test (ZAP): it would send attack traffic to a system holding real tester data. Approved by you (Q17) for a local synthetic copy only.</li>
+<li>No access to the live VM or AWS console: real permissions, disk encryption and live environment values need you or the manager.</li>
+<li>Whether the builder agents can read outside their folders depends on how each tool is launched, and the repo cannot tell me.</li>
+</ul>
+</div>
+</details>
+
+<details>
+<summary>Sources <span class="hint">links</span></summary>
+<div class="body"><ul class="small">
+<li><a href="https://www.whitehouse.gov/wp-content/uploads/2026/12/Encryption-Statement.pdf">Joint statement, 2 Dec 2026 (White House PDF)</a>; <a href="https://therecord.media/cisa-oncd-nsa-cryptography-warnings-quantum-resistance-guidance">The Record coverage</a></li>
+<li><a href="https://www.rfc-editor.org/info/rfc10024/">RFC 10024, hybrid key agreement for TLS 1.3</a>; <a href="https://developers.cloudflare.com/ssl/post-quantum-cryptography/pqc-support/index.md">Cloudflare PQC support matrix</a></li>
+<li><a href="https://www.dqindia.com/cybersecurity/cert-in-ai-quantum-cryptography-warning-india-12873902">CERT-In advisory coverage</a>; <a href="https://dst.gov.in/sites/default/files/Quantum-Safe-Ecosystem-in-India.pdf">DST quantum-safe report</a>; <a href="https://dpdpa.com/dpdparules/rule6.html">DPDP Rule 6 text (secondary)</a></li>
+<li><a href="https://simonwillison.net/2026/Feb/7/software-factory">Willison on StrongDM's software factory</a>; <a href="https://law.stanford.edu/2026/02/08/built-by-agents-tested-by-agents-trusted-by-whom/">Stanford Law CodeX critique</a>; <a href="https://tessl.io/patterns/agentic-development-workflow/dark-factory/">Tessl: dark factory</a></li>
+<li>Repo: <code>Docs/orchestration/2026-10-16-security-and-dpdp-compliance-audit.md</code>; <code>Docs/orchestration/2026-12-04-secrets-and-security-recommendations.md</code></li>
+</ul></div>
+</details>
+</div>
+
+<!-- TAB 2 -->
+<div class="panel" id="p-plan" role="tabpanel" hidden>
+
+<section class="card">
+<h2>The order of work</h2>
+<div class="tablewrap"><table>
+<tr><th>Phase</th><th>What</th><th>Findings</th><th>Who</th><th>Size</th></tr>
+<tr><td><b>0. Now</b></td><td>Owner actions, no code: encrypted key backup, admin allowlist, SES key scope, check live VM; wall off staging (phone OTP is stub, confirmed); answer the rest of the Decisions tab</td><td>F1, F2, F5, F20, F21</td><td>You and me</td><td>Small</td></tr>
+<tr><td><b>1. Quick wins</b></td><td>pypdf and npm upgrades, CSP (report-only), CORS, stub-OTP startup guard, database TLS, CI scans plus Dependabot, encrypted backups, worker token, hybrid TLS check and pinned Caddy</td><td>F3, F5, F7, F10, F11, F17, F18, F19, F27, F28</td><td>Codex backend and Caddy; Antigravity for CSP-safe frontend</td><td>Small</td></tr>
+<tr><td><b>2. Hardening</b></td><td>Cookie sessions with CSRF, key rotation, non-root container, sandboxed PDF parser, security event log, rate limiter, cross-user test sweep</td><td>F4, F8, F12-F16</td><td>Codex; frontend for the token change. One planned batch with its own QA round</td><td>Medium to large</td></tr>
+<tr><td><b>3. Scenario lane</b></td><td>Hidden test scenarios, runner, attacker persona, nightly run</td><td>F16, F24 (and all regressions)</td><td>I design, Codex builds</td><td>Medium</td></tr>
+<tr><td><b>4. Owner and legal</b></td><td>Head-of-family and Vault consent behaviour, DPDP items, breach runbook, retention, AWS audit trail</td><td>F6, F9, F22, F23, F25, F26</td><td>You, counsel, then builders</td><td>Medium</td></tr>
+<tr><td><b>5. Independent test</b></td><td>Outside penetration test before public launch; recheck post-quantum certificate support (about mid-2027)</td><td>All</td><td>External</td><td>Outside</td></tr>
+</table></div>
+</section>
+
+<details open>
+<summary>A. Security fixes, file by file <span class="hint">Before, after, exact files, database and UI impact</span></summary>
+<div class="body">
+<p class="small">Line numbers are from <code>gre-rc</code> and should be re-measured at build time. "DB" means database change, "UI" means visible screen change.</p>
+<div class="tablewrap"><table>
+<tr><th>Finding</th><th>Exact files</th><th>Before → After</th><th>DB / UI</th></tr>
+<tr><td class="id">F3</td><td><code>backend/requirements.txt</code>; tests for <code>import_/parser.py</code>, <code>vault/reading.py</code>, export</td><td>pypdf 5.1.0 → latest fixed version; rerun import gate and Vault tests</td><td>None / none</td></tr>
+<tr><td class="id">F5</td><td><code>backend/app/main.py</code> (new <code>_assert_delivery_modes_safe</code> in <code>lifespan</code>), <code>backend/tests/test_main_startup.py</code>, <code>deploy/leapswitch/.env.example</code>; later an SMS class beside <code>services/auth/email_provider.py</code></td><td>Stub accepted on staging, production fails at request time only → app refuses to start in production with stub; staging behind a login wall until phone OTP is real</td><td>None / none</td></tr>
+<tr><td class="id">F7</td><td><code>deploy/leapswitch/Caddyfile</code> (extend <code>(security_headers)</code>; add frame denial to the website host, Permissions-Policy, CSP), <code>frontend/index.html:15</code> (inline theme script needs a CSP hash)</td><td>Partial headers → full set; CSP report-only for a week, then enforced; must allow Google sign-in and fonts</td><td>None / none</td></tr>
+<tr><td class="id">F8</td><td>New <code>backend/app/core/rate_limit.py</code>, used from <code>api/imports.py:307</code>, <code>api/export.py</code>, <code>api/search.py</code>, <code>api/auth.py</code>; <code>frontend/src/lib/apiClient.ts</code> for the 429 message</td><td>Per-feature limits → shared limiter in the database (3 workers), per-user and per-IP windows with <code>Retry-After</code>, daily SMS cap per number and in total, spend alert; fail closed for SMS if the client address is missing</td><td>Small table or reuse guard table / one message (mock below)</td></tr>
+<tr><td class="id">F10</td><td><code>backend/app/main.py:240-243</code></td><td>All methods and headers, localhost regex everywhere → listed methods and headers; regex only when environment is development</td><td>None / none</td></tr>
+<tr><td class="id">F11</td><td><code>.github/workflows/ci.yml</code> (new <code>security</code> job), new <code>.github/dependabot.yml</code></td><td>Tests only → pip-audit, npm audit, gitleaks, bandit; fail on High only</td><td>None / none</td></tr>
+<tr><td class="id">F12</td><td><code>services/import_/crypto.py</code>, <code>config.py</code>, <code>main.py</code> (<code>_assert_pan_keys_configured</code>), new rewrap script modelled on <code>scripts/jobs/vault_rewrap_keys.py</code>, tests</td><td>One key, no key id → marker + key id + nonce + data (old blobs read as key 0), previous-key slot, resumable re-encrypt; start-up check requires the secrets to differ</td><td>None expected (confirm column type) / none</td></tr>
+<tr><td class="id">F13</td><td><code>backend/Dockerfile</code> (<code>USER</code>), <code>deploy/leapswitch/docker-compose.yml</code> (<code>read_only</code>, <code>cap_drop: [ALL]</code>, <code>no-new-privileges</code>), Chromium moved to the worker image</td><td>Root, Chromium beside the keys → non-root, locked down, browser away from the keys</td><td>None / none</td></tr>
+<tr><td class="id">F14</td><td>New <code>services/import_/sandbox_parse.py</code>; <code>api/imports.py:361</code>; hostile-PDF test</td><td>Parser in the API process → child process with CPU, memory and time limits</td><td>None / none</td></tr>
+<tr><td class="id">F15</td><td>New Alembic migration (next after current head, 0096 on <code>gre-rc</code>), <code>models/security_event.py</code>, <code>services/security_events.py</code>, hooks in <code>request_guard.py</code>, <code>session.py</code>, <code>api/auth.py</code>, <code>api/imports.py</code>; daily digest in <code>scripts/jobs/</code>; copy the admin audit pattern</td><td>No customer event trail → failed logins, rate hits, rejected uploads recorded, one daily email, 90-day retention</td><td><b>New table <code>security_events</code></b> / none</td></tr>
+<tr><td class="id">F16</td><td>New <code>backend/tests/api/test_cross_user_access.py</code> and <code>backend/scripts/list_routes.py</code></td><td>Route-by-route checks → one test walks every id route as user B with user A's ids; a new route that forgets ownership fails CI</td><td>None / none</td></tr>
+<tr><td class="id">F17</td><td><code>deploy/leapswitch/scripts/backup.sh</code>, <code>restore.sh</code></td><td>Plain dump uploaded → encrypted with <code>age</code> before upload; restore decrypts; key held by two people</td><td>None / none</td></tr>
+<tr><td class="id">F18</td><td><code>infra/modules/database/main.tf</code> (parameter group <code>rds.force_ssl=1</code>); app DB URL <code>sslmode=require</code></td><td>TLS not enforced → enforced</td><td>None / none</td></tr>
+<tr><td class="id">F19</td><td><code>frontend/package.json</code>, <code>package-lock.json</code></td><td>8 advisories → updated; frontend tests rerun</td><td>None / none</td></tr>
+<tr><td class="id">F27</td><td><code>backend/app/worker_server.py:91</code></td><td>No token → same <code>x-worker-token</code> check as <code>/jobs/run</code></td><td>None / none</td></tr>
+<tr><td class="id">F1</td><td><code>services/admin/signin.py</code>, <code>config.py</code>, ops setting <code>ADMIN_IP_ALLOWLIST</code></td><td>Email code, empty allowlist = everyone → allowlist set now; TOTP or WebAuthn before production</td><td>Admin tables for the second factor / admin screens only</td></tr>
+<tr><td class="id">F6, F9</td><td><code>services/auth/head_change.py</code> (around the consent withdrawal), Vault consent services</td><td>F6 decided (Q9): hold until the undo window ends, then move, and ask the new head to consent again, changing <code>head_change.py</code>. F9 still waits for your answer to Q10</td><td>Likely a small consent-state change / one new consent prompt for the new head</td></tr>
+</table></div>
+
+<h3>The big one: moving the login token out of localStorage (F4)</h3>
+<div class="ba">
+<div><h3>Before</h3><ol>
+<li>User verifies the OTP; <code>api/auth.py</code> returns <code>session_token</code> in the JSON body.</li>
+<li><code>features/auth/session.ts</code> stores it with <code>localStorage.setItem</code>.</li>
+<li>34 frontend files call <code>getToken()</code> and add <code>Authorization: Bearer</code>.</li>
+<li><code>services/auth/session.py</code> reads the header, hashes it, finds the session.</li>
+<li>Any injected script can read and send the token. It lasts 30 days.</li>
+</ol></div>
+<div><h3>After</h3><ol>
+<li>Backend sets a cookie: <code>HttpOnly; Secure; SameSite=Lax</code> on <code>.unifolio.in</code>, plus a readable CSRF cookie.</li>
+<li class="new">The JSON body no longer carries the token; the frontend keeps only a "signed in" flag.</li>
+<li class="new"><code>lib/apiClient.ts</code> sends <code>credentials: "include"</code> and <code>X-CSRF-Token</code> on every non-GET call.</li>
+<li class="new"><code>session.py</code> reads the cookie first and still accepts the old header for 30 days, so nobody is logged out.</li>
+<li>Scripts cannot read the cookie; a forged request from another site fails the CSRF check.</li>
+</ol></div>
+</div>
+<p class="small">Files: new <code>services/auth/cookies.py</code>; <code>session.py</code>; <code>api/auth.py:171</code> (the only place that calls <code>create_session</code>, so one helper sets the cookie; add <code>POST /auth/logout</code>); <code>main.py</code> CORS adds <code>X-CSRF-Token</code>; <code>session.ts</code>, <code>apiClient.ts</code>, <code>AuthContext.tsx</code>, <code>features/auth/api.ts</code> and the feature <code>api.ts</code> files that call <code>getToken</code>; tests in <code>backend/tests/api/test_auth_routes.py</code>. The admin site already uses this cookie model. DB: none. UI: no visible change. Export "pass" tokens are unaffected.</p>
+
+<h3>Phone OTP when we switch to a real SMS provider (F5, F8)</h3>
+<p><b>The "code in the reply" problem goes away.</b> The code is only returned in stub mode (<code>raw_otp = otp if delivery_mode == "stub" else None</code>). Around the switch:</p>
+<div class="tablewrap"><table>
+<tr><th>When</th><th>Point</th><th>What to do</th></tr>
+<tr><td>Until go-live</td><td>Staging phone OTP is in stub mode (you confirmed) and holds real tester data. <b>Your decision (Q13):</b> phone OTP for production comes later; for now email OTP goes through SES and phone sign-in and sign-up stay on stub</td><td>Login wall or IP allowlist on staging, until real phone OTP exists</td></tr>
+<tr><td>At the switch</td><td>A forgotten setting breaks sign-in rather than leaking (production raises at <code>otp.py:118</code>)</td><td>Startup check so it shows at deploy time; test that no non-stub reply ever carries the OTP</td></tr>
+<tr><td>After the switch</td><td><b>Already limited:</b> 10 recipients and 30 checks per address per 10 minutes, one resend per 60 s per number, 5 guesses per code, IPv6 grouped by /64</td><td><b>Still missing:</b> cap across all addresses, per-number daily cap, spend alert; confirm <code>AUTH_GUARD_ENABLED</code> is on in production</td></tr>
+<tr><td>After the switch</td><td>SIM-swap and phishing risk of SMS codes</td><td>Keep email codes and Google sign-in as alternatives</td></tr>
+<tr><td>Before the switch</td><td>India's DLT registration of sender ID and templates</td><td>Start early; it can take days</td></tr>
+</table></div>
+
+<h3>The one visible change: the rate-limit message</h3>
+<div class="ui"><span class="tag">Any screen, when a limit is hit</span>
+<div class="note o"><span class="nt">Slow down</span><br><b>Too many requests.</b> Please wait 20 seconds and try again.</div>
+<div class="disc">Illustrative; wording to be agreed with you. Nothing else in this plan changes what a user sees.</div></div>
+</div>
+</details>
+
+<details>
+<summary>B. Dark Factory: the hidden scenario lane <span class="hint">Recommended option, no app code change</span></summary>
+<div class="body">
+<div class="grid2">
+<div class="opt"><h3>Option 1. Opus review only</h3><p>No change. Cannot be run nightly and has the reviewer's blind spots.</p></div>
+<div class="opt rec"><h3>Option 2. Hidden scenario lane <span class="badge">Recommended</span></h3><p>Private scenarios and a runner, beside (not instead of) the Opus and adversarial reviews. Runs cost no tokens: plain Python and plain maths.</p></div>
+<div class="opt"><h3>Option 3. Full dark factory</h3><p>Agents write, test and merge unread. Wrong for an app holding financial data; critics single out "no human review" for security products.</p></div>
+</div>
+<p>It needs <b>no change to the backend, frontend, database or UI</b>. In stub mode the app already returns the sign-in code in its reply, so scenarios can sign up with no email service, and the database is a throwaway Postgres in a container.</p>
+
+<h3>One task, before and after</h3>
+<div class="ba">
+<div><h3>Before</h3><ol>
+<li>Orchestrator writes the plan and handoff doc.</li>
+<li>Codex or Antigravity builds on a lane branch.</li>
+<li>Full tests pass (pytest, npm, <code>ci.yml</code>).</li>
+<li>Local gate scripts (<code>backend/scripts/*_synthetic_gate.py</code>), readable by builders.</li>
+<li>Mandatory adversarial review; fixes.</li>
+<li>Opus whole-batch review on named batches.</li>
+<li>Merge, staging deploy, your QA checklist.</li>
+</ol></div>
+<div><h3>After</h3><ol>
+<li>Same.</li><li>Same.</li><li>Same.</li><li>Same, as quick local checks.</li><li>Same.</li>
+<li class="new"><b>NEW scenario gate:</b> the runner tests the lane's code and returns pass or fail plus a generic hint. No scenario text, no expected numbers. DONE is blocked by any must-pass failure.</li>
+<li>Opus review, now also given the scenario report.</li>
+<li class="new"><b>NEW:</b> nightly run and a full run before every staging deploy.</li>
+<li>Deploy and QA; covered QA items can be dropped over time.</li>
+</ol></div>
+</div>
+
+<h3>Who sees what</h3>
+<div class="tablewrap"><table>
+<tr><th>Role</th><th>Sees</th><th>Never sees</th></tr>
+<tr><td>Builders (Codex, Antigravity)</td><td>Repo, handoff doc, spec</td><td>The hidden folder, scenarios, expected numbers</td></tr>
+<tr><td>Scenario author (separate Claude session)</td><td>PRDs, design docs, schema</td><td>Diffs, builder prompts, review findings</td></tr>
+<tr><td>Orchestrator (me)</td><td>Pass/fail and generic hints</td><td>Scenario contents</td></tr>
+<tr><td>You</td><td>Everything</td><td></td></tr>
+</table></div>
+
+<h3>What is created, and one scenario</h3>
+<pre>unifolio-holdout/        separate private Git repo, outside every worktree (e.g. D:\unifolio-holdout)
+  scenarios/  smoke/  money/  attacker/
+  data/       hidden synthetic CAS PDFs (new seeds)
+  oracle/     independent calculators: plain SQL + Decimal, imports nothing from backend/app
+  twins/      fake AMFI NAV file, fake CAMS/MFCentral replies, email capture
+  runner/     run_scenarios.py, stack.compose.yml, steps/, report.py
+  reports/    history for the trend line</pre>
+<pre>id: M-001
+tier: must-pass                 # must-pass blocks DONE; watch only reports
+persona: "Family head, 3 members, one partial withdrawal in 2024"
+steps:
+  - signup:     { email: "{{fresh_email}}", otp: from_response }
+  - import_cas: { file: family_3_withdrawal.pdf, password: "{{pdf_pw}}" }
+  - get: /dashboard/holdings
+    expect:
+      invested_total: { oracle: invested_total, tolerance: "0.01" }
+      xirr:           { oracle: xirr,           tolerance: "0.0005" }
+hint_on_fail: "Holdings totals differ for a family with a withdrawal"</pre>
+
+<h3>Exact changes in the main repo (all process files)</h3>
+<div class="tablewrap"><table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>.claude/skills/model-orchestration/SKILL.md</code></td><td>New step 6b "Scenario gate" after the adversarial review; builders never read the hidden folder; changelog line</td></tr>
+<tr><td><code>.../references/handoff-doc-template.md</code></td><td>Fields for run id, failed ids, hints; DONE needs 0 must-pass failures</td></tr>
+<tr><td><code>.../references/delegation-rules.md</code></td><td>No worker prompt may mention the hidden path or any scenario</td></tr>
+<tr><td><code>Docs/orchestration/delegation-log.md</code></td><td>New column "scenario gate result"</td></tr>
+<tr><td><code>AGENTS.md</code> (Non-negotiables)</td><td>One line: do not open, search or ask for the holdout folder</td></tr>
+<tr><td><code>Docs/orchestration/scenario-gate-protocol.md</code> (new)</td><td>How to run, who sees what, how to add a scenario</td></tr>
+<tr><td><code>.github/workflows/scenario-nightly.yml</code> (new, later)</td><td>Checks out the private repo with a deploy key, runs smoke and money suites, keeps the report private</td></tr>
+</table></div>
+
+<h3>Build steps</h3>
+<div class="tablewrap"><table>
+<tr><th>Step</th><th>What</th><th>Done when</th><th>Size</th></tr>
+<tr><td>DF-1</td><td>Private repo, runner, 3 smoke scenarios (sign up, import a hidden CAS, read holdings)</td><td>One command runs against any worktree and prints the report</td><td>Small</td></tr>
+<tr><td>DF-2</td><td>Oracle and 10 money scenarios (invested, realised, unrealised, XIRR, family totals, withdrawals), modelled on the oracle in <code>portfolio_synthetic_gate.py</code>; you or the CA hand-check 5 numbers</td><td>Oracle matches the hand-checked numbers</td><td>Medium</td></tr>
+<tr><td>DF-3</td><td>The process-file changes above</td><td>Next batch uses the gate</td><td>Small</td></tr>
+<tr><td>DF-4</td><td>Attacker persona: another user's ids on every route, bad uploads, OTP guessing, token replay, rate limits (pairs with F16)</td><td>Each attack fails on a deliberately broken build</td><td>Medium</td></tr>
+<tr><td>DF-5</td><td>Nightly job and trend line (satisfaction score = share of scenarios passing, weighted by tier)</td><td>A report every morning</td><td>Small</td></tr>
+<tr><td>DF-6</td><td>Browser journeys with Playwright and fake outside services; only after DF-1 to DF-5 prove useful</td><td>Sign-up and import pass in a real browser</td><td>Large</td></tr>
+</table></div>
+
+<h3>The first ten scenarios, and the report you would see</h3>
+<p class="small">Must-pass: sign up and log in; wrong OTP five times locks the code; import a CAS with right units; family of three with a withdrawal (invested, realised, XIRR); switch, bonus and stamp duty; re-import the same file; user B reads user A's ids on every route (always 403 or 404); fake, huge and wrong-password uploads; token reuse after logout or expiry. Watch: delete and reactivate account; 200 requests a minute gets limited.</p>
+<div class="ui"><span class="tag">Scenario gate report · lane batch/x4 · commit 3fa91c2 · 14 Dec 2026 14:32</span>
+<div class="g2"><div class="box"><div class="mut">Must-pass</div><div class="big">27 / 28</div><div class="bar"><i style="width:96%"></i></div></div>
+<div class="box"><div class="mut">Watch</div><div class="big">9 / 10</div><div class="bar"><i class="b" style="width:90%"></i></div></div></div>
+<div class="note"><span class="nt">Failed · must-pass</span><br><b>M-014</b> · Holdings invested total differs for a family with a withdrawal. Direction: app is higher. Area: dashboard holdings.</div>
+<div><span class="chip r">Gate: BLOCKED</span> <span class="chip">Satisfaction 96%</span></div>
+<div class="disc">Illustrative. The report never prints scenario text or expected values.</div></div>
+
+<h3>Risks</h3>
+<ul>
+<li><b>Oracle shares the author's blind spots:</b> human hand-check of 5 numbers, repeated when the oracle changes.</li>
+<li><b>Leaks:</b> folder outside every worktree, generic hints only, no expected numbers in reports. To confirm: Antigravity cannot read outside its folder.</li>
+<li><b>Flaky tests:</b> API scenarios first, browser ones last; flaky ones move to "watch".</li>
+<li><b>Token cost:</b> low; tokens go only on writing scenarios and reading failures.</li>
+</ul>
+</div>
+</details>
+
+<details>
+<summary>C. Post-quantum <span class="hint">Where we use public-key crypto, and the steps</span></summary>
+<div class="body">
+<div class="tablewrap"><table>
+<tr><th>Place</th><th>Uses</th><th>Quantum status</th><th>Action</th></tr>
+<tr><td>Browser to site and API (Caddy)</td><td>Key exchange, then AES</td><td><span class="pill w">Real risk, fixed by hybrid</span></td><td>Pin Caddy 2.10 or newer; verify X25519MLKEM768 is negotiated</td></tr>
+<tr><td>The public certificate (Let's Encrypt via Caddy; ACM on AWS)</td><td>Likely ECDSA P-256</td><td><span class="pill w">Watch</span> (P-256 is outside NSA's P-384/P-521 hint)</td><td>Ask Caddy for a P-384 certificate key (syntax to confirm); no PQ certificates exist for the public web yet</td></tr>
+<tr><td>PAN and file encryption</td><td>AES-256-GCM</td><td><span class="pill g">Safe</span></td><td>None; add key id (F12)</td></tr>
+<tr><td>Session tokens, HMAC, OTP hashes</td><td>Random numbers, SHA-256, HMAC</td><td><span class="pill g">Safe</span></td><td>None; no JWT or RSA signing in our code</td></tr>
+<tr><td>Google sign-in, AWS SNS and SES, AMC downloads</td><td>Others' keys</td><td><span class="pill">Not ours</span></td><td>List in the inventory</td></tr>
+</table></div>
+<div class="grid2">
+<div class="opt rec"><h3>A. Verify, pin, document <span class="badge">Recommended</span></h3><p>Pin Caddy (currently floating <code>caddy:2-alpine</code>) in <code>docker-compose.yml</code>; new <code>deploy/leapswitch/scripts/verify-tls.sh</code> (OpenSSL 3.5 or browser panel); P-384 key in the <code>Caddyfile</code>; new <code>Docs/security/crypto-inventory.md</code>; optional TLS 1.3 minimum; AWS: ALB policy <code>ELBSecurityPolicy-TLS13-1-2-2021-06</code> and CloudFront <code>TLSv1.2_2021</code> both allow TLS 1.3 (does a newer AWS policy add hybrid PQ? to confirm).</p><p class="small">A few hours; no backend, frontend, database or UI change.</p></div>
+<div class="opt"><h3>B. Cloudflare or similar in front</h3><p>Adds hybrid TLS, a web firewall and bot control in one step. Trade-offs: a third party sees traffic, data-location review, one more vendor.</p></div>
+<div class="opt"><h3>C. Post-quantum certificates now</h3><p>Not possible on the public web today (Go and Caddy lack ML-DSA; browsers do not trust it). Revisit about mid-2027.</p></div>
+</div>
+</div>
+</details>
+
+<details>
+<summary>D. Anti-copy and scraping <span class="hint">Protect the valuable part, not the JavaScript</span></summary>
+<div class="body">
+<div class="tablewrap"><table>
+<tr><th>Layer</th><th>Value</th><th>State and exact files</th></tr>
+<tr><td>Logic on the server (Scorer, XIRR, rankings)</td><td><span class="pill g">High</span></td><td>Mostly true; confirm every analytic</td></tr>
+<tr><td>Login before data</td><td><span class="pill g">High</span></td><td>Data and fund routes need <code>get_data_user</code> (413-route sweep)</td></tr>
+<tr><td>Limits per user and IP</td><td><span class="pill g">High</span></td><td>F8; <code>/household/search-index</code> in <code>api/search.py:16</code> hands the whole index to the browser, so it gets its own limit</td></tr>
+<tr><td>No bulk endpoints</td><td><span class="pill g">High</span></td><td>New <code>backend/scripts/list_routes.py</code> prints each route, its auth and whether it is paged</td></tr>
+<tr><td>Canary rows</td><td><span class="pill w">Medium</span></td><td>New <code>backend/scripts/seed_canaries.py</code>; you choose the dataset</td></tr>
+<tr><td>Terms of use</td><td><span class="pill w">Medium</span></td><td><code>services/legal/registry.py</code> hashes documents, so changing the text means a new version and re-acceptance; needs counsel</td></tr>
+<tr><td>Firewall and bot control</td><td><span class="pill w">Medium</span></td><td>Only if scraping shows up in logs (needs F15 first)</td></tr>
+<tr><td>Obfuscating JavaScript</td><td><span class="pill r">Not worth it</span></td><td>Slows beginners only; hurts speed and debugging</td></tr>
+</table></div>
+</div>
+</details>
+
+<details>
+<summary>E. Data safety and accuracy <span class="hint">F17, F23, F24</span></summary>
+<div class="body">
+<ul>
+<li><b>Safety:</b> field encryption and expiry exist. Add key rotation (F12), encrypted backups (F17), a retention schedule that says how long each data type lives, a deletion path that covers backups, and the DPDP items (F23).</li>
+<li><b>Accuracy after launch (F24):</b> a daily watcher for stale NAV, big jumps, duplicate transactions and units that no longer match a statement; invariant checks on every portfolio (units × NAV = value, invested minus withdrawn consistent, XIRR in a sane range); "as of" stamps on figures. The hidden scenario lane keeps checking expected numbers too.</li>
+</ul>
+</div>
+</details>
+
+<details>
+<summary>F. Every database and UI change in one table <span class="hint">Almost none</span></summary>
+<div class="body">
+<div class="tablewrap"><table>
+<tr><th>Item</th><th>Database</th><th>Backend</th><th>Frontend</th><th>Visible UI</th></tr>
+<tr><td>Dark factory (all)</td><td>None</td><td>None</td><td>None</td><td>None</td></tr>
+<tr><td>F4 cookie session</td><td>None</td><td>4 files plus tests</td><td>About 40 files (34 call <code>getToken</code>)</td><td>None</td></tr>
+<tr><td>F8 limiter</td><td>Small table or reuse guard table</td><td>1 new file, 4 routes</td><td><code>apiClient.ts</code></td><td>One message</td></tr>
+<tr><td>F15 event log</td><td><b>New table, one migration</b></td><td>New model, service, 5 hooks</td><td>None</td><td>None</td></tr>
+<tr><td>F12 key rotation</td><td>No schema change expected</td><td><code>crypto.py</code>, config, script</td><td>None</td><td>None</td></tr>
+<tr><td>F1 admin second factor</td><td>Admin tables</td><td>Admin sign-in</td><td>Admin site</td><td>Admin screens only</td></tr>
+<tr><td>All others</td><td>None</td><td>Config, Docker, CI, tests</td><td>None</td><td>None</td></tr>
+</table></div>
+</div>
+</details>
+</div>
+
+<!-- TAB 3 -->
+<div class="panel" id="p-decisions" role="tabpanel" hidden>
+<section class="card">
+<h2>Decisions for you</h2>
+<p class="small" id="prog"></p>
+<p>Pick an option for each (my recommendation is marked), add notes if you like, then copy the answers and paste them back to me.</p>
+<div id="qbox"></div>
+<h3>Your answers</h3>
+<textarea id="out" rows="12" readonly></textarea>
+<div class="btnrow"><button id="copy" type="button">Copy answers</button><span id="msg" class="small"></span></div>
+</section>
+</div>
+
+</main>
+<script>
+(function(){
+var TABS=["investigation","plan","decisions"];
+function show(name){
+ if(TABS.indexOf(name)<0)name="investigation";
+ TABS.forEach(function(t){
+  document.getElementById("p-"+t).hidden=(t!==name);
+  var b=document.querySelector('.tabs button[data-tab="'+t+'"]');b.setAttribute("aria-selected",t===name?"true":"false");
+ });
+ window.scrollTo(0,0);
+}
+document.querySelectorAll(".tabs button").forEach(function(b){
+ b.addEventListener("click",function(){var n=b.getAttribute("data-tab");try{location.hash=n;}catch(e){}show(n);});
+});
+window.addEventListener("hashchange",function(){show((location.hash||"").replace("#",""));});
+show((location.hash||"").replace("#",""));
+var fb=document.querySelectorAll(".filters button");
+fb.forEach(function(b){b.addEventListener("click",function(){
+ var f=b.getAttribute("data-f");
+ fb.forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});
+ document.querySelectorAll("#reg tr[data-sev]").forEach(function(r){
+  var ok=f==="all"||(f==="Owner"?r.getAttribute("data-owner")==="1":r.getAttribute("data-sev")===f);
+  r.hidden=!ok;
+ });
+});});
+var Q=[
+["Do first","q1","Which fixes go first?","Phase 1 is small and safe; Phase 2 changes how login works everywhere.",[["Phase 0 and 1 only, then decide","Owner actions plus quick wins.",1],["Phases 0 to 2 as one program","Includes cookie sessions, key rotation, sandboxed parser.",0],["Run a deeper audit first","Read every service function's user filter.",0]]],
+["Do first","q2","Is staging treated like production?","Your 4 Dec brief says it holds testers' real PAN and CAS data.",[["Yes, same care as production","Login wall, encrypted backups, admin allowlist.",1],["Test accounts only","Lower urgency.",0]]],
+["Do first","q3","What is OTP_DELIVERY_MODE on staging (VM and AWS)? (F5)","Decides whether F5 is a live hole.",[["I will check and tell you","",1],["It is stub","Treat as urgent.",0],["It is a real provider","Then F5 is only a missing guard.",0]]],
+["Do first","q4","Admin: set the IP allowlist now and add a second factor before production? (F1)","A wrong allowlist locks you out, so I need the office and home IPs.",[["Allowlist now, second factor before production","",1],["Second factor first","",0],["Later","Not advised.",0]]],
+["Do first","q5","Upgrade pypdf now? (F3)","Major version jump, so the import gate and Vault tests must be rerun.",[["Yes, first Phase 1 task, then rerun the gates","",1],["Next release train","",0],["Check which advisories matter first","",0]]],
+["Do first","q6","Where do production secrets live? (F2, F12)","Today: a plain .env on the VM and a copy on a laptop.",[["Encrypted file (age or sops) now, managed store at production","",1],["Managed secret store straight away","More setup, fewer copies.",0],["Keep .env, encrypt the laptop copy, add the two-person backup","Minimum.",0]]],
+["Do first","q7","Encrypt database backups before upload? (F17)","Needs a key held by two people, like the Vault key.",[["Yes, age before upload","",1],["Rely on bucket encryption","Confirm the bucket encrypts at rest.",0],["Later","",0]]],
+["Do first","q8","Is the VM's SES key limited to sending email only? (F20)","It should only send from the verified address.",[["I will check the AWS policy","",1],["It is broader","Narrow it first.",0]]],
+["Owner decisions","q9","When the head of a family changes, what happens to the old head's Vault, Journal and Contacts? (F6)","Today they pass to the new head. This is a product decision, not a code choice.",[["Hold until the undo window ends, then move, and ask the new head for consent again","",1],["Move at once with a clear warning on the confirmation screen","",0],["Shred the old head's Vault","Strongest privacy, most destructive.",0]]],
+["Owner decisions","q10","How should Vault consent withdrawal work? (F9)","Today there is none, and statements are read before consent.",[["Withdrawal pauses forwarding and offers deletion; ask consent before reading","",1],["Only through account deletion","",0],["Decide with counsel","",0]]],
+["Owner decisions","q11","Which DPDP items go first? (F23)","Duties start May 2027, so there is runway.",[["Privacy policy and terms wired in, then data export, then log retention","",1],["Data export first","",0],["Wait for counsel","",0]]],
+["Owner decisions","q12","Who owns the breach runbook and DPDP duties? (F22)","A named owner must approve the runbook.",[["Founder or owner","",1],["A named manager","Say who in the notes.",0],["Outside counsel","",0]]],
+["Owner decisions","q13","Phone OTP for production? (F5, F8)","Needs an SMS vendor, cost, and DLT registration in India.",[["Email-only sign-in until launch","No vendor needed yet.",1],["Pick an SMS vendor now","Name it in the notes.",0],["Decide later","",0]]],
+["Technical choices","q14","How should login tokens be stored? (F4)","Cookies resist script theft but need CSRF handling and a QA round.",[["HttpOnly cookie plus CSRF","Strongest.",1],["Keep localStorage, add CSP and shorter life","Weaker.",0],["Decide after the deeper audit","",0]]],
+["Technical choices","q15","How far on post-quantum? (Plan, section C)","Option A is almost free and matches the CERT-In advice.",[["A. Verify, pin Caddy, document","",1],["B. Cloudflare or similar in front","Needs vendor and data review.",0],["Nothing yet","",0]]],
+["Technical choices","q16","Switch the public certificate key to P-384, and require TLS 1.3?","P-384 is cheap and reversible. TLS 1.3-only cuts off very old clients.",[["P-384 yes, keep TLS 1.2 allowed for now","",1],["P-384 and TLS 1.3 only","",0],["Neither yet","",0]]],
+["Technical choices","q17","May I run an active attack scan (ZAP) on a local synthetic copy?","I did not run one on staging because it holds real tester data.",[["Yes, local copy only","",1],["Also staging in a quiet hour","Needs your explicit go-ahead.",0],["Not now","",0]]],
+["Technical choices","q18","Independent penetration test before public launch?","A fresh outside team finds what we cannot.",[["Plan one before public launch","Budget needed.",1],["Not now","",0],["Automated scanner only for now","",0]]],
+["Dark factory","q19","Which testing model?","Option 2 keeps human and Opus review where it matters.",[["Option 2: hidden scenario lane plus Opus review","",1],["Option 1: Opus only","",0],["Option 3: full dark factory","Not advised now.",0]]],
+["Dark factory","q20","Where do hidden scenarios live, and who writes them?","They must be unreadable to builder lanes, and the author must not see diffs.",[["Separate private repo; a separate Claude session writes them from specs; you check the money ones","",1],["A folder on the manager's machine, written by you and the CA","Slower, more trusted.",0],["Decide when we design it","",0]]],
+["Dark factory","q21","Token budget for nightly runs?","Runs cost no tokens; budget drives scenario writing and triage.",[["Small: a few dozen scenarios","",1],["Larger, with persona agents","",0],["Give me a cost estimate first","",0]]],
+["Anti-copy and data","q22","Are any fund pages or analytics public without login?","Public pages are the easiest to scrape. The route sweep says data routes need login; public fund pages are unconfirmed.",[["I will check the routes list when it exists","",1],["Some are public","Tell me which in the notes.",0],["All behind login","",0]]],
+["Anti-copy and data","q23","What do we most want to protect, and how strict is the data watcher?","Sets where limits and canary data go.",[["Scorer and rankings; alerts on stale NAV, big jumps and duplicates","",1],["Curated fund data; add invariant checks on every portfolio","More thorough, more work.",0],["Everything equally; postpone the watcher","",0]]]
+];
+var box=document.getElementById('qbox'),out=document.getElementById('out'),last='';
+Q.forEach(function(q){
+ if(q[0]!==last){last=q[0];var g=document.createElement('div');g.className='qgroup';g.textContent=q[0];box.appendChild(g);}
+ var d=document.createElement('div');d.className='q';
+ var h='<h3>'+q[2]+'<span class="badge ans" data-a="'+q[1]+'" hidden>Answered</span></h3><p class="why">'+q[3]+'</p>';
+ q[4].forEach(function(o,i){h+='<label class="o"><input type="radio" name="'+q[1]+'" value="'+i+'"><span><b>'+o[0]+(o[2]?'<span class="badge">Recommended</span>':'')+'<span class="badge chosen" hidden>Chosen option</span></b>'+(o[1]?'<span class="d">'+o[1]+'</span>':'')+'</span></label>';});
+ h+='<input type="text" data-n="'+q[1]+'" placeholder="Notes (optional)" aria-label="Notes">';
+ d.innerHTML=h;box.appendChild(d);
+});
+function build(){
+ var t='Security plan answers (14 Dec 2026)\n';
+ Q.forEach(function(q){
+  var c=document.querySelector('input[name="'+q[1]+'"]:checked'),n=document.querySelector('input[data-n="'+q[1]+'"]').value.trim();
+  t+='\n'+q[1].toUpperCase()+' '+q[2]+'\n  -> '+(c?q[4][+c.value][0]:'(not answered)')+(n?'\n  note: '+n:'');
+ });
+ out.value=t;
+}
+function refresh(){
+ var n=0;
+ Q.forEach(function(q){
+  var c=document.querySelector('input[name="'+q[1]+'"]:checked'),t=document.querySelector('input[data-n="'+q[1]+'"]').value.trim();
+  var a=!!c||!!t;if(a)n++;
+  document.querySelector('.badge.ans[data-a="'+q[1]+'"]').hidden=!a;
+  document.querySelectorAll('input[name="'+q[1]+'"]').forEach(function(r){r.parentNode.querySelector('.badge.chosen').hidden=!r.checked;});
+ });
+ document.getElementById('prog').textContent=n+' of '+Q.length+' answered';
+}
+var PRE={q2:0,q3:1,q9:0,q17:0},PRENOTE={q13:'This will be done later. Phone OTP production will be done later. Right now, sign-in and login will be the way it is now. That is: email for email OTP; email OTP delivery by SES for email login and sign-up; stub for phone login and sign-up.'};
+Object.keys(PRE).forEach(function(k){var r=document.querySelector('input[name="'+k+'"][value="'+PRE[k]+'"]');if(r)r.checked=true;});
+Object.keys(PRENOTE).forEach(function(k){document.querySelector('input[data-n="'+k+'"]').value=PRENOTE[k];});
+box.addEventListener('input',function(){build();refresh();});build();refresh();
+document.getElementById('copy').addEventListener('click',function(){
+ var m=document.getElementById('msg');
+ try{navigator.clipboard.writeText(out.value).then(function(){m.textContent='Copied.';},function(){out.select();m.textContent='Select and copy manually.';});}
+ catch(e){out.select();m.textContent='Select and copy manually.';}
+});
+})();
+</script>
+</body>
+</html>
