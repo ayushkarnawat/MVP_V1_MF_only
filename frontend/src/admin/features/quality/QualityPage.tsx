@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import type { DifferenceAction, QueueRow } from "../../lib/adminModulesTypes";
+import type { DifferenceAction, QualityTiles, QueueRow } from "../../lib/adminModulesTypes";
 import type { AdminMe, TodayTile } from "../../lib/adminTypes";
 import { Banner } from "../../ui/Banner";
 import { DataTable } from "../../ui/DataTable";
@@ -7,6 +7,24 @@ import { KpiTiles, type KpiTileItem } from "../../ui/KpiTiles";
 import { fetchQuality, fetchQueue, resolveDifference } from "./qualityApi";
 import { qualityCopy as copy } from "./qualityCopy";
 import "./qualityPage.css";
+
+// What the backend accepts per kind (services/admin/quality.py resolve): "seen" for a near link,
+// add or discard for a held folio. "Link" needs a target transaction this dialog cannot pick yet, and
+// "units differ" rows are information only, so they get no button rather than a request that fails.
+function actionsFor(kind: string): DifferenceAction[] {
+  if (kind === "near_link") return ["seen"];
+  if (kind === "held_ambiguous" || kind === "held_reversal") return ["add", "discard"];
+  return [];
+}
+
+// GET /admin/api/quality sends four counts, not tiles (fix/admin-rc6: the four tiles stayed blank).
+function qualityTiles(counts: QualityTiles): TodayTile[] {
+  const keys = ["source_differences", "held_folios", "units_differ", "stuck_cams_requests"] as const;
+  return keys.map((key, index) => {
+    const value = Number((counts as Record<string, unknown>)[key] ?? 0);
+    return { key, label: copy.tileLabels[index], value: String(value), tone: value > 0 && key !== "source_differences" ? "warn" : "neutral", note: copy.tileNotes[index] };
+  });
+}
 
 export interface QualityInitialData {
   tiles: TodayTile[];
@@ -34,7 +52,8 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
   const hintId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const canResolve = Boolean(me?.permissions.includes("quality.resolve"));
+  // The backend guards resolve with dataquality.run; "quality.resolve" never existed, so the button never showed.
+  const canResolve = Boolean(me?.permissions.includes("dataquality.run"));
 
   useEffect(() => {
     if (initialData) return;
@@ -42,8 +61,7 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
     Promise.all([fetchQuality(), fetchQueue()])
       .then(([qTiles, qRows]) => {
         if (!active) return;
-        const rawTiles = (qTiles as { tiles?: TodayTile[] }).tiles;
-        if (Array.isArray(rawTiles)) setTiles(rawTiles);
+        setTiles(qualityTiles(qTiles));
         setRows(qRows);
       })
       .catch(() => {
@@ -57,7 +75,7 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
   function openDialog(row: QueueRow & { action_label?: string }, button: HTMLButtonElement) {
     triggerRef.current = button;
     setSelected(row);
-    setAction(row.kind === "near_link" ? "seen" : "add");
+    setAction(actionsFor(row.kind)[0] ?? "add");
     setReason("");
     setReasonError(null);
     setSubmitError(null);
@@ -107,12 +125,8 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
     note: copy.tileNotes[index] ?? tile.note,
   }));
 
-  const actionOptions: { value: DifferenceAction; label: string }[] = [
-    { value: "add", label: copy.NEW_add },
-    { value: "link", label: copy.NEW_link },
-    { value: "discard", label: copy.NEW_discard },
-    ...(selected?.kind === "near_link" ? [{ value: "seen" as const, label: copy.seen }] : []),
-  ];
+  const optionLabels: Record<DifferenceAction, string> = { add: copy.NEW_add, link: copy.NEW_link, discard: copy.NEW_discard, seen: copy.seen };
+  const actionOptions = actionsFor(selected?.kind ?? "").map((value) => ({ value, label: optionLabels[value] }));
 
   const tableRows = rows.map((row) => {
     const label =
@@ -124,7 +138,7 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
       row.what,
       row.side_a.text,
       row.side_b.text,
-      canResolve ? (
+      canResolve && actionsFor(row.kind).length > 0 ? (
         <button
           type="button"
           className="ad-q-lnk"
@@ -184,10 +198,10 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
               </div>
               <div>{selected.what}</div>
               <div>
-                {selected.side_a.label}: {selected.side_a.text}
+                {selected.side_a.label ?? copy.headers[3]}: {selected.side_a.text}
               </div>
               <div>
-                {selected.side_b.label}: {selected.side_b.text}
+                {selected.side_b.label ?? copy.headers[4]}: {selected.side_b.text}
               </div>
             </div>
 

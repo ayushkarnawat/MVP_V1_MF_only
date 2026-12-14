@@ -74,7 +74,7 @@ export function AccountCard({ account, canAct = true }: AccountCardProps) {
     setReasonError(null);
     setSubmitError(null);
     try {
-      await userAction(account.account_id, pending.action, trimmed);
+      await userAction(account.account_id, pending.action, trimmed, account.channel);
       closeAction();
     } catch {
       setSubmitError(copy.NEW_error);

@@ -3,7 +3,7 @@ import type { AdminMe } from "../../lib/adminTypes";
 import { Banner } from "../../ui/Banner";
 import { DataTable } from "../../ui/DataTable";
 import { Segmented } from "../../ui/Segmented";
-import { acknowledgeSource, checkSourcesNow, fetchSources, type SourceRow } from "./sourcesApi";
+import { acknowledgeSource, checkSourcesNow, fetchSources, rowsForView, type SourceRow } from "./sourcesApi";
 import { sourcesCopy as copy } from "./sourcesCopy";
 import "./sourcesPage.css";
 
@@ -12,21 +12,24 @@ export interface SourcesPageProps {
   me?: AdminMe;
 }
 
-const VIEWS = ["changed", "all", "user-facing", "resolved"] as const;
+const VIEWS = ["changed", "all", "user-facing", "known"] as const;
 type SourceView = (typeof VIEWS)[number];
 type DialogState =
   | { kind: "ack"; row: SourceRow }
   | { kind: "check" }
   | null;
 
-function seenChipClass(seen: string): string {
-  if (seen === "Same") return "ad-chip ad-chip-pos";
-  if (seen === "404") return "ad-chip ad-chip-neg";
+function seenChipClass(row: SourceRow): string {
+  const state = row.state ?? (row.seen_today === "Same" ? "ok" : row.seen_today === "404" ? "changed" : "known");
+  if (state === "ok") return "ad-chip ad-chip-pos";
+  if (state === "changed") return "ad-chip ad-chip-neg";
+  if (state === "pending") return "ad-chip";
   return "ad-chip ad-chip-warn";
 }
 
 export function SourcesPage({ initialData, me }: SourcesPageProps) {
-  const [rows, setRows] = useState<SourceRow[]>(initialData?.rows ?? []);
+  const [allRows, setAllRows] = useState<SourceRow[]>(initialData?.rows ?? []);
+  const [loadError, setLoadError] = useState(false);
   const [view, setView] = useState<SourceView>("changed");
   const [dialog, setDialog] = useState<DialogState>(null);
   const [reason, setReason] = useState("");
@@ -38,32 +41,33 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
   const titleId = useId();
   const reasonId = useId();
 
-  const canManage = Boolean(me?.permissions.includes("sources.manage"));
+  // The backend guards "Mark as known" with dataquality.run; there is no sources.manage permission.
+  const canManage = Boolean(me?.permissions.includes("dataquality.run"));
   const canRunJobs = Boolean(me?.permissions.includes("jobs.run"));
 
   useEffect(() => {
     if (initialData) return;
     let active = true;
-    fetchSources("changed")
+    fetchSources()
       .then((res) => {
-        if (active) setRows(res);
+        if (active) setAllRows(res);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setLoadError(true);
+      });
     return () => {
       active = false;
     };
   }, [initialData]);
 
-  async function handleViewChange(next: SourceView) {
+  function handleViewChange(next: SourceView) {
     setView(next);
-    if (initialData) return;
-    try {
-      const res = await fetchSources(next);
-      setRows(res);
-    } catch {
-      // Keep existing rows if fetch fails.
-    }
   }
+
+  // Fixtures drawn from the mockup carry no state; they show as they are on every tab.
+  const hasState = allRows.some((row) => row.state !== undefined);
+  const rows = hasState ? rowsForView(allRows, view) : allRows;
+  const counts = VIEWS.map((v) => (hasState ? rowsForView(allRows, v).length : allRows.length));
 
   function openDialog(next: Exclude<DialogState, null>, button: HTMLButtonElement) {
     triggerRef.current = button;
@@ -98,6 +102,7 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
       if (dialog.kind === "ack") {
         await acknowledgeSource(dialog.row.name, trimmed);
         setStatusMessage(copy.NEW_known);
+        if (!initialData) setAllRows(await fetchSources());
       } else {
         await checkSourcesNow(trimmed);
         setStatusMessage(copy.NEW_queued);
@@ -114,7 +119,7 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
       {row.note ? <div className="ad-src-note">{row.note}</div> : null}
     </div>,
     row.expected,
-    <span className={seenChipClass(row.seen_today)}>{row.seen_today}</span>,
+    <span className={seenChipClass(row)}>{row.seen_today}</span>,
     row.used_by,
     row.first_seen,
     row.emailed,
@@ -150,7 +155,7 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
       <div className="ad-src-ph">
         <div>
           <h1 className="ad-src-h1">{copy.title}</h1>
-          <div className="ad-src-sub">{copy.subtitle}</div>
+          <div className="ad-src-sub">{hasState ? copy.subtitleCount(allRows.length) : copy.subtitle}</div>
         </div>
         <div className="ad-src-actions">
           {canRunJobs ? (
@@ -217,11 +222,19 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
       <Segmented
         value={view}
         onChange={handleViewChange}
-        items={copy.segments.map((label, index) => ({
+        items={copy.segments(counts).map((label, index) => ({
           value: VIEWS[index],
           label,
         }))}
       />
+
+      {loadError ? (
+        <div className="ad-src-ban">
+          <Banner tone="neg" role="alert">
+            {copy.NEW_loadError}
+          </Banner>
+        </div>
+      ) : null}
 
       <DataTable
         compact

@@ -5,6 +5,9 @@ import { JobsPage } from "./JobsPage";
 import { jobsCopy as copy } from "./jobsCopy";
 import { jobsMockup, jobsDrift, jobsNotChecked, jobsOwner, jobsSupport, JOBS_NOW, runsMockup } from "./fixtures";
 import { fetchJobs, fetchRuns } from "./jobsApi";
+import type { JobsResponse } from "../../lib/adminTypes";
+import wireJobsJson from "../../fixtures/wire/admin_jobs.json";
+const wireJobs = wireJobsJson as unknown as JobsResponse;
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function show(data = jobsMockup, me = jobsOwner) {
@@ -110,4 +113,20 @@ it("jobs API loads the catalogue and encodes run history cursors", async () => {
   const history = new URL(urls[1], "https://example.test");
   expect(history.pathname).toBe("/admin/api/jobs/nav-daily/runs");
   expect(history.searchParams.get("before")).toBe("42");
+});
+// fix/admin-rc6: the real GET /admin/api/jobs payload; the actions column must stay reachable with many warnings.
+it("real payload: every job row keeps its Log / Run now column pinned and the warnings clamped", async () => {
+  const manyWarnings = Array.from({ length: 20 }, (_, i) => `Invented warning number ${i + 1} with a long explanation`);
+  const payload = { ...wireJobs, rows: wireJobs.rows.map((r, i) => (i === 0 ? { ...r, warnings: manyWarnings, status: "attention" } : r)) };
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify(payload)));
+  render(<MemoryRouter><JobsPage me={jobsOwner} /></MemoryRouter>);
+  await waitFor(() => expect(screen.getAllByTestId("mf-ad-jobs-row")).toHaveLength(wireJobs.rows.length));
+  for (const cell of screen.getAllByTestId("mf-ad-jobs-actions")) {
+    expect(cell).toHaveClass("mf-ad-jobs-actions");
+    expect(cell.textContent).toMatch(/Log|See warnings|Run now|Summary/);
+  }
+  const first = screen.getAllByTestId("mf-ad-jobs-row")[0];
+  const warn = first.querySelector(".mf-ad-jobs-warn")!;
+  expect(warn.getAttribute("title")).toContain("Invented warning number 20");
+  expect(warn.querySelector(".mf-ad-jobs-warn-text")).not.toBeNull();
 });

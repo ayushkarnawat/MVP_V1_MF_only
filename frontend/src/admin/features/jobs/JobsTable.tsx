@@ -85,7 +85,7 @@ export function JobsTable({ rows, nowIso, canRun, onRunNow, onOpenPanel }: JobsT
               {jobsCopy.headers.map(head => (
                 <th key={head} scope="col">{head}</th>
               ))}
-              <th scope="col" aria-label={jobsCopy.runNow} />
+              <th scope="col" aria-label={jobsCopy.runNow} className="mf-ad-jobs-actions" />
             </tr>
           </thead>
           <tbody>
@@ -102,9 +102,11 @@ export function JobsTable({ rows, nowIso, canRun, onRunNow, onOpenPanel }: JobsT
                   <td>{lastRun}</td>
                   <td>{took}</td>
                   <td><StatusChip status={row.status} /></td>
-                  <td>{warnings}</td>
+                  <td className="mf-ad-jobs-warn" title={warnings}>
+                    <span className="mf-ad-jobs-warn-text">{warnings}</span>
+                  </td>
                   <td>{next}</td>
-                  <td>
+                  <td className="mf-ad-jobs-actions" data-testid="mf-ad-jobs-actions">
                     {actions.map((action, index) => (
                       <Fragment key={action}>
                         {index > 0 && " · "}

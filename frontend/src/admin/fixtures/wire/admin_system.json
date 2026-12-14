@@ -1,0 +1,35 @@
+{
+  "backup": {
+    "alert": false,
+    "at": "2026-12-04T02:00:40",
+    "bytes": 412000000,
+    "status": "ok"
+  },
+  "cron": {
+    "checked_at": null,
+    "differs": [],
+    "extra": [],
+    "matches": false,
+    "missing": [],
+    "stale": true
+  },
+  "disk": {
+    "alert": false,
+    "pct": 61
+  },
+  "host_at": "2026-12-04T11:55:40",
+  "memory": {
+    "alert": false,
+    "pct": 72
+  },
+  "migration": "0069",
+  "secrets": {
+    "missing": [
+      "ADMIN_IP_ALLOWLIST",
+      "SES_FEEDBACK_TOPIC_ARN"
+    ],
+    "set_count": 11,
+    "total": 13
+  },
+  "version": "wire-rc"
+}

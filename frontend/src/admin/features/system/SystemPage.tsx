@@ -34,7 +34,8 @@ export function SystemPage({ initialData }: SystemPageProps) {
     label: tile.label || copy.tileLabels[index] || tile.key,
     value: tile.value,
     tone: tile.tone,
-    note: tile.note || copy.tileNotes[index],
+    // No fallback to the mockup's example notes: they read as real values ("SES_FEEDBACK_TOPIC missing").
+    note: tile.note,
   }));
 
   return (
