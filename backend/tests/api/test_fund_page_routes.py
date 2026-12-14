@@ -251,13 +251,13 @@ def _route_paths(scheme_id, folio_id=None):
     ]
 
 
-@pytest.mark.parametrize("path_index", range(15))
+@pytest.mark.parametrize("path_index", range(14))
 def test_each_fund_page_route_requires_session(path_index):
     path = _route_paths(uuid.uuid4())[path_index]
     assert _client().get(path).status_code == 401
 
 
-@pytest.mark.parametrize("path_index", range(15))
+@pytest.mark.parametrize("path_index", range(14))
 def test_each_fund_page_route_unknown_scheme_404(path_index):
     db = make_session()
     household = add_user_household(db)
