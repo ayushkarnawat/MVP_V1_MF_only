@@ -34,7 +34,7 @@ function roundToWhole(parsed: { isNegative: boolean; intPartStr: string; fracPar
   return { isNegative, whole };
 }
 
-function formatIndianInteger(n: bigint): string {
+export function formatIndianInteger(n: bigint): string {
   const s = n.toString();
   if (s.length <= 3) return s;
   const last3 = s.slice(-3);
@@ -54,17 +54,22 @@ export function formatRupees(value: string | null | undefined): string {
 export function formatCompactRupees(value: string | null | undefined): string {
   const parsed = parseDecimal(value);
   if (!parsed) return "—";
-  const { isNegative, whole: r } = roundToWhole(parsed);
+  const r = BigInt(parsed.intPartStr);
+  const scale = 10n ** BigInt(parsed.fracPartStr.length);
+  const exact = r * scale + BigInt(parsed.fracPartStr || "0");
+  const roundHundredths = (rupeesPerHundredth: bigint): bigint => {
+    const divisor = rupeesPerHundredth * scale;
+    return exact / divisor + (2n * (exact % divisor) >= divisor ? 1n : 0n);
+  };
 
   if (r < 100000n) {
     return formatRupees(value);
   }
 
-  const prefix = isNegative ? "-₹" : "₹";
+  const prefix = parsed.isNegative ? "-₹" : "₹";
 
   if (r < 10000000n) {
-    const remLakh = r % 1000n;
-    const hundredthsLakh = r / 1000n + (remLakh >= 500n ? 1n : 0n);
+    const hundredthsLakh = roundHundredths(1000n);
     if (hundredthsLakh < 10000n) {
       const intPart = hundredthsLakh / 100n;
       const fracPart = (hundredthsLakh % 100n).toString().padStart(2, "0");
@@ -72,11 +77,10 @@ export function formatCompactRupees(value: string | null | undefined): string {
     }
   }
 
-  const remCr = r % 100000n;
-  const hundredthsCr = r / 100000n + (remCr >= 50000n ? 1n : 0n);
+  const hundredthsCr = roundHundredths(100000n);
   const intPart = hundredthsCr / 100n;
   const fracPart = (hundredthsCr % 100n).toString().padStart(2, "0");
-  return `${prefix}${intPart}.${fracPart} Cr`;
+  return `${prefix}${formatIndianInteger(intPart)}.${fracPart} Cr`;
 }
 
 export function formatPercent(value: string | null | undefined, options?: PercentOptions): string {

@@ -28,12 +28,14 @@ from app.services.admin.job_catalog import sync_registry
 from app.services.admin.run_now import _lock as _lock_admin_state
 from app.services.admin.watcher import ensure_watcher_registry
 from app.api import journal
+from app.api import explore as explore_api
 from app.api import tax_gains, tax_profiles, what_if
 from app.services.tax.rules_admin import register as register_tax_admin
 from app.services.analytics.pdf_export import start_browser, stop_browser
 from app.services.export.browser_pool import close_pool
 from app.services.tax import reminders as tax_reminders  # registers the journal generator and setting
 from app.services.analytics import tbill_series  # registers the shared risk-free settings
+from app.services.explore import settings as explore_settings  # registers Explore settings
 from app.services.import_.crypto import decode_key
 from app.services.import_.file_storage import LocalFileStorage, default_file_storage
 
@@ -175,14 +177,32 @@ def _seed_consent_drafts() -> None:
     # nothing is approved or published here. Own transaction under the admin state lock
     # (several workers start at once); a failure is logged by type and never blocks
     # start-up of the customer app.
-    from app.services.admin.content import seed_consents_at_startup
     try:
+        from app.services.admin.content import seed_consents_at_startup
         with SessionLocal() as db:
             _lock_admin_state(db)
             seed_consents_at_startup(db)
             db.commit()
     except Exception as exc:  # noqa: BLE001
         logging.getLogger(__name__).warning("admin consent seeding skipped: %s", type(exc).__name__)
+
+    try:
+        from app.services.explore.fit import seed_fit_consent
+        with SessionLocal() as db:
+            _lock_admin_state(db)
+            seed_fit_consent(db)
+            db.commit()
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).warning("explore fit consent seeding skipped: %s", type(exc).__name__)
+
+    try:
+        from app.services.explore.category_explainers import seed_category_explainers
+        with SessionLocal() as db:
+            _lock_admin_state(db)
+            seed_category_explainers(db)
+            db.commit()
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).warning("explore category explainer seeding skipped: %s", type(exc).__name__)
 
 
 class CustomerCORSMiddleware(CORSMiddleware):
@@ -271,6 +291,7 @@ app.include_router(admin_users.router)
 app.include_router(admin_search.router)
 app.include_router(admin_privacy.router)
 app.include_router(site_banner.router)
+app.include_router(explore_api.router)
 # Keep the auth-prefixed endpoint and the red-lane shell's sign-out URL.
 app.add_api_route("/admin/api/sign-out", admin_auth.sign_out, methods=["POST"], status_code=204)
 

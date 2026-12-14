@@ -1,5 +1,7 @@
-// REAL GOLDEN FIXTURES (IF-C): these 35 JSON files are byte-identical copies of the backend goldens in
+// REAL GOLDEN FIXTURES (IF-C): the original 35 JSON files are byte-identical copies of the backend goldens in
 // backend/tests/fixtures/fund/*.json (written by backend/scripts/write_fund_fixtures.py, branch merge/if-backend).
+// The member-scoped not-held fixture is preserved as summary_other_member.json; summary_not_held.json comes
+// from backend/tests/golden/fund_page/summary_not_held.json and represents a household that does not hold the fund.
 // fixtures.test.ts is the guard that compares them with the types in ../types.ts. Orchestrator-owned: never edit a
 // JSON file by hand; when the backend regenerates a golden, copy the new file over the old one. The three Overlap-tab
 // files (overlap_fund, overlap_unavailable, overlap_compare) belong to the Overlap tab (IF-D); only the guard reads

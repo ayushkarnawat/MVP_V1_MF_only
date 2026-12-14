@@ -92,11 +92,19 @@ class OtherMemberOut(FundModel):
     name: str
 
 
+class VariantOut(FundModel):
+    scheme_id: str
+    plan: Literal["direct", "regular"] | None
+    option: Literal["growth", "idcw_payout", "idcw_reinvest", "bonus", "other"]
+    held: bool
+
+
 class SummaryResponse(FundModel):
     status: Literal["ready"] = "ready"
     scope: str
     held: bool
     held_by_other_members: list[OtherMemberOut]
+    variants: list[VariantOut] = Field(default_factory=list)
     nav_as_of: date | None
     nav_stale: bool
     has_history: bool
@@ -300,6 +308,26 @@ class ManagerResponse(FundModel):
     reference_period: date
     details_available: Literal[False] = False
     managers: list[ManagerOut]
+
+
+class ExploreScoreResponse(FundModel):
+    status: Literal["ready"] = "ready"
+    scheme_id: str
+    scheme_name: str
+    source: Literal["stored"] = "stored"
+    computed_at: datetime
+    score: str
+    band: str | None
+    return_percentile: str | None
+    consistency_percentile: str | None
+    downside_risk_percentile: str | None
+    risk_adjusted_percentile: str | None
+    upside_participation_percentile: str | None
+    valuation_percentile: str | None
+    cost_efficiency_percentile: str | None
+    flags: list[str]
+    score_as_of: date | None
+    not_scored_reason: str | None
 
 
 class ScoreResponse(FundScoreRow):

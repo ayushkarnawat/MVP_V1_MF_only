@@ -26,9 +26,11 @@ from app.services.source_watch.hooks import client_hooks
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from app.db.session import commit_off_loop
 from app.models.reference import NavHistory, Scheme
+from app.services.settings import get_setting
 
 MFAPI_BASE = "https://api.mfapi.in"
 
@@ -50,6 +52,7 @@ logger = logging.getLogger(__name__)
 # failure — bounded to at most one wasted retry per household per day, not
 # worth a dedicated attempts-tracking table at this call frequency.
 _NAV_FRESHNESS_WINDOW_DAYS = 3
+DEFAULT_BACKFILL_MIN_DEPTH = 60
 _NAV_HISTORY_CONCURRENCY = 8
 _NAV_HISTORY_RETRY_DELAY_SECONDS = 1
 # Fix round 2 (9 Dec 2026): a Retry-After longer than this is not waited out in full; the fund is retried after
@@ -233,8 +236,24 @@ def _fresh_scheme_ids(db: Session, scheme_ids: Iterable[uuid.UUID]) -> set[uuid.
     return {row[0] for row in rows}
 
 
+def history_deep_scheme_ids(
+    db: Session, scheme_ids: Iterable[uuid.UUID], *, min_depth: int | None = None,
+    today: date | None = None,
+) -> set[uuid.UUID]:
+    ids = list(scheme_ids)
+    if not ids:
+        return set()
+    depth = min_depth if min_depth is not None else get_setting(
+        db, "explore.backfill_min_depth", DEFAULT_BACKFILL_MIN_DEPTH, on=today)
+    rows = (db.query(NavHistory.scheme_id).filter(NavHistory.scheme_id.in_(ids))
+            .group_by(NavHistory.scheme_id)
+            .having(func.count(NavHistory.date) >= depth).all())
+    return {row[0] for row in rows}
+
+
 async def warm_nav_history(
     db: Session, schemes: Iterable[Scheme], *, fresh_ids: set[uuid.UUID] | None = None,
+    today: date | None = None, min_depth: int | None = None,
     retries: int = 1, backoff_seconds: float = _NAV_HISTORY_RETRY_DELAY_SECONDS,
     pace_seconds: float = 0, concurrency: int | None = None, retry_errors: bool = False,
     deadline_seconds: float | None = None, max_consecutive_failures: int | None = None,
@@ -249,7 +268,9 @@ async def warm_nav_history(
     effort: a scheme whose fetch fails is simply left unwarmed, same
     degrade-gracefully posture as `get_nav_on_or_before`.
 
-    Skips schemes with a row within `_NAV_FRESHNESS_WINDOW_DAYS` of today.
+    By default skips schemes with a row within `_NAV_FRESHNESS_WINDOW_DAYS` of today.
+    `min_depth` opts into skipping by history length instead of recency (backfill
+    callers pass their configured depth and concurrency=20).
     Pass `fresh_ids` from before a latest-price update so the new row does
     not mask a stale history. Returns NavWarmCounts: (schemes attempted,
     failed fetches) plus `.missing`.
@@ -272,7 +293,8 @@ async def warm_nav_history(
     unique = {scheme.id: scheme for scheme in schemes if scheme.amfi_code is not None}
 
     if fresh_ids is None:
-        fresh_ids = _fresh_scheme_ids(db, unique)
+        fresh_ids = (_fresh_scheme_ids(db, unique) if min_depth is None else
+                     history_deep_scheme_ids(db, unique, min_depth=min_depth, today=today))
     to_fetch = {scheme_id: scheme for scheme_id, scheme in unique.items() if scheme_id not in fresh_ids}
     slots = asyncio.Semaphore(concurrency or _NAV_HISTORY_CONCURRENCY)
     pace_lock = asyncio.Lock()
@@ -328,9 +350,10 @@ async def warm_nav_history(
 
     async def fetch(scheme: Scheme) -> tuple[Scheme, list[tuple[date, Decimal]] | None | str]:
         nonlocal next_start, consecutive_failures
-        async with slots:
-            attempt = 0
-            while True:
+        # Release the slot while backing off (explore line behaviour): unrelated funds progress meanwhile.
+        attempt = 0
+        while True:
+            async with slots:
                 if (reason := stop_reason()) is not None:
                     return give_up(scheme, reason)
                 await paced()
@@ -360,10 +383,10 @@ async def warm_nav_history(
                     if not may_retry(exc) or attempt >= retries:
                         return scheme, None
                     delay = retry_delay(None, attempt)
-                if deadline is not None and time.monotonic() + delay >= deadline:
-                    return give_up(scheme, "deadline")
-                await asyncio.sleep(delay)
-                attempt += 1
+            if deadline is not None and time.monotonic() + delay >= deadline:
+                return give_up(scheme, "deadline")
+            await asyncio.sleep(delay)
+            attempt += 1
 
     # Instrumented 2026-08-20 to root-cause a reported regression (Category
     # Ranking/Scorer got slower, not faster, after the commit-batching and

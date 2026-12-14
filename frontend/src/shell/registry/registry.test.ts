@@ -1,11 +1,15 @@
 import { createElement } from "react";
-import { render, screen } from "@testing-library/react";
-import { Home } from "lucide-react";
+import { render, screen, within } from "@testing-library/react";
+import { Compass, Home } from "lucide-react";
+import { MemoryRouter } from "react-router";
+import { Sidebar } from "../layout/Sidebar";
+import { paths } from "../nav/paths";
+import { activeRowId, modeOf, resolveRoute } from "../nav/resolve";
 import { describe, expect, it } from "vitest";
 import { buildRegistry, validateRegistry } from "./buildRegistry";
 import type { ShellRoute } from "./types";
 
-// Expanded from contract v1.6 section 4, independently of the route modules.
+// Expanded from contract v1.9 section 4, independently of the route modules.
 const urlMap = [
   ["root", "/"],
   ["home", "/home"],
@@ -38,6 +42,16 @@ const urlMap = [
   ["portfolio-mutual-funds-overlap-compare", "/portfolio/mutual-funds/overlap/compare/:fundA/:fundB"],
   ["portfolio-mutual-funds-fund-overlap", "/portfolio/mutual-funds/funds/:schemeId/overlap"],
   ["portfolio-mutual-funds-fund-insights", "/portfolio/mutual-funds/funds/:schemeId/insights"],
+  ["explore", "/explore"],
+  ["explore-search", "/explore/search"],
+  ["explore-category", "/explore/categories/:categoryKey"],
+  ["explore-amc", "/explore/amcs/:amcKey"],
+  ["explore-watchlist", "/explore/watchlist"],
+  ["explore-screener", "/explore/screener"],
+  ["explore-compare", "/explore/compare"],
+  ["explore-stock", "/explore/stocks/:isin"],
+  ["explore-fund", "/explore/funds/:schemeId"],
+  ["explore-methodology", "/explore/methodology"],
   ["liabilities", "/liabilities"],
   ["planning", "/planning"],
   ["profile", "/profile"],
@@ -72,7 +86,7 @@ function group(overrides: Partial<ShellRoute> = {}): ShellRoute {
     redirectTo: "/leaf", status: "live", ...overrides });
 }
 
-describe("contract v1.6 registry", () => {
+describe("contract v1.9 registry", () => {
   it("has exactly one route file for every URL-map id and path", () => {
     expect(buildRegistry().map(({ id, path }) => [id, path]).sort())
       .toEqual([...urlMap].sort());
@@ -92,6 +106,88 @@ describe("contract v1.6 registry", () => {
     expect(xray).toMatchObject({ path: "/portfolio/mutual-funds/holdings/x-ray", parentId: "portfolio-mutual-funds", scope: "family-or-member", layout: "app", status: "live", section: null });
     expect(xray?.page).toBeTypeOf("function");
     expect((await xray!.page!()).default).toBe((await holdings!.page!()).default);
+  });
+
+  it("test_explore_row_between_portfolio_and_liabilities", () => {
+    const routes = buildRegistry();
+    expect(routes.filter(route => route.section === "main").map(({ id, order }) => [id, order]))
+      .toEqual([["home", 1], ["portfolio", 2], ["explore", 3], ["liabilities", 4], ["planning", 5]]);
+    expect(routes.find(route => route.id === "explore")).toMatchObject({
+      path: "/explore", label: "Explore", icon: Compass, section: "main", order: 3,
+      layout: "app", scope: "family-or-member", status: "live", title: "Explore",
+    });
+  });
+
+  it("test_explore_paths_resolve", () => {
+    const routes = buildRegistry();
+    for (const [path, id] of [
+      [paths.explore.root(), "explore"],
+      [paths.explore.search(), "explore-search"],
+      [paths.explore.category("flexi_cap"), "explore-category"],
+      [paths.explore.amc("example_mutual_fund"), "explore-amc"],
+      [paths.explore.watchlist(), "explore-watchlist"],
+      [paths.explore.screener(), "explore-screener"],
+      [paths.explore.compare(), "explore-compare"],
+      [paths.explore.stock("INE0EX000001"), "explore-stock"],
+      [paths.explore.fund("SYN123"), "explore-fund"],
+      [paths.explore.methodology(), "explore-methodology"],
+    ]) {
+      expect(resolveRoute(path, routes)?.id).toBe(id);
+      expect(activeRowId(path, routes)).toBe("explore");
+    }
+  });
+
+  it("test_unique_ids_and_lazy_pages", async () => {
+    const routes = buildRegistry();
+    expect(new Set(routes.map(route => route.id)).size).toBe(routes.length);
+    const { default: PlaceholderPage } = await import("../layout/PlaceholderPage");
+    // Search results after Enter stay the hidden placeholder (owner, 7 Dec); every other Explore page is live (X4 integration, F12).
+    const explore = await import("../../features/explore/ExplorePage");
+    const category = await import("../../features/explore/CategoryPage");
+    const amc = await import("../../features/explore/AmcPage");
+    const screener = await import("../../features/explore/ScreenerPage");
+    const compare = await import("../../features/explore/FundComparePage");
+    const stock = await import("../../features/explore/StockFundsPage");
+    const watchlist = await import("../../features/explore/WatchlistPage");
+    const fund = await import("../../features/explore/ExploreFundPage");
+    const methodology = await import("../../features/explore/components/MethodologyPage");
+    for (const [id, status, component] of [
+      ["explore", "live", explore.ExplorePage],
+      ["explore-search", "placeholder", PlaceholderPage],
+      ["explore-fund", "live", fund.ExploreFundPage],
+      ["explore-category", "live", category.CategoryPage],
+      ["explore-amc", "live", amc.AmcPage],
+      ["explore-watchlist", "live", watchlist.default],
+      ["explore-screener", "live", screener.default],
+      ["explore-compare", "live", compare.default],
+      ["explore-stock", "live", stock.default],
+      ["explore-methodology", "live", methodology.MethodologyPage],
+    ] as const) {
+      const route = routes.find(route => route.id === id);
+      expect(route).toBeDefined();
+      expect(route).toMatchObject({ layout: "app", scope: "family-or-member", status });
+      if (id !== "explore") expect(route).toMatchObject({ section: null, parentId: "explore" });
+      expect(route?.page).toBeTypeOf("function");
+      expect((await route!.page!()).default).toBe(component);
+    }
+  });
+
+  it("test_sidebar_stays_in_main_mode_under_explore", () => {
+    for (const path of ["/explore", "/explore/search", "/explore/funds/SYN123", "/explore/categories/flexi_cap", "/explore/amcs/example_mutual_fund", "/explore/watchlist", "/explore/screener", "/explore/compare", "/explore/stocks/INE0EX000001", "/explore/methodology"]) {
+      expect(modeOf(path)).toBe("main");
+      const view = render(createElement(MemoryRouter, { initialEntries: [path] },
+        createElement(Sidebar, { pathname: path })));
+      const nav = screen.getByRole("navigation", { name: "Main navigation" });
+      for (const label of ["Home", "Portfolio", "Explore", "Liabilities", "Planning"]) {
+        expect(within(nav).getByText(label)).toBeInTheDocument();
+      }
+      expect(within(nav).queryByText("Back")).not.toBeInTheDocument();
+      expect(within(nav).queryByText("Equity")).not.toBeInTheDocument();
+      const active = nav.querySelectorAll('[aria-current="page"]');
+      expect(active).toHaveLength(1);
+      expect(active[0]).toHaveTextContent("Explore");
+      view.unmount();
+    }
   });
 
   it("accepts the real registry", () => {
@@ -131,7 +227,7 @@ describe("contract v1.6 registry", () => {
   it("uses the contract's menu labels, icons, ordering and mode override", () => {
     const routes = buildRegistry();
     expect(routes.filter(route => route.section === "main").map(route => route.label))
-      .toEqual(["Home", "Portfolio", "Liabilities", "Planning"]);
+      .toEqual(["Home", "Portfolio", "Explore", "Liabilities", "Planning"]);
     expect(routes.filter(route => route.section === "footer").map(route => route.label))
       .toEqual(["Profile", "Contacts", "Help & Support"]);
     expect(routes.find(route => route.id === "portfolio")?.modeLabel).toBe("Investments");

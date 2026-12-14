@@ -133,11 +133,14 @@ async def _run(db, context: EventContext) -> RunResult:
                         from_history = from_history or draft.occurred_on <= window.covered_to
                     try:
                         with db.begin_nested():
-                            db.add(PortfolioEvent(user_id=context.user_id, member_id=draft.member_id,
+                            event = PortfolioEvent(user_id=context.user_id, member_id=draft.member_id,
                                 kind=draft.kind, subject=draft.subject, occurred_on=draft.occurred_on,
                                 facts=draft.facts, dedupe_key=draft.dedupe_key, from_history=from_history,
-                                created_at=context.now))
+                                created_at=context.now)
+                            db.add(event)
                             db.flush()
+                            # Watchlist manager-change alerts are off until the lines are built from
+                            # reference data (Opus review R1-08); emit_watchlist_alerts is deliberately not called.
                     except IntegrityError:
                         if db.scalar(select(PortfolioEvent.id).where(PortfolioEvent.dedupe_key == draft.dedupe_key)) is None:
                             raise

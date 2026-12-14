@@ -412,3 +412,20 @@ export function scatterCaption(
   return `Returns and volatility from ${start} to ${end}. ${count} ${noun} compared, including this one.`;
 }
 
+
+// TODO(copy): Explore navigation labels and family not-held wording.
+export const FUND_FRAME_COPY = {
+  explore: "Explore",
+  backToExplore: "Back to Explore",
+  familyNotHeld: "Not held by anyone in your family",
+  familyCombined: "View Family Combined",
+  exploreNotFound: "We couldn't find this fund. The link may be wrong.",
+} as const;
+
+export function notHeldLine(memberName?: string): string {
+  return memberName ? `Not held by ${memberName}` : FUND_FRAME_COPY.familyNotHeld;
+}
+
+export function heldByLine(names: readonly string[]): string {
+  return `Held by ${names.join(", ")}.`;
+}

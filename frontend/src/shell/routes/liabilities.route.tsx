@@ -7,7 +7,7 @@ const route: ShellRoute = {
   label: "Liabilities",
   icon: Receipt,
   section: "main",
-  order: 3,
+  order: 4,
   layout: "app",
   scope: "none",
   status: "placeholder",

@@ -35,3 +35,10 @@ describe("ReturnsModeToggle (UI round 2, tasks 1.5 and 4.3)", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+it("inception_only_in_explore_mode", () => {
+  render(<ReturnsModeToggle mode="current" pageMode="explore" onChange={vi.fn()} />);
+  expect(screen.getByRole("button", { name: "Model Portfolio Returns" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByRole("button", { name: "Actual XIRR" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "About Actual XIRR" })).toBeNull();
+});

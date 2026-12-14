@@ -1,0 +1,90 @@
+{
+  "scheme_id": "00000000-0000-0000-0000-000000000064",
+  "rows": [
+    {
+      "scenario_id": "00000000-0000-0000-0000-000000000001",
+      "name": "Example crash A",
+      "scenario_type": "CRASH",
+      "start_date": "2020-01-20",
+      "end_date": "2020-03-31",
+      "is_ongoing": false,
+      "display_rank": 1,
+      "status": "ok",
+      "pct": "-23.45",
+      "is_proxied": false,
+      "proxy_basis": null,
+      "reason": null
+    },
+    {
+      "scenario_id": "00000000-0000-0000-0000-000000000007",
+      "name": "Example gold rally G",
+      "scenario_type": "BULL_RUN",
+      "start_date": "2024-01-01",
+      "end_date": null,
+      "is_ongoing": true,
+      "display_rank": null,
+      "status": "ok",
+      "pct": "12.30",
+      "is_proxied": false,
+      "proxy_basis": null,
+      "reason": null
+    },
+    {
+      "scenario_id": "00000000-0000-0000-0000-000000000004",
+      "name": "Example rate cycle D",
+      "scenario_type": "POLICY_RATE",
+      "start_date": "2022-05-04",
+      "end_date": "2023-02-08",
+      "is_ongoing": false,
+      "display_rank": null,
+      "status": "unavailable",
+      "pct": null,
+      "is_proxied": false,
+      "proxy_basis": null,
+      "reason": "no_data"
+    },
+    {
+      "scenario_id": "00000000-0000-0000-0000-000000000003",
+      "name": "Example rally C",
+      "scenario_type": "BULL_RUN",
+      "start_date": "2020-03-23",
+      "end_date": "2021-10-31",
+      "is_ongoing": false,
+      "display_rank": null,
+      "status": "estimated",
+      "pct": "40.00",
+      "is_proxied": true,
+      "proxy_basis": "asset_class_average:Equity",
+      "reason": null
+    },
+    {
+      "scenario_id": "00000000-0000-0000-0000-000000000008",
+      "name": "Example stored null H",
+      "scenario_type": "CRASH",
+      "start_date": "2019-06-01",
+      "end_date": "2019-11-30",
+      "is_ongoing": false,
+      "display_rank": null,
+      "status": "unavailable",
+      "pct": null,
+      "is_proxied": true,
+      "proxy_basis": "no_comparable_data",
+      "reason": "no_data"
+    },
+    {
+      "scenario_id": "00000000-0000-0000-0000-000000000002",
+      "name": "Example crash B",
+      "scenario_type": "CRASH",
+      "start_date": "2008-01-01",
+      "end_date": "2008-10-31",
+      "is_ongoing": false,
+      "display_rank": null,
+      "status": "unavailable",
+      "pct": null,
+      "is_proxied": true,
+      "proxy_basis": "category_average:Flexi Cap",
+      "reason": "fund_not_existing"
+    }
+  ],
+  "computed_at": "2026-12-07T12:00:00Z"
+}

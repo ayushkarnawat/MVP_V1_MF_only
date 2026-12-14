@@ -25,7 +25,7 @@ const REQUIRED = [
   "--neg", "--neg-text", "--neg-bg",
   "--ui-page", "--ui-card", "--ui-elevated", "--ui-divider", "--ui-border-hover", "--ui-row-hover",
   "--ui-text", "--ui-text-muted", "--ui-focus", "--ui-disabled-text", "--ui-disabled-border",
-  "--ui-tooltip-bg", "--ui-tooltip-text",
+  "--ui-tooltip-bg", "--ui-tooltip-text", "--ui-overlay-veil", "--ui-on-green",
 ];
 
 describe("palette tokens", () => {
@@ -43,6 +43,10 @@ describe("palette tokens", () => {
 
   it("defines the same variables in both dark blocks", () => {
     expect([...systemDark].sort()).toEqual([...forcedDark].sort());
+  });
+
+  it("keeps the on-green label white in every theme block", () => {
+    expect([...CSS.matchAll(/--ui-on-green:s*([^;]+);/g)].map(m => m[1].trim().toUpperCase())).toEqual(["#FFFFFF", "#FFFFFF", "#FFFFFF"]);
   });
 
   it("never defines a shell variable", () => {

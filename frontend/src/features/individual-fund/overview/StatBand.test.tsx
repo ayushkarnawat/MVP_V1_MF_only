@@ -181,8 +181,8 @@ describe("StatBand", () => {
 
   it("test_not_held_replaces_tiles_with_message_and_link_to_combined (the score card stays)", () => {
     const setAggregate = vi.fn();
-    // The real not-held golden is scoped to Dev Rao, and only ASHA RAO holds the fund.
-    mount(fixture<SummaryResponse>("summary_not_held"), {}, { members, viewMode: "member", memberId: IDS.dev, setAggregate });
+    // The other-member golden is scoped to Dev Rao, and only ASHA RAO holds the fund.
+    mount(fixture<SummaryResponse>("summary_other_member"), {}, { members, viewMode: "member", memberId: IDS.dev, setAggregate });
     expect(screen.getByTestId("not-held")).toHaveTextContent("Not held by Dev Rao");
     expect(screen.getByTestId("not-held")).toHaveTextContent("Held by ASHA RAO.");
     expect(screen.queryByTestId("tile-value")).toBeNull();
@@ -192,7 +192,7 @@ describe("StatBand", () => {
   });
 
   it("when two members hold the fund the not-held line names both, in the API order", () => {
-    const body = fixture<SummaryResponse>("summary_not_held");
+    const body = fixture<SummaryResponse>("summary_other_member");
     body.held_by_other_members = [{ id: IDS.asha, name: "ASHA RAO" }, { id: IDS.meera, name: "Meera Rao" }];
     mount(body, {}, { members, viewMode: "member", memberId: IDS.dev });
     expect(screen.getByTestId("not-held")).toHaveTextContent("Held by ASHA RAO, Meera Rao.");

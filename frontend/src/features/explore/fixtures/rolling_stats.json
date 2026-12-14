@@ -1,0 +1,20 @@
+{
+  "status": "ready",
+  "scheme_id": "00000000-0000-0000-0000-0000000004d1",
+  "as_of": "2027-01-08",
+  "computed_at": "2027-01-08T12:00:00Z",
+  "rolling": {
+    "status": "ready", "window_months": 36, "windows_counted": 13,
+    "first_window_end": "2025-12-31", "last_window_end": "2026-12-31",
+    "average": "14.1653", "best": "14.1654", "worst": "14.1653", "median": "14.1653",
+    "share_positive": "100.00", "share_beating_benchmark": "100.00",
+    "benchmark": {"key": "nifty_500", "label": "Nifty 500", "status": "ready"},
+    "category_median": null, "category_median_reason": "not_available"
+  },
+  "ten_year": {"status": "unavailable", "reason": "history_under_10_years", "first_price_date": "2022-12-31"},
+  "nav_range": {
+    "status": "ready", "nav": "160.0000", "nav_date": "2027-01-07",
+    "low_52_week": "150.2880", "low_date": "2026-01-31",
+    "high_52_week": "167.6715", "high_date": "2026-12-31", "pct_below_high": "4.58"
+  }
+}

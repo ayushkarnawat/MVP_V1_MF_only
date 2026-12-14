@@ -1,0 +1,7 @@
+{
+  "status": "ready", "scope": "combined", "held": true, "held_by_other_members": [],
+  "nav_as_of": "2026-11-30", "nav_stale": false, "has_history": true,
+  "scheme": {"id": "00000000-0000-0000-0000-000000000091", "name": "Example Held Flexi Cap Fund", "plan": "Direct", "category": "Equity Scheme - Flexi Cap Fund", "amc_name": "Example Mutual Fund"},
+  "tiles": {"current_value": "342100.00", "share_of_portfolio_pct": "7.4", "invested": "280000.00", "total_gain": "62100.00", "total_gain_pct": "22.178571", "xirr": "0.189", "expense_ratio": {"value": "0.65", "reference_period": "2026-11", "plan": "Direct"}},
+  "details": {"units": "17105.0000", "average_nav": "16.3694826", "current_nav": "20.0000", "invested": "280000.00", "current_value": "342100.00", "gain": "62100.00", "gain_pct": "22.178571", "xirr": "0.189", "first_investment": "2023-11-30", "last_investment": "2026-11-01", "opening_lot": null, "folios": []}
+}

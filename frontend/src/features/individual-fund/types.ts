@@ -1,8 +1,10 @@
 // Contract types for the Individual Fund page API (GET /fund-page/{scheme_id}/...).
 // Source: Docs/orchestration/ui-redesign-IB-individual-fund-backend-handoff.md, Appendix A.1.
 // FIXTURE STATUS (IF-C): the Individual Fund backend is built and merged. The JSON files in ./fixtures are
-// byte-identical copies of the backend goldens (backend/tests/fixtures/fund/*.json) and fixtures/fixtures.test.ts is
-// the guard that compares them against these types. These types and the fixtures are orchestrator-owned: never edit them.
+// byte-identical copies of backend/tests/fixtures/fund/*.json, except summary_not_held.json, copied from
+// backend/tests/golden/fund_page/summary_not_held.json. The original member-scoped not-held fixture is preserved
+// as summary_other_member.json. fixtures/fixtures.test.ts guards the fixtures against these types.
+// These types and the fixtures are orchestrator-owned: never edit them.
 //
 // Conventions: every ready body has status "ready"; an unavailable body is exactly
 // { status: "unavailable", reason } (HTTP 200). Money, units, NAV and percent values are strings. Percent
@@ -20,6 +22,7 @@ export interface Unavailable {
 }
 
 export type PerformancePeriod = "1M" | "3M" | "6M" | "1Y" | "3Y" | "5Y" | "All";
+export type FundPageMode = "portfolio" | "explore";
 export type ReturnsMode = "inception" | "current";
 export type RollingWindow = 1 | 3 | 5;
 export type PeriodReturnsPeriod = "1M" | "3M" | "6M" | "1Y" | "3Y" | "5Y" | "All";
@@ -84,6 +87,14 @@ export interface SummaryDetails {
   folios: FolioInfo[];
 }
 
+// One entry per live scheme of the same fund family (H1-12); `plan` is null when the stored plan is unknown.
+export interface FundVariant {
+  scheme_id: string;
+  plan: "direct" | "regular" | null;
+  option: "growth" | "idcw_payout" | "idcw_reinvest" | "bonus" | "other";
+  held: boolean;
+}
+
 export interface SummaryResponse {
   status: "ready";
   scope: string;
@@ -92,6 +103,7 @@ export interface SummaryResponse {
   nav_as_of: string;
   nav_stale: boolean;
   has_history: boolean;
+  variants?: FundVariant[];
   scheme: SchemeInfo;
   tiles: SummaryTiles;
   details: SummaryDetails;

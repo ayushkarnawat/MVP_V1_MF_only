@@ -33,6 +33,8 @@
   --ui-page: #FCFCFC;
   --ui-card: #F5F5F5;
   --ui-elevated: #FFFFFF;
+  --ui-overlay-veil: rgba(255, 255, 255, 0.8);
+  --ui-on-green: #FFFFFF;
   --ui-divider: #ECECEC;
   --ui-border: #ECECEC;
   --ui-border-hover: #B8B8B8;
@@ -77,6 +79,8 @@
     --ui-page: #111111;
     --ui-card: #1A1A1A;
     --ui-elevated: #212121;
+    --ui-overlay-veil: rgba(33, 33, 33, 0.8);
+    --ui-on-green: #FFFFFF;
     --ui-divider: #2E2E2E;
     --ui-border: #2E2E2E;
     --ui-border-hover: #4A4A4A;
@@ -121,6 +125,8 @@
   --ui-page: #111111;
   --ui-card: #1A1A1A;
   --ui-elevated: #212121;
+  --ui-overlay-veil: rgba(33, 33, 33, 0.8);
+  --ui-on-green: #FFFFFF;
   --ui-divider: #2E2E2E;
   --ui-border: #2E2E2E;
   --ui-border-hover: #4A4A4A;

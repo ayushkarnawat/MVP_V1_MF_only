@@ -56,6 +56,11 @@ def rows(db: Session, actor: AdminUser, tab: str, *, status: str | None = None,
         from app.services.admin.cron import IST
         from app.services.admin.today_debt import classes_changed
         return classes_changed(db, since=since, on=on if on is not None else datetime.now(IST).date())
+    if tab == "sector_map":
+        from app.models.reference import SectorMap
+        return [_view(row, ("id", "raw_sector", "canonical_sector", "status"))
+                for row in db.scalars(select(SectorMap).where(SectorMap.status == "unmapped")
+                                     .order_by(SectorMap.raw_sector))]
     if tab == "class_overrides":
         from app.services.classifier_overrides import PREFIX
         result = []

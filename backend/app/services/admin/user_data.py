@@ -33,7 +33,7 @@ from app.models.source_difference import SourceDifference
 from app.models.transaction import Transaction
 from app.models.transaction_import import TransactionImport
 from app.models.tax import MemberTaxProfile
-from app.models.user import HouseholdMember, User
+from app.models.user import HouseholdMember, User, UserWatchlist
 from app.models.vault import StatementInbox, StatementInboxItem, StatementPassword, StatementRequest, VaultDocument
 from app.services.contacts import privacy as contacts_privacy
 
@@ -61,6 +61,7 @@ USER_DATA = (
     UserTable(EmailEvent, "delivery_id", True),
     UserTable(NotificationDelivery, "account_id", True),
     UserTable(NotificationPreference, "account_id", True),
+    UserTable(UserWatchlist, "user_id", True),
     UserTable(Notification, "account_id", True),
     UserTable(FolioFactHistory, "folio_id", True), UserTable(FolioFact, "folio_id", True),
     UserTable(FolioSighting, "folio_id", True), UserTable(MemberCoverage, "member_id", True),
@@ -89,6 +90,7 @@ EXCLUDED: dict[str, str] = {
 }
 
 _FIELDS = {
+    "user_watchlist":"user_id scheme_id added_at alerts",
     "journal_attachments":"note_id stored_object_id kind name bytes",
     "journal_note_links":"note_id kind target_id is_explicit",
     "journal_note_versions":"note_id version title body_json saved_at",
@@ -200,7 +202,7 @@ def prepare_erasure(db: Session, account_id: uuid.UUID) -> None:
 
     Does not commit: a failed account cascade rolls all this cleanup back.
     """
-    cleanup = {EmailEvent, NotificationDelivery, NotificationPreference, Notification,
+    cleanup = {EmailEvent, NotificationDelivery, NotificationPreference, Notification, UserWatchlist,
                FolioFactHistory, FolioFact, FolioSighting, MemberCoverage, SourceDifference, MfcHit}
     for entry in USER_DATA:
         if entry.model is Contact:

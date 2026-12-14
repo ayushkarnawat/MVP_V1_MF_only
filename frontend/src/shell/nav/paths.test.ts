@@ -36,6 +36,16 @@ const cases = [
   [() => paths.mutualFunds.compare("INF123", "INF456"), "/portfolio/mutual-funds/overlap/compare/INF123/INF456", "portfolio-mutual-funds-overlap-compare"],
   [() => paths.mutualFunds.fundOverlap("INF123"), "/portfolio/mutual-funds/funds/INF123/overlap", "portfolio-mutual-funds-fund-overlap"],
   [() => paths.mutualFunds.fundInsights("INF123"), "/portfolio/mutual-funds/funds/INF123/insights", "portfolio-mutual-funds-fund-insights"],
+  [() => paths.explore.root(), "/explore", "explore"],
+  [() => paths.explore.search(), "/explore/search", "explore-search"],
+  [() => paths.explore.category("flexi_cap"), "/explore/categories/flexi_cap", "explore-category"],
+  [() => paths.explore.amc("example_mutual_fund"), "/explore/amcs/example_mutual_fund", "explore-amc"],
+  [() => paths.explore.watchlist(), "/explore/watchlist", "explore-watchlist"],
+  [() => paths.explore.screener(), "/explore/screener", "explore-screener"],
+  [() => paths.explore.compare(), "/explore/compare", "explore-compare"],
+  [() => paths.explore.stock("INE0EX000001"), "/explore/stocks/INE0EX000001", "explore-stock"],
+  [() => paths.explore.fund("SYN123"), "/explore/funds/SYN123", "explore-fund"],
+  [() => paths.explore.methodology(), "/explore/methodology", "explore-methodology"],
   [() => paths.liabilities(), "/liabilities", "liabilities"],
   [() => paths.planning(), "/planning", "planning"],
   [() => paths.scenarios(), "/planning", "planning"],
@@ -94,4 +104,30 @@ it("encodes Contacts view and fund house as query values", () => {
   expect(url.searchParams.get("amc")).toBe(amc);
   expect([...url.searchParams.keys()].sort()).toEqual(["amc", "view"]);
   expect(new URL(paths.contacts("fund-houses"), url).searchParams.get("view")).toBe("fund-houses");
+});
+
+it("encodes Explore scheme ids as one path segment", () => {
+  const path = paths.explore.fund("SYN /?#%");
+  expect(path).toBe("/explore/funds/SYN%20%2F%3F%23%25");
+  expect(resolveRoute(path, buildRegistry())?.id).toBe("explore-fund");
+});
+
+
+it("encodes Explore category keys as one path segment", () => {
+  const path = paths.explore.category("a /?#%");
+  expect(path).toBe("/explore/categories/a%20%2F%3F%23%25");
+  expect(resolveRoute(path, buildRegistry())?.id).toBe("explore-category");
+});
+
+it("encodes stock ISINs as one path segment", () => {
+  const path = paths.explore.stock("a /?#%");
+  expect(path).toBe("/explore/stocks/a%20%2F%3F%23%25");
+  expect(resolveRoute(path, buildRegistry())?.id).toBe("explore-stock");
+});
+it("builds readable compare queries with individually encoded ids", () => {
+  expect(paths.explore.compare(["a", "b", "c"])).toBe("/explore/compare?ids=a,b,c");
+  expect(paths.explore.compare(["a /", "b"])).toBe("/explore/compare?ids=a%20%2F,b");
+  expect(paths.explore.compare([])).toBe("/explore/compare");
+  const pathname = new URL(paths.explore.compare(["a", "b"]), "https://example.test").pathname;
+  expect(resolveRoute(pathname, buildRegistry())?.id).toBe("explore-compare");
 });

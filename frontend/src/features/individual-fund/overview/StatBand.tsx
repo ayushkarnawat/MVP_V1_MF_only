@@ -7,9 +7,9 @@ import { CLICK_ROW } from "@/lib/clickable";
 import { formatDecimal } from "@/lib/decimal";
 import { formatPercent, formatRupees } from "@/lib/format";
 import { useScope } from "@/shell/scope/ScopeContext";
-import type { CompositionResponse, SummaryResponse, ScoreResponse } from "../types";
+import type { CompositionResponse, FundPageMode, SummaryResponse, ScoreResponse } from "../types";
 import type { FundSection } from "../useFundSection";
-import { DEBT_DETAIL_LABELS, DEBT_STAT_LABELS, TILE_TITLES, type TileId } from "../fundCopy";
+import { DEBT_DETAIL_LABELS, DEBT_STAT_LABELS, FUND_FRAME_COPY, heldByLine, notHeldLine, TILE_TITLES, type TileId } from "../fundCopy";
 import {
   changeDirection,
   formatSignedPercent,
@@ -23,13 +23,14 @@ import { TileDialog } from "./TileDialog";
 
 export interface StatBandProps {
   summary: SummaryResponse;
+  mode?: FundPageMode;
   score: FundSection<ScoreResponse>;
   refreshing?: boolean;
   composition?: CompositionResponse | null;
 }
 
-export function StatBand({ summary, score, refreshing, composition }: StatBandProps) {
-  const { selectedMember, setAggregate } = useScope();
+export function StatBand({ summary, score, refreshing, composition, mode = "portfolio" }: StatBandProps) {
+  const { viewMode, selectedMember, setAggregate } = useScope();
   const [tile, setTile] = useState<TileId | null>(null);
 
   const { tiles } = summary;
@@ -55,23 +56,21 @@ export function StatBand({ summary, score, refreshing, composition }: StatBandPr
       return (
         <div role="status" data-testid="not-held" className="p-4 space-y-2">
           <p className="text-sm font-medium text-[var(--ui-text)]">
-            {`Not held by ${selectedMember?.name ?? "this member"}`}
+            {notHeldLine(viewMode === "member" ? selectedMember?.name ?? "this member" : undefined)}
           </p>
-          {summary.held_by_other_members &&
+          {viewMode === "member" && summary.held_by_other_members &&
             summary.held_by_other_members.length > 0 && (
               <p className="text-xs text-[var(--ui-text-muted)]">
-                {`Held by ${summary.held_by_other_members
-                  .map((m) => m.name)
-                  .join(", ")}.`}
+                {heldByLine(summary.held_by_other_members.map((m) => m.name))}
               </p>
             )}
-          <button
+          {viewMode === "member" && <button
             type="button"
             onClick={setAggregate}
             className="text-xs font-semibold text-[var(--c2)] hover:underline"
           >
-            View Family Combined
-          </button>
+            {FUND_FRAME_COPY.familyCombined}
+          </button>}
         </div>
       );
     }
@@ -324,7 +323,7 @@ export function StatBand({ summary, score, refreshing, composition }: StatBandPr
       <div className="rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-4">
         {renderFigures()}
       </div>
-      <ScoreCard score={score} />
+      {mode === "portfolio" && <ScoreCard score={score} />}
       <TileDialog
         tile={tile}
         summary={summary}

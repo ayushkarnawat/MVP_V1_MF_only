@@ -213,7 +213,7 @@ describe("InsightsPage", () => {
   });
 
   it("test_not_held_member_shows_fund_level_cards: a member who does not hold the fund still gets every Insights card", async () => {
-    api.summary.mockImplementation(() => Promise.resolve(fixture<SummaryResponse>("summary_not_held")));
+    api.summary.mockImplementation(() => Promise.resolve(fixture<SummaryResponse>("summary_other_member")));
     mount({ scope: { members, viewMode: "member", memberId: IDS.dev } });
     await settled();
     expect(screen.getByTestId("insights-grid")).toBeInTheDocument();

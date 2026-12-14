@@ -60,6 +60,7 @@ def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 1
 
 
 CATALOG: tuple[JobSpec, ...] = (
+    _job("partition-guard-yearly", "30 7 * 12 *", "scripts/jobs/partition_guard.py", expected=120),
     _job("classify-funds-daily", "20 6 * * *", "scripts/jobs/classify_funds_daily.py", expected=5),
     _job("peer-median-daily", "25 6 * * *", "scripts/jobs/peer_median_daily.py", expected=5),
     _job("tbill-series-daily", "10 6 * * *", "scripts/jobs/tbill_series_daily.py", expected=5),
@@ -82,9 +83,14 @@ CATALOG: tuple[JobSpec, ...] = (
     _job("nav-daily-retry-1", "30 10 * * *", "scripts/jobs/refresh_nav_daily.py", "--held-only"),
     _job("nav-daily-retry-2", "0 14 * * *", "scripts/jobs/refresh_nav_daily.py", "--held-only", "--alert-if-behind"),
     _job("scheme-master-daily", "15 6 * * *", "scripts/jobs/refresh_scheme_master_daily.py"),
+    _job("explore-nav-topup", "17 6 * * *", "scripts/jobs/explore_nav_topup.py", expected=30),
+    _job("explore-metrics", "45 6 * * *", "scripts/jobs/explore_metrics.py", expected=90),
+    _job("explore-freshness", "30 8 * * *", "scripts/jobs/explore_freshness_check.py", expected=60),
+    _job("valuation-monthly", "15 7 21 * *", "scripts/jobs/valuation_monthly.py", expected=60),
     _job("benchmark-daily", "0 6 * * *", "scripts/jobs/refresh_benchmark_daily.py"),
     _job("ter-daily", "20 6 * * *", "scripts/jobs/refresh_ter_daily.py"),
     _job("fund-managers-monthly", "0 6 10 * *", "scripts/jobs/refresh_fund_managers_monthly.py"),
+    _job("scheme-facts-extract", "0 3 * * 0", "scripts/jobs/scheme_facts_extract.py"),
     _job("manual-factsheets-check", "0 6 15 * *", "scripts/jobs/check_manual_factsheets.py"),
     _job("portfolio-disclosures-daily", "45 5 1-20 * *", "scripts/jobs/refresh_portfolio_disclosures_daily.py"),
     _job("stock-fundamentals-daily", "55 5 * * *", "scripts/jobs/refresh_stock_fundamentals_daily.py"),

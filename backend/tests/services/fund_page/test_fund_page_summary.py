@@ -120,14 +120,14 @@ def test_not_held_lists_other_household_holders():
     assert other_names == {"ASHA RAO", "Dev Rao"}
 
 
-def test_scheme_held_by_nobody_in_household_raises_404():
+def test_scheme_held_by_nobody_in_household_returns_summary():
     db = make_session()
     household = add_user_household(db)
     scheme = add_scheme(db, "unheld", "Equity Scheme - Flexi Cap Fund", SchemePlanType.DIRECT, "UNHELD")
 
-    with pytest.raises(HTTPException) as exc_info:
-        asyncio.run(build_summary(db, scheme, _combined_ctx(household), household.user_id, TODAY))
-    assert exc_info.value.status_code == 404
+    response = asyncio.run(build_summary(db, scheme, _combined_ctx(household), household.user_id, TODAY))
+    assert response.held is False
+    assert response.held_by_other_members == []
 
 
 def test_xirr_uses_fresh_stored_benchmark_section_over_computing_it():

@@ -20,6 +20,7 @@ DISPLAY_NAMES = {
     "vault_storing": "Vault: storing documents",
     "vault_forwarding": "Vault: forwarding statements by email",
     "mfcentral_fetch": "MF Central fetch",
+    "explore_portfolio_fit": "Explore: fit with your portfolio",
 }
 
 

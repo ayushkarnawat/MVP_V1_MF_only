@@ -1,0 +1,44 @@
+{
+  "scheme_id": "00000000-0000-0000-0000-0000000004a1",
+  "as_of": "2026-12-08",
+  "identity": {
+    "name": "Example Equity Growth Fund - Direct Plan - Growth",
+    "amc_name": "Example Mutual Fund",
+    "category": "Equity Scheme - Large Cap",
+    "plan_type": "direct",
+    "option_kind": "growth",
+    "isin": "INE0EX000101",
+    "isin_reinvest": null
+  },
+  "facts": {
+    "status": "ready",
+    "latest_source": {"kind": "sid", "month": "2026-11"},
+    "facts_as_of": "2026-11-30",
+    "launch_date": {"state": "known", "value": "2013-01-02"},
+    "objective": {"state": "known", "value": "Long-term capital growth from a diversified large-cap portfolio."},
+    "min_lumpsum": {"state": "known", "value": "5000.00"},
+    "min_sip": {"state": "known", "value": "500.00"},
+    "lock_in_months": {"state": "unknown", "value": null},
+    "exit_load": {"state": "known", "value": {
+      "slabs": [{"days_max": 365, "pct": "1.00"}, {"days_max": null, "pct": "0.00"}],
+      "effective": "2026-04-01"
+    }},
+    "redemption_days": {"state": "known", "value": 3},
+    "riskometer": {"state": "known", "value": "Very High"},
+    "benchmark_name": {"state": "known", "value": "Example Large Cap TRI"}
+  },
+  "tax": {
+    "status": "ready",
+    "tax_class": "equity_oriented",
+    "tax_year": "2026-27",
+    "rule_version": "v2026.1",
+    "effective_from": "2026-04-01",
+    "long_term_after_months": 12,
+    "slab_based": false,
+    "stcg_rate_pct": "20",
+    "ltcg_rate_pct": "12.5",
+    "ltcg_exemption": "125000.00",
+    "stcg_section": "196",
+    "ltcg_section": "198"
+  }
+}

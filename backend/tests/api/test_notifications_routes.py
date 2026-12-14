@@ -155,7 +155,7 @@ def test_preferences_show_required_kinds_locked_and_on(env):
     assert result.status_code == 200
     body = result.json()
     assert set(body) == {"kinds", "snooze_until", "monthly_day"}
-    assert len(body["kinds"]) == 14
+    assert len(body["kinds"]) == len(KIND_SEED)
     for kind in body["kinds"]:
         if kind["required"]:
             for channel in ("in_app", "email"):

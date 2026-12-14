@@ -137,7 +137,8 @@ def test_openapi_registers_exactly_the_home_paths(client):
     } | {
         f"/household-members/{{member_id}}/home/{suffix}" for suffix in HOME_SUFFIXES
     } | {"/household/aggregate/home/news", "/household-members/{member_id}/home/news"}
-    assert {path for path in paths if "/home/" in path} == expected
+    # Explore has its own /explore/home/portfolio route (H1-13); only the Home tab's household paths are counted here.
+    assert {path for path in paths if "/home/" in path and not path.startswith("/explore/")} == expected
     for path in expected:
         assert paths[path]["get"]["tags"] == ["home"]
 

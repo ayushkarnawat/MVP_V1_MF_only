@@ -44,6 +44,19 @@ describe("logout clears what belongs to the signed-out person (Batch K, T04)", (
     expect(readRecentSearches("u1")).toEqual([]);
     expect(result.current.me).toBeNull();
   });
+  it("logout empties the compare tray and its stored key", async () => {
+    const { COMPARE_TRAY_STORAGE_KEY, resetCompareTrayForTests, useCompareTray } = await import("../explore/useCompareTray");
+    setToken("tok-1");
+    vi.mocked(api.getMe).mockResolvedValue(ME);
+    const { result } = renderHook(() => ({ auth: useAuth(), tray: useCompareTray() }), { wrapper: AuthProvider });
+    await waitFor(() => expect(result.current.auth.loading).toBe(false));
+    act(() => result.current.tray.replace(["a", "b"]));
+    expect(window.sessionStorage.getItem(COMPARE_TRAY_STORAGE_KEY)).not.toBeNull();
+    act(() => result.current.auth.logout());
+    expect(result.current.tray.ids).toEqual([]);
+    expect(window.sessionStorage.getItem(COMPARE_TRAY_STORAGE_KEY)).toBeNull();
+    resetCompareTrayForTests();
+  });
   it("a second logout is harmless", async () => {
     setToken("tok-1");
     vi.mocked(api.getMe).mockResolvedValue(ME);

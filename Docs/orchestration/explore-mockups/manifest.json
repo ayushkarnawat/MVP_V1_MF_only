@@ -1,0 +1,380 @@
+[
+ {
+  "set": "S24",
+  "setTitle": "S24. SIP and lumpsum calculator (interactive prototype)",
+  "state": 1,
+  "label": "SIP and lumpsum calculator",
+  "caption": "Defaults from the brief: Rs5,000 a month since launch; Rs1 lakh lumpsum",
+  "file": "S24/01-sip-and-lumpsum-calculator.html",
+  "bytes": 10808
+ },
+ {
+  "set": "S25",
+  "setTitle": "S25. Fund research page: Overview, version 3",
+  "state": 1,
+  "label": "Overview, layered instead of switched",
+  "caption": "Plain answer first; full detail lower on the page",
+  "file": "S25/01-overview-layered-instead-of-switched.html",
+  "bytes": 6879
+ },
+ {
+  "set": "S26",
+  "setTitle": "S26. Explore home, version 3",
+  "state": 1,
+  "label": "Explore home",
+  "caption": "Seven groups, top funds per category, held badges",
+  "file": "S26/01-explore-home.html",
+  "bytes": 5395
+ },
+ {
+  "set": "S27",
+  "setTitle": "S27. Watchlist",
+  "state": 1,
+  "label": "Watchlist with alerts",
+  "caption": "A short list with what changed, linked to notifications and the Journal",
+  "file": "S27/01-watchlist-with-alerts.html",
+  "bytes": 3761
+ },
+ {
+  "set": "S1",
+  "setTitle": "S1. Explore home",
+  "state": 1,
+  "label": "Explore home",
+  "caption": "With a portfolio. The portfolio section is always on the page. The top-bar box is \"Ask Mira\"; Explore has its own search.",
+  "file": "S1/01-explore-home.html",
+  "bytes": 8095
+ },
+ {
+  "set": "S1b",
+  "setTitle": "S1b. Explore home, no portfolio yet",
+  "state": 1,
+  "label": "Explore home, no portfolio yet",
+  "caption": "The statement prompt is the first thing under the search. No tags about your own funds appear, because there are none.",
+  "file": "S1b/01-explore-home-no-portfolio-yet.html",
+  "bytes": 2300
+ },
+ {
+  "set": "S2",
+  "setTitle": "S2. Search",
+  "state": 1,
+  "label": "a. Results in groups",
+  "caption": "",
+  "file": "S2/01-a-results-in-groups.html",
+  "bytes": 2484
+ },
+ {
+  "set": "S2",
+  "setTitle": "S2. Search",
+  "state": 2,
+  "label": "b. No results",
+  "caption": "",
+  "file": "S2/02-b-no-results.html",
+  "bytes": 1462
+ },
+ {
+  "set": "S2",
+  "setTitle": "S2. Search",
+  "state": 3,
+  "label": "c. Only fund not held",
+  "caption": "",
+  "file": "S2/03-c-only-fund-not-held.html",
+  "bytes": 1922
+ },
+ {
+  "set": "S3",
+  "setTitle": "S3. Category page",
+  "state": 1,
+  "label": "Flexi Cap, Direct plans",
+  "caption": "Sorted by rank (Q4 answered C). Ranks stay hidden until legal sign-off.",
+  "file": "S3/01-flexi-cap-direct-plans.html",
+  "bytes": 7281
+ },
+ {
+  "set": "S4",
+  "setTitle": "S4. Fund page for a fund the user does not hold",
+  "state": 1,
+  "label": "Meridian Flexi Cap Fund, Overview",
+  "caption": "Amber: changed from today. Green: new.",
+  "file": "S4/01-meridian-flexi-cap-fund-overview.html",
+  "bytes": 10451
+ },
+ {
+  "set": "S4",
+  "setTitle": "S4. Fund page for a fund the user does not hold",
+  "state": 2,
+  "label": "Same page for a fund the family holds",
+  "caption": "Opened from Explore, a held fund shows the family's own tiles with a badge. No redirect.",
+  "file": "S4/02-same-page-for-a-fund-the-family-holds.html",
+  "bytes": 3004
+ },
+ {
+  "set": "S4b",
+  "setTitle": "S4b. Fund page, no portfolio yet",
+  "state": 1,
+  "label": "Fund page, no portfolio yet",
+  "caption": "The \"Fit with your portfolio\" card stays on the page, locked, with the same prompt.",
+  "file": "S4b/01-fund-page-no-portfolio-yet.html",
+  "bytes": 3815
+ },
+ {
+  "set": "S5",
+  "setTitle": "S5. Screener",
+  "state": 1,
+  "label": "Flexi Cap, Direct, size and cost bounds",
+  "caption": "",
+  "file": "S5/01-flexi-cap-direct-size-and-cost-bounds.html",
+  "bytes": 5974
+ },
+ {
+  "set": "S6",
+  "setTitle": "S6. Compare",
+  "state": 1,
+  "label": "Three funds",
+  "caption": "",
+  "file": "S6/01-three-funds.html",
+  "bytes": 4982
+ },
+ {
+  "set": "S7",
+  "setTitle": "S7. What if you had invested (phase 3)",
+  "state": 1,
+  "label": "SIP, 5 years",
+  "caption": "",
+  "file": "S7/01-sip-5-years.html",
+  "bytes": 2626
+ },
+ {
+  "set": "S8",
+  "setTitle": "S8. States",
+  "state": 1,
+  "label": "a. Empty filter result",
+  "caption": "",
+  "file": "S8/01-a-empty-filter-result.html",
+  "bytes": 1185
+ },
+ {
+  "set": "S8",
+  "setTitle": "S8. States",
+  "state": 2,
+  "label": "b. Prices are stale",
+  "caption": "",
+  "file": "S8/02-b-prices-are-stale.html",
+  "bytes": 1169
+ },
+ {
+  "set": "S8",
+  "setTitle": "S8. States",
+  "state": 3,
+  "label": "c. No portfolio yet",
+  "caption": "Bold prompt, not a quiet line.",
+  "file": "S8/03-c-no-portfolio-yet.html",
+  "bytes": 819
+ },
+ {
+  "set": "S8",
+  "setTitle": "S8. States",
+  "state": 4,
+  "label": "d. A section that cannot load",
+  "caption": "",
+  "file": "S8/04-d-a-section-that-cannot-load.html",
+  "bytes": 1194
+ },
+ {
+  "set": "S8",
+  "setTitle": "S8. States",
+  "state": 5,
+  "label": "e. Limited-data tooltip",
+  "caption": "",
+  "file": "S8/05-e-limited-data-tooltip.html",
+  "bytes": 1301
+ },
+ {
+  "set": "S8",
+  "setTitle": "S8. States",
+  "state": 6,
+  "label": "f. Fund too new",
+  "caption": "",
+  "file": "S8/06-f-fund-too-new.html",
+  "bytes": 1205
+ },
+ {
+  "set": "S9",
+  "setTitle": "S9. Search bar on every Explore page",
+  "state": 1,
+  "label": "a. Explore home, typing \"flexi\"",
+  "caption": "The page's own bar searches the whole market",
+  "file": "S9/01-a-explore-home-typing-flexi.html",
+  "bytes": 2799
+ },
+ {
+  "set": "S9",
+  "setTitle": "S9. Search bar on every Explore page",
+  "state": 2,
+  "label": "b. Category page, typing \"har\"",
+  "caption": "The bar filters this list first, then offers the market",
+  "file": "S9/02-b-category-page-typing-har.html",
+  "bytes": 2542
+ },
+ {
+  "set": "S9",
+  "setTitle": "S9. Search bar on every Explore page",
+  "state": 3,
+  "label": "c. Same page after Enter",
+  "caption": "Query stays in the address, so Back and reload keep it",
+  "file": "S9/03-c-same-page-after-enter.html",
+  "bytes": 1961
+ },
+ {
+  "set": "S9",
+  "setTitle": "S9. Search bar on every Explore page",
+  "state": 4,
+  "label": "d. Compare, \"Add a fund\"",
+  "caption": "The same dropdown, rows say Add instead of open",
+  "file": "S9/04-d-compare-add-a-fund.html",
+  "bytes": 2236
+ },
+ {
+  "set": "S9",
+  "setTitle": "S9. Search bar on every Explore page",
+  "state": 5,
+  "label": "e. Focused, nothing typed",
+  "caption": "Recent funds and shortcuts, so the box is useful before typing",
+  "file": "S9/05-e-focused-nothing-typed.html",
+  "bytes": 2215
+ },
+ {
+  "set": "S9",
+  "setTitle": "S9. Search bar on every Explore page",
+  "state": 6,
+  "label": "f. Short, empty and error",
+  "caption": "Three small states in one drawing",
+  "file": "S9/06-f-short-empty-and-error.html",
+  "bytes": 7128
+ },
+ {
+  "set": "S10",
+  "setTitle": "S10. Variants: plan and option (Q3, option C)",
+  "state": 1,
+  "label": "Variant switch and an expanded list row",
+  "caption": "Plan and option on the fund page, and variants under one list row.",
+  "file": "S10/01-variant-switch-and-an-expanded-list-row.html",
+  "bytes": 5664
+ },
+ {
+  "set": "S11",
+  "setTitle": "S11. Fund research page: Overview",
+  "state": 1,
+  "label": "Fund research page: Overview",
+  "caption": "Fund at a glance, in simple words, report card, what changed",
+  "file": "S11/01-fund-research-page-overview.html",
+  "bytes": 6826
+ },
+ {
+  "set": "S12",
+  "setTitle": "S12. Portfolio tab: stock holdings and monthly change tracker",
+  "state": 1,
+  "label": "Portfolio tab: stock holdings and monthly change tracker",
+  "caption": "The brief calls this the most important section",
+  "file": "S12/01-portfolio-tab-stock-holdings-and-monthly-cha.html",
+  "bytes": 6224
+ },
+ {
+  "set": "S13",
+  "setTitle": "S13. Portfolio tab: allocation, sectors and rotation",
+  "state": 1,
+  "label": "Portfolio tab: allocation, sectors and rotation",
+  "caption": "Asset mix, market-cap split, sectors against the category, 12 month rotation",
+  "file": "S13/01-portfolio-tab-allocation-sectors-and-rotatio.html",
+  "bytes": 11448
+ },
+ {
+  "set": "S14",
+  "setTitle": "S14. Performance tab: returns, rolling returns, NAV range",
+  "state": 1,
+  "label": "Performance tab: returns, rolling returns, NAV range",
+  "caption": "Returns against benchmark and category, rolling stats, growth of Rs10,000",
+  "file": "S14/01-performance-tab-returns-rolling-returns-nav-.html",
+  "bytes": 6998
+ },
+ {
+  "set": "S15",
+  "setTitle": "S15. Risk tab: risk and valuation with plain tooltips",
+  "state": 1,
+  "label": "Risk tab: risk and valuation with plain tooltips",
+  "caption": "Each term has an \"i\"; each number is placed against the category",
+  "file": "S15/01-risk-tab-risk-and-valuation-with-plain-toolt.html",
+  "bytes": 6348
+ },
+ {
+  "set": "S16",
+  "setTitle": "S16. AUM and Flows tab",
+  "state": 1,
+  "label": "AUM and Flows tab",
+  "caption": "Size over time, and what part came from markets versus investors",
+  "file": "S16/01-aum-and-flows-tab.html",
+  "bytes": 5436
+ },
+ {
+  "set": "S17",
+  "setTitle": "S17. Expenses tab",
+  "state": 1,
+  "label": "Expenses tab",
+  "caption": "Direct and Regular, history, category and long-run effect",
+  "file": "S17/01-expenses-tab.html",
+  "bytes": 4804
+ },
+ {
+  "set": "S18",
+  "setTitle": "S18. Fund Manager tab",
+  "state": 1,
+  "label": "Fund Manager tab",
+  "caption": "What we hold today, and the profile fields the brief asks for",
+  "file": "S18/01-fund-manager-tab.html",
+  "bytes": 5397
+ },
+ {
+  "set": "S19",
+  "setTitle": "S19. News tab: fund updates",
+  "state": 1,
+  "label": "News tab: fund updates",
+  "caption": "Fund-specific only, latest first, official items marked",
+  "file": "S19/01-news-tab-fund-updates.html",
+  "bytes": 4505
+ },
+ {
+  "set": "S20",
+  "setTitle": "S20. Scheme Details tab: exit load and tax",
+  "state": 1,
+  "label": "Scheme Details tab: exit load and tax",
+  "caption": "Facts from the fund's own documents; tax as general text",
+  "file": "S20/01-scheme-details-tab-exit-load-and-tax.html",
+  "bytes": 4714
+ },
+ {
+  "set": "S21",
+  "setTitle": "S21. Explore home with the brief's category groups",
+  "state": 1,
+  "label": "Explore home with the brief's category groups",
+  "caption": "Seven group tabs; tiles with fund count, category average and total size",
+  "file": "S21/01-explore-home-with-the-brief-s-category-group.html",
+  "bytes": 4632
+ },
+ {
+  "set": "S22",
+  "setTitle": "S22. Search that also finds managers and stocks",
+  "state": 1,
+  "label": "Search that also finds managers and stocks",
+  "caption": "Typing \"sample\": funds, fund managers and stocks, each with its own row text",
+  "file": "S22/01-search-that-also-finds-managers-and-stocks.html",
+  "bytes": 3459
+ },
+ {
+  "set": "S23",
+  "setTitle": "S23. Watchlist, compare tray, month picker, report and Ask",
+  "state": 1,
+  "label": "Watchlist, compare tray, month picker, report and Ask",
+  "caption": "The brief's extra features, drawn as one strip so they can be judged together",
+  "file": "S23/01-watchlist-compare-tray-month-picker-report-a.html",
+  "bytes": 4042
+ }
+]

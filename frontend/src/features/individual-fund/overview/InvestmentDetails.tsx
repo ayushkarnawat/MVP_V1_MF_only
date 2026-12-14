@@ -9,6 +9,8 @@ import { formatDate, formatRupees } from "@/lib/format";
 import { useScope } from "@/shell/scope/ScopeContext";
 import {
   COMING_SOON,
+  heldByLine,
+  notHeldLine,
   DEBT_DETAIL_LABELS,
   type TileId,
 } from "../fundCopy";
@@ -19,11 +21,12 @@ import {
   formatSignedRupees,
   formatXirr,
 } from "../fundFormat";
-import type { CompositionResponse, FolioInfo, SummaryResponse } from "../types";
+import type { CompositionResponse, FolioInfo, FundPageMode, SummaryResponse } from "../types";
 import { TileDialog } from "./TileDialog";
 
 export interface InvestmentDetailsProps {
   summary: SummaryResponse;
+  mode?: FundPageMode;
   composition?: CompositionResponse | null;
   refreshing?: boolean;
 }
@@ -54,11 +57,14 @@ function FolioRow({ folio, scope }: FolioRowProps) {
 
 export function InvestmentDetails({
   summary,
+  mode = "portfolio",
   refreshing,
   composition,
 }: InvestmentDetailsProps) {
-  const { selectedMember } = useScope();
+  const { viewMode, selectedMember } = useScope();
   const [tile, setTile] = useState<TileId | null>(null);
+
+  if (mode === "explore") return null;
 
   const { details } = summary;
 
@@ -213,7 +219,10 @@ export function InvestmentDetails({
           data-testid="details-not-held"
           className="py-2 text-sm text-[var(--ui-text-muted)]"
         >
-          {`Not held by ${selectedMember?.name ?? "this member"}.`}
+          {`${notHeldLine(viewMode === "member" ? selectedMember?.name ?? "this member" : undefined)}.`}
+          {viewMode === "member" && summary.held_by_other_members.length > 0 && (
+            <span className="block">{heldByLine(summary.held_by_other_members.map(member => member.name))}</span>
+          )}
         </p>
       ) : (
         <ul aria-label="Investment details" className="divide-y divide-[var(--ui-divider)]">
