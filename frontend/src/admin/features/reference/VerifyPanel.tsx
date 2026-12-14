@@ -30,15 +30,15 @@ export function VerifyPanel({ entry, data, canWrite, onAction }: VerifyPanelProp
         <div className="ad-ref-box-old">
           <div className="ad-eyebrow">{copy.oldLabel}</div>
           <div className="ad-ref-val">
-            <div>{data.current_email}</div>
-            <div>{data.phone}</div>
+            <div>{entry.current_email ?? data.current_email}</div>
+            <div>{entry.phone ?? data.phone}</div>
           </div>
         </div>
         <div className="ad-ref-box-new">
           <div className="ad-eyebrow">{copy.fetchedLabel}</div>
           <div className="ad-ref-val">
-            <div>{data.fetched_email}</div>
-            <div>{data.phone}</div>
+            <div>{entry.fetched_email ?? data.fetched_email}</div>
+            <div>{entry.phone ?? data.phone}</div>
           </div>
         </div>
       </div>

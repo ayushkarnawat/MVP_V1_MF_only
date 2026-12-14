@@ -35,3 +35,11 @@ it("email writes require a reason and read adapters return the supplied tiles an
   ]);
   expect(fetch.mock.calls.map(call => call[0])).toEqual(["/admin/api/email/tiles", "/admin/api/email/log?cursor=next%20page"]);
 });
+// fix/admin-rc6: the backend answers {"id"} and refuses an empty end date.
+it("setBanner sends no empty end date and keeps the sent values", async () => {
+  const bodies: unknown[] = [];
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => { bodies.push(JSON.parse(String(init.body))); return new Response(JSON.stringify({ id: "banner-1" }), { status: 201 }); });
+  const saved = await setBanner({ text: "Synthetic notice", tone: "info", starts_at: "2026-12-14T09:00:00+05:30", ends_at: "", reason: "Planned work" });
+  expect(bodies[0]).toMatchObject({ ends_at: null });
+  expect(saved).toMatchObject({ id: "banner-1", text: "Synthetic notice", tone: "info" });
+});

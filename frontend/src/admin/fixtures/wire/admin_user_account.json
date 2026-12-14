@@ -1,0 +1,138 @@
+{
+  "account_id": "62a8ae23-90b9-5953-b479-a696d9c0a9ca",
+  "account_label": "Family 62a8ae23",
+  "consents": [],
+  "created_at": "2026-01-01T00:00:00",
+  "deletion_scheduled_at": null,
+  "email_masked": null,
+  "emails": [],
+  "guard_locks": [],
+  "id_short": "62a8…a9ca",
+  "imports": [
+    {
+      "error_code": null,
+      "id": "9467e28f-9a42-53ca-a703-4f48b7729752",
+      "member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "route": null,
+      "statement_to_date": null,
+      "status": "confirmed",
+      "uploaded_at": "2019-01-12T00:00:00"
+    },
+    {
+      "error_code": null,
+      "id": "30cf86a8-deb0-5446-b470-c1e91fcaec1d",
+      "member_id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
+      "route": null,
+      "statement_to_date": null,
+      "status": "confirmed",
+      "uploaded_at": "2019-01-11T00:00:00"
+    },
+    {
+      "error_code": null,
+      "id": "8d2c1165-1628-5ba8-b6c5-7bd9d3dc9346",
+      "member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "route": null,
+      "statement_to_date": null,
+      "status": "confirmed",
+      "uploaded_at": "2019-01-10T00:00:00"
+    },
+    {
+      "error_code": null,
+      "id": "15529360-eac5-5b83-a5f1-53fc2263e30b",
+      "member_id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
+      "route": null,
+      "statement_to_date": null,
+      "status": "confirmed",
+      "uploaded_at": "2019-01-09T00:00:00"
+    },
+    {
+      "error_code": null,
+      "id": "79197d78-15a9-5dfe-8029-edf6b7590ab1",
+      "member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "route": null,
+      "statement_to_date": null,
+      "status": "confirmed",
+      "uploaded_at": "2019-01-08T00:00:00"
+    },
+    {
+      "error_code": null,
+      "id": "5e489fe2-73c4-5504-b162-badb6c03f8d9",
+      "member_id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
+      "route": null,
+      "statement_to_date": null,
+      "status": "confirmed",
+      "uploaded_at": "2019-01-07T00:00:00"
+    },
+    {
+      "error_code": null,
+      "id": "a8d5d89c-8de9-558f-a1da-4f42c6ce880f",
+      "member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "route": null,
+      "statement_to_date": null,
+      "status": "confirmed",
+      "uploaded_at": "2019-01-06T00:00:00"
+    },
+    {
+      "error_code": null,
+      "id": "0497b20e-ae41-5795-965c-09c40202f18f",
+      "member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "route": null,
+      "statement_to_date": null,
+      "status": "confirmed",
+      "uploaded_at": "2019-01-05T00:00:00"
+    },
+    {
+      "error_code": null,
+      "id": "b179b3ee-a937-50f2-9143-f4f488701e8c",
+      "member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "route": null,
+      "statement_to_date": null,
+      "status": "confirmed",
+      "uploaded_at": "2019-01-04T00:00:00"
+    },
+    {
+      "error_code": null,
+      "id": "c6363889-8e99-5529-b035-2ffe858a6fec",
+      "member_id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
+      "route": null,
+      "statement_to_date": null,
+      "status": "confirmed",
+      "uploaded_at": "2019-01-03T00:00:00"
+    },
+    {
+      "error_code": null,
+      "id": "b7de4cae-7706-507e-a352-68b53ee355a1",
+      "member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "route": null,
+      "statement_to_date": null,
+      "status": "confirmed",
+      "uploaded_at": "2019-01-02T00:00:00"
+    },
+    {
+      "error_code": null,
+      "id": "7b37647c-d312-5b34-8111-851e8ea86768",
+      "member_id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
+      "route": null,
+      "statement_to_date": null,
+      "status": "confirmed",
+      "uploaded_at": "2019-01-01T00:00:00"
+    }
+  ],
+  "members": [
+    {
+      "id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
+      "name": "ASHA RAO",
+      "route": "None yet"
+    },
+    {
+      "id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "name": "Dev Rao",
+      "route": "None yet"
+    }
+  ],
+  "notes": [],
+  "pending_deletion": false,
+  "phone_last4": "0001",
+  "phone_masked": "+91 ••••• ••0001",
+  "signins": []
+}

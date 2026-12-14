@@ -22,7 +22,17 @@ async def main_async(db: Session) -> None:
         for index, kind in enumerate(REGISTER_KINDS):
             if index:
                 await asyncio.sleep(REQUEST_GAP_SECONDS)
-            rows = await fetch_kind(kind, client)
+            try:
+                rows = await fetch_kind(kind, client)
+            except (ValueError, httpx.HTTPError) as error:
+                # Fix round 3 (14 Dec 2026): a page that cannot be read (layout change, cut-off page, blocked or slow
+                # site) writes nothing for this kind and keeps the stored list, and the run carries on with the other
+                # kinds. SEBI_REGISTER_SHORT_ALERT is already on run-job.sh's allow-list, so the run is marked
+                # 'attention' and e-mailed instead of failing with a traceback that stops every later kind.
+                detail = " ".join(str(error).split()).replace('"', "'")[:200] or type(error).__name__
+                print(f'SEBI_REGISTER_SHORT_ALERT kind={kind} reason=fetch_failed detail="{detail}"')
+                logger.warning("sebi_register_weekly: %s not refreshed: %r", kind, error)
+                continue
             result = apply_kind(db, kind, rows, now=datetime.now(timezone.utc))
             db.commit()
             written += result.written

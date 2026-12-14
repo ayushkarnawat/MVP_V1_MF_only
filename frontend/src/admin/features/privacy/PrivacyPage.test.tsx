@@ -4,7 +4,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { PrivacyPage } from "./PrivacyPage";
 import { privacyMockup, privacyOwner } from "./fixtures";
 import { privacyCopy as copy } from "./privacyCopy";
-import { eraseRequest, logPrivacyRequest, closeRequest, exportRequest } from "./privacyApi";
+import { eraseRequest, logPrivacyRequest, closeRequest, exportRequest, toPrivacyRow, type WirePrivacyRequest } from "./privacyApi";
+import wirePrivacyJson from "../../fixtures/wire/admin_privacy.json";
+const wirePrivacy = wirePrivacyJson as WirePrivacyRequest[];
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function show() { return render(<MemoryRouter><PrivacyPage initialData={privacyMockup} me={privacyOwner} /></MemoryRouter>); }
 it("state 16 shows all four requests, exact headings, due labels and footer", () => {
@@ -52,4 +54,22 @@ it("the export action asks for a reason and the adapter sends it as an audit hea
   const zip = await exportRequest(privacyMockup[0].id, "Access request checked"); expect(zip.size).toBe(4);
   expect(fetch.mock.calls[0][0]).toBe(`/admin/api/privacy/${privacyMockup[0].id}/export.zip`);
   expect(new Headers(fetch.mock.calls[0][1].headers).get("X-Admin-Reason")).toBe("Access request checked");
+});
+// fix/admin-rc6: the real GET /admin/api/privacy rows carry no *_label fields; Received, Kind, Due and Status were blank.
+it("real payload: each column is filled from the backend request view", async () => {
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify(wirePrivacy)));
+  render(<MemoryRouter><PrivacyPage me={privacyOwner} /></MemoryRouter>);
+  const row = await screen.findByText("Invented household");
+  const tr = row.closest("tr")!;
+  const cells = within(tr).getAllByRole("cell");
+  expect(cells[0]).toHaveTextContent("1 Dec");
+  expect(cells[2]).toHaveTextContent("Access: Invented request for a copy of the data");
+  expect(cells[3].textContent).toMatch(/^(in \d+ days?|today|overdue by \d+ days?)$/);
+  expect(cells[4]).toHaveTextContent(wirePrivacy[0].download_status!);
+});
+it("toPrivacyRow labels due dates and closed requests", () => {
+  const base = wirePrivacy[0];
+  expect(toPrivacyRow(base, "2026-12-29T12:00:00Z").due_label).toBe("in 2 days");
+  expect(toPrivacyRow(base, "2027-01-02T12:00:00Z").due_label).toBe("overdue by 2 days");
+  expect(toPrivacyRow({ ...base, status: "done" }, "2026-12-29T12:00:00Z")).toMatchObject({ due_label: "—", status_label: "Done", action_label: "Record" });
 });

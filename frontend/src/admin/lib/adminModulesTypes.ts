@@ -18,7 +18,7 @@ export type ResultsPage = JsonObject;
 
 // Imports and source checks (AD2-3).
 export type QualityTiles = JsonObject;
-export interface SideText { label: string; text: string }
+export interface SideText { label: string | null; text: string }
 export type DifferenceAction = "add" | "link" | "discard" | "seen";
 export interface QueueRow {
   id: string; kind: string; account_label: string; folio_label: string; what: string;

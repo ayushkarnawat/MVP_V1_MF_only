@@ -5,6 +5,9 @@ import { TodayPage } from "./TodayPage";
 import { todayCopy as copy } from "./todayCopy";
 import { todayAttention, todayQuiet, todayProviderFailed, TODAY_NOW } from "./fixtures";
 import { fetchToday } from "./todayApi";
+import type { TodayPage as TodayPageData } from "../../lib/adminTypes";
+import wireTodayJson from "../../fixtures/wire/admin_today.json";
+const wireToday = wireTodayJson as unknown as TodayPageData;
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function Location() { return <output aria-label="Current route">{useLocation().pathname}</output>; }
@@ -16,7 +19,7 @@ function show(data = todayAttention) {
 }
 it("shows every state 2 page string verbatim", () => {
   show();
-  for (const text of [copy.title, copy.subtitle, copy.refresh, copy.needsAPerson, "4 open", copy.dataThisMonth, copy.recentRuns, copy.allRuns, ...copy.runHeaders]) {
+  for (const text of [copy.title, `Monday 30 Nov 2026, 09:12 IST${copy.subtitleSuffix}`, copy.refresh, copy.needsAPerson, "4 open", copy.dataThisMonth, copy.recentRuns, copy.allRuns, ...copy.runHeaders]) {
     expect(screen.getByText(text, { exact: true })).toBeVisible();
   }
   const table = screen.getByTestId("mf-ad-today-runs");
@@ -97,4 +100,31 @@ it("fetchToday reads the admin Today endpoint", async () => {
     return new Response(JSON.stringify(todayAttention));
   });
   await expect(fetchToday()).resolves.toEqual(todayAttention);
+});
+// fix/admin-rc6: the real GET /admin/api/today payload (backend wire sample).
+it("real payload: header date comes from the server, the monthly card says it is empty", async () => {
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify(wireToday)));
+  render(<MemoryRouter initialEntries={["/admin"]}><Routes><Route path="/admin" element={<TodayPage />} /></Routes></MemoryRouter>);
+  expect(await screen.findByText(`Friday 4 Dec 2026, 17:30 IST${copy.subtitleSuffix}`)).toBeVisible();
+  expect(wireToday.data_this_month).toEqual([]);
+  expect(screen.getByTestId("mf-ad-today-bars-empty")).toHaveTextContent(copy.NEW_noData);
+  const settingsLine = screen.getAllByTestId("mf-ad-today-need").find((node) => node.textContent?.includes("Required settings are missing"));
+  expect(settingsLine).toHaveTextContent("SES_FEEDBACK_TOPIC_ARN");
+});
+it("never shows a fixed date while loading or after a failed load", async () => {
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 500 }));
+  render(<MemoryRouter><TodayPage /></MemoryRouter>);
+  expect(await screen.findByTestId("mf-ad-today-error")).toHaveTextContent(copy.NEW_loadError);
+  expect(screen.queryByText(/30 Nov 2026/)).not.toBeInTheDocument();
+  expect(screen.getByText(copy.subtitle)).toBeVisible();
+});
+it("a long list of fund houses folds behind Show all", () => {
+  const houses = Array.from({ length: 31 }, (_, i) => `House ${i + 1}`);
+  const text = `Debt files read without a rating column: 31 houses (${houses.join(", ")})`;
+  const data: TodayPageData = { ...wireToday, needs_a_person: { count: 1, lines: [{ kind_label: "Debt files", tone: "warn", text, link_label: "Review →", link: "/admin/jobs" }] } };
+  render(<MemoryRouter><TodayPage initialData={data} nowIso={TODAY_NOW} /></MemoryRouter>);
+  const line = screen.getByTestId("debt-admin-today-line");
+  expect(line).toHaveTextContent("Debt files read without a rating column: 31 houses");
+  expect(within(line).getByText(copy.NEW_showAll(31))).toBeVisible();
+  expect(within(line).getByTestId("mf-ad-today-need-more")).not.toHaveAttribute("open");
 });

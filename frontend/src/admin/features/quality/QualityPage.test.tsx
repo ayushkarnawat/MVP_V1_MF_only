@@ -5,6 +5,8 @@ import { QualityPage } from "./QualityPage";
 import { qualityEmpty, qualityMockup, qualityOps, qualitySupport } from "./fixtures";
 import { qualityCopy as copy } from "./qualityCopy";
 import { fetchQueue, resolveDifference } from "./qualityApi";
+import wireTiles from "../../fixtures/wire/admin_quality.json";
+import wireQueue from "../../fixtures/wire/admin_quality_queue.json";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function show(data = qualityMockup, me = qualityOps) { return render(<MemoryRouter><QualityPage initialData={data} me={me} /></MemoryRouter>); }
 it("state 4 shows four tiles, the negative Held tone and three rows with both source texts", () => {
@@ -14,7 +16,7 @@ it("state 4 shows four tiles, the negative Held tone and three rows with both so
   expect(tiles[1]).toHaveAttribute("data-tone", "neg");
   for (const head of copy.headers) expect(screen.getByRole("columnheader", { name: head })).toBeVisible();
   const rows = screen.getAllByTestId("mf-ad-quality-row"); expect(rows).toHaveLength(3);
-  rows.forEach((row, i) => { const data = qualityMockup.rows[i]; for (const text of [data.account_label, data.folio_label, data.what, data.side_a.text, data.side_b.text, data.action_label]) expect(row).toHaveTextContent(text); });
+  rows.forEach((row, i) => { const data = qualityMockup.rows[i]; for (const text of [data.account_label, data.folio_label, data.what, data.side_a.text, data.side_b.text, data.kind === "units_differ" ? undefined : data.action_label].filter((t): t is string => Boolean(t))) expect(row).toHaveTextContent(text); });
 });
 it("resolve requires a reason and posts the action and reason once", async () => {
   const requests: { path: string; body: unknown }[] = [];
@@ -37,4 +39,21 @@ it("queue filters are encoded and the resolution adapter preserves its body", as
   expect(requests[0].path).toBe("/admin/api/quality/queue?kind=held&cursor=next+%2B+page");
   await resolveDifference("held-alpha", { action: "discard", reason: "Checked" });
   expect(JSON.parse(String(requests[1].init.body))).toEqual({ action: "discard", reason: "Checked" });
+});
+// fix/admin-rc6: GET /admin/api/quality sends four counts (no `tiles`), so the four tiles were blank.
+it("real payload: the four tiles show the backend counts", async () => {
+  vi.stubGlobal("fetch", async (path: string) => new Response(JSON.stringify(path.includes("/queue") ? wireQueue : wireTiles)));
+  render(<MemoryRouter><QualityPage me={qualityOps} /></MemoryRouter>);
+  await waitFor(() => expect(screen.getAllByTestId("mf-ad-quality-tile")).toHaveLength(4));
+  const tiles = screen.getAllByTestId("mf-ad-quality-tile");
+  expect(tiles[0]).toHaveTextContent(copy.tileLabels[0]);
+  expect(tiles[0]).toHaveTextContent(String(wireTiles.source_differences));
+  expect(screen.getByText(copy.NEW_empty)).toBeVisible();
+});
+it("units-differ rows have no button; a near link offers Seen only", () => {
+  show();
+  const rows = screen.getAllByTestId("mf-ad-quality-row");
+  expect(within(rows[1]).queryByRole("button")).not.toBeInTheDocument();
+  fireEvent.click(within(rows[2]).getByRole("button"));
+  expect(within(screen.getByRole("dialog")).getAllByRole("radio").map((node) => node.getAttribute("value"))).toEqual(["seen"]);
 });

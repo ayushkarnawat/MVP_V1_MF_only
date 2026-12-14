@@ -222,7 +222,7 @@ export function UsersPage({ initialData, initialNotes = [], me }: UsersPageProps
                 </button>
               </div>
 
-              <NotesPanel accountId={account.account_id} notes={initialNotes} />
+              <NotesPanel key={account.account_id} accountId={account.account_id} notes={account.notes ?? initialNotes} />
             </div>
           </div>
 

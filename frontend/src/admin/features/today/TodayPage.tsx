@@ -20,12 +20,16 @@ export function TodayPage({ initialData, nowIso }: TodayPageProps) {
     initialData,
   );
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     if (initialData !== undefined) return;
     void fetchToday()
-      .then(setData)
-      .catch(() => {});
+      .then((next) => {
+        setData(next);
+        setLoadError(false);
+      })
+      .catch(() => setLoadError(true));
   }, [initialData]);
 
   async function handleRefresh() {
@@ -34,8 +38,9 @@ export function TodayPage({ initialData, nowIso }: TodayPageProps) {
     try {
       const next = await fetchToday();
       setData(next);
+      setLoadError(false);
     } catch {
-      // handled by adminFetch
+      setLoadError(true);
     } finally {
       setRefreshing(false);
     }
@@ -79,6 +84,12 @@ export function TodayPage({ initialData, nowIso }: TodayPageProps) {
           </button>
         </div>
       </div>
+
+      {loadError ? (
+        <div role="alert" className="ad-today-empty" data-testid="mf-ad-today-error">
+          {copy.NEW_loadError}
+        </div>
+      ) : null}
 
       {data ? (
         <>

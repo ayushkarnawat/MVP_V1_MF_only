@@ -426,3 +426,29 @@
     transition: none;
   }
 }
+
+/* fix/admin-rc6: with 20 warnings the joined warnings text made the table wider than the page, and the
+   Log / Run now column was cut off at the right edge ("L…", "R…") at 1280-1920 px. The warnings cell
+   now wraps inside a fixed width (two lines, full text in the tooltip and the warnings panel), and the
+   actions column never wraps and stays pinned to the right edge while the table scrolls. */
+.mf-ad-jobs-warn {
+  max-width: 280px;
+  min-width: 160px;
+}
+
+.mf-ad-jobs-warn-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.mf-ad-jobs-table th.mf-ad-jobs-actions,
+.mf-ad-jobs-table td.mf-ad-jobs-actions {
+  white-space: nowrap;
+  position: sticky;
+  right: 0;
+  background: var(--ui-elevated);
+  box-shadow: -8px 0 8px -8px color-mix(in srgb, var(--ui-text) 18%, transparent);
+}
