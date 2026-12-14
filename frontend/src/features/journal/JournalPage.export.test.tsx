@@ -9,7 +9,9 @@ import { createReport } from "../../lib/reports/reportsApi";
 const job = vi.hoisted(() => ({ start: vi.fn(), cancel: vi.fn(), downloadAgain: vi.fn(), stage: "choose", progress: {}, saved: null }));
 vi.mock("../../lib/reports/useReportJob", () => ({ useReportJob: () => job }));
 vi.mock("../../lib/reports/reportsApi", () => ({ createReport: vi.fn() }));
-vi.mock("./api", () => ({ listNotes: vi.fn(), listTypes: vi.fn(), getNote: vi.fn() }));
+vi.mock("./api", () => ({ listNotes: vi.fn(), listTypes: vi.fn(), getNote: vi.fn(), getWorthNoting: vi.fn(async () => ({ total: 0, items: [] })) }));
+// The Mutual Funds frame's date strip imports InfoPopover (@radix-ui/react-popover), absent from the check mirror.
+vi.mock("../../components/info/InfoPopover", () => ({ InfoPopover: () => null }));
 vi.mock("./JournalWorkspace", () => ({ JournalWorkspace: ({ onQueryChange }: { onQueryChange: (query: string) => void }) => <button onClick={() => onQueryChange("tax")}>Search tax</button> }));
 beforeEach(() => {
   vi.clearAllMocks();

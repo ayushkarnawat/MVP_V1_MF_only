@@ -140,7 +140,10 @@ export async function restoreVersion(id: string, version: number, expectedVersio
 export async function snoozeReview(id: string): Promise<JournalNote> { return asNote(request(`${notePath(id)}/review/snooze`, "POST", { months: 3 })); }
 export async function addFollowUp(id: string): Promise<JournalNote> { return asNote(request(`${notePath(id)}/follow-up`, "POST")); }
 
-export async function getWorthNoting(): Promise<import("./types").WorthNotingOut> { return (await request("/worth-noting")).json(); }
+// The backend scopes facts to one member when member_id is sent (GET /journal/worth-noting?member_id=).
+export async function getWorthNoting(memberId?: string): Promise<import("./types").WorthNotingOut> {
+  return (await request(`/worth-noting${memberId ? `?member_id=${encodeURIComponent(memberId)}` : ""}`)).json();
+}
 export async function dismissEvent(id: string): Promise<void> { await request(`/events/${encodeURIComponent(id)}/dismiss`, "POST"); }
 // The backend route is POST /journal/events/{id}/draft; a GET answers 405.
 export async function getEventDraft(id: string): Promise<NoteCreate> { return (await request(`/events/${encodeURIComponent(id)}/draft`, "POST")).json(); }

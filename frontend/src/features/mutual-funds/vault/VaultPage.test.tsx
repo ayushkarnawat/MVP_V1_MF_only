@@ -15,7 +15,8 @@ it.each(["all", "uploaded", "created", "by-folio"] as const)("05: exposes the %s
   expect(onUpload).toHaveBeenCalledOnce();
   expect(onGetStatements).toHaveBeenCalledOnce();
   expect(screen.getByText(vaultCopy.standardLine)).toBeInTheDocument();
-  expect(screen.getByText(/Data as on/)).toBeInTheDocument();
+  // The frame owns the single "Data as on" bar; the page must not add a second one.
+  expect(screen.queryByText(/Data as on/)).toBeNull();
   expectInteractivity(container);
 });
 it.each(["loading", "error", "empty"] as const)("renders approved %s copy", state => {

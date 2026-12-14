@@ -72,7 +72,8 @@ function ProtectedAdminLayout() {
   }, []);
 
   if (auth.status === "loading") {
-    return null;
+    // Not null: a slow or hung /me call used to look exactly like a blank site.
+    return <p role="status" data-testid="mf-ad-loading">Loading…</p>;
   }
 
   if (auth.status === "unauthenticated") {

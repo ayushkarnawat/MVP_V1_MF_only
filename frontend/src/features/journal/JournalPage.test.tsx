@@ -9,13 +9,15 @@ import { NoteDrawer } from "./NoteDrawer";
 import type { JournalNote } from "./types";
 import { openNote } from "@/lib/journal/noteIntent";
 import { journalCopy as copy } from "./journalCopy";
-vi.mock("./api", () => ({ listNotes: vi.fn(), getNote: vi.fn(), listTypes: vi.fn(), createNote: vi.fn(), updateNote: vi.fn(), listVersions: vi.fn(), createType: vi.fn(), snoozeReview: vi.fn(), addFollowUp: vi.fn(), getEventDraft: vi.fn() }));
+vi.mock("./api", () => ({ listNotes: vi.fn(), getNote: vi.fn(), listTypes: vi.fn(), createNote: vi.fn(), updateNote: vi.fn(), listVersions: vi.fn(), createType: vi.fn(), snoozeReview: vi.fn(), addFollowUp: vi.fn(), getEventDraft: vi.fn(), getWorthNoting: vi.fn(), dismissEvent: vi.fn() }));
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
   vi.mocked(api.listNotes).mockResolvedValue(structuredClone(WORKSPACE.notes));
   vi.mocked(api.getNote).mockResolvedValue(structuredClone(WORKSPACE.selected!));
   vi.mocked(api.listTypes).mockResolvedValue(structuredClone(WORKSPACE.types));
+  // Worth noting has its own tests (JournalPage.worthNoting.test.tsx); keep the strip out of these.
+  vi.mocked(api.getWorthNoting).mockResolvedValue({ total: 0, items: [] });
 });
 afterEach(() => { vi.useRealTimers(); });
 function page() { return render(<MemoryRouter><TestScopeProvider><JournalPage /></TestScopeProvider></MemoryRouter>); }

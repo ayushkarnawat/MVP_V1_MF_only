@@ -7,7 +7,8 @@ import { vaultCardBCopy } from "./vaultCopy";
 const state = vi.hoisted(() => ({ scope: { memberId: "m", viewMode: "member", members: [{ id: "m", name: "Rahul" }], flags: { vault_forwarding: true }, refreshMembers: vi.fn() }, navigate: vi.fn(), pending: vi.fn() }));
 vi.mock("../../../shell/scope/ScopeContext", () => ({ useScope: () => state.scope }));
 vi.mock("../../../shell/nav/useAppNavigate", () => ({ useAppNavigate: () => state.navigate }));
-vi.mock("../frame/MutualFundsFrame", () => ({ MutualFundsFrame: ({ children }: { children: React.ReactNode }) => children }));
+// The stand-in frame keeps the real frame's one "Data as on" bar (mf-fr-asof-bar) so the page is checked against it.
+vi.mock("../frame/MutualFundsFrame", () => ({ MutualFundsFrame: ({ children }: { children: React.ReactNode }) => <><div data-testid="mf-fr-asof-bar">Data as on</div>{children}</> }));
 vi.mock("../../../lib/pendingImportFile", () => ({ setPendingImportFile: state.pending }));
 vi.mock("react-router", async importOriginal => ({ ...await importOriginal<object>(), useLocation: () => ({ pathname: "/portfolio/mutual-funds/vault", search: "" }) }));
 vi.mock("./vaultApi");
@@ -123,4 +124,9 @@ it("asks which family member to request statements for instead of silently choos
     fireEvent.click(await screen.findByRole("button", { name: "Priya" }));
     await waitFor(() => expect(api.getVaultRequestPlan).toHaveBeenCalledWith("p", undefined));
   } finally { Object.assign(state.scope, previous); }
+});
+it("shows exactly one \"Data as on\" bar: the frame's, not a second one from the page", async () => {
+  render(<VaultScreen />); await screen.findByTestId("mf-vault-doc-row");
+  expect(screen.getAllByText(/Data as on/)).toHaveLength(1);
+  expect(screen.getByTestId("mf-fr-asof-bar")).toHaveTextContent("Data as on");
 });
