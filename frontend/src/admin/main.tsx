@@ -5,9 +5,12 @@ import "../index.css";
 // (--shell-accent, --shell-border-input, --shell-text-body). Without this the primary buttons are invisible.
 import "../shell/theme/shell-tokens.css";
 import { AdminApp } from "./AdminApp";
+import { AdminErrorBoundary } from "./shell/AdminErrorBoundary";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <AdminApp />
+    <AdminErrorBoundary>
+      <AdminApp />
+    </AdminErrorBoundary>
   </StrictMode>,
 );

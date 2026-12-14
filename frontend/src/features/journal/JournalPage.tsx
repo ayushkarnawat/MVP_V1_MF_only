@@ -4,14 +4,15 @@ import { REPORTS_COPY } from "../../components/reports/reportsCopy";
 import { useReportJob } from "../../lib/reports/useReportJob";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { PageLayout } from "../../shell/layout/PageLayout";
+import { MutualFundsFrame } from "../mutual-funds/frame/MutualFundsFrame";
 import { useScope } from "../../shell/scope/ScopeContext";
 import { useNoteIntent } from "../../lib/journal/noteIntent";
-import { createNote, createType, getEventDraft, getNote, listNotes, listTypes, listVersions, restoreVersion, updateNote } from "./api";
+import { createNote, createType, getEventDraft, getNote, getWorthNoting, listNotes, listTypes, listVersions, restoreVersion, updateNote } from "./api";
 import { useAutosave } from "./editor/useAutosave";
 import { FirstVisit } from "./FirstVisit";
 import { journalCopy as copy } from "./journalCopy";
 import { JournalWorkspace } from "./JournalWorkspace";
+import { WorthNoting } from "./WorthNoting";
 import type { SuggestionDraftPayload } from "./NoteEditor";
 import type {
   CustomTypeIn,
@@ -21,9 +22,11 @@ import type {
   JournalType,
   JournalView,
   NoteChanges,
+  NoteCreate,
   NoteListItem,
   NoteVersion,
   TypeKey,
+  WorthNotingOut,
 } from "./types";
 import styles from "./journal.module.css";
 
@@ -83,6 +86,7 @@ export function JournalPage() {
   const [customTypeOpen, setCustomTypeOpen] = useState(false);
   const [versionPanelOpen, setVersionPanelOpen] = useState(false);
   const [versions, setVersions] = useState<NoteVersion[]>([]);
+  const [worthNoting, setWorthNoting] = useState<WorthNotingOut | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   // A link such as What-If's "Save to journal" lands on ?note=<id>: open that note on the
@@ -159,6 +163,45 @@ export function JournalPage() {
       active = false;
     };
   }, [view, query, activeTypeKey, activeCustomTypeId, activeTag, memberId, viewMode]);
+
+  // Worth noting follows the same member scope as the note list. A failed fetch only hides
+  // the strip: suggestions are optional and must never block the notes workspace.
+  const worthNotingMember = viewMode === "member" ? memberId ?? undefined : undefined;
+  useEffect(() => {
+    let active = true;
+    setWorthNoting(null);
+    Promise.resolve()
+      .then(() => getWorthNoting(worthNotingMember))
+      .then((data) => { if (active) setWorthNoting(data); })
+      .catch(() => { if (active) setWorthNoting(null); });
+    return () => {
+      active = false;
+    };
+  }, [worthNotingMember]);
+
+  const handleWorthNotingDismissed = useCallback((eventId: string) => {
+    setWorthNoting((prev) => (prev ? { ...prev, items: prev.items.filter((item) => item.event_id !== eventId) } : prev));
+  }, []);
+
+  // "Note this": WorthNoting has already fetched the event draft; open it as the same
+  // suggestion draft (state 3) as the prefill path below, keeping from_event_id.
+  const handleWorthNotingDraft = useCallback((draft: NoteCreate) => {
+    setSelectedNote({
+      ...makeDraft(draft.type_key, draft.custom_type_id ?? null, []),
+      title: draft.title,
+      excerpt: "Draft · facts filled in…",
+      note_date: draft.note_date ?? today,
+      tags: draft.tags ?? [],
+      links: draft.links,
+      chips: draft.links.map((l) => l.label ?? l.target_id),
+      body_json: draft.body_doc,
+      review_on: draft.review_on ?? null,
+      from_event_id: draft.from_event_id ?? "suggestion",
+    });
+    setChanges({});
+    setTypeMenuOpen(false);
+    setVersionPanelOpen(false);
+  }, [today]);
 
   const openBlankDraft = useCallback((typeKey: TypeKey = "free_note", customTypeId: string | null = null, headings: string[] = []) => {
     setSelectedNote(makeDraft(typeKey, customTypeId, headings));
@@ -428,8 +471,21 @@ export function JournalPage() {
     activeTypeKey === null &&
     activeTag === null;
 
+  const showWorthNoting = !showFirstVisit && worthNoting !== null && worthNoting.items.length > 0;
+
+  // Title and subtitle come from the frame's TAB_DEFS journal entry, which matches copy.title/copy.subtitle.
   return (
-    <PageLayout title={copy.title} subtitle={copy.subtitle} actions={<button type="button" data-clickable="" data-effect="open" onClick={() => { setExportTotal(null); setExportOpen(true); }}>{REPORTS_COPY.journalTitle}</button>}>
+    <MutualFundsFrame tab="journal" actions={<button type="button" data-clickable="" data-effect="open" onClick={() => { setExportTotal(null); setExportOpen(true); }}>{REPORTS_COPY.journalTitle}</button>}>
+      {showWorthNoting && worthNoting ? (
+        <WorthNoting
+          data={worthNoting}
+          onDraft={handleWorthNotingDraft}
+          onDismissed={handleWorthNotingDismissed}
+          // "See all" and "Manage" have no destination yet (owner decision pending): no-ops, not invented targets.
+          onSeeAll={() => {}}
+          onManage={() => {}}
+        />
+      ) : null}
       {showFirstVisit ? (
         <FirstVisit onStart={handleFirstVisitStart} />
       ) : (
@@ -496,6 +552,6 @@ export function JournalPage() {
         onCreated={job => { setExportOpen(false); void report.start("journal", {}, job); }} />
       {report.stage !== "choose" && <ReportProgress stage={report.stage} progress={report.progress} saved={report.saved} onCancel={() => void report.cancel()} onDownloadAgain={report.downloadAgain} onDone={() => void report.cancel()} onTryAgain={() => { void report.cancel(); setExportOpen(true); }} />}
       <p className={styles.standardLine}>{copy.standardLine}</p>
-    </PageLayout>
+    </MutualFundsFrame>
   );
 }

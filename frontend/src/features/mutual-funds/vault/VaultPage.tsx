@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, FileText, Inbox, PlayCircle, Shield, Upload, CornerUpRight } from "lucide-react";
-import { DATA_AS_ON_LABEL } from "../../../lib/dataDates";
 import { ActivityCard } from "./ActivityCard";
 import { ByFolioTable } from "./ByFolioTable";
 import { DocumentsTable } from "./DocumentsTable";
@@ -34,11 +33,7 @@ export function VaultPage({ data, onUpload, onGetStatements, onRetry, ...actions
 
   return (
     <div data-testid="mf-vault-page" className={styles.page}>
-      <div className={styles.dateStrip}>
-        <span>{DATA_AS_ON_LABEL} {data.as_of}</span>
-        <span>·</span>
-        <span>{data.family}</span>
-      </div>
+      {/* No own "Data as on" strip: the Mutual Funds frame already shows one above every tab. */}
 
       <div className={styles.toolbar}>
         <div

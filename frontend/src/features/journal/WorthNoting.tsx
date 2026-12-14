@@ -10,6 +10,8 @@ export interface WorthNotingProps {
   onDraft: (draft: NoteCreate) => void;
   onSeeAll: () => void;
   onManage: () => void;
+  /** Called after a card is dismissed on the server, so the host can hide an emptied strip. */
+  onDismissed?: (eventId: string) => void;
 }
 
 function kindMeta(kind: string): { className: string; Icon: typeof Sparkles } {
@@ -42,7 +44,7 @@ function renderEventText(text: string, kind: string) {
   );
 }
 
-export function WorthNoting({ data, onDraft, onSeeAll, onManage }: WorthNotingProps) {
+export function WorthNoting({ data, onDraft, onSeeAll, onManage, onDismissed }: WorthNotingProps) {
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
 
@@ -57,6 +59,7 @@ export function WorthNoting({ data, onDraft, onSeeAll, onManage }: WorthNotingPr
         next.add(eventId);
         return next;
       });
+      onDismissed?.(eventId);
     } catch {
       setError(copy.NEW_saveError);
     }

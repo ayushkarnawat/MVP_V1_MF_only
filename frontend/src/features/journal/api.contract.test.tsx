@@ -18,6 +18,8 @@ import type { EditorNode, JournalNote } from "./types";
 // reads exactly the props the real NoteEditor seeds itself from (`content: note.body_json`
 // at NoteEditor.tsx ~307, the title input from `note.title`). Everything else is real:
 // JournalPage state, the list, the nav and the API adapter.
+// The Mutual Funds frame's date strip imports InfoPopover (@radix-ui/react-popover), absent from the check mirror.
+vi.mock("@/components/info/InfoPopover", () => ({ InfoPopover: () => null }));
 vi.mock("./NoteEditor", () => {
   const text = (node?: EditorNode): string => node?.text ?? (node?.content ?? []).map(text).join(" ");
   return {
@@ -63,6 +65,7 @@ function backend(url: string, init: RequestInit = {}): Response {
   const path = new URL(url, "http://x").pathname.replace(/^.*\/journal/, "");
   const method = (init.method ?? "GET").toUpperCase();
   if (path === "/types" && method === "GET") return json(WIRE_TYPES);
+  if (path === "/worth-noting" && method === "GET") return json({ total: 0, items: [] });
   if (path === "/notes" && method === "GET") return json([wireRow("n1", "Why Alpha"), wireRow("n2", "Second note")]);
   const note = /^\/notes\/([^/]+)$/.exec(path);
   if (note && method === "GET") return NOTES[note[1]] ? json(NOTES[note[1]]) : json({ detail: "Not found" }, 404);

@@ -46,7 +46,9 @@ export async function adminFetch<T>(path: string, init: RequestInit = {}): Promi
   headers.delete("Authorization");
   headers.set("Content-Type", "application/json");
   headers.set("Accept", "application/json");
-  const response = await fetch(`/admin/api${path}`, { ...init, headers, credentials: "same-origin", cache: "no-store" });
+  // A call that never answers used to leave the page blank for ever; give up after 20 seconds.
+  const signal = init.signal ?? (typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(20_000) : undefined);
+  const response = await fetch(`/admin/api${path}`, { ...init, headers, credentials: "same-origin", cache: "no-store", signal });
   if (response.status === 401) {
     onSignedOut();
     throw new AdminAuthError("Admin session ended");

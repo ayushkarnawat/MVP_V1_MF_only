@@ -134,9 +134,11 @@ export interface MutualFundsFrameProps {
   tab: MfTabId;
   children: ReactNode;
   utility?: ReactNode;
+  /** Page-specific header actions (e.g. Journal's export); Overview keeps its built-in Add Investment. */
+  actions?: ReactNode;
 }
 
-export function MutualFundsFrame({ tab, children, utility }: MutualFundsFrameProps) {
+export function MutualFundsFrame({ tab, children, utility, actions: pageActions }: MutualFundsFrameProps) {
   const [miraOpen, setMiraOpen] = useState(false);
   const openMira = useCallback(() => setMiraOpen(true), []);
   const scrollRoot = useRef<HTMLElement | null>(null);
@@ -179,7 +181,7 @@ export function MutualFundsFrame({ tab, children, utility }: MutualFundsFramePro
       >
         Add Investment
       </Button>
-    ) : undefined;
+    ) : pageActions;
 
   const tabBar = (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-2">
