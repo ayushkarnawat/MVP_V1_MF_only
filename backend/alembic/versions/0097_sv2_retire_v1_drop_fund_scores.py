@@ -3,9 +3,10 @@
 from alembic import op
 import sqlalchemy as sa
 
-# Numbered 9 Dec 2026: follows 0084 (Scorer V2 hold columns). Merged only after the staging checks pass.
-revision = "0085"
-down_revision = "0084"
+# Renumbered 14 Dec 2026: follows 0096 (Gold and Real Estate). First numbered 0085 on 9 Dec, which collided with
+# 0085_gre_spine; the V1 retirement is deployed last, after GRE. Merged only after the staging checks pass.
+revision = "0097"
+down_revision = "0096"
 branch_labels = None
 depends_on = None
 
