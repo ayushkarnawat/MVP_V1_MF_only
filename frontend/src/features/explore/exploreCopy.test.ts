@@ -1258,7 +1258,7 @@ it("pins the H4-17 glance copy exactly as drafted", () => {
   beatsBy: "beats it by {pct} (3Y)",
   trailsBy: "trails it by {pct} (3Y)",
   levelWith: "level with it (3Y)",
-  benchmarkReasons: { history_under_3_years: "Needs 3 years of prices" },
+  benchmarkReasons: { history_under_3_years: "Needs 3 years of prices", short_history: "Needs more price history" },
   navPriceNote: "A NAV of {nav} isn’t cheaper or dearer than one of {tenTimes}: it is just the price of one unit. Compare returns, not NAVs.",
   navPriceNoteGeneric: "A fund’s NAV isn’t cheap or dear: it is just the price of one unit. Compare returns, not NAVs.",
 });

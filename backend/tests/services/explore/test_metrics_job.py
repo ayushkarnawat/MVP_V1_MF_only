@@ -22,6 +22,8 @@ CATEGORY = "Equity Scheme - Large Cap Fund"
 def settings(monkeypatch):
     monkeypatch.setattr(job, "get_setting", lambda db, key, default, **kw: True if key == "explore.gap_repair_done" else default)
     monkeypatch.setattr("app.services.analytics.benchmark_windows.ist_today", lambda: TODAY)
+    # seed() writes sparse anchor prices; the short-history rule has its own tests (test_history_status.py).
+    monkeypatch.setattr("app.services.explore.history_status.DEFAULT_MIN_DEPTH", 1)
 
 
 def seed(db, n=1, category=CATEGORY, years=5, option="growth"):

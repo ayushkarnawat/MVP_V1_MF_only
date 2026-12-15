@@ -16,7 +16,10 @@ NOW = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)
 
 
 @pytest.fixture
-def fund(db_session):
+def fund(db_session, monkeypatch):
+    # These sparse synthetic prices predate the short-history rule (history_status.py, tested on its own);
+    # a depth of 1 keeps every figure here computable.
+    monkeypatch.setattr("app.services.explore.history_status.DEFAULT_MIN_DEPTH", 1)
     db_session.add(Scheme(id=SID, name="Meadow Growth", amc_name="Meadow AMC",
                           sebi_category="Flexi Cap Fund", plan_type=SchemePlanType.DIRECT))
     db_session.flush()
