@@ -2,9 +2,13 @@
 
 **Replaces `2026-12-11-staging-deploy-guide-gre.md` and its tags `gre-rc` (`30f00c1e`) and `gre-rc2` (`c1ccd87d`). Deploy neither: both lack `mf-rc5`/`mf-rc6`, the Explore fixes and the Scorer V2 merge on the new base, so checking either out on the VM would roll back live code.**
 
-**FROZEN: tag `gre-rc3` (branch `integration/gre-rc3`), commit `68530f846c8307db5a6954e925f68ec73651650a`.** It is `gre-rc2` (`c1ccd87d6167cb8c6d2426b36b179112c075fab7`, branch `batch/gre`, unchanged) with `sv2-rc3` (`db8bc1ac0613f7fa9624adc17a0f3962b09c26d3`, which contains `explore-rc3` and `mf-rc6`) merged on top (no text conflict), plus the `run-job.sh` GRE alert-pattern fix, the regenerated admin wire samples `admin_jobs.json` and `admin_sources_all.json`, and a one-line test fix (the Today provider order now lists `scorer_v2`, registered since SB-9; the `mf-rc6` wiring test predated it). Pushed (branch and tag). The tag name is a variable: the manager confirms it with `git rev-parse gre-rc3` (step 2); every later step uses `$TAG`. Run by the manager's Claude at the owner's go; the owner's QA follows. Read `deploy-guide-standing-lessons.md` first (all 19 lessons; this guide applies 1, 4, 7, 10 to 12, 15, 16, 17, 19).
+**FROZEN (15 Dec 2026): tag `gre-rc4` (branch `integration/gre-rc4`), commit `b21154a4ebf0688676ba98a4841a6ea07fb15051`, Alembic head `0096`.** It is `gre-rc3` (below) with `sv2-rc4` (`c39e440d5a35bfb11d09d06d3b18ffae946840b3`, which contains `explore-rc4` = `2d8fcb6c…`: the admin ad-blocker class rename `ad-` to `ufa-`, the admin search/settings/users/content fixes, the NSE index P/E names, the holdings-history backfill reader and the short-history notice; and `sv2-rc3`) merged on top, **no text conflict**, plus one commit that regenerates the admin wire sample `admin_flags.json` (`admin-rc7` dumped it before GRE's `gold` and `real_estate` flags existed). No GRE admin page used `ad-` classes, so nothing else needed renaming. Use `gre-rc4`, not `gre-rc3`: `gre-rc3` lacks the `explore-rc4` fixes, so deploying it after `sv2-rc4` would roll them back (`NOT contained` at step 3). Every `gre-rc3`/`sv2-rc3` mention below is history unless the line says rc4.
 
-**Deploy order (each tag contains the one before):** `explore-rc3` (Alembic 0083), `sv2-rc3` (0084), **`gre-rc3` (this guide, 0085 to 0096)**, then `sv2-retire-rc2` (0097, V1 retirement, last; `2026-12-14-staging-deploy-guide-retire-v1.md`).
+EVIDENCE_G4
+
+**Superseded (14 Dec): tag `gre-rc3` (branch `integration/gre-rc3`), commit `68530f846c8307db5a6954e925f68ec73651650a`.** It is `gre-rc2` (`c1ccd87d6167cb8c6d2426b36b179112c075fab7`, branch `batch/gre`, unchanged) with `sv2-rc3` (`db8bc1ac0613f7fa9624adc17a0f3962b09c26d3`, which contains `explore-rc3` and `mf-rc6`) merged on top (no text conflict), plus the `run-job.sh` GRE alert-pattern fix, the regenerated admin wire samples `admin_jobs.json` and `admin_sources_all.json`, and a one-line test fix (the Today provider order now lists `scorer_v2`, registered since SB-9; the `mf-rc6` wiring test predated it). Pushed (branch and tag). The tag name is a variable: the manager confirms it with `git rev-parse gre-rc3` (step 2); every later step uses `$TAG`. Run by the manager's Claude at the owner's go; the owner's QA follows. Read `deploy-guide-standing-lessons.md` first (all 19 lessons; this guide applies 1, 4, 7, 10 to 12, 15, 16, 17, 19).
+
+**Deploy order (each tag contains the one before):** `explore-rc4` (Explore re-deploy, Alembic stays 0083), `sv2-rc4` (0084), **`gre-rc4` (this guide, 0085 to 0096)**, then `sv2-retire-rc3` (0097, V1 retirement, last; `2026-12-14-staging-deploy-guide-retire-v1.md`).
 
 **System:** the LeapSwitch VM behind `ls-redesign.unifolio.in`; admin site `admin.unifolio.in`. Nothing is done on AWS.
 
@@ -19,8 +23,8 @@
 - **IMAGE FIX, the big one:** `backend/data/` is now COPYed into the image (`backend/Dockerfile`, `COPY data ./data`) and mounted in `deploy/leapswitch/docker-compose.yml` (`../../backend/data:/app/data:ro`). Migration 0090 reads `data/stamp_duty_rules.json`; without the folder it fails. **The image must be rebuilt** (step 7) and `/app/data` checked (step 7) before any `alembic upgrade`.
 - **Order that cannot change:** backup, code, build and `/app/data` check, rehearsal on a copy of the database, migrate, deploy, one-off loaders (Delhi Ready Reckoner, SGB series, RBI notices), the metals job once with a backfill, crontab, then flags and consent, then the checks.
 - **Owner words needed (GATE):** backup, build, rehearsal, migrate, deploy, each loader, the metals backfill, crontab, switching flags on, publishing the consent text, the retire-migration step (step 14).
-- **Baseline:** the VM after the Scorer V2 deploy: code at `sv2-rc3` = `db8bc1ac0613f7fa9624adc17a0f3962b09c26d3`, Alembic `0084`.
-- **Not in this release:** the V1 retirement is NOT part of `gre-rc3`; it follows as the last deploy (`sv2-retire-rc2`, step 14).
+- **Baseline:** the VM after the Scorer V2 deploy: code at `sv2-rc4` = `c39e440d5a35bfb11d09d06d3b18ffae946840b3`, Alembic `0084`.
+- **Not in this release:** the V1 retirement is NOT part of `gre-rc4`; it follows as the last deploy (`sv2-retire-rc3`, step 14).
 
 ## Terminals
 | Terminal | Where | Used for |
@@ -49,17 +53,20 @@ An account with both flags off still sees these; do not report them as bugs. Che
 4. No DNS or bucket change in this release.
 
 ## Step 2 (A): the tag
-In each terminal start with `TAG=gre-rc3`.
+In each terminal start with `TAG=gre-rc4`.
 ```bash
 git fetch origin --tags --force && git rev-parse "$TAG^{commit}" && git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}"
 ```
-The commit must equal `68530f846c8307db5a6954e925f68ec73651650a`. STOP if the tag is missing or differs. Then prove the tag holds everything live:
+The commit must equal `b21154a4ebf0688676ba98a4841a6ea07fb15051`. STOP if the tag is missing or differs. Then prove the tag holds everything live:
 ```bash
+git merge-base --is-ancestor c39e440d5a35bfb11d09d06d3b18ffae946840b3 "$TAG^{commit}" && echo sv2-rc4-contained
+git merge-base --is-ancestor 2d8fcb6c84dbff42b0156fae53368061c6b53c1d "$TAG^{commit}" && echo explore-rc4-contained
+git merge-base --is-ancestor 68530f846c8307db5a6954e925f68ec73651650a "$TAG^{commit}" && echo gre-rc3-contained
 git merge-base --is-ancestor db8bc1ac0613f7fa9624adc17a0f3962b09c26d3 "$TAG^{commit}" && echo sv2-rc3-contained
 git merge-base --is-ancestor efe54cad9214d570137b3344749d1b5b036cf7c4 "$TAG^{commit}" && echo explore-rc3-contained
 git merge-base --is-ancestor 5ccea0535e995bf231bbac4fc1cb855a91a676bc "$TAG^{commit}" && echo mf-rc6-contained
 ```
-All three lines must print. STOP if any is missing.
+All six lines must print. STOP if any is missing.
 
 ## Step 3 (V): pre-flight, read-only
 ```bash
@@ -71,11 +78,12 @@ sudo crontab -l > ~/crontab.before-gre.$(date +%F); grep -nE '^(CRON_TZ|RUN|RECO
 ls /opt/unifolio-redesign/backend/data 2>&1 | head
 cd /opt/unifolio-redesign && git fetch origin --tags --force && git merge-base --is-ancestor HEAD "$TAG^{commit}" && echo contained || echo 'NOT contained'
 ```
-Expected: HEAD `db8bc1ac0613f7fa9624adc17a0f3962b09c26d3` (`sv2-rc3`); record the branch name printed first as `<VM_BRANCH>` (read it, do not assume; the earlier guides left the branch they found checked out); no status lines; the last line prints `contained` (**STOP on `NOT contained`**: this deploy would remove live code); at least 12 GB free (the deploy refuses under 10; propose removals, wait, never `--force`; lesson 12: `sudo docker builder prune -a -f` before the rehearsal, with the owner's yes). Record HEAD as `<baseline>` and Alembic as `<BASE_REV>`; both are the rollback point. Record the crontab path.
+Expected: HEAD `c39e440d5a35bfb11d09d06d3b18ffae946840b3` (`sv2-rc4`); record the branch name printed first as `<VM_BRANCH>` (read it, do not assume; the earlier guides left the branch they found checked out); no status lines; the last line prints `contained` (**STOP on `NOT contained`**: this deploy would remove live code); at least 12 GB free (the deploy refuses under 10; propose removals, wait, never `--force`; lesson 12: `sudo docker builder prune -a -f` before the rehearsal, with the owner's yes). Record HEAD as `<baseline>` and Alembic as `<BASE_REV>`; both are the rollback point. Record the crontab path.
 
 | `alembic current` | Meaning | What to do |
 |---|---|---|
-| `0084 (head)` and HEAD `db8bc1ac0613f7fa9624adc17a0f3962b09c26d3` | Scorer V2 deployed (`sv2-rc3`) | This guide as written: twelve migrations, 0085 to 0096. |
+| `0084 (head)` and HEAD `c39e440d5a35bfb11d09d06d3b18ffae946840b3` | Scorer V2 deployed (`sv2-rc4`) | This guide as written: twelve migrations, 0085 to 0096. |
+| `0084 (head)` and HEAD `db8bc1ac0613f7fa9624adc17a0f3962b09c26d3` | the older `sv2-rc3` deployed (without the `explore-rc4` fixes) | **STOP and ask the owner.** `gre-rc4` contains `sv2-rc3`, so the ancestor check passes and this guide works, but the Explore guide's "NEXT" section items 10, 11 and 13 (front-end proofs, index P/E re-run, holdings-history backfill, ad-blocker check) then also have to be run after this deploy. |
 | `0083 (head)` | Explore deployed, Scorer V2 not | **STOP.** Scorer V2 deploys first with its own guide (`2026-12-14-staging-deploy-guide-scorer-v2-v2.md`); do not fold it into this deploy. |
 | `0085` | the old `sv2-retire-rc` was deployed (its 0085 is the V1 drop, NOT `0085_gre_spine`) | **STOP.** The two chains collide; do nothing until the owner and the orchestrator decide. |
 | anything lower, or something not in the table | an older release | STOP and ask. |
@@ -90,7 +98,7 @@ git merge-base --is-ancestor HEAD "$TAG^{commit}" && echo contained || echo 'NOT
 git branch -f before-gre HEAD && git rev-parse before-gre
 git checkout -B "<VM_BRANCH>" "$TAG" && git rev-parse HEAD && git status --short
 ```
-Only if the second line prints `contained` (STOP otherwise): `git checkout -B` moves the branch whatever it held, so only the ancestor check proves no live commit is dropped. `before-gre` is a local bookmark of the old HEAD (`sv2-rc3`) for the rollback; it is never pushed. The printed hash must equal step 2's; no status lines. Never check out `gre-rc`, `gre-rc2` or `sv2-retire-rc`.
+Only if the second line prints `contained` (STOP otherwise): `git checkout -B` moves the branch whatever it held, so only the ancestor check proves no live commit is dropped. `before-gre` is a local bookmark of the old HEAD (`sv2-rc4`) for the rollback; it is never pushed. The printed hash must equal step 2's; no status lines. Never check out `gre-rc`, `gre-rc2`, `gre-rc3`, `sv2-retire-rc` or `sv2-retire-rc2`.
 
 ## Step 6 (V): settings
 No new `.env` setting or secret. Copy `.env` anyway so rollback is uniform: `sudo cp -p "$(readlink -f deploy/leapswitch/.env)" /root/env.before-gre.$(date +%F)`. Confirm `ENVIRONMENT=staging`: `sudo grep -c '^ENVIRONMENT=staging' deploy/leapswitch/.env` prints `1` (the flags are read per environment; a wrong value would put the flags on the wrong row).
@@ -138,7 +146,7 @@ export TEST_DATABASE_URL='postgresql+psycopg2://postgres:test@localhost:55433/gr
 cd backend
 DATABASE_URL="$TEST_DATABASE_URL" python -m alembic upgrade head      # confirmed: alembic/env.py reads settings.database_url, which pydantic fills from DATABASE_URL
 python -m pytest tests/services/metals/test_postgres.py tests/functional_postgres/test_assets_cascade.py tests/functional_postgres/test_explore_fit_consent.py -q -p no:cacheprovider
-python -m pytest $(grep -rl TEST_DATABASE_URL tests --include='*.py' | sort) -q -p no:cacheprovider   # every Postgres-only file; on gre-rc3: 42 files, 368 passed
+python -m pytest $(grep -rl TEST_DATABASE_URL tests --include='*.py' | sort) -q -p no:cacheprovider   # every Postgres-only file; on gre-rc4: GRE_PG_COUNT
 cd .. && sh deploy/leapswitch/tests/test-run-job.sh
 docker stop gre-pg
 ```
@@ -290,10 +298,10 @@ Use the owner's test account (flags on, consent accepted) and a second plain MF-
 Report the browser console errors (none expected) and every row's result to the owner.
 
 ## Step 14: the V1 retirement is a separate, later deploy
-Not in this guide. Stop after step 13 and report. The retirement has been rebuilt on top of `gre-rc3` as the tag `sv2-retire-rc2` (`4a02b5ac454e398d30ec03de3accc7be51189e42`), migration renumbered `0097_sv2_retire_v1_drop_fund_scores` (`down_revision = "0096"`), and has its own guide: `2026-12-14-staging-deploy-guide-retire-v1.md` (fresh backup first, the owner's explicit yes, rollback = restore). The owner decides when; it is not run in the same sitting unless the owner says so after step 13 passed. **Never deploy the old `sv2-retire-rc` (`76a0db91…`)**: its `0085` collides with `0085_gre_spine` and it lacks live code.
+Not in this guide. Stop after step 13 and report. The retirement is the tag `sv2-retire-rc3` (`df50235b489ee3e38975b42b0aab1ca55c1ca20f` = `sv2-retire-rc2` with `gre-rc4` merged; built on `gre-rc4`), migration `0097_sv2_retire_v1_drop_fund_scores` (`down_revision = "0096"`), and has its own guide: `2026-12-14-staging-deploy-guide-retire-v1.md` (fresh backup first, the owner's explicit yes, rollback = restore). The owner decides when; it is not run in the same sitting unless the owner says so after step 13 passed. **Never deploy the old `sv2-retire-rc` (`76a0db91…`)**: its `0085` collides with `0085_gre_spine` and it lacks live code; nor `sv2-retire-rc2` (`4a02b5ac…`): it lacks the `explore-rc4` fixes.
 
 ## Rollback (only on the owner's yes)
-**Code:** `cd /opt/unifolio-redesign && git checkout -B "<VM_BRANCH>" before-gre` (the bookmark of step 5, = `<baseline>`, `sv2-rc3`; never `gre-rc`, `gre-rc2` or anything older, which would drop live fixes); restore `.env` from step 6's copy; `sudo docker tag leapswitch-backend:before-gre leapswitch-backend:latest`; `cd deploy/leapswitch && sudo sh ./scripts/deploy-redesign.sh && sudo docker compose up -d --force-recreate backend worker caddy </dev/null`; reinstall `~/crontab.before-gre.*` (`sudo crontab <file>`). **First switch the features off**: flags `gold` and `real_estate` off in Admin (kill switch) hides every asset screen at once without touching data.
+**Code:** `cd /opt/unifolio-redesign && git checkout -B "<VM_BRANCH>" before-gre` (the bookmark of step 5, = `<baseline>`, `sv2-rc4`; never `gre-rc`, `gre-rc2`, `gre-rc3`, `sv2-rc3` or anything older, which would drop live fixes); restore `.env` from step 6's copy; `sudo docker tag leapswitch-backend:before-gre leapswitch-backend:latest`; `cd deploy/leapswitch && sudo sh ./scripts/deploy-redesign.sh && sudo docker compose up -d --force-recreate backend worker caddy </dev/null`; reinstall `~/crontab.before-gre.*` (`sudo crontab <file>`). **First switch the features off**: flags `gold` and `real_estate` off in Admin (kill switch) hides every asset screen at once without touching data.
 **Database.** The older code is not proven to run on the new schema; the new tables are additive, so the older code normally ignores them, but test it. Not safely reversible:
 - **0085 to 0087, 0089 to 0096 downgrades drop whole tables** (all assets, rates, reference data, reminders). Never downgrade after testers entered data unless the owner accepts the loss.
 - **0087's downgrade also deletes** the deliveries, notifications and preferences of the four new reminder kinds.
@@ -334,7 +342,7 @@ Stop and ask at every STOP, every GATE and every difference from this guide. Nev
 6. Step 11: whether the owner has the India Post PIN CSV (nothing ships it).
 7. Step 12a: the `users` column names in the id query.
 8. Step 12b: that the Admin Flags page accepts an account id in the allow-list (else the `POST /admin/api/flags` route in the browser).
-Closed in this version: the driver prefix and `DATABASE_URL` name in step 7b, the `--entrypoint` check in step 7, the Alembic baseline in step 3 (`0084`), the alert patterns in step 11, the retirement tag name (`sv2-retire-rc2`).
+Closed in this version: the driver prefix and `DATABASE_URL` name in step 7b, the `--entrypoint` check in step 7, the Alembic baseline in step 3 (`0084`), the alert patterns in step 11, the retirement tag name (`sv2-retire-rc3`, 15 Dec).
 
 ## Prompt for the manager's Claude
 Copy this block whole.
@@ -343,13 +351,13 @@ Copy this block whole.
 You are the manager's Claude. Deploy the Unifolio Gold and Real Estate (GRE) release to the LeapSwitch staging VM behind ls-redesign.unifolio.in. Nothing is done on AWS.
 
 Project folder to open: the unifolio repo on this laptop (WSL), then fetch tags.
-Tag: TAG=gre-rc3. The tag is a variable: confirm it with `git fetch origin --tags --force && git rev-parse gre-rc3^{commit}`. The commit must equal 68530f846c8307db5a6954e925f68ec73651650a. If the tag is missing or differs, STOP and tell me. Do NOT use the old tags gre-rc (30f00c1e) or gre-rc2 (c1ccd87d): they lack fixes that are live.
-VM baseline: the Scorer V2 deploy done, so code at sv2-rc3 = db8bc1ac0613f7fa9624adc17a0f3962b09c26d3 and Alembic 0084. This deploy runs migrations 0085 to 0096; the new head is 0096. If step 3 shows Alembic 0083 (Scorer V2 not deployed yet), 0085 or anything else, or the ancestor check does not print "contained", STOP and ask me. Before `git checkout -B`, keep the old HEAD as the local branch before-gre (step 5).
+Tag: TAG=gre-rc4. The tag is a variable: confirm it with `git fetch origin --tags --force && git rev-parse gre-rc4^{commit}`. The commit must equal b21154a4ebf0688676ba98a4841a6ea07fb15051. If the tag is missing or differs, STOP and tell me. Do NOT use the old tags gre-rc (30f00c1e), gre-rc2 (c1ccd87d) or gre-rc3 (68530f84): they lack fixes that are live.
+VM baseline: the Scorer V2 deploy done, so code at sv2-rc4 = c39e440d5a35bfb11d09d06d3b18ffae946840b3 and Alembic 0084. This deploy runs migrations 0085 to 0096; the new head is 0096. If step 3 shows Alembic 0083 (Scorer V2 not deployed yet), 0085 or anything else, or the ancestor check does not print "contained", STOP and ask me. Before `git checkout -B`, keep the old HEAD as the local branch before-gre (step 5).
 Guide: Docs/orchestration/2026-12-14-staging-deploy-guide-gre-v2.md. Read it in full, then Docs/orchestration/deploy-guide-standing-lessons.md. Do not use the older 2026-12-11 GRE guide.
 
 Follow the guide step by step, in order, one command at a time, showing each output. Stop at every STOP. At every GATE ask me and wait for my clear yes. Never print .env values or DATABASE_URL. Never run clean-db.sh, restore.sh or rollback.sh. Never point a test at the staging database. Put </dev/null on every docker compose run or exec; use `docker compose run --rm -T`, never `exec`, for app code that needs the database.
 THE IMAGE MUST BE REBUILT (step 7) and /app/data must hold four files before any alembic upgrade (migration 0090 reads data/stamp_duty_rules.json).
-Run the Postgres-only tests yourself on this laptop against a throw-away Postgres (step 7b). Run the one-off loaders in step 10 only after my yes for each. The V1 retirement is not part of this deploy (it has its own guide and comes last); never deploy the old sv2-retire-rc tag.
+Run the Postgres-only tests yourself on this laptop against a throw-away Postgres (step 7b). Run the one-off loaders in step 10 only after my yes for each. The V1 retirement is not part of this deploy (it has its own guide and comes last); never deploy the old sv2-retire-rc or sv2-retire-rc2 tags.
 The features stay OFF for everyone except the account I name in step 12; I publish the consent text myself. Where the guide says TO CONFIRM, read the code or the VM, tell me, and wait if it changes the plan. In steps 12 and 13 I am in Chrome with you: tell me exactly what to click and what to look for, and ask me for the result of each row before moving on.
 When finished, write Docs/orchestration/<deploy day as YYYY-MM-DD>-staging-deploy-record-gre.md as the guide says (the real date, not 2026-12-11) and report what differed. Name the system "LeapSwitch VM behind ls-redesign" and list exactly what, if anything, was done on AWS. Do not commit or push anything unless I ask.
 ```

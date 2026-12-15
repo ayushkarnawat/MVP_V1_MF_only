@@ -1,12 +1,16 @@
-# Staging deploy guide: retire the V1 fund scorer (`sv2-retire-rc2`, migration 0097), 14 Dec 2026
+# Staging deploy guide: retire the V1 fund scorer (`sv2-retire-rc3`, migration 0097), 14 Dec 2026 (tag updated 15 Dec)
 
-**FROZEN: tag `sv2-retire-rc2` (branch `integration/sv2-retire-rc2`), commit `4a02b5ac454e398d30ec03de3accc7be51189e42`.** It is `gre-rc3` (`68530f846c8307db5a6954e925f68ec73651650a`) plus the four V1-retirement commits of the old `sv2-retire-rc` (`d2753c77` SB-16 back end, `41e61ebb` SF-6 front end, `a23e150a` SF-6 test follow-ups, `9544ae72` migration rename; the five merge commits of that branch only brought in `batch/sv2`, which `gre-rc3` already holds) cherry-picked on top, and one commit that renumbers the migration to **`0097_sv2_retire_v1_drop_fund_scores`** (`down_revision = "0096"`, `HEAD_REVISION = "0097"`), and one test fix (the fund-page route test now counts 14 routes, as the V1 `/score` route is gone). **Never deploy the old `sv2-retire-rc` (`76a0db91…`)**: it sits on the old base and its `0085` collides with `0085_gre_spine`.
+**FROZEN (15 Dec 2026): tag `sv2-retire-rc3` (branch `integration/sv2-retire-rc3`), commit `df50235b489ee3e38975b42b0aab1ca55c1ca20f`, Alembic head `0097`.** It is `sv2-retire-rc2` (below) with `gre-rc4` (`b21154a4ebf0688676ba98a4841a6ea07fb15051`, which contains `sv2-rc4` and `explore-rc4`: the admin ad-blocker class rename, the admin search/settings/users/content fixes, the NSE index P/E names, the holdings-history backfill reader, the short-history notice) merged on top, **no text conflict**, no sample regeneration needed. The retirement content (what it removes, the migration) is unchanged. Use `sv2-retire-rc3`, not `sv2-retire-rc2`: `sv2-retire-rc2` lacks the `explore-rc4` fixes, so deploying it after `gre-rc4` would roll them back (`NOT contained` at step 3).
 
-**This is the LAST of four deploys:** `explore-rc3` (0083), `sv2-rc3` (0084), `gre-rc3` (0085 to 0096), then this (0097). The owner wants V1 retired, last, after every earlier check passed. Run by the manager's Claude at the owner's explicit yes; read `deploy-guide-standing-lessons.md` first.
+EVIDENCE_R3
+
+**Superseded (14 Dec): tag `sv2-retire-rc2` (branch `integration/sv2-retire-rc2`), commit `4a02b5ac454e398d30ec03de3accc7be51189e42`.** It is `gre-rc3` (`68530f846c8307db5a6954e925f68ec73651650a`) plus the four V1-retirement commits of the old `sv2-retire-rc` (`d2753c77` SB-16 back end, `41e61ebb` SF-6 front end, `a23e150a` SF-6 test follow-ups, `9544ae72` migration rename; the five merge commits of that branch only brought in `batch/sv2`, which `gre-rc3` already holds) cherry-picked on top, and one commit that renumbers the migration to **`0097_sv2_retire_v1_drop_fund_scores`** (`down_revision = "0096"`, `HEAD_REVISION = "0097"`), and one test fix (the fund-page route test now counts 14 routes, as the V1 `/score` route is gone). **Never deploy the old `sv2-retire-rc` (`76a0db91…`)**: it sits on the old base and its `0085` collides with `0085_gre_spine`.
+
+**This is the LAST of four deploys:** `explore-rc4` (Explore re-deploy, stays 0083), `sv2-rc4` (0084), `gre-rc4` (0085 to 0096), then this (0097). The owner wants V1 retired, last, after every earlier check passed. Run by the manager's Claude at the owner's explicit yes; read `deploy-guide-standing-lessons.md` first.
 
 **System:** the LeapSwitch VM behind `ls-redesign.unifolio.in`; admin site `admin.unifolio.in`. Nothing is done on AWS.
 
-**Baseline:** the VM after the GRE deploy: code at `gre-rc3` = `68530f846c8307db5a6954e925f68ec73651650a`, **Alembic `0096`**. Anything else at step 3: STOP.
+**Baseline:** the VM after the GRE deploy: code at `gre-rc4` = `b21154a4ebf0688676ba98a4841a6ea07fb15051`, **Alembic `0096`**. Anything else at step 3: STOP (HEAD `68530f84…` = the older `gre-rc3`: STOP and ask the owner; the tag contains it, but the Explore guide's "NEXT" section items 10, 11 and 13 would then also be owed).
 
 ## What this removes (read before you start; nothing here can be undone by a downgrade)
 - **Database (migration 0097):** deletes the cached `analytics_sections` rows of section `ranking` whose payload still carries a V1 `composite_score` (they are rebuilt without it by the next analytics recompute), then **drops the `fund_scores` table** (the V1 scores). Its downgrade recreates an **empty** `fund_scores`; the scores and the deleted cache rows come back only by restoring the backup of step 4. Rows of the old `score` analytics section stay in `analytics_sections` but nothing reads them any more (harmless).
@@ -24,15 +28,19 @@
 Ask the owner, in these words: "This drops the old V1 fund scores table and the old Fund Quality Scorer for good; the only way back is restoring today's backup, which also loses anything entered after it. Go?" Proceed only on a clear yes. Confirm the GRE deploy record exists and its checks passed; if not: STOP.
 
 ## Step 2 (A): the tag
-`TAG=sv2-retire-rc2` in every terminal.
+`TAG=sv2-retire-rc3` in every terminal.
 ```bash
 git fetch origin --tags --force && git rev-parse "$TAG^{commit}" && git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}"
+git merge-base --is-ancestor b21154a4ebf0688676ba98a4841a6ea07fb15051 "$TAG^{commit}" && echo gre-rc4-contained
+git merge-base --is-ancestor c39e440d5a35bfb11d09d06d3b18ffae946840b3 "$TAG^{commit}" && echo sv2-rc4-contained
+git merge-base --is-ancestor 2d8fcb6c84dbff42b0156fae53368061c6b53c1d "$TAG^{commit}" && echo explore-rc4-contained
+git merge-base --is-ancestor 4a02b5ac454e398d30ec03de3accc7be51189e42 "$TAG^{commit}" && echo sv2-retire-rc2-contained
 git merge-base --is-ancestor 68530f846c8307db5a6954e925f68ec73651650a "$TAG^{commit}" && echo gre-rc3-contained
 git merge-base --is-ancestor db8bc1ac0613f7fa9624adc17a0f3962b09c26d3 "$TAG^{commit}" && echo sv2-rc3-contained
 git merge-base --is-ancestor efe54cad9214d570137b3344749d1b5b036cf7c4 "$TAG^{commit}" && echo explore-rc3-contained
 git merge-base --is-ancestor 5ccea0535e995bf231bbac4fc1cb855a91a676bc "$TAG^{commit}" && echo mf-rc6-contained
 ```
-The hash must equal `4a02b5ac454e398d30ec03de3accc7be51189e42`; all four lines print. STOP otherwise.
+The hash must equal `df50235b489ee3e38975b42b0aab1ca55c1ca20f`; all eight lines print. STOP otherwise.
 
 ## Step 3 (V): pre-flight, read-only
 ```bash
@@ -42,7 +50,7 @@ cd deploy/leapswitch && sudo docker compose run --rm -T backend alembic current 
 cd /opt/unifolio-redesign && git fetch origin --tags --force && git merge-base --is-ancestor HEAD "$TAG^{commit}" && echo contained || echo 'NOT contained'
 cd deploy/leapswitch && sudo docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) AS v1_rows FROM fund_scores;" -c "SELECT count(*) AS v2_rows FROM fund_score_v2;" -c "SELECT count(*) AS ranking_rows FROM analytics_sections WHERE section = '"'"'ranking'"'"';"' </dev/null
 ```
-Expected: HEAD `68530f846c8307db5a6954e925f68ec73651650a`; record the branch as `<VM_BRANCH>`; no status lines; `0096 (head)`; `contained`. Record the three counts (V1 rows are about to be deleted; V2 rows must be non-zero if the Scorer V2 runs happened). Disk: `sudo docker builder prune -a -f`, then at least 10 GB free (never `--force`). Anything else: STOP.
+Expected: HEAD `b21154a4ebf0688676ba98a4841a6ea07fb15051` (`gre-rc4`); record the branch as `<VM_BRANCH>`; no status lines; `0096 (head)`; `contained`. Record the three counts (V1 rows are about to be deleted; V2 rows must be non-zero if the Scorer V2 runs happened). Disk: `sudo docker builder prune -a -f`, then at least 10 GB free (never `--force`). Anything else: STOP.
 
 ## Step 4 (V): fresh backup. GATE
 `sudo /opt/unifolio-redesign/deploy/leapswitch/scripts/backup.sh < /dev/null; echo backup_exit=$?`, then list the bucket's `postgres/` prefix: **today's dump, taken now, after the GRE deploy**, non-zero size. Write its exact name in the record: **it is the only rollback for the database.** No backup listed: STOP.
@@ -54,7 +62,7 @@ git merge-base --is-ancestor HEAD "$TAG^{commit}" && echo contained || echo 'NOT
 git branch -f before-retire HEAD && git rev-parse before-retire
 git checkout -B "<VM_BRANCH>" "$TAG" && git rev-parse HEAD && git status --short
 ```
-Only on `contained` (STOP otherwise; `git checkout -B` moves the branch whatever it held). `before-retire` is a local bookmark of `gre-rc3` (never pushed). The printed hash equals step 2's.
+Only on `contained` (STOP otherwise; `git checkout -B` moves the branch whatever it held). `before-retire` is a local bookmark of `gre-rc4` (never pushed). The printed hash equals step 2's.
 
 ## Step 6 (V): settings
 `sudo cp -p "$(readlink -f deploy/leapswitch/.env)" /root/env.before-retire.$(date +%F)`. No `.env` change.
@@ -109,7 +117,7 @@ cd /opt/unifolio-redesign/deploy/leapswitch && sudo sh -c 'nohup sh ./scripts/de
 7. Browser console: no errors. `sudo docker compose logs --tail 80 backend </dev/null | grep -ci traceback` is `0`.
 
 ## Rollback (only on the owner's yes): restore, not downgrade
-The V1 data cannot come back through Alembic. **Database:** restore step 4's dump with the standard `restore.sh` procedure (the owner runs it or says so explicitly; it loses everything entered after the dump). **Code:** `cd /opt/unifolio-redesign && git checkout -B "<VM_BRANCH>" before-retire` (= `gre-rc3`), `.env` from step 6, `sudo docker tag leapswitch-backend:before-retire leapswitch-backend:latest`, `cd deploy/leapswitch && sudo sh ./scripts/deploy-redesign.sh && sudo docker compose up -d --force-recreate backend worker caddy </dev/null`. **Order:** restore the database first, then the code (the `gre-rc3` code imports the `FundScore` model and expects the `fund_scores` table). Never run `gre-rc3` on the 0097 schema, and never `alembic downgrade 0096` as a "rollback" (it gives back an empty table, not the scores).
+The V1 data cannot come back through Alembic. **Database:** restore step 4's dump with the standard `restore.sh` procedure (the owner runs it or says so explicitly; it loses everything entered after the dump). **Code:** `cd /opt/unifolio-redesign && git checkout -B "<VM_BRANCH>" before-retire` (= `gre-rc4`), `.env` from step 6, `sudo docker tag leapswitch-backend:before-retire leapswitch-backend:latest`, `cd deploy/leapswitch && sudo sh ./scripts/deploy-redesign.sh && sudo docker compose up -d --force-recreate backend worker caddy </dev/null`. **Order:** restore the database first, then the code (the `gre-rc3` code imports the `FundScore` model and expects the `fund_scores` table). Never run `gre-rc3` on the 0097 schema, and never `alembic downgrade 0096` as a "rollback" (it gives back an empty table, not the scores).
 
 ## Record (filled by the executing Claude)
 `Docs/orchestration/<deploy day as YYYY-MM-DD>-staging-deploy-record-retire-v1.md`: the owner's yes (time and words), baseline and new HEAD, Alembic before and after, backup file name and size, the step 3 and step 8 counts, rehearsal exits, test counts, deploy exit, recompute result, every check in step 11, anything that differed or was not checked, and exactly what (if anything) was done on AWS.
