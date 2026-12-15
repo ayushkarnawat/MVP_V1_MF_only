@@ -22,6 +22,11 @@ class HistoryRow(BaseModel):
 
 class SettingRow(HistoryRow):
     key: str
+    # fix/admin-rc7: what the key accepts, so the page draws a switch, a number box with its range,
+    # a time box or a JSON box. min and max are strings because decimals must not become floats.
+    kind: str | None = None
+    min: str | None = None
+    max: str | None = None
 
 
 def history(db: Session, key: str, *, today: date | None = None) -> list[HistoryRow]:
@@ -44,7 +49,10 @@ def rows(db: Session, today: date) -> list[SettingRow]:
         except SettingsError:
             continue
         current = next((r for r in versions if r.state == "now"), versions[-1])
-        result.append(SettingRow(key=key, **current.model_dump()))
+        spec = setting_spec(key)
+        result.append(SettingRow(key=key, **current.model_dump(), kind=spec.kind,
+                                 min=None if spec.min is None else str(spec.min),
+                                 max=None if spec.max is None else str(spec.max)))
     return result
 
 

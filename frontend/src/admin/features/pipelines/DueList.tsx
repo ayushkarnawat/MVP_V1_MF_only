@@ -7,9 +7,9 @@ export interface DueListProps {
 }
 
 function statusChipClass(status: string): string {
-  if (status === "Late") return "ad-chip ad-chip-neg";
-  if (status === "Due") return "ad-chip ad-chip-warn";
-  return "ad-chip ad-chip-muted";
+  if (status === "Late") return "ufa-chip ufa-chip-neg";
+  if (status === "Due") return "ufa-chip ufa-chip-warn";
+  return "ufa-chip ufa-chip-muted";
 }
 
 export function DueList({ rows }: DueListProps) {
@@ -21,14 +21,14 @@ export function DueList({ rows }: DueListProps) {
     row.last_done,
     <div>
       <a
-        className="ad-pl-lnk"
+        className="ufa-pl-lnk"
         href={row.source_url}
         target="_blank"
         rel="noreferrer"
       >
         {copy.openPage}
       </a>
-      {row.note ? <span className="ad-pl-note">{row.note}</span> : null}
+      {row.note ? <span className="ufa-pl-note">{row.note}</span> : null}
     </div>,
   ]);
 

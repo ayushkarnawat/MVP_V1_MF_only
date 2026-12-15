@@ -1,4 +1,4 @@
-.ad-u-ph {
+.ufa-u-ph {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -6,7 +6,7 @@
   margin-bottom: 24px;
 }
 
-.ad-u-h1 {
+.ufa-u-h1 {
   font-family: var(--font-display, "DM Sans", sans-serif);
   font-size: 24px;
   font-weight: 600;
@@ -15,13 +15,13 @@
   color: var(--ui-text);
 }
 
-.ad-u-sub {
+.ufa-u-sub {
   margin-top: 8px;
   font-size: 14px;
   color: var(--shell-text-body, var(--ui-text-muted));
 }
 
-.ad-u-search-row {
+.ufa-u-search-row {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -29,7 +29,7 @@
   flex-wrap: wrap;
 }
 
-.ad-u-search-wrap {
+.ufa-u-search-wrap {
   position: relative;
   flex: 1;
   min-width: 260px;
@@ -38,70 +38,70 @@
   align-items: center;
 }
 
-.ad-u-search-ic {
+.ufa-u-search-ic {
   position: absolute;
   left: 12px;
   color: var(--ui-text-muted);
   pointer-events: none;
 }
 
-.ad-u-search-inp {
+.ufa-u-search-inp {
   height: 40px;
   padding-left: 36px;
 }
 
-.ad-u-xs {
+.ufa-u-xs {
   font-size: 11.5px;
 }
 
-.ad-u-sm {
+.ufa-u-sm {
   font-size: 12.5px;
 }
 
-.ad-u-mu {
+.ufa-u-mu {
   color: var(--ui-text-muted);
 }
 
-.ad-u-b6 {
+.ufa-u-b6 {
   font-weight: 600;
   color: var(--ui-text);
 }
 
-.ad-u-hits {
+.ufa-u-hits {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 16px;
 }
 
-.ad-u-grid {
+.ufa-u-grid {
   display: grid;
   grid-template-columns: 1fr 1.2fr;
   gap: 16px;
   align-items: start;
 }
 
-.ad-u-col {
+.ufa-u-col {
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
 }
 
-.ad-u-fb {
+.ufa-u-fb {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.ad-u-f {
+.ufa-u-f {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.ad-u-av {
+.ufa-u-av {
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -115,16 +115,16 @@
   flex: none;
 }
 
-.ad-u-chip-pos {
+.ufa-u-chip-pos {
   background: var(--pos-bg);
   color: var(--pos-text);
 }
 
-.ad-u-facts {
+.ufa-u-facts {
   margin-top: 12px;
 }
 
-.ad-u-rw {
+.ufa-u-rw {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -134,22 +134,22 @@
   font-size: 13.5px;
 }
 
-.ad-u-rw:last-child {
+.ufa-u-rw:last-child {
   border-bottom: 0;
 }
 
-.ad-u-actions {
+.ufa-u-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }
 
-.ad-u-action-neg {
+.ufa-u-action-neg {
   color: var(--neg-text);
 }
 
-.ad-u-h3 {
+.ufa-u-h3 {
   font-family: var(--font-display, "DM Sans", sans-serif);
   font-size: 15px;
   font-weight: 600;
@@ -158,26 +158,26 @@
   color: var(--ui-text);
 }
 
-.ad-u-table-wrap {
+.ufa-u-table-wrap {
   overflow-x: auto;
 }
 
-.ad-u-ban-mt {
+.ufa-u-ban-mt {
   margin-top: 14px;
 }
 
-.ad-u-bg-btn {
+.ufa-u-bg-btn {
   margin-top: 12px;
 }
 
-.ad-u-ov {
+.ufa-u-ov {
   position: fixed;
   inset: 0;
   background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
   z-index: 40;
 }
 
-.ad-u-dlg {
+.ufa-u-dlg {
   position: fixed;
   z-index: 41;
   left: 50%;
@@ -197,34 +197,34 @@
   color: var(--ui-text);
 }
 
-.ad-u-dlg-actions {
+.ufa-u-dlg-actions {
   display: flex;
   gap: 10px;
   align-items: center;
 }
 
-.ad-u-btn-grow {
+.ufa-u-btn-grow {
   flex: 1;
 }
 
-.ad-u-field-inp {
+.ufa-u-field-inp {
   height: 40px;
 }
 
-.ad-u-notes-form {
+.ufa-u-notes-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.ad-u-notes-list {
+.ufa-u-notes-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin-bottom: 12px;
 }
 
-.ad-u-note-item {
+.ufa-u-note-item {
   background: var(--ui-card);
   border: 1px solid var(--ui-divider);
   border-radius: 10px;
@@ -232,18 +232,18 @@
   font-size: 13px;
 }
 
-.ad-u-portfolio {
+.ufa-u-portfolio {
   margin-top: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.ad-u-status {
+.ufa-u-status {
   margin-bottom: 12px;
 }
 
-.ad-u-pre {
+.ufa-u-pre {
   margin: 0;
   padding: 12px;
   background: var(--ui-card);
@@ -255,13 +255,13 @@
 }
 
 @media (max-width: 1024px) {
-  .ad-u-grid {
+  .ufa-u-grid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ad-u-dlg {
+  .ufa-u-dlg {
     transition: none;
   }
 }

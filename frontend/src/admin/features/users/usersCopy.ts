@@ -1,6 +1,10 @@
 export const usersCopy = {
   title: "Users & support", subtitle: "Look up an account to help someone. Account details only: no portfolio values, holdings or statements.",
-  searchHint: "Search by email, the last 4 digits of a phone, or an account ID. PAN is never searchable.",
+  // fix/admin-rc7: names now match too (backend users_admin.search), so the hint says so.
+  searchHint: "Search by email, phone (last 4 digits), name or full account ID. PAN is never searchable.",
+  NEW_placeholder: "Search by email, phone or name", NEW_searching: "Searching…",
+  NEW_noMatch: (query: string) => `No account matches “${query}”. Check the spelling, or try the email, the last 4 digits of the phone, or a family member's name.`,
+  NEW_start: "Type at least 2 characters to look up an account. Results appear below; pick one to open it.",
   accountLabels: ["Signed up", "Family members", "Last import", "Last sign-in", "Vault", "Consent records"],
   actions: ["Resend sign-in code", "Unlock sign-in", "Process deletion request"],
   recentProblems: "Recent import problems", problemHeaders: ["When", "Member", "What happened"],

@@ -1,4 +1,4 @@
-.ad-shell {
+.ufa-shell {
   height: 100vh;
   display: flex;
   position: relative;
@@ -10,15 +10,15 @@
   overflow: hidden;
 }
 
-.ad-shell * {
+.ufa-shell * {
   box-sizing: border-box;
 }
 
-.ad-shell svg {
+.ufa-shell svg {
   flex: none;
 }
 
-.ad-sidebar {
+.ufa-sidebar {
   width: 236px;
   flex: none;
   background: var(--ui-card);
@@ -29,7 +29,7 @@
   overflow-y: auto;
 }
 
-.ad-sidebar-logo {
+.ufa-sidebar-logo {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -41,7 +41,7 @@
   color: var(--ui-text);
 }
 
-.ad-sidebar-logo-mark {
+.ufa-sidebar-logo-mark {
   width: 28px;
   height: 28px;
   border-radius: 8px;
@@ -53,18 +53,18 @@
   font-weight: 900;
 }
 
-.ad-sidebar-badge {
+.ufa-sidebar-badge {
   font-size: 10.5px;
   margin-left: 2px;
 }
 
-.ad-sidebar-nav {
+.ufa-sidebar-nav {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.ad-nav-item {
+.ufa-nav-item {
   position: relative;
   display: flex;
   align-items: center;
@@ -83,36 +83,36 @@
   cursor: pointer;
 }
 
-.ad-nav-item:hover {
+.ufa-nav-item:hover {
   background: var(--ui-row-hover);
   color: var(--ui-text);
 }
 
-.ad-nav-item:focus-visible {
+.ufa-nav-item:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: -2px;
 }
 
-.ad-nav-item[aria-current="page"] {
+.ufa-nav-item[aria-current="page"] {
   background: var(--pos-bg);
   color: var(--ui-text);
   font-weight: 600;
   border-bottom: 1.5px solid var(--shell-accent);
 }
 
-.ad-sidebar-footer {
+.ufa-sidebar-footer {
   margin-top: auto;
   border-top: 1px solid var(--ui-divider);
   padding-top: 12px;
 }
 
-.ad-sidebar-note {
+.ufa-sidebar-note {
   padding: 0 10px 8px;
   font-size: 11.5px;
   color: var(--ui-text-muted);
 }
 
-.ad-main {
+.ufa-main {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -120,7 +120,7 @@
   overflow: hidden;
 }
 
-.ad-topbar {
+.ufa-topbar {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -130,34 +130,34 @@
   flex: none;
 }
 
-.ad-topbar-left {
+.ufa-topbar-left {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
 }
 
-.ad-topbar-title {
+.ufa-topbar-title {
   font-weight: 700;
   font-size: 16px;
   color: var(--ui-text);
   white-space: nowrap;
 }
 
-.ad-topbar-host {
+.ufa-topbar-host {
   font-size: 11.5px;
   color: var(--ui-text-muted);
   white-space: nowrap;
 }
 
-.ad-topbar-right {
+.ufa-topbar-right {
   margin-left: auto;
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.ad-search-wrap {
+.ufa-search-wrap {
   position: relative;
   display: flex;
   align-items: center;
@@ -171,12 +171,12 @@
   color: var(--ui-text-muted);
 }
 
-.ad-search-wrap:focus-within {
+.ufa-search-wrap:focus-within {
   border-color: var(--shell-accent);
   box-shadow: 0 0 0 3px var(--pos-bg);
 }
 
-.ad-search-input {
+.ufa-search-input {
   border: 0;
   outline: none;
   background: transparent;
@@ -186,11 +186,11 @@
   min-width: 0;
 }
 
-.ad-search-input::placeholder {
+.ufa-search-input::placeholder {
   color: var(--ui-text-muted);
 }
 
-.ad-session-left {
+.ufa-session-left {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -199,13 +199,13 @@
   white-space: nowrap;
 }
 
-.ad-user-box {
+.ufa-user-box {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.ad-avatar {
+.ufa-avatar {
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -218,22 +218,22 @@
   background: var(--c4);
 }
 
-.ad-user-meta {
+.ufa-user-meta {
   line-height: 1.2;
 }
 
-.ad-user-name {
+.ufa-user-name {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--ui-text);
 }
 
-.ad-user-role {
+.ufa-user-role {
   font-size: 10.5px;
   padding: 0 7px;
 }
 
-.ad-session-banner {
+.ufa-session-banner {
   display: flex;
   gap: 10px;
   align-items: center;
@@ -246,16 +246,16 @@
   flex: none;
 }
 
-.ad-session-banner-icon {
+.ufa-session-banner-icon {
   color: var(--warn-text);
   flex: none;
 }
 
-.ad-session-banner-text {
+.ufa-session-banner-text {
   flex: 1;
 }
 
-.ad-session-stay {
+.ufa-session-stay {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -271,12 +271,12 @@
   white-space: nowrap;
 }
 
-.ad-session-stay:focus-visible {
+.ufa-session-stay:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
-.ad-content {
+.ufa-content {
   padding: 24px;
   position: relative;
   flex: 1;
@@ -284,8 +284,69 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ad-shell * {
+  .ufa-shell * {
     transition: none;
     animation: none;
   }
+}
+
+/* fix/admin-rc7: results of the top search (pages, settings, fund houses, users). */
+.ufa-search-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 420px;
+  max-height: 420px;
+  overflow-y: auto;
+  background: var(--ui-elevated);
+  border: 1px solid var(--shell-border-input);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--ui-text) 12%, transparent);
+  padding: 6px;
+  z-index: 50;
+  color: var(--ui-text);
+}
+
+.ufa-search-group {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+
+.ufa-search-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.ufa-search-item.is-active,
+.ufa-search-item:hover {
+  background: var(--ui-row-hover);
+}
+
+.ufa-search-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ufa-search-item-hint {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+}
+
+.ufa-search-note {
+  padding: 10px;
+  font-size: 12.5px;
+  color: var(--ui-text-muted);
+  line-height: 1.45;
 }

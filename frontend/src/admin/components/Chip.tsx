@@ -9,7 +9,7 @@ interface ChipProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 export function Chip({ tone = "muted", className, children, ...rest }: ChipProps) {
-  const classes = className ? `ad-chip ad-chip-${tone} ${className}` : `ad-chip ad-chip-${tone}`;
+  const classes = className ? `ufa-chip ufa-chip-${tone} ${className}` : `ufa-chip ufa-chip-${tone}`;
   return (
     <span className={classes} data-tone={tone} {...rest}>
       {children}

@@ -1,0 +1,166 @@
+{
+  "next": null,
+  "rows": [
+    {
+      "action_text": "users.search",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "— → {\"rows\":1}",
+      "id": 16,
+      "module": "Users",
+      "reason": "Search accounts",
+      "role": "owner",
+      "who": "Invented Owner"
+    },
+    {
+      "action_text": "users.read",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "—",
+      "id": 15,
+      "module": "Users",
+      "reason": "Read account support details",
+      "role": "owner",
+      "who": "Invented Owner"
+    },
+    {
+      "action_text": "Approved setting classifier.override.[token]",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "{\"asset_class\": \"debt\", \"debt_type\": \"medium_long\", \"tax_class\": \"specified\", \"reason\": \"Synthetic wire override\"} → {\"asset_class\": \"debt\", \"debt_type\": \"medium_long\", \"tax_class\": \"specified\", \"reason\": \"Synthetic wire override\"}",
+      "id": 14,
+      "module": "Rules",
+      "reason": "Synthetic owner approval",
+      "role": "owner",
+      "who": "Invented Owner"
+    },
+    {
+      "action_text": "Proposed setting classifier.override.[token]",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "— → {\"asset_class\": \"debt\", \"debt_type\": \"medium_long\", \"tax_class\": \"specified\", \"reason\": \"Synthetic wire override\"}",
+      "id": 13,
+      "module": "Rules",
+      "reason": "Synthetic wire override",
+      "role": "ops",
+      "who": "Invented Operator"
+    },
+    {
+      "action_text": "Approved setting scenario.[token].spread_pp.unrated",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "2 → 2",
+      "id": 12,
+      "module": "Rules",
+      "reason": "Synthetic owner approval",
+      "role": "owner",
+      "who": "Invented Owner"
+    },
+    {
+      "action_text": "Proposed setting scenario.[token].spread_pp.unrated",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "— → 2",
+      "id": 11,
+      "module": "Rules",
+      "reason": "Synthetic wire assumption",
+      "role": "ops",
+      "who": "Invented Operator"
+    },
+    {
+      "action_text": "Approved setting scenario.[token].spread_pp.a_and_below",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "1.5 → 1.5",
+      "id": 10,
+      "module": "Rules",
+      "reason": "Synthetic owner approval",
+      "role": "owner",
+      "who": "Invented Owner"
+    },
+    {
+      "action_text": "Proposed setting scenario.[token].spread_pp.a_and_below",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "— → 1.5",
+      "id": 9,
+      "module": "Rules",
+      "reason": "Synthetic wire assumption",
+      "role": "ops",
+      "who": "Invented Operator"
+    },
+    {
+      "action_text": "Approved setting scenario.[token].spread_pp.aa",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "0.4 → 0.4",
+      "id": 8,
+      "module": "Rules",
+      "reason": "Synthetic owner approval",
+      "role": "owner",
+      "who": "Invented Owner"
+    },
+    {
+      "action_text": "Proposed setting scenario.[token].spread_pp.aa",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "— → 0.4",
+      "id": 7,
+      "module": "Rules",
+      "reason": "Synthetic wire assumption",
+      "role": "ops",
+      "who": "Invented Operator"
+    },
+    {
+      "action_text": "Approved setting scenario.[token].spread_pp.aaa_a1plus",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "0.1 → 0.1",
+      "id": 6,
+      "module": "Rules",
+      "reason": "Synthetic owner approval",
+      "role": "owner",
+      "who": "Invented Owner"
+    },
+    {
+      "action_text": "Proposed setting scenario.[token].spread_pp.aaa_a1plus",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "— → 0.1",
+      "id": 5,
+      "module": "Rules",
+      "reason": "Synthetic wire assumption",
+      "role": "ops",
+      "who": "Invented Operator"
+    },
+    {
+      "action_text": "Approved setting scenario.[token].spread_pp.sovereign",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "0 → 0",
+      "id": 4,
+      "module": "Rules",
+      "reason": "Synthetic owner approval",
+      "role": "owner",
+      "who": "Invented Owner"
+    },
+    {
+      "action_text": "Proposed setting scenario.[token].spread_pp.sovereign",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "— → 0",
+      "id": 3,
+      "module": "Rules",
+      "reason": "Synthetic wire assumption",
+      "role": "ops",
+      "who": "Invented Operator"
+    },
+    {
+      "action_text": "Approved setting scenario.[token].rate_change_pp",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "1 → 1",
+      "id": 2,
+      "module": "Rules",
+      "reason": "Synthetic owner approval",
+      "role": "owner",
+      "who": "Invented Owner"
+    },
+    {
+      "action_text": "Proposed setting scenario.[token].rate_change_pp",
+      "at": "2026-12-04T12:00:00Z",
+      "before_after": "— → 1",
+      "id": 1,
+      "module": "Rules",
+      "reason": "Synthetic wire assumption",
+      "role": "ops",
+      "who": "Invented Operator"
+    }
+  ],
+  "total": 16
+}

@@ -19,4 +19,15 @@ export const contentCopy = {
   NEW_reason: "Reason", NEW_confirm: "Confirm", NEW_cancel: "Cancel", NEW_testSend: "Send a test to me", NEW_approve: "Record approval",
   NEW_notPublishable: "This version is already published or retired, so it cannot be published again.",
   NEW_published: "Published",
+  // NEW (fix/admin-rc7): how to publish a consent text, and the missing-Vault-draft state; supplied for owner review.
+  NEW_helpTitle: "Publishing a consent text, for example the Vault consent",
+  NEW_helpSteps: [
+    "In Consent texts, pick the row, for example “Vault: storing documents”. Its wording shows on the right.",
+    "When legal has OK'd that wording, press “Record approval” and give the reason (for example who gave the legal OK).",
+    "Then press “Publish (needs legal OK)”. Users are asked to accept the new version the next time they use the feature.",
+  ],
+  NEW_helpOwnerOnly: "Only an Owner can record approval and publish.",
+  NEW_vaultMissing: "The Vault consent drafts are not in the list yet.",
+  NEW_seed: "Create the Vault consent drafts",
+  NEW_seedFailed: "Could not create them. Reload the page and try again.",
 } as const;

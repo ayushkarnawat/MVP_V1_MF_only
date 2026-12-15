@@ -12,7 +12,7 @@ export interface VerifyPanelProps {
 export function StatusChip({ status }: { status: string }) {
   const isVerified = status.toLowerCase().startsWith("verified");
   return (
-    <span className={`ad-chip ${isVerified ? "ad-ref-chip-pos" : "ad-ref-chip-warn"}`}>
+    <span className={`ufa-chip ${isVerified ? "ufa-ref-chip-pos" : "ufa-ref-chip-warn"}`}>
       {status}
     </span>
   );
@@ -20,23 +20,23 @@ export function StatusChip({ status }: { status: string }) {
 
 export function VerifyPanel({ entry, data, canWrite, onAction }: VerifyPanelProps) {
   return (
-    <div className="ad-card ad-ref-panel">
-      <div className="ad-ref-panel-head">
-        <span className="ad-ref-h3">{entry.name}</span>
+    <div className="ufa-card ufa-ref-panel">
+      <div className="ufa-ref-panel-head">
+        <span className="ufa-ref-h3">{entry.name}</span>
         <StatusChip status={entry.status} />
       </div>
-      <div className="ad-ref-note">{copy.panelNote}</div>
-      <div className="ad-ref-compare">
-        <div className="ad-ref-box-old">
-          <div className="ad-eyebrow">{copy.oldLabel}</div>
-          <div className="ad-ref-val">
+      <div className="ufa-ref-note">{copy.panelNote}</div>
+      <div className="ufa-ref-compare">
+        <div className="ufa-ref-box-old">
+          <div className="ufa-eyebrow">{copy.oldLabel}</div>
+          <div className="ufa-ref-val">
             <div>{entry.current_email ?? data.current_email}</div>
             <div>{entry.phone ?? data.phone}</div>
           </div>
         </div>
-        <div className="ad-ref-box-new">
-          <div className="ad-eyebrow">{copy.fetchedLabel}</div>
-          <div className="ad-ref-val">
+        <div className="ufa-ref-box-new">
+          <div className="ufa-eyebrow">{copy.fetchedLabel}</div>
+          <div className="ufa-ref-val">
             <div>{entry.fetched_email ?? data.fetched_email}</div>
             <div>{entry.phone ?? data.phone}</div>
           </div>
@@ -47,17 +47,17 @@ export function VerifyPanel({ entry, data, canWrite, onAction }: VerifyPanelProp
           href={entry.source_url}
           target="_blank"
           rel="noreferrer"
-          className="ad-ref-lnk"
+          className="ufa-ref-lnk"
         >
           {copy.openSource}
         </a>{" "}
-        <span className="ad-ref-xs-mu">{copy.sourceNote}</span>
+        <span className="ufa-ref-xs-mu">{copy.sourceNote}</span>
       </div>
       {canWrite ? (
-        <div className="ad-ref-btn-row">
+        <div className="ufa-ref-btn-row">
           <button
             type="button"
-            className="ad-btn ad-btn-s ad-ref-verify-btn"
+            className="ufa-btn ufa-btn-s ufa-ref-verify-btn"
             data-testid="mf-ad-reference-verify"
             data-clickable=""
             data-effect="verify-reference"
@@ -80,7 +80,7 @@ export function VerifyPanel({ entry, data, canWrite, onAction }: VerifyPanelProp
           </button>
           <button
             type="button"
-            className="ad-btn ad-btn-o ad-btn-s"
+            className="ufa-btn ufa-btn-o ufa-btn-s"
             data-testid="mf-ad-reference-keep-old"
             data-clickable=""
             data-effect="keep-old-reference"
@@ -90,7 +90,7 @@ export function VerifyPanel({ entry, data, canWrite, onAction }: VerifyPanelProp
           </button>
         </div>
       ) : null}
-      <div className="ad-ref-xs-mu">{copy.publishNote}</div>
+      <div className="ufa-ref-xs-mu">{copy.publishNote}</div>
     </div>
   );
 }

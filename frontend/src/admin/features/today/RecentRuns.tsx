@@ -91,15 +91,15 @@ function OutcomeIcon({ status }: { status: RunRow["status"] | "scheduled" }) {
 
 export function RecentRuns({ runs }: RecentRunsProps) {
   return (
-    <section className="ad-today-card ad-today-runs-card">
-      <div className="ad-today-runs-head">
-        <h3 className="ad-today-h3">{copy.recentRuns}</h3>
-        <Link className="ad-today-link" to="/admin/jobs">
+    <section className="ufa-today-card ufa-today-runs-card">
+      <div className="ufa-today-runs-head">
+        <h3 className="ufa-today-h3">{copy.recentRuns}</h3>
+        <Link className="ufa-today-link" to="/admin/jobs">
           {copy.allRuns}
         </Link>
       </div>
-      <div className="ad-today-table-wrap">
-        <table className="ad-today-table" data-testid="mf-ad-today-runs">
+      <div className="ufa-today-table-wrap">
+        <table className="ufa-today-table" data-testid="mf-ad-today-runs">
           <thead>
             <tr>
               {copy.runHeaders.map((header) => (

@@ -1,7 +1,12 @@
-"""Backfill completed disclosure months; AMC intake wiring is a follow-up.
+"""Backfill completed disclosure months into scheme_holdings_history.
 
-Intake supplies an ArchiveReader to main(). Until then, the standalone CLI
-reports no archive and writes nothing. No live downloads are attempted here.
+Sources (--source, default bucket): "bucket" reads the raw files the daily disclosure job kept in
+PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET (portfolio-disclosures/<amc>/<yyyy-mm>/); "public" downloads the
+fund house's own monthly files through the daily job's locator, paced by --pace-seconds before every
+request (public downloads: get the owner's yes first); "both" tries the bucket first, then the site.
+Files go through the daily job's own parser, matcher and sum check; see
+app/services/analytics/portfolio_disclosure_backfill.py. Always run --dry-run first: it reads and
+parses but writes nothing.
 Commits are all-or-nothing per run: any reader or write failure rolls back
 every row staged by that invocation.
 Undo deletes by run_id alone; --amc is optional and does not restrict undo.
@@ -28,24 +33,13 @@ from sqlalchemy.orm import Session
 from app.db.session import SessionLocal
 from app.models.enums import DisclosureBatchStatus
 from app.models.reference import DisclosureBatch, Scheme, SchemeHolding, SchemeHoldingHistory
+from app.services.analytics.portfolio_disclosure_backfill import (
+    DEFAULT_PACE_SECONDS, ArchiveHolding, DisclosureArchiveReader, UnknownFundHouseError, build_sources,
+)
 
 logger = logging.getLogger(__name__)
 
-
-@dataclass(frozen=True)
-class ArchiveHolding:
-    scheme_id: UUID
-    isin: str | None
-    name: str
-    sector: str | None
-    weight_pct: Decimal
-    shares: Decimal | None
-    market_value: Decimal
-    rating_raw: str | None = None
-    rating_bucket: str | None = None
-    ytm: Decimal | None = None
-    maturity_date: date | None = None
-    instrument_kind: str | None = None
+__all__ = ["ArchiveHolding", "ArchiveReader", "BackfillResult", "main", "run"]
 
 
 class ArchiveReader(Protocol):
@@ -165,12 +159,20 @@ def main(
     modes.add_argument("--dry-run", action="store_true")
     modes.add_argument("--commit", action="store_true")
     modes.add_argument("--undo", type=UUID, metavar="run_id")
+    parser.add_argument("--source", choices=("bucket", "public", "both"), default="bucket",
+                        help="Where to read old months from (default: the archive bucket only)")
+    parser.add_argument("--pace-seconds", type=Decimal, default=DEFAULT_PACE_SECONDS,
+                        help="Pause before every request to a fund house's site (public source)")
     args = parser.parse_args(argv)
     if args.undo is None and not args.amc:
         parser.error("--amc is required for --dry-run and --commit")
     if args.months < 1:
         parser.error("--months must be positive")
+    if not args.pace_seconds.is_finite() or args.pace_seconds < 0:
+        parser.error("--pace-seconds must be zero or more")
     with SessionLocal() as db:
+        summary = None
+        missing: list[str] = []
         try:
             if args.undo is not None:
                 deleted = db.execute(delete(SchemeHoldingHistory).where(
@@ -178,14 +180,20 @@ def main(
                 ))
                 result = BackfillResult(amc=args.amc, run_id=str(args.undo), rows_deleted=deleted.rowcount)
             else:
+                active = reader
+                if active is None:
+                    sources, missing = build_sources(args.source, pace_seconds=args.pace_seconds)
+                    if sources:
+                        active = DisclosureArchiveReader(db, args.amc, sources)
+                        summary = active
                 result = run(
-                    db, reader if reader is not None else UnconfiguredReader(),
+                    db, active if active is not None else UnconfiguredReader(),
                     amc=args.amc, months=args.months, today=today if today is not None else date.today(),
                     dry_run=args.dry_run,
                 )
             if not args.dry_run and result.status != "no_archive":
                 db.commit()
-        except UnknownSchemeError as error:
+        except (UnknownSchemeError, UnknownFundHouseError) as error:
             db.rollback()
             print(f"Error: {error}", file=sys.stderr)
             return 1
@@ -193,8 +201,14 @@ def main(
             db.rollback()
             raise
         payload = asdict(result)
-        payload["reader_configured"] = reader is not None
-        print(json.dumps(payload))
+        payload["reader_configured"] = reader is not None or summary is not None
+        if args.undo is None and reader is None:
+            payload["source"] = args.source
+            if missing:
+                payload["source_unavailable"] = missing
+            if summary is not None:
+                payload["reader"] = summary.summary()
+        print(json.dumps(payload, default=str))
     return 0
 
 

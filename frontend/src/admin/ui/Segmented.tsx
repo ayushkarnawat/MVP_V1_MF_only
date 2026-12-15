@@ -25,7 +25,7 @@ export function Segmented<T extends string = string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="ad-seg"
+      className="ufa-seg"
       data-testid={testId}
     >
       {items.map((item) => {
@@ -39,7 +39,7 @@ export function Segmented<T extends string = string>({
             disabled={item.disabled}
             data-clickable=""
             data-effect="select-segment"
-            className={`ad-seg-btn${selected ? " is-on" : ""}`}
+            className={`ufa-seg-btn${selected ? " is-on" : ""}`}
             onClick={() => {
               if (!item.disabled) onChange(item.value);
             }}

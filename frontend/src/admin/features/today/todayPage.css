@@ -1,4 +1,4 @@
-.ad-today-ph {
+.ufa-today-ph {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -6,7 +6,7 @@
   margin-bottom: 24px;
 }
 
-.ad-today-h1 {
+.ufa-today-h1 {
   font-size: 24px;
   font-weight: 600;
   margin: 0;
@@ -14,13 +14,13 @@
   color: var(--ui-text);
 }
 
-.ad-today-sub {
+.ufa-today-sub {
   margin-top: 8px;
   font-size: 14px;
   color: var(--shell-text-body);
 }
 
-.ad-today-refresh {
+.ufa-today-refresh {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -37,16 +37,16 @@
   cursor: pointer;
 }
 
-.ad-today-refresh:hover {
+.ufa-today-refresh:hover {
   border-color: var(--ui-border-hover);
 }
 
-.ad-today-refresh:focus-visible {
+.ufa-today-refresh:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
-.ad-today-card {
+.ufa-today-card {
   background: var(--ui-elevated);
   border: 1px solid var(--ui-divider);
   border-radius: 14px;
@@ -55,18 +55,18 @@
   min-width: 0;
 }
 
-.ad-today-tiles {
+.ufa-today-tiles {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 16px;
   margin-bottom: 16px;
 }
 
-.ad-today-tile {
+.ufa-today-tile {
   padding: 16px;
 }
 
-.ad-today-eyebrow {
+.ufa-today-eyebrow {
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -74,7 +74,7 @@
   color: var(--ui-text-muted);
 }
 
-.ad-today-tile-val {
+.ufa-today-tile-val {
   font-size: 20px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -82,31 +82,31 @@
   color: var(--ui-text);
 }
 
-.ad-today-tile-val[data-tone="pos"] {
+.ufa-today-tile-val[data-tone="pos"] {
   color: var(--pos-text);
 }
 
-.ad-today-tile-val[data-tone="warn"] {
+.ufa-today-tile-val[data-tone="warn"] {
   color: var(--warn-text);
 }
 
-.ad-today-tile-val[data-tone="neg"] {
+.ufa-today-tile-val[data-tone="neg"] {
   color: var(--neg-text);
 }
 
-.ad-today-tile-note {
+.ufa-today-tile-note {
   font-size: 11.5px;
   color: var(--ui-text-muted);
   margin-top: 4px;
 }
 
-.ad-today-row2 {
+.ufa-today-row2 {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
   gap: 16px;
 }
 
-.ad-today-card-head {
+.ufa-today-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -114,7 +114,7 @@
   margin-bottom: 10px;
 }
 
-.ad-today-h3 {
+.ufa-today-h3 {
   font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
@@ -122,17 +122,17 @@
   color: var(--ui-text);
 }
 
-.ad-today-h3-spaced {
+.ufa-today-h3-spaced {
   margin-bottom: 10px;
 }
 
-.ad-today-empty {
+.ufa-today-empty {
   font-size: 13px;
   color: var(--ui-text-muted);
   padding: 10px 0;
 }
 
-.ad-today-need-row {
+.ufa-today-need-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -142,18 +142,18 @@
   font-size: 13.5px;
 }
 
-.ad-today-need-row:last-child {
+.ufa-today-need-row:last-child {
   border-bottom: 0;
 }
 
-.ad-today-need-left {
+.ufa-today-need-left {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
 }
 
-.ad-today-link {
+.ufa-today-link {
   color: var(--pos-text);
   font-weight: 600;
   font-size: 12.5px;
@@ -161,25 +161,25 @@
   white-space: nowrap;
 }
 
-.ad-today-link:hover {
+.ufa-today-link:hover {
   text-decoration: underline;
 }
 
-.ad-today-link:focus-visible {
+.ufa-today-link:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
-.ad-today-bar-item {
+.ufa-today-bar-item {
   margin-bottom: 12px;
 }
 
-.ad-today-bar-item:last-child {
+.ufa-today-bar-item:last-child {
   margin-bottom: 0;
 }
 
-.ad-today-bar-label {
+.ufa-today-bar-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -187,12 +187,12 @@
   font-size: 12.5px;
 }
 
-.ad-today-bar-val {
+.ufa-today-bar-val {
   color: var(--ui-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.ad-today-bar-track {
+.ufa-today-bar-track {
   height: 8px;
   background: var(--ui-row-hover);
   border-radius: 99px;
@@ -201,21 +201,21 @@
   margin-top: 6px;
 }
 
-.ad-today-bar-fill {
+.ufa-today-bar-fill {
   display: block;
   height: 100%;
   background: var(--c1);
 }
 
-.ad-today-bar-fill[data-tone="warn"] {
+.ufa-today-bar-fill[data-tone="warn"] {
   background: var(--c6);
 }
 
-.ad-today-runs-card {
+.ufa-today-runs-card {
   margin-top: 16px;
 }
 
-.ad-today-runs-head {
+.ufa-today-runs-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -223,17 +223,17 @@
   margin-bottom: 6px;
 }
 
-.ad-today-table-wrap {
+.ufa-today-table-wrap {
   overflow-x: auto;
 }
 
-.ad-today-table {
+.ufa-today-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
 
-.ad-today-table th {
+.ufa-today-table th {
   text-align: left;
   font-size: 11px;
   font-weight: 600;
@@ -245,7 +245,7 @@
   white-space: nowrap;
 }
 
-.ad-today-table td {
+.ufa-today-table td {
   padding: 11px 10px;
   border-bottom: 1px solid var(--ui-divider);
   font-variant-numeric: tabular-nums;
@@ -253,33 +253,33 @@
   color: var(--ui-text);
 }
 
-.ad-today-table tr:last-child td {
+.ufa-today-table tr:last-child td {
   border-bottom: 0;
 }
 
-.ad-today-mono {
+.ufa-today-mono {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 12.5px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ad-today * {
+  .ufa-today * {
     transition: none;
     animation: none;
   }
 }
 
 /* fix/admin-rc6: a long list of names in a Needs-a-person line folds behind "Show all N". */
-.ad-today-more {
+.ufa-today-more {
   display: inline;
   margin-left: 4px;
 }
-.ad-today-more > summary {
+.ufa-today-more > summary {
   display: inline;
   cursor: pointer;
   color: var(--pos-text);
 }
-.ad-today-more[open] > span {
+.ufa-today-more[open] > span {
   display: block;
   margin-top: 4px;
 }

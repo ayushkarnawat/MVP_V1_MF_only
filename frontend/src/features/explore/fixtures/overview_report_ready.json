@@ -209,5 +209,10 @@
       "status": "unavailable",
       "reason": "no_category_benchmark"
     }
+  },
+  "history_status": {
+    "sufficient": true,
+    "nav_days": 5,
+    "since": "2023-11-30"
   }
 }

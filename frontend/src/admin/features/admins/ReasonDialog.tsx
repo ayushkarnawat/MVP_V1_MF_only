@@ -82,41 +82,41 @@ export function ReasonDialog({
   }
 
   return (
-    <div className="ad-admins-overlay">
+    <div className="ufa-admins-overlay">
       <div
-        className="ad-admins-backdrop"
+        className="ufa-admins-backdrop"
         aria-hidden="true"
         onClick={() => {
           if (!submitting) onClose();
         }}
       />
       <div
-        className="ad-admins-dialog"
+        className="ufa-admins-dialog"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="ad-admins-reason-title"
+        aria-labelledby="ufa-admins-reason-title"
       >
-        <div className="ad-admins-dialog-head">
-          <h2 id="ad-admins-reason-title" className="ad-admins-dialog-title">
+        <div className="ufa-admins-dialog-head">
+          <h2 id="ufa-admins-reason-title" className="ufa-admins-dialog-title">
             {dialogTitle(action)}
           </h2>
         </div>
 
-        <div className="ad-admins-muted">{targetName}</div>
+        <div className="ufa-admins-muted">{targetName}</div>
 
-        <form className="ad-admins-form" noValidate onSubmit={handleSubmit}>
+        <form className="ufa-admins-form" noValidate onSubmit={handleSubmit}>
           {action === "role" ? (
-            <div className="ad-admins-field">
+            <div className="ufa-admins-field">
               <label
-                className="ad-admins-label"
-                htmlFor="ad-admins-reason-role"
+                className="ufa-admins-label"
+                htmlFor="ufa-admins-reason-role"
               >
                 {copy.NEW_role}
               </label>
               <select
                 ref={roleRef}
-                id="ad-admins-reason-role"
-                className="ad-admins-select"
+                id="ufa-admins-reason-role"
+                className="ufa-admins-select"
                 value={role}
                 onChange={(event) => setRole(event.target.value as AdminRole)}
               >
@@ -129,17 +129,17 @@ export function ReasonDialog({
             </div>
           ) : null}
 
-          <div className="ad-admins-field">
+          <div className="ufa-admins-field">
             <label
-              className="ad-admins-label"
-              htmlFor="ad-admins-reason-input"
+              className="ufa-admins-label"
+              htmlFor="ufa-admins-reason-input"
             >
               {copy.NEW_reason}
             </label>
             <textarea
               ref={reasonRef}
-              id="ad-admins-reason-input"
-              className="ad-admins-textarea"
+              id="ufa-admins-reason-input"
+              className="ufa-admins-textarea"
               data-testid="mf-ad-admins-reason"
               required
               value={reason}
@@ -148,15 +148,15 @@ export function ReasonDialog({
           </div>
 
           {error ? (
-            <div role="alert" className="ad-admins-alert">
+            <div role="alert" className="ufa-admins-alert">
               {error}
             </div>
           ) : null}
 
-          <div className="ad-admins-dialog-foot">
+          <div className="ufa-admins-dialog-foot">
             <button
               type="button"
-              className="ad-admins-btn-outline"
+              className="ufa-admins-btn-outline"
               data-clickable
               data-effect="cancel-admin-reason"
               disabled={submitting}
@@ -166,7 +166,7 @@ export function ReasonDialog({
             </button>
             <button
               type="submit"
-              className="ad-admins-btn-primary"
+              className="ufa-admins-btn-primary"
               data-clickable
               data-effect="confirm-admin-reason"
               disabled={submitting}

@@ -25,7 +25,7 @@ export function Switch({
       data-clickable=""
       data-effect="toggle-switch"
       data-testid={testId}
-      className={`ad-sw${on ? "" : " is-off"}`}
+      className={`ufa-sw${on ? "" : " is-off"}`}
       onClick={() => {
         if (!disabled) onToggle();
       }}

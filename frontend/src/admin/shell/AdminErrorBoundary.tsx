@@ -20,7 +20,7 @@ export class AdminErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.failed) {
       return (
-        <div role="alert" className="ad-hint ad-hint-err" data-testid="mf-ad-page-error">
+        <div role="alert" className="ufa-hint ufa-hint-err" data-testid="mf-ad-page-error">
           {adminErrorCopy.message}
           {this.state.detail && <pre data-testid="mf-ad-page-error-detail">{this.state.detail}</pre>}
         </div>

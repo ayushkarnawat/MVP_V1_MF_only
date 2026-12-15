@@ -81,21 +81,21 @@ export function LogRequestDialog({ onClose, onSaved }: LogRequestDialogProps) {
 
   return (
     <>
-      <div className="ad-p-ov" aria-hidden="true" onClick={onClose} />
+      <div className="ufa-p-ov" aria-hidden="true" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="ad-p-dlg"
+        className="ufa-p-dlg"
         onKeyDown={handleKeyDown}
       >
-        <div className="ad-p-fb">
-          <h2 id={titleId} className="ad-h2">
+        <div className="ufa-p-fb">
+          <h2 id={titleId} className="ufa-h2">
             {copy.log}
           </h2>
           <button
             type="button"
-            className="ad-drawer-close"
+            className="ufa-drawer-close"
             aria-label={copy.NEW_cancel}
             data-clickable=""
             data-effect="close-log-privacy-request"
@@ -118,31 +118,31 @@ export function LogRequestDialog({ onClose, onSaved }: LogRequestDialogProps) {
         </div>
 
         <div>
-          <label htmlFor={accountFieldId} className="ad-lbl">
+          <label htmlFor={accountFieldId} className="ufa-lbl">
             {copy.NEW_account}
           </label>
           <input
             id={accountFieldId}
             type="text"
-            className={`ad-inp ad-p-field-inp${accountError ? " is-err" : ""}`}
+            className={`ufa-inp ufa-p-field-inp${accountError ? " is-err" : ""}`}
             aria-invalid={accountError ? true : undefined}
             value={accountId}
             onChange={(event) => setAccountId(event.target.value)}
           />
           {accountError ? (
-            <div role="alert" className="ad-hint ad-hint-err">
+            <div role="alert" className="ufa-hint ufa-hint-err">
               {accountError}
             </div>
           ) : null}
         </div>
 
         <div>
-          <label htmlFor={kindFieldId} className="ad-lbl">
+          <label htmlFor={kindFieldId} className="ufa-lbl">
             {copy.NEW_kind}
           </label>
           <select
             id={kindFieldId}
-            className="ad-inp ad-p-field-inp"
+            className="ufa-inp ufa-p-field-inp"
             value={kind}
             onChange={(event) => setKind(event.target.value as PrivacyKind)}
           >
@@ -155,38 +155,38 @@ export function LogRequestDialog({ onClose, onSaved }: LogRequestDialogProps) {
         </div>
 
         <div>
-          <label htmlFor={detailFieldId} className="ad-lbl">
+          <label htmlFor={detailFieldId} className="ufa-lbl">
             {copy.NEW_detail}
           </label>
           <input
             id={detailFieldId}
             type="text"
-            className={`ad-inp ad-p-field-inp${detailError ? " is-err" : ""}`}
+            className={`ufa-inp ufa-p-field-inp${detailError ? " is-err" : ""}`}
             aria-invalid={detailError ? true : undefined}
             value={detail}
             onChange={(event) => setDetail(event.target.value)}
           />
           {detailError ? (
-            <div role="alert" className="ad-hint ad-hint-err">
+            <div role="alert" className="ufa-hint ufa-hint-err">
               {detailError}
             </div>
           ) : null}
         </div>
 
         <div>
-          <label htmlFor={receivedFieldId} className="ad-lbl">
+          <label htmlFor={receivedFieldId} className="ufa-lbl">
             {copy.NEW_received}
           </label>
           <input
             id={receivedFieldId}
             type="datetime-local"
-            className={`ad-inp ad-p-field-inp${receivedError ? " is-err" : ""}`}
+            className={`ufa-inp ufa-p-field-inp${receivedError ? " is-err" : ""}`}
             aria-invalid={receivedError ? true : undefined}
             value={receivedAt}
             onChange={(event) => setReceivedAt(event.target.value)}
           />
           {receivedError ? (
-            <div role="alert" className="ad-hint ad-hint-err">
+            <div role="alert" className="ufa-hint ufa-hint-err">
               {receivedError}
             </div>
           ) : null}
@@ -206,10 +206,10 @@ export function LogRequestDialog({ onClose, onSaved }: LogRequestDialogProps) {
           </Banner>
         ) : null}
 
-        <div className="ad-p-dlg-actions">
+        <div className="ufa-p-dlg-actions">
           <button
             type="button"
-            className="ad-btn ad-p-btn-grow"
+            className="ufa-btn ufa-p-btn-grow"
             disabled={submitting}
             data-clickable=""
             data-effect="save-privacy-request"
@@ -219,7 +219,7 @@ export function LogRequestDialog({ onClose, onSaved }: LogRequestDialogProps) {
           </button>
           <button
             type="button"
-            className="ad-btn ad-btn-o"
+            className="ufa-btn ufa-btn-o"
             data-clickable=""
             data-effect="cancel-log-privacy-request"
             onClick={onClose}

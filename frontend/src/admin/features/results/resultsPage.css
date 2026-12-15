@@ -1,4 +1,4 @@
-.ad-res-ph {
+.ufa-res-ph {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -6,7 +6,7 @@
   margin-bottom: 24px;
 }
 
-.ad-res-h1 {
+.ufa-res-h1 {
   font-family: var(--font-display, "DM Sans", sans-serif);
   font-size: 24px;
   font-weight: 600;
@@ -15,17 +15,17 @@
   color: var(--ui-text);
 }
 
-.ad-res-sub {
+.ufa-res-sub {
   margin-top: 8px;
   font-size: 14px;
   color: var(--shell-text-body, var(--ui-text-muted));
 }
 
-.ad-res-card {
+.ufa-res-card {
   margin-bottom: 16px;
 }
 
-.ad-res-head {
+.ufa-res-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -33,7 +33,7 @@
   margin-bottom: 12px;
 }
 
-.ad-res-h2 {
+.ufa-res-h2 {
   font-family: var(--font-display, "DM Sans", sans-serif);
   font-size: 16px;
   font-weight: 600;
@@ -41,7 +41,7 @@
   color: var(--ui-text);
 }
 
-.ad-res-bar {
+.ufa-res-bar {
   height: 8px;
   background: var(--ui-row-hover);
   border-radius: 99px;
@@ -49,35 +49,35 @@
   margin-bottom: 14px;
 }
 
-.ad-res-bar-fill {
+.ufa-res-bar-fill {
   height: 100%;
   background: var(--pos);
   transition: width var(--motion-fast, 150ms ease-out);
 }
 
-.ad-res-chip-info {
+.ufa-res-chip-info {
   background: var(--info-bg);
   color: var(--info-text);
 }
 
-.ad-res-chip-pos {
+.ufa-res-chip-pos {
   background: var(--pos-bg);
   color: var(--pos-text);
 }
 
-.ad-res-empty {
+.ufa-res-empty {
   color: var(--ui-text-muted);
   font-size: 13.5px;
 }
 
-.ad-res-ov {
+.ufa-res-ov {
   position: fixed;
   inset: 0;
   background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
   z-index: 40;
 }
 
-.ad-res-dlg {
+.ufa-res-dlg {
   position: fixed;
   z-index: 41;
   left: 50%;
@@ -95,22 +95,22 @@
   color: var(--ui-text);
 }
 
-.ad-res-field-inp {
+.ufa-res-field-inp {
   height: 40px;
 }
 
-.ad-res-dlg-actions {
+.ufa-res-dlg-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
 }
 
-.ad-res-ban {
+.ufa-res-ban {
   margin-bottom: 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ad-res-bar-fill {
+  .ufa-res-bar-fill {
     transition: none;
   }
 }

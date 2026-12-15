@@ -31,9 +31,9 @@ const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 function fileStatusChipClass(statusLabel: string): string {
-  if (statusLabel === copy.dryRunOk) return "ad-chip ad-chip-pos";
-  if (statusLabel === copy.needsChoice) return "ad-chip ad-chip-warn";
-  return "ad-chip ad-chip-info";
+  if (statusLabel === copy.dryRunOk) return "ufa-chip ufa-chip-pos";
+  if (statusLabel === copy.needsChoice) return "ufa-chip ufa-chip-warn";
+  return "ufa-chip ufa-chip-info";
 }
 
 function isUndoExpired(committedAt: string | null, nowIso?: string): boolean {
@@ -199,16 +199,16 @@ export function IntakePage({ initialData, me, nowIso }: IntakePageProps) {
 
   return (
     <div>
-      <div className="ad-pl-ph">
+      <div className="ufa-pl-ph">
         <div>
-          <h1 className="ad-pl-h1">{copy.title}</h1>
-          <div className="ad-pl-sub">{copy.intakeSubtitle}</div>
+          <h1 className="ufa-pl-h1">{copy.title}</h1>
+          <div className="ufa-pl-sub">{copy.intakeSubtitle}</div>
         </div>
         {canRun ? (
-          <div className="ad-pl-actions">
+          <div className="ufa-pl-actions">
             <button
               type="button"
-              className="ad-btn ad-btn-o ad-btn-s"
+              className="ufa-btn ufa-btn-o ufa-btn-s"
               data-clickable=""
               data-effect="open-reject-intake"
               onClick={(event) => openDialog("reject", event.currentTarget)}
@@ -231,7 +231,7 @@ export function IntakePage({ initialData, me, nowIso }: IntakePageProps) {
             {isCommitted ? (
               <button
                 type="button"
-                className={`ad-btn ad-btn-o ad-btn-s${undoExpired ? " ad-btn-off" : ""}`}
+                className={`ufa-btn ufa-btn-o ufa-btn-s${undoExpired ? " ufa-btn-off" : ""}`}
                 data-testid="mf-ad-pipelines-undo"
                 aria-disabled={undoExpired ? "true" : undefined}
                 data-clickable=""
@@ -245,7 +245,7 @@ export function IntakePage({ initialData, me, nowIso }: IntakePageProps) {
             ) : (
               <button
                 type="button"
-                className={`ad-btn ad-btn-s${canCommit ? "" : " ad-btn-off"}`}
+                className={`ufa-btn ufa-btn-s${canCommit ? "" : " ufa-btn-off"}`}
                 data-testid="mf-ad-pipelines-commit"
                 aria-disabled={canCommit ? undefined : "true"}
                 data-clickable=""
@@ -285,7 +285,7 @@ export function IntakePage({ initialData, me, nowIso }: IntakePageProps) {
       />
 
       {error ? (
-        <div className="ad-pl-ban-wrap">
+        <div className="ufa-pl-ban-wrap">
           <Banner tone="neg" role="alert">
             {error}
           </Banner>
@@ -293,11 +293,11 @@ export function IntakePage({ initialData, me, nowIso }: IntakePageProps) {
       ) : null}
 
       {data ? (
-        <div className="ad-pl-grid">
-          <div className="ad-pl-left">
+        <div className="ufa-pl-grid">
+          <div className="ufa-pl-left">
             {canRun ? (
               <div
-                className="ad-card ad-pl-drop"
+                className="ufa-card ufa-pl-drop"
                 data-testid="mf-ad-pipelines-drop"
               >
                 <input
@@ -305,18 +305,18 @@ export function IntakePage({ initialData, me, nowIso }: IntakePageProps) {
                   type="file"
                   multiple
                   accept=".pdf,.xls,.xlsx,.zip"
-                  className="ad-pl-hidden-input"
+                  className="ufa-pl-hidden-input"
                   onChange={handleFilesSelected}
                 />
                 <button
                   type="button"
-                  className="ad-pl-file-btn"
+                  className="ufa-pl-file-btn"
                   data-clickable=""
                   data-effect="upload-intake-files"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <div className="ad-pl-drop-title">{copy.dropMore}</div>
-                  <div className="ad-pl-drop-hint">{copy.fileHint}</div>
+                  <div className="ufa-pl-drop-title">{copy.dropMore}</div>
+                  <div className="ufa-pl-drop-hint">{copy.fileHint}</div>
                 </button>
               </div>
             ) : null}
@@ -327,20 +327,20 @@ export function IntakePage({ initialData, me, nowIso }: IntakePageProps) {
                 <div
                   key={file.id}
                   data-testid="mf-ad-pipelines-intake-file"
-                  className={`ad-card ad-pl-file${selected ? " is-selected" : ""}`}
+                  className={`ufa-card ufa-pl-file${selected ? " is-selected" : ""}`}
                 >
                   <button
                     type="button"
-                    className="ad-pl-file-btn"
+                    className="ufa-pl-file-btn"
                     data-clickable=""
                     data-effect="select-intake-file"
                     onClick={() => handleSelectFile(file.id)}
                   >
-                    <div className="ad-pl-file-row">
-                      <span className="ad-pl-file-name">{file.name}</span>
+                    <div className="ufa-pl-file-row">
+                      <span className="ufa-pl-file-name">{file.name}</span>
                     </div>
-                    <div className="ad-pl-file-meta">
-                      <span className="ad-pl-file-sub">{file.label}</span>
+                    <div className="ufa-pl-file-meta">
+                      <span className="ufa-pl-file-sub">{file.label}</span>
                       <span className={fileStatusChipClass(file.status_label)}>
                         {file.status_label}
                       </span>
@@ -361,40 +361,40 @@ export function IntakePage({ initialData, me, nowIso }: IntakePageProps) {
 
       {dialog ? (
         <>
-          <div className="ad-pl-ov" aria-hidden="true" onClick={closeDialog} />
+          <div className="ufa-pl-ov" aria-hidden="true" onClick={closeDialog} />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="ad-pl-dlg"
+            className="ufa-pl-dlg"
             onKeyDown={handleDialogKeyDown}
           >
-            <h2 id={titleId} className="ad-h2">
+            <h2 id={titleId} className="ufa-h2">
               {dialogTitle}
             </h2>
 
             {dialog === "choose" ? (
               <>
                 <div>
-                  <label htmlFor={houseId} className="ad-lbl">
+                  <label htmlFor={houseId} className="ufa-lbl">
                     {copy.NEW_house}
                   </label>
                   <input
                     id={houseId}
                     type="text"
-                    className="ad-inp ad-pl-field-inp"
+                    className="ufa-inp ufa-pl-field-inp"
                     value={house}
                     onChange={(event) => setHouse(event.target.value)}
                   />
                 </div>
                 <div>
-                  <label htmlFor={periodId} className="ad-lbl">
+                  <label htmlFor={periodId} className="ufa-lbl">
                     {copy.NEW_period}
                   </label>
                   <input
                     id={periodId}
                     type="text"
-                    className="ad-inp ad-pl-field-inp"
+                    className="ufa-inp ufa-pl-field-inp"
                     value={period}
                     onChange={(event) => setPeriod(event.target.value)}
                   />
@@ -403,28 +403,28 @@ export function IntakePage({ initialData, me, nowIso }: IntakePageProps) {
             ) : null}
 
             <div>
-              <div className="ad-lbl">
+              <div className="ufa-lbl">
                 <label htmlFor={reasonId}>{copy.NEW_reason}</label>
               </div>
               <textarea
                 id={reasonId}
                 required
                 aria-invalid={reasonError ? true : undefined}
-                className={`ad-inp ad-reason-ta${reasonError ? " is-err" : ""}`}
+                className={`ufa-inp ufa-reason-ta${reasonError ? " is-err" : ""}`}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
               />
               {reasonError ? (
-                <div role="alert" className="ad-hint ad-hint-err">
+                <div role="alert" className="ufa-hint ufa-hint-err">
                   {reasonError}
                 </div>
               ) : null}
             </div>
 
-            <div className="ad-pl-dlg-actions">
+            <div className="ufa-pl-dlg-actions">
               <button
                 type="button"
-                className="ad-btn ad-btn-o ad-btn-s"
+                className="ufa-btn ufa-btn-o ufa-btn-s"
                 data-clickable=""
                 data-effect="cancel-intake-dialog"
                 onClick={closeDialog}
@@ -433,7 +433,7 @@ export function IntakePage({ initialData, me, nowIso }: IntakePageProps) {
               </button>
               <button
                 type="button"
-                className="ad-btn ad-btn-s"
+                className="ufa-btn ufa-btn-s"
                 disabled={submitting}
                 data-clickable=""
                 data-effect="confirm-intake-dialog"

@@ -141,7 +141,7 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
       canResolve && actionsFor(row.kind).length > 0 ? (
         <button
           type="button"
-          className="ad-q-lnk"
+          className="ufa-q-lnk"
           data-testid={row.action === "resolve" ? "mf-ad-quality-resolve" : undefined}
           data-clickable=""
           data-effect="open-resolve-difference"
@@ -155,15 +155,15 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
 
   return (
     <div>
-      <div className="ad-q-ph">
+      <div className="ufa-q-ph">
         <div>
-          <h1 className="ad-q-h1">{copy.title}</h1>
-          <div className="ad-q-sub">{copy.subtitle}</div>
+          <h1 className="ufa-q-h1">{copy.title}</h1>
+          <div className="ufa-q-sub">{copy.subtitle}</div>
         </div>
       </div>
 
       {statusMessage ? (
-        <div className="ad-q-status">
+        <div className="ufa-q-status">
           <Banner tone="pos" role="status">
             {statusMessage}
           </Banner>
@@ -176,23 +176,23 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
         heads={[...copy.headers]}
         rows={tableRows}
         rowTestIds={rows.map(() => "mf-ad-quality-row")}
-        empty={<div className="ad-q-empty">{copy.NEW_empty}</div>}
+        empty={<div className="ufa-q-empty">{copy.NEW_empty}</div>}
       />
 
       {selected ? (
         <>
-          <div className="ad-q-ov" aria-hidden="true" onClick={closeDialog} />
+          <div className="ufa-q-ov" aria-hidden="true" onClick={closeDialog} />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="ad-q-dlg"
+            className="ufa-q-dlg"
             onKeyDown={handleDialogKeyDown}
           >
-            <h2 id={titleId} className="ad-h2">
+            <h2 id={titleId} className="ufa-h2">
               {copy.NEW_resolveTitle}
             </h2>
-            <div className="ad-q-summary">
+            <div className="ufa-q-summary">
               <div>
                 <strong>{selected.account_label}</strong> · {selected.folio_label}
               </div>
@@ -205,9 +205,9 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
               </div>
             </div>
 
-            <div className="ad-q-radios" role="radiogroup" aria-label={copy.NEW_resolveTitle}>
+            <div className="ufa-q-radios" role="radiogroup" aria-label={copy.NEW_resolveTitle}>
               {actionOptions.map((opt) => (
-                <label key={opt.value} className="ad-q-radio">
+                <label key={opt.value} className="ufa-q-radio">
                   <input
                     type="radio"
                     name="quality-action"
@@ -221,7 +221,7 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
             </div>
 
             <div>
-              <div className="ad-lbl">
+              <div className="ufa-lbl">
                 <label htmlFor={reasonId}>{copy.NEW_reason}</label>
               </div>
               <textarea
@@ -229,15 +229,15 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
                 required
                 aria-describedby={hintId}
                 aria-invalid={reasonError ? true : undefined}
-                className={`ad-inp ad-reason-ta${reasonError ? " is-err" : ""}`}
+                className={`ufa-inp ufa-reason-ta${reasonError ? " is-err" : ""}`}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
               />
-              <div id={hintId} className="ad-hint">
+              <div id={hintId} className="ufa-hint">
                 {selected.folio_label}
               </div>
               {reasonError ? (
-                <div role="alert" className="ad-hint ad-hint-err">
+                <div role="alert" className="ufa-hint ufa-hint-err">
                   {reasonError}
                 </div>
               ) : null}
@@ -249,10 +249,10 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
               </Banner>
             ) : null}
 
-            <div className="ad-q-dlg-actions">
+            <div className="ufa-q-dlg-actions">
               <button
                 type="button"
-                className="ad-btn ad-btn-o ad-btn-s"
+                className="ufa-btn ufa-btn-o ufa-btn-s"
                 data-clickable=""
                 data-effect="cancel-resolve-difference"
                 onClick={closeDialog}
@@ -261,7 +261,7 @@ export function QualityPage({ initialData, me }: QualityPageProps) {
               </button>
               <button
                 type="button"
-                className="ad-btn ad-btn-s"
+                className="ufa-btn ufa-btn-s"
                 disabled={submitting}
                 data-clickable=""
                 data-effect="submit-resolve-difference"

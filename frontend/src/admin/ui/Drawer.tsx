@@ -35,23 +35,23 @@ export function Drawer({
 
   return (
     <>
-      <div className="ad-ov" aria-hidden="true" onClick={onClose} />
+      <div className="ufa-ov" aria-hidden="true" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="ad-drw"
+        className="ufa-drw"
         data-testid={testId}
         onKeyDown={handleKeyDown}
       >
-        <div className="ad-drw-head">
-          <h2 id={titleId} className="ad-h2">
+        <div className="ufa-drw-head">
+          <h2 id={titleId} className="ufa-h2">
             {title}
           </h2>
           <button
             type="button"
-            className="ad-drawer-close"
+            className="ufa-drawer-close"
             aria-label={closeLabel}
             data-clickable=""
             data-effect="close-drawer"

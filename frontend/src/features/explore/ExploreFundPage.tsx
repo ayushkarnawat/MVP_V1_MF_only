@@ -23,6 +23,7 @@ import { RollingStatsCard } from "./components/RollingStatsCard";
 import { ScenarioTable } from "./components/ScenarioTable";
 import { SchemeFacts } from "./components/SchemeFacts";
 import { ScoreCard } from "./components/ScoreCard";
+import { ShortHistoryNote, isShortHistory } from "./components/ShortHistoryNote";
 import { UpdatesList } from "./components/UpdatesList";
 import { VariantSwitch } from "./components/VariantSwitch";
 import { WatchStar } from "./components/WatchStar";
@@ -48,6 +49,10 @@ export function ExploreFundPage() {
   const encodedId = encodeURIComponent(schemeId);
   const overview = useExploreSection<OverviewResult>(`/explore/funds/${encodedId}/overview`);
   const calcSeries = useExploreSection<CalcSeriesResult>(`/explore/funds/${encodedId}/calc-series`);
+  // Owner decision 15 Dec 2026: with too little price history the page shows one line instead of return and
+  // risk figures. Until the overview answers (or if it fails) the sections render as before.
+  const history = overview.data?.history_status;
+  const shortHistory = isShortHistory(history);
 
   // "Open calculator" switches tabs; the Overview panel then hides, so move focus to the calculator heading.
   useEffect(() => {
@@ -169,6 +174,7 @@ export function ExploreFundPage() {
                 {tab.key === "portfolio" && <AllocationCard schemeId={schemeId} />}
                 {tab.key === "overview" && (
                   <>
+                    <ShortHistoryNote status={history} testId="ex-short-history-overview" />
                     <SectionState
                       status={overview.status}
                       label={copy.fund.glance}
@@ -182,7 +188,7 @@ export function ExploreFundPage() {
                           fitSlot={
                             <PortfolioFitCard schemeId={schemeId} scope={scope} onAddStatement={onAddStatement} />
                           }
-                          calcSlot={
+                          calcSlot={shortHistory ? null : (
                             <SectionState
                               status={calcSeries.status}
                               label={copy.calculator.title}
@@ -194,14 +200,17 @@ export function ExploreFundPage() {
                                 <CalcTile series={calcSeries.data} onOpen={() => { focusCalcRef.current = true; setActiveTab("performance"); }} />
                               )}
                             </SectionState>
-                          }
+                          )}
                         />
                       )}
                     </SectionState>
                     <ScoreCard schemeId={schemeId} />
                   </>
                 )}
-                {tab.key === "performance" && (
+                {tab.key === "performance" && shortHistory && (
+                  <ShortHistoryNote status={history} testId="ex-short-history-performance" />
+                )}
+                {tab.key === "performance" && !shortHistory && (
                   <>
                     <GrowthChart schemeId={schemeId} />
                     <ReturnsTable schemeId={schemeId} />
@@ -213,7 +222,10 @@ export function ExploreFundPage() {
                 {tab.key === "news" && activeTab === "news" && (
                   <UpdatesList schemeId={schemeId} />
                 )}
-                {tab.key === "risk" && activeTab === "risk" && (
+                {tab.key === "risk" && shortHistory && (
+                  <ShortHistoryNote status={history} testId="ex-short-history-risk" />
+                )}
+                {tab.key === "risk" && activeTab === "risk" && !shortHistory && (
                   <RiskTable schemeId={schemeId} planLabel={ctx.summary.scheme.plan} />
                 )}
                 {tab.key === "scheme-details" && activeTab === "scheme-details" && (

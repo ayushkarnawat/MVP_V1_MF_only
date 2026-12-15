@@ -209,7 +209,7 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
     <button
       key={row.id}
       type="button"
-      className="ad-ref-row-btn"
+      className="ufa-ref-row-btn"
       data-clickable=""
       data-effect="select-reference-row"
       onClick={() => setSelectedId(row.id)}
@@ -223,16 +223,16 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
 
   return (
     <div>
-      <div className="ad-ref-ph">
+      <div className="ufa-ref-ph">
         <div>
-          <h1 className="ad-ref-h1">{copy.title}</h1>
-          <div className="ad-ref-sub">{copy.subtitle}</div>
+          <h1 className="ufa-ref-h1">{copy.title}</h1>
+          <div className="ufa-ref-sub">{copy.subtitle}</div>
         </div>
         {canEdit ? (
-          <div className="ad-ref-actions">
+          <div className="ufa-ref-actions">
             <button
               type="button"
-              className="ad-btn ad-btn-o ad-btn-s"
+              className="ufa-btn ufa-btn-o ufa-btn-s"
               data-clickable=""
               data-effect="refetch-sources"
             >
@@ -253,7 +253,7 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
             </button>
             <button
               type="button"
-              className="ad-btn ad-btn-s"
+              className="ufa-btn ufa-btn-s"
               data-clickable=""
               data-effect="add-reference-row"
             >
@@ -284,7 +284,7 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
       />
 
       {statusMessage ? (
-        <div className="ad-ref-status">
+        <div className="ufa-ref-status">
           <Banner tone="pos" role="status">
             {statusMessage}
           </Banner>
@@ -292,7 +292,7 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
       ) : null}
 
       {errorMessage ? (
-        <div className="ad-ref-status">
+        <div className="ufa-ref-status">
           <Banner tone="neg" role="alert">
             {errorMessage}
           </Banner>
@@ -304,17 +304,17 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
       ) : activeTab === "class_overrides" ? (
         <ClassOverridesTable rows={classOverrideRows} loading={debtLoading} />
       ) : activeTab === "unknown_headings" ? (
-        <div className="ad-card">
-          <div className="ad-ref-empty">{copy.NEW_empty}</div>
+        <div className="ufa-card">
+          <div className="ufa-ref-empty">{copy.NEW_empty}</div>
         </div>
       ) : (
-        <div className={showVerifyPanel ? "ad-ref-grid" : "ad-ref-grid-single"}>
+        <div className={showVerifyPanel ? "ufa-ref-grid" : "ufa-ref-grid-single"}>
           <DataTable
             compact
             heads={[...copy.headers]}
             rows={tableRows}
             rowTestIds={rows.map(() => "mf-ad-reference-row")}
-            empty={<div className="ad-ref-empty">{copy.NEW_empty}</div>}
+            empty={<div className="ufa-ref-empty">{copy.NEW_empty}</div>}
           />
 
           {showVerifyPanel && selectedRow && data ? (
@@ -330,16 +330,16 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
 
       {dialogAction ? (
         <>
-          <div className="ad-ref-ov" aria-hidden="true" onClick={closeDialog} />
+          <div className="ufa-ref-ov" aria-hidden="true" onClick={closeDialog} />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={dialogTitleId}
             tabIndex={-1}
-            className="ad-ref-dlg"
+            className="ufa-ref-dlg"
             onKeyDown={handleDialogKeyDown}
           >
-            <h2 id={dialogTitleId} className="ad-h2">
+            <h2 id={dialogTitleId} className="ufa-h2">
               {dialogAction === "verify" ? copy.verify : copy.keepOld}
             </h2>
             <ReasonField
@@ -348,10 +348,10 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
               label={copy.NEW_reason}
               error={reasonError}
             />
-            <div className="ad-ref-dlg-actions">
+            <div className="ufa-ref-dlg-actions">
               <button
                 type="button"
-                className="ad-btn ad-btn-o"
+                className="ufa-btn ufa-btn-o"
                 data-clickable=""
                 data-effect="cancel-reference-dialog"
                 onClick={closeDialog}
@@ -360,7 +360,7 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
               </button>
               <button
                 type="button"
-                className="ad-btn"
+                className="ufa-btn"
                 data-clickable=""
                 data-effect="confirm-reference-dialog"
                 disabled={submitting}

@@ -40,7 +40,7 @@ class GlanceBenchmark(BaseModel):
 class GlanceBenchmarkUnavailable(BaseModel):
     status: Literal["unavailable"] = "unavailable"
     reason: Literal["no_prices", "history_under_3_years", "no_category_benchmark", "benchmark_history_short",
-                    "benchmark_stale", "price_data_invalid"]
+                    "benchmark_stale", "price_data_invalid", "short_history"]
 
 
 class Glance(BaseModel):
