@@ -18,17 +18,28 @@ from sqlalchemy.orm import Session
 from app.db.session import SessionLocal
 from app.models.metals import MetalRateAnchor
 from app.services.analytics import rbi_release_discovery as discovery
-from app.services.metals.anchors import parse_notice, store_anchors
+from app.services.metals.anchors import NoticeFormatError, parse_notice, store_anchors
 from app.services.metals.calibration import check_anchor_error
 
 logger = logging.getLogger(__name__)
+
+# One notice RBI words in a new way is skipped (SGB_NOTICE_UNPARSED) and the rest still load. The run fails
+# only when no fetched notice parsed, or when more than this share could not be read: then the wording has
+# changed broadly and an operator must look before anchors go further stale.
+MAX_UNPARSED_SHARE = 0.25
+
+
+class NoticesUnreadable(RuntimeError):
+    pass
 
 
 class _SgbListing(discovery._ListingParser):
     def handle_endtag(self, tag):
         if tag == 'a':
             title = ' '.join(''.join(self._text).split()).casefold()
-            if self._prid is not None and 'sovereign gold bond' in title and (
+            # The half-yearly "SGB Scheme Calendar for premature redemption" (real prid 61071, 62269, 63416)
+            # lists dates only, never a price, so it is not a price notice.
+            if self._prid is not None and 'sovereign gold bond' in title and 'calendar' not in title and (
                     'redemption' in title or 'issue price' in title):
                 self.prids.add(self._prid)
             self._prid = None
@@ -65,7 +76,20 @@ async def fetch_notices(start: date, end: date) -> list[tuple[str, str]]:
 
 def run(db: Session, notices: list[tuple[str, str]]) -> dict[int, int]:
     # Parse everything before writes; exact notice dates feed tracking checks unchanged.
-    parsed = [(anchor, url) for url, html in notices for anchor in parse_notice(html)]
+    parsed = []
+    unparsed = 0
+    for url, html in notices:
+        try:
+            parsed.extend((anchor, url) for anchor in parse_notice(html))
+        except NoticeFormatError as exc:
+            # No guessed date or price is ever stored for a notice the parser cannot read.
+            unparsed += 1
+            logger.warning('SGB_NOTICE_UNPARSED source=%s reason=%s', url, exc)
+    if unparsed:
+        logger.warning('SGB_NOTICE_ALERT unparsed=%s of %s notices; skipped, nothing guessed', unparsed, len(notices))
+    if notices and (not parsed or unparsed / len(notices) > MAX_UNPARSED_SHARE):
+        raise NoticesUnreadable(f'{unparsed} of {len(notices)} RBI SGB notices unparsable '
+                                f'(limit {MAX_UNPARSED_SHARE:.0%}); no anchors stored')
     for anchor, url in sorted(parsed, key=lambda item: (item[0].anchor_date, item[0].window_end)):
         error = check_anchor_error(db, anchor)
         logger.info('METAL_NOTICE_TRACKING date=%s window=%s:%s error_pct=%s source=%s',
