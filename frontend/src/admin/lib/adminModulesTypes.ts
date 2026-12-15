@@ -60,7 +60,7 @@ export type ReferenceTab = "escalation" | "exit_loads" | "tax_class_overrides" |
 export type ReferenceRow = JsonObject;
 
 // Users, search and break-glass (AD2-7). Account views carry no portfolio values.
-export interface UserHit { account_id: string; email_masked: string; phone_last4: string; id_short: string }
+export interface UserHit { account_id: string; email_masked: string | null; phone_last4: string; id_short: string }
 export type MemberRoute = "CAS" | "MF Central" | "CAS and MF Central" | "None yet";
 export type AccountMember = JsonObject;
 export interface AdminNote { account_id: string; note: string; by_admin_id: string; at: string }

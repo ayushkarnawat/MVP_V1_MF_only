@@ -21,7 +21,7 @@ export function KpiTiles({ tiles, columns, tileTestId }: KpiTilesProps) {
   const cols = columns ?? (tiles.length || 1);
   return (
     <div
-      className="ad-kpi-grid"
+      className="ufa-kpi-grid"
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
       {tiles.map((tile) => {
@@ -29,13 +29,13 @@ export function KpiTiles({ tiles, columns, tileTestId }: KpiTilesProps) {
         return (
           <div
             key={tile.key}
-            className="ad-card ad-kpi-tile"
+            className="ufa-card ufa-kpi-tile"
             data-tone={tone}
             data-testid={tile.testId ?? tileTestId}
           >
-            <div className="ad-eyebrow">{tile.label}</div>
-            <div className={`ad-kpi-val ad-tone-${tone}`}>{tile.value}</div>
-            {tile.note ? <div className="ad-kpi-note">{tile.note}</div> : null}
+            <div className="ufa-eyebrow">{tile.label}</div>
+            <div className={`ufa-kpi-val ufa-tone-${tone}`}>{tile.value}</div>
+            {tile.note ? <div className="ufa-kpi-note">{tile.note}</div> : null}
           </div>
         );
       })}

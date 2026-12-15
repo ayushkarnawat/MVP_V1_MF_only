@@ -1,4 +1,4 @@
-.ad-signin-page {
+.ufa-signin-page {
   min-height: 100vh;
   display: flex;
   align-items: center;
@@ -11,11 +11,11 @@
   text-align: left;
 }
 
-.ad-signin-page * {
+.ufa-signin-page * {
   box-sizing: border-box;
 }
 
-.ad-signin-card {
+.ufa-signin-card {
   width: 440px;
   max-width: 100%;
   padding: 32px;
@@ -27,13 +27,13 @@
   border-radius: 14px;
 }
 
-.ad-signin-top {
+.ufa-signin-top {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.ad-signin-logo {
+.ufa-signin-logo {
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -45,7 +45,7 @@
   color: var(--ui-text);
 }
 
-.ad-signin-logo-mark {
+.ufa-signin-logo-mark {
   width: 28px;
   height: 28px;
   border-radius: 8px;
@@ -57,7 +57,7 @@
   font-weight: 900;
 }
 
-.ad-signin-chip {
+.ufa-signin-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -68,18 +68,18 @@
   white-space: nowrap;
 }
 
-.ad-signin-chip-muted {
+.ufa-signin-chip-muted {
   background: var(--ui-row-hover);
   color: var(--shell-text-body);
 }
 
-.ad-signin-chip-warn {
+.ufa-signin-chip-warn {
   background: var(--warn-bg);
   color: var(--warn-text);
   margin-left: auto;
 }
 
-.ad-signin-title {
+.ufa-signin-title {
   font-size: 18px;
   font-weight: 600;
   line-height: 1.3;
@@ -87,19 +87,19 @@
   color: var(--ui-text);
 }
 
-.ad-signin-sub {
+.ufa-signin-sub {
   margin-top: 6px;
   font-size: 12.5px;
   color: var(--ui-text-muted);
 }
 
-.ad-signin-stepper {
+.ufa-signin-stepper {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.ad-signin-step {
+.ufa-signin-step {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -108,7 +108,7 @@
   color: var(--ui-text-muted);
 }
 
-.ad-signin-step-circle {
+.ufa-signin-step-circle {
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -121,30 +121,30 @@
   flex: none;
 }
 
-.ad-signin-step[data-state="on"] {
+.ufa-signin-step[data-state="on"] {
   color: var(--ui-text);
 }
 
-.ad-signin-step[data-state="on"] .ad-signin-step-circle {
+.ufa-signin-step[data-state="on"] .ufa-signin-step-circle {
   background: var(--shell-accent);
   border-color: var(--shell-accent);
   color: var(--ui-tooltip-text);
 }
 
-.ad-signin-step[data-state="done"] .ad-signin-step-circle {
+.ufa-signin-step[data-state="done"] .ufa-signin-step-circle {
   background: var(--pos-bg);
   border-color: var(--pos-bg);
   color: var(--pos-text);
 }
 
-.ad-signin-stepline {
+.ufa-signin-stepline {
   flex: 1;
   height: 1.5px;
   background: var(--ui-divider);
   min-width: 24px;
 }
 
-.ad-signin-banner {
+.ufa-signin-banner {
   display: flex;
   gap: 10px;
   align-items: flex-start;
@@ -157,19 +157,19 @@
   color: var(--ui-text);
 }
 
-.ad-signin-banner-icon {
+.ufa-signin-banner-icon {
   color: var(--pos-text);
   flex: none;
   margin-top: 2px;
 }
 
-.ad-signin-form {
+.ufa-signin-form {
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
-.ad-signin-label {
+.ufa-signin-label {
   display: block;
   font-size: 13px;
   font-weight: 600;
@@ -177,7 +177,7 @@
   color: var(--ui-text);
 }
 
-.ad-signin-input {
+.ufa-signin-input {
   width: 100%;
   height: 40px;
   border: 1px solid var(--shell-border-input);
@@ -188,19 +188,19 @@
   font-size: 14px;
 }
 
-.ad-signin-input:focus-visible {
+.ufa-signin-input:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
   border-color: var(--shell-accent);
 }
 
-.ad-signin-boxes {
+.ufa-signin-boxes {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.ad-signin-box {
+.ufa-signin-box {
   width: 52px;
   height: 40px;
   border: 1px solid var(--shell-border-input);
@@ -216,38 +216,38 @@
   min-width: 0;
 }
 
-.ad-signin-box:focus,
-.ad-signin-box:focus-visible,
-.ad-signin-page div > input.ad-signin-box:focus,
-.ad-signin-page div > input.ad-signin-box:focus-visible {
+.ufa-signin-box:focus,
+.ufa-signin-box:focus-visible,
+.ufa-signin-page div > input.ufa-signin-box:focus,
+.ufa-signin-page div > input.ufa-signin-box:focus-visible {
   outline: none !important;
   border-color: var(--shell-accent) !important;
   box-shadow: 0 0 0 3px var(--pos-bg) !important;
 }
 
-.ad-signin-box[data-error="true"] {
+.ufa-signin-box[data-error="true"] {
   border-color: var(--neg-text);
   box-shadow: 0 0 0 3px var(--neg-bg);
 }
 
-.ad-signin-box:disabled {
+.ufa-signin-box:disabled {
   background: var(--ui-card);
   color: var(--ui-disabled-text);
   cursor: not-allowed;
 }
 
-.ad-signin-hint {
+.ufa-signin-hint {
   font-size: 12px;
   margin-top: 5px;
   color: var(--ui-text-muted);
 }
 
-.ad-signin-hint-error {
+.ufa-signin-hint-error {
   color: var(--neg-text);
   font-weight: 600;
 }
 
-.ad-signin-btn {
+.ufa-signin-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -264,25 +264,25 @@
   cursor: pointer;
 }
 
-.ad-signin-btn:focus-visible {
+.ufa-signin-btn:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
-.ad-signin-btn[aria-disabled="true"] {
+.ufa-signin-btn[aria-disabled="true"] {
   background: var(--ui-divider);
   border-color: var(--ui-divider);
   color: var(--ui-disabled-text);
   cursor: not-allowed;
 }
 
-.ad-signin-footnote {
+.ufa-signin-footnote {
   font-size: 11.5px;
   color: var(--ui-text-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ad-signin-page * {
+  .ufa-signin-page * {
     transition: none;
     animation: none;
   }

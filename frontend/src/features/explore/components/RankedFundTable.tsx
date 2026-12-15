@@ -13,6 +13,7 @@ import { RowLimitedData, limitedDataMessages } from "./RowLimitedData";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import type { ListSortKey, RankedFundTableProps } from "./RankedFundTable.props";
 import { ScoreChip } from "./ScoreChip";
+import { ShortHistoryNote } from "./ShortHistoryNote";
 import { SortableTable, type SortableColumn } from "./SortableTable";
 import { HeldVariantTag, VariantRows, VariantToggle } from "./VariantRows";
 import { WatchStar } from "./WatchStar";
@@ -182,6 +183,7 @@ export function RankedFundTable({
                 {subline}
               </small>
             )}
+            <ShortHistoryNote status={row.history_status} variant="row" testId={`${idPrefix}-short-history`} />
           </div>
         </div>
       );

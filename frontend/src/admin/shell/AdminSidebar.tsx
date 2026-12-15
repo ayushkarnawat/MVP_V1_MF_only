@@ -109,25 +109,25 @@ export function AdminSidebar({ me, onSignOut }: AdminSidebarProps) {
   const entries = visibleNav(me);
 
   return (
-    <aside className="ad-sidebar" data-testid="mf-ad-sidebar">
-      <div className="ad-sidebar-logo">
-        <span className="ad-sidebar-logo-mark" aria-hidden="true">
+    <aside className="ufa-sidebar" data-testid="mf-ad-sidebar">
+      <div className="ufa-sidebar-logo">
+        <span className="ufa-sidebar-logo-mark" aria-hidden="true">
           U
         </span>
         <span>{copy.sidebarBrand}</span>
-        <Chip tone="muted" className="ad-sidebar-badge">
+        <Chip tone="muted" className="ufa-sidebar-badge">
           {copy.adminBadge}
         </Chip>
       </div>
 
-      <nav className="ad-sidebar-nav" aria-label={copy.shellTitle}>
+      <nav className="ufa-sidebar-nav" aria-label={copy.shellTitle}>
         {entries.map((entry) => {
           const active = isRouteActive(pathname, entry.route);
           return (
             <Link
               key={entry.id}
               to={entry.route}
-              className="ad-nav-item"
+              className="ufa-nav-item"
               data-testid="mf-ad-nav-item"
               data-module={entry.id}
               aria-current={active ? "page" : undefined}
@@ -151,11 +151,11 @@ export function AdminSidebar({ me, onSignOut }: AdminSidebarProps) {
         })}
       </nav>
 
-      <div className="ad-sidebar-footer">
-        <div className="ad-sidebar-note">{copy.changeReason}</div>
+      <div className="ufa-sidebar-footer">
+        <div className="ufa-sidebar-note">{copy.changeReason}</div>
         <button
           type="button"
-          className="ad-nav-item"
+          className="ufa-nav-item"
           data-testid="mf-ad-signout"
           data-clickable
           data-effect="sign-out"

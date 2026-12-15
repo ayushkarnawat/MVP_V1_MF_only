@@ -1,4 +1,4 @@
-.ad-c-ph {
+.ufa-c-ph {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -6,7 +6,7 @@
   margin-bottom: 24px;
 }
 
-.ad-c-h1 {
+.ufa-c-h1 {
   font-family: var(--font-display, "DM Sans", sans-serif);
   font-size: 24px;
   font-weight: 600;
@@ -15,20 +15,20 @@
   color: var(--ui-text);
 }
 
-.ad-c-sub {
+.ufa-c-sub {
   margin-top: 8px;
   font-size: 14px;
   color: var(--shell-text-body, var(--ui-text-muted));
 }
 
-.ad-c-grid {
+.ufa-c-grid {
   display: grid;
   grid-template-columns: 1fr 1.2fr;
   gap: 16px;
   align-items: start;
 }
 
-.ad-c-row-btn {
+.ufa-c-row-btn {
   background: transparent;
   border: 0;
   padding: 0;
@@ -38,39 +38,39 @@
   cursor: pointer;
 }
 
-.ad-c-row-btn.is-selected,
-.ad-c-grid .is-selected {
+.ufa-c-row-btn.is-selected,
+.ufa-c-grid .is-selected {
   font-weight: 700;
 }
 
-.ad-c-row-btn:focus-visible {
+.ufa-c-row-btn:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
-.ad-c-chip-warn {
+.ufa-c-chip-warn {
   background: var(--warn-bg);
   color: var(--warn-text);
 }
 
-.ad-c-chip-pos {
+.ufa-c-chip-pos {
   background: var(--pos-bg);
   color: var(--pos-text);
 }
 
-.ad-c-chip-muted {
+.ufa-c-chip-muted {
   background: var(--ui-row-hover);
   color: var(--shell-text-body, var(--ui-text-muted));
 }
 
-.ad-c-head {
+.ufa-c-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.ad-c-h3 {
+.ufa-c-h3 {
   font-family: var(--font-display, "DM Sans", sans-serif);
   font-size: 15px;
   font-weight: 600;
@@ -78,7 +78,7 @@
   color: var(--ui-text);
 }
 
-.ad-c-note {
+.ufa-c-note {
   border: 1px solid var(--ui-divider);
   border-left: 3px solid var(--c1);
   background: var(--ui-elevated);
@@ -90,14 +90,14 @@
   color: var(--ui-text);
 }
 
-.ad-c-meta-grid {
+.ufa-c-meta-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   margin-top: 12px;
 }
 
-.ad-c-meta-box {
+.ufa-c-meta-box {
   height: 40px;
   border: 1px solid var(--shell-border-input, var(--ui-disabled-border));
   border-radius: 10px;
@@ -110,13 +110,13 @@
   font-size: 14px;
 }
 
-.ad-c-pub-note {
+.ufa-c-pub-note {
   font-size: 11.5px;
   color: var(--ui-text-muted);
   margin-top: 10px;
 }
 
-.ad-c-actions {
+.ufa-c-actions {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -124,21 +124,21 @@
   margin-top: 12px;
 }
 
-.ad-btn-off {
+.ufa-btn-off {
   background: var(--ui-divider);
   border-color: var(--ui-divider);
   color: var(--ui-disabled-text);
   cursor: not-allowed;
 }
 
-.ad-c-ov {
+.ufa-c-ov {
   position: fixed;
   inset: 0;
   background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
   z-index: 40;
 }
 
-.ad-c-dlg {
+.ufa-c-dlg {
   position: fixed;
   z-index: 41;
   left: 50%;
@@ -156,18 +156,45 @@
   color: var(--ui-text);
 }
 
-.ad-c-dlg-actions {
+.ufa-c-dlg-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
 
-.ad-c-status {
+.ufa-c-status {
   margin-bottom: 12px;
 }
 
 @media (max-width: 1024px) {
-  .ad-c-grid {
+  .ufa-c-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* fix/admin-rc7: the how-to box above the consent list. */
+.ufa-c-help {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-divider);
+  border-radius: 10px;
+  background: var(--ui-card);
+  font-size: 13px;
+  color: var(--ui-text);
+}
+
+.ufa-c-help-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.ufa-c-help-steps {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.55;
+}
+
+.ufa-c-help-note {
+  margin-top: 6px;
+  color: var(--ui-text-muted);
 }

@@ -584,15 +584,19 @@ async def refresh_stock_fundamentals(db: Session, *, today: date | None = None,
     return StockFundamentalsRefreshResult(bool(written or bse_candidates), as_of, len(universe), written, failed, time.monotonic()-started)
 
 
-def parse_index_ratios(text, index, start_date, end_date):
+def parse_index_ratios(text, index, start_date, end_date, *, accepted_names=None):
+    """`accepted_names`: every name the P/E endpoint may echo in "Index Name" for this index. The
+    endpoint's echo is not always the request name (15 Dec 2026: "NIFTY LARGEMID250" echoes
+    "NIFTY LargeMidcap 250"); the default keeps the daily job's original exact-match check."""
     payload = json.loads(text, parse_float=Decimal)
     if isinstance(payload, dict) and "d" in payload:
         payload = json.loads(payload["d"], parse_float=Decimal) if isinstance(payload["d"], str) else payload["d"]
     if not isinstance(payload, list) or not payload:
         raise ValueError("Empty or unrecognized index valuation response")
+    accepted = {name.upper() for name in (accepted_names or (_TRADING_INDEX_NAME[index],))}
     result = []
     for row in payload:
-        if row["Index Name"].upper() != _TRADING_INDEX_NAME[index].upper():
+        if row["Index Name"].upper() not in accepted:
             raise ValueError("Wrong index valuation response")
         when = datetime.strptime(row["DATE"], "%d %b %Y").date()
         if not start_date <= when <= end_date:

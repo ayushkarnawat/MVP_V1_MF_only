@@ -14,7 +14,7 @@ export interface StepperProps {
 
 export function Stepper({ steps, testId }: StepperProps) {
   return (
-    <ol className="ad-stepper" data-testid={testId}>
+    <ol className="ufa-stepper" data-testid={testId}>
       {steps.map((step, index) => {
         const isCurrent = step.state === "current";
         const isDone = step.state === "done";
@@ -22,11 +22,11 @@ export function Stepper({ steps, testId }: StepperProps) {
         return (
           <li
             key={step.label}
-            className="ad-step-item"
+            className="ufa-step-item"
             aria-current={isCurrent ? "step" : undefined}
           >
-            <div className={`ad-step${stateClass}`}>
-              <i className="ad-step-dot" aria-hidden="true">
+            <div className={`ufa-step${stateClass}`}>
+              <i className="ufa-step-dot" aria-hidden="true">
                 {isDone ? (
                   <svg
                     viewBox="0 0 24 24"
@@ -47,7 +47,7 @@ export function Stepper({ steps, testId }: StepperProps) {
               <span>{step.label}</span>
             </div>
             {index < steps.length - 1 ? (
-              <span className="ad-stepline" aria-hidden="true" />
+              <span className="ufa-stepline" aria-hidden="true" />
             ) : null}
           </li>
         );

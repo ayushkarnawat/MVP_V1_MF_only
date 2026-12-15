@@ -15,8 +15,12 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db.session import get_db
-from app.models.admin import AdminUser, JobExecution
-from app.models.admin_modules import PrivacyRequest
+from sqlalchemy import update
+
+from app.models.admin import AdminSession, AdminUser, JobExecution
+from app.models.admin_modules import ContentVersion, PrivacyRequest
+from app.services.admin import session as admin_session
+from app.services.admin.content import VAULT_CONSENT_TEXT
 from app.models.analytics import AnalyticsRecomputeStatus
 from app.models.app_settings import FeatureFlag
 from app.models.contacts import EscalationEntry
@@ -34,7 +38,9 @@ PRIVACY_ID = uid('admin-wire-privacy')
 # Route modules that read the clock themselves; frozen so the samples are byte-stable.
 _CLOCKED = ('app.api.admin.system', 'app.api.admin.mf_central', 'app.api.admin.results',
             'app.api.admin.settings_view', 'app.api.admin.quality', 'app.api.admin.jobs',
-            'app.api.admin.email', 'app.services.admin.results')
+            'app.api.admin.email', 'app.services.admin.results',
+            # fix/admin-rc7: /me and the session check read the clock too (the session is signed in below).
+            'app.api.admin.deps', 'app.api.admin.me', 'app.services.admin.audit')
 
 
 def _seed(db: Session, runtime: DebtFixtureRuntime) -> None:
@@ -71,6 +77,12 @@ def _seed(db: Session, runtime: DebtFixtureRuntime) -> None:
                                           'phone': '1800 000 000', 'url': 'https://example.invalid/contact',
                                           'source_url': 'https://example.invalid/contact'},
                            fetched_at=FIXED_NOW, verified_by='wire-owner', verified_on=FIXED_NOW.date()))
+    # fix/admin-rc7: the two Vault consent drafts the start-up seed creates, with fixed ids and dates so
+    # the Content sample is byte-stable (the real seed uses uuid4 and today's date).
+    for key, text in VAULT_CONSENT_TEXT.items():
+        db.add(ContentVersion(id=uid(f'admin-wire-content-{key}'), kind='consent', key=key, version=1,
+                              body={'text': text}, status='draft', needs_legal_ok=True,
+                              effective_from=FIXED_NOW.date(), created_by=OWNER_ID))
     db.add(PrivacyRequest(id=PRIVACY_ID, account_id=household.user_id, account_label='Invented household',
                           kind='access', detail='Invented request for a copy of the data',
                           received_at=FIXED_NOW - timedelta(days=3), due_at=FIXED_NOW + timedelta(days=27),
@@ -85,7 +97,20 @@ def build_admin_fixture() -> DebtFixtureRuntime:
             runtime.patches.enter_context(patch(f'{module}.datetime', FixedDatetime))
         override = runtime.client.app.dependency_overrides[get_db]()
         try:
-            _seed(next(override), runtime)
+            db = next(override)
+            _seed(db, runtime)
+            # fix/admin-rc7: a real signed-in owner session, so routes without an actor override
+            # (/me, /flags, /content, /search, ...) answer through the real permission check.
+            owner_row = db.get(AdminUser, OWNER_ID)
+            pending, _ = admin_session.start_pending(db, owner_row, ip=None, user_agent=None, now=FIXED_NOW)
+            token = admin_session.promote(db, pending, 'active', now=FIXED_NOW)
+            # Fixed ids so the Admins sample (which lists open sessions) is byte-stable.
+            db.execute(update(AdminSession).where(AdminSession.admin_id == OWNER_ID, AdminSession.stage == 'active')
+                       .values(id=uid('admin-wire-session')))
+            db.execute(update(AdminSession).where(AdminSession.admin_id == OWNER_ID, AdminSession.stage == 'email')
+                       .values(id=uid('admin-wire-session-pending')))
+            db.commit()
+            runtime.client.cookies.set(admin_session.ADMIN_COOKIE, token)
         finally:
             override.close()
         from app.api.admin import (email, jobs, mf_central, privacy, quality, results, settings_view, sources,

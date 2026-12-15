@@ -24,7 +24,7 @@ it("shows every state 2 shell string and hook", () => {
   expect(screen.getByTestId("mf-ad-session-left")).toHaveTextContent("Session ends in 24 min");
   expect(screen.getByTestId("mf-ad-session-left")).toHaveAttribute("role", "timer");
   expect(screen.getByRole("navigation")).toBeVisible();
-  expect(screen.getAllByTestId("mf-ad-nav-item").map(node => node.textContent?.trim())).toEqual(copy.navLabels);
+  expect(screen.getAllByTestId("mf-ad-nav-item").map(node => node.textContent?.trim())).toEqual(copy.navLabels.filter(label => label !== "Data pipelines"));
 });
 it("highlights the current module and shows only modules the role may open", () => {
   show(meSupport);

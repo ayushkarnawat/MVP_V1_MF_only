@@ -77,7 +77,7 @@ export function CodeBoxes({ digits, disabled, hasError, focusTrigger, onChange, 
   }
 
   return (
-    <div className="ad-signin-boxes">
+    <div className="ufa-signin-boxes">
       {digits.map((digit, index) => (
         <input
           key={index}
@@ -91,7 +91,7 @@ export function CodeBoxes({ digits, disabled, hasError, focusTrigger, onChange, 
           aria-label={copy.NEW_digitLabel(index + 1)}
           data-testid="mf-ad-signin-code-box"
           data-error={hasError ? "true" : undefined}
-          className="ad-signin-box"
+          className="ufa-signin-box"
           value={digit}
           disabled={disabled}
           onChange={(e) => handleChange(index, e.target.value)}

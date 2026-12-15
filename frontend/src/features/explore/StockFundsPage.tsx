@@ -9,6 +9,7 @@ import { CompareTray } from "./components/CompareTray";
 import { EmptyState } from "./components/EmptyState";
 import { FilterChips } from "./components/FilterChips";
 import { HeldBadge } from "./components/HeldBadge";
+import { ShortHistoryNote } from "./components/ShortHistoryNote";
 import { Pagination } from "./components/Pagination";
 import { SortableTable, type SortableColumn } from "./components/SortableTable";
 import {
@@ -125,6 +126,7 @@ export default function StockFundsPage() {
               >
                 {row.amc_name}
               </div>
+              <ShortHistoryNote status={row.history_status} variant="row" testId="ex-stock-short-history" />
             </div>
             <HeldBadge held={row.held} />
           </div>
