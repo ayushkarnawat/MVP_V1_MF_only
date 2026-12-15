@@ -3,9 +3,12 @@
 Everything runs in one transaction that is rolled back, so the database is left as it was.
 """
 import os
+import subprocess
+import sys
 import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine
@@ -13,12 +16,19 @@ from sqlalchemy.orm import Session
 
 from app.models.reference import IndexPeMonthly, Scheme, SchemeHoldingHistory
 
+BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
+
 
 @pytest.fixture
 def pg_session():
     url = os.environ.get("TEST_DATABASE_URL")
     if not url:
         pytest.skip("TEST_DATABASE_URL unset")
+    # Earlier files in the same run (test_consent_trigger_postgres.py, the migration round trips) leave
+    # the database at base; bring it to head first so this file does not depend on test order.
+    up = subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND_DIR,
+                        env={**os.environ, "DATABASE_URL": url}, capture_output=True, text=True)
+    assert up.returncode == 0, up.stderr
     engine = create_engine(url)
     connection = engine.connect()
     transaction = connection.begin()
