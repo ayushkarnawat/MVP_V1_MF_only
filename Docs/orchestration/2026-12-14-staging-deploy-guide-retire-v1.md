@@ -1,8 +1,8 @@
 # Staging deploy guide: retire the V1 fund scorer (`sv2-retire-rc4`, migration 0097), 14 Dec 2026 (tag updated 15 Dec, rc5 chain)
 
-**FROZEN (15 Dec 2026, rc5 chain): tag `sv2-retire-rc4` (branch `integration/sv2-retire-rc4`), commit `RET4_HASH`, Alembic head `0097`.** It is `sv2-retire-rc3` (below) with `gre-rc5` (`GRE5_HASH` = `gre-rc4` + `sv2-rc5`, which brings `explore-perf-rc4`: the J2 speed fix, `--pool` re-runs, Postgres `shm_size: 1gb`) merged on top, no text conflict, no sample regeneration. The retirement itself is unchanged. Use `sv2-retire-rc4`: `sv2-retire-rc3` lacks the speed fix, so deploying it after `gre-rc5` would roll it back (`NOT contained`).
+**FROZEN (15 Dec 2026, rc5 chain): tag `sv2-retire-rc4` (branch `integration/sv2-retire-rc4`), commit `5c0510f52639ec45959b4d959ed73ee5bf97b764`, Alembic head `0097`.** It is `sv2-retire-rc3` (below) with `gre-rc5` (`3eb5297fbddaa306884ba6ebc4b7ea7bbb2176e9` = `gre-rc4` + `sv2-rc5` + `gre-notices-rc4`, which brings `explore-perf-rc4`: the J2 speed fix, `--pool` re-runs, Postgres `shm_size: 1gb`; and the RBI SGB notice parser fix with `SGB_NOTICE_ALERT`) merged on top, no text conflict, no sample regeneration. The retirement itself is unchanged. Use `sv2-retire-rc4`: `sv2-retire-rc3` lacks the speed fix, so deploying it after `gre-rc5` would roll it back (`NOT contained`).
 
-EVIDENCE_R4
+**Evidence on `sv2-retire-rc4` (15 Dec 2026):** one head `0097`; `HEAD_REVISION` `0097`. Migrations on a fresh throw-away `postgres:16`: `upgrade 0071`, `0071 -> head`, `downgrade 0071`, `upgrade head`: all exit 0 (run before the `gre-notices-rc4` merge, which has no migration). **Back end** (450 files: api, analytics, fund_page, home, admin, explore, export, source_watch, scripts and every top-level test, before the notices merge): **7,870 passed, 8 failed**: the same known set as `gre-rc5`. **After merging `gre-rc5` with the notices fix:** metals, `test_load_sgb_notices.py`, source_watch, `test_no_legacy_scorer.py`, `test_retire_v1_migration.py`, `test_admin_modules_wiring.py`: 310 passed, 2 skipped; wire samples current. **Postgres-only** (final tree): 44 files, 376 passed, 0 failed. **Front end** (admin, explore, analytics, individual-fund, mutual-funds, home, print, lib, `no-legacy-scorer.guard.test.ts`): 5,739 passed, 6 failed (known: watchlist and Home/News goldens, `StatBand`, the `dataDates` 'as of' scan); tsc clean; oxlint 0 errors; `build:admin` exit 0. **Admin smoke:** 563 ok, plain and `--blocklist`.
 
 **Superseded (15 Dec, rc4 chain): tag `sv2-retire-rc3` (branch `integration/sv2-retire-rc3`), commit `113803cc889fa4e19015633d1e2e8c43c9a856d9`, Alembic head `0097`.** It is `sv2-retire-rc2` (below) with `gre-rc4` (`9a80f9b4ad3961c649ca22f02ead585e400be31b`, which contains `sv2-rc4` and `explore-rc4`: the admin ad-blocker class rename, the admin search/settings/users/content fixes, the NSE index P/E names, the holdings-history backfill reader, the short-history notice) merged on top (twice: once at `b21154a4`, then again after the source-watch registry fix `70675a2e` joined `gre-rc4`), **no text conflict**, no sample regeneration needed. The retirement content (what it removes, the migration) is unchanged. Use `sv2-retire-rc3`, not `sv2-retire-rc2`: `sv2-retire-rc2` lacks the `explore-rc4` fixes, so deploying it after `gre-rc4` would roll them back (`NOT contained` at step 3).
 
@@ -14,7 +14,7 @@ EVIDENCE_R4
 
 **System:** the LeapSwitch VM behind `ls-redesign.unifolio.in`; admin site `admin.unifolio.in`. Nothing is done on AWS.
 
-**Baseline:** the VM after the GRE rc5 update: code at `gre-rc5` = `GRE5_HASH`, **Alembic `0096`**. Anything else at step 3: STOP. (HEAD `9a80f9b4…` = `gre-rc4`, the rc5 update not done: STOP and ask the owner. The tag contains `gre-rc4`, so this guide would work, but the postgres recreate for `shm_size` and the J2 check of the GRE guide's "UPDATE TO rc5" items 8 and 11 would then still be owed.)
+**Baseline:** the VM after the GRE rc5 update: code at `gre-rc5` = `3eb5297fbddaa306884ba6ebc4b7ea7bbb2176e9`, **Alembic `0096`**. Anything else at step 3: STOP. (HEAD `9a80f9b4…` = `gre-rc4`, the rc5 update not done: STOP and ask the owner. The tag contains `gre-rc4`, so this guide would work, but the postgres recreate for `shm_size` and the J2 check of the GRE guide's "UPDATE TO rc5" items 8 and 11 would then still be owed.)
 
 ## What this removes (read before you start; nothing here can be undone by a downgrade)
 - **Database (migration 0097):** deletes the cached `analytics_sections` rows of section `ranking` whose payload still carries a V1 `composite_score` (they are rebuilt without it by the next analytics recompute), then **drops the `fund_scores` table** (the V1 scores). Its downgrade recreates an **empty** `fund_scores`; the scores and the deleted cache rows come back only by restoring the backup of step 4. Rows of the old `score` analytics section stay in `analytics_sections` but nothing reads them any more (harmless).
@@ -35,9 +35,10 @@ Ask the owner, in these words: "This drops the old V1 fund scores table and the 
 `TAG=sv2-retire-rc4` in every terminal.
 ```bash
 git fetch origin --tags --force && git rev-parse "$TAG^{commit}" && git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}"
-git merge-base --is-ancestor GRE5_HASH "$TAG^{commit}" && echo gre-rc5-contained
+git merge-base --is-ancestor 3eb5297fbddaa306884ba6ebc4b7ea7bbb2176e9 "$TAG^{commit}" && echo gre-rc5-contained
 git merge-base --is-ancestor 113803cc889fa4e19015633d1e2e8c43c9a856d9 "$TAG^{commit}" && echo sv2-retire-rc3-contained
 git merge-base --is-ancestor c05f6ff65b064c3109b9379af00b2cc61ef7c0cc "$TAG^{commit}" && echo explore-perf-rc4-contained
+git merge-base --is-ancestor 2fea02ef25b0b31a78a872c920b3eb05a8a3ae4d "$TAG^{commit}" && echo gre-notices-rc4-contained
 git merge-base --is-ancestor 9a80f9b4ad3961c649ca22f02ead585e400be31b "$TAG^{commit}" && echo gre-rc4-contained
 git merge-base --is-ancestor c39e440d5a35bfb11d09d06d3b18ffae946840b3 "$TAG^{commit}" && echo sv2-rc4-contained
 git merge-base --is-ancestor 2d8fcb6c84dbff42b0156fae53368061c6b53c1d "$TAG^{commit}" && echo explore-rc4-contained
@@ -47,7 +48,7 @@ git merge-base --is-ancestor db8bc1ac0613f7fa9624adc17a0f3962b09c26d3 "$TAG^{com
 git merge-base --is-ancestor efe54cad9214d570137b3344749d1b5b036cf7c4 "$TAG^{commit}" && echo explore-rc3-contained
 git merge-base --is-ancestor 5ccea0535e995bf231bbac4fc1cb855a91a676bc "$TAG^{commit}" && echo mf-rc6-contained
 ```
-The hash must equal `RET4_HASH`; all eleven lines print. STOP otherwise.
+The hash must equal `5c0510f52639ec45959b4d959ed73ee5bf97b764`; all twelve lines print. STOP otherwise.
 
 ## Step 3 (V): pre-flight, read-only
 ```bash
@@ -57,7 +58,7 @@ cd deploy/leapswitch && sudo docker compose run --rm -T backend alembic current 
 cd /opt/unifolio-redesign && git fetch origin --tags --force && git merge-base --is-ancestor HEAD "$TAG^{commit}" && echo contained || echo 'NOT contained'
 cd deploy/leapswitch && sudo docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) AS v1_rows FROM fund_scores;" -c "SELECT count(*) AS v2_rows FROM fund_score_v2;" -c "SELECT count(*) AS ranking_rows FROM analytics_sections WHERE section = '"'"'ranking'"'"';"' </dev/null
 ```
-Expected: HEAD `GRE5_HASH` (`gre-rc5`); record the branch as `<VM_BRANCH>`; no status lines; `0096 (head)`; `contained`. Record the three counts (V1 rows are about to be deleted; V2 rows must be non-zero if the Scorer V2 runs happened). Disk: `sudo docker builder prune -a -f`, then at least 10 GB free (never `--force`). Anything else: STOP.
+Expected: HEAD `3eb5297fbddaa306884ba6ebc4b7ea7bbb2176e9` (`gre-rc5`); record the branch as `<VM_BRANCH>`; no status lines; `0096 (head)`; `contained`. Record the three counts (V1 rows are about to be deleted; V2 rows must be non-zero if the Scorer V2 runs happened). Disk: `sudo docker builder prune -a -f`, then at least 10 GB free (never `--force`). Anything else: STOP.
 
 ## Step 4 (V): fresh backup. GATE
 `sudo /opt/unifolio-redesign/deploy/leapswitch/scripts/backup.sh < /dev/null; echo backup_exit=$?`, then list the bucket's `postgres/` prefix: **today's dump, taken now, after the GRE deploy**, non-zero size. Write its exact name in the record: **it is the only rollback for the database.** No backup listed: STOP.

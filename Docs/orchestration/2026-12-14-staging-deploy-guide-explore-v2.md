@@ -13,7 +13,7 @@
 - `shm_size: 1gb` on the `postgres` service, which needs a postgres container **recreate** (`sudo docker compose up -d postgres`; the volume stays, never `down -v`), then a check that `/dev/shm` shows `1.0G`;
 - a laptop-only synthetic data seeder.
 
-No front-end change. Sv2 equivalent: `sv2-rc5` (`SV25_HASH`, head 0084) = `sv2-rc4` + `explore-rc5`.
+No front-end change. Sv2 equivalent: `sv2-rc5` (`b4ce0be577b3b505a81fcfa9483d623385a3e714`, head 0084) = `sv2-rc4` + `explore-rc5`.
 
 **Evidence on `explore-rc5` (15 Dec 2026, developer machine, WSL, Python 3.14, Node 20):** one head `0083`. **Migrations** on a fresh throw-away `postgres:16`: `upgrade 0071`, `0071 -> head`, `downgrade 0071`, `upgrade head`: all exit 0. **Back end** (391 files: `tests/services/explore` incl. the new `test_metrics_prices.py`, `admin`, `fund_page`, `analytics`, `source_watch`, `tests/api`, `tests/scripts` incl. `test_explore_metrics_failed.py` and `test_dump_wire_samples.py`, `test_migrations.py`, `test_admin_modules_wiring.py`): **6,868 passed, 4 failed, 34 skipped, 3 xfailed**: only the 3 known `test_admin_privacy` failures and the date-dependent `test_export_ca_fund_metrics.py::test_a_fresh_factsheet_figure_is_shown_as_the_screen_does` (fails on `explore-rc3` alone). The source-watch registry test now passes. Wire samples current. **Postgres-only** (39 files incl. the new `test_metrics_prices_pg.py`, migrated to head first): **348 passed, 0 failed.** **Front end** (`src/admin`, `src/features/explore`): 1,667 passed, 2 failed (known `watchlist`/`watchlist_held` golden byte checks); type check clean; oxlint 0 errors; `build:admin` exit 0. **Admin smoke:** 533 ok, 0 FAIL, plain and with `--blocklist`.
 
