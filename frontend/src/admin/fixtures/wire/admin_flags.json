@@ -74,6 +74,66 @@
         "on": false
       }
     },
+    "key": "gold",
+    "label": "Gold",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "real_estate",
+    "label": "Real estate",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "assets.minors_enabled",
+    "label": "Minors' assets",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
     "key": "tutorial_links",
     "label": "Tutorial links",
     "last_change": null,
