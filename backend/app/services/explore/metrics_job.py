@@ -1,5 +1,6 @@
 """J2 materializes reference data one category/plan transaction at a time."""
 from collections import defaultdict
+from collections.abc import Collection
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -9,7 +10,7 @@ from statistics import median
 from threading import Lock
 from uuid import UUID
 
-from sqlalchemy import case, func, or_, select, text, tuple_, union_all, update
+from sqlalchemy import Date, Uuid, case, column, func, select, text, tuple_, union_all, update, values
 from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
@@ -91,33 +92,102 @@ def metrics_lock(db: Session):
                 lock.release()
 
 
+_WINDOW_BRANCHES = 100
+# Boundary probes per branch (funds), a few branches per statement, so a legacy pool of thousands
+# of funds never becomes one huge statement.
+_PROBE_FUNDS = 500
+_PROBE_BRANCHES = 10
+
+
+def _union(statements):
+    return statements[0] if len(statements) == 1 else union_all(*statements)
+
+
+def _chunks(targets: dict[UUID, date]):
+    keys = sorted(targets)
+    return [{key: targets[key] for key in keys[i:i + _PROBE_FUNDS]} for i in range(0, len(keys), _PROBE_FUNDS)]
+
+
+def _newest_on_or_before(targets: dict[UUID, date], *, oldest: bool = False, dialect: str = "sqlite"):
+    """One (scheme, date, nav) row per scheme: its newest price on or before its own target
+    (its oldest one, when `oldest`), each a correlated LIMIT 1 probe of the (scheme_id, date) key
+    instead of an aggregate over the whole history."""
+    days = set(targets.values())
+    if len(days) == 1 or dialect != "postgresql":
+        # A shared target stays a literal so Postgres prunes partitions while planning. SQLite
+        # (tests, small) cannot name VALUES columns, so it maps each scheme to its target in a CASE.
+        driver, key = Scheme, Scheme.id
+        bound = next(iter(days)) if len(days) == 1 else case(targets, value=Scheme.id)
+        where = [Scheme.id.in_(sorted(targets))]
+    else:
+        # Per-fund targets (a legacy pool's funds each ended on their own day): a VALUES list makes
+        # the target a plain outer value. The CASE form is searched linearly once per partition per
+        # probe; at 3,000 funds that alone took a minute on the synthetic staging data.
+        driver = values(column("scheme_id", Uuid), column("target", Date), name="targets").data(
+            sorted(targets.items()))
+        key, bound, where = driver.c.scheme_id, driver.c.target, []
+    order = NavHistory.date.asc() if oldest else NavHistory.date.desc()
+    probe = select(NavHistory.date).where(NavHistory.scheme_id == key, NavHistory.date <= bound)
+    return select(
+        key,
+        probe.order_by(order).limit(1).scalar_subquery(),
+        probe.with_only_columns(NavHistory.nav).order_by(order).limit(1).scalar_subquery(),
+    ).select_from(driver).where(*where)
+
+
 def _prices(db: Session, pool: list[PoolRow], today: date):
-    """Fetch only daily risk windows and boundary NAVs in one statement per pool."""
-    ids = [r.scheme_id for r in pool]
+    """Each fund's prices of its last 36 months plus the boundary prices its returns need.
+
+    The rows are exactly those of the single J2 statement this replaced (differential test:
+    tests/services/explore/test_metrics_prices.py): every price in [months_back(end, 36), today],
+    plus the newest price on or before each return target and the first price on or before today.
+    That statement's per-row CASE start and OR/tuple-IN boundary set defeated the (scheme_id, date)
+    index, and each boundary was a MAX over a fund's whole history: on staging (21.9M prices) one
+    pool's statement ran for minutes. Here the window is a range scan per fund (funds grouped by
+    their common start date) and a boundary is a LIMIT 1 probe, made only when the window cannot
+    answer it: if the window holds a price on or before the target, the newest such price is the
+    boundary, because every older price lies before the window."""
     ends = {r.scheme_id: min(r.nav_date, today) for r in pool if r.nav_date is not None}
-    if not ends:
-        return defaultdict(list)
-    anchors = []
-    # Ten years is read for forward compatibility; 0078 has no ret_10y/anchor_10y columns.
-    targets = [{identifier: months_back(end, months) for identifier, end in ends.items()}
-               for months in (*_PERIODS.values(), 120)]
-    targets.append({identifier: end - timedelta(days=1) for identifier, end in ends.items()})
-    for target in targets:
-        anchors.append(select(NavHistory.scheme_id, func.max(NavHistory.date).label("day"))
-                       .where(NavHistory.scheme_id.in_(ids), NavHistory.date <= case(target, value=NavHistory.scheme_id))
-                       .group_by(NavHistory.scheme_id))
-    anchors.append(select(NavHistory.scheme_id, func.min(NavHistory.date).label("day"))
-                   .where(NavHistory.scheme_id.in_(ids), NavHistory.date <= today).group_by(NavHistory.scheme_id))
-    boundaries = union_all(*anchors).subquery()
-    start = case({identifier: months_back(end, 36) for identifier, end in ends.items()}, value=NavHistory.scheme_id)
-    statement = select(NavHistory.scheme_id, NavHistory.date, NavHistory.nav).where(
-        NavHistory.scheme_id.in_(ids), NavHistory.date <= today,
-        or_(NavHistory.date >= start,
-            tuple_(NavHistory.scheme_id, NavHistory.date).in_(select(boundaries.c.scheme_id, boundaries.c.day))),
-    ).order_by(NavHistory.scheme_id, NavHistory.date)
     result = defaultdict(list)
-    for identifier, day, nav in db.execute(statement):
-        result[identifier].append((day, nav))
+    if not ends:
+        return result
+    by_start = defaultdict(list)
+    for identifier, end in ends.items():
+        by_start[months_back(end, 36)].append(identifier)
+    windows = [select(NavHistory.scheme_id, NavHistory.date, NavHistory.nav).where(
+        NavHistory.scheme_id.in_(sorted(group)), NavHistory.date >= start, NavHistory.date <= today)
+        for start, group in sorted(by_start.items())]
+    # Live funds share one start; stale and matured ones each bring their own, so a pool full of
+    # them is read in a few statements of bounded size rather than one with thousands of branches.
+    for offset in range(0, len(windows), _WINDOW_BRANCHES):
+        for identifier, day, nav in db.execute(_union(windows[offset:offset + _WINDOW_BRANCHES])):
+            result[identifier].append((day, nav))
+    for rows in result.values():
+        rows.sort()
+    # Ten years is read for forward compatibility; 0078 has no ret_10y/anchor_10y columns.
+    kinds = [lambda end, months=months: months_back(end, months) for months in (*_PERIODS.values(), 120)]
+    kinds.append(lambda end: end - timedelta(days=1))
+    probes, dialect = [], db.get_bind().dialect.name
+    for kind in kinds:
+        pending = {}
+        for identifier, end in ends.items():
+            target = kind(end)
+            rows = result.get(identifier, ())
+            if not rows or rows[0][0] > target:
+                pending[identifier] = target
+        probes.extend(_newest_on_or_before(chunk, dialect=dialect) for chunk in _chunks(pending))
+    # Funds without any price up to `today` have no `end` and no first price either.
+    probes.extend(_newest_on_or_before(chunk, oldest=True, dialect=dialect)
+                  for chunk in _chunks(dict.fromkeys(ends, today)))
+    seen = {identifier: {row[0] for row in rows} for identifier, rows in result.items()}
+    for offset in range(0, len(probes), _PROBE_BRANCHES):
+        for identifier, day, nav in db.execute(_union(probes[offset:offset + _PROBE_BRANCHES])):
+            days = seen.setdefault(identifier, set())
+            if day is not None and day not in days:  # A boundary may also be a window price or another one.
+                days.add(day)
+                result[identifier].append((day, nav))
+    for rows in result.values():
+        rows.sort()
     return result
 
 
@@ -376,8 +446,26 @@ def _record_failed_night(db: Session, stamp: datetime) -> None:
     db.commit()
 
 
-def run_explore_metrics(db: Session, today: date, *, now: datetime | None = None) -> MetricsRunReport:
-    """Refuse unsafe inputs; isolate failures so earlier pools remain committed."""
+def pool_label(category: str, plan: str | None) -> str:
+    """The --pool argument of scripts/jobs/explore_metrics.py that re-runs just this pool."""
+    return f"{canonical_category(category)}:{plan or 'none'}"
+
+
+def parse_pool_label(label: str) -> tuple[str, str | None]:
+    category, sep, plan = label.rpartition(":")
+    if not sep or not category.strip() or plan.strip().lower() not in {"direct", "regular", "none"}:
+        raise ValueError(f"expected CATEGORY:direct|regular|none, got {label!r}")
+    plan = plan.strip().lower()
+    return canonical_category(category), None if plan == "none" else plan
+
+
+def run_explore_metrics(db: Session, today: date, *, now: datetime | None = None,
+                        only: Collection[tuple[str, str | None]] | None = None) -> MetricsRunReport:
+    """Refuse unsafe inputs; isolate failures so earlier pools remain committed.
+
+    `only` re-runs just those (canonical category, plan) pools, e.g. the ones a night logged as
+    failed. Such a partial run leaves every other pool's rows, their is_live flags and the night's
+    job_runs success stamp alone; it still records a failed night if one of its pools fails."""
     stamp = now or datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc)
     with metrics_lock(db) as acquired:
         if not acquired:
@@ -403,9 +491,23 @@ def run_explore_metrics(db: Session, today: date, *, now: datetime | None = None
         pools = [(min(raws), plan) for (_, plan), raws in sorted(
             groups.items(), key=lambda item: (item[0][0], item[0][1] or ""))]
         written = failed = 0
+        if only is not None:
+            wanted = {(canonical_category(c), p) for c, p in only}
+            found = {(canonical_category(c), p) for c, p in pools}
+            for category, plan in sorted(wanted - found, key=lambda item: (item[0], item[1] or "")):
+                logger.warning("EXPLORE_METRICS_ALERT unknown_pool=%s", pool_label(category, plan))
+                failed += 1
+            pools = [(c, p) for c, p in pools if (canonical_category(c), p) in wanted]
+            logger.info("explore-metrics: partial run of %d pool(s)", len(pools))
+        postgres = db.get_bind().dialect.name == "postgresql"
         live_ids = set()
         for category, plan in pools:
             try:
+                if postgres:
+                    # Staging, 15 Dec: parallel workers of one big legacy pool's statement exhausted the
+                    # container's /dev/shm (DiskFull). The loader's statements are index probes that gain
+                    # nothing from parallelism; SET LOCAL ends with this pool's transaction.
+                    db.execute(text("SET LOCAL max_parallel_workers_per_gather = 0"))
                 rows = compute_pool(db, category, plan, schemes, today, stamp)
                 # Load existing metrics once, then update ORM objects so before_flush can audit writes.
                 existing = {r.scheme_id: r for r in db.scalars(select(ExploreFundMetrics).where(
@@ -427,16 +529,21 @@ def run_explore_metrics(db: Session, today: date, *, now: datetime | None = None
                 failed += 1
                 live_ids.update(s.id for s in schemes.values() if canonical_category(s.sebi_category) == canonical_category(category)
                                 and (s.plan_type.value if s.plan_type is not None else None) == plan)
-                logger.exception("explore-metrics: pool failed category=%s plan=%s", category, plan)
+                logger.exception("explore-metrics: pool failed category=%s plan=%s; re-run it alone with --pool %r",
+                                 category, plan, pool_label(category, plan))
             finally:
                 db.expire_all()
                 rows = None
                 existing = None
         # Failed pools retain their last good snapshot; obsolete representatives are never deleted.
-        db.execute(update(ExploreFundMetrics).where(ExploreFundMetrics.scheme_id.not_in(live_ids)).values(is_live=False))
+        # A partial run saw only some pools, so it cannot tell which other rows went stale.
+        if only is None:
+            db.execute(update(ExploreFundMetrics).where(ExploreFundMetrics.scheme_id.not_in(live_ids)).values(is_live=False))
         if failed:
             logger.warning("EXPLORE_METRICS_ALERT pools_failed=%d pools_total=%d", failed, len(pools))
             _record_failed_night(db, stamp)
+        elif only is not None:
+            logger.info("explore-metrics: partial run succeeded; the night's success stamp is unchanged")
         else:
             run = db.get(JobRun, JOB_NAME)
             if run is None:

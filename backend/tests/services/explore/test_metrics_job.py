@@ -364,8 +364,9 @@ def test_prices_bulk_read_once_per_pool(db_session):
         job.run_explore_metrics(db_session, TODAY)
     finally:
         event.remove(db_session.get_bind(), "before_cursor_execute", audit)
-    # Global freshness, pool bounds (load_pool), then one bulk price statement.
-    assert len(reads) == 3
+    # Global freshness, pool bounds (load_pool), then two bulk price statements per pool, never
+    # one per fund: the daily windows, then the boundary probes the windows cannot answer.
+    assert len(reads) == 4
 
 
 def test_ter_gap_and_risk_reuse(db_session):
@@ -575,3 +576,50 @@ def test_refresh_preserves_values_owned_by_other_jobs(db_session):
     row = db_session.get(ExploreFundMetrics, identifier)
     # X3-3 (8 Dec): J2 now owns similar_ids and overwrites it; idcw_frequency is still another job's.
     assert row.idcw_frequency == "monthly" and row.similar_ids == []
+
+
+def test_rerun_of_only_the_failed_pool(db_session, monkeypatch, caplog):
+    # Staging, 15 Dec: one pool failed (DiskFull); the log names it and --pool re-runs just it.
+    original = job.compute_pool
+    failing_pool(db_session, monkeypatch)
+    first = job.run_explore_metrics(db_session, TODAY)
+    assert first.pools_failed == 1
+    assert "--pool 'Category 01:direct'" in caplog.text
+    kept = {r.scheme_id: (r.computed_at, r.is_live) for r in metrics(db_session)}
+    monkeypatch.setattr(job, "compute_pool", original)  # the failure has been fixed
+    from datetime import datetime, timezone
+    later = datetime(2026, 12, 7, 9, tzinfo=timezone.utc)
+    report = job.run_explore_metrics(db_session, TODAY, now=later, only=[job.parse_pool_label("Category 01:direct")])
+    assert (report.pools_total, report.pools_failed, report.rows_written, report.exit_code) == (1, 0, 1, 0)
+    rows = metrics(db_session)
+    assert len(rows) == 2
+    for row in rows:
+        if row.scheme_id in kept:
+            assert (row.computed_at.replace(tzinfo=None), row.is_live) == (kept[row.scheme_id][0].replace(tzinfo=None), kept[row.scheme_id][1])
+        else:
+            assert row.category_key == "Category 01" and row.computed_at.replace(tzinfo=None) == later.replace(tzinfo=None)
+    # A partial run is not a whole night: the success stamp stays absent.
+    assert db_session.get(JobRun, "explore-metrics") is None
+
+
+def test_rerun_of_an_unknown_pool_fails_loudly(db_session, caplog):
+    seed(db_session)
+    report = job.run_explore_metrics(db_session, TODAY, only=[("No Such Category", None)])
+    assert (report.pools_total, report.pools_failed, report.rows_written, report.exit_code) == (0, 1, 0, 1)
+    assert "unknown_pool=No Such Category:none" in caplog.text
+    assert not metrics(db_session)
+
+
+@pytest.mark.parametrize("label,expected", [
+    ("Income:none", ("Income", None)), ("Equity Scheme - ELSS:direct", ("Equity Scheme - ELSS", "direct")),
+    ("Equity Scheme - ELSS: Regular ", ("Equity Scheme - ELSS", "regular")),
+])
+def test_pool_labels_round_trip(label, expected):
+    assert job.parse_pool_label(label) == expected
+    assert job.parse_pool_label(job.pool_label(*expected)) == expected
+
+
+@pytest.mark.parametrize("label", ["Income", ":direct", "Income:growth"])
+def test_bad_pool_labels_are_refused(label):
+    with pytest.raises(ValueError):
+        job.parse_pool_label(label)
