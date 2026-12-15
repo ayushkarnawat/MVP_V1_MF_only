@@ -1,8 +1,8 @@
 # Staging deploy guide: retire the V1 fund scorer (`sv2-retire-rc3`, migration 0097), 14 Dec 2026 (tag updated 15 Dec)
 
-**FROZEN (15 Dec 2026): tag `sv2-retire-rc3` (branch `integration/sv2-retire-rc3`), commit `df50235b489ee3e38975b42b0aab1ca55c1ca20f`, Alembic head `0097`.** It is `sv2-retire-rc2` (below) with `gre-rc4` (`b21154a4ebf0688676ba98a4841a6ea07fb15051`, which contains `sv2-rc4` and `explore-rc4`: the admin ad-blocker class rename, the admin search/settings/users/content fixes, the NSE index P/E names, the holdings-history backfill reader, the short-history notice) merged on top, **no text conflict**, no sample regeneration needed. The retirement content (what it removes, the migration) is unchanged. Use `sv2-retire-rc3`, not `sv2-retire-rc2`: `sv2-retire-rc2` lacks the `explore-rc4` fixes, so deploying it after `gre-rc4` would roll them back (`NOT contained` at step 3).
+**FROZEN (15 Dec 2026): tag `sv2-retire-rc3` (branch `integration/sv2-retire-rc3`), commit `113803cc889fa4e19015633d1e2e8c43c9a856d9`, Alembic head `0097`.** It is `sv2-retire-rc2` (below) with `gre-rc4` (`9a80f9b4ad3961c649ca22f02ead585e400be31b`, which contains `sv2-rc4` and `explore-rc4`: the admin ad-blocker class rename, the admin search/settings/users/content fixes, the NSE index P/E names, the holdings-history backfill reader, the short-history notice) merged on top (twice: once at `b21154a4`, then again after the source-watch registry fix `70675a2e` joined `gre-rc4`), **no text conflict**, no sample regeneration needed. The retirement content (what it removes, the migration) is unchanged. Use `sv2-retire-rc3`, not `sv2-retire-rc2`: `sv2-retire-rc2` lacks the `explore-rc4` fixes, so deploying it after `gre-rc4` would roll them back (`NOT contained` at step 3).
 
-EVIDENCE_R3
+**Evidence on `sv2-retire-rc3` (15 Dec 2026, developer machine, WSL, Python 3.14, Node 20):** one head `0097`; `HEAD_REVISION` `0097`. **Migrations** on a fresh throw-away `postgres:16`: `0071` up to `0097`, down to `0071`, up to `0097` again, all exit 0. **Postgres-only** (43 files, database migrated to head first): **370 passed, 0 failed.** **Back end, the areas the retirement and the rc4 fixes touch** (449 files: `tests/api`, `tests/services` for analytics, fund page, home, admin, explore, export, source watch, `tests/scripts`, and every root `tests/test_*.py` including `test_no_legacy_scorer.py`, `test_retire_v1_migration.py` and `test_migrations.py`; chunks of 20): **7,854 passed, 8 failed, 31 skipped, 3 xfailed**, all known: the 3 `test_admin_privacy` failures, the 3 `test_factsheet_retention` cases (order leak), `test_run4c_fixture_wide_golden_map` (environment), `test_export_ca_fund_metrics.py::test_a_fresh_factsheet_figure_is_shown_as_the_screen_does` (date-dependent, fails on `explore-rc3` alone). `test_wire_samples_are_current` passes alone (no regeneration needed). The full back-end suite was run once on `gre-rc4` (see that guide). **Front end** (`src/admin`, `src/features/explore`, `analytics`, `individual-fund`, `mutual-funds`, `home`, `src/print`, `src/lib`, and `no-legacy-scorer.guard.test.ts`; 573 files): 5,739 passed, 6 failed, all known: the `watchlist`/`watchlist_held` golden byte checks, the Home and News golden-fixture checks (fail on `gre-rc3` too), the `StatBand` loading test (timing-flaky), the date-wording scan in `dataDates.test.ts` (flags `VaultPage.tsx`); the guard test passes; type check clean; oxlint 0 errors (94 warnings); `build:admin` exit 0. **Admin smoke** (headless Chromium, every Owner page incl. Scorer review, three widths): **563 ok, 0 FAIL**, and the same with `--blocklist` (EasyList).
 
 **Superseded (14 Dec): tag `sv2-retire-rc2` (branch `integration/sv2-retire-rc2`), commit `4a02b5ac454e398d30ec03de3accc7be51189e42`.** It is `gre-rc3` (`68530f846c8307db5a6954e925f68ec73651650a`) plus the four V1-retirement commits of the old `sv2-retire-rc` (`d2753c77` SB-16 back end, `41e61ebb` SF-6 front end, `a23e150a` SF-6 test follow-ups, `9544ae72` migration rename; the five merge commits of that branch only brought in `batch/sv2`, which `gre-rc3` already holds) cherry-picked on top, and one commit that renumbers the migration to **`0097_sv2_retire_v1_drop_fund_scores`** (`down_revision = "0096"`, `HEAD_REVISION = "0097"`), and one test fix (the fund-page route test now counts 14 routes, as the V1 `/score` route is gone). **Never deploy the old `sv2-retire-rc` (`76a0db91…`)**: it sits on the old base and its `0085` collides with `0085_gre_spine`.
 
@@ -10,7 +10,7 @@ EVIDENCE_R3
 
 **System:** the LeapSwitch VM behind `ls-redesign.unifolio.in`; admin site `admin.unifolio.in`. Nothing is done on AWS.
 
-**Baseline:** the VM after the GRE deploy: code at `gre-rc4` = `b21154a4ebf0688676ba98a4841a6ea07fb15051`, **Alembic `0096`**. Anything else at step 3: STOP (HEAD `68530f84…` = the older `gre-rc3`: STOP and ask the owner; the tag contains it, but the Explore guide's "NEXT" section items 10, 11 and 13 would then also be owed).
+**Baseline:** the VM after the GRE deploy: code at `gre-rc4` = `9a80f9b4ad3961c649ca22f02ead585e400be31b`, **Alembic `0096`**. Anything else at step 3: STOP (HEAD `68530f84…` = the older `gre-rc3`: STOP and ask the owner; the tag contains it, but the Explore guide's "NEXT" section items 10, 11 and 13 would then also be owed).
 
 ## What this removes (read before you start; nothing here can be undone by a downgrade)
 - **Database (migration 0097):** deletes the cached `analytics_sections` rows of section `ranking` whose payload still carries a V1 `composite_score` (they are rebuilt without it by the next analytics recompute), then **drops the `fund_scores` table** (the V1 scores). Its downgrade recreates an **empty** `fund_scores`; the scores and the deleted cache rows come back only by restoring the backup of step 4. Rows of the old `score` analytics section stay in `analytics_sections` but nothing reads them any more (harmless).
@@ -31,7 +31,7 @@ Ask the owner, in these words: "This drops the old V1 fund scores table and the 
 `TAG=sv2-retire-rc3` in every terminal.
 ```bash
 git fetch origin --tags --force && git rev-parse "$TAG^{commit}" && git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}"
-git merge-base --is-ancestor b21154a4ebf0688676ba98a4841a6ea07fb15051 "$TAG^{commit}" && echo gre-rc4-contained
+git merge-base --is-ancestor 9a80f9b4ad3961c649ca22f02ead585e400be31b "$TAG^{commit}" && echo gre-rc4-contained
 git merge-base --is-ancestor c39e440d5a35bfb11d09d06d3b18ffae946840b3 "$TAG^{commit}" && echo sv2-rc4-contained
 git merge-base --is-ancestor 2d8fcb6c84dbff42b0156fae53368061c6b53c1d "$TAG^{commit}" && echo explore-rc4-contained
 git merge-base --is-ancestor 4a02b5ac454e398d30ec03de3accc7be51189e42 "$TAG^{commit}" && echo sv2-retire-rc2-contained
@@ -40,7 +40,7 @@ git merge-base --is-ancestor db8bc1ac0613f7fa9624adc17a0f3962b09c26d3 "$TAG^{com
 git merge-base --is-ancestor efe54cad9214d570137b3344749d1b5b036cf7c4 "$TAG^{commit}" && echo explore-rc3-contained
 git merge-base --is-ancestor 5ccea0535e995bf231bbac4fc1cb855a91a676bc "$TAG^{commit}" && echo mf-rc6-contained
 ```
-The hash must equal `df50235b489ee3e38975b42b0aab1ca55c1ca20f`; all eight lines print. STOP otherwise.
+The hash must equal `113803cc889fa4e19015633d1e2e8c43c9a856d9`; all eight lines print. STOP otherwise.
 
 ## Step 3 (V): pre-flight, read-only
 ```bash
@@ -50,7 +50,7 @@ cd deploy/leapswitch && sudo docker compose run --rm -T backend alembic current 
 cd /opt/unifolio-redesign && git fetch origin --tags --force && git merge-base --is-ancestor HEAD "$TAG^{commit}" && echo contained || echo 'NOT contained'
 cd deploy/leapswitch && sudo docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) AS v1_rows FROM fund_scores;" -c "SELECT count(*) AS v2_rows FROM fund_score_v2;" -c "SELECT count(*) AS ranking_rows FROM analytics_sections WHERE section = '"'"'ranking'"'"';"' </dev/null
 ```
-Expected: HEAD `b21154a4ebf0688676ba98a4841a6ea07fb15051` (`gre-rc4`); record the branch as `<VM_BRANCH>`; no status lines; `0096 (head)`; `contained`. Record the three counts (V1 rows are about to be deleted; V2 rows must be non-zero if the Scorer V2 runs happened). Disk: `sudo docker builder prune -a -f`, then at least 10 GB free (never `--force`). Anything else: STOP.
+Expected: HEAD `9a80f9b4ad3961c649ca22f02ead585e400be31b` (`gre-rc4`); record the branch as `<VM_BRANCH>`; no status lines; `0096 (head)`; `contained`. Record the three counts (V1 rows are about to be deleted; V2 rows must be non-zero if the Scorer V2 runs happened). Disk: `sudo docker builder prune -a -f`, then at least 10 GB free (never `--force`). Anything else: STOP.
 
 ## Step 4 (V): fresh backup. GATE
 `sudo /opt/unifolio-redesign/deploy/leapswitch/scripts/backup.sh < /dev/null; echo backup_exit=$?`, then list the bucket's `postgres/` prefix: **today's dump, taken now, after the GRE deploy**, non-zero size. Write its exact name in the record: **it is the only rollback for the database.** No backup listed: STOP.
