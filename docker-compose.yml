@@ -1,6 +1,10 @@
 services:
   postgres:
     image: postgres:16-alpine
+    # Docker's default /dev/shm is 64 MB; Postgres parallel workers share memory there. On staging
+    # (15 Dec 2026) one big Explore metrics pool failed with DiskFull "could not resize shared
+    # memory segment". 1 GB of the VM's 16 GB; parallel queries elsewhere need it too.
+    shm_size: 1gb
     environment:
       POSTGRES_USER: unifolio
       POSTGRES_PASSWORD: unifolio
