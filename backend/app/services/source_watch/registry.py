@@ -57,6 +57,7 @@ IGNORED_HOSTS: dict[str, str] = {
     "fonts.googleapis.com": "Email font loaded by the recipient mail client, not by the backend.",
     "disclosure.invalid": "Synthetic URL used only to parse dates from disclosure text.",
     "filename.invalid": "Synthetic URL used only to parse dates from file names.",
+    "archive.invalid": "Synthetic URL used only to parse dates from archived disclosure file names (holdings backfill).",
     "manual.invalid": "Synthetic reference for a manually supplied workbook, never fetched.",
 }
 
