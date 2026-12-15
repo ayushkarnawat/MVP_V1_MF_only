@@ -51,6 +51,7 @@ const BENCHMARK_UNAVAILABLE_REASONS: Record<GlanceBenchmarkUnavailable["reason"]
   no_prices: explorePerformanceCopy.unavailable.no_prices,
   benchmark_stale: explorePerformanceCopy.benchmarkReasons.benchmark_stale,
   price_data_invalid: explorePerformanceCopy.unavailable.no_prices,
+  short_history: exploreGlanceCopy.benchmarkReasons.short_history,
 };
 
 function benchmarkSub(benchmark: GlanceBenchmark | GlanceBenchmarkUnavailable): string {

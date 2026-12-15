@@ -11,7 +11,7 @@ from uuid import UUID
 from weakref import WeakKeyDictionary
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_serializer
 from sqlalchemy import String, and_, case, cast, func, or_, select
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,7 @@ from app.models.user import HouseholdMember
 from app.services.explore.category_explainers import Explainer, explainer_for
 from app.services.explore.category_groups import CATEGORY_GROUPS, CategoryGroup, group_for
 from app.services.explore.held import _held_members, held_by, held_scheme_ids, resolve_scope
+from app.services.explore.history_status import SHORT_HISTORY, HistoryStatus, nav_counts
 from app.services.classifier_overrides import overrides_for
 from app.services.fund_classification import classify_fund, legacy_bucket
 from app.services.fund_page.risk_bands import band_for
@@ -58,10 +59,20 @@ class Row(BaseModel):
     held: bool = False
     held_by_other_members: list[str] = Field(default_factory=list)
     data_flags: list[str] = Field(default_factory=list)
+    # Additive (15 Dec 2026): set only on a fund with too little price history (history_status.py). On the
+    # wire a row with enough history leaves the key out, so every existing row contract stays byte-identical.
+    history_status: HistoryStatus | None = None
 
     @field_serializer("nav", "aum", "ter", "ret_1y", "ret_3y", "ret_5y", "sharpe_3y", "score", when_used="json")
     def decimal_string(self, value, info):
         return plain(value, 4 if info.field_name in ("nav", "aum", "ter") else 6) if value is not None else None
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_history(self, handler, info):
+        data = handler(self)
+        if info.mode_is_json() and isinstance(data, dict) and data.get("history_status", ...) is None:
+            data.pop("history_status")
+        return data
 
 
 class Variant(BaseModel):
@@ -326,9 +337,14 @@ def _decorate(db: Session, user_id: UUID, rows: list[StoredRow], now: datetime,
     # AMC lists use the category rank flag because settings.py has no AMC key.
     rank_visible = get_setting(db, f"explore.rank_visible.{page_key}", False, on=ist_today(now))
     score_visible = get_setting(db, "explore.score_visible", False, on=ist_today(now))
+    # Only the funds the metrics job marked short are counted; one grouped read over their few prices.
+    short = nav_counts(db, [r.scheme_id for r in rows if r.eligibility == SHORT_HISTORY], ist_today(now))
     result = []
     for stored in rows:
         data = stored.model_dump(include=set(Row.model_fields))
+        if stored.eligibility == SHORT_HISTORY:
+            count, first = short.get(stored.scheme_id, (0, None))
+            data["history_status"] = HistoryStatus(sufficient=False, nav_days=count, since=first)
         eligible = (stored.option_kind == "growth" and stored.eligibility == "ok" and
                     not stored.is_index_fund and stored.peer_flag != "not_ranked" and
                     (stored.cat_size is None or stored.cat_size >= 6))

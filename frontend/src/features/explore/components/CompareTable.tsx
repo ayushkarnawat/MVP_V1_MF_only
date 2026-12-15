@@ -5,6 +5,7 @@ import { exploreCompareCopy as copy, exploreCopy } from "../exploreCopy";
 import { lakhToCrore } from "../exploreFormat";
 import type { CompareFund, PairOverlap } from "../types";
 import type { CompareTableProps } from "./CompareTable.props";
+import { ShortHistoryNote } from "./ShortHistoryNote";
 
 function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
@@ -189,6 +190,7 @@ export function CompareTable({ data, categoryNames, onRemove }: CompareTableProp
                     >
                       {fund.amc_name}
                     </small>
+                    <ShortHistoryNote status={fund.history_status} variant="row" testId="ex-compare-short-history" />
                     <button
                       type="button"
                       data-testid="ex-compare-remove"
