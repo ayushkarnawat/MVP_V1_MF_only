@@ -16,6 +16,37 @@
 
 **Earlier evidence on the GRE code (`gre-rc`, 11 Dec; superseded):** full back-end run (before the review-round fixes) 13,154 passed, 19 failed: 13 GRE-caused (fixed, rerun 569 passed on those files), 2 pre-existing (`test_admin_modules_wiring`, `test_run4c_fixture_wide_golden_map`), 3 flaky (passed on rerun), 1 Windows-only (`test_watch_missed_runs`); after the fixes the touched suites pass (gold 111, networth/home/flags 599). Full front-end run 10,223 passed, 0 failed, then the round-2 and round-3 fixes were re-tested on the gold, real-estate, home, shell, profile and portfolio areas (2,833 passed) and the gold area again after the last change (113 passed); types 0 errors, lint 0 errors. Three Opus reviews: round 1 (back end, FIX BEFORE STAGING, fixed), round 2 (whole branch, FIX BEFORE STAGING, fixed), round 3 (whole build, PASS, five Low items, four fixed and one documented). Postgres-only tests were NOT run by the orchestrator: they are the manager's job (Step 10 and the tests section).
 
+## UPDATE TO rc5 (code only, plus recreating postgres for `shm_size`), 15 Dec 2026
+
+**Use this after the `gre-rc4` deploy has finished and its record exists.** `gre-rc5` = `gre-rc4` + `sv2-rc5` (= `sv2-rc4` + `explore-rc5`; `explore-rc5` = `explore-rc4` + `explore-perf-rc4` (`c05f6ff65b064c3109b9379af00b2cc61ef7c0cc`) + the source-watch registry fix `70675a2e`). No text conflict at any step; no wire sample changed. **Tag `gre-rc5`, commit `GRE5_HASH`, Alembic head `0096` (no migration).** The V1 retirement stays last, now as `sv2-retire-rc4` (retire guide).
+
+**What changes:** back end only, plus both `docker-compose.yml` files. (1) The nightly `explore-metrics` job (J2, cron 06:45) reads each fund's 36-month price window as an index range scan, with no parallel workers; on staging one pool's statement took 6+ minutes, the night 79 minutes, and the legacy "Income (no plan)" pool failed with DiskFull (Docker's 64 MB `/dev/shm`). On synthetic staging-size data the job went from 43 minutes to 1 min 15 s, with byte-identical rows. (2) `explore_metrics.py --pool 'CATEGORY:PLAN'` (repeatable) re-runs only named pools (the failure log prints the argument). (3) The `postgres` service gets `shm_size: 1gb`, which only takes effect when the container is **recreated** (the data volume stays). (4) `backend/scripts/perf/seed_explore_synthetic.py`: a throw-away dataset generator for laptops. **Never run it against staging.** (5) Test-only: `test_explore_data_rc4_pg.py` migrates to head itself, and the source-watch registry ignores the backfill's synthetic `archive.invalid` host. No front-end change, no `.env` change, no new cron line.
+
+EVIDENCE_RC5
+
+**Steps** (`TAG=gre-rc5`; the numbered main steps above, with these differences):
+1. **Step 2:** the hash must equal `GRE5_HASH`. Ancestor lines: `9a80f9b4ad3961c649ca22f02ead585e400be31b` (`gre-rc4`), `SV25_HASH` (`sv2-rc5`), `e95a1dd6670d38cd0daa126263d93d1c61f0fb5e` (`explore-rc5`), `c05f6ff65b064c3109b9379af00b2cc61ef7c0cc` (`explore-perf-rc4`); all print.
+2. **Step 3:** expected HEAD `9a80f9b4…` (`gre-rc4`), `0096 (head)`, `contained`. Anything else: STOP. Also check `/dev/shm` before: `sudo docker compose exec -T postgres df -h /dev/shm </dev/null` (expect `64M` now).
+3. **Step 4: backup.** GATE, as written.
+4. **Step 5:** bookmark `before-gre-rc5`.
+5. **Step 6:** no `.env` change; root copy `/root/env.before-gre-rc5.<date>` only.
+6. **Step 7:** build. GATE. Tag the old image `before-gre-rc5`. One head, `0096`. Skip the `/app/data` check (unchanged).
+7. **Steps 7a, 7c:** skip (no migration); confirm `alembic current` is `0096 (head)`. **Step 7b** (laptop, throw-away Postgres): run every Postgres-only file as written (new: `tests/functional_postgres/test_metrics_prices_pg.py`). All are expected to pass.
+8. **Recreate postgres for `shm_size`.** GATE. Outside 02:00 to 03:30 IST and 05:40 to 07:00 IST, and with no job running (`ps aux | grep -c '[r]un-job'` is `0`, or wait).
+   ```bash
+   cd /opt/unifolio-redesign/deploy/leapswitch
+   sudo docker compose up -d postgres </dev/null; echo pg_recreate_exit=$?
+   sudo docker compose exec -T postgres df -h /dev/shm </dev/null
+   sudo docker compose exec -T postgres pg_isready </dev/null
+   ```
+   Expected: compose reports postgres `Recreated`, `/dev/shm` shows `1.0G`, `pg_isready` accepting. The volume is reused; nothing is deleted. Never `docker compose down -v`. If `/dev/shm` still shows 64M: STOP (the compose file on the VM is not the tag's).
+9. **Step 8:** deploy as written (`deploy-redesign.sh --full`, then `npm run build:admin`, then recreate caddy, backend, worker). Backend and worker reconnect after step 8 of this list; a few seconds of failed requests in the logs during the postgres recreate are expected.
+10. **Step 9:** skip (no front-end change); only check the site and admin answer 200 (step 13's first curl lines).
+11. **J2 once by hand, timed.** GATE. Only if `explore.gap_repair_done` is true (Admin, Settings; if false, J2 refuses by design: report it). `time sudo ./scripts/run-job.sh explore-metrics scripts/jobs/explore_metrics.py </dev/null`; report the duration, the Admin Jobs record, and any failed pool. A failed pool can be re-run alone with `--pool '<label as printed>'` on the owner's yes.
+12. **Step 11:** no crontab change (show the `$RUN` count, change nothing). **Step 13:** the curl checks and `traceback` count as written.
+
+**Rollback:** `git checkout -B "<VM_BRANCH>" before-gre-rc5` (= `gre-rc4`), the `.env` copy, `sudo docker tag leapswitch-backend:before-gre-rc5 leapswitch-backend:latest`, `deploy-redesign.sh`, recreate backend, worker, caddy. No database step. Rolling back the compose file brings `/dev/shm` back to 64 MB at the next postgres recreate (harmless apart from the J2 risk). **Record:** `Docs/orchestration/<deploy day>-staging-deploy-record-gre-rc5.md`.
+
 ## One-screen summary
 - **What:** a new asset layer next to mutual funds: Gold (ETF, SGB, physical, rough entry) and Real Estate (properties, loans, rent, Ready Reckoner, index estimates), reminders, a data-sources page, the Home allocation and net worth with assets, the "Add data" menu. Both features are **OFF by default** (flags `gold` and `real_estate`); an MF-only account must see no change except the accepted items in "Intended changes for MF-only users" below.
 - **Migrations (all additive):** 0085 to 0096 on top of Scorer V2's 0084 (twelve files; the ledger is `mf-migration-ledger.md`, section "Gold and Real Estate program"). Head: `0096` (`0096_gre_reminder_state`).

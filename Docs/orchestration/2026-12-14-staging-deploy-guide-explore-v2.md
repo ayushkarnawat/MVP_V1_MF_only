@@ -3,6 +3,20 @@
 
 **DEPLOYED (14 Dec 2026, evening):** the Explore deploy was done from `explore-rc3` (`efe54cad9214d570137b3344749d1b5b036cf7c4`); the VM is on branch `leapswitch-redesign` at `efe54cad`, Alembic `0083`. The next deploy is the Explore re-deploy from `explore-rc4` (section "NEXT" just below), then Scorer V2 (`sv2-rc4`, `2026-12-14-staging-deploy-guide-scorer-v2-v2.md`). The `sv2-rc3`/`gre-rc3`/`sv2-retire-rc2` chain named further down is superseded by `sv2-rc4`/`gre-rc4`/`sv2-retire-rc3` (15 Dec).
 
+## UPDATE TO rc5 (code only, plus recreating postgres for `shm_size`), 15 Dec 2026
+
+**Staging is past this guide** (it ran `sv2-rc4`, Alembic 0084, and `gre-rc4`, 0096, was being deployed on 15 Dec), so the Explore speed fix reaches staging through **`gre-rc5`**: follow the section "UPDATE TO rc5" at the top of `2026-12-14-staging-deploy-guide-gre-v2.md`. Do not check out `explore-rc5` or `sv2-rc5` on a VM that runs `gre-rc4`: they lack GRE, so the ancestor check prints `NOT contained`.
+
+**Tag `explore-rc5`, commit `e95a1dd6670d38cd0daa126263d93d1c61f0fb5e`, Alembic head `0083` (no migration).** It is `explore-rc4` (`2d8fcb6c…`) + `explore-perf-rc4` (`c05f6ff65b064c3109b9379af00b2cc61ef7c0cc`, branch `fix/explore-metrics-perf`) + the source-watch registry fix `70675a2e` (branch `fix/rc4-source-watch-archive-host`). There was no text conflict. `explore-perf-rc4` changes only the back end and both `docker-compose.yml` files:
+- an index-friendly J2 (`explore-metrics`) price loader with no parallel workers per pool;
+- `explore_metrics.py --pool 'CATEGORY:PLAN'` to re-run named pools;
+- `shm_size: 1gb` on the `postgres` service, which needs a postgres container **recreate** (`sudo docker compose up -d postgres`; the volume stays, never `down -v`), then a check that `/dev/shm` shows `1.0G`;
+- a laptop-only synthetic data seeder.
+
+No front-end change. Sv2 equivalent: `sv2-rc5` (`SV25_HASH`, head 0084) = `sv2-rc4` + `explore-rc5`.
+
+**Evidence on `explore-rc5` (15 Dec 2026, developer machine, WSL, Python 3.14, Node 20):** one head `0083`. **Migrations** on a fresh throw-away `postgres:16`: `upgrade 0071`, `0071 -> head`, `downgrade 0071`, `upgrade head`: all exit 0. **Back end** (391 files: `tests/services/explore` incl. the new `test_metrics_prices.py`, `admin`, `fund_page`, `analytics`, `source_watch`, `tests/api`, `tests/scripts` incl. `test_explore_metrics_failed.py` and `test_dump_wire_samples.py`, `test_migrations.py`, `test_admin_modules_wiring.py`): **6,868 passed, 4 failed, 34 skipped, 3 xfailed**: only the 3 known `test_admin_privacy` failures and the date-dependent `test_export_ca_fund_metrics.py::test_a_fresh_factsheet_figure_is_shown_as_the_screen_does` (fails on `explore-rc3` alone). The source-watch registry test now passes. Wire samples current. **Postgres-only** (39 files incl. the new `test_metrics_prices_pg.py`, migrated to head first): **348 passed, 0 failed.** **Front end** (`src/admin`, `src/features/explore`): 1,667 passed, 2 failed (known `watchlist`/`watchlist_held` golden byte checks); type check clean; oxlint 0 errors; `build:admin` exit 0. **Admin smoke:** 533 ok, 0 FAIL, plain and with `--blocklist`.
+
 ## NEXT: Explore re-deploy from `explore-rc4` (15 Dec 2026; code and front end only, no migration)
 
 **Tag `explore-rc4` (branch `integration/explore-rc4`), commit `2d8fcb6c84dbff42b0156fae53368061c6b53c1d`, Alembic head `0083` (unchanged: no migration).** It is `explore-rc3` (`efe54cad…`, live) with three fix tags merged (no text conflict; each was cut from `explore-rc3`) plus one test-only commit:
