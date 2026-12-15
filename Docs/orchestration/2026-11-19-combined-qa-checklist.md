@@ -1,8 +1,16 @@
-# Combined QA checklist (the one QA round; M1 to M4 and the MF release written, Debt Explorer and Scorer sections to follow)
+# Combined QA checklist (the one QA round; M1 to M4, the MF release, Explore, Scorer V2, Gold and Real Estate, Admin and the Vault upload written; Debt Explorer to follow)
 
 **Living document.** Started 19 Nov 2026 when M1 went to staging. Each milestone adds its section when it is frozen (the deploy guide's "facts for the checklist"), so by the end of M4 this is the one list for the single QA round the program plan calls for (`2026-11-17-program-execution-and-deployment-plan.html`, section 10). Milestones get only a quick verify when they deploy; everything below is checked **once, together, after M4**, then each defect becomes a failing test first, then a fix, then a patch deploy.
 
 **Where:** `https://ls-redesign.unifolio.in/` (and `https://ls-staging.unifolio.in/` for the old-link items), in a private window. **Data:** invented households only (the synthetic statements in `Docs/CAS Files/synthetic/pdfs/`, password `MF@123`); no real folio, PAN, name, email or phone is ever typed in. **Sizes:** 1280x600, 1366x650, 1440x810, 1536x730, 1920x1080, Chrome and Edge, light and dark (Firefox and Safari for the tutorial fallback in M4). **Phone** screens are out of scope for the redesign. **Record:** Pass / Fail / Note per row; a failing row goes to the defect list with the size, browser and a screenshot.
+
+## How to report a defect (read this first)
+For every row that fails, or looks odd, write one line in the defect list and attach **all four** of these:
+1. **Screenshot** of the whole browser window (not just the page), showing the problem. If it moves or flickers, a short screen recording is fine.
+2. **Page address**: copy the full text from the address bar (for example `https://ls-redesign.unifolio.in/explore/...`). For the admin site, the address starts with `https://admin.unifolio.in`.
+3. **Time**: the date and the time to the minute, with the time zone (IST), when you saw it.
+4. **Account**: the test account you were signed in as (the email you used, never a real person's), and whether it was the testers' site or the admin site. Also say the browser (Chrome or Edge), light or dark, and the window width (1280 px or 375 px).
+Then add the row id (for example EX-05) and what you expected versus what you saw, in one or two plain sentences. Never type a real folio, PAN, name, email or phone number anywhere; use only the invented test accounts you were given. If a row says "check the wording against the guide", read the named guide and say in your note whether the screen matches it.
 
 Note on the guard (M1): the per-network limit counts the network you test from. After a limit test wait 10 minutes (or use another network) before the next real sign-in.
 
@@ -271,5 +279,154 @@ Index funds, ETFs, aggressive hybrid and arbitrage funds show "We can't work out
 ## Debt Explorer (section to be written when the debt release is frozen)
 Placeholder for the intern's checklist. Source: `2026-11-28-debt-funds-plan.html` (spec, 44 decisions) and the debt phase plans P0 to P5 under `Docs/superpowers/plans/` (2026-12-02). Nothing is built yet (3 Dec 2026). Rows are added from each phase's "facts for the checklist" when the deploy guide is frozen.
 
-## Scorer (section to be written when the Scorer work is frozen)
-Placeholder. Source: `Docs/Scorer-V2/` (`00-RESUME-HERE.md` and the approved methodology) and `Docs/Scorer-Methodology-Unifolio.md`. Rows are added when the Scorer release's deploy guide is frozen.
+---
+# Staging releases of 14 to 15 Dec 2026 (Explore, Scorer V2, Gold and Real Estate, Admin, Vault)
+
+**Sites:** testers' site `https://ls-redesign.unifolio.in/`; admin site `https://admin.unifolio.in`. **Browsers:** Chrome (and Edge if you have it). **Look:** every table below says when to test **light** and **dark** (switch the theme from the profile or settings menu, or your computer's own theme) and at two widths: **1280 px** (a normal laptop window) and **375 px** (a phone: in Chrome press F12, then the phone icon, then choose a 375 wide size; close the tools afterwards). **Accounts:** use the invented test families only. Ask the owner which test account has the switches on for Gold and Real Estate and the Scorer; a plain account without them is called "the plain account" below.
+
+**Sources (for the exact wording):** `2026-12-14-staging-deploy-guide-explore-v2.md` (Explore, step 14), `2026-12-14-staging-deploy-guide-scorer-v2-v2.md` (step 13), `2026-12-14-staging-deploy-guide-gre-v2.md` (steps 12 and 13), `2026-12-14-admin-owner-guide.md`. Where a row says "check the wording against the guide", the exact words are not written here: open the guide named and compare. Do not report a wording difference as a defect until you have read the guide.
+
+---
+## Explore (deployed from `explore-rc3`, re-deploy `explore-rc4`; Alembic 0083)
+Explore is in the left menu once you are signed in. Use a new account with no upload and an account with one imported statement.
+
+### Search
+| # | What to do | What you should see | Pass / Fail |
+|---|---|---|---|
+| EXQ-01 | Click the search box in Explore and type one letter | Nothing is searched yet; a hint says to type at least 2 letters (check the wording against the guide: it begins "Type at least 2 letters to search") | |
+| EXQ-02 | Type the first letters of a well-known fund house and fund (for example the first six letters of its name) | A list of funds appears while you type; the fund you meant is among the first five | |
+| EXQ-03 | Type a name with a typo: for example **Dune** or **Danw** when the fund is **Dawn** (use the invented fund names the owner gave you) | The fund you meant (Dawn) is still found, near the top | |
+| EXQ-04 | Type spellings people use: `dir` for Direct, `reg` for Regular, `cumulative` | The fund is still found; a fund with a Direct and a Regular plan shows as **one row**, not two | |
+| EXQ-05 | Use the keyboard in the search list: Down arrow, Up arrow, Enter, Escape | The highlight moves; Enter opens that fund; Escape closes the list | |
+| EXQ-06 | Type letters that match nothing (for example `zzzzqq`) | A plain "nothing found" message, no error and no blank box (check the wording against the guide) | |
+| EXQ-07 | Sign out, then open `https://ls-redesign.unifolio.in/explore` | You are sent to sign in; Explore does not show without a login | |
+
+### Fund page
+| # | What to do | What you should see | Pass / Fail |
+|---|---|---|---|
+| EXQ-08 | Open a fund you **do not hold** | The nine tabs are there: Overview, Portfolio, Performance, Risk, AUM and Flows, Expenses, Fund Manager, News, Scheme Details. The words "You already hold this fund" do **not** show | |
+| EXQ-09 | Open a fund you **do** hold | "You already hold this fund" shows | |
+| EXQ-10 | Open each of the nine tabs of one fund in turn | Each tab shows data or a plain reason why not; **no blank panel**, no error banner | |
+| EXQ-11 | Look for any "rank", "score" or "report card" on the fund page (when the Scorer is **not** switched on) | None is shown (score and rank are hidden while the switch is off; see the Scorer section below for when they should appear) | |
+| EXQ-12 | Performance tab: look at Growth of Rs 10,000, the Returns table, rolling statistics, the scenarios card; move the SIP and lump sum calculator | All show; the calculator answer changes at once as you move it, with no wait | |
+| EXQ-13 | Portfolio tab: open the month picker | Months where we hold no data are greyed out with a reason; holdings changes, sectors and rotation show; clicking a stock name opens the stock page | |
+| EXQ-14 | Risk, Expenses, Fund Manager and News tabs | Risk terms have a short tip when you hover or tap them; the Expenses tab has a history table; the manager card has no photo and no LinkedIn link; news is about that fund | |
+| EXQ-15 | Open a stock page from a holdings row | A list of funds holding that stock, with eight columns; the columns do not sort | |
+| EXQ-16 | Compare a fund's 3-year return on its page with the same fund in a category list | Both show the **same** number | |
+
+### Short history and funds with no prices
+| # | What to do | What you should see | Pass / Fail |
+|---|---|---|---|
+| EXQ-17 | Open a fund that started recently (under about 60 days of prices; ask the owner for one) | Instead of empty charts, a notice reads exactly: "This fund has only N days of price history, so long-period returns and risk numbers are not shown yet." where N is the real number of days. No chart is blank; no made-up number appears | |
+| EXQ-18 | Open a fund with under 3 years of prices | Long-period figures say "Too new" or give a stated reason; they never show a number built from too few points | |
+| EXQ-19 | Open a fund that has **no prices at all** (ask the owner for one) | A plain message, not a crash and not a blank white page; the other tabs still open | |
+
+### Categories, fund houses, screener, compare, similar funds, watchlist
+| # | What to do | What you should see | Pass / Fail |
+|---|---|---|---|
+| EXQ-20 | Explore home | Seven groups of categories are listed | |
+| EXQ-21 | Open a category, then a fund house | A list of funds opens within a second or so; returns, risk, cost and size show for each | |
+| EXQ-22 | Screener: set a filter (for example a size or a cost limit) and apply it | The list shrinks to funds that fit; clearing the filter brings them back | |
+| EXQ-23 | Compare: tick up to three funds, then try a fourth | The compare tray holds **three**; the fourth is refused with a message; the compare page has the rows "Top 10 weight" and "Manager" | |
+| EXQ-24 | On a fund page, find the "similar funds" section | Similar funds are listed; clicking one opens it; the section never lists the fund itself | |
+| EXQ-25 | Add a fund to the watchlist (star), open the watchlist page `/explore/watchlist`, remove it | The fund appears and disappears; "Compare selected (n of 3)" works on the watchlist | |
+| EXQ-26 | Sign in as a **second** account and open its watchlist | It does not show the first account's funds | |
+| EXQ-27 | Open `/explore/methodology` while the score is off | Nothing is shown or a "not found" page; no error | |
+
+### Light and dark, and sizes (Explore)
+| # | What to do | What you should see | Pass / Fail |
+|---|---|---|---|
+| EXQ-28 | Repeat search, a fund page, the screener and compare in **light** then **dark** | Text readable everywhere; no white boxes in dark mode; charts keep readable colours | |
+| EXQ-29 | Repeat them at **1280 px** | Nothing cut off; no sideways scrolling | |
+| EXQ-30 | Repeat them at **375 px** | Menus and tabs reachable; tables scroll inside their own box or become a list; no sideways scrolling of the whole page | |
+
+---
+## Scorer V2 (deployed from `sv2-rc4`; Alembic 0084; the score is shown only when the owner switches `explore.score_visible` on in Admin, Settings)
+**Before you start:** ask the owner whether the score switch is **on**. Only **November 2026** scores exist so far, so there is no month-to-month history yet: a "moved from ... to ..." line and a band-drop card can appear only if the owner has loaded two months. Use a test family with real (invented) equity holdings.
+
+| # | What to do | What you should see | Pass / Fail |
+|---|---|---|---|
+| SCQ-01 | Switch **on**: open the page of a held diversified equity fund (Mutual Funds, then the fund) | A "Unifolio Fund Score" card by the top numbers: the score with **one decimal** (0 to 100) and a coloured **band chip** with one of five words: Excellent, Good, Average, Below Average, Weak | |
+| SCQ-02 | Read the rank line on the card | It reads like "Rank 12 of 80 · Large Cap, Direct plans · as of ..." with real numbers and a date (check the wording against the guide) | |
+| SCQ-03 | Look at the rest of the card | Seven bars, a line about the weights, and a "How is this calculated" link that opens the methodology | |
+| SCQ-04 | Press **Risk diagnostics** (it starts closed) | It opens to **eight** rows of numbers; pressing again closes it | |
+| SCQ-05 | Open a **debt** fund | The card shows its own message (a debt fund is not scored this way), never a blank card (check the wording against the guide) | |
+| SCQ-06 | Open an **IDCW** fund | The card says it is "Scored on the Growth plan of this fund" (check the wording against the guide) | |
+| SCQ-07 | Open a fund with a **short history** | A message that the score is provisional (check the wording against the guide), never a blank card | |
+| SCQ-08 | Home | A score chip sits beside held funds. For a fund that is Weak or has dropped a band, a **"Worth a look"** card appears with a sentence about that fund; its link opens the fund. If no fund qualifies, no empty box shows | |
+| SCQ-09 | Analytics, then Other Analytics: find **Fund scores** | A table with a count line, score, band, rank, change, and a reason for funds not scored; clicking a row opens the fund; there is **no total or portfolio-wide row** | |
+| SCQ-10 | At **375 px**: Analytics | The fund scores appear as a **list**; a long fund name does not make the page scroll sideways | |
+| SCQ-11 | Insights on a fund page for a fund whose band changed | A line "Moved from {old band} to {new band} this month" (only when two months exist; otherwise write "not testable yet") | |
+| SCQ-12 | Export a PDF with Other Analytics ticked; open it | The **last page** is **Fund scores** and the Contents page lists it. Export again with that section unticked: the page is gone | |
+| SCQ-13 | Explore: a category page, and a fund's Explore page | The category page has score columns; the Explore fund page shows the **same score and band** as the portfolio page for that fund | |
+| SCQ-14 | A fund whose new score the owner chose to hold back (ask the owner) | It shows the **old** score with a line that the score is held while new data is checked, never a blank | |
+| SCQ-15 | Owner switches `explore.score_visible` **off** (owner does this in Admin), then you reload | The card, Home chip and cards, Fund scores table, mobile list, Insights line and PDF page all **disappear with no empty box**; owner switches it on again | |
+| SCQ-16 | Light and dark, 1280 px and 375 px: repeat SCQ-01, SCQ-08 and SCQ-09 | Band chip colours readable in both looks; nothing cut off | |
+| SCQ-17 | Open the browser console (F12, Console) while visiting these pages | No red errors (note any in the defect list) | |
+
+---
+## Gold and Real Estate (deployed from `gre-rc4`; Alembic 0096; features are off except for accounts the owner switched on)
+**Tell every tester before they start:** withdrawing the asset consent deletes that account's gold and real estate data at once and for good. The account, other consents and mutual fund data stay. Use the invented test account the owner switched on, and the plain account for the last rows.
+
+| # | What to do | What you should see | Pass / Fail |
+|---|---|---|---|
+| GRQ-01 | Click **+ Add data** (top of the app or Investments) | The menu lists the Gold and Real estate entries on the switched-on account. On the plain account they are **not** listed | |
+| GRQ-02 | Click the Gold or Real estate entry for the first time | A **consent screen comes first**, showing the published asset tracking text (check the wording against the guide: the text is whatever the owner published under Content and consents). You cannot reach the screens without accepting | |
+| GRQ-03 | Accept the consent | Gold and Real estate screens open; the entries also appear in Investments | |
+| GRQ-04 | Add **gold: a gold ETF** (units and price) | It is saved once; its value follows the stored rate | |
+| GRQ-05 | Add **gold: an SGB** (Sovereign Gold Bond): pick a series from the list | Maturity and interest dates appear; a purchase date outside the series window is refused with a message | |
+| GRQ-06 | Add **gold: physical gold** with a rough entry (grams, purity, a sale) | The line reads like "about N g left" with the right remainder; the value uses the day's rate and purity. "Estimated cost" shows the amount you invested (known limit) | |
+| GRQ-07 | Try to add a gold **fund** you already hold as a mutual fund folio | The message "This fund is already in your mutual fund holdings." | |
+| GRQ-08 | Add a **property** with a loan and rent | It saves; net value, rent yield and loan outstanding show; an "Under construction" property has an indigo badge | |
+| GRQ-09 | Add a property in **Delhi** and open its Ready Reckoner (circle rate) | The **real circle-rate table value** shows; the word **"illustrative" does not appear** anywhere on the screen | |
+| GRQ-10 | Add a property in **Maharashtra**, open stamp duty | A figure shows (these rates are provisional; known limit) | |
+| GRQ-11 | Property PIN lookup and index estimate | Empty for now (known limit, waiting for a data file) | |
+| GRQ-12 | Home on the switched-on account | Asset allocation and net worth include gold and property; the plain account's Home looks as it did before | |
+| GRQ-13 | Investments list | Gold and property rows show with the right class names | |
+| GRQ-14 | Open `/profile/data-sources` and the Reminders settings | The data sources page lists sources; the new reminder kinds appear with the words "In-app" and "Email"; a change saves | |
+| GRQ-15 | **Withdraw the asset consent** (Profile, consents) on the test account | A warning says data will be deleted; after confirming, gold and property data are gone at once, Home returns to mutual funds only, and mutual fund data is untouched | |
+| GRQ-16 | Plain account holding a **gold fund** | The family total is **lower than before the release** because that fund is now counted as gold (the owner accepted this change; the guide lists examples). The Mutual Funds XIRR shows no value. Do not report these as defects | |
+| GRQ-17 | Plain account: look for the real estate class name anywhere it appears | It reads **"Real Estate (property and REITs)"** | |
+| GRQ-18 | Plain account: look for any Gold or Real estate screen or menu | None (menus and screens are as before) | |
+| GRQ-19 | Light and dark, 1280 px and 375 px: repeat GRQ-02, GRQ-08 and GRQ-12 | Readable, nothing cut off, no sideways scrolling | |
+
+---
+## Admin site (`https://admin.unifolio.in`; tag `mf-rc6`, then `admin-rc7` with the Explore re-deploy)
+**Account:** a staff email the owner has given you. Investor accounts cannot sign in here. Sessions end after 30 minutes without activity. Every change asks for a **Reason**: write "QA test" and use only harmless changes. For exact button names, see `2026-12-14-admin-owner-guide.md`.
+
+| # | What to do | What you should see | Pass / Fail |
+|---|---|---|---|
+| ADQ-01 | Open the admin address | You land on a page titled **Sign in to the admin panel** | |
+| ADQ-02 | Type the staff email in **Staff email address**, click **Send email code**, read the 6-digit code from the mailbox, type it in the six boxes, click **Sign in** | You land on **Today**; the header shows **today's** date and time (not 30 Nov 2026) | |
+| ADQ-03 | Try an investor (tester) account on the admin sign-in | It cannot get in | |
+| ADQ-04 | Turn your **ad blocker ON** (uBlock Origin, AdBlock Plus or Brave Shields), reload | The **whole left menu is visible**, and the Today, Rules & settings and Content & consents pages are visible with their cards and buttons. A missing menu or missing buttons is a Fail: write down the blocker's name | |
+| ADQ-05 | Click **every item** of the left menu one by one | Each opens a page; none is blank. The one page that says "This module is not built in this branch" is **Data pipelines** (known; not a defect) | |
+| ADQ-06 | Use the **top search**: type `vault`, then `score`, then the name of a test user, then the name of a fund house | `vault` finds a page; `score` finds a setting; the test user and the fund house are found; clicking a result opens it | |
+| ADQ-07 | Today page | Tiles across the top (Jobs today, Outside sources, Data quality, MF Central hits, Emails sent, 30 days); a "Needs a person" list; "Job runs, last 24 hours". **Refresh** rebuilds it. No red line "Today could not be loaded" | |
+| ADQ-08 | Today: the System line about required settings | It names only `ADMIN_IP_ALLOWLIST` and `SES_FEEDBACK_TOPIC_ARN` (information only on staging). Any other name: write it down | |
+| ADQ-09 | **Rules & settings** | Rows have **Change** buttons; pressing Change asks for a **Reason** (cancel it without saving, or make one harmless change and see it in the audit log) | |
+| ADQ-10 | **Users**: use the search box with a test user's email | The user is found; the support view opens | |
+| ADQ-11 | **Content & consents** | The Vault text (**Vault: storing documents**) and the asset tracking text show as **Published** with an effective date of today or earlier. **Vault: receive documents by email** is **not** published | |
+| ADQ-12 | **Jobs & schedules** | Every job is listed with last run, outcome and next run; each has **Log** (or **See warnings**) and **Run now**. Do **not** press Run now unless the owner says so; if told to, a Reason is asked | |
+| ADQ-13 | **System** page | It shows status only. It has **no buttons that change anything** (read-only) | |
+| ADQ-14 | **Source checks** | Tabs Changed, All, User-facing, Marked as known each show a count; the table has Source, Expected, Seen today, Used by, First seen, Emailed | |
+| ADQ-15 | **Scorer review** (new page) | It opens (it lists scores that moved more than 15 points, or says there are none); no error | |
+| ADQ-16 | Make one harmless change, then open the audit log | Your change is there with your name, time, the reason, and values before and after | |
+| ADQ-17 | Sign out and wait for the session to end (optional) | After 30 minutes idle you are asked to sign in again | |
+
+---
+## Vault upload with consent (testers' site)
+Source: admin owner guide section 5 ("What a user sees afterwards"). The Vault consent text must already be **Published** (ADQ-11) or uploads are refused with "consent required".
+
+| # | What to do | What you should see | Pass / Fail |
+|---|---|---|---|
+| VQ-01 | Sign in with a test account that has **not** used the Vault. Open **Vault** and start an upload | The upload drawer shows the consent text, which begins **Keep documents in your Vault** and has seven points, with a tick box **I agree to Unifolio storing these documents** and a button **Agree and continue** (check the wording against the guide) | |
+| VQ-02 | Try to continue without ticking the box | You cannot continue | |
+| VQ-03 | Tick the box, click **Agree and continue**, choose a small invented test file and save | The file uploads and appears in the Vault | |
+| VQ-04 | View, download and delete that file | Each works; the downloaded file equals the uploaded one; after deleting it is gone | |
+| VQ-05 | Upload a second file | You are **not** asked for consent again | |
+| VQ-06 | In Admin, Content & consents, look at the Vault row | The **Accepted by** count has gone up by one | |
+
+---
+## Debt Explorer (section to be written when the debt release is frozen)
+Placeholder for the intern's checklist. Source: `2026-11-28-debt-funds-plan.html` (spec, 44 decisions) and the debt phase plans P0 to P5 under `Docs/superpowers/plans/` (2026-12-02). Rows are added when the deploy guide is frozen. (The Scorer section above replaces the earlier Scorer placeholder.)
