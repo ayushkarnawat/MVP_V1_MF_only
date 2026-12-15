@@ -270,6 +270,88 @@ def test_unknown_scheme_reports_one_line_and_rolls_back(db_session, setup, capsy
     assert db_session.query(SchemeHoldingHistory).count() == 0
 
 
+class _StubSource:
+    name = "bucket"
+
+    def __init__(self, files):
+        self.files = files
+
+    def files_for_month(self, amc_name, month, **_):
+        return self.files.get(month)
+
+
+def _wired_scheme(db_session):
+    from app.services.analytics.portfolio_disclosure_resolvers import AMC_DISCLOSURE_RESOLVERS
+    assert "Quantum Mutual Fund" in AMC_DISCLOSURE_RESOLVERS
+    scheme = Scheme(name="Quantum Example Fund - Direct", amc_name="Quantum Mutual Fund",
+                    base_name="Quantum Example Fund", sebi_category="Equity Scheme - Flexi Cap Fund")
+    db_session.add(scheme)
+    db_session.flush()
+    return scheme
+
+
+def _wired_file(month_end):
+    import io
+    import openpyxl
+    from app.services.analytics.portfolio_disclosure_backfill import MonthFile
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Quantum Example Fund"
+    ws.append(["Name of the Instrument", "ISIN", "Industry", "Quantity", "Market Value (Rs. in Lakhs)", "% to NAV"])
+    ws.append(["Equity & Equity related"])
+    ws.append(["HDFC Bank Ltd", "INE040A01034", "Banks", 1000, 15, 100])
+    ws.append(["Grand Total", None, None, None, 15, 100])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return MonthFile(buf.getvalue(), "s3://archive/portfolio-disclosures/quantum-mutual-fund/x.xlsx", month_end)
+
+
+def test_cli_wires_the_archive_reader_dry_run_then_commit_then_idempotent(db_session, setup, capsys, monkeypatch):
+    scheme = _wired_scheme(db_session)
+    source = _StubSource({date(2024, 10, 1): [_wired_file(date(2024, 10, 31))]})
+    monkeypatch.setattr(runner, "build_sources", lambda kind, **_: ([source], []))
+
+    def call(mode):
+        assert runner.main(["--amc", "quantum", "--months", "26", mode], today=date(2026, 12, 7)) == 0
+        return json.loads(capsys.readouterr().out)
+
+    dry = call("--dry-run")
+    assert dry["reader_configured"] is True
+    assert dry["reader"]["fund_house"] == "Quantum Mutual Fund"
+    assert dry["rows_available"] == 1 and dry["rows_written"] == 0
+    assert dry["months_without_archive"] == 25
+    assert db_session.query(SchemeHoldingHistory).count() == 0
+    committed = call("--commit")
+    row = db_session.query(SchemeHoldingHistory).one()
+    assert (row.scheme_id, row.month, row.run_id) == (scheme.id, date(2024, 10, 1), UUID(committed["run_id"]))
+    assert committed["rows_written"] == 1
+    again = call("--commit")
+    assert again["rows_written"] == 0
+    assert db_session.query(SchemeHoldingHistory).count() == 1
+
+
+def test_cli_bucket_source_without_bucket_setting_says_so(db_session, setup, capsys, monkeypatch):
+    monkeypatch.delenv("PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET", raising=False)
+    assert runner.main(["--amc", "hdfc", "--months", "2", "--dry-run"], today=date(2026, 12, 7)) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "no_archive" and result["reader_configured"] is False
+    assert result["source_unavailable"] == ["bucket: PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET is not set"]
+
+
+def test_cli_unknown_fund_house_is_one_line_error(db_session, setup, capsys, monkeypatch):
+    monkeypatch.setattr(runner, "build_sources", lambda kind, **_: ([_StubSource({})], []))
+    assert runner.main(["--amc", "nonexistent", "--dry-run"], today=date(2026, 12, 7)) == 1
+    output = capsys.readouterr()
+    assert output.out == "" and "matches no fund house" in output.err
+
+
+@pytest.mark.parametrize("pace", ["-1", "nan"])
+def test_cli_rejects_bad_pace(pace):
+    with pytest.raises(SystemExit) as error:
+        runner.main(["--amc", "hdfc", "--dry-run", "--pace-seconds", pace], today=date(2026, 12, 7))
+    assert error.value.code == 2
+
+
 @pytest.mark.parametrize("mode", ["--commit", "--dry-run"])
 def test_amc_still_required_for_forward_modes(mode):
     with pytest.raises(SystemExit) as error:

@@ -40,6 +40,49 @@ class ValuationArchive(Protocol):
     def index_pe(self, index_key: str, month: date) -> tuple[date, Decimal] | None: ...
 
 
+# niftyindices.com's P/E endpoint (getpepbHistoricaldataDBtoString) keys some indices by a different name
+# from the price endpoint, and echoes yet another name back. Checked live on 15 Dec 2026 for Nov 2026 and
+# Dec 2023 (the cause of every-month index_archive_unavailable alerts for these two indices):
+#   LargeMidcap 250: request "NIFTY LARGEMID250" works but echoes "NIFTY LargeMidcap 250", which the old
+#     exact-echo check rejected (ValueError "Wrong index valuation response").
+#   Smallcap 250: the price name "Nifty Smallcap 250" returns [] (ValueError "Empty or unrecognized");
+#     only "NIFTY SMLCAP 250" returns rows, echoing "Nifty Smallcap 250".
+# Names are tried in order; the next one is tried only when a name answers with an empty list, so a
+# future NSE rename back to the price name is still read. Every index's own names are accepted echoes.
+_VALUATION_REQUEST_NAMES: dict[BenchmarkIndex, tuple[str, ...]] = {
+    BenchmarkIndex.NIFTY_LARGEMIDCAP_250: ("NIFTY LARGEMID250", "NIFTY LargeMidcap 250"),
+    BenchmarkIndex.NIFTY_SMALLCAP_250: ("NIFTY SMLCAP 250", "Nifty Smallcap 250"),
+}
+_VALUATION_ECHO_ALIASES: dict[BenchmarkIndex, tuple[str, ...]] = {
+    BenchmarkIndex.NIFTY_LARGEMIDCAP_250: ("NIFTY LargeMidcap 250",),
+    BenchmarkIndex.NIFTY_SMALLCAP_250: ("Nifty Smallcap 250",),
+}
+
+
+def valuation_request_names(index: BenchmarkIndex) -> tuple[str, ...]:
+    return _VALUATION_REQUEST_NAMES.get(index, (_TRADING_INDEX_NAME[index],))
+
+
+def _valuation_echo_names(index: BenchmarkIndex) -> tuple[str, ...]:
+    return (*valuation_request_names(index), _TRADING_INDEX_NAME[index], *_VALUATION_ECHO_ALIASES.get(index, ()))
+
+
+def _is_empty_list(text: str) -> bool:
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return False
+    if isinstance(payload, dict) and "d" in payload:
+        inner = payload["d"]
+        if isinstance(inner, str):
+            try:
+                inner = json.loads(inner)
+            except ValueError:
+                return False
+        payload = inner
+    return payload == []
+
+
 def _month_end(month: date) -> date:
     return date(month.year + month.month // 12, month.month % 12 + 1, 1) - timedelta(days=1)
 
@@ -107,15 +150,19 @@ class NseValuationArchive:
     def index_pe(self, index_key: str, month: date) -> tuple[date, Decimal] | None:
         try:
             index = BenchmarkIndex(index_key)
-            name = _TRADING_INDEX_NAME[index]
             end = _month_end(month)
             start = end - timedelta(days=9)
-            info = json.dumps(dict(name=name, indexName=name, startDate=start.strftime("%d-%b-%Y"),
-                                   endDate=end.strftime("%d-%b-%Y")))
-            response = self._request("POST", INDEX_VALUATION_URL, json={"cinfo": info})
-            response.raise_for_status()
-            rows = [(when, value) for kind, when, value in parse_index_ratios(response.text, index, start, end)
-                    if kind == BenchmarkReturnType.PE]
+            for name in valuation_request_names(index):
+                info = json.dumps(dict(name=name, indexName=name, startDate=start.strftime("%d-%b-%Y"),
+                                       endDate=end.strftime("%d-%b-%Y")))
+                response = self._request("POST", INDEX_VALUATION_URL, json={"cinfo": info})
+                response.raise_for_status()
+                if not _is_empty_list(response.text):
+                    break
+            # The last answer is parsed even when empty, so an all-empty run raises the same ValueError.
+            rows = [(when, value) for kind, when, value in parse_index_ratios(
+                response.text, index, start, end, accepted_names=_valuation_echo_names(index))
+                if kind == BenchmarkReturnType.PE]
             if not rows:
                 raise ValueError("No published P/E in the index window")
             return max(rows, key=lambda row: row[0])
