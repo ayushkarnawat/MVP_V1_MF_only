@@ -1,0 +1,142 @@
+[
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "mfcentral",
+    "label": "MF Central",
+    "last_change": "2026-12-04T12:00:00",
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "vault_forwarding",
+    "label": "Vault forwarding",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "scenario_hypotheticals",
+    "label": "Scenario hypotheticals",
+    "last_change": "2026-12-04T12:00:00",
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "tutorial_links",
+    "label": "Tutorial links",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "monthly_reminder_email",
+    "label": "Monthly reminder email",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "news",
+    "label": "News",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "nse_symbol_fill",
+    "label": "NSE symbol fill",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  }
+]

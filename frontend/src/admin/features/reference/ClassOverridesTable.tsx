@@ -12,30 +12,30 @@ export function ClassOverridesTable({
   loading = false,
 }: ClassOverridesTableProps) {
   return (
-    <div className="ad-card">
+    <div className="ufa-card">
       {loading && rows.length === 0 ? (
-        <div className="ad-table-scroll" aria-busy="true" />
+        <div className="ufa-table-scroll" aria-busy="true" />
       ) : rows.length === 0 ? (
-        <div className="ad-ref-empty">{copy.NEW_empty}</div>
+        <div className="ufa-ref-empty">{copy.NEW_empty}</div>
       ) : (
         <div>
           {rows.map((row) => (
-            <div key={row.id} className="ad-ref-panel-head">
+            <div key={row.id} className="ufa-ref-panel-head">
               <div>
                 <strong>{row.name}</strong>
-                <div className="ad-ref-xs-mu">{row.value}</div>
+                <div className="ufa-ref-xs-mu">{row.value}</div>
                 {row.reason ? (
-                  <div className="ad-ref-xs-mu">{row.reason}</div>
+                  <div className="ufa-ref-xs-mu">{row.reason}</div>
                 ) : null}
               </div>
-              <div className="ad-ref-xs-mu">
+              <div className="ufa-ref-xs-mu">
                 {row.effective_from} · {row.approved_by}
               </div>
             </div>
           ))}
         </div>
       )}
-      <div className="ad-ref-note">{copy.debtOverrideNote}</div>
+      <div className="ufa-ref-note">{copy.debtOverrideNote}</div>
     </div>
   );
 }

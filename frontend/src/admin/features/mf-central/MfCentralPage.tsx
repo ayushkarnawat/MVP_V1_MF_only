@@ -41,11 +41,11 @@ export function MfCentralPage({ initialData, me }: MfCentralPageProps) {
   if (loadError) {
     return (
       <Banner tone="neg" role="alert">
-        <div className="ad-mfc-err">
+        <div className="ufa-mfc-err">
           <span>{loadError}</span>
           <button
             type="button"
-            className="ad-btn ad-btn-o ad-btn-s"
+            className="ufa-btn ufa-btn-o ufa-btn-s"
             data-clickable=""
             data-effect="retry-mf-central"
             onClick={() => setReloadTick((n) => n + 1)}
@@ -77,41 +77,41 @@ export function MfCentralPage({ initialData, me }: MfCentralPageProps) {
 
   return (
     <div>
-      <div className="ad-mfc-ph">
+      <div className="ufa-mfc-ph">
         <div>
-          <h1 className="ad-mfc-h1">{copy.NEW_title}</h1>
-          <div className="ad-mfc-sub">{copy.NEW_subtitle}</div>
+          <h1 className="ufa-mfc-h1">{copy.NEW_title}</h1>
+          <div className="ufa-mfc-sub">{copy.NEW_subtitle}</div>
         </div>
       </div>
 
       <KpiTiles columns={3} tiles={tiles} tileTestId="mf-ad-mfc-tile" />
 
-      <div className="ad-mfc-grid">
+      <div className="ufa-mfc-grid">
         <div>
-          <h2 className="ad-mfc-section-title">{copy.NEW_byDay}</h2>
+          <h2 className="ufa-mfc-section-title">{copy.NEW_byDay}</h2>
           <DataTable
             compact
             heads={[copy.NEW_day, copy.NEW_hits]}
             rows={data.by_day.map((row) => [row.date, String(row.used)])}
-            empty={<div className="ad-mfc-empty">{copy.NEW_empty}</div>}
+            empty={<div className="ufa-mfc-empty">{copy.NEW_empty}</div>}
           />
         </div>
 
         <div>
-          <h2 className="ad-mfc-section-title">{copy.NEW_byMember}</h2>
+          <h2 className="ufa-mfc-section-title">{copy.NEW_byMember}</h2>
           <DataTable
             compact
             heads={[copy.NEW_member, copy.NEW_hits]}
             rows={data.by_member.map((row) => [row.member_label, String(row.used)])}
             rowTestIds={data.by_member.map(() => "mf-ad-mfc-member-row")}
-            empty={<div className="ad-mfc-empty">{copy.NEW_empty}</div>}
+            empty={<div className="ufa-mfc-empty">{copy.NEW_empty}</div>}
           />
         </div>
 
-        <div className="ad-card">
-          <h2 className="ad-mfc-section-title">{copy.NEW_policy}</h2>
+        <div className="ufa-card">
+          <h2 className="ufa-mfc-section-title">{copy.NEW_policy}</h2>
           {policyRows.map(([label, val]) => (
-            <div key={label} className="ad-mfc-rw">
+            <div key={label} className="ufa-mfc-rw">
               <span>{label}</span>
               <b>{val}</b>
             </div>

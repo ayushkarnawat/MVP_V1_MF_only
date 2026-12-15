@@ -42,6 +42,18 @@ def test_search_never_matches_pan(db_session, family_sharma):
     assert "pan" not in view.model_dump_json().lower() and "current_value" not in view.model_dump_json()
 
 
+def test_search_matches_member_name_and_full_account_id(db_session, family_sharma):
+    # fix/admin-rc7: the Users page says "Search by email, phone or name" and the old hint promised
+    # account IDs, but only email and phone matched. One hit per account, never one per member.
+    account = family_sharma["account"]
+    db_session.commit()
+    hits = users_admin.search(db_session, "sharma")
+    assert [hit.account_id for hit in hits] == [account.id]
+    assert [hit.account_id for hit in users_admin.search(db_session, "Priya")] == [account.id]
+    assert [hit.account_id for hit in users_admin.search(db_session, str(account.id))] == [account.id]
+    assert users_admin.search(db_session, "nobody-by-this-name") == []
+
+
 def test_account_projects_only_safe_fields(db_session, family_sharma):
     from app.models.imports import Import
     imp = db_session.scalar(select(Import))

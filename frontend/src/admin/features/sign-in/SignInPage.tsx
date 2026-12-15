@@ -82,33 +82,33 @@ export function SignInPage({ initialState = DEFAULT_STATE, onSignedIn }: SignInP
   }
 
   return (
-    <main className="ad-signin-page">
-      <div className="ad-signin-card" data-testid="mf-ad-signin-card">
-        <div className="ad-signin-top">
-          <span className="ad-signin-logo">
-            <span className="ad-signin-logo-mark" aria-hidden="true">
+    <main className="ufa-signin-page">
+      <div className="ufa-signin-card" data-testid="mf-ad-signin-card">
+        <div className="ufa-signin-top">
+          <span className="ufa-signin-logo">
+            <span className="ufa-signin-logo-mark" aria-hidden="true">
               U
             </span>
             <span>{copy.logo}</span>
           </span>
-          <span className="ad-signin-chip ad-signin-chip-muted">{copy.admin}</span>
-          <span className="ad-signin-chip ad-signin-chip-warn" data-testid="mf-ad-signin-stage-badge">
+          <span className="ufa-signin-chip ufa-signin-chip-muted">{copy.admin}</span>
+          <span className="ufa-signin-chip ufa-signin-chip-warn" data-testid="mf-ad-signin-stage-badge">
             {copy.environment}
           </span>
         </div>
 
         <div>
-          <h1 className="ad-signin-title">{copy.title}</h1>
-          <div className="ad-signin-sub">{copy.staffOnly}</div>
+          <h1 className="ufa-signin-title">{copy.title}</h1>
+          <div className="ufa-signin-sub">{copy.staffOnly}</div>
         </div>
 
-        <div className="ad-signin-stepper">
+        <div className="ufa-signin-stepper">
           <div
-            className="ad-signin-step"
+            className="ufa-signin-step"
             data-testid="mf-ad-signin-step-email"
             data-state={stage === "email" ? "on" : "done"}
           >
-            <i className="ad-signin-step-circle">
+            <i className="ufa-signin-step-circle">
               {stage === "code" ? (
                 <svg
                   viewBox="0 0 24 24"
@@ -129,13 +129,13 @@ export function SignInPage({ initialState = DEFAULT_STATE, onSignedIn }: SignInP
             </i>
             <span>{copy.NEW_emailStep}</span>
           </div>
-          <span className="ad-signin-stepline" aria-hidden="true" />
+          <span className="ufa-signin-stepline" aria-hidden="true" />
           <div
-            className="ad-signin-step"
+            className="ufa-signin-step"
             data-testid="mf-ad-signin-step-totp"
             data-state={stage === "code" ? "on" : "pending"}
           >
-            <i className="ad-signin-step-circle">2</i>
+            <i className="ufa-signin-step-circle">2</i>
             <span>{copy.emailCode}</span>
           </div>
         </div>
@@ -161,7 +161,7 @@ export function SignInPage({ initialState = DEFAULT_STATE, onSignedIn }: SignInP
           />
         )}
 
-        <div className="ad-signin-footnote" data-testid="mf-ad-signin-footnote">
+        <div className="ufa-signin-footnote" data-testid="mf-ad-signin-footnote">
           {copy.footnote}
         </div>
       </div>

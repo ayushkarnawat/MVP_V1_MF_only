@@ -1,4 +1,4 @@
-.ad-set-ph {
+.ufa-set-ph {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -6,7 +6,7 @@
   margin-bottom: 24px;
 }
 
-.ad-set-h1 {
+.ufa-set-h1 {
   font-family: var(--font-display, "DM Sans", sans-serif);
   font-size: 24px;
   font-weight: 600;
@@ -15,18 +15,18 @@
   color: var(--ui-text);
 }
 
-.ad-set-sub {
+.ufa-set-sub {
   margin-top: 8px;
   font-size: 14px;
   color: var(--shell-text-body, var(--ui-text-muted));
 }
 
-.ad-set-mono {
+.ufa-set-mono {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 12px;
 }
 
-.ad-set-lnk {
+.ufa-set-lnk {
   background: transparent;
   border: 0;
   padding: 0;
@@ -37,46 +37,46 @@
   cursor: pointer;
 }
 
-.ad-set-lnk:focus-visible,
-.ad-set-btn-focus:focus-visible {
+.ufa-set-lnk:focus-visible,
+.ufa-set-btn-focus:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
-.ad-set-chip-info {
+.ufa-set-chip-info {
   background: var(--info-bg);
   color: var(--info-text);
 }
 
-.ad-set-chip-pos {
+.ufa-set-chip-pos {
   background: var(--pos-bg);
   color: var(--pos-text);
 }
 
-.ad-set-chip-warn {
+.ufa-set-chip-warn {
   background: var(--warn-bg);
   color: var(--warn-text);
 }
 
-.ad-set-chip-muted {
+.ufa-set-chip-muted {
   background: var(--ui-row-hover);
   color: var(--shell-text-body, var(--ui-text-muted));
 }
 
-.ad-set-desc {
+.ufa-set-desc {
   font-size: 12.5px;
   color: var(--ui-text-muted);
 }
 
-.ad-set-hist-card {
+.ufa-set-hist-card {
   padding: 12px 14px;
 }
 
-.ad-set-hist-title {
+.ufa-set-hist-title {
   margin-bottom: 8px;
 }
 
-.ad-set-hist-row {
+.ufa-set-hist-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -86,48 +86,48 @@
   font-size: 13.5px;
 }
 
-.ad-set-hist-row:last-child {
+.ufa-set-hist-row:last-child {
   border-bottom: 0;
 }
 
-.ad-set-xs-mu {
+.ufa-set-xs-mu {
   font-size: 11.5px;
   color: var(--ui-text-muted);
 }
 
-.ad-set-form-grid {
+.ufa-set-form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
 
-.ad-set-inp {
+.ufa-set-inp {
   height: 40px;
 }
 
-.ad-set-drw-footer {
+.ufa-set-drw-footer {
   display: flex;
   align-items: center;
   gap: 10px;
   margin-top: auto;
 }
 
-.ad-set-drw-submit {
+.ufa-set-drw-submit {
   flex: 1;
 }
 
-.ad-set-status {
+.ufa-set-status {
   margin-bottom: 12px;
 }
 
 /* Tax rules */
-.ad-tx-grid {
+.ufa-tx-grid {
   display: grid;
   grid-template-columns: 1.5fr 1fr;
   gap: 16px;
 }
 
-.ad-tx-card-head {
+.ufa-tx-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -135,7 +135,7 @@
   margin-bottom: 8px;
 }
 
-.ad-tx-h3 {
+.ufa-tx-h3 {
   font-family: var(--font-display, "DM Sans", sans-serif);
   font-size: 15px;
   font-weight: 600;
@@ -144,24 +144,24 @@
   margin: 0;
 }
 
-.ad-tx-note {
+.ufa-tx-note {
   font-size: 11.5px;
   color: var(--ui-text-muted);
   margin-top: 8px;
 }
 
-.ad-tx-panel {
+.ufa-tx-panel {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.ad-tx-body {
+.ufa-tx-body {
   font-size: 12.5px;
   color: var(--shell-text-body, var(--ui-text-muted));
 }
 
-.ad-tx-rw {
+.ufa-tx-rw {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -171,25 +171,25 @@
   font-size: 12.5px;
 }
 
-.ad-tx-rw:last-of-type {
+.ufa-tx-rw:last-of-type {
   border-bottom: 0;
 }
 
-.ad-btn-off {
+.ufa-btn-off {
   background: var(--ui-divider);
   border-color: var(--ui-divider);
   color: var(--ui-disabled-text);
   cursor: not-allowed;
 }
 
-.ad-tx-ov {
+.ufa-tx-ov {
   position: fixed;
   inset: 0;
   background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
   z-index: 40;
 }
 
-.ad-tx-dlg {
+.ufa-tx-dlg {
   position: fixed;
   z-index: 41;
   left: 50%;
@@ -207,14 +207,75 @@
   color: var(--ui-text);
 }
 
-.ad-tx-dlg-actions {
+.ufa-tx-dlg-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
 }
 
 @media (max-width: 960px) {
-  .ad-tx-grid {
+  .ufa-tx-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* fix/admin-rc7: per-row Change / Propose change, the On/Off choice and the page note. */
+.ufa-set-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.ufa-set-edit {
+  background: var(--shell-accent);
+  color: var(--ui-tooltip-text);
+  border: 1px solid var(--shell-accent);
+  border-radius: 7px;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ufa-set-edit:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.ufa-set-note {
+  margin: 12px 0;
+  font-size: 13px;
+  color: var(--shell-text-body, var(--ui-text-muted));
+}
+
+.ufa-set-bool {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.ufa-set-bool-opt {
+  min-width: 64px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--shell-border-input);
+  background: var(--ui-elevated);
+  color: var(--ui-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ufa-set-bool-opt.is-on {
+  background: var(--shell-accent);
+  border-color: var(--shell-accent);
+  color: var(--ui-tooltip-text);
+}
+
+.ufa-set-ta {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  width: 100%;
+  min-height: 72px;
 }

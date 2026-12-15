@@ -28,6 +28,9 @@ export function UsersPage({ initialData, initialNotes = [], me }: UsersPageProps
   const [loadError, setLoadError] = useState<string | null>(null);
   const [breakglassOpen, setBreakglassOpen] = useState(false);
   const [grant, setGrant] = useState<Grant | null>(null);
+  // fix/admin-rc7: the page showed nothing at all before a search and nothing after an empty one.
+  const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState<string | null>(null);
 
   const hasEditedSearch = useRef(false);
   const breakglassTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -53,6 +56,7 @@ export function UsersPage({ initialData, initialNotes = [], me }: UsersPageProps
     if (!trimmed) {
       setHits([]);
       setSearchBlocked(false);
+      setSearched(null);
       return;
     }
     if (PAN_RE.test(trimmed)) {
@@ -61,14 +65,27 @@ export function UsersPage({ initialData, initialNotes = [], me }: UsersPageProps
       return;
     }
     setSearchBlocked(false);
+    setSearched(null);
+    // The backend answers nothing under 2 characters; do not report that as "no account matches".
+    if (trimmed.length < 2) {
+      setHits([]);
+      return;
+    }
     let active = true;
     const timer = window.setTimeout(() => {
+      setSearching(true);
       searchUsers(trimmed)
         .then((rows) => {
-          if (active) setHits(rows);
+          if (active) {
+            setHits(Array.isArray(rows) ? rows : []);
+            setSearched(trimmed);
+          }
         })
         .catch(() => {
           if (active) setLoadError(copy.NEW_error);
+        })
+        .finally(() => {
+          if (active) setSearching(false);
         });
     }, 250);
     return () => {
@@ -91,17 +108,17 @@ export function UsersPage({ initialData, initialNotes = [], me }: UsersPageProps
 
   return (
     <div>
-      <div className="ad-u-ph">
+      <div className="ufa-u-ph">
         <div>
-          <h1 className="ad-u-h1">{copy.title}</h1>
-          <div className="ad-u-sub">{copy.subtitle}</div>
+          <h1 className="ufa-u-h1">{copy.title}</h1>
+          <div className="ufa-u-sub">{copy.subtitle}</div>
         </div>
       </div>
 
-      <div className="ad-u-search-row">
-        <div className="ad-u-search-wrap">
+      <div className="ufa-u-search-row">
+        <div className="ufa-u-search-wrap">
           <svg
-            className="ad-u-search-ic"
+            className="ufa-u-search-ic"
             viewBox="0 0 24 24"
             width="15"
             height="15"
@@ -119,7 +136,8 @@ export function UsersPage({ initialData, initialNotes = [], me }: UsersPageProps
             type="search"
             data-testid="mf-ad-users-search"
             aria-label={copy.searchHint}
-            className="ad-inp ad-u-search-inp"
+            placeholder={copy.NEW_placeholder}
+            className="ufa-inp ufa-u-search-inp"
             value={query}
             onChange={(event) => {
               hasEditedSearch.current = true;
@@ -127,11 +145,11 @@ export function UsersPage({ initialData, initialNotes = [], me }: UsersPageProps
             }}
           />
         </div>
-        <span className="ad-u-xs ad-u-mu">{copy.searchHint}</span>
+        <span className="ufa-u-xs ufa-u-mu">{copy.searchHint}</span>
       </div>
 
       {searchBlocked ? (
-        <div className="ad-u-status">
+        <div className="ufa-u-status">
           <Banner tone="warn" role="status">
             {copy.NEW_searchBlocked}
           </Banner>
@@ -139,7 +157,7 @@ export function UsersPage({ initialData, initialNotes = [], me }: UsersPageProps
       ) : null}
 
       {loadError ? (
-        <div className="ad-u-status">
+        <div className="ufa-u-status">
           <Banner tone="neg" role="alert">
             {loadError}
           </Banner>
@@ -147,32 +165,43 @@ export function UsersPage({ initialData, initialNotes = [], me }: UsersPageProps
       ) : null}
 
       {hits.length > 0 ? (
-        <div className="ad-u-hits">
+        <div className="ufa-u-hits">
           {hits.map((hit) => (
             <button
               key={hit.account_id}
               type="button"
-              className="ad-btn ad-btn-o ad-btn-s"
+              className="ufa-btn ufa-btn-o ufa-btn-s"
               data-clickable=""
               data-effect="select-user-hit"
               onClick={() => selectHit(hit)}
             >
-              {hit.email_masked} · {hit.id_short}
+              {/* email_masked is null for a phone-only account (real wire sample); say the phone instead. */}
+              {hit.email_masked ?? `Phone ending ${hit.phone_last4}`} · {hit.email_masked ? `phone ending ${hit.phone_last4} · ` : ""}ID {hit.id_short}
             </button>
           ))}
         </div>
       ) : null}
 
+      {searching ? <div className="ufa-u-status ufa-u-mu" role="status">{copy.NEW_searching}</div> : null}
+      {!searching && searched && hits.length === 0 && !loadError ? (
+        <div className="ufa-u-status">
+          <Banner tone="info" role="status">{copy.NEW_noMatch(searched)}</Banner>
+        </div>
+      ) : null}
+      {!account && !searched && !searching && !searchBlocked && query.trim().length < 2 ? (
+        <div className="ufa-u-status ufa-u-mu" data-testid="mf-ad-users-start">{copy.NEW_start}</div>
+      ) : null}
+
       {account ? (
         <>
-          <div className="ad-u-grid">
+          <div className="ufa-u-grid">
             <AccountCard account={account} />
 
-            <div className="ad-u-col">
-              <div className="ad-card">
-                <h3 className="ad-u-h3">{copy.recentProblems}</h3>
-                <div className="ad-u-table-wrap">
-                  <table className="ad-table">
+            <div className="ufa-u-col">
+              <div className="ufa-card">
+                <h3 className="ufa-u-h3">{copy.recentProblems}</h3>
+                <div className="ufa-u-table-wrap">
+                  <table className="ufa-table">
                     <thead>
                       <tr>
                         {copy.problemHeaders.map((head) => (
@@ -192,7 +221,7 @@ export function UsersPage({ initialData, initialNotes = [], me }: UsersPageProps
                   </table>
                 </div>
 
-                <div className="ad-u-ban-mt">
+                <div className="ufa-u-ban-mt">
                   <Banner tone="info">{copy.breakglassExplanation}</Banner>
                 </div>
 
@@ -202,7 +231,7 @@ export function UsersPage({ initialData, initialNotes = [], me }: UsersPageProps
                   data-testid="mf-ad-users-breakglass-open"
                   data-clickable=""
                   data-effect="open-breakglass-dialog"
-                  className="ad-btn ad-btn-o ad-btn-s ad-u-bg-btn"
+                  className="ufa-btn ufa-btn-o ufa-btn-s ufa-u-bg-btn"
                   onClick={() => setBreakglassOpen(true)}
                 >
                   <svg

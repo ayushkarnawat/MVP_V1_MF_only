@@ -40,30 +40,30 @@ export function SuppressionsPanel({ initialEmail = "", onSaved, onCancel }: Supp
   }
 
   return (
-    <form className="ad-em-form" onSubmit={handleSubmit}>
+    <form className="ufa-em-form" onSubmit={handleSubmit}>
       <div>
-        <label htmlFor={emailId} className="ad-lbl">
+        <label htmlFor={emailId} className="ufa-lbl">
           <span>{copy.NEW_email}</span>
         </label>
         <input
           id={emailId}
           type="email"
           required
-          className="ad-inp ad-em-input"
+          className="ufa-inp ufa-em-input"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
       </div>
 
       <div>
-        <div className="ad-lbl">
+        <div className="ufa-lbl">
           <label htmlFor={reasonId}>{copy.NEW_reason}</label>
-          <span className="ad-chip ad-chip-neg ad-req-chip">Required</span>
+          <span className="ufa-chip ufa-chip-neg ufa-req-chip">Required</span>
         </div>
         <textarea
           id={reasonId}
           required
-          className="ad-inp ad-reason-ta"
+          className="ufa-inp ufa-reason-ta"
           value={reason}
           onChange={(event) => setReason(event.target.value)}
         />
@@ -75,11 +75,11 @@ export function SuppressionsPanel({ initialEmail = "", onSaved, onCancel }: Supp
         </Banner>
       ) : null}
 
-      <div className="ad-em-form-actions">
+      <div className="ufa-em-form-actions">
         {onCancel ? (
           <button
             type="button"
-            className="ad-btn ad-btn-o ad-btn-s"
+            className="ufa-btn ufa-btn-o ufa-btn-s"
             data-clickable=""
             data-effect="cancel-suppression"
             onClick={onCancel}
@@ -89,7 +89,7 @@ export function SuppressionsPanel({ initialEmail = "", onSaved, onCancel }: Supp
         ) : null}
         <button
           type="submit"
-          className="ad-btn ad-btn-s"
+          className="ufa-btn ufa-btn-s"
           disabled={submitting}
           data-clickable=""
           data-effect="submit-suppression"

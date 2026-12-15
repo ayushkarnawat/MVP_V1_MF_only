@@ -59,8 +59,8 @@ export function AdminsPage({ initialData, me }: AdminsPageProps) {
 
   if (!allowed) {
     return (
-      <div className="ad-admins">
-        <div role="alert" className="ad-admins-alert">
+      <div className="ufa-admins">
+        <div role="alert" className="ufa-admins-alert">
           {copy.NEW_noAccess}
         </div>
       </div>
@@ -107,16 +107,16 @@ export function AdminsPage({ initialData, me }: AdminsPageProps) {
   }
 
   return (
-    <div className="ad-admins">
-      <div className="ad-admins-ph">
+    <div className="ufa-admins">
+      <div className="ufa-admins-ph">
         <div>
-          <h1 className="ad-admins-h1">{copy.NEW_title}</h1>
-          <div className="ad-admins-sub">{copy.NEW_subtitle}</div>
+          <h1 className="ufa-admins-h1">{copy.NEW_title}</h1>
+          <div className="ufa-admins-sub">{copy.NEW_subtitle}</div>
         </div>
         <div>
           <button
             type="button"
-            className="ad-admins-btn-primary"
+            className="ufa-admins-btn-primary"
             data-testid="mf-ad-admins-invite"
             data-clickable
             data-effect="open-invite-admin"
@@ -142,32 +142,32 @@ export function AdminsPage({ initialData, me }: AdminsPageProps) {
       ) : null}
 
       {sessionsAdmin ? (
-        <div className="ad-admins-overlay">
+        <div className="ufa-admins-overlay">
           <div
-            className="ad-admins-backdrop"
+            className="ufa-admins-backdrop"
             aria-hidden="true"
             onClick={() => setSessionsAdminId(null)}
           />
           <div
-            className="ad-admins-dialog"
+            className="ufa-admins-dialog"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="ad-admins-sessions-title"
+            aria-labelledby="ufa-admins-sessions-title"
           >
-            <div className="ad-admins-dialog-head">
+            <div className="ufa-admins-dialog-head">
               <h2
-                id="ad-admins-sessions-title"
-                className="ad-admins-dialog-title"
+                id="ufa-admins-sessions-title"
+                className="ufa-admins-dialog-title"
               >
                 {sessionsAdmin.name}
               </h2>
             </div>
 
             {sessionsAdmin.sessions.length === 0 ? (
-              <div className="ad-admins-muted">{copy.NEW_noSessions}</div>
+              <div className="ufa-admins-muted">{copy.NEW_noSessions}</div>
             ) : (
-              <div className="ad-admins-table-wrap">
-                <table className="ad-admins-table">
+              <div className="ufa-admins-table-wrap">
+                <table className="ufa-admins-table">
                   <thead>
                     <tr>
                       <th>{copy.NEW_started}</th>
@@ -185,7 +185,7 @@ export function AdminsPage({ initialData, me }: AdminsPageProps) {
                         <td>
                           <button
                             type="button"
-                            className="ad-admins-link ad-admins-link-danger"
+                            className="ufa-admins-link ufa-admins-link-danger"
                             data-clickable
                             data-effect="open-end-session-reason"
                             onClick={() =>
@@ -207,10 +207,10 @@ export function AdminsPage({ initialData, me }: AdminsPageProps) {
               </div>
             )}
 
-            <div className="ad-admins-dialog-foot">
+            <div className="ufa-admins-dialog-foot">
               <button
                 type="button"
-                className="ad-admins-btn-outline"
+                className="ufa-admins-btn-outline"
                 data-clickable
                 data-effect="close-admin-sessions"
                 onClick={() => setSessionsAdminId(null)}

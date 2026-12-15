@@ -13,4 +13,4 @@ export const contentConsents: ContentData = { rows: [
   { ...vault, id: "vault-forwarding-v1", key: "vault_forwarding", label: "Vault: forwarding statements by email", body: { text: contentCopy.vaultForwardingText } },
   { ...vault, id: "mfcentral-fetch-v1", key: "mfcentral_fetch", label: "MF Central fetch", version_label: "v1", effective_label: "Hidden (flag off)", body: {} },
 ], selected: vault };
-export const contentOwner: AdminMe = { id: "admin-alpha", name: "Alpha", email: "alpha@example.test", role: "owner", permissions: ["refdata.edit"], environment: "staging", idle_seconds_left: 1440, session_seconds_left: 28000, features: { mfcentral: false } };
+export const contentOwner: AdminMe = { id: "admin-alpha", name: "Alpha", email: "alpha@example.test", role: "owner", permissions: ["refdata.edit", "settings.draft", "settings.approve"], environment: "staging", idle_seconds_left: 1440, session_seconds_left: 28000, features: { mfcentral: false } };

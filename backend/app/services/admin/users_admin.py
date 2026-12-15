@@ -124,7 +124,14 @@ def search(db: Session, q: str, *, limit: int | None = 100) -> list[UserHit]:
     email_match = User.email.icontains(q, autoescape=True)
     digits = re.sub(r"\D", "", q)
     phone_match = User.phone_number.endswith(digits, autoescape=True) if len(digits) >= 4 and not re.search(r"[A-Za-z@]", q) else False
-    rows = db.scalars(select(User).where(or_(email_match, phone_match)).order_by(User.created_at, User.id).limit(limit))
+    # fix/admin-rc7: also a family member's name and a full account ID (the page's hint names both).
+    name_match = User.id.in_(select(HouseholdMember.user_id).where(HouseholdMember.name.icontains(q, autoescape=True)))
+    try:
+        id_match = User.id == uuid.UUID(q)
+    except ValueError:
+        id_match = False
+    rows = db.scalars(select(User).where(or_(email_match, phone_match, name_match, id_match))
+                      .order_by(User.created_at, User.id).limit(limit))
     return [_hit(row) for row in rows]
 
 

@@ -1,4 +1,4 @@
-.ad-chip {
+.ufa-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -9,27 +9,27 @@
   white-space: nowrap;
 }
 
-.ad-chip-pos {
+.ufa-chip-pos {
   background: var(--pos-bg);
   color: var(--pos-text);
 }
 
-.ad-chip-warn {
+.ufa-chip-warn {
   background: var(--warn-bg);
   color: var(--warn-text);
 }
 
-.ad-chip-neg {
+.ufa-chip-neg {
   background: var(--neg-bg);
   color: var(--neg-text);
 }
 
-.ad-chip-info {
+.ufa-chip-info {
   background: var(--info-bg);
   color: var(--info-text);
 }
 
-.ad-chip-muted {
+.ufa-chip-muted {
   background: var(--ui-row-hover);
   color: var(--shell-text-body);
 }

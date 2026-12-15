@@ -52,15 +52,15 @@ export function NotesPanel({ accountId, notes, onNoteAdded }: NotesPanelProps) {
   }
 
   return (
-    <div className="ad-card">
-      <h3 className="ad-u-h3">{copy.NEW_notes}</h3>
+    <div className="ufa-card">
+      <h3 className="ufa-u-h3">{copy.NEW_notes}</h3>
 
       {items.length > 0 ? (
-        <div className="ad-u-notes-list">
+        <div className="ufa-u-notes-list">
           {items.map((item, index) => (
-            <div key={`${item.at}-${index}`} className="ad-u-note-item">
+            <div key={`${item.at}-${index}`} className="ufa-u-note-item">
               <div>{item.note}</div>
-              <div className="ad-u-xs ad-u-mu">
+              <div className="ufa-u-xs ufa-u-mu">
                 {item.by_admin_id ? `${item.by_admin_id} · ` : ""}
                 {item.at}
               </div>
@@ -69,21 +69,21 @@ export function NotesPanel({ accountId, notes, onNoteAdded }: NotesPanelProps) {
         </div>
       ) : null}
 
-      <div className="ad-u-notes-form">
+      <div className="ufa-u-notes-form">
         <div>
-          <label htmlFor={noteId} className="ad-lbl">
+          <label htmlFor={noteId} className="ufa-lbl">
             {copy.NEW_note}
           </label>
           <textarea
             id={noteId}
             data-testid="mf-ad-users-note"
-            className={`ad-inp ad-reason-ta${noteError ? " is-err" : ""}`}
+            className={`ufa-inp ufa-reason-ta${noteError ? " is-err" : ""}`}
             aria-invalid={noteError ? true : undefined}
             value={noteText}
             onChange={(event) => setNoteText(event.target.value)}
           />
           {noteError ? (
-            <div role="alert" className="ad-hint ad-hint-err">
+            <div role="alert" className="ufa-hint ufa-hint-err">
               {noteError}
             </div>
           ) : null}
@@ -107,7 +107,7 @@ export function NotesPanel({ accountId, notes, onNoteAdded }: NotesPanelProps) {
         <div>
           <button
             type="button"
-            className="ad-btn ad-btn-o ad-btn-s"
+            className="ufa-btn ufa-btn-o ufa-btn-s"
             disabled={submitting}
             data-clickable=""
             data-effect="add-user-note"

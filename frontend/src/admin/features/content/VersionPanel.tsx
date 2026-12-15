@@ -5,6 +5,8 @@ import "./contentPage.css";
 export interface VersionPanelProps {
   selected: ContentRow;
   canWrite: boolean;
+  /** Record approval and Publish need settings.approve (an Owner). Defaults to canWrite. */
+  canApprove?: boolean;
   onPublishClick: () => void;
   onApproveClick: () => void;
   onPreviewClick: () => void;
@@ -21,14 +23,15 @@ function bodyToText(item: ContentRow): string {
 }
 
 function statusChipClass(status: ContentRow["status"]): string {
-  if (status === "published") return "ad-chip ad-c-chip-pos";
-  if (status === "draft") return "ad-chip ad-c-chip-warn";
-  return "ad-chip ad-c-chip-muted";
+  if (status === "published") return "ufa-chip ufa-c-chip-pos";
+  if (status === "draft") return "ufa-chip ufa-c-chip-warn";
+  return "ufa-chip ufa-c-chip-muted";
 }
 
 export function VersionPanel({
   selected,
   canWrite,
+  canApprove = canWrite,
   onPublishClick,
   onApproveClick,
   onPreviewClick,
@@ -44,18 +47,18 @@ export function VersionPanel({
   const statusText = selected.status === "draft" ? copy.draft : selected.status;
 
   return (
-    <div className="ad-card">
-      <div className="ad-c-head">
-        <span className="ad-c-h3">{headingText}</span>
+    <div className="ufa-card">
+      <div className="ufa-c-head">
+        <span className="ufa-c-h3">{headingText}</span>
         <span className={statusChipClass(selected.status)}>{statusText}</span>
       </div>
 
-      <div className="ad-c-note">{bodyToText(selected)}</div>
+      <div className="ufa-c-note">{bodyToText(selected)}</div>
 
-      <div className="ad-c-meta-grid">
+      <div className="ufa-c-meta-grid">
         <div>
-          <div className="ad-lbl">{copy.effectiveFrom}</div>
-          <div className="ad-c-meta-box">
+          <div className="ufa-lbl">{copy.effectiveFrom}</div>
+          <div className="ufa-c-meta-box">
             <svg
               viewBox="0 0 24 24"
               width="15"
@@ -74,18 +77,18 @@ export function VersionPanel({
           </div>
         </div>
         <div>
-          <div className="ad-lbl">{copy.whoMustAccept}</div>
-          <div className="ad-c-meta-box">{copy.firstUse}</div>
+          <div className="ufa-lbl">{copy.whoMustAccept}</div>
+          <div className="ufa-c-meta-box">{copy.firstUse}</div>
         </div>
       </div>
 
-      <div className="ad-c-pub-note">{copy.publishNote}</div>
+      <div className="ufa-c-pub-note">{copy.publishNote}</div>
 
-      <div className="ad-c-actions">
-        {canWrite ? (
+      <div className="ufa-c-actions">
+        {canWrite && canApprove ? (
           <button
             type="button"
-            className={`ad-btn${publishOff ? " ad-btn-off" : ""}`}
+            className={`ufa-btn${publishOff ? " ufa-btn-off" : ""}`}
             aria-disabled={publishOff ? "true" : undefined}
             data-testid="mf-ad-content-publish"
             data-clickable=""
@@ -101,7 +104,7 @@ export function VersionPanel({
 
         <button
           type="button"
-          className="ad-btn ad-btn-o ad-btn-s"
+          className="ufa-btn ufa-btn-o ufa-btn-s"
           data-testid="mf-ad-content-preview"
           data-clickable=""
           data-effect="preview-content"
@@ -110,10 +113,10 @@ export function VersionPanel({
           {copy.preview}
         </button>
 
-        {canWrite && needsLegal ? (
+        {canWrite && canApprove && needsLegal ? (
           <button
             type="button"
-            className="ad-btn ad-btn-o ad-btn-s"
+            className="ufa-btn ufa-btn-o ufa-btn-s"
             data-clickable=""
             data-effect="approve-content"
             onClick={onApproveClick}
@@ -125,7 +128,7 @@ export function VersionPanel({
         {canWrite && selected.kind === "email_template" ? (
           <button
             type="button"
-            className="ad-btn ad-btn-o ad-btn-s"
+            className="ufa-btn ufa-btn-o ufa-btn-s"
             data-testid="mf-ad-content-test-send"
             data-clickable=""
             data-effect="test-send-content"

@@ -29,11 +29,11 @@ export function ReasonField({
 
   return (
     <div>
-      <div className="ad-lbl-row">
-        <label htmlFor={inputId} className="ad-lbl">
+      <div className="ufa-lbl-row">
+        <label htmlFor={inputId} className="ufa-lbl">
           {label}
         </label>
-        <span className="ad-chip ad-chip-neg ad-req-chip">{requiredLabel}</span>
+        <span className="ufa-chip ufa-chip-neg ufa-req-chip">{requiredLabel}</span>
       </div>
       <textarea
         id={inputId}
@@ -41,17 +41,17 @@ export function ReasonField({
         disabled={disabled}
         aria-describedby={hintId}
         aria-invalid={error ? true : undefined}
-        className={`ad-inp ad-reason-ta${error ? " is-err" : ""}`}
+        className={`ufa-inp ufa-reason-ta${error ? " is-err" : ""}`}
         value={value}
         placeholder={placeholder}
         data-testid={testId}
         onChange={(event) => onChange(event.target.value)}
       />
-      <div id={hintId} className="ad-hint">
+      <div id={hintId} className="ufa-hint">
         {hint}
       </div>
       {error ? (
-        <div role="alert" className="ad-hint ad-hint-err">
+        <div role="alert" className="ufa-hint ufa-hint-err">
           {error}
         </div>
       ) : null}

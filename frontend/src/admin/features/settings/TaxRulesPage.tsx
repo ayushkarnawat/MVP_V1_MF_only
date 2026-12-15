@@ -110,15 +110,15 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
 
   return (
     <div>
-      <div className="ad-set-ph">
+      <div className="ufa-set-ph">
         <div>
-          <h1 className="ad-set-h1">{copy.title}</h1>
-          <div className="ad-set-sub">{copy.subtitle}</div>
+          <h1 className="ufa-set-h1">{copy.title}</h1>
+          <div className="ufa-set-sub">{copy.subtitle}</div>
         </div>
         {data?.available ? (
           <button
             type="button"
-            className="ad-btn ad-btn-o ad-btn-s"
+            className="ufa-btn ufa-btn-o ufa-btn-s"
             data-clickable=""
             data-effect="download-case-suite"
           >
@@ -152,7 +152,7 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
       />
 
       {statusMessage ? (
-        <div className="ad-set-status">
+        <div className="ufa-set-status">
           <Banner tone="pos" role="status">
             {statusMessage}
           </Banner>
@@ -163,7 +163,7 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
         <Banner tone="info">{copy.NEW_notAvailable}</Banner>
       ) : (
         <>
-          <ol className="ad-stepper">
+          <ol className="ufa-stepper">
             {copy.steps.map((label, index) => {
               const isDone = index === 0;
               const isCurrent = index === 1;
@@ -171,11 +171,11 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
                 <li
                   key={label}
                   data-testid="mf-ad-taxrules-step"
-                  className="ad-step-item"
+                  className="ufa-step-item"
                   aria-current={isCurrent ? "step" : undefined}
                 >
-                  <div className={`ad-step${isCurrent ? " is-on" : isDone ? " is-dn" : ""}`}>
-                    <i className="ad-step-dot" aria-hidden="true">
+                  <div className={`ufa-step${isCurrent ? " is-on" : isDone ? " is-dn" : ""}`}>
+                    <i className="ufa-step-dot" aria-hidden="true">
                       {isDone ? (
                         <svg
                           viewBox="0 0 24 24"
@@ -196,18 +196,18 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
                     <span>{label}</span>
                   </div>
                   {index < copy.steps.length - 1 ? (
-                    <span className="ad-stepline" aria-hidden="true" />
+                    <span className="ufa-stepline" aria-hidden="true" />
                   ) : null}
                 </li>
               );
             })}
           </ol>
 
-          <div className="ad-tx-grid">
-            <div className="ad-card">
-              <div className="ad-tx-card-head">
-                <span className="ad-tx-h3">{copy.comparisonTitle}</span>
-                <span className="ad-chip ad-set-chip-warn">{copy.waiting}</span>
+          <div className="ufa-tx-grid">
+            <div className="ufa-card">
+              <div className="ufa-tx-card-head">
+                <span className="ufa-tx-h3">{copy.comparisonTitle}</span>
+                <span className="ufa-chip ufa-set-chip-warn">{copy.waiting}</span>
               </div>
               <DataTable
                 heads={[...copy.headers]}
@@ -220,33 +220,33 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
                     isChanged && row[3] !== "—" ? <b>{row[3]}</b> : row[3],
                     row[4],
                     isChanged ? (
-                      <span className="ad-chip ad-set-chip-info">{row[5]}</span>
+                      <span className="ufa-chip ufa-set-chip-info">{row[5]}</span>
                     ) : (
                       row[5]
                     ),
                   ];
                 })}
               />
-              <div className="ad-tx-note">{copy.taxNote}</div>
+              <div className="ufa-tx-note">{copy.taxNote}</div>
             </div>
 
-            <div className="ad-card ad-tx-panel">
-              <div className="ad-tx-h3">{copy.approvalTitle}</div>
-              <div className="ad-tx-body">{copy.approvalBody}</div>
+            <div className="ufa-card ufa-tx-panel">
+              <div className="ufa-tx-h3">{copy.approvalTitle}</div>
+              <div className="ufa-tx-body">{copy.approvalBody}</div>
 
-              <div className="ad-tx-rw">
+              <div className="ufa-tx-rw">
                 <span>{copy.draftedBy}</span>
                 <span>
-                  {copy.drafterName} <span className="ad-chip ad-set-chip-info">{copy.drafterRole}</span>
+                  {copy.drafterName} <span className="ufa-chip ufa-set-chip-info">{copy.drafterRole}</span>
                 </span>
               </div>
-              <div className="ad-tx-rw">
+              <div className="ufa-tx-rw">
                 <span>{copy.reviewer}</span>
                 <span>
-                  {copy.reviewerName} <span className="ad-chip ad-set-chip-warn">{copy.reviewerRole}</span>
+                  {copy.reviewerName} <span className="ufa-chip ufa-set-chip-warn">{copy.reviewerRole}</span>
                 </span>
               </div>
-              <div className="ad-tx-rw">
+              <div className="ufa-tx-rw">
                 <span>{copy.suiteLabel}</span>
                 <span>{copy.caseSuiteResult}</span>
               </div>
@@ -255,7 +255,7 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
                 type="button"
                 data-testid="mf-ad-taxrules-approve"
                 aria-disabled={!canApprove}
-                className={`ad-btn${canApprove ? "" : " ad-btn-off"}`}
+                className={`ufa-btn${canApprove ? "" : " ufa-btn-off"}`}
                 data-clickable=""
                 data-effect="approve-tax-rules"
                 onClick={(e) => {
@@ -266,13 +266,13 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
               </button>
 
               {me?.id === data.drafted_by && me?.role === "reviewer" ? (
-                <div className="ad-tx-note">{copy.NEW_ownDraft}</div>
+                <div className="ufa-tx-note">{copy.NEW_ownDraft}</div>
               ) : null}
 
               <button
                 type="button"
                 data-testid="mf-ad-taxrules-send-back"
-                className="ad-btn ad-btn-o ad-btn-s"
+                className="ufa-btn ufa-btn-o ufa-btn-s"
                 data-clickable=""
                 data-effect="send-back-tax-rules"
                 onClick={(e) => openDialog("send-back", e.currentTarget)}
@@ -286,16 +286,16 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
 
       {dialogMode ? (
         <>
-          <div className="ad-tx-ov" aria-hidden="true" onClick={closeDialog} />
+          <div className="ufa-tx-ov" aria-hidden="true" onClick={closeDialog} />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={dialogTitleId}
             tabIndex={-1}
-            className="ad-tx-dlg"
+            className="ufa-tx-dlg"
             onKeyDown={handleDialogKeyDown}
           >
-            <h2 id={dialogTitleId} className="ad-h2">
+            <h2 id={dialogTitleId} className="ufa-h2">
               {dialogMode === "approve" ? copy.approve : copy.sendBack}
             </h2>
             <ReasonField
@@ -304,10 +304,10 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
               label={copy.NEW_reason}
               error={reasonError}
             />
-            <div className="ad-tx-dlg-actions">
+            <div className="ufa-tx-dlg-actions">
               <button
                 type="button"
-                className="ad-btn ad-btn-o"
+                className="ufa-btn ufa-btn-o"
                 data-clickable=""
                 data-effect="cancel-tax-dialog"
                 onClick={closeDialog}
@@ -316,7 +316,7 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
               </button>
               <button
                 type="button"
-                className="ad-btn"
+                className="ufa-btn"
                 data-clickable=""
                 data-effect="confirm-tax-dialog"
                 disabled={submitting}

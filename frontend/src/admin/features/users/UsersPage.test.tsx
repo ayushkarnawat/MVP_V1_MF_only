@@ -78,3 +78,14 @@ it("toUsersAccount lists import errors and sign-in locks as problems", () => {
   expect(view.problems.map((row) => row[2])).toEqual(["wrong_password", "Sign-in by email locked after 5 tries"]);
   expect(view.channel).toBe("email");
 });
+// fix/admin-rc7: the page explains what to type, and says so when nothing matches.
+it("shows a placeholder and start text, and a clear message when no account matches", async () => {
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify([])));
+  render(<MemoryRouter><UsersPage me={usersOwner} /></MemoryRouter>);
+  const box = screen.getByTestId("mf-ad-users-search");
+  expect(box).toHaveAttribute("placeholder", copy.NEW_placeholder);
+  expect(screen.getByText(copy.searchHint)).toBeVisible();
+  expect(screen.getByTestId("mf-ad-users-start")).toHaveTextContent(copy.NEW_start);
+  fireEvent.change(box, { target: { value: "nobody" } });
+  expect(await screen.findByText(copy.NEW_noMatch("nobody"))).toBeVisible();
+});

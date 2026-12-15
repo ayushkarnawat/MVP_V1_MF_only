@@ -12,12 +12,12 @@ export interface DryRunPanelProps {
 
 function changeCell(change: string) {
   if (change === "Manager changed") {
-    return <span className="ad-chip ad-chip-warn">{change}</span>;
+    return <span className="ufa-chip ufa-chip-warn">{change}</span>;
   }
   if (change === "New scheme") {
-    return <span className="ad-chip ad-chip-info">{change}</span>;
+    return <span className="ufa-chip ufa-chip-info">{change}</span>;
   }
-  return <span className="ad-pl-same">{change}</span>;
+  return <span className="ufa-pl-same">{change}</span>;
 }
 
 export function DryRunPanel({ data, canRun, onOpenChoose }: DryRunPanelProps) {
@@ -60,16 +60,16 @@ export function DryRunPanel({ data, canRun, onOpenChoose }: DryRunPanelProps) {
   ]);
 
   return (
-    <div className="ad-card">
-      <div className="ad-pl-panel-head">
-        <h3 className="ad-pl-h3">{copy.previewTitle}</h3>
-        <span className="ad-pl-file-sub">
+    <div className="ufa-card">
+      <div className="ufa-pl-panel-head">
+        <h3 className="ufa-pl-h3">{copy.previewTitle}</h3>
+        <span className="ufa-pl-file-sub">
           <span>{copy.detected}</span>{" "}
           <b>{data.fund_house}</b>, <b>{data.period_label}</b> ·{" "}
           {canRun ? (
             <button
               type="button"
-              className="ad-pl-lnk-btn"
+              className="ufa-pl-lnk-btn"
               data-clickable=""
               data-effect="open-choose-intake"
               onClick={onOpenChoose}
@@ -82,13 +82,13 @@ export function DryRunPanel({ data, canRun, onOpenChoose }: DryRunPanelProps) {
         </span>
       </div>
 
-      <div className="ad-pl-tiles-wrap">
+      <div className="ufa-pl-tiles-wrap">
         <KpiTiles columns={4} tiles={tiles} />
       </div>
 
       <DataTable heads={[...copy.previewHeaders]} rows={tableRows} />
 
-      <div className="ad-pl-ban-bottom">
+      <div className="ufa-pl-ban-bottom">
         <Banner tone="info">
           <span>{copy.commitNote}</span> <b>{copy.undo}</b>{" "}
           <span>{copy.undoNote}</span>

@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function show(me = settingsOwner) { return render(<MemoryRouter><SettingsPage initialData={settingsMockup} me={me} now="2026-12-01" /></MemoryRouter>); }
 it("state 8 shows six contract-key rows and the exact table copy", () => {
   show(); expect(screen.getByRole("heading", { name: copy.title })).toBeVisible(); expect(screen.getByText(copy.subtitle)).toBeVisible();
-  for (const label of copy.segments) expect(screen.getByText(label, { exact: true })).toBeVisible();
+  for (const label of [copy.NEW_segmentSettings(settingsMockup.length), copy.segments[1]]) expect(screen.getByText(label, { exact: true })).toBeVisible();
   for (const head of copy.headers.filter(Boolean)) expect(screen.getByRole("columnheader", { name: head })).toBeVisible();
   const rows = screen.getAllByTestId("mf-ad-settings-row"); expect(rows).toHaveLength(6);
   rows.forEach((row, i) => { for (const value of [settingsMockup[i].key, settingsMockup[i].used_by, settingsMockup[i].value_text, "1 Dec 2026", settingsMockup[i].next_change]) expect(row).toHaveTextContent(value); });
@@ -50,4 +50,37 @@ it("real payload: every setting row renders with its value and date", async () =
   expect(screen.getByText(override.key)).toBeVisible();
   expect(screen.getAllByText("1 Jan 2007").length).toBeGreaterThan(0);
   expect(screen.queryByText("[object Object]")).not.toBeInTheDocument();
+});
+// fix/admin-rc7: the Owner can change any setting from its row; an Explore on/off key posts a real boolean.
+it("real payload: an Owner changes explore.score_visible from its row and the page confirms it", async () => {
+  const writes: { path: string; body: Record<string, unknown> }[] = [];
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
+    if (init.method === "POST") { writes.push({ path, body: JSON.parse(String(init.body)) }); return new Response(JSON.stringify({ id: 7 }), { status: 201 }); }
+    return new Response(JSON.stringify(path.endsWith("/history") ? [] : wire));
+  });
+  render(<MemoryRouter><SettingsPage me={settingsOwner} now="2026-12-15" /></MemoryRouter>);
+  for (const key of ["explore.gap_repair_done", "explore.score_visible", "explore.rank_visible.home", "explore.backfill_min_depth"]) {
+    const row = (await screen.findByText(key)).closest("[data-testid='mf-ad-settings-row']") as HTMLElement;
+    expect(within(row).getByTestId("mf-ad-settings-edit")).toHaveTextContent(copy.NEW_change);
+  }
+  expect(screen.getByTestId("mf-ad-settings-note")).toHaveTextContent(copy.NEW_pageNoteOwner);
+  const row = screen.getByText("explore.score_visible").closest("[data-testid='mf-ad-settings-row']") as HTMLElement;
+  fireEvent.click(within(row).getByTestId("mf-ad-settings-edit"));
+  const drawer = await screen.findByTestId("mf-ad-settings-drawer");
+  expect(within(drawer).getByTestId("mf-ad-settings-owner-note")).toHaveTextContent(copy.NEW_ownerNote);
+  fireEvent.click(within(drawer).getByTestId("mf-ad-settings-bool-on"));
+  fireEvent.change(within(drawer).getByRole("textbox", { name: copy.reason }), { target: { value: "Show the score" } });
+  fireEvent.click(within(drawer).getByTestId("mf-ad-settings-schedule"));
+  await waitFor(() => expect(writes).toEqual([{ path: "/admin/api/settings", body: { key: "explore.score_visible", value: true, effective_from: "2026-12-15", reason: "Show the score" } }]));
+  expect(await screen.findByText(copy.NEW_savedOwner("explore.score_visible", "15 Dec 2026"))).toBeVisible();
+});
+it("real payload: an int setting shows its real range and rejects a value outside it", async () => {
+  vi.stubGlobal("fetch", async (path: string) => new Response(JSON.stringify(path.endsWith("/history") ? [] : wire)));
+  render(<MemoryRouter initialEntries={["/admin/settings?key=explore.backfill_min_depth"]}><SettingsPage me={settingsOwner} now="2026-12-15" /></MemoryRouter>);
+  const drawer = await screen.findByTestId("mf-ad-settings-drawer");
+  expect(drawer).toHaveTextContent("Allowed: 1 to 1000");
+  fireEvent.change(within(drawer).getByRole("spinbutton", { name: copy.newValue }), { target: { value: "5000" } });
+  fireEvent.change(within(drawer).getByRole("textbox", { name: copy.reason }), { target: { value: "Too big" } });
+  fireEvent.click(within(drawer).getByTestId("mf-ad-settings-schedule"));
+  expect(await within(drawer).findByRole("alert")).toHaveTextContent(copy.NEW_invalid);
 });

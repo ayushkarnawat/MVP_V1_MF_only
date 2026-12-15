@@ -142,7 +142,7 @@ export function ResultsPage({ initialData, me }: ResultsPageProps) {
     canRebuild ? (
       <button
         type="button"
-        className="ad-btn ad-btn-o ad-btn-s"
+        className="ufa-btn ufa-btn-o ufa-btn-s"
         data-clickable=""
         data-effect="open-release-stuck"
         onClick={(event) =>
@@ -159,15 +159,15 @@ export function ResultsPage({ initialData, me }: ResultsPageProps) {
 
   return (
     <div>
-      <div className="ad-res-ph">
+      <div className="ufa-res-ph">
         <div>
-          <h1 className="ad-res-h1">{copy.NEW_title}</h1>
-          <div className="ad-res-sub">{copy.NEW_subtitle}</div>
+          <h1 className="ufa-res-h1">{copy.NEW_title}</h1>
+          <div className="ufa-res-sub">{copy.NEW_subtitle}</div>
         </div>
         {canRebuild ? (
           <button
             type="button"
-            className="ad-btn ad-btn-s"
+            className="ufa-btn ufa-btn-s"
             data-testid="mf-ad-results-rebuild"
             data-clickable=""
             data-effect="open-rebuild-results"
@@ -179,7 +179,7 @@ export function ResultsPage({ initialData, me }: ResultsPageProps) {
       </div>
 
       {error ? (
-        <div className="ad-res-ban">
+        <div className="ufa-res-ban">
           <Banner tone="neg" role="alert">
             {error}
           </Banner>
@@ -187,12 +187,12 @@ export function ResultsPage({ initialData, me }: ResultsPageProps) {
       ) : null}
 
       {execution ? (
-        <div className="ad-card ad-res-card">
-          <div className="ad-res-head">
-            <h2 className="ad-res-h2">{copy.NEW_progress}</h2>
+        <div className="ufa-card ufa-res-card">
+          <div className="ufa-res-head">
+            <h2 className="ufa-res-h2">{copy.NEW_progress}</h2>
             <span
-              className={`ad-chip ${
-                execution.status === "running" ? "ad-res-chip-info" : "ad-res-chip-pos"
+              className={`ufa-chip ${
+                execution.status === "running" ? "ufa-res-chip-info" : "ufa-res-chip-pos"
               }`}
             >
               {execution.status === "running" ? copy.NEW_running : copy.NEW_summary}
@@ -206,17 +206,17 @@ export function ResultsPage({ initialData, me }: ResultsPageProps) {
             aria-valuenow={pct}
             aria-valuemin={0}
             aria-valuemax={100}
-            className="ad-res-bar"
+            className="ufa-res-bar"
           >
-            <div className="ad-res-bar-fill" style={{ width: `${pct}%` }} />
+            <div className="ufa-res-bar-fill" style={{ width: `${pct}%` }} />
           </div>
 
           <KpiTiles columns={3} tiles={executionTiles} />
         </div>
       ) : null}
 
-      <div className="ad-res-head">
-        <h2 className="ad-res-h2">{copy.NEW_stuck}</h2>
+      <div className="ufa-res-head">
+        <h2 className="ufa-res-h2">{copy.NEW_stuck}</h2>
       </div>
 
       <DataTable
@@ -224,34 +224,34 @@ export function ResultsPage({ initialData, me }: ResultsPageProps) {
         heads={[copy.NEW_familyHead, copy.NEW_stuckSince, ""]}
         rows={stuckRows}
         rowTestIds={(data?.stuck ?? []).map(() => "mf-ad-results-stuck-row")}
-        empty={<div className="ad-res-empty">{copy.NEW_stuckEmpty}</div>}
+        empty={<div className="ufa-res-empty">{copy.NEW_stuckEmpty}</div>}
       />
 
       {dialog ? (
         <>
-          <div className="ad-res-ov" aria-hidden="true" onClick={closeDialog} />
+          <div className="ufa-res-ov" aria-hidden="true" onClick={closeDialog} />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="ad-res-dlg"
+            className="ufa-res-dlg"
             onKeyDown={handleDialogKeyDown}
           >
-            <h2 id={titleId} className="ad-h2">
+            <h2 id={titleId} className="ufa-h2">
               {dialog.kind === "rebuild" ? copy.NEW_rebuild : copy.NEW_release}
             </h2>
 
             {dialog.kind === "release" ? (
-              <div className="ad-res-empty">{dialog.accountLabel}</div>
+              <div className="ufa-res-empty">{dialog.accountLabel}</div>
             ) : (
               <>
                 <div>
-                  <label htmlFor={scopeId} className="ad-lbl">
+                  <label htmlFor={scopeId} className="ufa-lbl">
                     {copy.NEW_scope}
                   </label>
                   <select
                     id={scopeId}
-                    className="ad-inp ad-res-field-inp"
+                    className="ufa-inp ufa-res-field-inp"
                     value={scope}
                     onChange={(event) =>
                       setScope(event.target.value === "family" ? "family" : "all")
@@ -264,13 +264,13 @@ export function ResultsPage({ initialData, me }: ResultsPageProps) {
 
                 {scope === "family" ? (
                   <div>
-                    <label htmlFor={accountInputId} className="ad-lbl">
+                    <label htmlFor={accountInputId} className="ufa-lbl">
                       {copy.NEW_account}
                     </label>
                     <input
                       id={accountInputId}
                       type="text"
-                      className="ad-inp ad-res-field-inp"
+                      className="ufa-inp ufa-res-field-inp"
                       value={accountId}
                       onChange={(event) => setAccountId(event.target.value)}
                     />
@@ -280,28 +280,28 @@ export function ResultsPage({ initialData, me }: ResultsPageProps) {
             )}
 
             <div>
-              <div className="ad-lbl">
+              <div className="ufa-lbl">
                 <label htmlFor={reasonId}>{copy.NEW_reason}</label>
               </div>
               <textarea
                 id={reasonId}
                 required
                 aria-invalid={reasonError ? true : undefined}
-                className={`ad-inp ad-reason-ta${reasonError ? " is-err" : ""}`}
+                className={`ufa-inp ufa-reason-ta${reasonError ? " is-err" : ""}`}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
               />
               {reasonError ? (
-                <div role="alert" className="ad-hint ad-hint-err">
+                <div role="alert" className="ufa-hint ufa-hint-err">
                   {reasonError}
                 </div>
               ) : null}
             </div>
 
-            <div className="ad-res-dlg-actions">
+            <div className="ufa-res-dlg-actions">
               <button
                 type="button"
-                className="ad-btn ad-btn-o ad-btn-s"
+                className="ufa-btn ufa-btn-o ufa-btn-s"
                 data-clickable=""
                 data-effect="cancel-results-dialog"
                 onClick={closeDialog}
@@ -310,7 +310,7 @@ export function ResultsPage({ initialData, me }: ResultsPageProps) {
               </button>
               <button
                 type="button"
-                className="ad-btn ad-btn-s"
+                className="ufa-btn ufa-btn-s"
                 disabled={submitting}
                 data-clickable=""
                 data-effect="confirm-results-dialog"

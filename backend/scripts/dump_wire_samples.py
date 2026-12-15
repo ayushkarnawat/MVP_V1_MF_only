@@ -88,6 +88,17 @@ REQUESTS = {
             ('admin_privacy', '/admin/api/privacy'),
             ('admin_email_tiles', '/admin/api/email/tiles'),
             ('admin_user_account', f"/admin/api/users/{uuid5(_HOME_NAMESPACE, 'user')}"),
+            # fix/admin-rc7: the shell (/me), the top search and the pages that had no real sample.
+            ('admin_me', '/admin/api/me'),
+            ('admin_search_users', '/admin/api/search?q=asha'),
+            ('admin_flags', '/admin/api/flags'),
+            ('admin_content_consent', '/admin/api/content?kind=consent'),
+            ('admin_setting_history_score_visible', '/admin/api/settings/explore.score_visible/history'),
+            ('admin_admins', '/admin/api/admins'),
+            ('admin_audit', '/admin/api/audit'),
+            ('admin_email_log', '/admin/api/email/log'),
+            # /tax-rules answers 404 {"detail": "not_available"} until the tax engine is loaded; the smoke
+            # test mocks exactly that, so there is no JSON sample for it.
         )
     },
 }

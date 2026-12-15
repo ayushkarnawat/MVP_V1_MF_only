@@ -51,16 +51,16 @@ export function TodayPage({ initialData, nowIso }: TodayPageProps) {
     : copy.subtitle;
 
   return (
-    <div className="ad-today">
-      <div className="ad-today-ph">
+    <div className="ufa-today">
+      <div className="ufa-today-ph">
         <div>
-          <h1 className="ad-today-h1">{copy.title}</h1>
-          <div className="ad-today-sub">{subtitle}</div>
+          <h1 className="ufa-today-h1">{copy.title}</h1>
+          <div className="ufa-today-sub">{subtitle}</div>
         </div>
         <div>
           <button
             type="button"
-            className="ad-today-refresh"
+            className="ufa-today-refresh"
             data-testid="mf-ad-today-refresh"
             data-clickable
             data-effect="refresh-today"
@@ -86,7 +86,7 @@ export function TodayPage({ initialData, nowIso }: TodayPageProps) {
       </div>
 
       {loadError ? (
-        <div role="alert" className="ad-today-empty" data-testid="mf-ad-today-error">
+        <div role="alert" className="ufa-today-empty" data-testid="mf-ad-today-error">
           {copy.NEW_loadError}
         </div>
       ) : null}
@@ -94,7 +94,7 @@ export function TodayPage({ initialData, nowIso }: TodayPageProps) {
       {data ? (
         <>
           <TodayTiles tiles={data.tiles} />
-          <div className="ad-today-row2">
+          <div className="ufa-today-row2">
             <NeedsAPerson
               count={data.needs_a_person.count}
               lines={data.needs_a_person.lines}

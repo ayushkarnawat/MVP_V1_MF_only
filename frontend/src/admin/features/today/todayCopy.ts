@@ -6,10 +6,10 @@ export const todayCopy = {
   adminBadge: "Admin",
   environment: "staging",
   host: "ls-redesign.unifolio.in · read and write",
-  searchPlaceholder: "Search users, fund houses, settings…",
+  searchPlaceholder: "Search pages, users, fund houses, settings…",
   changeReason: "Every change asks for a reason and is written to the audit log.",
   signOut: "Sign out",
-  navLabels: ["Today", "Jobs & schedules", "Stored results", "Data pipelines", "Imports & data quality", "Source checks", "Rules & settings", "Reference data", "Feature flags", "Users & support", "Privacy requests", "Email & messages", "MF Central", "System", "Content", "Admins & audit"],
+  navLabels: ["Today", "Jobs & schedules", "Stored results", "Data pipelines", "Imports & data quality", "Source checks", "Rules & settings", "Reference data", "Feature flags", "Users & support", "Privacy requests", "Email & messages", "MF Central", "System", "Content & consents", "Admins & audit"],
   title: "Today",
   // fix/admin-rc6: this used to carry the mockup's date ("Monday 30 Nov 2026, 09:12 IST"), shown on the live
   // site while the page loaded or when the call failed. The date now only ever comes from the server's answer.

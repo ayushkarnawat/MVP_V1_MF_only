@@ -71,28 +71,28 @@ export function BannerEditor({ initialData, onSaved, onCancel }: BannerEditorPro
   }
 
   return (
-    <form className="ad-em-form" onSubmit={handleSubmit}>
+    <form className="ufa-em-form" onSubmit={handleSubmit}>
       <div>
-        <label htmlFor={textId} className="ad-lbl">
+        <label htmlFor={textId} className="ufa-lbl">
           <span>{copy.NEW_bannerText}</span>
         </label>
         <textarea
           id={textId}
           required
           maxLength={300}
-          className="ad-inp ad-em-ta"
+          className="ufa-inp ufa-em-ta"
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
       </div>
 
       <div>
-        <label htmlFor={toneId} className="ad-lbl">
+        <label htmlFor={toneId} className="ufa-lbl">
           <span>{copy.NEW_tone}</span>
         </label>
         <select
           id={toneId}
-          className="ad-inp ad-em-select"
+          className="ufa-inp ufa-em-select"
           value={tone}
           onChange={(event) => setTone(event.target.value as "info" | "warn")}
         >
@@ -101,29 +101,29 @@ export function BannerEditor({ initialData, onSaved, onCancel }: BannerEditorPro
         </select>
       </div>
 
-      <div className="ad-em-grid2">
+      <div className="ufa-em-grid2">
         <div>
-          <label htmlFor={startsId} className="ad-lbl">
+          <label htmlFor={startsId} className="ufa-lbl">
             <span>{copy.NEW_starts}</span>
           </label>
           <input
             id={startsId}
             type="datetime-local"
             required
-            className="ad-inp ad-em-input"
+            className="ufa-inp ufa-em-input"
             value={startsAt}
             onChange={(event) => setStartsAt(event.target.value)}
           />
         </div>
         <div>
-          <label htmlFor={endsId} className="ad-lbl">
+          <label htmlFor={endsId} className="ufa-lbl">
             <span>{copy.NEW_ends}</span>
           </label>
           <input
             id={endsId}
             type="datetime-local"
             required
-            className="ad-inp ad-em-input"
+            className="ufa-inp ufa-em-input"
             value={endsAt}
             onChange={(event) => setEndsAt(event.target.value)}
           />
@@ -131,14 +131,14 @@ export function BannerEditor({ initialData, onSaved, onCancel }: BannerEditorPro
       </div>
 
       <div>
-        <div className="ad-lbl">
+        <div className="ufa-lbl">
           <label htmlFor={reasonId}>{copy.NEW_reason}</label>
-          <span className="ad-chip ad-chip-neg ad-req-chip">Required</span>
+          <span className="ufa-chip ufa-chip-neg ufa-req-chip">Required</span>
         </div>
         <textarea
           id={reasonId}
           required
-          className="ad-inp ad-reason-ta"
+          className="ufa-inp ufa-reason-ta"
           value={reason}
           onChange={(event) => setReason(event.target.value)}
         />
@@ -150,11 +150,11 @@ export function BannerEditor({ initialData, onSaved, onCancel }: BannerEditorPro
         </Banner>
       ) : null}
 
-      <div className="ad-em-form-actions">
+      <div className="ufa-em-form-actions">
         {onCancel ? (
           <button
             type="button"
-            className="ad-btn ad-btn-o ad-btn-s"
+            className="ufa-btn ufa-btn-o ufa-btn-s"
             data-clickable=""
             data-effect="cancel-site-banner"
             onClick={onCancel}
@@ -165,7 +165,7 @@ export function BannerEditor({ initialData, onSaved, onCancel }: BannerEditorPro
         {initialData ? (
           <button
             type="button"
-            className="ad-btn ad-btn-o ad-btn-s"
+            className="ufa-btn ufa-btn-o ufa-btn-s"
             disabled={submitting}
             data-clickable=""
             data-effect="end-site-banner"
@@ -176,7 +176,7 @@ export function BannerEditor({ initialData, onSaved, onCancel }: BannerEditorPro
         ) : null}
         <button
           type="submit"
-          className="ad-btn ad-btn-s"
+          className="ufa-btn ufa-btn-s"
           disabled={submitting}
           data-clickable=""
           data-effect="save-site-banner"
