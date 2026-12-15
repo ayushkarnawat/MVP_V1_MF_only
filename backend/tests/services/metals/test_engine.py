@@ -551,3 +551,69 @@ def test_ratio_audit_uses_actual_window_mean(db_session):
     row = calibrate_anchor(db_session, anchor)[0]
     assert row.nav_on_date == D('100')
     assert abs(row.ratio*row.nav_on_date-anchor.price_per_g_999) < D('0.0001')
+
+
+# Robust outlier trim (gold-spread fix, 15 Dec). 23 healthy ETFs within +/-0.04% of each other and
+# two whose NAV lags the day's gold move reproduce the staging 2026-12-14 log (inputs=25, spread 0.44%).
+_HEALTHY = [D('100') + D(n % 9 - 4) / 100 for n in range(23)]  # 99.96 .. 100.04
+_LAGGING = [D('99.62'), D('99.70')]
+
+
+def test_two_lagging_etfs_no_longer_trip_the_spread_alert(db_session, caplog):
+    ids = seed(db_session, 25, prices=_HEALTHY + _LAGGING)
+    raw = [q * 100 for q in _HEALTHY + _LAGGING]
+    from statistics import median as _median
+    assert (max(raw) - min(raw)) / _median(raw) * 100 > D('0.40')
+    quote = daily_rate(db_session, ON)
+    assert quote.inputs_count == 23
+    assert quote.spread_pct <= D('0.10')
+    assert not quote.low_confidence and not quote.label_blocked
+    assert 'METAL_RATE_LOW_CONFIDENCE' not in caplog.text
+    for sid in ids[23:]:
+        assert f'METAL_ETF_OUTLIER scheme={sid}' in caplog.text
+    assert caplog.text.count('METAL_ETF_OUTLIER scheme=') == 2
+
+
+def test_widespread_disagreement_is_not_trimmed_and_stays_low(db_session, caplog):
+    # Eight of 25 ETFs off by 0.5%: more than the 20% trim cap, so nothing is hidden.
+    seed(db_session, 25, prices=_HEALTHY[:17] + [D('99.5')] * 8)
+    quote = daily_rate(db_session, ON)
+    assert quote.inputs_count == 25 and quote.spread_pct > D('0.30')
+    assert quote.low_confidence
+    assert 'METAL_ETF_OUTLIER_TRIM_SKIPPED' in caplog.text
+    assert 'METAL_RATE_LOW_CONFIDENCE' in caplog.text
+
+
+def test_evenly_dispersed_day_keeps_inputs_and_stays_low(db_session):
+    # No single outlier: prices spread evenly over +/-0.25%. MAD is large, nothing is trimmed.
+    seed(db_session, 25, prices=[D('99.75') + D(n) * D('0.02') for n in range(26) if n != 13])
+    quote = daily_rate(db_session, ON)
+    assert quote.inputs_count == 25 and quote.low_confidence
+
+
+def test_trim_never_goes_below_min_clean_etfs():
+    sids = [uuid4() for _ in range(4)]
+    navs = [D('100'), D('100'), D('100'), D('99.5')]
+    quotes = [EtfQuote(s, n, D('100')) for s, n in zip(sids, navs)]
+    # 20% of 4 inputs allows 0 drops, so the 0.5% ETF stays and the spread alert can fire.
+    assert len(clean_etfs(quotes, {s: D('100') for s in sids}, cfg=MetalsConfig())) == 4
+    cfg = MetalsConfig(outlier_max_trim_pct=D('50'), min_clean_etfs=4)
+    assert len(clean_etfs(quotes, {s: D('100') for s in sids}, cfg=cfg)) == 4
+    cfg = MetalsConfig(outlier_max_trim_pct=D('50'))
+    assert len(clean_etfs(quotes, {s: D('100') for s in sids}, cfg=cfg)) == 3
+
+
+def test_floor_keeps_tight_agreement_untouched():
+    # All within the 0.10% floor: a near-zero MAD must not turn normal noise into outliers.
+    sids = [uuid4() for _ in range(10)]
+    navs = [D('100')] * 8 + [D('100.08'), D('99.93')]
+    quotes = [EtfQuote(s, n, D('100')) for s, n in zip(sids, navs)]
+    assert len(clean_etfs(quotes, {s: D('100') for s in sids}, cfg=MetalsConfig())) == 10
+
+
+def test_outlier_and_spread_settings_are_configurable():
+    cfg = MetalsConfig.from_settings(lambda key, default: {'gold.outlier_mad_k': D('5'),
+        'gold.outlier_floor_pct': D('0.2'), 'gold.outlier_max_trim_pct': D('10'),
+        'gold.spread_alert_pct': D('0.5')}.get(key, default))
+    assert (cfg.outlier_mad_k, cfg.outlier_floor_pct, cfg.outlier_max_trim_pct, cfg.spread_alert_pct) == (
+        D('5'), D('0.2'), D('10'), D('0.5'))
