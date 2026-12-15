@@ -16,11 +16,11 @@ export interface PrivacyPageProps {
 }
 
 function statusChipClass(row: PrivacyRow): string {
-  if (row.status === "export_ready" || row.download_status) return "ad-chip ad-p-chip-w";
-  if (row.status === "in_grace") return "ad-chip ad-p-chip-m";
-  if (row.status === "open") return "ad-chip ad-p-chip-n";
-  if (row.status === "done") return "ad-chip ad-p-chip-pos";
-  return "ad-chip ad-p-chip-m";
+  if (row.status === "export_ready" || row.download_status) return "ufa-chip ufa-p-chip-w";
+  if (row.status === "in_grace") return "ufa-chip ufa-p-chip-m";
+  if (row.status === "open") return "ufa-chip ufa-p-chip-n";
+  if (row.status === "done") return "ufa-chip ufa-p-chip-pos";
+  return "ufa-chip ufa-p-chip-m";
 }
 
 export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
@@ -237,7 +237,7 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
           <button
             key="action"
             type="button"
-            className="ad-p-lnk"
+            className="ufa-p-lnk"
             data-testid="mf-ad-privacy-approve"
             data-clickable=""
             data-effect="open-privacy-approve"
@@ -250,7 +250,7 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
         <button
           key="action"
           type="button"
-          className="ad-p-lnk"
+          className="ufa-p-lnk"
           data-testid={testId}
           data-clickable=""
           data-effect={isExport ? "open-privacy-export" : isErase ? "open-privacy-erase" : "open-privacy-record"}
@@ -273,10 +273,10 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
 
   return (
     <div>
-      <div className="ad-p-ph">
+      <div className="ufa-p-ph">
         <div>
-          <h1 className="ad-p-h1">{copy.title}</h1>
-          <div className="ad-p-sub">{copy.subtitle}</div>
+          <h1 className="ufa-p-h1">{copy.title}</h1>
+          <div className="ufa-p-sub">{copy.subtitle}</div>
         </div>
         {canManage ? (
           <button
@@ -284,7 +284,7 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
             data-testid="mf-ad-privacy-log"
             data-clickable=""
             data-effect="open-log-privacy-request"
-            className="ad-btn ad-btn-s"
+            className="ufa-btn ufa-btn-s"
             onClick={(event) => {
               triggerRef.current = event.currentTarget;
               setLogOpen(true);
@@ -320,7 +320,7 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
         rowTestIds={rows.map(() => "mf-ad-privacy-row")}
       />
 
-      <div className="ad-p-ban-mt">
+      <div className="ufa-p-ban-mt">
         <Banner tone="info">{copy.footer}</Banner>
       </div>
 
@@ -355,21 +355,21 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
 
       {exportTarget ? (
         <>
-          <div className="ad-p-ov" aria-hidden="true" onClick={closeExportDialog} />
+          <div className="ufa-p-ov" aria-hidden="true" onClick={closeExportDialog} />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={exportTitleId}
-            className="ad-p-dlg"
+            className="ufa-p-dlg"
             onKeyDown={handleExportKeyDown}
           >
-            <div className="ad-p-fb">
-              <h2 id={exportTitleId} className="ad-h2">
+            <div className="ufa-p-fb">
+              <h2 id={exportTitleId} className="ufa-h2">
                 {copy.NEW_exportTitle}
               </h2>
               <button
                 type="button"
-                className="ad-drawer-close"
+                className="ufa-drawer-close"
                 aria-label={copy.NEW_cancel}
                 data-clickable=""
                 data-effect="close-export-dialog"
@@ -391,7 +391,7 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
               </button>
             </div>
 
-            <div className="ad-p-sm">
+            <div className="ufa-p-sm">
               {exportTarget.account_label} · {exportTarget.kind_label}
             </div>
 
@@ -403,10 +403,10 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
               error={exportError}
             />
 
-            <div className="ad-p-dlg-actions">
+            <div className="ufa-p-dlg-actions">
               <button
                 type="button"
-                className="ad-btn ad-p-btn-grow"
+                className="ufa-btn ufa-p-btn-grow"
                 disabled={submitting}
                 data-clickable=""
                 data-effect="submit-privacy-export"
@@ -416,7 +416,7 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
               </button>
               <button
                 type="button"
-                className="ad-btn ad-btn-o"
+                className="ufa-btn ufa-btn-o"
                 data-clickable=""
                 data-effect="cancel-privacy-export"
                 onClick={closeExportDialog}
@@ -432,21 +432,21 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
         const isSelfLogged = Boolean(me?.id && approveTarget.logged_by && approveTarget.logged_by === me.id);
         return (
           <>
-            <div className="ad-p-ov" aria-hidden="true" onClick={closeApproveDialog} />
+            <div className="ufa-p-ov" aria-hidden="true" onClick={closeApproveDialog} />
             <div
               role="dialog"
               aria-modal="true"
               aria-labelledby={approveTitleId}
-              className="ad-p-dlg"
+              className="ufa-p-dlg"
               onKeyDown={handleApproveKeyDown}
             >
-              <div className="ad-p-fb">
-                <h2 id={approveTitleId} className="ad-h2">
+              <div className="ufa-p-fb">
+                <h2 id={approveTitleId} className="ufa-h2">
                   {copy.NEW_approveDownload}
                 </h2>
                 <button
                   type="button"
-                  className="ad-drawer-close"
+                  className="ufa-drawer-close"
                   aria-label={copy.NEW_cancel}
                   data-clickable=""
                   data-effect="close-approve-dialog"
@@ -468,7 +468,7 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
                 </button>
               </div>
 
-              <div className="ad-p-sm">
+              <div className="ufa-p-sm">
                 {approveTarget.account_label} · {approveTarget.kind_label}
               </div>
 
@@ -486,10 +486,10 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
                 />
               )}
 
-              <div className="ad-p-dlg-actions">
+              <div className="ufa-p-dlg-actions">
                 <button
                   type="button"
-                  className="ad-btn ad-p-btn-grow"
+                  className="ufa-btn ufa-p-btn-grow"
                   disabled={submitting || isSelfLogged}
                   data-clickable=""
                   data-effect="submit-privacy-approve"
@@ -499,7 +499,7 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
                 </button>
                 <button
                   type="button"
-                  className="ad-btn ad-btn-o"
+                  className="ufa-btn ufa-btn-o"
                   data-clickable=""
                   data-effect="cancel-privacy-approve"
                   onClick={closeApproveDialog}
@@ -514,21 +514,21 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
 
       {recordTarget ? (
         <>
-          <div className="ad-p-ov" aria-hidden="true" onClick={closeRecordDialog} />
+          <div className="ufa-p-ov" aria-hidden="true" onClick={closeRecordDialog} />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={recordTitleId}
-            className="ad-p-dlg"
+            className="ufa-p-dlg"
             onKeyDown={handleRecordKeyDown}
           >
-            <div className="ad-p-fb">
-              <h2 id={recordTitleId} className="ad-h2">
+            <div className="ufa-p-fb">
+              <h2 id={recordTitleId} className="ufa-h2">
                 {recordTarget.account_label}
               </h2>
               <button
                 type="button"
-                className="ad-drawer-close"
+                className="ufa-drawer-close"
                 aria-label={copy.NEW_cancel}
                 data-clickable=""
                 data-effect="close-privacy-record"
@@ -550,11 +550,11 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
               </button>
             </div>
 
-            <div className="ad-p-sm">
+            <div className="ufa-p-sm">
               {recordTarget.kind_label} · {recordTarget.status_label}
             </div>
 
-            <pre className="ad-p-pre">{JSON.stringify(recordTarget.record, null, 2)}</pre>
+            <pre className="ufa-p-pre">{JSON.stringify(recordTarget.record, null, 2)}</pre>
 
             {recordTarget.status !== "done" ? (
               <>
@@ -565,10 +565,10 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
                   hint=""
                   error={closeError}
                 />
-                <div className="ad-p-dlg-actions">
+                <div className="ufa-p-dlg-actions">
                   <button
                     type="button"
-                    className="ad-btn ad-p-btn-grow"
+                    className="ufa-btn ufa-p-btn-grow"
                     disabled={submitting}
                     data-clickable=""
                     data-effect="submit-close-privacy-request"
@@ -578,7 +578,7 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
                   </button>
                   <button
                     type="button"
-                    className="ad-btn ad-btn-o"
+                    className="ufa-btn ufa-btn-o"
                     data-clickable=""
                     data-effect="cancel-close-privacy-request"
                     onClick={closeRecordDialog}
@@ -588,10 +588,10 @@ export function PrivacyPage({ initialData, me }: PrivacyPageProps) {
                 </div>
               </>
             ) : (
-              <div className="ad-p-dlg-actions">
+              <div className="ufa-p-dlg-actions">
                 <button
                   type="button"
-                  className="ad-btn ad-btn-o"
+                  className="ufa-btn ufa-btn-o"
                   data-clickable=""
                   data-effect="close-privacy-record"
                   onClick={closeRecordDialog}

@@ -19,9 +19,9 @@ export interface EmailPageProps {
 
 function outcomeChipClass(cameBack: string): string {
   const lower = cameBack.toLowerCase();
-  if (lower.includes("bounced")) return "ad-chip ad-chip-neg";
-  if (lower.includes("complaint")) return "ad-chip ad-em-chip-warn";
-  return "ad-chip ad-em-chip-pos";
+  if (lower.includes("bounced")) return "ufa-chip ufa-chip-neg";
+  if (lower.includes("complaint")) return "ufa-chip ufa-em-chip-warn";
+  return "ufa-chip ufa-em-chip-pos";
 }
 
 export function EmailPage({ initialData, me }: EmailPageProps) {
@@ -64,13 +64,13 @@ export function EmailPage({ initialData, me }: EmailPageProps) {
 
   const tableRows = rows.map((row) => {
     const actionCell = !row.action_label ? null : row.action_label === copy.account ? (
-      <Link to="/admin/users" className="ad-em-lnk">
+      <Link to="/admin/users" className="ufa-em-lnk">
         {row.action_label}
       </Link>
     ) : canWrite ? (
       <button
         type="button"
-        className="ad-em-lnk"
+        className="ufa-em-lnk"
         data-clickable=""
         data-effect="open-suppression"
         onClick={() => {
@@ -96,17 +96,17 @@ export function EmailPage({ initialData, me }: EmailPageProps) {
   });
 
   return (
-    <div className="ad-em-page">
-      <div className="ad-em-ph">
+    <div className="ufa-em-page">
+      <div className="ufa-em-ph">
         <div>
-          <h1 className="ad-em-h1">{copy.title}</h1>
-          <div className="ad-em-sub">{copy.subtitle}</div>
+          <h1 className="ufa-em-h1">{copy.title}</h1>
+          <div className="ufa-em-sub">{copy.subtitle}</div>
         </div>
         {canWrite ? (
-          <div className="ad-em-actions">
+          <div className="ufa-em-actions">
             <button
               type="button"
-              className="ad-btn ad-btn-o ad-btn-s"
+              className="ufa-btn ufa-btn-o ufa-btn-s"
               data-clickable=""
               data-effect="open-suppressions"
               onClick={() => {
@@ -118,7 +118,7 @@ export function EmailPage({ initialData, me }: EmailPageProps) {
             </button>
             <button
               type="button"
-              className="ad-btn ad-btn-s"
+              className="ufa-btn ufa-btn-s"
               data-testid="mf-ad-email-banner-edit"
               data-clickable=""
               data-effect="open-banner-editor"
@@ -131,7 +131,7 @@ export function EmailPage({ initialData, me }: EmailPageProps) {
       </div>
 
       {loadError ? (
-        <div className="ad-em-status">
+        <div className="ufa-em-status">
           <Banner tone="neg" role="alert">
             {loadError}
           </Banner>

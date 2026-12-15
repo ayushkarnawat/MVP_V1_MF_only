@@ -32,10 +32,10 @@ export function CodeStep({
   }
 
   return (
-    <form className="ad-signin-form" onSubmit={handleFormSubmit} noValidate>
-      <div className="ad-signin-banner" data-testid="mf-ad-signin-banner">
+    <form className="ufa-signin-form" onSubmit={handleFormSubmit} noValidate>
+      <div className="ufa-signin-banner" data-testid="mf-ad-signin-banner">
         <svg
-          className="ad-signin-banner-icon"
+          className="ufa-signin-banner-icon"
           viewBox="0 0 24 24"
           width="16"
           height="16"
@@ -54,7 +54,7 @@ export function CodeStep({
       </div>
 
       <div>
-        <div className="ad-signin-label">{copy.NEW_codeLabel}</div>
+        <div className="ufa-signin-label">{copy.NEW_codeLabel}</div>
         <CodeBoxes
           digits={digits}
           disabled={locked || submitting}
@@ -66,15 +66,15 @@ export function CodeStep({
           }}
         />
         {error === "locked" ? (
-          <div className="ad-signin-hint ad-signin-hint-error" role="alert" data-testid="mf-ad-signin-hint">
+          <div className="ufa-signin-hint ufa-signin-hint-error" role="alert" data-testid="mf-ad-signin-hint">
             {copy.NEW_locked}
           </div>
         ) : error === "wrong-code" ? (
-          <div className="ad-signin-hint ad-signin-hint-error" role="alert" data-testid="mf-ad-signin-hint">
+          <div className="ufa-signin-hint ufa-signin-hint-error" role="alert" data-testid="mf-ad-signin-hint">
             {copy.NEW_wrongCode}
           </div>
         ) : (
-          <div className="ad-signin-hint" data-testid="mf-ad-signin-hint">
+          <div className="ufa-signin-hint" data-testid="mf-ad-signin-hint">
             {copy.NEW_codeHint}
           </div>
         )}
@@ -82,7 +82,7 @@ export function CodeStep({
 
       <button
         type="submit"
-        className="ad-signin-btn"
+        className="ufa-signin-btn"
         data-testid="mf-ad-signin-submit"
         data-clickable
         data-effect="verify-code"

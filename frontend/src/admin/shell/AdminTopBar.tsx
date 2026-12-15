@@ -3,6 +3,7 @@ import { auditCopy } from "../features/audit/auditCopy";
 import { Chip } from "../features/today/Chip";
 import { todayCopy as copy } from "../features/today/todayCopy";
 import type { AdminMe } from "../lib/adminTypes";
+import { TopSearch, type TopSearchHandle } from "./TopSearch";
 
 interface AdminTopBarProps {
   me: AdminMe;
@@ -21,7 +22,7 @@ function getInitials(name: string): string {
 }
 
 export function AdminTopBar({ me, secondsLeft }: AdminTopBarProps) {
-  const searchRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<TopSearchHandle>(null);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -49,9 +50,9 @@ export function AdminTopBar({ me, secondsLeft }: AdminTopBarProps) {
   const roleTone = me.role === "owner" ? "pos" : me.role === "ops" ? "info" : "muted";
 
   return (
-    <header className="ad-topbar" data-testid="mf-ad-topbar">
-      <div className="ad-topbar-left">
-        <span className="ad-topbar-title">{copy.shellTitle}</span>
+    <header className="ufa-topbar" data-testid="mf-ad-topbar">
+      <div className="ufa-topbar-left">
+        <span className="ufa-topbar-title">{copy.shellTitle}</span>
         <Chip tone="warn" data-testid="mf-ad-env-chip">
           <svg
             viewBox="0 0 24 24"
@@ -69,37 +70,14 @@ export function AdminTopBar({ me, secondsLeft }: AdminTopBarProps) {
           </svg>
           {me.environment || copy.environment}
         </Chip>
-        <span className="ad-topbar-host">{copy.host}</span>
+        <span className="ufa-topbar-host">{copy.host}</span>
       </div>
 
-      <div className="ad-topbar-right">
-        <label className="ad-search-wrap">
-          <svg
-            viewBox="0 0 24 24"
-            width="15"
-            height="15"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          <input
-            ref={searchRef}
-            type="search"
-            className="ad-search-input"
-            data-testid="mf-ad-search"
-            placeholder={copy.searchPlaceholder}
-            aria-label={copy.searchPlaceholder}
-          />
-        </label>
+      <div className="ufa-topbar-right">
+        <TopSearch ref={searchRef} me={me} />
 
         <span
-          className="ad-session-left"
+          className="ufa-session-left"
           role="timer"
           data-testid="mf-ad-session-left"
         >
@@ -120,13 +98,13 @@ export function AdminTopBar({ me, secondsLeft }: AdminTopBarProps) {
           {copy.sessionLeft(minutesLeft)}
         </span>
 
-        <div className="ad-user-box" data-testid="mf-ad-user">
-          <span className="ad-avatar" aria-hidden="true">
+        <div className="ufa-user-box" data-testid="mf-ad-user">
+          <span className="ufa-avatar" aria-hidden="true">
             {getInitials(me.name)}
           </span>
-          <div className="ad-user-meta">
-            <div className="ad-user-name">{me.name}</div>
-            <Chip tone={roleTone} className="ad-user-role">
+          <div className="ufa-user-meta">
+            <div className="ufa-user-name">{me.name}</div>
+            <Chip tone={roleTone} className="ufa-user-role">
               {roleLabel}
             </Chip>
           </div>

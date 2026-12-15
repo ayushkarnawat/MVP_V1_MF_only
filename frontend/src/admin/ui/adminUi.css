@@ -1,7 +1,7 @@
 /* Shared Admin UI kit styles (P1-ad-2 AD2-11).
    Colours come strictly from palette-tokens.css / shell tokens (no hex, no rgba). */
 
-.ad-card {
+.ufa-card {
   background: var(--ui-elevated);
   border: 1px solid var(--ui-divider);
   border-radius: 14px;
@@ -10,7 +10,7 @@
   min-width: 0;
 }
 
-.ad-eyebrow {
+.ufa-eyebrow {
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -18,7 +18,7 @@
   color: var(--ui-text-muted);
 }
 
-.ad-h2 {
+.ufa-h2 {
   font-family: var(--font-display, "DM Sans", sans-serif);
   font-size: 18px;
   font-weight: 600;
@@ -27,7 +27,7 @@
   color: var(--ui-text);
 }
 
-.ad-chip {
+.ufa-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -38,12 +38,12 @@
   white-space: nowrap;
 }
 
-.ad-chip-neg {
+.ufa-chip-neg {
   background: var(--neg-bg);
   color: var(--neg-text);
 }
 
-.ad-btn {
+.ufa-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -61,40 +61,40 @@
   cursor: pointer;
 }
 
-.ad-btn-o {
+.ufa-btn-o {
   background: var(--ui-elevated);
   color: var(--ui-text);
   border-color: var(--shell-border-input, var(--ui-disabled-border));
 }
 
-.ad-btn-s {
+.ufa-btn-s {
   height: 32px;
   padding: 0 12px;
   font-size: 13px;
   border-radius: 9px;
 }
 
-.ad-btn:focus-visible,
-.ad-seg-btn:focus-visible,
-.ad-drawer-close:focus-visible,
-.ad-sw:focus-visible,
-.ad-inp:focus-visible {
+.ufa-btn:focus-visible,
+.ufa-seg-btn:focus-visible,
+.ufa-drawer-close:focus-visible,
+.ufa-sw:focus-visible,
+.ufa-inp:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
 /* KpiTiles */
-.ad-kpi-grid {
+.ufa-kpi-grid {
   display: grid;
   gap: 12px;
   margin-bottom: 16px;
 }
 
-.ad-kpi-tile {
+.ufa-kpi-tile {
   padding: 16px;
 }
 
-.ad-kpi-val {
+.ufa-kpi-val {
   font-family: var(--font-display, "DM Sans", sans-serif);
   font-size: 20px;
   font-weight: 700;
@@ -103,30 +103,30 @@
   color: var(--ui-text);
 }
 
-.ad-kpi-val.ad-tone-pos {
+.ufa-kpi-val.ufa-tone-pos {
   color: var(--pos-text);
 }
 
-.ad-kpi-val.ad-tone-neg {
+.ufa-kpi-val.ufa-tone-neg {
   color: var(--neg-text);
 }
 
-.ad-kpi-val.ad-tone-warn {
+.ufa-kpi-val.ufa-tone-warn {
   color: var(--warn-text);
 }
 
-.ad-kpi-val.ad-tone-info {
+.ufa-kpi-val.ufa-tone-info {
   color: var(--info-text);
 }
 
-.ad-kpi-note {
+.ufa-kpi-note {
   font-size: 11.5px;
   color: var(--ui-text-muted);
   margin-top: 4px;
 }
 
 /* Segmented */
-.ad-seg {
+.ufa-seg {
   display: inline-flex;
   border: 1px solid var(--ui-divider);
   border-radius: 10px;
@@ -136,7 +136,7 @@
   margin-bottom: 16px;
 }
 
-.ad-seg-btn {
+.ufa-seg-btn {
   padding: 5px 12px;
   border-radius: 8px;
   font-size: 13px;
@@ -148,27 +148,27 @@
   font-family: inherit;
 }
 
-.ad-seg-btn.is-on {
+.ufa-seg-btn.is-on {
   background: var(--ui-elevated);
   color: var(--ui-text);
   font-weight: 600;
   box-shadow: var(--shadow-sm);
 }
 
-.ad-seg-btn:disabled {
+.ufa-seg-btn:disabled {
   color: var(--ui-disabled-text);
   cursor: not-allowed;
 }
 
 /* Drawer */
-.ad-ov {
+.ufa-ov {
   position: fixed;
   inset: 0;
   background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
   z-index: 40;
 }
 
-.ad-drw {
+.ufa-drw {
   position: fixed;
   z-index: 41;
   right: 0;
@@ -185,14 +185,14 @@
   overflow-y: auto;
 }
 
-.ad-drw-head {
+.ufa-drw-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.ad-drawer-close {
+.ufa-drawer-close {
   width: 32px;
   height: 32px;
   border-radius: 8px;
@@ -204,20 +204,20 @@
   cursor: pointer;
 }
 
-.ad-drawer-close:hover {
+.ufa-drawer-close:hover {
   background: var(--ui-row-hover);
   color: var(--ui-text);
 }
 
 /* ReasonField */
-.ad-lbl-row {
+.ufa-lbl-row {
   display: flex;
   align-items: center;
   gap: 6px;
   margin-bottom: 6px;
 }
 
-.ad-lbl {
+.ufa-lbl {
   font-size: 13px;
   font-weight: 600;
   margin-bottom: 6px;
@@ -227,15 +227,15 @@
   color: var(--ui-text);
 }
 
-.ad-lbl-row .ad-lbl {
+.ufa-lbl-row .ufa-lbl {
   margin-bottom: 0;
 }
 
-.ad-chip.ad-req-chip {
+.ufa-chip.ufa-req-chip {
   font-size: 10.5px;
 }
 
-.ad-inp {
+.ufa-inp {
   width: 100%;
   box-sizing: border-box;
   border: 1px solid var(--shell-border-input, var(--ui-disabled-border));
@@ -247,29 +247,29 @@
   font-family: inherit;
 }
 
-.ad-reason-ta {
+.ufa-reason-ta {
   height: 64px;
   padding: 10px 12px;
   resize: vertical;
   line-height: 1.45;
 }
 
-.ad-inp.is-err {
+.ufa-inp.is-err {
   border-color: var(--neg-text);
 }
 
-.ad-hint {
+.ufa-hint {
   font-size: 12px;
   margin-top: 5px;
   color: var(--ui-text-muted);
 }
 
-.ad-hint-err {
+.ufa-hint-err {
   color: var(--neg-text);
 }
 
 /* Switch */
-.ad-sw {
+.ufa-sw {
   width: 38px;
   height: 22px;
   border-radius: 99px;
@@ -282,7 +282,7 @@
   transition: background var(--motion-fast, 150ms ease-out);
 }
 
-.ad-sw::after {
+.ufa-sw::after {
   content: "";
   position: absolute;
   top: 3px;
@@ -293,22 +293,22 @@
   background: var(--ui-tooltip-text);
 }
 
-.ad-sw.is-off {
+.ufa-sw.is-off {
   background: var(--shell-border-input, var(--ui-disabled-border));
 }
 
-.ad-sw.is-off::after {
+.ufa-sw.is-off::after {
   right: auto;
   left: 3px;
 }
 
-.ad-sw:disabled {
+.ufa-sw:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
 /* Stepper */
-.ad-stepper {
+.ufa-stepper {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -318,18 +318,18 @@
   flex-wrap: wrap;
 }
 
-.ad-step-item {
+.ufa-step-item {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.ad-step-item:not(:last-child) {
+.ufa-step-item:not(:last-child) {
   flex: 1;
   min-width: 0;
 }
 
-.ad-step {
+.ufa-step {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -338,7 +338,7 @@
   color: var(--ui-text-muted);
 }
 
-.ad-step-dot {
+.ufa-step-dot {
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -351,23 +351,23 @@
   flex: none;
 }
 
-.ad-step.is-on {
+.ufa-step.is-on {
   color: var(--ui-text);
 }
 
-.ad-step.is-on .ad-step-dot {
+.ufa-step.is-on .ufa-step-dot {
   background: var(--pos);
   border-color: var(--pos);
   color: var(--ui-tooltip-text);
 }
 
-.ad-step.is-dn .ad-step-dot {
+.ufa-step.is-dn .ufa-step-dot {
   background: var(--pos-bg);
   border-color: var(--pos-bg);
   color: var(--pos-text);
 }
 
-.ad-stepline {
+.ufa-stepline {
   flex: 1;
   height: 1.5px;
   background: var(--ui-divider);
@@ -375,7 +375,7 @@
 }
 
 /* Banner */
-.ad-ban {
+.ufa-ban {
   display: flex;
   gap: 10px;
   align-items: flex-start;
@@ -386,72 +386,72 @@
   color: var(--ui-text);
 }
 
-.ad-ban-w {
+.ufa-ban-w {
   background: var(--warn-bg);
   border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
 }
 
-.ad-ban-w svg {
+.ufa-ban-w svg {
   color: var(--warn-text);
   flex: none;
 }
 
-.ad-ban-i {
+.ufa-ban-i {
   background: var(--info-bg);
   border: 1px solid var(--info-border);
 }
 
-.ad-ban-i svg {
+.ufa-ban-i svg {
   color: var(--info-text);
   flex: none;
 }
 
-.ad-ban-p {
+.ufa-ban-p {
   background: var(--pos-bg);
   border: 1px solid color-mix(in srgb, var(--pos) 30%, transparent);
 }
 
-.ad-ban-p svg {
+.ufa-ban-p svg {
   color: var(--pos-text);
   flex: none;
 }
 
-.ad-ban-n {
+.ufa-ban-n {
   background: var(--neg-bg);
   border: 1px solid var(--neg);
 }
 
-.ad-ban-n svg {
+.ufa-ban-n svg {
   color: var(--neg-text);
   flex: none;
 }
 
 /* DataTable */
-.ad-table-card {
+.ufa-table-card {
   padding: 8px 20px;
 }
 
-.ad-table-card.is-compact {
+.ufa-table-card.is-compact {
   padding: 8px 12px;
 }
 
-.ad-table-bar {
+.ufa-table-bar {
   display: flex;
   justify-content: flex-end;
   padding: 6px 0 8px;
 }
 
-.ad-table-scroll {
+.ufa-table-scroll {
   overflow-x: auto;
 }
 
-.ad-table {
+.ufa-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
 
-.ad-table th {
+.ufa-table th {
   text-align: left;
   font-size: 11px;
   font-weight: 600;
@@ -463,7 +463,7 @@
   white-space: nowrap;
 }
 
-.ad-table td {
+.ufa-table td {
   padding: 11px 10px;
   border-bottom: 1px solid var(--ui-divider);
   font-variant-numeric: tabular-nums;
@@ -471,12 +471,12 @@
   color: var(--ui-text);
 }
 
-.ad-table tr:last-child td {
+.ufa-table tr:last-child td {
   border-bottom: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ad-sw {
+  .ufa-sw {
     transition: none;
   }
 }

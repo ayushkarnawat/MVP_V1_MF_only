@@ -16,11 +16,16 @@ export const ADMIN_NAV: readonly { id: string; label: string; route: string; ico
   { id: "email", label: "Email & messages", route: "/admin/email", icon: "Mail", permission: "users.support" },
   { id: "mf-central", label: "MF Central", route: "/admin/mf-central", icon: "Network", permission: "settings.draft" },
   { id: "system", label: "System", route: "/admin/system", icon: "Server", permission: "system.view" },
-  { id: "content", label: "Content", route: "/admin/content", icon: "FileText", permission: "refdata.edit" },
+  { id: "content", label: "Content & consents", route: "/admin/content", icon: "FileText", permission: "refdata.edit" },
   { id: "audit", label: "Admins & audit", route: "/admin/audit", icon: "ScrollText", permission: "audit.view" },
 ];
+// fix/admin-rc7: Data pipelines is not built in this release (its route only says so), so it is not
+// offered in the menu or the search. Remove it from this set once the page exists.
+export const UNBUILT_MODULES: ReadonlySet<string> = new Set(["pipelines"]);
+
 export function visibleNav(me: AdminMe): typeof ADMIN_NAV[number][] {
   return ADMIN_NAV.filter(entry => {
+    if (UNBUILT_MODULES.has(entry.id)) return false;
     if (entry.id === "mf-central" && !me.features.mfcentral) return false;
     return can(me, entry.permission)
       || (entry.id === "settings" && ["settings.approve", "taxrules.draft", "taxrules.approve", "taxrules.activate"].some(permission => can(me, permission)))

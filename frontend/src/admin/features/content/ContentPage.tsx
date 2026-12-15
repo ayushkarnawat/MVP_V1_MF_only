@@ -12,6 +12,7 @@ import {
   fetchContent,
   pickInitialRow,
   publishContent,
+  seedConsents,
   testSend,
   type ContentData,
   type ContentRow,
@@ -42,6 +43,11 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
   const dialogTitleId = useId();
   const reasonId = useId();
   const canWrite = me ? me.role !== "support" : false;
+  // Record approval and Publish need settings.approve (Owner) on the backend; Ops saw the buttons and got a refusal.
+  const canApprove = Boolean(me?.permissions.includes("settings.approve"));
+  const canSeed = Boolean(me?.permissions.includes("settings.draft"));
+  const [loaded, setLoaded] = useState(Boolean(initialData));
+  const [seedState, setSeedState] = useState<"idle" | "working" | "failed">("idle");
 
   useEffect(() => {
     if (initialData && kind === "consent") return;
@@ -51,6 +57,7 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
         if (!active) return;
         setRows(nextRows);
         setSelected(pickInitialRow(nextRows));
+        setLoaded(true);
       })
       .catch((err) => {
         if (active) setLoadError(err instanceof Error ? err.message : copy.title);
@@ -59,6 +66,22 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
       active = false;
     };
   }, [initialData, kind]);
+
+  // fix/admin-rc7: the Vault drafts are created at server start-up only when an Owner already exists.
+  // If they are missing, an Owner or Ops can create them here (drafts only; approval stays separate).
+  const vaultMissing = kind === "consent" && loaded && !rows.some((row) => row.key === "vault_storing");
+  async function handleSeed() {
+    setSeedState("working");
+    try {
+      await seedConsents();
+      const nextRows = await fetchContent("consent");
+      setRows(nextRows);
+      setSelected(pickInitialRow(nextRows));
+      setSeedState("idle");
+    } catch {
+      setSeedState("failed");
+    }
+  }
 
   function openReasonDialog(action: Exclude<DialogAction, null>) {
     setDialogAction(action);
@@ -122,7 +145,7 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
     const isSelected = selected?.id === row.id;
     const effectiveCell =
       row.effective_label === "Needs legal OK" ? (
-        <span className="ad-chip ad-c-chip-warn">{row.effective_label}</span>
+        <span className="ufa-chip ufa-c-chip-warn">{row.effective_label}</span>
       ) : (
         row.effective_label
       );
@@ -130,7 +153,7 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
       <button
         key="label"
         type="button"
-        className={`ad-c-row-btn${isSelected ? " is-selected" : ""}`}
+        className={`ufa-c-row-btn${isSelected ? " is-selected" : ""}`}
         data-clickable=""
         data-effect="select-content-version"
         onClick={() => setSelected(row)}
@@ -154,10 +177,10 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
 
   return (
     <div>
-      <div className="ad-c-ph">
+      <div className="ufa-c-ph">
         <div>
-          <h1 className="ad-c-h1">{copy.title}</h1>
-          <div className="ad-c-sub">{copy.subtitle}</div>
+          <h1 className="ufa-c-h1">{copy.title}</h1>
+          <div className="ufa-c-sub">{copy.subtitle}</div>
         </div>
         {/* "New consent version" is hidden until a real create-draft dialog exists:
             it used to open the approval dialog and record an approval on the
@@ -165,9 +188,39 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
       </div>
 
       {loadError ? (
-        <div className="ad-c-status">
+        <div className="ufa-c-status">
           <Banner tone="neg" role="alert">
             {loadError}
+          </Banner>
+        </div>
+      ) : null}
+
+      <div className="ufa-c-help" data-testid="mf-ad-content-help">
+        <div className="ufa-c-help-title">{copy.NEW_helpTitle}</div>
+        <ol className="ufa-c-help-steps">
+          {copy.NEW_helpSteps.map((step) => <li key={step}>{step}</li>)}
+        </ol>
+        {!canApprove ? <div className="ufa-c-help-note">{copy.NEW_helpOwnerOnly}</div> : null}
+      </div>
+
+      {vaultMissing ? (
+        <div className="ufa-c-status">
+          <Banner tone="warn" role="status">
+            {copy.NEW_vaultMissing}{" "}
+            {canSeed ? (
+              <button
+                type="button"
+                className="ufa-btn ufa-btn-s"
+                data-testid="mf-ad-content-seed"
+                data-clickable=""
+                data-effect="seed-consent-drafts"
+                disabled={seedState === "working"}
+                onClick={handleSeed}
+              >
+                {copy.NEW_seed}
+              </button>
+            ) : null}
+            {seedState === "failed" ? <span role="alert"> {copy.NEW_seedFailed}</span> : null}
           </Banner>
         </div>
       ) : null}
@@ -179,7 +232,7 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
         testId="mf-ad-content-seg"
       />
 
-      <div className="ad-c-grid">
+      <div className="ufa-c-grid">
         <DataTable
           compact
           heads={[...copy.headers]}
@@ -191,6 +244,7 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
           <VersionPanel
             selected={selected}
             canWrite={canWrite}
+            canApprove={canApprove}
             onPublishClick={() => openReasonDialog("publish")}
             onApproveClick={() => openReasonDialog("approve")}
             onPreviewClick={() => setPreviewOpen(true)}
@@ -209,40 +263,40 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
 
       {dialogAction && selected ? (
         <>
-          <div className="ad-c-ov" aria-hidden="true" onClick={closeReasonDialog} />
+          <div className="ufa-c-ov" aria-hidden="true" onClick={closeReasonDialog} />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={dialogTitleId}
-            className="ad-c-dlg"
+            className="ufa-c-dlg"
             onKeyDown={handleDialogKeyDown}
           >
-            <h2 id={dialogTitleId} className="ad-h2">
+            <h2 id={dialogTitleId} className="ufa-h2">
               {dialogHeading}
             </h2>
             <div>
-              <div className="ad-lbl">
+              <div className="ufa-lbl">
                 <label htmlFor={reasonId}>{copy.NEW_reason}</label>
-                <span className="ad-chip ad-chip-neg ad-req-chip">Required</span>
+                <span className="ufa-chip ufa-chip-neg ufa-req-chip">Required</span>
               </div>
               <textarea
                 id={reasonId}
                 required
                 aria-invalid={reasonError ? true : undefined}
-                className={`ad-inp ad-reason-ta${reasonError ? " is-err" : ""}`}
+                className={`ufa-inp ufa-reason-ta${reasonError ? " is-err" : ""}`}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
               />
               {reasonError ? (
-                <div role="alert" className="ad-hint ad-hint-err">
+                <div role="alert" className="ufa-hint ufa-hint-err">
                   {reasonError}
                 </div>
               ) : null}
             </div>
-            <div className="ad-c-dlg-actions">
+            <div className="ufa-c-dlg-actions">
               <button
                 type="button"
-                className="ad-btn ad-btn-o ad-btn-s"
+                className="ufa-btn ufa-btn-o ufa-btn-s"
                 data-clickable=""
                 data-effect="cancel-content-action"
                 onClick={closeReasonDialog}
@@ -251,7 +305,7 @@ export function ContentPage({ initialData, me }: ContentPageProps) {
               </button>
               <button
                 type="button"
-                className="ad-btn ad-btn-s"
+                className="ufa-btn ufa-btn-s"
                 disabled={submitting}
                 data-clickable=""
                 data-effect="confirm-content-action"

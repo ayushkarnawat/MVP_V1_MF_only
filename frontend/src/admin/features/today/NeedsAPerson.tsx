@@ -17,7 +17,7 @@ function renderNeedText(text: string) {
   return (
     <>
       {before}
-      <span className="ad-today-mono">{token}</span>
+      <span className="ufa-today-mono">{token}</span>
       {after}
     </>
   );
@@ -33,7 +33,7 @@ function renderLine(text: string) {
   return (
     <span>
       {renderNeedText(match[1])}
-      <details className="ad-today-more" data-testid="mf-ad-today-need-more">
+      <details className="ufa-today-more" data-testid="mf-ad-today-need-more">
         <summary>{copy.NEW_showAll(names.length)}</summary>
         <span>{names.join(", ")}</span>
       </details>
@@ -47,31 +47,31 @@ function isDebtKind(kindLabel: string): boolean {
 
 export function NeedsAPerson({ count, lines }: NeedsAPersonProps) {
   return (
-    <section className="ad-today-card">
-      <div className="ad-today-card-head">
-        <h3 className="ad-today-h3">{copy.needsAPerson}</h3>
+    <section className="ufa-today-card">
+      <div className="ufa-today-card-head">
+        <h3 className="ufa-today-h3">{copy.needsAPerson}</h3>
         <Chip tone={count > 0 ? "warn" : "muted"}>{copy.openCount(count)}</Chip>
       </div>
       {lines.length === 0 ? (
-        <div className="ad-today-empty">{copy.NEW_noNeeds}</div>
+        <div className="ufa-today-empty">{copy.NEW_noNeeds}</div>
       ) : (
         <div>
           {lines.map((line, index) => (
             <div
               key={`${line.kind_label}-${index}`}
-              className="ad-today-need-row"
+              className="ufa-today-need-row"
               data-testid={
                 isDebtKind(line.kind_label)
                   ? "debt-admin-today-line"
                   : "mf-ad-today-need"
               }
             >
-              <span className="ad-today-need-left">
+              <span className="ufa-today-need-left">
                 <Chip tone={line.tone}>{line.kind_label}</Chip>
                 <span>{renderLine(line.text)}</span>
               </span>
               <Link
-                className="ad-today-link"
+                className="ufa-today-link"
                 to={line.link}
                 data-testid="mf-ad-today-need-link"
               >

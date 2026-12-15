@@ -94,12 +94,12 @@ export function SessionBanner({
 
   return (
     <div
-      className="ad-session-banner"
+      className="ufa-session-banner"
       role="alert"
       data-testid="mf-ad-session-banner"
     >
       <svg
-        className="ad-session-banner-icon"
+        className="ufa-session-banner-icon"
         viewBox="0 0 24 24"
         width="16"
         height="16"
@@ -113,13 +113,13 @@ export function SessionBanner({
         <circle cx="12" cy="12" r="9" />
         <path d="M12 7v5l3 2" />
       </svg>
-      <span className="ad-session-banner-text">
+      <span className="ufa-session-banner-text">
         <b>{leadText}</b>
         {copy.sessionIdle(idleMinutes)}
       </span>
       <button
         type="button"
-        className="ad-session-stay"
+        className="ufa-session-stay"
         data-testid="mf-ad-session-stay"
         data-clickable
         data-effect="extend-session"

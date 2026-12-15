@@ -50,12 +50,12 @@ export function AdminsTable({
   ).length;
 
   return (
-    <section className="ad-admins-card">
+    <section className="ufa-admins-card">
       {rows.length === 0 ? (
-        <div className="ad-admins-empty">{copy.NEW_empty}</div>
+        <div className="ufa-admins-empty">{copy.NEW_empty}</div>
       ) : (
-        <div className="ad-admins-table-wrap">
-          <table className="ad-admins-table" data-testid="mf-ad-admins-table">
+        <div className="ufa-admins-table-wrap">
+          <table className="ufa-admins-table" data-testid="mf-ad-admins-table">
             <thead>
               <tr>
                 {copy.NEW_headers.map((header) => (
@@ -80,8 +80,8 @@ export function AdminsTable({
                 return (
                   <tr key={admin.id} data-testid="mf-ad-admins-row">
                     <td>
-                      <div className="ad-admins-name">{admin.name}</div>
-                      <div className="ad-admins-email">{admin.email}</div>
+                      <div className="ufa-admins-name">{admin.name}</div>
+                      <div className="ufa-admins-email">{admin.email}</div>
                     </td>
                     <td>
                       <Chip tone="muted">{roleLabel(admin.role)}</Chip>
@@ -98,7 +98,7 @@ export function AdminsTable({
                       {admin.sessions.length > 0 ? (
                         <button
                           type="button"
-                          className="ad-admins-link"
+                          className="ufa-admins-link"
                           data-clickable
                           data-effect="open-admin-sessions"
                           onClick={() => onViewSessions(admin)}
@@ -106,22 +106,22 @@ export function AdminsTable({
                           {copy.NEW_viewSessions}
                         </button>
                       ) : (
-                        <span className="ad-admins-muted">
+                        <span className="ufa-admins-muted">
                           {copy.NEW_noSessions}
                         </span>
                       )}
                     </td>
                     <td>
-                      <div className="ad-admins-actions">
+                      <div className="ufa-admins-actions">
                         {isLastOwner ? (
-                          <span className="ad-admins-muted">
+                          <span className="ufa-admins-muted">
                             {copy.NEW_lastOwner}
                           </span>
                         ) : null}
                         {canChangeRole ? (
                           <button
                             type="button"
-                            className="ad-admins-link"
+                            className="ufa-admins-link"
                             data-testid="mf-ad-admins-role"
                             data-clickable
                             data-effect="open-change-role"
@@ -133,7 +133,7 @@ export function AdminsTable({
                         {canDeactivate ? (
                           <button
                             type="button"
-                            className="ad-admins-link ad-admins-link-danger"
+                            className="ufa-admins-link ufa-admins-link-danger"
                             data-testid="mf-ad-admins-deactivate"
                             data-clickable
                             data-effect="open-deactivate-admin"
@@ -145,7 +145,7 @@ export function AdminsTable({
                         {canReset ? (
                           <button
                             type="button"
-                            className="ad-admins-link"
+                            className="ufa-admins-link"
                             data-testid="mf-ad-admins-reset"
                             data-clickable
                             data-effect="open-reset-second-factor"

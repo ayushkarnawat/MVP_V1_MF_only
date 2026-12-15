@@ -21,10 +21,10 @@ type DialogState =
 
 function seenChipClass(row: SourceRow): string {
   const state = row.state ?? (row.seen_today === "Same" ? "ok" : row.seen_today === "404" ? "changed" : "known");
-  if (state === "ok") return "ad-chip ad-chip-pos";
-  if (state === "changed") return "ad-chip ad-chip-neg";
-  if (state === "pending") return "ad-chip";
-  return "ad-chip ad-chip-warn";
+  if (state === "ok") return "ufa-chip ufa-chip-pos";
+  if (state === "changed") return "ufa-chip ufa-chip-neg";
+  if (state === "pending") return "ufa-chip";
+  return "ufa-chip ufa-chip-warn";
 }
 
 export function SourcesPage({ initialData, me }: SourcesPageProps) {
@@ -116,7 +116,7 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
   const tableRows = rows.map((row) => [
     <div>
       <b>{row.label}</b>
-      {row.note ? <div className="ad-src-note">{row.note}</div> : null}
+      {row.note ? <div className="ufa-src-note">{row.note}</div> : null}
     </div>,
     row.expected,
     <span className={seenChipClass(row)}>{row.seen_today}</span>,
@@ -127,7 +127,7 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
       row.action === "update" ? (
         <button
           type="button"
-          className="ad-btn ad-btn-s ad-btn-off"
+          className="ufa-btn ufa-btn-s ufa-btn-off"
           aria-disabled="true"
           data-clickable=""
           data-effect="update-source-disabled"
@@ -138,7 +138,7 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
       ) : row.action === "acknowledge" ? (
         <button
           type="button"
-          className="ad-btn ad-btn-o ad-btn-s"
+          className="ufa-btn ufa-btn-o ufa-btn-s"
           data-testid="mf-ad-sources-ack"
           data-clickable=""
           data-effect="open-ack-source"
@@ -152,16 +152,16 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
 
   return (
     <div>
-      <div className="ad-src-ph">
+      <div className="ufa-src-ph">
         <div>
-          <h1 className="ad-src-h1">{copy.title}</h1>
-          <div className="ad-src-sub">{hasState ? copy.subtitleCount(allRows.length) : copy.subtitle}</div>
+          <h1 className="ufa-src-h1">{copy.title}</h1>
+          <div className="ufa-src-sub">{hasState ? copy.subtitleCount(allRows.length) : copy.subtitle}</div>
         </div>
-        <div className="ad-src-actions">
+        <div className="ufa-src-actions">
           {canRunJobs ? (
             <button
               type="button"
-              className="ad-btn ad-btn-o ad-btn-s"
+              className="ufa-btn ufa-btn-o ufa-btn-s"
               data-testid="mf-ad-sources-check-now"
               data-clickable=""
               data-effect="open-check-sources"
@@ -186,7 +186,7 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
           {canManage ? (
             <button
               type="button"
-              className="ad-btn ad-btn-s ad-btn-off"
+              className="ufa-btn ufa-btn-s ufa-btn-off"
               aria-disabled="true"
               data-clickable=""
               data-effect="add-source-disabled"
@@ -212,7 +212,7 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
       </div>
 
       {statusMessage ? (
-        <div className="ad-src-ban">
+        <div className="ufa-src-ban">
           <Banner tone="pos" role="status">
             {statusMessage}
           </Banner>
@@ -229,7 +229,7 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
       />
 
       {loadError ? (
-        <div className="ad-src-ban">
+        <div className="ufa-src-ban">
           <Banner tone="neg" role="alert">
             {copy.NEW_loadError}
           </Banner>
@@ -243,54 +243,54 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
         rowTestIds={rows.map(() => "mf-ad-sources-row")}
       />
 
-      <div className="ad-src-grid">
-        <div className="ad-card">
-          <h3 className="ad-src-h3">{copy.userFacingTitle}</h3>
-          <div className="ad-src-body">{copy.userFacingBody}</div>
+      <div className="ufa-src-grid">
+        <div className="ufa-card">
+          <h3 className="ufa-src-h3">{copy.userFacingTitle}</h3>
+          <div className="ufa-src-body">{copy.userFacingBody}</div>
         </div>
-        <div className="ad-card">
-          <h3 className="ad-src-h3">{copy.emailsTitle}</h3>
-          <div className="ad-src-body">{copy.emailsBody}</div>
+        <div className="ufa-card">
+          <h3 className="ufa-src-h3">{copy.emailsTitle}</h3>
+          <div className="ufa-src-body">{copy.emailsBody}</div>
         </div>
       </div>
 
       {dialog ? (
         <>
-          <div className="ad-src-ov" aria-hidden="true" onClick={closeDialog} />
+          <div className="ufa-src-ov" aria-hidden="true" onClick={closeDialog} />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="ad-src-dlg"
+            className="ufa-src-dlg"
             onKeyDown={handleDialogKeyDown}
           >
-            <h2 id={titleId} className="ad-h2">
+            <h2 id={titleId} className="ufa-h2">
               {dialog.kind === "ack" ? copy.NEW_ackTitle : copy.NEW_checkTitle}
             </h2>
 
             <div>
-              <div className="ad-lbl">
+              <div className="ufa-lbl">
                 <label htmlFor={reasonId}>{copy.NEW_reason}</label>
               </div>
               <textarea
                 id={reasonId}
                 required
                 aria-invalid={reasonError ? true : undefined}
-                className={`ad-inp ad-reason-ta${reasonError ? " is-err" : ""}`}
+                className={`ufa-inp ufa-reason-ta${reasonError ? " is-err" : ""}`}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
               />
               {reasonError ? (
-                <div role="alert" className="ad-hint ad-hint-err">
+                <div role="alert" className="ufa-hint ufa-hint-err">
                   {reasonError}
                 </div>
               ) : null}
             </div>
 
-            <div className="ad-src-dlg-actions">
+            <div className="ufa-src-dlg-actions">
               <button
                 type="button"
-                className="ad-btn ad-btn-o ad-btn-s"
+                className="ufa-btn ufa-btn-o ufa-btn-s"
                 data-clickable=""
                 data-effect="cancel-source-dialog"
                 onClick={closeDialog}
@@ -299,7 +299,7 @@ export function SourcesPage({ initialData, me }: SourcesPageProps) {
               </button>
               <button
                 type="button"
-                className="ad-btn ad-btn-s"
+                className="ufa-btn ufa-btn-s"
                 disabled={submitting}
                 data-clickable=""
                 data-effect="confirm-source-dialog"

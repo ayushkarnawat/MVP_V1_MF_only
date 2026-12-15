@@ -65,65 +65,65 @@ export function InviteDialog({ onClose, onSubmit }: InviteDialogProps) {
   }
 
   return (
-    <div className="ad-admins-overlay">
+    <div className="ufa-admins-overlay">
       <div
-        className="ad-admins-backdrop"
+        className="ufa-admins-backdrop"
         aria-hidden="true"
         onClick={() => {
           if (!submitting) onClose();
         }}
       />
       <div
-        className="ad-admins-dialog"
+        className="ufa-admins-dialog"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="ad-admins-invite-title"
+        aria-labelledby="ufa-admins-invite-title"
       >
-        <div className="ad-admins-dialog-head">
-          <h2 id="ad-admins-invite-title" className="ad-admins-dialog-title">
+        <div className="ufa-admins-dialog-head">
+          <h2 id="ufa-admins-invite-title" className="ufa-admins-dialog-title">
             {copy.NEW_inviteAdmin}
           </h2>
         </div>
 
-        <div className="ad-admins-notice">{copy.NEW_ownerEmailNotice}</div>
+        <div className="ufa-admins-notice">{copy.NEW_ownerEmailNotice}</div>
 
-        <form className="ad-admins-form" noValidate onSubmit={handleSubmit}>
-          <div className="ad-admins-field">
-            <label className="ad-admins-label" htmlFor="ad-admins-invite-name">
+        <form className="ufa-admins-form" noValidate onSubmit={handleSubmit}>
+          <div className="ufa-admins-field">
+            <label className="ufa-admins-label" htmlFor="ufa-admins-invite-name">
               {copy.NEW_name}
             </label>
             <input
               ref={nameRef}
-              id="ad-admins-invite-name"
+              id="ufa-admins-invite-name"
               type="text"
-              className="ad-admins-input"
+              className="ufa-admins-input"
               required
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
           </div>
 
-          <div className="ad-admins-field">
-            <label className="ad-admins-label" htmlFor="ad-admins-invite-email">
+          <div className="ufa-admins-field">
+            <label className="ufa-admins-label" htmlFor="ufa-admins-invite-email">
               {copy.NEW_email}
             </label>
             <input
-              id="ad-admins-invite-email"
+              id="ufa-admins-invite-email"
               type="email"
-              className="ad-admins-input"
+              className="ufa-admins-input"
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
             />
           </div>
 
-          <div className="ad-admins-field">
-            <label className="ad-admins-label" htmlFor="ad-admins-invite-role">
+          <div className="ufa-admins-field">
+            <label className="ufa-admins-label" htmlFor="ufa-admins-invite-role">
               {copy.NEW_role}
             </label>
             <select
-              id="ad-admins-invite-role"
-              className="ad-admins-select"
+              id="ufa-admins-invite-role"
+              className="ufa-admins-select"
               value={role}
               onChange={(event) => setRole(event.target.value as AdminRole)}
             >
@@ -135,16 +135,16 @@ export function InviteDialog({ onClose, onSubmit }: InviteDialogProps) {
             </select>
           </div>
 
-          <div className="ad-admins-field">
+          <div className="ufa-admins-field">
             <label
-              className="ad-admins-label"
-              htmlFor="ad-admins-invite-reason"
+              className="ufa-admins-label"
+              htmlFor="ufa-admins-invite-reason"
             >
               {copy.NEW_reason}
             </label>
             <textarea
-              id="ad-admins-invite-reason"
-              className="ad-admins-textarea"
+              id="ufa-admins-invite-reason"
+              className="ufa-admins-textarea"
               data-testid="mf-ad-admins-reason"
               required
               value={reason}
@@ -153,15 +153,15 @@ export function InviteDialog({ onClose, onSubmit }: InviteDialogProps) {
           </div>
 
           {error ? (
-            <div role="alert" className="ad-admins-alert">
+            <div role="alert" className="ufa-admins-alert">
               {error}
             </div>
           ) : null}
 
-          <div className="ad-admins-dialog-foot">
+          <div className="ufa-admins-dialog-foot">
             <button
               type="button"
-              className="ad-admins-btn-outline"
+              className="ufa-admins-btn-outline"
               data-clickable
               data-effect="cancel-invite-admin"
               disabled={submitting}
@@ -171,7 +171,7 @@ export function InviteDialog({ onClose, onSubmit }: InviteDialogProps) {
             </button>
             <button
               type="submit"
-              className="ad-admins-btn-primary"
+              className="ufa-admins-btn-primary"
               data-clickable
               data-effect="submit-invite-admin"
               disabled={submitting}
