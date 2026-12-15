@@ -72,9 +72,9 @@ export function AdminShell({ initialMe, children }: AdminShellProps) {
   const liveMe: AdminMe = { ...me, idle_seconds_left: secondsLeft };
 
   return (
-    <div className="ad-shell" data-testid="mf-ad-shell">
+    <div className="ufa-shell" data-testid="mf-ad-shell">
       <AdminSidebar me={liveMe} onSignOut={handleSignOut} />
-      <div className="ad-main">
+      <div className="ufa-main">
         <AdminTopBar me={liveMe} secondsLeft={secondsLeft} />
         <SessionBanner
           me={liveMe}
@@ -84,7 +84,7 @@ export function AdminShell({ initialMe, children }: AdminShellProps) {
             setSecondsLeft(next.idle_seconds_left);
           }}
         />
-        <main className="ad-content">
+        <main className="ufa-content">
           <AdminErrorBoundary key={location.pathname}>{children ?? <Outlet />}</AdminErrorBoundary>
         </main>
       </div>

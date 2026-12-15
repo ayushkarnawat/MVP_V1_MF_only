@@ -74,12 +74,12 @@ export function PipelinesPage({ initialData, me }: PipelinesPageProps) {
 
   return (
     <div>
-      <div className="ad-pl-ph">
+      <div className="ufa-pl-ph">
         <div>
-          <h1 className="ad-pl-h1">{copy.title}</h1>
-          <div className="ad-pl-sub">{copy.subtitle}</div>
+          <h1 className="ufa-pl-h1">{copy.title}</h1>
+          <div className="ufa-pl-sub">{copy.subtitle}</div>
         </div>
-        <div className="ad-pl-actions">
+        <div className="ufa-pl-actions">
           {canRun ? (
             <>
               <input
@@ -87,12 +87,12 @@ export function PipelinesPage({ initialData, me }: PipelinesPageProps) {
                 type="file"
                 multiple
                 accept=".pdf,.xls,.xlsx,.zip"
-                className="ad-pl-hidden-input"
+                className="ufa-pl-hidden-input"
                 onChange={handleFilesSelected}
               />
               <button
                 type="button"
-                className="ad-btn ad-btn-s"
+                className="ufa-btn ufa-btn-s"
                 data-testid="mf-ad-pipelines-drop"
                 data-clickable=""
                 data-effect="open-intake-drop"
@@ -118,7 +118,7 @@ export function PipelinesPage({ initialData, me }: PipelinesPageProps) {
           ) : null}
           <button
             type="button"
-            className="ad-btn ad-btn-o ad-btn-s"
+            className="ufa-btn ufa-btn-o ufa-btn-s"
             data-clickable=""
             data-effect="open-collector"
             onClick={() => navigate("/admin/pipelines/intake")}
@@ -153,14 +153,14 @@ export function PipelinesPage({ initialData, me }: PipelinesPageProps) {
       />
 
       {error ? (
-        <div className="ad-pl-ban-wrap">
+        <div className="ufa-pl-ban-wrap">
           <Banner tone="neg" role="alert">
             {error}
           </Banner>
         </div>
       ) : null}
 
-      <div className="ad-pl-ban-wrap">
+      <div className="ufa-pl-ban-wrap">
         <Banner tone="warn">
           <b>{copy.lateTitle}</b> <span>{copy.lateBody}</span>
         </Banner>
@@ -168,7 +168,7 @@ export function PipelinesPage({ initialData, me }: PipelinesPageProps) {
 
       <DueList rows={rows} />
 
-      <div className="ad-pl-footer">{copy.footer}</div>
+      <div className="ufa-pl-footer">{copy.footer}</div>
     </div>
   );
 }

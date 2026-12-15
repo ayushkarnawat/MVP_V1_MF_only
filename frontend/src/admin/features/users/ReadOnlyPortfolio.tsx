@@ -63,7 +63,7 @@ export function ReadOnlyPortfolio({
 
   if (secondsLeft <= 0) {
     return (
-      <div className="ad-u-portfolio">
+      <div className="ufa-u-portfolio">
         <Banner tone="warn" role="status">
           {copy.NEW_expired}
         </Banner>
@@ -72,10 +72,10 @@ export function ReadOnlyPortfolio({
   }
 
   return (
-    <div className="ad-card ad-u-portfolio">
-      <div className="ad-u-fb">
-        <h3 className="ad-u-h3">{copy.breakglassTitle}</h3>
-        <span className="ad-chip ad-u-chip-pos">{formatCountdown(secondsLeft)}</span>
+    <div className="ufa-card ufa-u-portfolio">
+      <div className="ufa-u-fb">
+        <h3 className="ufa-u-h3">{copy.breakglassTitle}</h3>
+        <span className="ufa-chip ufa-u-chip-pos">{formatCountdown(secondsLeft)}</span>
       </div>
 
       <Banner tone="info">{copy.portfolioWarning(account.email_masked)}</Banner>
@@ -85,7 +85,7 @@ export function ReadOnlyPortfolio({
           {loadError}
         </Banner>
       ) : portfolio ? (
-        <pre className="ad-u-pre">{JSON.stringify(portfolio, null, 2)}</pre>
+        <pre className="ufa-u-pre">{JSON.stringify(portfolio, null, 2)}</pre>
       ) : null}
     </div>
   );

@@ -80,7 +80,7 @@ it("state 15 shows versioned consent copy and preserves the legal block", () => 
   const rows = screen.getAllByTestId("mf-ad-content-row"); expect(rows).toHaveLength(4);
   rows.forEach((row, i) => { const data = contentConsents.rows[i]; for (const text of [data.label, data.version_label, data.effective_label, data.accepted_label]) expect(row).toHaveTextContent(text); });
   for (const text of [copy.selectedTitle, copy.draft, copy.effectiveFrom, copy.onRelease, copy.whoMustAccept, copy.firstUse, copy.publishNote]) expect(screen.getByText(text, { exact: true })).toBeVisible();
-  expect(screen.getByText((_, node) => node?.className === "ad-c-note" && node.textContent === copy.vaultText)).toBeVisible();
+  expect(screen.getByText((_, node) => node?.className === "ufa-c-note" && node.textContent === copy.vaultText)).toBeVisible();
   expect(screen.getByTestId("mf-ad-content-preview")).toHaveTextContent(copy.preview);
   expect(screen.getByTestId("mf-ad-content-publish")).toHaveAttribute("aria-disabled", "true");
   expect(screen.queryByText("Connect your email", { exact: true })).not.toBeInTheDocument();
@@ -107,4 +107,18 @@ it("template test-send asks for a reason and sends only to the acting admin", as
   fireEvent.click(screen.getByTestId("mf-ad-content-test-send")); fireEvent.click(screen.getByRole("button", { name: copy.NEW_confirm })); expect(writes).toHaveLength(0);
   fireEvent.change(screen.getByRole("textbox", { name: copy.NEW_reason }), { target: { value: "Template checked" } }); fireEvent.click(screen.getByRole("button", { name: copy.NEW_confirm }));
   await waitFor(() => expect(writes).toEqual([{ path: `/admin/api/content/${contentConsents.selected.id}/test-send`, body: { reason: "Template checked" } }]));
+});
+// fix/admin-rc7: the page explains the approve-then-publish path and can create missing Vault drafts.
+it("explains how to publish the Vault consent, and offers to create the drafts when they are missing", async () => {
+  const posts: string[] = [];
+  let seeded = false;
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
+    if (init?.method === "POST") { posts.push(path); seeded = true; return new Response(JSON.stringify({ created: ["vault_storing:v1"] })); }
+    return new Response(JSON.stringify(seeded ? contentConsents.rows : []));
+  });
+  render(<MemoryRouter><ContentPage me={contentOwner} /></MemoryRouter>);
+  expect(screen.getByTestId("mf-ad-content-help")).toHaveTextContent("Record approval");
+  fireEvent.click(await screen.findByTestId("mf-ad-content-seed"));
+  await waitFor(() => expect(posts).toEqual(["/admin/api/content/seed"]));
+  expect(await screen.findAllByText("Vault: storing documents")).not.toHaveLength(0);
 });

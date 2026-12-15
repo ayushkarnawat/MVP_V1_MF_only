@@ -129,13 +129,13 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
 
   return (
     <div data-testid={scorerReviewTestIds.page}>
-      <div className="ad-sr-ph">
-        <h1 className="ad-sr-h1">{copy.title}</h1>
-        {!isEmpty ? <p className="ad-sr-sub">{copy.subtitle}</p> : null}
+      <div className="ufa-sr-ph">
+        <h1 className="ufa-sr-h1">{copy.title}</h1>
+        {!isEmpty ? <p className="ufa-sr-sub">{copy.subtitle}</p> : null}
       </div>
 
       {statusMessage ? (
-        <div className="ad-sr-status">
+        <div className="ufa-sr-status">
           <Banner tone="pos" role="status">
             {statusMessage}
           </Banner>
@@ -143,7 +143,7 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
       ) : null}
 
       {loadError ? (
-        <div className="ad-sr-status">
+        <div className="ufa-sr-status">
           <Banner tone="neg" role="alert" testId={scorerReviewTestIds.error}>
             {loadError}
           </Banner>
@@ -151,20 +151,20 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
       ) : null}
 
       {isEmpty ? (
-        <div className="ad-card" data-testid={scorerReviewTestIds.empty}>
-          <p className="ad-sr-empty">{copy.empty}</p>
+        <div className="ufa-card" data-testid={scorerReviewTestIds.empty}>
+          <p className="ufa-sr-empty">{copy.empty}</p>
         </div>
       ) : data !== null ? (
-        <div className="ad-card">
-          <div className="ad-sr-card-head">
-            <h2 className="ad-sr-card-title" data-testid={scorerReviewTestIds.count}>
+        <div className="ufa-card">
+          <div className="ufa-sr-card-head">
+            <h2 className="ufa-sr-card-title" data-testid={scorerReviewTestIds.count}>
               {copy.count(rows.length)}
             </h2>
-            {data.as_of ? <span className="ad-sr-asof">{copy.asOf(data.as_of)}</span> : null}
+            {data.as_of ? <span className="ufa-sr-asof">{copy.asOf(data.as_of)}</span> : null}
           </div>
 
-          <div className="ad-table-scroll">
-            <table className="ad-table" data-testid={scorerReviewTestIds.table}>
+          <div className="ufa-table-scroll">
+            <table className="ufa-table" data-testid={scorerReviewTestIds.table}>
               <thead>
                 <tr>
                   <th scope="col" />
@@ -181,23 +181,23 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
                     <td>
                       <input
                         type="checkbox"
-                        className="ad-sr-cb"
+                        className="ufa-sr-cb"
                         aria-label={row.fund_name}
                         checked={selectedSet.has(row.scheme_id)}
                         data-testid={scorerReviewTestIds.select(row.scheme_id)}
                         onChange={() => toggleRow(row.scheme_id)}
                       />
                     </td>
-                    <td className="ad-sr-fund">{row.fund_name}</td>
+                    <td className="ufa-sr-fund">{row.fund_name}</td>
                     <td>{row.plan}</td>
                     <td>
-                      <span className="ad-sr-score-cell">
+                      <span className="ufa-sr-score-cell">
                         {row.old_band ? <Chip tone={bandTone(row.old_band)}>{row.old_band}</Chip> : null}
                         {row.old_score !== null ? <span>{row.old_score}</span> : null}
                       </span>
                     </td>
                     <td>
-                      <span className="ad-sr-score-cell">
+                      <span className="ufa-sr-score-cell">
                         <Chip tone={bandTone(row.new_band)}>{row.new_band}</Chip>
                         <span>{row.new_score}</span>
                       </span>
@@ -211,10 +211,10 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
           </div>
 
           {canReview ? (
-            <div className="ad-sr-actions">
+            <div className="ufa-sr-actions">
               <button
                 type="button"
-                className="ad-btn ad-btn-o ad-btn-s"
+                className="ufa-btn ufa-btn-o ufa-btn-s"
                 disabled={selection.disabled}
                 data-clickable="" data-effect="open"
                 data-testid={scorerReviewTestIds.keep}
@@ -224,7 +224,7 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
               </button>
               <button
                 type="button"
-                className="ad-btn ad-btn-s"
+                className="ufa-btn ufa-btn-s"
                 disabled={selection.disabled}
                 data-clickable="" data-effect="open"
                 data-testid={scorerReviewTestIds.publish}
@@ -239,29 +239,29 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
 
       {dialogAction ? (
         <>
-          <div className="ad-sr-ov" aria-hidden="true" onClick={closeDialog} />
+          <div className="ufa-sr-ov" aria-hidden="true" onClick={closeDialog} />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="ad-sr-dlg"
+            className="ufa-sr-dlg"
             data-testid={scorerReviewTestIds.dialog}
             onKeyDown={handleDialogKeyDown}
           >
-            <h2 id={titleId} className="ad-h2">
+            <h2 id={titleId} className="ufa-h2">
               {dialogTitle}
             </h2>
-            <p className="ad-sr-dlg-body">{dialogBody}</p>
+            <p className="ufa-sr-dlg-body">{dialogBody}</p>
 
             <div>
-              <div className="ad-lbl">
+              <div className="ufa-lbl">
                 <label htmlFor={reasonId}>{copy.reason}</label>
               </div>
               <textarea
                 ref={reasonRef}
                 id={reasonId}
                 required
-                className="ad-inp ad-reason-ta"
+                className="ufa-inp ufa-reason-ta"
                 data-testid={scorerReviewTestIds.reason}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
@@ -274,10 +274,10 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
               </Banner>
             ) : null}
 
-            <div className="ad-sr-dlg-actions">
+            <div className="ufa-sr-dlg-actions">
               <button
                 type="button"
-                className="ad-btn ad-btn-o ad-btn-s"
+                className="ufa-btn ufa-btn-o ufa-btn-s"
                 data-clickable="" data-effect="close"
                 data-testid={scorerReviewTestIds.cancel}
                 onClick={closeDialog}
@@ -286,7 +286,7 @@ export function ScorerReviewPage({ initialData, me }: ScorerReviewPageProps) {
               </button>
               <button
                 type="button"
-                className="ad-btn ad-btn-s"
+                className="ufa-btn ufa-btn-s"
                 disabled={!reason.trim() || submitting}
                 data-clickable="" data-effect="save"
                 data-testid={scorerReviewTestIds.confirm}

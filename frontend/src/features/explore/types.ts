@@ -57,6 +57,9 @@ export interface FitConsent {
   document_type: "explore_portfolio_fit"; document_version: string; content: string; accepted: boolean;
 }
 export interface NotComputed { status: "unavailable"; reason: "not_computed_yet" }
+/** Whether a fund has enough stored prices for return, risk and rank figures (backend history_status.py).
+ * Optional on the wire: an older backend does not send it, and a list row with enough history leaves it out. */
+export interface HistoryStatus { sufficient: boolean; nav_days: number; since: string | null }
 export interface OverviewResult {
   scheme_id: string; as_of: string; computed_at: string;
   glance: OverviewGlance;
@@ -67,6 +70,7 @@ export interface OverviewResult {
   };
   report_card: ReportCard | ReportUnavailable; what_changed: WhatChanged | ReportUnavailable;
   numbers_with_context: NumbersWithContext | ReportUnavailable;
+  history_status?: HistoryStatus;
 }
 export interface SeriesPoint { date: string; value: string | null; data_flags: ("stale")[] }
 export interface CalcSeriesResult {
@@ -107,6 +111,7 @@ const timestamp = matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[
 const uuid = matching(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);
 const money = nullable(decimal);
 const count: Schema<number> = { check: (value, path) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? [] : [`${path}: expected count`] };
+const historyStatus = obj<HistoryStatus>({ sufficient: bool, nav_days: count, since: nullable(date) });
 export const homeFactsSchema = obj<HomeFacts>({ fund_houses: count, categories: count,
   latest_price_date: nullable(date), as_of: date, computed_at: timestamp });
 const fundRow = obj<FundRow>({ scheme_id: uuid, name: str, amc_name: str, category: str,
@@ -130,7 +135,8 @@ export const overviewSchema = obj<OverviewResult>({ scheme_id: uuid, as_of: date
     return_3y_pct: money, low_52_week: money, high_52_week: money, first_price_date: nullable(date) }),
   report_card: { check: (value, path) => either(reportCardSchema, reportUnavailableSchema).check(value, path) },
   what_changed: { check: (value, path) => either(whatChangedSchema, reportUnavailableSchema).check(value, path) },
-  numbers_with_context: { check: (value, path) => either(numbersWithContextSchema, reportUnavailableSchema).check(value, path) } });
+  numbers_with_context: { check: (value, path) => either(numbersWithContextSchema, reportUnavailableSchema).check(value, path) },
+  history_status: optional(historyStatus) });
 const point = obj<SeriesPoint>({ date, value: money, data_flags: arr(lit("stale")) });
 export const calcSeriesSchema = obj<CalcSeriesResult>({ scheme_id: uuid, as_of: date, computed_at: timestamp,
   category: str, plan: nullable(str), first_price_date: nullable(date), longest_period_months: count,
@@ -173,6 +179,8 @@ export interface ListFundRow {
   held_by_other_members: string[]; data_flags: string[];
   /** Additive list-row fields. The backend sends them on fund-list rows but not on a category's top_funds rows, so a row may lack them. */
   holdings_as_of?: string | null; risk_band?: RiskBand | null; risk_tone?: RiskTone | null; variants?: ListVariant[];
+  /** Sent only for a fund with too little price history; such a row has no rank, score or long-period figures. */
+  history_status?: HistoryStatus;
 }
 export interface ListEnvelope {
   as_of: string | null; computed_at: string | null; category: string | null;
@@ -221,6 +229,7 @@ const listRow = obj<ListFundRow>({
   held: bool, held_by_other_members: arr(str), data_flags: arr(str),
   holdings_as_of: optional(nullable(date)), risk_band: optional(nullable(lit<RiskBand>("Low", "Moderate", "High"))),
   risk_tone: optional(nullable(lit<RiskTone>("pos", "warn", "neg"))), variants: optional(arr(listVariant)),
+  history_status: optional(historyStatus),
 });
 const envelope = { as_of: nullable(date), computed_at: nullable(timestamp), category: nullable(str), plan, stale: bool };
 const fundList = { ...envelope, rows: arr(listRow), total: integer, page: integer, size: integer };
@@ -1535,7 +1544,7 @@ export type RiskometerWord = "Low" | "Low to Moderate" | "Moderate" | "Moderatel
 export interface GlanceRank { status: "ready"; rank: number; peers: number; basis: "ret_3y" }
 export interface GlanceRankUnavailable { status: "unavailable"; reason: "not_ranked" | "history_under_3_years" }
 export interface GlanceBenchmark { status: "ready"; label: string; fund_pct: string; benchmark_pct: string; difference_pts: string }
-export interface GlanceBenchmarkUnavailable { status: "unavailable"; reason: "no_prices" | "history_under_3_years" | "no_category_benchmark" | "benchmark_history_short" | "benchmark_stale" | "price_data_invalid" }
+export interface GlanceBenchmarkUnavailable { status: "unavailable"; reason: "no_prices" | "history_under_3_years" | "no_category_benchmark" | "benchmark_history_short" | "benchmark_stale" | "price_data_invalid" | "short_history" }
 export interface OverviewGlance {
   category_rank: GlanceRank | GlanceRankUnavailable | null;
   riskometer: RiskometerWord | null; riskometer_as_of: string | null;
@@ -1551,7 +1560,7 @@ export const glanceSchema = obj<OverviewGlance>({
   riskometer_as_of: nullable(date), min_sip: nullable(decimal), min_lumpsum: nullable(decimal),
   benchmark: either(
     obj<GlanceBenchmark>({ status: lit("ready"), label: str, fund_pct: decimal, benchmark_pct: decimal, difference_pts: decimal }),
-    obj<GlanceBenchmarkUnavailable>({ status: lit("unavailable"), reason: lit("no_prices", "history_under_3_years", "no_category_benchmark", "benchmark_history_short", "benchmark_stale", "price_data_invalid") }),
+    obj<GlanceBenchmarkUnavailable>({ status: lit("unavailable"), reason: lit("no_prices", "history_under_3_years", "no_category_benchmark", "benchmark_history_short", "benchmark_stale", "price_data_invalid", "short_history") }),
   ),
 });
 

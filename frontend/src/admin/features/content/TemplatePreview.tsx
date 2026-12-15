@@ -28,22 +28,22 @@ export function TemplatePreview({ item, bodyText, onClose }: TemplatePreviewProp
 
   return (
     <>
-      <div className="ad-c-ov" aria-hidden="true" onClick={onClose} />
+      <div className="ufa-c-ov" aria-hidden="true" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="ad-c-dlg"
+        className="ufa-c-dlg"
         onKeyDown={handleKeyDown}
       >
-        <h2 id={titleId} className="ad-h2">
+        <h2 id={titleId} className="ufa-h2">
           {item.label} · {item.version_label}
         </h2>
-        <div className="ad-c-note">{bodyText}</div>
-        <div className="ad-c-dlg-actions">
+        <div className="ufa-c-note">{bodyText}</div>
+        <div className="ufa-c-dlg-actions">
           <button
             type="button"
-            className="ad-btn ad-btn-o ad-btn-s"
+            className="ufa-btn ufa-btn-o ufa-btn-s"
             data-clickable=""
             data-effect="close-content-preview"
             onClick={onClose}

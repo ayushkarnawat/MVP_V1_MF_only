@@ -42,5 +42,10 @@
   "numbers_with_context": {
     "status": "unavailable",
     "reason": "not_computed_yet"
+  },
+  "history_status": {
+    "sufficient": true,
+    "nav_days": 5,
+    "since": "2023-11-30"
   }
 }

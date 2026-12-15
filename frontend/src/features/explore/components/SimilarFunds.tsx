@@ -8,6 +8,7 @@ import { getSimilarFunds } from "../api";
 import { exploreCopy, exploreSimilarCopy as copy } from "../exploreCopy";
 import { similarFundsSchema, type SimilarFundsResult } from "../types";
 import { HeldBadge } from "./HeldBadge";
+import { ShortHistoryNote } from "./ShortHistoryNote";
 import type { SimilarFundsProps } from "./SimilarFunds.props";
 
 type LoadState =
@@ -180,6 +181,7 @@ export function SimilarFunds({ schemeId }: SimilarFundsProps) {
                       <small style={{ fontSize: "var(--type-caption-size)", color: "var(--ui-text-muted)" }}>
                         {row.amc_name}
                       </small>
+                      <ShortHistoryNote status={row.history_status} variant="row" testId="ex-similar-short-history" />
                     </div>
                   </div>
                 </td>

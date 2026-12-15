@@ -39,16 +39,16 @@ export function SystemPage({ initialData }: SystemPageProps) {
   }));
 
   return (
-    <div className="ad-sys-page">
-      <div className="ad-sys-ph">
+    <div className="ufa-sys-page">
+      <div className="ufa-sys-ph">
         <div>
-          <h1 className="ad-sys-h1">{copy.title}</h1>
-          <div className="ad-sys-sub">{copy.subtitle}</div>
+          <h1 className="ufa-sys-h1">{copy.title}</h1>
+          <div className="ufa-sys-sub">{copy.subtitle}</div>
         </div>
       </div>
 
       {loadError ? (
-        <div className="ad-sys-status">
+        <div className="ufa-sys-status">
           <Banner tone="neg" role="alert">
             {loadError}
           </Banner>

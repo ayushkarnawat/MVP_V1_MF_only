@@ -24,12 +24,12 @@ export function DataTable({
 }: DataTableProps) {
   return (
     <div
-      className={`ad-card ad-table-card${compact ? " is-compact" : ""}`}
+      className={`ufa-card ufa-table-card${compact ? " is-compact" : ""}`}
       data-testid={testId}
     >
       {csvHref ? (
-        <div className="ad-table-bar">
-          <a className="ad-btn ad-btn-o ad-btn-s" href={csvHref}>
+        <div className="ufa-table-bar">
+          <a className="ufa-btn ufa-btn-o ufa-btn-s" href={csvHref}>
             {csvLabel}
           </a>
         </div>
@@ -37,8 +37,8 @@ export function DataTable({
       {rows.length === 0 && empty ? (
         empty
       ) : (
-        <div className="ad-table-scroll">
-          <table className="ad-table">
+        <div className="ufa-table-scroll">
+          <table className="ufa-table">
             <thead>
               <tr>
                 {heads.map((head, index) => (

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import type { AdminMe } from "../../lib/adminTypes";
 import { Banner } from "../../ui/Banner";
 import { DataTable } from "../../ui/DataTable";
@@ -8,6 +8,11 @@ import { formatAdminDate, SettingDrawer } from "./SettingDrawer";
 import { fetchSettings, type SettingRow } from "./settingsApi";
 import { settingsCopy as copy } from "./settingsCopy";
 import "./settingsPage.css";
+
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 export interface SettingsPageProps {
   initialData?: SettingRow[];
@@ -22,12 +27,25 @@ export function SettingsPage({ initialData, me, now }: SettingsPageProps) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const today = now ?? new Date().toISOString().slice(0, 10);
+  const [searchParams] = useSearchParams();
+  const [loading, setLoading] = useState(!initialData);
+  // Local date, not UTC: in IST the UTC date is still yesterday until 05:30, and the backend refuses
+  // a change dated before today.
+  const today = now ?? localToday();
   const canWrite = Boolean(
     me &&
       me.role !== "support" &&
       (me.permissions.includes("settings.draft") || me.permissions.includes("settings.approve")),
   );
+  const isOwner = me?.role === "owner";
+  const wantedKey = searchParams.get("key");
+
+  function load() {
+    return fetchSettings().then((data) => {
+      setRows(data);
+      setLoadError(null);
+    });
+  }
 
   useEffect(() => {
     if (initialData) return;
@@ -37,12 +55,22 @@ export function SettingsPage({ initialData, me, now }: SettingsPageProps) {
         if (active) setRows(data);
       })
       .catch(() => {
-        if (active) setLoadError(copy.NEW_error);
+        if (active) setLoadError(copy.NEW_loadError);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
   }, [initialData]);
+
+  // fix/admin-rc7: the top search opens a setting as /admin/settings?key=<key>.
+  useEffect(() => {
+    if (!wantedKey) return;
+    const row = rows.find((candidate) => candidate.key === wantedKey);
+    if (row) setSelected(row);
+  }, [wantedKey, rows]);
 
   function handleScheduled(key: string, value: string, effectiveFrom: string) {
     setRows((prev) =>
@@ -52,46 +80,62 @@ export function SettingsPage({ initialData, me, now }: SettingsPageProps) {
           : row,
       ),
     );
-    setStatusMessage(copy.NEW_saved);
+    setStatusMessage(isOwner ? copy.NEW_savedOwner(key, formatAdminDate(effectiveFrom)) : copy.NEW_savedProposal(key));
+    // Show what the server now holds (an Owner's change dated today is already the value now).
+    if (!initialData) void load().catch(() => {});
   }
 
   const tableRows = rows.map((row) => [
-    <span key="k" className="ad-set-mono">
+    <span key="k" className="ufa-set-mono">
       {row.key}
     </span>,
     row.used_by,
     row.value_text,
     formatAdminDate(row.since),
     row.next_change !== "—" ? (
-      <span key="n" className="ad-chip ad-set-chip-info">
+      <span key="n" className="ufa-chip ufa-set-chip-info">
         {row.next_change}
       </span>
     ) : (
       row.next_change
     ),
-    <button
-      key="h"
-      type="button"
-      className="ad-set-lnk"
-      data-clickable=""
-      data-effect="open-history"
-      onClick={() => setSelected(row)}
-    >
-      {copy.history}
-    </button>,
+    <span key="h" className="ufa-set-actions">
+      {canWrite ? (
+        <button
+          type="button"
+          className="ufa-set-edit"
+          data-testid="mf-ad-settings-edit"
+          data-clickable=""
+          data-effect="open-change"
+          aria-label={`${isOwner ? copy.NEW_change : copy.NEW_propose} ${row.key}`}
+          onClick={() => setSelected(row)}
+        >
+          {isOwner ? copy.NEW_change : copy.NEW_propose}
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className="ufa-set-lnk"
+        data-clickable=""
+        data-effect="open-history"
+        onClick={() => setSelected(row)}
+      >
+        {copy.history}
+      </button>
+    </span>,
   ]);
 
   return (
     <div>
-      <div className="ad-set-ph">
+      <div className="ufa-set-ph">
         <div>
-          <h1 className="ad-set-h1">{copy.title}</h1>
-          <div className="ad-set-sub">{copy.subtitle}</div>
+          <h1 className="ufa-set-h1">{copy.title}</h1>
+          <div className="ufa-set-sub">{copy.subtitle}</div>
         </div>
         {canWrite ? (
           <button
             type="button"
-            className="ad-btn ad-btn-s"
+            className="ufa-btn ufa-btn-s"
             data-clickable=""
             data-effect="open-schedule"
             onClick={() => {
@@ -122,13 +166,20 @@ export function SettingsPage({ initialData, me, now }: SettingsPageProps) {
           if (next === "tax-rules") navigate("/admin/settings/tax-rules");
         }}
         items={[
-          { value: "settings", label: copy.segments[0] },
+          // The mockup's count ("· 14") was fixed text; the real list is longer, so count it.
+          { value: "settings", label: rows.length ? copy.NEW_segmentSettings(rows.length) : copy.segments[0] },
           { value: "tax-rules", label: copy.segments[1] },
         ]}
       />
 
+      <div className="ufa-set-note" data-testid="mf-ad-settings-note">
+        {!canWrite ? copy.NEW_pageNoteReadOnly : isOwner ? copy.NEW_pageNoteOwner : copy.NEW_pageNoteOther}
+      </div>
+
+      {loading ? <div className="ufa-set-note" role="status">{copy.NEW_loading}</div> : null}
+
       {statusMessage ? (
-        <div className="ad-set-status">
+        <div className="ufa-set-status">
           <Banner tone="pos" role="status">
             {statusMessage}
           </Banner>
@@ -136,7 +187,7 @@ export function SettingsPage({ initialData, me, now }: SettingsPageProps) {
       ) : null}
 
       {loadError ? (
-        <div className="ad-set-status">
+        <div className="ufa-set-status">
           <Banner tone="neg" role="alert">
             {loadError}
           </Banner>
@@ -157,6 +208,7 @@ export function SettingsPage({ initialData, me, now }: SettingsPageProps) {
           today={today}
           onClose={() => setSelected(null)}
           onScheduled={handleScheduled}
+          ownerApproves={isOwner}
         />
       ) : null}
     </div>

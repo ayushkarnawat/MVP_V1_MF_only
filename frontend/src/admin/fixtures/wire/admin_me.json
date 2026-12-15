@@ -1,0 +1,35 @@
+{
+  "email": "wire-owner@example.invalid",
+  "environment": "development",
+  "features": {
+    "mfcentral": true
+  },
+  "id": "c12a567e-a420-5c80-8c47-c83ad36a8bd6",
+  "idle_seconds_left": 1800,
+  "name": "Invented Owner",
+  "permissions": [
+    "admins.manage",
+    "audit.export",
+    "audit.view",
+    "breakglass.grant",
+    "dataquality.run",
+    "flags.edit_production",
+    "flags.edit_staging",
+    "jobs.run",
+    "jobs.view",
+    "pipelines.run",
+    "privacy.manage",
+    "refdata.edit",
+    "refdata.taxclass",
+    "results.rebuild",
+    "settings.approve",
+    "settings.draft",
+    "system.view",
+    "taxrules.activate",
+    "taxrules.draft",
+    "today.view",
+    "users.support"
+  ],
+  "role": "owner",
+  "session_seconds_left": 28800
+}

@@ -88,6 +88,21 @@ def test_catalog_history_excludes_pending_and_orders_dates(db_session, actors):
     assert next(r for r in history if r.state == 'now').reason == 'Current'
 
 
+def test_catalog_rows_say_what_kind_of_value_each_key_takes(db_session, actors):
+    # fix/admin-rc7: the Settings page needs the kind and range to draw the right input (a switch for
+    # the Explore on/off keys, a number with its range for the others) instead of a number box for all.
+    from app.services.admin import settings_catalog
+    import app.services.explore.settings  # noqa: F401  (registers the explore.* keys)
+    rows = {r.key: r for r in settings_catalog.rows(db_session, TODAY)}
+    assert (rows['privacy.due_days'].kind, rows['privacy.due_days'].min, rows['privacy.due_days'].max) == ('int', '1', '90')
+    assert rows['explore.score_visible'].kind == 'bool' and rows['explore.score_visible'].min is None
+    assert rows['explore.backfill_min_depth'].kind == 'int'
+    assert rows['notify.quiet_from'].kind == 'time'
+    # An Owner's proposal is live at once (auto-approved), so the list shows it as the value now.
+    settings.propose_setting(db_session, actors[0], 'explore.score_visible', True, effective_from=TODAY, reason='Show score')
+    assert {r.key: r for r in settings_catalog.rows(db_session, TODAY)}['explore.score_visible'].value is True
+
+
 def test_flags_have_read_only_local_and_role_cells(db_session, actors, monkeypatch):
     monkeypatch.setattr('app.config.settings.environment', 'staging')
     from app.api.admin import flags_view

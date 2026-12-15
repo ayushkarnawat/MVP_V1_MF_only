@@ -1,4 +1,4 @@
-.ad-q-ph {
+.ufa-q-ph {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -6,7 +6,7 @@
   margin-bottom: 24px;
 }
 
-.ad-q-h1 {
+.ufa-q-h1 {
   font-family: var(--font-display, "DM Sans", sans-serif);
   font-size: 24px;
   font-weight: 600;
@@ -15,13 +15,13 @@
   color: var(--ui-text);
 }
 
-.ad-q-sub {
+.ufa-q-sub {
   margin-top: 8px;
   font-size: 14px;
   color: var(--shell-text-body, var(--ui-text-muted));
 }
 
-.ad-q-lnk {
+.ufa-q-lnk {
   background: transparent;
   border: 0;
   padding: 0;
@@ -31,27 +31,27 @@
   cursor: pointer;
 }
 
-.ad-q-lnk:focus-visible,
-.ad-q-radio input:focus-visible {
+.ufa-q-lnk:focus-visible,
+.ufa-q-radio input:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
-.ad-q-empty {
+.ufa-q-empty {
   padding: 24px 8px;
   text-align: center;
   color: var(--ui-text-muted);
   font-size: 13.5px;
 }
 
-.ad-q-ov {
+.ufa-q-ov {
   position: fixed;
   inset: 0;
   background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
   z-index: 40;
 }
 
-.ad-q-dlg {
+.ufa-q-dlg {
   position: fixed;
   z-index: 41;
   left: 50%;
@@ -69,7 +69,7 @@
   color: var(--ui-text);
 }
 
-.ad-q-summary {
+.ufa-q-summary {
   background: var(--ui-card);
   border: 1px solid var(--ui-divider);
   border-radius: 10px;
@@ -80,13 +80,13 @@
   font-size: 13px;
 }
 
-.ad-q-radios {
+.ufa-q-radios {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
 }
 
-.ad-q-radio {
+.ufa-q-radio {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -95,12 +95,12 @@
   cursor: pointer;
 }
 
-.ad-q-dlg-actions {
+.ufa-q-dlg-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
 }
 
-.ad-q-status {
+.ufa-q-status {
   margin-bottom: 12px;
 }

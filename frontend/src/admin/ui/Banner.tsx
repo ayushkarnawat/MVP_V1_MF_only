@@ -11,10 +11,10 @@ export interface BannerProps {
 }
 
 const TONE_CLASS: Record<BannerTone, string> = {
-  warn: "ad-ban-w",
-  info: "ad-ban-i",
-  pos: "ad-ban-p",
-  neg: "ad-ban-n",
+  warn: "ufa-ban-w",
+  info: "ufa-ban-i",
+  pos: "ufa-ban-p",
+  neg: "ufa-ban-n",
 };
 
 export function Banner({
@@ -26,7 +26,7 @@ export function Banner({
   return (
     <div
       role={role}
-      className={`ad-ban ${TONE_CLASS[tone]}`}
+      className={`ufa-ban ${TONE_CLASS[tone]}`}
       data-testid={testId}
     >
       {tone === "warn" || tone === "neg" ? (

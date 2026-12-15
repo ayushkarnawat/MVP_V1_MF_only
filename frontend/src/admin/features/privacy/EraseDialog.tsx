@@ -52,21 +52,21 @@ export function EraseDialog({ row, onClose, onErased }: EraseDialogProps) {
 
   return (
     <>
-      <div className="ad-p-ov" aria-hidden="true" onClick={onClose} />
+      <div className="ufa-p-ov" aria-hidden="true" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="ad-p-dlg"
+        className="ufa-p-dlg"
         onKeyDown={handleKeyDown}
       >
-        <div className="ad-p-fb">
-          <h2 id={titleId} className="ad-h2">
+        <div className="ufa-p-fb">
+          <h2 id={titleId} className="ufa-h2">
             {row.account_label}
           </h2>
           <button
             type="button"
-            className="ad-drawer-close"
+            className="ufa-drawer-close"
             aria-label={copy.NEW_cancel}
             data-clickable=""
             data-effect="close-erase-dialog"
@@ -88,24 +88,24 @@ export function EraseDialog({ row, onClose, onErased }: EraseDialogProps) {
           </button>
         </div>
 
-        <div className="ad-p-sm">
+        <div className="ufa-p-sm">
           {row.kind_label} · {row.status_label}
         </div>
 
         <div>
-          <label htmlFor={confirmFieldId} className="ad-lbl">
+          <label htmlFor={confirmFieldId} className="ufa-lbl">
             {copy.NEW_confirmLabel}
           </label>
           <input
             id={confirmFieldId}
             type="text"
-            className={`ad-inp ad-p-field-inp${confirmError ? " is-err" : ""}`}
+            className={`ufa-inp ufa-p-field-inp${confirmError ? " is-err" : ""}`}
             aria-invalid={confirmError ? true : undefined}
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}
           />
           {confirmError ? (
-            <div role="alert" className="ad-hint ad-hint-err">
+            <div role="alert" className="ufa-hint ufa-hint-err">
               {confirmError}
             </div>
           ) : null}
@@ -125,10 +125,10 @@ export function EraseDialog({ row, onClose, onErased }: EraseDialogProps) {
           </Banner>
         ) : null}
 
-        <div className="ad-p-dlg-actions">
+        <div className="ufa-p-dlg-actions">
           <button
             type="button"
-            className="ad-btn ad-p-btn-grow"
+            className="ufa-btn ufa-p-btn-grow"
             disabled={submitting}
             data-clickable=""
             data-effect="submit-privacy-erase"
@@ -138,7 +138,7 @@ export function EraseDialog({ row, onClose, onErased }: EraseDialogProps) {
           </button>
           <button
             type="button"
-            className="ad-btn ad-btn-o"
+            className="ufa-btn ufa-btn-o"
             data-clickable=""
             data-effect="cancel-privacy-erase"
             onClick={onClose}

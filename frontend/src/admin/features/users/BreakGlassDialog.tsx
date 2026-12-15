@@ -95,22 +95,22 @@ export function BreakGlassDialog({
 
   return (
     <>
-      <div className="ad-u-ov" aria-hidden="true" onClick={onClose} />
+      <div className="ufa-u-ov" aria-hidden="true" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         data-testid="mf-ad-users-breakglass-dialog"
-        className="ad-u-dlg"
+        className="ufa-u-dlg"
         onKeyDown={handleKeyDown}
       >
-        <div className="ad-u-fb">
-          <h2 id={titleId} className="ad-h2">
+        <div className="ufa-u-fb">
+          <h2 id={titleId} className="ufa-h2">
             {copy.breakglassTitle}
           </h2>
           <button
             type="button"
-            className="ad-drawer-close"
+            className="ufa-drawer-close"
             aria-label={copy.cancel}
             data-clickable=""
             data-effect="close-breakglass-dialog"
@@ -132,22 +132,22 @@ export function BreakGlassDialog({
           </button>
         </div>
 
-        <div className="ad-u-sm ad-u-mu">{copy.portfolioWarning(account.email_masked)}</div>
+        <div className="ufa-u-sm ufa-u-mu">{copy.portfolioWarning(account.email_masked)}</div>
 
         <div>
-          <label htmlFor={ticketId} className="ad-lbl">
+          <label htmlFor={ticketId} className="ufa-lbl">
             {copy.ticket}
           </label>
           <input
             id={ticketId}
             type="text"
-            className={`ad-inp ad-u-field-inp${ticketError ? " is-err" : ""}`}
+            className={`ufa-inp ufa-u-field-inp${ticketError ? " is-err" : ""}`}
             aria-invalid={ticketError ? true : undefined}
             value={ticket}
             onChange={(event) => setTicket(event.target.value)}
           />
           {ticketError ? (
-            <div role="alert" className="ad-hint ad-hint-err">
+            <div role="alert" className="ufa-hint ufa-hint-err">
               {ticketError}
             </div>
           ) : null}
@@ -162,8 +162,8 @@ export function BreakGlassDialog({
           error={reasonError}
         />
 
-        <div className="ad-u-rw">
-          <span className="ad-u-sm">{copy.accessLasts}</span>
+        <div className="ufa-u-rw">
+          <span className="ufa-u-sm">{copy.accessLasts}</span>
           <Segmented
             value={String(minutes) as "30" | "120"}
             onChange={(val) => setMinutes(val === "120" && isOwner ? 120 : 30)}
@@ -192,10 +192,10 @@ export function BreakGlassDialog({
           </Banner>
         ) : null}
 
-        <div className="ad-u-dlg-actions">
+        <div className="ufa-u-dlg-actions">
           <button
             type="button"
-            className="ad-btn ad-u-btn-grow"
+            className="ufa-btn ufa-u-btn-grow"
             aria-disabled={waitingOwner ? "true" : undefined}
             disabled={submitting}
             data-clickable=""
@@ -206,7 +206,7 @@ export function BreakGlassDialog({
           </button>
           <button
             type="button"
-            className="ad-btn ad-btn-o"
+            className="ufa-btn ufa-btn-o"
             data-clickable=""
             data-effect="cancel-breakglass"
             onClick={onClose}

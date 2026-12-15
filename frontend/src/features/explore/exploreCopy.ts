@@ -107,7 +107,12 @@ export const exploreCopy = {
     underThreeYears: "Under 3 years",
     tooNew: "Too new to show a 3 or 5 year return. Showing {years} year.",
     tooNewPlural: "Too new to show a 3 or 5 year return. Showing {years} years.",
-    underOneYear: "Funds under one year show no return figure."
+    underOneYear: "Funds under one year show no return figure.",
+    // NEW (owner decision 15 Dec 2026): a fund with too little price history gets this line instead of numbers.
+    // The many-days sentence is the owner's; the one-day and no-price forms follow it (wording needs owner sign-off).
+    shortHistory: "This fund has only {days} days of price history, so long-period returns and risk numbers are not shown yet.",
+    shortHistoryOne: "This fund has only 1 day of price history, so long-period returns and risk numbers are not shown yet.",
+    shortHistoryNone: "This fund has no price history yet, so returns and risk numbers are not shown yet."
   },
   fitMessages: {
     stillAnalysing: "Your portfolio is still being analysed.",
@@ -907,7 +912,8 @@ export const exploreGlanceCopy = {
   beatsBy: "beats it by {pct} (3Y)",
   trailsBy: "trails it by {pct} (3Y)",
   levelWith: "level with it (3Y)",
-  benchmarkReasons: { history_under_3_years: "Needs 3 years of prices" },
+  // short_history: NEW (15 Dec 2026, wording needs owner sign-off); the page's short-history line explains why.
+  benchmarkReasons: { history_under_3_years: "Needs 3 years of prices", short_history: "Needs more price history" },
   navPriceNote: "A NAV of {nav} isn’t cheaper or dearer than one of {tenTimes}: it is just the price of one unit. Compare returns, not NAVs.",
   navPriceNoteGeneric: "A fund’s NAV isn’t cheap or dear: it is just the price of one unit. Compare returns, not NAVs.",
 } as const;

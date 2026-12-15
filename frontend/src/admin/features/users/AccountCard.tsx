@@ -84,29 +84,29 @@ export function AccountCard({ account, canAct = true }: AccountCardProps) {
   }
 
   return (
-    <div className="ad-card" data-testid="mf-ad-users-account">
-      <div className="ad-u-fb">
-        <div className="ad-u-f">
-          <span className="ad-u-av">{account.initials}</span>
+    <div className="ufa-card" data-testid="mf-ad-users-account">
+      <div className="ufa-u-fb">
+        <div className="ufa-u-f">
+          <span className="ufa-u-av">{account.initials}</span>
           <div>
-            <div className="ad-u-b6">{account.email_masked}</div>
-            <div className="ad-u-xs ad-u-mu">{account.phone_id}</div>
+            <div className="ufa-u-b6">{account.email_masked}</div>
+            <div className="ufa-u-xs ufa-u-mu">{account.phone_id}</div>
           </div>
         </div>
-        <span className="ad-chip ad-u-chip-pos">{account.status}</span>
+        <span className="ufa-chip ufa-u-chip-pos">{account.status}</span>
       </div>
 
-      <div className="ad-u-facts">
+      <div className="ufa-u-facts">
         {account.facts.map(([label, value]) => (
-          <div key={label} className="ad-u-rw">
-            <span className="ad-u-mu ad-u-sm">{label}</span>
-            <span className="ad-u-sm">{value}</span>
+          <div key={label} className="ufa-u-rw">
+            <span className="ufa-u-mu ufa-u-sm">{label}</span>
+            <span className="ufa-u-sm">{value}</span>
           </div>
         ))}
       </div>
 
       {canAct ? (
-        <div className="ad-u-actions">
+        <div className="ufa-u-actions">
           {actions.map((item) => (
             <button
               key={item.action}
@@ -114,7 +114,7 @@ export function AccountCard({ account, canAct = true }: AccountCardProps) {
               data-testid="mf-ad-users-action"
               data-clickable=""
               data-effect={`user-${item.action}`}
-              className={`ad-btn ad-btn-o ad-btn-s${item.danger ? " ad-u-action-neg" : ""}`}
+              className={`ufa-btn ufa-btn-o ufa-btn-s${item.danger ? " ufa-u-action-neg" : ""}`}
               onClick={(event) => openAction(item, event.currentTarget)}
             >
               {item.action === "resend-code" ? (
@@ -155,21 +155,21 @@ export function AccountCard({ account, canAct = true }: AccountCardProps) {
 
       {pending ? (
         <>
-          <div className="ad-u-ov" aria-hidden="true" onClick={closeAction} />
+          <div className="ufa-u-ov" aria-hidden="true" onClick={closeAction} />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="ad-u-dlg"
+            className="ufa-u-dlg"
             onKeyDown={handleKeyDown}
           >
-            <div className="ad-u-fb">
-              <h2 id={titleId} className="ad-h2">
+            <div className="ufa-u-fb">
+              <h2 id={titleId} className="ufa-h2">
                 {pending.label}
               </h2>
               <button
                 type="button"
-                className="ad-drawer-close"
+                className="ufa-drawer-close"
                 aria-label={copy.cancel}
                 data-clickable=""
                 data-effect="close-user-action"
@@ -206,10 +206,10 @@ export function AccountCard({ account, canAct = true }: AccountCardProps) {
               </Banner>
             ) : null}
 
-            <div className="ad-u-dlg-actions">
+            <div className="ufa-u-dlg-actions">
               <button
                 type="button"
-                className="ad-btn ad-btn-s ad-u-btn-grow"
+                className="ufa-btn ufa-btn-s ufa-u-btn-grow"
                 disabled={submitting}
                 data-clickable=""
                 data-effect="confirm-user-action"
@@ -219,7 +219,7 @@ export function AccountCard({ account, canAct = true }: AccountCardProps) {
               </button>
               <button
                 type="button"
-                className="ad-btn ad-btn-o ad-btn-s"
+                className="ufa-btn ufa-btn-o ufa-btn-s"
                 data-clickable=""
                 data-effect="cancel-user-action"
                 onClick={closeAction}

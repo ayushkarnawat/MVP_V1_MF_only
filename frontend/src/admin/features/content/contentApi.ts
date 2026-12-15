@@ -21,3 +21,5 @@ export async function createContent(body: { kind: ContentKind; key: string; body
 export async function publishContent(id: string, reason: string): Promise<ContentRow> { requireReason(reason); return adminFetch(`/content/${encodeURIComponent(id)}/publish`, { method: "POST", body: JSON.stringify({ reason }) }); }
 export async function approveContent(id: string, reason: string): Promise<ContentRow> { requireReason(reason); return adminFetch(`/content/${encodeURIComponent(id)}/approve`, { method: "POST", body: JSON.stringify({ reason }) }); }
 export async function testSend(id: string, reason: string): Promise<void> { requireReason(reason); return adminFetch(`/content/${encodeURIComponent(id)}/test-send`, { method: "POST", body: JSON.stringify({ reason }) }); }
+// fix/admin-rc7: creates any missing Vault consent drafts (backend POST /content/seed; never approves or publishes).
+export function seedConsents(): Promise<{ created: string[] }> { return adminFetch("/content/seed", { method: "POST" }); }

@@ -7,6 +7,7 @@ import { formatCrore } from "../exploreFormat";
 import type { ScreenerResult } from "../types";
 import { HeldBadge } from "./HeldBadge";
 import { ScoreChip } from "./ScoreChip";
+import { ShortHistoryNote } from "./ShortHistoryNote";
 import type { ScreenerTableProps } from "./ScreenerTable.props";
 import { SortableTable, type SortableColumn } from "./SortableTable";
 
@@ -71,6 +72,7 @@ export function ScreenerTable({
             >
               {row.amc_name}
             </div>
+            <ShortHistoryNote status={row.history_status} variant="row" testId="ex-screen-short-history" />
           </div>
           <HeldBadge held={row.held} />
         </div>

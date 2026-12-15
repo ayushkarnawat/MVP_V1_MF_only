@@ -23,17 +23,17 @@ export function ClassesChangedTable({
   loading = false,
 }: ClassesChangedTableProps) {
   return (
-    <div className="ad-card ad-table-card is-compact">
-      <div className="ad-ref-panel-head">
-        <h2 className="ad-ref-h3">{copy.debtClassesTitle}</h2>
+    <div className="ufa-card ufa-table-card is-compact">
+      <div className="ufa-ref-panel-head">
+        <h2 className="ufa-ref-h3">{copy.debtClassesTitle}</h2>
       </div>
       {loading && rows.length === 0 ? (
-        <div className="ad-table-scroll" aria-busy="true" />
+        <div className="ufa-table-scroll" aria-busy="true" />
       ) : rows.length === 0 ? (
-        <div className="ad-ref-empty">{copy.NEW_empty}</div>
+        <div className="ufa-ref-empty">{copy.NEW_empty}</div>
       ) : (
-        <div className="ad-table-scroll">
-          <table className="ad-table">
+        <div className="ufa-table-scroll">
+          <table className="ufa-table">
             <thead>
               <tr>
                 {copy.debtHeaders.map((head) => (
@@ -50,7 +50,7 @@ export function ClassesChangedTable({
                     <strong>{row.name}</strong>
                   </td>
                   <td>
-                    <span className="ad-ref-xs-mu">{row.heading ?? ""}</span>
+                    <span className="ufa-ref-xs-mu">{row.heading ?? ""}</span>
                   </td>
                   <td>{formatSnapshot(row.before)}</td>
                   <td>{formatSnapshot(row.now)}</td>
@@ -61,7 +61,7 @@ export function ClassesChangedTable({
           </table>
         </div>
       )}
-      <div className="ad-ref-note">{copy.debtOverrideNote}</div>
+      <div className="ufa-ref-note">{copy.debtOverrideNote}</div>
     </div>
   );
 }

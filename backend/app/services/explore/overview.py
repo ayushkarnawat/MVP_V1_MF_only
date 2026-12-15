@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.models.reference import NavHistory, Scheme, SchemeAaum
 from app.services.analytics.risk_metrics import years_ago
-from app.services.explore.glance import Glance, glance_for
+from app.services.explore.glance import Glance, GlanceBenchmarkUnavailable, GlanceRankUnavailable, glance_for
+from app.services.explore.history_status import HistoryStatus, status_for
 from app.services.explore.report_card import (
     Unavailable, ReportCard, NumbersWithContext, WhatChanged,
     resolve, report_card_for, numbers_with_context_for, what_changed,
@@ -39,6 +40,8 @@ class OverviewResult(BaseModel):
     report_card: ReportCard | Unavailable = Field(default_factory=Unavailable)
     what_changed: WhatChanged | Unavailable = Field(default_factory=Unavailable)
     numbers_with_context: NumbersWithContext | Unavailable = Field(default_factory=Unavailable)
+    # Additive (15 Dec 2026): whether the fund has enough stored prices for return, risk and rank figures.
+    history_status: HistoryStatus
 
 
 def overview(db: Session, user_id: UUID, scheme_id: UUID, *, now: datetime | None = None) -> OverviewResult:
@@ -65,12 +68,25 @@ def overview(db: Session, user_id: UUID, scheme_id: UUID, *, now: datetime | Non
                 value = _return_pct((base.date, base.nav), (latest.date, latest.nav), annualised=True)
                 return_3y = Decimal(value) if value is not None else None
     resolved = resolve(db, scheme_id)
+    history = status_for(db, scheme_id, now.date())
+    glance = glance_for(db, scheme_id, resolved, now=now)
+    report_card = report_card_for(db, scheme_id, resolved, now=now)
+    numbers = numbers_with_context_for(db, resolved, now=now)
+    if not history.sufficient:
+        # Too few prices for an honest figure: withhold the 3Y return, the rank, the benchmark comparison and
+        # the peer report (they can also be built from a stored row older than this rule). Prices stay.
+        return_3y = None
+        if glance.category_rank is not None:
+            glance.category_rank = GlanceRankUnavailable(reason="not_ranked")
+        if glance.benchmark.status == "ready":  # an existing unavailable reason is already honest; keep it
+            glance.benchmark = GlanceBenchmarkUnavailable(reason="short_history")
+        report_card, numbers = Unavailable(), Unavailable()
     return OverviewResult(
-        scheme_id=scheme_id, as_of=now.date(), computed_at=now,
-        glance=glance_for(db, scheme_id, resolved, now=now),
-        report_card=report_card_for(db, scheme_id, resolved, now=now),
+        scheme_id=scheme_id, as_of=now.date(), computed_at=now, history_status=history,
+        glance=glance,
+        report_card=report_card,
         what_changed=what_changed(db, scheme_id, None, now=now),
-        numbers_with_context=numbers_with_context_for(db, resolved, now=now),
+        numbers_with_context=numbers,
         facts=Facts(
             nav=latest.nav if latest else None, nav_date=latest.date if latest else None,
             size=aaum.aaum_value if aaum else None, cost=ter[0] if ter else None,

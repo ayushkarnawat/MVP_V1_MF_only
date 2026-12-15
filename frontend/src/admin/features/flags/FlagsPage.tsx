@@ -128,7 +128,7 @@ export function FlagsPage({ initialData, me }: FlagsPageProps) {
   const tableRows = flags.map((flag) => [
     <div key="feat">
       <b>{flag.label}</b>
-      <div className="ad-flg-note">{flag.note}</div>
+      <div className="ufa-flg-note">{flag.note}</div>
     </div>,
     ...ENVS.map((env) => {
       const cell = flag.cells[env];
@@ -143,27 +143,27 @@ export function FlagsPage({ initialData, me }: FlagsPageProps) {
           data-testid="mf-ad-flags-switch"
           data-clickable=""
           data-effect="toggle-flag"
-          className={`ad-sw${cell.on ? "" : " is-off"}${cell.editable ? "" : " is-dis"}`}
+          className={`ufa-sw${cell.on ? "" : " is-off"}${cell.editable ? "" : " is-dis"}`}
           onClick={(e) => openDialog(flag, env, cell, e.currentTarget)}
         />
       );
     }),
-    <span key="lc" className="ad-flg-meta">
+    <span key="lc" className="ufa-flg-meta">
       {flag.last_change}
     </span>,
   ]);
 
   return (
     <div>
-      <div className="ad-flg-ph">
+      <div className="ufa-flg-ph">
         <div>
-          <h1 className="ad-flg-h1">{copy.title}</h1>
-          <div className="ad-flg-sub">{copy.subtitle}</div>
+          <h1 className="ufa-flg-h1">{copy.title}</h1>
+          <div className="ufa-flg-sub">{copy.subtitle}</div>
         </div>
       </div>
 
       {statusMessage ? (
-        <div className="ad-flg-status">
+        <div className="ufa-flg-status">
           <Banner tone="pos" role="status">
             {statusMessage}
           </Banner>
@@ -172,34 +172,34 @@ export function FlagsPage({ initialData, me }: FlagsPageProps) {
 
       <DataTable compact heads={[...copy.headers]} rows={tableRows} />
 
-      <div className="ad-flg-ban">
+      <div className="ufa-flg-ban">
         <Banner tone="warn">{copy.productionNote}</Banner>
       </div>
 
       {pending ? (
         <>
-          <div className="ad-flg-ov" aria-hidden="true" onClick={closeDialog} />
+          <div className="ufa-flg-ov" aria-hidden="true" onClick={closeDialog} />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={dialogTitleId}
             tabIndex={-1}
-            className="ad-flg-dlg"
+            className="ufa-flg-dlg"
             onKeyDown={handleDialogKeyDown}
           >
-            <h2 id={dialogTitleId} className="ad-h2">
+            <h2 id={dialogTitleId} className="ufa-h2">
               {pending.flag.label}
             </h2>
 
             {pending.environment === "production" ? (
               <div>
-                <label htmlFor={codeId} className="ad-lbl">
+                <label htmlFor={codeId} className="ufa-lbl">
                   {copy.NEW_secondOwnerCode}
                 </label>
                 <input
                   id={codeId}
                   type="text"
-                  className="ad-inp ad-flg-inp"
+                  className="ufa-inp ufa-flg-inp"
                   value={secondOwnerCode}
                   onChange={(e) => setSecondOwnerCode(e.target.value)}
                 />
@@ -213,10 +213,10 @@ export function FlagsPage({ initialData, me }: FlagsPageProps) {
               error={formError}
             />
 
-            <div className="ad-flg-dlg-actions">
+            <div className="ufa-flg-dlg-actions">
               <button
                 type="button"
-                className="ad-btn ad-btn-o"
+                className="ufa-btn ufa-btn-o"
                 data-clickable=""
                 data-effect="cancel-flag-dialog"
                 onClick={closeDialog}
@@ -225,7 +225,7 @@ export function FlagsPage({ initialData, me }: FlagsPageProps) {
               </button>
               <button
                 type="button"
-                className="ad-btn"
+                className="ufa-btn"
                 data-clickable=""
                 data-effect="confirm-flag-dialog"
                 disabled={submitting}

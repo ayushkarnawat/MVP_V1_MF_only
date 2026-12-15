@@ -29,6 +29,7 @@ from app.services.analytics.risk_metrics import (
 from app.services.analytics.scheme_universe import canonical_category, is_index_fund, load_pool
 from app.services.classifier_overrides import overrides_for
 from app.services.explore.benchmarks import benchmark_for, ter_gap_bps
+from app.services.explore.history_status import SHORT_HISTORY, min_depth, nav_counts
 from app.services.explore.peer_rule import PoolRow, peer_flag, pick_pool_rows
 from app.services.explore.similar import top_similar
 from app.services.fund_classification import AssetClass, DebtType, classify_fund
@@ -263,16 +264,22 @@ def compute_pool(db: Session, category: str, plan: str | None, schemes: dict[UUI
             BenchmarkIndexHistory.date >= start, BenchmarkIndexHistory.date <= today)):
             benchmark[key][day] = value
     overrides = overrides_for(db, on=today)
+    # Owner decision 15 Dec 2026: too few stored prices means no returns, risk or rank (history_status.py).
+    # `values` holds every price of the last 36 months plus boundary anchors, so a fund with at least
+    # `depth` of them has enough; only the others need a full count, which keeps the night's reads small.
+    depth = min_depth(db, today)
+    counts = nav_counts(db, [sid for sid in ids if len(prices[sid]) < depth], today)
     free_cache = {}
     result = []
     for picked in pool:
         scheme = schemes[picked.scheme_id]
         values = prices[scheme.id]
         first, last = (values[0], values[-1]) if values else (None, None)
+        short = counts.get(scheme.id, (len(values), None))[0] < depth
         side_pocket = any(word in scheme.name.lower() for word in ("segregated", "side pocket", "side-pocket"))
         index = is_index_fund(scheme.name, scheme.sebi_category)
         eligibility = ("side_pocket" if side_pocket else "plan_unknown" if plan is None
-                       else "ok" if last else "insufficient_history")
+                       else SHORT_HISTORY if short else "ok")
         row = ExploreFundMetrics(scheme_id=scheme.id, name=scheme.name, base_name=scheme.base_name,
             amc_name=scheme.amc_name, category_key=category_key, category_raw=scheme.sebi_category,
             plan_type=plan, option_kind=scheme.option_kind, isin=scheme.isin, isin_reinvest=scheme.isin_reinvest,
@@ -284,7 +291,7 @@ def compute_pool(db: Session, category: str, plan: str | None, schemes: dict[UUI
             nav_stale_days=(today-last[0]).days if last else None,
             computed_at=computed_at, formula_version=FORMULA_VERSION,
             benchmark_key=benchmark_ref.index_name if benchmark_ref else None)
-        if last:
+        if last and not short:
             for suffix, months in _PERIODS.items():
                 anchor = _row_on_or_before(values, months_back(last[0], months))
                 setattr(row, f"anchor_{suffix}", anchor[0] if anchor else None)
