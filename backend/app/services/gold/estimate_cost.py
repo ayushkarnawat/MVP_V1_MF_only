@@ -1,5 +1,5 @@
 """Cost estimate service; H-G5 wires GET /gold/estimate-cost to estimate()."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
@@ -21,6 +21,10 @@ class CostEstimate:
     amount: Decimal
     label: str
     source_label: str
+    making_charge_pct: Decimal = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, 'making_charge_pct', self.making_pct)
 
 
 def estimate(db: Session, *, fine_grams: Decimal, form: str, on: date, precision: str) -> CostEstimate:
@@ -28,6 +32,7 @@ def estimate(db: Session, *, fine_grams: Decimal, form: str, on: date, precision
         raise ValueError('Fine grams must be a positive Decimal')
     if precision not in {'day', 'month', 'year'} or form not in {'jewellery', 'coin', 'bar'}:
         raise ValueError('Unsupported precision or form')
+    on = date(on.year, 7, 1) if precision == 'year' else on
     if on.year < 2007:
         anchor = db.scalar(select(MetalRateAnchor).where(MetalRateAnchor.metal == 'gold',
             MetalRateAnchor.kind == 'rbi_statistics', MetalRateAnchor.window_start <= on,
@@ -36,17 +41,12 @@ def estimate(db: Session, *, fine_grams: Decimal, form: str, on: date, precision
             raise ValueError('No RBI annual rate for this date')
         rate, label, source = anchor.price_per_g_999, 'annual average', 'RBI'
     else:
-        start = date(on.year, on.month if precision != 'year' else 1, on.day if precision == 'day' else 1)
-        end = (date(on.year + 1, 1, 1) if precision == 'year' or (precision == 'month' and on.month == 12)
-               else date(on.year, on.month + 1, 1) if precision == 'month' else on)
-        query = select(MetalRate.price_per_g).where(MetalRate.metal == 'gold',
-            MetalRate.purity_code == '24k', MetalRate.method == 'etf_nav_derived', MetalRate.rate_date >= start)
-        query = query.where(MetalRate.rate_date <= end) if precision == 'day' else query.where(MetalRate.rate_date < end)
-        prices = list(db.scalars(query))
-        if not prices:
+        rate = db.scalar(select(MetalRate.price_per_g).where(MetalRate.metal == 'gold',
+            MetalRate.purity_code == '24k', MetalRate.method == 'etf_nav_derived',
+            MetalRate.rate_date <= on).order_by(MetalRate.rate_date.desc()).limit(1))
+        if rate is None:
             raise ValueError('No gold rate for this period')
-        rate = sum(prices, Decimal('0')) / len(prices)
-        label = {'day': 'daily rate', 'month': 'monthly average', 'year': 'annual average'}[precision]
+        label = 'daily rate'
         source = 'Unifolio gold rate'
     making = Decimal(get_setting(db, 'gold.making_pct.' + form, {'jewellery': 12, 'coin': 3, 'bar': 1}[form], on=on))
     if not making.is_finite() or making < 0:

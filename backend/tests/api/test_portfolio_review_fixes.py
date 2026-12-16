@@ -412,8 +412,8 @@ def test_summary_and_allocation_match_an_independent_oracle_on_every_transaction
             summary = _get(runtime, f"{root}/portfolio-summary")
             # Gold funds are a separate live bucket (accepted GRE change): total the live buckets.
             live = [b for b in _get(runtime, f"{root}/portfolio-allocation")["buckets"] if b["status"] == "live"]
-            bucket = {"invested": sum(Decimal(b["invested"]) for b in live),
-                      "gain_loss": sum(Decimal(b["gain_loss"]) for b in live)}
+            bucket = {"invested": sum(Decimal(b["invested"]) for b in live if b["invested"] is not None),
+                      "gain_loss": sum(Decimal(b["gain_loss"]) for b in live if b["gain_loss"] is not None)}
             oracle = expected[root]
             assert Decimal(summary["total_invested"]) == oracle["invested"], root
             assert Decimal(summary["total_value"]) == oracle["value"], root

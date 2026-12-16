@@ -1,7 +1,7 @@
 """Account erasure/export and member lifecycle. Callers own the transaction."""
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models.assets import Asset, AssetOwner
@@ -15,6 +15,17 @@ def _entries():
 
 def delete_for_user(db: Session, user_id: UUID) -> int:
     from app.services.admin.user_data import _condition
+    from app.models.notifications import Notification, NotificationDelivery
+    from app.services.assets.reminders import KINDS
+
+    notices = select(Notification.id).where(Notification.account_id == user_id,
+                                            Notification.kind.in_(KINDS))
+    db.query(NotificationDelivery).filter(or_(
+        NotificationDelivery.notification_id.in_(notices),
+        (NotificationDelivery.account_id == user_id) & NotificationDelivery.kind.in_(KINDS),
+    )).delete(synchronize_session='fetch')
+    db.query(Notification).filter(Notification.account_id == user_id,
+                                  Notification.kind.in_(KINDS)).delete(synchronize_session='fetch')
     count = 0
     for entry in _entries():
         count += db.query(entry.model).filter(_condition(db, entry, user_id)).delete(synchronize_session='fetch')

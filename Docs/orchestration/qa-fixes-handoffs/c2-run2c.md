@@ -1,0 +1,9 @@
+# Handoff c2-run2c: C2-3 with `api/gold.py` now allowed
+
+**Worker:** Codex (backend only). **Folder:** `C:\Users\Dell\lanes\unifolio-q-c2`. **Branch:** `batch/q-c2-money-be` (reuse). Rules as in `c2-run2.md` and `c2-run2b.md`; you stopped because the API layer was outside the list. Claude's answer: **you may edit `backend/app/api/gold.py` and add an API regression test in `backend/tests/api/test_gold.py`** (additive only; every existing field and every existing test stays as it is).
+
+Do task C2-3 as written in `c2-run2b.md`, and expose it through the API:
+- Extend `MonthView` (and the benchmark response that builds it, near `gold_benchmark`) with the additive fields `direction` ("up" | "down"), `amount` (absolute, never negative; keep the existing signed `gain` and `rate_change_pct`), and make `one_year_pct` null when fewer than 365 days of rates exist. Produce the frozen `GoldSameMoney` payload from these (field names as in `schemas/qa_fixes.py`; there is no producer yet, so build one and return it as an additive `same_money` object on the benchmark response).
+- **Data fact from staging (so the freshness rule is right):** the 24K rates have gaps: 219 rows between 2025-12-01 and 2026-12-15, but only two rows between 1 Nov and 14 Dec 2026 (11 Dec and 14 Dec). So "this month" must compare today's rate with the latest rate within a 7-day freshness window of the month start; with none in the window the month figure is "unavailable" (null), never a comparison with an older rate. The one-year figure needs a rate inside a 7-day window of the same date a year back, else null.
+- Tests: the unit tests named in `c2-run2b.md`, plus one API test in `tests/api/test_gold.py` that the benchmark response keeps all old fields and adds `direction`, `amount` (non-negative), `same_money`. C2-7 stays NOT STARTED.
+Report: CODEX REPORT block; list the API tests under "For Claude to run".

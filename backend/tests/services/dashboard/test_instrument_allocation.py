@@ -6,6 +6,9 @@ from app.models.enums import PlanType
 from app.services.dashboard.schemas import HoldingRow
 from app.services.dashboard.xirr import DashboardXirrSummary
 from app.services.dashboard.instrument_allocation import compute_instrument_allocation
+from app.schemas.qa_fixes import ContractBWealth
+from dataclasses import replace
+from app.services.home.allocation import build_allocation
 
 
 _COMING_SOON_LABELS = [
@@ -75,6 +78,43 @@ def test_per_row_rounding_half_up_before_summing():
     ]
     buckets = compute_instrument_allocation(holdings, xirr_summary)
     assert buckets[0].current_value == Decimal("2.02")
+
+
+def test_wealth_contract_does_not_round_existing_bucket_values():
+    wealth = ContractBWealth(total_rupees=2, classes=[
+        dict(key='mutual_funds', value_rupees=2, share_pct=100, tracked=True),
+        dict(key='gold', value_rupees=0, share_pct=0, tracked=True),
+        dict(key='real_estate_net', value_rupees=0, share_pct=0, tracked=True),
+    ], untracked=[], market_change=dict(amount_rupees=0, pct=0, basis='market_priced_assets'))
+    holdings = [_holding('s1', value='1.005', invested='0.505'),
+                _holding('s2', value='1.005', invested='0.505')]
+    buckets = compute_instrument_allocation(holdings, DashboardXirrSummary(None, None), wealth=wealth)
+    assert buckets[0].current_value == Decimal('2.02')
+    assert buckets[0].invested == Decimal('1.02')
+    assert buckets[0].gain_loss == Decimal('1.00')
+
+
+def test_analytics_exposure_does_not_replace_existing_gold_fund_bucket():
+    allocation = build_allocation(total_value=Decimal('3.02'), mix=None,
+        buckets={'equity': Decimal('2.01'), 'gold': Decimal('1.01')}, members=None)
+    allocation = replace(allocation, by_source={
+        'gold': {'mf_folios': Decimal('0'), 'gold_inside_other_funds': Decimal('1.01')}})
+    holdings = [_holding('s1', value='2.01', invested='1.50'),
+                _holding('s2', value='1.01', invested='0.50').model_copy(update={'scheme_name': 'Test Gold Fund'})]
+    buckets = compute_instrument_allocation(holdings, DashboardXirrSummary(None, None), allocation=allocation)
+    assert buckets[0].current_value == Decimal('2.01')
+    gold = next(row for row in buckets if row.label == 'Gold')
+    assert gold.current_value == Decimal('1.01')
+    assert gold.invested == Decimal('0.50')
+    assert gold.gain_loss == Decimal('0.51')
+
+
+def test_empty_allocation_preserves_placeholder_buckets_when_flags_off():
+    allocation = build_allocation(total_value=Decimal('0.00'), mix=None, buckets=None, members=None)
+    buckets = compute_instrument_allocation([], DashboardXirrSummary(None, None), allocation=allocation, enabled_assets=())
+    assert buckets[0].current_value == Decimal('0.00')
+    assert [row.status for row in buckets] == ['live'] + ['coming_soon'] * 7
+    assert all(row.current_value is None for row in buckets[1:])
 
 
 def test_gain_loss_equals_value_minus_invested_property_over_random_inputs():
