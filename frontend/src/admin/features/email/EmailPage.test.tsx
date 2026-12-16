@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { EmailPage } from "./EmailPage";
@@ -42,4 +42,73 @@ it("setBanner sends no empty end date and keeps the sent values", async () => {
   const saved = await setBanner({ text: "Synthetic notice", tone: "info", starts_at: "2026-12-14T09:00:00+05:30", ends_at: "", reason: "Planned work" });
   expect(bodies[0]).toMatchObject({ ends_at: null });
   expect(saved).toMatchObject({ id: "banner-1", text: "Synthetic notice", tone: "info" });
+});
+
+it("default_log_shows_all_rows", async () => {
+  const fetch = vi.fn(async (path: string) =>
+    new Response(
+      JSON.stringify(
+        path.includes("/log")
+          ? [
+              { at: "2026-11-30T03:32:00Z", to_masked: "a•••@example.test", email_label: "Sign-in code", came_back: false },
+              { at: "2026-11-29T03:32:00Z", to_masked: "b•••@example.test", email_label: "Monthly reminder", came_back: true },
+            ]
+          : { sent: 1, delivered: 1, bounced: 1, bounced_pct: "50.0" },
+      ),
+    ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(<MemoryRouter><EmailPage me={emailOwner} /></MemoryRouter>);
+  await waitFor(() => expect(screen.getAllByTestId("mf-ad-email-row")).toHaveLength(2));
+  expect(screen.getByRole("checkbox", { name: "Sent only" })).not.toBeChecked();
+  expect(fetch.mock.calls.map(c => c[0])).toContain("/admin/api/email/log");
+});
+
+it("sent_only_toggle_requests_status_sent", async () => {
+  const fetch = vi.fn(async (path: string) =>
+    new Response(
+      JSON.stringify(
+        path.includes("/log")
+          ? [{ at: "2026-11-30T03:32:00Z", to_masked: "a•••@example.test", email_label: "Sign-in code", came_back: false }]
+          : { sent: 1, delivered: 1, bounced: 0, bounced_pct: "0.0" },
+      ),
+    ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(<MemoryRouter><EmailPage me={emailOwner} /></MemoryRouter>);
+  await waitFor(() => expect(screen.getAllByTestId("mf-ad-email-row")).toHaveLength(1));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Sent only" }));
+  await waitFor(() => expect(fetch.mock.calls.map(c => c[0])).toContain("/admin/api/email/log?status=sent"));
+});
+
+it("sent_tile_equals_rows_when_toggle_on", async () => {
+  const fetch = vi.fn(async (path: string) => {
+    if (path.includes("/tiles")) {
+      return new Response(JSON.stringify({ sent: 3, delivered: 3, bounced: 2, bounced_pct: "40.0" }));
+    }
+    if (path.includes("status=sent")) {
+      return new Response(
+        JSON.stringify([
+          { at: "2026-11-30T03:32:00Z", to_masked: "a•••@example.test", email_label: "Sign-in code", came_back: false },
+          { at: "2026-11-29T03:32:00Z", to_masked: "b•••@example.test", email_label: "Sign-in code", came_back: false },
+          { at: "2026-11-28T03:32:00Z", to_masked: "c•••@example.test", email_label: "Sign-in code", came_back: false },
+        ]),
+      );
+    }
+    return new Response(
+      JSON.stringify([
+        { at: "2026-11-30T03:32:00Z", to_masked: "a•••@example.test", email_label: "Sign-in code", came_back: false },
+        { at: "2026-11-29T03:32:00Z", to_masked: "b•••@example.test", email_label: "Sign-in code", came_back: false },
+        { at: "2026-11-28T03:32:00Z", to_masked: "c•••@example.test", email_label: "Sign-in code", came_back: false },
+        { at: "2026-11-27T03:32:00Z", to_masked: "d•••@example.test", email_label: "Monthly reminder", came_back: true },
+        { at: "2026-11-26T03:32:00Z", to_masked: "e•••@example.test", email_label: "Monthly reminder", came_back: true },
+      ]),
+    );
+  });
+  vi.stubGlobal("fetch", fetch);
+  render(<MemoryRouter><EmailPage me={emailOwner} /></MemoryRouter>);
+  await waitFor(() => expect(screen.getAllByTestId("mf-ad-email-row")).toHaveLength(5));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Sent only" }));
+  await waitFor(() => expect(screen.getAllByTestId("mf-ad-email-row")).toHaveLength(3));
+  expect(screen.getAllByTestId("mf-ad-email-tile")[0]).toHaveTextContent("3");
 });

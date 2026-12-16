@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -20,6 +21,7 @@ import { MiraComingSoonDialog } from "../../../shell/mira/MiraComingSoonDialog";
 import { AppLink } from "../../../shell/nav/AppLink";
 import { paths } from "../../../shell/nav/paths";
 import { useAppNavigate } from "../../../shell/nav/useAppNavigate";
+import { useRegistry } from "../../../shell/registry/RegistryContext";
 import { useImport, useScope } from "../../../shell/scope/ScopeContext";
 import type { MfTabId } from "../types";
 import { useSearchIntent } from "../../../components/search/useSearchIntent";
@@ -157,6 +159,21 @@ export function MutualFundsFrame({ tab, children, utility, actions: pageActions 
   const { viewMode, memberId, userId } = useScope();
   const { openImport } = useImport();
   const navigate = useAppNavigate();
+  const routes = useRegistry();
+  const gold = routes.find(route => route.id === "portfolio-gold")?.status === "live";
+  const property = routes.find(route => route.id === "portfolio-real-estate")?.status === "live";
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const addMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!addMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (addMenuRef.current && !addMenuRef.current.contains(event.target as Node)) {
+        setAddMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [addMenuOpen]);
   const freshness = useFreshness();
   const scopedFreshness = freshness.data ? rowsInScope(freshness.data.rows, { viewMode, memberId }) : [];
   const navAsOf = freshness.data?.as_of ? formatDate(freshness.data.as_of).replace(/^0(\d)/, "$1") : null;
@@ -169,18 +186,75 @@ export function MutualFundsFrame({ tab, children, utility, actions: pageActions 
 
   const currentTab = TAB_DEFS.find(t => t.id === tab) ?? TAB_DEFS[0];
   const importFor = viewMode === "member" ? memberId ?? undefined : undefined;
+  const memberSuffix = importFor ? `?member=${encodeURIComponent(importFor)}` : "";
 
   const actions =
     tab === "overview" ? (
-      <Button
-        type="button"
-        data-clickable=""
-        data-effect="open"
-        onClick={() => openImport(importFor)}
-        className="rounded-full px-4 py-2 text-sm font-semibold hover:opacity-95"
-      >
-        Add Investment
-      </Button>
+      <div ref={addMenuRef} className="relative">
+        <Button
+          type="button"
+          data-testid="qf-nav-add-investment"
+          data-clickable=""
+          data-effect="open"
+          aria-expanded={addMenuOpen}
+          aria-haspopup="menu"
+          onClick={() => setAddMenuOpen(open => !open)}
+          onKeyDown={event => {
+            if (event.key === "Escape") setAddMenuOpen(false);
+          }}
+          className="rounded-full px-4 py-2 text-sm font-semibold hover:opacity-95"
+        >
+          + Add Investment ▾
+        </Button>
+        {addMenuOpen && (
+          <div
+            role="menu"
+            data-testid="qf-nav-add-investment-menu"
+            onKeyDown={event => {
+              if (event.key === "Escape") setAddMenuOpen(false);
+            }}
+            className="absolute right-0 z-40 mt-2 w-60 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-1 shadow-lg"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setAddMenuOpen(false);
+                openImport(importFor);
+              }}
+              className="flex w-full items-center rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-[var(--ui-text)] hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+            >
+              Mutual fund (CAS upload)
+            </button>
+            {gold && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAddMenuOpen(false);
+                  navigate(`${paths.goldAdd()}${memberSuffix}`);
+                }}
+                className="flex w-full items-center rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-[var(--ui-text)] hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+              >
+                Gold
+              </button>
+            )}
+            {property && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAddMenuOpen(false);
+                  navigate(`${paths.realEstateAdd()}${memberSuffix}`);
+                }}
+                className="flex w-full items-center rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-[var(--ui-text)] hover:bg-[var(--ui-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+              >
+                Real estate
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     ) : pageActions;
 
   const tabBar = (
@@ -197,11 +271,6 @@ export function MutualFundsFrame({ tab, children, utility, actions: pageActions 
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--pos-bg)] px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-semibold text-[var(--pos-text)]"
                   >
                     {def.label}
-                    {["journal", "tax-and-gains", "what-if", "vault"].includes(def.id) && (
-                      <span className="rounded-full bg-[var(--ui-card)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--pos-text)]">
-                        New
-                      </span>
-                    )}
                   </span>
                 ) : (
                   <AppLink
@@ -209,11 +278,6 @@ export function MutualFundsFrame({ tab, children, utility, actions: pageActions 
                     className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
                   >
                     {def.label}
-                    {["journal", "tax-and-gains", "what-if", "vault"].includes(def.id) && (
-                      <span className="rounded-full bg-[var(--pos-bg)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--pos-text)]">
-                        New
-                      </span>
-                    )}
                   </AppLink>
                 )}
               </li>

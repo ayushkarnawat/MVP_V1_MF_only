@@ -4,8 +4,10 @@ export interface DataSourceItem {
   key: string;
   name: string;
   used_for: string;
-  update_cadence: string;
+  update_cadence: string | null;
   attribution: string | null;
+  data_label?: string | null;
+  loaded?: boolean;
 }
 
 export interface DataSourcesPageProps {
@@ -47,7 +49,9 @@ export function DataSourcesPage({ sources }: DataSourcesPageProps) {
                 key={source.key}
                 className="border-b border-[var(--ui-divider)] last:border-b-0"
               >
-                <td className="px-[var(--space-4)] py-[var(--space-3)]" />
+                <td className="px-[var(--space-4)] py-[var(--space-3)] font-medium text-[var(--ui-text)]">
+                  {source.data_label?.trim() || dataSourcesCopy.dataLabels[source.key] || source.key}
+                </td>
                 <td className="px-[var(--space-4)] py-[var(--space-3)] text-[var(--ui-text)]">
                   {source.name}
                 </td>
@@ -55,7 +59,9 @@ export function DataSourcesPage({ sources }: DataSourcesPageProps) {
                   {source.used_for}
                 </td>
                 <td className="px-[var(--space-4)] py-[var(--space-3)] text-[var(--ui-text-muted)]">
-                  {source.update_cadence}
+                  {source.loaded === false || !source.update_cadence?.trim()
+                    ? dataSourcesCopy.notYetLoaded
+                    : source.update_cadence}
                 </td>
               </tr>
             ))}

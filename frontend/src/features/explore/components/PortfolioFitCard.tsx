@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { ConsentScreen } from "@/features/assets-shared/ConsentScreen";
+import { assetsShellCopy } from "@/features/assets-shared/assetsShellCopy";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import { useFundSection } from "@/features/individual-fund/useFundSection";
+import { LEGAL_PATHS } from "@/features/legal/ConsentNotice";
+import { ApiError } from "@/lib/apiClient";
 import { formatDate, formatPercent } from "@/lib/format";
 import { getFitConsent, getPortfolioFit, postFitConsent } from "../api";
 import { exploreCopy as copy } from "../exploreCopy";
@@ -14,7 +18,8 @@ export interface PortfolioFitCardProps {
 
 type ConsentState =
   | { status: "loading" }
-  | { status: "ready"; accepted: boolean }
+  | { status: "draft" }
+  | { status: "ready"; accepted: boolean; content?: string }
   | { status: "error"; error: unknown };
 
 function fillCount(template: string, value: number | string, token = "{count}"): string {
@@ -137,147 +142,6 @@ function LockedFitCard({ onAddStatement }: { onAddStatement: () => void }) {
         >
           {copy.addStatement}
         </button>
-      </div>
-    </section>
-  );
-}
-
-function ConsentStepCard({
-  submitting,
-  failed,
-  onGive,
-  onDecline,
-}: {
-  submitting: boolean;
-  failed: boolean;
-  onGive: () => void;
-  onDecline: () => void;
-}) {
-  return (
-    <section
-      role="region"
-      aria-label={copy.consentTitle}
-      data-testid="ex-fit-consent"
-      className="border border-[var(--ui-border)]"
-      style={{
-        position: "relative",
-        overflow: "hidden",
-        borderRadius: "var(--radius-lg)",
-        background: "var(--ui-elevated)",
-        color: "var(--ui-text)",
-        fontFamily: "var(--font-body)",
-      }}
-    >
-      <BlurredFitPreview />
-      <div
-        style={{
-          position: "relative",
-          zIndex: 1,
-          display: "grid",
-          justifyItems: "center",
-          textAlign: "center",
-          gap: "var(--space-2)",
-          padding: "var(--space-6)",
-          background: "var(--ui-overlay-veil)",
-        }}
-      >
-        <span
-          data-testid="ex-state-unlock"
-          className="tracking-wider"
-          style={{
-            fontSize: "var(--type-caption-size)",
-            fontWeight: "var(--type-body-medium-weight)",
-            color: "var(--pos-text)",
-          }}
-        >
-          {copy.states.unlock}
-        </span>
-        <h2
-          style={{
-            margin: 0,
-            fontFamily: "var(--font-display)",
-            fontSize: "var(--type-h2-size)",
-            fontWeight: "var(--type-h2-weight)",
-            lineHeight: "var(--type-h2-line-height)",
-          }}
-        >
-          {copy.consentTitle}
-        </h2>
-        <p
-          className="max-w-lg"
-          style={{
-            margin: 0,
-            fontSize: "var(--type-body-size)",
-            lineHeight: "var(--type-body-line-height)",
-            color: "var(--ui-text-muted)",
-          }}
-        >
-          {copy.consentDescription}
-        </p>
-        {failed && (
-          <p
-            role="alert"
-            style={{
-              margin: 0,
-              fontSize: "var(--type-caption-size)",
-              lineHeight: "var(--type-caption-line-height)",
-              color: "var(--ui-text-muted)",
-            }}
-          >
-            {copy.fitCard.consentFailed}
-          </p>
-        )}
-        <div
-          style={{
-            marginTop: "var(--space-2)",
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "var(--space-2)",
-            justifyContent: "center",
-          }}
-        >
-          <button
-            type="button"
-            data-testid="ex-fit-consent-give"
-            disabled={submitting}
-            onClick={onGive}
-            className="focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none hover:opacity-90"
-            style={{
-              padding: "var(--space-2) var(--space-4)",
-              borderRadius: "var(--radius-lg)",
-              border: "none",
-              background: "var(--pos)",
-              color: "var(--ui-on-green)",
-              fontFamily: "var(--font-body)",
-              fontSize: "var(--type-body-medium-size)",
-              fontWeight: "var(--type-body-medium-weight)",
-              cursor: submitting ? "wait" : "pointer",
-              transition: "opacity var(--motion-fast)",
-            }}
-          >
-            {copy.consentAccept}
-          </button>
-          <button
-            type="button"
-            data-testid="ex-fit-consent-later"
-            disabled={submitting}
-            onClick={onDecline}
-            className="border border-[var(--ui-border)] focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)] motion-reduce:transition-none hover:bg-[var(--ui-row-hover)]"
-            style={{
-              padding: "var(--space-2) var(--space-4)",
-              borderRadius: "var(--radius-lg)",
-              background: "var(--ui-elevated)",
-              color: "var(--ui-text)",
-              fontFamily: "var(--font-body)",
-              fontSize: "var(--type-body-medium-size)",
-              fontWeight: "var(--type-body-medium-weight)",
-              cursor: submitting ? "wait" : "pointer",
-              transition: "background-color var(--motion-fast)",
-            }}
-          >
-            {copy.consentDecline}
-          </button>
-        </div>
       </div>
     </section>
   );
@@ -637,10 +501,18 @@ export function PortfolioFitCard({ schemeId, scope, onAddStatement }: PortfolioF
     getFitConsent()
       .then((res) => {
         if (requestId !== consentRequestRef.current) return;
-        setConsentState({ status: "ready", accepted: res.accepted });
+        if (!res.accepted && res.document_version === "draft") {
+          setConsentState({ status: "draft" });
+          return;
+        }
+        setConsentState({ status: "ready", accepted: res.accepted, content: res.content });
       })
       .catch((error: unknown) => {
         if (requestId !== consentRequestRef.current) return;
+        if (error instanceof ApiError && error.status === 403) {
+          setConsentState({ status: "draft" });
+          return;
+        }
         setConsentState({ status: "error", error });
       });
   }, []);
@@ -679,6 +551,10 @@ export function PortfolioFitCard({ schemeId, scope, onAddStatement }: PortfolioF
     return <LockedFitCard onAddStatement={onAddStatement} />;
   }
 
+  if (consentState.status === "draft") {
+    return <UnavailableMessageCard message={copy.fitCard.notAvailableYet} />;
+  }
+
   if (consentState.status === "loading" || consentState.status === "error") {
     return (
       <SectionState status={consentState.status} label={copy.fitTitle} onRetry={loadConsent}>
@@ -689,12 +565,22 @@ export function PortfolioFitCard({ schemeId, scope, onAddStatement }: PortfolioF
 
   if (!consentState.accepted) {
     return (
-      <ConsentStepCard
-        submitting={submittingConsent}
-        failed={consentFailed}
-        onGive={handleGiveConsent}
-        onDecline={() => setDeclined(true)}
-      />
+      <div data-testid="ex-fit-consent">
+        <ConsentScreen
+          eyebrow={copy.states.unlock}
+          title={copy.consentTitle}
+          content={consentState.content ?? copy.consentDescription}
+          agreeLabel={assetsShellCopy.consent.agree}
+          privacyPolicyLabel={assetsShellCopy.consent.privacyPolicy}
+          privacyPolicyHref={LEGAL_PATHS.privacy_policy}
+          cancelLabel={copy.consentDecline}
+          confirmLabel={copy.consentAccept}
+          loading={submittingConsent}
+          error={consentFailed ? copy.fitCard.consentFailed : null}
+          onAgree={handleGiveConsent}
+          onCancel={() => setDeclined(true)}
+        />
+      </div>
     );
   }
 

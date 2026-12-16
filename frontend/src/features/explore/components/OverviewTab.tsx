@@ -36,7 +36,13 @@ export function OverviewTab({ summary, overview, fitSlot, calcSlot }: OverviewTa
         </div>
         <div data-testid="ex-ov-col-side" style={{ display: "grid", gap: "var(--space-4)" }}>
           <ReportCard card={overview.report_card} categoryLabel={summary.scheme.category} />
-          <ContextNumber data={overview.numbers_with_context} />
+          <ContextNumber
+            data={overview.numbers_with_context}
+            rankVisible={
+              !(overview.report_card.status === "ready" && (overview.report_card.pool.flag === "not_ranked" || overview.report_card.rank_visible === false)) &&
+              !(overview.glance.category_rank?.status === "unavailable" && overview.glance.category_rank.reason === "not_ranked")
+            }
+          />
           <div data-testid="ex-fund-fit-slot">{fitSlot}</div>
         </div>
       </div>

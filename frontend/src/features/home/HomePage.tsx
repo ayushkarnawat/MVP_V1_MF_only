@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ContractBWealth } from "@/types/qaFixes";
 import { PageSearch } from "@/components/search/PageSearch";
 import { useWealthSeries } from "@/components/wealth-graph/useWealthSeries";
 import { rowsInScope } from "@/lib/freshness/format";
@@ -40,7 +41,7 @@ import { useHomeSection } from "./useHomeSection";
 import { useNews } from "./useNews";
 import { useStaleWhileLoading } from "./useStaleWhileLoading";
 
-export function HomePage({ today }: { today?: string } = {}) {
+export function HomePage({ today, contractWealth = null }: { today?: string; contractWealth?: ContractBWealth | null } = {}) {
   const todayIso = today ?? istToday();
   const { viewMode, memberId, scopeKey, selectedMember, userId, setMember, setAggregate } = useScope();
   const { openImport } = useImport();
@@ -174,10 +175,13 @@ export function HomePage({ today }: { today?: string } = {}) {
           refreshing={wealth.refreshing}
           onImport={importForScope}
           onInfo={() => setMiraOpen(true)}
+          contractWealth={contractWealth}
         />
       </div>
 
-      {allocation.status === "data" && <ShareOfWealth data={allocation.data} />}
+      {(allocation.status === "data" || contractWealth) && (
+        <ShareOfWealth data={allocation.data} contractWealth={contractWealth} />
+      )}
 
       {!noHoldings && (
         <>
@@ -199,6 +203,7 @@ export function HomePage({ today }: { today?: string } = {}) {
                 onSelectMember={setMember}
                 onShowFamily={setAggregate}
                 onRetry={allocation.retry}
+                contractWealth={contractWealth}
               />
             </div>
             <div data-testid="home-movers" className="xl:col-start-1">

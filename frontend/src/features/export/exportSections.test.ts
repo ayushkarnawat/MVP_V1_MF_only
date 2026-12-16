@@ -19,8 +19,8 @@ it("tab order places Tax & Gains between Overlap and Other Analytics", () => {
   ]);
 });
 
-it("RX1 group badges identify the new export content", () => {
+it("RX1 group badges identify the export content without permanent New badges", () => {
   expect(sections).toHaveProperty("GROUP_BADGES", {
-    overview: "+ Synopsis band", holdings: "+ X-Ray", "tax-and-gains": "New",
+    overview: "+ Synopsis band", holdings: "+ X-Ray",
   });
 });

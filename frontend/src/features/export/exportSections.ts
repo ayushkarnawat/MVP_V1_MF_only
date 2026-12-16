@@ -18,7 +18,7 @@ const TAB_ORDER: { id: MfTabId; label: string }[] = [
 ];
 
 export const GROUP_BADGES: Partial<Record<MfTabId, string>> = {
-  overview: "+ Synopsis band", holdings: "+ X-Ray", "tax-and-gains": "New",
+  overview: "+ Synopsis band", holdings: "+ X-Ray",
 };
 
 export function getExportTabGroups(

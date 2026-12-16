@@ -13,9 +13,9 @@ it("family_view_has_the_exact_zones_copy_and_test_ids", () => {
   band();
   expect(screen.getByTestId("mf-01-band")).toHaveAttribute("id", "overview-at-a-glance");
   for (const id of ["spread", "spread-funds", "spread-folios", "spread-houses", "mix", "mix-bar", "members", "big", "largest-name", "largest-pct", "houses", "stocks", "small", "ladder", "ladder-line", "small-count", "small-more"]) expect(screen.getByTestId(`mf-01-${id}`)).toBeInTheDocument();
-  expect(screen.getAllByTestId("mf-01-new-chip")).toHaveLength(2);
+  expect(screen.queryAllByTestId("mf-01-new-chip")).toHaveLength(0);
   for (const [id, n] of [["mix-row", 4], ["members-row", 3], ["house-row", 3], ["stock-row", 3], ["small-item", 2], ["ladder-bar", 9]] as const) expect(screen.getAllByTestId(`mf-01-${id}`)).toHaveLength(n);
-  for (const value of ["At a glance", "New", "Spread", "funds", "Counted once, even if in several folios", "folios", "Your accounts with fund houses", "fund houses", "The companies running them", "Mix", "Equity", "Debt", "Gold", "Others", "What your funds hold, by asset class", "Members", "Who holds how much of the family's money", "What's big", "Largest fund", "of your portfolio", "Top fund houses", "Top stocks", "What's small", "2%", "Each bar is one fund, largest first", "For information only"]) expect(screen.getAllByText(value, { exact: true }).length).toBeGreaterThan(0);
+  for (const value of ["At a glance", "Spread", "funds", "Counted once, even if in several folios", "folios", "Your accounts with fund houses", "fund houses", "The companies running them", "Mix", "Equity", "Debt", "Gold", "Others", "What your funds hold, by asset class", "Members", "Who holds how much of the family's money", "What's big", "Largest fund", "of your portfolio", "Top fund houses", "Top stocks", "What's small", "2%", "Each bar is one fund, largest first", "For information only"]) expect(screen.getAllByText(value, { exact: true }).length).toBeGreaterThan(0);
   text("mf-01-source", "From your CAS statements up to 31 Oct 2026");
   text("mf-01-spread-line", "78% in Direct plans · ₹42,000 in SIPs this month");
   text("mf-01-largest-name", "Alpha Flexi Cap Fund");

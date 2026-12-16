@@ -16,6 +16,7 @@ import {
   keepOldReference,
   verifyReference,
   type ReferenceData,
+  type ReferenceEntry,
 } from "./referenceApi";
 import { referenceCopy as copy } from "./referenceCopy";
 import { StatusChip, VerifyPanel } from "./VerifyPanel";
@@ -40,14 +41,26 @@ export interface ReferencePageProps {
   me?: AdminMe;
 }
 
+function countToVerify(rows: ReferenceEntry[]): number {
+  return rows.filter((row) => !row.status.toLowerCase().startsWith("verified")).length;
+}
+
 export function ReferencePage({ initialData, me }: ReferencePageProps) {
   const params = useParams<{ tab?: string }>();
   const navigate = useNavigate();
   const isReviewer = Boolean(me?.role === "reviewer");
   const canEdit = Boolean(me?.permissions.includes("refdata.edit"));
+  const [escalationCount, setEscalationCount] = useState<number | null>(() =>
+    initialData?.tab === "escalation" ? countToVerify(initialData.rows) : null,
+  );
+  const allTabs = ALL_TABS.map((item) =>
+    item.value === "escalation"
+      ? { ...item, label: copy.escalationToVerify(escalationCount ?? 0) }
+      : item,
+  );
   const segments = isReviewer
-    ? ALL_TABS.filter((item) => item.value === "tax_class_overrides")
-    : ALL_TABS;
+    ? allTabs.filter((item) => item.value === "tax_class_overrides")
+    : allTabs;
   const fallbackTab: AnyReferenceTab = isReviewer
     ? "tax_class_overrides"
     : initialData?.tab ?? segments[0].value;
@@ -140,6 +153,9 @@ export function ReferencePage({ initialData, me }: ReferencePageProps) {
       .then((res) => {
         if (!active) return;
         setData(res);
+        if (activeTab === "escalation") {
+          setEscalationCount(countToVerify(res.rows));
+        }
         setSelectedId(res.selected_id || res.rows[0]?.id || "");
       })
       .catch(() => {

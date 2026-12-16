@@ -239,3 +239,14 @@ it("shows neither scores nor ranks and gives every tone a textual sign", async (
   expect(card.querySelector('[data-testid^="ex-score-"]')).toBeNull();
   card.querySelectorAll("[data-tone]").forEach(el => expect(el.textContent).toMatch(/[+\-▲▼=≠]/));
 });
+
+it("stock_count_shows_current_and_exited", async () => {
+  const value = changes();
+  value.summary.stock_count = 6;
+  value.counts.exited = 2;
+  vi.mocked(api.getHoldingsChanges).mockResolvedValue(value);
+  await ready();
+  const countTile = screen.getAllByTestId("ex-track-summary-item").find(el => el.dataset.key === "count")!;
+  expect(countTile).toHaveTextContent("6");
+  expect(countTile).toHaveTextContent("2 exited");
+});

@@ -142,129 +142,68 @@ export function UpdatesList({ schemeId }: UpdatesListProps) {
       ) : (
         <ul
           aria-busy={state.isFiltering ? "true" : undefined}
-          style={{
-            listStyle: "none",
-            margin: 0,
-            padding: 0,
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--space-3)",
-          }}
+          className="divide-y divide-[var(--ui-divider)] rounded-2xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-4"
         >
-          {data.items.map((item) => (
-            <li
-              key={item.id}
-              data-testid="ex-news-item"
-              data-kind={item.kind}
-              data-origin={item.origin}
-              style={{
-                background: "var(--ui-elevated)",
-                border: "1px solid var(--ui-border)",
-                borderRadius: "var(--radius-lg)",
-                padding: "var(--space-3) var(--space-4)",
-                display: "flex",
-                flexDirection: "column",
-                gap: "var(--space-1)",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  gap: "var(--space-2)",
-                }}
+          {data.items.map((item) => {
+            const safeUrl = item.url !== null && /^https?:\/\//i.test(item.url) ? item.url : null;
+            return (
+              <li
+                key={item.id}
+                data-testid="ex-news-item"
+                data-kind={item.kind}
+                data-origin={item.origin}
+                className="relative flex items-center justify-between gap-3 rounded-lg px-2 py-3 hover:bg-[var(--ui-row-hover)]"
               >
-                <span
-                  data-testid="ex-news-kind"
-                  style={{
-                    textTransform: "uppercase",
-                    background: "var(--pos-bg)",
-                    color: "var(--pos-text)",
-                    borderRadius: "999px",
-                    padding: "var(--space-1) var(--space-2)",
-                    fontFamily: "var(--type-caption-font)",
-                    fontSize: "var(--type-caption-size)",
-                    fontWeight: "var(--type-h1-weight)",
-                    lineHeight: "var(--type-caption-line-height)",
-                  }}
-                >
-                  {copy.kindLabels[item.kind]}
-                </span>
-                {item.official && (
-                  <span
-                    data-testid="ex-news-official"
-                    style={{
-                      textTransform: "uppercase",
-                      background: "var(--ui-card)",
-                      color: "var(--ui-text-muted)",
-                      borderRadius: "999px",
-                      padding: "var(--space-1) var(--space-2)",
-                      fontFamily: "var(--type-caption-font)",
-                      fontSize: "var(--type-caption-size)",
-                      fontWeight: "var(--type-h1-weight)",
-                      lineHeight: "var(--type-caption-line-height)",
-                    }}
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      data-testid="ex-news-kind"
+                      className="rounded-full bg-[var(--pos-bg)] px-2 py-0.5 text-xs font-semibold uppercase text-[var(--pos-text)]"
+                    >
+                      {copy.kindLabels[item.kind]}
+                    </span>
+                    {item.official && (
+                      <span
+                        data-testid="ex-news-official"
+                        className="rounded-full bg-[var(--ui-card)] px-2 py-0.5 text-xs font-semibold uppercase text-[var(--ui-text-muted)]"
+                      >
+                        {copy.official}
+                      </span>
+                    )}
+                  </div>
+
+                  <p
+                    data-testid="ex-news-headline"
+                    className="m-0 text-sm font-semibold leading-snug text-[var(--ui-text)]"
                   >
-                    {copy.official}
-                  </span>
-                )}
-              </div>
+                    {item.headline}
+                  </p>
 
-              <p
-                data-testid="ex-news-headline"
-                style={{
-                  margin: 0,
-                  fontFamily: "var(--type-body-medium-font)",
-                  fontSize: "var(--type-body-medium-size)",
-                  fontWeight: "var(--type-body-medium-weight)",
-                  lineHeight: "var(--type-body-medium-line-height)",
-                  color: "var(--ui-text)",
-                }}
-              >
-                {item.headline}
-              </p>
+                  <p className="m-0 text-xs text-[var(--ui-text-muted)]">
+                    <span data-testid="ex-news-meta">
+                      {fill(copy.meta, {
+                        source: item.source_label,
+                        date: formatDate(item.occurred_on),
+                      })}
+                    </span>
+                  </p>
+                </div>
 
-              <p
-                style={{
-                  margin: 0,
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  gap: "var(--space-2)",
-                  fontFamily: "var(--type-caption-font)",
-                  fontSize: "var(--type-caption-size)",
-                  lineHeight: "var(--type-caption-line-height)",
-                  color: "var(--ui-text-muted)",
-                }}
-              >
-                <span data-testid="ex-news-meta">
-                  {fill(copy.meta, {
-                    source: item.source_label,
-                    date: formatDate(item.occurred_on),
-                  })}
-                </span>
-                {item.url !== null && /^https?:\/\//i.test(item.url) && (
+                {safeUrl && (
                   <a
                     data-testid="ex-news-read"
-                    href={item.url}
+                    href={safeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={fill(copy.readName, { headline: item.headline })}
-                    className="focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)]"
-                    style={{
-                      fontWeight: "var(--type-h1-weight)",
-                      color: "var(--pos-text)",
-                      textDecoration: "none",
-                      borderRadius: "var(--radius-sm)",
-                    }}
+                    className="shrink-0 rounded-sm text-sm font-semibold text-[var(--ui-text-muted)] after:absolute after:inset-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
                   >
                     {copy.read}
                   </a>
                 )}
-              </p>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

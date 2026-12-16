@@ -15,7 +15,7 @@ it("header, family scope, segment API, Data as on and the standard line", async 
   await screen.findByTestId("mf-fh-table");
   expect(screen.getByTestId("mf-fh-page")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Folio health" })).toBeInTheDocument();
-  expect(screen.getByText("New", { exact: true })).toBeInTheDocument();
+  expect(screen.queryByText("New", { exact: true })).not.toBeInTheDocument();
   expect(screen.getByText(copy.sub(12))).toBeInTheDocument();
   expect(api.getFolioHealth).toHaveBeenCalledWith({ view: "attention" });
   expect(screen.getByText(/Data as on/)).toBeInTheDocument();

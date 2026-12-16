@@ -28,7 +28,8 @@ const headingStyle = {
 function formatTagRow(
   tag: Tag,
   categoryLabel: string,
-): { line: string; word: string | null } {
+  hidePercentile: boolean,
+): { line: string | null; word: string | null } {
   if (tag.status === "unavailable") {
     return {
       line: copy.missing[(tag as MissingTag).reason],
@@ -36,14 +37,27 @@ function formatTagRow(
     };
   }
 
+  if (
+    hidePercentile &&
+    (tag.key === "returns" ||
+      tag.key === "cost" ||
+      tag.key === "fund_size" ||
+      (tag.key === "risk" && tag.basis !== "riskometer"))
+  ) {
+    return { line: null, word: tag.word };
+  }
+
   switch (tag.key) {
-    case "returns":
+    case "returns": {
+      const cat = categoryLabel.toLowerCase();
+      const template = /\bfunds?$/i.test(cat.trim()) ? copy.returnsLineCategoryAsShown : copy.returnsLine;
       return {
-        line: copy.returnsLine
+        line: template
           .replace("{pct}", formatPercent(tag.pct, { digits: 0 }))
-          .replace("{category}", categoryLabel.toLowerCase()),
+          .replace("{category}", cat),
         word: tag.word,
       };
+    }
     case "consistency":
       return {
         line:
@@ -162,7 +176,7 @@ export function ReportCard({ card, categoryLabel }: ReportCardProps) {
       >
         <tbody>
           {card.tags.map((tag) => {
-            const { line, word } = formatTagRow(tag, categoryLabel);
+            const { line, word } = formatTagRow(tag, categoryLabel, card.pool.flag === "not_ranked" || card.rank_visible === false);
             return (
               <tr
                 key={tag.key}

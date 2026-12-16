@@ -98,6 +98,30 @@ it("explains an undersized pool without showing tags", () => {
   expect(screen.getByTestId("ex-ov-report-unavailable").textContent).toBe(copy.poolUnderMinimum);
   expect(screen.queryByTestId("ex-ov-report-tag")).not.toBeInTheDocument();
 });
+
+it("percentile_line_hidden_when_rank_switch_off", () => {
+  mount(card(value => { value.pool.flag = "not_ranked"; }));
+  expect(screen.getByTestId("ex-ov-report")).toBeInTheDocument();
+  expect(screen.queryByText(/Better than/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Cheaper than/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Larger than/i)).not.toBeInTheDocument();
+  expect(tag("manager").getByTestId("ex-ov-report-line").textContent).toBe(fill(copy.managerLine, { years: "7.6" }));
+});
+
+it("no_doubled_fund_word", () => {
+  renderInShell(<ReportCard card={card()} categoryLabel="Small Cap Fund" />);
+  const line = tag("returns").getByTestId("ex-ov-report-line").textContent ?? "";
+  expect(line).not.toMatch(/\bfund\s+funds\b/i);
+  expect(line).toBe(fill(copy.returnsLineCategoryAsShown, { pct: formatPercent("82.0", { digits: 0 }), category: "small cap fund" }));
+});
+
+it("percentile_hidden_when_rank_visible_false", () => {
+  mount(card(value => { value.rank_visible = false; }));
+  expect(screen.getByTestId("ex-ov-report")).toBeInTheDocument();
+  expect(screen.queryByText(/Better than/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Cheaper than/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Larger than/i)).not.toBeInTheDocument();
+});
 it("uses neutral descriptions in the visible card", () => {
   mount(); expect(screen.getByTestId("ex-ov-report").textContent).not.toMatch(/\b(best|worst|buy|sell|avoid|recommend\w*|good|bad)\b/i);
 });

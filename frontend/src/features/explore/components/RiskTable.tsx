@@ -60,7 +60,7 @@ function formatMetricValue(metric: Pick<Metric, "key" | "unit" | "value">): stri
   });
 }
 
-function renderPlacementOrReason(metric: Metric) {
+function renderPlacementOrReason(metric: Metric, rankVisible: boolean) {
   if (metric.value === null) {
     if (metric.reason === null) return null;
     return (
@@ -68,6 +68,9 @@ function renderPlacementOrReason(metric: Metric) {
         {copy.metricReasons[metric.reason]}
       </span>
     );
+  }
+  if (!rankVisible) {
+    return null;
   }
   if (metric.better === "none" && metric.category_median !== null) {
     return (
@@ -231,7 +234,7 @@ export function RiskTable({ schemeId, planLabel }: RiskTableProps) {
                 <span data-testid="ex-risk-metric-hint" style={captionMutedStyle}>
                   {copy.metricHints[metric.key]}
                 </span>
-                {renderPlacementOrReason(metric)}
+                {renderPlacementOrReason(metric, section.data?.peers.flag !== "not_ranked")}
               </div>
             ))}
           </div>

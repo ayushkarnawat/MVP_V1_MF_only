@@ -11,7 +11,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function show(me = referenceOps) { return render(<MemoryRouter><ReferencePage initialData={escalationQueue} me={me} /></MemoryRouter>); }
 it("state 10 shows five reference rows and the selected comparison panel", () => {
   show(); for (const text of [copy.title, copy.subtitle, copy.refetch, copy.addRow, copy.panelNote, copy.oldLabel, copy.fetchedLabel, copy.sourceNote, copy.publishNote]) expect(screen.getByText(text, { exact: true })).toBeVisible(); expect(screen.getByTestId("mf-ad-reference-seg")).toBeInTheDocument();
-  for (const text of copy.segments) expect(screen.getByText(text, { exact: true })).toBeVisible(); for (const head of copy.headers) expect(screen.getByRole("columnheader", { name: head })).toBeVisible(); expect(screen.getAllByTestId("mf-ad-reference-row")).toHaveLength(5);
+  expect(screen.getByText("Escalation · 3 to verify", { exact: true })).toBeVisible();
+  for (const text of copy.segments.slice(1)) expect(screen.getByText(text, { exact: true })).toBeVisible(); for (const head of copy.headers) expect(screen.getByRole("columnheader", { name: head })).toBeVisible(); expect(screen.getAllByTestId("mf-ad-reference-row")).toHaveLength(5);
   for (const row of escalationQueue.rows) for (const text of [row.kind, row.name, row.fetched_value, row.source_label, row.status]) expect(screen.getAllByText(text, { exact: true }).length).toBeGreaterThan(0);
   expect(screen.getByText("mfa••••@example.test")).toBeVisible(); expect(screen.getByText("mfa••••s@example.test")).toBeVisible(); expect(screen.getByRole("link", { name: copy.openSource })).toHaveAttribute("href", "https://example.test/amfi"); expect(screen.getByTestId("mf-ad-reference-verify")).toHaveTextContent(copy.verify); expect(screen.getByTestId("mf-ad-reference-keep-old")).toHaveTextContent(copy.keepOld);
 });
@@ -44,4 +45,24 @@ it("each backend tab shape maps to a table row", () => {
     .toMatchObject({ name: "Adviser", fetched_value: "INA000", status: "Valid" });
   expect(toReferenceEntry("arn_cache", { arn_code: "ARN-1", distributor_name: "Dist", status: "active" }))
     .toMatchObject({ id: "ARN-1", name: "Dist", status: "active" });
+});
+
+it("escalation_label_count_equals_listed_rows", () => {
+  const threeRows = {
+    ...escalationQueue,
+    rows: escalationQueue.rows.slice(0, 3),
+  };
+  render(<MemoryRouter><ReferencePage initialData={threeRows} me={referenceOps} /></MemoryRouter>);
+  expect(screen.getByText("Escalation · 3 to verify", { exact: true })).toBeVisible();
+  expect(screen.getAllByTestId("mf-ad-reference-row")).toHaveLength(3);
+});
+
+it("escalation_label_has_no_number_when_zero", () => {
+  const zeroUnverified = {
+    ...escalationQueue,
+    rows: escalationQueue.rows.filter((row) => row.status.toLowerCase().startsWith("verified")),
+  };
+  render(<MemoryRouter><ReferencePage initialData={zeroUnverified} me={referenceOps} /></MemoryRouter>);
+  expect(screen.getByText("Escalation", { exact: true })).toBeVisible();
+  expect(screen.queryByText(/to verify/)).not.toBeInTheDocument();
 });

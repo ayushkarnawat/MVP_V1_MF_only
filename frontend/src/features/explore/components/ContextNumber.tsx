@@ -6,7 +6,7 @@ import type { ContextNumberProps } from "./ContextNumber.props";
 const DASH = "—";
 
 /** Row of key fund metrics placed against similar funds. */
-export function ContextNumber({ data }: ContextNumberProps) {
+export function ContextNumber({ data, rankVisible = true }: ContextNumberProps) {
   if (data.status === "unavailable") {
     return null;
   }
@@ -50,7 +50,9 @@ export function ContextNumber({ data }: ContextNumberProps) {
                 : formatPercent(item.value, { digits: 1 });
 
           const placementText =
-            item.placement != null
+            !rankVisible
+              ? null
+              : item.placement != null
               ? copy.contextBetter.replace(
                   "{pct}",
                   formatPercent(item.placement.pct, { digits: 0 }),

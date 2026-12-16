@@ -1415,6 +1415,7 @@ export interface ReportCard {
   status: "ready";
   pool: Pool;
   idcw_growth_twin: boolean;
+  rank_visible?: boolean;
   bands: Band[];
   tags: (ConsistencyTag | LevelTag | RiskometerTag | ManagerTag | MissingTag)[];
 }
@@ -1422,6 +1423,7 @@ export const reportCardSchema = obj<ReportCard>({
   status: lit("ready"),
   pool: poolSchema,
   idcw_growth_twin: bool,
+  rank_visible: optional(bool),
   bands: arr(bandSchema),
   tags: arr(either(consistencyTagSchema, either(levelTagSchema, either(riskometerTagSchema, either(managerTagSchema, missingTagSchema))))),
 });
