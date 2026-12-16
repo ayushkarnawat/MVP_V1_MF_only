@@ -9,8 +9,10 @@ export interface DataSource {
   key: string;
   name: string;
   used_for: string;
-  update_cadence: string;
+  update_cadence: string | null;
   attribution: string | null;
+  data_label?: string | null;
+  loaded?: boolean;
 }
 
 export interface AssetResource<T> {

@@ -17,6 +17,21 @@ export const allocationGreCopy = {
     mfCountedOnce: "Gold Fund is counted once. It is not also in Mutual Funds here.",
     lookThroughApproximate: "Look-through is approximate and updates monthly with fund disclosures.",
   },
+  classBar: {
+    heading: "Where your wealth sits",
+    classLabels: {
+      mutual_funds: "Mutual funds",
+      gold: "Gold",
+      real_estate_net: "Real estate (net of loans)",
+    },
+    untrackedLabels: {
+      direct_stocks: "Direct stocks",
+      fds_bonds: "FDs and bonds",
+      us_stocks: "US stocks",
+    },
+    untrackedSuffix: ": coming soon",
+    marketChangeBasis: "(market-priced assets only)",
+  },
   tiles: {
     gold: "Gold",
     realEstate: "Real Estate",

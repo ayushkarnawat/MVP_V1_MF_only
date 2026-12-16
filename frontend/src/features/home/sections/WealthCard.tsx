@@ -1,11 +1,13 @@
 import { Info } from "lucide-react";
+import type { ContractBWealth } from "@/types/qaFixes";
 import { WealthGraph } from "@/components/wealth-graph/WealthGraph";
 import { ChangeBadge } from "../components/ChangeBadge";
 import type { DateRange } from "../components/DateRangeCalendar";
 import { HideValuesButton } from "../components/HideValuesButton";
 import { PartialDataBadge } from "../../../components/PartialDataBadge";
+import { allocationGreCopy } from "../allocationGreCopy";
 import { periodLabel, wealthCaption } from "../homeCopy";
-import { formatRupees } from "../homeFormat";
+import { formatRupees, formatRupeesWhole } from "../homeFormat";
 import type {
   BenchmarkOptionOut,
   HomePeriod,
@@ -32,6 +34,7 @@ export interface WealthCardProps {
   onInfo?: () => void;
   // The previous period's series is still on screen while the new one loads: dim it and say so.
   refreshing?: boolean;
+  contractWealth?: ContractBWealth | null;
 }
 
 export function WealthCard({
@@ -53,6 +56,7 @@ export function WealthCard({
   onImport,
   onInfo,
   refreshing = false,
+  contractWealth = null,
 }: WealthCardProps) {
   const captionText = wealthCaption(scope, memberName);
 
@@ -83,6 +87,24 @@ export function WealthCard({
 
   const isError = status === "error" || (status !== "loading" && !data);
 
+  const totalDisplay = contractWealth
+    ? formatRupeesWhole(contractWealth.total_rupees)
+    : data
+      ? formatRupees(data.end_value)
+      : "—";
+
+  const changeAmount = contractWealth
+    ? String(contractWealth.market_change.amount_rupees)
+    : data?.change_amount ?? null;
+  const changePct = contractWealth
+    ? String(contractWealth.market_change.pct)
+    : data?.change_pct ?? null;
+  const changeLabel = refreshing
+    ? "Updating…"
+    : contractWealth
+      ? `Portfolio change ${periodLabel(period)} ${allocationGreCopy.classBar.marketChangeBasis}`
+      : `Portfolio change ${periodLabel(period)}`;
+
   const headline =
     status === "data" && data && !data.empty ? (
       <>
@@ -92,7 +114,7 @@ export function WealthCard({
             data-testid="wealth-total"
             className="text-3xl font-bold tracking-tight text-[var(--ui-text)] tabular-nums"
           >
-            {hidden ? "••••••" : formatRupees(data.end_value)}
+            {hidden ? "••••••" : totalDisplay}
           </span>
           <HideValuesButton hidden={hidden} onToggle={onToggleHidden} />
         </div>
@@ -100,12 +122,15 @@ export function WealthCard({
         {/* Change row */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <ChangeBadge
-            amount={data.change_amount}
-            pct={data.change_pct}
+            amount={changeAmount}
+            pct={changePct}
             hidden={hidden}
           />
-          <span className="text-[var(--ui-text-muted)]">
-            {refreshing ? "Updating…" : `Portfolio change ${periodLabel(period)}`}
+          <span
+            data-testid="qf-home-market-change-label"
+            className="text-[var(--ui-text-muted)]"
+          >
+            {changeLabel}
           </span>
         </div>
       </>

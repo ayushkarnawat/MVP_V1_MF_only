@@ -20,3 +20,31 @@ it("data sources page lists AMFI, RBI, NHB RESIDEX, India Post (GODL-India), sta
   }
   expect(screen.getByText("The Unifolio gold rate and index estimates are our own estimates from the public sources above. They are not valuations and are not for tax, loan, legal or sale purposes.")).toBeInTheDocument();
 });
+
+it("first_column_has_a_label_on_every_row", () => {
+  render(<DataSourcesPage sources={sources} />);
+  const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+  expect(rows.length).toBe(sources.length);
+  for (const row of rows) {
+    const firstCell = within(row).getAllByRole("cell")[0];
+    expect(firstCell.textContent?.trim()).not.toBe("");
+  }
+});
+
+it("unloaded_source_says_not_yet_loaded", () => {
+  render(
+    <DataSourcesPage
+      sources={[
+        {
+          key: "nhb",
+          name: "NHB RESIDEX",
+          used_for: "City house price indices",
+          update_cadence: null,
+          attribution: null,
+          loaded: false,
+        },
+      ]}
+    />
+  );
+  expect(screen.getByText("Not yet loaded")).toBeInTheDocument();
+});

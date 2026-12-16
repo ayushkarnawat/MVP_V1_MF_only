@@ -51,6 +51,15 @@ export function formatRupees(value: string | null | undefined): string {
   return isNegative ? `-₹${formatted}` : `₹${formatted}`;
 }
 
+export function formatRupeesWhole(value: number | string | null | undefined): string {
+  if (value == null) return "—";
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return "—";
+    return formatRupees(String(Math.round(value)));
+  }
+  return formatRupees(value);
+}
+
 export function formatCompactRupees(value: string | null | undefined): string {
   const parsed = parseDecimal(value);
   if (!parsed) return "—";
