@@ -1183,3 +1183,12 @@ The merge of the prepared V1 retirement (`batch/sv2-retire`, Codex-15's SB-16, m
 - **IGR Maharashtra and IBJA checked in a real browser:** IGR's copyright policy requires permission for reproduction (contacts confirmed: complaint@, feedback@, idea@igrmaharashtra.gov.in); the 2026-27 ASR guideline PDFs are scans; e-ASR landing pages show no captcha. IBJA site terms are boilerplate; its API FAQ forbids redistribution.
 - Nothing built, nothing sent.
 
+
+## 2026-12-16: QA fixes execution decisions
+- **Base is tag `gold-dispersion-rc7` (`1680b5cf`)**, not `leapswitch-redesign`; the manager confirms. New migrations: 0098 `admin_reminders` built; 0099 stamp-duty rule source not built; 0100 dropped (the duplicate-with-MF notice is computed at read time).
+- **Contract A is additive** over the live `ScoreCard`; user identity stays the UUID, not an integer `family_id`.
+- **Asset consent is not gated by a shared 404** (existing tests expect 200 or 403); only the asset consent routes return 404 when both asset flags are off.
+- **Zero-value members are dropped** from the Home and Investments member lists (fixes the duplicate "Aditi 0" entry); the member switcher uses the family list.
+- **Reminder fallback date:** the second month of scores lands about 22 Jan 2027 (`scorer-v2-monthly` runs on the 22nd), so the Scorer insight-line reminder fires then, not on 16 Jan.
+- **Stamp duty:** Maharashtra (Pune) only, and only from an official rate table with effective dates; Delhi stays "no_rules". No rate is ever guessed.
+- **Tax engine stays unfinished** until the CA's answers arrive; Tax D3 and D4 belong to the manager. The Tax report and every PDF export fail on staging with `print_error`: a server printing-setup problem, not a tax problem.
