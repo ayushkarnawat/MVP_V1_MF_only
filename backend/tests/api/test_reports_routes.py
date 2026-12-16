@@ -69,6 +69,20 @@ def test_document_route_pass_only(report_access):
     assert a.client.get(f'/reports/jobs/{other_job}/document', headers=headers).status_code == 403
 
 
+def test_report_create_conflict_codes(report_access):
+    a = report_access
+    a.backend.mark_done(jobs.user_hash(a.user.id))
+    cooldown = create(a)
+    assert cooldown.status_code == 429
+    assert cooldown.json() == {'code': 'export_cooldown'}
+    a.backend.clock.now += 16
+    job = create(a).json()['job_id']
+    conflict = create(a)
+    assert conflict.status_code == 409
+    assert conflict.json() == {'code': 'export_in_progress', 'job_id': job}
+    assert conflict.json()['code'] != cooldown.json()['code']
+
+
 def test_foreign_jobs_and_download_no_store(report_access):
     a = report_access
     foreign = jobs.create_job(a.other.id, 'family', 0)

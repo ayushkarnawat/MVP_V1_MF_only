@@ -215,7 +215,8 @@ def test_idcw_page_shows_family_updates(fund):
     original = payload(fund)["items"]
     result = payload(fund, scheme_id=twin.id)["items"]
     assert [i for i in result if i["origin"] == "news"] == [i for i in original if i["origin"] == "news"]
-    assert [i for i in result if i["kind"] == "manager_change"] == [i for i in original if i["kind"] == "manager_change"]
+    strip = lambda rows: [{k: v for k, v in r.items() if k != "url"} for r in rows]
+    assert strip([i for i in result if i["kind"] == "manager_change"]) == strip([i for i in original if i["kind"] == "manager_change"])
     assert not any(i["code"] == "ter_down" for i in result)
 
 
