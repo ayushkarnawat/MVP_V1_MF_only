@@ -24,8 +24,9 @@ def tiles(actor=Depends(require_admin("today.view")), db: Session=Depends(get_db
     return email_admin.tiles(db, datetime.now(timezone.utc))
 
 @router.get("/log")
-def log(cursor: datetime | None=None, actor=Depends(require_admin("today.view")), db: Session=Depends(get_db)):
-    return email_admin.log(db, cursor=cursor)
+def log(cursor: datetime | None=None, actor=Depends(require_admin("today.view")),
+        db: Session=Depends(get_db), status: Literal["sent"] | None=None):
+    return email_admin.log(db, cursor=cursor, status=status)
 
 @router.get("/suppressions")
 def suppressions(actor=Depends(require_admin("today.view")), db: Session=Depends(get_db)):

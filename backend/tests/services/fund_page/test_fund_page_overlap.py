@@ -89,7 +89,7 @@ def test_overlap_pct_and_counts_for_f(db, monkeypatch):
     f, _g, _h, _holdings = _seed(db, monkeypatch)
     result = asyncio.run(build_fund_overlap(db, f, _ctx(), TODAY))
 
-    assert result.overlap_pct == "60.0000"
+    assert result.overlap_pct == "60.00"
     assert result.common_stock_count == 3
     assert result.total_stock_count == 3
     assert result.distribution.model_dump() == {
@@ -106,8 +106,8 @@ def test_top_overlap_funds_match_pair_semantics(db, monkeypatch):
     result = asyncio.run(build_fund_overlap(db, f, _ctx(), TODAY))
 
     assert [(row.scheme_id, row.overlap_pct, row.common_stock_count) for row in result.top_overlap_funds] == [
-        (str(g.id), "25.0000", 2),
-        (str(h.id), "10.0000", 1),
+        (str(g.id), "25.00", 2),
+        (str(h.id), "10.00", 1),
     ]
 
 
@@ -149,7 +149,7 @@ def test_comparison_f_vs_g_counts_and_impact_reconcile(db, monkeypatch):
     f, g, _h, _holdings = _seed(db, monkeypatch)
     result = asyncio.run(build_fund_comparison(db, f, g, _ctx(), TODAY))
 
-    assert result.overlap_pct == "25.0000"
+    assert result.overlap_pct == "25.00"
     assert result.counts.model_dump() == {"unique_a": 1, "common": 2, "unique_b": 1}
     assert result.impact.common_both.model_dump() == {"amount": "315.00", "pct": "31.5000"}
     assert result.impact.unique_a.model_dump() == {"amount": "180.00", "pct": "18.0000"}

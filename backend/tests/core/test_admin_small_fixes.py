@@ -20,7 +20,7 @@ def test_reference_data_to_verify_lists_rows(db_session):
     assert {row["status"] for row in reference.rows(db_session, actor, "escalation")} == {"draft", "changed"}
 
 
-def test_email_sent_count_matches_rows(db_session):
+def test_email_sent_count_matches_filtered_rows(db_session):
     kind = db_session.query(NotificationKind).one().key
     now = datetime.now(timezone.utc)
     for key, sent_at, status in (
@@ -35,6 +35,7 @@ def test_email_sent_count_matches_rows(db_session):
             created_at=now - timedelta(days=2), dedupe_key=key,
         ))
     db_session.commit()
-    rows = email_admin.log(db_session, cursor=None)
+    rows = email_admin.log(db_session, cursor=None, status="sent")
     assert email_admin.tiles(db_session, now).sent == 2
     assert len(rows) == 2
+    assert len(email_admin.log(db_session, cursor=None)) == 5

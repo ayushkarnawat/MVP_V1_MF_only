@@ -44,11 +44,13 @@ def tiles(db, now):
     delivered = len({r.provider_id for r in rows if r.kind == "delivered"})
     return EmailTiles(sent, delivered, bounced, str((Decimal(bounced)*100/Decimal(sent)).quantize(Decimal("0.1"))) if sent else "0.0")
 
-def log(db, *, cursor):
-    now = datetime.now(timezone.utc)
+def log(db, *, cursor, status=None):
     query = select(NotificationDelivery, NotificationKind.label, User.email).join(NotificationKind, NotificationKind.key == NotificationDelivery.kind).outerjoin(User, User.id == NotificationDelivery.account_id).where(
-        NotificationDelivery.channel == "email", NotificationDelivery.sent_at >= now-timedelta(days=30),
-        NotificationDelivery.sent_at <= now)
+        NotificationDelivery.channel == "email")
+    if status == "sent":
+        now = datetime.now(timezone.utc)
+        query = query.where(NotificationDelivery.sent_at >= now-timedelta(days=30),
+                            NotificationDelivery.sent_at <= now)
     if cursor is not None:
         query = query.where(NotificationDelivery.created_at < cursor)
     return [EmailLogRow(row.created_at, (email[:1]+"•••@"+email.split("@", 1)[1]) if email and "@" in email else (row.to_masked or "•••"), label, row.status in {"bounced", "complaint"})
