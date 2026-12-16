@@ -66,6 +66,7 @@ export const paths = {
   profile: () => "/profile",
   profilePersonal: () => "/profile/personal",
   profileFamily: () => "/profile/family",
+  profileDocuments: () => "/profile/documents",
   profileConnectedAccounts: () => "/profile/connected-accounts",
   profileSettings: () => "/profile/settings",
   profileNotifications: () => "/profile/settings/notifications",

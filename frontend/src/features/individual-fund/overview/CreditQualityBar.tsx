@@ -2,7 +2,6 @@ import { formatPercent } from "@/lib/format";
 import {
   DEBT_CARD_TITLES,
   DEBT_CREDIT_SUBTITLE,
-  DEBT_REASON_COPY,
 } from "../fundCopy";
 import type { CompositionResponse } from "../types";
 
@@ -29,7 +28,7 @@ export function CreditQualityBar({ composition }: CreditQualityBarProps) {
     const note =
       composition.state_notes?.find(
         (n) => n.card === "allocation_rating" || n.card === "composition"
-      )?.sentence ?? DEBT_REASON_COPY.no_file_for_type;
+      )?.sentence ?? "Ratings not provided.";
 
     return (
       <section

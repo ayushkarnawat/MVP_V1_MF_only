@@ -76,12 +76,12 @@ it("hides the strip when there are no facts", async () => {
   expect(screen.queryByRole("region", { name: copy.worthNoting })).not.toBeInTheDocument();
 });
 
-it("hides the strip on the first visit", async () => {
+it("shows the strip on the first visit", async () => {
   vi.mocked(api.listNotes).mockResolvedValue([]);
   page();
   await screen.findByTestId("mf-02-first-visit");
   await waitFor(() => expect(api.getWorthNoting).toHaveBeenCalled());
-  expect(screen.queryByRole("region", { name: copy.worthNoting })).not.toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: copy.worthNoting })).toBeInTheDocument();
 });
 
 it("hides the strip when the request fails", async () => {

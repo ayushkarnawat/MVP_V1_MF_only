@@ -57,6 +57,7 @@ const cases = [
   [() => paths.profile(), "/profile", "profile"],
   [() => paths.profilePersonal(), "/profile/personal", "profile-personal"],
   [() => paths.profileFamily(), "/profile/family", "profile-family"],
+  [() => paths.profileDocuments(), "/profile/documents", "profile-documents"],
   [() => paths.profileConnectedAccounts(), "/profile/connected-accounts", "profile-connected-accounts"],
   [() => paths.profileSettings(), "/profile/settings", "profile-settings"],
   [() => paths.profileNotifications(), "/profile/settings/notifications", "profile-settings-notifications"],

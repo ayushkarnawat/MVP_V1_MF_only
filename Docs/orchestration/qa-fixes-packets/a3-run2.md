@@ -105,6 +105,8 @@ Files (open them): qa-fixes-mockups/mk-10.html, mk-10.png (light), mk-10.dark.pn
 <div class="note" style="">
 
 
+**Data for A3-5:** the grouped suggestions come from the new route `GET /contacts/suggestions/grouped` (back end lane C3, run 1c), typed `ContractCContacts` in `frontend/src/types/qaFixes.ts`; the existing suggestions route stays for the old strip. Build the hook against the fixture `frontend/src/test/fixtures/qa-fixes/contract-c-contacts.json`. The `ScoreDisclaimer` component from lane A1 is already in your branch (use it in A3-6 on the Insights line).
+
 ## Tasks (tests are written by you with file tools, then Claude runs them)
 
 ### Task A3-5: Contacts (mockup 10; MF-5)

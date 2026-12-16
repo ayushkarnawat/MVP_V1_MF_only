@@ -49,3 +49,15 @@ it("uses singular NEW copy, encodes ids and handles the two unavailable statuses
   expect(rows[1]).toMatchObject({ statusText: "Holdings not available", href: null });
   expect(rows[2]).toMatchObject({ statusText: "One month so far", href: null });
 });
+
+it("percent_shows_max_two_decimals", () => {
+  const longFrac = structuredClone(fxByFund);
+  longFrac.hero.chips[0] = { ...longFrac.hero.chips[0], before: "9.4177", after: "10.0001" };
+  expect(strip(longFrac)).toMatchObject({ before: "9.42", after: "10" });
+});
+
+it("overlap_never_over_100", () => {
+  const overHundred = structuredClone(fxByFund);
+  overHundred.hero.chips[0] = { ...overHundred.hero.chips[0], before: "95.5", after: "104.25" };
+  expect(strip(overHundred)).toMatchObject({ before: "95.5", after: "100" });
+});

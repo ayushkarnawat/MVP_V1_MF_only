@@ -4,7 +4,7 @@ import type { Load } from "../types";
 import type { FundXray } from "../xray/xrayTypes";
 import styles from "./Holdings.module.css";
 import * as copy from "./holdingsViewCopy";
-import { strip } from "./holdingsViewLogic";
+import { formatMaxTwoDecimals, strip } from "./holdingsViewLogic";
 
 export interface ByFundStripProps {
   data: Load<FundXray>;
@@ -22,8 +22,8 @@ export function ByFundStrip({ data }: ByFundStripProps) {
     .replace("{n}", String(facts.changes))
     .replace("{stock}", facts.stock)
     .replace("{direction}", facts.direction)
-    .replace("{a}", facts.before)
-    .replace("{b}", facts.after);
+    .replace("{a}", formatMaxTwoDecimals(facts.before))
+    .replace("{b}", formatMaxTwoDecimals(facts.after));
 
   return (
     <div data-testid="mf-hold-strip" className={`${styles.cd} ${styles.strip}`}>

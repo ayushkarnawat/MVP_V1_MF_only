@@ -73,7 +73,7 @@ export function WhatIfPage(props: WhatIfPageProps & { live?: boolean }) {
         </div>
       )}
 
-      {status === "ready" &&
+      {(status === "ready" || (status === "loading" && step === "sell" && !needsMember)) &&
         (needsMember ? (
           <PickMember members={members} onPickMember={model.pickMember} />
         ) : (
@@ -111,7 +111,7 @@ export function WhatIfPage(props: WhatIfPageProps & { live?: boolean }) {
             {step === "sell" && (
               <SellStep {...props} member={member} draft={draft} request={request}
                 response={{ ...response, lots: [...response.lots, ...model.holdings.filter(holding => !response.lots.some(lot => lot.scheme_id === holding.scheme_id))] }}
-                onDraftChange={setDraft} onNext={model.next} />
+                onDraftChange={setDraft} onNext={model.next} onCalculate={model.runNow} />
             )}
 
             {step === "replace" && (

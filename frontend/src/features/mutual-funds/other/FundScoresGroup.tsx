@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { ScoreDisclaimer } from "@/components/ScoreDisclaimer";
 import { ScoreChip } from "@/features/explore/components/ScoreChip";
 import { exploreScoreCardCopy } from "@/features/explore/exploreCopy";
 import {
@@ -255,6 +256,9 @@ export function FundScoresGroup({ data, onOpenFund }: FundScoresGroupProps) {
             })}
           </tbody>
         </table>
+      </div>
+      <div style={{ marginTop: "var(--space-2)" }}>
+        <ScoreDisclaimer />
       </div>
     </section>
   );

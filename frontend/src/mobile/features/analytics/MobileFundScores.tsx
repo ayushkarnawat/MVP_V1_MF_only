@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { ScoreDisclaimer } from "@/components/ScoreDisclaimer";
 import { compareDecimalStrings } from "@/lib/decimal";
 import { exploreScoreCardCopy } from "@/features/explore/exploreCopy";
 import {
@@ -189,6 +190,9 @@ export function MobileFundScores({ data, onOpenFund }: MobileFundScoresProps) {
           );
         })}
       </ul>
+      <div className="mt-[var(--space-3)]">
+        <ScoreDisclaimer />
+      </div>
     </section>
   );
 }

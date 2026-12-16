@@ -1,0 +1,4 @@
+{"same_money":{"direction":"down","amount_rupees":1981,"rate_change_pct":-15.7,"rate_direction":"down","history_days":218,"history_since":"2026-05-11","one_year_pct":null},
+ "holdings":[{"id":1,"name":"Gold chain","xirr_hint":"needs_year","making_charge_pct":8.0},{"id":2,"name":"SGB 2023-24 Series II","xirr_hint":null,"making_charge_pct":null}],
+ "stamp_duty_request":{"state":"Maharashtra","city":"Pune","value_rupees":8000000,"buyer_kind":"male","purchase_date":"2026-11-02"},
+ "stamp_duty":{"status":"ok","duty_rupees":560000,"registration_rupees":30000,"source":{"name":"IGR Maharashtra","as_of":"2026-04-01"}}}

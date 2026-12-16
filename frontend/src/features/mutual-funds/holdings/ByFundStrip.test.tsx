@@ -26,3 +26,10 @@ it("quietly hides the strip for loading, errors and no changes", () => {
     unmount();
   }
 });
+
+it("percent_shows_max_two_decimals", () => {
+  const longFrac = structuredClone(fxByFund);
+  longFrac.hero.chips[0] = { ...longFrac.hero.chips[0], before: "9.4177", after: "10.1234" };
+  render(<MemoryRouter><ByFundStrip data={loaded(longFrac)} /></MemoryRouter>);
+  expect(screen.getByTestId("mf-hold-strip")).toHaveTextContent("9.42% to 10.12%");
+});

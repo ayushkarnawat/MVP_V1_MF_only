@@ -9,7 +9,6 @@ import { Segmented } from "../components/Segmented";
 import {
   ALLOCATION_TABS,
   DEBT_ALLOCATION_TABS,
-  DEBT_REASON_COPY,
   allocationNote,
   marketCapLabel,
   type AllocationTab,
@@ -172,7 +171,10 @@ export function FundAllocation({
             const debtEmptyNote =
               data.state_notes?.find(
                 (n) => n.card === debtTab || n.card === "composition"
-              )?.sentence ?? DEBT_REASON_COPY.no_file_for_type;
+              )?.sentence ??
+              (debtTab === "allocation_rating"
+                ? "Ratings not provided."
+                : "Holdings not loaded yet.");
 
             if (debtRows.length === 0) {
               return (

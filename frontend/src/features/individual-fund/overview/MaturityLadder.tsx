@@ -2,7 +2,6 @@ import { formatPercent } from "@/lib/format";
 import {
   DEBT_CARD_TITLES,
   DEBT_LADDER_SUBTITLE,
-  DEBT_REASON_COPY,
 } from "../fundCopy";
 import type { CompositionResponse } from "../types";
 
@@ -20,7 +19,7 @@ export function MaturityLadder({ composition }: MaturityLadderProps) {
     const note =
       composition.state_notes?.find(
         (n) => n.card === "allocation_maturity" || n.card === "composition"
-      )?.sentence ?? DEBT_REASON_COPY.no_file_for_type;
+      )?.sentence ?? "Holdings not loaded yet.";
 
     return (
       <section

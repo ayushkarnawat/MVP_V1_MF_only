@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, Lock, X } from "lucide-react";
+import { ApiError } from "../../lib/apiClient";
 import { createReport } from "../../lib/reports/reportsApi";
 import type { ReportJob } from "../../lib/reports/reportsTypes";
 import { REPORT_SECTIONS, REPORTS_COPY } from "./reportsCopy";
@@ -66,6 +67,7 @@ export function CreateTaxReportDialog({
   const [showFolios, setShowFolios] = useState(false);
   const [unknownApart, setUnknownApart] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useRestoreFocus(open);
 
@@ -104,6 +106,7 @@ export function CreateTaxReportDialog({
   async function handleCreate() {
     if (submitting) return;
     setSubmitting(true);
+    setErrorMessage(null);
     try {
       const job = await createReport("tax", {
         tax_year: selectedYear,
@@ -113,6 +116,14 @@ export function CreateTaxReportDialog({
         unknown_apart: unknownApart,
       });
       onCreated?.(job);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        setErrorMessage("A report is already being created. Please wait for it to finish.");
+      } else if (error instanceof ApiError && error.status === 429) {
+        setErrorMessage("Too many report requests. Please wait a moment and try again.");
+      } else {
+        setErrorMessage(REPORTS_COPY.failed);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -282,6 +293,12 @@ export function CreateTaxReportDialog({
             </div>
           </label>
         </div>
+
+        {errorMessage && (
+          <div role="alert" data-testid="qf-report-error" className={styles.hint} style={{ color: "var(--neg-text)" }}>
+            {errorMessage}
+          </div>
+        )}
 
         <div className={styles.footer}>
           <span className={`${styles.xs} ${styles.mu} ${styles.footerSpacer}`}>{rulesLabel}</span>

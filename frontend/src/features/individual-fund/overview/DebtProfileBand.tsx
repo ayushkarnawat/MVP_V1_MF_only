@@ -7,7 +7,6 @@ import {
   DEBT_RISKOMETER_WORDS,
   DEBT_CARD_TITLES,
   DEBT_PROFILE_LABELS,
-  DEBT_REASON_COPY,
   debtPrcSentence,
 } from "../fundCopy";
 import type { CompositionResponse } from "../types";
@@ -87,7 +86,7 @@ export function DebtProfileBand({ composition }: DebtProfileBandProps) {
           {noteSentence(
             composition,
             ["debt_profile", "composition"],
-            DEBT_REASON_COPY.no_file_for_type
+            "Holdings not loaded yet."
           )}
         </p>
       </section>

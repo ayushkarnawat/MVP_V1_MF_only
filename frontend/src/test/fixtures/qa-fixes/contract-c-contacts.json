@@ -1,0 +1,9 @@
+{"groups":[
+ {"key":"distributors","items":[
+  {"id":"arn-1","name":"Anand Rathi Wealth Ltd","name_source":"amfi","arn":"ARN-1234","detail":"Distributor on 3 of your funds"},
+  {"id":"arn-2","name":null,"name_source":null,"arn":"ARN-99887","detail":"Distributor on 1 of your funds"}]},
+ {"key":"houses","items":[
+  {"id":"h-1","name":"Nippon India Mutual Fund","name_source":"static","arn":null,"detail":"Investor service desk"},
+  {"id":"h-2","name":"KFintech","name_source":"static","arn":null,"detail":"Registrar for 2 of your funds"}]},
+ {"key":"regulators","items":[
+  {"id":"r-1","name":"SEBI SCORES","name_source":"sebi","arn":null,"detail":"Raise a complaint about a fund or distributor"}]}]}

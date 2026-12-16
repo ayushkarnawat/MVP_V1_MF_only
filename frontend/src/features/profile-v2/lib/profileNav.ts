@@ -54,9 +54,8 @@ export const PROFILE_NAV: ReadonlyArray<ProfileNavItem> = [
   {
     id: "documents",
     label: "Documents",
-    path: paths.mutualFunds.vault(),
+    path: paths.profileDocuments(),
     icon: FileText,
-    badge: "New",
   },
   {
     id: "settings",

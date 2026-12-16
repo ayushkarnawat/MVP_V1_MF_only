@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { useSearchParams } from "react-router";
+import { getToken } from "@/features/auth/session";
+import { API_BASE_URL, cachedFetch } from "@/lib/apiClient";
 import { useScope } from "@/shell";
+import type { ContactGroup, ContactSuggestion, ContractCContacts } from "@/types/qaFixes";
 import { AddContactDrawer } from "./AddContactDrawer";
 import { ContactCard } from "./ContactCard";
 import { ContactsEmpty } from "./ContactsEmpty";
 import { FundHousesView } from "./FundHousesView";
 import { RoleFilter } from "./RoleFilter";
 import { SuggestionStrip } from "./SuggestionStrip";
-import { deleteContact, dismissSuggestions, getSuggestions, listContacts } from "./contactsApi";
+import { createContact, deleteContact, dismissSuggestions, getSuggestions, listContacts } from "./contactsApi";
 import { contactsCopy } from "./contactsCopy";
 import { roleCounts } from "./contactsLogic";
 import type { ArnSuggestion, ContactOut, ContactRole, ContactsView } from "./contactsTypes";
@@ -24,6 +27,7 @@ export function ContactsPage() {
 
   const [contacts, setContacts] = useState<ContactOut[]>([]);
   const [suggestions, setSuggestions] = useState<ArnSuggestion[]>([]);
+  const [groupedSuggestions, setGroupedSuggestions] = useState<ContractCContacts | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [dismissing, setDismissing] = useState(false);
@@ -40,12 +44,24 @@ export function ContactsPage() {
     setLoading(true);
     setError(false);
     try {
-      const [nextContacts, nextSuggestions] = await Promise.all([
+      const groupedUrl = scopedMemberId
+        ? `${API_BASE_URL}/contacts/suggestions/grouped?member_id=${encodeURIComponent(scopedMemberId)}`
+        : `${API_BASE_URL}/contacts/suggestions/grouped`;
+      const token = getToken();
+      const groupedPromise = cachedFetch(groupedUrl, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      })
+        .then(async (res) => (res.ok ? ((await res.json()) as ContractCContacts) : null))
+        .catch(() => null);
+
+      const [nextContacts, nextSuggestions, nextGrouped] = await Promise.all([
         listContacts(scopedMemberId),
         getSuggestions(scopedMemberId),
+        groupedPromise,
       ]);
       setContacts(nextContacts);
       setSuggestions(nextSuggestions);
+      setGroupedSuggestions(nextGrouped);
     } catch {
       setError(true);
     } finally {
@@ -86,6 +102,29 @@ export function ContactsPage() {
   const handleDelete = async (contactId: string) => {
     await deleteContact(contactId);
     setContacts((prev) => prev.filter((item) => item.id !== contactId));
+  };
+
+  const handleDismissGroup = (key: ContactGroup["key"]) => {
+    setGroupedSuggestions((prev) =>
+      prev ? { groups: prev.groups.filter((g) => g.key !== key) } : prev,
+    );
+  };
+
+  const handleAddGrouped = async (item: ContactSuggestion, typedName: string) => {
+    const chosenName = item.name ?? (typedName.trim() || item.arn || item.id);
+    const saved = await createContact({
+      household_member_id: scopedMemberId,
+      role: item.arn ? "mf_distributor" : "ria",
+      name: chosenName,
+      registration_id: item.arn,
+      source: item.name_source === "amfi" ? "amfi" : item.name_source === "sebi" ? "sebi" : "manual",
+    });
+    setContacts((prev) => [...prev, saved]);
+    setGroupedSuggestions((prev) =>
+      prev
+        ? { groups: prev.groups.map((g) => ({ ...g, items: g.items.filter((i) => i.id !== item.id) })) }
+        : prev,
+    );
   };
 
   const counts = useMemo(() => roleCounts(contacts), [contacts]);
@@ -193,6 +232,9 @@ export function ContactsPage() {
             onAdd={(arn) => setPendingAction({ kind: "arn", arn })}
             onDismiss={() => void handleDismiss()}
             dismissing={dismissing}
+            groupedSuggestions={groupedSuggestions}
+            onAddGrouped={(item, typedName) => { void handleAddGrouped(item, typedName); }}
+            onDismissGroup={handleDismissGroup}
           />
 
           {contacts.length === 0 ? (

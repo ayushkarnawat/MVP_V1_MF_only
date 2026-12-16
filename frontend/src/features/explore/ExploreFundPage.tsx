@@ -22,14 +22,16 @@ import { RiskTable } from "./components/RiskTable";
 import { RollingStatsCard } from "./components/RollingStatsCard";
 import { ScenarioTable } from "./components/ScenarioTable";
 import { SchemeFacts } from "./components/SchemeFacts";
-import { ScoreCard } from "./components/ScoreCard";
+import { ScoreCard, extractNotScoredReason, getNotScoredChipText } from "./components/ScoreCard";
 import { ShortHistoryNote, isShortHistory } from "./components/ShortHistoryNote";
 import { UpdatesList } from "./components/UpdatesList";
 import { VariantSwitch } from "./components/VariantSwitch";
 import { WatchStar } from "./components/WatchStar";
 import { exploreCopy as copy } from "./exploreCopy";
 import { fundTabs, type FundTab } from "./fundTabs";
-import type { CalcSeriesResult, OverviewResult } from "./types";
+import type { ContractAScoreCard } from "@/types/qaFixes";
+import { getFundScore } from "./api";
+import type { CalcSeriesResult, FundScore, OverviewResult, ScoreUnavailable } from "./types";
 import { useExploreSection } from "./useExploreSection";
 
 const READY_TABS = fundTabs.filter((tab) => tab.ready);
@@ -49,6 +51,25 @@ export function ExploreFundPage() {
   const encodedId = encodeURIComponent(schemeId);
   const overview = useExploreSection<OverviewResult>(`/explore/funds/${encodedId}/overview`);
   const calcSeries = useExploreSection<CalcSeriesResult>(`/explore/funds/${encodedId}/calc-series`);
+  const [scoreLoaded, setScoreLoaded] = useState<{
+    id: string;
+    data: FundScore | ContractAScoreCard | ScoreUnavailable | null;
+  } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getFundScore(schemeId, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setScoreLoaded({ id: schemeId, data: res });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setScoreLoaded({ id: schemeId, data: null });
+      });
+    return () => controller.abort();
+  }, [schemeId]);
+
+  const scoreData = scoreLoaded?.id === schemeId ? scoreLoaded.data : null;
+  const notScoredChip = getNotScoredChipText(extractNotScoredReason(scoreData));
   // Owner decision 15 Dec 2026: with too little price history the page shows one line instead of return and
   // risk figures. Until the overview answers (or if it fails) the sections render as before.
   const history = overview.data?.history_status;
@@ -96,6 +117,7 @@ export function ExploreFundPage() {
             <FundHeader
               summary={ctx.summary}
               held={ctx.summary.held}
+              notScoredChip={notScoredChip}
               star={<WatchStar schemeId={ctx.summary.scheme.id} fundName={ctx.summary.scheme.name} />}
               compare={<CompareToggle schemeId={ctx.summary.scheme.id} fundName={ctx.summary.scheme.name} />}
             />
@@ -204,7 +226,7 @@ export function ExploreFundPage() {
                         />
                       )}
                     </SectionState>
-                    <ScoreCard schemeId={schemeId} />
+                    <ScoreCard schemeId={schemeId} prefetched={scoreData} />
                   </>
                 )}
                 {tab.key === "performance" && shortHistory && (

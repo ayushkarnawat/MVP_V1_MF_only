@@ -1,4 +1,5 @@
 import { formatIndianInteger } from "@/lib/format";
+import type { NotScoredReason } from "@/types/qaFixes";
 
 // Sources: approved OD-6; mockups S1, S2, S4, S4b, S8, S14, S22, S24 and S25.
 // fitMessages.truncated follows H1-5; OD-6 has no approved sentence for this code.
@@ -741,22 +742,25 @@ export const exploreNewsCopy = {
   noUpdates: "No news or updates for this fund in the last 12 months.",
 } as const;
 
-// X4-26 score card: wording changed to the 3 Dec approved list by owner decision 9 Dec 2026.
-// Layout keys cardTitle, cardSub, peersChartName, peersCaption: owner-approved 8 Dec (second approval).
+// X4-26 score card: updated for QA fixes (Mockup 1, Mockup 13, SC-1, SC-5, SC-6, SC-9, SC-10).
 export const exploreScoreCardCopy = {
-  cardTitle: "Unifolio Fund Score",
+  cardTitle: "Unifolio score",
   cardSub: "vs similar {category} funds",
   peersChartName: "Scores of the {peers} funds in {category}, this fund marked",
   peersCaption: "Each mark is one fund in the same category and plan. The highlighted mark is this fund.",
-  methodLink: "How is this calculated",
-  asOf: "Score as of {date} · method {version}",
-  rank: "Rank {rank} of {peers} · {category}, {plan} plans · as of {date}",
+  methodLink: "How is this calculated?",
+  asOf: "As of {date}",
+  methodVersion: "method {version}",
+  rank: "Rank {rank} of {peers} · {category}, {plan} plans",
   barLabels: {
     rolling_returns: "Rolling returns", beats_benchmark: "Beats benchmark", market_capture: "Market capture",
     information_ratio: "Information ratio", sortino: "Sortino", valuation: "Valuation", cost: "Cost",
   },
-  weight: "{weight}% weight",
+  weight: "{weight}%",
   barNeutral: "Neutral: not enough data for this part.",
+  barNotAvailable: "not available, counted as 50",
+  bandScale: "Band scale: Weak <35 · Below average 35 · Average 50 · Good 65 · Excellent 80.",
+  disclaimer: "This is information, not advice.",
   notes: {
     provisional: "Provisional: under 7 years of history, scored on 3 years",
     data_incomplete: "Some data is missing: {metrics}.",
@@ -771,6 +775,24 @@ export const exploreScoreCardCopy = {
     data_missing: "Not scored: too much data missing",
     no_published_score: "Not scored yet.",
   },
+  // TODO(copy): owner sign-off pending (SC-9, Mockup 13)
+  notScoredPermanent: {
+    debt: "Not scored: debt funds are not scored",
+    liquid: "Not scored: liquid funds are not scored",
+    arbitrage: "Not scored: arbitrage funds are not scored",
+    index: "Not scored: index funds are not scored",
+    sectoral_thematic: "Not scored: sector funds are not scored",
+    hybrid: "Not scored: hybrid funds are not scored",
+    solution_oriented: "Not scored: solution-oriented funds are not scored",
+    fund_of_funds: "Not scored: fund of funds are not scored",
+  } as Record<NotScoredReason, string>,
+  // TODO(copy): owner sign-off pending (SC-9, Mockup 13)
+  notScoredTemporary: {
+    history_under_3_years: "Score pending: under 3 years of price history",
+    small_group: "Score pending: fewer than 6 funds in this group",
+    plan_unknown: "Score pending: plan type not identified",
+    data_missing: "Score pending: required data not loaded yet",
+  } as Record<NotScoredReason, string>,
   growthTwin: "Scored on the Growth plan of this fund",
   changeUp: "▲ {change} since {date}",
   changeDown: "▼ {change} since {date}",
@@ -782,6 +804,8 @@ export const exploreMethodologyCopy = {
   methodTitle: "How the Unifolio Fund Score works",
   methodVersion: "Method version {version}",
   methodMissing: "The method description is not available right now.",
+  // TODO(copy): owner sign-off pending (SC-7)
+  tieLine: "Ranks use the full-precision score before rounding to one decimal place, so funds with the same displayed score can differ in rank.",
 } as const;
 
 // X4-20 term tips. NEW, drafted by Claude 8 Dec, owner-approved 8 Dec (S15 shows only the "ⓘ" mark).
