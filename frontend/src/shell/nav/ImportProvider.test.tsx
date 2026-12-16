@@ -25,7 +25,7 @@ function Probe() {
   return <>
     <button onClick={() => openImport()}>Generic import</button>
     <button onClick={() => openImport("b /?&")}>Explicit import</button>
-    <output>{JSON.stringify({ path: location.pathname + location.search, state: location.state })}</output>
+    <output data-testid="probe-status">{JSON.stringify({ path: location.pathname + location.search, state: location.state })}</output>
   </>;
 }
 
@@ -40,7 +40,7 @@ it.each([
     </TestScopeProvider>
   </MemoryRouter>);
   fireEvent.click(screen.getByRole("button", { name: button }));
-  expect(JSON.parse(screen.getByRole("status").textContent!)).toEqual({
+  expect(JSON.parse(screen.getByTestId("probe-status").textContent!)).toEqual({
     path: "/portfolio/mutual-funds/analytics?period=1",
     state: { importOverlay: true, importMemberId: member },
   });

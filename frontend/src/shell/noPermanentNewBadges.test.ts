@@ -1,11 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
-import { render, screen } from "@testing-library/react";
+import { createElement } from "react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { AddDataMenu } from "./AddDataMenu";
 import { FocusLayout } from "./layout/FocusLayout";
 import { TestScopeProvider } from "./testing";
+
+afterEach(cleanup);
 
 function walkSourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -23,22 +26,22 @@ function walkSourceFiles(dir: string): string[] {
 
 it("no_back_arrow_left_of_add_data", () => {
   render(
-    <MemoryRouter>
-      <TestScopeProvider>
-        <AddDataMenu />
-      </TestScopeProvider>
-    </MemoryRouter>,
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(TestScopeProvider, null, createElement(AddDataMenu)),
+    ),
   );
   const summary = screen.getByTestId("qf-nav-add-data");
   expect(summary).toHaveClass("list-none");
   expect(summary.querySelector("svg")).toBeNull();
 
   const focusView = render(
-    <MemoryRouter initialEntries={["/import"]}>
-      <TestScopeProvider>
-        <FocusLayout />
-      </TestScopeProvider>
-    </MemoryRouter>,
+    createElement(
+      MemoryRouter,
+      { initialEntries: ["/import"] },
+      createElement(TestScopeProvider, null, createElement(FocusLayout)),
+    ),
   );
   const backLink = focusView.getByRole("link", { name: "Back" });
   expect(backLink.querySelector("svg")).toBeNull();

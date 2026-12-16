@@ -234,7 +234,7 @@ export function RiskTable({ schemeId, planLabel }: RiskTableProps) {
                 <span data-testid="ex-risk-metric-hint" style={captionMutedStyle}>
                   {copy.metricHints[metric.key]}
                 </span>
-                {renderPlacementOrReason(metric, section.data.peers.flag !== "not_ranked")}
+                {renderPlacementOrReason(metric, section.data?.peers.flag !== "not_ranked")}
               </div>
             ))}
           </div>
