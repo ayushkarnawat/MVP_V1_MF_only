@@ -140,9 +140,17 @@ def test_ter_is_month_t(db):
                          ter_value=Decimal(value)))
     db.add(SchemeTer(scheme_id=pool.full[1].scheme_id,
                      reference_period=date(2026, 10, 1), ter_value=Decimal("2")))
+    db.add(SchemeTer(scheme_id=pool.full[1].scheme_id,
+                     reference_period=date(2026, 11, 1), ter_value=None))
     db.flush()
     result = load_inputs(db, pool, AS_OF)
-    assert result.ter == {scheme_id: Decimal("1.2"), pool.full[1].scheme_id: None}
+    assert result.ter == {scheme_id: Decimal("1.2"), pool.full[1].scheme_id: Decimal("2")}
+    from app.services.analytics.scorer_v2.inputs import ter_for
+
+    current = ter_for(db, scheme_id, AS_OF)
+    stale = ter_for(db, pool.full[1].scheme_id, AS_OF)
+    assert (current.value, current.month, current.stale) == (Decimal("1.2"), date(2026, 11, 1), False)
+    assert (stale.value, stale.month, stale.stale) == (Decimal("2"), date(2026, 10, 1), True)
 
 
 def test_bulk_loads_use_constant_query_count(db):

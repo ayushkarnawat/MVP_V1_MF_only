@@ -75,7 +75,7 @@ def test_held_scores_lists_only_unresolved(db):
     assert rows[0].model_dump(mode="json") == {
         "scheme_id": str(SID), "fund_name": "Example Fund 1", "plan": "Regular",
         "old_score": "70.0", "old_band": "Good", "new_score": "45.0", "new_band": "Below Average",
-        "move": "−25.0", "held_reason": None, "why": "Review needed"}
+        "move": "−25.0", "held_reason": None, "why": "Review needed", "incomplete_reason": None}
     assert rows[1].old_score is None and rows[1].move is None
 
 

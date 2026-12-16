@@ -1,5 +1,6 @@
 """Owner review of held monthly score snapshots."""
 from datetime import date, datetime, timezone
+import re
 from typing import Literal
 from uuid import UUID
 
@@ -26,6 +27,7 @@ class HeldRow(BaseModel):
     move: str | None
     held_reason: str | None
     why: str
+    incomplete_reason: str | None = None
 
 
 class HeldScores(BaseModel):
@@ -45,6 +47,18 @@ def _why(reason: str | None) -> str:
 def _unresolved():
     return (FundScoreV2.status == "HELD",
             or_(FundScoreV2.held_reason.is_(None), FundScoreV2.held_reason != "owner_kept"))
+
+
+def _incomplete_reason(row: FundScoreV2) -> str | None:
+    conditions = [value.lower() for value in [row.held_reason, *(row.flags or [])] if value]
+    for condition in conditions:
+        if re.fullmatch(r"pe_missing_month:\d{4}-(0[1-9]|1[0-2])", condition):
+            return condition
+    if "equity_coverage_below_60" in conditions:
+        return "equity_coverage_below_60"
+    if "ter_missing" in conditions or "data_incomplete:ter" in conditions:
+        return "ter_missing"
+    return None
 
 
 def held_scores(db: Session, on: date) -> HeldScores:
@@ -67,7 +81,8 @@ def held_scores(db: Session, on: date) -> HeldScores:
         result.append(HeldRow(scheme_id=row.scheme_id, fund_name=name, plan=row.plan_type.title(),
             old_score=plain(old_score, 1) if old_score is not None else None, old_band=old.band if old else None,
             new_score=plain(row.score, 1) if row.score is not None else None, new_band=row.band,
-            move=move, held_reason=row.held_reason, why=_why(row.held_reason)))
+            move=move, held_reason=row.held_reason, why=_why(row.held_reason),
+            incomplete_reason=_incomplete_reason(row)))
     return HeldScores(as_of=month, rows=result)
 
 

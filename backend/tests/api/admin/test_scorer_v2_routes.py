@@ -53,7 +53,7 @@ def test_routes_list_publish_keep(api, db):
     assert response.json() == {"as_of": "2026-11-30", "rows": [{"scheme_id": str(SID),
         "fund_name": "Example Fund 1", "plan": "Regular", "old_score": "70.0", "old_band": "Good",
         "new_score": "45.0", "new_band": "Below Average", "move": "−25.0", "held_reason": None,
-        "why": "Review needed"}]}
+        "why": "Review needed", "incomplete_reason": None}]}
     body = {"as_of": "2026-11-30", "scheme_ids": [str(SID)], "reason": "Reviewed"}
     assert client.post("/admin/api/scorer-v2/publish", json=body).json() == {"changed": 1}
     record(db, as_of=MONTH.replace(month=12, day=31))

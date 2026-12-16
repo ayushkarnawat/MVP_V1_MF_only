@@ -9,6 +9,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.reference import ExploreFundMetrics, FundScoreV2, NavHistory, Scheme
+from app.schemas.qa_fixes import NotScoredReason, PERMANENT_REASONS
 from app.services.analytics.risk_metrics import years_ago
 from app.services.analytics.scorer_v2.visibility import score_visible
 from app.services.analytics.scheme_universe import canonical_category
@@ -59,6 +60,8 @@ class ScoreCard(BaseModel):
     state: Literal["ready", "held", "provisional", "data_incomplete", "small_peer_group", "not_scored"]
     reason: str | None = None
     text_key: str | None = None
+    not_scored_reason: NotScoredReason | None = None
+    show_disclaimer: bool = True
     score: str | None = None
     band: str | None = None
     score_as_of: date | None = None
@@ -107,6 +110,33 @@ def _not_scored_reason(db: Session, scheme: Scheme, today: date) -> str:
     return "no_published_score"
 
 
+def not_scored_group(category: str | None, reason: str | None) -> NotScoredReason | None:
+    if reason == "plan_unknown":
+        return "plan_unknown"
+    if reason == "small_group":
+        return "small_group"
+    if reason == "history_under_3_years":
+        return "history_under_3_years"
+    if reason is None:
+        return None
+    if reason == "out_of_scope":
+        category = (category or "").lower()
+        groups: tuple[tuple[tuple[str, ...], NotScoredReason], ...] = (
+            (("liquid",), "liquid"),
+            (("arbitrage",), "arbitrage"),
+            (("index", "etf"), "index"),
+            (("sectoral", "thematic"), "sectoral_thematic"),
+            (("solution oriented",), "solution_oriented"),
+            (("fof", "fund of funds"), "fund_of_funds"),
+            (("hybrid",), "hybrid"),
+            (("debt",), "debt"),
+        )
+        for words, code in groups:
+            if any(word in category for word in words):
+                return code
+    return "data_missing"
+
+
 def _bars(row: FundScoreV2 | None, flags: list[str]) -> list[ScoreBar]:
     bars = []
     for key, column, raw_column in zip(COMPONENT_KEYS, _COMPONENT_COLUMNS, _RAW_COLUMNS):
@@ -141,7 +171,9 @@ def score_card(db: Session, scheme_id: UUID, *, now: datetime | None = None) -> 
                   as_of=today, computed_at=now, rank_visible=rank_visible)
     reason = _not_scored_reason(db, basis, today)
     if published is None or reason in {'plan_unknown', 'out_of_scope', 'small_group'}:
+        group = not_scored_group(basis.sebi_category, reason)
         return ScoreCard(**common, state="not_scored", reason=reason,
+                         not_scored_reason=group, show_disclaimer=group not in PERMANENT_REASONS,
                          text_key=NOT_SCORED_TEXT_KEYS[reason], bars=_bars(None, []))
     held = db.scalars(select(FundScoreV2).where(
         FundScoreV2.scheme_id == basis.id, FundScoreV2.status == "HELD", FundScoreV2.as_of > published.as_of,
