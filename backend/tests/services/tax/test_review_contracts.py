@@ -69,7 +69,9 @@ def test_unsupported_fund_does_not_crash_tax_report(tax_book, sold):
     out = report(b)
     assert out.unavailable_funds[0].scheme_id == missing.scheme.id
     assert out.unavailable_funds[0].text == TAX_MISSING
-    assert out.estimated_tax is None if sold else out.unrealised is None
+    # Tax D4: the unsupported fund is left out and listed; the supported sale still totals.
+    assert out.estimated_tax is not None and out.partial
+    assert [(n.fund, n.reason) for n in out.not_included] == [('Unsupported', 'tax_rule_missing')]
     assert len(out.parts[0].realised) == 1
 
 

@@ -98,7 +98,9 @@ function ProtectedAdminLayout() {
         <Route path="imports" element={<QualityPage me={me} />} />
         <Route path="sources" element={<SourcesPage me={me} />} />
         <Route path="settings" element={<SettingsPage me={me} />} />
-        <Route path="settings/tax-rules" element={<TaxRulesPage me={me} />} />
+        <Route path="tax-rules" element={<TaxRulesPage me={me} />} />
+        {/* Tax D3: the page moved to its own menu entry; the old address still opens it. */}
+        <Route path="settings/tax-rules" element={<Navigate to="/admin/tax-rules" replace />} />
         <Route path="reference" element={<ReferencePage me={me} />} />
         <Route path="reference/:tab" element={<ReferencePage me={me} />} />
         <Route path="flags" element={<FlagsPage me={me} />} />

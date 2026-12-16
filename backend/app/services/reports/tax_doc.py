@@ -20,7 +20,7 @@ from app.services.reports.document import KvBlock, NoteBlock, PrintDocument, Pri
 from app.services.tax.classes import TaxClass
 from app.services.tax.report import available_tax_years, tax_report
 from app.services.tax.rules import rule_for
-from app.services.tax.availability import TAX_UNAVAILABLE
+from app.services.tax.availability import NOT_INCLUDED_TITLE, PARTIAL_TOTALS_TEXT, TAX_UNAVAILABLE
 from app.services.tax.whatif_copy import BLOCKED_TEXT
 
 SECTIONS = ['summary', 'realised', 'unrealised', 'idcw', 'schedule']
@@ -179,6 +179,10 @@ def build_tax_document(db, user, params: dict, progress) -> PrintDocument:
                 'Add your tax regime and slab to include them in the estimate.'))
         if part.estimate.surcharge_notice:
             blocks.append(NoteBlock(text=part.estimate.surcharge_notice))
+        # Tax D4: totals below cover what can be worked out; say so and list what is left out.
+        left_out = [item for item in report.not_included if item.member_id == part.member_id]
+        if part.estimate.partial or left_out:
+            blocks.append(NoteBlock(text=PARTIAL_TOTALS_TEXT))
         if 'summary' in params['sections']:
             e = part.estimate
             blocks.append(KvBlock(items=[('Tax year', report.tax_year), ('Realised short-term', amount(None if e.total is None else sum((l.gain for l in part.realised if l.term == 'short'), Decimal(0)))),
@@ -223,6 +227,11 @@ def build_tax_document(db, user, params: dict, progress) -> PrintDocument:
                     selected = [line for line in lines if (line.sold is None) == is_open]
                     if selected:
                         blocks.append(_lot_table(db, selected, unrealised=is_open, show_folios=params['show_folios']))
+        if left_out:
+            blocks.extend([TextBlock(text=NOT_INCLUDED_TITLE), TableBlock(
+                columns=['Fund', 'Sold or held', 'Why', 'Units', 'Value'],
+                rows=[[clean_text(item.fund), 'Sold' if item.kind == 'sold' else 'Held', item.text,
+                       format(item.units, 'f'), amount(item.value)] for item in left_out], numeric=[3, 4])])
         parts.append(PrintPart(heading=clean_text(part.name), blocks=blocks))
         progress(clean_text(part.name), i+1, len(report.parts))
     parts.append(_rules_part(db, report))
@@ -232,6 +241,8 @@ def build_tax_document(db, user, params: dict, progress) -> PrintDocument:
     chips = [f'{members} '+('member' if members == 1 else 'members'), f'{sold} '+('lot sold' if sold == 1 else 'lots sold')]
     if unknown and params['unknown_apart']:
         chips.append(f'{unknown} '+('lot' if unknown == 1 else 'lots')+' with unknown date, listed separately')
+    if report.partial:
+        chips.append('Partial totals')
     chips.append('Rules '+report.rule_version)
     name = report.parts[0].name if report.parts else 'Family'
     label = file_label(name.split()[-1])+'-family' if params['for'] == 'family' else file_label(name)

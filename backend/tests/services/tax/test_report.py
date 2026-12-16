@@ -38,7 +38,8 @@ def test_unknown_date_lots_apart(tax_book):
                units='310.220', opening=True, category='Debt Scheme - Short Duration')
     p = report(b).parts[0]
     assert [(l.fund,l.bought,l.cost,l.gain) for l in p.unknown] == [('Delta Short Duration',None,None,None)]
-    assert p.realised == [] and p.estimate.total == 0
+    # Tax D4: nothing in this member's sales can be worked out, so no figure (not a false 0).
+    assert p.realised == [] and p.estimate.total is None and p.estimate.partial
 
 
 def test_slab_missing_no_figure(tax_book):
@@ -156,12 +157,14 @@ def test_missing_2018_nav_withholds_affected_totals(tax_book, sold):
     other = b.member('Priya')
     b.position(other, 'Known Equity', date(2024, 1, 1), date(2026, 7, 1), value='200000')
     r = report(b, [b.rahul.id, other.id])
+    # Tax D4: only the affected fund is left out; the other member's figures still total.
     if sold:
         assert r.parts[0].estimate.total is None
-        assert (r.realised_lt, r.realised_st, r.estimated_tax, r.lt_exempt, r.lt_taxable) == (None,)*5
-        assert not r.by_amc
+        assert (r.realised_lt, r.realised_st, r.estimated_tax) == (D('190000'), 0, r.parts[1].estimate.total)
+        assert r.realised_partial and [a.amc for a in r.by_amc] == ['Known']
     else:
         assert (r.unrealised, r.unrealised_lt, r.unrealised_st) == (None,)*3
+        assert r.unrealised_partial and r.not_included[0].reason == 'nav_2018_missing'
     assert r.parts[1].estimate.total is not None
 
 

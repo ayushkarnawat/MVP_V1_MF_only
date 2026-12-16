@@ -76,15 +76,26 @@ def test_missing_equity_rule_returns_fund_explanation_and_null_totals(api, tax_b
     assert body['parts'][0]['estimate']['total'] is None
 
 
-def test_missing_rule_withholds_member_tax_components(api, tax_book):
+def test_missing_rule_fund_is_left_out_and_other_totals_stay(api, tax_book):
+    # Tax D4: the fund with no rule is listed as not included; the X1 figures still show.
     from datetime import date
     b = tax_book
     b.position(b.rahul, 'Pending CA', date(2024, 1, 1), date(2026, 9, 1),
                category='Other Scheme - Index Funds')
     body = api.get('/household/aggregate/tax-gains').json()
     estimate = body['parts'][0]['estimate']
-    assert estimate['exempt_used'] is None and estimate['lt_taxable'] is None
-    assert all(line['amount'] is None for line in estimate['lines'])
+    assert estimate['partial'] is True and estimate['total'] == '16780.40'
+    assert (body['estimated_tax'], body['tiles']['estimated_tax']) == ('16780.40', '16780.40')
+    assert (body['partial'], body['realised_partial'], body['unrealised_partial']) == (True, True, False)
+    assert body['not_included'] == [{
+        'member_id': str(b.rahul.id), 'member_name': 'Rahul', 'scheme_id': body['not_included'][0]['scheme_id'],
+        'fund': 'Pending CA', 'kind': 'sold', 'reason': 'tax_rule_missing',
+        'text': "We can't work out tax for this fund yet.", 'units': '100.000', 'value': '13000.00', 'lots': 1}]
+
+
+def test_complete_report_is_not_partial(api):
+    body = api.get('/household/aggregate/tax-gains').json()
+    assert (body['partial'], body['not_included']) == (False, [])
 
 
 @pytest.mark.parametrize('year', ['2025-26','2026-28','bad'])

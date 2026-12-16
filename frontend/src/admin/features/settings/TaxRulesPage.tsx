@@ -1,112 +1,78 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { useNavigate } from "react-router";
+import { AdminPermissionError, AdminRequestError } from "../../lib/adminApi";
 import type { AdminMe } from "../../lib/adminTypes";
 import { Banner } from "../../ui/Banner";
 import { DataTable } from "../../ui/DataTable";
+import { Drawer } from "../../ui/Drawer";
 import { ReasonField } from "../../ui/ReasonField";
-import { Segmented } from "../../ui/Segmented";
+import { formatAdminDate } from "./SettingDrawer";
 import {
   approveTaxRules,
-  fetchTaxRules,
+  changeTaxRules,
+  DATE_FIELDS,
+  fetchTaxRulesPage,
+  inputText,
+  rateLabel,
+  rupeeLabel,
   sendBackTaxRules,
-  type TaxRulesData,
+  sentValue,
+  type RuleValue,
+  type TaxRuleRow,
+  type TaxRuleVersion,
+  type TaxRulesPageData,
 } from "./taxRulesApi";
 import { taxRulesCopy as copy } from "./taxRulesCopy";
 import "./settingsPage.css";
 
 export interface TaxRulesPageProps {
-  initialData?: TaxRulesData;
+  initialData?: TaxRulesPageData;
   me?: AdminMe;
 }
 
-export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
-  const navigate = useNavigate();
-  const [data, setData] = useState<TaxRulesData | null>(initialData ?? null);
-  const [dialogMode, setDialogMode] = useState<"approve" | "send-back" | null>(null);
-  const [reason, setReason] = useState("");
-  const [reasonError, setReasonError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+const ALL_FIELDS = Object.keys(copy.fields);
 
-  const dialogTitleId = useId();
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
+function statusChip(status: string): string {
+  return status === "active" ? "ufa-set-chip-pos" : status === "draft" || status === "approved" ? "ufa-set-chip-warn" : "ufa-set-chip-muted";
+}
+function errorText(error: unknown): string {
+  if (error instanceof AdminPermissionError) return copy.errors.permission_denied;
+  if (error instanceof AdminRequestError && error.detail && copy.errors[error.detail]) return copy.errors[error.detail];
+  return copy.errors.default;
+}
+
+export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
+  const [data, setData] = useState<TaxRulesPageData | null>(initialData ?? null);
+  const [loadError, setLoadError] = useState(false);
+  const [open, setOpen] = useState<{ version: TaxRuleVersion; row: TaxRuleRow } | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [review, setReview] = useState<{ version: TaxRuleVersion; mode: "approve" | "send-back" } | null>(null);
+
+  function load() {
+    fetchTaxRulesPage()
+      .then((res) => {
+        setData(res);
+        setLoadError(false);
+      })
+      .catch(() => setLoadError(true));
+  }
 
   useEffect(() => {
     if (initialData) return;
     let active = true;
-    fetchTaxRules()
+    fetchTaxRulesPage()
       .then((res) => {
         if (active) setData(res);
       })
       .catch(() => {
-        if (active) {
-          setData({
-            available: false,
-            id: "",
-            drafted_by: "",
-            tax_year: "",
-            rows: [],
-            status: "not_available",
-            case_count: 0,
-            cases_pass: false,
-          });
-        }
+        if (active) setLoadError(true);
       });
     return () => {
       active = false;
     };
   }, [initialData]);
 
-  const canApprove = Boolean(
-    data?.available &&
-      me?.role === "reviewer" &&
-      me.permissions.includes("taxrules.approve") &&
-      me.id !== data.drafted_by,
-  );
-
-  function openDialog(mode: "approve" | "send-back", button: HTMLButtonElement) {
-    triggerRef.current = button;
-    setDialogMode(mode);
-    setReason("");
-    setReasonError(null);
-  }
-
-  function closeDialog() {
-    setDialogMode(null);
-    setReasonError(null);
-    triggerRef.current?.focus();
-  }
-
-  function handleDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      closeDialog();
-    }
-  }
-
-  async function handleConfirm() {
-    if (!data || !dialogMode) return;
-    const trimmed = reason.trim();
-    if (!trimmed) {
-      setReasonError(copy.NEW_error);
-      return;
-    }
-    setSubmitting(true);
-    setReasonError(null);
-    try {
-      if (dialogMode === "approve") {
-        await approveTaxRules(data.id, trimmed);
-      } else {
-        await sendBackTaxRules(data.id, trimmed);
-      }
-      setStatusMessage(copy.NEW_saved);
-      closeDialog();
-    } catch {
-      setReasonError(copy.NEW_error);
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const canEdit = Boolean(data?.can_edit);
+  const canReview = Boolean(me?.permissions.includes("taxrules.approve"));
 
   return (
     <div>
@@ -115,219 +81,317 @@ export function TaxRulesPage({ initialData, me }: TaxRulesPageProps) {
           <h1 className="ufa-set-h1">{copy.title}</h1>
           <div className="ufa-set-sub">{copy.subtitle}</div>
         </div>
-        {data?.available ? (
-          <button
-            type="button"
-            className="ufa-btn ufa-btn-o ufa-btn-s"
-            data-clickable=""
-            data-effect="download-case-suite"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="14"
-              height="14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-            </svg>
-            {copy.caseSuite}
-          </button>
-        ) : null}
       </div>
 
-      <Segmented
-        value="tax-rules"
-        onChange={(next) => {
-          if (next === "settings") navigate("/admin/settings");
-        }}
-        items={[
-          { value: "settings", label: copy.segments[0] },
-          { value: "tax-rules", label: copy.segments[1] },
-        ]}
-      />
-
-      {statusMessage ? (
-        <div className="ufa-set-status">
-          <Banner tone="pos" role="status">
-            {statusMessage}
-          </Banner>
+      {data ? (
+        <div className="ufa-set-note" data-testid="mf-ad-taxrules-note">
+          {canEdit ? copy.noteOwner : copy.noteReadOnly}
         </div>
       ) : null}
 
-      {!data || !data.available || data.status === "not_available" ? (
-        <Banner tone="info">{copy.NEW_notAvailable}</Banner>
-      ) : (
-        <>
-          <ol className="ufa-stepper">
-            {copy.steps.map((label, index) => {
-              const isDone = index === 0;
-              const isCurrent = index === 1;
-              return (
-                <li
-                  key={label}
-                  data-testid="mf-ad-taxrules-step"
-                  className="ufa-step-item"
-                  aria-current={isCurrent ? "step" : undefined}
-                >
-                  <div className={`ufa-step${isCurrent ? " is-on" : isDone ? " is-dn" : ""}`}>
-                    <i className="ufa-step-dot" aria-hidden="true">
-                      {isDone ? (
-                        <svg
-                          viewBox="0 0 24 24"
-                          width="12"
-                          height="12"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="m5 12 5 5 9-10" />
-                        </svg>
-                      ) : (
-                        index + 1
-                      )}
-                    </i>
-                    <span>{label}</span>
-                  </div>
-                  {index < copy.steps.length - 1 ? (
-                    <span className="ufa-stepline" aria-hidden="true" />
-                  ) : null}
-                </li>
-              );
-            })}
-          </ol>
+      {!data && !loadError ? <div className="ufa-set-note" role="status">{copy.loading}</div> : null}
+      {loadError ? <Banner tone="neg" role="alert">{copy.loadError}</Banner> : null}
+      {statusMessage ? (
+        <div className="ufa-set-status">
+          <Banner tone="pos" role="status">{statusMessage}</Banner>
+        </div>
+      ) : null}
+      {data && data.versions.length === 0 ? <Banner tone="info">{copy.empty}</Banner> : null}
 
-          <div className="ufa-tx-grid">
-            <div className="ufa-card">
-              <div className="ufa-tx-card-head">
-                <span className="ufa-tx-h3">{copy.comparisonTitle}</span>
-                <span className="ufa-chip ufa-set-chip-warn">{copy.waiting}</span>
-              </div>
-              <DataTable
-                heads={[...copy.headers]}
-                rows={data.rows.map((row) => {
-                  const isChanged = Boolean(row[5] && row[5] !== "Same");
-                  return [
-                    row[0],
-                    row[1],
-                    isChanged && row[2] !== "—" ? <b>{row[2]}</b> : row[2],
-                    isChanged && row[3] !== "—" ? <b>{row[3]}</b> : row[3],
-                    row[4],
-                    isChanged ? (
-                      <span className="ufa-chip ufa-set-chip-info">{row[5]}</span>
-                    ) : (
-                      row[5]
-                    ),
-                  ];
-                })}
-              />
-              <div className="ufa-tx-note">{copy.taxNote}</div>
-            </div>
-
-            <div className="ufa-card ufa-tx-panel">
-              <div className="ufa-tx-h3">{copy.approvalTitle}</div>
-              <div className="ufa-tx-body">{copy.approvalBody}</div>
-
-              <div className="ufa-tx-rw">
-                <span>{copy.draftedBy}</span>
-                <span>
-                  {copy.drafterName} <span className="ufa-chip ufa-set-chip-info">{copy.drafterRole}</span>
-                </span>
-              </div>
-              <div className="ufa-tx-rw">
-                <span>{copy.reviewer}</span>
-                <span>
-                  {copy.reviewerName} <span className="ufa-chip ufa-set-chip-warn">{copy.reviewerRole}</span>
-                </span>
-              </div>
-              <div className="ufa-tx-rw">
-                <span>{copy.suiteLabel}</span>
-                <span>{copy.caseSuiteResult}</span>
-              </div>
-
-              <button
-                type="button"
-                data-testid="mf-ad-taxrules-approve"
-                aria-disabled={!canApprove}
-                className={`ufa-btn${canApprove ? "" : " ufa-btn-off"}`}
-                data-clickable=""
-                data-effect="approve-tax-rules"
-                onClick={(e) => {
-                  if (canApprove) openDialog("approve", e.currentTarget);
-                }}
-              >
-                {copy.approve}
-              </button>
-
-              {me?.id === data.drafted_by && me?.role === "reviewer" ? (
-                <div className="ufa-tx-note">{copy.NEW_ownDraft}</div>
-              ) : null}
-
-              <button
-                type="button"
-                data-testid="mf-ad-taxrules-send-back"
-                className="ufa-btn ufa-btn-o ufa-btn-s"
-                data-clickable=""
-                data-effect="send-back-tax-rules"
-                onClick={(e) => openDialog("send-back", e.currentTarget)}
-              >
-                {copy.sendBack}
-              </button>
-            </div>
+      {data?.versions.map((version) => (
+        <section
+          key={`${version.tax_year}/${version.version_no}`}
+          className="ufa-card ufa-tx-version"
+          data-testid="mf-ad-taxrules-version"
+          aria-label={version.version_label}
+        >
+          <div className="ufa-tx-card-head">
+            <span className="ufa-tx-h3">
+              {version.version_label} ·{" "}
+              {version.effective_to
+                ? copy.fromTo(formatAdminDate(version.effective_from), formatAdminDate(version.effective_to))
+                : copy.from(formatAdminDate(version.effective_from))}
+            </span>
+            <span className={`ufa-chip ${statusChip(version.status)}`}>{copy.statusLabels[version.status] ?? version.status}</span>
           </div>
-        </>
-      )}
-
-      {dialogMode ? (
-        <>
-          <div className="ufa-tx-ov" aria-hidden="true" onClick={closeDialog} />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={dialogTitleId}
-            tabIndex={-1}
-            className="ufa-tx-dlg"
-            onKeyDown={handleDialogKeyDown}
-          >
-            <h2 id={dialogTitleId} className="ufa-h2">
-              {dialogMode === "approve" ? copy.approve : copy.sendBack}
-            </h2>
-            <ReasonField
-              value={reason}
-              onChange={setReason}
-              label={copy.NEW_reason}
-              error={reasonError}
-            />
+          {version.changed_by_owner ? (
+            <div className="ufa-tx-note" data-testid="mf-ad-taxrules-owner-changed">
+              <span className="ufa-chip ufa-set-chip-warn">{copy.ownerChanged}</span>
+              {version.activated_by_name ? ` ${copy.changedBy}: ${version.activated_by_name}.` : null}
+              {version.change_reason ? ` ${copy.reasonLabel}: “${version.change_reason}”` : null}
+            </div>
+          ) : version.approval_note ? (
+            <div className="ufa-tx-note">
+              {copy.note}: {version.approval_note}
+            </div>
+          ) : null}
+          <DataTable
+            compact
+            heads={[...copy.headers]}
+            rowTestIds={version.rows.map(() => "mf-ad-taxrules-row")}
+            rows={version.rows.map((row) => {
+              const editable = canEdit && version.status === "active";
+              return [
+                row.label,
+                row.long_term_after_months ? copy.months(row.long_term_after_months) : copy.none,
+                row.stcg_rate === null ? copy.slab : rateLabel(row.stcg_rate),
+                row.ltcg_rate === null ? copy.slab : rateLabel(row.ltcg_rate),
+                rupeeLabel(row.exemption_amount),
+                <button
+                  key="open"
+                  type="button"
+                  className="ufa-btn ufa-btn-o ufa-btn-s"
+                  data-testid={editable ? "mf-ad-taxrules-change" : "mf-ad-taxrules-view"}
+                  data-clickable=""
+                  data-effect={editable ? "open-tax-rule-change" : "open-tax-rule"}
+                  onClick={() => setOpen({ version, row })}
+                >
+                  {editable ? copy.change : copy.view}
+                </button>,
+              ];
+            })}
+          />
+          {version.status === "draft" && canReview ? (
             <div className="ufa-tx-dlg-actions">
               <button
                 type="button"
-                className="ufa-btn ufa-btn-o"
+                className="ufa-btn ufa-btn-o ufa-btn-s"
+                data-testid="mf-ad-taxrules-send-back"
                 data-clickable=""
-                data-effect="cancel-tax-dialog"
-                onClick={closeDialog}
+                data-effect="send-back-tax-rules"
+                onClick={() => setReview({ version, mode: "send-back" })}
               >
-                {copy.NEW_cancel}
+                {copy.sendBack}
               </button>
               <button
                 type="button"
-                className="ufa-btn"
+                className="ufa-btn ufa-btn-s"
+                data-testid="mf-ad-taxrules-approve"
                 data-clickable=""
-                data-effect="confirm-tax-dialog"
-                disabled={submitting}
-                onClick={handleConfirm}
+                data-effect="approve-tax-rules"
+                onClick={() => setReview({ version, mode: "approve" })}
               >
-                {copy.NEW_confirm}
+                {copy.approve}
               </button>
             </div>
+          ) : null}
+        </section>
+      ))}
+
+      {open && data ? (
+        <RuleDrawer
+          version={open.version}
+          row={open.row}
+          editable={canEdit && open.version.status === "active"}
+          editableFields={data.editable_fields}
+          earliest={data.earliest_effective_from}
+          onClose={() => setOpen(null)}
+          onSaved={(label, from) => {
+            setOpen(null);
+            setStatusMessage(copy.saved(label, formatAdminDate(from)));
+            load();
+          }}
+        />
+      ) : null}
+
+      {review ? (
+        <ReviewDialog
+          version={review.version}
+          mode={review.mode}
+          onClose={() => setReview(null)}
+          onDone={() => {
+            setReview(null);
+            setStatusMessage(copy.reviewSaved);
+            load();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+interface RuleDrawerProps {
+  version: TaxRuleVersion;
+  row: TaxRuleRow;
+  editable: boolean;
+  editableFields: string[];
+  earliest: string | null;
+  onClose: () => void;
+  onSaved: (label: string, from: string) => void;
+}
+
+function RuleDrawer({ version, row, editable, editableFields, earliest, onClose, onSaved }: RuleDrawerProps) {
+  const fields = ALL_FIELDS.filter((field) => editableFields.includes(field));
+  const values = row as unknown as Record<string, unknown>;
+  const initial = Object.fromEntries(fields.map((field) => [field, inputText(field, values[field])]));
+  const [texts, setTexts] = useState<Record<string, string>>(initial);
+  const [effectiveFrom, setEffectiveFrom] = useState("");
+  const [reason, setReason] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const baseId = useId();
+
+  async function submit() {
+    const changed: Record<string, RuleValue> = {};
+    for (const field of fields) {
+      if (texts[field] === initial[field]) continue;
+      const value = sentValue(field, texts[field]);
+      if (value === undefined) {
+        setFormError(copy.errors.invalid_number);
+        return;
+      }
+      changed[field] = value;
+    }
+    if (Object.keys(changed).length === 0) return setFormError(copy.errors.no_change);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)) return setFormError(copy.errors.date_required);
+    if (!reason.trim()) return setFormError(copy.errors.reason_required);
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      const result = await changeTaxRules(version, {
+        changes: [{ tax_class: row.tax_class, bought_from: row.bought_from, bought_before: row.bought_before, values: changed }],
+        effective_from: effectiveFrom,
+        reason: reason.trim(),
+      });
+      onSaved(result.version_label, effectiveFrom);
+    } catch (error) {
+      setFormError(errorText(error));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Drawer title={row.label} onClose={onClose} closeLabel={copy.cancel} testId="mf-ad-taxrules-drawer">
+      <div className="ufa-tx-note">
+        {version.version_label} · {copy.statusLabels[version.status] ?? version.status}
+      </div>
+      {editable ? <div className="ufa-hint" data-testid="mf-ad-taxrules-owner-note">{copy.ownerApproves}</div> : null}
+      <div className="ufa-set-form-grid">
+        {fields.map((field) => {
+          const id = `${baseId}-${field}`;
+          return (
+            <div key={field}>
+              <label htmlFor={id} className="ufa-lbl">{copy.fields[field]}</label>
+              <input
+                id={id}
+                type={DATE_FIELDS.has(field) ? "date" : "text"}
+                inputMode={DATE_FIELDS.has(field) || field.endsWith("_section") ? undefined : "decimal"}
+                className="ufa-inp ufa-set-inp"
+                value={texts[field]}
+                readOnly={!editable}
+                data-testid={`mf-ad-taxrules-field-${field}`}
+                onChange={(event) => setTexts({ ...texts, [field]: event.target.value })}
+              />
+            </div>
+          );
+        })}
+      </div>
+      {row.tax_class === "income" ? <div className="ufa-hint">{copy.incomeNote}</div> : null}
+      {editable ? (
+        <>
+          <div className="ufa-hint">{copy.emptyHint}</div>
+          <div>
+            <label htmlFor={`${baseId}-from`} className="ufa-lbl">{copy.effectiveFrom}</label>
+            <input
+              id={`${baseId}-from`}
+              type="date"
+              min={earliest ?? undefined}
+              className="ufa-inp ufa-set-inp"
+              value={effectiveFrom}
+              data-testid="mf-ad-taxrules-effective-from"
+              onChange={(event) => setEffectiveFrom(event.target.value)}
+            />
+            {earliest ? <div className="ufa-hint">{copy.effectiveHint(formatAdminDate(earliest))}</div> : null}
+          </div>
+          <ReasonField
+            value={reason}
+            onChange={setReason}
+            label={copy.reason}
+            requiredLabel={copy.required}
+            hint={copy.reasonHint}
+            placeholder={copy.reasonExample}
+            testId="mf-ad-taxrules-reason"
+          />
+          {formError ? <Banner tone="neg" role="alert">{formError}</Banner> : null}
+          <div className="ufa-set-drw-footer">
+            <button
+              type="button"
+              className="ufa-btn ufa-set-drw-submit"
+              data-testid="mf-ad-taxrules-save"
+              data-clickable=""
+              data-effect="save-tax-rule-change"
+              disabled={submitting}
+              onClick={submit}
+            >
+              {copy.submit}
+            </button>
+            <button type="button" className="ufa-btn ufa-btn-o" data-clickable="" data-effect="close-drawer" onClick={onClose}>
+              {copy.cancel}
+            </button>
           </div>
         </>
       ) : null}
-    </div>
+    </Drawer>
+  );
+}
+
+interface ReviewDialogProps {
+  version: TaxRuleVersion;
+  mode: "approve" | "send-back";
+  onClose: () => void;
+  onDone: () => void;
+}
+
+function ReviewDialog({ version, mode, onClose, onDone }: ReviewDialogProps) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const titleId = useId();
+  const returnFocus = useRef<HTMLElement | null>(typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null));
+
+  function close() {
+    onClose();
+    returnFocus.current?.focus?.();
+  }
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      close();
+    }
+  }
+  async function confirm() {
+    const trimmed = reason.trim();
+    if (!trimmed) return setError(copy.errors.reason_required);
+    setSubmitting(true);
+    setError(null);
+    try {
+      if (mode === "approve") await approveTaxRules(version, trimmed);
+      else await sendBackTaxRules(version, trimmed);
+      onDone();
+    } catch (err) {
+      const ownDraft = (err instanceof AdminPermissionError || err instanceof AdminRequestError) && err.detail === "own_draft";
+      setError(ownDraft ? copy.ownDraft : copy.reviewError);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="ufa-tx-ov" aria-hidden="true" onClick={close} />
+      <div role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="ufa-tx-dlg" onKeyDown={onKeyDown}>
+        <h2 id={titleId} className="ufa-h2">{mode === "approve" ? copy.approve : copy.sendBack}</h2>
+        <ReasonField value={reason} onChange={setReason} label={copy.reviewReason} error={error} />
+        <div className="ufa-tx-dlg-actions">
+          <button type="button" className="ufa-btn ufa-btn-o" data-clickable="" data-effect="cancel-tax-dialog" onClick={close}>
+            {copy.cancel}
+          </button>
+          <button type="button" className="ufa-btn" data-clickable="" data-effect="confirm-tax-dialog" disabled={submitting} onClick={confirm}>
+            {copy.confirm}
+          </button>
+        </div>
+      </div>
+    </>
   );
 }

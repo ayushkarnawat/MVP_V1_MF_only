@@ -238,3 +238,20 @@ export const surchargeNotIncluded = { ...report, data: { ...data,
   parts: data.parts.map(part => ({ ...part, estimate: { ...part.estimate,
     surcharge_notice: TAX_GAINS_COPY.surchargeNotIncluded } })),
 } } satisfies TaxGainsScreenData;
+// Tax D4: one member's sale and one holding can't be worked out; the other totals still show.
+export const partialTotals = { ...report, data: { ...data,
+  partial: true, realised_partial: true, unrealised_partial: true,
+  not_included: [
+    { member_id: unknownLot.member_id, member_name: "Asha", scheme_id: unknownLot.scheme_id, fund: "Delta Short Duration",
+      kind: "sold", reason: "unknown_date", text: "The purchase date or cost of these units is not known.",
+      units: "310.220", value: "352800.00", lots: 1 },
+    { member_id: data.parts[0].member_id, member_name: "Rahul", scheme_id: "00000000-0000-4000-8000-000000000205",
+      fund: "Crest Index", kind: "held", reason: "price_missing", text: "We don't have a recent price for this fund.",
+      units: "12.500", value: null, lots: 2 },
+  ],
+  parts: [{ ...data.parts[0], estimate: { ...data.parts[0].estimate, partial: false } },
+    { ...data.parts[0], member_id: unknownLot.member_id, name: "Asha", realised: [], unrealised: [], unknown: [unknownLot],
+      estimate: { ...data.parts[0].estimate, member_id: unknownLot.member_id, partial: true, total: null, exempt_used: null,
+        lt_taxable: null, buckets: { equity_st: null, equity_lt: null, slab: null, other_lt: null },
+        lines: data.parts[0].estimate.lines.map(line => ({ ...line, amount: null })) } }],
+} } satisfies TaxGainsScreenData;

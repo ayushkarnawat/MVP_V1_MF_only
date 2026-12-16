@@ -9,6 +9,8 @@ export const ADMIN_NAV: readonly { id: string; label: string; route: string; ico
   { id: "imports", label: "Imports & data quality", route: "/admin/imports", icon: "FileCheck", permission: "dataquality.run" },
   { id: "sources", label: "Source checks", route: "/admin/sources", icon: "ScanSearch", permission: "system.view" },
   { id: "settings", label: "Rules & settings", route: "/admin/settings", icon: "SlidersHorizontal", permission: "settings.draft" },
+  // Tax D3: every admin role can read the tax rules; only an Owner can change them.
+  { id: "tax-rules", label: "Tax rules", route: "/admin/tax-rules", icon: "Percent", permission: "taxrules.edit" },
   { id: "reference", label: "Reference data", route: "/admin/reference", icon: "Database", permission: "refdata.edit" },
   { id: "flags", label: "Feature flags", route: "/admin/flags", icon: "Flag", permission: "flags.edit_staging" },
   { id: "users", label: "Users & support", route: "/admin/users", icon: "Users", permission: "users.support" },
@@ -28,6 +30,7 @@ export function visibleNav(me: AdminMe): typeof ADMIN_NAV[number][] {
   return ADMIN_NAV.filter(entry => {
     if (UNBUILT_MODULES.has(entry.id)) return false;
     if (entry.id === "mf-central" && !me.features.mfcentral) return false;
+    if (entry.id === "tax-rules") return true;
     return can(me, entry.permission)
       || (entry.id === "settings" && ["settings.approve", "taxrules.draft", "taxrules.approve", "taxrules.activate"].some(permission => can(me, permission)))
       || (entry.id === "reference" && can(me, "refdata.taxclass"))

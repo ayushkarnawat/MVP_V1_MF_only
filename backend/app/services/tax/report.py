@@ -17,7 +17,7 @@ from app.models.tax import TaxRuleRow, TaxRuleStatus
 from app.models.user import HouseholdMember
 from app.services.dashboard.nav import get_navs_on_or_before
 from app.services.tax.classes import TaxClass, tax_class_for
-from app.services.tax.availability import UnavailableFund
+from app.services.tax.availability import NOT_INCLUDED_TEXT, UnavailableFund
 from app.services.tax.estimate import MemberEstimate, ZERO, _estimate
 from app.services.tax.lots import IncomeLine, build_lots, income_lines, realised_sales, replay_warnings
 from app.services.tax.profiles import member_tax_profile
@@ -74,6 +74,21 @@ class MemberTaxPart:
 
 
 @dataclass(frozen=True)
+class NotIncluded:
+    """Tax D4: one fund's sales or holdings, for one member and one reason, left out of the totals."""
+    member_id: UUID
+    member_name: str
+    scheme_id: UUID
+    fund: str
+    kind: str  # 'sold' or 'held'
+    reason: str  # a NOT_INCLUDED_TEXT key
+    text: str
+    units: Decimal
+    value: Decimal | None  # sale value, or today's value; None when not known
+    lots: int
+
+
+@dataclass(frozen=True)
 class TaxReport:
     tax_year: str
     rule_version: str
@@ -92,6 +107,39 @@ class TaxReport:
     nav_date: date | None
     unavailable_funds: list[UnavailableFund] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    partial: bool = False
+    realised_partial: bool = False
+    unrealised_partial: bool = False
+    not_included: list[NotIncluded] = field(default_factory=list)
+    # Tax D3: False when a rule version used here was changed by the Owner after the CA review.
+    rules_ca_reviewed: bool = True
+
+
+def _not_included_reason(line: LotLine) -> str:
+    if line.reason in ('tax_rule_missing', 'nav_2018_missing'):
+        return line.reason
+    if line.sold is None and line.value is None and line.cost is not None:
+        return 'price_missing'
+    # No purchase date, or a cost that is not on record (opening balance, missing history,
+    # an unmatched merger, an approximate segregation): the gain cannot be worked out.
+    return 'unknown_date'
+
+
+def _not_included(parts: list[MemberTaxPart]) -> list[NotIncluded]:
+    grouped: dict[tuple, list[LotLine]] = {}
+    for part in parts:
+        left_out = part.unknown + part.unavailable_lots + [l for l in part.unrealised if l.gain is None]
+        for line in left_out:
+            key = (part.member_id, part.name, line.scheme_id, line.fund,
+                   'held' if line.sold is None else 'sold', _not_included_reason(line))
+            grouped.setdefault(key, []).append(line)
+    result = []
+    for (member_id, name, scheme_id, fund, kind, reason), lines in grouped.items():
+        values = [line.value for line in lines]
+        result.append(NotIncluded(member_id, name, scheme_id, fund, kind, reason, NOT_INCLUDED_TEXT[reason],
+            sum((line.units for line in lines), ZERO),
+            sum(values, ZERO) if all(v is not None for v in values) else None, len(lines)))
+    return result
 
 
 def tax_year_bounds(tax_year: str) -> tuple[date, date]:
@@ -219,10 +267,15 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
              unknown if not known else unrealised).append(line)
         profile = member_tax_profile(db,mid,on=on)
         estimate = _estimate(mid,estimate_parts,defaults,profile,dated_rules)
-        if any(not p.rule_available for sale in sales if sale.member_id == mid for p in sale.parts) or member_warnings:
+        # Tax D4: a sale that cannot be worked out is left out of the estimate (bucket_for and
+        # the rule check above already skip it) instead of blanking the member's whole estimate.
+        # Only when nothing at all can be worked out is the estimate withheld.
+        partial = any(line.sold is not None for line in unknown + unavailable_lots) or bool(member_warnings)
+        if partial and not realised:
             estimate = replace(estimate, total=None, exempt_used=None, lt_taxable=None,
                 buckets=dict.fromkeys(estimate.buckets, None),
                 lines=[replace(line, amount=None) for line in estimate.lines])
+        estimate = replace(estimate, partial=partial)
         member_income = [line for line in income if line.member_id == mid]
         parts.append(MemberTaxPart(mid,members[mid].name,estimate,realised,unrealised,unknown,member_income,
                                    sum((line.amount for line in member_income if line.kind == 'tds'),ZERO),
@@ -231,22 +284,30 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
     rule_rows = db.scalars(select(TaxRuleRow).where(TaxRuleRow.version_label.in_(versions),
         TaxRuleRow.status.in_((TaxRuleStatus.ACTIVE,TaxRuleStatus.RETIRED)))).all()
     notes = sorted({row.approval_note for row in rule_rows if row.approval_note})
+    # An Owner-changed version is approved by the person who drafted it (the CA flow refuses that).
+    ca_reviewed = not any(row.approved_by is not None and row.approved_by == row.drafted_by for row in rule_rows)
     all_realised = [line for part in parts for line in part.realised]
-    all_open = [line for part in parts for line in part.unrealised]
-    missing_sales = any(not p.rule_available for sale in sales for p in sale.parts) or bool(warnings)
-    missing_open = any(line.sold is None and line.reason in ('tax_rule_missing', 'nav_2018_missing')
-                       for part in parts for line in part.unavailable_lots)
+    all_open = [line for part in parts for line in part.unrealised if line.gain is not None]
+    not_included = _not_included(parts)
+    # Tax D4: totals cover what can be worked out; the rest is listed in not_included.
+    # A total is withheld (None) only when something is left out and nothing is left to add up.
+    realised_partial = any(part.estimate.partial for part in parts)
+    unrealised_partial = any(item.kind == 'held' for item in not_included)
+    no_sales_figure = realised_partial and not all_realised
+    def total(values):
+        return None if no_sales_figure else sum((v for v in values if v is not None), ZERO)
     def unrealised_sum(term=None):
-        if missing_open or warnings:
+        if unrealised_partial and not all_open:
             return None
-        lines = [line for line in all_open if term is None or line.term == term]
-        return None if any(line.gain is None for line in lines) else sum((line.gain for line in lines),ZERO)
+        return sum((line.gain for line in all_open if term is None or line.term == term), ZERO)
+    estimated = [part.estimate.total for part in parts]
     return TaxReport(tax_year,', '.join(sorted(versions)),'; '.join(notes) or None,parts,
-        None if missing_sales else sum((line.gain for line in all_realised if line.term == 'short'),ZERO),
-        None if missing_sales else sum((line.gain for line in all_realised if line.term == 'long'),ZERO),
-        None if missing_sales else sum((part.estimate.exempt_used for part in parts),ZERO),
-        None if missing_sales else sum((part.estimate.lt_taxable for part in parts),ZERO),
-        None if missing_sales else sum((part.estimate.total for part in parts),ZERO),
+        total(line.gain for line in all_realised if line.term == 'short'),
+        total(line.gain for line in all_realised if line.term == 'long'),
+        total(part.estimate.exempt_used for part in parts),
+        total(part.estimate.lt_taxable for part in parts),
+        None if no_sales_figure or (estimated and all(v is None for v in estimated)) else total(estimated),
         unrealised_sum(),unrealised_sum('long'),unrealised_sum('short'),
-        [] if missing_sales else _amc_gains(all_realised),[part.name for part in parts if part.estimate.slab_missing],
-        min((price[1] for price in prices.values() if price is not None),default=None), unavailable, warnings)
+        _amc_gains(all_realised),[part.name for part in parts if part.estimate.slab_missing],
+        min((price[1] for price in prices.values() if price is not None),default=None), unavailable, warnings,
+        realised_partial or unrealised_partial, realised_partial, unrealised_partial, not_included, ca_reviewed)

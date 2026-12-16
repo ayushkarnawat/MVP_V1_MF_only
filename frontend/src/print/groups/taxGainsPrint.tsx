@@ -1,5 +1,6 @@
 import { useCallback, type ReactNode } from "react";
 import { EstimateCard } from "../../features/mutual-funds/tax-gains/EstimateCard";
+import { NotIncludedCard } from "../../features/mutual-funds/tax-gains/NotIncludedCard";
 import { GainsByFundHouse } from "../../features/mutual-funds/tax-gains/GainsByFundHouse";
 import { TaxTiles } from "../../features/mutual-funds/tax-gains/TaxTiles";
 import { getTaxGains } from "../../features/mutual-funds/tax-gains/taxGainsApi";
@@ -52,6 +53,7 @@ export function TaxGainsSectionPrint() {
           {TAX_GAINS_COPY.noSalesTitle}
         </p>
       )}
+      <NotIncludedCard data={data} />
     </div>
   );
 }

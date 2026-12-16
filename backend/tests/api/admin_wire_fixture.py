@@ -88,6 +88,28 @@ def _seed(db: Session, runtime: DebtFixtureRuntime) -> None:
                           received_at=FIXED_NOW - timedelta(days=3), due_at=FIXED_NOW + timedelta(days=27),
                           status='open', record={}))
     db.commit()
+    _seed_tax_rules(db)
+
+
+def _seed_tax_rules(db: Session) -> None:
+    # Tax D3: the real seeded rule table (migration 0067), as on staging, so the Tax rules page
+    # sample is what the real route sends. Its ids and created_at are not in the page's response.
+    import importlib.util
+    from pathlib import Path
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    from app.services.tax.rules_admin import register
+
+    path = Path(__file__).resolve().parents[2] / 'alembic/versions/0067_tax_rules_seed_2026_27.py'
+    spec = importlib.util.spec_from_file_location('admin_wire_tax_seed', path)
+    seed = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(seed)
+    seed.op = Operations(MigrationContext.configure(db.connection()))
+    seed.upgrade()
+    db.commit()
+    register()
 
 
 def build_admin_fixture() -> DebtFixtureRuntime:
