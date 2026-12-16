@@ -7,7 +7,8 @@ from app.core.decimal_utils import quantize_amount
 from app.services.dashboard.portfolio_schemas import InstrumentBucketOut, zero_unsigned
 from app.services.dashboard.schemas import HoldingRow
 from app.services.dashboard.xirr import DashboardXirrSummary
-from app.services.home.allocation import bucket_class
+from app.services.home.allocation import Allocation, bucket_class
+from app.services.dashboard.household_wealth import wealth_amounts
 from app.schemas.qa_fixes import ContractBWealth
 
 
@@ -18,7 +19,8 @@ _COMING_SOON_LABELS = (
 
 def compute_instrument_allocation(
     holdings: Sequence[HoldingRow], xirr_summary: DashboardXirrSummary, *,
-    wealth: ContractBWealth | None = None, enabled_assets: Sequence[str] = ('gold', 'real_estate'),
+    wealth: ContractBWealth | None = None, allocation: Allocation | None = None,
+    enabled_assets: Sequence[str] = ('gold', 'real_estate'),
 ) -> list[InstrumentBucketOut]:
     valued = [row for row in holdings if not row.nav_unavailable and row.current_value is not None]
     gold = [row for row in valued if bucket_class(row.sebi_category or '', row.scheme_name) == 'gold']
@@ -42,8 +44,16 @@ def compute_instrument_allocation(
         else:
             result.append(InstrumentBucketOut(label=label, status='coming_soon', current_value=None,
                 percentage=None, invested=None, gain_loss=None, xirr=None))
-    if wealth is not None:
-        parts = {c.key: c for c in wealth.classes}
+    if allocation is not None:
+        amounts = {key: quantize_amount(value) for key, value in wealth_amounts(allocation).items()}
+        if valued:
+            amounts['mutual_funds'] = result[0].current_value
+            fund_gold = sum((quantize_amount(Decimal(row.current_value)) for row in gold), Decimal('0.00'))
+            sources = allocation.by_source.get('gold', {})
+            manual_gold = sum((value for source, value in sources.items()
+                               if source not in {'mf_folios', 'gold_inside_other_funds'}), Decimal('0.00'))
+            amounts['gold'] = fund_gold + quantize_amount(manual_gold)
+        total = sum(amounts.values(), Decimal('0.00'))
         for label, key, flag in (('Mutual Funds', 'mutual_funds', None),
                                  ('Gold', 'gold', 'gold'), ('Real Estate', 'real_estate_net', 'real_estate')):
             row = next(r for r in result if r.label == label)
@@ -51,12 +61,13 @@ def compute_instrument_allocation(
                 row.status = 'coming_soon'
                 row.current_value = row.percentage = row.invested = row.gain_loss = row.xirr = None
                 continue
-            part = parts[key]
             row.status = 'live'
-            row.current_value = Decimal(part.value_rupees)
-            row.percentage = Decimal(str(part.share_pct))
-            if flag is not None:
-                row.invested = row.gain_loss = row.xirr = None
-            elif row.invested is not None:
+            row.current_value = amounts[key]
+            row.percentage = (row.current_value / total * 100).quantize(
+                Decimal('0.01'), rounding=ROUND_HALF_UP) if total else Decimal('0.00')
+            if row.invested is not None:
                 row.gain_loss = zero_unsigned(row.current_value - row.invested)
+        gold_bucket = next(row for row in result if row.label == 'Gold')
+        if total and amounts['real_estate_net'] == 0 and gold_bucket.status == 'live':
+            gold_bucket.percentage = Decimal('100.00') - result[0].percentage
     return result

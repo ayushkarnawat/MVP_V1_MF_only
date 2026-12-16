@@ -26,6 +26,7 @@ from app.services.dashboard.portfolio_summary import compute_portfolio_summary
 from app.services.dashboard.value_series import build_portfolio_value_series
 from app.services.dashboard.xirr import calculate_dashboard_xirr
 from app.services.home.context import HomeInputs, ScopeContext, load_home_inputs, resolve_scope
+from app.services.home.allocation import load_allocation
 
 
 router = APIRouter(tags=["portfolio"])
@@ -69,9 +70,13 @@ async def _allocation(db: Session, user: User, member_id: uuid.UUID | None, now_
     # the "sector" view runs (review L5).
     inputs = await _load_inputs(db, ctx, now_ist.date(), lookback_days=15, view="fund")
     xirr_summary = calculate_dashboard_xirr(db, list(ctx.member_ids), list(inputs.holdings))
-    wealth = await household_wealth(db, user.id, ctx, on=now_ist.date(), inputs=inputs)
+    allocation = await load_allocation(db, user.id, scope=ctx.scope,
+        household_member_ids=ctx.member_ids,
+        members=[(uuid.UUID(m.id), m.name) for m in ctx.members] if ctx.scope == 'aggregate' else [],
+        on=now_ist.date())
+    wealth = await household_wealth(db, user.id, ctx, on=now_ist.date(), inputs=inputs, allocation=allocation)
     buckets = compute_instrument_allocation(inputs.holdings, xirr_summary, wealth=wealth,
-                                           enabled_assets=enabled_classes(db, user.id))
+                                           allocation=allocation, enabled_assets=enabled_classes(db, user.id))
     return WealthPortfolioAllocationResponse(
         **_envelope(ctx, inputs, now_ist), members=_members(ctx), buckets=buckets, wealth=wealth,
     )

@@ -66,18 +66,18 @@
     },
     {
       "label": "Gold",
-      "status": "coming_soon",
-      "current_value": null,
-      "percentage": null,
+      "status": "live",
+      "current_value": "0.00",
+      "percentage": "0.00",
       "invested": null,
       "gain_loss": null,
       "xirr": null
     },
     {
       "label": "Real Estate",
-      "status": "coming_soon",
-      "current_value": null,
-      "percentage": null,
+      "status": "live",
+      "current_value": "0.00",
+      "percentage": "0.00",
       "invested": null,
       "gain_loss": null,
       "xirr": null
@@ -91,5 +91,38 @@
       "gain_loss": null,
       "xirr": null
     }
-  ]
+  ],
+  "wealth": {
+    "total_rupees": 0,
+    "classes": [
+      {
+        "key": "mutual_funds",
+        "value_rupees": 0,
+        "share_pct": 0.0,
+        "tracked": true
+      },
+      {
+        "key": "gold",
+        "value_rupees": 0,
+        "share_pct": 0.0,
+        "tracked": true
+      },
+      {
+        "key": "real_estate_net",
+        "value_rupees": 0,
+        "share_pct": 0.0,
+        "tracked": true
+      }
+    ],
+    "untracked": [
+      "direct_stocks",
+      "fds_bonds",
+      "us_stocks"
+    ],
+    "market_change": {
+      "amount_rupees": 0,
+      "pct": 0.0,
+      "basis": "market_priced_assets"
+    }
+  }
 }

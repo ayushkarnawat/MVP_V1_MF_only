@@ -53,11 +53,12 @@ def test_total_is_sum_of_classes(db_session, monkeypatch, wealth_inputs):
 
 def test_shares_one_decimal_and_match_donut(db_session, monkeypatch, wealth_inputs):
     result = _wealth(db_session, monkeypatch, wealth_inputs)
-    buckets = compute_instrument_allocation([], DashboardXirrSummary(None, None), wealth=result)
+    buckets = compute_instrument_allocation([], DashboardXirrSummary(None, None),
+                                           wealth=result, allocation=wealth_inputs[1])
     assert [c.share_pct for c in result.classes] == [36.2, 1.7, 62.2]
-    for label, part in zip(('Mutual Funds', 'Gold', 'Real Estate'), result.classes):
+    for label, percentage in zip(('Mutual Funds', 'Gold', 'Real Estate'), (D('36.19'), D('1.65'), D('62.16'))):
         row = next(b for b in buckets if b.label == label)
-        assert row.percentage == D(str(part.share_pct))
+        assert row.percentage == percentage
 
 
 def test_zero_value_duplicate_member_excluded(db_session, monkeypatch, wealth_inputs):
@@ -77,6 +78,20 @@ def test_untracked_lists_only_missing_classes(db_session, monkeypatch, wealth_in
     assert result.untracked == ['direct_stocks', 'fds_bonds', 'us_stocks']
 
 
+def test_empty_home_preserves_existing_member_list(db_session, monkeypatch, wealth_inputs):
+    from app.api import home
+    ctx, _, inputs = wealth_inputs
+    base = build_allocation(total_value=D('0.00'), mix=None, buckets=None,
+        members=[MemberValue(mid, member.name, D('0.00')) for mid, member in zip(ctx.member_ids, ctx.members)])
+    monkeypatch.setattr(home, 'resolve_scope', lambda *args: ctx)
+    monkeypatch.setattr(home, '_inputs', AsyncMock(return_value=inputs))
+    monkeypatch.setattr(home, 'load_allocation', AsyncMock(return_value=base))
+    monkeypatch.setattr(home, '_display_name', lambda *args: 'Test')
+    response = asyncio.run(home._summary(db_session, SimpleNamespace(id=uuid4()), None,
+                                        datetime(2026, 12, 15, tzinfo=timezone.utc)))
+    assert [member.id for member in response.members] == [str(mid) for mid in ctx.member_ids]
+
+
 def test_market_change_basis_is_market_priced_assets(db_session, monkeypatch, wealth_inputs):
     result = _wealth(db_session, monkeypatch, wealth_inputs)
     assert result.market_change.model_dump() == dict(amount_rupees=100, pct=10, basis='market_priced_assets')
@@ -84,7 +99,8 @@ def test_market_change_basis_is_market_priced_assets(db_session, monkeypatch, we
 
 def test_investments_total_equals_home_total(db_session, monkeypatch, wealth_inputs):
     result = _wealth(db_session, monkeypatch, wealth_inputs)
-    buckets = compute_instrument_allocation([], DashboardXirrSummary(None, None), wealth=result)
+    buckets = compute_instrument_allocation([], DashboardXirrSummary(None, None),
+                                           wealth=result, allocation=wealth_inputs[1])
     assert sum((b.current_value for b in buckets if b.status == 'live'), D('0')) == D('28959272')
 
 

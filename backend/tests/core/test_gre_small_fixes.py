@@ -1,10 +1,9 @@
 from dataclasses import asdict
 from datetime import datetime, timezone
 from uuid import uuid4
-from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException, Request, Response
+from fastapi import HTTPException
 
 from app.models.enums import ConsentAction
 from app.models.notifications import Notification, NotificationDelivery, NotificationKind
@@ -12,20 +11,6 @@ from app.models.real_estate_ref import PinDirectory
 from app.models.user import User
 from app.services.assets import consent, flag_gate, privacy, sources
 from app.services.notifications.kinds import KIND_SEED
-from app.api.assets import get_consent, give_consent, withdraw_consent
-
-
-@pytest.mark.parametrize('action', [None, ConsentAction.GIVEN, ConsentAction.WITHDRAWN])
-def test_consent_routes_404_when_flag_off(db_session, monkeypatch, action):
-    monkeypatch.setattr(flag_gate, 'flag_enabled', lambda *args, **kwargs: False)
-    user = SimpleNamespace(id=uuid4())
-    with pytest.raises(HTTPException) as error:
-        if action is None:
-            get_consent(Response(), user, db_session)
-        else:
-            route = give_consent if action == ConsentAction.GIVEN else withdraw_consent
-            route(Request({'type': 'http'}), user, db_session, datetime.now(timezone.utc))
-    assert error.value.status_code == 404
 
 
 @pytest.mark.parametrize('action', [None, ConsentAction.GIVEN, ConsentAction.WITHDRAWN])

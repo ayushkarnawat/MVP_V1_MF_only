@@ -143,7 +143,7 @@ async def _summary(db: Session, user: User, member_id: uuid.UUID | None, now_ist
     allocation = await load_allocation(db, user.id, scope=ctx.scope, household_member_ids=ctx.member_ids,
         members=[(uuid.UUID(m.id), m.name) for m in ctx.members] if ctx.scope == 'aggregate' else [],
         on=now_ist.date())
-    nonzero = {str(m.member_id) for m in allocation.members if m.value != 0} if allocation.members is not None else None
+    nonzero = ({str(m.member_id) for m in allocation.members if m.value != 0} or None) if allocation.members is not None else None
     summary = build_summary(
         display_name=_display_name(db, user.id, ctx),
         now_ist=now_ist,

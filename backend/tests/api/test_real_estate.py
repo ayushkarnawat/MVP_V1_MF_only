@@ -133,11 +133,15 @@ def test_dashboard_payload_matches_golden_json(client, family):
     seed_family(client, uid)
     response = client.get('/real-estate/dashboard', headers=headers)
     assert response.status_code == 200
-    assert response.json() == payload('re_dashboard_family.json')
+    expected = payload('re_dashboard_family.json')
+    expected['tiles'].update(share_of_tracked_wealth_pct='100', oldest_valuation_date='2025-07-30')
+    assert response.json() == expected
 
 
 def test_empty_payload_matches_golden_json(client, family):
-    assert client.get('/real-estate/dashboard', headers=family[0]).json() == payload('re_empty.json')
+    expected = payload('re_empty.json')
+    expected['tiles'].update(share_of_tracked_wealth_pct=None, oldest_valuation_date=None)
+    assert client.get('/real-estate/dashboard', headers=family[0]).json() == expected
 
 
 def test_member_and_aggregate_share_one_function(client, family, monkeypatch):

@@ -77,18 +77,5 @@
   ],
   "covered_pct": null,
   "mix_as_of": null,
-  "members": [
-    {
-      "id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
-      "name": "ASHA RAO",
-      "value": "0.00",
-      "percentage": "0.00"
-    },
-    {
-      "id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
-      "name": "Dev Rao",
-      "value": "0.00",
-      "percentage": "0.00"
-    }
-  ]
+  "members": []
 }
