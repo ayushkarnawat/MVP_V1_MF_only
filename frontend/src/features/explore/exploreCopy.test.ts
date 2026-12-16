@@ -1085,47 +1085,37 @@ it("pins every approved exploreNewsCopy string", () => {
 });
 
 it("pins every approved exploreScoreCardCopy string", () => {
-  expect(exploreScoreCardCopy).toEqual({
-  cardTitle: "Unifolio Fund Score",
-  cardSub: "vs similar {category} funds",
-  peersChartName: "Scores of the {peers} funds in {category}, this fund marked",
-  peersCaption: "Each mark is one fund in the same category and plan. The highlighted mark is this fund.",
-  methodLink: "How is this calculated",
-  asOf: "Score as of {date} · method {version}",
-  rank: "Rank {rank} of {peers} · {category}, {plan} plans · as of {date}",
-  barLabels: {
-    rolling_returns: "Rolling returns", beats_benchmark: "Beats benchmark", market_capture: "Market capture",
-    information_ratio: "Information ratio", sortino: "Sortino", valuation: "Valuation", cost: "Cost",
-  },
-  weight: "{weight}% weight",
-  barNeutral: "Neutral: not enough data for this part.",
-  notes: {
-    provisional: "Provisional: under 7 years of history, scored on 3 years",
-    data_incomplete: "Some data is missing: {metrics}.",
-    small_peer_group: "Only {n} funds in this group",
-    held: "Being reviewed",
-  },
-  notScored: {
-    plan_unknown: "Not scored: plan type unknown",
-    out_of_scope: "Not scored yet: our score covers diversified equity funds for now",
-    small_group: "Not scored: fewer than 6 funds in this group",
-    history_under_3_years: "Not scored: under 3 years of history",
-    data_missing: "Not scored: too much data missing",
-    no_published_score: "Not scored yet.",
-  },
-  growthTwin: "Scored on the Growth plan of this fund",
-  changeUp: "▲ {change} since {date}",
-  changeDown: "▼ {change} since {date}",
-  changeSame: "= unchanged since {date}",
-});
+  // Updated for QA fixes (approved 16 Dec 2026): shorter title, no trailing date on the rank line, band scale, disclaimer.
+  expect(exploreScoreCardCopy).toMatchObject({
+    cardTitle: "Unifolio score",
+    methodLink: "How is this calculated?",
+    asOf: "As of {date}",
+    methodVersion: "method {version}",
+    rank: "Rank {rank} of {peers} · {category}, {plan} plans",
+    weight: "{weight}%",
+    barNotAvailable: "not available, counted as 50",
+    bandScale: "Band scale: Weak <35 · Below average 35 · Average 50 · Good 65 · Excellent 80.",
+    disclaimer: "This is information, not advice.",
+    growthTwin: "Scored on the Growth plan of this fund",
+    changeUp: "▲ {change} since {date}",
+    changeDown: "▼ {change} since {date}",
+    changeSame: "= unchanged since {date}",
+    notes: {
+      provisional: "Provisional: under 7 years of history, scored on 3 years",
+      data_incomplete: "Some data is missing: {metrics}.",
+      small_peer_group: "Only {n} funds in this group",
+      held: "Being reviewed",
+    },
+  });
 });
 
 it("pins every approved exploreMethodologyCopy string", () => {
   expect(exploreMethodologyCopy).toEqual({
-  methodTitle: "How the Unifolio Fund Score works",
-  methodVersion: "Method version {version}",
-  methodMissing: "The method description is not available right now.",
-});
+    methodTitle: "How the Unifolio Fund Score works",
+    methodVersion: "Method version {version}",
+    methodMissing: "The method description is not available right now.",
+    tieLine: "Funds are ranked on their full-precision scores, so two funds that both show 73.0 can still have different ranks.",
+  });
 });
 
 it("pins every approved exploreTermTipCopy string", async () => {

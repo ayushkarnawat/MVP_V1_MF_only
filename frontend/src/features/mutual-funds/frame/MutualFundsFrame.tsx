@@ -218,6 +218,8 @@ export function MutualFundsFrame({ tab, children, utility, actions: pageActions 
             <button
               type="button"
               role="menuitem"
+              data-clickable=""
+              data-effect="open"
               onClick={() => {
                 setAddMenuOpen(false);
                 openImport(importFor);
@@ -230,6 +232,8 @@ export function MutualFundsFrame({ tab, children, utility, actions: pageActions 
               <button
                 type="button"
                 role="menuitem"
+                data-clickable=""
+                data-effect="open"
                 onClick={() => {
                   setAddMenuOpen(false);
                   navigate(`${paths.goldAdd()}${memberSuffix}`);
@@ -243,6 +247,8 @@ export function MutualFundsFrame({ tab, children, utility, actions: pageActions 
               <button
                 type="button"
                 role="menuitem"
+                data-clickable=""
+                data-effect="open"
                 onClick={() => {
                   setAddMenuOpen(false);
                   navigate(`${paths.realEstateAdd()}${memberSuffix}`);

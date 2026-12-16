@@ -213,7 +213,8 @@ describe("OverviewPage", () => {
     expect(mocks.getHoldingsBundle.mock.calls[0][0]).toEqual({ viewMode: "member", memberId: "m1" });
     expect(mocks.getCoverageGaps).toHaveBeenCalled();
     expect(screen.queryByRole("heading", { name: "Family Members" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add Investment" }));
+    fireEvent.click(screen.getByRole("button", { name: /Add Investment/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Mutual fund (CAS upload)" }));
     expect(openImport).toHaveBeenCalledWith("m1");
   });
   it("marks every control with its effect (interactivity rule)", async () => {

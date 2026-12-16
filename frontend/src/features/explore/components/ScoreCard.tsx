@@ -299,7 +299,7 @@ export function ScoreCard({ schemeId, prefetched }: ScoreCardProps) {
         data-state={data.state}
         style={{ display: "grid", gap: "var(--space-1)" }}
       >
-        {/* Header: "Unifolio score", 34px score + band chip on left; As of + method on right */}
+        {/* Header: "Unifolio score", 34px score + band chip on left; date and method on right */}
         <div
           style={{
             display: "flex",
