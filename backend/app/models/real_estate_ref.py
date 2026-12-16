@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 
 from typing import Any
 
-from sqlalchemy import JSON, CheckConstraint, Date, Numeric, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import JSON, Boolean, CheckConstraint, Date, Numeric, String, Text, UniqueConstraint, Uuid, false
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -47,6 +47,8 @@ class StampDutyRule(Base):
     registration_pct: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
     registration_cap: Mapped[Decimal | None] = mapped_column(Numeric(20, 4))
     source_notification_url: Mapped[str | None] = mapped_column(Text)
+    needs_signoff: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    source_kind: Mapped[str] = mapped_column(Text, nullable=False, default="third_party", server_default="third_party")
     note: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
 

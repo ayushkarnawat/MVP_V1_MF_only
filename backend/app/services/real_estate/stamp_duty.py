@@ -27,6 +27,7 @@ class StampDutyEstimate(BaseModel):
     total: Decimal
     effective_from: date
     source_notification_url: str | None = None
+    source_kind: str = "third_party"
     note: str = ""
 
 
@@ -42,7 +43,17 @@ def load_seed(db: Session, path: Path | None = None) -> int:
         for name in ("duty_pct", "cess_pct", "registration_pct", "registration_cap"):
             setattr(rule, name, Decimal(row[name]) if row[name] is not None else None)
         rule.source_notification_url = row["source_notification_url"]
+        rule.source_kind = row["source_kind"]
+        rule.needs_signoff = row["needs_signoff"]
         rule.note = row["note"]
+        # Refresh the previous seed's availability-date placeholders as well.
+        legacy_key = key | {"effective_from": date(2026, 12, 10)}
+        legacy = db.scalar(select(StampDutyRule).filter_by(**legacy_key))
+        if (legacy is not None and legacy is not rule
+                and legacy.note == "third-party guide; verify against the state notification"):
+            for name in ("duty_pct", "cess_pct", "registration_pct", "registration_cap",
+                         "source_notification_url", "source_kind", "needs_signoff", "note"):
+                setattr(legacy, name, getattr(rule, name))
         db.flush()
     return len(rows)
 
@@ -60,6 +71,7 @@ def estimate(
         StampDutyRule.state_code == state_code, StampDutyRule.property_kind == property_kind,
         StampDutyRule.area_kind == area_kind, StampDutyRule.buyer_kind == effective_buyer,
         StampDutyRule.effective_from <= on,
+        StampDutyRule.needs_signoff.is_(False),
     ).order_by(StampDutyRule.effective_from.desc()).limit(1))
     if rule is None:
         return None
@@ -72,7 +84,7 @@ def estimate(
         base_value=base, duty_pct=rule.duty_pct, cess_pct=rule.cess_pct, stamp_duty=duty,
         registration_pct=rule.registration_pct, registration_cap=rule.registration_cap,
         registration=registration, total=duty + registration, effective_from=rule.effective_from,
-        source_notification_url=rule.source_notification_url, note=rule.note,
+        source_notification_url=rule.source_notification_url, source_kind=rule.source_kind, note=rule.note,
     )
 
 
