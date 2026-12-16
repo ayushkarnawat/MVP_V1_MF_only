@@ -12,7 +12,7 @@ describe("PROFILE_NAV (contract v1.4, spec section 1: one constant for the nav, 
       ["family", "Family Members", "/profile/family"],
       ["connected-accounts", "Connected Accounts", "/profile/connected-accounts"],
       ["folio-health", "Folio health", "/profile/folio-health"],
-      ["documents", "Documents", "/portfolio/mutual-funds/vault"],
+      ["documents", "Documents", "/profile/documents"],
       ["settings", "Settings", "/profile/settings"],
       ["subscription", "Subscription & Billing", "/profile/subscription"],
       ["tax", "Tax Information", "/profile/tax"],
@@ -36,7 +36,7 @@ describe("PROFILE_NAV (contract v1.4, spec section 1: one constant for the nav, 
 
   it("uses the shell path builders (every path equals the builder's output)", () => {
     expect(PROFILE_NAV.map(entry => entry.path)).toEqual([
-      paths.profilePersonal(), paths.profileFamily(), paths.profileConnectedAccounts(), paths.profileFolioHealth(), paths.mutualFunds.vault(), paths.profileSettings(),
+      paths.profilePersonal(), paths.profileFamily(), paths.profileConnectedAccounts(), paths.profileFolioHealth(), paths.profileDocuments(), paths.profileSettings(),
       paths.profileSubscription(), paths.profileTax(), paths.profileDataPrivacy(),
     ]);
     expect(item("settings").children!.map(child => child.path)).toEqual([
@@ -44,14 +44,14 @@ describe("PROFILE_NAV (contract v1.4, spec section 1: one constant for the nav, 
     ]);
   });
 
-  it("matches the shell registry: Documents targets live Vault; every profile item and child retains its path and label", () => {
+  it("matches the shell registry: every profile item and child retains its path and label", () => {
     const registry = buildRegistry();
     for (const entry of PROFILE_NAV) {
-      const routeId = entry.id === "documents" ? "portfolio-mutual-funds-vault" : `profile-${entry.id}`;
+      const routeId = `profile-${entry.id}`;
       const route = registry.find(candidate => candidate.id === routeId);
       expect(route?.path, entry.id).toBe(entry.path);
-      expect(route?.label, entry.id).toBe(entry.id === "documents" ? "Vault" : entry.label);
-      if (entry.id === "documents") expect(route).toMatchObject({ status: "live", layout: "app", path: "/portfolio/mutual-funds/vault" });
+      expect(route?.label, entry.id).toBe(entry.label);
+      if (entry.id === "documents") expect(route).toMatchObject({ status: "live", layout: "app", path: "/profile/documents" });
       for (const child of entry.children ?? []) {
         const childRoute = registry.find(candidate => candidate.id === `profile-${entry.id}-${child.id}`);
         expect(childRoute?.path, child.id).toBe(child.path);
@@ -64,7 +64,7 @@ describe("PROFILE_NAV (contract v1.4, spec section 1: one constant for the nav, 
 describe("isNavItemCurrent", () => {
   it.each([
     ["folio-health", "/profile/folio-health", true],
-    ["documents", "/portfolio/mutual-funds/vault", true],
+    ["documents", "/profile/documents", true],
     ["documents", "/profile/personal", false],
     ["family", "/profile/family", true],
     ["family", "/profile/Family", true],

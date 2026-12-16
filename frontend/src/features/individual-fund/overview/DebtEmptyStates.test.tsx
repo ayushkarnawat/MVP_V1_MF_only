@@ -26,7 +26,7 @@ describe("Debt empty states", () => {
         <MaturityLadder composition={emptyDebtComposition} />
         <TopHoldings
           schemeId="debt-1"
-          composition={{ status: "ready", data: emptyDebtComposition, reason: null, retry: () => {} }}
+          composition={{ status: "ready", data: emptyDebtComposition, error: null, reason: null, retry: () => {} }}
         />
       </>,
     );
@@ -39,7 +39,7 @@ describe("Debt empty states", () => {
       <>
         <CreditQualityBar composition={emptyDebtComposition} />
         <FundAllocation
-          composition={{ status: "ready", data: emptyDebtComposition, reason: null, retry: () => {} }}
+          composition={{ status: "ready", data: emptyDebtComposition, error: null, reason: null, retry: () => {} }}
           currentValue={null}
         />
       </>,

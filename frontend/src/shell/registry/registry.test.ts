@@ -62,6 +62,7 @@ const urlMap = [
   ["profile", "/profile"],
   ["profile-personal", "/profile/personal"],
   ["profile-family", "/profile/family"],
+  ["profile-documents", "/profile/documents"],
   ["profile-connected-accounts", "/profile/connected-accounts"],
   ["profile-settings", "/profile/settings"],
   ["profile-settings-notifications", "/profile/settings/notifications"],

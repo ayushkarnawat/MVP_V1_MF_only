@@ -13,8 +13,8 @@ function Probe() {
   return <output data-testid="location">{location.pathname}</output>;
 }
 
-const LABELS = ["Personal Information", "Family Members", "Connected Accounts", "Folio healthNew", "DocumentsNew", "Settings", "Subscription & Billing", "Tax Information", "Data & Privacy"];
-const HREFS = ["/profile/personal", "/profile/family", "/profile/connected-accounts", "/profile/folio-health", "/portfolio/mutual-funds/vault", "/profile/settings", "/profile/subscription", "/profile/tax", "/profile/data-privacy"];
+const LABELS = ["Personal Information", "Family Members", "Connected Accounts", "Folio healthNew", "Documents", "Settings", "Subscription & Billing", "Tax Information", "Data & Privacy"];
+const HREFS = ["/profile/personal", "/profile/family", "/profile/connected-accounts", "/profile/folio-health", "/profile/documents", "/profile/settings", "/profile/subscription", "/profile/tax", "/profile/data-privacy"];
 
 // The nav is tested on its own: every Profile route counts as live here, so these tests do not depend on which route files are already switched on (routes.test.tsx checks the real registry).
 const LIVE_ROUTES = buildRegistry().map(route => route.id.startsWith("profile") ? { ...route, status: "live" as const } : route);
@@ -56,7 +56,7 @@ describe("ProfileNav", () => {
     ["/profile/family", "Family Members"],
     ["/profile/connected-accounts", "Connected Accounts"],
     ["/profile/folio-health", "Folio healthNew"],
-    ["/portfolio/mutual-funds/vault", "DocumentsNew"],
+    ["/profile/documents", "Documents"],
     ["/profile/settings", "Settings"],
     ["/profile/settings/security", "Settings"],
     ["/profile/settings/import-history", "Settings"],
