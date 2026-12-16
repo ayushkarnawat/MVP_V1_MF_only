@@ -1703,6 +1703,10 @@ export const scoreReadySchema = obj<FundScore>({
   state: lit<ScoreState>("ready", "held", "provisional", "data_incomplete", "small_peer_group", "not_scored"),
   reason: nullable(lit(...notScoredReasons)),
   text_key: nullable(lit(...notScoredReasons.map((reason) => `not_scored.${reason}` as const))),
+  not_scored_reason: optional(nullable(lit<QaNotScoredReason>(
+    "debt", "liquid", "arbitrage", "index", "sectoral_thematic", "hybrid", "solution_oriented",
+    "fund_of_funds", "history_under_3_years", "small_group", "plan_unknown", "data_missing",
+  ))),
   score: nullable(decimal),
   band: scoreBand,
   score_as_of: nullable(date),

@@ -1,4 +1,5 @@
 import { formatIndianInteger } from "@/lib/format";
+import type { NotScoredReason } from "@/types/qaFixes";
 
 // Sources: approved OD-6; mockups S1, S2, S4, S4b, S8, S14, S22, S24 and S25.
 // fitMessages.truncated follows H1-5; OD-6 has no approved sentence for this code.
@@ -784,14 +785,14 @@ export const exploreScoreCardCopy = {
     hybrid: "Not scored: hybrid funds are not scored",
     solution_oriented: "Not scored: solution-oriented funds are not scored",
     fund_of_funds: "Not scored: fund of funds are not scored",
-  },
+  } as Record<NotScoredReason, string>,
   // TODO(copy): owner sign-off pending (SC-9, Mockup 13)
   notScoredTemporary: {
     history_under_3_years: "Score pending: under 3 years of price history",
     small_group: "Score pending: fewer than 6 funds in this group",
     plan_unknown: "Score pending: plan type not identified",
     data_missing: "Score pending: required data not loaded yet",
-  },
+  } as Record<NotScoredReason, string>,
   growthTwin: "Scored on the Growth plan of this fund",
   changeUp: "▲ {change} since {date}",
   changeDown: "▼ {change} since {date}",

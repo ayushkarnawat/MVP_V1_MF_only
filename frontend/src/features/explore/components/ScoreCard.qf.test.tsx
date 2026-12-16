@@ -4,8 +4,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { renderInShell } from "@/shell/testing";
 import { invalidateApiCache } from "@/lib/apiClient";
 import { PERMANENT_REASONS, type ContractAScoreCard, type NotScoredReason } from "@/types/qaFixes";
-import contractScoreCard from "../../../../../Docs/orchestration/qa-fixes-fixtures/contract-a-score-card.json";
-import contractNotScoredIndex from "../../../../../Docs/orchestration/qa-fixes-fixtures/contract-a-not-scored-index.json";
+import contractScoreCard from "@/test/fixtures/qa-fixes/contract-a-score-card.json";
+import contractNotScoredIndex from "@/test/fixtures/qa-fixes/contract-a-not-scored-index.json";
 import notHeldSummary from "../../individual-fund/fixtures/summary_not_held.json";
 import heldSummary from "../fixtures/summary_held.json";
 import overviewFixture from "../fixtures/overview.json";
@@ -34,7 +34,7 @@ async function renderContractCard(payload: ContractAScoreCard | { status: "unava
   return view;
 }
 
-function stubFundPageFetch(scorePayload: ContractAScoreCard, summary = heldSummary) {
+function stubFundPageFetch(scorePayload: ContractAScoreCard, summary: { scheme: { id: string } } = heldSummary) {
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>().mockImplementation(async (url) => {
@@ -97,7 +97,7 @@ it.each(PERMANENT_REASONS)("permanent_reason_renders_one_chip_and_no_card: %s", 
     ...notScoredIndexFixture,
     not_scored_reason: reason,
   };
-  stubFundPageFetch(payload, notHeldSummary as typeof heldSummary);
+  stubFundPageFetch(payload, notHeldSummary);
   renderInShell(
     <Routes>
       <Route path="/explore/funds/:schemeId/*" element={<ExploreFundPage />} />

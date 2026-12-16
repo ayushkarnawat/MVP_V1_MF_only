@@ -57,10 +57,14 @@ export function extractNotScoredReason(raw: ScorePayload | null | undefined): st
   return raw.not_scored_reason ?? raw.reason ?? null;
 }
 
+function isContractScoreCard(raw: FundScore | ContractAScoreCard): raw is ContractAScoreCard {
+  return "parts" in raw && Array.isArray(raw.parts);
+}
+
 function normalizeScore(raw: ScorePayload | null): NormalizedScore | null {
   if (!raw || ("status" in raw && raw.status === "unavailable")) return null;
 
-  if ("parts" in raw && Array.isArray(raw.parts)) {
+  if (isContractScoreCard(raw)) {
     const isNotScored = raw.not_scored_reason !== null || raw.score === null;
     return {
       state: isNotScored ? "not_scored" : "ready",
@@ -258,7 +262,8 @@ export function ScoreCard({ schemeId, prefetched }: ScoreCardProps) {
     data.rank !== null &&
     data.peerCount !== null &&
     data.category !== null &&
-    data.plan !== null;
+    data.plan !== null &&
+    data.scoreAsOf !== null;
 
   const noteText = getNoteText(data);
   const changeDisplay =
