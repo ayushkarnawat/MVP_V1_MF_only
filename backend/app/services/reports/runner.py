@@ -14,6 +14,7 @@ from app.services.reports.document import ReportKind
 from app.services.reports.registry import report_kind
 from app.services.vault.documents import save_report
 from app.services.vault.storage import VaultFull, check_room
+from app.services.vault.withdrawal import ConsentWithdrawn, storing_withdrawn
 
 
 def now_utc() -> datetime:
@@ -50,6 +51,9 @@ def _save(job_id, user_id, kind, params, member_ids, document, pdf, pages):
         saved_id = None
         full = False
         try:
+            if storing_withdrawn(db, user_id):
+                # The user took back "keep my documents in your Vault": the report still downloads, nothing is kept.
+                raise ConsentWithdrawn()
             check_room(db, user_id, len(pdf), now)
             saved = save_report(db, user_id=user_id, member_ids=member_ids, kind=kind,
                                 params=params, pdf=pdf, title=document.title)
@@ -58,6 +62,9 @@ def _save(job_id, user_id, kind, params, member_ids, document, pdf, pages):
             saved_id = str(saved.id)
         except VaultFull:
             full = True
+        except ConsentWithdrawn:
+            # Also raised by file_document if the withdrawal commits while this report is being saved.
+            db.rollback()
         _active(job_id, user_id)
         db.commit()
     jobs.update_job(job_id, status='ready', pages=pages, pdf_bytes=len(pdf),

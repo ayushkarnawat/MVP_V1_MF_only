@@ -264,6 +264,22 @@ Features behind switches stay off until turned on in Admin, Settings. Turn on th
 | MF-14 | Old link | `https://ls-staging.unifolio.in/`: sign in, open holdings | Works as before (it shares this back end) | |
 | MF-15 | Closed port | Open `http://ls-redesign.unifolio.in:8000/health` | Does **not** load (the back end is reachable only through the proxy) | |
 
+### Vault: consent withdrawal (branch `feat/vault-consent-withdrawal`, tag `vault-withdraw-rc7`; no migration, Alembic stays 0097)
+Owner decision 3 of 14 Dec 2026 ("option A", `2026-12-14-owner-decisions-with-options.md`): a Withdraw button; forwarding stops at once; stored documents kept 30 days with an offer to delete now, then removed; no reading of a statement before consent. Head of family: hold, then the new head agrees again. Rows VQ-01 to VQ-06 are not in this checkout; numbering starts at VQ-07 as asked. Use a test account that has agreed to the Vault and holds two or three small test documents. The new wording on the Profile card and in its dialogs is a **draft for the owner** (not yet approved): note any line that reads badly.
+
+| # | Where | Steps | Expected | Result |
+|---|---|---|---|---|
+| VQ-07 | Profile, Data & Privacy | Open it with an account that never agreed to the Vault, then with one that did | First account: no "Vault consents" card. Second: the card shows "Keep documents in your Vault" and "Receive documents by email" (if forwarding was agreed), each "Agreed" with a Withdraw button | |
+| VQ-08 | Withdraw, the warning | Press Withdraw on "Keep documents in your Vault" | A dialog says forwarding stops at once and the address stops working, and in plain words that withdrawing deletes the stored Vault documents permanently and cannot be undone. "Keep them for 30 days..." is picked; "Withdraw consent" stays disabled until "I understand..." is ticked. Cancel changes nothing | |
+| VQ-09 | Withdraw, keep 30 days | Tick, keep the 30-day choice, press Withdraw consent | Both rows say Withdrawn; a red line says the N documents will be deleted for good on (today + 30 days) and can still be downloaded until then. In the Vault the documents are still listed and download; Upload asks for the consent again; forwarded mail to the old address is refused | |
+| VQ-10 | Delete now, later | On the same account press "Delete them now", tick, confirm | The red line goes; the Vault is empty; an old document link (copied before) no longer opens. Admin's journal of actions shows one `vault.erase` row with only a count, no document name | |
+| VQ-11 | Withdraw and delete at once | Fresh account with documents: Withdraw, pick "Delete them now", tick, confirm | The Vault is empty at once; no deletion date is shown | |
+| VQ-12 | Agree again | After VQ-09 (inside the 30 days), open the Vault, press Upload and agree to the notice | Rows say Agreed again; the deletion date disappears; the kept documents stay; email forwarding must be set up again with a **new** address | |
+| VQ-13 | Forwarding only | Withdraw "Receive documents by email" only | The dialog says documents already in the Vault stay (no tick box). Forwarding row says Withdrawn, the storing row still Agreed; documents untouched | |
+| VQ-14 | No reading before consent | Account that has not agreed to the Vault: open Upload in the Vault | The notice shows first; no file can be dropped until it is agreed (nothing is read before) | |
+| VQ-15 | 30 days later (staging only, Claude on the VM) | After VQ-09 the hourly `vault-hourly` job erases the documents once the 30 days pass (to test sooner, Claude back-dates the test account's withdrawal row on a **rehearsal copy**, never on staging data) | The job summary shows `withdrawn_erased` 1; the account's Vault is empty; its consent records are all still there | |
+| VQ-16 | Head of family change | Change the head of family on a test family whose head had agreed to the Vault | The new head sees the Vault on hold (Profile card says so; the Vault does not open) until the undo window has closed and they agree again in the Vault; nothing is deleted; the old forwarding address is refused | |
+
 ### Known limits to tell testers
 Index funds, ETFs, aggressive hybrid and arbitrage funds show "We can't work out tax for this fund yet." Email forwarding into the Vault is not on.
 

@@ -63,6 +63,9 @@ def file_document(db: Session, *, user_id, data: bytes, name: str, mime: str, ki
         member_id, scheme_id = folio.household_member_id, folio.scheme_id
     # Serialize writes for the family's quota and duplicate check until caller commit.
     check_room(db, user_id, len(data), datetime.now(timezone.utc))
+    # Under the account lock check_room just took: nothing is filed after the storing consent was withdrawn.
+    from app.services.vault.withdrawal import refuse_if_withdrawn
+    refuse_if_withdrawn(db, user_id)
     duplicate = None if kind == 'report' and source == 'created' else store.find_duplicate(db, owner_user_id=user_id, data=data)
     if duplicate is not None:
         existing = db.scalar(select(VaultDocument).join(StoredObject, VaultDocument.stored_object_id == StoredObject.id).where(

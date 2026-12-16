@@ -711,6 +711,40 @@ def test_consent_withdrawn_so_new_head_must_accept_terms(db_session):
     assert {row.surface for row in rows} == {"head_change"}
 
 
+def test_vault_consent_is_asked_again_and_the_vault_is_held_not_deleted(db_session, monkeypatch, tmp_path):
+    """Owner decision (14 Dec 2026): hold the old head's Vault, then the new head consents again."""
+    from app.models.enums import ConsentDocumentType, ConsentPurpose
+    from app.models.vault import StatementInbox, VaultDocument
+    from app.services.import_.file_storage import LocalFileStorage
+    from app.services.legal.consent import record_consent
+    from app.services.legal.registry import LegalDocument
+    from app.services.stored_objects import store
+    from app.services.vault import inbox, withdrawal
+    from app.services.vault.documents import file_document
+
+    monkeypatch.setattr(store, "vault_file_storage", LocalFileStorage(str(tmp_path)))
+    household = _household(db_session, suffix="V")
+    for key in ("vault_storing", "vault_forwarding"):
+        doc = LegalDocument(ConsentDocumentType(key), "1", "", (ConsentPurpose(key),), "", "0" * 64)
+        record_consent(db_session, user_id=household.user.id, documents=[doc], action=ConsentAction.GIVEN,
+                       surface="vault", evidence=_evidence(), recorded_at=datetime.now(timezone.utc) - timedelta(days=9))
+    kept = file_document(db_session, user_id=household.user.id, member_id=None, data=b"invented photo", name="photo.png",
+                         mime="image/png", kind="other", source="upload", title="Invented document")
+    box = inbox.ensure_inbox(db_session, user_id=household.user.id)
+    db_session.commit()
+
+    _complete(db_session, household, _ready_request(db_session, household))
+
+    vault_rows = db_session.query(ConsentRecord).filter(ConsentRecord.user_id == household.user.id,
+        ConsentRecord.purpose_code.in_([ConsentPurpose.VAULT_STORING, ConsentPurpose.VAULT_FORWARDING]),
+        ConsentRecord.action == ConsentAction.WITHDRAWN).all()
+    assert {(row.purpose_code, row.surface) for row in vault_rows} == {
+        (ConsentPurpose.VAULT_STORING, "head_change"), (ConsentPurpose.VAULT_FORWARDING, "head_change")}
+    assert withdrawal.on_hold(db_session, household.user.id)
+    assert db_session.get(StatementInbox, box.id).status == "revoked"
+    assert db_session.get(VaultDocument, kept.id).deleted_at is None
+
+
 def test_email_failure_does_not_undo_the_swap(db_session, monkeypatch):
     household = _household(db_session, suffix="8")
     request_id = _ready_request(db_session, household)

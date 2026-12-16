@@ -6,6 +6,7 @@ import { ProfileFrame } from "../ProfileFrame";
 import { ConsentList } from "../components/ConsentList";
 import { DeleteAccountDialog } from "../components/DeleteAccountDialog";
 import { StoredDataNote } from "../components/StoredDataNote";
+import { VaultConsentCard } from "../components/VaultConsentCard";
 
 type ConsentsState = {
   status: "loading" | "ready" | "error";
@@ -49,6 +50,8 @@ export default function DataPrivacyPage() {
               load();
             }}
           />
+
+          <VaultConsentCard />
 
           <StoredDataNote />
 
