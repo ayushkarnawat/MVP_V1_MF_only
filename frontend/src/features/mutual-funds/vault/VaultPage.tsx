@@ -33,7 +33,7 @@ export function VaultPage({ data, onUpload, onGetStatements, onRetry, ...actions
 
   return (
     <div data-testid="mf-vault-page" className={styles.page}>
-      {/* No own "Data as on" strip: the Mutual Funds frame already shows one above every tab. */}
+      {/* No own data-date strip: the Mutual Funds frame already shows one above every tab. */}
 
       <div className={styles.toolbar}>
         <div

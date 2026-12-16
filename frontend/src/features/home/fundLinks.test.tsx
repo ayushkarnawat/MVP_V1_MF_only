@@ -246,7 +246,17 @@ describe("Home: the funds in the news popup link to the fund page", () => {
 });
 
 describe("Home: Worth a look links 'Review this fund' to the fund page", () => {
-  const cards = () => fixture<WorthResponse>("worth_three_cards");
+  // The golden's weak card is a Scorer v2 card since SB-11 (its "Open fund" link: WorthALook.scorev2.test); these
+  // checks are about the "Review this fund" link of a weak card without the v2 reason line, so drop that field.
+  const cards = () => {
+    const data = fixture<WorthResponse>("worth_three_cards");
+    data.cards = data.cards.map(card => {
+      if (card.kind !== "weak_fund") return card;
+      const { reason_line: _reasonLine, ...evidence } = card.evidence;
+      return { ...card, evidence };
+    });
+    return data;
+  };
   const show = (data: WorthResponse, routes = buildRegistry()) => renderInShell(<WorthALook status="data" data={data} />, { routes });
   const expense: WorthCardOut = {
     kind: "high_expense", rank: 4, scheme_id: "s", scheme_name: "Summit Small Cap Fund",

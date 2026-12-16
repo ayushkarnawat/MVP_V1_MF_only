@@ -6,7 +6,8 @@ import type { NewsResponse } from "../types";
 
 // The contract guard: if the backend moves a field, the regenerated fixtures stop matching these lists
 // and this test fails before any component does. Keep the lists in step with types.ts.
-const ENVELOPE = ["scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at"];
+// `not_counted` joined the shared Home envelope with debt P5 Task 4 (4 Dec); the News route always sends it.
+const ENVELOPE = ["scope", "member_id", "nav_as_of", "partial", "missing_funds", "not_counted", "computed_at"];
 const EXTRAS = ["enabled", "state", "feed_as_of", "stale", "hidden", "texts", "items"];
 const TEXTS = ["title", "subtext", "disclaimer", "about_credit_text", "about_credit_url"];
 const ITEM = [
