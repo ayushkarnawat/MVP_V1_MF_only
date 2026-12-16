@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatArea, formatGrams, formatCompactRupees, formatDate, formatPercent, formatRupees, scoreBand } from "./format";
+import { formatArea, formatGrams, formatCompactRupees, formatDate, formatPercent, formatRupees, formatRupeesWhole, scoreBand } from "./format";
 
 describe("formatRupees", () => {
   it("groups in the Indian style with a rupee sign", () => {
@@ -30,6 +30,14 @@ describe("formatRupees", () => {
     expect(formatRupees(undefined)).toBe("—");
     expect(formatRupees("")).toBe("—");
     expect(formatRupees("abc")).toBe("—");
+  });
+});
+
+describe("formatRupeesWhole", () => {
+  it("formatRupeesWhole_28959272_is_2_89_59_272", () => {
+    expect(formatRupeesWhole(28959272)).toBe("₹2,89,59,272");
+    expect(formatRupeesWhole("28959272")).toBe("₹2,89,59,272");
+    expect(formatRupeesWhole(null)).toBe("—");
   });
 });
 

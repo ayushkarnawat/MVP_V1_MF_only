@@ -3,6 +3,7 @@ import {
   formatDate,
   formatPercent,
   formatRupees,
+  formatRupeesWhole,
   scoreBand,
 } from "../../lib/format";
 
@@ -11,6 +12,7 @@ export {
   formatDate,
   formatPercent,
   formatRupees,
+  formatRupeesWhole,
   scoreBand,
 };
 

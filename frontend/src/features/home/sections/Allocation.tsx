@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import type { ContractBWealth } from "@/types/qaFixes";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   compareDecimalStrings,
@@ -12,7 +13,7 @@ import { AllocationDonut } from "../components/AllocationDonut";
 import { AllocationLegendRow } from "../components/AllocationLegendRow";
 import { FamilyCards } from "../components/FamilyCards";
 import { PartialDataBadge } from "../../../components/PartialDataBadge";
-import { formatCompactRupees } from "../homeFormat";
+import { formatCompactRupees, formatRupeesWhole } from "../homeFormat";
 import type { AllocationResponse } from "../types";
 import { netPropertyRow } from "../allocationMapping";
 import { useHeldActive } from "../useHeldActive";
@@ -26,6 +27,7 @@ export interface AllocationProps {
   onSelectMember: (id: string) => void;
   onShowFamily?: () => void;
   onRetry: () => void;
+  contractWealth?: ContractBWealth | null;
 }
 
 export function Allocation({
@@ -37,6 +39,7 @@ export function Allocation({
   onSelectMember,
   onShowFamily,
   onRetry,
+  contractWealth = null,
 }: AllocationProps) {
   const { active, enter, leave } = useHeldActive();
   const setActive = useCallback((key: string | null) => (key === null ? leave() : enter(key)), [enter, leave]);
@@ -184,7 +187,11 @@ export function Allocation({
         <div className="shrink-0">
           <AllocationDonut
             rows={donutRows}
-            centerValue={formatCompactRupees(data.total_value)}
+            centerValue={
+              contractWealth
+                ? formatRupeesWhole(contractWealth.total_rupees)
+                : formatCompactRupees(data.total_value)
+            }
             onSliceClick={openClass}
             activeKey={active}
             onActiveChange={setActive}
