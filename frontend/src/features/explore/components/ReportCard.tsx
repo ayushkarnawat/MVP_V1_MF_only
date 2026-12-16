@@ -28,12 +28,23 @@ const headingStyle = {
 function formatTagRow(
   tag: Tag,
   categoryLabel: string,
-): { line: string; word: string | null } {
+  hidePercentile: boolean,
+): { line: string | null; word: string | null } {
   if (tag.status === "unavailable") {
     return {
       line: copy.missing[(tag as MissingTag).reason],
       word: null,
     };
+  }
+
+  if (
+    hidePercentile &&
+    (tag.key === "returns" ||
+      tag.key === "cost" ||
+      tag.key === "fund_size" ||
+      (tag.key === "risk" && tag.basis !== "riskometer"))
+  ) {
+    return { line: null, word: tag.word };
   }
 
   switch (tag.key) {
@@ -162,7 +173,7 @@ export function ReportCard({ card, categoryLabel }: ReportCardProps) {
       >
         <tbody>
           {card.tags.map((tag) => {
-            const { line, word } = formatTagRow(tag, categoryLabel);
+            const { line, word } = formatTagRow(tag, categoryLabel, card.pool.flag === "not_ranked");
             return (
               <tr
                 key={tag.key}

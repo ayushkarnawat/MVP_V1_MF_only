@@ -73,7 +73,6 @@ export function FolioHealthPage({ mfcLive = false }: FolioHealthPageProps) {
           <div>
             <div className={styles.f}>
               <h2 className={styles.h2}>{copy.title}</h2>
-              <span className={styles.newBadge}>{copy.badge}</span>
             </div>
             {data && <div className={styles.sub}>{copy.sub(data.folio_count)}</div>}
           </div>

@@ -735,7 +735,7 @@ export const exploreNewsCopy = {
   kindLabels: { manager_change: "Manager change", strategy: "Strategy", portfolio: "Portfolio", regulatory: "Regulatory", flows: "Flows", other: "Other" },
   official: "Official",
   meta: "{source} · {date}",
-  read: "Read →",
+  read: "↗",
   readName: "Read “{headline}” at the source",
   filteredEmpty: "No {kind} updates in the last 12 months.",
   noUpdates: "No news or updates for this fund in the last 12 months.",

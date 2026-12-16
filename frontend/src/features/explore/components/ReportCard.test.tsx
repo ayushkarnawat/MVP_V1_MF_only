@@ -98,6 +98,15 @@ it("explains an undersized pool without showing tags", () => {
   expect(screen.getByTestId("ex-ov-report-unavailable").textContent).toBe(copy.poolUnderMinimum);
   expect(screen.queryByTestId("ex-ov-report-tag")).not.toBeInTheDocument();
 });
+
+it("percentile_line_hidden_when_rank_switch_off", () => {
+  mount(card(value => { value.pool.flag = "not_ranked"; }));
+  expect(screen.getByTestId("ex-ov-report")).toBeInTheDocument();
+  expect(screen.queryByText(/Better than/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Cheaper than/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Larger than/i)).not.toBeInTheDocument();
+  expect(tag("manager").getByTestId("ex-ov-report-line").textContent).toBe(fill(copy.managerLine, { years: "7.6" }));
+});
 it("uses neutral descriptions in the visible card", () => {
   mount(); expect(screen.getByTestId("ex-ov-report").textContent).not.toMatch(/\b(best|worst|buy|sell|avoid|recommend\w*|good|bad)\b/i);
 });

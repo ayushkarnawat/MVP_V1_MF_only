@@ -176,3 +176,51 @@ it("shows no score or rank in news", async () => {
   expect(card).not.toHaveTextContent(/\b(score|rank)\b/i);
   expect(card.querySelector('[data-testid^="ex-score-"]')).toBeNull();
 });
+
+it("news_item_with_url_opens_in_new_tab", async () => {
+  await ready(fixture(value => {
+    value.items = [
+      {
+        id: "n-1",
+        origin: "news",
+        kind: "portfolio",
+        official: true,
+        headline: "Nippon India Small Cap: monthly portfolio disclosed",
+        code: null,
+        facts: null,
+        source_label: "AMC site",
+        occurred_on: "2026-12-12",
+        url: "https://example.com/disclosure",
+      },
+    ];
+  }));
+  const row = within(screen.getAllByTestId("ex-news-item")[0]);
+  const link = row.getByRole("link", { name: fill(copy.readName, { headline: "Nippon India Small Cap: monthly portfolio disclosed" }) });
+  expect(link).toHaveAttribute("href", "https://example.com/disclosure");
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link.getAttribute("rel")?.split(/\s+/)).toContain("noopener");
+  expect(link.textContent).toBe("↗");
+});
+
+it("news_item_without_url_is_not_a_link", async () => {
+  await ready(fixture(value => {
+    value.items = [
+      {
+        id: "n-2",
+        origin: "unifolio",
+        kind: "regulatory",
+        official: false,
+        headline: "Disclosure notice, 12 Dec",
+        code: null,
+        facts: null,
+        source_label: "Unifolio",
+        occurred_on: "2026-12-12",
+        url: null,
+      },
+    ];
+  }));
+  const row = within(screen.getAllByTestId("ex-news-item")[0]);
+  expect(row.getByTestId("ex-news-headline")).toHaveTextContent("Disclosure notice, 12 Dec");
+  expect(row.queryByRole("link")).toBeNull();
+  expect(row.queryByTestId("ex-news-read")).toBeNull();
+});

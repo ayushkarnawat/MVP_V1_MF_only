@@ -133,9 +133,6 @@ export function SynopsisBand({
       <div className={styles.header}>
         <div className={styles.headerLeft}>
           <h3 className={styles.title}>{synopsisCopy.title}</h3>
-          <span data-testid="mf-01-new-chip" className={styles.newPill}>
-            {synopsisCopy.newChip}
-          </span>
           <span className={styles.scopeName}>{scopeName}</span>
         </div>
         <span data-testid="mf-01-source" className={styles.source}>
@@ -166,9 +163,6 @@ export function SynopsisBand({
                 <span className={styles.spreadNum}>{data.folio_count.value}</span>
                 <span className={styles.spreadUnit}>
                   {data.folio_count.value === 1 ? synopsisCopy.folio : synopsisCopy.folios}
-                </span>
-                <span data-testid="mf-01-new-chip" className={styles.newPillSmall}>
-                  {synopsisCopy.newChip}
                 </span>
               </div>
               <div className={styles.meaning}>{synopsisCopy.foliosMeaning}</div>

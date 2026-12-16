@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ShellRoutes } from "../../../shell/ShellRoot";
-import { buildRegistry } from "../../../shell/registry/buildRegistry";
+import { buildRegistry, withAssetFlags } from "../../../shell/registry/buildRegistry";
+import { RegistryContext } from "../../../shell/registry/RegistryContext";
 import { renderInShell } from "../../../shell/testing";
 import { useLocation } from "react-router";
 import { useScope } from "../../../shell/scope/ScopeContext";
@@ -49,25 +50,54 @@ describe("MutualFundsFrame", () => {
   const mount = (tab: Parameters<typeof MutualFundsFrame>[0]["tab"], children: React.ReactNode = <p>body</p>, opts: Parameters<typeof renderInShell>[1] = {}) =>
     renderInShell(<MutualFundsFrame tab={tab}>{children}</MutualFundsFrame>, { path: "/portfolio/mutual-funds", scope: { members }, ...opts });
 
-  it("renders the Overview header and Add Investment opens the import flow for the family", () => {
+  it("renders the Overview header and Add Investment menu opens the import flow for the family", () => {
     const openImport = vi.fn();
     mount("overview", undefined, { openImport });
     expect(screen.getByRole("heading", { level: 1, name: "All Investments" })).toBeInTheDocument();
     expect(screen.getByText("Your family's mutual fund portfolio — holdings, allocation, and performance in one place.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add Investment" }));
+    fireEvent.click(screen.getByRole("button", { name: /\+ Add Investment/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Mutual fund (CAS upload)" }));
     expect(openImport).toHaveBeenCalledWith(undefined);
   });
   it("opens the import flow for the selected member", () => {
     const openImport = vi.fn();
     mount("overview", undefined, { openImport, scope: { members, viewMode: "member", memberId: "b" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add Investment" }));
+    fireEvent.click(screen.getByRole("button", { name: /\+ Add Investment/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Mutual fund (CAS upload)" }));
     expect(openImport).toHaveBeenCalledWith("b");
   });
   it("opens the import flow for the family even if a stale member id is still held in the family view", () => {
     const openImport = vi.fn();
     mount("overview", undefined, { openImport, scope: { members, viewMode: "aggregate", memberId: "b" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add Investment" }));
+    fireEvent.click(screen.getByRole("button", { name: /\+ Add Investment/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Mutual fund (CAS upload)" }));
     expect(openImport).toHaveBeenCalledWith(undefined);
+  });
+  it("add_investment_menu_lists_mutual_fund_gold_real_estate", () => {
+    renderInShell(
+      <RegistryContext.Provider value={withAssetFlags(buildRegistry(), { gold: true, real_estate: true })}>
+        <MutualFundsFrame tab="overview"><p>body</p></MutualFundsFrame>
+      </RegistryContext.Provider>,
+      { path: "/portfolio/mutual-funds", scope: { members } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: /\+ Add Investment/ }));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Mutual fund (CAS upload)" })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "Gold" })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "Real estate" })).toBeInTheDocument();
+  });
+  it("gold_and_real_estate_hidden_when_flags_off", () => {
+    renderInShell(
+      <RegistryContext.Provider value={withAssetFlags(buildRegistry(), { gold: false, real_estate: false })}>
+        <MutualFundsFrame tab="overview"><p>body</p></MutualFundsFrame>
+      </RegistryContext.Provider>,
+      { path: "/portfolio/mutual-funds", scope: { members } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: /\+ Add Investment/ }));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Mutual fund (CAS upload)" })).toBeInTheDocument();
+    expect(within(menu).queryByRole("menuitem", { name: "Gold" })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole("menuitem", { name: "Real estate" })).not.toBeInTheDocument();
   });
   it("has no Sync Investments, no Download PDF and no second Ask Mira button", () => {
     mount("overview");
@@ -80,11 +110,11 @@ describe("MutualFundsFrame", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Performance" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add Investment" })).not.toBeInTheDocument();
   });
-  it("shows the eleven tabs in order with exact labels", () => {
+  it("shows the eleven tabs in order with exact labels and no permanent New badges", () => {
     mount("overview");
     const nav = screen.getByRole("navigation", { name: "Mutual Funds sections" });
     const items = [...nav.querySelectorAll("[data-tab]")];
-    expect(items.map(item => item.textContent)).toEqual(LABELS.map(label => ["Journal", "Tax & Gains", "What-If", "Vault"].includes(label) ? `${label}New` : label));
+    expect(items.map(item => item.textContent)).toEqual(LABELS);
     expect(items.map(item => item.getAttribute("data-tab"))).toEqual(TAB_DEFS.map(tab => tab.id));
   });
   it("marks only the active tab with the selected pill and aria-current", () => {
@@ -99,7 +129,7 @@ describe("MutualFundsFrame", () => {
   it("links every tab that is live, so all ten other tabs are links from the Overview", () => {
     mount("overview");
     expect(screen.getByRole("link", { name: "Other Analytics" })).toHaveAttribute("href", "/portfolio/mutual-funds/analytics");
-    for (const [name, href] of [["Performance", "performance"], ["Allocation", "allocation"], ["Holdings", "holdings"], ["Transactions", "transactions"], ["Overlap", "overlap"], [/^Vault\s*New$/, "vault"], [/^Journal\s*New$/, "journal"]]) {
+    for (const [name, href] of [["Performance", "performance"], ["Allocation", "allocation"], ["Holdings", "holdings"], ["Transactions", "transactions"], ["Overlap", "overlap"], ["Vault", "vault"], ["Journal", "journal"]]) {
       expect(screen.getByRole("link", { name })).toHaveAttribute("href", `/portfolio/mutual-funds/${href}`);
     }
     expect(within(screen.getByRole("navigation", { name: "Mutual Funds sections" })).getAllByRole("link")).toHaveLength(10);
@@ -183,11 +213,11 @@ it.each(["overview", "performance", "allocation", "holdings", "transactions", "o
   },
 );
 
-it("Journal wiring: Journal links before Other Analytics with a New marker", () => {
+it("Journal wiring: Journal links before Other Analytics", () => {
   renderInShell(<MutualFundsFrame tab="overview"><p>body</p></MutualFundsFrame>);
-  const journal = screen.getByRole("link", { name: /Journal/ });
+  const journal = screen.getByRole("link", { name: "Journal" });
   expect(journal).toHaveAttribute("href", "/portfolio/mutual-funds/journal");
-  expect(within(journal).getByText("New", { exact: true })).toBeInTheDocument();
+  expect(within(journal).queryByText("New")).not.toBeInTheDocument();
   expect(journal.compareDocumentPosition(screen.getByRole("link", { name: "Other Analytics" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 it("Journal wiring: registry exposes a live lazy Journal page", async () => {
