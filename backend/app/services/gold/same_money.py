@@ -2,12 +2,19 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Literal
 
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models.metals import MetalRate
+from app.schemas.qa_fixes import GoldSameMoney
 from app.services.analytics.xirr import xirr
 from app.services.assets.xirr_adapter import to_cashflows
 from app.services.gold.cost_basis import visibility
 from app.services.gold.fine_grams import GoldHolding
+from app.services.gold import benchmark
 
 
 @dataclass(frozen=True)
@@ -52,6 +59,8 @@ def compare(holdings: Sequence[GoldHolding], *, on: date, current_rate: Decimal,
 class MonthChange:
     gain: Decimal
     rate_change_pct: Decimal
+    direction: Literal['up', 'down'] = 'up'
+    amount: Decimal = Decimal('0')
 
 
 def this_month(*, opening_value: Decimal, closing_value: Decimal, net_contributions: Decimal,
@@ -64,5 +73,22 @@ def this_month(*, opening_value: Decimal, closing_value: Decimal, net_contributi
     for value in (opening_value, closing_value, net_contributions):
         if not isinstance(value, Decimal) or not value.is_finite():
             raise ValueError('Month values must be finite Decimals')
-    return MonthChange(closing_value - opening_value - net_contributions,
-                       (_rate(closing_rate) / _rate(opening_rate) - 1) * 100)
+    gain = closing_value - opening_value - net_contributions
+    return MonthChange(gain, (_rate(closing_rate) / _rate(opening_rate) - 1) * 100,
+                       'down' if gain < 0 else 'up', abs(gain))
+
+
+def gold_payload(db: Session, *, on: date, change: MonthChange) -> GoldSameMoney | None:
+    first, last = db.execute(select(func.min(MetalRate.rate_date), func.max(MetalRate.rate_date)).where(
+        MetalRate.metal == 'gold', MetalRate.purity_code == '24k',
+        MetalRate.method == 'etf_nav_derived', MetalRate.rate_date <= on)).one()
+    if first is None or last is None:
+        return None
+    days = (last - first).days
+    annual = benchmark.gold_returns(db, on).get('1Y') if days >= 365 else None
+    return GoldSameMoney(direction='down' if change.gain < 0 else 'up' if change.gain > 0 else 'flat',
+        amount_rupees=int(change.amount.quantize(Decimal('1'), rounding=ROUND_HALF_UP)),
+        rate_change_pct=change.rate_change_pct.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP),
+        rate_direction='down' if change.rate_change_pct < 0 else 'up' if change.rate_change_pct > 0 else 'flat',
+        history_days=days, history_since=first,
+        one_year_pct=annual.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) if annual is not None else None)

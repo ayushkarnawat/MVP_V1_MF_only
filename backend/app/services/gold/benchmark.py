@@ -1,5 +1,5 @@
 """Gold benchmark percentages from stored, calibrated 999 rates only."""
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -12,6 +12,7 @@ def _rate(db: Session, on: date) -> Decimal | None:
     return db.scalar(select(MetalRate.price_per_g).where(
         MetalRate.metal == 'gold', MetalRate.purity_code == '24k',
         MetalRate.method == 'etf_nav_derived', MetalRate.rate_date <= on,
+        MetalRate.rate_date >= on - timedelta(days=7),
     ).order_by(MetalRate.rate_date.desc()).limit(1))
 
 
