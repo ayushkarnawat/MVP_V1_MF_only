@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { ApiError } from "../../lib/apiClient";
 import { createReport } from "../../lib/reports/reportsApi";
 import { CreateTaxReportDialog } from "./CreateTaxReportDialog";
 
@@ -42,4 +43,21 @@ it("Escape closes the chooser and restores focus to its opener", () => {
   fireEvent.keyDown(screen.getByTestId("mf-rp-dialog"), { key: "Escape" });
   expect(onClose).toHaveBeenCalledOnce();
   unmount(); expect(opener).toHaveFocus(); opener.remove();
+});
+
+it("report_dialog_shows_message_on_409_and_429", async () => {
+  vi.mocked(createReport).mockRejectedValueOnce(new ApiError(409, "conflict"));
+  render(<CreateTaxReportDialog {...props()} />);
+  fireEvent.click(screen.getByTestId("mf-rp-create"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "A report is already being created. Please wait for it to finish.",
+  );
+
+  vi.mocked(createReport).mockRejectedValueOnce(new ApiError(429, "rate_limit"));
+  fireEvent.click(screen.getByTestId("mf-rp-create"));
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Too many report requests. Please wait a moment and try again.",
+    ),
+  );
 });

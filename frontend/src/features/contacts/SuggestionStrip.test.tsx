@@ -1,27 +1,118 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
-import { SuggestionStrip } from "./SuggestionStrip";
-import { fxContacts, fxEmpty } from "./fixtures/contactsFixtures";
-import { contactsCopy as copy } from "./contactsCopy";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { beforeEach, expect, it, vi } from "vitest";
+import { TestScopeProvider } from "@/shell/testing";
+import contractC from "@/test/fixtures/qa-fixes/contract-c-contacts.json";
+import * as api from "./contactsApi";
+import { ContactsPage } from "./ContactsPage";
+import { fxContacts } from "./fixtures/contactsFixtures";
 
-it("state 1: singular message and Add passes the chosen ARN", () => {
-  const onAdd = vi.fn();
-  render(<SuggestionStrip suggestions={fxContacts.suggestions} onAdd={onAdd} onDismiss={vi.fn()} />);
-  expect(screen.getByTestId("mf-c-suggestions")).toHaveTextContent(copy.foundInStatements);
-  expect(screen.getByText(copy.suggestions(1))).toBeInTheDocument();
-  expect(screen.getByTestId("mf-c-suggestion")).toHaveTextContent("Sharma Wealth Services");
-  expect(screen.getByTestId("mf-c-suggestion")).toHaveTextContent("ARN-112233 · 4 funds · Rahul, Priya");
-  fireEvent.click(screen.getByTestId("mf-c-suggestion-add"));
-  expect(onAdd).toHaveBeenCalledWith("ARN-112233");
+vi.mock("./contactsApi", () => ({
+  listContacts: vi.fn(),
+  getSuggestions: vi.fn(),
+  dismissSuggestions: vi.fn(),
+  createContact: vi.fn(),
+}));
+
+function mockGroupedFetch(data = contractC) {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(JSON.stringify(data), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  vi.mocked(api.listContacts).mockResolvedValue(structuredClone(fxContacts.contacts));
+  vi.mocked(api.getSuggestions).mockResolvedValue([]);
+  vi.mocked(api.dismissSuggestions).mockResolvedValue(undefined);
+  vi.mocked(api.createContact).mockImplementation(async (input) => ({
+    ...input,
+    id: "created-1",
+    member_name: null,
+    from_statement: true,
+    format_warning: false,
+    field_sources: {},
+    escalation: [],
+    created_at: "2026-12-16T00:00:00Z",
+    updated_at: "2026-12-16T00:00:00Z",
+  }));
+  mockGroupedFetch();
 });
-it("state 2: unknown name, singular fund and dismiss", () => {
-  const onDismiss = vi.fn();
-  render(<SuggestionStrip suggestions={fxEmpty.suggestions} onAdd={vi.fn()} onDismiss={onDismiss} />);
-  const items = screen.getAllByTestId("mf-c-suggestion");
-  expect(items).toHaveLength(2);
-  expect(items[1]).toHaveTextContent("Name not found at AMFI");
-  expect(items[1]).toHaveTextContent("ARN-445566 · 1 fund · Asha");
-  expect(within(items[1]).getByTestId("mf-c-suggestion-add")).toHaveTextContent(copy.add);
-  fireEvent.click(screen.getByTestId("mf-c-suggestions-dismiss"));
-  expect(onDismiss).toHaveBeenCalledTimes(1);
+
+function renderPage() {
+  return render(
+    <MemoryRouter>
+      <TestScopeProvider>
+        <ContactsPage />
+      </TestScopeProvider>
+    </MemoryRouter>,
+  );
+}
+
+it("renders_three_groups", async () => {
+  renderPage();
+
+  expect(await screen.findByTestId("qf-contacts-group-distributors")).toHaveTextContent("Found in your statements");
+  expect(screen.getByTestId("qf-contacts-group-distributors")).toHaveTextContent("names from AMFI's register");
+  expect(screen.getByTestId("qf-contacts-group-houses")).toHaveTextContent("Fund houses and registrars for your funds");
+  expect(screen.getByTestId("qf-contacts-group-regulators")).toHaveTextContent("Complaints and regulators");
+  expect(screen.getByText("Anand Rathi Wealth Ltd")).toBeInTheDocument();
+  expect(screen.getByText("Nippon India Mutual Fund")).toBeInTheDocument();
+  expect(screen.getByText("SEBI SCORES")).toBeInTheDocument();
+});
+
+it("null_name_shows_arn_and_type_a_name_field", async () => {
+  renderPage();
+
+  const row = await screen.findByTestId("qf-contacts-suggestion-arn-2");
+  expect(row).toHaveTextContent("ARN-99887");
+  expect(row).toHaveTextContent("not in the register");
+  expect(screen.getByTestId("qf-contacts-name-input-arn-2")).toHaveAttribute("placeholder", "Type a name (optional)");
+});
+
+it("typed_name_is_saved_on_add", async () => {
+  renderPage();
+
+  const input = await screen.findByTestId("qf-contacts-name-input-arn-2");
+  fireEvent.change(input, { target: { value: "Chandra Wealth" } });
+  fireEvent.click(screen.getByTestId("qf-contacts-add-arn-2"));
+
+  await waitFor(() =>
+    expect(api.createContact).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "Chandra Wealth",
+        registration_id: "ARN-99887",
+      }),
+    ),
+  );
+});
+
+it("existing_contacts_list_unchanged", async () => {
+  renderPage();
+
+  const cards = await screen.findAllByTestId("mf-c-card");
+  expect(cards).toHaveLength(fxContacts.contacts.length);
+});
+
+it("suggestions_visible_when_no_contacts", async () => {
+  vi.mocked(api.listContacts).mockResolvedValue([]);
+  renderPage();
+
+  expect(await screen.findByTestId("mf-c-empty")).toBeInTheDocument();
+  expect(await screen.findByTestId("qf-contacts-group-distributors")).toBeInTheDocument();
+});
+
+it("dismiss_hides_group_only", async () => {
+  renderPage();
+
+  await screen.findByTestId("qf-contacts-group-distributors");
+  fireEvent.click(screen.getByTestId("qf-contacts-dismiss-distributors"));
+
+  expect(screen.queryByTestId("qf-contacts-group-distributors")).not.toBeInTheDocument();
+  expect(screen.getByTestId("qf-contacts-group-houses")).toBeInTheDocument();
+  expect(screen.getByTestId("qf-contacts-group-regulators")).toBeInTheDocument();
 });

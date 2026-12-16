@@ -10,7 +10,6 @@ import {
   DEBT_DETAIL_LABELS,
   DEBT_INSTRUMENT_KIND_LABELS,
   DEBT_HOLDING_HEADERS,
-  DEBT_REASON_COPY,
   debtHoldingsCountText,
   stockCountText,
 } from "../fundCopy";
@@ -129,7 +128,7 @@ export function TopHoldings({ schemeId, composition }: TopHoldingsProps) {
               >
                 {data.state_notes?.find(
                   (n) => n.card === "holdings" || n.card === "composition"
-                )?.sentence ?? DEBT_REASON_COPY.no_file_for_type}
+                )?.sentence ?? "Holdings not loaded yet."}
               </p>
             ) : (
               <div className="space-y-3">
