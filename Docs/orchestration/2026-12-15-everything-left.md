@@ -1,4 +1,29 @@
-# Everything that is left (15 Dec 2026, evening)
+# Everything that is left (updated 16 Dec 2026, evening)
+
+## UPDATE 16 Dec, 19:30 IST: what changed since the 15 Dec text below
+**Live on staging now: tag `staging-rc8` (commit f2dde553, no migration, Alembic head 0097).** It holds everything below plus: Scorer V1 retired (migration 0097, `fund_scores` dropped), the gold spread fix and the gold dispersion fix, Vault consent withdrawal (option A), Tax D3 (real Tax rules admin page, Owner-only edits) and D4 (partial totals), and the inherited test clean-up with two real product fixes (a month written against its year in fund names; two debt settings missing from the admin Settings page). Deploy: backup exit 0, deploy exit 0, admin rebuilt, containers recreated, API/testers/admin all 200, no tracebacks. Records: `2026-12-16-staging-deploy-record-rc7-rc8.md`.
+
+| Item from the list below | State now |
+|---|---|
+| 4.1 parser deploy, RBI anchors, gold rates | Done. 101 of 103 notices stored (2 skipped for invalid dates, alert raised). Gold rates 24k about 12,629 per g on 15 Dec, 25 inputs, spread 0.05% (limit 0.30%). Root cause of the earlier 0.44%: staging had no gold ETF prices from early Oct to 11 Dec, so anchors were fitted to a frozen October price. Fixed in `gold-dispersion-rc7`, prices filled, calibration refitted with `recalibrate_gold.py`. **Still to confirm: tomorrow's 07:00 IST gold run stays clean.** |
+| 4.2 rc5 chain deployed, Postgres memory setting | Done (15 Dec). |
+| 4.3 Explore metrics timed | Done: 153 s, 172 of 172 pools. **Still to confirm: the 06:45 IST nightly run on rc8.** |
+| 4.4 valuation re-run and November Scorer | Done: 459 scored, P/E-incomplete 286 down to 220. |
+| 4.5 Holdings-history backfill | Dry runs for all 51 houses are running on the VM (log `/tmp/bf-dry2.log`; Nippon India done: 1,077,239 rows available). **No real (`--commit`) run yet.** Next: read the results, then one house at a time with `--pace-seconds 2`, outside 02:00 to 03:30 and 05:40 to 07:00 IST. |
+| 4.6 Disk | Old `/opt/unifolio` deleted. **Mistake of mine:** it was the main clone behind the live checkout and the target of the `.env` link; this broke git and the deploy scripts for about 30 minutes and failed some cron runs (all self-healed, no user impact). Repaired in place; lesson 20 added to `deploy-guide-standing-lessons.md`. Disk is 29 GB with about 8 GB free after rc8: **ask LeapSwitch for 60 GB**. |
+| 4.8 Records | This update, the rc7-rc8 record, session/log/decisions. |
+| 4.9 Test failures | Cleared: backend 13,3xx passed 0 failed in both orders; front end 1,084 files passed; typecheck and admin build clean. |
+| 4.11 Retire Scorer V1 | Done 15 Dec on your yes. |
+| 4.12 Tax D3/D4, Vault withdrawal | Built, tested, live on staging in rc8. Needs QA (rows TXQ-01..14, VQ rows). |
+| Branches | Remote branches 117 down to 11 (main, production, leapswitch-redesign, feat/enhanced-ui, feat/leapswitch-staging plus 6 kept for your call: batch/fe-fid, batch/mf-m0, docs/g2-timing-run, docs/rc4-guides, docs/rc5-guides, ui-round-2). Local clean-up done; local-only wip/IF-C, IF-D, IF-E and feat/mf-backend kept for your call. |
+| Secrets | Step-by-step guide written: `2026-12-16-secrets-protection-step-by-step.md`. **You must run it** (BitLocker, protect-secrets.ps1, passphrase, USB, delete the plain file after the encrypted copy opens). |
+| Questions | 12 CA and 10 owner questions: `2026-12-16-questions-for-owner-and-ca.md`. Waiting for your answers. |
+
+Open points from the agents (not decided by me): Tax agent assumptions (an Owner change replaces CA approval for that change; all admin roles can read tax rules; partial wording is draft); What-If still blanks totals when a fund cannot be taxed; Vault: "agree again" page state during a hold, head-change confirmation copy and "no reading before consent" on CAS import are not built; Profile card strings are draft wording; counsel to confirm 30-day retention. The admin smoke script (`frontend/e2e/admin-smoke.mjs --blocklist`) was not run by anyone: needs a machine with Chromium.
+
+---
+(15 Dec text, kept for history)
+
 
 QA is left out on purpose: the intern runs the QA checklist (`2026-11-19-combined-qa-checklist.md`, being extended for Explore, Scorer V2, Gold and Real Estate and the admin fixes).
 
