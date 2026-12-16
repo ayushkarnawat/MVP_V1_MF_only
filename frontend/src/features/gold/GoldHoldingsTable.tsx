@@ -91,7 +91,16 @@ export function GoldHoldingsTable({
                   >
                     {holding.name}
                   </button>
-                  <div className="text-[var(--ui-text-muted)]">{holdingTypeHint(holding)}</div>
+                  <div className="text-[var(--ui-text-muted)]">
+                    {holdingTypeHint(holding)}
+                    {holding.making_charge_pct != null && (
+                      <span>
+                        {" · "}
+                        {formatPercent(String(holding.making_charge_pct))}{" "}
+                        {goldDashboardCopy.makingCharge}
+                      </span>
+                    )}
+                  </div>
                 </td>
                 <td className="whitespace-nowrap px-2 py-2.5 text-[var(--ui-text-muted)]">
                   <div className="flex flex-col">
@@ -116,7 +125,18 @@ export function GoldHoldingsTable({
                   {holding.return_pct == null ? goldDashboardCopy.dash : formatPercent(holding.return_pct)}
                 </td>
                 <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums text-[var(--ui-text)]">
-                  {holding.xirr == null ? goldDashboardCopy.dash : formatPercent(holding.xirr)}
+                  {holding.xirr == null ? (
+                    <>
+                      <span>{goldDashboardCopy.dash}</span>
+                      {holding.xirr_hint === "needs_year" && (
+                        <div className="text-[11px] font-normal text-[var(--ui-text-muted)]">
+                          {goldDashboardCopy.xirrNeedsYear}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    formatPercent(holding.xirr)
+                  )}
                 </td>
                 <td className="whitespace-nowrap px-2 py-2.5">
                   {holding.entry_precision === "rough" ? (

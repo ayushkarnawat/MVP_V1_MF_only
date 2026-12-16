@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { formatPercent, formatRupees } from "../../lib/format";
+import { formatDate, formatPercent, formatRupees } from "../../lib/format";
 import { goldBenchmarkCopy } from "./goldBenchmarkCopy";
 import { goldDashboardCopy } from "./goldDashboardCopy";
 
@@ -14,6 +14,14 @@ export interface SameMoneyData {
 export interface ThisMonthData {
   gain: string;
   rate_change_pct: string;
+  direction?: "up" | "down" | "flat";
+  rate_direction?: "up" | "down" | "flat";
+  history_since?: string;
+  one_year_pct?: string | number | null;
+}
+
+function unsignedStr(raw: string): string {
+  return raw.trim().replace(/^[+-]/, "");
 }
 
 export interface SameMoneyInGoldCardProps {
@@ -85,28 +93,69 @@ export function SameMoneyInGoldCard({ data, familyXirr, thisMonth }: SameMoneyIn
           )}
         </section>
       )}
-      {thisMonth !== null && (
-        <section
-          aria-labelledby={monthTitleId}
-          className="rounded-[var(--radius-lg)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-[var(--space-4)]"
-        >
-          <h6
-            id={monthTitleId}
-            className="font-[family-name:var(--font-display)] text-[length:var(--type-body-size)] font-bold text-[var(--ui-text)]"
+      {thisMonth !== null && (() => {
+        const gainDir =
+          thisMonth.direction ??
+          (thisMonth.gain.trim().startsWith("-")
+            ? "down"
+            : Number(thisMonth.gain) === 0
+              ? "flat"
+              : "up");
+        const rateDir =
+          thisMonth.rate_direction ??
+          (thisMonth.rate_change_pct.trim().startsWith("-")
+            ? "down"
+            : Number(thisMonth.rate_change_pct) === 0
+              ? "flat"
+              : "up");
+        const lead =
+          gainDir === "down"
+            ? goldBenchmarkCopy.month.down
+            : gainDir === "flat"
+              ? goldBenchmarkCopy.month.flat
+              : goldBenchmarkCopy.month.up;
+        const mid =
+          rateDir === "down"
+            ? goldBenchmarkCopy.month.midDown
+            : rateDir === "flat"
+              ? goldBenchmarkCopy.month.midFlat
+              : goldBenchmarkCopy.month.mid;
+        const amountTone =
+          gainDir === "down"
+            ? "text-[var(--neg-text)]"
+            : gainDir === "flat"
+              ? "text-[var(--ui-text)]"
+              : "text-[var(--pos-text)]";
+
+        return (
+          <section
+            aria-labelledby={monthTitleId}
+            className="rounded-[var(--radius-lg)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-[var(--space-4)]"
           >
-            {goldBenchmarkCopy.month.title}
-          </h6>
-          <p
-            data-testid="gd-benchmark-this-month"
-            className="mt-[var(--space-3)] rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-card)] p-[var(--space-3)] text-[length:var(--type-caption-size)] text-[var(--ui-text)]"
-          >
-            {goldBenchmarkCopy.month.up}{" "}
-            <strong className="font-bold text-[var(--pos-text)]">{formatRupees(thisMonth.gain)}</strong>{" "}
-            {goldBenchmarkCopy.month.mid}{" "}
-            {formatPercent(thisMonth.rate_change_pct)}.
-          </p>
-        </section>
-      )}
+            <h6
+              id={monthTitleId}
+              className="font-[family-name:var(--font-display)] text-[length:var(--type-body-size)] font-bold text-[var(--ui-text)]"
+            >
+              {goldBenchmarkCopy.month.title}
+            </h6>
+            <p
+              data-testid="gd-benchmark-this-month"
+              className="mt-[var(--space-3)] rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-card)] p-[var(--space-3)] text-[length:var(--type-caption-size)] text-[var(--ui-text)]"
+            >
+              {lead}{" "}
+              <strong className={`font-bold ${amountTone}`}>
+                {formatRupees(unsignedStr(thisMonth.gain))}
+              </strong>{" "}
+              {mid}{" "}
+              {formatPercent(unsignedStr(thisMonth.rate_change_pct))}
+              {thisMonth.one_year_pct === null && thisMonth.history_since
+                ? ` (${goldBenchmarkCopy.month.since.replace("{date}", formatDate(thisMonth.history_since))})`
+                : ""}
+              .
+            </p>
+          </section>
+        );
+      })()}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { formatCompactRupees, formatPercent } from "../../lib/format";
+import { formatCompactRupees, formatDate, formatPercent } from "../../lib/format";
 import { realEstateCopy } from "./realEstateCopy";
 import { realEstateDashboardCopy as copy } from "./realEstateDashboardCopy";
 import type { DashboardTiles } from "./RealEstateDashboardPage.props";
@@ -72,13 +72,21 @@ export function RealEstateTiles({ tiles }: RealEstateTilesProps) {
     },
     {
       label: copy.shareOfWealthLabel,
-      value: copy.missingDash,
-      missingTitle: copy.notAvailable,
+      value:
+        tiles.share_of_wealth_pct != null
+          ? formatPercent(tiles.share_of_wealth_pct, { digits: 1 })
+          : copy.missingDash,
+      missingTitle: tiles.share_of_wealth_pct != null ? undefined : copy.notAvailable,
     },
     {
       label: copy.oldestValuationLabel,
-      value: copy.missingDash,
-      missingTitle: copy.notAvailable,
+      value:
+        tiles.oldest_valuation != null
+          ? formatDate(tiles.oldest_valuation) !== "—"
+            ? formatDate(tiles.oldest_valuation)
+            : tiles.oldest_valuation
+          : copy.missingDash,
+      missingTitle: tiles.oldest_valuation != null ? undefined : copy.notAvailable,
     },
   ];
 

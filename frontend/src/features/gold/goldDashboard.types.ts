@@ -61,6 +61,8 @@ export interface GoldHolding {
   invested_label: string;
   return_label: string | null;
   chip: string | null;
+  making_charge_pct?: number | string | null;
+  xirr_hint?: "needs_year" | null;
 }
 
 export interface GoldDashboardData {

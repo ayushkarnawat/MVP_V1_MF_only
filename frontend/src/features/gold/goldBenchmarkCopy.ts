@@ -20,7 +20,12 @@ export const goldBenchmarkCopy = {
   month: {
     title: "This month",
     up: "Your gold is up",
+    down: "Your gold is down",
+    flat: "Your gold is flat",
     mid: "this month. The gold rate rose",
+    midDown: "this month. The gold rate fell",
+    midFlat: "this month. The gold rate was flat",
+    since: "since {date}",
   },
   excluded: {
     note: "{count} holdings excluded from this comparison",

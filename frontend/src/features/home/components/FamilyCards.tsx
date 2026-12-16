@@ -2,6 +2,7 @@ import type { KeyboardEvent } from "react";
 import { ChevronRight } from "lucide-react";
 import { CLICK_ROW } from "@/lib/clickable";
 import {
+  compareDecimalStrings,
   memberColor,
   memberInitial,
   memberTitleName,
@@ -15,6 +16,11 @@ export interface FamilyCardsProps {
 }
 
 export function FamilyCards({ members, onSelectMember }: FamilyCardsProps) {
+  const nonZeroMembers = members.filter(
+    (member) => compareDecimalStrings(member.value, "0") !== 0
+  );
+  if (nonZeroMembers.length === 0) return null;
+
   return (
     <div className="mt-4 space-y-3">
       <div className="flex items-center justify-between">
@@ -31,7 +37,7 @@ export function FamilyCards({ members, onSelectMember }: FamilyCardsProps) {
         aria-hidden="true"
         className="flex h-3 w-full overflow-hidden rounded-full gap-0.5"
       >
-        {members.map((member, index) => {
+        {nonZeroMembers.map((member, index) => {
           const color = memberColor(index);
           const widthPct = `${Number(member.percentage)}%`;
           return (
@@ -50,7 +56,7 @@ export function FamilyCards({ members, onSelectMember }: FamilyCardsProps) {
       </div>
 
       <div className="space-y-2">
-        {members.map((member, index) => {
+        {nonZeroMembers.map((member, index) => {
           const color = memberColor(index);
           const titleName = memberTitleName(member.name);
           const shareText = `${formatPercent(member.percentage, { digits: 1 })} of family`;

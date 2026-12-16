@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { realEstateAddCopy } from "./realEstateAddCopy";
 import type { PropertyBasicsStepProps } from "./AddPropertyFlow.props";
 import styles from "./AddPropertyFlow.module.css";
@@ -96,6 +96,18 @@ export function PropertyBasicsStep({
 
   const monthOptions = useMemo(() => buildMonthOptions(asOf), [asOf]);
   const copy = realEstateAddCopy.step1;
+  const lastAutoFilledRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!pinLookup || pinLookup.offices.length !== 1) return;
+    const onlyOffice = pinLookup.offices[0].office_name;
+    const key = `${pinLookup.pin}:${onlyOffice}`;
+    if (lastAutoFilledRef.current === key) return;
+    lastAutoFilledRef.current = key;
+    if (!value.locality) {
+      onChange({ ...value, locality: onlyOffice });
+    }
+  }, [pinLookup, value, onChange]);
 
   const stateName = pinLookup
     ? INDIAN_STATE_NAMES[pinLookup.state_code] ?? pinLookup.state_code
@@ -160,7 +172,7 @@ export function PropertyBasicsStep({
         </div>
 
         <div className={styles.field}>
-          {pinLookup && pinLookup.offices.length > 0 ? (
+          {pinLookup && pinLookup.offices.length > 1 ? (
             <>
               <span id={localityLabelId} className={styles.label}>
                 {copy.localityLabel}
@@ -198,16 +210,29 @@ export function PropertyBasicsStep({
             <>
               <label htmlFor={localityInputId} className={styles.label}>
                 {copy.localityLabel}
+                {pinLookup && pinLookup.offices.length === 1 && (
+                  <span data-testid="qf-locality-auto-badge" className={`ml-1.5 ${styles.autoBadge}`}>
+                    {copy.autoBadge}
+                  </span>
+                )}
               </label>
               <input
                 id={localityInputId}
                 type="text"
                 className={styles.input}
                 value={value.locality ?? ""}
+                aria-describedby={pinLookup?.offices.length === 1 ? localityHintId : undefined}
                 onChange={(e) =>
                   onChange({ ...value, locality: e.target.value })
                 }
               />
+              {pinLookup && pinLookup.offices.length === 1 && (
+                <div id={localityHintId} className={styles.hint}>
+                  {copy.pinOriginHint
+                    .replace("{district}", pinLookup.district)
+                    .replace("{state}", stateName)}
+                </div>
+              )}
             </>
           )}
         </div>

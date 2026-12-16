@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { Info } from "lucide-react";
+import { DatePicker } from "../../components/DatePicker";
 import {
   formatArea,
   formatCompactRupees,
@@ -79,10 +80,14 @@ export function CostValueStep({
     source: "self",
   };
 
-  const stampDutyHint =
-    stampDutyEstimate === null && stateName
+  const isDelhiUnseeded = stateName === "Delhi" && stampDutyEstimate === null;
+  const stampDutyHint = isDelhiUnseeded
+    ? copy.stampDutyDelhiHint
+    : stampDutyEstimate === null && stateName
       ? copy.stampDutyUnseededHint.replace("{state}", stateName)
-      : copy.stampDutyDefaultHint;
+      : !value.buyer_kind
+        ? copy.stampDutyMissingBuyerKindHint
+        : copy.stampDutyDefaultHint;
 
   const handleUseSuggestion = () => {
     if (!estimate) return;
@@ -122,14 +127,13 @@ export function CostValueStep({
           <label htmlFor={purchaseDateId} className={styles.label}>
             {copy.purchaseDateLabel}
           </label>
-          <input
+          <DatePicker
             id={purchaseDateId}
-            type="text"
             className={styles.input}
             value={value.purchase_date ?? ""}
-            aria-required="true"
-            onChange={(e) =>
-              onChange({ ...value, purchase_date: e.target.value })
+            required
+            onChange={(nextDate) =>
+              onChange({ ...value, purchase_date: nextDate })
             }
           />
         </div>
@@ -149,9 +153,19 @@ export function CostValueStep({
               onChange({ ...value, stamp_duty: e.target.value })
             }
           />
-          <div id={stampDutyHintId} className={styles.hint}>
-            {stampDutyHint}
-          </div>
+          {isDelhiUnseeded ? (
+            <div
+              id={stampDutyHintId}
+              data-testid="qf-stamp-duty-delhi-card"
+              className="mt-1.5 rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-card)] p-2.5 text-xs text-[var(--ui-text-muted)]"
+            >
+              {stampDutyHint}
+            </div>
+          ) : (
+            <div id={stampDutyHintId} className={styles.hint}>
+              {stampDutyHint}
+            </div>
+          )}
         </div>
 
         <div className={styles.field}>

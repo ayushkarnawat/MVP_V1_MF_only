@@ -128,22 +128,23 @@ export function Allocation({
           Add investments to see allocation
         </p>
         <div className="mt-4 space-y-1">
-          {soon.map((row) => (
-            <div
-              key={row.key}
-              data-testid={`legend-soon-${row.key}`}
-              aria-disabled="true"
-              className="flex items-center justify-between p-1.5 rounded-lg text-sm text-[var(--ui-text-muted)] opacity-70"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="h-2.5 w-2.5 rounded-sm shrink-0 bg-[var(--ui-divider)]" />
-                <span className="truncate">{row.label}</span>
+          {!contractWealth &&
+            soon.map((row) => (
+              <div
+                key={row.key}
+                data-testid={`legend-soon-${row.key}`}
+                aria-disabled="true"
+                className="flex items-center justify-between p-1.5 rounded-lg text-sm text-[var(--ui-text-muted)] opacity-70"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="h-2.5 w-2.5 rounded-sm shrink-0 bg-[var(--ui-divider)]" />
+                  <span className="truncate">{row.label}</span>
+                </div>
+                <span className="rounded-full px-2 py-0.5 text-xs font-medium border border-[var(--ui-divider)] bg-[var(--ui-bg)] text-[var(--ui-text-muted)]">
+                  Coming soon
+                </span>
               </div>
-              <span className="rounded-full px-2 py-0.5 text-xs font-medium border border-[var(--ui-divider)] bg-[var(--ui-bg)] text-[var(--ui-text-muted)]">
-                Coming soon
-              </span>
-            </div>
-          ))}
+            ))}
         </div>
       </div>
     );
@@ -209,22 +210,23 @@ export function Allocation({
               onLeave={leave}
             />
           ))}
-          {soon.map((row) => (
-            <div
-              key={row.key}
-              data-testid={`legend-soon-${row.key}`}
-              aria-disabled="true"
-              className="flex items-center justify-between p-1.5 rounded-lg text-sm text-[var(--ui-text-muted)] opacity-70"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="h-2.5 w-2.5 rounded-sm shrink-0 bg-[var(--ui-divider)]" />
-                <span className="truncate">{row.label}</span>
+          {!contractWealth &&
+            soon.map((row) => (
+              <div
+                key={row.key}
+                data-testid={`legend-soon-${row.key}`}
+                aria-disabled="true"
+                className="flex items-center justify-between p-1.5 rounded-lg text-sm text-[var(--ui-text-muted)] opacity-70"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="h-2.5 w-2.5 rounded-sm shrink-0 bg-[var(--ui-divider)]" />
+                  <span className="truncate">{row.label}</span>
+                </div>
+                <span className="rounded-full px-2 py-0.5 text-xs font-medium border border-[var(--ui-divider)] bg-[var(--ui-bg)] text-[var(--ui-text-muted)]">
+                  Coming soon
+                </span>
               </div>
-              <span className="rounded-full px-2 py-0.5 text-xs font-medium border border-[var(--ui-divider)] bg-[var(--ui-bg)] text-[var(--ui-text-muted)]">
-                Coming soon
-              </span>
-            </div>
-          ))}
+            ))}
         </div>
       </div>
 
