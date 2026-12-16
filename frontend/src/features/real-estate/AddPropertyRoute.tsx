@@ -91,8 +91,9 @@ export default function AddPropertyRoute() {
   const estimate = useRealEstateEstimate(snapshot?.pin && /^[1-9][0-9]{5}$/.test(snapshot.pin) && previewType && /^\d+(?:\.\d+)?$/.test(snapshot.purchase_price ?? "") && /[1-9]/.test(snapshot.purchase_price ?? "") && anchorDate
     ? { pin: snapshot.pin, type: previewType, anchor_value: snapshot.purchase_price!, anchor_date: anchorDate } : null);
 
+  const stampDutyDate = snapshot?.purchase_date || (snapshot?.purchase_month ? snapshot.purchase_month + "-01" : undefined);
   const stampDuty = useStampDuty(snapshot?.pin && /^[1-9][0-9]{5}$/.test(snapshot.pin) && pin.data?.state_code && previewType && /^\d+(?:\.\d+)?$/.test(snapshot.purchase_price ?? "") && /[1-9]/.test(snapshot.purchase_price ?? "") && snapshot.buyer_kind && snapshot.area_kind
-    ? { state_code: pin.data.state_code, property_kind: previewType === "office" ? "commercial" : "residential", buyer_kind: snapshot.buyer_kind, area_kind: snapshot.area_kind, price: snapshot.purchase_price! } : null);
+    ? { state_code: pin.data.state_code, property_kind: previewType === "office" ? "commercial" : "residential", buyer_kind: snapshot.buyer_kind, area_kind: snapshot.area_kind, price: snapshot.purchase_price!, ...(stampDutyDate ? { on: stampDutyDate } : {}) } : null);
 
   async function save(next: PropertyFormState, duplicateConfirmed = false) {
     if (busy.current || !allowed || !member) return;

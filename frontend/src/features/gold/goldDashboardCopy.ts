@@ -64,6 +64,8 @@ export const goldDashboardCopy = {
     retry: "Try again",
   },
   dash: "\u2013",
+  makingCharge: "making charge",
+  xirrNeedsYear: "XIRR needs a year of history",
   todo: {
     noValueTitle: "Not enough information to work this out yet",
   },

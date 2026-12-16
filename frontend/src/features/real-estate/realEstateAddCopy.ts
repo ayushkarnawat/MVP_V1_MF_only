@@ -58,6 +58,8 @@ export const realEstateAddCopy = {
     purchaseDateLabel: "Purchase date *",
     stampDutyLabel: "Stamp duty + registration",
     stampDutyDefaultHint: "Optional. Date defaults to purchase date.",
+    stampDutyMissingBuyerKindHint: "choose buyer kind to fill stamp duty",
+    stampDutyDelhiHint: "Delhi circle rates are not loaded; enter yours",
     stampDutyUnseededHint: "Not available for {state} yet. Add the amount if you know it.",
     renovationLabel: "Renovation",
     renovationHint: "Other capital items: brokerage, extensions",

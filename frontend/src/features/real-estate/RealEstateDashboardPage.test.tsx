@@ -23,10 +23,12 @@ it("property dashboard tiles and cards (R1)", () => {
     expect(within(tiles[index]).getByTestId("re-dashboard-tile-value")).toHaveTextContent(formatCompactRupees(value));
   }
   expect(tiles[5]).toHaveTextContent(formatPercent(family.tiles.appreciation_pct));
-  for (const id of ["re-dashboard-allocation", "re-dashboard-rented-yield", "re-dashboard-gross-net", "re-dashboard-filters", "re-dashboard-growth"]) {
+  for (const id of ["re-dashboard-filters", "re-dashboard-growth"]) {
     expect(screen.getByTestId(id)).toBeInTheDocument();
   }
-  expect(screen.getByTestId("re-dashboard-allocation")).toHaveTextContent("gross value");
+  for (const id of ["re-dashboard-allocation", "re-dashboard-rented-yield", "re-dashboard-gross-net"]) {
+    expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+  }
   const cards = screen.getAllByTestId("re-property-card");
   expect(cards).toHaveLength(family.properties.length);
   for (const [index, property] of family.properties.entries()) {
