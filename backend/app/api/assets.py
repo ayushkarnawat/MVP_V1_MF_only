@@ -22,8 +22,8 @@ def get_consent(response: Response, user: User = Depends(get_data_user), db: Ses
 
 
 @router.get("/data-sources", response_model=list[sources.DataSourceOut])
-def get_data_sources(user: User = Depends(get_data_user)):
-    return sources.data_sources()
+def get_data_sources(user: User = Depends(get_data_user), db: Session = Depends(get_db)):
+    return sources.data_sources(db)
 
 
 @router.post("/consent", status_code=204)

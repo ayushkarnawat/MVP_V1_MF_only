@@ -14,6 +14,7 @@ from app.services.admin import content
 from app.services.legal import consent as legal_consent
 from app.services.legal.registry import LegalDocument
 from app.services.settings import flag_enabled
+from app.services.assets.flag_gate import enabled_classes
 
 
 class ConsentOut(BaseModel):
@@ -24,6 +25,8 @@ class ConsentOut(BaseModel):
 
 
 def status(db: Session, user_id: UUID) -> ConsentOut:
+    if not enabled_classes(db, user_id):
+        raise HTTPException(404, detail={"code": "not_found"})
     row = content.current(db, "consent", "asset_tracking",
                           on=datetime.now(ZoneInfo("Asia/Kolkata")).date())
     text = row.body.get("text") if row and isinstance(row.body, dict) else None
@@ -44,6 +47,8 @@ def require_gold_member(db: Session, *, user_id: UUID, is_minor: bool) -> None:
 def change(db: Session, *, user_id: UUID, action: ConsentAction, evidence, now: datetime) -> None:
     """Record the user's choice against the admin-published notice. Withdrawal also erases the asset data
     (spec 12.E.1): the account, its other consents and its mutual fund data stay."""
+    if not enabled_classes(db, user_id):
+        raise HTTPException(404, detail={"code": "not_found"})
     row = content.current(db, "consent", "asset_tracking", on=now.date())
     text = row.body.get("text") if row and isinstance(row.body, dict) else None
     if not isinstance(text, str) or not text.strip():

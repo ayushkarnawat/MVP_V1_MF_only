@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
+from typing import Literal
 from uuid import UUID
 
 from app.services.analytics.xirr import xirr
@@ -28,6 +29,7 @@ class Performance:
     excluded_value: Decimal
     footnote: str | None
     stale_holdings: tuple[UUID, ...] = ()
+    xirr_hint: Literal['needs_year'] | None = None
 
 
 def exclusion_footnote(count: int, value: Decimal) -> str | None:
@@ -45,6 +47,7 @@ def _performance(holdings: Sequence[GoldHolding], on: date, *, include_gifts: bo
     excluded_count = 0
     combined: list[tuple[date, Decimal]] = []
     stale: list[UUID] = []
+    needs_year = False
     for holding in holdings:
         if holding.acquired_on is not None and holding.acquired_on > on:
             continue
@@ -68,9 +71,10 @@ def _performance(holdings: Sequence[GoldHolding], on: date, *, include_gifts: bo
         receipts += sum((value for _, value in cash if value > 0), ZERO)
         outflow_dates = [day for day, value in cash if value < 0]
         end = on if current is not None else max((day for day, _ in cash), default=on)
-        # Match the foundation adapter: purchase XIRR requires a 365-day span.
-        if holding.cost_basis_kind == 'purchase' and (
+        # Paid and estimated costs use the same minimum history.
+        if holding.cost_basis_kind in {'purchase', 'estimated_from_rate'} and (
                 not outflow_dates or (end - min(outflow_dates)).days < 365):
+            needs_year = True
             continue
         if holding.status == 'past' and not any(flow.kind in {'sale', 'redemption', 'exchange_out'}
                                                  for flow in flows):
@@ -80,7 +84,8 @@ def _performance(holdings: Sequence[GoldHolding], on: date, *, include_gifts: bo
     return Performance(total, eligible_value, invested, gain,
                        gain / invested * 100 if invested else None,
                        xirr(combined) if combined else None, excluded_count, excluded_value,
-                       exclusion_footnote(excluded_count, excluded_value), tuple(stale))
+                       exclusion_footnote(excluded_count, excluded_value), tuple(stale),
+                       'needs_year' if needs_year and not combined else None)
 
 
 def family_performance(holdings: Sequence[GoldHolding], on: date) -> Performance:
