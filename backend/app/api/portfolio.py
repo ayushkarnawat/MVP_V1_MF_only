@@ -13,6 +13,9 @@ from app.models.user import User
 from app.services.auth.session import get_data_user
 from app.services.dashboard.holdings import compute_realized_summary
 from app.services.dashboard.instrument_allocation import compute_instrument_allocation
+from app.services.dashboard.household_wealth import household_wealth
+from app.schemas.qa_fixes import ContractBWealth
+from app.services.assets.flag_gate import enabled_classes
 from app.services.dashboard.portfolio_schemas import (
     PortfolioAllocationResponse,
     PortfolioSummaryResponse,
@@ -56,15 +59,21 @@ async def _load_inputs(
     )
 
 
+class WealthPortfolioAllocationResponse(PortfolioAllocationResponse):
+    wealth: ContractBWealth | None = None
+
+
 async def _allocation(db: Session, user: User, member_id: uuid.UUID | None, now_ist: datetime):
     ctx = resolve_scope(db, user, member_id)
     # View "fund": Portfolio uses none of the movers' per-view output, so skip the disclosure-weights query that
     # the "sector" view runs (review L5).
     inputs = await _load_inputs(db, ctx, now_ist.date(), lookback_days=15, view="fund")
     xirr_summary = calculate_dashboard_xirr(db, list(ctx.member_ids), list(inputs.holdings))
-    buckets = compute_instrument_allocation(inputs.holdings, xirr_summary)
-    return PortfolioAllocationResponse(
-        **_envelope(ctx, inputs, now_ist), members=_members(ctx), buckets=buckets,
+    wealth = await household_wealth(db, user.id, ctx, on=now_ist.date(), inputs=inputs)
+    buckets = compute_instrument_allocation(inputs.holdings, xirr_summary, wealth=wealth,
+                                           enabled_assets=enabled_classes(db, user.id))
+    return WealthPortfolioAllocationResponse(
+        **_envelope(ctx, inputs, now_ist), members=_members(ctx), buckets=buckets, wealth=wealth,
     )
 
 
@@ -93,12 +102,12 @@ async def _value_series(
     )
 
 
-@router.get("/household/aggregate/portfolio-allocation", response_model=PortfolioAllocationResponse)
+@router.get("/household/aggregate/portfolio-allocation", response_model=WealthPortfolioAllocationResponse)
 async def aggregate_portfolio_allocation(user: User = Depends(get_data_user), db: Session = Depends(get_db), now: datetime = Depends(get_now_ist)):
     return await _allocation(db, user, None, now)
 
 
-@router.get("/household-members/{member_id}/portfolio-allocation", response_model=PortfolioAllocationResponse)
+@router.get("/household-members/{member_id}/portfolio-allocation", response_model=WealthPortfolioAllocationResponse)
 async def member_portfolio_allocation(member_id: uuid.UUID, user: User = Depends(get_data_user), db: Session = Depends(get_db), now: datetime = Depends(get_now_ist)):
     return await _allocation(db, user, member_id, now)
 

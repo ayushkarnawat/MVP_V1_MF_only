@@ -101,5 +101,6 @@ def load_holdings(db: Session, user_id: UUID, member_ids: list[UUID], on: date) 
             cost_basis_kind=asset.cost_basis_kind, entry_precision=asset.entry_precision,
             status=asset.status, source=asset.source, flows=scaled,
             override_value=override.value * fraction if override else None,
-            override_on=override.as_of if override else None))
+            override_on=override.as_of if override else None,
+            stale_business_days=get_setting(db, 'gold.stale_business_days', 3, on=on)))
     return result

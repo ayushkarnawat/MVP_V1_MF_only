@@ -8,6 +8,7 @@ from app.services.dashboard.portfolio_schemas import InstrumentBucketOut, zero_u
 from app.services.dashboard.schemas import HoldingRow
 from app.services.dashboard.xirr import DashboardXirrSummary
 from app.services.home.allocation import bucket_class
+from app.schemas.qa_fixes import ContractBWealth
 
 
 _COMING_SOON_LABELS = (
@@ -16,7 +17,8 @@ _COMING_SOON_LABELS = (
 
 
 def compute_instrument_allocation(
-    holdings: Sequence[HoldingRow], xirr_summary: DashboardXirrSummary
+    holdings: Sequence[HoldingRow], xirr_summary: DashboardXirrSummary, *,
+    wealth: ContractBWealth | None = None, enabled_assets: Sequence[str] = ('gold', 'real_estate'),
 ) -> list[InstrumentBucketOut]:
     valued = [row for row in holdings if not row.nav_unavailable and row.current_value is not None]
     gold = [row for row in valued if bucket_class(row.sebi_category or '', row.scheme_name) == 'gold']
@@ -40,4 +42,21 @@ def compute_instrument_allocation(
         else:
             result.append(InstrumentBucketOut(label=label, status='coming_soon', current_value=None,
                 percentage=None, invested=None, gain_loss=None, xirr=None))
+    if wealth is not None:
+        parts = {c.key: c for c in wealth.classes}
+        for label, key, flag in (('Mutual Funds', 'mutual_funds', None),
+                                 ('Gold', 'gold', 'gold'), ('Real Estate', 'real_estate_net', 'real_estate')):
+            row = next(r for r in result if r.label == label)
+            if flag is not None and flag not in enabled_assets:
+                row.status = 'coming_soon'
+                row.current_value = row.percentage = row.invested = row.gain_loss = row.xirr = None
+                continue
+            part = parts[key]
+            row.status = 'live'
+            row.current_value = Decimal(part.value_rupees)
+            row.percentage = Decimal(str(part.share_pct))
+            if flag is not None:
+                row.invested = row.gain_loss = row.xirr = None
+            elif row.invested is not None:
+                row.gain_loss = zero_unsigned(row.current_value - row.invested)
     return result

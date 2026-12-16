@@ -38,4 +38,4 @@ def view(holding: GoldHolding, quote: RateQuote, on: date) -> HoldingValue:
     override = holding.override_on is not None and holding.override_on <= on
     return HoldingValue(amount, fine_grams.of(replace(holding, quote=quote)),
                         holding.override_on if override else quote.as_of,
-                        'stale' if (override and (on - holding.override_on).days > OVERRIDE_STALE_DAYS) or (not override and quote.stale_business_days > 3) else 'current')
+                        'stale' if (override and (on - holding.override_on).days > OVERRIDE_STALE_DAYS) or (not override and quote.stale_business_days > holding.stale_business_days) else 'current')

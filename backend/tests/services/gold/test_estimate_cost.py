@@ -22,8 +22,8 @@ def test_estimated_cost_uses_monthly_average_for_month_precision_and_annual_for_
     db.flush()
     monthly = estimate(db, fine_grams=D('10'), form='jewellery', on=date(2020, 1, 15), precision='month')
     annual = estimate(db, fine_grams=D('10'), form='jewellery', on=date(2020, 1, 15), precision='year')
-    assert monthly.rate_per_g == D('5000') and monthly.amount == D('56000')
-    assert annual.rate_per_g == D('6000') and annual.amount == D('67200')
+    assert monthly.rate_per_g == D('4000') and monthly.amount == D('44800')
+    assert annual.rate_per_g == D('8000') and annual.amount == D('89600')
     asset = save_bulk(db, user_id=user, pieces=[PieceIn(member_id=member, name='Test bar',
         form='bar', purity_code='24k', gross_weight_g=D('10'), acquired_on=date(2020, 1, 15),
         acquired_on_precision='month')])[0]

@@ -33,7 +33,7 @@ from app.services.gold import (allocation, benchmark, cost_basis, fine_grams, lo
 from app.services.fund_classification import AssetClass, classify_fund
 from app.services.gold.fine_grams import GoldHolding, GoldType
 from app.services.gold.holdings_reader import (EtfDerivedProvider, load_holdings,
-    selected_assets, quantity, purity_factor)
+    selected_assets, quantity, purity_factor, not_mf_covered)
 from app.services.metals.provider import RateQuote
 
 router = APIRouter(dependencies=[Depends(flag_gate.require_gold)])
@@ -188,6 +188,8 @@ class HoldingView(Contract):
     invested_label: str
     return_label: str | None = None
     chip: str | None = None
+    making_charge_pct: Number | None = None
+    xirr_hint: Literal['needs_year'] | None = None
 
 
 class Tiles(Contract):
@@ -221,6 +223,8 @@ class Dashboard(Contract):
     excluded_count: int = 0
     excluded_value: Number | None = ZERO
     footnote: str | None = None
+    notices: list[Literal['duplicate_of_mf_folio']] = Field(default_factory=list)
+    duplicate_holding_names: list[str] = Field(default_factory=list)
 
 
 class ScheduleRow(Contract):
@@ -451,7 +455,13 @@ def holding_view(db: Session, asset: Asset, share: Decimal, member_ids: list[UUI
         status='past' if asset.status == 'past' else current.status if current else 'unavailable',
         as_of=current.as_of if current else None, source=asset.source,
         cost_basis_kind=asset.cost_basis_kind, entry_precision=asset.entry_precision,
-        invested_label=visible.invested_label, return_label=visible.return_label, chip=visible.chip)
+        invested_label=visible.invested_label, return_label=visible.return_label, chip=visible.chip,
+        making_charge_pct=Decimal(str(get_setting(db, 'gold.making_pct.' + detail.form,
+            {'jewellery': 12, 'coin': 3, 'bar': 1}[detail.form],
+            on=date(asset.acquired_on.year, 7, 1) if asset.acquired_on_precision == 'year' else asset.acquired_on)))
+            if asset.cost_basis_kind == 'estimated_from_rate' and detail and detail.form in {'jewellery', 'coin', 'bar'}
+            and asset.acquired_on is not None else None,
+        xirr_hint=result.xirr_hint if result else None)
 
 
 def _share_of_tracked_wealth(db: Session, user_id: UUID, member_ids: list[UUID], on: date) -> Decimal | None:
@@ -473,6 +483,11 @@ def _share_of_tracked_wealth(db: Session, user_id: UUID, member_ids: list[UUID],
 
 def build_dashboard(db: Session, user_id: UUID, scope: str, on: date) -> Dashboard:
     context = resolve_scope(db, user_id, scope)
+    duplicates = list(db.scalars(select(Asset).join(AssetOwner, AssetOwner.asset_id == Asset.id).where(
+        Asset.user_id == user_id, Asset.asset_class == 'gold', Asset.status == 'active',
+        AssetOwner.household_member_id.in_(context.member_ids),
+        Asset.acquired_on.is_(None) | (Asset.acquired_on <= on),
+        ~not_mf_covered(context.member_ids)).distinct().order_by(Asset.name, Asset.id)))
     selected = selected_assets(db, user_id, context.member_ids, on)
     assets = [(a, s) for a, s in selected if a.status == 'active']
     resolved = {h.id:h for h in load_holdings(db, user_id, context.member_ids, on)}
@@ -514,7 +529,9 @@ def build_dashboard(db: Session, user_id: UUID, scope: str, on: date) -> Dashboa
             next_sgb_maturity=min(maturities) if maturities else None,
             excluded_count=excluded_count, excluded_value=excluded_value),
         type_split=[TypeSplit(**vars(r)) for r in allocation.by_type(holdings,on)] if complete else [],
-        holdings=rows, excluded_count=excluded_count, excluded_value=excluded_value, footnote=footnote)
+        holdings=rows, excluded_count=excluded_count, excluded_value=excluded_value, footnote=footnote,
+        notices=['duplicate_of_mf_folio'] if duplicates else [],
+        duplicate_holding_names=[a.name for a in duplicates])
 
 
 def _holding_response(db: Session, asset: Asset, on: date) -> HoldingResponse:

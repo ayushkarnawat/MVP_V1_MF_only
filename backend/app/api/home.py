@@ -16,6 +16,8 @@ from app.models.enums import BenchmarkIndex, Relationship
 from app.models.user import HouseholdMember, User
 from app.services.auth.session import get_data_user
 from app.services.home.allocation import load_allocation
+from app.services.dashboard.household_wealth import household_wealth
+from app.schemas.qa_fixes import ContractBWealth
 from app.services.home.benchmarks import HOME_BENCHMARKS, load_cap_mix, recommend_benchmark
 from app.services.home.context import HomeInputs, ScopeContext, load_home_inputs, resolve_scope
 from app.services.home.movers import compute_all_mover_rows
@@ -52,6 +54,10 @@ HOME_BENCHMARK_VALUES = tuple(option.index.value for option in HOME_BENCHMARKS)
 MAX_BENCHMARKS = 3
 Period = Literal["1D", "1W", "1M", "1Y", "custom"]
 MoverView = Literal["sector", "category", "fund"]
+
+
+class WealthSummaryResponse(SummaryResponse):
+    wealth: ContractBWealth | None = None
 
 
 def get_now_ist() -> datetime:
@@ -134,6 +140,10 @@ async def _inputs(
 async def _summary(db: Session, user: User, member_id: uuid.UUID | None, now_ist: datetime):
     ctx = resolve_scope(db, user, member_id)
     inputs = await _inputs(db, ctx, now_ist)
+    allocation = await load_allocation(db, user.id, scope=ctx.scope, household_member_ids=ctx.member_ids,
+        members=[(uuid.UUID(m.id), m.name) for m in ctx.members] if ctx.scope == 'aggregate' else [],
+        on=now_ist.date())
+    nonzero = {str(m.member_id) for m in allocation.members if m.value != 0} if allocation.members is not None else None
     summary = build_summary(
         display_name=_display_name(db, user.id, ctx),
         now_ist=now_ist,
@@ -143,12 +153,13 @@ async def _summary(db: Session, user: User, member_id: uuid.UUID | None, now_ist
         members_connected=load_members_connected(db, ctx.member_ids),
         members_total=len(ctx.members) if ctx.scope == "aggregate" else 1,
     )
-    return SummaryResponse(
+    return WealthSummaryResponse(
         **_envelope(ctx, inputs, now_ist),
         **(summary.__dict__ | {"change_amount": _money(summary.change_amount)}),
         has_holdings=bool(inputs.holdings),
         total_value=_money(_total_value(inputs)),
-        members=list(ctx.members),
+        members=[m for m in ctx.members if nonzero is None or m.id in nonzero],
+        wealth=await household_wealth(db, user.id, ctx, on=now_ist.date(), allocation=allocation, inputs=inputs),
     )
 
 
@@ -263,7 +274,7 @@ async def _allocation(db: Session, user: User, member_id: uuid.UUID | None, now_
         members=None if allocation.members is None else [
             {"id": str(row.member_id), "name": row.name, "value": _money(row.value),
              "percentage": row.percentage}
-            for row in allocation.members
+            for row in allocation.members if row.value != 0
         ],
     )
 
@@ -402,12 +413,12 @@ async def _wealth(
     )
 
 
-@router.get("/household/aggregate/home/summary", response_model=SummaryResponse)
+@router.get("/household/aggregate/home/summary", response_model=WealthSummaryResponse)
 async def aggregate_summary(user: User = Depends(get_data_user), db: Session = Depends(get_db), now: datetime = Depends(get_now_ist)):
     return await _summary(db, user, None, now)
 
 
-@router.get("/household-members/{member_id}/home/summary", response_model=SummaryResponse)
+@router.get("/household-members/{member_id}/home/summary", response_model=WealthSummaryResponse)
 async def member_summary(member_id: uuid.UUID, user: User = Depends(get_data_user), db: Session = Depends(get_db), now: datetime = Depends(get_now_ist)):
     return await _summary(db, user, member_id, now)
 

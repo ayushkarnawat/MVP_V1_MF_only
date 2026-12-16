@@ -32,6 +32,7 @@ class GoldHolding:
     flows: tuple[AssetCashFlow, ...] = ()
     override_value: Decimal | None = None
     override_on: date | None = None
+    stale_business_days: int = 3
 
     def __post_init__(self) -> None:
         for amount in (self.quantity, self.quote.price_per_g, self.nav,
