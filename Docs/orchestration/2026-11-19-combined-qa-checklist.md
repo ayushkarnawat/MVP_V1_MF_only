@@ -273,3 +273,28 @@ Placeholder for the intern's checklist. Source: `2026-11-28-debt-funds-plan.html
 
 ## Scorer (section to be written when the Scorer work is frozen)
 Placeholder. Source: `Docs/Scorer-V2/` (`00-RESUME-HERE.md` and the approved methodology) and `Docs/Scorer-Methodology-Unifolio.md`. Rows are added when the Scorer release's deploy guide is frozen.
+
+---
+## TAX (Tax D3 rules page and D4 partial totals, branch `feat/tax-d3-d4`, tag `tax-d3d4-rc7`)
+Test on staging only, with test accounts. TXQ-07 to TXQ-09 change the live tax rules for every account on that server: do them last, write down the values before, and put the CA's values back afterwards with a new change (each change starts on a later date than the one before it, so pick dates in the future and leave room).
+
+### Rows
+| # | Where | Steps | Expected | Result |
+|---|---|---|---|---|
+| TXQ-01 | Admin, side menu | Sign in to Admin as an Owner, then as Ops, Support and Reviewer | Every role sees "Tax rules" in the side menu and the page opens | |
+| TXQ-02 | Admin, Tax rules | Open Tax rules | One card "v2026.1 · From 1 Apr 2026", "In use"; the CA note is shown; the rows match the CA's table (Equity-oriented 12 months, 20%, 12.5%, ₹1,25,000; specified fund rows split by 1 Apr 2023; slab-taxed rates say "Slab rate"); no made-up names or case counts | |
+| TXQ-03 | Admin, Tax rules (Ops, Support, Reviewer) | Press View on a row | All values show in a side panel and cannot be edited; there is no Save button; the page says "Read-only for your role" | |
+| TXQ-04 | Admin, Rules & settings | Press the "Tax rules" tab; also open `/admin/settings/tax-rules` | Both open the Tax rules page | |
+| TXQ-05 | Admin, Tax rules (Owner) | Press Change on Equity-oriented, change nothing, add a date and a reason, Save | "Nothing changed. Change at least one value." Nothing is saved | |
+| TXQ-06 | Admin, Tax rules (Owner) | Change a value, leave the reason empty (or only spaces), Save | Asks for a reason; nothing is saved | |
+| TXQ-07 | Admin, Tax rules (Owner) | Change Equity-oriented long-term rate to 15, date a day in the future, reason "QA test", Save | "Change saved: version v2026.2 applies to sales from ...". The new version is "In use" and marked "Changed by an Owner after the CA's review"; the old one shows "Earlier version" with an end date the day before | |
+| TXQ-08 | Admin, Admins & audit | Open the audit log | One "tax_rules.change" entry with your name, the reason, and the value before and after; the audit check still passes | |
+| TXQ-09 | Admin, Tax rules (Owner) | Change Equity-oriented "Long-term after (months)" to 24 | Refused: "Not saved: with these values the CA's check cases no longer give the expected answers." Nothing is saved | |
+| TXQ-10 | App, Tax & Gains | After TXQ-07, open Tax & Gains | The rule line reads "Rules ... · changed after the CA's review", not "CA reviewed" | |
+| TXQ-11 | App, Tax & Gains | Use a test account with one fund that has no tax rule yet (for example an index fund or ETF) and one ordinary equity fund, both with sales this year | Totals show for the equity fund; tiles say "Partial: some sales are not included."; a "Not included in these totals" card lists the other fund as Sold with its reason | |
+| TXQ-12 | App, Tax & Gains | Account with a holding whose purchase date or cost is unknown | Unrealised total covers the other holdings; the holding is listed under "Not included" as Held | |
+| TXQ-13 | App, Tax report PDF | Create the tax report for the TXQ-11 account | Each member's section shows the partial note and a "Not included" table; the chip "Partial totals" is shown; nothing reads blank where a figure can be worked out | |
+| TXQ-14 | App, Tax & Gains | Account where every fund can be taxed | No "Partial" notes and no "Not included" card | |
+
+### Known limits to tell testers
+The What-If screen still blanks its totals when one fund cannot be taxed (only Tax & Gains and the tax report show partial totals). The income slab and surcharge tables and the purchase-date windows of the rules can't be changed on the admin page. A change can only start after the start date of the rules in use.

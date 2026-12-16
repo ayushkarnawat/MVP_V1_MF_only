@@ -28,6 +28,7 @@
     "system.view",
     "taxrules.activate",
     "taxrules.draft",
+    "taxrules.edit",
     "today.view",
     "users.support"
   ],

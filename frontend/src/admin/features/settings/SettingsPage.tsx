@@ -163,7 +163,7 @@ export function SettingsPage({ initialData, me, now }: SettingsPageProps) {
       <Segmented
         value="settings"
         onChange={(next) => {
-          if (next === "tax-rules") navigate("/admin/settings/tax-rules");
+          if (next === "tax-rules") navigate("/admin/tax-rules");
         }}
         items={[
           // The mockup's count ("· 14") was fixed text; the real list is longer, so count it.

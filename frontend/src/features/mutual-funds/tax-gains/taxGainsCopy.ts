@@ -2,6 +2,8 @@
 export const TAX_GAINS_COPY = {
   taxUnavailable: "We can't work out tax for this fund yet.", nav2018Missing: "31 Jan 2018 NAV missing", surchargeNotIncluded: "Surcharge is not included.",
   createReport: "Create report", year: "FY {year} (Apr–Mar)", rules: "Rules {version} · CA reviewed",
+  // Tax D3: an Owner changed the rules in admin after the CA review; never claim the CA reviewed them.
+  rulesChanged: "Rules {version} · changed after the CA's review",
   st: "Realised short-term", lt: "Realised long-term", tax: "Estimated tax", unrealised: "Unrealised gain",
   equitySt: "Equity STCG at {rate}%", exemption: "₹{exempt} exempt · ₹{taxable} taxable", cessIncluded: "Incl. {rate}% cess · indicative", unrealisedSplit: "₹{lt} long-term · ₹{st} short-term",
   byAmc: "Realised gains by fund house", longTerm: "Long-term", shortTerm: "Short-term", estimate: "How the estimate is worked out",

@@ -118,6 +118,7 @@ export function TaxGainsPage({
 
       {reportOpen && <CreateTaxReportDialog open members={members} availableYears={activeData.available_years}
         taxYear={activeData.tax_year} scope={scope} ruleVersion={activeData.rule_version}
+        rulesCaReviewed={activeData.rules_ca_reviewed !== false}
         onClose={() => setReportOpen(false)} onCreated={job => { setReportOpen(false); setReportJob(job); }} />}
       {reportJob && <ReportJobFlow job={reportJob} taxYear={activeData.tax_year} ruleVersion={activeData.rule_version}
         onClose={() => setReportJob(null)} onChoose={() => setReportOpen(true)} />}

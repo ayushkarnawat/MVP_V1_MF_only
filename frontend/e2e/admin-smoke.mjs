@@ -79,6 +79,7 @@ function api(method, url, body) {
     }
     if (path === "/content/seed") return [200, { created: [] }];
     if (path === "/session/extend") return [200, wire("admin_me")];
+    if (path === "/tax-rules/2026-27/1/change") return [201, { tax_year: "2026-27", version_no: 2, version_label: "v2026.2" }];
     return [204, null];
   }
   const table = {
@@ -90,6 +91,7 @@ function api(method, url, body) {
     "/results": "admin_results", "/quality": "admin_quality", "/quality/queue": "admin_quality_queue",
     "/privacy": "admin_privacy", "/email/tiles": "admin_email_tiles", "/email/log": "admin_email_log",
     "/flags": "admin_flags", "/admins": "admin_admins", "/audit": "admin_audit",
+    "/tax-rules/page": "admin_tax_rules_page",
   };
   if (table[path]) return [200, wire(table[path])];
   if (path === "/search") {
@@ -103,8 +105,6 @@ function api(method, url, body) {
   // sv2-rc4: Scorer V2 review page (no wire sample for it yet): an empty held list, the page's calm state.
   if (path === "/scorer-v2/held") return [200, { as_of: "2026-11-30", rows: [] }];
   if (path === "/audit/verify") return [200, { ok: true, checked: 16, first_bad_id: null }];
-  // The real route answers this until the tax engine is loaded (see dump_wire_samples.py).
-  if (path === "/tax-rules") return [404, { detail: "not_available" }];
   return [599, { detail: `unmocked ${method} ${path}` }];
 }
 
@@ -187,8 +187,7 @@ async function openPage(browser, width, height) {
       errors.push(`console.error: ${msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ")}`);
     }
     if (msg.method === "Log.entryAdded" && msg.params.entry.level === "error") {
-      // Expected refusals from the mock (tax rules not loaded) are network noise, not page errors.
-      if (!/tax-rules/.test(msg.params.entry.url ?? "")) errors.push(`log: ${msg.params.entry.text} ${msg.params.entry.url ?? ""}`);
+      errors.push(`log: ${msg.params.entry.text} ${msg.params.entry.url ?? ""}`);
     }
   });
   await s("Page.enable");
@@ -226,12 +225,12 @@ async function openPage(browser, width, height) {
 // ---- checks --------------------------------------------------------------------------------------
 // What an Owner (wire admin_me: every permission, mfcentral on) must see in the side menu.
 const OWNER_NAV = ["Today", "Jobs & schedules", "Stored results", "Imports & data quality", "Source checks",
-  "Rules & settings", "Reference data", "Feature flags", "Users & support", "Privacy requests", "Email & messages",
+  "Rules & settings", "Tax rules", "Reference data", "Feature flags", "Users & support", "Privacy requests", "Email & messages",
   "MF Central", "System", "Content & consents", "Scorer review", "Admins & audit"];
 const PAGES = [
   ["/admin", "Today"], ["/admin/jobs", "Jobs & schedules"], ["/admin/results", "Stored results"],
   ["/admin/imports", "Imports & data quality"], ["/admin/sources", "Source checks"], ["/admin/settings", "Rules & settings"],
-  ["/admin/settings/tax-rules", "Rules & settings"], ["/admin/reference", "Reference data"], ["/admin/flags", "Feature flags"],
+  ["/admin/tax-rules", "Tax rules"], ["/admin/settings/tax-rules", "Tax rules"], ["/admin/reference", "Reference data"], ["/admin/flags", "Feature flags"],
   ["/admin/users", "Users & support"], ["/admin/privacy", "Privacy requests"], ["/admin/email", "Email & messages"],
   ["/admin/mf-central", "MF Central"], ["/admin/system", "System"], ["/admin/content", "Content"],
   ["/admin/scorer-review", "Scorer review"], ["/admin/audit", "Audit log"], ["/admin/admins", "Admins"],
@@ -359,6 +358,31 @@ async function main() {
     await set.shot("settings-after-change");
     check(set.errors.length === 0, `settings flow: no console errors ${JSON.stringify(set.errors)}`);
     await set.close();
+
+    // Tax rules (Tax D3): the real seeded rows; the Owner changes one rate with a date and a reason.
+    const tax = await openPage(browser, 1280, 720);
+    await tax.s("Page.navigate", { url: `${origin}/admin/tax-rules` });
+    await tax.waitFor(`document.querySelectorAll('[data-testid="mf-ad-taxrules-row"]').length > 0`);
+    check(await tax.evaluate(`document.querySelector('[data-testid="mf-ad-taxrules-row"]').innerText.includes('Equity-oriented')`), "tax rules: the seeded Equity-oriented row is listed");
+    await tax.shot("tax-rules-list");
+    await tax.evaluate(`document.querySelector('[data-testid="mf-ad-taxrules-change"]').click()`);
+    await tax.waitFor(`document.querySelector('[data-testid="mf-ad-taxrules-drawer"]') !== null`);
+    await tax.evaluate(`(() => {
+      const put = (sel, value, proto) => { const el = document.querySelector(sel); Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value); el.dispatchEvent(new Event('input', { bubbles: true })); };
+      put('[data-testid="mf-ad-taxrules-field-ltcg_rate"]', '15', HTMLInputElement.prototype);
+      put('[data-testid="mf-ad-taxrules-effective-from"]', '2027-04-01', HTMLInputElement.prototype);
+      put('[data-testid="mf-ad-taxrules-reason"]', 'Budget 2027 rate change', HTMLTextAreaElement.prototype);
+    })()`);
+    await sleep(200);
+    await tax.shot("tax-rules-change-drawer");
+    await tax.evaluate(`document.querySelector('[data-testid="mf-ad-taxrules-save"]').click()`);
+    await sleep(500);
+    const taxChange = posts.find((p) => p.path === "/tax-rules/2026-27/1/change");
+    check(taxChange && taxChange.body.changes[0].values.ltcg_rate === "0.15" && taxChange.body.effective_from === "2027-04-01" && taxChange.body.reason === "Budget 2027 rate change",
+      `tax rules: Owner change posts the new rate, date and reason (${JSON.stringify(taxChange?.body)})`);
+    check(await tax.evaluate(`/Change saved: version v2026.2/.test(document.body.innerText)`), "tax rules: the page confirms the change");
+    check(tax.errors.length === 0, `tax rules flow: no console errors ${JSON.stringify(tax.errors)}`);
+    await tax.close();
 
     // Content: Vault consent -> Record approval -> Publish (needs legal OK).
     const con = await openPage(browser, 1280, 720);
