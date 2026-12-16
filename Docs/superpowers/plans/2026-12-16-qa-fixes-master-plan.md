@@ -6,7 +6,7 @@
 
 **Architecture:** Four API contracts (A to D) are frozen first with JSON fixtures, so the four front-end lanes build against fixtures while the three back-end lanes build the real endpoints. Seven lanes run in parallel on disjoint files, merge in a fixed order into one integration branch, then one combined staging deploy (only on the owner's word).
 
-**Tech Stack:** Python/FastAPI/SQLAlchemy/Alembic (head 0096), pytest; React/TypeScript/Vitest; live design tokens; Playwright (backend venv) for mockup rendering; `Docs/orchestration/wave-fe-check.sh <lane> test` in WSL.
+**Tech Stack:** Python/FastAPI/SQLAlchemy/Alembic (base head 0097), pytest; React/TypeScript/Vitest; live design tokens; Playwright (backend venv) for mockup rendering; `Docs/orchestration/wave-fe-check.sh <lane> test` in WSL.
 
 **Spec:** `Docs/orchestration/2026-12-15-qa-ui-mockups.html` (the planning artifact: items, lanes, contracts, mockups 1 to 15; **it wins over this plan**), `Docs/orchestration/2026-12-15-qa-report.md` (evidence), standards `2026-12-07-explore-antigravity-packet-standard.md` and `2026-12-01-mf-antigravity-packet-standard.md`, fidelity runbook `2026-12-01-fidelity-harness-runbook.md`.
 
@@ -20,7 +20,7 @@
 - **Percent:** 2 decimals max everywhere (`formatPercent`); overlap clamps at 100.
 - **Dates:** calendar picker only, shown dd/mm/yyyy; no hard-coded "as of" (`dataDates.test.ts` enforces).
 - **Test ids:** `qf-<area>-<element>` (for example `qf-sc-disclaimer`, `qf-home-wealth-bar`).
-- **Migrations:** head is 0096. Claude assigns numbers at integration: 0097 `admin_reminders` (C1), 0098 stamp-duty rule columns (C2), 0099 gold duplicate flag (C2).
+- **Migrations:** base head is 0097 (`sv2_retire_v1_drop_fund_scores`, already on the base). Claude assigns numbers at integration: 0098 `admin_reminders` (C1), 0099 stamp-duty rule columns (C2), 0100 gold duplicate flag (C2).
 - **Flags:** every new behaviour is behind an existing flag or is pure front end; no new flag is added.
 - **Nothing is deployed.** No deploy guide until the owner says so.
 - **Codex cannot run API tests (TestClient stalls).** Codex runs unit and service tests; Claude runs API tests at integration.
@@ -48,7 +48,7 @@
 
 - Create: `Docs/orchestration/qa-fixes-mockups/` (extracted mockups, manifest, token map, tooling), `Docs/orchestration/qa-fixes-fixtures/` (contract JSON), `Docs/orchestration/qa-fixes-packets/` (generated front-end packets), `Docs/orchestration/qa-fixes-handoffs/` (Codex handoffs).
 - Existing and reused: `Docs/orchestration/gre-mockups/` tooling (`extract_gre.py`, `packet_ref_gre.py`, `render_gre.py`, `compare_gre.py`, `token-map.md`) is the pattern to copy.
-- Lane branches (proposed): `batch/q-c1-scorer-be`, `batch/q-c2-money-be`, `batch/q-c3-mf-explore-be`, `batch/q-a1-scorer-ui`, `batch/q-a2-home-gold-ui`, `batch/q-a3-mf-pages-ui`, `batch/q-a4-nav-explore-ui`; integration branch `batch/q-int`. Worktrees under `C:\Users\Dell\lanes\unifolio-q-<lane>`, from the newest tag of the staged build (the manager confirms it; `gre-rc5` is the nearest known).
+- Lane branches (proposed): `batch/q-c1-scorer-be`, `batch/q-c2-money-be`, `batch/q-c3-mf-explore-be`, `batch/q-a1-scorer-ui`, `batch/q-a2-home-gold-ui`, `batch/q-a3-mf-pages-ui`, `batch/q-a4-nav-explore-ui`; integration branch `batch/q-int`. Worktrees under `C:\Users\Dell\lanes\unifolio-q-<lane>`, from tag `gold-dispersion-rc7` (`1680b5cf`, 16 Dec; the newest line, includes the staged build 2fea02ef and migration 0097; the manager confirms it).
 
 ## Contracts (frozen in Task Q-0.2; fixtures in `qa-fixes-fixtures/`)
 
@@ -111,7 +111,7 @@
 
 ### Task Q-4.1: Ready for deploy (does not deploy)
 
-- [ ] **Step 1:** Overwrite `session.md`; list the final tag candidate and migrations 0097 to 0099; list the QA rows to re-run (the artifact's item list gives them). Stop and wait for the owner's word before writing any deploy guide.
+- [ ] **Step 1:** Overwrite `session.md`; list the final tag candidate and migrations 0098 to 0100; list the QA rows to re-run (the artifact's item list gives them). Stop and wait for the owner's word before writing any deploy guide.
 
 ## Self-review (run before dispatch)
 

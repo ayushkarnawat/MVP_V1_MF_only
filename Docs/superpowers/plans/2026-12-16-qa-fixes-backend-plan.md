@@ -29,7 +29,7 @@
 
 ## Lane C1: Scorer back end (branch `batch/q-c1-scorer-be`)
 
-Files owned: `backend/app/services/explore/score_card.py`, `backend/app/services/analytics/scorer_v2/*`, the two V1 score routes, admin Scorer review service, migration 0097, reminder service and job.
+Files owned: `backend/app/services/explore/score_card.py`, `backend/app/services/analytics/scorer_v2/*`, the two V1 score routes, admin Scorer review service, migration 0098, reminder service and job.
 
 ### Task C1-1: Plan label in one case (SC-1)
 **Files:** Modify `backend/app/services/explore/score_card.py` (near line 184). Test: `test_score_card_plan_label.py`.
@@ -62,7 +62,7 @@ Files owned: `backend/app/services/explore/score_card.py`, `backend/app/services
 - [ ] Parametrised test `test_reason_by_category`: category to code: liquid funds `liquid`; Arbitrage `arbitrage`; any debt category `debt`; "Other Scheme - Index Funds" and ETFs `index`; Sectoral/Thematic `sectoral_thematic`; Aggressive Hybrid, Balanced Advantage, Multi Asset, Equity Savings `hybrid`; Solution Oriented `solution_oriented`; International fund of funds `fund_of_funds`; and for the 11 scored equity categories `history_under_3_years`, `small_group`, `plan_unknown`, `data_missing` by their inputs, else `None`. Add `test_permanent_reasons_have_show_disclaimer_false_card` (permanent reasons produce no card payload). Expect FAIL, implement, expect PASS, commit.
 
 ### Task C1-7: Scorer insight-line reminder email (artifact 5.3)
-**Files:** Create migration `backend/alembic/versions/0097_admin_reminders.py`, `backend/app/models/admin_reminders.py`, `backend/app/services/admin/reminders.py`; modify the daily admin job to call `run_due_reminders(db, today)`. Test: `test_admin_reminders.py`.
+**Files:** Create migration `backend/alembic/versions/0098_admin_reminders.py`, `backend/app/models/admin_reminders.py`, `backend/app/services/admin/reminders.py`; modify the daily admin job to call `run_due_reminders(db, today)`. Test: `test_admin_reminders.py`.
 **Interfaces:** Table `admin_reminders(id, key unique, message, earliest_date date, condition_key text, recipient text, sent_at timestamptz null, created_at)`; seed rows `scorer-insight-line` (earliest 2027-01-16, condition `published_score_months>=2`) and `scorer-insight-line-late` (earliest 2027-01-25, condition `published_score_months<2`). `run_due_reminders(db: Session, today: date) -> list[str]` returns keys sent.
 - [ ] Tests: `test_not_sent_before_date`, `test_not_sent_when_condition_false_before_second_month`, `test_sent_once_when_due_and_condition_true`, `test_second_run_sends_nothing`, `test_late_email_sent_on_25_jan_when_still_one_month`, `test_audit_entry_written`. Expect FAIL.
 - [ ] Implement via the existing mail service; condition counts distinct published `as_of` months in `fund_scores_v2`. Run service tests; Claude runs the migration upgrade and downgrade. Commit. Email wording is the mockup 15 text (copy rule: that text is approved with the artifact).
@@ -71,7 +71,7 @@ Files owned: `backend/app/services/explore/score_card.py`, `backend/app/services
 
 ## Lane C2: Money, Gold and Real Estate back end (branch `batch/q-c2-money-be`)
 
-Files owned: `backend/app/api/home.py`, household aggregate and `services/dashboard/instrument_allocation.py`, `services/gold/*`, `services/real_estate/*`, stamp-duty data and service, migrations 0098 and 0099, data-sources status.
+Files owned: `backend/app/api/home.py`, household aggregate and `services/dashboard/instrument_allocation.py`, `services/gold/*`, `services/real_estate/*`, stamp-duty data and service, migrations 0099 and 0100, data-sources status.
 
 ### Task C2-1: One wealth function (HM-1, HM-2, HM-3, HM-6)
 **Files:** Modify `home.py` (near line 113), `instrument_allocation.py` (lines 14 to 44); create `backend/app/services/dashboard/household_wealth.py`. Test: `test_household_wealth.py`.
@@ -96,11 +96,11 @@ Files owned: `backend/app/api/home.py`, household aggregate and `services/dashbo
 - [ ] Tests: `test_xirr_hint_needs_year_under_365_days_for_estimated` (347 days), `test_stale_uses_configured_days` (setting 10, rate six business days old is not stale). Implement, commit.
 
 ### Task C2-6: Gold fund first, folio imported later (GD-5)
-**Files:** Create migration `0099_gold_duplicate_flag.py`; modify the CAS import hook and gold totals. Test: `test_gold_duplicate_after_import.py`.
+**Files:** Create migration `0100_gold_duplicate_flag.py`; modify the CAS import hook and gold totals. Test: `test_gold_duplicate_after_import.py`.
 - [ ] Tests: `test_gold_fund_then_import_marks_duplicate`, `test_duplicate_excluded_from_gold_totals`, `test_user_notice_code_returned`. Implement, Claude runs the migration, commit.
 
 ### Task C2-7: Stamp duty (GD-6) (pass 2)
-**Files:** Create migration `0098_stamp_duty_rule_source.py` (adds `effective_from`, `source_url`); modify the stamp-duty service and `data/stamp_duty_rules.json`. Test: `test_stamp_duty_purchase_date.py`.
+**Files:** Create migration `0099_stamp_duty_rule_source.py` (adds `effective_from`, `source_url`); modify the stamp-duty service and `data/stamp_duty_rules.json`. Test: `test_stamp_duty_purchase_date.py`.
 - [ ] Tests: `test_pune_80_lakh_male_urban` (5,60,000 duty plus 30,000), `test_pune_80_lakh_female_urban` (5,10,000), `test_rule_not_yet_effective_returns_needs_input`, `test_delhi_returns_no_rules_status`, `test_response_has_source`. The rate values and real effective dates come from a source the owner or the CA names (decisions D5, D6); do not guess them. Implement, commit.
 
 ### Task C2-8: Small gold and property items (GD-8) and data-sources status (TX-2)

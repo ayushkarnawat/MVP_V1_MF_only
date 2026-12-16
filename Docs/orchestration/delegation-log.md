@@ -1018,3 +1018,6 @@ fix" rule.
 
 - 2026-12-09 (Scorer V2, close): all 9 lanes merged into batch/sv2 and frozen as `sv2-rc` (56265869); Opus R2 whole-branch review done, fixes applied (job moved to the 22nd, publish skips score-less rows, PDF Fund scores supplied by the server, QA hold on 1-dp scores); Codex-15/16 V1 retirement prepared as `sv2-retire-rc` (76a0db91, migration 0085), unmerged until staging passes. Guide and manager prompt written. Open: FundScoreSection cleanup-hang test; last full backend run stopped at 36% (owner decision).
 - 2026-12-10 | gold-real-estate demat/RBI/SGB re-checks (3 parallel) and Opus review A, B, C | worker=claude general-purpose (sonnet x3) and opus x3 | live web checks and read-only codebase review of docs; reports in Docs/gold-real-estate/research/2026-12-10-* and review/; all review findings fixed by the orchestrator in docs (no code); IGR and IBJA pages read by the orchestrator in the in-app browser
+
+## 16 Dec 2026: QA fixes program (7 lanes)
+Wave 0 done. Base dc50108f on gold-dispersion-rc7. Handoffs c1-run1..c3-run2 and packets a1-run1..a4-run2 in Docs/orchestration/qa-fixes-handoffs and qa-fixes-packets. Dispatch log appended below per run.

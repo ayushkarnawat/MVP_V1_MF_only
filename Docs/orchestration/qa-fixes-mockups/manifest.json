@@ -1,0 +1,103 @@
+[
+ {
+  "n": 1,
+  "title": "Mockup 1 \u00b7 Score card and band (CHANGED) changed",
+  "items": [
+   "SC-10"
+  ]
+ },
+ {
+  "n": 2,
+  "title": "Mockup 2 \u00b7 Fund page layout: the empty left area unchanged",
+  "items": [
+   "SC-04"
+  ]
+ },
+ {
+  "n": 3,
+  "title": "Mockup 3 \u00b7 Consent screen (gold, property, Explore fit) (CHANGED) changed",
+  "items": [
+   "TX-1"
+  ]
+ },
+ {
+  "n": 4,
+  "title": "Mockup 4 \u00b7 Explore: news that can be opened unchanged",
+  "items": [
+   "EX-03"
+  ]
+ },
+ {
+  "n": 5,
+  "title": "Mockup 5 \u00b7 SIP calculator: visible slider and typed amount unchanged",
+  "items": [
+   "EX-04"
+  ]
+ },
+ {
+  "n": 6,
+  "title": "Mockup 6 \u00b7 Add data and Add Investment unchanged",
+  "items": []
+ },
+ {
+  "n": 7,
+  "title": "Mockup 7 \u00b7 Journal: first view unchanged",
+  "items": [
+   "MF-06"
+  ]
+ },
+ {
+  "n": 8,
+  "title": "Mockup 8 \u00b7 What-If: type, then calculate unchanged",
+  "items": [
+   "MF-05"
+  ]
+ },
+ {
+  "n": 9,
+  "title": "Mockup 9 \u00b7 Profile > Documents: a simple list inside Profile (CHANGED) changed",
+  "items": [
+   "MF-4"
+  ]
+ },
+ {
+  "n": 10,
+  "title": "Mockup 10 \u00b7 Contacts: everything stays, suggestions in three groups, names filled (CHANGED) changed",
+  "items": [
+   "MF-5"
+  ]
+ },
+ {
+  "n": 11,
+  "title": "Mockup 11 \u00b7 Add property: PIN fills the locality, calendar only unchanged",
+  "items": []
+ },
+ {
+  "n": 12,
+  "title": "Mockup 12 \u00b7 Home headline: whole number, three options (CHANGED) changed",
+  "items": [
+   "HM-1"
+  ]
+ },
+ {
+  "n": 13,
+  "title": "Mockup 13 \u00b7 Fund with no score: no card, full-width stat band (CHANGED) changed",
+  "items": [
+   "SC-9"
+  ]
+ },
+ {
+  "n": 14,
+  "title": "Mockup 14 \u00b7 Wealth by class: one bar instead of three tiles (NEW) new",
+  "items": [
+   "HM-2"
+  ]
+ },
+ {
+  "n": 15,
+  "title": "Mockup 15 \u00b7 Reminder email for the Scorer insight-line test (NEW) new",
+  "items": [
+   "SC-08"
+  ]
+ }
+]

@@ -1,3 +1,12 @@
+# QA fixes execution (16 Dec 2026): Wave 0 done, Wave 1 not yet started
+
+**State:** plans in `Docs/superpowers/plans/2026-12-16-qa-fixes-*.md` (master, back end, front-end packets). Base is tag `gold-dispersion-rc7` (1680b5cf), Alembic base head 0097, so the new migrations are 0098 `admin_reminders`, 0099 stamp-duty rule source, 0100 gold duplicate flag. Lane base commit `dc50108f` (branch `batch/q-base`) holds the contracts (`backend/app/schemas/qa_fixes.py`, `frontend/src/types/qaFixes.ts`), fixtures, mockup tooling, handoffs and packets. Seven worktrees at that commit: Codex `C:\Users\Dell\lanes\unifolio-q-c1|c2|c3`, Antigravity `C:\Users\Dell\ag-q-a1|a2|a3|a4` (branches `batch/q-c1-scorer-be`, `q-c2-money-be`, `q-c3-mf-explore-be`, `q-a1-scorer-ui`, `q-a2-home-gold-ui`, `q-a3-mf-pages-ui`, `q-a4-nav-explore-ui`).
+**Runs:** Wave 1 starts c1-run1, c2-run1, c3-run1, a1-run1, a2-run1, a3-run1, a4-run1 together. Then c1-run2, a2-run2, a3-run2 (after a1 merged), a4-run2 (after a2 run 1 merged). c2-run2 and c3-run2 are pass 2 (wait for the manager's checks).
+**Merge order at integration:** C1, C2, C3, A1, A2, A3, A4. Claude runs API tests and `wave-fe-check.sh`; compares screens with `qa-fixes-mockups/compare_qf.py`.
+**Open:** manager to confirm base tag; C1-4 and part of A1-1 are probably already done by sv2-retire (notes in the handoff).
+
+---
+
 # Session state — 2026-12-04
 
 Working notes for picking this project back up cold. Not a planning doc — see
