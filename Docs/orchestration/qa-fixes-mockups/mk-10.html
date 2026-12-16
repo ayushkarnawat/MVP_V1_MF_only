@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>
+:root{--bg:#f7f7f5;--surface:#fff;--ink:#14181a;--muted:#667069;--line:#e8eae7;--line2:#cdd2ce;--green:#166534;--greenbg:#f0f5f1;--code:#f2f3f1}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1311;--surface:#161b18;--ink:#e9eeea;--muted:#9aa59d;--line:#262d28;--line2:#39433c;--green:#6fcf97;--greenbg:#16241b;--code:#1d241f;color-scheme:dark}}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.6;margin:0;padding:40px 16px 80px;-webkit-font-smoothing:antialiased}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1{font-family:'DM Sans',Inter,sans-serif;font-size:30px;font-weight:600;letter-spacing:-.02em;margin:10px 0 8px;line-height:1.2}h2{font-family:'DM Sans',Inter,sans-serif;font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0 0 12px}h3{font-size:15px;font-weight:600;margin:20px 0 6px}
+p{margin:0 0 12px;max-width:78ch}ul,ol{margin:0 0 12px;padding-left:22px}li{margin-bottom:4px}.sub{color:var(--muted)}
+section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:26px 28px;min-width:0}
+code{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:var(--code);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+pre{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);padding:14px;border-radius:10px;overflow-x:auto;margin:0 0 12px;line-height:1.55}
+.pill{display:inline-block;font-size:11px;font-weight:500;letter-spacing:.03em;text-transform:uppercase;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.g{background:var(--greenbg);color:var(--green);border-color:transparent}.pill.w{background:var(--code);color:var(--ink);border-color:transparent}.pill.b{border-color:var(--line2);color:var(--ink)}.pill.r{background:var(--ink);color:var(--surface);border-color:transparent}
+.callout{border-left:3px solid var(--line2);background:var(--code);padding:12px 16px;border-radius:0 10px 10px 0;margin-bottom:12px}.callout.ok{border-color:var(--green)}.callout.no{border-color:var(--ink)}
+table.t{border-collapse:collapse;width:100%;font-size:13.5px;margin:0 0 14px}table.t th,table.t td{border:0;border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}table.t th{background:transparent;color:var(--muted);font-weight:600;font-size:12px;letter-spacing:.02em;border-bottom:1px solid var(--line2)}
+.item{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 14px}.item header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.item header b{font-size:15.5px;font-weight:600}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 14px;font-size:14px;margin:0}.kv dt{color:var(--muted);font-weight:500}.kv dd{margin:0 0 6px}
+.nav a{margin-right:14px;white-space:nowrap;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line2)}
+.mk{background:#fff;color:#111827;color-scheme:light;--g:#16a34a;--bd:#e8eaed;--mut:#6b7280;--or:#9ca3af;--rd:#6b7280}
+.mk .ref{font-size:12px;color:#6b7280;margin-bottom:10px}.mk .prob{font-size:13px;background:#f9fafb;border-left:3px solid #d1d5db;padding:9px 12px;border-radius:0 8px 8px 0;margin-bottom:14px}
+.mk .row{display:grid;grid-template-columns:1fr 1fr;gap:18px}.mk .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.mk .lbl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
+.mk .before .lbl{color:#6b7280}.mk .after .lbl,.mk .rec .lbl{color:#166534}
+.mk .box{border:1px solid var(--bd);border-radius:12px;padding:16px;background:#fff;font-size:13px}.mk .b{background:#fafafa}.mk .mut{color:var(--mut)}
+.mk .chip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11px;font-weight:500}.mk .ex{background:#f0f5f1;color:#166534}.mk .gd{background:#f3f4f6;color:#374151}.mk .av{background:#f3f4f6;color:#6b7280}
+.mk .bar{height:5px;background:#eef0f1;border-radius:9px;overflow:hidden}.mk .bar i{display:block;height:100%;background:#166534}
+.mk .btn{display:inline-block;padding:7px 15px;border-radius:9px;background:var(--g);color:#fff;font-weight:600;font-size:12px}.mk .btn.o{background:#fff;color:#111827;border:1px solid var(--bd)}
+.mk .ring{width:84px;height:84px;border-radius:50%;background:conic-gradient(#166534 0 88%,#e5e7eb 0);display:grid;place-items:center}.mk .ring b{width:62px;height:62px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:22px}
+.mk .li{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f0f1f2}.mk .li:last-child{border:0}
+.mk input.f{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;font-size:13px}.mk .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mk .ov{background:#0000001a;padding:14px;border-radius:10px}.mk .track{position:relative;height:6px;background:#d1d5db;border-radius:9px;margin:18px 6px}.mk .track i{position:absolute;left:0;top:0;height:6px;width:55%;background:#166534;border-radius:9px}
+.mk .thumb{position:absolute;left:55%;top:-8px;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #166534;box-shadow:0 1px 4px #0004;margin-left:-11px}.mk .note{font-size:12px;color:var(--mut);margin-top:12px}
+.mk .big{font-size:24px;font-weight:600;letter-spacing:-.01em}.mk .seg{display:flex;height:10px;border-radius:9px;overflow:hidden;margin:10px 0}.mk .seg i{display:block;height:100%}
+@media(max-width:720px){.mk .row,.mk .row3{grid-template-columns:1fr}.kv{grid-template-columns:1fr}}
+</style></head><body style="margin:0;padding:24px;max-width:1240px"><section class="mk" id="mk-10"><h2>Mockup 10 · Contacts: everything stays, suggestions in three groups, names filled (CHANGED) <span class="pill w">changed</span></h2><div class="ref">MF-5, owner items 5 and 6. Add, edit, delete and search are unchanged.</div><div class="prob">The names of both distributors read "Name not found at AMFI" even though the ARN is known.</div><div class="row"><div class="before"><div class="lbl">Before (from the owner's screenshot)</div><div class="box b"><b>Found in your statements</b> <span class="mut">Dismiss</span><br>2 distributors from your folios aren't in your contacts yet.<br><div class="li"><div><b>Name not found at AMFI</b><div class="mut">ARN-0145 · CHANDRA TRIPATHI</div></div><span class="btn o">+ Add</span></div><div class="li"><div><b>Name not found at AMFI</b><div class="mut">ARN-0845 · CHANDRA TRIPATHI</div></div><span class="btn o">+ Add</span></div></div></div>
+<div class="after"><div class="lbl">After</div><div class="box"><div style="display:flex;gap:8px;margin-bottom:8px"><input class="f" value="Search name, firm or ARN / INA / INZ"><span class="btn">+ Add contact</span></div>
+<b>Found in your statements</b> <span class="chip gd">names from AMFI's register</span>
+<div class="li"><div><b>Sample Wealth Services Pvt Ltd</b><div class="mut">ARN-1234 · 3 funds · AMFI register, checked 14 Dec</div></div><span class="btn o">+ Add</span></div>
+<div class="li"><div><b>ARN-0145</b> <span class="chip av">not in the register</span><div class="mut"><input class="f" style="width:150px;display:inline-block;padding:3px" value="Type a name (optional)"></div></div><span class="btn o">+ Add</span></div>
+<b style="display:block;margin-top:8px">Fund houses and registrars for your funds</b>
+<div class="li"><div>DSP Mutual Fund<div class="mut">Investor service · 1 fund</div></div><span class="btn o">+ Add</span></div><div class="li"><div>CAMS<div class="mut">Registrar · 4 funds</div></div><span class="btn o">+ Add</span></div>
+<b style="display:block;margin-top:8px">Complaints and regulators</b>
+<div class="li"><div>SEBI SCORES<div class="mut">Complaints about listed entities and intermediaries</div></div><span class="btn o">+ Add</span></div>
+<b style="display:block;margin-top:8px">Your contacts <span class="mut">(unchanged)</span></b><div class="li"><div>Anil Kumar · Adviser<div class="mut">edit · delete</div></div></div><div class="note">Nothing is added until you press + Add. Dismiss hides a group.</div></div></div></div></section></body></html>
