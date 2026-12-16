@@ -38,6 +38,8 @@ from app.services.export.browser_pool import close_pool
 from app.services.tax import reminders as tax_reminders  # registers the journal generator and setting
 from app.services.analytics import tbill_series  # registers the shared risk-free settings
 from app.services.explore import settings as explore_settings  # registers Explore settings
+from app.services.analytics import debt_numbers  # noqa: F401  registers debt.computed_min_coverage
+from app.services import fund_status  # noqa: F401  registers debt.stale_nav_days
 from app.services.import_.crypto import decode_key
 from app.services.import_.file_storage import LocalFileStorage, default_file_storage
 
