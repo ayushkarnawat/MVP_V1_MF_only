@@ -1,16 +1,22 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invalidateApiCache } from "@/lib/apiClient";
+import { TestScopeProvider } from "@/shell/testing";
+import { StatBand } from "@/features/individual-fund/overview/StatBand";
+import summaryGolden from "@/features/individual-fund/fixtures/summary.json";
+import type { SummaryResponse } from "@/features/individual-fund/types";
 import { exploreCopy as copy } from "../exploreCopy";
 import { formatPercent } from "@/lib/format";
 import { formatDate } from "../exploreFormat";
-import type { FitResult, FitUnavailable } from "../types";
+import type { FitResult, FitUnavailable, OverviewResult } from "../types";
+import overviewGolden from "../fixtures/overview.json";
 import ready from "../fixtures/portfolio_fit.json";
 import consentRequired from "../fixtures/portfolio_fit_consent_required.json";
 import noPortfolio from "../fixtures/portfolio_fit_no_portfolio.json";
 import noLookthrough from "../fixtures/portfolio_fit_no_lookthrough.json";
 import noDisclosure from "../fixtures/portfolio_fit_no_disclosure.json";
 import partial from "../fixtures/portfolio_fit_partial.json";
+import { FundFactsBand } from "./FundFactsBand";
 import { PortfolioFitCard } from "./PortfolioFitCard";
 
 const id = "00000000-0000-0000-0000-000000000091";
@@ -69,7 +75,8 @@ it("asks for consent before requesting portfolio data and reloads in place after
   expect(step).toHaveTextContent(copy.consentDescription);
   expect(fitCalls()).toHaveLength(0);
   result = ready as FitResult;
-  fireEvent.click(screen.getByTestId("ex-fit-consent-give"));
+  fireEvent.click(screen.getByTestId("qf-consent-agree"));
+  fireEvent.click(screen.getByTestId("qf-consent-submit"));
   expect(await screen.findByTestId("ex-fit-ring")).toBeInTheDocument();
   const post = fetcher.mock.calls.find(([, init]) => init?.method === "POST");
   expect(post?.[1]?.body).toBe(JSON.stringify({ action: "give" }));
@@ -80,7 +87,7 @@ it("asks for consent before requesting portfolio data and reloads in place after
 it("keeps the card locked when consent is declined", async () => {
   result = consentRequired as FitUnavailable; accepted = false;
   mount();
-  fireEvent.click(await screen.findByTestId("ex-fit-consent-later"));
+  fireEvent.click(await screen.findByTestId("qf-consent-cancel"));
   expect(await screen.findByTestId("ex-fit-locked")).toHaveTextContent(copy.fitLockedTitle);
   expect(fitCalls()).toHaveLength(0);
   expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
@@ -118,4 +125,46 @@ it("keeps a failed request local and retries the result", async () => {
   fail = false;
   fireEvent.click(within(alert).getByRole("button"));
   expect(await screen.findByTestId("ex-fit-ring")).toBeInTheDocument();
+});
+
+it("draft_consent_shows_not_available_yet", async () => {
+  fetcher.mockImplementation(async (url) => {
+    const path = new URL(String(url), "http://localhost").pathname;
+    if (path === "/explore/portfolio-fit/consent") {
+      return Response.json({ detail: "consent_required" }, { status: 403 });
+    }
+    throw new Error(`Unexpected request: ${path}`);
+  });
+  mount();
+  expect(await screen.findByText(copy.fitCard.notAvailableYet)).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("needs_consent_shows_consent_screen", async () => {
+  result = consentRequired as FitUnavailable;
+  accepted = false;
+  mount();
+  expect(await screen.findByTestId("qf-consent-card")).toBeInTheDocument();
+  expect(screen.getByTestId("qf-consent-submit")).toBeDisabled();
+});
+
+it("ready_shows_fit", async () => {
+  result = ready as FitResult;
+  accepted = true;
+  mount();
+  expect(await screen.findByTestId("ex-fit-card")).toBeInTheDocument();
+  expect(screen.getByTestId("ex-fit-ring")).toHaveTextContent(/54\.8/);
+});
+
+it("expense_ratio_matches_stat_band", () => {
+  const summary = structuredClone(summaryGolden) as unknown as SummaryResponse;
+  const overview = structuredClone(overviewGolden) as unknown as OverviewResult;
+  const er = summary.tiles.expense_ratio!.value;
+  overview.facts.cost = er;
+  const statView = render(<TestScopeProvider><StatBand summary={summary} mode="explore" /></TestScopeProvider>);
+  const statTer = statView.getByTestId("tile-ter-figure").textContent;
+  statView.unmount();
+  const factsView = render(<FundFactsBand facts={overview.facts} asOf={overview.as_of} glance={overview.glance} />);
+  const costTile = factsView.getAllByTestId("ex-fund-tile").find(el => el.dataset.key === "cost")!;
+  expect(within(costTile).getByTestId("ex-fund-tile-value").textContent).toBe(statTer);
 });

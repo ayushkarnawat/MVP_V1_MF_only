@@ -176,6 +176,30 @@ export function CalculatorCard({
   const sliderMin = mode === "sip" ? 500 : 10000;
   const sliderMax = mode === "sip" ? 100000 : 2000000;
   const sliderStep = mode === "sip" ? 500 : 10000;
+  const numericAmount = Number(amount) || sliderMin;
+  const sliderPct = Math.max(0, Math.min(100, ((numericAmount - sliderMin) / (sliderMax - sliderMin)) * 100));
+  const [editingAmount, setEditingAmount] = useState(false);
+  const [draftAmount, setDraftAmount] = useState("");
+  const formattedPlainAmount = formatRupees(amount).replace(/^₹/, "");
+
+  const handleAmountInputChange = (raw: string) => {
+    const digits = raw.replace(/[^0-9]/g, "");
+    setDraftAmount(digits);
+    if (!digits) return;
+    const parsed = Number(digits);
+    if (!Number.isFinite(parsed)) return;
+    const capped = Math.min(sliderMax, parsed);
+    setAmount(String(capped));
+  };
+
+  const handleAmountInputBlur = () => {
+    setEditingAmount(false);
+    const parsed = Number(draftAmount || amount);
+    const clamped = Number.isFinite(parsed)
+      ? Math.min(sliderMax, Math.max(sliderMin, parsed))
+      : sliderMin;
+    setAmount(String(clamped));
+  };
   const isUnderThreeYears = series.longest_period_months < 36;
   const availableYears = Math.floor(series.longest_period_months / 12);
   const presetDisabled: Record<PresetKey, boolean> = {
@@ -251,24 +275,59 @@ export function CalculatorCard({
         <div className="mb-[var(--space-1)] text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]">
           {mode === "sip" ? copy.calculator.amount : copy.calculator.amountLumpsum}
         </div>
-        <div
-          data-testid="ex-calc-amount"
-          className="mb-[var(--space-2)] font-[family-name:var(--font-display)] text-[length:var(--type-data-large-size)] font-[var(--type-data-large-weight)] leading-[var(--type-data-large-line-height)] text-[var(--ui-text)]"
-        >
+        <div data-testid="ex-calc-amount" className="sr-only">
           {formatRupees(amount)}
         </div>
+        <div className="mb-[var(--space-2)] flex items-center gap-[var(--space-2)]">
+          <span className="text-[length:var(--type-body-size)] text-[var(--ui-text-muted)]">₹</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            data-testid="qf-explore-calc-amount-input"
+            aria-label={mode === "sip" ? copy.calculator.amount : copy.calculator.amountLumpsum}
+            value={editingAmount ? draftAmount : formattedPlainAmount}
+            onFocus={() => {
+              setEditingAmount(true);
+              setDraftAmount(amount);
+            }}
+            onChange={(e) => handleAmountInputChange(e.target.value)}
+            onBlur={handleAmountInputBlur}
+            className={`w-[130px] rounded-[var(--radius-sm)] border border-[var(--ui-border)] bg-[var(--ui-card)] px-[var(--space-2)] py-[var(--space-1)] font-[family-name:var(--font-display)] text-[length:var(--type-body-size)] font-[var(--type-data-large-weight)] tabular-nums text-[var(--ui-text)] ${FOCUS_RING}`}
+          />
+          <span className="text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)]">
+            {copy.calculator.dragOrType}
+          </span>
+        </div>
 
-        <input
-          type="range"
-          aria-label={copy.calculator.sliderAmount}
-          aria-valuetext={formatRupees(amount)}
-          min={sliderMin}
-          max={sliderMax}
-          step={sliderStep}
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          className={`mb-[var(--space-2)] w-full accent-[var(--pos)] ${FOCUS_RING}`}
-        />
+        <div className="mb-[var(--space-2)] space-y-[var(--space-1)]">
+          <div className="relative flex h-6 items-center">
+            <div
+              data-testid="qf-explore-calc-track"
+              aria-hidden="true"
+              className="pointer-events-none relative h-1.5 w-full overflow-hidden rounded-full bg-[var(--ui-divider)]"
+            >
+              <div
+                className="h-full rounded-full bg-[var(--pos)]"
+                style={{ width: `${sliderPct}%` }}
+              />
+            </div>
+            <input
+              type="range"
+              aria-label={copy.calculator.sliderAmount}
+              aria-valuetext={formatRupees(amount)}
+              min={sliderMin}
+              max={sliderMax}
+              step={sliderStep}
+              value={Math.min(sliderMax, Math.max(sliderMin, numericAmount))}
+              onChange={(e) => setAmount(e.target.value)}
+              className={`absolute inset-0 h-full w-full cursor-pointer accent-[var(--pos)] ${FOCUS_RING}`}
+            />
+          </div>
+          <div className="flex justify-between text-[length:var(--type-caption-size)] text-[var(--ui-text-muted)] tabular-nums">
+            <span>{formatRupees(String(sliderMin))}</span>
+            <span>{formatRupees(String(sliderMax))}</span>
+          </div>
+        </div>
 
         <div className="mb-[var(--space-3)] flex flex-wrap gap-[var(--space-2)]">
           {chips.map((chip) => {

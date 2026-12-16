@@ -103,3 +103,37 @@ it("uses the plural too-new note for a two year fund", () => {
   render(<CalculatorCard series={{ ...series, longest_period_months: 24 }} />);
   expect(screen.getByTestId("ex-state-too-new")).toHaveTextContent(copy.states.tooNewPlural.replace("{years}", "2"));
 });
+
+it("slider_has_visible_track_and_end_labels", () => {
+  render(<CalculatorCard series={series} />);
+  expect(screen.getByTestId("qf-explore-calc-track")).toBeInTheDocument();
+  expect(screen.getByText(formatRupees("500"))).toBeInTheDocument();
+  expect(screen.getByText(formatRupees("100000"))).toBeInTheDocument();
+  expect(screen.getByText("drag or type")).toBeInTheDocument();
+});
+
+it("typed_amount_updates_slider", () => {
+  render(<CalculatorCard series={series} />);
+  const input = screen.getByTestId("qf-explore-calc-amount-input");
+  fireEvent.change(input, { target: { value: "25000" } });
+  expect(screen.getByRole("slider", { name: copy.calculator.sliderAmount })).toHaveValue("25000");
+});
+
+it("slider_updates_typed_amount", () => {
+  render(<CalculatorCard series={series} />);
+  fireEvent.change(screen.getByRole("slider", { name: copy.calculator.sliderAmount }), { target: { value: "15000" } });
+  expect(screen.getByTestId("qf-explore-calc-amount-input")).toHaveValue("15,000");
+});
+
+it("typed_amount_clamped_to_range", () => {
+  render(<CalculatorCard series={series} />);
+  const input = screen.getByTestId("qf-explore-calc-amount-input");
+  fireEvent.change(input, { target: { value: "9999999" } });
+  fireEvent.blur(input);
+  expect(screen.getByRole("slider", { name: copy.calculator.sliderAmount })).toHaveValue("100000");
+  expect(input).toHaveValue("1,00,000");
+  fireEvent.change(input, { target: { value: "100" } });
+  fireEvent.blur(input);
+  expect(screen.getByRole("slider", { name: copy.calculator.sliderAmount })).toHaveValue("500");
+  expect(input).toHaveValue("500");
+});

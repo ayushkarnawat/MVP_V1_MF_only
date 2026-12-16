@@ -136,13 +136,15 @@ export const exploreCopy = {
     chipAtLeast: "At least",
     chipSuffix: "of its stocks overlap with the rest of your funds.",
     // No approved sentence exists (OD-6); wording needs owner sign-off.
-    consentFailed: "We could not save your choice. Please try again."
+    consentFailed: "We could not save your choice. Please try again.",
+    notAvailableYet: "Not available yet"
   },
   calculator: {
     title: "What if I had invested?",
     sip: "SIP",
     lumpsum: "Lumpsum",
     amount: "Monthly amount",
+    dragOrType: "drag or type",
     period: "Period",
     sipDate: "SIP date",
     stepUp: "Raise my SIP by",
@@ -524,6 +526,7 @@ export const exploreOverviewExtrasCopy = {
   reportSub: "vs similar funds",
   tagLabels: { returns: "Returns", consistency: "Consistency", risk: "Risk", cost: "Cost", fund_size: "Fund size", manager: "Manager" },
   returnsLine: "Better than {pct} of {category} funds (3Y)",
+  returnsLineCategoryAsShown: "Better than {pct} of {category} (3Y)",
   consistencyLine: "Beat its benchmark in {wins} of {total} rolling 3Y periods",
   riskometerLine: "{word} on the SEBI riskometer",
   riskLevelLine: "Moves up and down more than {pct} of similar funds",
@@ -660,6 +663,7 @@ export const exploreHoldingsTrackerCopy = {
   bigMove: "Big move",
   showAll: "Show all {n} stocks",
   summary: { top5: "Top 5 weight", top10: "Top 10 weight", count: "Number of stocks", biggest: "Biggest increase" },
+  summaryExited: "{n} exited",
   biggestDelta: "{delta} pts",
   monthNotHeld: "No holdings for {month}.",
   notHeldReasons: { before_history_start: "This month is before our records start.", not_disclosed: "The fund house did not publish this month." },

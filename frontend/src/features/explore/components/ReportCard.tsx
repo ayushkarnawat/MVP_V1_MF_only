@@ -48,13 +48,16 @@ function formatTagRow(
   }
 
   switch (tag.key) {
-    case "returns":
+    case "returns": {
+      const cat = categoryLabel.toLowerCase();
+      const template = /\bfunds?$/i.test(cat.trim()) ? copy.returnsLineCategoryAsShown : copy.returnsLine;
       return {
-        line: copy.returnsLine
+        line: template
           .replace("{pct}", formatPercent(tag.pct, { digits: 0 }))
-          .replace("{category}", categoryLabel.toLowerCase()),
+          .replace("{category}", cat),
         word: tag.word,
       };
+    }
     case "consistency":
       return {
         line:
@@ -173,7 +176,7 @@ export function ReportCard({ card, categoryLabel }: ReportCardProps) {
       >
         <tbody>
           {card.tags.map((tag) => {
-            const { line, word } = formatTagRow(tag, categoryLabel, card.pool.flag === "not_ranked");
+            const { line, word } = formatTagRow(tag, categoryLabel, card.pool.flag === "not_ranked" || card.rank_visible === false);
             return (
               <tr
                 key={tag.key}

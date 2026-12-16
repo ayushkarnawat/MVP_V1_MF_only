@@ -606,6 +606,17 @@ export function HoldingsTracker({ schemeId }: HoldingsTrackerProps) {
                   >
                     {renderSummaryValue(key, readyChanges)}
                   </div>
+                  {key === "count" && readyChanges.counts.exited !== null && (
+                    <div
+                      data-testid="ex-track-summary-exited"
+                      style={{
+                        fontSize: "var(--type-caption-size)",
+                        color: "var(--ui-text-muted)",
+                      }}
+                    >
+                      {fill(copy.summaryExited, { n: readyChanges.counts.exited })}
+                    </div>
+                  )}
                   {key === "biggest" && readyChanges.summary.biggest_increase !== null && (
                     <div
                       style={{

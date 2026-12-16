@@ -39,7 +39,7 @@ export function OverviewTab({ summary, overview, fitSlot, calcSlot }: OverviewTa
           <ContextNumber
             data={overview.numbers_with_context}
             rankVisible={
-              !(overview.report_card.status === "ready" && overview.report_card.pool.flag === "not_ranked") &&
+              !(overview.report_card.status === "ready" && (overview.report_card.pool.flag === "not_ranked" || overview.report_card.rank_visible === false)) &&
               !(overview.glance.category_rank?.status === "unavailable" && overview.glance.category_rank.reason === "not_ranked")
             }
           />
