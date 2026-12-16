@@ -49,8 +49,9 @@ def test_hourly_prints_job_summary(monkeypatch, capsys):
     db = Mock()
     monkeypatch.setattr(vault_hourly, "tick_requests", lambda *a: (1, 2))
     monkeypatch.setattr(vault_hourly, "purge_held", lambda *a: 3)
+    monkeypatch.setattr(vault_hourly, "purge_withdrawn", lambda *a: 4)
     assert vault_hourly.run(db, now=NOW) == 0
-    assert 'JOB_SUMMARY {"expired":2,"overdue":1,"purged":3}' in capsys.readouterr().out
+    assert 'JOB_SUMMARY {"expired":2,"overdue":1,"purged":3,"withdrawn_erased":4}' in capsys.readouterr().out
     db.commit.assert_called_once()
 
 

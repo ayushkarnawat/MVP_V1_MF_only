@@ -44,6 +44,8 @@ function allowed(target: string): boolean {
   if (target === "auth" || target.startsWith("auth/")) return true;
   if (target.startsWith("dashboard/members/")) return true;
   if (target === "import/api" || target === "dev/useDevToolsEnabled" || target === "legal/api") return true;
+  // The Vault consent card (withdrawal, owner decision 3 of 14 Dec 2026) talks to the Vault's own API client only.
+  if (target === "mutual-funds/vault/vaultApi") return true;
   if (target.startsWith("profile/")) return !LEGACY_SCREENS.some(legacy => target === legacy || target.startsWith(`${legacy}.`));
   return false;
 }

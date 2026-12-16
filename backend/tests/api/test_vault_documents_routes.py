@@ -89,6 +89,7 @@ def test_upload_of_a_cas_is_422_and_stores_nothing(vault, db_session):
 
 
 def test_read_stores_nothing(vault, db_session):
+    consent(vault)
     response = vault[0]("POST", "/upload/read", files={"file": ("statement.pdf", (FIXTURES / "invented_soa.pdf").read_bytes(), "application/pdf")})
     assert response.status_code == 200
     body = response.json()
@@ -201,9 +202,10 @@ def test_upload_rules_without_http(vault, db_session):
     def file(raw=data):
         from starlette.datastructures import Headers
         return UploadFile(BytesIO(raw), filename="statement.pdf", headers=Headers({"content-type": "application/pdf"}))
-    reading = routes.read_upload(file(), password=None, user=user, db=db_session)
-    assert reading.doc_class == "soa" and reading.member_id == member.id
-    assert db_session.query(StoredObject).count() == 0
+    # Owner decision 3 (14 Dec 2026): nothing is read before the storing consent.
+    with pytest.raises(HTTPException) as error:
+        routes.read_upload(file(), password=None, user=user, db=db_session)
+    assert error.value.status_code == 403
     def save(**kw):
         return routes.upload(file=kw.pop("file", file()), password=kw.pop("password", None), remember=kw.pop("remember", False),
                              kind="soa", member_id=member.id, folio_id=folio.id, title="Statement", period_from=None,
@@ -213,6 +215,9 @@ def test_upload_rules_without_http(vault, db_session):
     assert error.value.status_code == 403
     request = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 1234)})
     routes.give_consent(routes.ConsentIn(document_type="vault_storing", document_version="1"), request, user=user, db=db_session)
+    reading = routes.read_upload(file(), password=None, user=user, db=db_session)
+    assert reading.doc_class == "soa" and reading.member_id == member.id
+    assert db_session.query(StoredObject).count() == 0
     with pytest.raises(HTTPException) as error:
         save(file=file(b"%PDF-"+b"x" * (10 * 1024 * 1024)))
     assert error.value.status_code == 413

@@ -231,3 +231,30 @@ export async function getVaultConsents(type?: "vault_storing" | "vault_forwardin
   const res = await vaultFetch(`/vault/consents${type ? `?document_type=${type}` : ""}`, { signal, cache: "no-store" });
   return res.json();
 }
+
+export interface VaultConsentStatusOut {
+  storing: "given" | "withdrawn" | "none";
+  forwarding: "given" | "withdrawn" | "none";
+  withdrawn_at: string | null;
+  /** Set while the user's own storing withdrawal is in its 30-day grace and documents are still kept. */
+  delete_after: string | null;
+  documents_left: number;
+  /** Held after a head-of-family change until the new head agrees to the Vault notice again. */
+  on_hold: boolean;
+}
+export async function getVaultConsentStatus(signal?: AbortSignal): Promise<VaultConsentStatusOut> {
+  const res = await vaultFetch("/vault/consent/status", { signal, cache: "no-store" });
+  return res.json();
+}
+export async function withdrawVaultConsent(type: "vault_storing" | "vault_forwarding", deleteNow: boolean): Promise<VaultConsentStatusOut> {
+  const res = await vaultFetch("/vault/consent/withdraw", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ document_type: type, delete_now: deleteNow }),
+  });
+  return res.json();
+}
+export async function deleteVaultDocumentsNow(): Promise<{ deleted: number }> {
+  const res = await vaultFetch("/vault/consent/delete-now", { method: "POST" });
+  return res.json();
+}

@@ -1,5 +1,4 @@
 import base64
-import hashlib
 import re
 import uuid
 from contextlib import contextmanager
@@ -13,25 +12,39 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.models.enums import ConsentAction, ConsentDocumentType, ConsentPurpose
+from app.models.enums import ConsentAction, ConsentPurpose
 from app.models.folio import Folio
 from app.models.reference import Scheme
 from app.models.stored_objects import StoredObject
 from app.models.user import HouseholdMember, User
 from app.models.vault import StatementInboxItem, StatementRequest, VaultDocument
-from app.services.admin import content
 from app.services.import_.facts import read_facts
 from app.services.vault.registrars import registrar_for
 from app.services.auth.session import get_data_user
 from app.services.legal.consent import evidence_from_request, latest_state, record_consent
-from app.services.legal.registry import LegalDocument
 from app.services.settings import flag_enabled, get_setting
 from app.services.stored_objects import envelope, store
 from app.services.vault import documents, matching, reading, storage
 from app.services.vault import requests as statement_requests
 from app.services.vault import inbox, inbound_worker, passwords
+from app.services.vault import consent as vault_consent
+from app.services.vault import withdrawal
 
-router = APIRouter(prefix="/vault", tags=["vault"])
+
+_HOLD_EXEMPT = frozenset({"/vault/consents", "/vault/consent", "/vault/consent/status", "/vault/consent/withdraw",
+                          "/vault/consent/delete-now"})
+
+
+def _hold_gate(request: Request, user: User = Depends(get_data_user), db: Session = Depends(get_db)):
+    """After a head-of-family change the old head's Vault is held until the new head agrees to the Vault
+    notice (owner decision, 14 Dec 2026). The consent routes stay open so the new head can read and agree."""
+    # The matched route's template, not the raw URL: a proxy root path or a trailing segment cannot slip past.
+    path = getattr(request.scope.get("route"), "path", request.url.path)
+    if path not in _HOLD_EXEMPT and withdrawal.on_hold(db, user.id):
+        raise HTTPException(status_code=403, detail={"code": "vault_on_hold"})
+
+
+router = APIRouter(prefix="/vault", tags=["vault"], dependencies=[Depends(_hold_gate)])
 
 
 class VaultDocumentOut(BaseModel):
@@ -68,6 +81,20 @@ class ConsentIn(BaseModel):
 class ConsentOut(ConsentIn):
     content: str
     accepted: bool
+
+
+class WithdrawIn(BaseModel):
+    document_type: Literal["vault_storing", "vault_forwarding"]
+    delete_now: bool = False
+
+
+class ConsentStatusOut(BaseModel):
+    storing: Literal["given", "withdrawn", "none"]
+    forwarding: Literal["given", "withdrawn", "none"]
+    withdrawn_at: datetime | None = None
+    delete_after: datetime | None = None
+    documents_left: int
+    on_hold: bool
 
 
 class AssignIn(BaseModel):
@@ -126,8 +153,11 @@ def _error(status, code):
 def _errors(db):
     try:
         yield
-    except (store.ObjectNotFound, reading.WrongPassword, storage.VaultFull, documents.DuplicateDocument, ValueError) as exc:
+    except (store.ObjectNotFound, reading.WrongPassword, storage.VaultFull, documents.DuplicateDocument, ValueError,
+            withdrawal.ConsentWithdrawn) as exc:
         db.rollback()
+        if isinstance(exc, withdrawal.ConsentWithdrawn):
+            _error(403, "consent_required")
         if isinstance(exc, store.ObjectNotFound):
             _error(404, "not_found")
         if isinstance(exc, reading.WrongPassword):
@@ -156,12 +186,10 @@ def _out(db, doc):
 
 
 def _consent_document(db, key):
-    row = content.current(db, "consent", key, on=datetime.now(timezone.utc).date())
-    if row is None or not isinstance(row.body, dict) or not row.body.get("text"):
+    try:
+        return vault_consent.current_document(db, key)
+    except vault_consent.NoPublishedText:
         _error(403, "consent_required")
-    text = row.body["text"]
-    return LegalDocument(ConsentDocumentType(key), str(row.version), text.splitlines()[0].strip("*"),
-                         (ConsentPurpose(key),), text, hashlib.sha256(text.encode()).hexdigest())
 
 
 def _require_consent(db, user_id, key="vault_storing"):
@@ -215,15 +243,58 @@ def give_consent(body: ConsentIn, request: Request, user: User = Depends(get_dat
     doc = _consent_document(db, body.document_type)
     if doc.version != body.document_version:
         _error(403, "consent_required")
+    if withdrawal.on_hold(db, user.id):
+        from app.services.auth import head_change
+        # Hold until the old head's undo window has closed, then the new head may agree (and take the Vault over).
+        if head_change.undo_window_open_until(db, user) is not None:
+            _error(409, "head_change_undo_open")
     record_consent(db, user_id=user.id, documents=[doc], action=ConsentAction.GIVEN, surface="vault",
                    evidence=evidence_from_request(request))
     db.commit()
     return Response(status_code=204)
 
 
+def _status_out(result):
+    return ConsentStatusOut(storing=result.storing, forwarding=result.forwarding, withdrawn_at=result.withdrawn_at,
+                            delete_after=result.delete_after, documents_left=result.documents_left, on_hold=result.on_hold)
+
+
+@router.get("/consent/status", response_model=ConsentStatusOut)
+def consent_status(response: Response, user: User = Depends(get_data_user), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    return _status_out(withdrawal.status(db, user_id=user.id, now=datetime.now(timezone.utc)))
+
+
+@router.post("/consent/withdraw", response_model=ConsentStatusOut)
+def withdraw_consent(body: WithdrawIn, request: Request, response: Response,
+                     user: User = Depends(get_data_user), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        result = withdrawal.withdraw(db, user_id=user.id, key=body.document_type, delete_now=body.delete_now,
+                                     evidence=evidence_from_request(request), now=datetime.now(timezone.utc))
+    except withdrawal.NotGiven:
+        db.rollback()
+        _error(409, "not_given")
+    db.commit()
+    return _status_out(result)
+
+
+@router.post("/consent/delete-now")
+def delete_after_withdrawal(user: User = Depends(get_data_user), db: Session = Depends(get_db)):
+    try:
+        count = withdrawal.delete_now(db, user_id=user.id, now=datetime.now(timezone.utc))
+    except withdrawal.NotWithdrawn:
+        db.rollback()
+        _error(409, "not_withdrawn")
+    db.commit()
+    return {"deleted": count}
+
+
 @router.post("/upload/read", response_model=UploadReadingOut)
 def read_upload(file: UploadFile = File(), password: str | None = Form(None),
                 user: User = Depends(get_data_user), db: Session = Depends(get_db)):
+    # Owner decision 3 (14 Dec 2026): no statement is read (PAN, name, folio) before the storing consent.
+    _require_consent(db, user.id)
     with _errors(db):
         _, _, _, result = _read(file, password, db)
         match = matching.match_owner(db, user_id=user.id, reading=result)
