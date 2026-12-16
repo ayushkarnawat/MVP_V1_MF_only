@@ -3,26 +3,31 @@ import json
 import re
 import uuid
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
+import httpx
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.db.session import commit_off_loop
 from app.models.contacts import Contact
+from app.models.enums import ArnStatus
 from app.models.folio import Folio
-from app.models.reference import Scheme
+from app.models.reference import ArnDirectory, Scheme
 from app.models.user import HouseholdMember, User
 from app.schemas.qa_fixes import ContactGroup, ContactSuggestion, ContractCContacts
 from app.services.contacts.rules import normalise_arn, whatsapp_default
 from app.services.contacts.schemas import ContactIn, EscalationStep, FieldSource
 from app.services.contacts.service import ContactNotFound, MemberNotYours
+from app.services.dashboard import arn_lookup
 from app.services.dashboard.arn_lookup import resolve_arn_details
 from app.services.import_.facts import FolioFactView, read_facts
 
 AmfiStatus = Literal["found", "not_found", "unavailable"]
 REGISTER_TIMEOUT_SECONDS = 3
+GROUPED_LOOKUP_BUDGET_SECONDS = 4
 
 
 class ArnSuggestion(BaseModel):
@@ -106,17 +111,66 @@ async def build_suggestions(
     saved_registrars = {key for name in saved_names for key in _registrar_keys(name)}
     excluded = {normalise_arn(contact.registration_id) for contact in contacts if contact.registration_id}
     excluded.update(normalise_arn(value) for value in user.contact_suggestions_dismissed or [])
-    distributors: list[ContactSuggestion] = []
-    for arn, folios in sorted(grouped.items(), key=lambda pair: (-len({f.scheme_id for f in pair[1]}), pair[0])):
-        if arn in excluded:
-            continue
+    ordered = [(arn, folios) for arn, folios in sorted(
+        grouped.items(), key=lambda pair: (-len({f.scheme_id for f in pair[1]}), pair[0]),
+    ) if arn not in excluded]
+    cached = {arn: db.get(ArnDirectory, arn) for arn, _ in ordered}
+    names: dict[str, str | None] = {}
+    unresolved: list[str] = []
+    now = datetime.now(timezone.utc)
+    for arn, row in cached.items():
+        checked = row.details_checked_at if row is not None else None
+        if checked is not None and checked.tzinfo is None:
+            checked = checked.replace(tzinfo=timezone.utc)
+        if checked is not None and now - checked < timedelta(hours=24):
+            names[arn] = row.distributor_name if row.status != ArnStatus.INVALID else None
+        else:
+            unresolved.append(arn)
+
+    records: dict[str, dict | None] = {}
+
+    async def fetch(arn: str) -> None:
         try:
-            row, outcome = await asyncio.wait_for(
-                resolve_arn_details(db, arn, max_age=timedelta(hours=24)), timeout=REGISTER_TIMEOUT_SECONDS,
+            records[arn] = await asyncio.wait_for(
+                arn_lookup._fetch_arn_record(arn), timeout=REGISTER_TIMEOUT_SECONDS,
             )
-        except TimeoutError:
-            row, outcome = None, "unavailable"
-        name = row.distributor_name if row is not None and outcome == "found" else None
+        except (TimeoutError, httpx.HTTPError, KeyError, ValueError, TypeError):
+            pass
+
+    try:
+        await asyncio.wait_for(asyncio.gather(*(fetch(arn) for arn in unresolved[:5])),
+            timeout=GROUPED_LOOKUP_BUDGET_SECONDS)
+    except TimeoutError:
+        pass
+
+    cache_updated = False
+    for arn, record in records.items():
+        if record is not None and not arn_lookup._matches_arn(record, arn):
+            record = None
+        try:
+            valid_till = arn_lookup._parse_amfi_valid_till(record["ARNValidTill"]) if record is not None else None
+            name = record["ARNHolderName"] if record is not None else None
+            status = (ArnStatus.ACTIVE if valid_till >= date.today() else ArnStatus.SUSPENDED) if record is not None else ArnStatus.INVALID
+            values = dict(distributor_name=name, status=status, valid_till=valid_till,
+                address=record.get("Address") if record else None, city=record.get("City") if record else None,
+                pin=record.get("Pin") if record else None,
+                phone=(record.get("TelephoneNumber_O") or record.get("TelephoneNumber_R")) if record else None,
+                email=record.get("Email") if record else None, euin=record.get("EUIN") if record else None)
+        except (KeyError, ValueError, TypeError):
+            continue
+        row = cached[arn] if cached[arn] is not None else ArnDirectory(arn_code=arn)
+        for key, value in values.items():
+            setattr(row, key, value)
+        row.last_checked_at = row.details_checked_at = datetime.now(timezone.utc)
+        db.add(row)
+        cache_updated = True
+        names[arn] = name
+    if cache_updated:
+        await commit_off_loop(db)
+
+    distributors: list[ContactSuggestion] = []
+    for arn, folios in ordered:
+        name = names.get(arn)
         if name and name.strip().casefold() in saved_names:
             continue
         distributors.append(ContactSuggestion(id=arn.lower(), name=name, name_source="amfi" if name else None,
