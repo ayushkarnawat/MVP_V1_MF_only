@@ -185,6 +185,10 @@ describe("Add property A2-5", () => {
     fireEvent.change(screen.getByLabelText(/Bought in/), { target: { value: "2021-06" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByTestId("qf-date-calendar-btn"));
+    // The calendar opens on the current month; walk back to June 2021 (as a user would).
+    for (let guard = 0; guard < 240 && !screen.queryByRole("button", { name: "2 June 2021" }); guard += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
+    }
     fireEvent.click(screen.getByRole("button", { name: "2 June 2021" }));
     fireEvent.change(screen.getByLabelText("Buyer kind"), { target: { value: "male" } });
     fireEvent.change(screen.getByLabelText("Area kind"), { target: { value: "urban" } });
