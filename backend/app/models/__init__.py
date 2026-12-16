@@ -7,6 +7,7 @@ from app.models import (  # noqa: F401
     metals,
     admin,
     admin_modules,
+    admin_reminders,
     app_settings,
     analytics,
     auth,

@@ -1,4 +1,5 @@
 import sys
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -8,6 +9,7 @@ from sqlalchemy import func, select
 from app.db.session import SessionLocal
 from app.models.admin import AdminUser, AdminAuditVerification
 from app.services.admin.audit import ChainReport, verify_chain, _lock_writer
+from app.services.admin.reminders import run_due_reminders
 from scripts.job_summary import emit_summary
 
 
@@ -36,6 +38,12 @@ def main() -> int:
                 send_owner_alert(address, report)
             except Exception:
                 print("Audit alert delivery failed.", file=sys.stderr)
+        try:
+            with SessionLocal() as db:
+                run_due_reminders(db, date.today())
+                db.commit()
+        except Exception:
+            print("Reminder delivery failed.", file=sys.stderr)
         return 0 if report.ok else 1
     except Exception:
         print("Audit verification failed.", file=sys.stderr)
