@@ -41,6 +41,8 @@ class MemberEstimate:
     slab_missing: bool
     slab_gain_untaxed: Decimal
     surcharge_notice: str | None = None
+    # Tax D4: some of this member's sales are left out (listed as not included).
+    partial: bool = False
 
 
 def bucket_for(part: RealisedPart) -> Bucket | None:

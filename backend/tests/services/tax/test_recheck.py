@@ -34,7 +34,8 @@ def test_old_over_redemption_does_not_withhold_current_report_or_pdf(tax_book, m
     b.position(b.rahul, 'Current Fund', date(2026, 1, 1), date(2026, 6, 1))
     r = report(b)
     if sale_date >= date(2026, 4, 1):
-        assert r.warnings and r.estimated_tax is None
+        # Tax D4: the unknown units are left out; the known sales still total (partial).
+        assert r.warnings and r.estimated_tax == D('624') and r.realised_partial
         return
     assert r.warnings == [] and r.parts[0].warnings == []
     assert r.estimated_tax == D('624')
@@ -113,4 +114,5 @@ def test_sale_warning_cutoff_keeps_earlier_merger_history_warning(tax_book):
     b.position(b.rahul, 'Current Fund', date(2026, 1, 1), date(2026, 6, 1))
     r = report(b)
     assert r.warnings == ['A fund merger on 01 Jun 2024 could not be matched, so the tax that depends on it is not worked out.']
-    assert r.estimated_tax is None
+    # Tax D4: the unrelated current sale still totals; the warning marks the totals partial.
+    assert r.estimated_tax == D('624') and r.realised_partial

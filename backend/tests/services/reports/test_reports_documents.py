@@ -73,8 +73,16 @@ def test_tax_document_withholds_incomplete_summary(tax_book):
                category='Other Scheme - Index Funds')
     doc = tax_document(b)
     summary = next(block for block in doc.parts[0].blocks if isinstance(block, KvBlock))
-    assert dict(summary.items)['Realised short-term'] == ''
-    assert dict(summary.items)['Realised long-term'] == ''
+    # Tax D4: the supported sale still totals; the summary is marked partial and the
+    # fund without a rule is listed under "Not included".
+    assert dict(summary.items)['Realised short-term'] == '3000.00'
+    assert dict(summary.items)['Realised long-term'] == '0.00'
+    text = doc.model_dump_json()
+    assert "Partial totals: the sales and holdings listed under 'Not included'" in text
+    left_out = next(block for block in doc.parts[0].blocks
+                    if isinstance(block, TableBlock) and block.columns[:3] == ['Fund', 'Sold or held', 'Why'])
+    assert left_out.rows == [['Pending CA', 'Sold', "We can't work out tax for this fund yet.", '100.000', '13000.00']]
+    assert 'Partial totals' in doc.chips
 
 
 def test_tax_doc_missing_slab_has_reason_and_no_complete_tax_figure(tax_book):
@@ -94,7 +102,8 @@ def test_tax_doc_withheld_amc_totals_and_unrated_not_unknown_date(tax_book):
     b.position(b.rahul, 'Unrated', date(2024, 1, 1), date(2026, 6, 1), category='Other Scheme - Index Funds')
     doc = tax_document(b)
     amc = next(block for block in doc.parts[0].blocks if isinstance(block, TableBlock) and block.columns[0] == 'Fund house')
-    assert not amc.rows or all(row[1:] == ['', ''] for row in amc.rows)
+    # Tax D4: fund-house totals cover the supported fund only; the unrated one is listed apart.
+    assert amc.rows == [['Supported', '0.00', '3000.00']]
     assert 'Unknown purchase dates' not in doc.model_dump_json()
     assert not any('unknown date' in chip for chip in doc.chips)
     assert "We can't work out tax for this fund yet." in doc.model_dump_json()
