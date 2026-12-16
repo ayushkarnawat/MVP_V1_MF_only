@@ -779,23 +779,22 @@ export const exploreScoreCardCopy = {
     data_missing: "Not scored: too much data missing",
     no_published_score: "Not scored yet.",
   },
-  // TODO(copy): owner sign-off pending (SC-9, Mockup 13)
+  // Approved 16 Dec 2026 (Docs/orchestration/2026-12-16-qa-fixes-approved-wording.md).
   notScoredPermanent: {
     debt: "Not scored: debt funds are not scored",
     liquid: "Not scored: liquid funds are not scored",
     arbitrage: "Not scored: arbitrage funds are not scored",
     index: "Not scored: index funds are not scored",
-    sectoral_thematic: "Not scored: sector funds are not scored",
+    sectoral_thematic: "Not scored: sector and thematic funds are not scored",
     hybrid: "Not scored: hybrid funds are not scored",
     solution_oriented: "Not scored: solution-oriented funds are not scored",
-    fund_of_funds: "Not scored: fund of funds are not scored",
+    fund_of_funds: "Not scored: fund-of-funds are not scored",
   } as Record<NotScoredReason, string>,
-  // TODO(copy): owner sign-off pending (SC-9, Mockup 13)
   notScoredTemporary: {
-    history_under_3_years: "Score pending: under 3 years of price history",
-    small_group: "Score pending: fewer than 6 funds in this group",
-    plan_unknown: "Score pending: plan type not identified",
-    data_missing: "Score pending: required data not loaded yet",
+    history_under_3_years: "Not scored yet: less than 3 years of history",
+    small_group: "Not scored yet: too few funds in this category to rank",
+    plan_unknown: "Not scored yet: plan type not known",
+    data_missing: "Not scored yet: some data is missing for now",
   } as Record<NotScoredReason, string>,
   growthTwin: "Scored on the Growth plan of this fund",
   changeUp: "▲ {change} since {date}",
@@ -808,8 +807,8 @@ export const exploreMethodologyCopy = {
   methodTitle: "How the Unifolio Fund Score works",
   methodVersion: "Method version {version}",
   methodMissing: "The method description is not available right now.",
-  // TODO(copy): owner sign-off pending (SC-7)
-  tieLine: "Ranks use the full-precision score before rounding to one decimal place, so funds with the same displayed score can differ in rank.",
+  // Approved 16 Dec 2026.
+  tieLine: "Funds are ranked on their full-precision scores, so two funds that both show 73.0 can still have different ranks.",
 } as const;
 
 // X4-20 term tips. NEW, drafted by Claude 8 Dec, owner-approved 8 Dec (S15 shows only the "ⓘ" mark).

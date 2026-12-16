@@ -41,7 +41,7 @@ import { useHomeSection } from "./useHomeSection";
 import { useNews } from "./useNews";
 import { useStaleWhileLoading } from "./useStaleWhileLoading";
 
-export function HomePage({ today, contractWealth = null }: { today?: string; contractWealth?: ContractBWealth | null } = {}) {
+export function HomePage({ today, contractWealth: contractWealthProp = null }: { today?: string; contractWealth?: ContractBWealth | null } = {}) {
   const todayIso = today ?? istToday();
   const { viewMode, memberId, scopeKey, selectedMember, userId, setMember, setAggregate } = useScope();
   const { openImport } = useImport();
@@ -63,6 +63,8 @@ export function HomePage({ today, contractWealth = null }: { today?: string; con
   const benchmarks = useHomeSection(signal => getBenchmarks(scope, signal), [scopeKey]);
   const allocation = useHomeSection(signal => getAllocation(scope, signal), [scopeKey]);
   const worth = useHomeSection(signal => getWorthALook(scope, signal), [scopeKey]);
+  // The household wealth object rides on the summary payload; a prop (tests) still wins.
+  const contractWealth = contractWealthProp ?? summary.data?.wealth ?? null;
 
   const benchmarkOptions = benchmarks.data?.options ?? [];
   const benchmarkSettled = benchmarks.status !== "loading";

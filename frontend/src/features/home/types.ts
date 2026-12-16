@@ -1,3 +1,4 @@
+import type { ContractBWealth } from "@/types/qaFixes";
 import type { ScoreBand } from "@/features/explore/types";
 
 // Home API contract (orchestrator-owned: do not edit). Mirrors backend/app/services/home/schemas.py
@@ -36,6 +37,8 @@ export interface Envelope {
 export interface MemberOut { id: string; name: string; has_data: boolean }
 
 export interface SummaryResponse extends Envelope {
+  /** Contract B household wealth (additive; absent on older payloads). */
+  wealth?: ContractBWealth | null;
   display_name: string;
   greeting: "morning" | "afternoon" | "evening";
   scope_label: string;

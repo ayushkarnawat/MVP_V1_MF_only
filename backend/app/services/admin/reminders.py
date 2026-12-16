@@ -28,7 +28,8 @@ def run_due_reminders(db: Session, today: date) -> list[str]:
         months = len({(value.year, value.month) for value in dates})
         conditions = {"published_score_months>=2": months >= 2, "published_score_months<2": months < 2}
         for reminder in due:
-            if not conditions[reminder.condition_key]:
+            # An unknown condition key must skip that reminder, never stop the others or fail the audit job.
+            if not conditions.get(reminder.condition_key, False):
                 continue
             recipient = reminder.recipient
             if recipient == "owner":
