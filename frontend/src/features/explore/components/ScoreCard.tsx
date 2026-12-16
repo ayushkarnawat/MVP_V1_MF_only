@@ -1,19 +1,134 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
+import { ScoreDisclaimer } from "@/components/ScoreDisclaimer";
+import { PERMANENT_REASONS, type ContractAScoreCard, type NotScoredReason as QaNotScoredReason } from "@/types/qaFixes";
 import { getFundScore } from "../api";
 import { exploreCopy, exploreScoreCardCopy as copy } from "../exploreCopy";
 import { formatDate, formatPoints } from "../exploreFormat";
-import type { FundScore, ScoreBarKey } from "../types";
+import type { FundScore, PreviousScore, ScoreBarKey, ScoreState, ScoreUnavailable } from "../types";
 import type { ScoreCardProps } from "./ScoreCard.props";
 
-const DASH = "—";
+type ScorePayload = FundScore | ContractAScoreCard | ScoreUnavailable;
+
+interface NormalizedBar {
+  key: string;
+  label: string;
+  weight: string;
+  score: string | null;
+  neutral: boolean;
+}
+
+interface NormalizedScore {
+  state: ScoreState;
+  notScoredReason: string | null;
+  score: string | null;
+  band: string | null;
+  rank: number | null;
+  rankVisible: boolean;
+  peerCount: number | null;
+  category: string | null;
+  plan: "direct" | "regular" | null;
+  scoreAsOf: string | null;
+  methodologyVersion: string | null;
+  bars: NormalizedBar[];
+  incompleteMetrics: string[];
+  idcwGrowthTwin: boolean;
+  previous: PreviousScore | null;
+  change: string | null;
+  showDisclaimer: boolean;
+}
 
 function fill(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key]));
 }
 
+export function isPermanentNotScoredReason(reason: string | null | undefined): reason is QaNotScoredReason {
+  return Boolean(reason && (PERMANENT_REASONS as readonly string[]).includes(reason));
+}
+
+export function getNotScoredChipText(reason: string | null | undefined): string | null {
+  if (!isPermanentNotScoredReason(reason)) return null;
+  return copy.notScoredPermanent[reason as keyof typeof copy.notScoredPermanent] ?? null;
+}
+
+export function extractNotScoredReason(raw: ScorePayload | null | undefined): string | null {
+  if (!raw || ("status" in raw && raw.status === "unavailable")) return null;
+  if ("parts" in raw) return raw.not_scored_reason;
+  return raw.not_scored_reason ?? raw.reason ?? null;
+}
+
+function normalizeScore(raw: ScorePayload | null): NormalizedScore | null {
+  if (!raw || ("status" in raw && raw.status === "unavailable")) return null;
+
+  if ("parts" in raw && Array.isArray(raw.parts)) {
+    const isNotScored = raw.not_scored_reason !== null || raw.score === null;
+    return {
+      state: isNotScored ? "not_scored" : "ready",
+      notScoredReason: raw.not_scored_reason,
+      score: raw.score !== null ? raw.score.toFixed(1) : null,
+      band: raw.band,
+      rank: raw.rank,
+      rankVisible: raw.rank !== null && raw.group_size !== null,
+      peerCount: raw.group_size,
+      category: raw.category,
+      plan: raw.plan,
+      scoreAsOf: raw.as_of,
+      methodologyVersion: raw.as_of ? "2.0" : null,
+      bars: raw.parts.map((part) => ({
+        key: part.key,
+        label: part.label,
+        weight: String(part.weight_pct),
+        score: part.value !== null ? String(part.value) : null,
+        neutral: !part.available,
+      })),
+      incompleteMetrics: [],
+      idcwGrowthTwin: false,
+      previous: null,
+      change: null,
+      showDisclaimer: raw.show_disclaimer,
+    };
+  }
+
+  return {
+    state: raw.state,
+    notScoredReason: raw.not_scored_reason ?? raw.reason,
+    score: raw.score,
+    band: raw.band,
+    rank: raw.rank,
+    rankVisible: raw.rank_visible,
+    peerCount: raw.peer_count,
+    category: raw.category,
+    plan: raw.plan,
+    scoreAsOf: raw.score_as_of,
+    methodologyVersion: raw.methodology_version,
+    bars: raw.bars.map((bar) => ({
+      key: bar.key,
+      label: copy.barLabels[bar.key] ?? bar.key,
+      weight: bar.weight,
+      score: bar.score,
+      neutral: bar.neutral,
+    })),
+    incompleteMetrics: raw.incomplete_metrics,
+    idcwGrowthTwin: raw.idcw_growth_twin,
+    previous: raw.previous,
+    change: raw.change,
+    showDisclaimer: true,
+  };
+}
+
+function getBandStyle(band: string | null): CSSProperties {
+  switch (band) {
+    case "Excellent":
+    case "Good":
+      return { background: "var(--pos-bg)", color: "var(--pos-text)" };
+    case "Weak":
+      return { background: "var(--neg-bg)", color: "var(--neg-text)" };
+    default:
+      return { background: "var(--ui-card)", color: "var(--ui-text-muted)" };
+  }
+}
+
 function getChangeDisplay(change: string, date: string): { tone: "up" | "down" | "same"; text: string } {
-  // sign and arrow agree, and a change that rounds to 0.0 shows no arrow (owner decision 8 Dec evening, item 6; closes F9)
   const formatted = formatPoints(change, { digits: 1 });
   const formattedDate = formatDate(date);
   if (!formatted.startsWith("+") && !formatted.startsWith("-")) {
@@ -25,59 +140,126 @@ function getChangeDisplay(change: string, date: string): { tone: "up" | "down" |
   return { tone: "up", text: fill(copy.changeUp, { change: formatted, date: formattedDate }) };
 }
 
-function getNoteText(data: FundScore): string | null {
+function getTemporaryNotScoredText(reason: string | null): string {
+  if (reason && Object.hasOwn(copy.notScoredTemporary, reason)) {
+    return copy.notScoredTemporary[reason as keyof typeof copy.notScoredTemporary];
+  }
+  if (reason && Object.hasOwn(copy.notScored, reason)) {
+    return copy.notScored[reason as keyof typeof copy.notScored];
+  }
+  return copy.notScored.no_published_score;
+}
+
+function getNoteText(data: NormalizedScore): string | null {
   switch (data.state) {
     case "provisional":
       return copy.notes.provisional;
     case "data_incomplete": {
-      const labels = data.incomplete_metrics
+      const labels = data.incompleteMetrics
         .map((key) => copy.barLabels[key as ScoreBarKey])
         .filter(Boolean);
       return labels.length > 0 ? fill(copy.notes.data_incomplete, { metrics: labels.join(", ") }) : null;
     }
     case "small_peer_group":
-      return data.peer_count !== null ? fill(copy.notes.small_peer_group, { n: data.peer_count }) : null;
+      return data.peerCount !== null ? fill(copy.notes.small_peer_group, { n: data.peerCount }) : null;
     case "held":
       return copy.notes.held;
     case "not_scored":
-      return (data.reason && copy.notScored[data.reason]) || copy.notScored.no_published_score;
+      return getTemporaryNotScoredText(data.notScoredReason);
     case "ready":
       return null;
   }
 }
 
-export function ScoreCard({ schemeId }: ScoreCardProps) {
+export function ScoreCard({ schemeId, prefetched }: ScoreCardProps) {
   const headingId = useId();
-  // Keep the id with the data so a schemeId change never renders the previous fund's score.
-  const [loaded, setLoaded] = useState<{ id: typeof schemeId; data: FundScore | null } | null>(null);
+  const [loaded, setLoaded] = useState<{ id: string; data: ScorePayload | null } | null>(null);
 
   useEffect(() => {
+    if (prefetched !== undefined) return;
     const controller = new AbortController();
     getFundScore(schemeId, controller.signal)
       .then((res) => {
         if (controller.signal.aborted) return;
-        setLoaded({ id: schemeId, data: res.status === "ready" ? res : null });
+        setLoaded({ id: schemeId, data: res });
       })
       .catch(() => {
         if (controller.signal.aborted) return;
         setLoaded({ id: schemeId, data: null });
       });
     return () => controller.abort();
-  }, [schemeId]);
+  }, [schemeId, prefetched]);
 
-  const data = loaded?.id === schemeId ? loaded.data : null;
+  const raw = prefetched !== undefined ? prefetched : (loaded?.id === schemeId ? loaded.data : null);
+  const data = normalizeScore(raw);
   if (!data) return null;
 
-  const showRank =
-    data.rank_visible &&
-    data.rank !== null &&
-    data.peer_count !== null &&
-    data.category !== null &&
-    data.plan !== null &&
-    data.score_as_of !== null;
+  // Mockup 13: permanent not-scored funds show one chip in the header and no card at all.
+  if (isPermanentNotScoredReason(data.notScoredReason)) {
+    return null;
+  }
 
-  const showPeers = showRank && data.peer_scores.length > 0;
-  const selfIndex = data.score !== null ? data.peer_scores.lastIndexOf(data.score) : -1;
+  // Mockup 13: temporary not-scored funds show a slim one-line card with no seven-dash rows.
+  if (data.state === "not_scored") {
+    return (
+      <section
+        data-testid="ex-score-card"
+        aria-labelledby={headingId}
+        style={{
+          marginTop: "var(--space-4)",
+          background: "var(--ui-elevated)",
+          border: "1px solid var(--ui-border)",
+          borderRadius: "var(--radius-md)",
+          padding: "var(--space-3) var(--space-4)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "var(--space-3)",
+          fontFamily: "var(--font-body)",
+          color: "var(--ui-text)",
+        }}
+      >
+        <div
+          data-testid="ex-score-state"
+          data-state="not_scored"
+          style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "var(--space-2)" }}
+        >
+          <h3
+            id={headingId}
+            style={{
+              margin: 0,
+              fontSize: "var(--type-caption-size)",
+              fontWeight: "var(--type-body-medium-weight)",
+              color: "var(--ui-text-muted)",
+            }}
+          >
+            {copy.cardTitle}
+          </h3>
+          <span
+            data-testid="ex-score-note"
+            className="rounded-full"
+            style={{
+              padding: "2px 10px",
+              background: "var(--ui-card)",
+              color: "var(--ui-text-muted)",
+              fontSize: "var(--type-caption-size)",
+              fontWeight: "var(--type-body-medium-weight)",
+            }}
+          >
+            {getTemporaryNotScoredText(data.notScoredReason)}
+          </span>
+        </div>
+      </section>
+    );
+  }
+
+  const showRank =
+    data.rankVisible &&
+    data.rank !== null &&
+    data.peerCount !== null &&
+    data.category !== null &&
+    data.plan !== null;
+
   const noteText = getNoteText(data);
   const changeDisplay =
     data.change !== null && data.previous !== null
@@ -99,126 +281,134 @@ export function ScoreCard({ schemeId }: ScoreCardProps) {
         marginTop: "var(--space-4)",
         background: "var(--ui-elevated)",
         border: "1px solid var(--ui-border)",
-        borderRadius: "var(--radius-lg)",
-        padding: "var(--space-4)",
+        borderRadius: "var(--radius-md)",
+        padding: "var(--space-6)",
         display: "grid",
-        gap: "var(--space-3)",
+        gap: "var(--space-2)",
         fontFamily: "var(--font-body)",
         color: "var(--ui-text)",
       }}
     >
       <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "baseline",
-          flexWrap: "wrap",
-          gap: "var(--space-2)",
-        }}
-      >
-        <h3
-          id={headingId}
-          style={{
-            margin: 0,
-            fontFamily: "var(--type-h2-font)",
-            fontSize: "var(--type-h2-size)",
-            fontWeight: "var(--type-h2-weight)",
-            lineHeight: "var(--type-h2-line-height)",
-            color: "var(--ui-text)",
-          }}
-        >
-          {copy.cardTitle}
-        </h3>
-        {data.category !== null && (
-          <span
-            style={{
-              fontSize: "var(--type-caption-size)",
-              lineHeight: "var(--type-caption-line-height)",
-              color: "var(--ui-text-muted)",
-            }}
-          >
-            {fill(copy.cardSub, { category: data.category })}
-          </span>
-        )}
-      </div>
-
-      <div
         data-testid="ex-score-state"
         data-state={data.state}
-        style={{ display: "grid", gap: "var(--space-3)" }}
+        style={{ display: "grid", gap: "var(--space-1)" }}
       >
-        {data.score !== null && (
-          <div
-            data-testid="ex-score-headline"
-            style={{
-              display: "flex",
-              alignItems: "baseline",
-              flexWrap: "wrap",
-              gap: "var(--space-3)",
-            }}
-          >
-            <span
-              data-testid="ex-score-value"
+        {/* Header: "Unifolio score", 34px score + band chip on left; As of + method on right */}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            gap: "var(--space-3)",
+          }}
+        >
+          <div>
+            <h3
+              id={headingId}
               style={{
-                fontFamily: "var(--type-display-font)",
-                fontSize: "var(--type-display-size)",
-                fontWeight: "var(--type-display-weight)",
-                lineHeight: "var(--type-display-line-height)",
-                color: "var(--ui-text)",
+                margin: 0,
+                fontSize: "var(--type-caption-size)",
+                fontWeight: "var(--type-body-weight)",
+                lineHeight: "var(--type-caption-line-height)",
+                color: "var(--ui-text-muted)",
               }}
             >
-              {data.score}
-            </span>
-            {data.band !== null && (
-              <span
-                data-testid="ex-score-band"
-                className="rounded-full"
+              {copy.cardTitle}
+            </h3>
+            {data.score !== null && (
+              <div
+                data-testid="ex-score-headline"
                 style={{
-                  padding: "var(--space-1) var(--space-2)",
-                  background: "var(--ui-card)",
-                  border: "1px solid var(--ui-border)",
-                  fontSize: "var(--type-caption-size)",
-                  fontWeight: "var(--type-h1-weight)",
-                  lineHeight: "var(--type-caption-line-height)",
-                  color: "var(--ui-text)",
+                  display: "flex",
+                  alignItems: "baseline",
+                  flexWrap: "wrap",
+                  gap: "var(--space-2)",
+                  marginTop: "2px",
                 }}
               >
-                {data.band}
-              </span>
-            )}
-            {changeDisplay && (
-              <span
-                data-testid="ex-score-change"
-                data-tone={changeDisplay.tone}
-                style={{
-                  fontSize: "var(--type-caption-size)",
-                  fontWeight: "var(--type-h1-weight)",
-                  lineHeight: "var(--type-caption-line-height)",
-                  color: toneColor,
-                }}
-              >
-                {changeDisplay.text}
-              </span>
+                <span
+                  data-testid="ex-score-value"
+                  style={{
+                    fontFamily: "var(--font-display)",
+                    fontSize: "34px",
+                    fontWeight: 600,
+                    letterSpacing: "-0.02em",
+                    lineHeight: 1.1,
+                    color: "var(--ui-text)",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  {data.score}
+                </span>
+                {data.band !== null && (
+                  <span
+                    data-testid="ex-score-band"
+                    className="rounded-full"
+                    style={{
+                      padding: "2px 10px",
+                      fontSize: "11px",
+                      fontWeight: 500,
+                      lineHeight: "var(--type-caption-line-height)",
+                      ...getBandStyle(data.band),
+                    }}
+                  >
+                    {data.band}
+                  </span>
+                )}
+                {changeDisplay && (
+                  <span
+                    data-testid="ex-score-change"
+                    data-tone={changeDisplay.tone}
+                    style={{
+                      fontSize: "var(--type-caption-size)",
+                      fontWeight: "var(--type-h1-weight)",
+                      lineHeight: "var(--type-caption-line-height)",
+                      color: toneColor,
+                    }}
+                  >
+                    {changeDisplay.text}
+                  </span>
+                )}
+              </div>
             )}
           </div>
-        )}
+
+          {(data.scoreAsOf !== null || data.methodologyVersion !== null) && (
+            <div
+              data-testid="ex-score-asof"
+              style={{
+                fontSize: "var(--type-caption-size)",
+                lineHeight: 1.5,
+                color: "var(--ui-text-muted)",
+                textAlign: "right",
+              }}
+            >
+              {data.scoreAsOf !== null && (
+                <div>{fill(copy.asOf, { date: formatDate(data.scoreAsOf) })}</div>
+              )}
+              {data.methodologyVersion !== null && (
+                <div>{fill(copy.methodVersion, { version: data.methodologyVersion })}</div>
+              )}
+            </div>
+          )}
+        </div>
 
         {showRank && (
           <p
             data-testid="ex-score-rank"
             style={{
-              margin: 0,
+              margin: "6px 0 12px",
               fontSize: "var(--type-caption-size)",
               lineHeight: "var(--type-caption-line-height)",
-              color: "var(--ui-text-muted)",
+              color: "var(--ui-text)",
             }}
           >
             {fill(copy.rank, {
               rank: data.rank!,
-              peers: data.peer_count!,
+              peers: data.peerCount!,
               category: data.category!,
               plan: data.plan === "direct" ? exploreCopy.category.planDirect : exploreCopy.category.planRegular,
-              date: formatDate(data.score_as_of),
             })}
           </p>
         )}
@@ -227,7 +417,7 @@ export function ScoreCard({ schemeId }: ScoreCardProps) {
           <p
             data-testid="ex-score-note"
             style={{
-              margin: 0,
+              margin: "0 0 var(--space-2)",
               background: "var(--ui-card)",
               borderRadius: "var(--radius-sm)",
               padding: "var(--space-2) var(--space-3)",
@@ -240,11 +430,11 @@ export function ScoreCard({ schemeId }: ScoreCardProps) {
           </p>
         )}
 
-        {data.idcw_growth_twin && (
+        {data.idcwGrowthTwin && (
           <p
             data-testid="ex-score-twin"
             style={{
-              margin: 0,
+              margin: "0 0 var(--space-2)",
               fontSize: "var(--type-caption-size)",
               lineHeight: "var(--type-caption-line-height)",
               color: "var(--ui-text-muted)",
@@ -254,10 +444,11 @@ export function ScoreCard({ schemeId }: ScoreCardProps) {
           </p>
         )}
 
-        <div style={{ display: "grid" }}>
-          {data.bars.map((bar, index) => {
-            const label = copy.barLabels[bar.key];
-            const hasMeter = !bar.neutral && bar.score !== null;
+        <div>
+          {data.bars.map((bar) => {
+            const isNeutral = bar.neutral || bar.score === null;
+            const barWidth = isNeutral ? "50%" : `${bar.score}%`;
+            const numericValue = isNeutral ? 50 : Number(bar.score);
             return (
               <div
                 key={bar.key}
@@ -265,16 +456,19 @@ export function ScoreCard({ schemeId }: ScoreCardProps) {
                 data-key={bar.key}
                 data-neutral={String(bar.neutral)}
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "minmax(0, 1.4fr) auto minmax(0, 1fr) auto",
-                  alignItems: "center",
-                  gap: "var(--space-3)",
-                  padding: "var(--space-2) 0",
-                  borderBottom:
-                    index < data.bars.length - 1 ? "1px solid var(--ui-divider)" : "none",
+                  padding: "11px 0",
+                  borderTop: "1px solid var(--ui-divider)",
                 }}
               >
-                <div style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: "7px",
+                    gap: "var(--space-2)",
+                  }}
+                >
                   <span
                     style={{
                       fontSize: "var(--type-caption-size)",
@@ -282,173 +476,108 @@ export function ScoreCard({ schemeId }: ScoreCardProps) {
                       color: "var(--ui-text)",
                     }}
                   >
-                    {label}
-                  </span>
-                  {bar.neutral && (
-                    <p
+                    {bar.label}
+                    <span
+                      data-testid="ex-score-bar-weight"
                       style={{
-                        margin: 0,
-                        fontSize: "var(--type-caption-size)",
-                        lineHeight: "var(--type-caption-line-height)",
+                        fontSize: "11px",
                         color: "var(--ui-text-muted)",
+                        marginLeft: "4px",
                       }}
                     >
-                      {copy.barNeutral}
-                    </p>
+                      {fill(copy.weight, { weight: bar.weight })}
+                    </span>
+                  </span>
+
+                  {isNeutral ? (
+                    <span
+                      data-testid="ex-score-bar-value"
+                      className="rounded-full"
+                      style={{
+                        padding: "2px 10px",
+                        background: "var(--ui-card)",
+                        color: "var(--ui-text-muted)",
+                        fontSize: "11px",
+                        fontWeight: 500,
+                      }}
+                    >
+                      {copy.barNotAvailable}
+                    </span>
+                  ) : (
+                    <span
+                      data-testid="ex-score-bar-value"
+                      style={{
+                        fontSize: "var(--type-caption-size)",
+                        fontVariantNumeric: "tabular-nums",
+                        color: "var(--ui-text)",
+                      }}
+                    >
+                      {bar.score}
+                    </span>
                   )}
                 </div>
 
-                <span
-                  data-testid="ex-score-bar-weight"
+                <div
+                  role="meter"
+                  aria-label={bar.label}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={numericValue}
+                  className="rounded-full"
                   style={{
-                    fontSize: "var(--type-caption-size)",
-                    lineHeight: "var(--type-caption-line-height)",
-                    color: "var(--ui-text-muted)",
-                    whiteSpace: "nowrap",
+                    height: "var(--space-1)",
+                    background: "var(--ui-divider)",
+                    overflow: "hidden",
                   }}
                 >
-                  {fill(copy.weight, { weight: bar.weight })}
-                </span>
-
-                {hasMeter ? (
                   <div
-                    role="meter"
-                    aria-label={label}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Number(bar.score)}
                     className="rounded-full"
                     style={{
-                      height: "var(--space-1)",
-                      background: "var(--ui-divider)",
-                      overflow: "hidden",
+                      width: barWidth,
+                      height: "100%",
+                      background: isNeutral ? "var(--ui-disabled-text)" : "var(--pos)",
                     }}
-                  >
-                    <div
-                      className="rounded-full"
-                      style={{
-                        width: `${bar.score}%`,
-                        height: "100%",
-                        background: "var(--pos)",
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <span aria-hidden="true" />
-                )}
-
-                <span
-                  data-testid="ex-score-bar-value"
-                  style={{
-                    fontSize: "var(--type-caption-size)",
-                    fontWeight: "var(--type-h1-weight)",
-                    lineHeight: "var(--type-caption-line-height)",
-                    color: "var(--ui-text)",
-                    textAlign: "right",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {hasMeter ? bar.score : DASH}
-                </span>
+                  />
+                </div>
               </div>
             );
           })}
         </div>
 
-        {showPeers && (
-          <figure
-            data-testid="ex-score-peers"
-            style={{ margin: 0, display: "grid", gap: "var(--space-2)" }}
-          >
-            <div
-              role="img"
-              aria-label={fill(copy.peersChartName, {
-                peers: data.peer_scores.length,
-                category: data.category!,
-              })}
-              style={{
-                position: "relative",
-                height: "var(--space-3)",
-                display: "flex",
-                alignItems: "center",
-              }}
-            >
-              <div
-                className="rounded-full"
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  right: 0,
-                  height: "var(--space-1)",
-                  background: "var(--ui-divider)",
-                }}
-              />
-              {data.peer_scores.map((peerScore, index) => {
-                const isSelf = index === selfIndex;
-                return (
-                  <span
-                    key={index}
-                    data-testid="ex-score-peer"
-                    data-self={String(isSelf)}
-                    className="rounded-full"
-                    style={{
-                      position: "absolute",
-                      left: `${peerScore}%`,
-                      transform: "translateX(-50%)",
-                      width: isSelf ? "var(--space-3)" : "var(--space-2)",
-                      height: isSelf ? "var(--space-3)" : "var(--space-2)",
-                      background: isSelf ? "var(--pos)" : "var(--ui-text-muted)",
-                      opacity: isSelf ? 1 : 0.4,
-                    }}
-                  />
-                );
-              })}
-            </div>
-            <figcaption
-              style={{
-                fontSize: "var(--type-caption-size)",
-                lineHeight: "var(--type-caption-line-height)",
-                color: "var(--ui-text-muted)",
-              }}
-            >
-              {copy.peersCaption}
-            </figcaption>
-          </figure>
-        )}
-
         <div
           style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "baseline",
-            gap: "var(--space-3)",
+            borderTop: "1px solid var(--ui-divider)",
+            paddingTop: "14px",
+            marginTop: "2px",
             fontSize: "var(--type-caption-size)",
             lineHeight: "var(--type-caption-line-height)",
+            color: "var(--ui-text-muted)",
           }}
         >
-          {data.score_as_of !== null && data.methodology_version !== null && (
-            <p
-              data-testid="ex-score-asof"
-              style={{ margin: 0, color: "var(--ui-text-muted)" }}
-            >
-              {fill(copy.asOf, {
-                date: formatDate(data.score_as_of),
-                version: data.methodology_version,
-              })}
-            </p>
-          )}
-          <Link
-            to="/explore/methodology"
-            data-testid="ex-score-method-link"
-            className="focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)]"
+          <div data-testid="qf-sc-band-scale">{copy.bandScale}</div>
+          <div
             style={{
-              color: "var(--pos-text)",
-              fontWeight: "var(--type-h1-weight)",
-              textDecoration: "none",
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "var(--space-3)",
+              marginTop: "6px",
             }}
           >
-            {copy.methodLink}
-          </Link>
+            {data.showDisclaimer ? <ScoreDisclaimer /> : <span />}
+            <Link
+              to="/explore/methodology"
+              data-testid="ex-score-method-link"
+              className="focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)]"
+              style={{
+                color: "var(--ui-text-muted)",
+                textDecoration: "underline",
+              }}
+            >
+              {copy.methodLink}
+            </Link>
+          </div>
         </div>
       </div>
     </section>

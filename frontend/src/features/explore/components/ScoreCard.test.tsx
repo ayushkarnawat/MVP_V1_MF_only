@@ -73,15 +73,15 @@ it("requests the score and shows the ready decimal, stored band and score date w
   expect(screen.getByTestId("ex-score-state")).toHaveAttribute("data-state", "ready");
   expect(screen.getByTestId("ex-score-value").textContent).toBe(golden.score);
   expect(screen.getByTestId("ex-score-band").textContent).toBe(golden.band);
-  expect(screen.getByTestId("ex-score-asof").textContent).toBe(fill(copy.asOf, { date: formatDate("2026-11-30"), version: "2.0" }));
+  expect(screen.getByTestId("ex-score-asof")).toHaveTextContent(fill(copy.asOf, { date: formatDate("2026-11-30") }));
+  expect(screen.getByTestId("ex-score-asof")).toHaveTextContent(fill(copy.methodVersion, { version: "2.0" }));
 });
 
-it.each(["direct", "regular"] as const)("shows the rank with the %s plan and score date when the backend allows it", async plan => {
+it.each(["direct", "regular"] as const)("shows the rank with the %s plan when the backend allows it", async plan => {
   await ready(fixture(value => { value.plan = plan; }));
   expect(screen.getByTestId("ex-score-rank").textContent).toBe(fill(copy.rank, {
     rank: 2, peers: 25, category: "Large Cap",
     plan: plan === "direct" ? exploreCopy.category.planDirect : exploreCopy.category.planRegular,
-    date: formatDate("2026-11-30"),
   }));
 });
 
@@ -113,14 +113,13 @@ it("keeps all seven bars in API order with their labels, sent decimal values and
   }
 });
 
-it("shows a neutral bar as a dash with its reason and no meter", async () => {
+it("shows a neutral bar as not available counted as 50 with a half meter", async () => {
   const value = fixture(data => { data.bars[0].neutral = true; data.bars[0].score = null; data.bars[0].raw = null; });
   await ready(value);
   const row = screen.getAllByTestId("ex-score-bar")[0];
   expect(row).toHaveAttribute("data-neutral", "true");
-  expect(within(row).getByTestId("ex-score-bar-value").textContent).toBe("—");
-  expect(within(row).getByText(copy.barNeutral)).toBeInTheDocument();
-  expect(within(row).queryByRole("meter")).toBeNull();
+  expect(within(row).getByTestId("ex-score-bar-value").textContent).toBe(copy.barNotAvailable);
+  expect(within(row).getByRole("meter")).toHaveAttribute("aria-valuenow", "50");
 });
 
 it("explains a provisional score", async () => {
@@ -152,17 +151,18 @@ it.each(["2026-12-31", null])("explains a held score without a date and keeps th
   expect(screen.getByTestId("ex-score-value").textContent).toBe(golden.score);
 });
 
-it("explains every not-scored reason and matching text key without a score, band or rank", async () => {
+it("explains every not-scored reason as a slim card without a score, band, rank or seven dashes", async () => {
   for (const reason of Object.keys(notScoredTextKeys) as NotScoredReason[]) {
     const value = notScored(reason);
     expect(value.text_key).toBe(`not_scored.${value.reason}`);
     const view = await ready(value);
     expect(screen.getByTestId("ex-score-state")).toHaveAttribute("data-state", "not_scored");
-    expect(screen.getByTestId("ex-score-note").textContent).toBe(copy.notScored[reason]);
+    const expectedNote = Object.hasOwn(copy.notScoredTemporary, reason)
+      ? copy.notScoredTemporary[reason as keyof typeof copy.notScoredTemporary]
+      : copy.notScored[reason];
+    expect(screen.getByTestId("ex-score-note").textContent).toBe(expectedNote);
     for (const id of ["ex-score-value", "ex-score-band", "ex-score-rank"]) expect(screen.queryByTestId(id)).toBeNull();
-    const values = screen.getAllByTestId("ex-score-bar-value");
-    expect(values).toHaveLength(7);
-    for (const bar of values) expect(bar.textContent).toBe("—");
+    expect(screen.queryAllByTestId("ex-score-bar-value")).toHaveLength(0);
     view.unmount();
   }
 });
@@ -194,13 +194,12 @@ it("never mentions v1 or gives advice", async () => {
   expect(screen.getByTestId("ex-score-card")).not.toHaveTextContent(/\b(buy|sell|recommend\w*|best|invest now)\b/i);
 });
 
-it("frames the score as a named section with the category subline and date inside", async () => {
+it("frames the score as a named section with the score date inside", async () => {
   await ready();
   const card = screen.getByTestId("ex-score-card");
   expect(card.tagName).toBe("SECTION");
   expect(screen.getByRole("region", { name: (n: string) => n === copy.cardTitle })).toBe(card);
   expect(within(card).getByRole("heading", { name: (n: string) => n === copy.cardTitle })).toBeInTheDocument();
-  expect(within(card).getByText(fill(copy.cardSub, { category: "Large Cap" }))).toBeInTheDocument();
   expect(card).toContainElement(screen.getByTestId("ex-score-asof"));
 });
 
@@ -214,7 +213,7 @@ it("groups the one-decimal score and band word in the headline without a whole-d
   expect(screen.queryByTestId("ex-score-chip")).toBeNull();
 });
 
-it("orders each bar label, weight, accessible meter and value as a row", async () => {
+it("orders each bar label, weight, value and accessible meter as a row", async () => {
   await ready();
   for (const [index, bar] of fixture().bars.entries()) {
     const row = within(screen.getAllByTestId("ex-score-bar")[index]);
@@ -225,37 +224,9 @@ it("orders each bar label, weight, accessible meter and value as a row", async (
     expect(meter).toHaveAttribute("aria-valuemin", "0");
     expect(meter).toHaveAttribute("aria-valuemax", "100");
     expect(meter).toHaveAttribute("aria-valuenow", String(Number(bar.score)));
-    for (const [first, second] of [[label, weight], [weight, meter], [meter, value]]) {
+    for (const [first, second] of [[label, weight], [weight, value], [value, meter]]) {
       expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
-  }
-});
-
-it("draws ordered peer marks with a plain caption and marks the last matching score as this fund", async () => {
-  for (const data of [fixture(), fixture(value => { value.peer_scores[24] = value.score!; }), fixture(value => { value.peer_scores.reverse(); })]) {
-    const view = await ready(data);
-    const figure = screen.getByTestId("ex-score-peers");
-    expect(figure.tagName).toBe("FIGURE");
-    expect(within(figure).getByRole("img", { name: (n: string) => n === fill(copy.peersChartName, { peers: 25, category: "Large Cap" }) })).toBeInTheDocument();
-    const marks = within(figure).getAllByTestId("ex-score-peer");
-    expect(marks).toHaveLength(25);
-    // Moving the self entry in the payload must move its mark, without sorting the API's order.
-    const self = marks.filter(mark => mark.getAttribute("data-self") === "true");
-    expect(self).toHaveLength(1);
-    expect(self[0]).toBe(marks[data.peer_scores.lastIndexOf(data.score!)]);
-    expect(figure.querySelector("figcaption")?.textContent).toBe(copy.peersCaption);
-    view.unmount();
-  }
-});
-
-it("omits the distribution without a visible rank and for every not-scored reason", async () => {
-  const values = [fixture(value => { value.rank_visible = false; value.rank = null; }),
-    fixture(value => { value.rank = null; value.state = "provisional"; value.flags = ["provisional"]; }),
-    ...Object.keys(notScoredTextKeys).map(reason => notScored(reason as NotScoredReason))];
-  for (const value of values) {
-    const view = await ready(value);
-    expect(screen.queryByTestId("ex-score-peers")).toBeNull();
-    view.unmount();
   }
 });
 

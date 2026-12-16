@@ -1,3 +1,4 @@
+import { ScoreDisclaimer } from "@/components/ScoreDisclaimer";
 import { exploreScoreCardCopy } from "@/features/explore/exploreCopy";
 import {
   changeText,
@@ -145,6 +146,9 @@ export function FundScoresPage({ data }: FundScoresPageProps) {
           })}
         </tbody>
       </table>
+      <div style={{ marginTop: "var(--space-2)" }}>
+        <ScoreDisclaimer />
+      </div>
     </section>
   );
 }

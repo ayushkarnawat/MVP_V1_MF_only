@@ -7,12 +7,13 @@ import type { SummaryResponse } from "../types";
 export interface FundHeaderProps {
   summary: SummaryResponse;
   held: boolean;
+  notScoredChip?: string | null;
   onNote?: () => void;
   star?: ReactNode;
   compare?: ReactNode;
 }
 
-export function FundHeader({ summary, held, onNote, star, compare }: FundHeaderProps) {
+export function FundHeader({ summary, held, notScoredChip, onNote, star, compare }: FundHeaderProps) {
   const { scheme } = summary;
   const pills = [
     planPill(scheme.plan),
@@ -104,6 +105,22 @@ export function FundHeader({ summary, held, onNote, star, compare }: FundHeaderP
                 }}
               >
                 {copy.notHeld}
+              </span>
+            )}
+            {notScoredChip && (
+              <span
+                data-testid="qf-sc-not-scored-chip"
+                className="rounded-full"
+                style={{
+                  padding: "var(--space-1) var(--space-2)",
+                  background: "var(--ui-card)",
+                  color: "var(--ui-text-muted)",
+                  fontSize: "var(--type-caption-size)",
+                  fontWeight: "var(--type-body-medium-weight)",
+                  lineHeight: "var(--type-caption-line-height)",
+                }}
+              >
+                {notScoredChip}
               </span>
             )}
           </div>

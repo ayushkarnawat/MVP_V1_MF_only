@@ -1,5 +1,6 @@
 import { type Schema, arr, bool, either, lit, nullable, obj, optional, str } from "../individual-fund/fixtures/schema";
 import type { SummaryResponse } from "../individual-fund/types";
+import type { NotScoredReason as QaNotScoredReason } from "@/types/qaFixes";
 
 export type { SummaryResponse } from "../individual-fund/types";
 export type OptionKind = "growth" | "idcw_payout" | "idcw_reinvest" | "bonus" | "other";
@@ -1671,6 +1672,7 @@ export interface PreviousScore { as_of: string; score: string | null; band: Scor
 export interface FundScore {
   status: "ready"; scheme_id: string; basis_scheme_id: string; idcw_growth_twin: boolean; as_of: string; computed_at: string;
   state: ScoreState; reason: NotScoredReason | null; text_key: `not_scored.${NotScoredReason}` | null;
+  not_scored_reason?: QaNotScoredReason | null;
   score: string | null; band: ScoreBand | null; score_as_of: string | null; methodology_version: string | null;
   category: string | null; plan: "direct" | "regular" | null; rank: number | null; rank_visible: boolean;
   peer_count: number | null; peer_scores: string[]; flags: string[]; incomplete_metrics: string[];
