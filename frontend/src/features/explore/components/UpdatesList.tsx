@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { Link } from "react-router";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import { formatDate } from "@/lib/format";
 import { getFundUpdates } from "../api";
@@ -145,7 +146,8 @@ export function UpdatesList({ schemeId }: UpdatesListProps) {
           className="divide-y divide-[var(--ui-divider)] rounded-2xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-4"
         >
           {data.items.map((item) => {
-            const safeUrl = item.url !== null && /^https?:\/\//i.test(item.url) ? item.url : null;
+            const isInternalUrl = item.url !== null && item.url.startsWith("/") && !item.url.startsWith("//");
+            const externalUrl = item.url !== null && /^https?:\/\//i.test(item.url) ? item.url : null;
             return (
               <li
                 key={item.id}
@@ -189,10 +191,19 @@ export function UpdatesList({ schemeId }: UpdatesListProps) {
                   </p>
                 </div>
 
-                {safeUrl && (
+                {isInternalUrl ? (
+                  <Link
+                    data-testid="ex-news-read"
+                    to={item.url!}
+                    aria-label={fill(copy.readName, { headline: item.headline })}
+                    className="shrink-0 rounded-sm text-sm font-semibold text-[var(--ui-text-muted)] after:absolute after:inset-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
+                  >
+                    {copy.read}
+                  </Link>
+                ) : externalUrl ? (
                   <a
                     data-testid="ex-news-read"
-                    href={safeUrl}
+                    href={externalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={fill(copy.readName, { headline: item.headline })}
@@ -200,7 +211,7 @@ export function UpdatesList({ schemeId }: UpdatesListProps) {
                   >
                     {copy.read}
                   </a>
-                )}
+                ) : null}
               </li>
             );
           })}

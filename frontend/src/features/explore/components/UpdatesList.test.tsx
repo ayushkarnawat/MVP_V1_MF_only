@@ -224,3 +224,28 @@ it("news_item_without_url_is_not_a_link", async () => {
   expect(row.queryByRole("link")).toBeNull();
   expect(row.queryByTestId("ex-news-read")).toBeNull();
 });
+
+it("updates_item_internal_url_uses_router_link", async () => {
+  const internalUrl = "/explore/funds/00000000-0000-0000-0000-000000000001?tab=portfolio";
+  await ready(fixture(value => {
+    value.items = [
+      {
+        id: "n-3",
+        origin: "unifolio",
+        kind: "portfolio",
+        official: false,
+        headline: "Monthly holdings updated",
+        code: "month_published",
+        facts: null,
+        source_label: "Unifolio",
+        occurred_on: "2026-12-12",
+        url: internalUrl,
+      },
+    ];
+  }));
+  const row = within(screen.getAllByTestId("ex-news-item")[0]);
+  const link = row.getByTestId("ex-news-read");
+  expect(link).toHaveAttribute("href", internalUrl);
+  expect(link).not.toHaveAttribute("target");
+  expect(link).not.toHaveAttribute("rel");
+});
