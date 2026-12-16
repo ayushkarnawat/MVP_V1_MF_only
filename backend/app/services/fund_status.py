@@ -82,10 +82,19 @@ def fund_status(
     return "held"
 
 
-def stale_nav_days(db: Session) -> int:
+def _register_stale_nav_days() -> None:
     try:
         register_setting_spec("debt.stale_nav_days", SettingSpec("int", 1, 3650, 30))
     except SettingsError as exc:
         if exc.detail != "setting_spec_exists":
             raise
+
+
+# At import, not on first use: the admin Settings page lists (and accepts edits to) registered specs only,
+# so a lazy registration left this key off until some request happened to read it in that process.
+_register_stale_nav_days()
+
+
+def stale_nav_days(db: Session) -> int:
+    _register_stale_nav_days()
     return get_setting(db, "debt.stale_nav_days", 30)

@@ -80,7 +80,8 @@ describe("FundPageFrame", () => {
     const nav = await screen.findByRole("navigation", { name: "Breadcrumb" });
     expect(within(nav).getByRole("link", { name: "Investments" })).toHaveAttribute("href", "/portfolio");
     expect(within(nav).getByRole("link", { name: "Mutual Funds" })).toHaveAttribute("href", "/portfolio/mutual-funds");
-    const current = within(nav).getByText("Alpha Flexi Cap Fund - Direct Plan");
+    // The crumbs render before the fund summary arrives; the fund name joins them when it does.
+    const current = await within(nav).findByText("Alpha Flexi Cap Fund - Direct Plan");
     expect(current).toHaveAttribute("aria-current", "page");
     expect(within(nav).queryByRole("link", { name: "Alpha Flexi Cap Fund - Direct Plan" })).toBeNull();
   });
@@ -88,7 +89,7 @@ describe("FundPageFrame", () => {
   it("on the Insights tab the crumbs link the fund and mark Insights as current", async () => {
     mount(INSIGHTS);
     const nav = await screen.findByRole("navigation", { name: "Breadcrumb" });
-    expect(within(nav).getByRole("link", { name: "Alpha Flexi Cap Fund - Direct Plan" })).toHaveAttribute("href", OVERVIEW);
+    expect(await within(nav).findByRole("link", { name: "Alpha Flexi Cap Fund - Direct Plan" })).toHaveAttribute("href", OVERVIEW);
     expect(within(nav).getByText("Insights")).toHaveAttribute("aria-current", "page");
   });
 

@@ -101,6 +101,20 @@ def _default_test_vault_keys(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolated_navall_cache(monkeypatch, tmp_path_factory):
+    """Keep every test away from the shared AMFI NAVAll cache. Without this, a test that reached the
+    category-universe client fetched the live file into backend/.cache/amfi_navall (the hand-kept copy the
+    run4c real-data checks read) and memoised the rows on the module-level client, so later tests saw
+    whatever AMFI served that day: an order-dependent leak. Tests that pass their own cache_dir are unaffected."""
+    from app.services.analytics import scheme_universe
+
+    cache = tmp_path_factory.mktemp("navall_cache")
+    monkeypatch.setattr(scheme_universe, "DEFAULT_CACHE_DIR", cache)
+    monkeypatch.setattr(scheme_universe.scheme_universe_client, "cache_dir", cache)
+    monkeypatch.setattr(scheme_universe.scheme_universe_client, "_rows", None)
+
+
+@pytest.fixture(autouse=True)
 def _enable_legacy_unflowed_phone_signup(monkeypatch):
     """~16 test files mint a session with a bare, flow-less phone verify
     (the legacy branch of /auth/otp/verify). That branch is off by default

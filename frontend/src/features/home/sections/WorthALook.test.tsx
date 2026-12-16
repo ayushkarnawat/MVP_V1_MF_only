@@ -13,9 +13,13 @@ const expense: WorthCardOut = {
 function setup(overrides: Partial<WorthALookProps> = {}) {
   const props: WorthALookProps = { status: "data", data: fixture<WorthResponse>("worth_three_cards"), ...overrides };
   if (props.data) {
-    props.data.cards = props.data.cards.map(card => card.kind === "weak_fund"
-      ? { ...card, evidence: { ...card.evidence, band: "Weak" } }
-      : card);
+    // These checks cover a weak card that has a band but no Scorer v2 reason line (the "Review this fund" card).
+    // The golden's weak card is a full v2 card since SB-11 ("Open fund"), which WorthALook.scorev2.test covers.
+    props.data.cards = props.data.cards.map(card => {
+      if (card.kind !== "weak_fund") return card;
+      const { reason_line: _reasonLine, ...evidence } = card.evidence;
+      return { ...card, evidence: { ...evidence, band: "Weak" } };
+    });
   }
   return render(<WorthALook {...props} />);
 }

@@ -163,3 +163,15 @@ def test_full_and_short_month_names_are_the_same_month():
     match = match_scheme_name("ADITYA BIRLA SUN LIFE CRISIL IBX GILT APR 2033 INDEX FUND", families)
     assert match is not None and match[0].base_name.endswith("April 2033 Index Fund")
     assert match_scheme_name("Aditya Birla Sun Life Crisil IBX Gilt Sept 2033 Index Fund", families) is None
+
+
+def test_a_month_glued_to_its_year_is_still_that_month():
+    # Edelweiss's September 2026 index sheet writes "SDL Apr2027 50 50 Index"; the month-word veto read
+    # "APR2027" as no month at all and dropped the true match (run4c golden map, found 16 Dec 2026).
+    families = build_families([
+        _scheme("Test AMC", "Edelweiss NIFTY PSU Bond Plus SDL Apr 2027 50:50 Index Fund"),
+        _scheme("Test AMC", "Edelweiss Nifty PSU Bond Plus SDL Apr 2026 50:50 Index Fund"),
+    ])
+    match = match_scheme_name("Edelweiss Nifty PSU Bond Plus SDL Apr2027 50 50 Index", families)
+    assert match is not None and match[0].base_name.endswith("Apr 2027 50:50 Index Fund")
+    assert match_scheme_name("Edelweiss Nifty PSU Bond Plus SDL Sep2027 50 50 Index", families) is None

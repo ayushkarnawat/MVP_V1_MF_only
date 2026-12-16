@@ -29,6 +29,9 @@ def test_save_failure_does_not_change_parse_result(monkeypatch, save_result):
         return save_result
 
     monkeypatch.setattr(storage, "save_scheme_document", save)
+    # The archive switch is process-wide: any earlier test that archived without a bucket turned it off for the
+    # rest of the run, so this test saw no save call when it ran after one (order leak). Start each run fresh.
+    monkeypatch.setattr(storage, "_RAW_ARCHIVE_DISABLED", False)
     async def candidates(*args):
         return ["https://example.test/factsheet-September-2026.pdf?token=fake"]
     monkeypatch.setattr(client, "_static_link_candidates", candidates)

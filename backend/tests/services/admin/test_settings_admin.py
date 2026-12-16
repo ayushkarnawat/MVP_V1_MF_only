@@ -265,3 +265,22 @@ def test_journal_settings_can_be_changed_with_validation(db, writers, key, value
     assert str(get_setting(db, key, value, on=date(2026, 12, 1))) == str(value)
     with pytest.raises(admin.SettingsError):
         admin.propose_setting(db, owner, key, invalid, effective_from=date(2026, 1, 1), reason="Invalid")
+
+
+def test_the_api_process_registers_every_module_setting_spec():
+    # Found 16 Dec 2026 (reverse-order full run): debt.computed_min_coverage was registered only when
+    # something happened to import debt_numbers first, so the live API (app.main alone) left it off the
+    # Settings page and refused edits to it. A fresh interpreter has no earlier imports to hide that.
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    code = ("import app.main\n"
+            "from app.services.admin.settings_admin import SETTING_SPECS\n"
+            "missing = [k for k in ('debt.computed_min_coverage', 'debt.peer_min_funds', 'debt.stale_nav_days',\n"
+            "           'risk_free.series', 'explore.score_visible') if k not in SETTING_SPECS]\n"
+            "print('MISSING', missing)\n")
+    out = subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[3],
+                         capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert "MISSING []" in out.stdout, out.stdout

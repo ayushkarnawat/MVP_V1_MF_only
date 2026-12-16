@@ -44,7 +44,8 @@ describe("HomePage: the signed-off layout", () => {
     expect(screen.getByText("Your money, at a glance")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Asset allocation/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What moved today" })).toBeInTheDocument();
-    expect(screen.getAllByTestId(/^worth-card-/)).toHaveLength(3);
+    // Card roots only: a Scorer v2 weak card also holds worth-card-reason and worth-card-open-fund inside it.
+    expect(screen.getAllByTestId(/^worth-card-(weak_fund|band_drop|underperforming|high_expense|concentration)$/)).toHaveLength(3);
     expect(screen.getByTestId("family-bar")).toBeInTheDocument();
   });
 
