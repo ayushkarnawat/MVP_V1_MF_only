@@ -50,6 +50,8 @@ Files (open them): qa-fixes-mockups/mk-5.html, mk-5.png (light), mk-5.dark.png (
 <div class="mut" style="display:flex;justify-content:space-between">
 
 
+**Moved from the back end (Claude decision):** (a) fix the doubled word ("small cap fund funds") produced by the template at `frontend/src/features/explore/exploreCopy.ts` near line 526 and rendered by `components/ReportCard.tsx`: the category label already ends in "fund", so the sentence must not append "funds" again (use the wording rule: category name as shown, then the existing verb phrase); add a test `no_doubled_fund_word`. (b) hide the percentile line in `ReportCard.tsx` when the report-card payload field `rank_visible` is `false` (field is added by the back end lane; treat a missing field as `true`); test `percentile_hidden_when_rank_visible_false`.
+
 ## Tasks (tests are written by you with file tools, then Claude runs them)
 
 ### Task A4-3: Explore fit card and consent (EX-1, TX-1 consumer)

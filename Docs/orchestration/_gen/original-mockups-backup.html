@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Unifolio QA: UI mockups for the owner's design requests</title>
+<style>
+:root{--g:#16a34a;--gl:#e8f7ee;--ink:#111827;--mut:#6b7280;--bd:#e5e7eb;--bg:#f6f7f9;--or:#d97706;--rd:#dc2626}
+*{box-sizing:border-box}body{font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink);margin:0;padding:28px;max-width:1200px;margin:auto}
+h1{font-size:24px;margin:0 0 4px}p.s{color:var(--mut);margin:0 0 24px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:18px;margin-bottom:22px}
+.card h2{font-size:17px;margin:0 0 4px}.ref{font-size:12px;color:var(--mut);margin-bottom:10px}
+.prob{font-size:13px;background:#fff7ed;border-left:3px solid var(--or);padding:8px 10px;border-radius:6px;margin-bottom:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}.lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.before .lbl{color:var(--rd)}.after .lbl{color:var(--g)}
+.box{border:1px solid var(--bd);border-radius:12px;padding:14px;background:#fff;font-size:13px}
+.b{background:#fafafa}.mut{color:var(--mut)}.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600}
+.ex{background:#dcfce7;color:#166534}.gd{background:#e0f2fe;color:#075985}.av{background:#fef3c7;color:#92400e}
+.bar{height:8px;background:#eee;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
+.btn{display:inline-block;padding:7px 14px;border-radius:9px;background:var(--g);color:#fff;font-weight:600;font-size:12px}
+.btn.o{background:#fff;color:var(--ink);border:1px solid var(--bd)}
+.ring{width:84px;height:84px;border-radius:50%;background:conic-gradient(var(--g) 0 88%,#e5e7eb 0);display:grid;place-items:center}
+.ring b{width:62px;height:62px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:22px}
+.li{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)}
+.li:last-child{border:0}input.f{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;font-size:13px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ov{background:#0003;padding:14px;border-radius:10px}
+.track{position:relative;height:6px;background:#d1d5db;border-radius:9px;margin:18px 6px}.track i{position:absolute;left:0;top:0;height:6px;width:55%;background:var(--g);border-radius:9px}
+.thumb{position:absolute;left:55%;top:-8px;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--g);box-shadow:0 1px 4px #0004;margin-left:-11px}
+.note{font-size:12px;color:var(--mut);margin-top:10px}
+</style></head><body>
+<h1>Unifolio QA round, 15 Dec 2026: UI mockups</h1>
+<p class="s">Sketches of intent for every design request raised in the QA. The wording inside each sketch is illustrative: the built copy stays unless you change it. Left = what you saw, right = suggested.</p>
+
+<div class="card"><h2>1. Score card and band</h2><div class="ref">UI1 / SC-01. Fund page, Parag Parikh Flexi Cap (Direct)</div>
+<div class="prob">Looks poor; the rank line wrongly says "Regular plans" for a Direct fund (SCA); no not-advice line (S3); the Cost part is neutral on every fund (SCB).</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box b">Unifolio score &nbsp; <b>88.0</b> Excellent<br><span class="mut">Rank 3 of 23 · Flexi Cap, Regular plans</span><br><br>Rolling returns 86.4 · Beats benchmark 77.3 · Market capture 100 · Information ratio 72.7 · Sortino 95.5 · Valuation 100 · Cost (data incomplete)</div></div>
+<div class="after"><div class="lbl">After</div><div class="box"><div style="display:flex;gap:14px;align-items:center"><div class="ring"><b>88</b></div><div><span class="chip ex">Excellent</span><div style="font-weight:700;margin-top:4px">Rank 3 of 23 · Flexi Cap, Direct plans</div><div class="mut">As of 30 Nov 2026 · method 2.0</div></div></div>
+<div style="margin-top:10px;display:grid;gap:5px">
+<div>Rolling returns <span class="mut">20%</span><div class="bar"><i style="width:86%"></i></div></div>
+<div>Beats benchmark <span class="mut">15%</span><div class="bar"><i style="width:77%"></i></div></div>
+<div>Market capture <span class="mut">25%</span><div class="bar"><i style="width:100%"></i></div></div>
+<div>Cost <span class="mut">5%</span> <span class="chip av">not available, counted as 50</span><div class="bar"><i style="width:50%;background:#d1d5db"></i></div></div></div>
+<div class="note">Band scale: Weak &lt;35 · Below average 35 · Average 50 · Good 65 · Excellent 80. This is information, not advice. <u>How is this calculated?</u></div></div></div></div></div>
+
+<div class="card"><h2>2. Fund page layout: the empty left area</h2><div class="ref">UI2 / SC-04</div>
+<div class="prob">The left box is stretched to the height of the score card, leaving a large blank space.</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="b" style="height:170px;padding:8px">Stat band<br><span class="mut">(rest of the box is empty)</span></div><div class="b" style="height:170px;padding:8px">Score card + Risk diagnostics (tall)</div></div></div>
+<div class="after"><div class="lbl">After</div><div class="box" style="display:grid;gap:10px"><div class="b" style="padding:8px">Stat band, full width (NAV · returns · risk · cost · size)</div><div class="grid2"><div class="b" style="padding:8px;height:80px">Score card</div><div class="b" style="padding:8px;height:80px">Risk diagnostics, 8 rows in two columns</div></div></div></div></div></div>
+
+<div class="card"><h2>3. Consent screen (gold and property)</h2><div class="ref">GC1 / GR-01. Same fix for the Explore fit consent</div>
+<div class="prob">Raw ** marks show, and the first bullet is split into two misaligned columns. The text is still a draft.</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box b">**Track your gold and property in Unifolio**<br>- Unifolio stores the gold and property details you add &nbsp;&nbsp;&nbsp;&nbsp; what you own, quantities…<br>- **Withdrawing deletes all your gold and property data immediately and permanently.**</div></div>
+<div class="after"><div class="lbl">After</div><div class="box"><b style="font-size:15px">Track your gold and property</b>
+<div class="li"><span>🔒 Private to your family; stored only with your consent</span></div><div class="li"><span>📈 Used for your estimated values and reminders you choose</span></div><div class="li"><span>ⓘ Estimates, not valuations, not investment advice</span></div><div class="li"><span>🚫 Never sold, never used for advertising</span></div><div class="li"><span>✅ Optional: mutual fund tracking is unchanged</span></div><div class="li" style="color:var(--rd)"><span><b>Withdrawing deletes this data permanently</b></span></div>
+<div style="margin-top:10px">☐ I agree. <u>Privacy Policy</u></div><div style="margin-top:8px"><span class="btn o">Not now</span> <span class="btn" style="opacity:.5">Agree and continue</span></div></div></div></div></div>
+
+<div class="card"><h2>4. Explore: news that can be opened</h2><div class="ref">E4 / EX-03</div>
+<div class="prob">The news tab shows only Unifolio's own disclosure notices, with no link; Home news is clickable.</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box b">Disclosure notice, 12 Dec<br>Disclosure notice, 5 Dec<br><span class="mut">(plain text, nothing happens on click)</span></div></div>
+<div class="after"><div class="lbl">After</div><div class="box"><div class="li"><div><b>Nippon India Small Cap: monthly portfolio disclosed</b><div class="mut">Fund house · AMC site · 3 h ago</div></div><span>↗</span></div><div class="li"><div><b>Small-cap funds see record SIP inflows</b><div class="mut">Sector news · Mint · 6 h ago</div></div><span>↗</span></div><div class="note">Opens the source in a new tab. Same card style as Home news.</div></div></div></div></div>
+
+<div class="card"><h2>5. SIP calculator: visible slider and typed amount</h2><div class="ref">E5, E6 / EX-04</div>
+<div class="prob">The dot has no visible track, so it is not clear that it can be dragged; amounts cannot be typed.</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box b">Monthly amount<br><br><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--g);margin-left:90px"></span></div></div>
+<div class="after"><div class="lbl">After</div><div class="box">Monthly amount<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="mut">₹</span><input class="f" style="width:130px" value="5,000"><span class="mut">drag or type</span></div><div class="track"><i></i><span class="thumb"></span></div><div style="display:flex;justify-content:space-between" class="mut"><span>₹500</span><span>₹1,00,000</span></div></div></div></div></div>
+
+<div class="card"><h2>6. Add data and Add Investment</h2><div class="ref">GN2, GN3, GN4 / GR-14</div>
+<div class="prob">Add Investment never offers Gold or Real Estate; clicking Mutual Fund changes the page behind the pop-up; a stray arrow icon sits left of Add data; "New" badges are permanent.</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box b">[▶ + Add data] &nbsp; Investments: Gold <span class="chip av">new</span><br><br>Click "Mutual Fund": the page behind becomes the CAS upload page.</div></div>
+<div class="after"><div class="lbl">After</div><div class="box"><span class="btn o">+ Add data</span> &nbsp; <span class="btn">+ Add Investment ▾</span><div class="box" style="margin-top:8px;padding:6px 10px"><div class="li">Mutual fund (CAS upload)</div><div class="li">Gold</div><div class="li">Real estate</div></div>
+<div class="ov" style="margin-top:10px"><div class="box">Pop-up: choose family member → upload options<br><span class="mut">The page behind stays on Investments.</span></div></div><div class="note">No arrow icon, no "New" chips anywhere.</div></div></div></div></div>
+
+<div class="card"><h2>7. Journal: first view</h2><div class="ref">MF-06 (best reading of your note; please correct me)</div>
+<div class="prob">On first open the suggestions are missing; they appear only after opening and closing a note.</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box b">Journal: empty panel until a note is opened and closed.</div></div>
+<div class="after"><div class="lbl">After</div><div class="box"><div class="grid2"><div><b>Your notes</b><div class="li">Why I bought Parag Parikh<span class="mut">12 Dec</span></div><div class="li">Review SIP in March<span class="mut">3 Dec</span></div></div><div><b>Suggestions</b><div class="li">Add a note on a recent change</div><div class="li">Set a review date for a fund</div><div class="li">Record why you sold</div></div></div><div style="margin-top:8px"><span class="btn">+ New note</span></div></div></div></div></div>
+
+<div class="card"><h2>8. What-If: type, then calculate</h2><div class="ref">MF-05</div>
+<div class="prob">The result section reloads with every digit typed.</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box b">Amount: 1 → reload · 12 → reload · 125 → reload …</div></div>
+<div class="after"><div class="lbl">After</div><div class="box">Amount to sell <input class="f" style="width:140px" value="125000"> <span class="btn">Show result</span><div class="note">Runs on Enter or the button, or 600 ms after the last key. Result keeps its place meanwhile.</div></div></div></div></div>
+
+<div class="card"><h2>9. Profile: Documents stays in Profile</h2><div class="ref">MF-08</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box b">Profile → Documents → jumps to Mutual Funds → Vault.</div></div>
+<div class="after"><div class="lbl">After</div><div class="box"><span class="chip gd">Personal</span> <span class="chip gd">Family</span> <span class="chip ex">Documents</span> <span class="chip gd">Data sources</span><div class="li">Vault documents list (same screen, inside Profile)<span class="btn o">Upload</span></div></div></div></div></div>
+
+<div class="card"><h2>10. Contacts with suggestions</h2><div class="ref">MF-09</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box b">Empty list + "Add contact".</div></div>
+<div class="after"><div class="lbl">After</div><div class="box"><b>Suggested for you</b><div class="li"><div>CAMS investor helpline<div class="mut">from your statements</div></div><span class="btn o">Add</span></div><div class="li"><div>Nippon India Mutual Fund<div class="mut">from your holdings</div></div><span class="btn o">Add</span></div><div class="li"><div>SEBI SCORES (complaints)<div class="mut">public</div></div><span class="btn o">Add</span></div><div class="note">+ Add your own contact stays as it is.</div></div></div></div></div>
+
+<div class="card"><h2>11. Add property: PIN fills the locality, calendar only</h2><div class="ref">GP1, GD1 / GR-08, GR-11 (needs the PIN directory loaded)</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box b">PIN 110001 · Locality (blank)<br>Purchase date: free typing, no calendar icon on one form</div></div>
+<div class="after"><div class="lbl">After</div><div class="box"><div class="grid2"><div>PIN code<input class="f" value="110001"></div><div>Locality <span class="chip ex">auto</span><input class="f" value="Connaught Place"></div></div><div style="margin-top:8px">Purchase date<input class="f" value="📅  Pick a date" readonly></div><div class="note">Locality is editable. Dates use a calendar picker only, shown as dd/mm/yyyy.</div></div></div></div></div>
+
+<div class="card"><h2>12. Home headline wealth</h2><div class="ref">GH1</div>
+<div class="prob">Headline ₹1,04,80,872 is mutual funds only; the donut says ₹2.90 Cr.</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box b">Your family's wealth<br><b style="font-size:20px">₹1,04,80,872</b></div></div>
+<div class="after"><div class="lbl">After (option A)</div><div class="box">Your family's wealth<br><b style="font-size:20px">₹2.90 Cr</b><div class="bar" style="margin:6px 0"><i style="width:36%"></i></div><span class="mut">Mutual funds ₹1.05 Cr · Property ₹1.80 Cr · Gold ₹4.78 L</span><div class="note">Option B: keep the number and relabel it "Mutual fund wealth".</div></div></div></div></div>
+
+<div class="card"><h2>13. Fund not scored: say why</h2><div class="ref">SCD / SC-05</div>
+<div class="row"><div class="before"><div class="lbl">Before</div><div class="box b">Not scored yet: our score covers diversified equity funds for now<br><span class="mut">– – – – – – – (seven empty rows)</span></div></div>
+<div class="after"><div class="lbl">After</div><div class="box"><span class="chip av">Not scored</span> <b>Liquid funds are not scored</b><div class="mut" style="margin-top:4px">The Unifolio score covers diversified equity funds. For this fund, see its yield, maturity and credit quality on the Debt page.</div></div></div></div></div>
+</body></html>
