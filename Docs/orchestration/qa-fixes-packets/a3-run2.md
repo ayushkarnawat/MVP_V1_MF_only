@@ -119,4 +119,6 @@ Files (open them): qa-fixes-mockups/mk-10.html, mk-10.png (light), mk-10.dark.pn
 ---
 
 ---
+**Wording:** all new wording is approved and listed in `Docs/orchestration/2026-12-16-qa-fixes-approved-wording.md`; use those exact strings instead of `TODO(copy)`.
+
 **Report block (10 lines max):** per task DONE, PARTIAL or BLOCKED; files changed; test files written (names); every place the mockup, the task text and the existing screen disagreed; every string you left as `TODO(copy)`.

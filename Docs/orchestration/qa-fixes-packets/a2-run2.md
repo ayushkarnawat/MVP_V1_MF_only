@@ -52,7 +52,7 @@ Files (open them): qa-fixes-mockups/mk-11.html, mk-11.png (light), mk-11.dark.pn
 
 ### Task A2-3: Gold page (GD-1, GD-2, GD-3 front end)
 **Data:** Contract D fixture.
-- [ ] Tests: `sentence_reads_down_when_direction_down` (no "up -₹"), `one_year_hidden_when_null_and_since_date_shown`, `estimated_row_shows_making_charge_pct`, `xirr_dash_shows_needs_year_hint`. Update `goldBenchmarkCopy.ts` (lines 21 to 23) and `SameMoneyInGoldCard.tsx` (lines 103 to 106). **New wording:** "XIRR needs a year of history", "since <date>" form, the down/fell phrasing (approved with the packet). Implement, PASS, commit. pass 2 where it needs the corrected rates.
+- [ ] Tests: `sentence_reads_down_when_direction_down` (no "up -₹"), `one_year_hidden_when_null_and_since_date_shown`, `estimated_row_shows_making_charge_pct`, `xirr_dash_shows_needs_year_hint`. Update `goldBenchmarkCopy.ts` (lines 21 to 23) and `SameMoneyInGoldCard.tsx` (lines 103 to 106). **New wording:** "XIRR needs a year of history", "since <date>" form, the down/fell phrasing (approved). Implement, PASS, commit. pass 2 where it needs the corrected rates.
 
 ### Task A2-4: Real Estate page and zero member (HM-5, HM-6)
 - [ ] Tests: `tiles_show_values_not_dashes`, `empty_chart_cards_are_hidden`, `zero_value_member_row_hidden`, `coming_soon_placeholders_hidden`. Modify `RealEstateTiles.tsx` (lines 74 to 81) and the member list. Implement, PASS, commit.
@@ -62,4 +62,6 @@ Files (open them): qa-fixes-mockups/mk-11.html, mk-11.png (light), mk-11.dark.pn
 - [ ] Tests: `single_pin_office_fills_locality_and_stays_editable`, `several_offices_show_chips`, `date_field_has_calendar_and_rejects_typed_text`, `stamp_duty_hint_when_buyer_kind_missing`, `delhi_shows_no_rules_card`, `purchase_date_sent_to_stamp_duty`. **New wording:** the hints "choose buyer kind to fill stamp duty" and "Delhi circle rates are not loaded; enter yours". Implement, PASS, compare mockup 11, commit.
 
 ---
+**Wording:** all new wording is approved and listed in `Docs/orchestration/2026-12-16-qa-fixes-approved-wording.md`; use those exact strings instead of `TODO(copy)`.
+
 **Report block (10 lines max):** per task DONE, PARTIAL or BLOCKED; files changed; test files written (names); every place the mockup, the task text and the existing screen disagreed; every string you left as `TODO(copy)`.

@@ -18,4 +18,7 @@ Line numbers below come from tag `gre-rc5`; the base is newer. `git grep -n` the
 - [ ] Tests: `test_pune_80_lakh_male_urban` (5,60,000 duty plus 30,000), `test_pune_80_lakh_female_urban` (5,10,000), `test_rule_not_yet_effective_returns_needs_input`, `test_delhi_returns_no_rules_status`, `test_response_has_source`. The rate values and real effective dates come from a source the owner or the CA names (decisions D5, D6); do not guess them. Implement, commit.
 
 ---
+**Owner decision (16 Dec):** C2-7 builds Maharashtra (Pune) only, and only from the official rate table with effective dates that the manager or CA supplies (`2026-12-16-qa-fixes-manager-checks.md`, item 10). Delhi stays `no_rules`. Never guess a rate. If the table is not supplied, finish C2-3 and report C2-7 as BLOCKED.
+
+---
 **Report:** the CODEX REPORT block from the rules file: per task DONE, PARTIAL or BLOCKED; tests that were RED first; exact commands and counts; anything the code showed that disagrees with the task; a "For Claude to run" list (every API/TestClient or Postgres test, every migration upgrade and downgrade).
