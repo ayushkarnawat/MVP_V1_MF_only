@@ -712,6 +712,43 @@ def test_g10_benchmark_scope_exclusions_and_decimal_strings(client, family, monk
     assert data['returns'] == {} and data['same_money'] is None and data['this_month'] is None
 
 
+def test_benchmark_adds_month_direction_amount_and_same_money_contract(client, family, monkeypatch):
+    from app.models.metals import MetalRate
+
+    seed_family(client, family[1], only='coins')
+    monkeypatch.setattr(EtfDerivedProvider, 'rate', lambda self, metal, purity, on:
+        replace(QUOTE, price_per_g=D('16000') if on < ON else D('15500'), as_of=on))
+    db = _db(client)
+    for day, price in ((ON.replace(day=1) - timedelta(days=7), '16000'), (ON, '15500')):
+        db.add(MetalRate(rate_date=day, metal='gold', purity_code='24k',
+            method='etf_nav_derived', price_per_g=D(price), inputs_count=3, spread_pct=D('0')))
+    db.commit()
+    db.close()
+    # The comparison also needs a historical purchase rate; keep the real lookup
+    # for current/month/anniversary dates so stale month data cannot pass.
+    lookup = api.benchmark._rate
+    monkeypatch.setattr(api.benchmark, '_rate', lambda db, day:
+        D('10000') if day < date(2026, 1, 1) else lookup(db, day))
+    response = client.get('/gold/benchmark', headers=family[0])
+    assert response.status_code == 200
+    data = response.json()
+    assert {'returns', 'same_money', 'family_xirr', 'this_month', 'excluded_count'} <= data.keys()
+    assert {'gain', 'rate_change_pct', 'direction', 'amount'} <= data['this_month'].keys()
+    assert data['this_month']['direction'] == 'down'
+    assert D(data['this_month']['amount']) == -D(data['this_month']['gain']) > 0
+    comparison = data['same_money']
+    assert {'invested', 'fine_grams', 'value', 'xirr', 'excluded_count'} <= comparison.keys()
+    assert {'direction', 'amount_rupees', 'rate_change_pct', 'rate_direction',
+        'history_days', 'history_since', 'one_year_pct'} <= comparison.keys()
+    assert comparison['direction'] == comparison['rate_direction'] == 'down'
+    assert comparison['amount_rupees'] >= 0 and comparison['one_year_pct'] is None
+    db = _db(client)
+    db.query(MetalRate).filter(MetalRate.rate_date < ON).delete()
+    db.commit()
+    db.close()
+    assert client.get('/gold/benchmark', headers=family[0]).json()['this_month'] is None
+
+
 def test_g10_split_proposal_and_confirmation_preserve_admin_boundary(client, family):
     from app.models.metals import SchemeCorporateAction
     seed_family(client,family[1])

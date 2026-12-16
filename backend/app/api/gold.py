@@ -291,11 +291,20 @@ class SameMoneyView(Contract):
     value: Number
     xirr: Number | None
     excluded_count: int
+    direction: Literal['up', 'down', 'flat'] | None = None
+    amount_rupees: int | None = None
+    rate_change_pct: float | None = None
+    rate_direction: Literal['up', 'down', 'flat'] | None = None
+    history_days: int | None = None
+    history_since: date | None = None
+    one_year_pct: float | None = None
 
 
 class MonthView(Contract):
     gain: Number
     rate_change_pct: Number
+    direction: Literal['up', 'down'] = 'up'
+    amount: Number = ZERO
 
 
 class BenchmarkResponse(Contract):
@@ -805,7 +814,7 @@ def gold_benchmark(scope: str = 'combined', user: User = Depends(get_asset_user)
     opening_day = on.replace(day=1) - timedelta(days=1)
     opening_selected = selected_assets(db,user.id,context.member_ids,opening_day)
     opening = load_holdings(db,user.id,context.member_ids,opening_day)
-    opening_rate = benchmark._rate(db,opening_day)
+    opening_rate = benchmark._rate(db,on.replace(day=1))
     if any(h.cost_basis_kind in {'purchase','estimated_from_rate'} and h.entry_precision == 'exact'
            for h in holdings) and len(opening) == len(opening_selected) and opening_rate is not None:
         month_flows = [f for h in holdings if h.cost_basis_kind in {'purchase','estimated_from_rate'}
@@ -818,6 +827,10 @@ def gold_benchmark(scope: str = 'combined', user: User = Depends(get_asset_user)
             closing_value=family.performance_value + income,net_contributions=contributions,
             opening_rate=opening_rate,closing_rate=current_rate)
         result.this_month = MonthView(**vars(change))
+        payload = same_money.gold_payload(db, on=on, change=change)
+        if result.same_money is not None and payload is not None:
+            result.same_money = SameMoneyView(**{
+                **result.same_money.model_dump(), **payload.model_dump()})
     return result
 
 

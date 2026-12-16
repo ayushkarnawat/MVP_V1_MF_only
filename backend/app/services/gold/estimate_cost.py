@@ -1,6 +1,6 @@
 """Cost estimate service; H-G5 wires GET /gold/estimate-cost to estimate()."""
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 
@@ -41,12 +41,15 @@ def estimate(db: Session, *, fine_grams: Decimal, form: str, on: date, precision
             raise ValueError('No RBI annual rate for this date')
         rate, label, source = anchor.price_per_g_999, 'annual average', 'RBI'
     else:
-        rate = db.scalar(select(MetalRate.price_per_g).where(MetalRate.metal == 'gold',
+        query = select(MetalRate.price_per_g).where(MetalRate.metal == 'gold',
             MetalRate.purity_code == '24k', MetalRate.method == 'etf_nav_derived',
-            MetalRate.rate_date <= on).order_by(MetalRate.rate_date.desc()).limit(1))
+            MetalRate.rate_date <= on)
+        if precision == 'day':
+            query = query.where(MetalRate.rate_date >= on - timedelta(days=15))
+        rate = db.scalar(query.order_by(MetalRate.rate_date.desc()).limit(1))
         if rate is None:
             raise ValueError('No gold rate for this period')
-        label = 'daily rate'
+        label = {'day': 'daily rate', 'month': 'monthly average', 'year': 'annual average'}[precision]
         source = 'Unifolio gold rate'
     making = Decimal(get_setting(db, 'gold.making_pct.' + form, {'jewellery': 12, 'coin': 3, 'bar': 1}[form], on=on))
     if not making.is_finite() or making < 0:
