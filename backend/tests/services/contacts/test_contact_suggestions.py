@@ -121,3 +121,83 @@ def test_old_suggestions_response_unchanged(db_session, held):
     result = asyncio.run(module.suggestions(db_session, user_id=user.id))
     assert [item.model_dump() for item in result] == [{"arn": "ARN-112233", "name": "Legacy Services",
         "fund_count": 1, "member_names": [member.name], "amfi": "found"}]
+
+
+def test_grouped_at_most_five_lookups(db_session, held, monkeypatch):
+    user, _, member, *_ = held
+    for number in range(2, 11):
+        _folio(db_session, member, f"ARN-{112232 + number}", number=number)
+    fetch = AsyncMock(side_effect=lambda arn: {"ARN": arn, "ARNHolderName": "Resolved Services",
+        "ARNValidTill": "2029-10-18T00:00:00.000Z"})
+    monkeypatch.setattr(arn_lookup, "_fetch_arn_record", fetch)
+    items = grouped(db_session, user)["groups"][0]["items"]
+    assert fetch.await_count == 5
+    assert len(items) == 10
+    assert [item["name"] for item in items] == ["Resolved Services"] * 5 + [None] * 5
+    assert all(item["name_source"] is None for item in items[5:])
+    assert db_session.query(ArnDirectory).count() == 5
+
+
+def test_grouped_total_budget_returns_null_names_not_error(db_session, held, monkeypatch):
+    user, _, member, *_ = held
+    _folio(db_session, member, "ARN-112234", number=2)
+    started = set()
+    cancelled = set()
+
+    async def slow_lookup(arn):
+        started.add(arn)
+        try:
+            await asyncio.sleep(10)
+        finally:
+            cancelled.add(arn)
+
+    monkeypatch.setattr(arn_lookup, "_fetch_arn_record", slow_lookup)
+    monkeypatch.setattr(module, "REGISTER_TIMEOUT_SECONDS", 10)
+
+    async def run():
+        return await asyncio.wait_for(module.build_suggestions(db_session, user_id=user.id), 4.5)
+
+    items = asyncio.run(run()).groups[0].items
+    assert len(items) == 2
+    assert all(item.name is None and item.name_source is None for item in items)
+    assert started == cancelled == {"ARN-112233", "ARN-112234"}
+    assert db_session.query(ArnDirectory).count() == 0
+
+
+def test_grouped_lookup_does_not_use_db_session_concurrently(db_session, held, monkeypatch):
+    user, _, member, *_ = held
+    _folio(db_session, member, "ARN-112234", number=2)
+    original_resolve = module.resolve_arn_details
+    original_get, original_add = db_session.get, db_session.add
+    started = set()
+
+    async def checked_resolve(*args, **kwargs):
+        assert db_session not in args and db_session not in kwargs.values()
+        return await original_resolve(*args, **kwargs)
+
+    async def run():
+        request_task = asyncio.current_task()
+
+        def checked_get(*args, **kwargs):
+            assert asyncio.current_task() is request_task
+            return original_get(*args, **kwargs)
+
+        def checked_add(*args, **kwargs):
+            assert asyncio.current_task() is request_task
+            return original_add(*args, **kwargs)
+
+        async def lookup(arn):
+            started.add(arn)
+            await asyncio.sleep(0)
+            assert started == {"ARN-112233", "ARN-112234"}
+            return {"ARN": arn, "ARNHolderName": "Concurrent Services",
+                "ARNValidTill": "2029-10-18T00:00:00.000Z"}
+
+        monkeypatch.setattr(module, "resolve_arn_details", checked_resolve)
+        monkeypatch.setattr(db_session, "get", checked_get)
+        monkeypatch.setattr(db_session, "add", checked_add)
+        monkeypatch.setattr(arn_lookup, "_fetch_arn_record", lookup)
+        return await module.build_suggestions(db_session, user_id=user.id)
+
+    assert [item.name for item in asyncio.run(run()).groups[0].items] == ["Concurrent Services"] * 2
+    assert db_session.query(ArnDirectory).count() == 2
