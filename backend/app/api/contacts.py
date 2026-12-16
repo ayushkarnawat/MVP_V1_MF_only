@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.contacts import EscalationEntry
 from app.models.user import User
+from app.schemas.qa_fixes import ContractCContacts
 from app.services.auth.session import get_data_user
 from app.services.contacts import lookup, privacy, service
 from app.services.contacts.lookup import LookupResult
@@ -76,6 +77,16 @@ async def get_suggestions(
 
     with _contact_errors():
         return await suggestions(db, user_id=user.id, member_id=member_id)
+
+
+@router.get("/contacts/suggestions/grouped", response_model=ContractCContacts)
+async def get_grouped_suggestions(
+    member_id: uuid.UUID | None = None, user: User = Depends(get_data_user), db: Session = Depends(get_db),
+) -> ContractCContacts:
+    from app.services.contacts.suggestions import build_suggestions
+
+    with _contact_errors():
+        return await build_suggestions(db, user_id=user.id, member_id=member_id)
 
 
 @router.post("/contacts/suggestions/dismiss", status_code=204)

@@ -1,6 +1,10 @@
+import asyncio
+import json
 import re
 import uuid
 from collections.abc import Sequence
+from datetime import timedelta
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -8,7 +12,9 @@ from sqlalchemy.orm import Session
 
 from app.models.contacts import Contact
 from app.models.folio import Folio
+from app.models.reference import Scheme
 from app.models.user import HouseholdMember, User
+from app.schemas.qa_fixes import ContactGroup, ContactSuggestion, ContractCContacts
 from app.services.contacts.rules import normalise_arn, whatsapp_default
 from app.services.contacts.schemas import ContactIn, EscalationStep, FieldSource
 from app.services.contacts.service import ContactNotFound, MemberNotYours
@@ -16,6 +22,7 @@ from app.services.dashboard.arn_lookup import resolve_arn_details
 from app.services.import_.facts import FolioFactView, read_facts
 
 AmfiStatus = Literal["found", "not_found", "unavailable"]
+REGISTER_TIMEOUT_SECONDS = 3
 
 
 class ArnSuggestion(BaseModel):
@@ -83,6 +90,61 @@ async def suggestions(db: Session, *, user_id: uuid.UUID, member_id: uuid.UUID |
                                     fund_count=len({folio.scheme_id for folio in folios}),
                                     member_names=[member.name for member in members if member.id in held_members], amfi=outcome))
     return sorted(result, key=lambda item: (-item.fund_count, item.arn))
+
+
+async def build_suggestions(
+    db: Session, *, user_id: uuid.UUID, member_id: uuid.UUID | None = None,
+) -> ContractCContacts:
+    from app.services.contacts.escalation import _registrar_keys
+
+    grouped = family_arns(db, user_id=user_id, member_ids=[member_id] if member_id else None)
+    user = db.get(User, user_id)
+    if user is None:
+        raise ContactNotFound()
+    contacts = db.query(Contact).filter(Contact.user_id == user_id, Contact.deleted_at.is_(None)).all()
+    saved_names = {value.strip().casefold() for contact in contacts for value in (contact.name, contact.firm) if value}
+    saved_registrars = {key for name in saved_names for key in _registrar_keys(name)}
+    excluded = {normalise_arn(contact.registration_id) for contact in contacts if contact.registration_id}
+    excluded.update(normalise_arn(value) for value in user.contact_suggestions_dismissed or [])
+    distributors: list[ContactSuggestion] = []
+    for arn, folios in sorted(grouped.items(), key=lambda pair: (-len({f.scheme_id for f in pair[1]}), pair[0])):
+        if arn in excluded:
+            continue
+        try:
+            row, outcome = await asyncio.wait_for(
+                resolve_arn_details(db, arn, max_age=timedelta(hours=24)), timeout=REGISTER_TIMEOUT_SECONDS,
+            )
+        except TimeoutError:
+            row, outcome = None, "unavailable"
+        name = row.distributor_name if row is not None and outcome == "found" else None
+        if name and name.strip().casefold() in saved_names:
+            continue
+        distributors.append(ContactSuggestion(id=arn.lower(), name=name, name_source="amfi" if name else None,
+            arn=arn, detail=f"Distributor on {len({f.scheme_id for f in folios})} of your funds"))
+
+    folios = _family_folios(db, user_id, [member_id] if member_id else None)
+    schemes = db.query(Scheme).filter(Scheme.id.in_({folio.scheme_id for folio in folios})).all() if folios else []
+    houses = [ContactSuggestion(id=f"amc:{name}", name=name, name_source="static", arn=None,
+        detail="Investor service desk") for name in sorted({s.amc_name for s in schemes})
+        if name.strip().casefold() not in saved_names]
+    registrars: dict[str, set[uuid.UUID]] = {}
+    facts = read_facts(db, [folio.id for folio in folios])
+    for folio in folios:
+        fact = facts.get(folio.id, {}).get("registrar")
+        if fact is None or fact.state != "known" or not isinstance(fact.value, str) or not fact.value.strip():
+            continue
+        keys = _registrar_keys(fact.value)
+        name = "CAMS" if "cams" in keys else "KFintech" if "kfintech" in keys else fact.value.strip()
+        registrars.setdefault(name, set()).add(folio.scheme_id)
+    houses.extend(ContactSuggestion(id=f"rta:{name}", name=name, name_source="static", arn=None,
+        detail=f"Registrar for {len(ids)} of your funds") for name, ids in sorted(registrars.items())
+        if not (_registrar_keys(name) & saved_registrars))
+    data = json.loads((Path(__file__).resolve().parents[2] / "data" / "contact_regulators.json").read_text(encoding="utf-8"))
+    regulators = [ContactSuggestion(id=f"regulator:{item['name']}", name=item["name"],
+        name_source="sebi" if item["name"] == "SEBI SCORES" else "static", arn=None, detail=item["url"])
+        for item in data if item["name"].strip().casefold() not in saved_names]
+    return ContractCContacts(groups=[ContactGroup(key="distributors", items=distributors),
+        ContactGroup(key="houses", items=houses), ContactGroup(key="regulators", items=regulators)])
 
 
 def dismiss_suggestions(db: Session, *, user_id: uuid.UUID, arns: Sequence[str]) -> None:

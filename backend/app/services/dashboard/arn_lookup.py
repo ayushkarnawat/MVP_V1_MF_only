@@ -16,7 +16,7 @@ degrades to the raw ARN code (FR-11b) rather than blocking or erroring.
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 import httpx
@@ -116,11 +116,15 @@ async def resolve_arn(db: Session, arn_code: str) -> ArnDirectory | None:
 
 
 async def resolve_arn_details(
-    db: Session, arn_code: str,
+    db: Session, arn_code: str, *, max_age: timedelta | None = None,
 ) -> tuple[ArnDirectory | None, Literal["found", "not_found", "unavailable"]]:
     cached = db.get(ArnDirectory, arn_code)
     if cached is not None and cached.details_checked_at is not None:
-        return cached, "not_found" if cached.status == ArnStatus.INVALID else "found"
+        checked = cached.details_checked_at
+        if checked.tzinfo is None:
+            checked = checked.replace(tzinfo=timezone.utc)
+        if max_age is None or datetime.now(timezone.utc) - checked < max_age:
+            return cached, "not_found" if cached.status == ArnStatus.INVALID else "found"
 
     try:
         record = await _fetch_arn_record(arn_code)

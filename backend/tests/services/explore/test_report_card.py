@@ -7,6 +7,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import event
 
+from app.models.app_settings import AppSetting
 from app.models.enums import BenchmarkReturnType, SchemePlanType
 from app.models.reference import (BenchmarkIndexHistory, ExploreFundMetrics, NavHistory, Scheme,
     SchemeFacts, SchemeFundManager, SchemeHoldingHistory, SchemeTer)
@@ -89,6 +90,20 @@ def test_tags_from_percentile_bands(fund):
         assert (t[key]["pct"],t[key]["band"],t[key]["word"],t[key]["peers"]) == (pct,band,word,peers)
         assert t[key]["small_peer_group"] is True
     assert result["bands"] == [{"code":k,"min_pct":str(v)} for k,v in module.BAND_FLOORS]
+
+
+def test_report_card_rank_visible_true_when_switch_on(fund):
+    fund.add(AppSetting(key="explore.rank_visible.fund_page", value=True,
+        effective_from=date(2026, 1, 1), approved_by="test"))
+    fund.flush()
+    assert card(fund).get("rank_visible") is True
+
+
+def test_report_card_rank_visible_false_when_switch_off(fund):
+    fund.add(AppSetting(key="explore.rank_visible.fund_page", value=False,
+        effective_from=date(2026, 1, 1), approved_by="test"))
+    fund.flush()
+    assert card(fund).get("rank_visible") is False
 
 
 @pytest.mark.parametrize("pct,band", [("90","top"),("89.9999","above"),("65","above"),

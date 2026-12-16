@@ -18,6 +18,7 @@ from app.services.auth.session import create_session, get_data_user
 
 NOW = datetime(2026, 12, 1, tzinfo=timezone.utc)
 PATHS = [
+    ("GET", "/contacts/suggestions/grouped"),
     ("GET", "/contacts"), ("POST", "/contacts"), ("PATCH", "/contacts/{contact_id}"), ("DELETE", "/contacts/{contact_id}"),
     ("GET", "/contacts/suggestions"), ("POST", "/contacts/suggestions/dismiss"), ("POST", "/contacts/from-arn/{arn}"),
     ("GET", "/contacts/lookup"), ("GET", "/contacts/{contact_id}/email-draft"), ("GET", "/contacts/fund-houses"),
@@ -38,6 +39,23 @@ def test_route_contract_uses_data_user():
     routes = [route for route in importlib.import_module("app.api.contacts").router.routes if isinstance(route, APIRoute)]
     assert {(method, route.path) for route in routes for method in route.methods} == set(PATHS)
     assert all(any(dependency.call is get_data_user for dependency in route.dependant.dependencies) for route in routes)
+
+
+def test_grouped_suggestions_route_uses_member_scope(api, db_session, family):
+    owner, _, member, foreign, headers = family
+    scheme = Scheme(name="Alpha Fund", amc_name="Alpha MF", sebi_category="Equity")
+    db_session.add(scheme)
+    db_session.flush()
+    db_session.add(Folio(household_member_id=member.id, scheme_id=scheme.id, folio_number="SYN-1"))
+    db_session.commit()
+    response = api.get("/contacts/suggestions/grouped", headers=headers, params={"member_id": str(member.id)})
+    assert response.status_code == 200
+    groups = response.json()["groups"]
+    assert [group["key"] for group in groups] == ["distributors", "houses", "regulators"]
+    assert [item["name"] for item in groups[1]["items"]] == ["Alpha MF"]
+    assert api.get("/contacts/suggestions/grouped", headers=headers,
+        params={"member_id": str(foreign.id)}).status_code == 422
+    assert api.get("/contacts/suggestions/grouped").status_code == 401
 
 
 @pytest.fixture
