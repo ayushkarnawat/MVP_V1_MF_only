@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { FundPageFrame } from "@/features/individual-fund/FundPageFrame";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
 import { paths } from "@/shell/nav/paths";
@@ -36,7 +36,13 @@ const READY_TABS = fundTabs.filter((tab) => tab.ready);
 
 export function ExploreFundPage() {
   const { schemeId = "" } = useParams<{ schemeId: string }>();
-  const [activeTab, setActiveTab] = useState<FundTab["key"]>("overview");
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<FundTab["key"]>(() => {
+    const requested = searchParams.get("tab");
+    return READY_TABS.some((tab) => tab.key === requested)
+      ? (requested as FundTab["key"])
+      : "overview";
+  });
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const focusCalcRef = useRef(false);
   const navigate = useNavigate();

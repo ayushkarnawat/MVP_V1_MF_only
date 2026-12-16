@@ -125,3 +125,20 @@ it("B5 moves focus to the calculator heading after Open calculator, and names th
   const heading = await within(panel).findByRole("heading", { name: copy.calculator.title });
   await waitFor(() => expect(document.activeElement).toBe(heading));
 });
+
+it("fund_page_opens_tab_from_query", async () => {
+  renderInShell(<Routes><Route path="/explore/funds/:schemeId/*" element={<ExploreFundPage />} /></Routes>, {
+    path: `/explore/funds/${summary.scheme.id}?tab=portfolio`,
+  });
+  await screen.findByTestId("ex-fund-tabs");
+  expect(screen.getByRole("tab", { name: copy.tabs.portfolio })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: copy.tabs.overview })).toHaveAttribute("aria-selected", "false");
+});
+
+it("fund_page_unknown_tab_uses_default", async () => {
+  renderInShell(<Routes><Route path="/explore/funds/:schemeId/*" element={<ExploreFundPage />} /></Routes>, {
+    path: `/explore/funds/${summary.scheme.id}?tab=nonexistent`,
+  });
+  await screen.findByTestId("ex-fund-tabs");
+  expect(screen.getByRole("tab", { name: copy.tabs.overview })).toHaveAttribute("aria-selected", "true");
+});
