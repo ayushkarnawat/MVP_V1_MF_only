@@ -17,13 +17,14 @@ afterEach(() => {
 });
 
 describe("useWhatIf", () => {
-  it("previous_result_stays_while_loading", async () => {
+  it("result_stays_while_typing_before_debounce_fires", async () => {
+    vi.useFakeTimers();
     let resolveNext!: (value: WhatIfResult) => void;
     const runWhatIf = vi.fn<WhatIfApi["runWhatIf"]>().mockImplementation(
       () => new Promise(resolve => { resolveNext = resolve; }),
     );
     const api = makeApi(runWhatIf);
-    const { result } = renderHook(() => useWhatIf({ initial: sellStepBeacon, api, debounceMs: 0 }));
+    const { result } = renderHook(() => useWhatIf({ initial: sellStepBeacon, api }));
 
     expect(result.current.response).toEqual(sellStepBeacon.response);
 
@@ -34,8 +35,14 @@ describe("useWhatIf", () => {
       });
     });
 
-    expect(result.current.status).toBe("loading");
+    expect(result.current.status).toBe("ready");
     expect(result.current.response).toEqual(sellStepBeacon.response);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
+    expect(result.current.status).toBe("loading");
+    expect(result.current.response).toBeNull();
 
     const nextResponse: WhatIfResult = {
       ...sellStepBeacon.response,

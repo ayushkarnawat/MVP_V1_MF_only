@@ -80,8 +80,8 @@ export function useWhatIf({ initial, api = defaultApi, debounceMs = 600, loadHol
     const requestRevision = active.revision;
     const immediate = immediateRef.current;
     immediateRef.current = false;
-    setLoad(prev => ({ key, status: "loading", response: prev.response, error: null }));
     const run = async () => {
+      setLoad({ key, status: "loading", response: null, error: null });
       try {
         const response = await api.runWhatIf(request, abort.signal);
         if (!abort.signal.aborted && currentKey.current === key && revision.current === requestRevision)
@@ -91,7 +91,7 @@ export function useWhatIf({ initial, api = defaultApi, debounceMs = 600, loadHol
           setLoad({ key, status: "error", response: null, error });
       }
     };
-    if (immediate) {
+    if (immediate || debounceMs <= 0) {
       void run();
       return () => { abort.abort(); };
     }
@@ -99,8 +99,8 @@ export function useWhatIf({ initial, api = defaultApi, debounceMs = 600, loadHol
     return () => { clearTimeout(timer); abort.abort(); };
   }, [key, request, active.revision, retryCount, runNowCount, api, debounceMs]);
 
-  const response = active.revision === 0 && runNowCount === 0 ? seed.response : request ? (load.response ?? seed.response) : null;
-  const calculationStatus = (active.revision === 0 && runNowCount === 0) || !request ? "ready" : load.key === key ? load.status : "loading";
+  const response = !request ? null : active.revision === 0 && runNowCount === 0 ? seed.response : load.response;
+  const calculationStatus = !request || (active.revision === 0 && runNowCount === 0) ? "ready" : load.status;
   const status = loadHoldings && draft.memberId && (holdingLoad.key !== holdingsKey || holdingLoad.status !== "ready")
     ? holdingLoad.key === holdingsKey ? holdingLoad.status : "loading" : calculationStatus;
   const holdings = holdingLoad.key === holdingsKey ? holdingLoad.rows : [];

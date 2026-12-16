@@ -54,7 +54,7 @@ export const PROFILE_NAV: ReadonlyArray<ProfileNavItem> = [
   {
     id: "documents",
     label: "Documents",
-    path: "/profile/documents",
+    path: paths.profileDocuments(),
     icon: FileText,
   },
   {

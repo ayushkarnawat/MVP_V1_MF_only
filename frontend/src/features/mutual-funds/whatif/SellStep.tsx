@@ -101,7 +101,7 @@ export function SellStep({
 
           <div>
             <label htmlFor="wi-sell-amount" className="wi-lbl">
-              {WHAT_IF_COPY.amount}
+              Amount to sell
             </label>
             <div className="wi-f">
               <div className="wi-inp fo">
@@ -125,7 +125,7 @@ export function SellStep({
                 type="button"
                 data-testid="qf-whatif-show-result"
                 data-clickable=""
-                data-effect="calculate"
+                data-effect="open"
                 className="wi-btn s"
                 onClick={() => onCalculate?.()}
               >
