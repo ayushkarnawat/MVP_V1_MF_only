@@ -264,6 +264,7 @@ class CompositionResponse(FundModel):
     allocation: CompositionAllocationOut
     unclassified_pct: str
     kind: Literal["equity", "debt", "hybrid"] = "equity"
+    holdings_state: Literal["not_loaded", "no_ratings", "ok"] | None = None
     debt_profile: DebtProfileOut | None = None
     allocation_rating: list[AllocationRowOut] = Field(default_factory=list)
     allocation_instrument: list[AllocationRowOut] = Field(default_factory=list)

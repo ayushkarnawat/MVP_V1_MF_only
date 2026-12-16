@@ -38,7 +38,7 @@ def _published_document(db: Session, now: datetime) -> LegalDocument:
     text = row.body["text"]
     return LegalDocument(ConsentDocumentType.EXPLORE_PORTFOLIO_FIT, str(row.version),
                          text.splitlines()[0].strip("*"), (ConsentPurpose.EXPLORE_PORTFOLIO_FIT,),
-                         text, hashlib.sha256(text.encode()).hexdigest())
+                         text.replace("**", ""), hashlib.sha256(text.encode()).hexdigest())
 
 
 @router.get("/portfolio-fit/consent", response_model=FitConsentOut)

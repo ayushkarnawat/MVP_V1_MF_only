@@ -45,6 +45,10 @@ _ZERO = Decimal("0")
 _HUNDRED = Decimal("100")
 
 
+def _overlap_pct(value: Decimal) -> str:
+    return plain(min(_HUNDRED, max(_ZERO, value)), 2)
+
+
 async def _scope(db: Session, ctx: ScopeContext):
     holdings = await compute_holdings(
         db, ctx.member_ids, allow_stale_today=True, stored_only=True,
@@ -165,14 +169,14 @@ async def build_fund_overlap(
         pair = compute_fund_pair_overlap(target_rows, rows)
         top.append(TopOverlapFundOut(
             scheme_id=str(scheme_id), scheme_name=scope.schemes[scheme_id].name,
-            overlap_pct=plain(pair.overlap_pct, 4), common_stock_count=pair.common_total,
+            overlap_pct=_overlap_pct(pair.overlap_pct), common_stock_count=pair.common_total,
         ))
     top.sort(key=lambda row: (-Decimal(row.overlap_pct), row.scheme_id))
 
     overlap_pct = sum((target_weights[isin][1] for isin in common_isins), _ZERO)
     return FundOverlapResponse(
         scheme_id=str(scheme.id), holdings_as_of=scope.selected[scheme.id].as_of_date,
-        overlap_pct=plain(overlap_pct, 4), common_stock_count=len(common_isins),
+        overlap_pct=_overlap_pct(overlap_pct), common_stock_count=len(common_isins),
         total_stock_count=len(target_weights), distribution=_distribution(set(target_weights), others_union),
         common_holdings=common_holdings, by_sector=by_sector, top_overlap_funds=top,
         coverage=FundOverlapCoverage(
@@ -275,7 +279,7 @@ async def build_fund_comparison(
             scheme_id=str(scheme_b.id), scheme_name=scheme_b.name,
             holdings_as_of=batch_b.as_of_date, current_value=plain(value_b, 2),
         ),
-        overlap_pct=plain(pair.overlap_pct, 4),
+        overlap_pct=_overlap_pct(pair.overlap_pct),
         counts=ComparisonCounts(unique_a=len(unique_a), common=len(common), unique_b=len(unique_b)),
         impact=ComparisonImpact(
             common_both=_amount_pct(common_amount, scope.total),

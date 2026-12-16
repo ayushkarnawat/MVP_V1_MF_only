@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Callable, Literal
 
 from app.services.fund_page.insights.constants import (
@@ -67,7 +67,7 @@ def _number(value: Decimal) -> str:
 
 
 def _pct(value: Decimal) -> str:
-    return f"{_number(value)}%"
+    return f"{_number(value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))}%"
 
 
 def _calendar_counts(inputs: InsightInputs) -> tuple[int, int] | None:

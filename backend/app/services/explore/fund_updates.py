@@ -214,6 +214,9 @@ def fund_updates(
             continue
         items.append(_update("portfolio_move", _month_end(ref.month),
                              {"month": ref.month.isoformat(), "new": new, "exited": exited}, "portfolio", _HOLDINGS_SOURCE))
+    for item in items:
+        if item.origin == "unifolio" and item.source_label:
+            item.url = f"/explore/funds/{scheme_id}?tab=portfolio"
     items = [item for item in items if cutoff <= item.occurred_on <= today]
     if not items:
         return Unavailable(reason="no_updates")

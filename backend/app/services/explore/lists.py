@@ -450,6 +450,8 @@ def _top_selection(rows: list[StoredRow], measure: Measure, n: int) -> tuple[lis
     for row in rows:
         if row.option_kind != "growth":
             continue
+        if (row.category_raw or row.category_key or "").strip().casefold() == "elss":
+            continue
         young = row.first_nav_date is None or row.source_nav_date is None or row.first_nav_date > _years_ago(row.source_nav_date, years)
         if young:
             notes.add("young_fund")

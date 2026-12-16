@@ -37,7 +37,7 @@ def test_give_then_withdraw_appends_and_locks_fit(db_session, fit_data):
     assert portfolio_fit(db_session, user.id, fit_data[1].id, "family", now=when).overlap_pct == Decimal("54.8")
     http_response = Response()
     state = get_fit_consent(http_response, user, db_session, when)
-    assert state.model_dump() == {"document_type": "explore_portfolio_fit", "document_version": "1", "content": APPROVED_TEXT, "accepted": True}
+    assert state.model_dump() == {"document_type": "explore_portfolio_fit", "document_version": "1", "content": APPROVED_TEXT.replace("**", ""), "accepted": True}
     assert http_response.headers["Cache-Control"] == "no-store"
     change_fit_consent(FitConsentIn(action="withdraw"), request(), user, db_session, when + timedelta(seconds=1))
     assert portfolio_fit(db_session, user.id, fit_data[1].id, "family", now=when + timedelta(seconds=1)).reason == "consent_required"

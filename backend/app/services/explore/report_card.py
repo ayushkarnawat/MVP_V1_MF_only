@@ -96,6 +96,7 @@ class Band(BaseModel):
 
 class ReportCard(BaseModel):
     status: Literal["ready"] = "ready"
+    rank_visible: bool = False
     pool: Pool
     idcw_growth_twin: bool
     bands: list[Band]
@@ -254,6 +255,7 @@ def report_card_for(db: Session, scheme_id: UUID, resolved: Resolved | None, *, 
         manager = ManagerTag(tenure_years=plain(basis.longest_tenure_years, 1), manager_count=basis.manager_count
                              ) if basis.longest_tenure_years is not None else MissingTag(key="manager", reason="no_manager_rows")
         return ReportCard(pool=Pool(size=len(pool), flag=flag, category_key=basis.category_key, plan=basis.plan_type),
+            rank_visible=get_setting(db, "explore.rank_visible.fund_page", False, on=now.date()),
             idcw_growth_twin=subject.via_twin, bands=[Band(code=k, min_pct=str(v)) for k,v in BAND_FLOORS],
             tags=[level("returns", "ret_3y", "history_under_3_years"), _consistency(db, subject, pool, now),
                   risk, level("cost", "ter", "no_cost_data"), level("fund_size", "aum", "no_size_data", SIZE_WORDS), manager])
