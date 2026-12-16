@@ -104,6 +104,7 @@ describe("Mutual Funds front-end guards", () => {
       "tax-gains/GainsByFundHouse.tsx",
       "tax-gains/LotsTable.tsx",
       "tax-gains/NoSalesCard.tsx",
+      "tax-gains/NotIncludedCard.tsx",
       "tax-gains/TaxBanners.tsx",
       "tax-gains/TaxGainsPage.tsx",
       "tax-gains/TaxGainsHost.tsx",
