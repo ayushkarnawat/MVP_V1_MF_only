@@ -205,6 +205,29 @@
   margin-top: 4px;
 }
 
+.partialNote {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+.notIncludedCard {
+  margin-top: 16px;
+}
+
+.notIncludedRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 2fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-divider);
+  font-size: 13px;
+}
+
+.notIncludedRow:last-child {
+  border-bottom: 0;
+}
+
 .splitGrid {
   display: grid;
   grid-template-columns: 1.2fr 1fr;

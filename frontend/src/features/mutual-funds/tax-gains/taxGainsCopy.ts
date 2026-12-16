@@ -15,5 +15,10 @@ export const TAX_GAINS_COPY = {
   noSalesBody: "When you redeem or switch, the gains and tax estimate appear here. Your unrealised gains are shown above.", previousYear: "See FY {year}",
   createReportHint: "makes the full Capital Gains & Tax Report with the lot-wise schedule. It is kept in Vault › Reports.",
   loading: "Loading your gains…", error: "We couldn't load your gains.", retry: "Try again",
+  // Tax D4 (new copy; the owner may replace the partial wording).
+  partialSales: "Partial: some sales are not included.", partialHoldings: "Partial: some holdings are not included.",
+  estimatePartial: "Partial: some sales are not included in this estimate.",
+  notIncludedTitle: "Not included in these totals", notIncludedSold: "Sold", notIncludedHeld: "Held",
+  notIncludedBody: "We can't work these out yet, so they are left out of the totals above. Everything else is counted as usual.",
   standardLine: "Estimates are not guaranteed. Tax figures are indicative. Mutual fund investments are subject to market risks.",
 } as const;

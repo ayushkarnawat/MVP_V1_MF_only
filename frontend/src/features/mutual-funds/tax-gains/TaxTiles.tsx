@@ -9,6 +9,12 @@ export function TaxTiles({ data }: TaxTilesProps) {
   const { tiles, has_sales } = data;
   const surchargeNotice = data.parts.map((part) => part.estimate.surcharge_notice).find(Boolean);
   const navLabel = navPriceLabel(data.nav_date);
+  // Tax D4: the totals cover what can be worked out; say when something is left out.
+  const salesPartial = data.realised_partial ? (
+    <div data-testid="mf-tg-partial" className={`${styles.tileSub} ${styles.partialNote}`}>
+      {TAX_GAINS_COPY.partialSales}
+    </div>
+  ) : null;
 
   const stSub = has_sales
     ? TAX_GAINS_COPY.equitySt.replace("{rate}", formatRatePercent(tiles.stcg_rate))
@@ -40,6 +46,7 @@ export function TaxTiles({ data }: TaxTilesProps) {
           <div className={styles.eyebrow}>{TAX_GAINS_COPY.st}</div>
           <div className={styles.tileValue}>{formatRupees(tiles.realised_st)}</div>
           <div className={styles.tileSub}>{stSub}</div>
+          {salesPartial}
         </div>
       )}
 
@@ -48,6 +55,7 @@ export function TaxTiles({ data }: TaxTilesProps) {
           <div className={styles.eyebrow}>{TAX_GAINS_COPY.lt}</div>
           <div className={styles.tileValue}>{formatRupees(tiles.realised_lt)}</div>
           {ltSub && <div className={styles.tileSub}>{ltSub}</div>}
+          {salesPartial}
         </div>
       )}
 
@@ -61,6 +69,7 @@ export function TaxTiles({ data }: TaxTilesProps) {
               {surchargeNotice}
             </div>
           )}
+          {salesPartial}
         </div>
       )}
 
@@ -72,6 +81,11 @@ export function TaxTiles({ data }: TaxTilesProps) {
           {navLabel && (
             <div data-testid="mf-tg-nav-date" className={styles.tileSub}>
               {navLabel}
+            </div>
+          )}
+          {data.unrealised_partial && (
+            <div data-testid="mf-tg-partial" className={`${styles.tileSub} ${styles.partialNote}`}>
+              {TAX_GAINS_COPY.partialHoldings}
             </div>
           )}
         </div>

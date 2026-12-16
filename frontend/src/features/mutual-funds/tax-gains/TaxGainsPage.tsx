@@ -7,6 +7,7 @@ import { EstimateCard } from "./EstimateCard";
 import { GainsByFundHouse } from "./GainsByFundHouse";
 import { LotsTable } from "./LotsTable";
 import { NoSalesCard } from "./NoSalesCard";
+import { NotIncludedCard } from "./NotIncludedCard";
 import { TaxBanners } from "./TaxBanners";
 import { TaxTiles } from "./TaxTiles";
 import { TaxYearBar } from "./TaxYearBar";
@@ -110,6 +111,8 @@ export function TaxGainsPage({
           onYearChange={handleYearChange}
         />
       )}
+
+      <NotIncludedCard data={activeData} />
 
       <div className={styles.disc}>{TAX_GAINS_COPY.standardLine}</div>
 

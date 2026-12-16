@@ -7,6 +7,7 @@ export interface MemberEstimate {
   exemption: string; exempt_used: string | null; lt_taxable: string | null; lines: EstimateLine[]; total: string | null;
   slab_missing: boolean; slab_gain_untaxed: string;
   surcharge_notice?: string | null;
+  partial?: boolean;
 }
 export interface LotLine {
   id?: string; member_id: string; scheme_id: string; folio_id: string; sale_txn_id?: string | null; fund: string; amc: string;
@@ -31,6 +32,13 @@ export interface TaxGainsResponse {
   slab_missing: { member_id: string; name: string }[]; nav_date: string; statements_to: string; has_sales: boolean; tiles: TaxTiles;
   unavailable_funds?: { scheme_id: string; scheme_name: string; member_id: string | null; text: string }[];
   warnings?: string[];
+  // Tax D4: totals cover what can be worked out; not_included lists the rest.
+  partial?: boolean; realised_partial?: boolean; unrealised_partial?: boolean;
+  not_included?: NotIncludedItem[];
+}
+export interface NotIncludedItem {
+  member_id: string; member_name: string; scheme_id: string; fund: string; kind: "sold" | "held"; reason: string;
+  text: string; units: string; value: string | null; lots: number;
 }
 export interface TaxGainsScreenData { data: TaxGainsResponse; scope: TaxScope; mfcentral: boolean; showCreateReportHint: boolean; status: "ready" | "loading" | "error" }
 export interface TaxGainsPageProps extends TaxGainsScreenData { onRetry?: () => void; onCreateReport?: () => void }
@@ -43,5 +51,6 @@ export interface TaxBannersProps extends TaxGainsScreenData { onFetchSinceIncept
 export interface TaxTilesProps { data: TaxGainsResponse }
 export interface GainsByFundHouseProps { rows: AmcGain[] }
 export interface EstimateCardProps { data: TaxGainsResponse }
+export interface NotIncludedCardProps { data: TaxGainsResponse }
 export interface LotsTableProps { parts: MemberTaxPart[]; view: "realised" | "unrealised"; onViewChange: (view: "realised" | "unrealised") => void }
 export interface NoSalesCardProps { taxYear: string; availableYears: string[]; onYearChange: (year: string) => void }
