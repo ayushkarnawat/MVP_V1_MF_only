@@ -10,11 +10,12 @@ it("consent screen blocks Add until agreed (W4)", () => {
   const onAgree = vi.fn();
   const onCancel = vi.fn();
   render(<MemoryRouter><AssetConsentScreen notice={notice} onAgree={onAgree} onCancel={onCancel} /></MemoryRouter>);
-  expect(screen.getByRole("heading", { name: "Before you add gold or property" })).toBeInTheDocument();
-  expect(screen.getByText("These details are private to your family. We need your separate consent to keep them.")).toBeInTheDocument();
+  expect(screen.getByText("Before you add gold or property")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Track your gold and property" })).toBeInTheDocument();
+  expect(screen.getByText("Read this once. You can withdraw at any time from Profile.")).toBeInTheDocument();
   for (const line of notice.content.split("\n")) expect(screen.getByText(line, { exact: false })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Privacy Policy" })).toBeInTheDocument();
-  const agree = screen.getByRole("checkbox", { name: /I agree that Unifolio may keep my gold and property details for this purpose/ });
+  const agree = screen.getByRole("checkbox", { name: /I agree\./ });
   const add = screen.getByRole("button", { name: "Agree and continue" });
   expect(agree).not.toBeChecked();
   expect(add).toBeDisabled();

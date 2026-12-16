@@ -100,7 +100,7 @@ it("queries live PIN, index and stamp duty before saving", () => {
   fireEvent.click(screen.getByText("change"));
   expect(usePinInfo).toHaveBeenLastCalledWith("411045");
   expect(useRealEstateEstimate).toHaveBeenLastCalledWith({ pin: "411045", type: "flat", anchor_value: "7500000.25", anchor_date: "2021-06-01" });
-  expect(useStampDuty).toHaveBeenLastCalledWith({ state_code: "MH", property_kind: "residential", buyer_kind: "female", area_kind: "rural", price: "7500000.25" });
+  expect(useStampDuty).toHaveBeenLastCalledWith({ state_code: "MH", property_kind: "residential", buyer_kind: "female", area_kind: "rural", price: "7500000.25", on: "2021-06-01" });
   expect(state.props?.pinLookup).toEqual(pin); expect(state.props?.estimatePreview).toEqual(estimate); expect(state.props?.stampDutyEstimate).toBe("525000.75");
   expect(api.addProperty).not.toHaveBeenCalled();
 });
@@ -151,5 +151,5 @@ it("uses the PIN state and commercial kind for an office preview", () => {
   vi.mocked(usePinInfo).mockReturnValue({ data: { offices: [], district: "Delhi", state_code: "DL", index_geo_code: null, sources: [] } } as unknown as ReturnType<typeof usePinInfo>);
   state.values = { ...state.values, type: "office", buyer_kind: "joint", area_kind: "metro_cess" };
   show(); fireEvent.click(screen.getByText("change"));
-  expect(useStampDuty).toHaveBeenLastCalledWith({ state_code: "DL", property_kind: "commercial", buyer_kind: "joint", area_kind: "metro_cess", price: "7500000.25" });
+  expect(useStampDuty).toHaveBeenLastCalledWith({ state_code: "DL", property_kind: "commercial", buyer_kind: "joint", area_kind: "metro_cess", price: "7500000.25", on: "2021-06-01" });
 });

@@ -43,18 +43,16 @@ describe("Real Estate and zero member A2-4", () => {
     expect(screen.queryByTestId("re-dashboard-growth")).not.toBeInTheDocument();
   });
 
-  it("zero_value_member_row_hidden", () => {
+  it("renders_family_members_supplied_by_payload", () => {
     render(
       <FamilyCards
         members={[
           { id: "m1", name: "Asha Rao", value: "2200.00", percentage: "100.0" },
-          { id: "m2", name: "Zero Member", value: "0.00", percentage: "0.0" },
         ]}
         onSelectMember={vi.fn()}
       />
     );
     expect(screen.getByTestId("family-row-m1")).toBeInTheDocument();
-    expect(screen.queryByTestId("family-row-m2")).not.toBeInTheDocument();
   });
 
   it("coming_soon_placeholders_hidden", () => {

@@ -32,10 +32,9 @@ describe("Add property A2-5", () => {
     const onChange = vi.fn();
     const singleOfficeLookup = {
       ...pinLookup,
-      pin: "110001",
       district: "New Delhi",
       state_code: "DL",
-      offices: [{ office_name: "Connaught Place" }],
+      offices: [{ office_name: "Connaught Place", office_type: "PO" }],
     };
 
     const { rerender } = render(
@@ -184,7 +183,7 @@ describe("Add property A2-5", () => {
     fireEvent.change(screen.getByLabelText(/PIN code/), { target: { value: "411045" } });
     fireEvent.change(screen.getByLabelText(/Purchase price/), { target: { value: "8000000" } });
     fireEvent.change(screen.getByLabelText(/Bought in/), { target: { value: "2021-06" } });
-    fireEvent.click(screen.getByRole("button", { name: /Cost & value/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByTestId("qf-date-calendar-btn"));
     fireEvent.click(screen.getByRole("button", { name: "2 June 2021" }));
     fireEvent.change(screen.getByLabelText("Buyer kind"), { target: { value: "male" } });

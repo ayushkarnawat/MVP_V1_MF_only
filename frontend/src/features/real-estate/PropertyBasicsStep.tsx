@@ -101,7 +101,7 @@ export function PropertyBasicsStep({
   useEffect(() => {
     if (!pinLookup || pinLookup.offices.length !== 1) return;
     const onlyOffice = pinLookup.offices[0].office_name;
-    const key = `${pinLookup.pin}:${onlyOffice}`;
+    const key = `${value.pin ?? ""}:${onlyOffice}`;
     if (lastAutoFilledRef.current === key) return;
     lastAutoFilledRef.current = key;
     if (!value.locality) {
