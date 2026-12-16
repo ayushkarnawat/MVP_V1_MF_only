@@ -36,8 +36,10 @@ export function ImportProvider({ children }: { children: ReactNode }) {
   // The picker belongs to the family view; any change of view or member closes it.
   useEffect(() => { setPicking(false); setAddingPerson(false); }, [viewMode, memberId]);
   const go = (target?: string, opts?: { newPerson?: boolean }) => {
-    // Open the import flow as an overlay driven by route state so the underlying page stays mounted.
+    // Clear any notice left on the current entry before pushing the overlay state, so a stale
+    // notice from an earlier import can never resurface via Back once a later one supersedes it.
     setOverlayChoice(null);
+    void navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null });
     void navigate(
       { pathname: location.pathname, search: location.search, hash: location.hash },
       {
