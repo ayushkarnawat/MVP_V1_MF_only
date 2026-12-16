@@ -198,6 +198,10 @@ def parse_notice(html: str) -> list[Anchor]:
         dates = _window_dates(window[1])
         if len(dates) not in (3, 4, 5) or len(set(dates)) != len(dates) or max(dates) > anchor_date:
             raise NoticeFormatError('Unrecognised RBI averaging window')
+        # Three to five consecutive business days never span more than a week; a wider window means a date
+        # took the wrong year (staging stored 15 Sep 2025 to 11 Sep 2026 for a 17 Sep 2026 notice).
+        if (max(dates) - min(dates)).days > 7:
+            raise NoticeFormatError('RBI averaging window spans more than a week')
         nominal = Decimal(price['price'].replace(',', ''))
         if nominal <= 0:
             raise NoticeFormatError('Non-positive RBI price')

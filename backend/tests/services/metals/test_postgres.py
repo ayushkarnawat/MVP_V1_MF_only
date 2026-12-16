@@ -58,3 +58,54 @@ def test_postgres_disclosure_batch_fk_set_null(migrated_connection):
     row = connection.execute(text('SELECT disclosure_batch_id,grams_held,fineness,gold_value FROM gold_etf_backing')).one()
     assert row[0] is None
     assert tuple(str(n) for n in row[1:]) == ('485000.0000', '995.0000', '6781755000.0000')
+
+
+@pytest.fixture
+def pg_session():
+    url = os.environ.get('TEST_DATABASE_URL')
+    if not url:
+        pytest.skip('TEST_DATABASE_URL required; Claude runs Postgres checks')
+    from sqlalchemy.orm import Session
+
+    from app.db.base import Base
+    import app.models  # noqa: F401  (registers every table on Base.metadata)
+
+    engine = create_engine(url)
+    schema = 'gold_gap_' + uuid4().hex
+    names = ('schemes', 'nav_history', 'app_settings', 'metal_rates', 'metal_rate_anchors',
+             'gold_etf_backing', 'metal_rate_calibrations', 'disclosure_batches')
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.execute(text('CREATE SCHEMA ' + schema))
+            connection.execute(text('SET LOCAL search_path TO ' + schema))
+            tables = [Base.metadata.tables[name] for name in names if name in Base.metadata.tables]
+            Base.metadata.create_all(connection, tables=tables)
+            yield Session(bind=connection, autoflush=False)
+        finally:
+            transaction.rollback()
+    engine.dispose()
+
+
+def test_postgres_recalibration_of_the_staging_nav_gap(pg_session):
+    """Same end-to-end path as test_nav_gap_calibration on Postgres: row deletes, JSONB block updates."""
+    from datetime import date
+    from decimal import Decimal as D
+
+    from sqlalchemy import select
+
+    from app.models.metals import MetalRate, MetalRateCalibration
+    from app.services.metals.rate_engine import daily_rate
+    from scripts.jobs.recalibrate_gold import recalibrate
+    from tests.services.metals.test_nav_gap_calibration import RBI_11_DEC, load_staging
+
+    load_staging(pg_session)
+    pg_session.add(MetalRate(rate_date=date(2026, 12, 15), metal='gold', purity_code='24k',
+        method='etf_nav_derived', price_per_g=D('10903.5053'), inputs_count=23, spread_pct=D('0.404710')))
+    pg_session.flush()
+    summary = recalibrate(pg_session, start=date(2026, 9, 1), end=date(2026, 12, 15))
+    assert summary['rows_removed'] == 94 and summary['blocks_cleared'] == 6
+    latest = pg_session.scalars(select(MetalRateCalibration).order_by(MetalRateCalibration.as_of.desc())).first()
+    assert not any(state['blocked'] for state in latest.fit_inputs['tracking_blocks'].values())
+    quote = daily_rate(pg_session, date(2026, 12, 15))
+    assert quote.price_per_g > RBI_11_DEC * D('0.97') and quote.low_confidence and not quote.label_blocked

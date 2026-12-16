@@ -20,9 +20,8 @@ from app.db.session import SessionLocal
 from app.models.metals import GoldEtfBacking, MetalRateAnchor, MetalRateCalibration
 from app.models.reference import DisclosureBatch, NavHistory, Scheme, SchemeHolding
 from app.services.analytics.scheme_universe import SchemeUniverseClient, _parse_nav_all
-from app.services.metals.anchors import Anchor
 from app.services.metals.history import backfill, load_annual_statistics
-from app.services.metals.calibration import calibrate_anchor, copy_disclosure_backing, reestimate_drift
+from app.services.metals.calibration import calibrate_anchor, copy_disclosure_backing, reestimate_drift, stored_anchor
 from app.services.metals.provider import RateQuote
 from app.services.metals.rate_engine import RateUnavailable, daily_rate, eligible_etf_scheme_ids
 
@@ -80,11 +79,7 @@ def run(db: Session, *, on: date, navall_text: str) -> list[RateQuote]:
                         str(row.price_per_g_999),row.kind))
         if key in processed and all(db.get(GoldEtfBacking, (sid, row.anchor_date, 'rbi_anchor')) is not None for sid in ids):
             continue
-        days = tuple(row.window_start + timedelta(days=n)
-                     for n in range((row.window_end-row.window_start).days+1)
-                     if (row.window_start+timedelta(days=n)).weekday() < 5
-                     or row.window_start+timedelta(days=n) in (row.window_start, row.window_end))
-        calibrate_anchor(db, Anchor(row.anchor_date, days, row.price_per_g_999, row.kind), row.source_url)
+        calibrate_anchor(db, stored_anchor(row), row.source_url)
         processed.add(key)
     fitted = db.scalars(select(MetalRateCalibration).where(MetalRateCalibration.as_of <= on)
         .order_by(MetalRateCalibration.as_of.desc())).first()

@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from statistics import median
 from uuid import UUID
@@ -13,9 +13,41 @@ from app.models.reference import NavHistory
 from app.services.metals.anchors import Anchor, store_anchors
 from app.models.metals import MetalRateAnchor
 from app.services.settings import get_setting
-from app.services.metals.quality import MetalsConfig, TrackingBlock
+from app.services.metals.quality import MetalsConfig, TrackingBlock, business_days_since
 
 logger = logging.getLogger(__name__)
+
+# An RBI window is priced from NAVs of its own days. The ETF must have a NAV on the window's last weekday (an
+# RBI pricing day), and a day with no NAV (an exchange holiday inside the window, even two in a row) may borrow
+# a NAV no older than one business day before the window opens. Staging, Oct-Dec 2026: nav_history had no gold
+# ETF NAV from early October to 11 Dec, and every window from 15 Oct reused one October NAV, fitting ratios 14%
+# low, a -4%/yr drift and 16-22% tracking errors (reproduced from the staging export in
+# tests/services/metals/test_nav_gap_calibration.py).
+MAX_WINDOW_NAV_LAG_BUSINESS_DAYS = 1
+# RBI averages three to five consecutive business days. A wider stored window is a misread notice (staging
+# holds a 17 Sep 2026 anchor whose window runs from 15 Sep 2025).
+MAX_WINDOW_SPAN_DAYS = 7
+# SEBI's gold ETF valuation change took effect on 1 Apr 2026. The ratio's slope changed with it (median
+# per-ETF slope 1.67%/yr before, 0.49%/yr after on the staging export) and one-anchor-ahead dispersion fell
+# from 0.44% to 0.044%, so a slope fitted across the change mixes two regimes. Drift uses this regime only.
+VALUATION_REGIME_START = date(2026, 4, 1)
+
+
+class StaleWindowNav(ValueError):
+    """The newest NAV on or before an RBI window day is too old to price that day."""
+
+
+def window_is_plausible(window_start: date, window_end: date) -> bool:
+    return 0 <= (window_end - window_start).days <= MAX_WINDOW_SPAN_DAYS
+
+
+def stored_anchor(row: MetalRateAnchor) -> Anchor:
+    """Rebuild an Anchor from its stored row: the weekdays of its window plus both ends."""
+    days = tuple(row.window_start + timedelta(days=n)
+                 for n in range((row.window_end - row.window_start).days + 1)
+                 if (row.window_start + timedelta(days=n)).weekday() < 5
+                 or row.window_start + timedelta(days=n) in (row.window_start, row.window_end))
+    return Anchor(row.anchor_date, days, row.price_per_g_999, row.kind)
 
 
 def fit_ratio(anchor_price: Decimal, navs: Sequence[Decimal]) -> Decimal:
@@ -24,8 +56,9 @@ def fit_ratio(anchor_price: Decimal, navs: Sequence[Decimal]) -> Decimal:
     return anchor_price / (sum(navs) / len(navs))
 
 
-def _drift_slopes(anchors: Sequence[GoldEtfBacking]) -> list[Decimal]:
+def _drift_slopes(anchors: Sequence[GoldEtfBacking], since: date | None = VALUATION_REGIME_START) -> list[Decimal]:
     slopes: list[Decimal] = []
+    anchors = [a for a in anchors if since is None or a.as_of_date >= since]
     for sid in {a.scheme_id for a in anchors}:
         rows = sorted((a for a in anchors if a.scheme_id == sid), key=lambda a: a.as_of_date)
         spans: list[list[GoldEtfBacking]] = [[]]
@@ -50,8 +83,8 @@ def _drift_slopes(anchors: Sequence[GoldEtfBacking]) -> list[Decimal]:
     return slopes
 
 
-def fit_drift(anchors: Sequence[GoldEtfBacking]) -> Decimal:
-    slopes = _drift_slopes(anchors)
+def fit_drift(anchors: Sequence[GoldEtfBacking], since: date | None = VALUATION_REGIME_START) -> Decimal:
+    slopes = _drift_slopes(anchors, since)
     return median(slopes) if slopes else Decimal('0')
 
 
@@ -68,6 +101,7 @@ def reestimate_drift(db: Session, on: date) -> MetalRateCalibration:
     inputs['anchors'] = [
         {'scheme_id': str(a.scheme_id), 'as_of': a.as_of_date.isoformat(), 'ratio': str(a.ratio)} for a in rows]
     inputs['drift_basis'] = 'long_span_least_squares' if slopes else 'insufficient'
+    inputs['drift_since'] = VALUATION_REGIME_START.isoformat()
     if previous and previous.as_of == on:
         result = previous
         result.drift, result.fit_inputs = drift, inputs
@@ -81,41 +115,70 @@ def reestimate_drift(db: Session, on: date) -> MetalRateCalibration:
 def window_navs(db: Session, scheme_id: UUID, days: Sequence[date]) -> tuple[list[Decimal], bool]:
     values: list[Decimal] = []
     partial = False
+    dated: dict[date, date] = {}
     for day in days:
         row = db.scalars(select(NavHistory).where(NavHistory.scheme_id == scheme_id, NavHistory.date <= day)
                          .order_by(NavHistory.date.desc())).first()
         if row is None:
             raise ValueError('No preceding NAV for RBI window')
+        if business_days_since(row.date, min(days)) > MAX_WINDOW_NAV_LAG_BUSINESS_DAYS:
+            raise StaleWindowNav(f'NAV of {row.date} is too old for window day {day}')
         partial |= row.date != day
         values.append(row.nav)
+        dated[day] = row.date
+    closing = max((day for day in days if day.weekday() < 5), default=None)
+    if closing is not None and dated[closing] != closing:
+        raise StaleWindowNav(f'no NAV on the window closing day {closing} (newest {dated[closing]})')
     return values, partial
 
 
-def calibrate_anchor(db: Session, anchor: Anchor, source_url: str = '') -> list[GoldEtfBacking]:
+def calibrate_anchor(db: Session, anchor: Anchor, source_url: str = '', *,
+                     check_tracking: bool = True) -> list[GoldEtfBacking]:
+    """Fit each ETF's ratio on this anchor's window. An ETF whose window cannot be priced (stale NAV, a split
+    inside the window, a misread window) gets no ratio, and a ratio stored earlier from the same window is
+    removed: it is derived data, and keeping it would price every later day off evidence now known bad."""
     from app.services.metals.rate_engine import eligible_etf_scheme_ids
 
-    check_anchor_error(db, anchor)
+    if check_tracking:
+        check_anchor_error(db, anchor)
     stored = store_anchors(db, [anchor], source_url)[0]
+    latest_end = db.scalar(select(MetalRateAnchor.window_end).where(
+        MetalRateAnchor.anchor_date == anchor.anchor_date, MetalRateAnchor.metal == 'gold')
+        .order_by(MetalRateAnchor.window_end.desc()).limit(1))
+    plausible = window_is_plausible(anchor.window_start, anchor.window_end)
+    if not plausible:
+        logger.warning('METAL_ANCHOR_WINDOW_INVALID date=%s window=%s:%s', anchor.anchor_date,
+                       anchor.window_start, anchor.window_end)
     rows: list[GoldEtfBacking] = []
     for sid in eligible_etf_scheme_ids(db):
-        try:
-            values, partial = window_navs(db, sid, anchor.window_dates)
-        except ValueError:
+        key = (sid, anchor.anchor_date, 'rbi_anchor')
+        row = db.get(GoldEtfBacking, key)
+        if row is not None and anchor.window_end < latest_end:
             continue
-        if any(a <= 0 or b <= 0 or max(b / a, a / b) >= Decimal('1.8')
-               for a, b in zip(values, values[1:])):
+        unusable = not plausible
+        values: list[Decimal] = []
+        partial = False
+        if not unusable:
+            try:
+                values, partial = window_navs(db, sid, anchor.window_dates)
+            except StaleWindowNav as exc:
+                logger.warning('METAL_CALIBRATION_STALE_NAV scheme=%s date=%s %s', sid, anchor.anchor_date, exc)
+                unusable = True
+            except ValueError:
+                continue
+        if not unusable and any(a <= 0 or b <= 0 or max(b / a, a / b) >= Decimal('1.8')
+                                for a, b in zip(values, values[1:])):
             logger.warning('METAL_CALIBRATION_SPLIT scheme=%s', sid)
+            unusable = True
+        if unusable:
+            if row is not None:
+                logger.warning('METAL_CALIBRATION_ROW_REMOVED scheme=%s date=%s ratio=%s',
+                               sid, anchor.anchor_date, row.ratio)
+                db.delete(row)
             continue
         stored.window_partial |= partial
         mean_nav = sum(values) / len(values)
         ratio = fit_ratio(anchor.price_per_g_999, values)
-        key = (sid, anchor.anchor_date, 'rbi_anchor')
-        row = db.get(GoldEtfBacking, key)
-        latest_end = db.scalar(select(MetalRateAnchor.window_end).where(
-            MetalRateAnchor.anchor_date == anchor.anchor_date, MetalRateAnchor.metal == 'gold')
-            .order_by(MetalRateAnchor.window_end.desc()).limit(1))
-        if row is not None and anchor.window_end < latest_end:
-            continue
         if row is None:
             row = GoldEtfBacking(scheme_id=sid, as_of_date=anchor.anchor_date, kind='rbi_anchor',
                 nav_on_date=mean_nav, ratio=ratio)
@@ -183,15 +246,16 @@ def clear_tracking_block(db: Session, scheme_id: UUID, cleared_by: UUID | str) -
     db.flush()
 
 
-def check_anchor_error(db: Session, anchor: Anchor) -> Decimal | None:
-    """Compare each ETF before fitting this anchor; never persist historical daily rates."""
+def anchor_errors(db: Session, anchor: Anchor, drift: Decimal) -> dict[UUID, Decimal]:
+    """Each ETF's predicted window price against the RBI price, in percent, from the ratios fitted before
+    this anchor. ETFs whose window cannot be priced (stale NAV, split) and misread windows give no error."""
     from app.services.metals.rate_engine import _etf_inputs, eligible_etf_scheme_ids
 
-    previous = _latest_calibration(db, anchor.anchor_date)
-    drift = previous.drift if previous else Decimal('0')
+    errors: dict[UUID, Decimal] = {}
+    if not window_is_plausible(anchor.window_start, anchor.window_end):
+        return errors
     cfg = MetalsConfig.from_settings(lambda key, default: get_setting(db, key, default, on=anchor.anchor_date))
     cached: dict[date, dict[UUID, Decimal]] = {}
-    errors: dict[UUID, Decimal] = {}
     for sid in eligible_etf_scheme_ids(db):
         try:
             values, _ = window_navs(db, sid, anchor.window_dates)
@@ -214,6 +278,16 @@ def check_anchor_error(db: Session, anchor: Anchor) -> Decimal | None:
             predicted.append(price)
         if len(predicted) == len(anchor.window_dates):
             errors[sid] = (sum(predicted) / len(predicted) / anchor.price_per_g_999 - 1) * 100
+    return errors
+
+
+def check_anchor_error(db: Session, anchor: Anchor) -> Decimal | None:
+    """Compare each ETF before fitting this anchor; never persist historical daily rates."""
+    from app.services.metals.rate_engine import eligible_etf_scheme_ids
+
+    previous = _latest_calibration(db, anchor.anchor_date)
+    drift = previous.drift if previous else Decimal('0')
+    errors = anchor_errors(db, anchor, drift)
     if not errors:
         return None
     error = median(errors.values())
