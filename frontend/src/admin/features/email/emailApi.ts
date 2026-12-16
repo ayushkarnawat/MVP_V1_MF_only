@@ -28,8 +28,12 @@ export async function fetchEmailTiles(): Promise<TodayTile[]> {
     { key: "bounced", label: copy.tileLabels[1], value: grouped(tiles.bounced), tone: tiles.bounced > 0 ? "warn" : "neutral", note: `${tiles.bounced_pct}%` },
   ];
 }
-export async function fetchEmailLog(cursor?: string): Promise<EmailRow[]> {
-  const rows = await adminFetch<BackendLogRow[]>(`/email/log${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
+export async function fetchEmailLog(cursor?: string, status?: "sent"): Promise<EmailRow[]> {
+  const params = new URLSearchParams();
+  if (cursor) params.set("cursor", cursor);
+  if (status) params.set("status", status);
+  const query = params.toString();
+  const rows = await adminFetch<BackendLogRow[]>(`/email/log${query ? `?${query}` : ""}`);
   return rows.map(row => ({
     at: row.at, at_label: formatStamp(row.at), to_masked: row.to_masked, email_label: row.email_label,
     came_back: row.came_back ? copy.NEW_cameBack : copy.NEW_sent, action_label: "",

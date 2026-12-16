@@ -130,15 +130,16 @@ it("fetches household members and defaults to aggregate with one theme toggle an
   expect(screen.getByRole("link", { name: "Analytics" })).toHaveAttribute("href", "/portfolio/mutual-funds/analytics");
 });
 
-it("renders exactly one theme toggle on Add Data and leaves through Back", async () => {
+it("opens Add Data as an overlay over the current page and closes back to it", async () => {
   vi.mocked(authApi.getHouseholdMembers).mockResolvedValue([alice]);
   mount(); await dashboard();
   fireEvent.click(screen.getByRole("link", { name: "Mutual fund statement" }));
   await screen.findByTestId("import-for");
-  expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/portfolio/mutual-funds");
-  expect(screen.getAllByLabelText("Toggle theme")).toHaveLength(1);
-  expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("link", { name: "Back" })); await dashboard();
+  expect(screen.getByTestId("qf-nav-import-overlay")).toBeInTheDocument();
+  expect(screen.getByTestId("url")).toHaveTextContent("/portfolio/mutual-funds");
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByTestId("qf-nav-import-overlay")).not.toBeInTheDocument());
+  await dashboard();
 });
 
 it("picking a detected member fetches their dashboard without automatically opening a dialog", async () => {

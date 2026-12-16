@@ -31,6 +31,7 @@ export function EmailPage({ initialData, me }: EmailPageProps) {
   const [bannerOpen, setBannerOpen] = useState(false);
   const [suppressOpen, setSuppressOpen] = useState(false);
   const [suppressTarget, setSuppressTarget] = useState("");
+  const [sentOnly, setSentOnly] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const canWrite = me ? me.role !== "support" : false;
@@ -38,7 +39,7 @@ export function EmailPage({ initialData, me }: EmailPageProps) {
   useEffect(() => {
     if (initialData) return;
     let active = true;
-    Promise.all([fetchEmailTiles(), fetchEmailLog()])
+    Promise.all([fetchEmailTiles(), fetchEmailLog(undefined, sentOnly ? "sent" : undefined)])
       .then(([nextTiles, nextRows]) => {
         if (!active) return;
         setTiles(nextTiles);
@@ -50,7 +51,7 @@ export function EmailPage({ initialData, me }: EmailPageProps) {
     return () => {
       active = false;
     };
-  }, [initialData]);
+  }, [initialData, sentOnly]);
 
   const kpiItems: KpiTileItem[] = tiles.map((tile, index) => ({
     key: tile.key,
@@ -139,6 +140,18 @@ export function EmailPage({ initialData, me }: EmailPageProps) {
       ) : null}
 
       <KpiTiles columns={4} tileTestId="mf-ad-email-tile" tiles={kpiItems} />
+
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "8px" }}>
+        <label className="ufa-em-sent-only" style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "13px", cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            data-testid="qf-admin-email-sent-only"
+            checked={sentOnly}
+            onChange={(e) => setSentOnly(e.target.checked)}
+          />
+          <span>{copy.sentOnly}</span>
+        </label>
+      </div>
 
       <DataTable
         heads={[...copy.headers, ""]}

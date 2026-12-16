@@ -15,6 +15,7 @@ import type { ImportNotice, ImportOutcome } from "../../features/import/importNo
 import { flagEnabled } from "@/lib/featureFlags";
 import { ImportContext, useScope } from "../scope/ScopeContext";
 import { MemberPickerDialog } from "./MemberPickerDialog";
+import { importDoneTarget } from "./importDoneTarget";
 import { paths } from "./paths";
 
 // oxlint-disable-next-line react/only-export-components -- Shared slot connects the route to its existing focus header.
@@ -90,18 +91,18 @@ export function ImportProvider({ children }: { children: ReactNode }) {
       }
     }
     void navigate(
-      { pathname: location.pathname, search: location.search, hash: location.hash },
+      importDoneTarget(location.pathname),
       { replace: true, state: { importNotice: notice ?? null, importNoticeUser: me?.user_id ?? null } },
     );
   };
 
   const isCarryOnImport =
-    location.pathname === "/import" &&
+    (location.pathname === "/import" || overlayOpen) &&
     typeof location.state === "object" &&
     location.state !== null &&
     "newPerson" in location.state &&
     location.state.newPerson === true;
-  const targetMemberId = new URLSearchParams(location.search).get("member");
+  const targetMemberId = new URLSearchParams(location.search).get("member") ?? (overlayOpen ? activeOverlayMemberId : null);
   const scopeNewMember = targetMemberId ? members.find(member => member.id === targetMemberId)?.profile : undefined;
   const activeNewMember = scopeNewMember ?? (carryOnMember && (!targetMemberId || carryOnMember.id === targetMemberId) ? carryOnMember : null);
   const stepBar = isCarryOnImport && activeNewMember ? (
@@ -153,7 +154,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
         >
           <DialogHeader className="flex flex-row items-center justify-between gap-3">
             <DialogTitle>Add data</DialogTitle>
-            {!requestedOverlayMember && viewMode === "aggregate" && members.length > 0 ? (
+            {overlayOpen && stepBar ? stepBar : !requestedOverlayMember && viewMode === "aggregate" && members.length > 0 ? (
               <Select value={activeOverlayMemberId ?? undefined} onValueChange={setOverlayChoice}>
                 <SelectTrigger
                   className="h-8 w-auto min-w-[160px] gap-1.5 rounded-full border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-1 text-xs font-medium text-[var(--color-text-secondary)] [&>span]:line-clamp-1"

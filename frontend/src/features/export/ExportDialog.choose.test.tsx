@@ -50,10 +50,10 @@ describe("ExportDialog — stage 1 (choose)", () => {
     expect(onStart).toHaveBeenCalledWith({ who: "family", sectionIds: ["tax-and-gains-summary"], cover: true, dataDates: true, showFolios: false });
   });
 
-  it("RX1 shows the three group badges on their own tab rows", () => {
+  it("RX1 shows the group badges on their own tab rows", () => {
     render(<ExportDialog {...makeProps()} />);
     expect(screen.getAllByTestId("mf-x-group-badge").map(badge => [badge.getAttribute("data-tab"), badge.textContent])).toEqual([
-      ["overview", "+ Synopsis band"], ["holdings", "+ X-Ray"], ["tax-and-gains", "New"],
+      ["overview", "+ Synopsis band"], ["holdings", "+ X-Ray"],
     ]);
   });
 

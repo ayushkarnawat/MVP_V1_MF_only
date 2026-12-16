@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invalidateApiCache } from "@/lib/apiClient";
 import { TestScopeProvider } from "@/shell/testing";
 import { StatBand } from "@/features/individual-fund/overview/StatBand";
-import summaryGolden from "@/features/individual-fund/fixtures/summary.json";
 import type { SummaryResponse } from "@/features/individual-fund/types";
 import { exploreCopy as copy } from "../exploreCopy";
 import { formatPercent } from "@/lib/format";
@@ -157,9 +156,48 @@ it("ready_shows_fit", async () => {
 });
 
 it("expense_ratio_matches_stat_band", () => {
-  const summary = structuredClone(summaryGolden) as unknown as SummaryResponse;
   const overview = structuredClone(overviewGolden) as unknown as OverviewResult;
-  const er = summary.tiles.expense_ratio!.value;
+  const er = "0.75";
+  const summary: SummaryResponse = {
+    status: "ready",
+    scope: "combined",
+    held: true,
+    held_by_other_members: [],
+    nav_as_of: "2026-11-30",
+    nav_stale: false,
+    has_history: true,
+    scheme: {
+      id: overview.scheme_id,
+      name: "Test Flexi Cap Fund",
+      plan: "Direct",
+      category: "Flexi Cap",
+      amc_name: "Test AMC",
+    },
+    tiles: {
+      current_value: "100000",
+      share_of_portfolio_pct: "10.0",
+      invested: "90000",
+      total_gain: "10000",
+      total_gain_pct: "11.11",
+      xirr: "0.12",
+      expense_ratio: { value: er, reference_period: "2026-11-30", plan: "Direct" },
+    },
+    details: {
+      units: "1000",
+      average_nav: "90",
+      current_nav: "100",
+      invested: "90000",
+      current_value: "100000",
+      gain: "10000",
+      gain_pct: "11.11",
+      xirr: "0.12",
+      first_investment: "2025-01-01",
+      last_investment: "2026-11-01",
+      opening_lot: null,
+      folios: [],
+    },
+    variants: [],
+  };
   overview.facts.cost = er;
   const statView = render(<TestScopeProvider><StatBand summary={summary} mode="explore" /></TestScopeProvider>);
   const statTer = statView.getByTestId("tile-ter-figure").textContent;
