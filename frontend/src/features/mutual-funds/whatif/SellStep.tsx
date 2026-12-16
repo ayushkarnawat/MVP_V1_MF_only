@@ -21,7 +21,8 @@ export function SellStep({
   response,
   onDraftChange,
   onNext,
-}: WhatIfStepProps) {
+  onCalculate,
+}: WhatIfStepProps & { onCalculate?: () => void }) {
   const primarySell = draft.sells[0] ?? {
     scheme_id: response.lots[0]?.scheme_id ?? "",
     folio_id: null,
@@ -102,19 +103,34 @@ export function SellStep({
             <label htmlFor="wi-sell-amount" className="wi-lbl">
               {WHAT_IF_COPY.amount}
             </label>
-            <div className="wi-inp fo">
-              {primarySell.by === "amount" && <span aria-hidden="true">₹</span>}
-              <input
-                id="wi-sell-amount"
-                data-testid="mf-wi-sell-amount"
-                type="text"
-                inputMode="decimal"
-                value={primarySell.value}
-                onChange={e => updatePrimarySell({ value: e.target.value })}
-                onKeyDown={e => {
-                  if (e.key === "Enter" && onNext) onNext();
-                }}
-              />
+            <div className="wi-f">
+              <div className="wi-inp fo">
+                {primarySell.by === "amount" && <span aria-hidden="true">₹</span>}
+                <input
+                  id="wi-sell-amount"
+                  data-testid="mf-wi-sell-amount"
+                  type="text"
+                  inputMode="decimal"
+                  value={primarySell.value}
+                  onChange={e => updatePrimarySell({ value: e.target.value })}
+                  onKeyDown={e => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      onCalculate?.();
+                    }
+                  }}
+                />
+              </div>
+              <button
+                type="button"
+                data-testid="qf-whatif-show-result"
+                data-clickable=""
+                data-effect="calculate"
+                className="wi-btn s"
+                onClick={() => onCalculate?.()}
+              >
+                Show result
+              </button>
             </div>
             {primaryBlock && (
               <div data-testid="mf-wi-sell-hint" className="wi-hint">

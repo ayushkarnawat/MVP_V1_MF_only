@@ -471,7 +471,7 @@ export function JournalPage() {
     activeTypeKey === null &&
     activeTag === null;
 
-  const showWorthNoting = !showFirstVisit && worthNoting !== null && worthNoting.items.length > 0;
+  const showWorthNoting = worthNoting !== null && worthNoting.items.length > 0;
 
   // Title and subtitle come from the frame's TAB_DEFS journal entry, which matches copy.title/copy.subtitle.
   return (

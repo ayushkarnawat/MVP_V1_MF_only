@@ -19,7 +19,7 @@ export function emptyWhatIfResponse(): WhatIfResult {
     buy_amounts: [], result: null, facts: [], disclaimer: DISCLAIMER_BANNER, standard_line: STANDARD_LINE };
 }
 
-export function useWhatIf({ initial, api = defaultApi, debounceMs = 300, loadHoldings = false }: UseWhatIfOptions = {}) {
+export function useWhatIf({ initial, api = defaultApi, debounceMs = 600, loadHoldings = false }: UseWhatIfOptions = {}) {
   // Fixture hosts need no shell provider; the live host reads the same ScopeContext as useScope.
   const scope = useContext(ScopeContext);
   const scopeKey = scope ? `${scope.userId ?? ""}:${scope.scopeKey}` : initial?.scope ?? "family";
@@ -38,6 +38,8 @@ export function useWhatIf({ initial, api = defaultApi, debounceMs = 300, loadHol
   const [load, setLoad] = useState<{ key: string; status: "ready" | "loading" | "error"; response: WhatIfResult | null; error: unknown }>(
     { key: "", status: "ready", response: seed.response, error: null });
   const [retryCount, setRetryCount] = useState(0);
+  const [runNowCount, setRunNowCount] = useState(0);
+  const immediateRef = useRef(false);
   const holdingsKey = `${scope?.userId ?? ""}:${draft.memberId}`;
   const [holdingLoad, setHoldingLoad] = useState<{ key: string; rows: SellBlock[]; status: "ready" | "loading" | "error" }>({ key: "", rows: [], status: "loading" });
   useEffect(() => {
@@ -72,12 +74,14 @@ export function useWhatIf({ initial, api = defaultApi, debounceMs = 300, loadHol
   }, [seed, state.seed]);
 
   useEffect(() => {
-    if (active.revision === 0 || !request) return;
+    if ((active.revision === 0 && runNowCount === 0) || !request) return;
     const abort = new AbortController();
     controller.current = abort;
     const requestRevision = active.revision;
-    setLoad({ key, status: "loading", response: null, error: null });
-    const timer = setTimeout(async () => {
+    const immediate = immediateRef.current;
+    immediateRef.current = false;
+    setLoad(prev => ({ key, status: "loading", response: prev.response, error: null }));
+    const run = async () => {
       try {
         const response = await api.runWhatIf(request, abort.signal);
         if (!abort.signal.aborted && currentKey.current === key && revision.current === requestRevision)
@@ -86,12 +90,17 @@ export function useWhatIf({ initial, api = defaultApi, debounceMs = 300, loadHol
         if (!abort.signal.aborted && currentKey.current === key && revision.current === requestRevision)
           setLoad({ key, status: "error", response: null, error });
       }
-    }, debounceMs);
+    };
+    if (immediate) {
+      void run();
+      return () => { abort.abort(); };
+    }
+    const timer = setTimeout(() => { void run(); }, debounceMs);
     return () => { clearTimeout(timer); abort.abort(); };
-  }, [key, request, active.revision, retryCount, api, debounceMs]);
+  }, [key, request, active.revision, retryCount, runNowCount, api, debounceMs]);
 
-  const response = active.revision === 0 ? seed.response : request ? load.response : null;
-  const calculationStatus = active.revision === 0 || !request ? "ready" : load.key === key ? load.status : "loading";
+  const response = active.revision === 0 && runNowCount === 0 ? seed.response : request ? (load.response ?? seed.response) : null;
+  const calculationStatus = (active.revision === 0 && runNowCount === 0) || !request ? "ready" : load.key === key ? load.status : "loading";
   const status = loadHoldings && draft.memberId && (holdingLoad.key !== holdingsKey || holdingLoad.status !== "ready")
     ? holdingLoad.key === holdingsKey ? holdingLoad.status : "loading" : calculationStatus;
   const holdings = holdingLoad.key === holdingsKey ? holdingLoad.rows : [];
@@ -128,5 +137,6 @@ export function useWhatIf({ initial, api = defaultApi, debounceMs = 300, loadHol
   }
 
   return { draft, setDraft, step, setStep, next, back, member, members, pickMember, request, response,
-    status, holdings, error: load.error, canAdvance: advance, retry: () => setRetryCount(count => count + 1), saveJournal };
+    status, holdings, error: load.error, canAdvance: advance, retry: () => setRetryCount(count => count + 1),
+    runNow: () => { immediateRef.current = true; setRunNowCount(count => count + 1); }, saveJournal };
 }

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { SellStep } from "./SellStep";
 import { sellStepBeacon } from "../fixtures/whatIfFixtures";
@@ -19,4 +19,20 @@ it("does not show the 'Sell from another fund too' button, which has no behaviou
   render(<SellStep {...sellStepBeacon} onDraftChange={vi.fn()} onNext={vi.fn()} />);
   expect(screen.queryByTestId("mf-wi-add-sell")).not.toBeInTheDocument();
   expect(screen.queryByText("Sell from another fund too")).not.toBeInTheDocument();
+});
+
+it("runs_on_enter", () => {
+  const onCalculate = vi.fn();
+  const onNext = vi.fn();
+  render(<SellStep {...sellStepBeacon} onDraftChange={vi.fn()} onNext={onNext} onCalculate={onCalculate} />);
+  fireEvent.keyDown(screen.getByTestId("mf-wi-sell-amount"), { key: "Enter" });
+  expect(onCalculate).toHaveBeenCalledTimes(1);
+  expect(onNext).not.toHaveBeenCalled();
+});
+
+it("runs_on_button", () => {
+  const onCalculate = vi.fn();
+  render(<SellStep {...sellStepBeacon} onDraftChange={vi.fn()} onNext={vi.fn()} onCalculate={onCalculate} />);
+  fireEvent.click(screen.getByTestId("qf-whatif-show-result"));
+  expect(onCalculate).toHaveBeenCalledTimes(1);
 });

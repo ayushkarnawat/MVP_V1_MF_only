@@ -30,6 +30,28 @@ export function viewFromRoute(pathname: string, search: string): HoldingsView {
   return view === "across" || view === "x-ray" ? view : "by-fund";
 }
 
+export function formatMaxTwoDecimals(value: string, cap100 = true): string {
+  const s = value.trim();
+  const match = s.match(/^([+-]?)(\d+)(?:\.(\d*))?$/);
+  if (!match) return value;
+  const isNeg = match[1] === "-";
+  const intPart = match[2];
+  const frac = match[3] ?? "";
+  if (cap100 && !isNeg) {
+    const wholeVal = BigInt(intPart);
+    if (wholeVal > 100n || (wholeVal === 100n && BigInt(frac || "0") > 0n)) {
+      return "100";
+    }
+  }
+  if (frac.length <= 2) return value;
+  let scaled = BigInt(intPart + frac.slice(0, 2));
+  if (frac[2] >= "5") scaled += 1n;
+  if (cap100 && !isNeg && scaled >= 10000n) return "100";
+  const whole = scaled / 100n;
+  const rem = (scaled % 100n).toString().padStart(2, "0").replace(/0+$/, "");
+  return (isNeg && scaled > 0n ? "-" : "") + whole.toString() + (rem ? `.${rem}` : "");
+}
+
 export function strip(xray: FundXray): StripFacts | null {
   const chip = xray.hero.chips[0];
   if (xray.hero.changes_total === 0 || !chip || !xray.pair.current_month) return null;
@@ -37,7 +59,8 @@ export function strip(xray: FundXray): StripFacts | null {
   if (direction === 0) return null;
   return {
     month: monthLong(xray.pair.current_month), changes: xray.hero.changes_total,
-    stock: chip.name, direction: direction > 0 ? "rose" : "fell", before: chip.before, after: chip.after,
+    stock: chip.name, direction: direction > 0 ? "rose" : "fell",
+    before: formatMaxTwoDecimals(chip.before), after: formatMaxTwoDecimals(chip.after),
   };
 }
 
