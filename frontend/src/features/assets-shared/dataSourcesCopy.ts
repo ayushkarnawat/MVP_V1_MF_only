@@ -6,7 +6,7 @@ export const dataSourcesCopy = {
     amfi: "Mutual fund NAVs",
     rbi: "Gold & SGB rates",
     nhb: "City house indices",
-    india_post: "PIN directory",
+    india_post: "PIN codes",
     maharashtra: "Ready Reckoner rates",
     delhi: "Circle rates",
   } as Record<string, string>,

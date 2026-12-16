@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import contractBText from "../../../../Docs/orchestration/qa-fixes-fixtures/contract-b-wealth.json?raw";
+import contractBData from "@/test/fixtures/qa-fixes/contract-b-wealth.json";
 import type { ContractBWealth } from "@/types/qaFixes";
 import { fixture } from "./fixtures";
 import { ShareOfWealth } from "./ShareOfWealth";
@@ -12,7 +12,7 @@ vi.mock("@/components/ui/charts", () => ({
   LineAreaChart: () => <div data-testid="line-chart" />,
 }));
 
-const contractWealth: ContractBWealth = JSON.parse(contractBText);
+const contractWealth = contractBData as ContractBWealth;
 
 function renderWealthCard() {
   return render(
