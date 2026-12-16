@@ -1,6 +1,10 @@
 """Shared net wealth contract over the existing Home allocation reader."""
+import asyncio
+from collections.abc import Coroutine
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
+from typing import TypeVar
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -12,6 +16,16 @@ from app.services.home.allocation import Allocation, load_allocation
 from app.services.home.context import HomeInputs, ScopeContext, load_home_inputs
 
 ZERO = Decimal('0')
+T = TypeVar('T')
+
+
+def run_coro_sync(coro: Coroutine[None, None, T]) -> T:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        return executor.submit(asyncio.run, coro).result()
 
 
 def wealth_amounts(allocation: Allocation) -> dict[str, Decimal]:
@@ -41,11 +55,12 @@ async def household_wealth(db: Session, user_id: UUID, ctx: ScopeContext, *,
     amounts = wealth_amounts(allocation)
     rupees = {key: int(value.quantize(Decimal('1'), rounding=ROUND_HALF_UP)) for key, value in amounts.items()}
     total = sum(rupees.values())
+    positive_total = sum(value for value in rupees.values() if value > 0)
     enabled = enabled_classes(db, user_id)
     return ContractBWealth(total_rupees=total, classes=[WealthClass(
         key=key, value_rupees=value,
-        share_pct=(Decimal(value) * 100 / Decimal(total)).quantize(
-            Decimal('0.1'), rounding=ROUND_HALF_UP) if total else ZERO,
+        share_pct=(Decimal(value) * 100 / Decimal(positive_total)).quantize(
+            Decimal('0.1'), rounding=ROUND_HALF_UP) if total > 0 and value > 0 else ZERO,
         tracked=key == 'mutual_funds' or value != 0 or ('real_estate' if key == 'real_estate_net' else key) in enabled,
     ) for key, value in rupees.items()], untracked=['direct_stocks', 'fds_bonds', 'us_stocks'],
         market_change=MarketChange(

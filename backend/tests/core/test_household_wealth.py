@@ -113,3 +113,35 @@ def test_fund_exposure_stays_with_mutual_funds(db_session, monkeypatch, wealth_i
     result = _wealth(db_session, monkeypatch, (ctx, base, inputs))
     assert [c.value_rupees for c in result.classes] == [11080872, 378400, 17500000]
     assert result.total_rupees == 28959272
+
+
+def test_negative_real_estate_net_share_is_zero_and_shares_stay_in_range(db_session, monkeypatch, wealth_inputs):
+    ctx, base, inputs = wealth_inputs
+    base = replace(base, real_estate_net=D('-1000000'))
+    result = _wealth(db_session, monkeypatch, (ctx, base, inputs))
+    assert result.total_rupees == 9959272
+    assert [c.value_rupees for c in result.classes] == [10480872, 478400, -1000000]
+    assert [c.share_pct for c in result.classes] == [95.6, 4.4, 0.0]
+    assert all(0 <= c.share_pct <= 100 for c in result.classes)
+
+
+@pytest.mark.parametrize('property_net', ['-10959272', '-12000000'])
+def test_zero_total_has_zero_shares(db_session, monkeypatch, wealth_inputs, property_net):
+    ctx, base, inputs = wealth_inputs
+    base = replace(base, real_estate_net=D(property_net))
+    result = _wealth(db_session, monkeypatch, (ctx, base, inputs))
+    assert result.total_rupees <= 0
+    assert [c.share_pct for c in result.classes] == [0.0, 0.0, 0.0]
+
+
+def test_run_coro_sync_works_inside_a_running_loop():
+    from app.services.dashboard import household_wealth as service
+
+    async def value():
+        await asyncio.sleep(0)
+        return 42
+
+    async def nested():
+        return service.run_coro_sync(value())
+
+    assert asyncio.run(nested()) == 42

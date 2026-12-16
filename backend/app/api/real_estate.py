@@ -1,4 +1,3 @@
-import asyncio
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Annotated, Literal
@@ -32,7 +31,7 @@ from app.services.assets import reminders
 from app.services.notifications import preferences
 from app.services.notifications.templates import _LINES
 from app.services.settings import get_setting
-from app.services.dashboard.household_wealth import household_wealth
+from app.services.dashboard.household_wealth import household_wealth, run_coro_sync
 from app.services.home.context import resolve_scope as resolve_home_scope
 from app.services.real_estate.rent import RecurringItem, monthly_amount
 
@@ -430,7 +429,7 @@ def build_dashboard(db: Session, user_id: UUID, scope: str, on: date) -> Dashboa
     value_sum = sum((r.current_value for r in eligible), Decimal(0))
     excluded = [r for r in rows if not r.performance_eligible]
     ctx = resolve_home_scope(db, db.get(User, user_id), None if scope == 'combined' else UUID(scope))
-    wealth = asyncio.run(household_wealth(db, user_id, ctx, on=on))
+    wealth = run_coro_sync(household_wealth(db, user_id, ctx, on=on))
     net = total('net_value')
     share = (net * 100 / Decimal(wealth.total_rupees)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) \
         if net is not None and wealth.total_rupees > 0 else None

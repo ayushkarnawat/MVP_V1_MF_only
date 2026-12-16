@@ -1,6 +1,8 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
+import pytest
+
 from app.models.metals import MetalRate
 from app.services.gold.estimate_cost import estimate
 from app.models.assets import Asset, GoldDetail
@@ -48,3 +50,22 @@ def test_payload_has_making_charge_pct(db_session):
     db_session.flush()
     result = holding_view(db_session, asset, Decimal('100'), [], None, date(2020, 7, 2))
     assert result.model_dump(mode='json')['making_charge_pct'] == '12'
+
+
+@pytest.mark.parametrize(('precision', 'label'), [
+    ('day', 'daily rate'), ('month', 'monthly average'), ('year', 'annual average'),
+])
+def test_label_matches_precision(db_session, precision, label):
+    _rates(db_session)
+    result = estimate(db_session, fine_grams=Decimal('10'), form='bar',
+                      on=date(2020, 7, 2), precision=precision)
+    assert result.label == label
+
+
+def test_old_rate_beyond_15_days_is_unavailable(db_session):
+    _rates(db_session)
+    assert estimate(db_session, fine_grams=Decimal('10'), form='bar',
+                    on=date(2020, 7, 16), precision='day').rate_per_g == Decimal('6000')
+    with pytest.raises(ValueError, match='No gold rate for this period'):
+        estimate(db_session, fine_grams=Decimal('10'), form='bar',
+                 on=date(2020, 7, 17), precision='day')
