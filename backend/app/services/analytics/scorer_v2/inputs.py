@@ -34,6 +34,30 @@ class SeriesBundle:
     rf_annual_provisional: Decimal | None = None
 
 
+@dataclass(frozen=True)
+class TerValue:
+    value: Decimal
+    month: date
+    stale: bool
+
+
+def _latest_ters(db: Session, scheme_ids: list[UUID], score_date: date) -> dict[UUID, TerValue]:
+    result: dict[UUID, TerValue] = {}
+    rows = db.execute(select(SchemeTer.scheme_id, SchemeTer.ter_value, SchemeTer.reference_period).where(
+        SchemeTer.scheme_id.in_(scheme_ids), SchemeTer.reference_period <= score_date,
+        SchemeTer.ter_value.is_not(None),
+    ).order_by(SchemeTer.reference_period.desc()))
+    for row in rows:
+        if row.scheme_id not in result:
+            result[row.scheme_id] = TerValue(row.ter_value, row.reference_period,
+                                           row.reference_period < score_date.replace(day=1))
+    return result
+
+
+def ter_for(db: Session, scheme_id: UUID, score_date: date) -> TerValue | None:
+    return _latest_ters(db, [scheme_id], score_date).get(scheme_id)
+
+
 def _aligned(rows: list[tuple[date, Decimal]], anchors: list[date]) -> list[Decimal | None]:
     index = 0
     latest: tuple[date, Decimal] | None = None
@@ -79,9 +103,7 @@ def load_inputs(db: Session, group: PeerGroup, as_of: date) -> SeriesBundle:
     index_pe = dict(db.execute(select(IndexPeMonthly.month, IndexPeMonthly.pe).where(
         IndexPeMonthly.index_key == benchmark, IndexPeMonthly.month.in_(months),
     )).all())
-    ter_rows = dict(db.execute(select(SchemeTer.scheme_id, SchemeTer.ter_value).where(
-        SchemeTer.scheme_id.in_(scheme_ids), SchemeTer.reference_period == as_of.replace(day=1),
-    )).all())
+    ter_rows = _latest_ters(db, scheme_ids, as_of)
     return SeriesBundle(
         month_ends=month_ends,
         nav={key: _aligned(rows, month_ends) for key, rows in nav_rows.items()},
@@ -90,5 +112,5 @@ def load_inputs(db: Session, group: PeerGroup, as_of: date) -> SeriesBundle:
         rf_annual_provisional=risk_free_month_end_mean(db, month_ends[-37:]),
         pe_fund_3m={key: _mean_three(values, months) for key, values in fund_pe.items()},
         pe_bench_3m=_mean_three(index_pe, months),
-        ter={key: ter_rows.get(key) for key in scheme_ids},
+        ter={key: ter_rows[key].value if key in ter_rows else None for key in scheme_ids},
     )
