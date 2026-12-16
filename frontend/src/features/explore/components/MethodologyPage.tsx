@@ -150,6 +150,17 @@ export function MethodologyPage(_props: MethodologyPageProps) {
               ))}
             </section>
           ))}
+          <p
+            data-testid="qf-sc-methodology-tie"
+            style={{
+              margin: 0,
+              fontSize: "var(--type-caption-size)",
+              lineHeight: "var(--type-caption-line-height)",
+              color: "var(--ui-text-muted)",
+            }}
+          >
+            {copy.tieLine}
+          </p>
         </>
       )}
     </div>

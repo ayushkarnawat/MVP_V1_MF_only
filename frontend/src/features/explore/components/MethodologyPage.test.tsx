@@ -102,3 +102,10 @@ it("orders the one page heading, version and sections without embedding a score 
   expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   expect(screen.queryByTestId("ex-score-card")).toBeNull();
 });
+
+it("methodology_mentions_full_precision_ranking", async () => {
+  await ready();
+  const tie = screen.getByTestId("qf-sc-methodology-tie");
+  expect(tie).toHaveTextContent(copy.tieLine);
+  expect(tie.textContent).toMatch(/full-precision/i);
+});
