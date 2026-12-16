@@ -175,7 +175,7 @@ def build_composition(
             return CompositionResponse(
                 scheme_id=str(scheme.id), holdings_as_of=None, age_tag=None, stock_count=0,
                 top10=[], allocation=CompositionAllocationOut(market_cap=[], sector=[], asset_type=[]),
-                unclassified_pct="0.0000", kind=kind, debt_profile=profile,
+                unclassified_pct="0.0000", kind=kind, debt_profile=profile, holdings_state="not_loaded",
                 state_notes=debt_state_notes(scheme, None, [], profile, today),
             )
         return Unavailable(reason="no_disclosure")
@@ -202,6 +202,9 @@ def build_composition(
         ),
         unclassified_pct=plain(unclassified, 4),
         kind=kind,
+        holdings_state=("no_ratings" if debt_rows and not any(
+            row.rating_raw or row.rating_bucket not in {None, "unrated"} for row in debt_rows
+        ) else "ok") if kind != "equity" else None,
         debt_profile=profile,
         allocation_rating=rating_allocation(rows) if profile else [],
         allocation_instrument=instrument_allocation(rows) if profile else [],

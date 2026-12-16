@@ -1,6 +1,6 @@
 """Masked email operations and idempotent SES event ingestion."""
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -45,7 +45,10 @@ def tiles(db, now):
     return EmailTiles(sent, delivered, bounced, str((Decimal(bounced)*100/Decimal(sent)).quantize(Decimal("0.1"))) if sent else "0.0")
 
 def log(db, *, cursor):
-    query = select(NotificationDelivery, NotificationKind.label, User.email).join(NotificationKind, NotificationKind.key == NotificationDelivery.kind).outerjoin(User, User.id == NotificationDelivery.account_id).where(NotificationDelivery.channel == "email")
+    now = datetime.now(timezone.utc)
+    query = select(NotificationDelivery, NotificationKind.label, User.email).join(NotificationKind, NotificationKind.key == NotificationDelivery.kind).outerjoin(User, User.id == NotificationDelivery.account_id).where(
+        NotificationDelivery.channel == "email", NotificationDelivery.sent_at >= now-timedelta(days=30),
+        NotificationDelivery.sent_at <= now)
     if cursor is not None:
         query = query.where(NotificationDelivery.created_at < cursor)
     return [EmailLogRow(row.created_at, (email[:1]+"•••@"+email.split("@", 1)[1]) if email and "@" in email else (row.to_masked or "•••"), label, row.status in {"bounced", "complaint"})
