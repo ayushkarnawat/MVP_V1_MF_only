@@ -29,11 +29,11 @@ export async function fetchEmailTiles(): Promise<TodayTile[]> {
   ];
 }
 export async function fetchEmailLog(cursor?: string, status?: "sent"): Promise<EmailRow[]> {
-  const params = new URLSearchParams();
-  if (cursor) params.set("cursor", cursor);
-  if (status) params.set("status", status);
-  const query = params.toString();
-  const rows = await adminFetch<BackendLogRow[]>(`/email/log${query ? `?${query}` : ""}`);
+  const parts: string[] = [];
+  if (cursor) parts.push(`cursor=${encodeURIComponent(cursor)}`);
+  if (status) parts.push(`status=${encodeURIComponent(status)}`);
+  const query = parts.length > 0 ? `?${parts.join("&")}` : "";
+  const rows = await adminFetch<BackendLogRow[]>(`/email/log${query}`);
   return rows.map(row => ({
     at: row.at, at_label: formatStamp(row.at), to_masked: row.to_masked, email_label: row.email_label,
     came_back: row.came_back ? copy.NEW_cameBack : copy.NEW_sent, action_label: "",

@@ -16,7 +16,7 @@ export function AddDataMenu() {
     <summary data-testid="qf-nav-add-data" className="list-none [&::-webkit-details-marker]:hidden cursor-pointer rounded-xl border border-[var(--shell-border-input)] px-4 py-2 text-sm font-semibold text-[var(--shell-text)] hover:bg-[var(--shell-page)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--shell-accent)]">+ Add data</summary>
     <ul className={`absolute right-0 z-40 mt-2 w-64 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-elevated)] p-1 shadow-lg ${gold ? "" : "[&>li:nth-child(2)]:hidden"} ${property ? "" : "[&>li:nth-child(3)]:hidden"}`}
       onKeyDown={event => { if (event.key === "Escape" && details.current) { details.current.open = false; details.current.querySelector("summary")?.focus(); } }}
-      onClick={event => {
+      onClickCapture={event => {
         const link = event.target instanceof Element ? event.target.closest("a") : null;
         if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         if (details.current) details.current.open = false;
