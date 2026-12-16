@@ -12,11 +12,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.admin import AdminUser
+from app.models.admin import AdminAuditLog, AdminUser
 from app.models.reference import Scheme
 from app.models.tax import TaxRuleRow, TaxRuleStatus
 from app.services.admin import reference, tax_admin
 from app.services.admin.audit import audit
+from app.services.admin.roles import has_permission
 from app.services.admin.settings_admin import SettingsError, _change
 from app.services.tax.case_suite import CaseResult, run_case_suite
 from app.services.tax.classes import TaxClass
@@ -92,6 +93,47 @@ _FIELDS = tuple(_RuleInput.model_fields)
 _LABELS = {'equity_oriented': 'Equity-oriented', 'specified': 'Specified mutual fund',
            'other_debt': 'Other debt', 'hybrid': 'Hybrid', 'fof': 'Fund of funds',
            'gold': 'Gold ETF', 'international': 'International', 'other': 'Other', 'income': 'Income'}
+
+# Tax D3: what the Owner may change on the admin Tax rules page. The purchase windows (which
+# rows exist) and the income row's slab and surcharge tables stay with the CA draft flow.
+EDITABLE_FIELDS = ('long_term_after_months', 'stcg_rate', 'ltcg_rate', 'exemption_amount', 'grandfather_date',
+                   'surcharge_cap', 'cess', 'stt_rate', 'stamp_duty_rate', 'elss_lock_in_years',
+                   'stcg_section', 'ltcg_section')
+# Stored as the approval note of an Owner-changed version. It is printed in the customer's tax
+# report (rule table), so it must stay true and must never carry the Owner's private reason.
+OWNER_CHANGE_NOTE = "Changed by Unifolio after the CA's review. Not yet reviewed by the CA."
+
+
+class _Change(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    tax_class: str
+    bought_from: date | None = None
+    bought_before: date | None = None
+    values: dict[str, Any]
+
+
+def _label(tax_class, bought_from, bought_before):
+    label = _LABELS[tax_class]
+    if bought_from:
+        label += f' (bought from {bought_from})'
+    if bought_before:
+        label += f' (bought before {bought_before})'
+    return label
+
+
+def _row_order(row):
+    return list(_LABELS).index(row.tax_class), row.bought_from or date.min
+
+
+def tax_year_of(day: date) -> str:
+    start = day.year if day.month >= 4 else day.year - 1
+    return f'{start}-{(start + 1) % 100:02}'
+
+
+def _owner_changed(row) -> bool:
+    # The CA flow refuses approval by the drafter (OwnDraft), and the seed has neither, so a
+    # version approved by the person who drafted it is an Owner's auto-approved change.
+    return row.approved_by is not None and row.approved_by == row.drafted_by
 
 
 @dataclass(frozen=True)
@@ -184,12 +226,7 @@ class TaxRulesAdminImpl:
         new = {_identity(r): r for r in _version(db, tax_year, b)}
         result = []
         for key in sorted(old.keys() | new.keys(), key=lambda k: tuple(str(x) for x in k)):
-            cls, start, end = key
-            label = _LABELS[cls]
-            if start:
-                label += f' (bought from {start})'
-            if end:
-                label += f' (bought before {end})'
+            label = _label(*key)
             for field in _FIELDS:
                 if field == 'tax_class':
                     continue
@@ -198,7 +235,9 @@ class TaxRulesAdminImpl:
         return result
 
     def case_suite(self, db, tax_year, version_no) -> list[CaseResult]:
-        rows = _version(db, tax_year, version_no)
+        return self._cases(db, tax_year, _version(db, tax_year, version_no))
+
+    def _cases(self, db, tax_year, rows) -> list[CaseResult]:
         # Exercise this version's snapshot even when its publication date is later
         # than the fixed CA examples. Preserve the unsupported-year case (D3).
         first_date = db.scalar(select(func.min(TaxRuleRow.effective_from)).where(
@@ -219,6 +258,103 @@ class TaxRulesAdminImpl:
                 row.stt_rate, row.stamp_duty_rate, row.elss_lock_in_years, row.stcg_section, row.ltcg_section)
 
         return [CaseResult(r.id, r.title, r.passed, _wire(r.got)) for r in run_case_suite(lookup)]
+
+    def page(self, db: Session, actor: AdminUser) -> dict[str, Any]:
+        """Tax D3: every version of the real rule table, newest first, for the admin page."""
+        rows = db.scalars(select(TaxRuleRow)).all()
+        people = {u.id: u.name for u in db.scalars(select(AdminUser).where(AdminUser.id.in_(
+            {x for r in rows for x in (r.drafted_by, r.approved_by, r.activated_by) if x is not None})))}
+        reasons = {a.target: a.reason for a in db.scalars(select(AdminAuditLog).where(
+            AdminAuditLog.action == 'tax_rules.change').order_by(AdminAuditLog.id))}
+        grouped: dict[tuple, list[TaxRuleRow]] = {}
+        for row in rows:
+            grouped.setdefault((row.tax_year, row.version_no), []).append(row)
+        versions = []
+        for (tax_year, version_no), members in grouped.items():
+            members.sort(key=_row_order)
+            first = members[0]
+            versions.append({
+                'tax_year': tax_year, 'version_no': version_no, 'version_label': first.version_label,
+                'status': first.status, 'effective_from': first.effective_from, 'effective_to': first.effective_to,
+                'approval_note': first.approval_note, 'changed_by_owner': _owner_changed(first),
+                'change_reason': reasons.get(f'{tax_year}/{version_no}'),
+                'drafted_by_name': people.get(first.drafted_by), 'approved_by_name': people.get(first.approved_by),
+                'activated_by_name': people.get(first.activated_by), 'activated_on': first.activated_on,
+                'rows': [{**_values(r), 'label': _label(r.tax_class, r.bought_from, r.bought_before)} for r in members],
+            })
+        versions.sort(key=lambda v: (v['effective_from'], v['tax_year'], v['version_no']), reverse=True)
+        live = [r.effective_from for r in rows if r.status in (TaxRuleStatus.ACTIVE, TaxRuleStatus.RETIRED)]
+        return {'can_edit': has_permission(actor.role, 'taxrules.edit'), 'editable_fields': list(EDITABLE_FIELDS),
+                'earliest_effective_from': max(live) + timedelta(days=1) if live else None, 'versions': versions}
+
+    def change(self, db, actor, tax_year, version_no, changes, *, effective_from, reason) -> dict[str, Any]:
+        """Tax D3: the Owner's change to the active rules. Like an Owner's proposal in Rules &
+        settings it is approved at once: a new version, active for sales from effective_from;
+        the old version is retired the day before. Refused if the CA's case suite fails."""
+        with _write(db, actor, 'taxrules.edit', reason) as actor:
+            base = _version(db, tax_year, version_no, lock=True)
+            if any(r.status != TaxRuleStatus.ACTIVE for r in base):
+                raise tax_admin.TaxAdminError(409, 'stale_version')
+            live = db.scalars(select(TaxRuleRow).where(
+                TaxRuleRow.status.in_((TaxRuleStatus.ACTIVE, TaxRuleStatus.RETIRED))).with_for_update()).all()
+            if effective_from <= max(r.effective_from for r in live):
+                raise tax_admin.TaxAdminError(422, 'invalid_effective_from')
+            by_key = {_identity(r): r for r in base}
+            try:
+                parsed = [_Change.model_validate(c) for c in changes]
+                keys = [(c.tax_class, c.bought_from, c.bought_before) for c in parsed]
+                if not parsed or len(set(keys)) != len(keys) or any(k not in by_key for k in keys):
+                    raise ValueError('unknown or repeated rule row')
+                if any(not c.values or not set(c.values) <= set(EDITABLE_FIELDS) for c in parsed):
+                    raise ValueError('field not editable')
+                edits = {key: c.values for key, c in zip(keys, parsed)}
+                new_rows = []
+                for row in base:
+                    data = {field: getattr(row, field) for field in _FIELDS}
+                    data.update(edits.get(_identity(row), {}))
+                    new_rows.append(_RuleInput.model_validate(data))
+                _validate_snapshot(db, new_rows)
+            except (ValueError, ValidationError):
+                raise tax_admin.TaxAdminError(422, 'invalid_change') from None
+            old = {_identity(r): r for r in base}
+            changed_before, changed_after = [], []
+            for new in new_rows:
+                key = _identity(new)
+                fields = [f for f in edits.get(key, {}) if getattr(new, f) != getattr(old[key], f)]
+                if fields:
+                    label = _label(*key)
+                    changed_before.append({'label': label, **_wire({f: getattr(old[key], f) for f in fields})})
+                    changed_after.append({'label': label, **_wire({f: edits[key][f] for f in fields})})
+            if not changed_after:
+                raise tax_admin.TaxAdminError(422, 'no_change')
+            year = tax_year_of(effective_from)
+            number = (db.scalar(select(func.max(TaxRuleRow.version_no)).where(TaxRuleRow.tax_year == year)) or 0) + 1
+            now = datetime.now(timezone.utc)
+            rows = []
+            for new in new_rows:
+                data = new.model_dump()
+                for field in ('slab_choices', 'surcharge_bands'):
+                    if data[field] is not None:
+                        data[field] = {k: [str(x) for x in rates] for k, rates in data[field].items()}
+                rows.append(TaxRuleRow(**data, tax_year=year, version_no=number, version_label=f'v{year[:4]}.{number}',
+                    effective_from=effective_from, status=TaxRuleStatus.ACTIVE, drafted_by=actor.id,
+                    approved_by=actor.id, approved_on=now, approval_note=OWNER_CHANGE_NOTE,
+                    activated_by=actor.id, activated_on=now))
+            # Same safety check as the CA's approval: the known-answer cases must still pass.
+            if any(r.passed is False for r in self._cases(db, year, rows)):
+                raise CaseSuiteFails()
+            for r in live:
+                if r.status == TaxRuleStatus.ACTIVE:
+                    r.status = TaxRuleStatus.RETIRED
+                    r.effective_to = effective_from - timedelta(days=1)
+            db.add_all(rows)
+            db.flush()
+            label = rows[0].version_label
+            audit(db, actor, 'tax_rules.change', f'{year}/{number}',
+                  before={'version': base[0].version_label, 'rows': changed_before},
+                  after={'version': label, 'effective_from': effective_from.isoformat(),
+                         'rows': changed_after, 'retired': base[0].version_label}, reason=reason)
+        return {'tax_year': year, 'version_no': number, 'version_label': label}
 
     def draft(self, db, actor, tax_year, rows, *, effective_from, reason) -> int:
         with _write(db, actor, 'taxrules.draft', reason) as actor:

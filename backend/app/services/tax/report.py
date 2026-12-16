@@ -111,6 +111,8 @@ class TaxReport:
     realised_partial: bool = False
     unrealised_partial: bool = False
     not_included: list[NotIncluded] = field(default_factory=list)
+    # Tax D3: False when a rule version used here was changed by the Owner after the CA review.
+    rules_ca_reviewed: bool = True
 
 
 def _not_included_reason(line: LotLine) -> str:
@@ -282,6 +284,8 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
     rule_rows = db.scalars(select(TaxRuleRow).where(TaxRuleRow.version_label.in_(versions),
         TaxRuleRow.status.in_((TaxRuleStatus.ACTIVE,TaxRuleStatus.RETIRED)))).all()
     notes = sorted({row.approval_note for row in rule_rows if row.approval_note})
+    # An Owner-changed version is approved by the person who drafted it (the CA flow refuses that).
+    ca_reviewed = not any(row.approved_by is not None and row.approved_by == row.drafted_by for row in rule_rows)
     all_realised = [line for part in parts for line in part.realised]
     all_open = [line for part in parts for line in part.unrealised if line.gain is not None]
     not_included = _not_included(parts)
@@ -306,4 +310,4 @@ def tax_report(db: Session, *, member_ids: Sequence[UUID], tax_year: str,
         unrealised_sum(),unrealised_sum('long'),unrealised_sum('short'),
         _amc_gains(all_realised),[part.name for part in parts if part.estimate.slab_missing],
         min((price[1] for price in prices.values() if price is not None),default=None), unavailable, warnings,
-        realised_partial or unrealised_partial, realised_partial, unrealised_partial, not_included)
+        realised_partial or unrealised_partial, realised_partial, unrealised_partial, not_included, ca_reviewed)

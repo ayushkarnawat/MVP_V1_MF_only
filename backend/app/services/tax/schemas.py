@@ -84,3 +84,5 @@ class TaxGainsOut(BaseModel):
     realised_partial: bool = False
     unrealised_partial: bool = False
     not_included: list[NotIncludedOut] = Field(default_factory=list)
+    # Tax D3: False when the rules used were changed by the Owner after the CA review.
+    rules_ca_reviewed: bool = True
