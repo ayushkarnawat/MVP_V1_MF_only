@@ -33,5 +33,5 @@ it("shares_chip_flags_and_growth_note", () => {
   render(<FundScoresPage data={{ ...data, rows: data.rows.map((r, i) => i === 0 ? { ...r, idcw_growth_twin: true } : r) }} />);
   expect(within(screen.getByTestId(`print-fund-scores-band-${data.rows[0].scheme_id}`)).getByTestId("score-band-pill")).toHaveTextContent(data.rows[0].band as string);
   expect(screen.getByText(exploreScoreCardCopy.growthTwin)).toBeInTheDocument();
-  for (const label of ["PROVISIONAL", "SMALL PEER GROUP", "DATA INCOMPLETE: PE"]) expect(screen.getByText(label)).toBeInTheDocument();
+  for (const label of ["PROVISIONAL", "SMALL PEER GROUP", "P/E missing for now"]) expect(screen.getByText(label)).toBeInTheDocument();
 });

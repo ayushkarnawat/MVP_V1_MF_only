@@ -80,7 +80,7 @@ async function addNewPerson() {
   if (!child) throw new Error("Missing Child chip");
   fireEvent.click(child);
   fireEvent.click(screen.getByTestId("mf-a-submit"));
-  await waitFor(() => expect(screen.getByTestId("qf-nav-import-overlay")).toBeInTheDocument());
+  await screen.findByLabelText("Import member");
 }
 
 describe("ImportProvider: new person", () => {
@@ -88,9 +88,9 @@ describe("ImportProvider: new person", () => {
     mount();
     await addNewPerson();
     expect(screen.queryByTestId("mf-a-success")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Route path")).toHaveTextContent(origin);
+    expect(screen.getByLabelText("Route path")).toHaveTextContent("/import");
     expect(JSON.parse(screen.getByLabelText("Route state").textContent ?? "null"))
-      .toEqual({ importOverlay: true, importMemberId: newMember.id, newPerson: true });
+      .toMatchObject({ origin, newPerson: true });
   });
 
   it("after_add_member_the_import_route_opens_for_the_new_member_id", async () => {
@@ -107,7 +107,7 @@ describe("ImportProvider: new person", () => {
     mount();
     await addNewPerson();
     fireEvent.click(await screen.findByTestId("mf-am-skip"));
-    await waitFor(() => expect(screen.queryByTestId("qf-nav-import-overlay")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByLabelText("Import member")).not.toBeInTheDocument());
     expect(screen.queryByTestId("mf-am-steps")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Household members")).toHaveTextContent("Arjun Sharma");
     const state: unknown = JSON.parse(screen.getByLabelText("Route state").textContent ?? "null");
