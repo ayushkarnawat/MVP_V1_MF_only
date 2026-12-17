@@ -42,3 +42,15 @@ it('reminders panel shows three kinds and "Remind me" (G14)', () => {
   fireEvent.click(screen.getByRole("button", { name: "Remind me" }));
   expect(onRemindMe).toHaveBeenCalledWith({ holding_id: reminders.holding_id, kind: "sgb_early_exit", date: "2026-10-28" });
 });
+
+it("past_holdings_empty_shows_sentence_and_no_table_headers", () => {
+  render(<PastHoldingsTab data={{ ...past, holdings: [] }} />);
+  expect(screen.getByTestId("gd-past-empty")).toHaveTextContent("No past holdings yet.");
+  expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
+});
+
+it("past_holdings_with_rows_unchanged", () => {
+  render(<PastHoldingsTab data={past} />);
+  expect(screen.queryByTestId("gd-past-empty")).not.toBeInTheDocument();
+  expect(screen.getAllByRole("columnheader")).toHaveLength(7);
+});

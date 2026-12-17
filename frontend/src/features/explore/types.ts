@@ -1298,11 +1298,15 @@ export interface MissingTag {
   key: "returns" | "consistency" | "risk" | "cost" | "fund_size" | "manager";
   status: "unavailable";
   reason: "history_under_3_years" | "history_under_48_months" | "no_category_benchmark" | "no_risk_data" | "no_cost_data" | "no_size_data" | "no_manager_rows" | "pool_under_minimum";
+  expense_ratio_value?: string | null;
+  expense_ratio_as_of?: string | null;
 }
 export const missingTagSchema = obj<MissingTag>({
   key: lit("returns", "consistency", "risk", "cost", "fund_size", "manager"),
   status: lit("unavailable"),
   reason: lit("history_under_3_years", "history_under_48_months", "no_category_benchmark", "no_risk_data", "no_cost_data", "no_size_data", "no_manager_rows", "pool_under_minimum"),
+  expense_ratio_value: optional(nullable(decimal)),
+  expense_ratio_as_of: optional(nullable(str)),
 });
 
 export interface LevelTag {
@@ -1444,6 +1448,8 @@ export interface ContextItem {
   better: "higher" | "lower";
   placement: ReportPlacement | null;
   placement_reason: "pool_under_minimum" | "no_value" | null;
+  expense_ratio_value?: string | null;
+  expense_ratio_as_of?: string | null;
 }
 export const contextItemSchema = obj<ContextItem>({
   key: lit("ret_3y", "sharpe_3y", "volatility_3y", "max_drawdown_3y", "ter"),
@@ -1452,6 +1458,8 @@ export const contextItemSchema = obj<ContextItem>({
   better: lit("higher", "lower"),
   placement: nullable(reportPlacementSchema),
   placement_reason: nullable(lit("pool_under_minimum", "no_value")),
+  expense_ratio_value: optional(nullable(decimal)),
+  expense_ratio_as_of: optional(nullable(str)),
 });
 
 export interface NumbersWithContext {
@@ -1622,6 +1630,7 @@ export type UpdateCode = "manager_added" | "manager_left" | "ter_up" | "ter_down
 export interface UpdateItem {
   id: string; origin: "news" | "unifolio"; kind: UpdateNewsKind; official: boolean; headline: string;
   code: UpdateCode | null; facts: Record<string, string | number> | null; source_label: string; occurred_on: string; url: string | null;
+  link_kind?: "source" | "fund_page" | "none";
 }
 export interface UpdateKindCounts {
   all: number; manager_change: number; strategy: number; portfolio: number; regulatory: number; flows: number; other: number;
@@ -1658,6 +1667,7 @@ export const fundUpdatesReadySchema = obj<FundUpdates>({
     source_label: str,
     occurred_on: date,
     url: nullable(str),
+    link_kind: optional(lit("source", "fund_page", "none")),
   })),
 });
 export const fundUpdatesUnavailableSchema = obj<FundUpdatesUnavailable>({ status: lit("unavailable"), reason: lit("no_updates") });

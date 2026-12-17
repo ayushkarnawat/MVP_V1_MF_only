@@ -99,6 +99,28 @@ it("explains an undersized pool without showing tags", () => {
   expect(screen.queryByTestId("ex-ov-report-tag")).not.toBeInTheDocument();
 });
 
+it("report_card_shows_ratio_when_no_percentile", () => {
+  mount(
+    card((value) => {
+      value.tags[3] = {
+        key: "cost",
+        status: "unavailable",
+        reason: "no_cost_data",
+        expense_ratio_value: "0.38",
+        expense_ratio_as_of: "2026-10",
+      };
+    })
+  );
+  expect(tag("cost").getByTestId("ex-ov-report-line")).toHaveTextContent("Expense ratio 0.38%.");
+});
+
+it("report_card_keeps_comparison_sentence_when_percentile_exists", () => {
+  mount();
+  expect(tag("cost").getByTestId("ex-ov-report-line")).toHaveTextContent(
+    fill(copy.costLine, { pct: formatPercent("61.0", { digits: 0 }) })
+  );
+});
+
 it("percentile_line_hidden_when_rank_switch_off", () => {
   mount(card(value => { value.pool.flag = "not_ranked"; }));
   expect(screen.getByTestId("ex-ov-report")).toBeInTheDocument();

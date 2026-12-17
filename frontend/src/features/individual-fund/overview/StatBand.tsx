@@ -316,9 +316,12 @@ export function StatBand({ summary, refreshing, composition, mode = "portfolio" 
   return (
     <section
       aria-label="Fund summary"
-      className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
+      className="flex flex-col gap-4"
     >
-      <div className="rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-4">
+      <div
+        data-testid="qf-stat-band-box"
+        className="w-full rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-4"
+      >
         {renderFigures()}
       </div>
       {mode === "portfolio" && <FundScoreSection schemeId={summary.scheme.id} />}

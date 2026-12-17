@@ -554,6 +554,9 @@ export const exploreOverviewExtrasCopy = {
   contextLabels: { ret_3y: "3Y return", sharpe_3y: "Sharpe ratio", volatility_3y: "Standard deviation", max_drawdown_3y: "Max drawdown", ter: "Expense ratio" },
   contextBetter: "Better than {pct} of similar funds",
   contextNoPlacement: "Too few similar funds to compare.",
+  // Owner-approved 17 Dec 2026 (round 2).
+  expenseAsOf: "as of {month} {year}",
+  expenseRatioLine: "Expense ratio {value}%.",
   compare: "{month} vs {previous}",
   newStocks: "+ {n} new stocks",
   newStock: "+ 1 new stock",
