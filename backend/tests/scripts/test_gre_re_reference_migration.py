@@ -17,6 +17,6 @@ def test_reference_migration_creates_seeds_and_downgrades():
             migration.upgrade()
             assert {"pin_directory", "stamp_duty_rules"} <= set(inspect(connection).get_table_names())
             assert connection.scalar(text("SELECT count(*) FROM stamp_duty_rules")) == 18
-            assert connection.scalar(text("SELECT count(*) FROM stamp_duty_rules WHERE state_code != 'MH' OR source_notification_url IS NOT NULL")) == 0
+            assert connection.scalar(text("SELECT count(*) FROM stamp_duty_rules WHERE state_code != 'MH'")) == 0
             migration.downgrade()
             assert not set(inspect(connection).get_table_names())

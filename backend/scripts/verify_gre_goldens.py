@@ -128,10 +128,10 @@ def main():
         check("rr_difference_percent", (D(rr["current_value"]) / reference - 1) * 100,
               rr["expected_difference_percent"], D("0.01"))
 
-        # Fixed MH urban male example: 7% duty and 1% registration capped at 30,000.
+        # Fixed MH metro-cess male example (from 1 Apr 2022): 5% duty + 1% cess = 6%, and 1% registration capped at 30,000.
         stamp = estate["stamp_duty"]
         price = D(stamp["price"])
-        prefill = price * D("0.07") + min(price * D("0.01"), D("30000"))
+        prefill = price * D("0.06") + min(price * D("0.01"), D("30000"))
         check("stamp_prefill", prefill, stamp["computed_prefill"])
         override = D(stamp["override"])
         capital_cost = sum((-D(f["amount"]) for f in estate["properties"][0]["capital_flows"]

@@ -110,6 +110,7 @@ def test_new_fields_default_empty():
     assert {key: value for key, value in response.items() if key not in golden} == {
         "kind": "equity",
         "debt_profile": None,
+        "holdings_state": None,
         "allocation_rating": [],
         "allocation_instrument": [],
         "allocation_maturity": [],

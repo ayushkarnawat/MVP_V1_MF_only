@@ -12,7 +12,7 @@
     "holdings_as_of": "2026-09-30",
     "current_value": "120.00"
   },
-  "overlap_pct": "18.0000",
+  "overlap_pct": "18.00",
   "counts": {
     "unique_a": 9,
     "common": 3,

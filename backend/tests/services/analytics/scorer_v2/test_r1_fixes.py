@@ -140,8 +140,10 @@ def test_04_old_full_history_gap_never_becomes_provisional(sample):
     assert row.score is None and row.tier == 'FULL'
 
 
-def test_05_ranks_use_displayed_score_ties():
-    assert rank_scores({'a': D('72.41'), 'b': D('72.38'), 'c': D('70')}) == {'a': 1, 'b': 1, 'c': 3}
+def test_05_ranks_use_full_precision_scores():
+    # QA fixes C1-5 (16 Dec 2026): ranks use the full-precision score, so 72.41 and 72.38 are different ranks.
+    assert rank_scores({'a': D('72.41'), 'b': D('72.38'), 'c': D('70')}) == {'a': 1, 'b': 2, 'c': 3}
+    assert rank_scores({'a': D('72.41'), 'b': D('72.41'), 'c': D('70')}) == {'a': 1, 'b': 1, 'c': 3}
 
 
 @pytest.mark.parametrize('new,status', [('75.04', 'PUBLISHED'), ('75.05', 'HELD'), ('44.96', 'PUBLISHED')])

@@ -17,7 +17,7 @@ def _asset_consent_given(client):
     client.app.dependency_overrides.pop(get_asset_user, None)
 
 
-PARAMS = dict(state_code="MH", property_kind="residential", area_kind="urban", buyer_kind="male", price="7500000", on="2026-12-10")
+PARAMS = dict(state_code="MH", property_kind="residential", area_kind="metro_cess", buyer_kind="male", price="7500000", on="2026-12-10")
 
 
 def test_places_pin_route(client):
@@ -53,8 +53,10 @@ def test_stamp_duty_route(client):
     for key in ("base_value", "duty_pct", "cess_pct", "stamp_duty", "registration_pct", "registration_cap", "registration", "total"):
         assert isinstance(body[key], str)
     from decimal import Decimal
-    assert Decimal(body["total"]) == Decimal("555000")
-    assert body["source_notification_url"] is None
+    assert Decimal(body["total"]) == Decimal("480000")  # 5% duty + 1% cess on 75 lakh = 450000, plus 30000 registration
+    assert body["source_notification_url"].startswith("https://")
+    # Pune (urban) rows are switched off until the second 1% is confirmed.
+    assert client.get("/real-estate/stamp-duty", params=PARAMS | {"area_kind": "urban"}, headers=headers).json() is None
     assert client.get("/real-estate/stamp-duty", params=PARAMS | {"state_code": "DL"}, headers=headers).json() is None
     for field, value in (("price", "-1"), ("price", "NaN"), ("rr_value", "-1"), ("property_kind", "invalid"), ("buyer_kind", "invalid")):
         assert client.get("/real-estate/stamp-duty", params=PARAMS | {field: value}, headers=headers).status_code == 422

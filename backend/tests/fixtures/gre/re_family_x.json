@@ -10,7 +10,7 @@
     "All current values have snapshot date 2026-09-30; Baner valuation history dates are from the PDF. Non-Baner valuation sources are synthetic self-estimates. Lonavala valuation date 2025-07-30 is derived by subtracting the PDF oldest-valuation 14 months from 2026-09-30.",
     "Baner annual expenses 60000 maintenance and 20000 property tax are dated 2026-09-30 as a synthetic annual settlement. No other expenses were given.",
     "Spec 12.C.2 RR uses full precision 1200 / 10.764 * 1.2 * 80000 = 10702341.137... and difference 26.140625%, not PDF rounded 10700000 / 26.2%.",
-    "Stamp duty fixture includes registration: explicit 500000 overrides computed 555000. Computed prefill uses the available rule date 2026-12-10, not the historical 2021 purchase; historical law is not asserted."
+    "Stamp duty fixture includes registration: explicit 500000 overrides computed 480000. Computed prefill uses the available rule date 2026-12-10, not the historical 2021 purchase; historical law is not asserted."
   ],
   "expected": {
     "value": "85000000",
@@ -45,7 +45,7 @@
   "stamp_duty": {
     "price": "7500000",
     "override": "500000",
-    "computed_prefill": "555000",
+    "computed_prefill": "480000",
     "rule_date": "2026-12-10"
   },
   "properties": [

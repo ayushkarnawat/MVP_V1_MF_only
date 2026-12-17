@@ -94,10 +94,10 @@ def test_stamp_duty_fixture_overrides_prefill(db_session):
     inputs = fixture("re_family_x.json")["stamp_duty"]
     load_seed(db_session)
     prefill = estimate(db_session, state_code="MH", property_kind="residential",
-                       area_kind="urban", buyer_kind="male", price=D(inputs["price"]),
+                       area_kind="metro_cess", buyer_kind="male", price=D(inputs["price"]),
                        rr_value=None, on=date.fromisoformat(inputs["rule_date"]))
     assert prefill is not None
-    assert prefill.total == D("555000")
+    assert prefill.total == D("480000")
     assert resolve_amount(prefill, override=D(inputs["override"])) == D("500000")
 
 
