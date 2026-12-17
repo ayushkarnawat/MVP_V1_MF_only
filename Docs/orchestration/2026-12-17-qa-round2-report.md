@@ -356,3 +356,27 @@ Both tax PDFs (one member and the family), the whole Home wealth block, the Inve
 
 ### Add to the manager's read-only prompt
 "(7) For the Chain gold holding of the test family: show its purchase date, purity, price precision (day, month or year), the rate and rate date used, making charge percent and the stored invested and value amounts."
+
+## B7. The manager's server log (17 Dec evening), read and explained
+| Item | What the server showed | What it means |
+|---|---|---|
+| RT-03 export failures | Three whole-family page exports (28 sections) at 09:53, 09:55 and 09:56 UTC (15:23, 15:25, 15:26 IST) each waited the full 60 seconds, then failed with 0 bytes. The page printer's only blocked request was a font from Google (`/css2`), which also shows on the exports that worked, so it is harmless. In the first run three `/household/aggregate/...` calls (allocation, holdings six times, tax-gains) were still unfinished at 60 seconds. In the next two, every call finished, yet the page never said "ready" | Two causes. (a) The print page asks the family-wide numbers six times over for the same holdings, slowly. (b) Even when the numbers arrive, one of the 28 sections never tells the page it is done, so the page waits until it times out. The Tax reports use a different, smaller page and are not affected. The release fix (job id in the address) was right for the Tax report but not for this page |
+| Old link | `ls-staging.unifolio.in` returns 404 because the folder Caddy serves for it, `/srv/frontend`, is **empty**. The folder was last changed on 16 Dec 05:53 UTC | It broke on **16 Dec**, one day before our release, so it is not caused by the QA-fixes deploy. Round 1 passed it on 15 Dec. Nothing in the repo refills that folder. Decision below |
+| PIN directory | `pin_directory` has 0 rows | Confirmed: nothing to look up until the CSV is loaded |
+| Scorer, Parag Parikh | Expense ratio is 0.69 in Sep and Oct, empty for Nov. The published November score (87.95) records the cost part as missing and counts it as 50 | Confirmed. The fixed code uses 0.69, so the score changes on rebuild. Manager step "Rankings rebuild" |
+| Gold rates | 22k 11,453.20 to 11,429.92; 24k 12,503.50 to 12,478.08 (1 Dec to 16 Dec) | That is a fall of 0.203%, so "rate fell 0.2%" is **correct** |
+| Gold "down ₹213" | not asked of the server | The month gain is closing value minus opening value minus money added, and it includes SGB interest. All 43.82 fine grams at the 0.2% fall would be about ₹1,100, interest pulls it up, so ₹213 may be right. It cannot be settled without the month's opening value, closing value, money added and interest. Added to the next manager prompt |
+| Delhi house, two rows | Two identical rows, 1 Jan 2026, ₹1,00,00,000, source "purchase", saved at 12:36:24 and 12:39:49 UTC on 15 Dec | The property was created once (one purchase row at creation); a second purchase-valued entry was saved about three minutes later (most likely "Update value" with the purchase price), and the code allows an identical row. Harmless, fix is to skip an identical row (G10) |
+
+### New finding
+| # | Severity | What | Plan |
+|---|---|---|---|
+| G18 | **HIGH** | Analytics "Export PDF" for the family fails every time (RT-03) | (1) The print page must say which sections are still waiting when it times out, and the server must log them, so a failure names itself. (2) Fix the section that never reports. (3) Stop asking six times for the same holdings: share one request across the page. Then re-test RT-03 |
+
+### Decision needed: the old link
+The old address has had no site behind it since 16 Dec. Recommended: make it **redirect to `ls-redesign.unifolio.in`** (same path), a one-line change the manager makes in the web server config. The alternative is rebuilding the old site, which nobody uses now.
+
+### Second read-only prompt for the manager's Claude (small)
+```
+READ-ONLY on the VM, change nothing, one report. (1) Chain gold holding of the test family: show purchase date, purity, price precision (day/month/year), the rate and rate date used, making charge percent, stored invested and value. (2) Family gold "this month" for 1 Dec to 17 Dec 2026: month-opening value, closing value, net money added, income (SGB interest) in the month, and the resulting gain. (3) List the files in /opt/unifolio-redesign/deploy/leapswitch that mention MAIN_FRONTEND_DIST, and show that variable's value in .env (no other variables).
+```
