@@ -35,3 +35,9 @@ Blanket approval given in chat for every item below. Lines marked (drafted) had 
 - Tax PDF last page: "These figures use tax rules version 2026.1. A few inputs are still being confirmed, so treat them as estimates and check with your tax adviser."
 - Gold, Past holdings empty: "No past holdings yet."
 - Profile menu item: "Data sources"
+
+## Added 17 Dec 2026, round 2 (owner approved in chat)
+- Scores table flags: "Expense ratio missing for now", "P/E missing for now".
+- Rank cell: "Not ranked yet"; tooltips "Needs more history", "Too few funds in its group", "Data missing".
+- Expense ratio: "as of {month} {year}" and "Expense ratio {value}%."
+Lanes built these as TODO(copy) constants (A2-2, A2-3): Claude removes the markers at review.
