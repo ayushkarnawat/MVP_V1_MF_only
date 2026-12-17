@@ -1192,3 +1192,6 @@ The merge of the prepared V1 retirement (`batch/sv2-retire`, Codex-15's SB-16, m
 - **Reminder fallback date:** the second month of scores lands about 22 Jan 2027 (`scorer-v2-monthly` runs on the 22nd), so the Scorer insight-line reminder fires then, not on 16 Jan.
 - **Stamp duty:** Maharashtra (Pune) only, and only from an official rate table with effective dates; Delhi stays "no_rules". No rate is ever guessed.
 - **Tax engine stays unfinished** until the CA's answers arrive; Tax D3 and D4 belong to the manager. The Tax report and every PDF export fail on staging with `print_error`: a server printing-setup problem, not a tax problem.
+
+### 2026-12-17: Gold rate backfill approved for staging
+Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-from 2026-10-10` on `refresh_metal_rates_daily.py`, rebuilding the 24K gap (10 Oct to 10 Dec) from the stored gold ETF NAV history. A few days around fund unit splits may stay empty. It goes into the staging guide as a required step, run by the manager. Follow-up after staging: make `ter-daily` fail loudly when AMFI returns 429 (it logs success today, so nobody is alerted).
