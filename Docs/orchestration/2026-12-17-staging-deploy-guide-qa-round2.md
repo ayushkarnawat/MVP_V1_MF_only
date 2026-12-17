@@ -1,6 +1,6 @@
 # Staging deploy guide: QA round-2 fixes, 17 Dec 2026
 
-**Tag: `qa-fixes-rc2` = `5eebc522c4a5190ba529e2568128df57216edeaf` (branch `release/qa-fixes-2`, pushed). Alembic head stays `0099`: there is NO migration in this release.** Staging now runs `qa-fixes-rc1` (`8492aff02655918e6090a1d49ba0b4e4344c2e39`).
+**Tag: `qa-fixes-rc2` = `36a7d8f1dae94b14ff848be238dd5c7fedda85e8` (branch `release/qa-fixes-2`, pushed). Alembic head stays `0099`: there is NO migration in this release.** Staging now runs `qa-fixes-rc1` (`8492aff02655918e6090a1d49ba0b4e4344c2e39`).
 
 **Run by the manager's Claude, start to finish, in one go.** Everything that can be checked or fixed is in this guide, so nothing needs a second round. Stop only at a STOP or a GATE. At the end write ONE report (see "Final report").
 
@@ -23,7 +23,7 @@ Rules: one command at a time, show its output; `sudo docker compose ...` with `<
 ## Part A (terminal A): prove it before touching the VM
 **A1. The tag.**
 ```bash
-git fetch origin --tags --force && git rev-parse "qa-fixes-rc2^{commit}"   # must equal 5eebc522c4a5190ba529e2568128df57216edeaf
+git fetch origin --tags --force && git rev-parse "qa-fixes-rc2^{commit}"   # must equal 36a7d8f1dae94b14ff848be238dd5c7fedda85e8
 git merge-base --is-ancestor qa-fixes-rc1 qa-fixes-rc2 && echo rc1-contained
 git ls-remote origin refs/tags/qa-fixes-rc2
 ```
@@ -64,7 +64,7 @@ If items 1 to 3 show a stored-data fault (not a code fault), report it and do NO
 cd /opt/unifolio-redesign && git branch -f before-qafix2 HEAD && git rev-parse before-qafix2
 git checkout -B "<VM_BRANCH from B1>" qa-fixes-rc2 && git rev-parse HEAD && git status --short
 ```
-`HEAD` must equal `5eebc522c4a5190ba529e2568128df57216edeaf`. **Do not print `.env`.**
+`HEAD` must equal `36a7d8f1dae94b14ff848be238dd5c7fedda85e8`. **Do not print `.env`.**
 
 **C3. Build the back end and keep a rollback image.**
 ```bash
