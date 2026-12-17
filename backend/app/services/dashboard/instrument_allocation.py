@@ -77,7 +77,7 @@ def compute_instrument_allocation(
         # Only the property bucket takes its value from the wealth object (net of loans). Mutual-fund and gold buckets keep
         # their own values: gold funds belong to the Gold bucket here but to Mutual Funds in the wealth bar, by design.
         for row in wealth.classes:
-            if row.key == 'real_estate_net' and row.tracked:
+            if row.key == 'real_estate_net' and row.tracked and 'Real Estate' in values:
                 values['Real Estate'] = Decimal(row.value_rupees)
     shares = rounded_shares(values)
     for row in result:

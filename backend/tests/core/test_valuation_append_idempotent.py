@@ -39,3 +39,12 @@ def test_same_value_different_source_adds_a_row(db_session, asset):
     for source in ('self', 'broker'):
         append(db_session, asset.id, ValuationIn(as_of=date(2026, 1, 1), value=Decimal('100'), source=source))
     assert db_session.query(AssetValuation).filter_by(asset_id=asset.id).count() == 2
+
+
+def test_a_correction_back_to_an_earlier_value_is_kept(db_session, asset):
+    # 100, then 200, then 100 on the same date: the third is a real correction, not a repeat of the newest row.
+    day = date(2026, 1, 1)
+    for amount in ('100', '200', '100'):
+        append(db_session, asset.id, ValuationIn(as_of=day, value=Decimal(amount), source='self'))
+    rows = db_session.query(AssetValuation).filter_by(asset_id=asset.id, as_of=day).all()
+    assert len(rows) == 3

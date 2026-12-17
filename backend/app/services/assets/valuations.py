@@ -32,12 +32,12 @@ def append(db: Session, asset_id: UUID, valuation: ValuationIn) -> AssetValuatio
         raise ValueError('Asset not found')
     if valuation.as_of > today_ist():
         raise ValueError('Valuation date cannot be in the future')
-    existing = db.scalar(select(AssetValuation).where(
-        AssetValuation.asset_id == asset_id, AssetValuation.as_of == valuation.as_of,
-        AssetValuation.value == valuation.value, AssetValuation.source == valuation.source)
-        .order_by(AssetValuation.created_at, AssetValuation.id).limit(1))
-    if existing is not None:
-        return existing
+    # Skip only a repeat of the most recent row for this date: 100, then 200, then 100 again is a real correction.
+    newest = db.scalar(select(AssetValuation).where(
+        AssetValuation.asset_id == asset_id, AssetValuation.as_of == valuation.as_of)
+        .order_by(AssetValuation.created_at.desc(), AssetValuation.id.desc()).limit(1))
+    if newest is not None and newest.value == valuation.value and newest.source == valuation.source:
+        return newest
     row = AssetValuation(asset_id=asset_id, **valuation.model_dump())
     db.add(row)
     db.flush()
