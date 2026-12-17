@@ -2,6 +2,7 @@ import asyncio
 import base64
 import json
 import logging
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -100,7 +101,21 @@ def print_url(frontend_base_url: str, path: str, token: str, encoded_options: st
     return url
 
 
-def network_guard(frontend: str, api: str, proof: str) -> tuple[Callable[["Route"], Awaitable[None]], list[int]]:
+_ID_PARTS = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-f]{32}")
+_DIAG_LIMIT = 20
+
+
+def diag_path(url: str) -> str:
+    """Request path for the failure log: no host, query or fragment, ids replaced, so it holds nothing private."""
+    return _ID_PARTS.sub("{id}", urlsplit(url).path)[:120]
+
+
+def note(diag: list[str] | None, text: str) -> None:
+    if diag is not None and len(diag) < _DIAG_LIMIT:
+        diag.append(text)
+
+
+def network_guard(frontend: str, api: str, proof: str, diag: list[str] | None = None) -> tuple[Callable[["Route"], Awaitable[None]], list[int]]:
     blocked = [0]
 
     async def handler(route: "Route") -> None:
@@ -116,6 +131,7 @@ def network_guard(frontend: str, api: str, proof: str) -> tuple[Callable[["Route
             target = ""
         if target not in (frontend, api):
             blocked[0] += 1
+            note(diag, "blocked " + diag_path(request.url))
             await route.abort()
             return
         # A permitted API fetch must not turn into a top-level navigation.
@@ -132,12 +148,16 @@ def network_guard(frontend: str, api: str, proof: str) -> tuple[Callable[["Route
             response = await route.fetch(headers=headers, max_redirects=0)
             if 300 <= response.status < 400:
                 blocked[0] += 1
+                note(diag, "redirect-blocked " + diag_path(request.url))
                 await route.abort()
                 return
+            if response.status >= 400:
+                note(diag, "%d %s" % (response.status, diag_path(request.url)))
             await route.fulfill(response=response)
         except Exception:
             # Playwright request exceptions can include headers; never let them escape.
             blocked[0] += 1
+            note(diag, "request-error " + diag_path(request.url))
             with suppress(Exception):
                 await route.abort()
 
@@ -187,6 +207,7 @@ async def _print_pdf(job_id: str, user_id: uuid.UUID, *, path: str, fragment: di
     timings = timings or ExportTimings()
     page = context = None
     blocked = [0]
+    diag: list[str] = []
     slot_started = _timing_clock()
     async with acquire_browser(user_id) as browser:
         timings.slot_wait_ms = int((_timing_clock() - slot_started) * 1000)
@@ -202,7 +223,7 @@ async def _print_pdf(job_id: str, user_id: uuid.UUID, *, path: str, fragment: di
                 java_script_enabled=True, accept_downloads=False, locale="en-IN", service_workers="block",
             ))
             context = page.context
-            handler, blocked = network_guard(frontend, api, issued.proof)
+            handler, blocked = network_guard(frontend, api, issued.proof, diag)
             await context.route("**/*", handler)
             navigated = asyncio.Event()
 
@@ -216,6 +237,8 @@ async def _print_pdf(job_id: str, user_id: uuid.UUID, *, path: str, fragment: di
                     navigated.set()
 
             page.on("framenavigated", on_navigation)
+            page.on("console", lambda m: note(diag, "console " + _ID_PARTS.sub("{id}", m.text.split("?")[0])[:120]) if m.type == "error" else None)
+            page.on("pageerror", lambda e: note(diag, "pageerror " + _ID_PARTS.sub("{id}", str(e).split("?")[0])[:120]))
             _check(job_id, navigated)
             encoded = base64.urlsafe_b64encode(json.dumps(fragment, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).rstrip(b"=").decode("ascii")
             url = print_url(settings.frontend_base_url, path, issued.token, encoded, job_id)
@@ -343,3 +366,5 @@ async def run_export(job_id: str, user_id: uuid.UUID, options: ExportOptions,
         _logger.info("export finished: status=%s scope_kind=%s sections=%d duration_ms=%d pdf_bytes=%d blocked_requests=%d two_pass=%s",
                      status, scope_kind, len(options.section_ids), int((_clock() - started) * 1000), size, blocked[0], "yes" if two_pass else "no")
         _logger.info("export timing: %s pdf_bytes=%d", timings.log_fields(), size)
+        if diag and status != "ready":
+            _logger.warning("export diag: %s", " | ".join(diag))
