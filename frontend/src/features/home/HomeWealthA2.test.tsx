@@ -6,7 +6,7 @@ import { fixture } from "./fixtures";
 import { ShareOfWealth } from "./ShareOfWealth";
 import { Allocation } from "./sections/Allocation";
 import { WealthCard } from "./sections/WealthCard";
-import type { AllocationResponse, BenchmarksResponse, WealthSeriesResponse } from "./types";
+import type { AllocationResponse, BenchmarksResponse, HomePeriod, WealthSeriesResponse } from "./types";
 
 vi.mock("@/components/ui/charts", () => ({
   LineAreaChart: () => <div data-testid="line-chart" />,
@@ -14,14 +14,14 @@ vi.mock("@/components/ui/charts", () => ({
 
 const contractWealth = contractBData as ContractBWealth;
 
-function renderWealthCard() {
+function renderWealthCard(period: HomePeriod = "1M") {
   return render(
     <WealthCard
       status="data"
       data={fixture<WealthSeriesResponse>("wealth_1m_family_benchmark")}
       scope="aggregate"
       memberName={null}
-      period="1M"
+      period={period}
       onPeriodChange={vi.fn()}
       customRange={{ from: null, to: null }}
       onCustomRangeChange={vi.fn()}
@@ -94,5 +94,46 @@ describe("Home wealth A2-2", () => {
     expect(screen.getByTestId("qf-home-market-change-label")).toHaveTextContent(
       "(market-priced assets only)"
     );
+  });
+
+  it("wealth_badge_uses_contract_change_for_1d", () => {
+    renderWealthCard("1D");
+    const badge = screen.getByTestId("change-badge");
+    expect(badge).toHaveTextContent("₹71,200");
+    expect(badge).toHaveTextContent("+0.70%");
+  });
+
+  it("wealth_badge_uses_period_change_for_1m", () => {
+    renderWealthCard("1M");
+    const badge = screen.getByTestId("change-badge");
+    expect(badge).toHaveTextContent("₹116");
+    expect(badge).toHaveTextContent("+2.28%");
+  });
+
+  it("wealth_badge_label_follows_period", () => {
+    const { rerender } = renderWealthCard("1D");
+    expect(screen.getByTestId("qf-home-market-change-label")).toHaveTextContent("Portfolio change today");
+    rerender(
+      <WealthCard
+        status="data"
+        data={fixture<WealthSeriesResponse>("wealth_1m_family_benchmark")}
+        scope="aggregate"
+        memberName={null}
+        period="1Y"
+        onPeriodChange={vi.fn()}
+        customRange={{ from: null, to: null }}
+        onCustomRangeChange={vi.fn()}
+        today="2026-10-23"
+        benchmarkOptions={fixture<BenchmarksResponse>("benchmarks_family").options}
+        benchmarks={["nifty_50"]}
+        onBenchmarksChange={vi.fn()}
+        hidden={false}
+        onToggleHidden={vi.fn()}
+        onRetry={vi.fn()}
+        onImport={vi.fn()}
+        contractWealth={contractWealth}
+      />
+    );
+    expect(screen.getByTestId("qf-home-market-change-label")).toHaveTextContent("Portfolio change this year");
   });
 });

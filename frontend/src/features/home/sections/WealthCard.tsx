@@ -93,11 +93,12 @@ export function WealthCard({
       ? formatRupees(data.end_value)
       : "—";
 
-  const changeAmount = contractWealth
-    ? String(contractWealth.market_change.amount_rupees)
+  const useContractMarketChange = Boolean(contractWealth && period === "1D");
+  const changeAmount = useContractMarketChange
+    ? String(contractWealth!.market_change.amount_rupees)
     : data?.change_amount ?? null;
-  const changePct = contractWealth
-    ? String(contractWealth.market_change.pct)
+  const changePct = useContractMarketChange
+    ? String(contractWealth!.market_change.pct)
     : data?.change_pct ?? null;
   const changeLabel = refreshing
     ? "Updating…"
