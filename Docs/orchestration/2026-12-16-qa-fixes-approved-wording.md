@@ -25,3 +25,13 @@ Blanket approval given in chat for every item below. Lines marked (drafted) had 
 | Explore fit card | `Not available yet` |
 
 **Stamp duty decision (owner: go with the recommendation, 16 Dec):** build Maharashtra (Pune) only, and only from an official rate table with effective dates that the manager or the CA supplies; Delhi stays `no_rules` ("not loaded; enter yours") until a circle-rate source exists. No rate is guessed.
+
+## Added 17 Dec 2026 (owner approved all four)
+- Contacts, fund-house and regulator help rows: button **Open**.
+- Gold estimated cost, how the rate was found: **daily rate**, **rate for the month**, **rate on 1 July**.
+
+## Added 17 Dec 2026 (owner approved my recommendation)
+- Tax screen, next to the year: "Rules v2026.1. Estimates only, not tax advice."
+- Tax PDF last page: "These figures use tax rules version 2026.1. A few inputs are still being confirmed, so treat them as estimates and check with your tax adviser."
+- Gold, Past holdings empty: "No past holdings yet."
+- Profile menu item: "Data sources"
