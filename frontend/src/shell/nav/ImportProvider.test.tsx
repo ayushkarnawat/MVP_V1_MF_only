@@ -30,10 +30,10 @@ function Probe() {
 }
 
 it.each([
-  ["aggregate", "Generic import", null],
-  ["member", "Generic import", "a"],
-  ["aggregate", "Explicit import", "b /?&"],
-] as const)("opens %s scope via %s as an overlay without changing the route", (viewMode, button, member) => {
+  ["aggregate", "Generic import", "/import"],
+  ["member", "Generic import", "/import?member=a"],
+  ["aggregate", "Explicit import", `/import?member=${encodeURIComponent("b /?&")}`],
+] as const)("opens %s scope via %s as the full import page with origin state", (viewMode, button, expectedPath) => {
   render(<MemoryRouter initialEntries={["/portfolio/mutual-funds/analytics?period=1"]}>
     <TestScopeProvider scope={{ viewMode, memberId: "a", members: [{ id: "a", name: "Alice" }] }}>
       <ImportProvider><Probe /></ImportProvider>
@@ -41,8 +41,8 @@ it.each([
   </MemoryRouter>);
   fireEvent.click(screen.getByRole("button", { name: button }));
   expect(JSON.parse(screen.getByTestId("probe-status").textContent!)).toEqual({
-    path: "/portfolio/mutual-funds/analytics?period=1",
-    state: { importOverlay: true, importMemberId: member },
+    path: expectedPath,
+    state: { origin: "/portfolio/mutual-funds/analytics?period=1" },
   });
 });
 
@@ -178,27 +178,27 @@ describe("Which member? pop-up", () => {
     mountPicker({ viewMode: "member", memberId: "a", members: TWO });
     fireEvent.click(screen.getByRole("button", { name: "Generic import" }));
     expect(screen.queryByRole("dialog", { name: "Whose data are you adding?" })).not.toBeInTheDocument();
-    expect(where()).toEqual({ path: "/portfolio/mutual-funds/analytics?period=1", state: { importOverlay: true, importMemberId: "a" } });
+    expect(where()).toEqual({ path: "/import?member=a", state: { origin: "/portfolio/mutual-funds/analytics?period=1" } });
   });
   it("an explicit member id goes straight, even in the family view", () => {
     mountPicker();
     fireEvent.click(screen.getByRole("button", { name: "Explicit import" }));
     expect(screen.queryByRole("dialog", { name: "Whose data are you adding?" })).not.toBeInTheDocument();
-    expect(where()).toEqual({ path: "/portfolio/mutual-funds/analytics?period=1", state: { importOverlay: true, importMemberId: "b" } });
+    expect(where()).toEqual({ path: "/import?member=b", state: { origin: "/portfolio/mutual-funds/analytics?period=1" } });
   });
   it("one member goes straight", () => {
     mountPicker({ viewMode: "aggregate", memberId: null, members: [TWO[0]] });
     fireEvent.click(screen.getByRole("button", { name: "Generic import" }));
     expect(screen.queryByRole("dialog", { name: "Whose data are you adding?" })).not.toBeInTheDocument();
-    expect(where()).toEqual({ path: "/portfolio/mutual-funds/analytics?period=1", state: { importOverlay: true, importMemberId: null } });
+    expect(where()).toEqual({ path: "/import", state: { origin: "/portfolio/mutual-funds/analytics?period=1" } });
   });
   it("no members goes straight", () => {
     mountPicker({ viewMode: "aggregate", memberId: null, members: [] });
     fireEvent.click(screen.getByRole("button", { name: "Generic import" }));
     expect(screen.queryByRole("dialog", { name: "Whose data are you adding?" })).not.toBeInTheDocument();
-    expect(where().path).toBe("/portfolio/mutual-funds/analytics?period=1");
+    expect(where().path).toBe("/import");
   });
-  it("Continue is disabled until a member is chosen, then opens the overlay on the same route", () => {
+  it("Continue is disabled until a member is chosen, then opens the full import page", () => {
     mountPicker();
     fireEvent.click(screen.getByRole("button", { name: "Generic import" }));
     const dialog = screen.getByRole("dialog");
@@ -206,7 +206,7 @@ describe("Which member? pop-up", () => {
     fireEvent.click(within(dialog).getByRole("radio", { name: /Bob Rao/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
     expect(screen.queryByRole("dialog", { name: "Whose data are you adding?" })).not.toBeInTheDocument();
-    expect(where()).toEqual({ path: "/portfolio/mutual-funds/analytics?period=1", state: { importOverlay: true, importMemberId: "b" } });
+    expect(where()).toEqual({ path: "/import?member=b", state: { origin: "/portfolio/mutual-funds/analytics?period=1" } });
   });
   it("Cancel closes the pop-up and stays on the page", () => {
     mountPicker();
@@ -225,73 +225,141 @@ describe("Which member? pop-up", () => {
   });
 });
 
-describe("Import overlay driven by route state (A4-1)", () => {
-  function OverlayHost() {
+describe("Import full-page flow (R2-4)", () => {
+  function FullPageHost() {
     const { openImport } = useImport();
     const location = useLocation();
-    const navigate = useNavigate();
     return (
-      <>
-        <p data-testid="behind-page">Investments page</p>
-        <button type="button" onClick={() => openImport("a")}>Open import</button>
-        <button type="button" onClick={() => { void navigate(-1); }}>Browser back</button>
-        <output data-testid="route-now">{location.pathname + location.search}</output>
-      </>
+      <Routes>
+        <Route
+          path="/portfolio/mutual-funds"
+          element={
+            <>
+              <p data-testid="origin-page">Investments page</p>
+              <button type="button" onClick={() => openImport()}>Open import</button>
+              <output data-testid="route-now">{location.pathname + location.search}</output>
+            </>
+          }
+        />
+        <Route element={<FocusLayout />}>
+          <Route
+            path="/import"
+            element={
+              <>
+                <ImportWrapper />
+                <output data-testid="route-now">{location.pathname + location.search}</output>
+              </>
+            }
+          />
+        </Route>
+      </Routes>
     );
   }
 
-  it("add_data_overlay_does_not_change_route", async () => {
+  it("chooser_is_a_popup_over_the_current_page", () => {
     render(
       <MemoryRouter initialEntries={["/portfolio/mutual-funds?tab=overview"]}>
         <TestScopeProvider scope={{ viewMode: "aggregate", memberId: null, members: TWO }}>
-          <ImportProvider><OverlayHost /></ImportProvider>
+          <ImportProvider><FullPageHost /></ImportProvider>
         </TestScopeProvider>
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Open import" }));
-    expect(await screen.findByTestId("qf-nav-import-overlay")).toBeInTheDocument();
-    expect(screen.getByTestId("behind-page")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Whose data are you adding?" })).toBeInTheDocument();
+    expect(screen.getByTestId("origin-page")).toBeInTheDocument();
     expect(screen.getByTestId("route-now")).toHaveTextContent("/portfolio/mutual-funds?tab=overview");
   });
 
-  it("back_button_closes_overlay_and_keeps_page", async () => {
+  it("continue_navigates_to_the_full_import_page_for_the_member", async () => {
     render(
       <MemoryRouter initialEntries={["/portfolio/mutual-funds"]}>
         <TestScopeProvider scope={{ viewMode: "aggregate", memberId: null, members: TWO }}>
-          <ImportProvider><OverlayHost /></ImportProvider>
+          <ImportProvider><FullPageHost /></ImportProvider>
         </TestScopeProvider>
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Open import" }));
-    expect(await screen.findByTestId("qf-nav-import-overlay")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Browser back", hidden: true }));
-    await waitFor(() => expect(screen.queryByTestId("qf-nav-import-overlay")).not.toBeInTheDocument());
-    expect(screen.getByTestId("behind-page")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Whose data are you adding?" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Bob Rao/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(await screen.findByTestId("flow")).toHaveTextContent("b");
+    expect(screen.getByTestId("route-now")).toHaveTextContent("/import?member=b");
+  });
+
+  it("back_returns_to_the_origin_page", async () => {
+    render(
+      <MemoryRouter initialEntries={["/portfolio/mutual-funds"]}>
+        <TestScopeProvider scope={{ viewMode: "aggregate", memberId: null, members: TWO }}>
+          <ImportProvider><FullPageHost /></ImportProvider>
+        </TestScopeProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open import" }));
+    const dialog = screen.getByRole("dialog", { name: "Whose data are you adding?" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Bob Rao/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await screen.findByTestId("flow");
+    fireEvent.click(screen.getByRole("link", { name: "Back" }));
+    await waitFor(() => expect(screen.getByTestId("origin-page")).toBeInTheDocument());
     expect(screen.getByTestId("route-now")).toHaveTextContent("/portfolio/mutual-funds");
   });
 
-  it("refresh_keeps_page", async () => {
+  it("refresh_on_the_import_page_keeps_it", async () => {
     const view = render(
       <MemoryRouter initialEntries={["/portfolio/mutual-funds"]}>
         <TestScopeProvider scope={{ viewMode: "aggregate", memberId: null, members: TWO }}>
-          <ImportProvider><OverlayHost /></ImportProvider>
+          <ImportProvider><FullPageHost /></ImportProvider>
         </TestScopeProvider>
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Open import" }));
-    expect(await screen.findByTestId("qf-nav-import-overlay")).toBeInTheDocument();
-    const urlAfterOpen = screen.getByTestId("route-now").textContent!;
-    expect(urlAfterOpen).toBe("/portfolio/mutual-funds");
+    const dialog = screen.getByRole("dialog", { name: "Whose data are you adding?" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Bob Rao/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await screen.findByTestId("flow");
+    const urlAfterContinue = screen.getByTestId("route-now").textContent!;
+    expect(urlAfterContinue).toBe("/import?member=b");
     view.unmount();
     render(
-      <MemoryRouter initialEntries={[urlAfterOpen]}>
+      <MemoryRouter initialEntries={[urlAfterContinue]}>
         <TestScopeProvider scope={{ viewMode: "aggregate", memberId: null, members: TWO }}>
-          <ImportProvider><OverlayHost /></ImportProvider>
+          <ImportProvider><FullPageHost /></ImportProvider>
         </TestScopeProvider>
       </MemoryRouter>,
     );
-    expect(screen.queryByTestId("qf-nav-import-overlay")).not.toBeInTheDocument();
-    expect(screen.getByTestId("behind-page")).toBeInTheDocument();
+    expect(await screen.findByTestId("flow")).toHaveTextContent("b");
+    expect(screen.getByTestId("route-now")).toHaveTextContent("/import?member=b");
+  });
+
+  it("add_investment_two_steps_unchanged_then_full_page", async () => {
+    render(
+      <MemoryRouter initialEntries={["/portfolio/mutual-funds"]}>
+        <TestScopeProvider scope={{ viewMode: "aggregate", memberId: null, members: TWO }}>
+          <ImportProvider><FullPageHost /></ImportProvider>
+        </TestScopeProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open import" }));
+    const dialog = screen.getByRole("dialog", { name: "Whose data are you adding?" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Alice Rao/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(await screen.findByTestId("flow")).toHaveTextContent("a");
+    expect(screen.getByTestId("route-now")).toHaveTextContent("/import?member=a");
+  });
+
+  it("closing_the_chooser_leaves_the_page_untouched", () => {
+    render(
+      <MemoryRouter initialEntries={["/portfolio/mutual-funds"]}>
+        <TestScopeProvider scope={{ viewMode: "aggregate", memberId: null, members: TWO }}>
+          <ImportProvider><FullPageHost /></ImportProvider>
+        </TestScopeProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open import" }));
+    const dialog = screen.getByRole("dialog", { name: "Whose data are you adding?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("origin-page")).toBeInTheDocument();
     expect(screen.getByTestId("route-now")).toHaveTextContent("/portfolio/mutual-funds");
   });
 });

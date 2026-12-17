@@ -4,7 +4,9 @@ import { createElement } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it } from "vitest";
+import { HoldingsViewSwitch } from "../features/mutual-funds/holdings/HoldingsViewSwitch";
 import { AddDataMenu } from "./AddDataMenu";
+import { InvestmentsClassRows } from "./InvestmentsClassRows";
 import { FocusLayout } from "./layout/FocusLayout";
 import { TestScopeProvider } from "./testing";
 
@@ -22,6 +24,28 @@ function walkSourceFiles(dir: string): string[] {
     }
   }
   return out;
+}
+
+function findPermanentNewBadgeOffenders(relPath: string, content: string): string[] {
+  const offenders: string[] = [];
+  if (/\bnewTag\b/.test(content)) offenders.push(`${relPath}: newTag`);
+  if (/\brows\.new\b/.test(content)) offenders.push(`${relPath}: rows.new`);
+
+  const copyBadgeRe = /\b(?:badge|newChip|new)\s*:\s*["']New["']/gi;
+  for (const match of content.matchAll(copyBadgeRe)) {
+    // A holding-change badge ("increased / decreased / new") describes one disclosure, not a permanent feature badge.
+    if (/increased\s*:/.test(content.slice(Math.max(0, (match.index ?? 0) - 120), match.index))) continue;
+    offenders.push(`${relPath}: ${match[0]}`);
+  }
+
+  // Date-gated badge components (e.g. NewBadge with newUntil) are excluded.
+  if (!/\bnewUntil\b/.test(content)) {
+    const jsxNewRe = />(\s*New\s*)</gi;
+    for (const match of content.matchAll(jsxNewRe)) {
+      offenders.push(`${relPath}: JSX>${match[1].trim()}<`);
+    }
+  }
+  return offenders;
 }
 
 it("no_back_arrow_left_of_add_data", () => {
@@ -54,12 +78,7 @@ it("no_new_badge_without_new_until_date", () => {
 
   for (const file of files) {
     const content = fs.readFileSync(file, "utf8");
-    const matches = content.matchAll(/<NewBadge\b([^>]*)\/?>/g);
-    for (const match of matches) {
-      if (!/\bnewUntil\s*=/.test(match[1])) {
-        offenders.push(`${path.relative(srcRoot, file)}: ${match[0]}`);
-      }
-    }
+    offenders.push(...findPermanentNewBadgeOffenders(path.relative(srcRoot, file), content));
   }
 
   expect(offenders).toEqual([]);
@@ -72,10 +91,53 @@ it("profile_nav_has_no_new_badge", () => {
 
   for (const file of files) {
     const content = fs.readFileSync(file, "utf8");
-    if (/badge\s*:\s*["']New["']/.test(content)) {
+    if (/badge\s*:\s*["']New["']/i.test(content)) {
       offenders.push(path.relative(profileLib, file));
     }
   }
 
   expect(offenders).toEqual([]);
+});
+
+it("gold_row_has_no_new_badge", () => {
+  render(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(
+        "table",
+        null,
+        createElement(
+          "tbody",
+          null,
+          createElement(InvestmentsClassRows, {
+            rows: [{ key: "gold", value: "100000", share: "10", invested: "90000", gain: "10000", xirr: "12.0" }],
+          }),
+        ),
+      ),
+    ),
+  );
+  expect(screen.queryByText(/\bnew\b/i)).not.toBeInTheDocument();
+});
+
+it("xray_switch_has_no_new_tag", () => {
+  render(
+    createElement(HoldingsViewSwitch, {
+      view: "by-fund",
+      onViewChange: () => {},
+    }),
+  );
+  expect(screen.queryByText(/\bnew\b/i)).not.toBeInTheDocument();
+});
+
+it("guard_fails_when_a_permanent_badge_string_is_added", () => {
+  const tempFixture = `
+    export const copy = { badge: "New", newTag: "New" };
+    export function Bad() { return <span>New</span>; }
+    const x = rows.new;
+  `;
+  const offenders = findPermanentNewBadgeOffenders("fixture.tsx", tempFixture);
+  expect(offenders.length).toBeGreaterThanOrEqual(4);
+  expect(offenders.some(o => o.includes("newTag"))).toBe(true);
+  expect(offenders.some(o => o.includes("rows.new"))).toBe(true);
 });

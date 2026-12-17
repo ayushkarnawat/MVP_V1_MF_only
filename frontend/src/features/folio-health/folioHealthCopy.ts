@@ -1,7 +1,7 @@
 import { DATA_AS_ON_LABEL } from "../../lib/dataDates";
 
 export const folioHealthCopy = {
-  title: "Folio health", badge: "New",
+  title: "Folio health",
   sub: (n: number) => `Nominees, KYC, contact details and missing folios across ${n} folios. Each check shows where it came from: a CAS you uploaded or an MF Central fetch.`,
   attention: "Needs attention", all: "All folios", whatWeCheck: "What we check",
   tiles: { nominee: "Nominee missing", kyc: "KYC needs action", contact: "Contact differs", missing: "Missing from last statement", good: "All good" },

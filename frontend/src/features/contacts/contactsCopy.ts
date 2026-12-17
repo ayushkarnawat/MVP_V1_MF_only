@@ -107,9 +107,9 @@ export const contactsCopy = {
   NEW_fundHousesError: "We couldn't load fund houses & registrars. Please try again.",
   NEW_fundHousesRetry: "Try again",
   groupedTitles: {
-    distributors: "Found in your statements",
+    distributors: "Your distributors",
     houses: "Fund houses and registrars for your funds",
-    regulators: "Complaints and regulators",
+    regulators: "Regulators and complaints",
   },
   namesFromAmfi: "names from AMFI's register",
   notInRegister: "not in the register",

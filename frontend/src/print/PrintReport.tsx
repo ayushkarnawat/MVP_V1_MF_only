@@ -4,6 +4,7 @@ import { PrintModeProvider } from "../lib/printMode";
 import { formatDataDate, formatDataDateParts } from "../lib/dataDates";
 import { formatDate } from "../lib/format";
 import { SECTION_LISTS, type MfTabId } from "../lib/pageSections";
+import { PrintHoldingsProvider } from "../features/mutual-funds/data/useMfDashboard";
 import { ScopeContext } from "../shell/scope/ScopeContext";
 import type { ScopeValue } from "../shell/scope/scopeTypes";
 import { clearFragment, parsePrintFragment, type PrintOptions } from "./printFragment";
@@ -145,7 +146,9 @@ export function PrintReport() {
       <PrintModeProvider value={{ folios: options.showFolios, dataDates: options.dataDates }}>
         <PrintReadyGate sectionIds={required} enabled>
           <ScopeContext.Provider value={scope}>
-            <ReportAssembly options={options} browser={initial.current?.mode === "browser"} />
+            <PrintHoldingsProvider>
+              <ReportAssembly options={options} browser={initial.current?.mode === "browser"} />
+            </PrintHoldingsProvider>
           </ScopeContext.Provider>
         </PrintReadyGate>
       </PrintModeProvider>

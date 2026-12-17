@@ -13,8 +13,8 @@ function Probe() {
   return <output data-testid="location">{location.pathname}</output>;
 }
 
-const LABELS = ["Personal Information", "Family Members", "Connected Accounts", "Folio health", "Documents", "Settings", "Subscription & Billing", "Tax Information", "Data & Privacy"];
-const HREFS = ["/profile/personal", "/profile/family", "/profile/connected-accounts", "/profile/folio-health", "/profile/documents", "/profile/settings", "/profile/subscription", "/profile/tax", "/profile/data-privacy"];
+const LABELS = ["Personal Information", "Family Members", "Connected Accounts", "Folio health", "Documents", "Data sources", "Settings", "Subscription & Billing", "Tax Information", "Data & Privacy"];
+const HREFS = ["/profile/personal", "/profile/family", "/profile/connected-accounts", "/profile/folio-health", "/profile/documents", "/profile/data-sources", "/profile/settings", "/profile/subscription", "/profile/tax", "/profile/data-privacy"];
 
 // The nav is tested on its own: every Profile route counts as live here, so these tests do not depend on which route files are already switched on (routes.test.tsx checks the real registry).
 const LIVE_ROUTES = buildRegistry().map(route => route.id.startsWith("profile") ? { ...route, status: "live" as const } : route);
@@ -27,12 +27,32 @@ function mount(path = "/profile/family") {
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("ProfileNav", () => {
-  it("is a navigation named 'Profile sections' with the nine links in contract order and real hrefs", () => {
+  it("is a navigation named 'Profile sections' with the ten links in contract order and real hrefs", () => {
     const nav = mount();
     const links = within(nav).getAllByRole("link");
     expect(links.map(link => link.textContent)).toEqual(LABELS);
     expect(links.map(link => link.getAttribute("href"))).toEqual(HREFS);
     for (const link of links) expect(link).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("menu_lists_data_sources_after_documents", () => {
+    const nav = mount();
+    const labels = within(nav).getAllByRole("link").map(link => link.textContent);
+    const docsIndex = labels.indexOf("Documents");
+    expect(labels[docsIndex + 1]).toBe("Data sources");
+  });
+
+  it("data_sources_item_opens_the_existing_route", () => {
+    const nav = mount("/profile/family");
+    fireEvent.click(within(nav).getByRole("link", { name: "Data sources" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/profile/data-sources");
+  });
+
+  it("no_new_badge_on_the_item", () => {
+    const nav = mount();
+    const link = within(nav).getByRole("link", { name: "Data sources" });
+    expect(link.textContent).toBe("Data sources");
+    expect(link.textContent).not.toMatch(/\bnew\b/i);
   });
 
   it("puts a separator and then a Logout button after the links (not a link)", () => {
@@ -47,7 +67,7 @@ describe("ProfileNav", () => {
   it("hides every icon from assistive technology", () => {
     const nav = mount();
     const icons = nav.querySelectorAll("svg");
-    expect(icons.length).toBe(10);
+    expect(icons.length).toBe(11);
     for (const icon of icons) expect(icon).toHaveAttribute("aria-hidden", "true");
   });
 
@@ -57,6 +77,7 @@ describe("ProfileNav", () => {
     ["/profile/connected-accounts", "Connected Accounts"],
     ["/profile/folio-health", "Folio health"],
     ["/profile/documents", "Documents"],
+    ["/profile/data-sources", "Data sources"],
     ["/profile/settings", "Settings"],
     ["/profile/settings/security", "Settings"],
     ["/profile/settings/import-history", "Settings"],

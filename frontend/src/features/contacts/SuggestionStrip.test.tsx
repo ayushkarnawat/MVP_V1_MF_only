@@ -59,10 +59,10 @@ function renderPage() {
 it("renders_three_groups", async () => {
   renderPage();
 
-  expect(await screen.findByTestId("qf-contacts-group-distributors")).toHaveTextContent("Found in your statements");
+  expect(await screen.findByTestId("qf-contacts-group-distributors")).toHaveTextContent("Your distributors");
   expect(screen.getByTestId("qf-contacts-group-distributors")).toHaveTextContent("names from AMFI's register");
   expect(screen.getByTestId("qf-contacts-group-houses")).toHaveTextContent("Fund houses and registrars for your funds");
-  expect(screen.getByTestId("qf-contacts-group-regulators")).toHaveTextContent("Complaints and regulators");
+  expect(screen.getByTestId("qf-contacts-group-regulators")).toHaveTextContent("Regulators and complaints");
   expect(screen.getByText("Anand Rathi Wealth Ltd")).toBeInTheDocument();
   expect(screen.getByText("Nippon India Mutual Fund")).toBeInTheDocument();
   expect(screen.getByText("SEBI SCORES")).toBeInTheDocument();

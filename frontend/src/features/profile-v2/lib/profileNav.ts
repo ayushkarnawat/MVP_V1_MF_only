@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   CreditCard,
+  Database,
   FileText,
   Link2,
   Settings,
@@ -55,6 +56,12 @@ export const PROFILE_NAV: ReadonlyArray<ProfileNavItem> = [
     label: "Documents",
     path: paths.profileDocuments(),
     icon: FileText,
+  },
+  {
+    id: "data-sources",
+    label: "Data sources",
+    path: paths.dataSources(),
+    icon: Database,
   },
   {
     id: "settings",

@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { expectInteractivity } from "../testing";
 import { HoldingsViewSwitch } from "./HoldingsViewSwitch";
 
-it("shows three marked options and the 9px New tag; exposes the active view", () => {
+it("shows three marked options with no New tag; exposes the active view", () => {
   const onViewChange = vi.fn();
   const { container, rerender } = render(<HoldingsViewSwitch view="by-fund" onViewChange={onViewChange} />);
   expect(screen.getByTestId("mf-hold-switch")).toBeInTheDocument();
@@ -12,7 +12,7 @@ it("shows three marked options and the 9px New tag; exposes the active view", ()
     expect(option).toHaveTextContent(label);
     expect(option).toHaveAttribute("aria-pressed", String(id === "by-fund"));
   }
-  expect(screen.getByText("New")).toHaveStyle({ fontSize: "9px" });
+  expect(screen.queryByText("New")).not.toBeInTheDocument();
   fireEvent.click(screen.getByTestId("mf-hold-switch-xray"));
   expect(onViewChange).toHaveBeenCalledWith("x-ray");
   rerender(<HoldingsViewSwitch view="across" onViewChange={onViewChange} />);

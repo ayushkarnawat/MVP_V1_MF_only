@@ -26,6 +26,6 @@ it("Investments rows show value and share (S2)", () => {
     expect(cells[5]).toHaveTextContent(data.xirr === null ? "–" : formatPercent(data.xirr));
     expect(row.queryByText(/Soon/i)).not.toBeInTheDocument();
   }
-  expect(screen.getByText("new")).toBeInTheDocument();
+  expect(screen.queryByText("new")).not.toBeInTheDocument();
   expect(screen.getByText("net of loans")).toBeInTheDocument();
 });

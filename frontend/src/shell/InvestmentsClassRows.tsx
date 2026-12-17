@@ -45,11 +45,7 @@ export function InvestmentsClassRows({ rows }: InvestmentsClassRowsProps) {
                 >
                   {label}
                 </Link>
-                {isGold ? (
-                  <span className="ml-[var(--space-2)] inline-flex items-center rounded-full bg-[var(--info-bg)] px-2.5 py-0.5 text-[10.5px] font-bold text-[var(--info-text)]">
-                    {assetsShellCopy.rows.new}
-                  </span>
-                ) : (
+                {!isGold && (
                   <span className="ml-[var(--space-2)] text-xs text-[var(--ui-text-muted)]">
                     {assetsShellCopy.rows.netOfLoans}
                   </span>

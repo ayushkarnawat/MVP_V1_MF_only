@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useScope } from "../../../shell/scope/ScopeContext";
 import { getAllocation, getCoverageGaps, getHistoryPoints, getHoldingsBundle, getSips } from "../api";
 import type {
@@ -26,13 +26,14 @@ function isAbortError(error: unknown): boolean {
 
 export function useMfSection<T>(
   load: (signal: AbortSignal) => Promise<T>,
-  deps: readonly unknown[]
+  deps: readonly unknown[],
+  enabled = true
 ): Load<T> {
   const loadRef = useRef(load);
   loadRef.current = load;
 
   const [attempt, setAttempt] = useState(0);
-  const key = `${JSON.stringify(deps)}#${attempt}`;
+  const key = `${JSON.stringify(deps)}#${attempt}#${enabled}`;
 
   const [prevKey, setPrevKey] = useState(key);
   const [state, setState] = useState<{
@@ -56,6 +57,7 @@ export function useMfSection<T>(
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
 
     loadRef.current(controller.signal)
@@ -73,7 +75,7 @@ export function useMfSection<T>(
     return () => {
       controller.abort();
     };
-  }, [key]);
+  }, [key, enabled]);
 
   const currentStatus = key !== prevKey ? "loading" : state.status;
   const currentData = key !== prevKey ? null : state.data;
@@ -94,13 +96,16 @@ export interface MfHoldings {
   notCounted: Load<NotCountedFund[]>;
 }
 
-export function useMfHoldings(): MfHoldings {
+const PrintHoldingsContext = createContext<MfHoldings | null>(null);
+
+function useMfHoldingsState(enabled: boolean): MfHoldings {
   const { viewMode, memberId } = useScope();
   const scope: MfScopeArg = useMemo(() => ({ viewMode, memberId }), [viewMode, memberId]);
 
   const bundleLoad = useMfSection(
     useCallback((signal: AbortSignal) => getHoldingsBundle(scope, signal), [scope]),
-    [viewMode, memberId]
+    [viewMode, memberId],
+    enabled
   );
 
   const { status, retry, data } = bundleLoad;
@@ -113,6 +118,17 @@ export function useMfHoldings(): MfHoldings {
     members: { status, retry, data: data?.members ?? null },
     notCounted: { status, retry, data: data?.notCounted ?? null },
   };
+}
+
+export function PrintHoldingsProvider({ children }: { children: ReactNode }) {
+  const value = useMfHoldingsState(true);
+  return createElement(PrintHoldingsContext.Provider, { value }, children);
+}
+
+export function useMfHoldings(): MfHoldings {
+  const shared = useContext(PrintHoldingsContext);
+  const own = useMfHoldingsState(shared === null);
+  return shared ?? own;
 }
 
 export function useMfHistory(): Load<HistoryPoint[]> {

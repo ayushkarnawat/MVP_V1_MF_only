@@ -9,7 +9,6 @@ export const assetsShellCopy = {
     agreeAndContinue: "Agree and continue",
   },
   rows: {
-    new: "new",
     netOfLoans: "net of loans",
     noXirr: "\u2013",
   },
