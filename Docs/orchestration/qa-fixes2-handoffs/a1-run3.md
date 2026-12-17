@@ -12,5 +12,13 @@ Files: `frontend/src/components/reports/ReportProgress.tsx`, `ReportJobFlow.tsx`
 - `BackgroundReports` (mounted once in `AppLayout`, outside any page) follows each handed-over job with `useReportJob` and exposes `{stage, percent}` to the chip. `TopBar` renders a small chip (copy and look from mockup 3 panel A, tokens only, no new colours): `Preparing your report... {percent}%`. When the job is ready: the chip becomes `Your report is ready. Open` and opens the saved report (reuse the same navigation `onDone` / `downloadAgain` use today; the report also stays in Vault > Reports). When the job fails, show the existing failure copy from `ReportProgress`. The chip disappears after the user opens it or dismisses it with the existing Esc/close pattern; a page reload drops the chip (the report still lands in Vault > Reports).
 - Tests (exact names): `run_in_background_closes_dialog_and_keeps_job`, `cancel_still_cancels`, `chip_shows_percent_while_running`, `chip_becomes_ready_link_and_opens_report`, `chip_not_rendered_when_no_background_job`, `failed_job_shows_existing_failure_copy`.
 
+## Task A1-10: the last typed dates in the Add property flow (found by Claude in review of run 2)
+`frontend/src/features/real-estate/IncomeLoanStep.tsx` still has plain text inputs where people type a date: `Rented since` (`copy.rentedSinceLabel`) and the loan `Start date *` (`startDateLabel`). Replace each with the shared `DatePicker` (`frontend/src/components/DatePicker.tsx`, ISO value in, ISO out; read how `CostValueStep.tsx` uses it), keeping labels, validation and the submitted ISO strings. Tests next to `IncomeLoanStep` (find its test file): `rented_since_opens_calendar_and_blocks_typing` and `loan_start_date_opens_calendar_and_blocks_typing`: click the field, assert the calendar dialog (`data-testid="qf-date-calendar"`), assert typing changes nothing, click a day (its accessible name is like `15 December 2026`, so use `{ name: /^15 / }`), assert the onChange got the ISO date. There is a helper `frontend/src/test/pickDate.ts` (`pickDate(field, iso)`) you may use.
+
+## Test notes learned in run 2 (apply them)
+- The DatePicker day buttons are named like `15 December 2026`; never look them up by the bare number.
+- Components that use `useImport()` throw when no provider is mounted; use `useOptionalImport()` (in `shell/scope/ScopeContext.tsx`) when a screen can render without the shell, and give tests an `ImportProvider` plus a mocked `AuthContext` (see `shell/nav/ImportProvider.test.tsx`).
+- Type-check your new fixtures: missing required fields fail `tsc -b`.
+
 ## Report
 Per task DONE/BLOCKED, files changed, test files, decisions, what you could not check.
