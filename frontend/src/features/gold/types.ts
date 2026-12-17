@@ -184,9 +184,14 @@ export type GoldReminderIn =
 export interface GoldPaymentCorrectionIn { amount_paid: string; as_of: string }
 export interface GoldBenchmarkResponse {
   returns: Partial<Record<"1Y" | "3Y" | "5Y" | "10Y", string>>;
-  same_money: { invested: string; fine_grams: string; value: string; xirr: string | null; excluded_count: number } | null;
+  same_money: {
+    invested: string; fine_grams: string; value: string; xirr: string | null; excluded_count: number;
+    direction?: "up" | "down" | "flat" | null; amount_rupees?: number | null; rate_change_pct?: number | null;
+    rate_direction?: "up" | "down" | "flat" | null; history_days?: number | null; history_since?: string | null;
+    one_year_pct?: number | null;
+  } | null;
   family_xirr: string | null;
-  this_month: { gain: string; rate_change_pct: string } | null;
+  this_month: { gain: string; rate_change_pct: string; direction?: "up" | "down" | "flat"; amount?: string } | null;
   excluded_count: number;
 }
 export interface GoldSplitsResponse {

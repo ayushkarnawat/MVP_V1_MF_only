@@ -45,6 +45,11 @@ export function ExploreFundPage() {
       ? (requested as FundTab["key"])
       : "overview";
   });
+  // A link inside the page (for example a news item pointing at ?tab=portfolio) changes the query without remounting.
+  const requestedTab = searchParams.get("tab");
+  useEffect(() => {
+    if (READY_TABS.some((tab) => tab.key === requestedTab)) setActiveTab(requestedTab as FundTab["key"]);
+  }, [requestedTab]);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const focusCalcRef = useRef(false);
   const navigate = useNavigate();

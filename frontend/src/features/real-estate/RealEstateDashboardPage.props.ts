@@ -5,8 +5,8 @@ export interface DashboardTiles {
   net_value: string | null;
   annual_rent: string | null;
   appreciation_pct: string | null;
-  share_of_wealth_pct?: string | null;
-  oldest_valuation?: string | null;
+  share_of_tracked_wealth_pct?: string | null;
+  oldest_valuation_date?: string | null;
   excluded_count?: number;
   excluded_value?: string;
 }

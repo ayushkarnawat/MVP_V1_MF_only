@@ -18,8 +18,8 @@ describe("Real Estate and zero member A2-4", () => {
       <RealEstateTiles
         tiles={{
           ...family.tiles,
-          share_of_wealth_pct: "62.2",
-          oldest_valuation: "2024-03-15",
+          share_of_tracked_wealth_pct: "62.2",
+          oldest_valuation_date: "2024-03-15",
         }}
       />
     );

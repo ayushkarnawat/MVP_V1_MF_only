@@ -37,7 +37,7 @@ def test_direction_down_when_value_falls():
 
 @pytest.mark.parametrize('closing,contributions,amount,direction', [
     ('8019', '0', '1981', 'down'), ('11981', '0', '1981', 'up'),
-    ('10000', '0', '0', 'up'), ('11981', '3000', '1019', 'down'),
+    ('10000', '0', '0', 'flat'), ('11981', '3000', '1019', 'down'),
 ])
 def test_amount_is_absolute(closing, contributions, amount, direction):
     change = same_money.this_month(opening_value=D('10000'), closing_value=D(closing),

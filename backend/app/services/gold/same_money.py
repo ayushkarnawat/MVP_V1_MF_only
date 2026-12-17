@@ -59,7 +59,7 @@ def compare(holdings: Sequence[GoldHolding], *, on: date, current_rate: Decimal,
 class MonthChange:
     gain: Decimal
     rate_change_pct: Decimal
-    direction: Literal['up', 'down'] = 'up'
+    direction: Literal['up', 'down', 'flat'] = 'up'
     amount: Decimal = Decimal('0')
 
 
@@ -75,7 +75,7 @@ def this_month(*, opening_value: Decimal, closing_value: Decimal, net_contributi
             raise ValueError('Month values must be finite Decimals')
     gain = closing_value - opening_value - net_contributions
     return MonthChange(gain, (_rate(closing_rate) / _rate(opening_rate) - 1) * 100,
-                       'down' if gain < 0 else 'up', abs(gain))
+                       'down' if gain < 0 else 'up' if gain > 0 else 'flat', abs(gain))
 
 
 def gold_payload(db: Session, *, on: date, change: MonthChange) -> GoldSameMoney | None:

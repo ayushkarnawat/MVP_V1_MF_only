@@ -12,7 +12,7 @@ export interface DataSource {
   update_cadence: string | null;
   attribution: string | null;
   data_label?: string | null;
-  loaded?: boolean;
+  status?: "loaded" | "not_loaded";
 }
 
 export interface AssetResource<T> {

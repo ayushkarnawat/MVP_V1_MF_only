@@ -73,20 +73,20 @@ export function RealEstateTiles({ tiles }: RealEstateTilesProps) {
     {
       label: copy.shareOfWealthLabel,
       value:
-        tiles.share_of_wealth_pct != null
-          ? formatPercent(tiles.share_of_wealth_pct, { digits: 1 })
+        tiles.share_of_tracked_wealth_pct != null
+          ? formatPercent(tiles.share_of_tracked_wealth_pct, { digits: 1 })
           : copy.missingDash,
-      missingTitle: tiles.share_of_wealth_pct != null ? undefined : copy.notAvailable,
+      missingTitle: tiles.share_of_tracked_wealth_pct != null ? undefined : copy.notAvailable,
     },
     {
       label: copy.oldestValuationLabel,
       value:
-        tiles.oldest_valuation != null
-          ? formatDate(tiles.oldest_valuation) !== "—"
-            ? formatDate(tiles.oldest_valuation)
-            : tiles.oldest_valuation
+        tiles.oldest_valuation_date != null
+          ? formatDate(tiles.oldest_valuation_date) !== "—"
+            ? formatDate(tiles.oldest_valuation_date)
+            : tiles.oldest_valuation_date
           : copy.missingDash,
-      missingTitle: tiles.oldest_valuation != null ? undefined : copy.notAvailable,
+      missingTitle: tiles.oldest_valuation_date != null ? undefined : copy.notAvailable,
     },
   ];
 

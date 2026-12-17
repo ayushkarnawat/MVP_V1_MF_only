@@ -303,7 +303,7 @@ class SameMoneyView(Contract):
 class MonthView(Contract):
     gain: Number
     rate_change_pct: Number
-    direction: Literal['up', 'down'] = 'up'
+    direction: Literal['up', 'down', 'flat'] = 'up'
     amount: Number = ZERO
 
 

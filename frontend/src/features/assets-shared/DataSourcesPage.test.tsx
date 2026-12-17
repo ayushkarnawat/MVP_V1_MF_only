@@ -41,7 +41,7 @@ it("unloaded_source_says_not_yet_loaded", () => {
           used_for: "City house price indices",
           update_cadence: null,
           attribution: null,
-          loaded: false,
+          status: "not_loaded",
         },
       ]}
     />

@@ -83,7 +83,9 @@ export function CostValueStep({
   const isDelhiUnseeded = stateName === "Delhi" && stampDutyEstimate === null;
   const stampDutyHint = isDelhiUnseeded
     ? copy.stampDutyDelhiHint
-    : stampDutyEstimate === null && stateName
+    : stateName === "Maharashtra" && !value.buyer_kind
+      ? copy.stampDutyMissingBuyerKindHint
+      : stampDutyEstimate === null && stateName
       ? copy.stampDutyUnseededHint.replace("{state}", stateName)
       : !value.buyer_kind
         ? copy.stampDutyMissingBuyerKindHint

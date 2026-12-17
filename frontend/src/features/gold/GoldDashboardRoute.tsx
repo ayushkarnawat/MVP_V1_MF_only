@@ -66,7 +66,13 @@ function ConsentedDashboard() {
       <SameMoneyInGoldCard
         data={benchmark.data.same_money?.xirr != null ? { ...benchmark.data.same_money, xirr: benchmark.data.same_money.xirr } : null}
         familyXirr={benchmark.data.family_xirr}
-        thisMonth={benchmark.data.this_month}
+        thisMonth={benchmark.data.this_month === null ? null : {
+          ...benchmark.data.this_month,
+          // The rate direction, history start and one-year figure are produced with same_money, not this_month.
+          ...(benchmark.data.same_money?.rate_direction ? { rate_direction: benchmark.data.same_money.rate_direction } : {}),
+          ...(benchmark.data.same_money?.history_since ? { history_since: benchmark.data.same_money.history_since } : {}),
+          one_year_pct: benchmark.data.same_money?.one_year_pct ?? null,
+        }}
       />
     </>}
     {dashboard.data && <Link to={paths.goldPast()} className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]">{goldCopy.pastHoldings}</Link>}

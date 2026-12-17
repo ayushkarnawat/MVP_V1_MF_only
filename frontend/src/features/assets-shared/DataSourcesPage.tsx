@@ -7,7 +7,7 @@ export interface DataSourceItem {
   update_cadence: string | null;
   attribution: string | null;
   data_label?: string | null;
-  loaded?: boolean;
+  status?: "loaded" | "not_loaded";
 }
 
 export interface DataSourcesPageProps {
@@ -59,7 +59,7 @@ export function DataSourcesPage({ sources }: DataSourcesPageProps) {
                   {source.used_for}
                 </td>
                 <td className="px-[var(--space-4)] py-[var(--space-3)] text-[var(--ui-text-muted)]">
-                  {source.loaded === false || !source.update_cadence?.trim()
+                  {source.status === "not_loaded" || !source.update_cadence?.trim()
                     ? dataSourcesCopy.notYetLoaded
                     : source.update_cadence}
                 </td>

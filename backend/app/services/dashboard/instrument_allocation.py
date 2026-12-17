@@ -63,8 +63,11 @@ def compute_instrument_allocation(
                 continue
             row.status = 'live'
             row.current_value = amounts[key]
-            row.percentage = (row.current_value / total * 100).quantize(
-                Decimal('0.01'), rounding=ROUND_HALF_UP) if total else Decimal('0.00')
+            # A class below zero (property loans above value) must not push another class past 100%:
+            # percentages are shares of the positive classes only, and a negative class shows 0.
+            share_base = sum((max(value, Decimal('0.00')) for value in amounts.values()), Decimal('0.00'))
+            row.percentage = (max(row.current_value, Decimal('0.00')) / share_base * 100).quantize(
+                Decimal('0.01'), rounding=ROUND_HALF_UP) if share_base else Decimal('0.00')
             if row.invested is not None:
                 gain_value = (sum((quantize_amount(Decimal(holding.current_value)) for holding in gold),
                                   Decimal('0.00')) if key == 'gold' else row.current_value)
