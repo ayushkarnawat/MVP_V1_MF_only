@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
+import { invalidateApiCache } from "@/lib/apiClient";
 import { TestScopeProvider } from "@/shell/testing";
 import contractC from "@/test/fixtures/qa-fixes/contract-c-contacts.json";
 import * as api from "./contactsApi";
@@ -27,6 +28,7 @@ beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   localStorage.clear();
+  invalidateApiCache(); // the grouped suggestions are cached by URL; do not leak one test's data into the next
   vi.mocked(api.listContacts).mockResolvedValue(structuredClone(fxContacts.contacts));
   vi.mocked(api.getSuggestions).mockResolvedValue([]);
   vi.mocked(api.dismissSuggestions).mockResolvedValue(undefined);
