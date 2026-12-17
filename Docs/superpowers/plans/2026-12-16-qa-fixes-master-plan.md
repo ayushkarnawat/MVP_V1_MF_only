@@ -116,3 +116,19 @@
 ## Self-review (run before dispatch)
 
 Spec coverage: every artifact item id appears in the backend or frontend plan (`grep -o "[A-Z]\{2\}-[0-9]\+" ` over the artifact vs the two plans; no id missing except SC-8, closed, and SE-1, the manager's). Contract field names are identical in the Pydantic models, the TypeScript types and the fixtures. Lanes own disjoint files.
+
+---
+
+## As built (17 Dec 2026): where the code differed from this plan
+
+Integration branch `batch/q-int` (base `batch/q-base` = `dc50108f`, on tag `gold-dispersion-rc7`). Read this before the staging guide; where it disagrees with the text above, this wins.
+
+- **Identity:** the live code uses UUID user and member ids, not the integer `family_id` the contracts sketch. Contracts stay additive; new fields ride on the existing UUID-based responses.
+- **Contract A (score card):** additive over the live `ScoreCard` (`not_scored_reason`, `show_disclaimer`, plan lower-cased `direct`/`regular`). The old fields are untouched.
+- **Migrations:** `0098_admin_reminders` (the scorer-insight reminder) and `0099_stamp_duty_rule_source` (needs_signoff, source_kind). The planned migration 0100 was dropped: duplicate-of-folio is excluded at read time, so nothing is stored.
+- **Grouped contacts:** a new route `GET /contacts/suggestions/grouped` (distributors, fund houses, regulators). The old suggestions route and its list response are unchanged. ARN name lookups: at most 5, in parallel, 4-second overall budget.
+- **Household wealth:** one shared service feeds the Home summary and the Investments allocation (`wealth` field, nullable). Property counts net of loans; fund exposure stays in Mutual Funds; zero-value members are not listed.
+- **Stamp duty (C2-7):** Mumbai-region rows (`metro_cess`) are on at 5% + 1% cess from 1 Apr 2022, women-only residential 1 point lower. Pune (`urban`) rows ship disabled (`needs_signoff`) until the second 1% is confirmed. Delhi unsupported. Purchase dates before 1 Apr 2022 return "not loaded; enter yours".
+- **Scorer:** ranks use full-precision scores; the latest non-empty expense ratio is used when the month's is missing; the admin review lists `incomplete_reason`. Debt, index, liquid and other permanent-reason funds show a header chip and no card (mockup 14 dropped).
+- **Not built / parked:** C3-2 Returns column (no code found where the plan said), C3-5 real Tax report fix (waits for the printing diagnosis), rebuild of November scores after the expense-ratio feed is loaded. Tax D3/D4, rankings rebuild, holdings-history backfill and Vault consent withdrawal stay with the manager.
+- **Staging steps beyond the code:** printing diagnosis and fix, gold-rate backfill `--backfill-from 2026-10-10` (owner approved 17 Dec), AMFI expense-ratio feed check, Explore fit consent publish (needs legal sign-off), November SBI Liquid disclosure.
