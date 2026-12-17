@@ -236,9 +236,9 @@ async def _print_pdf(job_id: str, user_id: uuid.UUID, *, path: str, fragment: di
                 except ValueError:
                     navigated.set()
 
-            page.on("framenavigated", on_navigation)
             page.on("console", lambda m: note(diag, "console " + _ID_PARTS.sub("{id}", m.text.split("?")[0])[:120]) if m.type == "error" else None)
             page.on("pageerror", lambda e: note(diag, "pageerror " + _ID_PARTS.sub("{id}", str(e).split("?")[0])[:120]))
+            page.on("framenavigated", on_navigation)
             _check(job_id, navigated)
             encoded = base64.urlsafe_b64encode(json.dumps(fragment, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).rstrip(b"=").decode("ascii")
             url = print_url(settings.frontend_base_url, path, issued.token, encoded, job_id)
@@ -314,6 +314,8 @@ async def _print_pdf(job_id: str, user_id: uuid.UUID, *, path: str, fragment: di
                     if context is not None:
                         await context.close()
             await _finish_task(asyncio.create_task(cleanup()))
+            if diag:
+                _logger.warning("export diag: %s", " | ".join(diag))
             if stats is not None:
                 stats[0] = blocked[0]
 
@@ -366,5 +368,3 @@ async def run_export(job_id: str, user_id: uuid.UUID, options: ExportOptions,
         _logger.info("export finished: status=%s scope_kind=%s sections=%d duration_ms=%d pdf_bytes=%d blocked_requests=%d two_pass=%s",
                      status, scope_kind, len(options.section_ids), int((_clock() - started) * 1000), size, blocked[0], "yes" if two_pass else "no")
         _logger.info("export timing: %s pdf_bytes=%d", timings.log_fields(), size)
-        if diag and status != "ready":
-            _logger.warning("export diag: %s", " | ".join(diag))
