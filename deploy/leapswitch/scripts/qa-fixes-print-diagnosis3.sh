@@ -11,6 +11,10 @@ h() { printf '\n=== %s ===\n' "$1"; }
 DC='sudo docker compose'
 LOG=$($DC logs --since "${M}m" backend 2>&1)
 
+h "0. is the backend's access log visible here? (a count, and 4 sample lines with the query part removed)"
+echo "$LOG" | grep -c -E 'HTTP/[0-9.]+" [0-9]{3}' | sed 's/^/  access-log lines in the window: /'
+echo "$LOG" | grep -E 'HTTP/[0-9.]+" [0-9]{3}' | sed -E 's/\?[^ "]*//' | tail -4 | cut -c1-200
+
 h "1. every request the backend answered in the last ${M} minutes: path and status, counted (ids replaced by {id}, query removed)"
 echo "$LOG" | grep -E '"(GET|POST|PUT|DELETE) [^"]+ HTTP/[0-9.]+" [0-9]{3}' | sed -E 's/.*"(GET|POST|PUT|DELETE) ([^" ?]+)[^"]* HTTP\/[0-9.]+" ([0-9]{3}).*/\3 \1 \2/' | sed -E 's#[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}#{id}#g; s#/jobs/[0-9a-f]{32}#/jobs/{job}#g' | sort | uniq -c | sort -rn | head -40
 
