@@ -246,5 +246,79 @@ Paths below are under C:\Users\Dell\lanes\unifolio-q-rel\frontend\src. "FE" = fr
 Visual match to mockups (nothing was rendered); Vitest was not run. Rows rely on test names found by search, not on reading every assertion.
 
 ---
-# Section B. Manual QA (owner)
-Pending: paste your RT-01 to RT-52 results and screenshots; I will fill this section the same way as in round 1 (row table, numbers checked, findings, mockups for anything you ask to improve).
+# Section B. Manual QA round 2 (owner, 17 Dec 2026, 15:20 to 16:05 IST, 16 screenshots, 1 PDF)
+
+## B1. Row results
+| Row | Result | Note |
+|---|---|---|
+| RT-01 Tax report, one member | PASS | Cover: Rohan Vijay Kulkarni, 1 member, 0 lots sold, Rules v2026.1. 21-page PDF opens |
+| RT-02 Tax report, family | PASS | Cover: 7 members, 0 lots sold, "2 lots with unknown date, listed separately", Partial totals |
+| RT-03 Analytics "Export PDF" | **FAIL** | Pop-up "We could not finish your report", code **EXP-PAGE** (= the page printer reported a print error), 15:23. The Tax report path now works; the page-export path does not. Needs the server's `export diag` line (manager prompt below) |
+| RT-04 Two clicks | PASS with note | Dialog stays until cancelled, but its text says you can keep working while it runs; it does not run in the background (G5) |
+| RT-05 PDF numbers | NOTE | See B2: the PDF has per-lot rows but no unrealised total row, so it cannot be tied to the screen's total; page 21 leaks internal CA wording (G3) |
+| RT-06 to RT-10 | PASS | Numbers checked in B2 |
+| RT-11 Add Data pop-up | **FAIL (design)** | Background page stays (good), but after choosing the member the whole import flow stays in a pop-up. Owner wants a full page after the member step (G1) |
+| RT-12 Add Investment menu | **FAIL (design)** | Same. Wanted: pop-up asks family member, then kind of investment; then that flow opens as a full page (G1) |
+| RT-13, RT-14 | PASS | Owner saw no arrow and no "New" badge (my code audit still lists two in the code: F2; Gold row in Investments and the X-Ray switch were not visible in the shots, please recheck) |
+| RT-15 to RT-19 | PASS | What-If, Journal, two decimals, Profile Documents, Contacts |
+| RT-20 Debt tiles | NOTE | Screenshot is the Overview tab only; see G7 (expense ratio shown as 0.38% in one tile and "—" / "not available" in two others on the same page) |
+| RT-21 Score card | **FAIL (partial)** | Card is better; the left side is still a big white area (G2); cost shows "not available, counted as 50" while the same page shows expense ratio 0.69% (G4) |
+| RT-22, RT-23, RT-24 | PASS | HDFC Corporate Bond header chip "Not scored: debt funds are not scored", fit card "Not available yet" |
+| RT-25 Ranks | NOTE | See B2 and G6 (Parag Parikh scored 88.0 but rank is "—"; almost every row flagged "DATA INCOMPLETE: TER") |
+| RT-26 Admin Scorer review | PASS | |
+| RT-27 Old score screens | PASS | `/explore/scores` says page not found, as intended |
+| RT-28 Consent | PASS | |
+| RT-29 Gold page | PASS with note | Checked in B2; "down ₹213 ... rate fell 0.2%" needs a check (G8) |
+| RT-30 Estimated cost | NOTE | Shot shows the Chain row with "Estimated" and "12.0% making charge"; the line that names how the rate was found ("rate for the month") was not in the shot. Please send the holding's detail |
+| RT-31 Add property | **FAIL** | PIN 400001 typed, locality stayed empty. Cause is data: the PIN directory has never been loaded (G9) |
+| RT-32 Property page | PASS | Numbers in B2. A repeated row is visible in Valuation history (G10) |
+| RT-33 Data sources | NOTE | The page is at Profile, then Data sources (address `/profile/data-sources`), not under Gold. Please open it once and send a shot |
+| RT-34 News tab | **FAIL** | Clicking a news row opens the fund's Portfolio tab in the same page, not a site; some rows show an arrow and do nothing (G11) |
+| RT-35 SIP calculator | PASS | |
+| RT-36 Compare side by side | **FAIL** | Still not clickable and two funds cannot be picked (G12). Need a screenshot after clicking "+ Compare" on a fund page |
+| RT-37, RT-38 | PASS | |
+| Part 8 Admin (RT-39 to RT-42) | PASS | |
+| Part 9 Regression (RT-43 to RT-52) | PASS | |
+
+## B2. Numbers checked against the screenshots
+| What | Shown | Check | Result |
+|---|---|---|---|
+| Home wealth by class | MF 1,04,08,521 + Gold 5,46,851 + Real estate 1,80,00,000 | = 2,89,55,372 = the headline | **Matches to the rupee** |
+| Home class shares | 35.9, 1.9, 62.2 | 35.947, 1.889, 62.164 | Correct rounding, sum 100.0 |
+| Home donut (other chart) | Real Estate (property and REITs) 62.4, Equity 34.8, Gold 1.9, Debt 0.9, Others 0.1 | Sums 100.1; real estate 62.4 here vs 62.2 in the bar (REIT funds count as real estate in the donut) | NOTE: two charts on one page give two real-estate shares (G13) |
+| Investments donut | Gold 1.9, MF **36.0**, Real estate 62.2 (sum 100.1), total 2.90 Cr | Home says MF 35.9 | NOTE: 0.1 rounding gap between pages (G13) |
+| Real estate page | 1.00 Cr (Delhi) + 80 L (Pune) | = 1.80 Cr; loans 0; net 1.80 Cr; invested 1.80 Cr; share 62.2% | Matches Home and Investments. Round-1 gap (1.81 vs 1.80) is **gone** |
+| Donut hover, Real estate | Invested "—", Gain "—", XIRR "—" | Real estate page shows invested 1.80 Cr, appreciation 0.0% | NOTE (G13) |
+| Gold page | Types: SGB 1.25 L + ETF 10,593 + physical 4.11 L | = 5.47 L = total gold value; invested 1,000 + 1,50,000 + 1,86,000 + 56,110 = 3.93 L | Matches; Home gold 5,46,851 = 5.47 L |
+| Gold XIRR | "XIRR needs a year of history" on the three newest rows; SGB 25.6% | as designed | PASS |
+| Tax & Gains, Rohan | Unrealised 22,54,878 = 22,12,129 long-term + 42,748 short-term | 22,12,129 + 42,748 = 22,54,877 | Matches (1 rupee rounding) |
+| Score card, Parag Parikh | 88.0 from parts 86.4, 77.3, 100.0, 72.7, 95.5, 100.0, cost 50 at weights 20, 15, 25, 10, 15, 10, 5 | weighted sum 87.97 | **Adds up to 88.0** |
+| Fund scores table | "10 of 14 scored; 4 not scored yet" | rows seen: 88.6, 88.4, 88.0, 82.8, 73.1, 71.3, 50.2 | order correct |
+| Tax PDF | 21 pages, Rohan | per-lot unrealised rows only; no total | cannot be tied to 22,54,878 (G3) |
+
+## B3. Findings from the manual round (new, numbered G)
+| # | Severity | What | Cause or next step |
+|---|---|---|---|
+| G1 | **HIGH (design)** | Add data and Add Investment keep the whole import flow inside a pop-up | Owner rule: a pop-up only to choose the family member (Add data: member, then the kind is the menu item chosen) and for Add Investment the member then the kind; after that the flow opens as a **full page**, like before. The page behind the pop-up stays during the pop-up. Change the overlay to a chooser and navigate to the full page |
+| G2 | MEDIUM | Held-fund page (Mutual Funds, fund page): a large white block on the left under the stat band, score card on the right | The stat band box is stretched to the card's height. Lay the stat band across the full width and let the page flow (mockup 2) |
+| G3 | **HIGH (trust)** | Tax PDF page 21 prints internal text: "approved by the CA, 1 Dec 2026; CA PLACEHOLDERS pending confirmation: stt_rate, stamp_duty_rate, elss_lock_in_years, surcharge_bands, slab_choices, surcharge_cap ..." and the screen says "Rules v2026.1 . CA reviewed" | Both say the CA approved while the CA questions are open. Replace with the plain statement owner approves; no field names. Also add an unrealised total row to the PDF |
+| G4 | MEDIUM | Score card says cost "not available, counted as 50" on Parag Parikh Flexi Cap while the page shows expense ratio 0.69% | The code now uses the latest non-empty expense ratio, but the November scores on staging were published before the fix. The November scores must be rebuilt (manager step, after the expense-ratio data is in) |
+| G5 | LOW | Report progress dialog says you can keep working but it blocks the page | Either run it truly in the background (show a small progress chip) or change the text |
+| G6 | MEDIUM | Fund scores table: Parag Parikh has score 88.0 but rank "—"; flags read "DATA INCOMPLETE: TER" and "PE" in capitals, on almost every row | Rank missing needs a look (small group or a data gap). Flags are jargon; use plain words ("expense ratio missing for now"). The TER flags also clear after the rebuild in G4 |
+| G7 | MEDIUM | HDFC Corporate Bond: expense ratio 0.38% in "Fund at a glance", "—" in Key numbers and "Expense ratio not available" in the report card | One value, three places: read it from one source |
+| G8 | NOTE | Gold "This month": "down ₹213, rate fell 0.2%". 0.2% of a 5.47 L holding is about ₹1,100, not ₹213 | Needs the rates on 1 Dec and today (manager prompt) |
+| G9 | MEDIUM | PIN code 400001 does not fill the locality | The PIN directory table is empty on staging (the monthly job only loads a CSV that nobody supplied). Needs a PIN directory file (India Post data) loaded once. The screen code is fine. Owner decision: which source file |
+| G10 | LOW | The Delhi house shows two identical "Purchase 01 Jan 2026" rows in Valuation history | Known harmless duplicate from round 1; now visible. Skip adding an equal row when saving |
+| G11 | MEDIUM | News rows: some open the fund's Portfolio tab (not the source site); some show an arrow and do nothing | By design the "what changed" rows go to the fund's Portfolio tab and only real articles have a site link; but a row with no link must not show an arrow, and the owner wants the site to open for articles |
+| G12 | MEDIUM | "+ Compare" and "Compare side by side" do not work for the owner | The button code adds to a tray and a tray link appears at two funds; need to see why the tray is not shown. Needs a screenshot |
+| G13 | LOW | Chart numbers: 62.4% vs 62.2% real estate on Home; Investments shows 36.0 where Home shows 35.9; donut hover shows "—" for invested and gain | Use one calculation for every chart and tooltip |
+
+Carried from Section A and still open: F1 old link 404, F2 two "New" badges in code, F3 typed date fields, F5 Contacts titles wording, F7 links that leave the page, F8 Journal "See all"/"Manage".
+
+## B4. What passed, in short
+Both tax PDFs (one member and the family), the whole Home wealth block, the Investments donut, one property total across Home, Investments and Real estate, the family card, the menus' arrow, What-If, Journal, two-decimal numbers, Profile Documents, Contacts, the not-scored chips and slim cards, the methodology line, admin pages, regression and isolation.
+
+## B5. Needed from the owner
+1. RT-03 is the blocker: the manager's server log for 15:23 IST (prompt given in chat).
+2. Screenshots: RT-30 (holding detail), RT-33 (Data sources page), RT-36 (after clicking "+ Compare"), RT-20 (HDFC Corporate Bond, Portfolio tab).
+3. Decisions: (a) the PIN directory source (India Post open data file), (b) accept the Add data / Add Investment flow in G1, (c) the PDF and screen wording about the CA (G3).
