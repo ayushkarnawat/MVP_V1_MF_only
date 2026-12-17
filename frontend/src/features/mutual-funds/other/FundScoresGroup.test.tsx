@@ -56,7 +56,7 @@ it("reuses_score_chip_and_renders_flags_and_true_minus", () => {
   expect(within(screen.getByTestId(`fund-scores-band-${data.rows[0].scheme_id}`)).getByTestId("score-band-pill")).toHaveTextContent(data.rows[0].band as string);
   expect(within(row(0)).getByText("Excellent")).toBeInTheDocument();
   expect(screen.getByTestId(`fund-scores-change-${data.rows[0].scheme_id}`)).toHaveTextContent(/^−0\.8$/);
-  for (const [index, label] of [[1, "PROVISIONAL"], [2, "SMALL PEER GROUP"], [3, "DATA INCOMPLETE: PE"]] as const) expect(within(row(index)).getByText(label)).toBeInTheDocument();
+  for (const [index, label] of [[1, "PROVISIONAL"], [2, "SMALL PEER GROUP"], [3, "P/E missing for now"]] as const) expect(within(row(index)).getByText(label)).toBeInTheDocument();
 });
 it("unknown_plan_uses_approved_reason", () => {
   render(<FundScoresGroup data={{ ...data, rows: [{ ...data.rows[7], text_key: "not_scored.plan_unknown" }] }} onOpenFund={vi.fn()} />);

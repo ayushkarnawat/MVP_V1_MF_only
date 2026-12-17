@@ -176,7 +176,7 @@ export function GoldDashboardPage({
         tiles={data.tiles}
         holdingsCount={data.holdings.length}
         sgbCount={sgbCount}
-        asOf={data.as_of}
+        asOf={data.price?.as_of ?? data.as_of}
         isMemberScope={isMemberScope}
       />
 

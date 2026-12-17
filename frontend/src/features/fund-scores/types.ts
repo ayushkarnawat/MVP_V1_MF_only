@@ -11,6 +11,7 @@ export interface FundScoreRow {
   flags: string[];
   text_key: string | null;
   idcw_growth_twin: boolean;
+  not_ranked_reason?: "provisional" | "small_group" | "data_gap" | string | null;
 }
 
 export interface FundScoresCounts { scored: number; total: number; not_scored: number }

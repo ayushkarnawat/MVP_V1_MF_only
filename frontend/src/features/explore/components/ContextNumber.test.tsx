@@ -43,3 +43,22 @@ it("shows no score or rank and never relies on tone alone", () => {
   expect(container.querySelector('[data-testid^="ex-score-"]')).toBeNull();
   for (const item of container.querySelectorAll("[data-tone]")) expect(item.textContent).toMatch(/[+−\-▲▼=≠]/);
 });
+
+it("key_number_shows_value_and_as_of_when_fields_present", () => {
+  const cloned = structuredClone(data);
+  cloned.items[4] = {
+    ...cloned.items[4],
+    value: null,
+    expense_ratio_value: "0.38",
+    expense_ratio_as_of: "2026-10",
+  };
+  renderInShell(<ContextNumber data={cloned} />);
+  expect(within(items()[4]).getByTestId("ex-ov-context-value")).toHaveTextContent("0.38%");
+  expect(within(items()[4]).getByTestId("ex-ov-context-as-of")).toHaveTextContent("as of Oct 2026");
+});
+
+it("key_number_unchanged_when_fields_absent", () => {
+  mount();
+  expect(within(items()[4]).getByTestId("ex-ov-context-value")).toHaveTextContent("—");
+  expect(within(items()[4]).queryByTestId("ex-ov-context-as-of")).not.toBeInTheDocument();
+});

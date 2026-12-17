@@ -191,3 +191,16 @@ it("loading, partial, error states (S8)", () => {
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(onRetry).toHaveBeenCalledOnce();
 });
+
+it("header_and_card_use_the_same_date", () => {
+  const mismatched = {
+    ...family,
+    as_of: "2026-12-17",
+    price: { ...family.price, as_of: "2026-12-16" },
+  };
+  render(<GoldDashboardPage data={mismatched} {...actions} />);
+  expect(screen.getByTestId("gx-price-source-line")).toHaveTextContent("16 Dec 2026");
+  const heroTile = screen.getAllByTestId("gd-dashboard-tile")[0];
+  expect(heroTile).toHaveTextContent("16 Dec 2026");
+  expect(heroTile).not.toHaveTextContent("17 Dec 2026");
+});

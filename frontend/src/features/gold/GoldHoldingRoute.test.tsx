@@ -128,13 +128,13 @@ it("does not post to missing reminder or payment endpoints", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Remind me" }));
   await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => String(url).endsWith("/reminders") && init?.method === "POST")).toBe(true));
 });
-it("renders an empty past response without fabricating rows", async () => {
+it("renders an empty past response as a sentence without fabricating rows", async () => {
   const fetcher = mockApi();
   const original = fetcher.getMockImplementation()!;
   fetcher.mockImplementation(async (url: string, init?: RequestInit) => url.includes("/gold/past") ? Response.json({ ...past, holdings: [] }) : original(url, init));
   render(<MemoryRouter><GoldPastRoute /></MemoryRouter>);
-  const table = await screen.findByRole("table", { name: "Past holdings" });
-  expect(within(table).getAllByRole("row")).toHaveLength(1);
+  expect(await screen.findByText("No past holdings yet.")).toBeInTheDocument();
+  expect(screen.queryByRole("table", { name: "Past holdings" })).not.toBeInTheDocument();
 });
 it.each([
   ["7000.123", "384726.76"],

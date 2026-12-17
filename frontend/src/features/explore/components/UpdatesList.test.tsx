@@ -9,7 +9,7 @@ import { exploreNewsCopy as copy } from "../exploreCopy";
 import golden from "../fixtures/updates.json";
 import { fundUpdatesSchema } from "../types";
 import type { FundUpdates } from "../types";
-import { UpdatesList } from "./UpdatesList";
+import { UpdatesList, linkKind } from "./UpdatesList";
 
 function checked<T>(schema: Schema<T>, value: unknown): T {
   const errors = schema.check(value, "$");
@@ -248,4 +248,67 @@ it("updates_item_internal_url_uses_router_link", async () => {
   expect(link).toHaveAttribute("href", internalUrl);
   expect(link).not.toHaveAttribute("target");
   expect(link).not.toHaveAttribute("rel");
+});
+
+it("source_row_opens_url_in_new_tab_with_arrow", async () => {
+  await ready(
+    fixture((value) => {
+      value.items = [
+        {
+          ...value.items[0],
+          url: "https://moneycontrol.com/article",
+          link_kind: "source",
+        },
+      ];
+    })
+  );
+  const row = within(screen.getAllByTestId("ex-news-item")[0]);
+  const link = row.getByTestId("ex-news-read");
+  expect(link).toHaveAttribute("href", "https://moneycontrol.com/article");
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link.getAttribute("rel")).toContain("noopener");
+  expect(link).toHaveTextContent(copy.read);
+});
+
+it("fund_page_row_is_in_app_without_outward_arrow", async () => {
+  await ready(
+    fixture((value) => {
+      value.items = [
+        {
+          ...value.items[0],
+          url: `/explore/funds/${ID}?tab=portfolio`,
+          link_kind: "fund_page",
+        },
+      ];
+    })
+  );
+  const row = within(screen.getAllByTestId("ex-news-item")[0]);
+  const link = row.getByTestId("ex-news-read");
+  expect(link).toHaveAttribute("href", `/explore/funds/${ID}?tab=portfolio`);
+  expect(link).not.toHaveAttribute("target");
+  expect(link.textContent).not.toContain("↗");
+});
+
+it("none_row_is_not_clickable_and_has_no_arrow", async () => {
+  await ready(
+    fixture((value) => {
+      value.items = [
+        {
+          ...value.items[0],
+          url: null,
+          link_kind: "none",
+        },
+      ];
+    })
+  );
+  const li = screen.getAllByTestId("ex-news-item")[0];
+  expect(li.className).not.toContain("hover:bg-");
+  expect(within(li).queryByTestId("ex-news-read")).not.toBeInTheDocument();
+  expect(li.textContent).not.toContain("↗");
+});
+
+it("kind_is_derived_from_url_when_field_missing", () => {
+  expect(linkKind({ url: "https://example.com" })).toBe("source");
+  expect(linkKind({ url: "/explore/funds/1" })).toBe("fund_page");
+  expect(linkKind({ url: null })).toBe("none");
 });

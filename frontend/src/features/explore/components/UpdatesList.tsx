@@ -4,12 +4,19 @@ import { SectionState } from "@/features/individual-fund/components/SectionState
 import { formatDate } from "@/lib/format";
 import { getFundUpdates } from "../api";
 import { exploreCopy, exploreNewsCopy as copy } from "../exploreCopy";
-import type { FundUpdates, FundUpdatesUnavailable, UpdateFilterKind } from "../types";
+import type { FundUpdates, FundUpdatesUnavailable, UpdateFilterKind, UpdateItem } from "../types";
 import { UpdateFilters } from "./UpdateFilters";
 import type { UpdatesListProps } from "./UpdatesList.props";
 
 function fill(template: string, values: Record<string, string>) {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
+}
+
+export function linkKind(item: Pick<UpdateItem, "url" | "link_kind">): "source" | "fund_page" | "none" {
+  if (item.link_kind) return item.link_kind;
+  if (item.url !== null && /^https?:\/\//i.test(item.url)) return "source";
+  if (item.url !== null && item.url.startsWith("/") && !item.url.startsWith("//")) return "fund_page";
+  return "none";
 }
 
 export function UpdatesList({ schemeId }: UpdatesListProps) {
@@ -146,15 +153,18 @@ export function UpdatesList({ schemeId }: UpdatesListProps) {
           className="divide-y divide-[var(--ui-divider)] rounded-2xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-4"
         >
           {data.items.map((item) => {
-            const isInternalUrl = item.url !== null && item.url.startsWith("/") && !item.url.startsWith("//");
-            const externalUrl = item.url !== null && /^https?:\/\//i.test(item.url) ? item.url : null;
+            const kind = linkKind(item);
+            const hasLink = kind !== "none" && item.url !== null;
             return (
               <li
                 key={item.id}
                 data-testid="ex-news-item"
                 data-kind={item.kind}
                 data-origin={item.origin}
-                className="relative flex items-center justify-between gap-3 rounded-lg px-2 py-3 hover:bg-[var(--ui-row-hover)]"
+                data-link-kind={kind}
+                className={`relative flex items-center justify-between gap-3 rounded-lg px-2 py-3 ${
+                  hasLink ? "hover:bg-[var(--ui-row-hover)]" : ""
+                }`}
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -191,19 +201,19 @@ export function UpdatesList({ schemeId }: UpdatesListProps) {
                   </p>
                 </div>
 
-                {isInternalUrl ? (
+                {kind === "fund_page" && item.url ? (
                   <Link
                     data-testid="ex-news-read"
-                    to={item.url!}
+                    to={item.url}
                     aria-label={fill(copy.readName, { headline: item.headline })}
                     className="shrink-0 rounded-sm text-sm font-semibold text-[var(--ui-text-muted)] after:absolute after:inset-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
                   >
-                    {copy.read}
+                    <span aria-hidden="true">›</span>
                   </Link>
-                ) : externalUrl ? (
+                ) : kind === "source" && item.url ? (
                   <a
                     data-testid="ex-news-read"
-                    href={externalUrl}
+                    href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={fill(copy.readName, { headline: item.headline })}

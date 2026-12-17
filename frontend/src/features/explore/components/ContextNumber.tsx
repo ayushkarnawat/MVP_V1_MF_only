@@ -4,6 +4,18 @@ import { formatRatio } from "../exploreFormat";
 import type { ContextNumberProps } from "./ContextNumber.props";
 
 const DASH = "—";
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function formatMonthYear(ym: string | null | undefined): string | null {
+  if (!ym) return null;
+  const match = ym.trim().match(/^(\d{4})-(\d{2})$/);
+  if (!match) return null;
+  const monthIdx = Number(match[2]) - 1;
+  if (monthIdx < 0 || monthIdx > 11) return null;
+  return copy.expenseAsOf
+    .replace("{month}", SHORT_MONTHS[monthIdx])
+    .replace("{year}", match[1]);
+}
 
 /** Row of key fund metrics placed against similar funds. */
 export function ContextNumber({ data, rankVisible = true }: ContextNumberProps) {
@@ -42,12 +54,17 @@ export function ContextNumber({ data, rankVisible = true }: ContextNumberProps) 
         style={{ gap: "var(--space-3)" }}
       >
         {data.items.map((item) => {
+          const fallbackTer =
+            item.value == null && item.key === "ter" ? item.expense_ratio_value : null;
+          const effectiveValue = item.value ?? fallbackTer ?? null;
           const valueText =
-            item.value == null
+            effectiveValue == null
               ? DASH
               : item.unit === "ratio"
-                ? formatRatio(item.value)
-                : formatPercent(item.value, { digits: 1 });
+                ? formatRatio(effectiveValue)
+                : formatPercent(effectiveValue, { digits: item.key === "ter" ? 2 : 1 });
+          const asOfText =
+            item.key === "ter" ? formatMonthYear(item.expense_ratio_as_of) : null;
 
           const placementText =
             !rankVisible
@@ -98,6 +115,18 @@ export function ContextNumber({ data, rankVisible = true }: ContextNumberProps) 
               >
                 {valueText}
               </b>
+              {asOfText !== null && (
+                <span
+                  data-testid="ex-ov-context-as-of"
+                  style={{
+                    fontSize: "var(--type-caption-size)",
+                    color: "var(--ui-text-muted)",
+                    lineHeight: "var(--type-caption-line-height)",
+                  }}
+                >
+                  {asOfText}
+                </span>
+              )}
               {placementText !== null && (
                 <span
                   data-testid="ex-ov-context-placement"

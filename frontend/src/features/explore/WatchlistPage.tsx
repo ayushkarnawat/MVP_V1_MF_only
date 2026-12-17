@@ -285,15 +285,21 @@ export default function WatchlistPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row) => (
-                    <WatchlistRow
-                      key={row.scheme_id}
-                      row={row}
-                      onAlerts={handleAlerts}
-                      onRemove={handleRemove}
-                      busy={busyId === row.scheme_id}
-                    />
-                  ))}
+                  {rows.map((row) => {
+                    const selected = tray.has(row.scheme_id);
+                    return (
+                      <WatchlistRow
+                        key={row.scheme_id}
+                        row={row}
+                        onAlerts={handleAlerts}
+                        onRemove={handleRemove}
+                        busy={busyId === row.scheme_id}
+                        selected={selected}
+                        compareDisabled={tray.full}
+                        onToggleCompare={(id) => (tray.has(id) ? tray.remove(id) : tray.add(id))}
+                      />
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

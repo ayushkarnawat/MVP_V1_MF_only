@@ -125,3 +125,46 @@ it("names the watchlist table after the page heading", () => {
   mount();
   expect(screen.getByTestId("ex-watch-table")).toHaveAccessibleName(screen.getByTestId("ex-watch-title").textContent ?? "");
 });
+
+it("ticking_two_rows_enables_compare_and_links_to_tray_href", () => {
+  mount();
+  const checks = screen.getAllByTestId("ex-watch-compare-check");
+  fireEvent.click(checks[0]);
+  expect(screen.getByTestId("ex-watch-compare")).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(checks[1]);
+  const link = screen.getByTestId("ex-watch-compare");
+  expect(link).not.toHaveAttribute("aria-disabled");
+  expect(link).toHaveAttribute("href", paths.explore.compare([four.rows[0].scheme_id, four.rows[1].scheme_id]));
+});
+
+it("third_tick_allowed_fourth_blocked_with_existing_full_state", () => {
+  mount();
+  const checks = screen.getAllByTestId("ex-watch-compare-check");
+  fireEvent.click(checks[0]);
+  fireEvent.click(checks[1]);
+  fireEvent.click(checks[2]);
+  expect(checks[2]).toBeChecked();
+  expect(checks[3]).toBeDisabled();
+  expect(checks[3]).toHaveAttribute("title", "Compare is full");
+});
+
+it("unticking_removes_from_tray", () => {
+  mount();
+  const checks = screen.getAllByTestId("ex-watch-compare-check");
+  fireEvent.click(checks[0]);
+  fireEvent.click(checks[1]);
+  expect(screen.getByTestId("ex-watch-compare")).not.toHaveAttribute("aria-disabled");
+  fireEvent.click(checks[1]);
+  expect(checks[1]).not.toBeChecked();
+  expect(screen.getByTestId("ex-watch-compare")).toHaveAttribute("aria-disabled", "true");
+});
+
+it("checkbox_state_matches_tray_after_reload", () => {
+  seedTray([four.rows[0].scheme_id, four.rows[2].scheme_id]);
+  mount();
+  const checks = screen.getAllByTestId("ex-watch-compare-check");
+  expect(checks[0]).toBeChecked();
+  expect(checks[1]).not.toBeChecked();
+  expect(checks[2]).toBeChecked();
+  expect(checks[3]).not.toBeChecked();
+});

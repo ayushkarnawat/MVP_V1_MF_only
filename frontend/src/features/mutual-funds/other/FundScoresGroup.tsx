@@ -8,6 +8,7 @@ import {
   flagChips,
   fundScoresColumns,
   fundScoresCopy,
+  notRankedTooltip,
   notScoredLine,
   rankText,
 } from "@/features/fund-scores/fundScoresLogic";
@@ -205,6 +206,7 @@ export function FundScoresGroup({ data, onOpenFund }: FundScoresGroupProps) {
 
                   <td
                     data-testid={`fund-scores-rank-${row.scheme_id}`}
+                    title={notRankedTooltip(row)}
                     className="whitespace-nowrap text-right align-middle tabular-nums"
                     style={{
                       padding: "var(--space-3)",

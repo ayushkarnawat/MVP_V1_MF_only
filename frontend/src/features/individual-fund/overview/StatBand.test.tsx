@@ -212,4 +212,27 @@ describe("StatBand", () => {
     // The section shows once its own score call resolves; the card inside makes a second call, so wait for it too.
     expect(await screen.findByTestId("ex-score-card")).toBeInTheDocument();
   });
+
+  it("stat_band_is_full_width_and_not_stretched", () => {
+    mount();
+    const section = screen.getByRole("region", { name: "Fund summary" });
+    expect(section.className).toContain("flex-col");
+    expect(section.className).not.toContain("lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]");
+    const box = screen.getByTestId("qf-stat-band-box");
+    expect(box.className).toContain("w-full");
+  });
+
+  it("score_card_renders_below_the_band", async () => {
+    mount();
+    const box = screen.getByTestId("qf-stat-band-box");
+    const scoreSection = await screen.findByTestId("fund-score-section");
+    expect(box.compareDocumentPosition(scoreSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("no_element_has_a_forced_min_height_equal_to_the_card", () => {
+    mount();
+    const box = screen.getByTestId("qf-stat-band-box");
+    expect(box.className).not.toMatch(/\bmin-h-\[/);
+    expect(box.className).not.toMatch(/\bh-\[/);
+  });
 });

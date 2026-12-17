@@ -8,7 +8,7 @@ import {
   planPill,
   shortCategory,
 } from "../../individual-fund/fundFormat";
-import { exploreWatchlistCopy as copy } from "../exploreCopy";
+import { exploreCompareCopy, exploreWatchlistCopy as copy } from "../exploreCopy";
 import { formatDate } from "../exploreFormat";
 import { HeldBadge } from "./HeldBadge";
 import type { WatchlistRowProps } from "./WatchlistRow.props";
@@ -25,6 +25,9 @@ export function WatchlistRow({
   onAlerts,
   onRemove,
   busy = false,
+  selected = false,
+  compareDisabled = false,
+  onToggleCompare,
 }: WatchlistRowProps) {
   const isStale = row.data_flags.includes("stale_price");
   const isMissingPrice = row.data_flags.includes("missing_price");
@@ -72,6 +75,16 @@ export function WatchlistRow({
             gap: "var(--space-2)",
           }}
         >
+          <input
+            type="checkbox"
+            data-testid="ex-watch-compare-check"
+            checked={selected}
+            disabled={compareDisabled && !selected}
+            aria-label={`${selected ? exploreCompareCopy.toggleIn : exploreCompareCopy.toggleAdd}: ${row.name}`}
+            title={compareDisabled && !selected ? exploreCompareCopy.toggleFull : undefined}
+            onChange={() => onToggleCompare?.(row.scheme_id)}
+            className="h-4 w-4 shrink-0 rounded border border-[var(--ui-border)] accent-[var(--pos)] focus-visible:outline focus-visible:outline-[length:var(--space-1)] focus-visible:outline-[var(--ui-focus)]"
+          />
           <SchemeLogo
             amcName={row.amc_name}
             schemeName={row.name}

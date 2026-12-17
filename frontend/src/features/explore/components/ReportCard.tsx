@@ -31,8 +31,15 @@ function formatTagRow(
   hidePercentile: boolean,
 ): { line: string | null; word: string | null } {
   if (tag.status === "unavailable") {
+    const missing = tag as MissingTag;
+    if (missing.key === "cost" && missing.expense_ratio_value != null) {
+      return {
+        line: copy.expenseRatioLine.replace("{value}", missing.expense_ratio_value),
+        word: null,
+      };
+    }
     return {
-      line: copy.missing[(tag as MissingTag).reason],
+      line: copy.missing[missing.reason],
       word: null,
     };
   }

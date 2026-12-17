@@ -868,6 +868,8 @@ it("pins every exploreOverviewExtrasCopy string exactly", async () => {
   howTagsSet: "How tags are set",
   howTagsBody: "Each tag compares this fund with {peers} funds in the same category and plan. The words say where the fund sits, not whether that is good or bad.",
   smallPeerGroup: "Compared with a small group of {peers} funds.",
+  expenseAsOf: "as of {month} {year}",
+  expenseRatioLine: "Expense ratio {value}%.",
   poolUnderMinimum: "Too few similar funds to compare yet.",
   missing: {
     history_under_3_years: "Under 3 years of returns.",
