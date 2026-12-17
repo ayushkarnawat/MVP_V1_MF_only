@@ -42,7 +42,7 @@ Held until the manager's diagnosis returns: R2-14 (chain estimated cost and the 
 
 **Files:**
 - backend/app/services/export/render.py (modify)
-- backend/tests/core/test_print_pending_diag.py (create; copy the FakePage pattern of backend/tests/core/test_print_url_job.py)
+- backend/tests/core/test_print_pending_diag.py (create; write a minimal inline fake page class with `evaluate`, `wait_for_function`, `content` etc. as the code under test needs; test_print_url_job.py has no fake page to copy)
 
 **Interfaces:** Consumes the page attribute `data-print-pending` (comma-separated section ids, written by Antigravity task A1-2 on `document.documentElement`). Produces: the existing `export diag:` warning line gains `pending <id>,<id>` as one more entry via `note()`.
 
@@ -51,7 +51,7 @@ Held until the manager's diagnosis returns: R2-14 (chain estimated cost and the 
   - `test_pending_ids_are_sanitised_and_capped: ids outside [a-z0-9_-], longer than 40 chars, or more than 30 ids are dropped; the diag line never contains a URL or a number longer than 12 digits`
   - `test_no_pending_entry_when_page_reports_ready: success path adds nothing and logs no diag`
 - [ ] **Step 2: Run them and see each fail for the stated reason** (`python -m pytest <file> -q -p no:cacheprovider` from `backend/`).
-- [ ] **Step 3: Implement.** In `_print_pdf`, when waiting for the ready flag fails or times out, read `document.documentElement.dataset.printPending` with one guarded `page.evaluate` (any exception means no entry), sanitise as above, and add `pending ...` through the existing `note(diag, ...)`. The log is already emitted in the `finally`. No new endpoint, no new setting.
+- [ ] **Step 3: Implement.** In `_print_pdf`, when waiting for the ready flag fails or times out, read `document.documentElement.dataset.printPending` with one guarded `page.evaluate` (any exception means no entry), sanitise as above, and add `pending ...` through the existing `note(diag, ...)`. The log is already emitted in the `finally`. Keep `READY_WAIT_SECONDS` exactly as the code has it today (it is 90; the plan's 60 was wrong, do not change it). No new endpoint, no new setting.
 - [ ] **Step 4: Tests pass; touch no other file.** Report what is red-first.
 - [ ] **Step 5: Claude commits** (you never run git).
 
@@ -66,10 +66,10 @@ Held until the manager's diagnosis returns: R2-14 (chain estimated cost and the 
 - [ ] **Step 1: Write the failing tests** (exact names):
   - `test_notes_have_no_internal_field_names: built document text contains none of stt_rate, stamp_duty_rate, elss_lock_in_years, surcharge_bands, slab_choices, surcharge_cap, 'PLACEHOLDERS', 'approved by the CA'`
   - `test_notes_use_the_approved_sentence_with_version`
-  - `test_unrealised_total_row_equals_screen_total: for a synthetic member the total row equals the screen service's unrealised long-term + short-term, to the rupee`
+  - `test_unrealised_total_row_equals_screen_total: for a synthetic member the total row equals the screen service's unrealised long-term + short-term, to the paisa`
   - `test_no_total_table_when_unrealised_section_not_selected`
 - [ ] **Step 2: Run them and see each fail for the stated reason** (`python -m pytest <file> -q -p no:cacheprovider` from `backend/`).
-- [ ] **Step 3: Implement.** Replace the `TextBlock(clean_text(report.rule_reviewed))` in `_rules_part` with `RULES_NOTE`; keep `report.rule_reviewed` stored (the admin page still shows it). Append the total table inside the existing `if 'unrealised' in params['sections']` block. Whole-rupee strings via the existing `amount()` helper. Do not touch the D3/D4 admin code or partial-totals logic.
+- [ ] **Step 3: Implement.** Replace the `TextBlock(clean_text(report.rule_reviewed))` in `_rules_part` with `RULES_NOTE`; keep `report.rule_reviewed` stored (the admin page still shows it). Append the total table inside the existing `if 'unrealised' in params['sections']` block. Format the total rows with the same `amount()` helper the other rows of that table use (two decimals, as the table already shows; do not invent a whole-rupee format). Do not touch the D3/D4 admin code or partial-totals logic.
 - [ ] **Step 4: Tests pass; touch no other file.** Report what is red-first.
 - [ ] **Step 5: Claude commits** (you never run git).
 
@@ -440,6 +440,3 @@ Held until the manager's diagnosis returns: R2-14 (chain estimated cost and the 
 ## Self-review
 - Spec coverage: R2-1 (C1-1, A1-2), R2-2 (C1-2, A1-3), R2-3 (not built in run 1: waits for an owner pick of option A or B; default A will be a run-2 task), R2-4 (A1-1), R2-5 (A2-1), R2-6 (C2-1 plus manager reload), R2-7 (C2-5, A2-2), R2-8 (C2-2, A2-3), R2-9 (A2-2 removes the last user of the old Strong/Poor helper if any; else tidy in run 2), R2-10 (manager), R2-11 (calendar pickers: run 2, needs the shared DatePicker from round 1), R2-12 (C1-3), R2-13 (C1-4, A2 reads fields only), R2-14 (held), R2-15 (A2-6), R2-16 (A1-4), R2-17 (C2-3, A2-4), R2-18 (A2-5), R2-19 (A1-5), R2-20 (A1-6), R2-21 (C2-4; other parts run 2), R2-22 (manager).
 - Types: `link_kind`, `not_ranked_reason`, `expense_ratio_value`, `expense_ratio_as_of` are named identically in the producing and consuming tasks.
-
-## Decision 17 Dec 2026: R2-14 diagnosis moves into the staging guide
-The owner will not send the diagnosis prompt to the manager now, and this laptop has no VM access, so it cannot be run from here. The read-only prompt (artifact section 7: Chain holding purchase date, purity, precision, rate and rate date, making charge, stored invested and value; family gold month components 1 to 17 Dec; Parag Parikh Flexi Cap Direct Growth November `fund_score_v2` row and pool size) becomes **step 0 of the staging guide**: the manager runs it just before staging, and any fix it shows is made then. R2-14 stays out of run 1 and run 2 unless the numbers prove a code error.

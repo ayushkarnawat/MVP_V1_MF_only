@@ -6,6 +6,8 @@
 **Never touch:** `frontend/**`, any file listed under another lane, the Off limits list in the plan.
 **Task queue (in this order):** C1-1, C1-2, C1-3, C1-4.
 Line numbers were read on the base; `git grep -n` is not available to you, so search by symbol and report if the code differs from the task.
+**Do not stop for small drift.** If the code differs a little from a task (a constant, a helper's format, a missing example file), follow what the code already does, list it under decisions and carry on. Stop a task only if it needs a file outside its Files list or contradicts the spec in a way that changes behaviour.
+**Run tests like this** (the shared temp folder is locked for your sandbox): from `backend/`, `python -m pytest <file> -q -p no:cacheprovider --basetemp=.pytest-tmp`. Delete nothing; leave `.pytest-tmp` for Claude.
 
 ## Tasks
 
@@ -13,7 +15,7 @@ Line numbers were read on the base; `git grep -n` is not available to you, so se
 
 **Files:**
 - backend/app/services/export/render.py (modify)
-- backend/tests/core/test_print_pending_diag.py (create; copy the FakePage pattern of backend/tests/core/test_print_url_job.py)
+- backend/tests/core/test_print_pending_diag.py (create; write a minimal inline fake page class with `evaluate`, `wait_for_function`, `content` etc. as the code under test needs; test_print_url_job.py has no fake page to copy)
 
 **Interfaces:** Consumes the page attribute `data-print-pending` (comma-separated section ids, written by Antigravity task A1-2 on `document.documentElement`). Produces: the existing `export diag:` warning line gains `pending <id>,<id>` as one more entry via `note()`.
 
@@ -22,7 +24,7 @@ Line numbers were read on the base; `git grep -n` is not available to you, so se
   - `test_pending_ids_are_sanitised_and_capped: ids outside [a-z0-9_-], longer than 40 chars, or more than 30 ids are dropped; the diag line never contains a URL or a number longer than 12 digits`
   - `test_no_pending_entry_when_page_reports_ready: success path adds nothing and logs no diag`
 - [ ] **Step 2: Run them and see each fail for the stated reason** (`python -m pytest <file> -q -p no:cacheprovider` from `backend/`).
-- [ ] **Step 3: Implement.** In `_print_pdf`, when waiting for the ready flag fails or times out, read `document.documentElement.dataset.printPending` with one guarded `page.evaluate` (any exception means no entry), sanitise as above, and add `pending ...` through the existing `note(diag, ...)`. The log is already emitted in the `finally`. No new endpoint, no new setting.
+- [ ] **Step 3: Implement.** In `_print_pdf`, when waiting for the ready flag fails or times out, read `document.documentElement.dataset.printPending` with one guarded `page.evaluate` (any exception means no entry), sanitise as above, and add `pending ...` through the existing `note(diag, ...)`. The log is already emitted in the `finally`. Keep `READY_WAIT_SECONDS` exactly as the code has it today (it is 90; the plan's 60 was wrong, do not change it). No new endpoint, no new setting.
 - [ ] **Step 4: Tests pass; touch no other file.** Report what is red-first.
 - [ ] **Step 5: Claude commits** (you never run git).
 
@@ -37,10 +39,10 @@ Line numbers were read on the base; `git grep -n` is not available to you, so se
 - [ ] **Step 1: Write the failing tests** (exact names):
   - `test_notes_have_no_internal_field_names: built document text contains none of stt_rate, stamp_duty_rate, elss_lock_in_years, surcharge_bands, slab_choices, surcharge_cap, 'PLACEHOLDERS', 'approved by the CA'`
   - `test_notes_use_the_approved_sentence_with_version`
-  - `test_unrealised_total_row_equals_screen_total: for a synthetic member the total row equals the screen service's unrealised long-term + short-term, to the rupee`
+  - `test_unrealised_total_row_equals_screen_total: for a synthetic member the total row equals the screen service's unrealised long-term + short-term, to the paisa`
   - `test_no_total_table_when_unrealised_section_not_selected`
 - [ ] **Step 2: Run them and see each fail for the stated reason** (`python -m pytest <file> -q -p no:cacheprovider` from `backend/`).
-- [ ] **Step 3: Implement.** Replace the `TextBlock(clean_text(report.rule_reviewed))` in `_rules_part` with `RULES_NOTE`; keep `report.rule_reviewed` stored (the admin page still shows it). Append the total table inside the existing `if 'unrealised' in params['sections']` block. Whole-rupee strings via the existing `amount()` helper. Do not touch the D3/D4 admin code or partial-totals logic.
+- [ ] **Step 3: Implement.** Replace the `TextBlock(clean_text(report.rule_reviewed))` in `_rules_part` with `RULES_NOTE`; keep `report.rule_reviewed` stored (the admin page still shows it). Append the total table inside the existing `if 'unrealised' in params['sections']` block. Format the total rows with the same `amount()` helper the other rows of that table use (two decimals, as the table already shows; do not invent a whole-rupee format). Do not touch the D3/D4 admin code or partial-totals logic.
 - [ ] **Step 4: Tests pass; touch no other file.** Report what is red-first.
 - [ ] **Step 5: Claude commits** (you never run git).
 

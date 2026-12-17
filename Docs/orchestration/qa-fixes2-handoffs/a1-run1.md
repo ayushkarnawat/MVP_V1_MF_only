@@ -6,6 +6,7 @@
 **Never touch:** `backend/**`, any file listed under another lane, the Off limits list in the plan.
 **Task queue (in this order):** A1-1, A1-2, A1-3, A1-4, A1-5, A1-6.
 Line numbers were read on the base; `git grep -n` is not available to you, so search by symbol and report if the code differs from the task.
+**Do not stop for small drift.** If the code differs a little from a task (a constant, a helper's format, a missing example file), follow what the code already does, list it under decisions and carry on. Stop a task only if it needs a file outside its Files list or contradicts the spec in a way that changes behaviour.
 **Mockups:** open the files named under each mockup (`Docs/orchestration/qa-fixes2-mockups/mk-N.html`, `mk-N.png` light, `mk-N.dark.png` dark). The After panel is the build target.
 
 ## Tasks
