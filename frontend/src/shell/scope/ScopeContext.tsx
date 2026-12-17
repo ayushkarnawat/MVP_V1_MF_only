@@ -10,6 +10,11 @@ export function useScope(): ScopeValue {
   return scope;
 }
 
+// For screens that also render outside the shell (tests, print): no provider means the caller falls back to the plain import route.
+export function useOptionalImport(): ImportValue | undefined {
+  return useContext(ImportContext);
+}
+
 export function useImport(): ImportValue {
   const imports = useContext(ImportContext);
   if (!imports) throw new Error("useImport must be used within an ImportContext provider");

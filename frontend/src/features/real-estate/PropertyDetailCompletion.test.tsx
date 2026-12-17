@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { pickDate } from "@/test/pickDate";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import * as client from "@/lib/apiClient";
@@ -94,7 +95,7 @@ it("solves a missing term before adding a loan with the supplied first EMI date"
   const form = within(screen.getByLabelText("Loan amount").closest("form")!);
   fireEvent.change(form.getByLabelText("Rate"), { target: { value: "8.125" } });
   fireEvent.change(form.getByLabelText("Tenure"), { target: { value: "240" } });
-  fireEvent.change(screen.getByLabelText("Start date *"), { target: { value: "2026-11-01" } });
+  pickDate(screen.getByLabelText("Start date *"), "2026-11-01");
   fireEvent.click(screen.getByRole("button", { name: "Save loan" }));
   await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => url.endsWith("/loans/solve") && init?.body === JSON.stringify({ amount: "5000000.25", rate: "8.125", months: 240 }))).toBe(true));
   await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => url.endsWith("/loan") && init?.method === "POST" && JSON.parse(String(init.body)).first_emi_date === "2026-11-01")).toBe(true));

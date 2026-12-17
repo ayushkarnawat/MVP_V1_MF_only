@@ -35,6 +35,21 @@ it('physical step shows purity list and the three "how do you know the cost" opt
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ purity_code: "18k" }));
 });
 
+it("PhysicalGoldStep_date_field_opens_calendar_and_blocks_typing", () => {
+  const value = { ...locker.pieces[0], name: physical.holding.name, gross_weight_g: physical.gross_weight_g, cost_basis_kind: "purchase", acquired_on: "2026-09-01" };
+  const onChange = vi.fn();
+  const { container } = render(<PhysicalGoldStep value={value} members={members} preview={physical} onChange={onChange} />);
+  expect(container.querySelector('input[type="date"]')).toBeNull();
+  const input = screen.getByTestId("qf-date-input");
+  fireEvent.change(input, { target: { value: "2026-01-01" } });
+  expect(onChange).not.toHaveBeenCalled();
+
+  fireEvent.click(input);
+  const dialog = screen.getByRole("dialog", { name: "Choose date" });
+  fireEvent.click(within(dialog).getByRole("button", { name: /^15 / }));
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ acquired_on: "2026-09-15", acquired_on_precision: "day" }));
+});
+
 it('rough-entry prompt asks "Is this part of your rough entry of about 175 g?" with Yes default (W2)', () => {
   const onAnswer = vi.fn();
   const remainingHundredths = (BigInt(rough.fine_grams) * 100n - BigInt(physical.holding.fine_grams.replace(".", ""))).toString();

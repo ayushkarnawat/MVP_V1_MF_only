@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
+import { DatePicker } from "../../components/DatePicker";
 import { Modal } from "../../components/Modal";
-import { formatCompactRupees, formatDate } from "../../lib/format";
+import { formatCompactRupees } from "../../lib/format";
 import type { UpdateValueSheetProps } from "./PropertyValuationTab.props";
 import { realEstateValuationCopy as copy } from "./realEstateValuationCopy";
 
@@ -90,16 +91,12 @@ export function UpdateValueSheet({
             >
               {copy.sheet.date}
             </label>
-            <div className="relative mt-1 flex items-center rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-3 py-2 focus-within:border-[var(--ui-focus)]">
-              <span aria-hidden="true" className="font-body text-sm text-[var(--ui-text)]">
-                {formatDate(asOf)}
-              </span>
-              <input
+            <div className="mt-1">
+              <DatePicker
                 id={dateId}
-                type="date"
                 value={asOf}
-                onChange={(e) => setAsOf(e.target.value)}
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                onChange={setAsOf}
+                className="w-full rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-3 py-2 font-body text-sm text-[var(--ui-text)] outline-none focus:border-[var(--ui-focus)]"
               />
             </div>
           </div>

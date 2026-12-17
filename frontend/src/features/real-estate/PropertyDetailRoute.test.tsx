@@ -30,7 +30,11 @@ it("loads the property by route id and appends the exact decimal valuation", asy
   expect(screen.getByRole("status")).toHaveTextContent(copy.loadingText);
   fireEvent.click(await screen.findByRole("button", { name: "Update value" }));
   fireEvent.change(screen.getByLabelText("Current estimated value *"), { target: { value: "13500000.123456" } });
-  fireEvent.change(screen.getByLabelText("Valuation date *"), { target: { value: "2026-12-10" } });
+  fireEvent.click(screen.getByLabelText("Valuation date *"));
+  fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+  fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+  fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+  fireEvent.click(screen.getByRole("button", { name: /^10 / }));
   fireEvent.click(screen.getByRole("button", { name: "Save value" }));
   await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => url.endsWith(property.property.id + "/valuations") && init?.body === JSON.stringify({ value: "13500000.123456", as_of: "2026-12-10", source: "self", note: null }))).toBe(true));
 });

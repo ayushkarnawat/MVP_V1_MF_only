@@ -71,7 +71,8 @@ it("keeps the per-gram override out of the total-value endpoint", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Override price" }));
   const sheet = within(screen.getByRole("dialog", { name: "Override price · " + physical.holding.name }));
   fireEvent.change(sheet.getByLabelText(/Price per gram/), { target: { value: "15200.01" } });
-  fireEvent.change(sheet.getByLabelText(/As on/), { target: { value: "2026-09-30" } });
+  fireEvent.click(sheet.getByLabelText(/As on/));
+  fireEvent.click(within(sheet.getByRole("dialog", { name: "Choose date" })).getByRole("button", { name: /^15 / }));
   fireEvent.click(sheet.getByRole("button", { name: "Save override" }));
   // Updated: a later round wired the sheet, so it now posts the total value to the price-override endpoint (exact body is covered in GoldW4A.test.tsx).
   await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => String(url).endsWith("/price-override") && init?.method === "POST")).toBe(true));
@@ -144,11 +145,32 @@ it.each([
   fireEvent.click(await screen.findByRole("button", { name: "Override price" }));
   const sheet = within(screen.getByRole("dialog", { name: "Override price · " + physical.holding.name }));
   fireEvent.change(sheet.getByLabelText(/Price per gram/), { target: { value: typed } });
-  fireEvent.change(sheet.getByLabelText(/As on/), { target: { value: "2026-09-30" } });
+  fireEvent.click(sheet.getByLabelText(/As on/));
+  fireEvent.click(within(sheet.getByRole("dialog", { name: "Choose date" })).getByRole("button", { name: /^15 / }));
   fireEvent.click(sheet.getByRole("button", { name: "Save override" }));
   await waitFor(() => {
     const call = fetcher.mock.calls.find(([url, init]) => String(url).endsWith("/price-override") && init?.method === "POST");
     expect(call).toBeTruthy();
     expect(JSON.parse(String(call![1]!.body)).value).toBe(expected);
   });
+});
+
+it("GoldHoldingRoute_date_field_opens_calendar_and_blocks_typing", async () => {
+  const fetcher = mockApi(sgb);
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Correct a payment" }));
+  const dialog = screen.getByRole("dialog");
+  expect(dialog.querySelector('input[type="date"]')).toBeNull();
+  const dateInput = within(dialog).getByTestId("qf-date-input");
+  fireEvent.change(dateInput, { target: { value: "2026-01-01" } });
+  expect(dateInput).toHaveValue("");
+
+  fireEvent.change(within(dialog).getByLabelText(/Amount/i), { target: { value: "500" } });
+  fireEvent.click(dateInput);
+  const cal = screen.getByRole("dialog", { name: "Choose date" });
+  fireEvent.click(within(cal).getByRole("button", { name: /^15 / }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(fetcher.mock.calls.some(([url, init]) => String(url).endsWith("/payment-correction") && init?.method === "POST")).toBe(true),
+  );
 });

@@ -4,6 +4,7 @@ import { ApiError } from "../../lib/apiClient";
 import { multiplyDecimalStrings, roundToPaise } from "../../lib/decimal";
 import { formatDate } from "../../lib/format";
 import { Button } from "../../components/Button";
+import { DatePicker } from "../../components/DatePicker";
 import { Modal } from "../../components/Modal";
 import { paths } from "../../shell/nav/paths";
 import { ConsentGate } from "../assets-shared/ConsentGate";
@@ -90,7 +91,7 @@ function Holding({ id }: { id: string }) {
         }}>
           <fieldset disabled={saving} className="space-y-3">
             <label className="block">{goldAddCopy.purchase.amount}<input className="block rounded border border-[var(--ui-border)] bg-[var(--ui-elevated)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]" inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} required /></label>
-            <label className="block">{goldDetailCopy.sheet.asOn}<input className="block rounded border border-[var(--ui-border)] bg-[var(--ui-elevated)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]" type="date" value={asOf} onChange={event => setAsOf(event.target.value)} required /></label>
+            <label className="block">{goldDetailCopy.sheet.asOn}<DatePicker className="block rounded border border-[var(--ui-border)] bg-[var(--ui-elevated)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]" required value={asOf} onChange={setAsOf} /></label>
             {responseError && <p role="alert">{responseError}</p>}
             <Button type="submit" disabled={!amount.trim() || !asOf}>{assetsSharedCopy.steps.save}</Button>
           </fieldset>

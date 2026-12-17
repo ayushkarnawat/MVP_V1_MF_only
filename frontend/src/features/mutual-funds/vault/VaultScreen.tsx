@@ -5,7 +5,7 @@ import { flagEnabled } from "../../../lib/featureFlags";
 import { setPendingImportFile } from "../../../lib/pendingImportFile";
 import { paths } from "../../../shell/nav/paths";
 import { useAppNavigate } from "../../../shell/nav/useAppNavigate";
-import { useScope } from "../../../shell/scope/ScopeContext";
+import { useOptionalImport, useScope } from "../../../shell/scope/ScopeContext";
 import { MutualFundsFrame } from "../frame/MutualFundsFrame";
 import { ReportKindCards } from "../../../components/reports/ReportKindCards";
 import { ReportRowMenu } from "../../../components/reports/ReportRowMenu";
@@ -43,6 +43,7 @@ const labels: Record<string, string> = { filed: "Filed", needs_password: "Needs 
 
 export function VaultScreen() {
   const scope = useScope();
+  const imports = useOptionalImport();
   const reducedMotion = useReducedMotion() ?? false;
   const navigate = useAppNavigate();
   const location = useLocation();
@@ -75,7 +76,10 @@ export function VaultScreen() {
     setError(false);
     try { await operation(); } catch { setError(true); }
   };
-  const toImport = () => navigate(paths.import(scope.viewMode === "member" ? scope.memberId ?? undefined : undefined));
+  const toImport = () => {
+    const memberId = scope.viewMode === "member" ? scope.memberId ?? undefined : undefined;
+    if (imports) imports.openImport(memberId); else navigate(paths.import(memberId));
+  };
   const heldImport = async (id: string) => { const file = await api.getHeldCasFile(id); setPendingImportFile(file); toImport(); };
 
   useEffect(() => {

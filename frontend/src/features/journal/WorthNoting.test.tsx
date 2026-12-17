@@ -7,12 +7,10 @@ import * as api from "./api";
 vi.mock("./api", () => ({ dismissEvent: vi.fn(), getEventDraft: vi.fn(), createNote: vi.fn() }));
 afterEach(cleanup);
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(api.dismissEvent).mockResolvedValue(); vi.mocked(api.getEventDraft).mockResolvedValue(structuredClone(DRAFT_OVERLAP)); });
-it("state 2 shows four cards and See all 6 with every card's reference copy", () => {
+it("state 2 shows four cards with every card's reference copy", () => {
   render(<WorthNoting data={WORTH_NOTING} onDraft={vi.fn()} onSeeAll={vi.fn()} onManage={vi.fn()} />);
   expect(screen.getByText(copy.worthNoting, { exact: true })).toBeVisible();
   expect(screen.getByText(copy.worthNotingSubtitle, { exact: true })).toBeVisible();
-  expect(screen.getByTestId("mf-02-wn-see-all")).toHaveTextContent("See all 6");
-  expect(screen.getByText(copy.manage, { exact: true })).toBeVisible();
   const cards = screen.getAllByTestId("mf-02-wn-card");
   expect(cards).toHaveLength(4);
   cards.forEach((card, i) => {
@@ -37,9 +35,9 @@ it("Note this loads an unsaved editor JSON draft without creating a note", async
   await waitFor(() => expect(draft).toHaveBeenCalledWith(DRAFT_OVERLAP));
   expect(api.createNote).not.toHaveBeenCalled();
 });
-it("See all and Manage invoke their navigation callbacks", () => {
-  const all = vi.fn(), manage = vi.fn();
-  render(<WorthNoting data={WORTH_NOTING} onDraft={vi.fn()} onSeeAll={all} onManage={manage} />);
-  fireEvent.click(screen.getByTestId("mf-02-wn-see-all")); expect(all).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByText(copy.manage, { exact: true })); expect(manage).toHaveBeenCalledTimes(1);
+it("see_all_and_manage_are_not_rendered", () => {
+  render(<WorthNoting data={WORTH_NOTING} onDraft={vi.fn()} onSeeAll={vi.fn()} onManage={vi.fn()} />);
+  expect(screen.queryByTestId("mf-02-wn-see-all")).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.manage })).toBeNull();
+  expect(screen.queryByRole("button", { name: /See all/i })).toBeNull();
 });

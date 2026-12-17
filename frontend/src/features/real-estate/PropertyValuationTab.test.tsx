@@ -9,6 +9,8 @@ import indexRevised from "./fixtures/re_index_revised.json";
 import { PropertyValuationTab } from "./PropertyValuationTab";
 import { UpdateValueSheet } from "./UpdateValueSheet";
 import { IndexEstimateBlock } from "./IndexEstimateBlock";
+
+const ddmmyyyy = (iso: string) => iso.split("-").reverse().join("/");
 import { IndexCheckCard } from "./IndexCheckCard";
 
 afterEach(cleanup);
@@ -34,7 +36,7 @@ it("update sheet Save disabled until a source chip is chosen (R7)", () => {
   render(<UpdateValueSheet open initialValue={{ ...updateValue, source: null }} estimate={indexCheck.estimate} onSave={onSave} onCancel={onCancel} />);
   expect(screen.getByRole("dialog", { name: "Update value" })).toBeInTheDocument();
   expect(screen.getByLabelText(/Current estimated value/)).toHaveValue(updateValue.value);
-  expect(screen.getByLabelText(/Valuation date/)).toHaveValue(updateValue.as_of);
+  expect(screen.getByLabelText(/Valuation date/)).toHaveValue(ddmmyyyy(updateValue.as_of));
   expect(screen.getByLabelText("Note")).toBeInTheDocument();
   const save = screen.getByRole("button", { name: "Save value" });
   expect(save).toBeDisabled();
@@ -112,7 +114,7 @@ it("valuation tab renders appreciation and last valuation report tiles (R6)", ()
 
 it("update sheet shows formatted date display and illustrative chip (R7)", () => {
   render(<UpdateValueSheet open initialValue={updateValue} estimate={indexCheck.estimate} onSave={vi.fn()} onCancel={vi.fn()} />);
-  expect(screen.getByText("30 Sep 2026")).toBeInTheDocument();
+  expect(screen.getByDisplayValue("30/09/2026")).toBeInTheDocument();
   expect(screen.getByText("illustrative")).toBeInTheDocument();
 });
 

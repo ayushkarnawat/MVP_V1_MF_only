@@ -1,6 +1,8 @@
 import { Lock } from "lucide-react";
 import { formatDate, formatRupees } from "../../../lib/format";
 import { paths } from "../../../shell/nav/paths";
+import { useContext } from "react";
+import { ScopeContext, useOptionalImport } from "../../../shell/scope/ScopeContext";
 import { BLOCKED_TEXT, WHAT_IF_COPY } from "./whatIfCopy";
 import type { BlockedOut } from "./whatIfTypes";
 
@@ -16,6 +18,10 @@ function reasonLabel(item: BlockedOut): string {
 }
 
 export function BlockedUnits({ blocked }: BlockedUnitsProps) {
+  const scope = useContext(ScopeContext); // absent outside the shell (tests): fall back to the plain link
+  const viewMode = scope?.viewMode;
+  const memberId = scope?.memberId;
+  const imports = useOptionalImport();
   if (blocked.length === 0) return null;
 
   return (
@@ -57,7 +63,16 @@ export function BlockedUnits({ blocked }: BlockedUnitsProps) {
                   </td>
                   <td>
                     {isUploadLink ? (
-                      <a href={paths.import()} className="wi-xs wi-lnk">
+                      <a
+                        href={paths.import()}
+                        onClick={(event) => {
+                          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                          if (!imports) return; // no shell: the plain link opens the import route
+                          event.preventDefault();
+                          imports.openImport(viewMode === "member" ? memberId ?? undefined : undefined);
+                        }}
+                        className="wi-xs wi-lnk"
+                      >
                         {fixText || WHAT_IF_COPY.unknownFix}
                       </a>
                     ) : (

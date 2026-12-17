@@ -4,8 +4,8 @@ import { VaultScreen } from "./VaultScreen";
 import * as api from "./vaultApi";
 import { vaultCardBCopy } from "./vaultCopy";
 
-const state = vi.hoisted(() => ({ scope: { memberId: "m", viewMode: "member", members: [{ id: "m", name: "Rahul" }], flags: { vault_forwarding: true }, refreshMembers: vi.fn() }, navigate: vi.fn(), pending: vi.fn() }));
-vi.mock("../../../shell/scope/ScopeContext", () => ({ useScope: () => state.scope }));
+const state = vi.hoisted(() => ({ scope: { memberId: "m", viewMode: "member", members: [{ id: "m", name: "Rahul" }], flags: { vault_forwarding: true }, refreshMembers: vi.fn() }, navigate: vi.fn(), pending: vi.fn(), openImport: vi.fn() }));
+vi.mock("../../../shell/scope/ScopeContext", () => ({ useScope: () => state.scope, useImport: () => ({ openImport: state.openImport }), useOptionalImport: () => ({ openImport: state.openImport }) }));
 vi.mock("../../../shell/nav/useAppNavigate", () => ({ useAppNavigate: () => state.navigate }));
 // The stand-in frame keeps the real frame's one "Data as on" bar (mf-fr-asof-bar) so the page is checked against it.
 vi.mock("../frame/MutualFundsFrame", () => ({ MutualFundsFrame: ({ children }: { children: React.ReactNode }) => <><div data-testid="mf-fr-asof-bar">Data as on</div>{children}</> }));
@@ -84,7 +84,7 @@ it("offers a held CAS import and open request banner using server state", async 
   expect(await screen.findByTestId("mf-vault-request-banner")).toHaveTextContent("CAMS");
   fireEvent.click(screen.getByTestId("mf-vault-cas-import"));
   await waitFor(() => expect(state.pending).toHaveBeenCalledWith(file));
-  expect(state.navigate).toHaveBeenCalledWith("/import?member=m");
+  expect(state.openImport).toHaveBeenCalledWith("m");
 });
 
 it("keeps a rejected consent on screen without enabling forwarding", async () => {
@@ -129,4 +129,13 @@ it("shows exactly one \"Data as on\" bar: the frame's, not a second one from the
   render(<VaultScreen />); await screen.findByTestId("mf-vault-doc-row");
   expect(screen.getAllByText(/Data as on/)).toHaveLength(1);
   expect(screen.getByTestId("mf-fr-asof-bar")).toHaveTextContent("Data as on");
+});
+
+it("vault_import_opens_member_chooser", async () => {
+  const casItem = { id: "cas-1", received_at: "2026-12-03T00:00:00Z", sender_masked: "donotreply@camsonline.com", sender_domain: "camsonline.com", subject: "CAS", attachment_name: "cas.pdf", outcome: "cas_not_kept", held_until: "2099-01-01T00:00:00Z", dismissed_at: null, document_id: null };
+  vi.mocked(api.getVaultInbox).mockResolvedValue({ id: "i", address: "statements+invented@example.test", accepting: true, notify_attention: true, gmail_code: null, items: [casItem] });
+  vi.mocked(api.getHeldCasFile).mockResolvedValue(new File(["cas"], "cas.pdf", { type: "application/pdf" }));
+  render(<VaultScreen />);
+  fireEvent.click(await screen.findByTestId("mf-vault-cas-import"));
+  await waitFor(() => expect(state.openImport).toHaveBeenCalledWith("m"));
 });

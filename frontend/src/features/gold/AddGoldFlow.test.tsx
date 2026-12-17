@@ -11,6 +11,8 @@ import { GoldTypeStep } from "./GoldTypeStep";
 import { SgbStep } from "./SgbStep";
 import { EtfStep } from "./EtfStep";
 import { GoldPurchaseStep } from "./GoldPurchaseStep";
+
+const ddmmyyyy = (iso: string) => iso.split("-").reverse().join("/");
 import { GoldReviewStep } from "./GoldReviewStep";
 
 afterEach(cleanup);
@@ -41,11 +43,11 @@ it("SGB search box fills series, issue date, price, rate (V1)", async () => {
   const first = seriesSearch.series[0];
   fireEvent.click(screen.getByRole("button", { name: new RegExp(first.name) }));
   expect(screen.getByLabelText("Investment name")).toHaveValue(first.name);
-  expect(screen.getByLabelText("Issue date")).toHaveValue(first.issue_date);
+  expect(screen.getByLabelText("Issue date")).toHaveValue(ddmmyyyy(first.issue_date));
   expect(screen.getByLabelText("Issue price")).toHaveValue(first.issue_price);
   expect(screen.getByLabelText("Interest rate")).toHaveValue(first.rate_pct);
-  expect(screen.getByLabelText("Maturity")).toHaveValue(first.maturity_date);
-  expect(screen.getByLabelText("Early redemption from")).toHaveValue(first.first_premature_date);
+  expect(screen.getByLabelText("Maturity")).toHaveValue(ddmmyyyy(first.maturity_date));
+  expect(screen.getByLabelText("Early redemption from")).toHaveValue(ddmmyyyy(first.first_premature_date));
   expect(screen.getByLabelText("Investment name")).not.toHaveAttribute("readonly");
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ sgb_series_id: first.id }));
   view.unmount();
@@ -85,7 +87,7 @@ it("purchase step supports more than one purchase", () => {
   render(<GoldPurchaseStep purchases={purchases} totals={{ units: "6000", average_price: "68.50", amount: "411000" }} onChange={onChange} onBack={vi.fn()} onReview={vi.fn()} />);
   const table = screen.getByRole("table");
   for (const name of ["Date", "Units", "Price per unit", "Amount"]) expect(within(table).getByRole("columnheader", { name })).toBeInTheDocument();
-  for (const row of purchases) expect(within(table).getByDisplayValue(row.date)).toBeInTheDocument();
+  for (const row of purchases) expect(within(table).getByDisplayValue(ddmmyyyy(row.date))).toBeInTheDocument();
   const total = screen.getByTestId("gd-purchase-total");
   expect(total).toHaveTextContent("Holding total");
   expect(total).toHaveTextContent("6,000");

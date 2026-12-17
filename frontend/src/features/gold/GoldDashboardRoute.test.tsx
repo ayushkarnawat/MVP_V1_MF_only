@@ -3,9 +3,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import * as client from "@/lib/apiClient";
+import { ImportProvider } from "@/shell/nav/ImportProvider";
+import { TestScopeProvider } from "@/shell/testing";
 import consent from "../assets-shared/consent_state.json";
 import GoldDashboardRoute from "./GoldDashboardRoute";
 import family from "./fixtures/gold_dashboard_family.json";
+
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "u-1" } }), useOptionalAuth: () => ({ me: { user_id: "u-1" } }) }));
 import empty from "./fixtures/gold_empty.json";
 
 vi.mock("../individual-fund/useFundSection", () => ({ useFundPageScope: () => "combined" }));
@@ -62,4 +66,21 @@ it("opens a holding and the scoped past-holdings page", async () => {
   await waitFor(() => expect(screen.getByTestId("gold-location")).toHaveTextContent("/portfolio/gold/holdings/" + family.holdings[0].id));
   fireEvent.click(screen.getByRole("link", { name: "Past holdings" }));
   await waitFor(() => expect(screen.getByTestId("gold-location")).toHaveTextContent("/portfolio/gold/past"));
+});
+
+it("gold_empty_state_import_opens_member_chooser", async () => {
+  mockApi(Response.json(empty), true);
+  render(
+    <MemoryRouter initialEntries={["/portfolio/gold"]}>
+      <TestScopeProvider scope={{ viewMode: "aggregate", memberId: null, members: [{ id: "a", name: "Alice" }, { id: "b", name: "Bob" }] }}>
+        <ImportProvider>
+          <GoldDashboardRoute />
+          <Location />
+        </ImportProvider>
+      </TestScopeProvider>
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Import a statement" }));
+  expect(screen.getByRole("dialog", { name: "Whose data are you adding?" })).toBeInTheDocument();
+  expect(screen.getByTestId("gold-location")).toHaveTextContent("/portfolio/gold");
 });

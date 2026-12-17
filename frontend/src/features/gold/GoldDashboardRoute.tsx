@@ -5,6 +5,7 @@ import { SameMoneyInGoldCard } from "./SameMoneyInGoldCard";
 import { PriceSourceSheet } from "./PriceSourceSheet";
 import { Link, useNavigate } from "react-router";
 import { paths } from "../../shell/nav/paths";
+import { useOptionalImport } from "../../shell/scope/ScopeContext";
 import { ConsentGate } from "../assets-shared/ConsentGate";
 import { goldCopy } from "./goldCopy";
 import { GoldDashboardPage } from "./GoldDashboardPage";
@@ -27,6 +28,7 @@ export default function GoldDashboardRoute() {
 
 function ConsentedDashboard() {
   const navigate = useNavigate();
+  const imports = useOptionalImport();
   const dashboard = useGoldDashboard();
   const benchmark = useGoldBenchmark();
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -52,7 +54,7 @@ function ConsentedDashboard() {
       data={data}
       status={status}
       onAddGold={() => { void navigate(paths.goldAdd()); }}
-      onImportStatement={() => { void navigate(paths.import()); }}
+      onImportStatement={() => { if (imports) imports.openImport(); else void navigate(paths.import()); }}
       onOpenHolding={id => { void navigate(paths.goldHolding(id)); }}
       onAddCost={() => { /* Add-cost sheet is not wired yet */ }}
       onRetry={() => { dashboard.retry(); }}

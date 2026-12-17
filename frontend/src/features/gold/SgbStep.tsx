@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { DatePicker } from "../../components/DatePicker";
 import { formatDate, formatRupees } from "../../lib/format";
 import { goldAddCopy } from "./goldAddCopy";
 import type { SeriesRow } from "./goldAdd.types";
@@ -214,15 +215,14 @@ export function SgbStep({ value, onSearch, onChange }: SgbStepProps) {
               </label>
               {autoBadge}
             </div>
-            <input
+            <DatePicker
               id={issueDateId}
-              type="date"
               value={issueDate}
-              onChange={(e) => {
-                setIssueDate(e.target.value);
-                onChange({ ...value, issue_date: e.target.value });
+              onChange={(nextIso) => {
+                setIssueDate(nextIso);
+                onChange({ ...value, issue_date: nextIso });
               }}
-              className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--pos-bg)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--pos-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+              className="w-full rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--pos-bg)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--pos-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
             />
           </div>
 
@@ -295,15 +295,14 @@ export function SgbStep({ value, onSearch, onChange }: SgbStepProps) {
               </label>
               {autoBadge}
             </div>
-            <input
+            <DatePicker
               id={maturityId}
-              type="date"
               value={maturityDate}
-              onChange={(e) => {
-                setMaturityDate(e.target.value);
-                onChange({ ...value, maturity_date: e.target.value });
+              onChange={(nextIso) => {
+                setMaturityDate(nextIso);
+                onChange({ ...value, maturity_date: nextIso });
               }}
-              className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--pos-bg)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--pos-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+              className="w-full rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--pos-bg)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--pos-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
             />
           </div>
 
@@ -317,15 +316,14 @@ export function SgbStep({ value, onSearch, onChange }: SgbStepProps) {
               </label>
               {autoBadge}
             </div>
-            <input
+            <DatePicker
               id={earlyId}
-              type="date"
               value={earlyFrom}
-              onChange={(e) => {
-                setEarlyFrom(e.target.value);
-                onChange({ ...value, first_premature_date: e.target.value });
+              onChange={(nextIso) => {
+                setEarlyFrom(nextIso);
+                onChange({ ...value, first_premature_date: nextIso });
               }}
-              className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--pos-bg)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--pos-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+              className="w-full rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--pos-bg)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--pos-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
             />
           </div>
         </div>
@@ -423,15 +421,14 @@ export function SgbStep({ value, onSearch, onChange }: SgbStepProps) {
                 </label>
                 {howBought !== "later_exchange" && autoBadge}
               </div>
-              <input
+              <DatePicker
                 id={purchaseDateId}
-                type="date"
                 value={purchaseDate}
-                onChange={(e) => {
-                  setPurchaseDate(e.target.value);
-                  onChange({ ...value, purchase_date: e.target.value });
+                onChange={(nextIso) => {
+                  setPurchaseDate(nextIso);
+                  onChange({ ...value, purchase_date: nextIso });
                 }}
-                className={`rounded-[var(--radius-md)] border border-[var(--ui-border)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)] ${
+                className={`w-full rounded-[var(--radius-md)] border border-[var(--ui-border)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)] ${
                   howBought !== "later_exchange"
                     ? "bg-[var(--pos-bg)] text-[var(--pos-text)]"
                     : "bg-[var(--ui-elevated)] text-[var(--ui-text)]"

@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { DatePicker } from "../../components/DatePicker";
 import { formatGrams, formatRupees } from "../../lib/format";
 import { goldPhysicalCopy } from "./goldPhysicalCopy";
 import { goldAddCopy } from "./goldAddCopy";
@@ -382,18 +383,17 @@ export function PhysicalGoldStep({
             >
               {goldAddCopy.purchase.date}
             </label>
-            <input
+            <DatePicker
               id={dateId}
-              type="date"
               value={value.acquired_on ?? ""}
-              onChange={(e) =>
+              onChange={(nextIso) =>
                 onChange({
                   ...value,
-                  acquired_on: e.target.value || null,
+                  acquired_on: nextIso || null,
                   acquired_on_precision: "day",
                 })
               }
-              className="rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+              className="w-full rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
             />
           </div>
           {value.cost_basis_kind === "purchase" && (
