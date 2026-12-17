@@ -13,7 +13,7 @@ function Probe() {
   return <output data-testid="location">{location.pathname}</output>;
 }
 
-const LABELS = ["Personal Information", "Family Members", "Connected Accounts", "Folio healthNew", "Documents", "Settings", "Subscription & Billing", "Tax Information", "Data & Privacy"];
+const LABELS = ["Personal Information", "Family Members", "Connected Accounts", "Folio health", "Documents", "Settings", "Subscription & Billing", "Tax Information", "Data & Privacy"];
 const HREFS = ["/profile/personal", "/profile/family", "/profile/connected-accounts", "/profile/folio-health", "/profile/documents", "/profile/settings", "/profile/subscription", "/profile/tax", "/profile/data-privacy"];
 
 // The nav is tested on its own: every Profile route counts as live here, so these tests do not depend on which route files are already switched on (routes.test.tsx checks the real registry).
@@ -55,7 +55,7 @@ describe("ProfileNav", () => {
     ["/profile/personal", "Personal Information"],
     ["/profile/family", "Family Members"],
     ["/profile/connected-accounts", "Connected Accounts"],
-    ["/profile/folio-health", "Folio healthNew"],
+    ["/profile/folio-health", "Folio health"],
     ["/profile/documents", "Documents"],
     ["/profile/settings", "Settings"],
     ["/profile/settings/security", "Settings"],

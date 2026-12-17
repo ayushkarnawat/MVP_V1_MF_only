@@ -26,6 +26,7 @@ function mockGroupedFetch(data = contractC) {
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  localStorage.clear();
   vi.mocked(api.listContacts).mockResolvedValue(structuredClone(fxContacts.contacts));
   vi.mocked(api.getSuggestions).mockResolvedValue([]);
   vi.mocked(api.dismissSuggestions).mockResolvedValue(undefined);
@@ -115,4 +116,58 @@ it("dismiss_hides_group_only", async () => {
   expect(screen.queryByTestId("qf-contacts-group-distributors")).not.toBeInTheDocument();
   expect(screen.getByTestId("qf-contacts-group-houses")).toBeInTheDocument();
   expect(screen.getByTestId("qf-contacts-group-regulators")).toBeInTheDocument();
+});
+
+it("grouped_add_failure_shows_error", async () => {
+  vi.mocked(api.createContact).mockRejectedValueOnce(new Error("fail"));
+  renderPage();
+
+  const btn = await screen.findByTestId("qf-contacts-add-arn-1");
+  fireEvent.click(btn);
+
+  expect(await screen.findByTestId("qf-contacts-action-error")).toHaveTextContent(
+    "We couldn't load your contacts. Please try again.",
+  );
+  expect(screen.getByTestId("qf-contacts-suggestion-arn-1")).toBeInTheDocument();
+});
+
+it("grouped_dismiss_persists_after_remount", async () => {
+  const first = renderPage();
+  await screen.findByTestId("qf-contacts-group-houses");
+  fireEvent.click(screen.getByTestId("qf-contacts-dismiss-houses"));
+  expect(screen.queryByTestId("qf-contacts-group-houses")).not.toBeInTheDocument();
+  first.unmount();
+
+  renderPage();
+  await screen.findByTestId("qf-contacts-group-distributors");
+  expect(screen.queryByTestId("qf-contacts-group-houses")).not.toBeInTheDocument();
+});
+
+it("houses_and_regulators_have_open_link_and_no_add", async () => {
+  mockGroupedFetch({
+    groups: [
+      {
+        key: "houses",
+        items: [{ id: "h-1", name: "Nippon India Mutual Fund", name_source: "static", arn: null, detail: "Investor service desk" }],
+      },
+      {
+        key: "regulators",
+        items: [{ id: "r-1", name: "SEBI SCORES", name_source: "sebi", arn: null, detail: "https://scores.sebi.gov.in" }],
+      },
+    ],
+  });
+  renderPage();
+
+  await screen.findByTestId("qf-contacts-group-houses");
+  expect(screen.queryByTestId("qf-contacts-add-h-1")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("qf-contacts-add-r-1")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("qf-contacts-open-h-1")).not.toBeInTheDocument();
+  expect(screen.getByText("Investor service desk")).toBeInTheDocument();
+
+  const openLink = screen.getByTestId("qf-contacts-open-r-1");
+  expect(openLink).toHaveTextContent("Open");
+  expect(openLink).toHaveAttribute("href", "https://scores.sebi.gov.in");
+  expect(openLink).toHaveAttribute("target", "_blank");
+  expect(openLink).toHaveAttribute("rel", "noopener noreferrer");
+  expect(api.createContact).not.toHaveBeenCalled();
 });

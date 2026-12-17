@@ -49,7 +49,6 @@ export const PROFILE_NAV: ReadonlyArray<ProfileNavItem> = [
     label: "Folio health",
     path: paths.profileFolioHealth(),
     icon: ShieldCheck,
-    badge: "New",
   },
   {
     id: "documents",

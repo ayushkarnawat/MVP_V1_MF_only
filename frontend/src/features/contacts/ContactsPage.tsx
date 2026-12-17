@@ -31,6 +31,7 @@ export function ContactsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [dismissing, setDismissing] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<ContactRole | "all">("all");
   const [pendingAction, setPendingAction] = useState<
@@ -61,7 +62,19 @@ export function ContactsPage() {
       ]);
       setContacts(nextContacts);
       setSuggestions(nextSuggestions);
-      setGroupedSuggestions(nextGrouped);
+      if (nextGrouped) {
+        let dismissed: string[] = [];
+        try {
+          dismissed = JSON.parse(localStorage.getItem("unifolio:contacts:dismissedGroups") ?? "[]") as string[];
+        } catch {
+          dismissed = [];
+        }
+        setGroupedSuggestions({
+          groups: nextGrouped.groups.filter((g) => !dismissed.includes(g.key)),
+        });
+      } else {
+        setGroupedSuggestions(null);
+      }
     } catch {
       setError(true);
     } finally {
@@ -105,26 +118,44 @@ export function ContactsPage() {
   };
 
   const handleDismissGroup = (key: ContactGroup["key"]) => {
+    const group = groupedSuggestions?.groups.find((g) => g.key === key);
+    const arns = group?.items.map((item) => item.arn).filter((arn): arn is string => Boolean(arn)) ?? [];
+    if (arns.length > 0) {
+      void dismissSuggestions(arns).catch(() => {});
+    }
+    try {
+      const prev = JSON.parse(localStorage.getItem("unifolio:contacts:dismissedGroups") ?? "[]") as string[];
+      if (!prev.includes(key)) {
+        localStorage.setItem("unifolio:contacts:dismissedGroups", JSON.stringify([...prev, key]));
+      }
+    } catch {
+      // Ignore storage errors in restricted environments.
+    }
     setGroupedSuggestions((prev) =>
       prev ? { groups: prev.groups.filter((g) => g.key !== key) } : prev,
     );
   };
 
   const handleAddGrouped = async (item: ContactSuggestion, typedName: string) => {
+    setActionError(null);
     const chosenName = item.name ?? (typedName.trim() || item.arn || item.id);
-    const saved = await createContact({
-      household_member_id: scopedMemberId,
-      role: item.arn ? "mf_distributor" : "ria",
-      name: chosenName,
-      registration_id: item.arn,
-      source: item.name_source === "amfi" ? "amfi" : item.name_source === "sebi" ? "sebi" : "manual",
-    });
-    setContacts((prev) => [...prev, saved]);
-    setGroupedSuggestions((prev) =>
-      prev
-        ? { groups: prev.groups.map((g) => ({ ...g, items: g.items.filter((i) => i.id !== item.id) })) }
-        : prev,
-    );
+    try {
+      const saved = await createContact({
+        household_member_id: scopedMemberId,
+        role: "mf_distributor",
+        name: chosenName,
+        registration_id: item.arn,
+        source: item.name_source === "amfi" ? "amfi" : "manual",
+      });
+      setContacts((prev) => [...prev, saved]);
+      setGroupedSuggestions((prev) =>
+        prev
+          ? { groups: prev.groups.map((g) => ({ ...g, items: g.items.filter((i) => i.id !== item.id) })) }
+          : prev,
+      );
+    } catch {
+      setActionError(contactsCopy.error);
+    }
   };
 
   const counts = useMemo(() => roleCounts(contacts), [contacts]);
@@ -227,6 +258,12 @@ export function ContactsPage() {
         </div>
       ) : (
         <>
+          {actionError ? (
+            <div role="alert" data-testid="qf-contacts-action-error" className={styles.errorCard} style={{ marginBottom: 12 }}>
+              <span>{actionError}</span>
+            </div>
+          ) : null}
+
           <SuggestionStrip
             suggestions={suggestions}
             onAdd={(arn) => setPendingAction({ kind: "arn", arn })}
