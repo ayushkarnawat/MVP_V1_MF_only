@@ -90,6 +90,16 @@ def origin(url: str) -> str:
     return parts.scheme + "://" + host + suffix
 
 
+def print_url(frontend_base_url: str, path: str, token: str, encoded_options: str, job_id: str) -> str:
+    """Address the print browser opens. The report page reads everything from `opts`; the document page
+    (`/print/document`) reads the job id from its own `job` parameter and ignores `opts`, so without `job`
+    it flags a print error at once (found in the 17 Dec 2026 review of failing staging exports)."""
+    url = frontend_base_url.rstrip("/") + path + "#pass=" + quote(token, safe="") + "&opts=" + encoded_options
+    if path == "/print/document":
+        url += "&job=" + quote(job_id, safe="")
+    return url
+
+
 def network_guard(frontend: str, api: str, proof: str) -> tuple[Callable[["Route"], Awaitable[None]], list[int]]:
     blocked = [0]
 
@@ -208,7 +218,7 @@ async def _print_pdf(job_id: str, user_id: uuid.UUID, *, path: str, fragment: di
             page.on("framenavigated", on_navigation)
             _check(job_id, navigated)
             encoded = base64.urlsafe_b64encode(json.dumps(fragment, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).rstrip(b"=").decode("ascii")
-            url = settings.frontend_base_url.rstrip("/") + path + "#pass=" + quote(issued.token, safe="") + "&opts=" + encoded
+            url = print_url(settings.frontend_base_url, path, issued.token, encoded, job_id)
             jobs.update_job(job_id, stage="collecting")
             goto_started = _timing_clock()
             try:
