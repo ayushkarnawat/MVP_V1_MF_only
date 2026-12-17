@@ -481,7 +481,7 @@ export function JournalPage() {
           data={worthNoting}
           onDraft={handleWorthNotingDraft}
           onDismissed={handleWorthNotingDismissed}
-          // "See all" and "Manage" have no destination yet (owner decision pending): no-ops, not invented targets.
+          // hidden until the owner decides the destination
           onSeeAll={() => {}}
           onManage={() => {}}
         />

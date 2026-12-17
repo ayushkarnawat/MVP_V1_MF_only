@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "../../components/Button";
+import { DatePicker } from "../../components/DatePicker";
 import { Modal } from "../../components/Modal";
 import { goldDetailCopy } from "./goldDetailCopy";
 import type { GoldHoldingView } from "./types";
@@ -61,12 +62,11 @@ export function StalePriceSheet({ open, holding, onSave, onClose }: StalePriceSh
             >
               {goldDetailCopy.sheet.asOn}
             </label>
-            <input
+            <DatePicker
               id={asOnId}
-              type="date"
-              aria-required="true"
+              required
               value={asOf}
-              onChange={(event) => setAsOf(event.target.value)}
+              onChange={setAsOf}
               className="w-full rounded-[var(--radius-md)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-3 py-2 text-[length:var(--type-body-size)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
             />
           </div>

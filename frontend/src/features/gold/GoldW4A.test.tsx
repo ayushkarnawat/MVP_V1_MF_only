@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { pickDate } from "@/test/pickDate";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import * as client from "@/lib/apiClient";
@@ -41,7 +42,7 @@ it.each([ ["Override price", "manual_override"], ["Add a jeweller quote", "jewel
   fireEvent.click(await screen.findByRole("button", { name: button }));
   const sheet = within(screen.getByRole("dialog"));
   fireEvent.change(sheet.getByLabelText(/Price per gram/), { target: { value: "15200.01" } });
-  fireEvent.change(sheet.getByLabelText(/As on/), { target: { value: "2026-09-30" } });
+  pickDate(sheet.getByLabelText(/As on/), "2026-09-30");
   fireEvent.click(sheet.getByRole("button", { name: "Save override" }));
   await waitFor(() => expect(posted(fetcher, "/price-override", { source, value: "835392.55", as_of: "2026-09-30", note: "" })).toBe(true));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -61,7 +62,7 @@ it("shows the backend payment correction error and retains the form", async () =
   fireEvent.click(await screen.findByRole("button", { name: "Correct a payment" }));
   const sheet = within(screen.getByRole("dialog"));
   fireEvent.change(sheet.getByLabelText("Amount"), { target: { value: "1" } });
-  fireEvent.change(sheet.getByLabelText(/As on/), { target: { value: "2026-09-01" } });
+  pickDate(sheet.getByLabelText(/As on/), "2026-09-01");
   fireEvent.click(sheet.getByRole("button", { name: "Save" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Corrected payment cannot be lower");
   expect(posted(fetcher, "/payment-correction", { amount_paid: "1", as_of: "2026-09-01" })).toBe(true);
@@ -100,7 +101,7 @@ it("saves a payment correction and reloads the holding", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Correct a payment" }));
   const sheet = within(screen.getByRole("dialog"));
   fireEvent.change(sheet.getByLabelText("Amount"), { target: { value: "999999.01" } });
-  fireEvent.change(sheet.getByLabelText(/As on/), { target: { value: "2026-09-01" } });
+  pickDate(sheet.getByLabelText(/As on/), "2026-09-01");
   fireEvent.click(sheet.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(posted(fetcher, "/payment-correction", { amount_paid: "999999.01", as_of: "2026-09-01" })).toBe(true));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -115,7 +116,7 @@ it("keeps the override sheet open on a rejected value", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Add a jeweller quote" }));
   const sheet = within(screen.getByRole("dialog"));
   fireEvent.change(sheet.getByLabelText(/Price per gram/), { target: { value: "15200.01" } });
-  fireEvent.change(sheet.getByLabelText(/As on/), { target: { value: "2026-09-30" } });
+  pickDate(sheet.getByLabelText(/As on/), "2026-09-30");
   fireEvent.click(sheet.getByRole("button", { name: "Save override" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Invalid quote date");
   expect(screen.getByRole("dialog")).toBeInTheDocument();

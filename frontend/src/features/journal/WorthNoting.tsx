@@ -44,7 +44,7 @@ function renderEventText(text: string, kind: string) {
   );
 }
 
-export function WorthNoting({ data, onDraft, onSeeAll, onManage, onDismissed }: WorthNotingProps) {
+export function WorthNoting({ data, onDraft, onDismissed }: WorthNotingProps) {
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
 
@@ -87,28 +87,7 @@ export function WorthNoting({ data, onDraft, onSeeAll, onManage, onDismissed }: 
             <div className={styles.wnSubtitle}>{copy.worthNotingSubtitle}</div>
           </div>
         </div>
-        <div className={styles.wnActions}>
-          <button
-            type="button"
-            className={styles.linkBtn}
-            data-testid="mf-02-wn-see-all"
-            data-clickable=""
-            data-effect="see-all"
-            onClick={onSeeAll}
-          >
-            {copy.seeAll(data.total)}
-          </button>
-          <span className={styles.wnSubtitle} aria-hidden="true">·</span>
-          <button
-            type="button"
-            className={styles.mutedBtn}
-            data-clickable=""
-            data-effect="manage-suggestions"
-            onClick={onManage}
-          >
-            {copy.manage}
-          </button>
-        </div>
+        {/* hidden until the owner decides the destination */}
       </div>
 
       <div className={styles.wnGrid}>

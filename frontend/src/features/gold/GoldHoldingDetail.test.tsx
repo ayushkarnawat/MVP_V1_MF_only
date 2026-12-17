@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { pickDate } from "@/test/pickDate";
 import { afterEach, expect, it, vi } from "vitest";
 import { formatDate, formatGrams, formatRupees } from "../../lib/format";
 import sgbJson from "./fixtures/gold_holding_sgb.json";
@@ -82,7 +83,7 @@ it("stale price shows override link and sheet saves a manual price (G11)", () =>
   const sheet = within(screen.getByRole("dialog", { name: "Override price · " + physical.holding.name }));
   expect(onSave).not.toHaveBeenCalled();
   fireEvent.change(sheet.getByLabelText(/Price per gram of fine gold/), { target: { value: "15200" } });
-  fireEvent.change(sheet.getByLabelText(/As on/), { target: { value: "2026-09-30" } });
+  pickDate(sheet.getByLabelText(/As on/), "2026-09-30");
   fireEvent.change(sheet.getByLabelText("Note"), { target: { value: "Jeweller buy-back quote" } });
   fireEvent.click(sheet.getByRole("button", { name: "Save override" }));
   expect(onSave).toHaveBeenCalledWith({ price_per_g: "15200", as_of: "2026-09-30", note: "Jeweller buy-back quote" });

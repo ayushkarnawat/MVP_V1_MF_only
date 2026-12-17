@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../components/Button";
+import { DatePicker } from "../../components/DatePicker";
 import { formatIndianInteger, formatRupees } from "../../lib/format";
 import { assetsSharedCopy } from "../assets-shared/assetsSharedCopy";
 import { goldAddCopy } from "./goldAddCopy";
@@ -115,11 +116,9 @@ export function GoldPurchaseStep({
             {displayRows.map((row, index) => (
               <tr key={index} className="border-b border-[var(--ui-divider)]">
                 <td className="py-[var(--space-2)] pr-[var(--space-2)]">
-                  <input
-                    type="date"
-                    aria-label={goldAddCopy.purchase.date}
+                  <DatePicker
                     value={row.date}
-                    onChange={(e) => updateRow(index, { date: e.target.value })}
+                    onChange={(nextIso) => updateRow(index, { date: nextIso })}
                     className="rounded-[var(--radius-sm)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
                   />
                 </td>

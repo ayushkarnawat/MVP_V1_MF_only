@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Button } from "../../components/Button";
+import { DatePicker } from "../../components/DatePicker";
 import { Modal } from "../../components/Modal";
 import { assetsSharedCopy } from "../assets-shared/assetsSharedCopy";
 import { paths } from "../../shell/nav/paths";
@@ -243,8 +244,8 @@ function PropertyPanels({ id, data, change, onUpdateValue }: {
     }}>
       <label>{addCopy.step3.monthlyRentLabel}<input className={detailInputClass} required inputMode="decimal" value={rentAmount}
         onChange={event => setRentAmount(event.target.value)} /></label>
-      <label>{addCopy.step3.rentedSinceLabel}<input className={detailInputClass} required type="date" max={istToday()} value={rentDate}
-        onChange={event => setRentDate(event.target.value)} /></label>
+      <label>{addCopy.step3.rentedSinceLabel}<DatePicker className={detailInputClass} required value={rentDate}
+        onChange={nextIso => { if (!nextIso || nextIso <= istToday()) setRentDate(nextIso); }} /></label>
       <Button type="submit">{panelCopy.owners.save}</Button>
       <Button type="button" onClick={() => setRentMode(null)}>{addCopy.step1.cancel}</Button>
     </form>}
@@ -289,7 +290,7 @@ function NewLoan({ id, change, onSaved }: { id: string; change: Change; onSaved:
     <label>{panelCopy.solve.emi}<input className={detailInputClass} inputMode="decimal" value={emi} onChange={event => setEmi(event.target.value)} /></label>
     <label>{panelCopy.solve.rate}<input className={detailInputClass} inputMode="decimal" value={rate} onChange={event => setRate(event.target.value)} /></label>
     <label>{panelCopy.solve.tenure}<input className={detailInputClass} type="number" min="1" max="1200" step="1" value={months} onChange={event => setMonths(event.target.value)} /></label>
-    <label>{addCopy.step3.startDateLabel}<input className={detailInputClass} required type="date" value={firstEmi} max={istToday()} onChange={event => setFirstEmi(event.target.value)} /></label>
+    <label>{addCopy.step3.startDateLabel}<DatePicker className={detailInputClass} required value={firstEmi} onChange={nextIso => { if (!nextIso || nextIso <= istToday()) setFirstEmi(nextIso); }} /></label>
     <Button type="submit">{panelCopy.solve.save}</Button>
     <Button type="button" onClick={onSaved}>{addCopy.step1.cancel}</Button>
   </form>;
