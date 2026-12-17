@@ -8,7 +8,7 @@ from app.services.dashboard.portfolio_schemas import InstrumentBucketOut, zero_u
 from app.services.dashboard.schemas import HoldingRow
 from app.services.dashboard.xirr import DashboardXirrSummary
 from app.services.home.allocation import Allocation, bucket_class
-from app.services.dashboard.household_wealth import wealth_amounts
+from app.services.dashboard.household_wealth import HouseholdWealth, rounded_shares, wealth_amounts
 from app.schemas.qa_fixes import ContractBWealth
 
 
@@ -26,20 +26,18 @@ def compute_instrument_allocation(
     gold = [row for row in valued if bucket_class(row.sebi_category or '', row.scheme_name) == 'gold']
     gold_ids = {id(row) for row in gold}
     mutual = [row for row in valued if id(row) not in gold_ids]
-    total = sum((quantize_amount(Decimal(row.current_value)) for row in valued), Decimal('0.00'))
 
     def bucket(label: str, rows: Sequence[HoldingRow], xirr: str | None) -> InstrumentBucketOut:
         value = sum((quantize_amount(Decimal(row.current_value)) for row in rows), Decimal('0.00'))
         invested = sum((quantize_amount(Decimal(row.amount_invested)) for row in rows), Decimal('0.00'))
         return InstrumentBucketOut(label=label, status='live', current_value=value,
-            percentage=(value / total * 100).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) if total else Decimal('0.00'),
+            percentage=Decimal('0.0'),
             invested=invested, gain_loss=zero_unsigned(value - invested), xirr=xirr)
 
     result = [bucket('Mutual Funds', mutual, None if gold else xirr_summary.lifetime_xirr)]
     for label in _COMING_SOON_LABELS:
         if label == 'Gold' and gold:
             gold_bucket = bucket(label, gold, None)
-            gold_bucket.percentage = Decimal('100.00') - result[0].percentage if total else Decimal('0.00')
             result.append(gold_bucket)
         else:
             result.append(InstrumentBucketOut(label=label, status='coming_soon', current_value=None,
@@ -53,7 +51,6 @@ def compute_instrument_allocation(
             manual_gold = sum((value for source, value in sources.items()
                                if source not in {'mf_folios', 'gold_inside_other_funds'}), Decimal('0.00'))
             amounts['gold'] = fund_gold + quantize_amount(manual_gold)
-        total = sum(amounts.values(), Decimal('0.00'))
         for label, key, flag in (('Mutual Funds', 'mutual_funds', None),
                                  ('Gold', 'gold', 'gold'), ('Real Estate', 'real_estate_net', 'real_estate')):
             row = next(r for r in result if r.label == label)
@@ -63,16 +60,24 @@ def compute_instrument_allocation(
                 continue
             row.status = 'live'
             row.current_value = amounts[key]
-            # A class below zero (property loans above value) must not push another class past 100%:
-            # percentages are shares of the positive classes only, and a negative class shows 0.
-            share_base = sum((max(value, Decimal('0.00')) for value in amounts.values()), Decimal('0.00'))
-            row.percentage = (max(row.current_value, Decimal('0.00')) / share_base * 100).quantize(
-                Decimal('0.01'), rounding=ROUND_HALF_UP) if share_base else Decimal('0.00')
             if row.invested is not None:
                 gain_value = (sum((quantize_amount(Decimal(holding.current_value)) for holding in gold),
                                   Decimal('0.00')) if key == 'gold' else row.current_value)
                 row.gain_loss = zero_unsigned(gain_value - row.invested)
-        gold_bucket = next(row for row in result if row.label == 'Gold')
-        if total and amounts['real_estate_net'] == 0 and gold_bucket.status == 'live':
-            gold_bucket.percentage = Decimal('100.00') - result[0].percentage
+        if isinstance(wealth, HouseholdWealth):
+            property_bucket = next(row for row in result if row.label == 'Real Estate')
+            if property_bucket.status == 'live':
+                property_bucket.invested = (quantize_amount(wealth.property_invested)
+                    if wealth.property_invested is not None else None)
+                property_bucket.gain_loss = (zero_unsigned(quantize_amount(wealth.property_gain))
+                    if wealth.property_gain is not None else None)
+    values = {row.label: (row.current_value or Decimal('0')).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
+              for row in result if row.status == 'live'}
+    if wealth is not None:
+        labels = {'mutual_funds': 'Mutual Funds', 'gold': 'Gold', 'real_estate_net': 'Real Estate'}
+        values = {labels[row.key]: Decimal(row.value_rupees) for row in wealth.classes}
+    shares = rounded_shares(values)
+    for row in result:
+        if row.status == 'live':
+            row.percentage = shares.get(row.label, Decimal('0.0'))
     return result

@@ -266,6 +266,16 @@ async def _print_pdf(job_id: str, user_id: uuid.UUID, *, path: str, fragment: di
                 marker = await wait
                 if await marker.json_value() != "ready":
                     raise _PrintError()
+            except Exception:
+                with suppress(Exception):
+                    pending = await page.evaluate("() => document.documentElement.dataset.printPending")
+                    if isinstance(pending, str):
+                        ids = [section for section in pending.split(',')
+                               if re.fullmatch(r'[a-z0-9_-]{1,40}', section)
+                               and not re.search(r'\d{13,}', section)][:30]
+                        if ids:
+                            note(diag, 'pending ' + ','.join(ids))
+                raise
             finally:
                 if not wait.done():
                     wait.cancel()

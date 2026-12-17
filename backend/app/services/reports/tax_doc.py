@@ -25,6 +25,7 @@ from app.services.tax.whatif_copy import BLOCKED_TEXT
 
 SECTIONS = ['summary', 'realised', 'unrealised', 'idcw', 'schedule']
 STANDARD_LINE = 'Estimates are not guaranteed. Tax figures are indicative. Mutual fund investments are subject to market risks.'
+RULES_NOTE = 'These figures use tax rules version {version}. A few inputs are still being confirmed, so treat them as estimates and check with your tax adviser.'
 
 
 class TaxParams(BaseModel):
@@ -152,8 +153,7 @@ def _rules_part(db, report) -> PrintPart:
             ('Exemption', amount(row.exemption_amount)), ('Surcharge cap', _rate(row.surcharge_cap)),
             ('Cess', _rate(row.cess)), ('STT', _rate(row.stt_rate)), ('Stamp duty', _rate(row.stamp_duty_rate)),
             ('STCG section', row.stcg_section or ''), ('LTCG section', row.ltcg_section or '')]))
-    if report.rule_reviewed:
-        blocks.append(TextBlock(text=clean_text(report.rule_reviewed)))
+    blocks.append(TextBlock(text=RULES_NOTE.format(version=clean_text(report.rule_version))))
     blocks.append(NoteBlock(text=STANDARD_LINE))
     return PrintPart(heading='Rule table and disclaimer', blocks=blocks)
 
@@ -207,6 +207,12 @@ def build_tax_document(db, user, params: dict, progress) -> PrintDocument:
             lines = part.unrealised + ([] if params['unknown_apart'] else [l for l in incomplete if l.sold is None])
             blocks.extend([TextBlock(text='Unrealised gains'), _lot_table(db, lines,
                 unrealised=True, show_folios=params['show_folios'])])
+            totals = report if len(report.parts) == 1 else tax_report(db,
+                member_ids=[part.member_id], tax_year=params['tax_year'], today=today_ist())
+            blocks.extend([TextBlock(text='Unrealised total'), TableBlock(
+                columns=['Term', 'Gain'], rows=[['Long-term', amount(totals.unrealised_lt)],
+                    ['Short-term', amount(totals.unrealised_st)], ['Total', amount(totals.unrealised)]],
+                numeric=[1])])
         if 'idcw' in params['sections']:
             blocks.extend([TextBlock(text='IDCW income and TDS'), TableBlock(columns=['Fund', 'Date', 'Type', 'Amount'],
                 rows=[[clean_text(db.get(Scheme, l.scheme_id).name), l.date.isoformat(),
