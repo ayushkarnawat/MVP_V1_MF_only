@@ -71,6 +71,12 @@ def compute_instrument_allocation(
                     if wealth.property_invested is not None else None)
                 property_bucket.gain_loss = (zero_unsigned(quantize_amount(wealth.property_gain))
                     if wealth.property_gain is not None else None)
+                # Value here is net of loans, but cost and gain are on the gross price. With a loan the three would not add up
+                # (value 1.2 Cr, invested 1.8 Cr, gain +20 L), so show a dash instead of figures that contradict each other.
+                if (property_bucket.invested is not None and property_bucket.gain_loss is not None
+                        and property_bucket.current_value is not None
+                        and abs((property_bucket.invested + property_bucket.gain_loss) - property_bucket.current_value) > Decimal('1')):
+                    property_bucket.invested = property_bucket.gain_loss = None
     values = {row.label: (row.current_value or Decimal('0')).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
               for row in result if row.status == 'live'}
     if wealth is not None:

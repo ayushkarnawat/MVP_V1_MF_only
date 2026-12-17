@@ -10,6 +10,10 @@ export function BackgroundReports() {
   const report = useReportJob();
   const followRef = useRef(report.follow);
   followRef.current = report.follow;
+  const downloadRef = useRef(report.downloadAgain);
+  downloadRef.current = report.downloadAgain;
+  // Stable wrapper: a new function every render would re-run the effect below and loop.
+  const downloadAgain = useRef(() => downloadRef.current()).current;
   const activeJobIdRef = useRef<string | null>(null);
 
   const jobId = entry?.job.job_id ?? null;
@@ -30,9 +34,9 @@ export function BackgroundReports() {
     updateBackgroundReport({
       stage: report.stage,
       percent: report.progress.percent,
-      downloadAgain: report.downloadAgain,
+      downloadAgain,
     });
-  }, [jobId, report.stage, report.progress.percent, report.downloadAgain]);
+  }, [jobId, report.stage, report.progress.percent, downloadAgain]);
 
   return null;
 }

@@ -277,6 +277,7 @@ function NewLoan({ id, change, onSaved }: { id: string; change: Change; onSaved:
     event.preventDefault();
     const tenure = months === "" ? undefined : Number(months);
     if (tenure !== undefined && (!Number.isInteger(tenure) || tenure <= 0)) return;
+    if (!firstEmi) return; // DatePicker has no native "required" check, so guard here
     void change(async () => {
       const known = { ...(amount ? { amount } : {}), ...(emi ? { emi } : {}),
         ...(rate ? { rate } : {}), ...(tenure !== undefined ? { months: tenure } : {}) };

@@ -133,3 +133,34 @@ def test_gain_loss_equals_value_minus_invested_property_over_random_inputs():
         ]
         mf = compute_instrument_allocation(holdings, xirr_summary)[0]
         assert mf.gain_loss == mf.current_value - mf.invested
+
+
+def _property_wealth(net_rupees: int):
+    from app.services.dashboard.household_wealth import HouseholdWealth
+    return HouseholdWealth(
+        total_rupees=net_rupees,
+        classes=[dict(key='mutual_funds', value_rupees=0, share_pct=0, tracked=True),
+                 dict(key='gold', value_rupees=0, share_pct=0, tracked=True),
+                 dict(key='real_estate_net', value_rupees=net_rupees, share_pct=100, tracked=True)],
+        untracked=[], market_change=dict(amount_rupees=0, pct=0, basis='market_priced_assets'),
+        property_invested=Decimal('18000000'), property_gain=Decimal('2000000'))
+
+
+def _property_allocation(net_rupees: int):
+    base = build_allocation(total_value=Decimal('0.00'), mix=None, buckets=None, members=None)
+    return replace(base, real_estate_net=Decimal(net_rupees))
+
+
+def test_property_hover_shows_dashes_when_a_loan_makes_value_and_cost_disagree():
+    # Gross 2 Cr (cost 1.8 Cr, gain 20 L) with an 80 L loan: value is net 1.2 Cr, so invested and gain would contradict it.
+    buckets = compute_instrument_allocation([], DashboardXirrSummary(None, None), wealth=_property_wealth(12000000),
+                                         allocation=_property_allocation(12000000))
+    prop = next(b for b in buckets if b.label == 'Real Estate')
+    assert prop.invested is None and prop.gain_loss is None
+
+
+def test_property_hover_keeps_figures_when_there_is_no_loan():
+    buckets = compute_instrument_allocation([], DashboardXirrSummary(None, None), wealth=_property_wealth(20000000),
+                                         allocation=_property_allocation(20000000))
+    prop = next(b for b in buckets if b.label == 'Real Estate')
+    assert prop.invested == Decimal('18000000.00') and prop.gain_loss == Decimal('2000000.00')

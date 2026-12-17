@@ -61,7 +61,7 @@ def test_three_places_agree_for_a_fund_with_a_stale_ratio(fund):
         assert item['expense_ratio_value'] == '0.38'
         assert item['expense_ratio_as_of'] == '2026-10'
     assert cost(result.report_card, 'tags')['pct'] == '40.0'
-    assert cost(result.numbers_with_context, 'items')['value'] == '0.6300'
+    assert cost(result.numbers_with_context, 'items')['value'] == '0.3800'
 
 
 def test_all_fields_null_when_fund_has_no_ratio_at_all(fund):

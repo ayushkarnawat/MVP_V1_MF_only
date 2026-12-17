@@ -1080,6 +1080,7 @@ it("pins every approved exploreNewsCopy string", () => {
   official: "Official",
   meta: "{source} · {date}",
   read: "↗",
+  openPortfolioTab: "Open Portfolio tab ›",
   readName: "Read “{headline}” at the source",
   filteredEmpty: "No {kind} updates in the last 12 months.",
   noUpdates: "No news or updates for this fund in the last 12 months.",

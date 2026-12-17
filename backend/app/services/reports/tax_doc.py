@@ -153,7 +153,7 @@ def _rules_part(db, report) -> PrintPart:
             ('Exemption', amount(row.exemption_amount)), ('Surcharge cap', _rate(row.surcharge_cap)),
             ('Cess', _rate(row.cess)), ('STT', _rate(row.stt_rate)), ('Stamp duty', _rate(row.stamp_duty_rate)),
             ('STCG section', row.stcg_section or ''), ('LTCG section', row.ltcg_section or '')]))
-    blocks.append(TextBlock(text=RULES_NOTE.format(version=clean_text(report.rule_version))))
+    blocks.append(TextBlock(text=RULES_NOTE.format(version=clean_text(report.rule_version).lstrip('vV'))))
     blocks.append(NoteBlock(text=STANDARD_LINE))
     return PrintPart(heading='Rule table and disclaimer', blocks=blocks)
 

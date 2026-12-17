@@ -12,7 +12,7 @@ from tests.services.tax.conftest import tax_book
 from tests.services.tax.test_lots import book
 
 TODAY = date(2026, 11, 25)
-NOTE = ('These figures use tax rules version v2026.1. A few inputs are still being confirmed, '
+NOTE = ('These figures use tax rules version 2026.1. A few inputs are still being confirmed, '
         'so treat them as estimates and check with your tax adviser.')
 
 

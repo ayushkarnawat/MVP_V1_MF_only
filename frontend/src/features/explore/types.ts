@@ -1298,6 +1298,7 @@ export interface MissingTag {
   key: "returns" | "consistency" | "risk" | "cost" | "fund_size" | "manager";
   status: "unavailable";
   reason: "history_under_3_years" | "history_under_48_months" | "no_category_benchmark" | "no_risk_data" | "no_cost_data" | "no_size_data" | "no_manager_rows" | "pool_under_minimum";
+  band?: "top" | "above" | "middle" | "below" | "bottom" | null;
   expense_ratio_value?: string | null;
   expense_ratio_as_of?: string | null;
 }
@@ -1305,6 +1306,7 @@ export const missingTagSchema = obj<MissingTag>({
   key: lit("returns", "consistency", "risk", "cost", "fund_size", "manager"),
   status: lit("unavailable"),
   reason: lit("history_under_3_years", "history_under_48_months", "no_category_benchmark", "no_risk_data", "no_cost_data", "no_size_data", "no_manager_rows", "pool_under_minimum"),
+  band: optional(nullable(lit("top", "above", "middle", "below", "bottom"))),
   expense_ratio_value: optional(nullable(decimal)),
   expense_ratio_as_of: optional(nullable(str)),
 });

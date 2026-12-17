@@ -1,4 +1,5 @@
 """Household fund rows read from the shared published score card."""
+from app.services.settings import get_setting
 from dataclasses import dataclass
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
@@ -66,6 +67,7 @@ def held_fund_scores(db: Session, user_scope: ScopeRef, on: date) -> FundScoresP
     for scheme, name in db.execute(query.order_by(members.c.name, members.c.member_id)):
         held.setdefault(scheme.id, (scheme, []))[1].append(name)
     rows = []
+    ranks_on = bool(get_setting(db, "explore.rank_visible.fund_page", False, on=on))
     now = datetime.combine(on, time.min, tzinfo=timezone.utc)
     for scheme, names in held.values():
         card = score_card(db, scheme.id, now=now)
@@ -76,9 +78,11 @@ def held_fund_scores(db: Session, user_scope: ScopeRef, on: date) -> FundScoresP
             value = Decimal(plain(Decimal(card.change), 1))
             change = format(value, "+.1f")
         not_ranked_reason = None
-        if card.rank is None:
-            not_ranked_reason = ("provisional" if "provisional" in card.flags or card.state == "provisional" else
-                                 "small_group" if card.reason == "small_group" else "data_gap")
+        # Only a fund that has a score can be "not ranked yet"; the owner's rank switch is read once, outside the loop.
+        if card.rank is None and ranks_on and (card.score is not None or card.reason == "small_group"):
+            not_ranked_reason = ("small_group" if card.reason == "small_group" else
+                                 "provisional" if "provisional" in card.flags or card.state == "provisional"
+                                 or (card.reason or "").startswith("history_under") else "data_gap")
         rows.append(FundScoreRowV2(
             scheme_id=scheme.id, fund_name=scheme.name, member=", ".join(names), state=card.state,
             band=card.band, score=card.score, rank=card.rank, peer_count=card.peer_count,

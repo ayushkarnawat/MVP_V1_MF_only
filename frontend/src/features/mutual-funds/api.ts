@@ -64,14 +64,15 @@ export interface HoldingsBundle {
 
 const _holdingsInFlight = new Map<string, Promise<HoldingsBundle>>();
 
-export async function getHoldingsBundle(scope: MfScopeArg, signal?: AbortSignal): Promise<HoldingsBundle> {
+export async function getHoldingsBundle(scope: MfScopeArg, _signal?: AbortSignal): Promise<HoldingsBundle> {
   const path = mfPath(scope, "holdings");
   const key = `${getToken() ?? ""}|${path}`;
   const existing = _holdingsInFlight.get(key);
   if (existing) return existing;
 
   const promise = (async () => {
-    const res = await authFetch(path, { signal });
+    // No caller signal here: this request is shared, so one caller aborting (React StrictMode, a tab change) must not fail the others.
+    const res = await authFetch(path);
     const body = await res.json();
     return {
       ...(scope.viewMode === "aggregate" && body.consolidated != null ? { consolidated: body.consolidated } : {}),

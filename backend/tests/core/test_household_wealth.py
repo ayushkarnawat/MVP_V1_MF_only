@@ -157,3 +157,4 @@ def test_run_coro_sync_works_inside_a_running_loop():
         return service.run_coro_sync(value())
 
     assert asyncio.run(nested()) == 42
+

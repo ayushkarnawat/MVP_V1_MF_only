@@ -314,8 +314,11 @@ def numbers_with_context_for(db: Session, resolved: Resolved | None, *, now: dat
         items = []
         for key, unit, better in [("ret_3y", "percent", "higher"), ("sharpe_3y", "ratio", "higher"),
                 ("volatility_3y", "percent", "lower"), ("max_drawdown_3y", "percent", "higher"), ("ter", "percent", "lower")]:
-            value = (getattr(resolved.subject.basis, key) if resolved else
-                     expense_ratio[0] if key == "ter" and expense_ratio else None)
+            # One expense ratio on the page: the latest published figure (with its month) wins over the
+            # metrics-job copy, so Key numbers and "Fund at a glance" can never disagree.
+            basis_value = getattr(resolved.subject.basis, key) if resolved else None
+            value = expense_ratio[0] if key == "ter" and expense_ratio else basis_value
+            rank_value = basis_value if basis_value is not None else value  # the pool holds the metrics-job figure
             ranked = [getattr(r, key) for r in pool if getattr(r, key) is not None]
             placement, reason = None, None
             if value is None:
@@ -325,7 +328,7 @@ def numbers_with_context_for(db: Session, resolved: Resolved | None, *, now: dat
             else:
                 directed = [-x for x in ranked] if better == "lower" else ranked
                 placement = Placement(pct=plain(library.percentile_average_rank(
-                    directed, -value if better == "lower" else value), 1), peers=len(ranked))
+                    directed, -rank_value if better == "lower" else rank_value), 1), peers=len(ranked))
             items.append(ContextItem(key=key, value=plain(value,4) if value is not None else None,
                          unit=unit, better=better, placement=placement, placement_reason=reason,
                          **(_ratio_fields(expense_ratio) if key == "ter" else {})))

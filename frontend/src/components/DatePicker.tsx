@@ -8,6 +8,7 @@ export interface DatePickerProps {
   required?: boolean;
   placeholder?: string;
   className?: string;
+  ariaLabel?: string;
 }
 
 const MONTH_NAMES = [
@@ -37,6 +38,7 @@ export function DatePicker({
   required,
   placeholder = "Pick a date",
   className = "",
+  ariaLabel,
 }: DatePickerProps) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(() => initialViewMonth(value));
@@ -75,6 +77,7 @@ export function DatePicker({
           value={display}
           placeholder={placeholder}
           aria-required={required}
+          aria-label={ariaLabel}
           data-testid="qf-date-input"
           className={`${className} pr-9 cursor-pointer`}
           onClick={() => setOpen(true)}

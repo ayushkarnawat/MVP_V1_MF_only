@@ -208,7 +208,7 @@ export function UpdatesList({ schemeId }: UpdatesListProps) {
                     aria-label={fill(copy.readName, { headline: item.headline })}
                     className="shrink-0 rounded-sm text-sm font-semibold text-[var(--ui-text-muted)] after:absolute after:inset-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
                   >
-                    <span aria-hidden="true">›</span>
+                    <span aria-hidden="true">{copy.openPortfolioTab}</span>
                   </Link>
                 ) : kind === "source" && item.url ? (
                   <a

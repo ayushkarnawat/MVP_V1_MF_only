@@ -81,12 +81,12 @@ describe("holdings bundle", () => {
     mocks.cachedFetch.mockResolvedValue(ok({ members: [], holdings: [], has_opening_lot: true }));
     expect((await getHoldingsBundle(AGG)).xirr.has_opening_lot).toBe(true);
   });
-  it("passes the abort signal and omits the header without a token", async () => {
+  it("omits the header without a token and does not tie the shared request to one caller's signal", async () => {
     mocks.token = null;
     mocks.cachedFetch.mockResolvedValue(ok(fx.aggregateHoldings()));
     const controller = new AbortController();
     await getHoldingsBundle(AGG, controller.signal);
-    expect(lastInit().signal).toBe(controller.signal);
+    expect(lastInit().signal).toBeUndefined();
     expect((lastInit().headers as Headers).has("Authorization")).toBe(false);
   });
   it("throws an ApiError carrying the status on a failed response", async () => {

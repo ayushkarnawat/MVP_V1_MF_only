@@ -118,6 +118,7 @@ export function GoldPurchaseStep({
                 <td className="py-[var(--space-2)] pr-[var(--space-2)]">
                   <DatePicker
                     value={row.date}
+                    ariaLabel={goldAddCopy.purchase.date}
                     onChange={(nextIso) => updateRow(index, { date: nextIso })}
                     className="rounded-[var(--radius-sm)] border border-[var(--ui-border)] bg-[var(--ui-elevated)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
                   />

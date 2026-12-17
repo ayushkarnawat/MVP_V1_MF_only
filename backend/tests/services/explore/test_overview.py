@@ -48,6 +48,9 @@ def test_facts_for_not_held_fund(fund):
 
 
 def test_report_card_unavailable_reason(fund):
+    # With a published expense ratio the card now shows its cost row (round 2); the "unavailable" path needs none.
+    fund.query(SchemeTer).delete()
+    fund.flush()
     result = payload(fund)
     assert result["report_card"] == result["what_changed"] == result["numbers_with_context"] == {
         "status": "unavailable", "reason": "not_computed_yet",
