@@ -57,7 +57,7 @@ def compute_instrument_allocation(
         for label, key, flag in (('Mutual Funds', 'mutual_funds', None),
                                  ('Gold', 'gold', 'gold'), ('Real Estate', 'real_estate_net', 'real_estate')):
             row = next(r for r in result if r.label == label)
-            if flag is not None and flag not in enabled_assets:
+            if flag is not None and flag not in enabled_assets and not (key == 'gold' and amounts[key] != 0):
                 row.status = 'coming_soon'
                 row.current_value = row.percentage = row.invested = row.gain_loss = row.xirr = None
                 continue
@@ -66,7 +66,9 @@ def compute_instrument_allocation(
             row.percentage = (row.current_value / total * 100).quantize(
                 Decimal('0.01'), rounding=ROUND_HALF_UP) if total else Decimal('0.00')
             if row.invested is not None:
-                row.gain_loss = zero_unsigned(row.current_value - row.invested)
+                gain_value = (sum((quantize_amount(Decimal(holding.current_value)) for holding in gold),
+                                  Decimal('0.00')) if key == 'gold' else row.current_value)
+                row.gain_loss = zero_unsigned(gain_value - row.invested)
         gold_bucket = next(row for row in result if row.label == 'Gold')
         if total and amounts['real_estate_net'] == 0 and gold_bucket.status == 'live':
             gold_bucket.percentage = Decimal('100.00') - result[0].percentage
