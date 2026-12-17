@@ -7,6 +7,7 @@ import { PageState } from "./PageState";
 import { usePageTitle } from "./usePageTitle";
 import { useRegistry } from "../registry/RegistryContext";
 import { FreshnessBar } from "../../components/freshness/FreshnessBar";
+import { BackgroundReports } from "../../components/reports/BackgroundReports";
 import { useAuth } from "../../features/auth/AuthContext";
 import { rowsInScope } from "../../lib/freshness/format";
 import { useFreshness } from "../../lib/freshness/useFreshness";
@@ -42,6 +43,7 @@ export function AppLayout() {
   useEffect(() => { rememberBack(pathname, routes); }, [pathname, routes]);
   useEffect(() => { pageArea.current?.scrollTo?.({ top: 0, left: 0 }); }, [pathname]);
   return <div className="flex h-screen overflow-hidden bg-[var(--shell-page)] text-[var(--shell-text)]">
+    <BackgroundReports />
     <Sidebar pathname={pathname} />
     <div className="flex min-w-0 flex-1 flex-col">
       <TopBar />

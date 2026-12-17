@@ -1,7 +1,16 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import * as reportsApi from "../../lib/reports/reportsApi";
+import { clearBackgroundReport, useBackgroundReport } from "./backgroundReports";
+import { ReportJobFlow } from "./ReportJobFlow";
 import { ReportProgress } from "./ReportProgress";
+
+afterEach(() => {
+  cleanup();
+  clearBackgroundReport();
+  vi.restoreAllMocks();
+});
 
 const chips = ["3 members", "21 pages", "46 lots sold", "1 lot with unknown date, listed separately", "Rules v2026.1"];
 const jobPriya2of3 = { line: "Rahul's part done · Priya's part (2 of 3)…", percent: 50, partsDone: 1, partsTotal: 3, partName: "Priya" };
@@ -40,4 +49,55 @@ it("uses the approved failure message and a working Try again button", () => {
   expect(screen.getByText("We couldn't make this report. Try again.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(callbacks.onTryAgain).toHaveBeenCalledOnce();
+});
+
+function BgProbe() {
+  const entry = useBackgroundReport();
+  return <output data-testid="bg-probe">{entry ? `${entry.job.job_id}:${entry.stage}` : "none"}</output>;
+}
+
+it("run_in_background_closes_dialog_and_keeps_job", async () => {
+  const cancelSpy = vi.spyOn(reportsApi, "cancelReportJob").mockResolvedValue(undefined);
+  vi.spyOn(reportsApi, "getReportJob").mockResolvedValue({
+    job_id: "job-bg-1",
+    status: "preparing",
+    kind: "tax",
+    parts_done: 1,
+    parts_total: 2,
+    part_name: "Priya",
+  });
+  const onClose = vi.fn();
+  render(
+    <>
+      <BgProbe />
+      <ReportJobFlow
+        job={{ job_id: "job-bg-1", status: "preparing", kind: "tax", parts_done: 1, parts_total: 2, part_name: "Priya" }}
+        onClose={onClose}
+        onChoose={vi.fn()}
+      />
+    </>,
+  );
+  fireEvent.click(await screen.findByTestId("mf-rp-run-in-background"));
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(cancelSpy).not.toHaveBeenCalled();
+  expect(screen.getByTestId("bg-probe")).toHaveTextContent("job-bg-1:creating");
+});
+
+it("cancel_still_cancels", async () => {
+  const cancelSpy = vi.spyOn(reportsApi, "cancelReportJob").mockResolvedValue(undefined);
+  const onClose = vi.fn();
+  render(
+    <>
+      <BgProbe />
+      <ReportJobFlow
+        job={{ job_id: "job-cancel-1", status: "preparing", kind: "tax", parts_done: 0, parts_total: 2, part_name: "Rahul" }}
+        onClose={onClose}
+        onChoose={vi.fn()}
+      />
+    </>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(cancelSpy).toHaveBeenCalledWith("job-cancel-1");
+  expect(screen.getByTestId("bg-probe")).toHaveTextContent("none");
 });

@@ -1,8 +1,15 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
-import { expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router";
+import { afterEach, expect, it, vi } from "vitest";
+import { clearBackgroundReport, handOffReportJob, updateBackgroundReport } from "../../components/reports/backgroundReports";
+import { REPORTS_COPY, REPORTS_VAULT_PATH } from "../../components/reports/reportsCopy";
 import { ImportContext, ScopeContext } from "../scope/ScopeContext";
 import { TopBar } from "./TopBar";
+
+afterEach(() => {
+  cleanup();
+  clearBackgroundReport();
+});
 vi.mock("../../features/notifications/useNotifications", () => ({ useNotifications: () => ({
   items: [], unread: 3, status: "ready", markRead: vi.fn(), markAllRead: vi.fn(), reload: vi.fn(),
 }) }));
@@ -114,4 +121,49 @@ it("Journal wiring: New note prefills the selected member", () => {
   render(<MemoryRouter><ScopeContext.Provider value={{ viewMode: "member", memberId: "a", members: [{ id: "a", name: "Alice" }], scopeKey: "member:a", setMember: vi.fn(), setAggregate: vi.fn(), refreshMembers: vi.fn() }}><ImportContext.Provider value={{ openImport: vi.fn() }}><TopBar /></ImportContext.Provider></ScopeContext.Provider></MemoryRouter>);
   fireEvent.click(screen.getByRole("button", { name: "New note" }));
   expect(openNote).toHaveBeenLastCalledWith({ source: "topbar", links: [{ kind: "member", targetId: "a", label: "Alice" }] });
+});
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="topbar-location">{location.pathname + location.search}</output>;
+}
+
+it("chip_not_rendered_when_no_background_job", () => {
+  mount();
+  expect(screen.queryByTestId("qf-rp-bg-chip")).toBeNull();
+});
+
+it("chip_shows_percent_while_running", () => {
+  handOffReportJob({ job_id: "j-1", status: "preparing", kind: "tax" }, 62);
+  mount();
+  expect(screen.getByTestId("qf-rp-bg-chip")).toHaveTextContent("Preparing your report... 62%");
+});
+
+it("chip_becomes_ready_link_and_opens_report", () => {
+  const downloadAgain = vi.fn();
+  handOffReportJob({ job_id: "j-2", status: "preparing", kind: "tax" }, 50);
+  updateBackgroundReport({ stage: "saved", percent: 100, downloadAgain });
+  render(
+    <MemoryRouter initialEntries={["/home"]}>
+      <ScopeContext.Provider value={{ viewMode: "aggregate", memberId: null, members: [{ id: "a", name: "Alice" }], scopeKey: "aggregate", setMember: vi.fn(), setAggregate: vi.fn(), refreshMembers: vi.fn() }}>
+        <ImportContext.Provider value={{ openImport: vi.fn() }}>
+          <TopBar />
+          <LocationProbe />
+        </ImportContext.Provider>
+      </ScopeContext.Provider>
+    </MemoryRouter>,
+  );
+  const chip = screen.getByTestId("qf-rp-bg-chip");
+  expect(chip).toHaveTextContent("Your report is ready.");
+  fireEvent.click(within(chip).getByRole("button", { name: "Open" }));
+  expect(downloadAgain).toHaveBeenCalledOnce();
+  expect(screen.getByTestId("topbar-location")).toHaveTextContent(REPORTS_VAULT_PATH);
+  expect(screen.queryByTestId("qf-rp-bg-chip")).toBeNull();
+});
+
+it("failed_job_shows_existing_failure_copy", () => {
+  handOffReportJob({ job_id: "j-3", status: "preparing", kind: "tax" }, 40);
+  updateBackgroundReport({ stage: "failed" });
+  mount();
+  expect(screen.getByTestId("qf-rp-bg-chip")).toHaveTextContent(REPORTS_COPY.failed);
 });

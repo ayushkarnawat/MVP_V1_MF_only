@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { DatePicker } from "../../components/DatePicker";
 import { assetsSharedCopy } from "../assets-shared/assetsSharedCopy";
 import { realEstateAddCopy } from "./realEstateAddCopy";
 import { realEstateLoanRentCopy } from "./realEstateLoanRentCopy";
@@ -72,13 +73,12 @@ export function IncomeLoanStep({
               <label htmlFor={rentedSinceId} className={styles.label}>
                 {copy.rentedSinceLabel}
               </label>
-              <input
+              <DatePicker
                 id={rentedSinceId}
-                type="text"
                 className={styles.input}
                 value={value.rented_since ?? ""}
-                onChange={(e) =>
-                  onChange({ ...value, rented_since: e.target.value })
+                onChange={(nextIso) =>
+                  onChange({ ...value, rented_since: nextIso })
                 }
               />
             </div>
@@ -203,13 +203,12 @@ export function IncomeLoanStep({
               <label htmlFor={startDateId} className={styles.label}>
                 {copy.startDateLabel}
               </label>
-              <input
+              <DatePicker
                 id={startDateId}
-                type="text"
                 className={styles.input}
                 value={value.loan_start_date ?? ""}
-                onChange={(e) =>
-                  onChange({ ...value, loan_start_date: e.target.value })
+                onChange={(nextIso) =>
+                  onChange({ ...value, loan_start_date: nextIso })
                 }
               />
             </div>

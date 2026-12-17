@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { formatArea, formatCompactRupees, formatRupees } from "../../lib/format";
 import { realEstateCopy as copy } from "./realEstateCopy";
@@ -157,4 +157,46 @@ it("rewords duplicate banner without using property name as owner (W5)", () => {
   render(<DuplicatePropertyBanner properties={properties} onSame={vi.fn()} onAddAnother={vi.fn()} />);
   expect(screen.queryByText(/Baner Flat already has/)).not.toBeInTheDocument();
   expect(screen.getByText(/A flat you added, Baner Flat,/)).toBeInTheDocument();
+});
+
+it("rented_since_opens_calendar_and_blocks_typing", () => {
+  const onChange = vi.fn();
+  render(
+    <IncomeLoanStep
+      value={{ ...costValue, rented_since: "2026-12-01" }}
+      onChange={onChange}
+      onSkip={vi.fn()}
+      onSave={vi.fn()}
+      onBack={vi.fn()}
+    />,
+  );
+  const input = screen.getByLabelText("Rented since");
+  fireEvent.change(input, { target: { value: "2020-01-01" } });
+  expect(onChange).not.toHaveBeenCalled();
+
+  fireEvent.click(input);
+  const calendar = screen.getByTestId("qf-date-calendar");
+  fireEvent.click(within(calendar).getByRole("button", { name: /^15 / }));
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ rented_since: "2026-12-15" }));
+});
+
+it("loan_start_date_opens_calendar_and_blocks_typing", () => {
+  const onChange = vi.fn();
+  render(
+    <IncomeLoanStep
+      value={{ ...costValue, loan_start_date: "2026-12-01" }}
+      onChange={onChange}
+      onSkip={vi.fn()}
+      onSave={vi.fn()}
+      onBack={vi.fn()}
+    />,
+  );
+  const input = screen.getByLabelText("Start date *");
+  fireEvent.change(input, { target: { value: "2020-01-01" } });
+  expect(onChange).not.toHaveBeenCalled();
+
+  fireEvent.click(input);
+  const calendar = screen.getByTestId("qf-date-calendar");
+  fireEvent.click(within(calendar).getByRole("button", { name: /^15 / }));
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ loan_start_date: "2026-12-15" }));
 });

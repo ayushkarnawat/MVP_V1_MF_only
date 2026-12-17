@@ -1,6 +1,9 @@
 import { lazy, Suspense, useState } from "react";
-import { PenLine } from "lucide-react";
+import { useNavigate } from "react-router";
+import { PenLine, X } from "lucide-react";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { clearBackgroundReport, useBackgroundReport } from "../../components/reports/backgroundReports";
+import { REPORTS_COPY, REPORTS_VAULT_PATH } from "../../components/reports/reportsCopy";
 import { Button } from "../../components/ui/button";
 import { ExportHost } from "../../features/export/ExportHost";
 import { openNote } from "../../lib/journal/noteIntent";
@@ -22,6 +25,8 @@ const MIRA_PILL = "group flex h-11 min-w-64 flex-1 items-center gap-3 rounded-xl
 export function TopBar() {
   const { viewMode, memberId, members } = useScope();
   const [miraOpen, setMiraOpen] = useState(false);
+  const navigate = useNavigate();
+  const bgReport = useBackgroundReport();
   const handleNewNote = () => {
     const member = viewMode === "member" && memberId ? members.find(m => m.id === memberId) : undefined;
     openNote({
@@ -38,6 +43,63 @@ export function TopBar() {
       <span className="truncate text-[var(--shell-text-secondary)]">Ask anything about your funds…</span>
     </button>
     <div className="ml-auto flex flex-wrap items-center gap-3">
+      {bgReport && (
+        <div
+          data-testid="qf-rp-bg-chip"
+          role="status"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && bgReport.stage !== "creating") clearBackgroundReport();
+          }}
+          className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ${
+            bgReport.stage === "failed"
+              ? "bg-[var(--neg-bg)] text-[var(--neg-text)]"
+              : "bg-[var(--pos-bg)] text-[var(--pos-text)]"
+          }`}
+        >
+          {bgReport.stage === "creating" && (
+            <span>
+              {REPORTS_COPY.bgPreparing.replace("{percent}", String(Math.round(bgReport.percent)))}
+            </span>
+          )}
+          {bgReport.stage === "saved" && (
+            <>
+              <span>{REPORTS_COPY.bgReady}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  bgReport.downloadAgain?.();
+                  clearBackgroundReport();
+                  void navigate(REPORTS_VAULT_PATH);
+                }}
+                className="font-semibold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
+              >
+                {REPORTS_COPY.bgOpen}
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={() => clearBackgroundReport()}
+                className="rounded p-0.5 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
+              >
+                <X size={12} aria-hidden="true" />
+              </button>
+            </>
+          )}
+          {bgReport.stage === "failed" && (
+            <>
+              <span>{REPORTS_COPY.failed}</span>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={() => clearBackgroundReport()}
+                className="rounded p-0.5 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]"
+              >
+                <X size={12} aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <ExportHost />
       <FamilySelector />
       <AddDataMenu />

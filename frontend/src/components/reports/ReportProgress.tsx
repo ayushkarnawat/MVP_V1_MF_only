@@ -10,6 +10,7 @@ export interface ReportProgressProps {
   progress: ReportProgressData;
   saved: SavedReport | null;
   onCancel: () => void;
+  onRunInBackground?: () => void;
   onDownloadAgain: () => void;
   onDone: () => void;
   onTryAgain: () => void;
@@ -23,6 +24,7 @@ export function ReportProgress({
   progress,
   saved,
   onCancel,
+  onRunInBackground,
   onDownloadAgain,
   onDone,
   onTryAgain,
@@ -89,6 +91,16 @@ export function ReportProgress({
 
           <div className={styles.footer}>
             <span className={styles.footerSpacer} />
+            {onRunInBackground && (
+              <button
+                type="button"
+                data-testid="mf-rp-run-in-background"
+                className={`${styles.btn} ${styles.btnQ}`}
+                onClick={onRunInBackground}
+              >
+                {REPORTS_COPY.runInBackground}
+              </button>
+            )}
             <button type="button" className={`${styles.btn} ${styles.btnQ}`} onClick={onCancel}>
               {REPORTS_COPY.cancel}
             </button>
