@@ -138,6 +138,20 @@ async def _fetch_latest_ter_month(financial_year: str) -> str | None:
     return max(parsed, key=lambda t: t[0])[1]
 
 
+class _TerRows(list[dict]):
+    def __init__(self) -> None:
+        super().__init__()
+        self.pages_total = 0
+        self.pages_failed = 0
+
+
+class _TerPageError(httpx.HTTPError):
+    def __init__(self, pages_total: int, pages_failed: int) -> None:
+        super().__init__(f"{pages_failed} of {pages_total} pages failed")
+        self.pages_total = pages_total
+        self.pages_failed = pages_failed
+
+
 async def _fetch_ter_rows(month: str) -> list[dict]:
     # Live-verified 2026-08-14: this endpoint wraps each page's rows in
     # {"data": [...], "meta": {"page", "pageSize", "total", "pageCount"}},
@@ -145,29 +159,35 @@ async def _fetch_ter_rows(month: str) -> list[dict]:
     # silently iterated over its two string dict keys instead of any real
     # row (the true root cause behind the "stray non-dict row" symptom
     # `_rows_by_code`'s isinstance guard was added for).
+    rows = _TerRows()
     async with httpx.AsyncClient(event_hooks=client_hooks("amfi_ter"), timeout=_TER_HTTP_TIMEOUT) as client:
 
         async def get_page(page: int) -> dict:
-            resp = await client.get(
-                AMFI_TER_DATA_URL,
-                params={
-                    "MF_ID": "All",
-                    "Month": month,
-                    "strCat": -1,
-                    "strType": -1,
-                    "page": page,
-                    "pageSize": _PAGE_SIZE,
-                },
-                headers={"Referer": AMFI_TER_REFERER},
-            )
-            resp.raise_for_status()
-            return resp.json()
+            rows.pages_total += 1
+            try:
+                resp = await client.get(
+                    AMFI_TER_DATA_URL,
+                    params={
+                        "MF_ID": "All",
+                        "Month": month,
+                        "strCat": -1,
+                        "strType": -1,
+                        "page": page,
+                        "pageSize": _PAGE_SIZE,
+                    },
+                    headers={"Referer": AMFI_TER_REFERER},
+                )
+                resp.raise_for_status()
+                return resp.json()
+            except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
+                rows.pages_failed += 1
+                raise _TerPageError(rows.pages_total, rows.pages_failed) from exc
 
         first = await get_page(1)
         first_rows = first.get("data") if isinstance(first, dict) else first
         if not first_rows:
-            return []
-        rows: list[dict] = list(first_rows)
+            return rows
+        rows.extend(first_rows)
         meta = first.get("meta") if isinstance(first, dict) else None
 
         if meta is None:
@@ -192,8 +212,13 @@ async def _fetch_ter_rows(month: str) -> list[dict]:
             async with semaphore:
                 return await get_page(page)
 
-        remaining = await asyncio.gather(*(get_page_bounded(p) for p in range(2, page_count + 1)))
+        remaining = await asyncio.gather(*(get_page_bounded(p) for p in range(2, page_count + 1)),
+                                         return_exceptions=True)
+        if rows.pages_failed:
+            raise _TerPageError(rows.pages_total, rows.pages_failed)
         for payload in remaining:
+            if isinstance(payload, BaseException):
+                raise payload
             page_rows = payload.get("data") if isinstance(payload, dict) else payload
             if page_rows:
                 rows.extend(page_rows)
@@ -275,6 +300,8 @@ class TerRefreshResult:
     no_match: int = 0
     new_links: int = 0
     seconds: float = 0.0
+    pages_total: int = 0
+    pages_failed: int = 0
 
 
 async def refresh_ter(db: Session, month: str | None = None) -> TerRefreshResult:
@@ -298,19 +325,24 @@ async def refresh_ter(db: Session, month: str | None = None) -> TerRefreshResult
         if month is None:
             return TerRefreshResult(success=False)
         rows = await _fetch_ter_rows(month)
+    except _TerPageError as exc:
+        logger.warning("refresh_ter_data: fetch failed: %r", exc)
+        return TerRefreshResult(success=False, month=month,
+                                pages_total=exc.pages_total, pages_failed=exc.pages_failed)
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
         logger.warning("refresh_ter_data: fetch failed: %r", exc)
         return TerRefreshResult(success=False, month=month)
+    counts = dict(pages_total=getattr(rows, "pages_total", 0), pages_failed=getattr(rows, "pages_failed", 0))
     if not rows:
         logger.warning("refresh_ter_data: AMFI returned no rows for month %s", month)
-        return TerRefreshResult(success=False, month=month)
+        return TerRefreshResult(success=False, month=month, **counts)
 
     by_code = _rows_by_code(rows)
     if not by_code:
         # No usable SEBI code in the whole feed (a format change): writing
         # would clear every scheme's TER for the month (final review, 8 Oct).
         logger.warning("refresh_ter_data: no rows with a SEBI scheme code for month %s", month)
-        return TerRefreshResult(success=False, month=month)
+        return TerRefreshResult(success=False, month=month, **counts)
     codes_by_key: dict[str, set[str]] = {}
     for code, row in by_code.items():
         codes_by_key.setdefault(_compact_key(row["Scheme_Name"]), set()).add(code)
@@ -345,7 +377,8 @@ async def refresh_ter(db: Session, month: str | None = None) -> TerRefreshResult
 
     await commit_off_loop(db)
     return TerRefreshResult(success=True, month=month, schemes=len(schemes), matched=matched,
-                            no_match=no_match, new_links=new_links, seconds=round(time.perf_counter() - started, 1))
+                            no_match=no_match, new_links=new_links, seconds=round(time.perf_counter() - started, 1),
+                            **counts)
 
 
 async def refresh_ter_data(db: Session) -> bool:

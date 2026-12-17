@@ -70,8 +70,8 @@ def overview(db: Session, user_id: UUID, scheme_id: UUID, *, now: datetime | Non
     resolved = resolve(db, scheme_id)
     history = status_for(db, scheme_id, now.date())
     glance = glance_for(db, scheme_id, resolved, now=now)
-    report_card = report_card_for(db, scheme_id, resolved, now=now)
-    numbers = numbers_with_context_for(db, resolved, now=now)
+    report_card = report_card_for(db, scheme_id, resolved, now=now, expense_ratio=ter)
+    numbers = numbers_with_context_for(db, resolved, now=now, expense_ratio=ter)
     if not history.sufficient:
         # Too few prices for an honest figure: withhold the 3Y return, the rank, the benchmark comparison and
         # the peer report (they can also be built from a stored row older than this rule). Prices stay.
@@ -80,7 +80,8 @@ def overview(db: Session, user_id: UUID, scheme_id: UUID, *, now: datetime | Non
             glance.category_rank = GlanceRankUnavailable(reason="not_ranked")
         if glance.benchmark.status == "ready":  # an existing unavailable reason is already honest; keep it
             glance.benchmark = GlanceBenchmarkUnavailable(reason="short_history")
-        report_card, numbers = Unavailable(), Unavailable()
+        report_card = report_card_for(db, scheme_id, None, now=now, expense_ratio=ter)
+        numbers = numbers_with_context_for(db, None, now=now, expense_ratio=ter)
     return OverviewResult(
         scheme_id=scheme_id, as_of=now.date(), computed_at=now, history_status=history,
         glance=glance,

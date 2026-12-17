@@ -90,7 +90,7 @@ def test_no_portfolio_level_number_in_payload(portfolio):
     assert set(result) == {"status", "counts", "rows"}
     assert set(result["counts"]) == {"scored", "total", "not_scored"}
     assert set(result["rows"][0]) == {"scheme_id", "fund_name", "member", "state", "band", "score",
-        "rank", "peer_count", "change", "flags", "text_key", "idcw_growth_twin"}
+        "rank", "not_ranked_reason", "peer_count", "change", "flags", "text_key", "idcw_growth_twin"}
 
 
 def test_idcw_holding_uses_growth_twin_and_flag(portfolio):

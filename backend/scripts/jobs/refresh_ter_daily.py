@@ -10,12 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
-from app.services.analytics.amfi_ter_client import refresh_ter
+from app.services.analytics.amfi_ter_client import TerRefreshResult, refresh_ter
 
 logger = logging.getLogger(__name__)
 
 
-async def main_async(db: Session, month: str | None = None) -> None:
+async def main_async(db: Session, month: str | None = None) -> TerRefreshResult:
     # Daily at 06:20 IST (decided 7 Oct): after the 06:15 fund-list job, so new
     # funds get a TER the same morning, and before the 06:30 Analytics run.
     # --month MM-YYYY processes that month instead (the deploy rebuilds last
@@ -25,6 +25,7 @@ async def main_async(db: Session, month: str | None = None) -> None:
         "refresh_ter_daily: success=%s month=%s schemes=%d matched=%d no_match=%d new_links=%d seconds=%.1f",
         result.success, result.month, result.schemes, result.matched, result.no_match, result.new_links, result.seconds,
     )
+    return result
 
 
 def _month(value: str) -> str:
@@ -36,14 +37,18 @@ def _month(value: str) -> str:
     return value
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Refresh AMFI TER into scheme_ter.")
     parser.add_argument("--month", type=_month, help='AMFI TER month as "MM-YYYY"; default: the latest published month')
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO)
     with SessionLocal() as db:
-        asyncio.run(main_async(db, month=args.month))
+        result = asyncio.run(main_async(db, month=args.month))
+    if result.pages_failed > 0:
+        print(f"ALERT ter-daily: {result.pages_failed} of {result.pages_total} pages failed", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
