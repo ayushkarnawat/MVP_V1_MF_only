@@ -5,11 +5,6 @@ export interface PercentOptions {
   signed?: boolean;
 }
 
-export type ScoreBand = {
-  word: string;
-  color: string;
-};
-
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function parseDecimal(value: string | null | undefined): { isNegative: boolean; intPartStr: string; fracPartStr: string } | null {
@@ -155,19 +150,6 @@ export function formatDate(iso: string | null | undefined): string {
   if (monthNum < 1 || monthNum > 12) return "—";
   return `${day} ${MONTH_NAMES[monthNum - 1]} ${year}`;
 }
-
-export function scoreBand(finalScore: number): ScoreBand {
-  if (typeof finalScore !== "number" || !isFinite(finalScore)) {
-    return { word: "Poor", color: "#C1272D" };
-  }
-  if (finalScore >= 85) return { word: "Excellent", color: "#15803D" };
-  if (finalScore >= 70) return { word: "Strong", color: "#22C55E" };
-  if (finalScore >= 55) return { word: "Good", color: "#65A30D" };
-  if (finalScore >= 40) return { word: "Average", color: "#CA8A04" };
-  if (finalScore >= 25) return { word: "Weak", color: "#EA580C" };
-  return { word: "Poor", color: "#C1272D" };
-}
-
 
 export type AreaUnit = "sq_ft" | "sq_m" | "sq_yd" | "acre" | "guntha";
 
