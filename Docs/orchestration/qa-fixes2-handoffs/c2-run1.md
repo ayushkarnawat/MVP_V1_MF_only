@@ -6,6 +6,8 @@
 **Never touch:** `frontend/**`, any file listed under another lane, the Off limits list in the plan.
 **Task queue (in this order):** C2-1, C2-2, C2-3, C2-4, C2-5.
 Line numbers were read on the base; `git grep -n` is not available to you, so search by symbol and report if the code differs from the task.
+**Do not stop for small drift.** If the code differs a little from a task (a constant, a helper's format, a missing example file), follow what the code already does, list it under decisions and carry on. Stop a task only if it needs a file outside its Files list or contradicts the spec in a way that changes behaviour.
+**Run tests like this** (the shared temp folder is locked for your sandbox): from `backend/`, `python -m pytest <file> -q -p no:cacheprovider --basetemp=.pytest-tmp`. Delete nothing; leave `.pytest-tmp` for Claude.
 
 ## Tasks
 
