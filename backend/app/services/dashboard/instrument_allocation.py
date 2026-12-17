@@ -74,8 +74,11 @@ def compute_instrument_allocation(
     values = {row.label: (row.current_value or Decimal('0')).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
               for row in result if row.status == 'live'}
     if wealth is not None:
-        labels = {'mutual_funds': 'Mutual Funds', 'gold': 'Gold', 'real_estate_net': 'Real Estate'}
-        values = {labels[row.key]: Decimal(row.value_rupees) for row in wealth.classes}
+        # Only the property bucket takes its value from the wealth object (net of loans). Mutual-fund and gold buckets keep
+        # their own values: gold funds belong to the Gold bucket here but to Mutual Funds in the wealth bar, by design.
+        for row in wealth.classes:
+            if row.key == 'real_estate_net' and row.tracked:
+                values['Real Estate'] = Decimal(row.value_rupees)
     shares = rounded_shares(values)
     for row in result:
         if row.status == 'live':

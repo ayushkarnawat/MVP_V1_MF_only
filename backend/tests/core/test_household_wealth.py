@@ -55,8 +55,8 @@ def test_shares_one_decimal_and_match_donut(db_session, monkeypatch, wealth_inpu
     result = _wealth(db_session, monkeypatch, wealth_inputs)
     buckets = compute_instrument_allocation([], DashboardXirrSummary(None, None),
                                            wealth=result, allocation=wealth_inputs[1])
-    assert [c.share_pct for c in result.classes] == [36.2, 1.7, 62.2]
-    for label, percentage in zip(('Mutual Funds', 'Gold', 'Real Estate'), (D('36.19'), D('1.65'), D('62.16'))):
+    assert [c.share_pct for c in result.classes] == [36.2, 1.6, 62.2]  # largest remainder: shares sum to exactly 100.0
+    for label, percentage in zip(('Mutual Funds', 'Gold', 'Real Estate'), (D('36.2'), D('1.6'), D('62.2'))):
         row = next(b for b in buckets if b.label == label)
         assert row.percentage == percentage
 

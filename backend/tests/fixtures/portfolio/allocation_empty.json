@@ -23,7 +23,7 @@
       "label": "Mutual Funds",
       "status": "live",
       "current_value": "0.00",
-      "percentage": "0.00",
+      "percentage": "0.0",
       "invested": "0.00",
       "gain_loss": "0.00",
       "xirr": null
@@ -68,7 +68,7 @@
       "label": "Gold",
       "status": "live",
       "current_value": "0.00",
-      "percentage": "0.00",
+      "percentage": "0.0",
       "invested": null,
       "gain_loss": null,
       "xirr": null
@@ -77,7 +77,7 @@
       "label": "Real Estate",
       "status": "live",
       "current_value": "0.00",
-      "percentage": "0.00",
+      "percentage": "0.0",
       "invested": null,
       "gain_loss": null,
       "xirr": null

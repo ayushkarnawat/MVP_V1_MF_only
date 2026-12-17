@@ -24,7 +24,8 @@
       "facts": null,
       "source_label": "Business Page",
       "occurred_on": "2026-11-25",
-      "url": "https://www.example-news.in/n6"
+      "url": "https://www.example-news.in/n6",
+      "link_kind": "source"
     },
     {
       "id": "00000000-0000-0000-0000-000000000007",
@@ -36,7 +37,8 @@
       "facts": null,
       "source_label": "Business Page",
       "occurred_on": "2026-11-22",
-      "url": "https://www.example-news.in/n7"
+      "url": "https://www.example-news.in/n7",
+      "link_kind": "source"
     },
     {
       "id": "00000000-0000-0000-0000-000000000001",
@@ -48,7 +50,8 @@
       "facts": null,
       "source_label": "AMFI",
       "occurred_on": "2026-11-18",
-      "url": "https://www.amfiindia.com/n1"
+      "url": "https://www.amfiindia.com/n1",
+      "link_kind": "source"
     },
     {
       "id": "00000000-0000-0000-0000-000000000002",
@@ -60,7 +63,8 @@
       "facts": null,
       "source_label": "SEBI",
       "occurred_on": "2026-11-05",
-      "url": "https://www.sebi.gov.in/n2"
+      "url": "https://www.sebi.gov.in/n2",
+      "link_kind": "source"
     },
     {
       "id": "unifolio:month_published:2026-10-31",
@@ -74,7 +78,8 @@
       },
       "source_label": "Unifolio data from the monthly disclosure",
       "occurred_on": "2026-10-31",
-      "url": "/explore/funds/00000000-0000-0000-0000-000000000078?tab=portfolio"
+      "url": "/explore/funds/00000000-0000-0000-0000-000000000078?tab=portfolio",
+      "link_kind": "fund_page"
     },
     {
       "id": "unifolio:portfolio_move:2026-10-31",
@@ -90,7 +95,8 @@
       },
       "source_label": "Unifolio data from the monthly disclosure",
       "occurred_on": "2026-10-31",
-      "url": "/explore/funds/00000000-0000-0000-0000-000000000078?tab=portfolio"
+      "url": "/explore/funds/00000000-0000-0000-0000-000000000078?tab=portfolio",
+      "link_kind": "fund_page"
     },
     {
       "id": "unifolio:ter_down:2026-10-31",
@@ -105,7 +111,8 @@
       },
       "source_label": "Unifolio data from AMFI",
       "occurred_on": "2026-10-31",
-      "url": "/explore/funds/00000000-0000-0000-0000-000000000078?tab=portfolio"
+      "url": "/explore/funds/00000000-0000-0000-0000-000000000078?tab=portfolio",
+      "link_kind": "fund_page"
     },
     {
       "id": "unifolio:manager_added:2026-10-20:vikram shah",
@@ -119,7 +126,8 @@
       },
       "source_label": "Unifolio data from the fund factsheet",
       "occurred_on": "2026-10-20",
-      "url": "/explore/funds/00000000-0000-0000-0000-000000000078?tab=portfolio"
+      "url": "/explore/funds/00000000-0000-0000-0000-000000000078?tab=portfolio",
+      "link_kind": "fund_page"
     },
     {
       "id": "unifolio:month_published:2026-09-30",
@@ -133,7 +141,8 @@
       },
       "source_label": "Unifolio data from the monthly disclosure",
       "occurred_on": "2026-09-30",
-      "url": "/explore/funds/00000000-0000-0000-0000-000000000078?tab=portfolio"
+      "url": "/explore/funds/00000000-0000-0000-0000-000000000078?tab=portfolio",
+      "link_kind": "fund_page"
     },
     {
       "id": "00000000-0000-0000-0000-000000000003",
@@ -145,7 +154,8 @@
       "facts": null,
       "source_label": "Business Page",
       "occurred_on": "2026-02-10",
-      "url": "https://www.example-news.in/n3"
+      "url": "https://www.example-news.in/n3",
+      "link_kind": "source"
     }
   ]
 }

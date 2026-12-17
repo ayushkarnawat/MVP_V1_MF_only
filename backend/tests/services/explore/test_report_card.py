@@ -198,7 +198,9 @@ def test_idcw_page_reads_growth_twin(history):
         family_key="family0",plan_type=SchemePlanType.DIRECT,option_kind="idcw_payout"))
     history.flush()
     assert card(history,twin)["idcw_growth_twin"] is True
-    assert tags(history,twin)==tags(history)
+    def strip(t):  # the expense-ratio value belongs to the page's own scheme, not the growth twin
+        return {k: {f: v for f, v in x.items() if not f.startswith('expense_ratio_')} for k, x in t.items()}
+    assert strip(tags(history,twin))==strip(tags(history))
     assert changed(history,sid=twin)==changed(history)
 
 
