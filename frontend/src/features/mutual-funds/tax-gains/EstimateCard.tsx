@@ -46,11 +46,14 @@ export function EstimateCard({ data }: EstimateCardProps) {
       part.estimate.lines.filter((line) => line.key === key),
     );
     if (matches.length === 0) return [];
-    const hasNull = matches.some((line) => line.amount === null);
     const nonNullAmounts = matches
       .map((line) => line.amount)
       .filter((amount): amount is string => amount !== null);
-    const amount = hasNull ? null : sumDecimalStrings(nonNullAmounts);
+    // A missing slab keeps the "Set your tax slab" link. Otherwise (Tax D4) a member whose
+    // sales can't be worked out is left out and the others still add up.
+    const slabMissing = key === "slab_gains" && data.parts.some((part) => part.estimate.slab_missing);
+    const withheld = slabMissing || nonNullAmounts.length === 0;
+    const amount = withheld ? null : sumDecimalStrings(nonNullAmounts);
     if (amount === null && !(key === "slab_gains" && data.slab_missing.length > 0)) {
       return [];
     }
@@ -97,6 +100,12 @@ export function EstimateCard({ data }: EstimateCardProps) {
       {surchargeNotice && (
         <div data-testid="mf-tg-estimate-surcharge-notice" className={styles.tileSub}>
           {surchargeNotice}
+        </div>
+      )}
+
+      {data.realised_partial && (
+        <div data-testid="mf-tg-estimate-partial" className={`${styles.tileSub} ${styles.partialNote}`}>
+          {TAX_GAINS_COPY.estimatePartial}
         </div>
       )}
     </div>

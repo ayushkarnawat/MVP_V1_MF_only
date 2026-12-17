@@ -18,6 +18,13 @@ from app.services.admin import privacy, user_data
 NOW = datetime(2026, 12, 2, 6, tzinfo=timezone.utc)
 
 
+def after_grace(days: int = 40) -> datetime:
+    # start_erasure schedules the deletion from the real clock (now + 30-day grace), not from the
+    # fixed NOW the request was logged at, so "after the grace period" must be measured from the
+    # real clock too; NOW + 40 days stopped being past the grace once the calendar passed ~2 Dec.
+    return datetime.now(timezone.utc) + timedelta(days=days)
+
+
 @pytest.fixture
 def owner(db_session):
     actor = AdminUser(name="Invented Owner", email="privacy@example.test", role="owner", status="active")
@@ -163,13 +170,13 @@ def test_erasure_closes_only_after_cascade(db_session, family_sharma, owner):
         privacy.start_erasure(db_session, owner, req.id, confirm="Family 0000", reason="Confirmed")
     privacy.start_erasure(db_session, owner, req.id, confirm=req.account_label, reason="Confirmed")
     assert req.status == "in_grace"
-    assert privacy.close_completed_erasures(db_session, NOW + timedelta(days=40)) == 0
+    assert privacy.close_completed_erasures(db_session, after_grace()) == 0
     with pytest.raises(ValueError):
         privacy.close_request(db_session, owner, req.id, reason="Close early")
-    assert hard_delete_expired_accounts(db_session, now=NOW + timedelta(days=40)) == 1
-    assert privacy.close_completed_erasures(db_session, NOW + timedelta(days=40)) == 1
+    assert hard_delete_expired_accounts(db_session, now=after_grace()) == 1
+    assert privacy.close_completed_erasures(db_session, after_grace()) == 1
     assert req.status == "done" and req.closed_at is not None
-    assert privacy.close_completed_erasures(db_session, NOW + timedelta(days=41)) == 0
+    assert privacy.close_completed_erasures(db_session, after_grace(41)) == 0
 
 
 def test_consent_trail_survives_account_deletion(db_session, family_sharma, owner):
@@ -181,7 +188,7 @@ def test_consent_trail_survives_account_deletion(db_session, family_sharma, owne
     rows = consent_trail(db_session, req.account_id)
     assert rows and all(r.action.value == "withdrawn" for r in rows)
     assert trail_rows(db_session, req.account_id) == rows
-    hard_delete_expired_accounts(db_session, now=NOW + timedelta(days=40))
+    assert hard_delete_expired_accounts(db_session, now=after_grace()) == 1
     assert consent_trail(db_session, req.account_id) == rows
 
 
@@ -275,7 +282,7 @@ def test_delete_job_cascades_new_dependents_and_closes(db_session, held_cas_vs_m
     db_session.add_all([AdminNote(account_id=req.account_id, by_admin_id=owner.id, note="Ticket"),
         MfcHit(user_id=req.account_id, member_id=family["rahul"].id, request_ref="PR-18", reserved_at=NOW)])
     db_session.commit()
-    assert run(db_session, now=NOW + timedelta(days=40)) == 1
+    assert run(db_session, now=after_grace()) == 1
     assert db_session.get(User, req.account_id) is None and req.status == "done"
     assert db_session.query(SourceDifference).count() == db_session.query(MfcHit).count() == 0
 
@@ -284,12 +291,12 @@ def test_erasure_completion_rolls_back_if_audit_fails(db_session, family_sharma,
     from app.services.auth.account_deletion import hard_delete_expired_accounts
     req = log(db_session, owner, family_sharma, "erasure")
     privacy.start_erasure(db_session, owner, req.id, confirm=req.account_label, reason="Confirmed")
-    hard_delete_expired_accounts(db_session, now=NOW + timedelta(days=40))
+    assert hard_delete_expired_accounts(db_session, now=after_grace()) == 1
     def fail(*args, **kwargs):
         raise RuntimeError("Audit unavailable")
     monkeypatch.setattr(privacy, "audit_system", fail)
     with pytest.raises(RuntimeError, match="Audit unavailable"):
-        privacy.close_completed_erasures(db_session, NOW + timedelta(days=40))
+        privacy.close_completed_erasures(db_session, after_grace())
     # The service must leave no pending completion that a later caller can commit.
     db_session.commit()
     db_session.refresh(req)

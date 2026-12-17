@@ -25,6 +25,11 @@ const EXTRAS: Record<string, string[]> = {
   worth: ["cards", "unavailable", "state"],
   benchmarks: ["options", "recommended_index", "reason"],
 };
+const CARD_ONLY = new Set(["worth_band_drop.json", "worth_weak_v2.json"]);
+// The backend envelope gained `not_counted` (debt P5 Task 4, 4 Dec); the wealth routes leave it out while it is
+// empty (response_model_exclude_defaults), every other Home route always sends it.
+const notCounted = (group: string, body: Record<string, unknown>) =>
+  group !== "wealth" || "not_counted" in body ? ["not_counted"] : [];
 
 describe("Home golden fixtures", () => {
   it("has the existing 31 fixtures plus the GRE Home allocation fixture", () => {
@@ -44,8 +49,12 @@ describe("Home golden fixtures", () => {
     const backend = readdirSync(BACKEND).filter(file => file.endsWith(".json")).sort();
     expect(backend.map(file => file.slice(0, -5))).toEqual(FIXTURE_NAMES.filter(name => name !== "home_allocation_gre"));
     for (const file of backend) {
-      const here = resolve("src/features/home/fixtures", file);
-      expect(JSON.parse(readFileSync(here, "utf8")), file).toEqual(JSON.parse(readFileSync(resolve(BACKEND, file), "utf8")));
+      const here = JSON.parse(readFileSync(resolve("src/features/home/fixtures", file), "utf8"));
+      const there = JSON.parse(readFileSync(resolve(BACKEND, file), "utf8"));
+      // Scorer v2's two worth goldens are one card on the backend (test_worth_scorer_v2 checks a single card);
+      // the copy here wraps that same card in a full worth response, so the card itself must be identical.
+      if (CARD_ONLY.has(file)) expect(here.cards, file).toEqual([there]);
+      else expect(here, file).toEqual(there);
     }
   });
 
@@ -65,7 +74,7 @@ describe("Home golden fixtures", () => {
     const greFields = name === "home_allocation_gre"
       ? ["by_source", "tracked_wealth", "footnotes", "rough_entry_count", "performance_value", "performance_excluded_value"]
       : [];
-    expect(Object.keys(body).sort()).toEqual([...ENVELOPE, ...EXTRAS[group], ...greFields].sort());
+    expect(Object.keys(body).sort()).toEqual([...ENVELOPE, ...notCounted(group, body), ...EXTRAS[group], ...greFields].sort());
   });
 
   it("adds the GRE fields without changing the family fixture", () => {

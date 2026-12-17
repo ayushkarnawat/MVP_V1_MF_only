@@ -97,8 +97,9 @@ REQUESTS = {
             ('admin_admins', '/admin/api/admins'),
             ('admin_audit', '/admin/api/audit'),
             ('admin_email_log', '/admin/api/email/log'),
-            # /tax-rules answers 404 {"detail": "not_available"} until the tax engine is loaded; the smoke
-            # test mocks exactly that, so there is no JSON sample for it.
+            # Tax D3: the Tax rules page over the real seeded rule table (v2026.1). The old
+            # /tax-rules?tax_year= list is no longer read by the page.
+            ('admin_tax_rules_page', '/admin/api/tax-rules/page'),
         )
     },
 }

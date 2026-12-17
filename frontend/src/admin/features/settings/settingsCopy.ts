@@ -1,7 +1,7 @@
 export const settingsCopy = {
   title: "Rules & settings",
   subtitle: "Values the app reads at run time. Each value has an effective date; nothing is overwritten, a new version is added.",
-  schedule: "Schedule a change", segments: ["App settings · 14", "Tax rules · 2 versions"],
+  schedule: "Schedule a change", segments: ["App settings · 14", "Tax rules"],
   headers: ["Key", "Used by", "Value now", "Since", "Next change", ""], history: "History",
   smallHoldingDescription: "Funds below this share of the mutual fund value are listed in \"Funds under 2%\" on Overview.",
   now: "Now", seed: "Seed", created: "created", seedReason: "Seed with migration 0055",

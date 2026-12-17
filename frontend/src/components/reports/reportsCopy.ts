@@ -5,7 +5,7 @@ export const REPORTS_COPY = {
   taxYear: "Tax year", year: "FY {year} (Apr {start} – Mar {end})", for: "For", family: "Family",
   familyHint: "Family: one report, one part per member (tax is per PAN)", sections: "SECTIONS",
   folios: "Show folio numbers", unknownApart: "List lots with unknown purchase dates separately", unknownHint: "Kept out of the totals",
-  rules: "Rules {version} · CA reviewed", create: "Create report", cancel: "Cancel",
+  rules: "Rules {version} · CA reviewed", rulesChanged: "Rules {version} · changed after the CA's review", create: "Create report", cancel: "Cancel",
   creating: "Creating your report…",
   working: "Working out each member's lots under the FY {year} rules ({version}).",
   part: "{name}'s part ({index} of {total})…", partDone: "{name}'s part done", aboutTime: "About {seconds} seconds",

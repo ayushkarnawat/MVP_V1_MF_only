@@ -18,6 +18,8 @@ class TaxRulesAdmin(Protocol):
     def send_back(self, db: Session, actor: AdminUser, tax_year: str, version_no: int, *, note: str) -> Any: ...
     def activate(self, db: Session, actor: AdminUser, tax_year: str, version_no: int, *, reason: str) -> Any: ...
     def drafted_by(self, db: Session, tax_year: str, version_no: int) -> uuid.UUID | str: ...
+    def page(self, db: Session, actor: AdminUser) -> dict[str, Any]: ...
+    def change(self, db: Session, actor: AdminUser, tax_year: str, version_no: int, changes: list[dict[str, Any]], *, effective_from: date, reason: str) -> Any: ...
 
 
 class TaxAdminError(Exception):
@@ -36,8 +38,8 @@ def register_tax_rules_admin(impl: TaxRulesAdmin) -> None:
 
 def _access(db: Session, actor: AdminUser, permission: str | None = None) -> tuple[TaxRulesAdmin, AdminUser]:
     current = db.get(AdminUser, actor.id, populate_existing=True)
-    permissions = (permission,) if permission else ("taxrules.draft", "taxrules.approve", "taxrules.activate")
-    if current is None or current.status != "active" or not any(has_permission(current.role, p) for p in permissions):
+    # Tax D3: every active admin may read the tax rules (read-only); writes need their permission.
+    if current is None or current.status != "active" or (permission is not None and not has_permission(current.role, permission)):
         raise TaxAdminError(403, "permission_denied")
     if _adapter is None:
         raise TaxAdminError(404, "not_available")
@@ -57,6 +59,19 @@ def diff(db: Session, actor: AdminUser, tax_year: str, a: int, b: int):
 def case_suite(db: Session, actor: AdminUser, tax_year: str, version_no: int):
     impl, _ = _access(db, actor)
     return impl.case_suite(db, tax_year, version_no)
+
+
+def page(db: Session, actor: AdminUser):
+    impl, current = _access(db, actor)
+    return impl.page(db, current)
+
+
+def change(db: Session, actor: AdminUser, tax_year: str, version_no: int, changes: list[dict[str, Any]], *,
+           effective_from: date, reason: str):
+    # Tax D3 guard: only the Owner (taxrules.edit), always with a reason; the adapter audits the change.
+    impl, actor = _access(db, actor, "taxrules.edit")
+    _reason(reason)
+    return impl.change(db, actor, tax_year, version_no, changes, effective_from=effective_from, reason=reason)
 
 
 def _reason(reason: str) -> None:

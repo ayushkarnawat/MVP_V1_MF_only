@@ -62,7 +62,10 @@ describe("worthChip, scoreChip and headlines", () => {
     const weak = fixture<WorthResponse>("worth_weak_v2").cards[0];
     expect(scoreChip(weak)).toEqual({ text: "Score: Weak", band: "Weak" });
     expect(scoreChip({ ...weak, evidence: { ...weak.evidence, score: "99", final_score: "99" } })).toEqual({ text: "Score: Weak", band: "Weak" });
-    expect(scoreChip(cards()[0])).toBeNull();
+    // Since Scorer v2 (SB-11) the golden's weak card carries its band; a card with only the old tier and
+    // final_score, and a card of another kind, still get no chip.
+    expect(scoreChip(cards()[0])).toEqual({ text: "Score: Weak", band: "Weak" });
+    expect(scoreChip({ ...cards()[0], evidence: { tier: 1, final_score: "35.00", share_pct: "23.22" } })).toBeNull();
     expect(scoreChip(cards()[1])).toBeNull();
     expect(scoreChip({ ...weak, evidence: { band: null } })).toBeNull();
     expect(scoreChip({ ...weak, evidence: { band: "unknown" } })).toBeNull();

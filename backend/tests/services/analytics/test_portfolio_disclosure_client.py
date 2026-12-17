@@ -1,4 +1,5 @@
 import asyncio
+import gzip
 import json
 import io
 import logging
@@ -21,13 +22,15 @@ from app.services.analytics.portfolio_disclosure_resolvers import (
 )
 
 
+AMFI_NAVALL_SNAPSHOT = Path(__file__).parents[2] / "fixtures/portfolio_disclosures/amfi_navall_2026-12-16.txt.gz"
+
+
 def _cached_navall_text():
-    """The real AMFI NAVAll file kept by hand under backend/.cache (git-ignored). A clean checkout or CI has none:
-    skip these real-data checks there instead of failing (found 20 Nov: five tests failed in every fresh worktree)."""
-    path = Path(__file__).parents[3] / ".cache/amfi_navall/nav_all.txt"
-    if not path.exists():
-        pytest.skip(f"needs the saved AMFI file {path} (not in git)")
-    return path.read_text(encoding="utf-8")
+    """A real AMFI NAVAll file, committed (downloaded 16 Dec 2026). These checks used to read the hand-kept,
+    git-ignored backend/.cache copy, which skipped in a clean checkout, failed wherever the copy was older or
+    newer than the one the golden map was made from, and changed mid-run when another test refreshed it."""
+    with gzip.open(AMFI_NAVALL_SNAPSHOT, "rt", encoding="utf-8") as handle:
+        return handle.read()
 
 
 @pytest.fixture

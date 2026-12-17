@@ -35,7 +35,10 @@ from tests.services.fund_page.factories import (
 CAT = "Equity Scheme - Large Cap Fund"
 AS_OF = date(2026, 9, 30)
 LATER = date(2026, 10, 31)
-TODAY = date.today()
+# A fixed export date, the same day `_screen_valuation` passes as the screen's NAV date: with the real
+# clock the 30 Sep factsheet reading aged past the 75-day freshness window on 14 Dec 2026, so the export
+# (nav date = newest NAV = today) and the screen (13 Oct) stopped agreeing.
+TODAY = date(2026, 10, 13)
 EQ = AssetType.EQUITY_DOMESTIC
 WEIGHTS = ["10", "9", "8", "7", "6", "5", "4", "3", "2", "1.5", "1", "0.5"]
 

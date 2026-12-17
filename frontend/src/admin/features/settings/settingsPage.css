@@ -279,3 +279,8 @@
   width: 100%;
   min-height: 72px;
 }
+
+/* Tax D3: one card per tax rule version on the Tax rules page. */
+.ufa-tx-version {
+  margin-bottom: 16px;
+}

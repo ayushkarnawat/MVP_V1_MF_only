@@ -45,3 +45,23 @@ it("creates an inbox with a JSON body and exposes held-item operations", async (
   await api.assignVaultInboxItem("held", "member-1");
   expect(fetch.mock.calls[2][0]).toContain("/vault/inbox/items/held/assign");
 });
+it("reads the Vault consent status without caching it", async () => {
+  const body = { storing: "withdrawn", forwarding: "withdrawn", withdrawn_at: "2026-12-16T06:00:00Z", delete_after: "2027-01-15T06:00:00Z", documents_left: 2, on_hold: false };
+  const fetch = server(body);
+  expect(await api.getVaultConsentStatus()).toEqual(body);
+  expect(fetch.mock.calls[0][0]).toContain("/vault/consent/status");
+  expect(fetch.mock.calls[0][1].cache).toBe("no-store");
+});
+it("withdraws a Vault consent with the user's choice about the documents", async () => {
+  const fetch = server({ storing: "withdrawn", forwarding: "withdrawn", withdrawn_at: null, delete_after: null, documents_left: 0, on_hold: false });
+  await api.withdrawVaultConsent("vault_storing", true);
+  expect(fetch.mock.calls[0][0]).toContain("/vault/consent/withdraw");
+  expect(fetch.mock.calls[0][1].method).toBe("POST");
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ document_type: "vault_storing", delete_now: true });
+});
+it("deletes the kept documents now after a withdrawal", async () => {
+  const fetch = server({ deleted: 3 });
+  expect(await api.deleteVaultDocumentsNow()).toEqual({ deleted: 3 });
+  expect(fetch.mock.calls[0][0]).toContain("/vault/consent/delete-now");
+  expect(fetch.mock.calls[0][1].method).toBe("POST");
+});

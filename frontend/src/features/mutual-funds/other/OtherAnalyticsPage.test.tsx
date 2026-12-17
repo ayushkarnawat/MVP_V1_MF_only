@@ -211,9 +211,13 @@ describe("Fund scores availability", () => {
     const { WorthALook } = await import("../../home/sections/WorthALook");
     const { fixture } = await import("../../home/fixtures");
     const data = fixture<import("../../home/types").WorthResponse>("worth_three_cards");
-    expect(data.cards.find(card => card.kind === "weak_fund")?.evidence.tier).toBe(1);
+    // Since Scorer v2 (SB-11) the Home weak card carries its v2 band and reason line, not the V1 tier
+    // (null in the backend golden now); hiding the analytics scores group must still leave it intact.
+    const weak = data.cards.find(card => card.kind === "weak_fund");
+    expect(weak?.evidence.tier).toBeNull();
+    expect(weak?.evidence.band).toBe("Weak");
     renderInShell(<WorthALook status="data" data={data} />);
-    expect(screen.getByTestId("worth-card-weak_fund")).toHaveTextContent("sits in the lowest group for its category");
+    expect(screen.getByTestId("worth-card-weak_fund")).toHaveTextContent(String(weak?.evidence.reason_line));
     expect(screen.getByTestId("worth-card-weak_fund")).toHaveTextContent("Asha Large Cap");
   });
 });

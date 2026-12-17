@@ -91,6 +91,25 @@ def test_vault_full_still_downloads(db_session, report_rig):
     assert list_documents(db_session, user_id=user.id, member_id=None, kind='report') == []
 
 
+def test_no_report_is_kept_in_the_vault_after_the_storing_consent_is_withdrawn(db_session, report_rig):
+    from app.models.enums import ConsentAction, ConsentDocumentType, ConsentPurpose
+    from app.services.legal.consent import ConsentEvidence, record_consent
+    from app.services.legal.registry import LegalDocument
+    user = report_rig[0][0]
+    doc = LegalDocument(ConsentDocumentType.VAULT_STORING, "1", "", (ConsentPurpose.VAULT_STORING,), "", "0" * 64)
+    evidence = ConsentEvidence(ip_truncated=None, ip_hmac=None, user_agent=None, device_id=None)
+    for action, days in ((ConsentAction.GIVEN, 3), (ConsentAction.WITHDRAWN, 1)):
+        record_consent(db_session, user_id=user.id, documents=[doc], action=action, surface="vault_withdraw",
+                       evidence=evidence, recorded_at=datetime.now(timezone.utc) - timedelta(days=days))
+    db_session.commit()
+    job, params = start_report(report_rig)
+    run_now(report_rig, job, params)
+    state = jobs.read_job(job)
+    assert state['status'] == 'ready' and state['saved_document_id'] is None and not state['vault_full']
+    assert jobs.open_pdf_once(job) == report_rig[2]
+    assert list_documents(db_session, user_id=user.id, member_id=None, kind='report') == []
+
+
 def test_user_left_and_facts(report_rig, monkeypatch):
     job, params = start_report(report_rig)
     now = datetime.now(timezone.utc)

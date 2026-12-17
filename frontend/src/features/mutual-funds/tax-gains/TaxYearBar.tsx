@@ -27,7 +27,7 @@ export function TaxYearBar({ data, onYearChange, onCreateReport }: TaxYearBarPro
           ))}
         </select>
         <span data-testid="mf-tg-rules" className={styles.rules}>
-          {TAX_GAINS_COPY.rules.replace("{version}", data.rule_version)}
+          {(data.rules_ca_reviewed === false ? TAX_GAINS_COPY.rulesChanged : TAX_GAINS_COPY.rules).replace("{version}", data.rule_version)}
         </span>
       </div>
 

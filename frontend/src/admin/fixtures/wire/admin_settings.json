@@ -68,6 +68,17 @@
   {
     "by": null,
     "from_": null,
+    "key": "debt.computed_min_coverage",
+    "kind": "decimal",
+    "max": "1",
+    "min": "0",
+    "reason": null,
+    "state": "seed",
+    "value": "0.6"
+  },
+  {
+    "by": null,
+    "from_": null,
     "key": "debt.peer_min_funds",
     "kind": "int",
     "max": "1000",

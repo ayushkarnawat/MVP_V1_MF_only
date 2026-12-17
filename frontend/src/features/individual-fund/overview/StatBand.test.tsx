@@ -191,7 +191,8 @@ describe("StatBand", () => {
     expect(screen.getByTestId("not-held")).toHaveTextContent("Held by ASHA RAO.");
     expect(screen.queryByTestId("tile-value")).toBeNull();
     expect(await screen.findByTestId("fund-score-section")).toBeInTheDocument();
-    expect(screen.getByTestId("ex-score-card")).toBeInTheDocument();
+    // The section shows once its own score call resolves; the card inside makes a second call, so wait for it too.
+    expect(await screen.findByTestId("ex-score-card")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "View Family Combined" }));
     expect(setAggregate).toHaveBeenCalledTimes(1);
   });
@@ -208,6 +209,7 @@ describe("StatBand", () => {
     expect(screen.getByRole("status", { name: "Loading figures" })).toBeInTheDocument();
     expect(screen.queryByTestId("tile-value")).toBeNull();
     expect(await screen.findByTestId("fund-score-section")).toBeInTheDocument();
-    expect(screen.getByTestId("ex-score-card")).toBeInTheDocument();
+    // The section shows once its own score call resolves; the card inside makes a second call, so wait for it too.
+    expect(await screen.findByTestId("ex-score-card")).toBeInTheDocument();
   });
 });

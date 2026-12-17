@@ -274,8 +274,16 @@ def test_e2e_home_card_agrees_with_published_score(published):
 
 
 @pytest.fixture
-def http_client(client, month_run):
+def http_client(client, month_run, monkeypatch):
+    import httpx
     from app.api.home import get_now_ist
+    from app.services.analytics.scheme_universe import SchemeUniverseClient
+
+    # The insights route asks for the category universe; without this it downloaded AMFI's live NAVAll file
+    # mid-test (network, today's data). Offline the universe degrades to empty, which these checks never read.
+    async def offline(self):
+        raise httpx.ConnectError("tests run offline")
+    monkeypatch.setattr(SchemeUniverseClient, "_fetch_nav_all_text", offline)
     from app.db.session import get_db
     from app.main import app
     from app.models.user import User

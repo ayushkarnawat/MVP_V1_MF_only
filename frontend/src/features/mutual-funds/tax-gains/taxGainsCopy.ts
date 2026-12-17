@@ -2,6 +2,8 @@
 export const TAX_GAINS_COPY = {
   taxUnavailable: "We can't work out tax for this fund yet.", nav2018Missing: "31 Jan 2018 NAV missing", surchargeNotIncluded: "Surcharge is not included.",
   createReport: "Create report", year: "FY {year} (Apr–Mar)", rules: "Rules {version} · CA reviewed",
+  // Tax D3: an Owner changed the rules in admin after the CA review; never claim the CA reviewed them.
+  rulesChanged: "Rules {version} · changed after the CA's review",
   st: "Realised short-term", lt: "Realised long-term", tax: "Estimated tax", unrealised: "Unrealised gain",
   equitySt: "Equity STCG at {rate}%", exemption: "₹{exempt} exempt · ₹{taxable} taxable", cessIncluded: "Incl. {rate}% cess · indicative", unrealisedSplit: "₹{lt} long-term · ₹{st} short-term",
   byAmc: "Realised gains by fund house", longTerm: "Long-term", shortTerm: "Short-term", estimate: "How the estimate is worked out",
@@ -15,5 +17,10 @@ export const TAX_GAINS_COPY = {
   noSalesBody: "When you redeem or switch, the gains and tax estimate appear here. Your unrealised gains are shown above.", previousYear: "See FY {year}",
   createReportHint: "makes the full Capital Gains & Tax Report with the lot-wise schedule. It is kept in Vault › Reports.",
   loading: "Loading your gains…", error: "We couldn't load your gains.", retry: "Try again",
+  // Tax D4 (new copy; the owner may replace the partial wording).
+  partialSales: "Partial: some sales are not included.", partialHoldings: "Partial: some holdings are not included.",
+  estimatePartial: "Partial: some sales are not included in this estimate.",
+  notIncludedTitle: "Not included in these totals", notIncludedSold: "Sold", notIncludedHeld: "Held",
+  notIncludedBody: "We can't work these out yet, so they are left out of the totals above. Everything else is counted as usual.",
   standardLine: "Estimates are not guaranteed. Tax figures are indicative. Mutual fund investments are subject to market risks.",
 } as const;

@@ -1398,6 +1398,11 @@ def complete_head_change(
             evidence=evidence,
             recorded_at=now,
         )
+        # Owner decision (14 Dec 2026): the new head agrees to the Vault again; until then the old head's
+        # Vault is held (never deleted) and forwarding stops. Imported here: the Vault pulls in the store.
+        from app.services.vault import withdrawal as vault_withdrawal
+
+        vault_withdrawal.on_head_change(db, user_id=locked_user.id, evidence=evidence, now=now)
         locked_request.status = "completed"
         locked_request.undo_token_hash = undo_token_hash
         locked_request.undo_expires_at = undo_expires_at

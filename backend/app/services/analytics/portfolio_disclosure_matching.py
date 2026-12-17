@@ -31,10 +31,15 @@ _MONTH_WORDS = frozenset({"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG"
 _FULL_MONTH_RE = re.compile(
     r"\b(JAN)UARY\b|\b(FEB)RUARY\b|\b(MAR)CH\b|\b(APR)IL\b|\b(JUN)E\b|\b(JUL)Y\b|\b(AUG)UST\b"
     r"|\b(SEP)T(?:EMBER)?\b|\b(OCT)OBER\b|\b(NOV)EMBER\b|\b(DEC)EMBER\b")
+# A month written against its year (Edelweiss's index "SDL Apr2027 50 50 Index") is still a month word.
+_GLUED_MONTH_RE = re.compile(
+    r"\b(JAN(?:UARY)?|FEB(?:RUARY)?|MAR(?:CH)?|APR(?:IL)?|MAY|JUNE?|JULY?|AUG(?:UST)?|SEPT?(?:EMBER)?"
+    r"|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?)(?=\d)")
 
 
 def _canonical_name(name: str) -> str:
     s = _NAME_NOTE_RE.sub(" ", name).upper()
+    s = _GLUED_MONTH_RE.sub(r"\1 ", s)
     s = _FULL_MONTH_RE.sub(lambda m: next(g for g in m.groups() if g), s)
     # "&" and "AND" are one word (Baroda's "Large & Mid Cap" vs AMFI's "Large and Mid Cap"), and a
     # spelled-out fund of funds is an FOF (Baroda's "Active FOF" vs AMFI's "Active Fund of Funds").

@@ -27,6 +27,8 @@ MANUAL_JOB_SCRIPTS = {
     "scripts/jobs/import_manual_fund_managers.py",
     # Imports operator-prepared portfolio disclosures for AMCs without automation.
     "scripts/jobs/import_manual_portfolio_disclosures.py",
+    # Refits gold rate calibrations and fills the gold ETF NAV gap by hand after a data gap (16 Dec).
+    "scripts/jobs/recalibrate_gold.py",
     # Vault key rotation; catalogued as @manual (admin "Run now" only).
     "scripts/jobs/vault_rewrap_keys.py",
 }

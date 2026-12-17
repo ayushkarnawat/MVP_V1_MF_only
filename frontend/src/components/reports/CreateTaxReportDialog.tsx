@@ -18,6 +18,8 @@ export interface CreateTaxReportDialogProps {
   taxYear: string;
   scope: string;
   ruleVersion: string;
+  // Tax D3: false when an Owner changed the rules after the CA review.
+  rulesCaReviewed?: boolean;
   onClose: () => void;
   onCreated?: (job: ReportJob) => void;
 }
@@ -54,6 +56,7 @@ export function CreateTaxReportDialog({
   taxYear,
   scope,
   ruleVersion,
+  rulesCaReviewed = true,
   onClose,
   onCreated,
 }: CreateTaxReportDialogProps) {
@@ -129,7 +132,7 @@ export function CreateTaxReportDialog({
     }
   }
 
-  const rulesLabel = REPORTS_COPY.rules.replace("{version}", ruleVersion);
+  const rulesLabel = (rulesCaReviewed ? REPORTS_COPY.rules : REPORTS_COPY.rulesChanged).replace("{version}", ruleVersion);
 
   return (
     <>

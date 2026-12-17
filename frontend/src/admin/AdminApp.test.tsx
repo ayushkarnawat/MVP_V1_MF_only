@@ -63,7 +63,7 @@ it.each([
   ["/admin/imports", "QualityPage mounted"],
   ["/admin/sources", "SourcesPage mounted"],
   ["/admin/settings", "SettingsPage mounted"],
-  ["/admin/settings/tax-rules", "TaxRulesPage mounted"],
+  ["/admin/tax-rules", "TaxRulesPage mounted"],
   ["/admin/reference", "ReferencePage mounted"],
   ["/admin/reference/escalation", "ReferencePage mounted"],
   ["/admin/reference/exit_loads", "ReferencePage mounted"],
