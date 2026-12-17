@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import json
 import re
 import sys
@@ -21,7 +22,8 @@ DATA = Path(__file__).resolve().parents[2] / "data"
 STATE_CODES = {
     "ANDAMAN AND NICOBAR ISLANDS": "AN", "ANDHRA PRADESH": "AP", "ARUNACHAL PRADESH": "AR",
     "ASSAM": "AS", "BIHAR": "BR", "CHANDIGARH": "CH", "CHHATTISGARH": "CG",
-    "DADRA AND NAGAR HAVELI AND DAMAN AND DIU": "DN", "DADRA AND NAGAR HAVELI": "DN",
+    "DADRA AND NAGAR HAVELI AND DAMAN AND DIU": "DN",
+    "THE DADRA AND NAGAR HAVELI AND DAMAN AND DIU": "DN", "DADRA AND NAGAR HAVELI": "DN",
     "DAMAN AND DIU": "DN", "DELHI": "DL", "GOA": "GA", "GUJARAT": "GJ",
     "HARYANA": "HR", "HIMACHAL PRADESH": "HP", "JAMMU AND KASHMIR": "JK",
     "JHARKHAND": "JH", "KARNATAKA": "KA", "KERALA": "KL", "LADAKH": "LA",
@@ -42,10 +44,18 @@ def _coordinate(value: str | None, limit: int) -> Decimal | None:
     return number
 
 
-def load_csv(db: Session, path: Path, *, mapping_path: Path | None = None) -> int:
+def _open_text(path: Path):
+    if path.suffix == ".gz":
+        return gzip.open(path, "rt", newline="", encoding="utf-8-sig")
+    return path.open(newline="", encoding="utf-8-sig")
+
+
+def load_csv(db: Session, path: Path, *, mapping_path: Path | None = None,
+             skipped: list[tuple[str, str]] | None = None,
+             bad_coordinates: list[tuple[str, str]] | None = None) -> int:
     mapping = json.loads((mapping_path or DATA / "pin_index_city_map.json").read_text(encoding="utf-8"))
     records: dict[tuple[str, str], dict[str, object]] = {}
-    with path.open(newline="", encoding="utf-8-sig") as handle:
+    with _open_text(path) as handle:
         reader = csv.DictReader(handle)
         headers = {re.sub(r"[^a-z0-9]", "", key.lower()) for key in reader.fieldnames or []}
         if not {"pincode", "officename", "officetype", "district", "statename"} <= headers:
@@ -53,16 +63,31 @@ def load_csv(db: Session, path: Path, *, mapping_path: Path | None = None) -> in
         for raw in reader:
             row = {re.sub(r"[^a-z0-9]", "", key.lower()): (value or "").strip() for key, value in raw.items() if key}
             pin, name = row["pincode"], row["officename"]
+            if row["statename"].upper() == "NA" or row["district"].upper() == "NA":
+                # India Post publishes some offices with no state or district. We never guess one:
+                # the office is left out and the PIN screen falls back to typing the locality by hand.
+                if skipped is not None:
+                    skipped.append((pin, name))
+                continue
             if not re.fullmatch(r"[1-9][0-9]{5}", pin) or not name:
                 raise ValueError("Invalid PIN or office name")
             state = STATE_CODES.get(row["statename"].upper())
             if not state or not row["district"] or not row["officetype"]:
                 raise ValueError("Unknown state or missing PIN district/office type")
+            # The published file has some impossible coordinates (a latitude of 23724, for example).
+            # A wrong point is worse than none, so an impossible one is stored empty; PIN lookup does
+            # not use coordinates.
+            lat = lng = None
             try:
                 lat = _coordinate(row.get("latitude"), 90)
+            except (InvalidOperation, ValueError):
+                if bad_coordinates is not None:
+                    bad_coordinates.append((pin, name))
+            try:
                 lng = _coordinate(row.get("longitude"), 180)
-            except InvalidOperation as exc:
-                raise ValueError("Invalid PIN directory coordinate") from exc
+            except (InvalidOperation, ValueError):
+                if bad_coordinates is not None:
+                    bad_coordinates.append((pin, name))
             records[pin, name] = dict(
                 pin=pin, office_name=name, office_type=row["officetype"], district=row["district"],
                 state_code=state, lat=lat, lng=lng,
@@ -91,7 +116,10 @@ def load_csv(db: Session, path: Path, *, mapping_path: Path | None = None) -> in
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--csv", type=Path, default=DATA / "pin_directory.csv")
+    default = DATA / "pin_directory.csv"
+    if not default.is_file() and (DATA / "pin_directory.csv.gz").is_file():
+        default = DATA / "pin_directory.csv.gz"
+    parser.add_argument("--csv", type=Path, default=default)
     args = parser.parse_args()
     if not args.csv.is_file():
         # No operator CSV has been supplied yet: the table stays empty until seeded. Not a failure,
@@ -101,12 +129,14 @@ def main() -> int:
     from app.db.session import SessionLocal
     with SessionLocal() as db:
         try:
-            count = load_csv(db, args.csv)
+            skipped: list[tuple[str, str]] = []
+            bad_coordinates: list[tuple[str, str]] = []
+            count = load_csv(db, args.csv, skipped=skipped, bad_coordinates=bad_coordinates)
             db.commit()
         except Exception:
             db.rollback()
             raise
-    print(f"pin-directory-monthly: loaded {count} offices; India Post via data.gov.in, GODL-India")
+    print(f"pin-directory-monthly: loaded {count} offices, left out {len(skipped)} with no state or district, blanked {len(bad_coordinates)} impossible coordinates; India Post via data.gov.in, GODL-India")
     return 0
 
 
