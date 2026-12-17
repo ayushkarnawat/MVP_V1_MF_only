@@ -40,7 +40,7 @@ async def _insights(db: Session, user: User, member_id: uuid.UUID | None, now_is
             household_holdings=household_inputs.holdings, insights=result.insights, now=now_ist,
         )
     return PortfolioInsightsResponse(
-        **_envelope(ctx, inputs, now_ist), members=_members(ctx), total_value=result.total_value,
+        **_envelope(ctx, inputs, now_ist), members=await _members(db, user, ctx, now_ist.date()), total_value=result.total_value,
         empty=result.empty, empty_reason=result.empty_reason, insights=result.insights,
         freshness=[FreshnessRowOut.from_row(row) for row in family_freshness(db, user.id, now_ist)
                    if row.member_id in ctx.member_ids],
