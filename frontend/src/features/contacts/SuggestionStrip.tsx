@@ -85,17 +85,30 @@ export function SuggestionStrip({
                         </>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      data-testid={`qf-contacts-add-${item.id}`}
-                      data-clickable=""
-                      data-effect="open"
-                      onClick={() => onAddGrouped?.(item, typedNames[item.id] ?? "")}
-                      className={styles.secondaryBtnSm}
-                    >
-                      <Plus size={14} aria-hidden="true" />
-                      {contactsCopy.add}
-                    </button>
+                    {group.key === "distributors" ? (
+                      <button
+                        type="button"
+                        data-testid={`qf-contacts-add-${item.id}`}
+                        data-clickable=""
+                        data-effect="open"
+                        onClick={() => onAddGrouped?.(item, typedNames[item.id] ?? "")}
+                        className={styles.secondaryBtnSm}
+                      >
+                        <Plus size={14} aria-hidden="true" />
+                        {contactsCopy.add}
+                      </button>
+                    ) : item.detail.startsWith("https://") ? (
+                      <a
+                        href={item.detail}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid={`qf-contacts-open-${item.id}`}
+                        className={styles.secondaryBtnSm}
+                        style={{ textDecoration: "none" }}
+                      >
+                        Open
+                      </a>
+                    ) : null}
                   </div>
                 ))}
               </div>

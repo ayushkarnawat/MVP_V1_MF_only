@@ -64,3 +64,18 @@ it("no_new_badge_without_new_until_date", () => {
 
   expect(offenders).toEqual([]);
 });
+
+it("profile_nav_has_no_new_badge", () => {
+  const profileLib = path.resolve(__dirname, "../features/profile-v2/lib");
+  const files = walkSourceFiles(profileLib);
+  const offenders: string[] = [];
+
+  for (const file of files) {
+    const content = fs.readFileSync(file, "utf8");
+    if (/badge\s*:\s*["']New["']/.test(content)) {
+      offenders.push(path.relative(profileLib, file));
+    }
+  }
+
+  expect(offenders).toEqual([]);
+});
