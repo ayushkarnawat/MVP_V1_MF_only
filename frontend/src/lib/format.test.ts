@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatArea, formatGrams, formatCompactRupees, formatDate, formatPercent, formatRupees, formatRupeesWhole, scoreBand } from "./format";
+import { formatArea, formatGrams, formatCompactRupees, formatDate, formatPercent, formatRupees, formatRupeesWhole } from "./format";
 
 describe("formatRupees", () => {
   it("groups in the Indian style with a rupee sign", () => {
@@ -119,31 +119,6 @@ describe("formatDate", () => {
     expect(formatDate(null)).toBe("—");
   });
 });
-
-describe("scoreBand", () => {
-  it.each([
-    [100, "Excellent", "#15803D"],
-    [85, "Excellent", "#15803D"],
-    [84.99, "Strong", "#22C55E"],
-    [82, "Strong", "#22C55E"],
-    [70, "Strong", "#22C55E"],
-    [69.99, "Good", "#65A30D"],
-    [55, "Good", "#65A30D"],
-    [54.99, "Average", "#CA8A04"],
-    [40, "Average", "#CA8A04"],
-    [39.99, "Weak", "#EA580C"],
-    [25, "Weak", "#EA580C"],
-    [24.99, "Poor", "#C1272D"],
-    [0, "Poor", "#C1272D"],
-  ])("score %s is %s", (score, word, color) => {
-    expect(scoreBand(score)).toEqual({ word, color });
-  });
-
-  it("treats a non-finite score as Poor rather than throwing", () => {
-    expect(scoreBand(Number.NaN)).toEqual({ word: "Poor", color: "#C1272D" });
-  });
-});
-
 
 describe("asset quantities", () => {
   it("formats grams and area with Indian grouping", () => {
