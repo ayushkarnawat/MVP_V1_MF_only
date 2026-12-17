@@ -29,3 +29,9 @@ Blanket approval given in chat for every item below. Lines marked (drafted) had 
 ## Added 17 Dec 2026 (owner approved all four)
 - Contacts, fund-house and regulator help rows: button **Open**.
 - Gold estimated cost, how the rate was found: **daily rate**, **rate for the month**, **rate on 1 July**.
+
+## Added 17 Dec 2026 (owner approved my recommendation)
+- Tax screen, next to the year: "Rules v2026.1. Estimates only, not tax advice."
+- Tax PDF last page: "These figures use tax rules version 2026.1. A few inputs are still being confirmed, so treat them as estimates and check with your tax adviser."
+- Gold, Past holdings empty: "No past holdings yet."
+- Profile menu item: "Data sources"

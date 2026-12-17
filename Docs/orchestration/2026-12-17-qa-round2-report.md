@@ -272,10 +272,10 @@ Visual match to mockups (nothing was rendered); Vitest was not run. Rows rely on
 | RT-30 Estimated cost | NOTE | Shot shows the Chain row with "Estimated" and "12.0% making charge"; the line that names how the rate was found ("rate for the month") was not in the shot. Please send the holding's detail |
 | RT-31 Add property | **FAIL** | PIN 400001 typed, locality stayed empty. Cause is data: the PIN directory has never been loaded (G9) |
 | RT-32 Property page | PASS | Numbers in B2. A repeated row is visible in Valuation history (G10) |
-| RT-33 Data sources | NOTE | The page is at Profile, then Data sources (address `/profile/data-sources`), not under Gold. Please open it once and send a shot |
+| RT-33 Data sources | **FAIL** | There is no "Data sources" item in the Profile menu (menu: Personal Information, Family Members, Connected Accounts, Folio health, Documents, Settings, Subscription & Billing, Tax Information, Data & Privacy). The page exists at `/profile/data-sources` but nothing links to it (G14) |
 | RT-34 News tab | **FAIL** | Clicking a news row opens the fund's Portfolio tab in the same page, not a site; some rows show an arrow and do nothing (G11) |
 | RT-35 SIP calculator | PASS | |
-| RT-36 Compare side by side | **FAIL** | Still not clickable and two funds cannot be picked (G12). Need a screenshot after clicking "+ Compare" on a fund page |
+| RT-36 Compare side by side | **FAIL** | Cause found from the screenshot (B6): the button is right (greyed until two funds are chosen) but the Watchlist rows have no way to add a fund to compare (G12) |
 | RT-37, RT-38 | PASS | |
 | Part 8 Admin (RT-39 to RT-42) | PASS | |
 | Part 9 Regression (RT-43 to RT-52) | PASS | |
@@ -322,3 +322,37 @@ Both tax PDFs (one member and the family), the whole Home wealth block, the Inve
 1. RT-03 is the blocker: the manager's server log for 15:23 IST (prompt given in chat).
 2. Screenshots: RT-30 (holding detail), RT-33 (Data sources page), RT-36 (after clicking "+ Compare"), RT-20 (HDFC Corporate Bond, Portfolio tab).
 3. Decisions: (a) the PIN directory source (India Post open data file), (b) accept the Add data / Add Investment flow in G1, (c) the PDF and screen wording about the CA (G3).
+
+## B6. Owner answers and extra screenshots (17 Dec, 16:17 to 16:21 IST)
+
+### Screenshots, checked
+| Screen | What the shot shows | Result |
+|---|---|---|
+| Watchlist (RT-36) | "Compare tray" holds 1 of 3 (ICICI Prudential Focused). "Compare side by side" and "Compare selected (1 of 3)" are greyed with "Add at least two funds". The two watchlist rows have only "Off" and "Remove" | The greyed button is **correct**. The gap is that a watchlist row has no Compare box, so the owner cannot reach two. The tray persists (the fund page adds to it). "What changed this month" is empty for both rows |
+| Profile menu (RT-33) | No Data sources item | FAIL, see G14 |
+| Gold, totals | Value 5.47 L = SGB 1.25 L + ETF 10,593 + physical 4.11 L; invested 3.93 L = 1,000 + 1,50,000 + 1,86,000 + 56,110 = 3,93,110; profit 1.54 L | Adds up. Returns also tie (Necklace 2.74/1.50 = +82.9%) |
+| Gold, Chain row | "Estimated", "12.0% making charge", invested 1.86 L for 12 g, value 1.37 L (-26.2%) | Cannot be tied. 1.86 L for 12 g is about ₹13,800 per gram of gold after the 12% charge, far above today's rate (24k about ₹12,600 per gram), yet the gold benchmark says -5.67% over a year. Needs the chain's purchase date, purity and the rate used (G15). The line that says how the rate was found is not in the shot |
+| Gold, "This month" | "down ₹213, rate fell 0.2%" | 0.2% of 5.47 L is about ₹1,100 (even physical alone, 4.11 L, would move about ₹820). ₹213 does not match (G8 stays open) |
+| Gold, page header | "Prices as on 16 Dec 2026" at the top, "17 Dec 2026" on the value card | Two dates on one page (G16) |
+| Gold, Past holdings | Table headers and no rows, no sentence | Empty state needs one line (G17) |
+
+### New findings
+| # | Severity | What | Next step |
+|---|---|---|---|
+| G14 | MEDIUM | No "Data sources" item in the Profile menu; page unreachable | Add the item (label as the page's own title, "Data sources") |
+| G15 | **MEDIUM (number)** | Estimated Chain cost looks too high (above) | Manager reads the holding's inputs (prompt line below) |
+| G16 | LOW | Two price dates on the Gold page (16 Dec and 17 Dec) | Show one date, or name each |
+| G17 | LOW | Past holdings empty with no sentence | "No past holdings yet." |
+
+### Decisions (owner, 17 Dec)
+1. **Add data (G1):** keep today's flow (pop-up to choose the member); after the member is chosen, the import flow opens as the **whole page**, as before. **Add Investment:** keep the current flow exactly (member, then kind); only change is that the page that follows is **whole-page, not a pop-up**. Nothing else changes in Add Investment.
+2. **CA wording (G3), my recommendation, adopted by the owner:**
+   - Screen, next to the year: "Rules v2026.1. Estimates only, not tax advice." (the words "CA reviewed" go).
+   - PDF last page: "These figures use tax rules version 2026.1. A few inputs are still being confirmed, so treat them as estimates and check with your tax adviser." The internal field names and "approved by the CA" are removed.
+   - When the CA's answers are in and approved, the "reviewed by a CA" line can come back.
+   - Also add an unrealised total row to the PDF.
+3. **PIN directory (G9), best safe free source:** India Post's **All India Pincode Directory**, published by the Government of India on data.gov.in under the **Government Open Data License - India**. It is the official list (post-office name, PIN, district, state) and its columns match what our loader reads (`pincode, officename, officetype, district, statename`). The loader never downloads by design, so one person downloads the CSV once, the manager loads it, and the Data sources page names it. Cautions: I have not read the licence text itself (check the Gazette notice before launch); a 2015 review called this data "not open", but the portal now states GODL; data.gov.in is sometimes slow or asks for a free sign-in. No file has been downloaded by me.
+   Sources: [data.gov.in directory page](https://data.gov.in/resource/all-india-pincode-directory-till-last-month), [data.gov.in catalogue entry](https://data.gov.in/catalog/all-india-pincode-directory-through-webservice), [AIKosh listing](https://aikosh.indiaai.gov.in/home/datasets/details/all_india_pincode_directory_till_last_month_1.html).
+
+### Add to the manager's read-only prompt
+"(7) For the Chain gold holding of the test family: show its purchase date, purity, price precision (day, month or year), the rate and rate date used, making charge percent and the stored invested and value amounts."
