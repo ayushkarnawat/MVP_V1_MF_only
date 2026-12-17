@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -58,6 +58,16 @@ class UpdateItem(BaseModel):
     source_label: str
     occurred_on: date
     url: str | None
+
+    @computed_field
+    @property
+    def link_kind(self) -> Literal["source", "fund_page", "none"]:
+        if not self.url:
+            return "none"
+        if self.url.startswith("/"):
+            return "fund_page"
+        parsed = urlsplit(self.url)
+        return "source" if parsed.scheme in {"http", "https"} and parsed.netloc else "none"
 
 
 class KindCounts(BaseModel):

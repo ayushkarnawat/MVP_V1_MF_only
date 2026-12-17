@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models.reference import ExploreFundMetrics, Scheme, SchemeFacts, SchemeFundManager, SchemeTer
 from app.services.metrics import library
+from app.services.analytics.ter import _latest_ter_for_scheme
 from app.services.analytics.holdings_history import months_available
 from app.services.explore.benchmarks import benchmark_for
 from app.services.explore.holdings_changes import holdings_changes
@@ -54,6 +55,19 @@ class LevelTag(BaseModel):
     peers: int
     small_peer_group: bool
     basis: Literal["ret_3y", "rolling_3y_vs_category_benchmark", "volatility_3y", "ter", "aum"]
+
+
+class CostMissingTag(MissingTag):
+    key: Literal["cost"] = "cost"
+    band: None = None
+    expense_ratio_value: str | None = None
+    expense_ratio_as_of: str | None = None
+
+
+class CostLevelTag(LevelTag):
+    key: Literal["cost"] = "cost"
+    expense_ratio_value: str | None = None
+    expense_ratio_as_of: str | None = None
 
 
 class ConsistencyTag(LevelTag):
@@ -100,7 +114,7 @@ class ReportCard(BaseModel):
     pool: Pool
     idcw_growth_twin: bool
     bands: list[Band]
-    tags: list[ConsistencyTag | LevelTag | RiskometerTag | ManagerTag | MissingTag]
+    tags: list[CostLevelTag | CostMissingTag | ConsistencyTag | LevelTag | RiskometerTag | ManagerTag | MissingTag]
 
 
 class Placement(BaseModel):
@@ -115,6 +129,8 @@ class ContextItem(BaseModel):
     better: Literal["higher", "lower"]
     placement: Placement | None
     placement_reason: Literal["pool_under_minimum", "no_value"] | None
+    expense_ratio_value: str | None = None
+    expense_ratio_as_of: str | None = None
 
 
 class NumbersWithContext(BaseModel):
@@ -234,18 +250,34 @@ def resolve(db: Session, scheme_id: UUID) -> Resolved | None:
 
 
 def report_card(db: Session, scheme_id: UUID, *, now: datetime) -> ReportCard | Unavailable:
-    return report_card_for(db, scheme_id, resolve(db, scheme_id), now=now)
+    return report_card_for(db, scheme_id, resolve(db, scheme_id), now=now,
+                           expense_ratio=_latest_ter_for_scheme(db, scheme_id))
 
 
-def report_card_for(db: Session, scheme_id: UUID, resolved: Resolved | None, *, now: datetime) -> ReportCard | Unavailable:
+def _ratio_fields(expense_ratio: tuple[Decimal, date] | None) -> dict[str, str | None]:
+    return dict(expense_ratio_value=plain(expense_ratio[0], 2) if expense_ratio else None,
+                expense_ratio_as_of=expense_ratio[1].strftime("%Y-%m") if expense_ratio else None)
+
+
+def report_card_for(db: Session, scheme_id: UUID, resolved: Resolved | None, *, now: datetime,
+                    expense_ratio: tuple[Decimal, date] | None | Literal[False] = False) -> ReportCard | Unavailable:
     with db.no_autoflush:
-        if resolved is None:
-            return Unavailable()
-        subject, pool = resolved.subject, resolved.pool
-        basis = subject.basis
+        if expense_ratio is False:
+            expense_ratio = _latest_ter_for_scheme(db, scheme_id)
+        subject = resolved.subject if resolved else None
+        pool = resolved.pool if resolved else []
+        basis = subject.basis if subject else None
         flag = peer_flag(len(pool), db=db, on=now.date())
-        if flag == "not_ranked":
-            return Unavailable(reason="pool_under_minimum")
+        if basis is None or flag == "not_ranked":
+            if expense_ratio is None:
+                return Unavailable(reason="pool_under_minimum") if resolved else Unavailable()
+            return ReportCard(
+                pool=Pool(size=len(pool), flag=flag, category_key=basis.category_key if basis else None,
+                          plan=basis.plan_type if basis else None),
+                idcw_growth_twin=subject.via_twin if subject else False,
+                bands=[Band(code=k, min_pct=str(v)) for k, v in BAND_FLOORS],
+                tags=[CostMissingTag(reason="pool_under_minimum", **_ratio_fields(expense_ratio))],
+            )
         def level(key, column, reason, words=LEVEL_WORDS):
             return _level(db, key, column, getattr(basis, column), [getattr(r, column) for r in pool], reason, now, words)
         facts = db.get(SchemeFacts, scheme_id)
@@ -254,29 +286,37 @@ def report_card_for(db: Session, scheme_id: UUID, resolved: Resolved | None, *, 
             "risk", "volatility_3y", "no_risk_data")
         manager = ManagerTag(tenure_years=plain(basis.longest_tenure_years, 1), manager_count=basis.manager_count
                              ) if basis.longest_tenure_years is not None else MissingTag(key="manager", reason="no_manager_rows")
+        cost = level("cost", "ter", "no_cost_data")
+        cost_type = CostMissingTag if isinstance(cost, MissingTag) else CostLevelTag
+        cost = cost_type(**cost.model_dump(), **_ratio_fields(expense_ratio))
         return ReportCard(pool=Pool(size=len(pool), flag=flag, category_key=basis.category_key, plan=basis.plan_type),
             rank_visible=get_setting(db, "explore.rank_visible.fund_page", False, on=now.date()),
             idcw_growth_twin=subject.via_twin, bands=[Band(code=k, min_pct=str(v)) for k,v in BAND_FLOORS],
             tags=[level("returns", "ret_3y", "history_under_3_years"), _consistency(db, subject, pool, now),
-                  risk, level("cost", "ter", "no_cost_data"), level("fund_size", "aum", "no_size_data", SIZE_WORDS), manager])
+                  risk, cost, level("fund_size", "aum", "no_size_data", SIZE_WORDS), manager])
 
 
 def numbers_with_context(db: Session, scheme_id: UUID, *, now: datetime) -> NumbersWithContext | Unavailable:
-    return numbers_with_context_for(db, resolve(db, scheme_id), now=now)
+    return numbers_with_context_for(db, resolve(db, scheme_id), now=now,
+                                    expense_ratio=_latest_ter_for_scheme(db, scheme_id))
 
 
-def numbers_with_context_for(db: Session, resolved: Resolved | None, *, now: datetime) -> NumbersWithContext | Unavailable:
+def numbers_with_context_for(db: Session, resolved: Resolved | None, *, now: datetime,
+                             expense_ratio: tuple[Decimal, date] | None | Literal[False] = False) -> NumbersWithContext | Unavailable:
     with db.no_autoflush:
-        if resolved is None:
+        if expense_ratio is False:
+            expense_ratio = _latest_ter_for_scheme(db, resolved.subject.page.id) if resolved else None
+        if resolved is None and expense_ratio is None:
             return Unavailable()
-        subject, pool = resolved.subject, resolved.pool
-        if peer_flag(len(pool), db=db, on=now.date()) == "not_ranked":
+        pool = resolved.pool if resolved else []
+        if peer_flag(len(pool), db=db, on=now.date()) == "not_ranked" and expense_ratio is None:
             return Unavailable(reason="pool_under_minimum")
         items = []
         for key, unit, better in [("ret_3y", "percent", "higher"), ("sharpe_3y", "ratio", "higher"),
                 ("volatility_3y", "percent", "lower"), ("max_drawdown_3y", "percent", "higher"), ("ter", "percent", "lower")]:
-            value = getattr(subject.basis, key)
-            ranked = [getattr(r,key) for r in pool if getattr(r,key) is not None]
+            value = (getattr(resolved.subject.basis, key) if resolved else
+                     expense_ratio[0] if key == "ter" and expense_ratio else None)
+            ranked = [getattr(r, key) for r in pool if getattr(r, key) is not None]
             placement, reason = None, None
             if value is None:
                 reason = "no_value"
@@ -287,7 +327,8 @@ def numbers_with_context_for(db: Session, resolved: Resolved | None, *, now: dat
                 placement = Placement(pct=plain(library.percentile_average_rank(
                     directed, -value if better == "lower" else value), 1), peers=len(ranked))
             items.append(ContextItem(key=key, value=plain(value,4) if value is not None else None,
-                         unit=unit, better=better, placement=placement, placement_reason=reason))
+                         unit=unit, better=better, placement=placement, placement_reason=reason,
+                         **(_ratio_fields(expense_ratio) if key == "ter" else {})))
         return NumbersWithContext(items=items)
 
 

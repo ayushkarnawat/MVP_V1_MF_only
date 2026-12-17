@@ -31,6 +31,7 @@ class FundScoreRowV2(BaseModel):
     band: str | None
     score: str | None
     rank: int | None
+    not_ranked_reason: Literal["provisional", "small_group", "data_gap"] | None = None
     peer_count: int | None
     change: str | None
     flags: list[str]
@@ -74,9 +75,14 @@ def held_fund_scores(db: Session, user_scope: ScopeRef, on: date) -> FundScoresP
         if card.change is not None:
             value = Decimal(plain(Decimal(card.change), 1))
             change = format(value, "+.1f")
+        not_ranked_reason = None
+        if card.rank is None:
+            not_ranked_reason = ("provisional" if "provisional" in card.flags or card.state == "provisional" else
+                                 "small_group" if card.reason == "small_group" else "data_gap")
         rows.append(FundScoreRowV2(
             scheme_id=scheme.id, fund_name=scheme.name, member=", ".join(names), state=card.state,
             band=card.band, score=card.score, rank=card.rank, peer_count=card.peer_count,
+            not_ranked_reason=not_ranked_reason,
             change=change, flags=card.flags, text_key=card.text_key, idcw_growth_twin=card.idcw_growth_twin,
         ))
     rows.sort(key=lambda row: (row.score is None, -Decimal(row.score) if row.score is not None else Decimal(0),

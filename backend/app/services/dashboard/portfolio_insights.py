@@ -36,7 +36,8 @@ def _pct(value: Decimal, total: Decimal) -> Decimal:
     # Not forced to sum to 100; a zero total (every counted row worth 0.00) gives 0.0000 rather than dividing.
     if total == 0:
         return Decimal("0.0000")
-    return (value / total * HUNDRED).quantize(PCT, rounding=ROUND_HALF_UP)
+    share = max(ZERO, min(HUNDRED, value / total * HUNDRED))
+    return share.quantize(PCT, rounding=ROUND_HALF_UP)
 
 
 def _sips(sip_rows: Sequence[SipRow]) -> SipInsightOut:
