@@ -1,6 +1,5 @@
 export const synopsisCopy = {
   title: "At a glance",
-  newChip: "New",
   spread: "Spread",
   fund: "fund",
   funds: "funds",

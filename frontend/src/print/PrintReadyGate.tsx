@@ -3,6 +3,10 @@ import { PrintSettledContext } from "./usePrintSettled";
 
 export function PrintReadyGate({ sectionIds, enabled, children }: { sectionIds: string[]; enabled: boolean; children: ReactNode }) {
   const [settled, setSettled] = useState<ReadonlySet<string>>(() => new Set());
+  const settledRef = useRef(settled);
+  settledRef.current = settled;
+  const sectionIdsRef = useRef(sectionIds);
+  sectionIdsRef.current = sectionIds;
   const timeoutRef = useRef<number | undefined>(undefined);
   const report = useCallback((id: string, ready: boolean) => {
     setSettled(previous => {
@@ -19,9 +23,13 @@ export function PrintReadyGate({ sectionIds, enabled, children }: { sectionIds: 
     const root = document.documentElement;
     delete root.dataset.printReady;
     delete root.dataset.printError;
+    delete root.dataset.printPending;
     timeoutRef.current = window.setTimeout(() => {
       delete root.dataset.printReady;
       root.dataset.printError = "true";
+      const pending = sectionIdsRef.current.filter(id => !settledRef.current.has(id));
+      if (pending.length > 0) root.dataset.printPending = pending.join(",");
+      else delete root.dataset.printPending;
     }, 60_000);
     return () => window.clearTimeout(timeoutRef.current);
   }, []);
@@ -57,6 +65,7 @@ export function PrintReadyGate({ sectionIds, enabled, children }: { sectionIds: 
             return;
           }
           window.clearTimeout(timeoutRef.current);
+          delete root.dataset.printPending;
           root.dataset.printReady = "true";
         });
       });

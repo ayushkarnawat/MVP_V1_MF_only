@@ -42,9 +42,6 @@ export function HoldingsViewSwitch({ view, onViewChange }: HoldingsViewSwitchPro
         onClick={() => onViewChange("x-ray")}
       >
         {copy.switchXray}
-        <span className={styles.newTag} style={{ fontSize: "9px" }}>
-          {copy.newTag}
-        </span>
       </button>
     </div>
   );

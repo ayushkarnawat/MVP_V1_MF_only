@@ -62,44 +62,58 @@ export interface HoldingsBundle {
   notCounted: NotCountedFund[];
 }
 
+const _holdingsInFlight = new Map<string, Promise<HoldingsBundle>>();
+
 export async function getHoldingsBundle(scope: MfScopeArg, signal?: AbortSignal): Promise<HoldingsBundle> {
-  const res = await authFetch(mfPath(scope, "holdings"), { signal });
-  const body = await res.json();
-  return {
-    ...(scope.viewMode === "aggregate" && body.consolidated != null ? { consolidated: body.consolidated } : {}),
-    holdings: body.holdings ?? [],
-    members: body.members ?? [],
-    notCounted: body.not_counted ?? [],
-    xirr: {
-      lifetime: body.lifetime_xirr ?? null,
-      current: body.current_holdings_xirr ?? null,
-      ...(body.xirr_as_of !== undefined ? { xirr_as_of: body.xirr_as_of ?? null } : {}),
-      ...(body.lifetime_xirr_basis !== undefined
-        ? { lifetime_xirr_basis: body.lifetime_xirr_basis ?? null }
-        : {}),
-      ...(body.current_holdings_xirr_basis !== undefined
-        ? { current_holdings_xirr_basis: body.current_holdings_xirr_basis ?? null }
-        : {}),
-      ...(body.lifetime_xirr_caution !== undefined
-        ? { lifetime_xirr_caution: body.lifetime_xirr_caution ?? null }
-        : {}),
-      ...(body.current_holdings_xirr_caution !== undefined
-        ? { current_holdings_xirr_caution: body.current_holdings_xirr_caution ?? null }
-        : {}),
-      ...(body.lifetime_since_purchase !== undefined
-        ? { lifetime_since_purchase: body.lifetime_since_purchase ?? null }
-        : {}),
-      ...(body.current_holdings_since_purchase !== undefined
-        ? { current_holdings_since_purchase: body.current_holdings_since_purchase ?? null }
-        : {}),
-      ...(body.has_opening_lot !== undefined ? { has_opening_lot: Boolean(body.has_opening_lot) } : {}),
-      disclaimers: {
-        lifetime: body.lifetime_xirr_disclaimer ?? null,
-        current: body.current_holdings_xirr_disclaimer ?? null,
+  const path = mfPath(scope, "holdings");
+  const key = `${getToken() ?? ""}|${path}`;
+  const existing = _holdingsInFlight.get(key);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    const res = await authFetch(path, { signal });
+    const body = await res.json();
+    return {
+      ...(scope.viewMode === "aggregate" && body.consolidated != null ? { consolidated: body.consolidated } : {}),
+      holdings: body.holdings ?? [],
+      members: body.members ?? [],
+      notCounted: body.not_counted ?? [],
+      xirr: {
+        lifetime: body.lifetime_xirr ?? null,
+        current: body.current_holdings_xirr ?? null,
+        ...(body.xirr_as_of !== undefined ? { xirr_as_of: body.xirr_as_of ?? null } : {}),
+        ...(body.lifetime_xirr_basis !== undefined
+          ? { lifetime_xirr_basis: body.lifetime_xirr_basis ?? null }
+          : {}),
+        ...(body.current_holdings_xirr_basis !== undefined
+          ? { current_holdings_xirr_basis: body.current_holdings_xirr_basis ?? null }
+          : {}),
+        ...(body.lifetime_xirr_caution !== undefined
+          ? { lifetime_xirr_caution: body.lifetime_xirr_caution ?? null }
+          : {}),
+        ...(body.current_holdings_xirr_caution !== undefined
+          ? { current_holdings_xirr_caution: body.current_holdings_xirr_caution ?? null }
+          : {}),
+        ...(body.lifetime_since_purchase !== undefined
+          ? { lifetime_since_purchase: body.lifetime_since_purchase ?? null }
+          : {}),
+        ...(body.current_holdings_since_purchase !== undefined
+          ? { current_holdings_since_purchase: body.current_holdings_since_purchase ?? null }
+          : {}),
+        ...(body.has_opening_lot !== undefined ? { has_opening_lot: Boolean(body.has_opening_lot) } : {}),
+        disclaimers: {
+          lifetime: body.lifetime_xirr_disclaimer ?? null,
+          current: body.current_holdings_xirr_disclaimer ?? null,
+        },
       },
-    },
-    realized: body.realized_summary ?? null,
-  };
+      realized: body.realized_summary ?? null,
+    };
+  })().finally(() => {
+    _holdingsInFlight.delete(key);
+  });
+
+  _holdingsInFlight.set(key, promise);
+  return promise;
 }
 
 export async function getAllocation(scope: MfScopeArg, signal?: AbortSignal): Promise<AllocationSummary> {

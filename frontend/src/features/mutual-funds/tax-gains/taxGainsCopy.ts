@@ -1,7 +1,7 @@
 // 07/01–04, RX/03; approved additions from owner-decisions-latest.md (2 Dec).
 export const TAX_GAINS_COPY = {
   taxUnavailable: "We can't work out tax for this fund yet.", nav2018Missing: "31 Jan 2018 NAV missing", surchargeNotIncluded: "Surcharge is not included.",
-  createReport: "Create report", year: "FY {year} (Apr–Mar)", rules: "Rules {version} · CA reviewed",
+  createReport: "Create report", year: "FY {year} (Apr–Mar)", rules: "Rules {version}. Estimates only, not tax advice.",
   // Tax D3: an Owner changed the rules in admin after the CA review; never claim the CA reviewed them.
   rulesChanged: "Rules {version} · changed after the CA's review",
   st: "Realised short-term", lt: "Realised long-term", tax: "Estimated tax", unrealised: "Unrealised gain",

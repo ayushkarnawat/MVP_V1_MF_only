@@ -6,7 +6,7 @@ import type { ShellRoute } from "../registry/types";
 const route: ShellRoute = {
   id: "profile-data-sources",
   path: paths.dataSources(),
-  label: dataSourcesCopy.heading,
+  label: "Data sources",
   icon: Database,
   section: null,
   order: 0,

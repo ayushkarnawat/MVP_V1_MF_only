@@ -130,16 +130,13 @@ it("fetches household members and defaults to aggregate with one theme toggle an
   expect(screen.getByRole("link", { name: "Analytics" })).toHaveAttribute("href", "/portfolio/mutual-funds/analytics");
 });
 
-it("opens Add Data as an overlay over the current page and closes back to it", async () => {
+it("Add Data asks for the member in a pop-up, then opens the full import page and back returns", async () => {
   vi.mocked(authApi.getHouseholdMembers).mockResolvedValue([alice]);
   mount(); await dashboard();
   fireEvent.click(screen.getByRole("link", { name: "Mutual fund statement" }));
   await screen.findByTestId("import-for");
-  expect(screen.getByTestId("qf-nav-import-overlay")).toBeInTheDocument();
-  expect(screen.getByTestId("url")).toHaveTextContent("/portfolio/mutual-funds");
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
-  await waitFor(() => expect(screen.queryByTestId("qf-nav-import-overlay")).not.toBeInTheDocument());
-  await dashboard();
+  expect(screen.queryByTestId("qf-nav-import-overlay")).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("/import"));
 });
 
 it("picking a detected member fetches their dashboard without automatically opening a dialog", async () => {

@@ -1,7 +1,6 @@
 export const switchByFund = "By fund";
 export const switchAcross = "Across your portfolio";
 export const switchXray = "X-Ray";
-export const newTag = "New";
 export const stripTitle = "{month} disclosures are in.";
 export const stripSentence = "Your top 3 funds made {n} changes; your {stock} exposure {direction} from {a}% to {b}%.";
 export const openXray = "Open X-Ray";
