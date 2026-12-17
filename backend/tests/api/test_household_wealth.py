@@ -22,6 +22,9 @@ def test_investments_total_equals_home_total(monkeypatch, member_scope, flags_on
             assert sum(Decimal(b['current_value']) for b in body['buckets'] if b['status'] == 'live') == body['wealth']['total_rupees']
         for label in ('Gold', 'Real Estate'):
             row = next(b for b in body['buckets'] if b['label'] == label)
-            assert row['status'] == ('live' if flags_on else 'coming_soon')
+            # Gold stays live whenever the family holds gold funds, even with the gold-asset flag off
+            # (QA review fix); Real Estate has no such holdings and follows the flag.
+            expected_live = flags_on or (label == 'Gold' and Decimal(row['current_value']) > 0)
+            assert row['status'] == ('live' if expected_live else 'coming_soon')
     finally:
         runtime.close()
