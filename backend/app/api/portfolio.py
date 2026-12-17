@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.home import get_now_ist
+from app.api.home import get_now_ist, _zero_value_duplicate_ids
 from app.db.session import get_db
 from app.models.user import User
 from app.services.auth.session import get_data_user
@@ -26,7 +26,7 @@ from app.services.dashboard.portfolio_summary import compute_portfolio_summary
 from app.services.dashboard.value_series import build_portfolio_value_series
 from app.services.dashboard.xirr import calculate_dashboard_xirr
 from app.services.home.context import HomeInputs, ScopeContext, load_home_inputs, resolve_scope
-from app.services.home.allocation import load_allocation
+from app.services.home.allocation import Allocation, load_allocation
 
 
 router = APIRouter(tags=["portfolio"])
@@ -44,8 +44,16 @@ def _envelope(ctx: ScopeContext, inputs: HomeInputs, now_ist: datetime) -> dict:
     }
 
 
-def _members(ctx: ScopeContext) -> list | None:
-    return list(ctx.members) if ctx.scope == "aggregate" else None
+async def _members(db: Session, user: User, ctx: ScopeContext, on: date,
+                   allocation: Allocation | None = None) -> list | None:
+    if ctx.scope != 'aggregate':
+        return None
+    if allocation is None:
+        allocation = await load_allocation(db, user.id, scope=ctx.scope,
+            household_member_ids=ctx.member_ids,
+            members=[(uuid.UUID(m.id), m.name) for m in ctx.members], on=on)
+    hidden = _zero_value_duplicate_ids(db, user.id, allocation)
+    return [member for member in ctx.members if member.id not in hidden]
 
 
 async def _load_inputs(
@@ -78,7 +86,7 @@ async def _allocation(db: Session, user: User, member_id: uuid.UUID | None, now_
     buckets = compute_instrument_allocation(inputs.holdings, xirr_summary, wealth=wealth,
                                            allocation=allocation, enabled_assets=enabled_classes(db, user.id))
     return WealthPortfolioAllocationResponse(
-        **_envelope(ctx, inputs, now_ist), members=_members(ctx), buckets=buckets, wealth=wealth,
+        **_envelope(ctx, inputs, now_ist), members=await _members(db, user, ctx, now_ist.date(), allocation), buckets=buckets, wealth=wealth,
     )
 
 
@@ -89,7 +97,7 @@ async def _summary(db: Session, user: User, member_id: uuid.UUID | None, now_ist
     realized_summary = compute_realized_summary(db, list(ctx.member_ids))
     summary = compute_portfolio_summary(inputs.holdings, xirr_summary, realized_summary, inputs.movers)
     return PortfolioSummaryResponse(
-        **(_envelope(ctx, inputs, now_ist) | summary.__dict__), members=_members(ctx),
+        **(_envelope(ctx, inputs, now_ist) | summary.__dict__), members=await _members(db, user, ctx, now_ist.date()),
     )
 
 
@@ -101,7 +109,7 @@ async def _value_series(
     inputs = await _load_inputs(db, ctx, today, lookback_days=days + 15, view="fund")
     series = build_portfolio_value_series(db, ctx, inputs, today=today, days=days)
     return PortfolioValueSeriesResponse(
-        **_envelope(ctx, inputs, now_ist), members=_members(ctx),
+        **_envelope(ctx, inputs, now_ist), members=await _members(db, user, ctx, now_ist.date()),
         days=series.days, start=series.start, end=series.end,
         empty=series.empty, points=[{"date": point.date, "value": zero_unsigned(point.value)} for point in series.points],
     )

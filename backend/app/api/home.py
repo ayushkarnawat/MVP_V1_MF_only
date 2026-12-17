@@ -15,7 +15,7 @@ from app.db.session import get_db
 from app.models.enums import BenchmarkIndex, Relationship
 from app.models.user import HouseholdMember, User
 from app.services.auth.session import get_data_user
-from app.services.home.allocation import load_allocation
+from app.services.home.allocation import Allocation, load_allocation
 from app.services.dashboard.household_wealth import household_wealth
 from app.schemas.qa_fixes import ContractBWealth
 from app.services.home.benchmarks import HOME_BENCHMARKS, load_cap_mix, recommend_benchmark
@@ -143,24 +143,35 @@ async def _summary(db: Session, user: User, member_id: uuid.UUID | None, now_ist
     allocation = await load_allocation(db, user.id, scope=ctx.scope, household_member_ids=ctx.member_ids,
         members=[(uuid.UUID(m.id), m.name) for m in ctx.members] if ctx.scope == 'aggregate' else [],
         on=now_ist.date())
-    nonzero = ({str(m.member_id) for m in allocation.members if m.value != 0} or None) if allocation.members is not None else None
+    hidden = _zero_value_duplicate_ids(db, user.id, allocation)
+    members = [m for m in ctx.members if m.id not in hidden]
     summary = build_summary(
         display_name=_display_name(db, user.id, ctx),
         now_ist=now_ist,
         scope=ctx.scope,
         member_name=ctx.member_name,
         movers=inputs.movers,
-        members_connected=load_members_connected(db, ctx.member_ids),
-        members_total=len(ctx.members) if ctx.scope == "aggregate" else 1,
+        members_connected=load_members_connected(db, [mid for mid in ctx.member_ids if str(mid) not in hidden]),
+        members_total=len(members) if ctx.scope == "aggregate" else 1,
     )
     return WealthSummaryResponse(
         **_envelope(ctx, inputs, now_ist),
         **(summary.__dict__ | {"change_amount": _money(summary.change_amount)}),
         has_holdings=bool(inputs.holdings),
         total_value=_money(_total_value(inputs)),
-        members=[m for m in ctx.members if nonzero is None or m.id in nonzero],
+        members=members,
         wealth=await household_wealth(db, user.id, ctx, on=now_ist.date(), allocation=allocation, inputs=inputs),
     )
+
+
+def _zero_value_duplicate_ids(db: Session, user_id: uuid.UUID, allocation: Allocation) -> set[str]:
+    if allocation.members is None:
+        return set()
+    zero_ids = {row.member_id for row in allocation.members if row.value == 0}
+    household = db.query(HouseholdMember).filter(HouseholdMember.user_id == user_id).all()
+    hashes = {member.id: member.pan_lookup_hash or member.detected_pan_hash for member in household}
+    return {str(mid) for mid in zero_ids if hashes.get(mid) and any(
+        other != mid and value == hashes[mid] for other, value in hashes.items())}
 
 
 def _mover_bars(inputs: HomeInputs, bars) -> list[MoverBarOut]:
@@ -251,6 +262,7 @@ async def _allocation(db: Session, user: User, member_id: uuid.UUID | None, now_
         if ctx.scope == "aggregate" else [],
         on=now_ist.date(),
     )
+    hidden = _zero_value_duplicate_ids(db, user.id, allocation)
     return AllocationResponse(
         **_envelope(ctx, inputs, now_ist),
         source=allocation.source,
@@ -274,7 +286,7 @@ async def _allocation(db: Session, user: User, member_id: uuid.UUID | None, now_
         members=None if allocation.members is None else [
             {"id": str(row.member_id), "name": row.name, "value": _money(row.value),
              "percentage": row.percentage}
-            for row in allocation.members if row.value != 0
+            for row in allocation.members if str(row.member_id) not in hidden
         ],
     )
 
