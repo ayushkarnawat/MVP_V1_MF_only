@@ -63,12 +63,24 @@ def test_shares_one_decimal_and_match_donut(db_session, monkeypatch, wealth_inpu
 
 def test_zero_value_duplicate_member_excluded(db_session, monkeypatch, wealth_inputs):
     from app.api import home
+    from app.models.user import User, HouseholdMember
     ctx, base, inputs = wealth_inputs
+    user = User(phone_number='test-duplicate-wealth', created_at=datetime.now(timezone.utc))
+    db_session.add(user)
+    db_session.flush()
+    db_session.add_all([
+        HouseholdMember(id=ctx.member_ids[0], user_id=user.id, name='Test investor',
+            created_at=datetime.now(timezone.utc), pan_lookup_hash='synthetic-wealth-pan'),
+        HouseholdMember(id=ctx.member_ids[1], user_id=user.id, name='Test duplicate investor',
+            created_at=datetime.now(timezone.utc), detected_pan_hash='synthetic-wealth-pan',
+            detected_pan_encrypted='synthetic-ciphertext'),
+    ])
+    db_session.flush()
     monkeypatch.setattr(home, 'resolve_scope', lambda *args: ctx)
     monkeypatch.setattr(home, '_inputs', AsyncMock(return_value=inputs))
     monkeypatch.setattr(home, 'load_allocation', AsyncMock(return_value=base))
     monkeypatch.setattr(home, '_display_name', lambda *args: 'Test')
-    response = asyncio.run(home._summary(db_session, SimpleNamespace(id=uuid4()), None,
+    response = asyncio.run(home._summary(db_session, user, None,
                                         datetime(2026, 12, 15, tzinfo=timezone.utc)))
     assert [m.id for m in response.members] == [str(ctx.member_ids[0])]
 

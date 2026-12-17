@@ -1,4 +1,5 @@
 """Cost estimate service; H-G5 wires GET /gold/estimate-cost to estimate()."""
+from calendar import monthrange
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
@@ -12,6 +13,10 @@ from app.models.metals import MetalRate, MetalRateAnchor
 from app.services.assets.cash_flows import add_flow
 from app.services.gold.cost_basis import purchase_flow
 from app.services.settings import get_setting
+
+DAILY_RATE_LABEL = 'daily rate'
+MONTH_RATE_LABEL = 'rate for the month'
+YEAR_RATE_LABEL = 'rate on 1 July'
 
 
 @dataclass(frozen=True)
@@ -42,14 +47,21 @@ def estimate(db: Session, *, fine_grams: Decimal, form: str, on: date, precision
         rate, label, source = anchor.price_per_g_999, 'annual average', 'RBI'
     else:
         query = select(MetalRate.price_per_g).where(MetalRate.metal == 'gold',
-            MetalRate.purity_code == '24k', MetalRate.method == 'etf_nav_derived',
-            MetalRate.rate_date <= on)
-        if precision == 'day':
-            query = query.where(MetalRate.rate_date >= on - timedelta(days=15))
-        rate = db.scalar(query.order_by(MetalRate.rate_date.desc()).limit(1))
+            MetalRate.purity_code == '24k', MetalRate.method == 'etf_nav_derived')
+        if precision == 'month':
+            start = on.replace(day=1)
+            end = on.replace(day=monthrange(on.year, on.month)[1])
+            rate = db.scalar(query.where(MetalRate.rate_date >= start, MetalRate.rate_date <= end)
+                .order_by(MetalRate.rate_date.asc()).limit(1))
+            if rate is None:
+                rate = db.scalar(query.where(MetalRate.rate_date >= start - timedelta(days=15),
+                    MetalRate.rate_date < start).order_by(MetalRate.rate_date.desc()).limit(1))
+        else:
+            rate = db.scalar(query.where(MetalRate.rate_date >= on - timedelta(days=15),
+                MetalRate.rate_date <= on).order_by(MetalRate.rate_date.desc()).limit(1))
         if rate is None:
             raise ValueError('No gold rate for this period')
-        label = {'day': 'daily rate', 'month': 'monthly average', 'year': 'annual average'}[precision]
+        label = {'day': DAILY_RATE_LABEL, 'month': MONTH_RATE_LABEL, 'year': YEAR_RATE_LABEL}[precision]
         source = 'Unifolio gold rate'
     making = Decimal(get_setting(db, 'gold.making_pct.' + form, {'jewellery': 12, 'coin': 3, 'bar': 1}[form], on=on))
     if not making.is_finite() or making < 0:
