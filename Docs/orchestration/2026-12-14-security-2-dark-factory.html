@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unifolio Dark Factory</title>
+<meta name="claude:search" content="A three-tab plan for testing agent-written code with hidden scenarios: a fact check, the options and build steps, and questions to answer with a copy button. Tables and a sample report.">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=DM+Sans:wght@500;600;700&display=swap">
+<style>
+:root{--bg:#f6f7f5;--surface:#fff;--ink:#16201a;--muted:#5d6a62;--line:#dfe4e0;--green:#16a34a;--greenbg:#e6f5ec;--warn:#b45309;--warnbg:#fdf1de;--neg:#b42318;--negbg:#fdecec;--blue:#1d4ed8;--bluebg:#e8eefc;--code:#eef1ee}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1511;--surface:#171f19;--ink:#e8eee9;--muted:#9aa99f;--line:#2a352d;--green:#4ade80;--greenbg:#173424;--warn:#f0b35a;--warnbg:#3a2a12;--neg:#f58a80;--negbg:#3a1a18;--blue:#8fb0ff;--bluebg:#1b2a52;--code:#202a23;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.55;padding-block:24px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font-family:'DM Sans',Inter,sans-serif;font-size:28px;margin:0;line-height:1.2;text-wrap:balance}
+h2{font-family:'DM Sans',Inter,sans-serif;font-size:20px;margin:0 0 10px;text-wrap:balance}
+h3{font-size:15px;margin:16px 0 6px}
+p{margin:0 0 10px;max-width:78ch}
+ul,ol{margin:0 0 10px;padding-left:22px}li{margin-bottom:4px}
+.sub{color:var(--muted);margin:6px 0 0}
+section.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;min-width:0}
+code{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);padding:12px;border-radius:10px;overflow-x:auto;margin:0 0 10px;line-height:1.5}
+.pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--code);color:var(--muted);white-space:nowrap}
+.pill.g{background:var(--greenbg);color:var(--green)}.pill.w{background:var(--warnbg);color:var(--warn)}.pill.b{background:var(--bluebg);color:var(--blue)}.pill.r{background:var(--negbg);color:var(--neg)}
+.callout{border-left:4px solid var(--warn);background:var(--warnbg);padding:12px 16px;border-radius:0 10px 10px 0;margin-bottom:10px}
+.callout.ok{border-color:var(--green);background:var(--greenbg)}.callout.info{border-color:var(--blue);background:var(--bluebg)}.callout.bad{border-color:var(--neg);background:var(--negbg)}
+.callout p:last-child,.callout ul:last-child{margin-bottom:0}
+.tablewrap{overflow-x:auto;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);white-space:nowrap}
+td.id{font-family:"JetBrains Mono",monospace;font-weight:600;white-space:nowrap}
+.small{font-size:12.5px;color:var(--muted)}
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{font:inherit;font-weight:600;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 16px;border-radius:99px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.panel[hidden]{display:none}
+.panel{display:flex;flex-direction:column;gap:18px}
+details{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+details>summary{cursor:pointer;padding:12px 16px;font-weight:600;font-family:'DM Sans',Inter,sans-serif;font-size:16px;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"+";font-size:20px;color:var(--muted);flex:none}
+details[open]>summary::after{content:"\2212"}
+details[open]>summary{border-bottom:1px solid var(--line)}
+details>.body{padding:14px 18px}
+details>summary .hint{font-weight:400;font-size:12.5px;color:var(--muted);font-family:Inter,sans-serif}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-family:'DM Sans',Inter,sans-serif;font-size:24px;line-height:1.1}
+.stat span{font-size:12px;color:var(--muted)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filters button{font:inherit;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:5px 12px;border-radius:99px;cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+tr[hidden]{display:none}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:10px}
+.opt{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.opt.rec{border-color:var(--green);background:var(--greenbg)}
+.opt h3{margin:0 0 4px}
+.ba{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px;margin-bottom:10px}
+.ba>div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.ba h3{margin:0 0 6px}.ba ol{margin:0;padding-left:20px}
+.ba li.new{background:var(--greenbg);border-radius:6px;padding:2px 6px}
+.ui{font-family:Inter,sans-serif;color:#111;background:#FCFCFC;border:1px solid #ECECEC;border-radius:12px;padding:14px;font-size:13px;line-height:1.4;margin-bottom:10px}
+.ui .tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px;color:#717171;display:block}
+.ui .mut{color:#717171;font-size:12px}
+.ui .box{background:#fff;border:1px solid #ECECEC;border-radius:12px;padding:12px}
+.ui .big{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:22px}
+.ui .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:10px}
+.ui .bar{height:8px;border-radius:99px;background:#ECECEC;overflow:hidden;margin:3px 0 0}.ui .bar i{display:block;height:100%;background:#22C55E}.ui .bar i.b{background:#2563EB}
+.ui .chip{display:inline-block;font-size:11px;font-weight:600;border-radius:99px;padding:2px 8px;background:#F0F0F0;color:#4B4B4B}.ui .chip.r{background:#FDECEC;color:#B42318}
+.ui .note{background:#fff;border-radius:0 10px 10px 0;padding:8px 10px;margin-bottom:8px;border:1px solid #ECECEC;border-left:3px solid #B42318}
+.ui .note.o{border-left-color:#C2410C}
+.ui .nt{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#717171}
+.ui .disc{font-size:11px;color:#717171;margin-top:8px}
+.q{border-top:1px solid var(--line);padding:16px 0}
+.q h3{font-size:15.5px;margin:0 0 4px}
+.why{font-size:13px;color:var(--muted);margin:0 0 10px;max-width:78ch}
+.o{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:var(--surface)}
+.o:has(input:checked){border-color:var(--green);background:var(--greenbg)}
+.o input{margin-top:4px;flex:none}
+.o b{display:block;font-size:14px}
+.o span.d{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.badge{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--surface);background:var(--green);padding:1px 8px;border-radius:99px;margin-left:6px}
+.badge[hidden]{display:none}
+.badge.ans{background:var(--blue);color:#fff}
+.badge.chosen{background:var(--ink);color:var(--surface)}
+.q input[type=text]{width:100%;margin-top:4px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.qgroup{font-family:'DM Sans',Inter,sans-serif;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--green);margin:22px 0 0}
+#out{width:100%;font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}
+.btnrow{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#copy{background:var(--green);color:#fff;border:0;border-radius:9px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+button:focus-visible,summary:focus-visible,.o:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+<h1>Dark Factory</h1>
+<p class="sub">14 Dec 2026 · Research only · Re-checked on 14 Dec against <code>mf-rc4</code> (what staging runs) after your manager's review · <code>gre-rc</code> and <code>gre-rc2</code> pushed</p>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Sections">
+<button type="button" role="tab" data-tab="investigation">1. Investigation: what we found</button>
+<button type="button" role="tab" data-tab="plan">2. Plan: how we build it</button>
+<button type="button" role="tab" data-tab="decisions">3. Decisions for you</button>
+</nav>
+
+<div class="panel" id="p-investigation" role="tabpanel">
+
+<section class="card">
+<h2>Your four ideas, fact-checked</h2>
+<div class="tablewrap"><table>
+<tr><th>You understood</th><th>Verdict</th><th>What is actually true</th></tr>
+<tr><td>"Dark Factory: isolate the code from Claude and test with imagined users."</td><td><span class="pill w">Slightly reversed</span></td><td>Agents write the code and humans do not read it. What is <b>hidden</b> is the <b>test scenarios</b>, which the builder never sees (an exam it never saw). Imagined users and fake outside services run those tests.</td></tr>
+</table></div>
+</section>
+
+<details>
+<summary>Sources <span class="hint">links</span></summary>
+<div class="body"><ul class="small">
+<li><a href="https://simonwillison.net/2026/Feb/7/software-factory">Willison on StrongDM's software factory</a></li>
+<li><a href="https://law.stanford.edu/2026/02/08/built-by-agents-tested-by-agents-trusted-by-whom/">Stanford Law CodeX critique</a></li>
+<li><a href="https://tessl.io/patterns/agentic-development-workflow/dark-factory/">Tessl: dark factory</a></li>
+</ul></div>
+</details>
+</div>
+
+<div class="panel" id="p-plan" role="tabpanel" hidden>
+
+<details>
+<summary>B. Dark Factory: the hidden scenario lane <span class="hint">Recommended option, no app code change</span></summary>
+<div class="body">
+<div class="grid2">
+<div class="opt"><h3>Option 1. Opus review only</h3><p>No change. Cannot be run nightly and has the reviewer's blind spots.</p></div>
+<div class="opt rec"><h3>Option 2. Hidden scenario lane <span class="badge">Recommended</span></h3><p>Private scenarios and a runner, beside (not instead of) the Opus and adversarial reviews. Runs cost no tokens: plain Python and plain maths.</p></div>
+<div class="opt"><h3>Option 3. Full dark factory</h3><p>Agents write, test and merge unread. Wrong for an app holding financial data; critics single out "no human review" for security products.</p></div>
+</div>
+<p>It needs <b>no change to the backend, frontend, database or UI</b>. In stub mode the app already returns the sign-in code in its reply, so scenarios can sign up with no email service, and the database is a throwaway Postgres in a container.</p>
+
+<h3>One task, before and after</h3>
+<div class="ba">
+<div><h3>Before</h3><ol>
+<li>Orchestrator writes the plan and handoff doc.</li>
+<li>Codex or Antigravity builds on a lane branch.</li>
+<li>Full tests pass (pytest, npm, <code>ci.yml</code>).</li>
+<li>Local gate scripts (<code>backend/scripts/*_synthetic_gate.py</code>), readable by builders.</li>
+<li>Mandatory adversarial review; fixes.</li>
+<li>Opus whole-batch review on named batches.</li>
+<li>Merge, staging deploy, your QA checklist.</li>
+</ol></div>
+<div><h3>After</h3><ol>
+<li>Same.</li><li>Same.</li><li>Same.</li><li>Same, as quick local checks.</li><li>Same.</li>
+<li class="new"><b>NEW scenario gate:</b> the runner tests the lane's code and returns pass or fail plus a generic hint. No scenario text, no expected numbers. DONE is blocked by any must-pass failure.</li>
+<li>Opus review, now also given the scenario report.</li>
+<li class="new"><b>NEW:</b> nightly run and a full run before every staging deploy.</li>
+<li>Deploy and QA; covered QA items can be dropped over time.</li>
+</ol></div>
+</div>
+
+<h3>Who sees what</h3>
+<div class="tablewrap"><table>
+<tr><th>Role</th><th>Sees</th><th>Never sees</th></tr>
+<tr><td>Builders (Codex, Antigravity)</td><td>Repo, handoff doc, spec</td><td>The hidden folder, scenarios, expected numbers</td></tr>
+<tr><td>Scenario author (separate Claude session)</td><td>PRDs, design docs, schema</td><td>Diffs, builder prompts, review findings</td></tr>
+<tr><td>Orchestrator (me)</td><td>Pass/fail and generic hints</td><td>Scenario contents</td></tr>
+<tr><td>You</td><td>Everything</td><td></td></tr>
+</table></div>
+
+<h3>What is created, and one scenario</h3>
+<pre>unifolio-holdout/        separate private Git repo, outside every worktree (e.g. D:\unifolio-holdout)
+  scenarios/  smoke/  money/  attacker/
+  data/       hidden synthetic CAS PDFs (new seeds)
+  oracle/     independent calculators: plain SQL + Decimal, imports nothing from backend/app
+  twins/      fake AMFI NAV file, fake CAMS/MFCentral replies, email capture
+  runner/     run_scenarios.py, stack.compose.yml, steps/, report.py
+  reports/    history for the trend line</pre>
+<pre>id: M-001
+tier: must-pass                 # must-pass blocks DONE; watch only reports
+persona: "Family head, 3 members, one partial withdrawal in 2024"
+steps:
+  - signup:     { email: "{{fresh_email}}", otp: from_response }
+  - import_cas: { file: family_3_withdrawal.pdf, password: "{{pdf_pw}}" }
+  - get: /dashboard/holdings
+    expect:
+      invested_total: { oracle: invested_total, tolerance: "0.01" }
+      xirr:           { oracle: xirr,           tolerance: "0.0005" }
+hint_on_fail: "Holdings totals differ for a family with a withdrawal"</pre>
+
+<h3>Exact changes in the main repo (all process files)</h3>
+<div class="tablewrap"><table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>.claude/skills/model-orchestration/SKILL.md</code></td><td>New step 6b "Scenario gate" after the adversarial review; builders never read the hidden folder; changelog line</td></tr>
+<tr><td><code>.../references/handoff-doc-template.md</code></td><td>Fields for run id, failed ids, hints; DONE needs 0 must-pass failures</td></tr>
+<tr><td><code>.../references/delegation-rules.md</code></td><td>No worker prompt may mention the hidden path or any scenario</td></tr>
+<tr><td><code>Docs/orchestration/delegation-log.md</code></td><td>New column "scenario gate result"</td></tr>
+<tr><td><code>AGENTS.md</code> (Non-negotiables)</td><td>One line: do not open, search or ask for the holdout folder</td></tr>
+<tr><td><code>Docs/orchestration/scenario-gate-protocol.md</code> (new)</td><td>How to run, who sees what, how to add a scenario</td></tr>
+<tr><td><code>.github/workflows/scenario-nightly.yml</code> (new, later)</td><td>Checks out the private repo with a deploy key, runs smoke and money suites, keeps the report private</td></tr>
+</table></div>
+
+<h3>Build steps</h3>
+<div class="tablewrap"><table>
+<tr><th>Step</th><th>What</th><th>Done when</th><th>Size</th></tr>
+<tr><td>DF-1</td><td>Private repo, runner, 3 smoke scenarios (sign up, import a hidden CAS, read holdings)</td><td>One command runs against any worktree and prints the report</td><td>Small</td></tr>
+<tr><td>DF-2</td><td>Oracle and 10 money scenarios (invested, realised, unrealised, XIRR, family totals, withdrawals), modelled on the oracle in <code>portfolio_synthetic_gate.py</code>; you or the CA hand-check 5 numbers</td><td>Oracle matches the hand-checked numbers</td><td>Medium</td></tr>
+<tr><td>DF-3</td><td>The process-file changes above</td><td>Next batch uses the gate</td><td>Small</td></tr>
+<tr><td>DF-4</td><td>Attacker persona: another user's ids on every route, bad uploads, OTP guessing, token replay, rate limits (pairs with F16)</td><td>Each attack fails on a deliberately broken build</td><td>Medium</td></tr>
+<tr><td>DF-5</td><td>Nightly job and trend line (satisfaction score = share of scenarios passing, weighted by tier)</td><td>A report every morning</td><td>Small</td></tr>
+<tr><td>DF-6</td><td>Browser journeys with Playwright and fake outside services; only after DF-1 to DF-5 prove useful</td><td>Sign-up and import pass in a real browser</td><td>Large</td></tr>
+</table></div>
+
+<h3>The first ten scenarios, and the report you would see</h3>
+<p class="small">Must-pass: sign up and log in; wrong OTP five times locks the code; import a CAS with right units; family of three with a withdrawal (invested, realised, XIRR); switch, bonus and stamp duty; re-import the same file; user B reads user A's ids on every route (always 403 or 404); fake, huge and wrong-password uploads; token reuse after logout or expiry. Watch: delete and reactivate account; 200 requests a minute gets limited.</p>
+<div class="ui"><span class="tag">Scenario gate report · lane batch/x4 · commit 3fa91c2 · 14 Dec 2026 14:32</span>
+<div class="g2"><div class="box"><div class="mut">Must-pass</div><div class="big">27 / 28</div><div class="bar"><i style="width:96%"></i></div></div>
+<div class="box"><div class="mut">Watch</div><div class="big">9 / 10</div><div class="bar"><i class="b" style="width:90%"></i></div></div></div>
+<div class="note"><span class="nt">Failed · must-pass</span><br><b>M-014</b> · Holdings invested total differs for a family with a withdrawal. Direction: app is higher. Area: dashboard holdings.</div>
+<div><span class="chip r">Gate: BLOCKED</span> <span class="chip">Satisfaction 96%</span></div>
+<div class="disc">Illustrative. The report never prints scenario text or expected values.</div></div>
+
+<h3>Risks</h3>
+<ul>
+<li><b>Oracle shares the author's blind spots:</b> human hand-check of 5 numbers, repeated when the oracle changes.</li>
+<li><b>Leaks:</b> folder outside every worktree, generic hints only, no expected numbers in reports. To confirm: Antigravity cannot read outside its folder.</li>
+<li><b>Flaky tests:</b> API scenarios first, browser ones last; flaky ones move to "watch".</li>
+<li><b>Token cost:</b> low; tokens go only on writing scenarios and reading failures.</li>
+</ul>
+</div>
+</details>
+
+<details>
+<summary>F. Every database and UI change in one table <span class="hint">Almost none</span></summary>
+<div class="body">
+<div class="tablewrap"><table>
+<tr><th>Item</th><th>Database</th><th>Backend</th><th>Frontend</th><th>Visible UI</th></tr>
+<tr><td>Dark factory (all)</td><td>None</td><td>None</td><td>None</td><td>None</td></tr>
+</table></div>
+</div>
+</details>
+</div>
+
+<div class="panel" id="p-decisions" role="tabpanel" hidden>
+<section class="card">
+<h2>Decisions for you</h2>
+<p class="small" id="prog"></p>
+<p>Pick an option for each (my recommendation is marked), add notes if you like, then copy the answers and paste them back to me.</p>
+<div id="qbox"></div>
+<h3>Your answers</h3>
+<textarea id="out" rows="12" readonly></textarea>
+<div class="btnrow"><button id="copy" type="button">Copy answers</button><span id="msg" class="small"></span></div>
+</section>
+</div>
+
+</main>
+<script>
+(function(){
+var TABS=["investigation","plan","decisions"];
+function show(name){
+ if(TABS.indexOf(name)<0)name="investigation";
+ TABS.forEach(function(t){
+  document.getElementById("p-"+t).hidden=(t!==name);
+  var b=document.querySelector('.tabs button[data-tab="'+t+'"]');b.setAttribute("aria-selected",t===name?"true":"false");
+ });
+ window.scrollTo(0,0);
+}
+document.querySelectorAll(".tabs button").forEach(function(b){
+ b.addEventListener("click",function(){var n=b.getAttribute("data-tab");try{location.hash=n;}catch(e){}show(n);});
+});
+window.addEventListener("hashchange",function(){show((location.hash||"").replace("#",""));});
+show((location.hash||"").replace("#",""));
+var fb=document.querySelectorAll(".filters button");
+fb.forEach(function(b){b.addEventListener("click",function(){
+ var f=b.getAttribute("data-f");
+ fb.forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});
+ document.querySelectorAll("#reg tr[data-sev]").forEach(function(r){
+  var ok=f==="all"||(f==="Owner"?r.getAttribute("data-owner")==="1":r.getAttribute("data-sev")===f);
+  r.hidden=!ok;
+ });
+});});
+var Q=[
+["Dark factory","q19","Which testing model?","Option 2 keeps human and Opus review where it matters.",[["Option 2: hidden scenario lane plus Opus review","",1],["Option 1: Opus only","",0],["Option 3: full dark factory","Not advised now.",0]]],
+["Dark factory","q20","Where do hidden scenarios live, and who writes them?","They must be unreadable to builder lanes, and the author must not see diffs.",[["Separate private repo; a separate Claude session writes them from specs; you check the money ones","",1],["A folder on the manager's machine, written by you and the CA","Slower, more trusted.",0],["Decide when we design it","",0]]],
+["Dark factory","q21","Token budget for nightly runs?","Runs cost no tokens; budget drives scenario writing and triage.",[["Small: a few dozen scenarios","",1],["Larger, with persona agents","",0],["Give me a cost estimate first","",0]]]
+];
+var box=document.getElementById('qbox'),out=document.getElementById('out'),last='';
+Q.forEach(function(q){
+ if(q[0]!==last){last=q[0];var g=document.createElement('div');g.className='qgroup';g.textContent=q[0];box.appendChild(g);}
+ var d=document.createElement('div');d.className='q';
+ var h='<h3>'+q[2]+'<span class="badge ans" data-a="'+q[1]+'" hidden>Answered</span></h3><p class="why">'+q[3]+'</p>';
+ q[4].forEach(function(o,i){h+='<label class="o"><input type="radio" name="'+q[1]+'" value="'+i+'"><span><b>'+o[0]+(o[2]?'<span class="badge">Recommended</span>':'')+'<span class="badge chosen" hidden>Chosen option</span></b>'+(o[1]?'<span class="d">'+o[1]+'</span>':'')+'</span></label>';});
+ h+='<input type="text" data-n="'+q[1]+'" placeholder="Notes (optional)" aria-label="Notes">';
+ d.innerHTML=h;box.appendChild(d);
+});
+function build(){
+ var t='Dark Factory answers (14 Dec 2026)\n';
+ Q.forEach(function(q){
+  var c=document.querySelector('input[name="'+q[1]+'"]:checked'),n=document.querySelector('input[data-n="'+q[1]+'"]').value.trim();
+  t+='\n'+q[1].toUpperCase()+' '+q[2]+'\n  -> '+(c?q[4][+c.value][0]:'(not answered)')+(n?'\n  note: '+n:'');
+ });
+ out.value=t;
+}
+function refresh(){
+ var n=0;
+ Q.forEach(function(q){
+  var c=document.querySelector('input[name="'+q[1]+'"]:checked'),t=document.querySelector('input[data-n="'+q[1]+'"]').value.trim();
+  var a=!!c||!!t;if(a)n++;
+  document.querySelector('.badge.ans[data-a="'+q[1]+'"]').hidden=!a;
+  document.querySelectorAll('input[name="'+q[1]+'"]').forEach(function(r){r.parentNode.querySelector('.badge.chosen').hidden=!r.checked;});
+ });
+ document.getElementById('prog').textContent=n+' of '+Q.length+' answered';
+}
+var PRE={},PRENOTE={};
+Object.keys(PRE).forEach(function(k){var r=document.querySelector('input[name="'+k+'"][value="'+PRE[k]+'"]');if(r)r.checked=true;});
+Object.keys(PRENOTE).forEach(function(k){document.querySelector('input[data-n="'+k+'"]').value=PRENOTE[k];});
+box.addEventListener('input',function(){build();refresh();});build();refresh();
+document.getElementById('copy').addEventListener('click',function(){
+ var m=document.getElementById('msg');
+ try{navigator.clipboard.writeText(out.value).then(function(){m.textContent='Copied.';},function(){out.select();m.textContent='Select and copy manually.';});}
+ catch(e){out.select();m.textContent='Select and copy manually.';}
+});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unifolio Data Safety, Accuracy and Anti-Copy</title>
+<meta name="claude:search" content="A three-tab plan on keeping financial data safe and accurate and limiting scraping: findings, protection layers, and questions to answer with a copy button. Short tables and lists.">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=DM+Sans:wght@500;600;700&display=swap">
+<style>
+:root{--bg:#f6f7f5;--surface:#fff;--ink:#16201a;--muted:#5d6a62;--line:#dfe4e0;--green:#16a34a;--greenbg:#e6f5ec;--warn:#b45309;--warnbg:#fdf1de;--neg:#b42318;--negbg:#fdecec;--blue:#1d4ed8;--bluebg:#e8eefc;--code:#eef1ee}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1511;--surface:#171f19;--ink:#e8eee9;--muted:#9aa99f;--line:#2a352d;--green:#4ade80;--greenbg:#173424;--warn:#f0b35a;--warnbg:#3a2a12;--neg:#f58a80;--negbg:#3a1a18;--blue:#8fb0ff;--bluebg:#1b2a52;--code:#202a23;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.55;padding-block:24px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font-family:'DM Sans',Inter,sans-serif;font-size:28px;margin:0;line-height:1.2;text-wrap:balance}
+h2{font-family:'DM Sans',Inter,sans-serif;font-size:20px;margin:0 0 10px;text-wrap:balance}
+h3{font-size:15px;margin:16px 0 6px}
+p{margin:0 0 10px;max-width:78ch}
+ul,ol{margin:0 0 10px;padding-left:22px}li{margin-bottom:4px}
+.sub{color:var(--muted);margin:6px 0 0}
+section.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;min-width:0}
+code{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);padding:12px;border-radius:10px;overflow-x:auto;margin:0 0 10px;line-height:1.5}
+.pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--code);color:var(--muted);white-space:nowrap}
+.pill.g{background:var(--greenbg);color:var(--green)}.pill.w{background:var(--warnbg);color:var(--warn)}.pill.b{background:var(--bluebg);color:var(--blue)}.pill.r{background:var(--negbg);color:var(--neg)}
+.callout{border-left:4px solid var(--warn);background:var(--warnbg);padding:12px 16px;border-radius:0 10px 10px 0;margin-bottom:10px}
+.callout.ok{border-color:var(--green);background:var(--greenbg)}.callout.info{border-color:var(--blue);background:var(--bluebg)}.callout.bad{border-color:var(--neg);background:var(--negbg)}
+.callout p:last-child,.callout ul:last-child{margin-bottom:0}
+.tablewrap{overflow-x:auto;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);white-space:nowrap}
+td.id{font-family:"JetBrains Mono",monospace;font-weight:600;white-space:nowrap}
+.small{font-size:12.5px;color:var(--muted)}
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{font:inherit;font-weight:600;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 16px;border-radius:99px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.panel[hidden]{display:none}
+.panel{display:flex;flex-direction:column;gap:18px}
+details{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+details>summary{cursor:pointer;padding:12px 16px;font-weight:600;font-family:'DM Sans',Inter,sans-serif;font-size:16px;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"+";font-size:20px;color:var(--muted);flex:none}
+details[open]>summary::after{content:"\2212"}
+details[open]>summary{border-bottom:1px solid var(--line)}
+details>.body{padding:14px 18px}
+details>summary .hint{font-weight:400;font-size:12.5px;color:var(--muted);font-family:Inter,sans-serif}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-family:'DM Sans',Inter,sans-serif;font-size:24px;line-height:1.1}
+.stat span{font-size:12px;color:var(--muted)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filters button{font:inherit;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:5px 12px;border-radius:99px;cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+tr[hidden]{display:none}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:10px}
+.opt{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.opt.rec{border-color:var(--green);background:var(--greenbg)}
+.opt h3{margin:0 0 4px}
+.ba{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px;margin-bottom:10px}
+.ba>div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.ba h3{margin:0 0 6px}.ba ol{margin:0;padding-left:20px}
+.ba li.new{background:var(--greenbg);border-radius:6px;padding:2px 6px}
+.ui{font-family:Inter,sans-serif;color:#111;background:#FCFCFC;border:1px solid #ECECEC;border-radius:12px;padding:14px;font-size:13px;line-height:1.4;margin-bottom:10px}
+.ui .tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px;color:#717171;display:block}
+.ui .mut{color:#717171;font-size:12px}
+.ui .box{background:#fff;border:1px solid #ECECEC;border-radius:12px;padding:12px}
+.ui .big{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:22px}
+.ui .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:10px}
+.ui .bar{height:8px;border-radius:99px;background:#ECECEC;overflow:hidden;margin:3px 0 0}.ui .bar i{display:block;height:100%;background:#22C55E}.ui .bar i.b{background:#2563EB}
+.ui .chip{display:inline-block;font-size:11px;font-weight:600;border-radius:99px;padding:2px 8px;background:#F0F0F0;color:#4B4B4B}.ui .chip.r{background:#FDECEC;color:#B42318}
+.ui .note{background:#fff;border-radius:0 10px 10px 0;padding:8px 10px;margin-bottom:8px;border:1px solid #ECECEC;border-left:3px solid #B42318}
+.ui .note.o{border-left-color:#C2410C}
+.ui .nt{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#717171}
+.ui .disc{font-size:11px;color:#717171;margin-top:8px}
+.q{border-top:1px solid var(--line);padding:16px 0}
+.q h3{font-size:15.5px;margin:0 0 4px}
+.why{font-size:13px;color:var(--muted);margin:0 0 10px;max-width:78ch}
+.o{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:var(--surface)}
+.o:has(input:checked){border-color:var(--green);background:var(--greenbg)}
+.o input{margin-top:4px;flex:none}
+.o b{display:block;font-size:14px}
+.o span.d{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.badge{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--surface);background:var(--green);padding:1px 8px;border-radius:99px;margin-left:6px}
+.badge[hidden]{display:none}
+.badge.ans{background:var(--blue);color:#fff}
+.badge.chosen{background:var(--ink);color:var(--surface)}
+.q input[type=text]{width:100%;margin-top:4px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.qgroup{font-family:'DM Sans',Inter,sans-serif;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--green);margin:22px 0 0}
+#out{width:100%;font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}
+.btnrow{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#copy{background:var(--green);color:#fff;border:0;border-radius:9px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+button:focus-visible,summary:focus-visible,.o:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+<h1>Data Safety, Accuracy and Anti-Copy</h1>
+<p class="sub">14 Dec 2026 · Research only · Re-checked on 14 Dec against <code>mf-rc4</code> (what staging runs) after your manager's review · <code>gre-rc</code> and <code>gre-rc2</code> pushed</p>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Sections">
+<button type="button" role="tab" data-tab="investigation">1. Investigation: what we found</button>
+<button type="button" role="tab" data-tab="plan">2. Plan: how we build it</button>
+<button type="button" role="tab" data-tab="decisions">3. Decisions for you</button>
+</nav>
+
+<div class="panel" id="p-investigation" role="tabpanel">
+
+<section class="card">
+<h2>Your four ideas, fact-checked</h2>
+<div class="tablewrap"><table>
+<tr><th>You understood</th><th>Verdict</th><th>What is actually true</th></tr>
+<tr><td>"Stop reverse engineering and scraping."</td><td><span class="pill b">Reframe</span></td><td>Anything that reaches a browser can be read. Protect the valuable part (scoring, analytics, curated data) and the bulk download of it, not the JavaScript.</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>One list of every finding</h2>
+<p class="small">Merged from my code audit, your 16 Oct and 4 Dec security documents, and the scanner runs. "Was" shows the old ID from earlier versions of this page. File-by-file fixes are on the Plan tab.</p>
+<div class="tablewrap"><table id="reg">
+<tr><th>ID</th><th>Level</th><th>Finding</th><th>Evidence</th><th>Fix in one line</th><th>Was</th></tr>
+
+<tr data-sev="Medium"><td class="id">F17</td><td><span class="pill w">Medium</span></td><td><b>Backups are plain database dumps</b> uploaded to object storage; they hold every user's data and wrapped Vault keys</td><td><code>deploy/leapswitch/scripts/backup.sh</code></td><td>Encrypt with <code>age</code> before upload</td><td>N10</td></tr>
+<tr data-sev="Medium" data-owner="1"><td class="id">F23</td><td><span class="pill w">Medium</span> <span class="pill b">You decide</span></td><td><b>DPDP product gaps</b> (as of the 16 Oct audit, re-check): privacy policy and terms were placeholders, no data-export feature, consent withdrawal only through account deletion, 7-day log retention against a one-year expectation. Duties start May 2027 (13th or 14th, counsel to settle)</td><td>16 Oct audit §10</td><td>Wire in the policy, build export, set retention</td><td>(Oct)</td></tr>
+<tr data-sev="Medium"><td class="id">F24</td><td><span class="pill w">Medium</span></td><td><b>No live data-quality watcher</b> (about accuracy, not security). The import gate checks every fund at upload, but nothing watches stale NAV, jumps, duplicates or broken invariants afterwards</td><td>No such job found</td><td>Daily checks and invariants</td><td>(new)</td></tr>
+
+</table></div>
+</section>
+
+<details>
+<summary>Sources <span class="hint">links</span></summary>
+<div class="body"><ul class="small">
+<li><a href="https://dpdpa.com/dpdparules/rule6.html">DPDP Rule 6 text (secondary)</a></li>
+</ul></div>
+</details>
+</div>
+
+<div class="panel" id="p-plan" role="tabpanel" hidden>
+
+<details>
+<summary>D. Anti-copy and scraping <span class="hint">Protect the valuable part, not the JavaScript</span></summary>
+<div class="body">
+<div class="tablewrap"><table>
+<tr><th>Layer</th><th>Value</th><th>State and exact files</th></tr>
+<tr><td>Logic on the server (Scorer, XIRR, rankings)</td><td><span class="pill g">High</span></td><td>Mostly true; confirm every analytic</td></tr>
+<tr><td>Login before data</td><td><span class="pill g">High</span></td><td>Data and fund routes need <code>get_data_user</code> (413-route sweep)</td></tr>
+<tr><td>Limits per user and IP</td><td><span class="pill g">High</span></td><td>F8; <code>/household/search-index</code> in <code>api/search.py:16</code> hands the whole index to the browser, so it gets its own limit</td></tr>
+<tr><td>No bulk endpoints</td><td><span class="pill g">High</span></td><td>New <code>backend/scripts/list_routes.py</code> prints each route, its auth and whether it is paged</td></tr>
+<tr><td>Canary rows</td><td><span class="pill w">Medium</span></td><td>New <code>backend/scripts/seed_canaries.py</code>; you choose the dataset</td></tr>
+<tr><td>Terms of use</td><td><span class="pill w">Medium</span></td><td><code>services/legal/registry.py</code> hashes documents, so changing the text means a new version and re-acceptance; needs counsel</td></tr>
+<tr><td>Firewall and bot control</td><td><span class="pill w">Medium</span></td><td>Only if scraping shows up in logs (needs F15 first)</td></tr>
+<tr><td>Obfuscating JavaScript</td><td><span class="pill r">Not worth it</span></td><td>Slows beginners only; hurts speed and debugging</td></tr>
+</table></div>
+</div>
+</details>
+
+<details>
+<summary>E. Data safety and accuracy <span class="hint">F17, F23, F24</span></summary>
+<div class="body">
+<ul>
+<li><b>Safety:</b> field encryption and expiry exist. Add key rotation (F12), encrypted backups (F17), a retention schedule that says how long each data type lives, a deletion path that covers backups, and the DPDP items (F23).</li>
+<li><b>Accuracy after launch (F24):</b> a daily watcher for stale NAV, big jumps, duplicate transactions and units that no longer match a statement; invariant checks on every portfolio (units × NAV = value, invested minus withdrawn consistent, XIRR in a sane range); "as of" stamps on figures. The hidden scenario lane keeps checking expected numbers too.</li>
+</ul>
+</div>
+</details>
+</div>
+
+<div class="panel" id="p-decisions" role="tabpanel" hidden>
+<section class="card">
+<h2>Decisions for you</h2>
+<p class="small" id="prog"></p>
+<p>Pick an option for each (my recommendation is marked), add notes if you like, then copy the answers and paste them back to me.</p>
+<div id="qbox"></div>
+<h3>Your answers</h3>
+<textarea id="out" rows="12" readonly></textarea>
+<div class="btnrow"><button id="copy" type="button">Copy answers</button><span id="msg" class="small"></span></div>
+</section>
+</div>
+
+</main>
+<script>
+(function(){
+var TABS=["investigation","plan","decisions"];
+function show(name){
+ if(TABS.indexOf(name)<0)name="investigation";
+ TABS.forEach(function(t){
+  document.getElementById("p-"+t).hidden=(t!==name);
+  var b=document.querySelector('.tabs button[data-tab="'+t+'"]');b.setAttribute("aria-selected",t===name?"true":"false");
+ });
+ window.scrollTo(0,0);
+}
+document.querySelectorAll(".tabs button").forEach(function(b){
+ b.addEventListener("click",function(){var n=b.getAttribute("data-tab");try{location.hash=n;}catch(e){}show(n);});
+});
+window.addEventListener("hashchange",function(){show((location.hash||"").replace("#",""));});
+show((location.hash||"").replace("#",""));
+var fb=document.querySelectorAll(".filters button");
+fb.forEach(function(b){b.addEventListener("click",function(){
+ var f=b.getAttribute("data-f");
+ fb.forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});
+ document.querySelectorAll("#reg tr[data-sev]").forEach(function(r){
+  var ok=f==="all"||(f==="Owner"?r.getAttribute("data-owner")==="1":r.getAttribute("data-sev")===f);
+  r.hidden=!ok;
+ });
+});});
+var Q=[
+["Do first","q7","Encrypt database backups before upload? (F17)","Needs a key held by two people, like the Vault key.",[["Yes, age before upload","",1],["Rely on bucket encryption","Confirm the bucket encrypts at rest.",0],["Later","",0]]],
+["Owner decisions","q11","Which DPDP items go first? (F23)","Duties start May 2027, so there is runway.",[["Privacy policy and terms wired in, then data export, then log retention","",1],["Data export first","",0],["Wait for counsel","",0]]],
+["Anti-copy and data","q22","Are any fund pages or analytics public without login?","Public pages are the easiest to scrape. The route sweep says data routes need login; public fund pages are unconfirmed.",[["I will check the routes list when it exists","",1],["Some are public","Tell me which in the notes.",0],["All behind login","",0]]],
+["Anti-copy and data","q23","What do we most want to protect, and how strict is the data watcher?","Sets where limits and canary data go.",[["Scorer and rankings; alerts on stale NAV, big jumps and duplicates","",1],["Curated fund data; add invariant checks on every portfolio","More thorough, more work.",0],["Everything equally; postpone the watcher","",0]]]
+];
+var box=document.getElementById('qbox'),out=document.getElementById('out'),last='';
+Q.forEach(function(q){
+ if(q[0]!==last){last=q[0];var g=document.createElement('div');g.className='qgroup';g.textContent=q[0];box.appendChild(g);}
+ var d=document.createElement('div');d.className='q';
+ var h='<h3>'+q[2]+'<span class="badge ans" data-a="'+q[1]+'" hidden>Answered</span></h3><p class="why">'+q[3]+'</p>';
+ q[4].forEach(function(o,i){h+='<label class="o"><input type="radio" name="'+q[1]+'" value="'+i+'"><span><b>'+o[0]+(o[2]?'<span class="badge">Recommended</span>':'')+'<span class="badge chosen" hidden>Chosen option</span></b>'+(o[1]?'<span class="d">'+o[1]+'</span>':'')+'</span></label>';});
+ h+='<input type="text" data-n="'+q[1]+'" placeholder="Notes (optional)" aria-label="Notes">';
+ d.innerHTML=h;box.appendChild(d);
+});
+function build(){
+ var t='Data Safety, Accuracy and Anti-Copy answers (14 Dec 2026)\n';
+ Q.forEach(function(q){
+  var c=document.querySelector('input[name="'+q[1]+'"]:checked'),n=document.querySelector('input[data-n="'+q[1]+'"]').value.trim();
+  t+='\n'+q[1].toUpperCase()+' '+q[2]+'\n  -> '+(c?q[4][+c.value][0]:'(not answered)')+(n?'\n  note: '+n:'');
+ });
+ out.value=t;
+}
+function refresh(){
+ var n=0;
+ Q.forEach(function(q){
+  var c=document.querySelector('input[name="'+q[1]+'"]:checked'),t=document.querySelector('input[data-n="'+q[1]+'"]').value.trim();
+  var a=!!c||!!t;if(a)n++;
+  document.querySelector('.badge.ans[data-a="'+q[1]+'"]').hidden=!a;
+  document.querySelectorAll('input[name="'+q[1]+'"]').forEach(function(r){r.parentNode.querySelector('.badge.chosen').hidden=!r.checked;});
+ });
+ document.getElementById('prog').textContent=n+' of '+Q.length+' answered';
+}
+var PRE={},PRENOTE={};
+Object.keys(PRE).forEach(function(k){var r=document.querySelector('input[name="'+k+'"][value="'+PRE[k]+'"]');if(r)r.checked=true;});
+Object.keys(PRENOTE).forEach(function(k){document.querySelector('input[data-n="'+k+'"]').value=PRENOTE[k];});
+box.addEventListener('input',function(){build();refresh();});build();refresh();
+document.getElementById('copy').addEventListener('click',function(){
+ var m=document.getElementById('msg');
+ try{navigator.clipboard.writeText(out.value).then(function(){m.textContent='Copied.';},function(){out.select();m.textContent='Select and copy manually.';});}
+ catch(e){out.select();m.textContent='Select and copy manually.';}
+});
+})();
+</script>
+</body>
+</html>
