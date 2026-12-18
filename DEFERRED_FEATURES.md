@@ -1,20 +1,100 @@
-# Deferred / Not-Yet-Built Features — Unifolio
+# Deferred / Not-Yet-Built Features: Unifolio
 
-Working tracker of everything the product docs have explicitly deferred, scoped out, or
-left unbuilt as of 2026-09-26. Pulled from `session.md`, `CLAUDE.md`, and
-`Docs/PRDs/PRD-01` through `PRD-04` (plus the ADR and Migration Plan docs for
-infrastructure items). Not a planning doc — like `session.md`, this gets updated as
-scope moves, not accumulated as history. When an item here gets built, move it out
-rather than marking it done in place.
+**Status:** Current (restructured 2026-12-18). **Last verified against code:** 2026-12-18 (`36a7d8f1`, tag `qa-fixes-rc2`, Alembic 0099).
 
-Two things this file does **not** cover, deliberately, because they're a different kind
-of gap than "deferred feature":
-- **Known implementation gaps / tech debt** on already-built features (e.g. the NAV
-  cache's single-flight limitation) — tracked in `CLAUDE.md`'s "Still open" list instead.
-- **Built-but-not-yet-reviewed work** (the CAS import lifecycle redesign) — not deferred,
-  just missing a review pass; see `CLAUDE.md`'s Session State section.
-Both are still listed in a short appendix at the bottom for completeness, since they
-answer "what's not done yet" even though they aren't scope deferrals.
+This file has three parts:
+
+1. **Current deferred list, in priority order** (section A). This is the answer to "what is not built yet".
+2. **Items that were deferred and have since been built** (section B), so nobody re-opens them.
+3. **Archive** (section C): the original dated deferral notes as written between Sept and Dec 2026, kept because they hold the reasons and
+   the options. Where an archive entry disagrees with sections A or B, **A and B win**. Entries are not edited in place.
+
+Not covered here: bugs and tech debt on built features (tracked in `session.md` "Open items" and `decisions.md`).
+When an item is built, move it from A to B; do not mark it done in place.
+
+## A. Current deferred list, in priority order
+
+### A1. Needs the owner or an outside party (blocks real users)
+
+| # | Item | State (verified 2026-12-18) | Where the detail is |
+|---|---|---|---|
+| 1 | **Fund-manager factsheet access gaps (was "Priority 1").** 10 fund houses (689 live funds) need a monthly hand import; 5 houses (33 funds) publish no factsheet. HDFC and JM Financial were still blocked from the VM's address in Oct. | Open. The missed-month alert is built (`check_manual_factsheets.py`, job `manual-factsheets-check`, 15th of each month). The outcome of the 10 Nov and later monthly runs is not recorded in the repo: ask the owner. Long-term fix (ask fund houses, or license vendor data) undecided. An admin upload screen for the hand import is not built (item archived as "option B part 2"). | Section C "Priority 1"; `Docs/orchestration/subproject1-execution/a04-factsheet-access-gaps.html`; `Docs/orchestration/2026-11-19-by-hand-imports-runbook.md` |
+| 2 | **SMS / phone-OTP provider.** `OTP_DELIVERY_MODE` stays `stub`; no real SMS can be sent, and the notice to a previous phone after a contact change is not built. Phone is the first sign-up step, so a real external sign-up by phone needs this. | Not built (`backend/app/services/auth/otp.py`, `config.py`) | Section C PRD-05 |
+| 3 | **Final legal texts.** Terms, Privacy Policy and PAN disclaimer files are placeholders ("being finalised with our lawyers"); replacing them re-asks every user once. Consent retention job and a general "withdraw consent" control (outside Vault and Explore fit) await the lawyer. | Open (`backend/app/services/legal/documents/*.md`) | Section C "consent" |
+| 4 | **Expert review of scenario hypotheticals and the scenario disclaimer.** The hypothetical scenario percentages (Hormuz, recession, AI bust, rupee, lost decade) and the SEBI-style disclaimer have not been reviewed by a markets or compliance expert. Behind the `scenario_hypotheticals` flag. | Release gate, no date | Section C PRD-04 |
+| 5 | **Production environment** and its readiness list: IP allow-list, backup encryption, penetration test, go-live date, an SMS vendor. | Not started | `Docs/Operations-and-Deployment.md` |
+| 6 | **Tax engine items waiting on the CA** and the CA/legal question lists. | Open | `Docs/orchestration/2026-12-14-ca-questions-consolidated.md`, `2026-12-14-legal-counsel-questions-consolidated.md`, `2026-12-16-questions-for-owner-and-ca.md` |
+
+### A2. Data and pipeline work
+
+| # | Item | State |
+|---|---|---|
+| 7 | **Expense-ratio (TER) pull blocked by AMFI 429** from the VM (628 of 632 pages, twice, 17-18 Dec). November and December ratios are not loaded, so the Scorer's cost part is incomplete for some funds and the rankings rebuild (D3) is waiting. Fix: fetch one page at a time with a pause and retry. | Open, next release |
+| 8 | **Holdings-history backfill** for the 51 fund houses: dry runs done, no committed run. | Open |
+| 9 | **Fully read-only Analytics** (no live internet calls during a run) and **reliable peer NAV downloads** (limit concurrency, retry once). The held-fund half of the freshness problem was fixed on 16 Nov 2026 (`held_nav_refresh.py`). | Not built; later if needed (Section C 2026-10-07) |
+| 10 | **Category alias bug:** `"Exchange Traded Funds (ETFs) - Gold ETF"` vs `"Other Scheme - Gold ETF"` and the Children's Fund spelling pair are still two pools each: not in `_CATEGORY_ALIASES` (`backend/app/services/analytics/scheme_universe.py`). The bigger "Other Scheme - Index Funds / Other ETFs" mixed-content catch-alls also remain unsolved. | Open, small fix ready |
+| 11 | **Index-fund mega-category sub-bucketing** (1,150-scheme pool). | Reviewed and deferred; see `Docs/superpowers/specs/2026-08-20-index-fund-mega-category-split-deferred.md` |
+| 12 | **Composite debt / liquid / hybrid benchmark indices** (CRISIL composites and similar; NSE has no total-return series for them). Such funds show "As printed in the fund house's factsheet" or "No benchmark". | Not built |
+| 13 | **Pre-2006 scenarios have no fund data** (dot-com, 2003-07 bull run, 2004 election): need a decision (hide, show index only, or leave). | Open decision |
+| 14 | **Opening-cost convention for a partly sold opening lot** (3 of 88 gate runs fail); a few rupees of drift on pre-July-2020 purchases without stamp duty. | Parked owner decisions |
+| 15 | **AMFI market-cap list needs a code edit each half-year** (`amfi_market_cap_client.py`); REIT/InvIT counted as equity; Equity Savings hedged portion and debt-by-credit-rating in look-through; Nifty 500 strip for cap allocation. | Not built |
+| 16 | **BSE filings as an official source for BSE-only stock ratios**; UTI and Groww since-inception returns; prettier labels for the 56 added indices. | Research / cosmetic |
+| 17 | **Home sector view upgrade** from pro-rata to sector-index-informed (still pro-rata in `backend/app/services/home/movers.py`). | Deferred until users question it |
+| 18 | **Estimated cost of chain gold entered before the qa-fixes release** differs from today's rule (stored 185,780.16 vs 173,240.53): leave or recompute once. | Owner decision (QA round 3, F3) |
+
+### A3. Product features not built
+
+| # | Item | State |
+|---|---|---|
+| 19 | **Usage analytics (Google Analytics 4)**, seven events, opt-in consent. No tracking code exists in `frontend/src`. | Not built; plan `Docs/orchestration/2026-10-23-home-tracking-ga4-plan.md` |
+| 20 | **Profile > Connected Accounts** (`/profile/connected-accounts`): shows a "Coming soon" page only (`frontend/src/features/profile-v2/pages/ComingSoonPage.tsx`). | Deferred |
+| 21 | **Profile > Financial Details beyond onboarding answers** (occupation, income range, net worth range, risk profile, experience): no columns exist. | Deferred |
+| 22 | **Make-new-member-the-head inside Add Member.** Add Member itself is built (`frontend/src/components/members/AddMemberDialog.tsx`); the head-change option inside it is not. | Deferred |
+| 23 | **Minors' folios** import under the guardian; no separate minor member type. "Ask for access" (option C) and a general member merge tool (only name-only merge exists). | Later |
+| 24 | **MF Central / Account Aggregator live import.** A feature flag (`mfcentral`), a per-member request quota and budget (`mfc_quota.py`), an admin page and route selection exist, with MF Central mock fixtures in tests; whether a live MF Central client call is wired is unverified. AA is not built. | Partly built behind a flag; confirm before documenting as live |
+| 25 | **Correlation X-Ray** (direct stock against the same stock inside held funds): not designed; the look-through engine it needs now exists, so the trigger in the archive has fired. | Not designed |
+| 26 | **Gold and Real Estate gaps** (from the 11 Dec list, re-checked): snooze now has an endpoint (`backend/app/api/gold.py`) so that gap is closed; still not built: unit-split report control and its data source, rent-renewal reminder label, loan lender name and "I know the balance", Ready Reckoner difference amount and per-owner shares, SGB interest-card rows / ISIN / subscription window, rough-entry remainder text. Re-verify each in `PRD-07`/`PRD-08` before relying on this list. | Open |
+| 27 | **Vault consent gaps:** "agree again" page state during a hold, head-change confirmation copy and "no reading before consent" on CAS import. What-If still blanks totals when a fund cannot be taxed. | Open (from `2026-12-15-everything-left.md`) |
+| 28 | **Equity look-through is built; stock-level holdings of direct stocks, NSDL/CDSL demat parsing, bank-account cash flow, regulated advice and KYC** remain permanent or later non-goals. | Non-goals |
+| 29 | **Signup drop-off tracking, GeoIP enrichment, abandoned `pending_identity_verifications` cleanup.** | Not built |
+| 30 | **Mobile-specific code** (`frontend/src/mobile`) is the responsive web layer only. | n/a |
+
+### A4. Process and platform
+
+| # | Item | State |
+|---|---|---|
+| 31 | CI does not set `TEST_DATABASE_URL`, so Postgres-only tests skip in CI; there is no front-end CI job; five front-end "matches the backend" tests fail on a clean checkout. | Open (`Docs/Testing-Strategy.md`) |
+| 32 | CSP header on Caddy (checked against real bundles first); admin smoke script not run on every deploy. | Open |
+| 33 | Whole-release independent reviews were skipped for some releases (Individual Fund, OD2). | Recorded risk |
+
+## B. Deferred earlier, now built (do not re-open)
+
+| Item | Built in | Evidence |
+|---|---|---|
+| Scorer V2 (monthly, 7 metrics) and retirement of Scorer V1 (`fund_scores` dropped) | `sv2-rc` .. `sv2-rc5`, `sv2-retire-rc4` (0097) | `backend/app/services/analytics/scorer_v2/`; `tests/test_no_legacy_scorer.py` |
+| Cap-wise composition, stock-level overlap, look-through, asset-allocation look-through, stock fundamentals (P/E, P/B) | Sub-project 2 (Oct 2026) | `lookthrough.py`, `cap_allocation.py`, `overlap.py`, `asset_allocation_lookthrough.py` |
+| Scenario simulator and drawdown / stress tests | Sub-project 1 | `scenario_engine.py`, `api/scenarios.py` (hypotheticals flagged) |
+| Capital gains (short/long term) report and Tax area, tax rules admin | `mf-rc` (Tax area), `tax-d3d4-rc7` | `api/tax_gains.py`, `services/tax/` |
+| PDF export of Analytics and reports | `m4-rc` | `services/export/`, `api/export.py` (the "hidden export button" note in the archive is superseded) |
+| Gold and Real Estate asset classes (PRD-07, PRD-08) | `gre-rc` .. `gre-rc5` (0085-0096) | `api/gold.py`, `api/real_estate.py`, `services/gold/`, `services/real_estate/` |
+| Explore (fund discovery) and Debt Explorer | `explore-rc*`, `debt-rc*` | `api/explore_*.py` |
+| Vault (documents), Journal, Reminders and notifications, Contacts, Folio health, Net worth, Planning (scenarios, what-if), Admin console | `mf-rc*` and later | `api/vault.py`, `journal.py`, `reminders.py`, `notifications.py`, `contacts.py`, `folio_health.py`, `networth.py`, `what_if.py`, `api/admin/` |
+| Head of Family change with two-code confirmation and contact-change safeguard | change-requests release, `m1-rc`..`qa5-rc` | `services/auth/head_change.py` |
+| Manual Add Member | UI rounds | `AddMemberDialog.tsx` |
+| Real email OTP delivery (SES), Google sign-in, auth address guard | Sept 2026, `m1-rc` | `services/auth/` |
+| Deploy hardening H1 to H4 (disk pre-check, skip unchanged rebuild, one image for backend and worker, build before going live), disk alert | Oct-Nov 2026 | `deploy/leapswitch/scripts/lib-deploy.sh`, `check-disk.sh`, `docker-compose.yml` |
+| ADR-006 scheduled jobs (EventBridge to Fargate) | Replaced by VM cron | `crontab.leapswitch`; the AWS path is historical |
+| Missed-month alert for hand-imported factsheets | Run 2 | `check_manual_factsheets.py` |
+| Held-fund NAV refresh every run | 16 Nov 2026 | `dashboard/held_nav_refresh.py` |
+| Wealth totals, Home and Investments shares adding to 100.0 | qa-fixes | QA round 3 report |
+| PIN directory (India Post) | `qa-fixes-rc2` | `backend/data/pin_directory.csv.gz`, job `pin-directory-monthly` |
+| AWS RDS migration plan ("launch gate") | Postgres has been the staging database since 9 Sept 2026 | `decisions.md` |
+
+## C. Archive: original deferral notes (as written, newest code-truth copy)
+
+Statuses inside this archive are as of the date of each entry. Read section A first.
+
+---
 
 ## ⚠ PRIORITY 1 — Fund-manager factsheet access gaps (fix before the 10 Nov 2026 monthly job)
 
@@ -513,3 +593,15 @@ Deferred until manual Add Member is built (see "Profile redesign planning, manua
 | New indices are `active=True` before the printed-return check (L7) | Accepted by the handoff | the owner reviews the L7 report; switch a row off with one update if it fails |
 | UTI and Groww return tie check tolerance (1 percent) | Accepted | a wrong column is unlikely given the header proof |
 | A first-time deadlock between two accounts' locks in the Google auto-link loop | Very unlikely | needs mirror-image concurrent sign-ins |
+
+## Added 2026-12-11 (Gold and Real Estate program: known gaps, not built)
+
+- Reminder Keep and Snooze buttons on properties are no-ops (no endpoint).
+- The gold redemption question and the unit-split report control have no endpoint; the unit-split confirmation has no data source.
+- No rent-renewal reminder label on the front end.
+- Loan lender name and the "I know the balance" option are absent.
+- Ready Reckoner difference amount and per-owner value shares need new backend fields.
+- Physical-gold estimated cost needs preview fields from the backend.
+- SGB payloads lack the interest-card rows, scheme code and ISIN, subscription window and held-since fields.
+- The PIN directory CSV is not seeded (the monthly job loads it).
+- The add screen has no rough-entry remainder text.

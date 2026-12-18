@@ -1,3 +1,8 @@
+> **Status: Historical.** Last verified against code: 2026-12-18 (`36a7d8f1`, Alembic 0099).
+> This document describes the earlier AWS staging path (ECS Fargate, RDS, ALB, EventBridge), built in Sept 2026 and cost-reduced on 1 Oct 2026.
+> Staging has since moved to a single LeapSwitch/CloudPe VM with Docker Compose, Caddy and cron. Current operations: `Docs/Operations-and-Deployment.md`
+> and `deploy/leapswitch/README.md`. Postmark was removed (Amazon SES is the email provider) and CAS/Vault files now use S3-compatible CloudPe object storage; see `Docs/Operations-and-Deployment.md` section 9. Facts below were true at the date written and are not re-verified; whether any AWS resource still exists is unverified.
+
 # CAS-File S3 Storage + PAN/Postmark Secrets — Infrastructure Plan
 
 **Who this is for:** whoever runs this against the real AWS account (your manager). It assumes familiarity with `terraform` and `git`, but no prior context on this specific feature.

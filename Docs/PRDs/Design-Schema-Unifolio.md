@@ -2,12 +2,27 @@
 artifact: design-schema
 version: "1.0"
 created: 2026-07-22
-status: draft
+status: current
+updated: 2026-12-18
+last_verified_against_code: "2026-12-18 (36a7d8f1, tag qa-fixes-rc2)"
 product: Unifolio
 scope: Cross-product (all MF MVP modules)
 ---
 
 # Design Schema: Unifolio
+
+> **Status: Current.** The core tokens below (light and dark colour, DM Sans and Manrope type scale) match `frontend/src/styles/tokens.css` as of 18 Dec 2026. The system has grown since v1.0; the additions are listed here and the code files are the source for exact values. Visual direction for the redesigned pages comes from the owner's mockup PDFs (`Docs/Web app UI mockups MFs.pdf`, `Docs/Unifolio Colour Palette.pdf`), which win over this file where they differ.
+>
+> **Additional token files (not described in v1.0)**
+>
+> | File | What it holds |
+> |---|---|
+> | `frontend/src/styles/tokens.css` | The core tokens in this document (colour, type scale, spacing), light and dark |
+> | `frontend/src/styles/palette-tokens.css` | Data-visualisation series (`--c1` to `--c8`) and semantic colours (`--pos`, `--warn`, `--neg`, `--info`, each with text and tint variants). Light is default; dark follows the system or `data-theme` |
+> | `frontend/src/styles/auth-tokens.css` | Tokens for the sign-up and sign-in screens (`--auth-*`) |
+> | `frontend/src/shell/theme/` | Shell variables (`--shell-*`) for the navigation shell |
+>
+> Guard tests keep these honest: `palette-tokens.test.ts`, `greenButtonText.guard.test.ts` and the shell token test (`shellTokensReachable.test.ts`). Shared components are in `frontend/src/components/` (see `Docs/Frontend-Architecture.md` section 8).
 
 ## Purpose
 

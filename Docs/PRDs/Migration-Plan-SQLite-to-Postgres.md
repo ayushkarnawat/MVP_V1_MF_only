@@ -2,12 +2,16 @@
 artifact: migration-plan
 version: "1.0"
 created: 2026-08-04
-status: draft
+status: historical
+updated: 2026-12-18
+last_verified_against_code: "2026-12-18 (36a7d8f1, Alembic 0099)"
 product: Unifolio
 scope: Data layer (SQLite local development → AWS RDS PostgreSQL production)
 ---
 
 # Data Layer Migration Plan: SQLite → AWS RDS PostgreSQL
+
+> **Status: Historical (largely executed).** The move off SQLite happened: staging has run on PostgreSQL since September 2026, first on AWS RDS and now on PostgreSQL 16 in Docker on the LeapSwitch VM (ADR-009). Local development still uses SQLite by default; the Postgres-only tests run against a Postgres container (`pytest -m postgres`; CI service `postgres:16`). All schema changes are Alembic migrations (head 0099). **There is no production environment yet**, so the "production cutover" parts of this plan have not been exercised. Read the "RDS" wording below as "the PostgreSQL host" (ADR-009). Current database facts: `Database-Schema-Unifolio.md`; operations: `Docs/Operations-and-Deployment.md`.
 
 ## Purpose
 

@@ -3,12 +3,23 @@ artifact: prd
 version: "1.5"
 created: 2026-07-22
 updated: 2026-11-04
-status: draft
+status: current-with-addendum
+reviewed: 2026-12-18
+addendum_verified_against_code: "2026-12-18 (36a7d8f1, tag qa-fixes-rc2, Alembic 0099); body text not re-verified"
 product: Unifolio
 module: Signup & Onboarding
 ---
 
 # PRD: Signup & Onboarding (Questionnaire-Based, Game-Like Setup Flow)
+
+> **Status addendum (18 Dec 2026; the body below is the original requirement text, not rewritten).** What changed in the build since this PRD was last edited:
+> - Sign-up and sign-in were redesigned in PRD-05; **PRD-05 wins** over FR-2 here. Real e-mail OTP delivery is live through Amazon SES (ADR-011); Google sign-in exists.
+> - The goals question became multi-select with six life goals (migration `0053`).
+> - Members can be added manually (`AddMemberDialog.tsx`); Head of Family changes need two-code confirmation (ADR-007).
+> - PAN is stored encrypted per household member; consent is recorded append-only and re-asked when the text changes (ADR-012, ADR-013). "No PAN, ever" no longer holds.
+> - "MF-only" in the Out of Scope list is no longer true of the product: Gold and Real Estate (PRD-07, PRD-08), Vault, Tax, Journal and Explore are built. Onboarding itself still centres on CAS import. Broker-account linking and advisor-assisted onboarding remain not built (`DEFERRED_FEATURES.md`).
+> - Module map and status of every PRD: `Docs/PRDs/PRD-00-Product-Overview.md`.
+
 
 ## Overview
 
@@ -502,6 +513,31 @@ This PRD's Solution Design and UX sections are intentionally structural, not vis
 actual look, motion, and microcopy are correctly a Design Brief job, not a PRD job. The
 list above is what has to survive that handoff so the two documents don't contradict
 each other later.
+
+## As built (reconciliation with code, 18 Dec 2026)
+
+Checked against `36a7d8f1` (`qa-fixes-rc2`). **Status** values: Built, Changed (built differently from the text above), Removed, Not built, Not re-verified. Where this table and the body above differ, this table wins.
+
+| Requirement | Status | As built (code) |
+|---|---|---|
+| FR-1 pacing, not game mechanics | Not re-verified | Design principle; no points or badges exist in `frontend/src/features/auth/` |
+| FR-2 passwordless: phone OTP, Google, e-mail OTP; phone always verified | Built, Changed | Screens in `features/auth/redesign/` (`SignupPhoneEntry`, `SignupCode`, `LoginEntry`, `LoginCode`, `EmailCode`, `GoogleButton`). Sign-up and sign-in were redesigned in PRD-05, which wins. OTP e-mail goes through SES (ADR-011). |
+| FR-2a 6-digit OTP, resend and retry | Built | `OtpPanel.tsx`, `OtpVerify.tsx`; rate limits by the auth request guard (migration 0054). |
+| FR-2a PIN or biometric return login | Not built | No PIN or biometric flow found in `features/auth/`; carried by `DEFERRED_FEATURES.md`. |
+| FR-2b landing with Sign Up and Log In | Built | `Landing.tsx` and the desktop auth page. |
+| FR-3 trust statement before data is asked | Built (wording not re-verified) | Auth showcase and privacy copy (`AuthShowcasePanel.tsx`, `TrustPrimer` usage); consent is recorded append-only (ADR-013). |
+| FR-4 behaviour-based investor type | Built | Step `q2_investing`; stored in `users.investor_type`. |
+| FR-5 goals | Built, Changed | Step `q3_purpose`; one to six of six life goals in `users.primary_goals` (migration 0053). |
+| FR-6 members detected from the first CAS | Built | Member detection after upload (`PeopleFoundDialog.tsx`, ADR-012). Manual add exists in the app (`AddMemberDialog`). |
+| FR-7, FR-7a skippable and back-navigable | Changed | Desktop screen 4 requires both answers; Back keeps answers (`onboardingHistory.ts`). Mobile keeps its own skippable screens. |
+| FR-7 (second), progress indicator | Built | `redesign/StepProgress.tsx`. |
+| FR-8 resumable onboarding | Built | `users.onboarding_step`, `onboardingResume.ts`. Saved steps: `landing, phone, otp, q1_name, q2_investing, q3_purpose, cas_upload, connect_accounts, all_set, done` (`onboardingSteps.ts`); `connect_accounts` and `all_set` are never saved as the resume step. |
+| FR-9 CAS import is the conclusion of onboarding | Built | Step `cas_upload` (`SoloCasUpload.tsx`, import components in `features/import/`). Two paths: upload a PDF, or request one from CAMS (`ImportPathChoice`, `RequestCamsPath`). |
+| FR-10 to FR-14 per-member upload cards, queue, batch parse | Removed | The family upload subsystem (`FamilyImportFlow`) is gone from the code. One CAS now brings every person found in it; people are matched by PAN claim at upload time. |
+| HNI treatment: one flow, not two | Built | One flow for all users. |
+| Connected accounts and "all set" screens | Built (new) | `redesign/ConnectAccounts.tsx`, `redesign/AllSet.tsx` (informational; no account linking). |
+
+**Open items.** PIN or biometric login is the only requirement of this PRD still unbuilt. Onboarding microcopy was not re-read.
 
 ## Open Questions
 

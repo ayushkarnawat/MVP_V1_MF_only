@@ -1,5 +1,8 @@
 # PRD: Auth Flow Redesign (Phone-First, Sequential Signup)
 
+> **Status addendum (18 Dec 2026).** Built and live on staging (M1 release). The staging environment named below as "AWS (RDS Postgres, ECS Fargate, SES)" is now the LeapSwitch VM (ADR-009); e-mail is still Amazon SES. Auth details as built: ADR-010 (phone anchor, OTP), ADR-011 (SES), ADR-013 (consent), the auth request guard (migration `0054`, `auth_request_guard` table) and Head of Family safeguards (ADR-007). Routes: `Docs/API-Reference.md` (`auth` section).
+
+
 **Status:** Draft for review. No code has been written. Per explicit
 instruction, this document (plus its two companions) is the deliverable for this pass —
 implementation begins only after review and a separate go-ahead.
@@ -39,8 +42,7 @@ This drops the design to **zero new tables**: one existing table altered
 
 ### Target Users
 
-Same as PRD-02: first-time retail and HNI investors signing up for Unifolio, on the AWS
-staging environment (RDS Postgres, ECS Fargate, SES) — this is not a localhost-only
+Same as PRD-02: first-time retail and HNI investors signing up for Unifolio, on the staging environment (originally AWS RDS, ECS Fargate and SES; since Oct 2026 the LeapSwitch VM with PostgreSQL and SES) — this is not a localhost-only
 design.
 
 ## Goals & Success Metrics
@@ -356,6 +358,27 @@ new AWS infrastructure.
   infrastructure. What's still *not* built: an abandoned `pending_identity_
   verifications` row (phone verified, email never finished) is still never purged — see
   Open Questions and `DEFERRED_FEATURES.md` if that gap needs closing too.
+
+## As built (reconciliation with code, 18 Dec 2026)
+
+Checked against `36a7d8f1` (`qa-fixes-rc2`). Routes are in `backend/app/api/auth.py` (24 routes, `Docs/API-Reference.md` section `auth`). Where this table and the body above differ, this table wins.
+
+| Requirement | Status | As built |
+|---|---|---|
+| FR-1, FR-2 phone first, OTP request row | Built | `POST /auth/otp/request`; table `otp_requests`; the auth request guard (`auth_request_guard`, migration 0054, job `clean_auth_guard`) rate-limits by device and address. |
+| FR-3 phone verified creates a pending identity, not a user | Built | `POST /auth/otp/verify`; table `pending_identity_verifications`. |
+| FR-4, FR-5 e-mail step and signup completion | Built | `POST /auth/signup/email`, `POST /auth/email-otp/request`, `POST /auth/email-otp/verify`; e-mail goes through SES (ADR-011). |
+| FR-6 onboarding continues | Built | PRD-02 (`users.onboarding_step`). |
+| FR-7 Google sign-in kept | Built | `POST /auth/oauth/google`; link-account prompt (`LinkAccountPrompt.tsx`). |
+| FR-8, FR-8a login by phone; unknown number does not create an account | Built | Login screens `LoginEntry`, `LoginCode`; unknown numbers are sent to sign-up. The "silent account creation" issue described below is fixed. |
+| FR-9 `otp_requests` retention | Built | Unverified rows are purged after 30 days (`STALE_UNVERIFIED_RETENTION_DAYS` in `services/auth/otp.py`); pending verifications are deleted when signup completes. |
+| Sessions | Built | `POST /auth/session/refresh`, `GET /auth/me`, `PATCH /auth/me`; bearer tokens in `sessions`. |
+| Account deletion and reactivation | Added | `POST /auth/account-deletion`, `POST /auth/reactivate` (30-day grace). |
+| Contact change safeguard | Added | `/auth/contact-change/*` with an e-mailed reversal link (ADR-007). |
+| Head of Family change | Added | `/auth/head-change/*` (two codes, 24-hour undo window, 7-day lock; ADR-007). |
+| Sign-in visuals | Changed | Redesigned to the owner's PDFs (one-viewport fit, `features/auth/redesign/`); tokens in `styles/auth-tokens.css`. |
+
+**Open items.** The IP geolocation enrichment deferred in this PRD is still not built. PIN or biometric login is still not built (PRD-02).
 
 ## Open Questions
 

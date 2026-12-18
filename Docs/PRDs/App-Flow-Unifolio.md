@@ -1,14 +1,143 @@
 ---
 artifact: app-flow
-version: "1.2"
+version: "2.0"
 created: 2026-07-22
-updated: 2026-08-05
-status: draft
+updated: 2026-12-18
+status: current
+last_verified_against_code: "2026-12-18 (36a7d8f1, tag qa-fixes-rc2, Alembic head 0099)"
 product: Unifolio
-scope: Cross-product (all MF MVP modules)
+scope: Web application, all modules
 ---
 
 # App Flow: Unifolio
+
+> **Status: Current (v2.0, 18 Dec 2026).** Part A (below) is the navigation map of the web app as built. Part B (from "Purpose" onward) is the original v1.2 MF-MVP flow document (screens S1 to S22, July to Aug 2026). Part B is kept for the reasoning and the onboarding and import sub-flows; **where it names screens or navigation that differ from Part A, Part A wins.** Engineering view of the same code: `Docs/Frontend-Architecture.md`.
+
+## Part A: Navigation map as built
+
+### A.1 What loads first (`frontend/src/main.tsx`)
+
+The path is read before React Router exists, in this order:
+
+| Path | Screen | Login needed |
+|---|---|---|
+| `/print/report` | PDF report template (`PrintReport`) | No (signed export pass token) |
+| `/print/document` | Single-document PDF (for example the tax report) | No (signed token) |
+| `/print/analytics...` | Older Analytics PDF | No (token in query string) |
+| `/legal/terms`, `/legal/privacy` | Public legal pages | No |
+| `/undo-head-change`, `/reverse-contact-change` | Links in security e-mails (ADR-007) | No |
+| anything else | The app (`App.tsx`) | See A.2 |
+
+The admin console is a separate single-page app (`admin.html`, host `admin.unifolio.in`) with its own router and its own e-mail-code sign-in (ADR-021).
+
+### A.2 The auth and onboarding gate (`frontend/src/App.tsx`)
+
+| State | What the user sees |
+|---|---|
+| Loading | Spinner |
+| Account pending deletion | Pending-deletion screen (reactivate, or wait) |
+| Mobile viewport (under 768 px, or a `/mobile` path) | Mobile landing, then sign-up or sign-in, then onboarding, then the mobile app (`MobileRoot`) |
+| Desktop, not signed in | Sign-up and sign-in flow (PRD-05) |
+| Desktop, signed in, onboarding not complete | Onboarding flow (PRD-02): questionnaire, family members, first CAS upload |
+| Desktop, onboarded | Re-consent gate if consent text changed (ADR-013), then the shell |
+| Development build only | `/dev/auth-screens` catalogue of the auth screens |
+
+### A.3 The shell
+
+After the gate, the customer app is one shell (`frontend/src/shell/`): a left navigation, a scope switcher (family or one member), an Add Data menu and the page area. Pages are registered one file per route in `frontend/src/shell/routes/` and loaded lazily. Navigation groups by the registry's `section` field: **main** (Home, Portfolio, Explore, Planning, Liabilities), **portfolio** (Equity, Mutual Fund, Debt, Direct Stocks, US Stock, FDs & bonds, Gold, Real Estate, Others) and **footer** (Contacts, Profile, Help & Support). Routes with no section (for example Explore sub-pages and Notifications) are reachable from inside pages. Scope is `family-or-member` (43 routes: the scope switcher applies) or `none` (24 routes).
+
+### A.4 Registered routes (67)
+
+Generated from `frontend/src/shell/routes/*.route.tsx`. **Status** is the registry's own flag: `live` is built; `placeholder` renders a placeholder page.
+
+| Path | Label | Section | Layout | Scope | Status | Page module | Route file |
+|---|---|---|---|---|---|---|---|
+| `/contacts` | Contacts | footer | app | family-or-member | live | `src/features/contacts/ContactsPage` | `contacts.route.tsx` |
+| `/explore/amcs/:amcKey` | Explore |  | app | family-or-member | live | `src/features/explore/AmcPage` | `explore-amc.route.tsx` |
+| `/explore/categories/:categoryKey` | Explore |  | app | family-or-member | live | `src/features/explore/CategoryPage` | `explore-category.route.tsx` |
+| `/explore/compare` | Explore |  | app | family-or-member | live | `src/features/explore/FundComparePage` | `explore-compare.route.tsx` |
+| `/explore/funds/:schemeId` | Explore |  | app | family-or-member | live | `src/features/explore/ExploreFundPage` | `explore-fund.route.tsx` |
+| `/explore/methodology` | Explore |  | app | family-or-member | live | `src/features/explore/components/MethodologyPage` | `explore-methodology.route.tsx` |
+| `/explore/screener` | Explore |  | app | family-or-member | live | `src/features/explore/ScreenerPage` | `explore-screener.route.tsx` |
+| `/explore/search` | Explore |  | app | family-or-member | placeholder | `../layout/PlaceholderPage` | `explore-search.route.tsx` |
+| `/explore/stocks/:isin` | Explore |  | app | family-or-member | live | `src/features/explore/StockFundsPage` | `explore-stock.route.tsx` |
+| `/explore/watchlist` | Explore |  | app | family-or-member | live | `src/features/explore/WatchlistPage` | `explore-watchlist.route.tsx` |
+| `/explore` | Explore | main | app | family-or-member | live | `src/features/explore/ExplorePage` | `explore.route.tsx` |
+| `/help` | Help & Support | footer | app | none | placeholder | `../layout/PlaceholderPage` | `help.route.tsx` |
+| `/home` | Home | main | app | family-or-member | live | `src/features/home/HomePage` | `home.route.tsx` |
+| `/import` | Add data |  | focus | none | live | `../wrappers/ImportWrapper` | `import.route.tsx` |
+| `/liabilities` | Liabilities | main | app | none | placeholder | `../layout/PlaceholderPage` | `liabilities.route.tsx` |
+| `*` | Page not found |  | app | none | live | `../layout/NotFoundPage` | `not-found.route.tsx` |
+| `` | Notifications |  | app | none | live | `src/features/notifications/NotificationsPage` | `notifications.route.tsx` |
+| `/planning` | Planning | main | app | none | live | `src/features/planning/PlanningPage` | `planning.route.tsx` |
+| `/portfolio/debt` | Debt | portfolio | app | family-or-member | placeholder | `../layout/PlaceholderPage` | `portfolio-debt.route.tsx` |
+| `/portfolio/equity/direct-stocks` | Direct Stocks | portfolio | app | family-or-member | placeholder | `../layout/PlaceholderPage` | `portfolio-equity-direct-stocks.route.tsx` |
+| `/portfolio/equity/fds-bonds` | FDs & bonds | portfolio | app | family-or-member | placeholder | `../layout/PlaceholderPage` | `portfolio-equity-fds-bonds.route.tsx` |
+| `/portfolio/equity/us-stocks` | US Stock | portfolio | app | family-or-member | placeholder | `../layout/PlaceholderPage` | `portfolio-equity-us-stocks.route.tsx` |
+| `/portfolio/equity` | Equity | portfolio | app | none | live | `` | `portfolio-equity.route.tsx` |
+| `` |  |  | app | family-or-member | live | `src/features/gold/AddGoldRoute` | `portfolio-gold-add.route.tsx` |
+| `` |  |  | app | family-or-member | live | `src/features/gold/GoldHoldingRoute` | `portfolio-gold-holding.route.tsx` |
+| `` |  |  | app | family-or-member | live | `src/features/gold/GoldHoldingRoute` | `portfolio-gold-past.route.tsx` |
+| `` | Gold | portfolio | app | family-or-member | live | `src/features/gold/GoldDashboardRoute` | `portfolio-gold.route.tsx` |
+| `/portfolio/mutual-funds/allocation` | Allocation |  | app | family-or-member | live | `src/features/mutual-funds/allocation/AllocationPage` | `portfolio-mutual-funds-allocation.route.tsx` |
+| `/portfolio/mutual-funds/analytics` | Other Analytics |  | app | family-or-member | live | `src/features/mutual-funds/other/OtherAnalyticsPage` | `portfolio-mutual-funds-analytics.route.tsx` |
+| `/portfolio/mutual-funds/funds/:schemeId/insights` | Fund Insights |  | app | family-or-member | live | `src/features/individual-fund/InsightsPage` | `portfolio-mutual-funds-fund-insights.route.tsx` |
+| `/portfolio/mutual-funds/funds/:schemeId/overlap` | Fund Overlap |  | app | family-or-member | live | `src/features/individual-fund/OverlapPage` | `portfolio-mutual-funds-fund-overlap.route.tsx` |
+| `/portfolio/mutual-funds/funds/:schemeId` | Fund Overview |  | app | family-or-member | live | `src/features/individual-fund/OverviewPage` | `portfolio-mutual-funds-fund.route.tsx` |
+| `/portfolio/mutual-funds/history` | History |  | app | family-or-member | live | `../wrappers/HistoryWrapper` | `portfolio-mutual-funds-history.route.tsx` |
+| `/portfolio/mutual-funds/holdings/x-ray` | Holdings |  | app | family-or-member | live | `src/features/mutual-funds/holdings/HoldingsPage` | `portfolio-mutual-funds-holdings-xray.route.tsx` |
+| `/portfolio/mutual-funds/holdings` | Holdings |  | app | family-or-member | live | `src/features/mutual-funds/holdings/HoldingsPage` | `portfolio-mutual-funds-holdings.route.tsx` |
+| `/portfolio/mutual-funds/journal` | Journal |  | app | family-or-member | live | `src/features/journal/JournalPage` | `portfolio-mutual-funds-journal.route.tsx` |
+| `/portfolio/mutual-funds/overlap/compare/:fundA/:fundB` | Fund comparison |  | app | family-or-member | live | `src/features/individual-fund/ComparePage` | `portfolio-mutual-funds-overlap-compare.route.tsx` |
+| `/portfolio/mutual-funds/overlap` | Overlap |  | app | family-or-member | live | `src/features/mutual-funds/overlap/OverlapPage` | `portfolio-mutual-funds-overlap.route.tsx` |
+| `/portfolio/mutual-funds/performance` | Performance |  | app | family-or-member | live | `src/features/mutual-funds/performance/PerformancePage` | `portfolio-mutual-funds-performance.route.tsx` |
+| `/portfolio/mutual-funds/tax-and-gains` | Tax & Gains |  | app | family-or-member | live | `src/features/mutual-funds/tax-gains/TaxGainsHost` | `portfolio-mutual-funds-tax-and-gains.route.tsx` |
+| `/portfolio/mutual-funds/transactions` | Transactions |  | app | family-or-member | live | `src/features/mutual-funds/transactions/TransactionsPage` | `portfolio-mutual-funds-transactions.route.tsx` |
+| `/portfolio/mutual-funds/vault/by-folio` | Vault |  | app | family-or-member | live | `src/features/mutual-funds/vault/VaultScreen` | `portfolio-mutual-funds-vault-by-folio.route.tsx` |
+| `/portfolio/mutual-funds/vault` | Vault |  | app | family-or-member | live | `src/features/mutual-funds/vault/VaultScreen` | `portfolio-mutual-funds-vault.route.tsx` |
+| `/portfolio/mutual-funds/what-if` | What-If |  | app | family-or-member | live | `src/features/mutual-funds/whatif/WhatIfHost` | `portfolio-mutual-funds-what-if.route.tsx` |
+| `/portfolio/mutual-funds` | Mutual Fund | portfolio | app | family-or-member | live | `src/features/mutual-funds/overview/OverviewPage` | `portfolio-mutual-funds.route.tsx` |
+| `/portfolio/others` | Others | portfolio | app | family-or-member | placeholder | `../layout/PlaceholderPage` | `portfolio-others.route.tsx` |
+| `` |  |  | app | family-or-member | live | `src/features/real-estate/AddPropertyRoute` | `portfolio-real-estate-add.route.tsx` |
+| `` | Real Estate |  | app | family-or-member | live | `src/features/real-estate/PropertyDetailRoute` | `portfolio-real-estate-property.route.tsx` |
+| `` | Real Estate | portfolio | app | family-or-member | live | `src/features/real-estate/RealEstateDashboardRoute` | `portfolio-real-estate.route.tsx` |
+| `/portfolio` | Portfolio | main | app | family-or-member | live | `src/features/portfolio/PortfolioPage` | `portfolio.route.tsx` |
+| `/profile/connected-accounts` | Connected Accounts |  | app | none | live | `src/features/profile-v2/pages/comingSoonPages` | `profile-connected-accounts.route.tsx` |
+| `/profile/data-privacy` | Data & Privacy |  | app | none | live | `src/features/profile-v2/pages/DataPrivacyPage` | `profile-data-privacy.route.tsx` |
+| `` | Data sources |  | app | none | live | `src/features/assets-shared/DataSourcesRoute` | `profile-data-sources.route.tsx` |
+| `/profile/documents` | Documents |  | app | none | live | `src/features/profile-v2/pages/ProfileDocumentsPage` | `profile-documents.route.tsx` |
+| `/profile/family` | Family Members |  | app | none | live | `src/features/profile-v2/pages/FamilyPage` | `profile-family.route.tsx` |
+| `` | Folio health |  | app | none | live | `../wrappers/FolioHealthWrapper` | `profile-folio-health.route.tsx` |
+| `/profile/import-health` | Import health |  | app | none | live | `../wrappers/ImportHealthWrapper` | `profile-import-health.route.tsx` |
+| `/profile/personal` | Personal Information |  | app | none | live | `src/features/profile-v2/pages/PersonalInfoPage` | `profile-personal.route.tsx` |
+| `/profile/settings/import-history` | Import History |  | app | none | live | `src/features/profile-v2/pages/ImportHistoryPage` | `profile-settings-import-history.route.tsx` |
+| `/profile/settings/notifications` | Notifications |  | app | none | live | `../wrappers/NotificationsSettingsWrapper` | `profile-settings-notifications.route.tsx` |
+| `/profile/settings/preferences` | Preferences |  | app | none | live | `src/features/profile-v2/pages/comingSoonPages` | `profile-settings-preferences.route.tsx` |
+| `/profile/settings/security` | Security |  | app | none | live | `src/features/profile-v2/pages/comingSoonPages` | `profile-settings-security.route.tsx` |
+| `/profile/settings` | Settings |  | app | none | live | `src/features/profile-v2/pages/SettingsPage` | `profile-settings.route.tsx` |
+| `/profile/subscription` | Subscription & Billing |  | app | none | live | `src/features/profile-v2/pages/SubscriptionPage` | `profile-subscription.route.tsx` |
+| `/profile/tax` | Tax Information |  | app | none | live | `src/features/profile-v2/tax/TaxInformationRoute` | `profile-tax.route.tsx` |
+| `/profile` | Profile | footer | app | none | live | `` | `profile.route.tsx` |
+| `/` | Home |  | app | none | live | `` | `root.route.tsx` |
+
+Not in the table above: routes inside a page (tabs, drawers and modals such as the fund detail drawers) and the mobile app's own navigation (`frontend/src/mobile/`). Whether a registered route is reachable from the left navigation is decided by its `section` and `order` fields.
+
+### A.5 Where to read the details
+
+| Topic | Document |
+|---|---|
+| Sign-up and sign-in screens, OTP, consent | `Docs/PRDs/PRD-05-Auth-Flow-Redesign.md` |
+| Onboarding questionnaire and family upload | `Docs/PRDs/PRD-02-Signup-Onboarding.md` |
+| CAS upload and member detection | `Docs/PRDs/PRD-01-CAS-Parser-v2.md`, `Updated-CAS-App-Flow.md` |
+| Home and net worth | `Docs/PRDs/PRD-18-Home-and-Net-Worth.md` |
+| Mutual Funds pages | `Docs/PRDs/PRD-06-Mutual-Funds-Page-Redesign.md` |
+| Explore, Debt | `PRD-09-Explore.md`, `PRD-10-Debt-Explorer.md` |
+| Gold, Real Estate | `Docs/gold-real-estate/prds/` |
+| Vault, Tax, Journal, Reminders | `PRD-12`, `PRD-13`, `PRD-14`, `PRD-17` |
+
+---
+
+# Part B: Original MF-MVP flow (v1.2, historical reasoning)
 
 ## Purpose
 

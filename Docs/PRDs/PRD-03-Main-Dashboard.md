@@ -3,12 +3,22 @@ artifact: prd
 version: "1.3"
 created: 2026-07-22
 updated: 2026-07-22
-status: draft
+status: current-with-addendum
+reviewed: 2026-12-18
+addendum_verified_against_code: "2026-12-18 (36a7d8f1, tag qa-fixes-rc2, Alembic 0099); body text not re-verified"
 product: Unifolio
 module: Main Dashboard
 ---
 
 # PRD: Main Dashboard (Mutual Fund Holdings View)
+
+> **Status addendum (18 Dec 2026; the body below is the original requirement text, not rewritten).**
+> - Built as specified: FIFO holdings engine, allocation, SIPs, cash flow, snapshots, family aggregation, distributor comparison (FR-11, with AMFI ARN lookup cached in `arn_directory`).
+> - The main dashboard UI was redesigned and split: Home and net worth are PRD-18; the Mutual Funds pages are PRD-06; the screen map is in `App-Flow-Unifolio.md` Part A. Where a screen in this PRD differs from those documents, they win.
+> - Capital gains reporting is built (PRD-13). Equity look-through, overlap and cap-wise composition are built (see PRD-04 addendum).
+> - Known gap from earlier reviews: a held scheme with no obtainable NAV is handled by the held-NAV refresh every run (`dashboard/held_nav_refresh.py`); confirm the "NAV unavailable" treatment in the UI before relying on this PRD's wording.
+> - Module map and status of every PRD: `Docs/PRDs/PRD-00-Product-Overview.md`.
+
 
 ## Overview
 
@@ -264,6 +274,28 @@ Design Schema work — that level of detail isn't specified here.
 | Monthly snapshot | FR-8 | TBD |
 | Family aggregate + drill-down | FR-9–FR-10 | TBD |
 | Distributor comparison | FR-11–FR-11c, in scope for v1 | TBD, same window as other P1 items |
+
+## As built (reconciliation with code, 18 Dec 2026)
+
+Checked against `36a7d8f1` (`qa-fixes-rc2`). **Status** values: Built, Changed, Not re-verified. Where this table and the body above differ, this table wins. Every route below exists in both a per-member form (`/household-members/{member_id}/...`) and a family form (`/household/aggregate/...`) unless noted; see `Docs/API-Reference.md`.
+
+| Requirement | Status | As built |
+|---|---|---|
+| FR-1 holdings table fields | Built, Changed | `GET .../holdings` (FIFO engine, `backend/app/services/dashboard/holdings.py`). The UI is the Mutual Funds Holdings page (`frontend/src/features/mutual-funds/holdings/`, PRD-06), not the original S13/S14 dashboard. |
+| FR-2 Direct/Regular badge | Not re-verified | Plan type is stored on folios and schemes; badge rendering not re-checked. |
+| FR-3 today's gain needs same-day NAV | Not re-verified | NAV is refreshed for held funds on every NAV run (`dashboard/held_nav_refresh.py`); day's-change pop-up is a Home/MF feature (PRD-06, PRD-18). |
+| FR-4 shallow allocation | Built, Changed | `GET .../allocation`; plus the richer `portfolio-allocation`, `portfolio-summary`, `portfolio-value-series` routes (`api/portfolio.py`) and look-through allocation (PRD-04). |
+| FR-5, FR-6 active SIPs | Built | `GET .../sips` and `.../sips/monthly`. |
+| FR-7 cash flow from transactions | Built | `GET .../cash-flow`. |
+| FR-8 monthly snapshots, backfill | Built | `GET .../snapshots`, `.../snapshots/{month}`; table `portfolio_snapshots`. A transient NAV outage does not cache a wrong month. |
+| FR-9 family aggregate | Built | `/household/aggregate/*`. |
+| FR-10, FR-10a placeholder for members without data, Add data | Built, not re-verified in detail | Add Data menu is part of the shell (PRD-19); empty-member states not re-checked. |
+| FR-11, 11a, 11b, 11c distributor comparison, ARN lookup | Built | `GET .../distributor-comparison` (member and aggregate); ARN names cached in `arn_directory`, falling back to the raw ARN if AMFI fails or returns an unexpected body. |
+| Added since this PRD | New | Home and net worth (`api/home.py`, PRD-18); Individual Fund page (`api/fund_page.py`, 16 routes); capital gains (PRD-13); household member management (`POST/PUT /household-members`, merge, delete portfolio). |
+
+**Rules that still hold.** FIFO lots; money as `Decimal`; redemption and switch-out units and amounts are normalised positive at parse time; same-day purchase sorts before redemption; the transaction dedupe key is `(folio_id, date, amount, units, type)`.
+
+**Open items.** The "NAV unavailable" treatment for a held scheme with no obtainable NAV is still a design question (it was flagged in Phase 3 review); check the Holdings page before relying on it.
 
 ## Open Questions
 

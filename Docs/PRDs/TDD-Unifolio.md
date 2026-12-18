@@ -1,314 +1,152 @@
 ---
 artifact: tdd
-version: "1.1"
+version: "2.0"
 created: 2026-07-22
-updated: 2026-07-22
-status: draft
+updated: 2026-12-18
+status: current
+last_verified_against_code: "2026-12-18 (36a7d8f1, tag qa-fixes-rc2, Alembic head 0099)"
 product: Unifolio
-scope: MF MVP (all four modules)
+scope: Web application (mutual funds, Gold, Real Estate, Explore, Vault, Tax, Journal, Admin console)
 ---
 
-# Technical Design Document: Unifolio MF MVP
+# Technical Design Document: Unifolio
 
-## Purpose
+> **Status: Current (v2.0).** Rewritten on 18 Dec 2026. v1.1 (22 Jul 2026) described an MF-only MVP on AWS (RDS, S3, ECS Express Mode, EventBridge). The system as built is a larger web platform on a single LeapSwitch VM. This document is the architecture overview; it points to the detailed references instead of repeating them.
 
-This is the build-ready technical spec, synthesizing everything decided upstream. It
-does not re-derive decisions already made — it references them and adds what's still
-missing: system architecture, API surface, external-integration mechanics, background
-jobs, deployment, non-functional requirements, and testing strategy. Read alongside,
-not instead of: the four PRDs, the ADR set, the App Flow document, and the Database
-Schema.
+## 1. Purpose and reading order
 
-## System Architecture
+A new engineer should read, in order: `Docs/README.md` (index), this document, `Docs/PRDs/Database-Schema-Unifolio.md`, `Docs/API-Reference.md`, `Docs/Frontend-Architecture.md`, `Docs/Operations-and-Deployment.md`, then the PRD of the module being worked on. Decisions and their reasons: `Docs/PRDs/ADR-Technical-Stack-Decisions.md` (ADR-001 to 008) and `Docs/adr/` (ADR-009 to 025).
+
+## 2. System at a glance
+
+| Item | Fact | Source |
+|---|---|---|
+| Frontend | One React + Vite + TypeScript project that builds two single-page apps: the customer app (`index.html`) and the admin app (`admin.html`). The customer app also holds the print routes that PDF export renders | `frontend/`, ADR-001, ADR-021, ADR-019 |
+| Backend | One FastAPI application (a monolith, not microservices). 413 routes in 80 router modules; 118 tables; 98 Alembic migration files (head 0099) | `backend/app/main.py`, `Docs/API-Reference.md`, `Docs/PRDs/Database-Schema-Unifolio.md` |
+| Database | PostgreSQL 16 (Docker, on the VM). SQLite is for local development only. `transactions` and `nav_history` are range-partitioned by year | ADR-003, ADR-009, ADR-016 |
+| Hosting | One CloudPe (LeapSwitch) VM: Docker Compose services `postgres`, `backend`, `worker`, `caddy`; HTTPS by Caddy; cron for jobs. **Staging only; no production environment exists** | ADR-009, `Docs/Operations-and-Deployment.md` |
+| Object storage | S3-compatible LeapSwitch storage for backups, Vault documents and CAS files (CAS PDFs kept 30 days) | ADR-004 (amended), ADR-020 |
+| E-mail | Amazon SES (OTP codes, notifications, alerts) | ADR-011 |
+| Jobs | VM cron, 45 jobs run through `run-job.sh`; Admin job registry and history | ADR-017, `Docs/Background-Jobs-Reference.md` |
+| Money | `Decimal` in Python, `Numeric` in the database, decimal strings in JSON. Never float | ADR-015 |
+| Auth | Phone number is the account anchor, OTP sign-in, bearer session token; e-mail OTP for the e-mail identity; separate e-mail-code sign-in for admins | ADR-010, ADR-021 |
 
 ```mermaid
-%% High-level system boundary — components and external dependencies, not deployment topology
 flowchart LR
-    subgraph Client["Client"]
-        SPA["React SPA (Vite) - ADR-001"]
+    subgraph Client
+        SPA["React SPA (Vite)"]
+        ADM["Admin SPA"]
     end
-
-    subgraph Backend["Backend - FastAPI, ADR-002"]
-        Auth["Auth Service"]
-        Import["Import Service"]
-        Dashboard["Dashboard Service"]
-        Analytics["Analytics Service"]
-        Jobs["Background Jobs"]
+    subgraph VM["LeapSwitch VM (Docker Compose)"]
+        CADDY["Caddy (HTTPS, static bundles, reverse proxy)"]
+        API["backend: FastAPI (uvicorn, 3 workers)"]
+        WORK["worker: analytics recompute"]
+        PG[("PostgreSQL 16")]
+        CRON["cron to run-job.sh to Python jobs"]
+        CHROME["headless Chromium (PDF export, inside backend image)"]
     end
-
-    subgraph Storage["Storage"]
-        RDS[("AWS RDS PostgreSQL - ADR-003")]
-        S3[("AWS S3 - ADR-004, scoped")]
+    subgraph Ext["Outside services"]
+        OBJ[("S3-compatible object storage")]
+        SES["Amazon SES"]
+        SRC["Reference data sources: AMFI, NSE, mfapi.in, RBI, AMC sites, GDELT"]
     end
-
-    subgraph External["External Data Sources"]
-        MFAPI["mfapi.in - NAV"]
-        AMFITER["AMFI TER"]
-        AMFIAAUM["AMFI AAUM"]
-        AMFIARN["AMFI ARN Lookup"]
-        NSE["NSE Indices"]
-    end
-
-    SPA -- "REST / JSON" --> Auth
-    SPA -- "REST / JSON" --> Import
-    SPA -- "REST / JSON" --> Dashboard
-    SPA -- "REST / JSON" --> Analytics
-
-    Auth --> RDS
-    Import --> RDS
-    Import -.-> S3
-    Dashboard --> RDS
-    Analytics --> RDS
-
-    Jobs --> MFAPI
-    Jobs --> AMFITER
-    Jobs --> AMFIAAUM
-    Jobs --> AMFIARN
-    Jobs --> NSE
-    Jobs --> RDS
-    Jobs -.-> S3
+    SPA --> CADDY
+    ADM --> CADDY
+    CADDY --> API
+    API --> PG
+    API --> WORK
+    WORK --> PG
+    API --> OBJ
+    API --> SES
+    API --> CHROME
+    CHROME --> CADDY
+    CRON --> API
+    CRON --> PG
+    CRON --> SRC
+    CRON --> OBJ
 ```
 
-Four logical services within one FastAPI application (not four separate deployments —
-consistent with ADR-001's monolith-appropriate-at-this-team-size reasoning, applied
-identically to the backend): **Auth**, **Import**, **Dashboard**, **Analytics**, plus a
-**Background Jobs** component handling all external reference-data refresh. `Import`
-writes to S3 only for the scoped exceptions in ADR-004 (never the raw PDF); `Jobs` writes
-reference data to both RDS (structured, queryable) and S3 (raw cached payloads,
-per ADR-004's cache-layer rationale).
+## 3. Backend design
 
-## Component Design
+The backend is one FastAPI app. Business logic sits in `backend/app/services/<domain>/`, thin routers in `backend/app/api/`, SQLAlchemy models in `backend/app/models/`, Alembic migrations in `backend/alembic/versions/`, jobs in `backend/scripts/jobs/`.
 
-### Auth Service
-Owns: `otp_requests`, `sessions` (Database Schema). Endpoints: request OTP, verify OTP
-(creates session), refresh session. No password anywhere, per PRD-02 FR-2. Foundational
-only — full policy (rate-limiting, lockout) is the deferred Auth/Security PRD's job; this
-service implements the base flow that PRD unblocks against.
-
-### Import Service
-Owns: `imports`, `folios`, `transactions`, `schemes` (writes on first-encounter). Implements
-PRD-01's full two-phase parse/confirm flow: upload → `casparser` invocation → confidence
-scoring against `schemes` → Import Review payload → confirm → dedupe-constrained
-insert into `transactions`. Also implements PRD-01/03's Ongoing Data Addition — the same
-endpoints serve both onboarding's first import and the dashboard's Add Data re-entry
-(App Flow S8, reached from both S6/S7 and S16).
-
-### Dashboard Service
-Owns: read paths over `folios`/`transactions`/`portfolio_snapshots`, plus write path for
-`portfolio_snapshots` (computed, not user-submitted). Implements PRD-03's holdings
-table, allocation summary, SIP detection, cash flow, family aggregate (computed default
-per App Flow's Design Principle 5), and distributor comparison (reading `arn_directory`,
-never blocking on it per PRD-03 FR-11b).
-
-### Analytics Service
-Owns: read paths over `nav_history`/`scheme_ter`/`scheme_aaum`/`benchmark_index_history`/
-`fund_scores`, computing PRD-04's category ranking, category-average comparison,
-benchmark XIRR, weighted TER, and scorer display on read (no per-user analytics tables
-— see Database Schema's `fund_scores` design note on why portfolio-level scores are
-computed, not stored).
-
-### Background Jobs
-Not user-facing. Scheduled and on-demand jobs refreshing reference data — see
-Background Jobs section below for the full list, cadence, and automation approach per
-source.
-
-## API Surface (representative, not exhaustive)
-
-Full OpenAPI spec is an implementation artifact, not reproduced here — this is the
-shape, grouped by service, enough to confirm nothing from the PRDs is missing an
-endpoint home.
-
-| Endpoint | Method | Service | PRD Reference |
-|---|---|---|---|
-| `/auth/otp/request` | POST | Auth | PRD-02 FR-2 |
-| `/auth/otp/verify` | POST | Auth | PRD-02 FR-2 |
-| `/imports` | POST | Import | PRD-01 (upload) |
-| `/imports/{id}/parse` | POST | Import | PRD-01 FR-9 (preview, no DB write) |
-| `/imports/{id}/confirm` | POST | Import | PRD-01 FR-9–FR-11 |
-| `/household-members` | GET/POST | Dashboard | PRD-02 FR-5, App Flow S7 |
-| `/household-members/{id}/holdings` | GET | Dashboard | PRD-03 FR-1–FR-3 |
-| `/household-members/{id}/cash-flow` | GET | Dashboard | PRD-03 FR-7 |
-| `/household-members/{id}/snapshots` | GET | Dashboard | PRD-03 FR-8 |
-| `/household/aggregate` | GET | Dashboard | PRD-03 FR-9, App Flow S14 default |
-| `/funds/{scheme_id}/distributor-comparison` | GET | Dashboard | PRD-03 FR-11 |
-| `/analytics/household-members/{id}/allocation` | GET | Analytics | PRD-04 FR-1–FR-2 (built 2026-08-10: granular `by_category` + re-exposed `by_amc`; distinct route/prefix from Dashboard's pre-existing `/household-members/{id}/allocation` coarse `by_asset_class`/`by_amc` view — the two are intentionally separate, not a collision) |
-| `/analytics/household/aggregate/allocation` | GET | Analytics | PRD-04 FR-1–FR-2 (family aggregate, built 2026-08-10) |
-| `/funds/{scheme_id}/category-rank` | GET | Analytics | PRD-04 FR-3–FR-4 |
-| `/funds/{scheme_id}/score` | GET | Analytics | PRD-04 FR-5–FR-7 |
-| `/household-members/{id}/benchmark-comparison` | GET | Analytics | PRD-04 FR-8–FR-9 |
-
-## Key Flows (sequence)
-
-### CAS Import (first-time or ongoing — same flow, per App Flow)
-
-```mermaid
-sequenceDiagram
-    participant U as User (SPA)
-    participant I as Import Service
-    participant P as casparser
-    participant DB as Postgres
-
-    U->>I: POST /imports (file + password)
-    I->>P: parse(file, password)
-    alt parse fails
-        P-->>I: error (wrong password / scanned / wrong type / generic)
-        I-->>U: specific error message (PRD-01 FR-12-14)
-    else parse succeeds
-        P-->>I: raw parser output
-        I->>DB: match schemes, score confidence, classify direct/regular
-        I-->>U: Import Review preview (no writes yet)
-        U->>I: POST /imports/{id}/confirm
-        I->>DB: insert transactions (dedupe constraint enforced)
-        DB-->>I: N new, M duplicates skipped
-        I-->>U: confirmation result
-    end
-```
-
-### Dashboard Load (family aggregate default)
-
-```mermaid
-sequenceDiagram
-    participant U as User (SPA)
-    participant D as Dashboard Service
-    participant DB as Postgres
-
-    U->>D: GET /household/aggregate
-    D->>DB: count household_members for user
-    alt more than one member
-        D->>DB: aggregate holdings across all members
-        DB-->>D: combined holdings
-        D-->>U: family aggregate view (App Flow S14)
-    else single member (no family set up)
-        D->>DB: fetch that member's holdings only
-        DB-->>D: holdings
-        D-->>U: per-member view (App Flow S13)
-    end
-```
-
-## External Integrations
-
-| Source | Data | Refresh Cadence | Automation Approach | Cache Target |
-|---|---|---|---|---|
-| `mfapi.in` | NAV (current + historical, full scheme universe) | Daily | Direct API calls (existing integration, already built per PRD-01) | `nav_history` (Postgres) |
-| AMFI TER page | Scheme-wise TER | Monthly (per AMFI's disclosure cadence) | **Resolved, concretely** (live-verified 2026-08-10): `GET /api/populate-ter-month?year=<FY>` (e.g. `"2025-2026"`) lists months with data; `GET /api/populate-te-rdata-revised?MF_ID=All&Month=<MM-YYYY>&strCat=-1&strType=-1&page=N&pageSize=N` returns `Scheme_Name` (plan-generic), `R_TER`/`D_TER`. No shared join key with local `schemes` — matched by fuzzy name (stdlib `difflib`, same idiom as PRD-01's scheme matching). Full request/response detail in `Docs/superpowers/plans/2026-08-10-phase-4-analytics-backend-design.md`. | `scheme_ter` (Postgres) |
-| AMFI AAUM page | Scheme-wise AAUM | Quarterly | **Resolved, concretely** (live-verified 2026-08-10): `GET /api/average-aum-schemewise?strType=Typewise&MF_ID=0` cascades financial-year → period → scheme-wise data; each scheme row carries a clean `AMFI_Code`, directly joinable to local `schemes.amfi_code` (no fuzzy matching needed, unlike TER). Full detail in the Phase 4 design doc above. | `scheme_aaum` (Postgres) |
-| AMFI ARN lookup | Distributor name/status per ARN | On-demand (first time an ARN is seen), not scheduled | **Resolved, concretely, and built** (Phase 3, PRD-03 FR-11a): `GET /api/distributor-agent?strOpt=ALL&search=<bare ARN digits>&page=1&pageSize=1` — see `backend/app/services/dashboard/arn_lookup.py`. | `arn_directory` (Postgres) |
-| NSE Indices (niftyindices.com) | Nifty 50/500/LargeMidcap250/Midcap150 historical levels | Daily | **Resolved, concretely** — corrected 2026-08-10: the endpoint below was live-verified; an earlier version of this row cited `Backpage.aspx/getHistoricaldatatabletoString`, which is now stale/dead (niftyindices.com moved off the `.aspx` path — confirmed via the site's own JS bundle). The current, live endpoint is `POST /BackPage/getHistoricaldatatabletoString` (no `.aspx`; requires a browser `User-Agent`, the site drops requests without one), JSON body `{"cinfo": "{\"name\":...,\"startDate\":\"DD-MMM-YYYY\",\"endDate\":\"DD-MMM-YYYY\",\"indexName\":...}"}`, returning `{HistoricalDate, OPEN, HIGH, LOW, CLOSE}` rows. `Trading_Index_Name` mapping and full detail in the Phase 4 design doc above. | `benchmark_index_history` (Postgres) |
-
-All five integrations write into Postgres reference tables directly (per Database
-Schema's reference-data design), not S3 — S3's role per ADR-004 is for *raw cached
-payloads* if a source's fetch is expensive enough to warrant not re-fetching on retry, an
-implementation optimization, not a data-of-record location. The structured, queryable
-copy always lives in Postgres.
-
-**On "TBD" no longer meaning unresolved**: all five integrations now have a confirmed,
-research-backed automation *method*. What remains is implementation (writing the
-actual scraper/endpoint-caller code), not figuring out *whether* it's possible — that
-uncertainty is what's been closed out here.
-
-## Background Jobs
-
-| Job | Frequency | Failure Handling |
+| Domain package | Responsibility | PRD |
 |---|---|---|
-| NAV refresh (`mfapi.in`, full scheme universe) | Daily | Retry with backoff; stale-NAV labeling (PRD-03 FR-3) is the user-facing fallback if a day's refresh fails entirely |
-| TER refresh (AMFI) | Monthly | Same stale-data labeling pattern (PRD-04 edge case) |
-| AAUM refresh (AMFI) | Quarterly | Same pattern |
-| Benchmark index refresh (NSE) | Daily | Same pattern |
-| ARN name resolution | On-demand, triggered by new ARN appearing in an import | Falls back to raw ARN code display (PRD-03 FR-11b) — never blocks |
-| Monthly portfolio snapshot computation | Monthly (also backfillable on-demand per PRD-03 FR-8) | Missing months show as unavailable, not zero/error (PRD-03 edge case) |
-| Fund score computation | Monthly (aligned with TER refresh, since cost is an input) | Funds with insufficient history skip scoring, not a failure (PRD-04 edge case) |
+| `services/auth` | Phone/e-mail identities, OTP, sessions, request guard, head-of-family changes | PRD-02, PRD-05, ADR-010, ADR-007 |
+| `services/import_` | CAS upload, `casparser` parsing, scheme matching and enrichment, member detection, confirm, PAN claims | PRD-01 |
+| `services/dashboard` | FIFO holdings engine, allocation, SIPs, cash flow, snapshots, family aggregation, distributor comparison | PRD-03 |
+| `services/analytics` | XIRR, category ranking, benchmark comparison, TER, look-through, stored analytics sections | PRD-04, ADR-014 |
+| `services/home`, `services/networth`, `services/fund_page`, `services/search` | Home, net worth, individual fund page, global search | PRD-06, PRD-18 |
+| `services/explore`, `services/metrics` | Explore module and precomputed fund metrics; debt classifier | PRD-09, PRD-10, ADR-024, ADR-025 |
+| `services/assets`, `gold`, `metals`, `real_estate`, `places` | Non-MF assets: Gold and Real Estate | PRD-07, PRD-08, ADR-008 |
+| `services/vault`, `stored_objects` | Vault documents, statement requests, encryption, object storage | PRD-12, ADR-020 |
+| `services/tax` | Capital gains, tax profiles and rules | PRD-13 |
+| `services/journal` | Notes, links, attachments, portfolio events | PRD-14 |
+| `services/notifications`, `contacts`, `folio_health`, `freshness`, `events` | Reminders, notifications, folio facts and health, contact directory | PRD-17 |
+| `services/export`, `reports` | PDF export (headless Chromium) and report payloads | ADR-019 |
+| `services/admin`, `settings`, `ops`, `source_watch` | Admin console services, runtime settings and flags, job catalogue, source checks | ADR-021, ADR-022, ADR-023 |
+| `services/news`, `legal` | News ingestion (off until enabled), consent text and legal documents | ADR-013 |
 
-**Mechanism (ADR-006, Accepted)**: AWS EventBridge Scheduler triggering scheduled ECS
-Fargate `RunTask` calls, sharing the same FastAPI codebase's job modules, for all six
-scheduled jobs in the table above (the four external-source refreshes plus the two
-internally-computed ones — monthly snapshots and fund scores). ARN resolution stays
-on-demand, triggered directly by the Import Service rather than through EventBridge —
-confirmed correctly scoped, no change from the original design. See ADR-006 for full
-context, consequences (including a documented Fargate capacity-transient mitigation
-pattern), and alternatives considered (Lambda, a dedicated task queue).
+Cross-cutting rules:
+- **Reference data is separate from user data.** Reference tables (schemes, NAV, TER, AAUM, benchmarks, holdings, stocks, rates) have no user key and are shared by all users.
+- **Stored analytics.** Heavy analytics results are computed off the request and stored per user and scope in `analytics_sections`; requests read the stored result. The `worker` container runs recomputes (ADR-014).
+- **Time.** "Now" comes from `get_now_ist`/`today_ist` dependencies so tests can pin it.
+- **Blocking work.** Commits inside `async` handlers go through `commit_off_loop` (a thread) so one worker never freezes the event loop.
+- **Settings.** Environment variables for secrets and infrastructure; runtime settings and feature flags with effective dates in `app_settings` and `feature_flags`, editable from the admin console (ADR-022). Full list: `Docs/Configuration-Reference.md`.
 
-## Deployment Architecture (ADR-005, Accepted)
+## 4. Frontend design
 
-Formalized as ADR-005, not a proposal anymore — and the research done to formalize it
-surfaced something that changes the original default meaningfully:
+React + Vite + TypeScript, one SPA with feature folders under `frontend/src/features/` (analytics, auth, contacts, dashboard, explore, export, folio-health, gold, history, home, import, individual-fund, journal, legal, mutual-funds, notifications, planning, portfolio, profile, real-estate, scenarios, site-banner and others), a navigation `shell/`, a responsive `mobile/` layer, `print/` routes used by PDF export, and the separate admin SPA in `src/admin/`. Detail: `Docs/Frontend-Architecture.md`. Visual identity: `Docs/PRDs/Design-Schema-Unifolio.md` and the owner's mockup PDFs.
 
-**AWS App Runner stopped accepting new customers as of April 30, 2026** and is now in
-maintenance mode heading toward sunset. The original "App Runner + fallback to ECS
-Fargate" default in this document's earlier draft would have had the team building on a
-service unavailable to new adopters. Corrected:
+## 5. Data
 
-- **Backend (FastAPI)**: **ECS Express Mode** (Fargate-backed) — AWS's own recommended
-  App Runner successor, launched re:Invent 2025, delivering the same single-resource
-  deploy simplicity while running on real ECS/Fargate underneath. Standard ECS Fargate
-  (full manual configuration) remains the fallback if Express Mode's abstraction proves
-  limiting.
-- **Frontend (React/Vite static build)**: S3 + CloudFront — unaffected by the App Runner
-  finding, unchanged from the original proposal.
-- **Database**: RDS for PostgreSQL, per ADR-003, single instance at MVP scale (no read
-  replica yet — premature at current volume).
-- **Background jobs**: EventBridge Scheduler + ECS Fargate `RunTask`, per ADR-006 (see
-  Background Jobs section above and ADR-006 itself for full detail).
-- **Secrets**: AWS Secrets Manager for DB credentials, any API keys.
+118 tables across 32 model modules. See `Docs/PRDs/Database-Schema-Unifolio.md` (Part C is the full catalogue). Schema changes are Alembic migrations only; never edit a deployed schema by hand.
 
-See ADR-005 for full context, consequences, and alternatives considered.
+## 6. API
 
-## Non-Functional Requirements
+413 routes. Catalogue with method, path, handler and auth: `Docs/API-Reference.md`. Member routes use a bearer token; admin routes use an admin session; 16 routes are public or token-authenticated.
 
-Consolidated from the PRDs' own success metrics, not new targets invented here:
+## 7. Key flows
 
-| Requirement | Target | Source |
+| Flow | Summary | Detail |
 |---|---|---|
-| Dashboard load time | Under 2 seconds, ≤50 holdings | PRD-03 |
-| CAS parse success rate | ≥98% | PRD-01 |
-| Gain/loss calculation accuracy | 100% match on known-answer fixtures | PRD-01/03/04 (the shared "what does 100% mean" question — resolved as: 100% of *what's computed* matches hand-verified fixtures; 100% of *real-world CAS files* parsing perfectly is a different, unbounded claim not made here) |
-| Direct/Regular classification accuracy | ≥99% where signal is present | PRD-01 |
-| AMFI scheme-match confidence auto-accept | ≥90% of schemes | PRD-01 |
+| Sign-up and sign-in | Phone OTP creates or finds the account; e-mail OTP for the e-mail identity; consent records are written append-only before upload | PRD-05, ADR-010, ADR-013 |
+| CAS import | Upload (PDF + password) to parse to member detection and PAN check to review summary to confirm to dedupe-constrained insert to stored analytics recompute | PRD-01, ADR-012 |
+| Holdings and dashboards | Read paths over folios and transactions with the FIFO engine and latest NAV | PRD-03, PRD-18 |
+| Analytics | Stored sections per scope, refreshed after import or on schedule | PRD-04, ADR-014 |
+| PDF export | Frontend asks for an export job; the backend opens the print bundle in headless Chromium with a signed pass token and stores the PDF | ADR-019 |
+| Vault | Upload or mail-in; encrypted at rest; statement requests to CAMS/KFintech | PRD-12, ADR-020 |
+| Reference refresh | Cron jobs pull AMFI, NSE and other sources; each run is recorded in `job_executions` | Background-Jobs-Reference |
 
-**Security**: PAN never persisted (confirmed, Database Schema); CAS PDF never
-persisted (confirmed, ADR-004); phone number and financial data encrypted at rest via
-RDS; session tokens and OTPs stored hashed, never raw (Database Schema).
+## 8. External integrations
 
-**Scalability**: `transactions` and `nav_history` partitioned by year from MVP launch
-(Database Schema) — deliberately not deferred, since `nav_history`'s reference-data
-volume is large from day one regardless of user count.
+Hosts, jobs that use them and known access problems are in `Docs/Background-Jobs-Reference.md` section 4. Summary: AMFI (NAV, TER, AAUM, market cap, ARN directory), mfapi.in, NSE and BSE files, RBI (T-bill and SGB notices), AMC factsheets and disclosures (about 50 hosts), GDELT news (off by default), SEBI/IRDAI registers, Amazon SES, CloudPe object storage, CAMS/KFintech mail-back (Vault statement requests). Sourcing policy: ADR-023. The MF Central client exists behind a flag and quota; whether it is live is unverified.
 
-## Testing Strategy
+## 9. Deployment and operations
 
-- **Unit tests**: `calc.py`'s Decimal-safe math (existing, per PRD-01), scheme-matching
-  confidence scoring, Direct/Regular classification logic, dedupe-key behavior.
-- **Known-answer fixtures**: hand-verified CAMS (and KFintech, once a fixture is
-  available per PRD-01's flagged dependency) CAS files with known expected parse
-  output — the concrete backing for the "100% accuracy" NFR above.
-- **Integration tests**: full parse→review→confirm flow against a test database,
-  including the dedupe-constraint behavior on re-upload.
-- **Background job tests**: mocked external-source responses (AMFI/NSE/`mfapi.in`)
-  verifying stale-data fallback behavior when a source is unavailable, not just the
-  happy path.
+Single-VM Docker Compose, Caddy, cron, release tags (`*-rc`) and manual Alembic migration before deploy: see `Docs/Operations-and-Deployment.md` and `deploy/leapswitch/README.md`. The AWS Terraform in `infra/` is the earlier staging path and is historical.
 
-## Risks (consolidated)
+## 10. Non-functional requirements (as built)
 
-Every individual PRD/ADR already carries its own risk table — this section only flags
-risks that span multiple documents, which is where the highest-leverage attention
-should go:
+| Area | As built |
+|---|---|
+| Security | Bearer sessions with expiry; auth request guard (rate limits, 429); PAN encrypted (AES-256-GCM) with HMAC lookup; Vault documents encrypted; admin console with e-mail-code sign-in, lockouts and a tamper-evident audit log; consent records append-only |
+| Privacy | Account deletion flow with survey; privacy-request handling in the admin console; DPDP audit in `Docs/orchestration/2026-10-16-security-and-dpdp-compliance-audit.md` |
+| Performance | Stored analytics, precomputed Explore metrics, partitioned large tables, 3 uvicorn workers, a separate recompute worker (3 GB, 3 slots) |
+| Reliability | Nightly backup job to object storage; restore test outcome not recorded (see Operations section 8) |
+| Observability | Admin job history and "missed" detection, disk and memory check scripts, SES feedback events |
+| Accessibility and UI | Mobile-responsive layer in the web app; fidelity gate against mockups (see Testing Strategy) |
 
-| Risk | Spans | Mitigation |
-|---|---|---|
-| Automation methods for AMFI TER/AAUM and NSE Indices are now confirmed feasible, but not yet implemented and not yet tested against real responses at production frequency | PRD-04, this TDD | Downgraded from "unresolved research question" to "known implementation task" — still worth prioritizing early in the build (not last) given three of five integrations feed the same Analytics Dashboard feature set, and each individually has a stale-data fallback but a simultaneous cluster failing on launch week would still meaningfully degrade that dashboard |
-| ECS Express Mode (ADR-005) is newer (November 2025) than the App Runner path it replaces — less battle-tested in the wild | This TDD, ADR-005 | Acknowledged in ADR-005's consequences; worth a light documentation/tooling check closer to actual implementation, not a reason to delay the decision now |
-| Cap-wise composition and stock-level overlap remain deferred | PRD-03, PRD-04 | Standing reminder already in place; no change needed here, just restated for visibility at the point of build |
+## 11. Testing
 
-## Appendix
+See `Docs/Testing-Strategy.md`: pytest (fast and Postgres-only markers), synthetic CAS gates, vitest, guard tests, fidelity checks, QA rounds. CI runs backend jobs only; the Postgres-only tests skip in CI because `TEST_DATABASE_URL` is not passed (known gap).
 
-### Related Documents
-- PRD-01, PRD-02, PRD-03, PRD-04 — full functional requirements
-- ADR-001 through ADR-006 — technology stack and deployment/scheduling decisions
-  this TDD builds on
-- App Flow: Unifolio — screen/navigation structure the API surface serves
-- Database Schema: Unifolio — full entity definitions
+## 12. Risks and open items
 
-### Revision History
-
-| Version | Date | Author | Changes |
-|---------|------|--------|---------|
-| 1.0 | 2026-07-22 | Claude (PM partner) | Initial draft |
-| 1.1 | 2026-07-22 | Claude (PM partner) | Deployment architecture formalized as ADR-005 (Accepted) — corrected from the original App Runner proposal to ECS Express Mode after research found App Runner closed to new customers as of April 30, 2026. Background job scheduling formalized as ADR-006 (Accepted) — EventBridge Scheduler + ECS Fargate confirmed as current AWS practice. All three previously-"TBD" external integrations (AMFI TER, AMFI AAUM, NSE Indices) resolved to a confirmed automation method — endpoint reverse-engineering, directly precedented by existing open-source scrapers against the same sites. Risks table updated accordingly. |
+| Risk | Note |
+|---|---|
+| No production environment, no restore test on record | Operations section 8 and 12 |
+| Yearly partitions beyond 2028 do not exist | ADR-016; add a migration before 1 Jan 2029 |
+| Reference sources that block cloud IPs or change layout | Source watch and job alerts; fund-manager factsheet access gaps are the biggest (see `session.md`) |
+| CI does not run Postgres-only tests or front-end tests | Testing Strategy, known gaps |
+| Stale AWS-era comments in `backend/app/config.py` and `main.py` | Listed in `Docs/doc-refresh/L3-config-notes.md` |

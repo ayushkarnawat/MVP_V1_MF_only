@@ -1,3 +1,8 @@
+> **Status: Historical.** Last verified against code: 2026-12-18 (`36a7d8f1`, Alembic 0099).
+> This document describes the earlier AWS staging path (ECS Fargate, RDS, ALB, EventBridge), built in Sept 2026 and cost-reduced on 1 Oct 2026.
+> Staging has since moved to a single LeapSwitch/CloudPe VM with Docker Compose, Caddy and cron. Current operations: `Docs/Operations-and-Deployment.md`
+> and `deploy/leapswitch/README.md`. The current architecture is in `Docs/PRDs/TDD-Unifolio.md` and `Docs/Operations-and-Deployment.md`. Facts below were true at the date written and are not re-verified; whether any AWS resource still exists is unverified.
+
 # AWS Technical Architecture & Request-Flow Specification
 
 Companion to `Docs/orchestration/aws-golive-readiness-report.md` (the advisory document — target architecture, rationale, timeline) and `Docs/orchestration/aws-golive-launch-blockers.md` (code-level blockers). This document is the technical spec: exact AWS resource inventory, exact Terraform structure, and the precise request-by-request path for every major user action, traced both as network hops (technical) and as what the user sees (UX). Minimal prose — this is a reference to build against, not an argument for why to build it.

@@ -1,3 +1,8 @@
+> **Status: Historical.** Last verified against code: 2026-12-18 (`36a7d8f1`, Alembic 0099).
+> This document describes the earlier AWS staging path (ECS Fargate, RDS, ALB, EventBridge), built in Sept 2026 and cost-reduced on 1 Oct 2026.
+> Staging has since moved to a single LeapSwitch/CloudPe VM with Docker Compose, Caddy and cron. Current operations: `Docs/Operations-and-Deployment.md`
+> and `deploy/leapswitch/README.md`. Its target architecture was not built as written; the AWS-specific plan is superseded by the VM. Facts below were true at the date written and are not re-verified; whether any AWS resource still exists is unverified.
+
 # AWS Go-Live Readiness Report
 
 **Cloud engineer handoff document — living single source of truth.** Originally a read-only application/infrastructure assessment; now expanded with the exact target AWS architecture, Terraform strategy, connectivity design, private-networking design, staging-vs-production feasibility, and a phased implementation plan for the cloud engineer who will execute this. No infrastructure has been created and no code has been changed in the course of producing this document — it remains planning only.

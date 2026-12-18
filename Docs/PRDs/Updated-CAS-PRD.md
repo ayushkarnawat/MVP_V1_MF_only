@@ -1,3 +1,27 @@
+> **Status: Historical (requirements baseline, September 2026).**
+> **Canonical, as-built document: `Docs/PRDs/PRD-01-CAS-Parser-v2.md`.** Read that first.
+> Last verified against code: 2026-12-18 (`36a7d8f1`, Alembic 0099). Companion flow document: `Docs/PRDs/Updated-CAS-App-Flow.md` (also historical).
+>
+> This file is kept because it explains *why* each requirement was written (acceptance criteria, risks, recommended implementations). The body below is **unchanged baseline text** apart from the dated amendments it already carried. Where the table below says the system differs, the system wins.
+>
+> ### What changed between this baseline and the system as built
+>
+> | FR | Baseline said | As built (2026-12-18) |
+> |---|---|---|
+> | FR-1 Two-path acquisition | Two tabs, "Request CAS from CAMS" and "Upload Existing CAS". | Built as a container with views `choice`, `request`, `upload`, `history` (`frontend/src/features/import/TwoPathImportContainer.tsx`). The entry source is stored only for CAMS placeholders (`imports.source_tab = "request"`). Analytics events named here: unverified, treat as not built. |
+> | FR-2 CAMS prefill redirect | Pre-fill the CAMS form from the member's profile. | **Not built.** The app opens CAMS's own page (`GET /cas-imports/cams-link` returns a fixed URL) and guides the person with a tutorial video dialog and a floating checklist. |
+> | FR-3 Upload | Isolated worker; password retry without re-upload; PDF kept at most about 7 days. | Parse runs inside the request, no worker. Wrong password means upload again (`PATCH /cas-imports/{id}/password` returns 409 `review_required`). The PDF is retained **30 days** (ADR-004 reopened 2026-09-18). 25 MB cap and magic-byte check as specified. |
+> | FR-4 Attribution | PAN match, confirm dialog, "add new family member" fallback. | Superseded by PAN claims at upload and the six-prompt queue with people detection (PRD-01 sections 6, 7.3, 8.2; ADR-012). One file can carry several people. |
+> | FR-5 Lifecycle | 11-state machine, queue, 5-minute processing timeout, retry, transition history. | The enum and transition table exist (`backend/app/services/import_/state_machine.py`) but the running system writes only `previewing`, `processing`, `confirmed`, `waiting_for_user`, `expired` (and `import_successful` for manual opening balances). No queue, no timeout, no retry, no transition log. |
+> | FR-6 Dedupe | Fingerprint folio + scheme + date + type + amount. | Source reference first, then date + amount + units + type with the CAS running balance and an `occurrence` counter; near matches linked; ambiguous rows held (PRD-01 section 7.5). |
+> | FR-7 Coverage gap | Flag folios whose redemptions exceed purchases; manual `OPENING_BALANCE`. | Built (`coverage_gap.py`, `POST /folios/{id}/opening-balance`). Plus an automatic CAS opening balance with the hybrid cost method, coverage per member and source, and a units check. |
+> | FR-8 Pending request | 7-day expiry, reminders, reuse of one record. | Built with a **48-hour** expiry (`cams_portal.py`), one placeholder per member (renewed on a repeat), cancel route, and a daily expiry job. Reminder messages for a pending request: unverified. |
+> | FR-9 History surface | Per-member "last imported" indicator, list of attempts, non-contiguous ranges. | History list built (`GET /imports/history`, grouped by upload, plus delete). Coverage stores one covered-to date per source, not a list of ranges. The "last imported" indicator is part of the freshness feature (PRD-17). |
+> | Non-functional | Availability targets, horizontal parse workers, 7-day retention, externalised copy. | No parse workers. Retention 30 days. Copy is in code, English only. Availability targets unmeasured. |
+> | Out of scope list | "Bulk/batch import across family members" as a future item. | Delivered differently: one file with several people (2026-09-29). |
+
+---
+
 # CAS Import — Product Requirements Document
 
 **System:** Mutual Fund Consolidated Account Statement (CAS) Import

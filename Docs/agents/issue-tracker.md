@@ -1,6 +1,12 @@
 # Issue tracker: GitHub
 
+**Status:** Current. **Last verified against code:** 2026-12-18 (`36a7d8f1`). The repository path in this file is the one named in `CLAUDE.md`; confirm with `git remote -v` before any `gh` write.
+
 Issues and specs for this repo live as GitHub issues on `ayushkarnawat/MVP_V1_MF_only`. Use the `gh` CLI for all operations.
+
+## Branches and releases
+
+Work is not tracked mainly through issues. Releases are annotated tags (`<line>-rc<n>`, see `Docs/Operations-and-Deployment.md` section 11), planned in `Docs/superpowers/plans/` and run from dated guides in `Docs/orchestration/`. CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main` and covers the backend only. The branches `main`, `production`, `leapswitch-redesign` and `feat/leapswitch-staging` are the long-lived ones; release work happens on short-lived `release/*` and `batch/*` branches.
 
 ## Conventions
 

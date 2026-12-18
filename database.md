@@ -185,3 +185,59 @@ Up, down, up was run on Postgres for 0050, 0051 and 0052. The next free number i
   - **Release note:** old code on the new schema fails every `users` query (the old model selects the dropped column); new code on the old schema works except saving the new goal codes. The deploy guide therefore stops the backend and worker, starts the new code and migrates at once (`Docs/orchestration/2026-11-04-staging-deploy-guide-ui-round-2.md`).
 - This completes the old deferred "drop `users.primary_goal`" item (reserved as 0021, then 0023, then 0024).
 - `alembic heads` prints exactly `0053 (head)` on the merge of the change-requests release into UI round 2 (commit `1aad77c2`); the release itself ends at `0052`. The next free number is `0054`; the manager asks the owner before taking it (`Docs/orchestration/2026-11-03-release-branch-model.md`).
+
+
+---
+
+## Catch-up entry, 18 Dec 2026: migrations 0054 to 0099 (one-line summaries)
+
+*Added by the documentation refresh. This journal previously stopped at 0053. The summaries below are the first line of each migration's own docstring (`backend/alembic/versions/`, code truth `36a7d8f1`); they are a map, not the full per-migration detail that earlier entries carry. Table and column detail is in `Docs/PRDs/Database-Schema-Unifolio.md` Part C. Head is 0099; one number in the sequence is unused.*
+
+| No. | File | What it does |
+|---|---|---|
+| 0054 | `auth_request_guard` | Store short-lived, keyed hashes for the auth request guard. Revision ID: 0054 Revises: 0053 Create Date: 2026-11-18 |
+| 0055 | `settings_flags` | Add effective-dated settings and environment-scoped feature flags. |
+| 0056 | `source_checks` | Add the outside-source check state table. |
+| 0057 | `notifications` | Add notification catalogue, records, deliveries, preferences and suppressions. |
+| 0058 | `stored_objects` | Add the encrypted object store. |
+| 0059 | `source_layer` | Add the shared CAS and MF Central source layer. |
+| 0060 | `admin_core` | Add the email-only admin foundation and job recording tables. |
+| 0061 | `admin_security_fixes` | Harden Admin sign-in sources (additive security review fixes). |
+| 0062 | `contacts` | Add contact directory models and extend the shared ARN cache. |
+| 0063 | `folio_health_and_reminder_columns` | Add nullable folio health and member reminder columns. |
+| 0064 | `admin_modules` | Add five tables for the admin modules. |
+| 0065 | `journal` | Add Journal tables. |
+| 0066 | `tax_tables` | Add tax rules, profiles, scheme class storage and TDS. |
+| 0067 | `tax_rules_seed_2026_27` | Seed v2026.1. D6 inputs remain marked CA placeholders, not approvals. |
+| 0068 | `vault` | Add Vault tables. |
+| 0069 | `vault_consent_wording` | Add updated Vault consent drafts without changing historical versions. Owner approved the wording on 3 Dec 2026; the existing approval/publication workflow stil |
+| 0070 | `debt_p1_columns` | Nullable bond attributes and additional reported debt metrics. |
+| 0071 | `debt_p3_peer_stats_class_log` | Debt peer thresholds and fund classification history. Revision ID: 0071 Revises: 0070 |
+| 0072 | `x0_partitions` | Add the 2027 and 2028 NAV and transaction partitions. |
+| 0073 | `x0_holdings_history` | Archive holdings independently of retained disclosure batches. |
+| 0074 | `x0_sector_map` | Sector names and their reviewed canonical mapping. |
+| 0075 | `x0_scheme_facts` | Scheme facts extracted from retained reference documents. |
+| 0076 | `x1_scheme_search_columns` | Add nullable Explore scheme identity and search columns. |
+| 0077 | `x1_fit_consent` | Add the Explore fit purpose and document type without rewriting consent. |
+| 0078 | `x2_explore_fund_metrics` | Create the empty reference-data Explore metrics table. |
+| 0079 | `x2_fund_score_v2` | Empty monthly Scorer V2 reference table; Explore has no writer. |
+| 0080 | `x2_user_watchlist` | Account watchlist and switchable notification categories. |
+| 0081 | `x4_valuation_tables` | Monthly reference valuations; writers normalise months to their first day. |
+| 0082 | `x4_fund_news_items` | Retain fund-matched news separately from the Home feed. |
+| 0083 | `fixbe_user_watchlist_scheme_index` | Index fund-level watchlist alert lookups. |
+| 0084 | `sv2_score_hold_columns` | Add the Scorer V2 review reason and publication timestamp. |
+| 0085 | `gre_spine` | Shared gold and real estate spine. |
+| 0086 | `gre_metals` | Gold rate inputs and derived reference prices. |
+| 0087 | `gre_plumbing` | Seed disabled asset feature flags and shared reminder kinds. |
+| 0088 | `gre_consent_purpose` | Add the separate asset tracking consent purpose. |
+| 0089 | `gre_price_index` | Append-only property price-index reference data. |
+| 0090 | `gre_re_reference` | Gold and real estate reference tables and provisional Maharashtra duty seed. |
+| 0091 | `gre_consent_document_type` | Add the asset tracking consent document type (the purpose was added in 0088). |
+| 0092 | `gre_rr` | Ready Reckoner reference rates and nullable property linkage. |
+| 0093 | `gre_sgb` | SGB reference master and the gold holding's restricted series reference. |
+| 0094 | `gre_borrower_share` | Persist an optional family borrower share on linked loans. |
+| 0095 | `gre_gold_splits` | Add human-confirmed gold scheme split proposals. |
+| 0096 | `gre_reminder_state` | Durable per-asset reminder choices and redemption question state. |
+| 0097 | `sv2_retire_v1_drop_fund_scores` | Retire V1 scores and cached composite rankings. |
+| 0098 | `admin_reminders` | One-off admin reminders for the Scorer insight-line check. |
+| 0099 | `stamp_duty_rule_source` | Dated stamp-duty rule provenance and sign-off gate. |

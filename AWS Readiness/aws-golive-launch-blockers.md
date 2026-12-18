@@ -1,3 +1,8 @@
+> **Status: Historical.** Last verified against code: 2026-12-18 (`36a7d8f1`, Alembic 0099).
+> This document describes the earlier AWS staging path (ECS Fargate, RDS, ALB, EventBridge), built in Sept 2026 and cost-reduced on 1 Oct 2026.
+> Staging has since moved to a single LeapSwitch/CloudPe VM with Docker Compose, Caddy and cron. Current operations: `Docs/Operations-and-Deployment.md`
+> and `deploy/leapswitch/README.md`. The code-level blockers listed here were resolved in Sept 2026; production go-live items are now tracked in `Docs/Operations-and-Deployment.md` and `DEFERRED_FEATURES.md`. Facts below were true at the date written and are not re-verified; whether any AWS resource still exists is unverified.
+
 # AWS Go-Live Launch Blockers
 
 Split out from `Docs/orchestration/aws-golive-readiness-report.md` §4 into its own file for focused tracking. This is the full list of items that must be resolved before real users touch this system — everything else (target architecture, AWS infrastructure design, Terraform strategy, connectivity, private networking, feasibility, decisions/responsibility, and the phased implementation plan) remains in the main report, which cross-references this file as **§4**.

@@ -1,3 +1,8 @@
+> **Status: Historical.** Last verified against code: 2026-12-18 (`36a7d8f1`, Alembic 0099).
+> This document describes the earlier AWS staging path (ECS Fargate, RDS, ALB, EventBridge), built in Sept 2026 and cost-reduced on 1 Oct 2026.
+> Staging has since moved to a single LeapSwitch/CloudPe VM with Docker Compose, Caddy and cron. Current operations: `Docs/Operations-and-Deployment.md`
+> and `deploy/leapswitch/README.md`. The SQLite to Postgres migration itself is done (Postgres is the staging database); the audit remains valid as a record of that check. Facts below were true at the date written and are not re-verified; whether any AWS resource still exists is unverified.
+
 # SQLite → Postgres Migration Compliance Audit
 
 **Read-only audit — no files, migrations, or database state were modified in the course of this investigation.**

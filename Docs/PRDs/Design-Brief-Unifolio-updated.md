@@ -3,12 +3,16 @@ artifact: design-brief
 version: "1.1"
 created: 2026-07-22
 updated: 2026-07-22
-status: draft
+status: current
+updated: 2026-12-18
+last_verified_against_code: "2026-12-18 (36a7d8f1, tag qa-fixes-rc2)"
 product: Unifolio
 scope: Cross-product (all MF MVP modules)
 ---
 
 # Design Brief: Unifolio
+
+> **Status: Current as direction (the principles still apply).** Written for the MF MVP; the product is now larger (Gold, Real Estate, Explore, Vault, Tax, Journal, admin console). The principles (clarity, colour discipline, tabular numerals, calm density) still govern. For exact tokens use `Design-Schema-Unifolio.md`; for the redesigned pages the owner's mockup PDFs take precedence. The older `Design-Brief-Unifolio.md` (v1.0) is kept for history; this file (v1.1) is the one to read.
 
 ## Purpose & Scope
 

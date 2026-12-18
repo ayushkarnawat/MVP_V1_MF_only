@@ -2,12 +2,16 @@
 artifact: design-brief
 version: "1.0"
 created: 2026-07-22
-status: draft
+status: historical
+updated: 2026-12-18
+superseded_by: Design-Brief-Unifolio-updated.md
 product: Unifolio
 scope: Cross-product (all MF MVP modules)
 ---
 
 # Design Brief: Unifolio
+
+> **Status: Historical (v1.0).** Superseded by `Design-Brief-Unifolio-updated.md` (v1.1). Kept for history only.
 
 ## Purpose & Scope
 

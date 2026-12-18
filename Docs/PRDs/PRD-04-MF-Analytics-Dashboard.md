@@ -3,12 +3,24 @@ artifact: prd
 version: "1.1"
 created: 2026-07-22
 updated: 2026-07-22
-status: draft
+status: current-with-addendum
+reviewed: 2026-12-18
+addendum_verified_against_code: "2026-12-18 (36a7d8f1, tag qa-fixes-rc2, Alembic 0099); body text not re-verified"
 product: Unifolio
 module: MF Analytics Dashboard
 ---
 
 # PRD: MF Analytics Dashboard
+
+> **Status addendum (18 Dec 2026; the body below is the original requirement text, not rewritten).** Several items this PRD lists as "Not built / deferred" are now built:
+> - **Cap-wise composition, stock-level overlap, look-through and asset-allocation look-through, stock fundamentals (P/E, P/B)**: built in Sub-project 2 (`lookthrough.py`, `cap_allocation.py`, `overlap.py`, `asset_allocation_lookthrough.py` under `backend/app/services/analytics/`).
+> - **Scenario simulator and drawdown / stress tests**: built (`scenario_engine.py`, `backend/app/api/scenarios.py`; hypothetical assumptions are flagged as hypothetical).
+> - **PDF export of analytics and reports**: built (ADR-019).
+> - **Fund ranking**: the composite ranking tables were dropped (migration `0048`) and **Fund Scorer V2** replaced Scorer V1 (ADR-018; V1 retired by migration `0097`). Treat any "composite score" wording below as historical.
+> - Analytics results are stored per user and scope and recomputed off-request (ADR-014); the "computed on read" wording below no longer describes the system.
+> - Equity-specific analytics for direct stocks remain out of the MF analytics scope; Explore (PRD-09) and Debt Explorer (PRD-10) cover fund discovery.
+> - Module map and status of every PRD: `Docs/PRDs/PRD-00-Product-Overview.md`.
+
 
 ## Overview
 
@@ -319,6 +331,28 @@ established pattern.
 | Benchmark comparison (FR-8–FR-9) | Depends on NSE Indices automation approach | TBD |
 | Scorer (FR-5–FR-7) | Depends on your sign-off on formula/weighting | TBD |
 | Cap-wise composition + overlap | Deferred fast-follow | Post-MVP |
+
+## As built (reconciliation with code, 18 Dec 2026)
+
+Checked against `36a7d8f1` (`qa-fixes-rc2`). **Status** values: Built, Changed, Not built, Not re-verified. Where this table and the body above differ, this table wins. Analytics are served as stored sections per scope (`GET /analytics/{scope}`, `POST /analytics/{scope}/retry`, ADR-014) and shown by `frontend/src/features/analytics/` (sections listed below).
+
+| Requirement | Status | As built |
+|---|---|---|
+| FR-1 AMC allocation | Built | `services/analytics/allocation.py`; `AllocationSection.tsx`. |
+| FR-2 SEBI category allocation | Built | Same module; plus cap allocation (`cap_allocation.py`, `CapAllocationSection.tsx`) and asset-allocation look-through (`asset_allocation_lookthrough.py`, `AssetAllocationSection.tsx`). |
+| FR-3 category rank against peers | Changed | `category_ranking.py`, `performance_ranking.py`; `CategoryRankingSection.tsx`, `FundRankingSection.tsx`. The composite ranking tables were dropped in migration 0048. |
+| FR-4 category-average comparison | Built | Category average and peer medians (`peer_median.py`, job `peer-median-daily`). |
+| FR-5, 5a, 5b scorer with cost overlay | Changed | Replaced by Fund Scorer V2 (PRD-11): seven components, monthly, peer-group based, TER is a 5% component rather than an overlay. V1 retired by migration 0097. |
+| FR-6 portfolio-level score roll-up | Not built (rejected) | Decision O3: the score is fund-level only (ADR-018). |
+| FR-7 "why this score" explanation | Changed | Score card with component breakdown and methodology link (`GET /score/methodology`). |
+| FR-8 portfolio XIRR from full history | Built | `xirr.py`, `xirr_fast.py`; opening-balance disclaimer where the statement starts mid-history. |
+| FR-9 AUM-weighted benchmark view | Built, Changed | Benchmark registry of 79 indices and per-fund benchmark mapping (`benchmark_registry.py`, `benchmark_selection.py`, `BenchmarkSection.tsx`); benchmark checklist and legend on the MF Overview. |
+| FR-10 weighted TER | Built | `ter.py`, `category_ter.py`; `TerSection.tsx`, `FundTerTable.tsx`; AMFI TER job `ter-daily`. |
+| FR-11 Direct vs Regular cost view | Built | In the TER section. |
+| Cap-wise composition, overlap, look-through | Built (was deferred) | `cap_allocation.py`, `overlap.py`, `lookthrough.py`; `OverlapSection.tsx`, `StockHoldingsSection.tsx`. |
+| Added since this PRD | New | Fund manager section, valuation section, investment and withdrawal section, debt scenario and instrument data (`fund_manager_*`, `valuation.py`, `investment_withdrawal.py`, `debt_*`), fund X-ray (`fund_xray.py`), PDF export of analytics. |
+
+**Open items.** Numerical formulas are documented in `Docs/Calculation-Reference.md`. Earlier correction plans (`Docs/Analytics-Dashboard-Formula-Implementation-Review.md`, `Docs/Analytics-Dashboard-Internal-Correction-Plan.md`) are historical.
 
 ## Open Questions (remaining)
 

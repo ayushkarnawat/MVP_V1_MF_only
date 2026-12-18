@@ -1,13 +1,30 @@
 ---
 artifact: adr-set
-version: "1.3"
+version: "2.0"
 created: 2026-07-22
-updated: 2026-07-22
-status: draft
+updated: 2026-12-18
+status: current
 product: Unifolio
 ---
 
 # Architecture Decision Records: Core Technical Stack
+
+> **Status: Current (v2.0, 18 Dec 2026). Last verified against code: 2026-12-18 (`36a7d8f1`, `qa-fixes-rc2`, Alembic 0099).**
+> This file holds ADR-001 to ADR-008 (the original stack decisions plus Head of Family and the Gold/Real Estate spine). **ADR-009 to ADR-025 live in `Docs/adr/`** (one file each). Read the index below first: four of the original six decisions have since been superseded or amended, and the text further down is kept for its reasoning, not as the current state.
+>
+> | ADR | Decision | Current status | Where |
+> |---|---|---|---|
+> | 001 | React + Vite SPA (no Next.js) | **Accepted, in force** | this file |
+> | 002 | FastAPI backend | **Accepted, in force** | this file |
+> | 003 | PostgreSQL as primary database | **Accepted for PostgreSQL; the "AWS RDS" hosting part is superseded by ADR-009** (PostgreSQL 16 in Docker on the LeapSwitch VM) | this file; `Docs/adr/ADR-009-*` |
+> | 004 | Object storage, scoped; no PAN, no raw CAS PDF | **Amended**: PAN is stored encrypted and the CAS PDF is kept 30 days (reopened 2026-09-18, ADR-012); storage is an S3-compatible bucket (LeapSwitch) | this file; `Docs/adr/ADR-012-*`, `ADR-020-*` |
+> | 005 | Deployment: ECS Express Mode on AWS | **Superseded by ADR-009** (single LeapSwitch VM, Docker Compose, Caddy). AWS Terraform in `infra/` is the earlier staging path (historical) | `Docs/adr/ADR-009-*` |
+> | 006 | Jobs: EventBridge Scheduler + ECS | **Mechanism superseded by ADR-017** (VM cron plus a job catalogue and admin job registry) | `Docs/adr/ADR-017-*` |
+> | 007 | Head of Family and contact-change safeguards | **Accepted, built** (migrations 0050, 0051) | this file |
+> | 008 | Shared asset spine and in-house reference data for Gold and Real Estate | **Built** (`assets`, `gold_details`, `property_details` and related tables; routers `assets`, `gold`, `metals`, `networth`, `places`, `real_estate`). The owner's formal acceptance is not recorded in this file; treated as accepted in practice | this file |
+> | 009 to 025 | Hosting, auth, e-mail, members, consent, stored analytics, money rules, partitioning, jobs, Scorer V2, PDF export, Vault, admin console, settings and flags, data sourcing, Explore, debt classifier | See each file's Status line | `Docs/adr/` |
+>
+> The stack rules in `CLAUDE.md` (React + Vite, FastAPI, PostgreSQL, `Decimal` never float) are unchanged. The hosting rules (RDS, S3, ECS Express Mode, EventBridge) are what changed.
 
 Six related decisions, evaluated together since they interact. Two of the original four
 (frontend framework, backend framework) propose changing something already built and
@@ -221,6 +238,8 @@ just not needed as part of this decision right now.
 
 # ADR-003: Primary Database — AWS RDS for PostgreSQL
 
+> **Update 2026-12-18:** the PostgreSQL decision stands. The "AWS RDS" hosting is superseded by ADR-009 (PostgreSQL 16 in Docker on the LeapSwitch VM).
+
 ## Status
 
 **Accepted**
@@ -303,6 +322,8 @@ Revisit only if AWS cost optimization becomes a priority at meaningfully larger 
 ---
 
 # ADR-004: Object Storage — AWS S3 (scoped)
+
+> **Update 2026-12-18:** amended. PAN is stored encrypted and the CAS PDF is retained 30 days (reopened 2026-09-18; see ADR-012 and ADR-020). Storage is an S3-compatible bucket on LeapSwitch object storage in staging, not AWS S3.
 
 ## Status
 
@@ -439,6 +460,8 @@ questions) — revisit only if the processing architecture changes.
 
 # ADR-005: Deployment Architecture
 
+> **Update 2026-12-18:** superseded by ADR-009. The live staging host is a single LeapSwitch VM (Docker Compose, Caddy, cron). ECS Express Mode was not the path taken.
+
 ## Status
 
 **Accepted**
@@ -537,6 +560,8 @@ shape.
 ---
 
 # ADR-006: Background Job Scheduling
+
+> **Update 2026-12-18:** the scheduling mechanism is superseded by ADR-017 (VM cron, job catalogue, admin job registry). The jobs themselves are catalogued in `Docs/Background-Jobs-Reference.md`.
 
 ## Status
 
@@ -638,7 +663,7 @@ scheduled jobs plus one on-demand call represent today.
 
 **Consequences.** Migrations 0050 and 0051; about 20 new routes and services; a front-end dialog, banner and two public pages; a deploy step to point `FRONTEND_BASE_URL` at the bundle that has those pages. Residual risks (accepted Lows) are listed in `DEFERRED_FEATURES.md` and `Docs/orchestration/cr-r5-swap-and-undo-handoff.md`. **Alternatives rejected:** sending all four codes at once without a start code (a session without the inbox could probe other accounts); email-only confirmation (the phone is the second factor); deleting the previous head's data on swap (undo and audit need it).
 
-## ADR-008 — Shared asset spine and in-house reference data for Gold and Real Estate (Proposed, updated 10 Dec 2026; accept before build)
+## ADR-008 — Shared asset spine and in-house reference data for Gold and Real Estate (Proposed on 10 Dec 2026; since built, see the index at the top of this file)
 
 **Context.** The Gold and Real Estate requirement PDFs (Oct and Sep 2026) each list their own tables (about 17 in total, keyed by a `family_id` we do not have) and assume licensed data: an IBJA price feed and exchange prices for gold, a paid property-data provider for values and Ready Reckoner rates. The owner's direction (23 Nov 2026) is to build in-house from free and legal sources, with licences as optional upgrades. Mutual fund `transactions` cannot hold these assets (range-partitioned, tied to imports, NAV and the FIFO engine). Three independent reviews on 10 Dec checked the design against the codebase at tag `explore-rc` (Alembic 0083) and found it fits, with the corrections recorded below.
 

@@ -1,5 +1,8 @@
 # PRD-06 — Mutual Funds Page Redesign (`/portfolio/mutual-funds`)
 
+> **Status addendum (18 Dec 2026).** The Mutual Funds pages are built and have since been extended: Individual Fund page, Explore links, Fund Scorer V2 display, benchmark checklist and the day's-change pop-up (M2/M3 releases). Route and screen list: `App-Flow-Unifolio.md` Part A. The two items this PRD marks "deferred, not built" in section 4.4 were not re-verified in this pass.
+
+
 **Status (2026-10-24, updated):** All 8 mockups are built and signed off — Overview,
 Performance, Allocation (Round 6), Holdings, Transactions, Other Analytics, Fund Overlap
 (portfolio-level), and the Individual Fund page (which carries the Overlap Analysis tab's
@@ -166,3 +169,34 @@ Round 6 fix as a worked example of applying it.
 **"CDD"** — the owner was asked directly (AskUserQuestion, 2026-10-24) and confirmed this
 document should be **skipped entirely** — no "CDD" document exists or is planned for this
 sub-project. Resolved, not an open question.
+
+## 8. As built (reconciliation with code, 18 Dec 2026)
+
+Checked against `36a7d8f1` (`qa-fixes-rc2`). Where this section and the text above differ, this section wins.
+
+**Pages and routes (registered in `frontend/src/shell/routes/`, code in `frontend/src/features/mutual-funds/` and `features/individual-fund/`):**
+
+| Page | Route | Folder |
+|---|---|---|
+| Overview | `/portfolio/mutual-funds` | `overview/` |
+| Performance | `/portfolio/mutual-funds/performance` | `performance/` |
+| Allocation | `/portfolio/mutual-funds/allocation` | `allocation/` (AMC and category, asset class, market cap, fund manager, debt cards) |
+| Holdings and X-ray | `/portfolio/mutual-funds/holdings`, `.../holdings/x-ray` | `holdings/`, `xray/` |
+| Transactions | `/portfolio/mutual-funds/transactions` | `transactions/` |
+| Fund Overlap | `/portfolio/mutual-funds/overlap` | `overlap/` |
+| Other Analytics | `/portfolio/mutual-funds/analytics` | `other/` |
+| History, Journal | `.../history`, `.../journal` | `history`, Journal feature (PRD-14) |
+| Tax and Gains, What-if | `.../tax-and-gains`, `.../what-if` | `tax-gains/`, `whatif/` (PRD-13, PRD-21) |
+| Vault views | `.../vault`, `.../vault-by-folio` | `vault/` (PRD-12) |
+| Individual Fund | `.../funds/:schemeId` with `.../overlap` and `.../insights` | `features/individual-fund/` |
+
+| Requirement | Status | Note |
+|---|---|---|
+| Seven in-page tabs | Built, extended | The seven are built; Tax and Gains, What-if, History, Journal and Vault were added to the same area. |
+| 4.1 benchmark and window selection | Built | Chip toggles plus window control; benchmark registry (PRD-04). |
+| 4.2 selectable chart type per breakdown | Not built | No chart-type picker found in `allocation/`; donuts remain. |
+| 4.3 overlap is three artifacts; the compare route removed | Changed | The route `/portfolio/mutual-funds/overlap/compare/:funds` is still registered in `portfolio-mutual-funds-overlap-compare.route.tsx`, although this PRD says the nav-shell contract removed it. Conflict recorded; verify before relying on either. |
+| 4.4 item 2 CoverageBanner | Partly built | A `CoverageBanner` exists in the asset-allocation, cap-allocation, overlap, stock-holdings and valuation sections. The "full per-fund reason list" deferred item was not re-verified. |
+| 4.4 item 3 ValuationSection edge states | Not re-verified | |
+| 5 interactivity rule | Not re-verified | A design rule, checked by the fidelity gate rather than unit tests (`Docs/Testing-Strategy.md`). |
+| Individual Fund page | Built | 16 routes under `/fund-page/{scheme_id}/...` (`Docs/API-Reference.md`). |
