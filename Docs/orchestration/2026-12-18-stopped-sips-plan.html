@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stopped SIPs Fix Plan</title>
+<meta name="claude:search" content="Planning workbook for SIPs that still show as active after being stopped. It has causes, solution options, how the fix fits the code, before and after flows, desktop mockups and questions with selectable answers that can be copied.">
+<style>
+/* Layout: one 1000px reading column of white sections; findings use label/value rows; mockups use the app's own look (fixed app colours on purpose) */
+:root{--bg:#f6f7f5;--surface:#fff;--ink:#16201a;--muted:#5d6a62;--line:#dfe4e0;--green:#16a34a;--greenbg:#e6f5ec;--warn:#b45309;--warnbg:#fdf1de;--neg:#b42318;--negbg:#fdecec;--blue:#1d4ed8;--bluebg:#e8eefc;--code:#eef1ee}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1511;--surface:#171f19;--ink:#e8eee9;--muted:#9aa99f;--line:#2a352d;--green:#4ade80;--greenbg:#173424;--warn:#f0b35a;--warnbg:#3a2a12;--neg:#f58a80;--negbg:#3a1a18;--blue:#8fb0ff;--bluebg:#1b2a52;--code:#202a23;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1511;--surface:#171f19;--ink:#e8eee9;--muted:#9aa99f;--line:#2a352d;--green:#4ade80;--greenbg:#173424;--warn:#f0b35a;--warnbg:#3a2a12;--neg:#f58a80;--negbg:#3a1a18;--blue:#8fb0ff;--bluebg:#1b2a52;--code:#202a23;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.55;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:26px}
+h1{font-family:'DM Sans',Inter,sans-serif;font-size:30px;margin:0;line-height:1.2;text-wrap:balance}
+h2{font-family:'DM Sans',Inter,sans-serif;font-size:21px;margin:0 0 10px;text-wrap:balance}
+h3{font-size:15px;margin:18px 0 6px}
+p{margin:0 0 10px;max-width:78ch}
+ul,ol{margin:0 0 10px;padding-left:22px}li{margin-bottom:4px}
+.sub{color:var(--muted)}
+section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px;min-width:0}
+code,.mono{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre.code{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);padding:12px;border-radius:10px;overflow-x:auto;margin:0 0 10px;line-height:1.5}
+.pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--code);color:var(--muted);white-space:nowrap}
+.pill.g{background:var(--greenbg);color:var(--green)}.pill.w{background:var(--warnbg);color:var(--warn)}.pill.b{background:var(--bluebg);color:var(--blue)}.pill.r{background:var(--negbg);color:var(--neg)}
+.callout{border-left:4px solid var(--warn);background:var(--warnbg);padding:12px 16px;border-radius:0 10px 10px 0;margin-bottom:10px}
+.callout.ok{border-color:var(--green);background:var(--greenbg)}.callout.info{border-color:var(--blue);background:var(--bluebg)}.callout.bad{border-color:var(--neg);background:var(--negbg)}
+.callout p:last-child,.callout ul:last-child{margin-bottom:0}
+.tablewrap{overflow-x:auto;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.small{font-size:12.5px;color:var(--muted)}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}.toc a{color:var(--blue)}
+h2.part{font-size:23px;border-top:3px solid var(--green);padding-top:18px;margin:18px 0 0}
+.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 16px;border-top:1px solid var(--line);padding:12px 0}
+.kv>b{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.kv>div{min-width:0}
+@media(max-width:700px){.kv{grid-template-columns:1fr}}
+.ihead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.ihead .id{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--green);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:14px 0 4px}
+.stat{border-top:3px solid var(--green);background:var(--bg);padding:12px 14px;border-radius:0 0 10px 10px}
+.stat b{display:block;font-family:'DM Sans',Inter,sans-serif;font-size:26px;font-variant-numeric:tabular-nums;line-height:1.15}
+.stat span{font-size:12.5px;color:var(--muted)}
+.stat.w{border-color:var(--warn)}.stat.r{border-color:var(--neg)}
+.mermaidwrap{overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0 12px}
+.find{border-top:1px solid var(--line);padding:14px 0}
+.find h3{margin:0 0 4px;font-size:15.5px}
+.sev{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:1px 8px;border-radius:99px;margin-left:6px;vertical-align:2px}
+.sev.hi{background:var(--negbg);color:var(--neg)}.sev.md{background:var(--warnbg);color:var(--warn)}.sev.lo{background:var(--code);color:var(--muted)}
+/* questions */
+.q{border-top:1px solid var(--line);padding:16px 0}
+.q h3{font-size:15.5px;margin:0 0 4px}
+.why{font-size:13px;color:var(--muted);margin:0 0 10px;max-width:80ch}
+.o{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:var(--surface)}
+.o:has(input:checked){border-color:var(--green);background:var(--greenbg)}
+.o input{margin-top:4px;flex:none}
+.o b{display:block;font-size:14px}
+.o span.d{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.rec{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--surface);background:var(--green);padding:1px 8px;border-radius:99px;margin-left:6px}
+.q input[type=text]{width:100%;box-sizing:border-box;margin-top:4px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.q input:focus-visible,#copy:focus-visible,#clear:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.qgroup{font-family:'DM Sans',Inter,sans-serif;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--green);margin:22px 0 0}
+#out{width:100%;box-sizing:border-box;font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}
+.btnrow{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#copy,#clear{background:var(--green);color:#fff;border:0;border-radius:9px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+#clear{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.phase{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
+.phase h3{margin:0 0 6px}
+</style><style>
+/* ---------- Desktop preview frame ---------- */
+.desk{margin:20px 0 6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:16px;min-width:0}
+.desk-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.desk-h .t{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:16px}
+.desk-h .t small{display:block;font-family:Inter,sans-serif;font-weight:400;font-size:12.5px;color:var(--muted)}
+.desk-ctl{display:flex;gap:8px;flex-wrap:wrap}
+.desk-ctl button,.desk-tabs button{font:inherit;font-size:12.5px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;min-height:32px}
+.desk-ctl button:hover,.desk-tabs button:hover{border-color:var(--green)}
+.desk-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.desk-tabs button[aria-selected="true"]{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+.desk-tabs button:focus-visible,.desk-ctl button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.desk-cap{font-size:13.5px;color:var(--ink);margin:0 0 12px;padding:10px 12px;border-left:3px solid var(--green);background:var(--greenbg);border-radius:0 8px 8px 0}
+.desk-vp{position:relative;overflow:hidden;border-radius:10px;border:1px solid var(--line);background:#E9E9E9}
+.desk-sc{position:absolute;top:0;left:0;width:1440px;transform-origin:0 0}
+.desk-full{position:fixed;inset:0;z-index:1000;background:rgba(10,10,10,.82);overflow:auto;padding:56px 24px 24px}
+.desk-full .desk-sc{position:relative;margin:0 auto;transform:none}
+.desk-full-bar{position:fixed;top:0;left:0;right:0;z-index:1001;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px;background:#111;color:#fff;font-size:13px}
+.desk-full-bar button{font:inherit;font-size:13px;padding:6px 14px;border-radius:99px;border:1px solid #444;background:#222;color:#fff;cursor:pointer}
+.chrome{height:38px;background:#E4E4E4;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid #D4D4D4}
+.chrome i{width:11px;height:11px;border-radius:50%;background:#C9C9C9;display:inline-block}
+.chrome i:nth-child(1){background:#FF5F57}.chrome i:nth-child(2){background:#FEBC2E}.chrome i:nth-child(3){background:#28C840}
+.chrome span{margin-left:18px;flex:0 1 520px;height:24px;border-radius:7px;background:#F7F7F7;color:#6B6B6B;font:12px Inter,sans-serif;display:flex;align-items:center;padding:0 12px}
+
+/* ---------- The app (Unifolio desktop, 1440 wide) ---------- */
+.app{--p:#FCFCFC;--cd:#F5F5F5;--el:#FFFFFF;--dv:#ECECEC;--ln:#F3F3F3;--tx:#111111;--tb:#4B4B4B;--tm:#717171;--bi:#DFDFDF;--dis:#C4C4C4;--ac:#22C55E;
+ --pos:#15803D;--posbg:#EAFBF0;--wt:#B45309;--wbg:#FEF3E2;--wbd:#FCE0B0;--nt:#C1272D;--nbg:#FDECEC;--it:#3730A3;--ibg:#EEEDFC;--ibd:#D2CFF6;--hov:#ECECEC;--sk:#EFEFEF;
+ --c1:#22C55E;--c2:#0D9488;--c3:#2563EB;--c4:#6366F1;--c5:#8B5CF6;--c6:#D97706;--c7:#EC4899;
+ width:1440px;min-height:900px;display:flex;position:relative;background:var(--p);color:var(--tx);font-family:Manrope,Inter,system-ui,sans-serif;font-size:14px;line-height:1.45;text-align:left;overflow:hidden}
+.app.dk{--p:#111111;--cd:#1A1A1A;--el:#1C1C1C;--dv:#2E2E2E;--ln:#262626;--tx:#FCFCFC;--tb:#A3A3A3;--tm:#A3A3A3;--bi:#2E2E2E;--dis:#5A5A5A;
+ --pos:#34D399;--posbg:rgba(34,197,94,.14);--wt:#FBBF24;--wbg:rgba(251,191,36,.12);--wbd:rgba(251,191,36,.35);--nt:#F87171;--nbg:rgba(248,113,113,.13);--it:#A5B4FC;--ibg:rgba(99,102,241,.16);--ibd:rgba(129,140,248,.35);--hov:#262626;--sk:#262626;
+ --c2:#2DD4BF;--c3:#60A5FA;--c4:#818CF8;--c5:#A78BFA;--c6:#FBBF24;--c7:#F472B6}
+.app *{box-sizing:border-box}
+.app svg{flex:none}
+.app .sb{width:224px;flex:none;background:var(--cd);border-right:1px solid var(--dv);padding:16px 12px;display:flex;flex-direction:column}
+.app .logo{display:flex;align-items:center;gap:9px;padding:2px 10px;margin-bottom:16px;font-family:'DM Sans',sans-serif;font-weight:700;font-size:19px;letter-spacing:-.01em}
+.app .logo b{width:28px;height:28px;border-radius:8px;background:var(--ac);display:inline-grid;place-items:center;color:#fff;font-size:15px}
+.app .ni{position:relative;display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 10px;font-size:14px;font-weight:500;color:var(--tm);border-radius:8px}
+.app .ni.on{color:var(--tx);font-weight:600;border-radius:0}
+.app .ni.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ac)}
+.app .ni.dis{color:var(--dis)}
+.app .ni.ch{padding-left:34px}
+.app .ni .new{margin-left:auto}
+.app .sbf{margin-top:auto;border-top:1px solid var(--dv);padding-top:12px}
+.app .mc{flex:1;min-width:0;display:flex;flex-direction:column}
+.app .tb{display:flex;align-items:center;gap:12px;background:var(--cd);border-bottom:1px solid var(--dv);padding:20px 24px}
+.app .mira{flex:1;min-width:256px;height:44px;display:flex;align-items:center;gap:12px;border-radius:12px;padding:0 16px;font-size:14px;border:1px solid color-mix(in srgb,var(--ac) 28%,var(--cd));background:color-mix(in srgb,var(--ac) 10%,var(--cd))}
+.app .tbr{margin-left:auto;display:flex;align-items:center;gap:12px}
+.app .ob{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 14px;border:1px solid var(--bi);border-radius:12px;background:var(--cd);font-weight:600;font-size:14px;color:var(--tx);white-space:nowrap}
+.app .sel{width:192px;justify-content:space-between;font-weight:500}
+.app .vsep{width:1px;height:24px;background:var(--bi)}
+.app .pg{padding:24px;position:relative;flex:1}
+.app .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}
+.app h1{font-family:'DM Sans',sans-serif;font-size:24px;font-weight:600;margin:0;line-height:1.25;color:var(--tx)}
+.app .sub{margin-top:8px;font-size:14px;color:var(--tb)}
+.app .cd{background:var(--el);border:1px solid var(--dv);border-radius:14px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04);min-width:0}
+.app .cd.dash{border-style:dashed;border-width:1.5px;border-color:color-mix(in srgb,var(--ac) 45%,var(--dv));background:color-mix(in srgb,var(--ac) 4%,var(--el))}
+.app .ghost{border:1.5px dashed var(--dv);border-radius:14px;padding:18px;text-align:center;color:var(--tm);font-size:13px}
+.app .h2{font-family:'DM Sans',sans-serif;font-size:18px;font-weight:600;line-height:1.3}
+.app .h3{font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;line-height:1.3}
+.app .mu{color:var(--tm)}.app .bd{color:var(--tb)}.app .sm{font-size:12.5px}.app .xs{font-size:11.5px}.app .b6{font-weight:600}.app .b7{font-weight:700}
+.app .num{font-variant-numeric:tabular-nums}
+.app .mono{background:none;padding:0;border:0;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px}
+.app .big{font-family:'DM Sans',sans-serif;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1.15}
+.app .mid{font-family:'DM Sans',sans-serif;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.app .pos{color:var(--pos)}.app .neg{color:var(--nt)}.app .wrn{color:var(--wt)}
+.app .eyebrow{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--tm)}
+.app .chip{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.app .k-pos{background:var(--posbg);color:var(--pos)}.app .k-w{background:var(--wbg);color:var(--wt)}.app .k-n{background:var(--nbg);color:var(--nt)}.app .k-i{background:var(--ibg);color:var(--it)}.app .k-m{background:var(--hov);color:var(--tb)}
+.app .new{background:var(--ac);color:#fff;border-radius:99px;font-size:10px;font-weight:700;padding:1px 7px;letter-spacing:.04em;text-transform:uppercase}
+.app .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 16px;border-radius:10px;font-weight:600;font-size:14px;background:var(--ac);color:#fff;white-space:nowrap;border:1px solid var(--ac)}
+.app .btn.o{background:var(--el);color:var(--tx);border-color:var(--bi)}
+.app .btn.q{background:transparent;color:var(--tb);border-color:transparent}
+.app .btn.s{height:32px;padding:0 12px;font-size:13px;border-radius:9px}
+.app .btn.rd{border-radius:99px}
+.app .btn.off{background:var(--dv);border-color:var(--dv);color:var(--dis)}
+.app .lnk{color:var(--pos);font-weight:600}
+.app .tabs{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--dv);background:var(--el);border-radius:16px;padding:8px;margin-bottom:16px}
+.app .tabs>div{display:flex;gap:4px;flex-wrap:wrap}
+.app .tab{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:12px;font-size:12.5px;font-weight:500;color:var(--tm)}
+.app .tabs>div{flex-wrap:nowrap;gap:2px}.app .tabs .tab{padding:6px 10px;white-space:nowrap}
+.app .tab.on{background:var(--posbg);color:var(--pos);font-weight:600}
+.app .seg{display:inline-flex;border:1px solid var(--dv);border-radius:10px;padding:3px;background:var(--cd);gap:2px}
+.app .seg>span{padding:5px 12px;border-radius:8px;font-size:13px;font-weight:500;color:var(--tm)}
+.app .seg>span.on{background:var(--el);color:var(--tx);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.app .ds{display:flex;align-items:center;gap:12px;border:1px solid var(--dv);background:var(--el);border-radius:12px;padding:8px 16px;font-size:12px;margin-bottom:16px}
+.app .g{display:grid;gap:16px}
+.app .f{display:flex;align-items:center;gap:10px}
+.app .fb{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app .rw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--ln);font-size:13.5px}
+.app .rw:last-child{border-bottom:0}
+.app table{width:100%;border-collapse:collapse;font-size:13px}
+.app th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--tm);padding:8px 10px;border-bottom:1px solid var(--dv);white-space:nowrap}
+.app td{padding:11px 10px;border-bottom:1px solid var(--ln);font-variant-numeric:tabular-nums;vertical-align:middle}
+.app td,.app td b,.app b,.app strong{color:inherit}.app td{color:var(--tx)}
+.app tr:last-child td{border-bottom:0}
+.app .r{text-align:right}
+.app .bar{height:8px;background:var(--hov);border-radius:99px;overflow:hidden;display:flex}.app .bar i{display:block;height:100%}
+.app .inp{height:40px;border:1px solid var(--bi);border-radius:10px;padding:0 12px;display:flex;align-items:center;gap:8px;color:var(--tx);background:var(--el);font-size:14px}
+.app .inp.ph{color:var(--tm)}.app .inp.err{border-color:var(--nt);box-shadow:0 0 0 3px var(--nbg)}.app .inp.wn{border-color:var(--wt)}.app .inp.fo{border-color:var(--ac);box-shadow:0 0 0 3px var(--posbg)}
+.app .ta{height:96px;align-items:flex-start;padding:10px 12px}
+.app .lbl{font-size:13px;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.app .hint{font-size:12px;margin-top:5px;color:var(--tm)}.app .hint.e{color:var(--nt)}.app .hint.w{color:var(--wt)}
+.app .ov{position:absolute;inset:0;background:rgba(17,17,17,.45);z-index:5}
+.app .dlg{position:absolute;z-index:6;left:50%;top:150px;transform:translateX(-50%);width:500px;background:var(--el);border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,.28);padding:24px;display:flex;flex-direction:column;gap:16px}
+.app .drw{position:absolute;z-index:6;right:0;top:0;bottom:0;width:480px;background:var(--el);box-shadow:-16px 0 48px rgba(0,0,0,.2);padding:24px;display:flex;flex-direction:column;gap:16px;border-left:1px solid var(--dv)}
+.app .x{width:32px;height:32px;border-radius:8px;display:inline-grid;place-items:center;color:var(--tm)}
+.app .ban{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.45}
+.app .b-w{background:var(--wbg);border:1px solid var(--wbd);color:var(--tx)}.app .b-w svg{color:var(--wt)}
+.app .b-i{background:var(--ibg);border:1px solid var(--ibd);color:var(--tx)}.app .b-i svg{color:var(--it)}
+.app .b-p{background:var(--posbg);border:1px solid color-mix(in srgb,var(--ac) 30%,transparent);color:var(--tx)}.app .b-p svg{color:var(--pos)}
+.app .toast{position:absolute;z-index:7;bottom:28px;left:50%;transform:translateX(-50%);background:#2A2A2A;color:#fff;border-radius:12px;padding:12px 16px;font-size:13.5px;display:flex;gap:14px;align-items:center;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+.app .toast .lnk{color:#4ADE80}
+.app .sk{background:var(--sk);border-radius:8px;position:relative;overflow:hidden}
+.app .sk:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent)}
+.app.dk .sk:after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent)}
+.app .av{width:52px;height:52px;border-radius:50%;display:inline-grid;place-items:center;font-weight:700;color:#fff;font-family:'DM Sans',sans-serif;font-size:17px;flex:none}
+.app .av.s{width:32px;height:32px;font-size:12px}
+.app .av.dashv{background:transparent;border:2px dashed var(--bi);color:var(--tm)}
+.app .pn{position:sticky;top:8px;border:1px solid var(--dv);background:var(--el);border-radius:14px;padding:10px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.app .pi{display:flex;align-items:center;gap:12px;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:500;color:var(--tb)}
+.app .pi svg{color:var(--tm)}
+.app .pi.on{background:var(--posbg);color:var(--tx);font-weight:600}.app .pi.on svg{color:var(--pos)}
+.app .pi.sub{padding-left:42px;font-size:13.5px}
+.app .sw{width:38px;height:22px;border-radius:99px;background:var(--ac);position:relative;flex:none}
+.app .sw:after{content:"";position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.app .sw.off{background:var(--bi)}.app .sw.off:after{right:auto;left:3px}
+.app .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.app .donut{width:132px;height:132px;border-radius:50%;position:relative;flex:none}
+.app .donut:after{content:"";position:absolute;inset:22px;border-radius:50%;background:var(--el)}
+.app .donut b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1;font-family:'DM Sans',sans-serif;font-size:13px;text-align:center;line-height:1.2}
+.app .note{border:1px solid var(--dv);border-left:3px solid var(--c1);background:var(--el);border-radius:0 12px 12px 0;padding:14px 16px}
+.app .step{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--tm)}
+.app .step i{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;font-style:normal;font-size:12px;border:1.5px solid var(--bi);background:var(--el)}
+.app .step.on{color:var(--tx)}.app .step.on i{background:var(--ac);border-color:var(--ac);color:#fff}
+.app .step.dn i{background:var(--posbg);border-color:var(--posbg);color:var(--pos)}
+.app .stepline{flex:1;height:1.5px;background:var(--dv);min-width:24px}
+.app .heat td.h{text-align:center;font-weight:600;border-radius:6px}
+.app .disc{font-size:11.5px;color:var(--tm);margin-top:18px;padding-top:12px;border-top:1px solid var(--dv)}
+.app .ic{width:34px;height:34px;border-radius:9px;display:inline-grid;place-items:center;border:1px solid var(--bi);color:var(--tb);background:var(--el)}
+.app .tile-ic{width:36px;height:36px;border-radius:10px;display:inline-grid;place-items:center;flex:none}
+
+</style><style>.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0}.card h3{margin:0 0 6px}.mute{color:var(--muted);font-size:13.5px}.tag{font-size:11px;font-weight:700;letter-spacing:.03em;border:1px solid currentColor;border-radius:4px;padding:1px 6px;white-space:nowrap}.tag.bad,td.bad,h3.bad{color:var(--neg)}.tag.warn{color:var(--warn)}.wrap{overflow-x:auto;margin-bottom:10px}.strip{display:flex;gap:4px;margin:8px 0 6px}.strip span{flex:1;min-width:0;text-align:center;font-size:11.5px;border-radius:4px;padding:5px 0;border:1px solid var(--line)}.strip .p{background:var(--green);color:var(--surface);border-color:var(--green)}.strip .m{border:1px dashed var(--neg);color:var(--neg)}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}.row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:7px 0}h4{margin:16px 0 6px;font-size:14px}.fl{list-style:none;padding:0;margin:0 0 10px;counter-reset:s}.fl li{position:relative;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:20px;background:var(--surface)}.fl li:last-child{margin-bottom:0}.fl li:not(:last-child):after{content:"↓";position:absolute;left:14px;bottom:-21px;color:var(--muted)}.fl b{display:block;font-size:13.5px}.fl span{font-size:13px;color:var(--muted)}.fl li.bad{border-left-color:var(--neg)}.fl li.ok{border-left-color:var(--green)}.fl li.warn{border-left-color:var(--warn)}a{color:var(--blue)}#allrec{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:9px 16px;font:inherit;cursor:pointer}</style></head><body><main>
+<section><h1>Stopped SIPs: deep investigation and fix plan</h1>
+<p class="mute">18 December 2026 · code: <code>origin/leapswitch-redesign</code> (c57a9a55; <code>sip.py</code> is identical on <code>release/qa-fixes-2</code>) · nothing built or changed in the repo · carries over the stopped-SIP part of the 31 October change briefing, rechecked</p>
+<div class="toc"><a href="#short">1 Short answer</a><a href="#today">2 Today</a><a href="#tests">3 Tests run</a><a href="#causes">4 All causes</a><a href="#old">5 Old document</a><a href="#rule">6 Proposed rule</a><a href="#options">7 Options</a><a href="#bdetail">8 Option B in detail</a><a href="#fit">9 Fit with the code</a><a href="#flows">10 Flows</a><a href="#changes">11 Change map</a><a href="#screens">12 Screens</a><a href="#build">13 Build plan</a><a href="#questions">14 Decisions</a></div></section>
+<h2 class="part" id="short">1. Short answer</h2>
+<section>
+<div class="card">
+<p>There is no single bug. The app <b>guesses</b> whether a SIP has stopped, and the guess leans towards "still running" in several separate ways. The ones that best match "I stopped it 2–3 months ago and it still shows":</p>
+<ol>
+<li><b>The limit.</b> Stopped needs more than 3 missed calendar months, not counting the current one.</li>
+<li><b>A newer statement is ignored</b> if it has no transaction for that fund.</li>
+<li><b>Same-amount SIPs are merged.</b> If you had two SIPs of one amount in a fund and stopped one, it never shows as stopped.</li>
+<li><b>Two instalments in one month, even once</b>, make the app count two SIPs for good.</li>
+</ol>
+<div class="strip" aria-label="Last paid September, still Active in December"><span class="p">Jul paid</span><span class="p">Aug paid</span><span class="p">Sep paid</span><span class="m">Oct missed</span><span class="m">Nov missed</span><span>Dec not counted</span></div>
+<p class="mute">Today: "2 missed", so Active, next due 5 January 2027.</p>
+</div>
+<div class="card"><h3>Where the design and the code part ways</h3>
+<p>The 5 October decision (#11 in the CAS import fix plan) drew the fix as: group by SIP series <b>using the instalment label in the description</b>, compare months missed <b>against the expected cadence</b>, stop after more than 3. The code groups <b>by amount</b>, reads no label and assumes monthly. Causes 3, 4, 8 and 13 below come from that gap.</p></div>
+
+</section>
+
+<h2 class="part" id="today">2. How it works today</h2>
+<section>
+<ol>
+<li>Only rows typed <code>purchase_sip</code> count. The type comes from words in the statement text (casparser).</li>
+<li>Per folio, instalments are grouped by amount (within 0.01%, at least 5 paise, because of stamp duty).</li>
+<li>Each group remembers its latest date, its first date and the <b>most instalments ever seen in one month</b> (<code>series_count</code>).</li>
+<li>Reference date: the latest statement end among imports <b>linked to a transaction</b> of that folio; today only if none.</li>
+<li>Missed = calendar months from last instalment to reference date, minus 1.</li>
+<li>Active if the folio holds units and missed ≤ 3. Otherwise Stopped. Recalculated on every request; a new instalment brings it back.</li>
+<li>Next due: the last instalment's day, rolled forward until it is today or later.</li>
+<li>Month view: paid rows if any; otherwise, for active series, a projected row.</li>
+<li>Used by: Overview SIPs card (Upcoming, This month, Stopped), mobile dashboard, print, search, Home Quick Insights (count and monthly total), Investment and Withdrawal summary (count, total, missed).</li>
+</ol>
+
+</section>
+
+<h2 class="part" id="tests">3. Tests run</h2>
+<section>
+<p>I built synthetic CAMS statements and put each through the app's real parse and confirm steps on a temporary copy of the branch, then asked the SIP endpoints. SIP of ₹5,000, today 18 December 2026.</p>
+<div class="wrap"><table>
+<tr><th>Scenario</th><th>App answered</th><th>Correct answer</th></tr>
+<tr><td>Paid Jan–Sep, then stopped</td><td class="bad">Active; December shows 5 Dec</td><td>Stopped</td></tr>
+<tr><td>Paid Jan–Oct, then stopped</td><td class="bad">Active; December shows 5 Dec</td><td>Stopped or "missed 1"</td></tr>
+<tr><td>Paid Jan–May (statement to 31 May); newer statement 1 Jun–15 Dec with no rows</td><td class="bad">Active</td><td>Stopped, 6 missed</td></tr>
+<tr><td>Two SIPs: on the 5th (to Nov) and the 20th (stopped after Apr)</td><td class="bad">One row "×2" Active; December lists ₹5,000 twice</td><td>One Active, one Stopped</td></tr>
+<tr><td>One SIP; March had debits on 2 and 31 Mar</td><td class="bad">"×2" Active, so ₹10,000 a month</td><td>×1, ₹5,000</td></tr>
+<tr><td>₹5,000 to Jun, ₹7,500 from Jul</td><td class="bad">₹5,000 Stopped and ₹7,500 Active</td><td>One SIP, stepped up</td></tr>
+<tr><td>Paid to Jul; August debit reversed</td><td class="bad">Active, last paid 5 Aug</td><td>Stopped, last paid 5 Jul</td></tr>
+<tr><td>"Instalment No 6/6" paid in Sep (tenure over)</td><td class="bad">Active</td><td>Completed</td></tr>
+<tr><td>A "SIP Cancelled" note line after the Sep instalment</td><td class="bad">Active; line dropped with no warning</td><td>Stopped</td></tr>
+</table></div>
+<p class="mute">The note line is one I made up to see what the importer does with it. I do not know whether real CAMS or KFintech statements print such a line, or how they word it.</p>
+
+</section>
+
+<h2 class="part" id="causes">4. All causes</h2>
+<section>
+<p><span class="tag bad">TESTED</span> reproduced above or by calling the function · <span class="tag warn">CODE</span> read in the code only</p>
+<div class="wrap"><table>
+<tr><th>#</th><th>Cause and where</th><th>Effect</th><th>Fix</th></tr>
+<tr><td>1<br><span class="tag bad">TESTED</span></td><td>Limit of more than 3 months · <code>sip.py</code> <code>missed_instalments</code>, <code>active =</code> line</td><td>Stopped 2–3 months back still Active</td><td>Count missed due dates with a grace period (D26)</td></tr>
+<tr><td>2<br><span class="tag bad">TESTED</span></td><td>Statement date from transaction links only · <code>_references</code></td><td>Never turns Stopped after re-upload</td><td>Use the folio lists stored in each statement. Checked: the newer import does list the folio (250 units)</td></tr>
+<tr><td>3<br><span class="tag bad">TESTED</span></td><td>Grouping by amount only · <code>sip_series</code></td><td>A stopped twin is invisible; monthly total doubled</td><td>Split into streams by debit day and instalment label</td></tr>
+<tr><td>4<br><span class="tag bad">TESTED</span></td><td><code>series_count</code> is the lifetime maximum per month</td><td>One holiday-shifted or catch-up debit doubles count and total for good, on Overview, Home and Investment and Withdrawal</td><td>Goes away with streams</td></tr>
+<tr><td>5<br><span class="tag bad">TESTED</span></td><td>Projection in <code>compute_sips_for_month</code>; no "projected" field</td><td>A stopped SIP looks debited this month; skipped past months look paid</td><td>Mark "expected"; never project the past</td></tr>
+<tr><td>6<br><span class="tag bad">TESTED</span></td><td>Reversal rows ignored</td><td>A bounced debit counts as paid and delays Stopped by a month or more</td><td>Drop instalments with a matching reversal</td></tr>
+<tr><td>7<br><span class="tag bad">TESTED</span></td><td>New amount = new series</td><td>False Stopped after a step-up</td><td>Join when the new amount continues the same day and label</td></tr>
+<tr><td>8<br><span class="tag bad">TESTED</span></td><td>Instalment "n/N" never read</td><td>A finished SIP shows Active for 4 more months</td><td>n = N means Completed</td></tr>
+<tr><td>9<br><span class="tag bad">TESTED</span></td><td>Lines that are not transactions are dropped</td><td>Any cancellation note would be lost</td><td>Only if real statements carry one: capture it in <code>parser.py</code></td></tr>
+<tr><td>10<br><span class="tag bad">TESTED</span></td><td>casparser needs "SIP", "systematic", "instalment" or similar. "Purchase - via Internet" and "Additional Purchase - MFSS" come out as plain purchases</td><td>Such SIPs are missing, or look stopped if the wording changes</td><td>Check real wording first; then a fallback on a regular same-day, same-amount pattern</td></tr>
+<tr><td>11<br><span class="tag warn">CODE</span></td><td>Old statement not disclosed; next due is computed from today</td><td>A future due date based on stale data</td><td>Show "as of statement dated X"</td></tr>
+<tr><td>12<br><span class="tag warn">CODE</span></td><td>Stopped row shows fund, member, amount, badge only · <code>SipTimeline.tsx</code></td><td>No "since when" or "why"; a sold fund looks like a cancelled SIP</td><td>Add last paid, missed, reason</td></tr>
+<tr><td>13<br><span class="tag warn">CODE</span></td><td>Monthly cadence assumed</td><td>Weekly shows as several SIPs; quarterly counts 2 missed between debits</td><td>Detect cadence per stream</td></tr>
+</table></div>
+<div class="card"><h3 class="bad">Also: two tests fail today</h3><p><code>test_sips_for_month_uses_actual_transaction_when_one_exists_in_month</code> and <code>…uses_projected_date_when_no_actual_transaction</code> fail because they use fixed 2026 dates with the real clock. Pass <code>today=</code>. No test covered causes 2, 3 or 4.</p></div>
+
+</section>
+
+<h2 class="part" id="old">5. The old document, rechecked</h2>
+<section>
+<div class="wrap"><table>
+<tr><th>31 October said</th><th>Now</th></tr>
+<tr><td>How detection works, 8 points</td><td>Mostly still true. Correction: the reference date is the latest statement with a row for the folio, not simply the latest statement.</td></tr>
+<tr><td>Step-up looks cancelled (called the most likely cause)</td><td>Confirmed, but it creates false <i>Stopped</i> rows. It does not explain a stopped SIP showing Active.</td></tr>
+<tr><td>Stale statements hide cancellations</td><td>Confirmed, and worse (cause 2).</td></tr>
+<tr><td>Bounced instalments look paid</td><td>Confirmed by test.</td></tr>
+<tr><td>Sold and cancelled are mixed; too little detail</td><td>Still true.</td></tr>
+<tr><td>Old amounts pile up as stopped rows</td><td>Still true (one row per amount group).</td></tr>
+<tr><td>Only monthly SIPs are understood</td><td>Still true.</td></tr>
+<tr><td>PRD-03 disagrees with decision #11</td><td>Still true: FR-6 says a SIP stays active indefinitely. The decision is dated 5 October (the old text said 7).</td></tr>
+<tr><td>30 existing tests</td><td>More now; 36 cases run, 34 pass.</td></tr>
+<tr><td>On hold since 31 October (D25–D27)</td><td>No SIP fix has been built. See D30.</td></tr>
+</table></div>
+<h4>The old worked examples, under today's code (SIP on the 5th)</h4>
+<div class="wrap"><table><tr><th>Last paid</th><th>Statement ends</th><th>Missed</th><th>Shown</th></tr>
+<tr><td>5 Jul</td><td>20 Nov</td><td>3</td><td>Active</td></tr><tr><td>5 Jul</td><td>12 Dec</td><td>4</td><td>Stopped</td></tr>
+<tr><td>5 Jul</td><td>20 Oct, never re-uploaded</td><td>2</td><td>Active until a newer statement <i>with a row for this fund</i></td></tr><tr><td>5 Jul, fund sold in Sep</td><td>any</td><td>any</td><td>Stopped</td></tr></table></div>
+
+</section>
+
+<h2 class="part" id="rule">6. Proposed rule</h2>
+<section>
+<div class="wrap"><table>
+<tr><th>State</th><th>When</th><th>In monthly total</th></tr>
+<tr><td>Active</td><td>No due date missed</td><td>Yes</td></tr>
+<tr><td>Missed 1</td><td>One due date plus 7 days passed with no debit</td><td>Yes, flagged</td></tr>
+<tr><td>Stopped</td><td>Two due dates missed</td><td>No</td></tr>
+<tr><td>Completed</td><td>Last instalment of its tenure was paid</td><td>No</td></tr>
+<tr><td>Fully sold</td><td>No units in the folio</td><td>No</td></tr>
+</table></div>
+<p>Judged only up to the latest statement that <i>lists</i> the folio. If that is more than 45 days old, ask for a newer statement instead of implying the SIP runs.</p>
+<h4>Telling SIPs apart (causes 3, 4, 7, 8)</h4>
+<ol><li>Walk instalments in date order, without reversed ones.</li><li>Attach each to a stream of the same amount whose next date is within 7 days of it; use the "n/N" label when printed; otherwise start a new stream.</li><li>A stream that starts on the same day and continues the label after another ends is a step-up of it.</li><li>Each stream gets its own state. <code>series_count</code> stays in the API, set to 1, so screens do not break.</li></ol>
+<p class="mute">Limit: two identical SIPs on the same date with no labels cannot be told apart from a double debit. Count them as two only while both appear in recent months.</p>
+<p class="mute">Context: since April 2024 a monthly SIP is discontinued by the fund house after three consecutive failed debits (<a href="https://taurusmutualfund.com/sites/default/files/downloads/FAQs_on_Uniform_SIP_cancellation.pdf">uniform SIP cancellation FAQ</a>). That covers failed payments, not a SIP you cancel yourself, which should stop debiting after the fund house's notice period (<a href="https://mfs.kfintech.com/mfs/InvestorServices/Request%20For%20Cancellation%20Of%20%20SIP-STP-SWP.pdf">KFintech form</a>).</p>
+
+</section>
+
+<h2 class="part" id="options">7. Solution options</h2>
+<section><div class="tablewrap"><table><thead><tr><th></th><th>A · Tune the current rules</th><th>B · SIP streams, worked out on read</th><th>C · Stored SIP register</th><th>D · Let the user decide</th></tr></thead><tbody><tr><td>What it is</td><td>Lower the limit, fix the statement date, count twins from recent months</td><td>New reading logic: streams, day-aware states, reasons</td><td>New table of SIPs written at import, updated on each upload</td><td>A "mark as stopped" action on top of today's logic</td></tr><tr><td>Fixes</td><td>C1, C2, C4</td><td>C1–C8, C11, C12; C10 and C13 can be added</td><td>Same as B</td><td>Only the rows the user marks</td></tr><tr><td>Still wrong</td><td>Stopped twin, step-up, bounce, finished SIP</td><td>Old statements stay a guess</td><td>Old statements stay a guess</td><td>Everything until someone marks it</td></tr><tr><td>Database</td><td>None</td><td>None</td><td>1–2 tables, migration, backfill, merge and delete handling</td><td>1 table, migration</td></tr><tr><td>Size</td><td>Small</td><td>Medium</td><td>Large</td><td>Small to medium</td></tr><tr><td>Undo</td><td>Revert code</td><td>Revert code</td><td>Migration to undo; stored rows can drift</td><td>Revert; user marks orphaned</td></tr></tbody></table></div><div class="callout ok"><p><b>Recommended: B.</b></p><ul><li>It fixes the causes, not only the symptom. A alone still hides a stopped twin, which you cannot work around.</li><li>It keeps the 5 October principle that status is derived from transactions, never stored, so a new upload corrects everything by itself.</li><li>Everything it needs is already saved: debit dates, amounts, units, row text (<code>raw_description</code>) and each statement's folio list (<code>raw_parser_output</code>).</li><li>C costs a table whose rows must be kept in step on every upload, deletion and member merge, for no extra accuracy.</li><li>D can be added on top of B later if real use shows the need (Q10).</li></ul></div></section>
+
+<h2 class="part" id="bdetail">8. Option B in detail: the reading logic</h2>
+<section><p>Option B throws nothing away and stores nothing new. Every time a screen asks for SIPs, the app reads the fund's transactions, works out which debits belong to which SIP, checks each SIP against the dates it should have debited, and gives it one state and one reason. A new upload therefore corrects everything by itself.</p><h3>What it reads</h3><div class="tablewrap"><table><thead><tr><th>Input</th><th>Where it comes from</th><th>Used for</th></tr></thead><tbody><tr><td>Debits: date, amount, units, row text</td><td><code>transactions</code> rows typed <code>purchase_sip</code></td><td>Building the SIPs</td></tr><tr><td>Reversals</td><td><code>transactions</code> rows typed reversal</td><td>Cancelling bounced debits</td></tr><tr><td>Units held now</td><td>All transactions of the folio (the existing lot engine)</td><td>"Fully sold"</td></tr><tr><td>Judged-up-to date</td><td>End date of the newest confirmed statement that <b>lists</b> the folio, with or without rows</td><td>The last date we know anything about</td></tr><tr><td>Instalment number, "n of N"</td><td>Read from the row text, only when printed</td><td>Telling twins apart; "Completed"</td></tr></tbody></table></div><h3>Step 1 · Remove bounced debits</h3><p>A reversal cancels one debit in the same folio with the same units and the same amount (allowing the stamp-duty paise), dated up to 30 days before it. Each reversal cancels one debit only, the closest earlier one. The cancelled debit is not counted as paid, but it is remembered, so the reason can say "the debit was reversed".</p><h3>Step 2 · Sort the debits into streams</h3><p>A <b>stream</b> is one real SIP: the same amount, debiting around the same day, month after month. The app walks the debits from oldest to newest and places each one:</p><ol><li>Look for streams of the same amount (within 0.01%, at least 5 paise).</li><li>If the row carries an instalment number, prefer the stream whose last number is one lower (and has the same total, such as "/60").</li><li>Otherwise take the stream whose next expected date is within 7 days of this debit. If two qualify, take the nearest.</li><li>If none qualifies, start a new stream.</li></ol><p>The <b>usual day</b> of a stream is the middle value of its last six debit days, so one holiday shift does not move it. In short months, a day such as the 31st becomes the last day of the month.</p><div class="tablewrap"><table><thead><tr><th>Debits in the folio, all ₹5,000</th><th>Today</th><th>With streams</th></tr></thead><tbody><tr><td>5th of every month to Nov, and 20th of every month to Apr</td><td>One row "×2", Active</td><td>Stream A (5th), Active. Stream B (20th), Stopped.</td></tr><tr><td>2 Mar and 31 Mar, otherwise monthly on the 1st or 2nd</td><td>"×2" for good</td><td>One stream: 31 Mar is April's debit on 1 April arriving early (within 7 days).</td></tr></tbody></table></div><h3>Step 3 · Join a SIP that changed</h3><p>Two streams are one SIP when the old one has no later debit, the new one starts in the month the old one was next due, and both debit within 7 days of the same day. The amount then shows as history: "₹5,000 → ₹7,500 since Jul". If the amounts are equal and only the day changed, the same join applies when the new stream starts within 45 days of the old one's last debit.</p><div class="callout"><p><b>A correction to the rule earlier on this page.</b> It asks the instalment label to continue for a step-up. A changed SIP is often registered afresh, so the label may restart at 1. I suggest joining on month and day, and using the label only when it does continue. Day-change joining is also new here. Both need a real statement to confirm.</p></div><h3>Step 4 · Count missed due dates</h3><p>After a stream's last successful debit, there is one due date each month on its usual day. A due date counts as <b>missed</b> only when the due date plus 7 days' grace is on or before the judged-up-to date. Nothing after that date is ever counted, because we have not seen it.</p><div class="tablewrap"><table><thead><tr><th>Last debit</th><th>Judged up to</th><th>Due dates checked</th><th>Missed</th><th>State</th></tr></thead><tbody><tr><td>5 Dec</td><td>15 Dec</td><td>none yet</td><td>0</td><td>Active</td></tr><tr><td>5 Nov</td><td>15 Dec</td><td>5 Dec (grace ended 12 Dec)</td><td>1</td><td>Missed</td></tr><tr><td>5 Nov</td><td>10 Dec</td><td>5 Dec is still in grace</td><td>0</td><td>Active</td></tr><tr><td>5 Oct</td><td>15 Dec</td><td>5 Nov, 5 Dec</td><td>2</td><td>Stopped</td></tr><tr><td>5 Sep</td><td>15 Dec</td><td>5 Oct, 5 Nov, 5 Dec</td><td>3</td><td>Stopped</td></tr><tr><td>5 May</td><td>31 May (only statement)</td><td>none yet</td><td>0</td><td>Active, "as of 31 May"</td></tr></tbody></table></div><h3>Step 5 · Give each stream one state</h3><p>The rules are tried from the top; the first that matches wins.</p><div class="tablewrap"><table><thead><tr><th>Order</th><th>State</th><th>Exact condition</th><th>Upcoming list</th><th>Monthly total</th><th>Old <code>status</code> field</th></tr></thead><tbody><tr><td>1</td><td><b>Fully sold</b></td><td>The folio holds no units</td><td>No</td><td>No</td><td>stopped</td></tr><tr><td>2</td><td><b>Completed</b></td><td>The last debit was instalment N of N (999 or similar means no end date)</td><td>No</td><td>No</td><td>stopped</td></tr><tr><td>3</td><td><b>Stopped</b></td><td>2 or more due dates missed</td><td>No</td><td>No</td><td>stopped</td></tr><tr><td>4</td><td><b>Missed</b></td><td>Exactly 1 due date missed</td><td>Yes, with a chip</td><td>Yes</td><td>active</td></tr><tr><td>5</td><td><b>Active</b></td><td>Nothing missed</td><td>Yes</td><td>Yes</td><td>active</td></tr></tbody></table></div><p>A state is never saved. If a later statement shows a new debit, a Stopped or Missed stream is Active again. The old <code>status</code> field keeps its two words so the phone view, print and search keep working.</p><h3>Step 6 · Attach a reason</h3><div class="tablewrap"><table><thead><tr><th>State</th><th>Reason code</th><th>What the row says</th></tr></thead><tbody><tr><td>Missed</td><td><code>no_debit</code></td><td>"5 Nov instalment not seen."</td></tr><tr><td>Missed</td><td><code>reversed</code></td><td>"5 Nov debit was reversed."</td></tr><tr><td>Stopped</td><td><code>no_debit</code></td><td>"No instalment since 5 Sep 2026. 3 due dates missed."</td></tr><tr><td>Stopped</td><td><code>reversed</code></td><td>"Last successful instalment 5 Jul. Later debits were reversed or missing."</td></tr><tr><td>Completed</td><td><code>tenure_done</code></td><td>"All 6 of 6 instalments paid, last on 5 Sep."</td></tr><tr><td>Fully sold</td><td><code>redeemed</code></td><td>"All units redeemed on 12 Sep. Not necessarily a cancelled SIP."</td></tr><tr><td>Fully sold</td><td><code>switched_out</code></td><td>"All units switched out on 12 Sep."</td></tr><tr><td>Active</td><td><code>stepped_up</code></td><td>"₹5,000 → ₹7,500 since Jul."</td></tr></tbody></table></div><p>Every row also carries the last paid date and the judged-up-to date. When that date is more than 45 days old, the card asks for a newer statement. The <code>reason</code> code is one more field to add to the API list in the next section.</p><h3>A folio from start to finish</h3><p>Statement to 15 Dec. The folio holds ₹5,000 on the 5th from January to June, ₹7,500 on the 5th from July to December, ₹2,000 on the 20th from January to October, and the October debit of ₹2,000 was reversed.</p><ol><li>The reversal cancels the 20 Oct debit, so the last good ₹2,000 debit is 20 Sep.</li><li>Three streams form: ₹5,000 (5th), ₹7,500 (5th), ₹2,000 (20th).</li><li>₹7,500 starts in July, the month ₹5,000 was next due, on the same day: they are one SIP.</li><li>₹7,500: nothing missed → <b>Active</b>, "₹5,000 → ₹7,500 since Jul".</li><li>₹2,000: 20 Oct and 20 Nov are past grace; 20 Dec is after the statement → 2 missed → <b>Stopped</b>, "Last successful instalment 20 Sep".</li><li>Monthly total: ₹7,500. Today the app would show all three amounts as Active: ₹14,500.</li></ol><h3>This month tab</h3><div class="tablewrap"><table><thead><tr><th>Row</th><th>When</th></tr></thead><tbody><tr><td>Paid</td><td>A successful debit exists in that month</td></tr><tr><td>Expected</td><td>The stream is Active or Missed, the due date is after the judged-up-to date (or still in grace), and the month is this one or later</td></tr><tr><td>Missed</td><td>A due date that counted as missed, up to the point the SIP became Stopped</td></tr><tr><td>No row</td><td>Any later month of a Stopped, Completed or Fully sold stream, and months before it began</td></tr></tbody></table></div><h3>Hard cases, and what happens</h3><div class="tablewrap"><table><thead><tr><th>Case</th><th>What Option B does</th><th>Still a limit?</th></tr></thead><tbody><tr><td>Two identical SIPs on the same day, no numbers printed</td><td>Counted as 2 only if both debits appear in at least two of the last three months</td><td>Yes: cannot be told apart from a double debit</td></tr><tr><td>A debit arrives more than 7 days late</td><td>With a number it rejoins its stream; without one it may start a new stream, which Step 3 joins back</td><td>Partly</td></tr><tr><td>A single debit labelled SIP</td><td>A stream of one, judged by the same rules</td><td>It may have been a one-off</td></tr><tr><td>Everything redeemed but the SIP is still set up</td><td>Fully sold until the next debit appears. I would suggest waiting for one due date to pass before saying so</td><td>Yes</td></tr><tr><td>Fund merged into another</td><td>Old fund shows Fully sold (switched out); the new fund starts its own stream</td><td>Yes: not joined across funds</td></tr><tr><td>Weekly or quarterly SIP</td><td>Not handled until phase 4; the monthly rule would misjudge it</td><td>Yes</td></tr><tr><td>SIP rows the PDF reader labels as plain purchases</td><td>Invisible to every step above</td><td>Yes, until real wording is checked</td></tr><tr><td>No statement date stored</td><td>Judged up to today, as now</td><td>Rare</td></tr></tbody></table></div></section>
+
+<h2 class="part" id="fit">9. How Option B fits the current code</h2>
+<section><h3>Backend</h3><div class="kv"><b>New file</b><div><code>services/dashboard/sip_streams.py</code>: pure functions, no database. Input: one folio's transactions and a reference date. Output: streams with state and reason.</div></div><div class="kv"><b>sip.py</b><div><code>sip_series</code> replaced by the streams; <code>_references</code> reads the folio lists (the <code>cas_closings</code> helper in <code>reconciliation.py</code>); the two public functions keep their names and signatures.</div></div><div class="kv"><b>Callers</b><div><code>aggregate.py</code>, <code>api/dashboard.py</code>, <code>portfolio_insights.py</code>, <code>search/index.py</code> need no logic change. <code>investment_withdrawal.py</code> uses the new missed count.</div></div><div class="kv"><b>Stream rule</b><div>Walk debits in date order, skipping reversed ones. Attach each to the stream of that amount whose next date is within 7 days; use the "n/N" label when printed; else start a stream. A stream starting on the same day as one just ended, continuing its label, is a step-up.</div></div><h3>API: additive only</h3><p><code>status</code> keeps only <code>active</code> and <code>stopped</code>, because the phone view, print and other callers filter on those words. New detail goes in new fields.</p><pre class="code">SipRow (added)
+  state            active | missed | stopped | completed | sold
+  reason           no_debit | reversed | tenure_done | redeemed | switched_out | stepped_up
+  last_paid_date   2026-07-05
+  missed_count     4
+  as_of_date       2026-12-15      statement the judgement used
+  previous_amounts [{amount:"5000.00", until:"2026-06-05"}]
+  instalment       {no:6, of:6} | null
+  series_count     stays, 1 unless two same-day debits still recur
+
+SipMonthlyRow (added)
+  kind             paid | expected | missed</pre><h3>Frontend</h3><div class="kv"><b>SipTimeline.tsx</b><div>Missed chip on Upcoming; Expected and Missed chips on This month; Stopped rows with last paid, reason, month strip; "as of" line.</div></div><div class="kv"><b>types, api</b><div>New optional fields in <code>mutual-funds/types.ts</code> and <code>dashboard/types.ts</code>.</div></div><div class="kv"><b>Elsewhere</b><div><code>SipsPrintTable.tsx</code> (last paid and reason), Investment and Withdrawal summary wording, Home Quick Insights numbers follow automatically.</div></div><div class="kv"><b>Phone</b><div>No layout change. Its numbers improve through the same API.</div></div><h3>Database</h3><div class="callout info"><p><b>No change.</b> The only risk is read cost: <code>raw_parser_output</code> is the whole parsed statement. Measure Overview and Home first. Only if it is too slow, add one column, <code>folios.last_listed_statement_date</code>, written at import and backfilled from the stored statements (next free migration number).</p></div></section>
+
+<h2 class="part" id="flows">10. Before and after</h2>
+<section><h3>A stopped SIP</h3><div class="grid2"><div class="phase"><h3>Today</h3><ol class="fl"><li class=""><b>Last debit 5 Sep</b><span>You cancel the SIP.</span></li><li class="bad"><b>15 Dec statement</b><span>Misses counted: Oct, Nov = 2.</span></li><li class="bad"><b>2 ≤ 3</b><span>Active. Next due 5 Jan.</span></li><li class="bad"><b>December view</b><span>Shows a ₹5,000 debit that never happened.</span></li></ol></div><div class="phase"><h3>Proposed</h3><ol class="fl"><li class=""><b>Last debit 5 Sep</b><span>You cancel the SIP.</span></li><li class="ok"><b>15 Dec statement</b><span>Due 5 Oct, 5 Nov, 5 Dec, each past the 7-day grace.</span></li><li class="ok"><b>3 missed ≥ 2</b><span>Stopped, last paid 5 Sep.</span></li><li class="ok"><b>December view</b><span>Nothing for this SIP.</span></li></ol></div></div><h3>Re-upload of recent months only</h3><div class="grid2"><div class="phase"><h3>Today</h3><ol class="fl"><li class=""><b>Old file to 31 May</b><span>Fund has debits.</span></li><li class="bad"><b>New file Jun–Dec</b><span>Fund listed, no rows, nothing linked.</span></li><li class="bad"><b>Reference stays 31 May</b><span>Active for good.</span></li></ol></div><div class="phase"><h3>Proposed</h3><ol class="fl"><li class=""><b>Old file to 31 May</b><span>Fund has debits.</span></li><li class="ok"><b>New file Jun–Dec</b><span>Fund is in its folio list.</span></li><li class="ok"><b>Reference 15 Dec</b><span>Stopped, 6 missed.</span></li></ol></div></div><h3>State of one stream</h3><ol class="fl"><li class="ok"><b>Active</b><span>No due date missed.</span></li><li class="warn"><b>Missed</b><span>1 due date plus grace passed. Still in the total, flagged.</span></li><li class="bad"><b>Stopped</b><span>2 missed. Out of the total.</span></li><li class="ok"><b>Back to Active</b><span>A later upload shows a debit. Nothing to reset.</span></li></ol><p class="small">Completed (n = N) and Fully sold (no units) go straight out of the total with that reason. Misses are never counted past the statement date.</p></section>
+
+<h2 class="part" id="changes">11. Change map</h2>
+<section><div class="tablewrap"><table><thead><tr><th>File</th><th>Change</th><th>Test first</th></tr></thead><tbody><tr><td><code>sip_streams.py</code> (new)</td><td>Streams, states, reasons</td><td>One case per row in section 3; quarterly and weekly not counted as misses</td></tr><tr><td><code>dashboard/sip.py</code></td><td>Use streams; statement date from folio lists; month rows with kind</td><td>Re-upload with no rows; merged members; fix the two date tests</td></tr><tr><td><code>dashboard/schemas.py</code></td><td>Additive fields</td><td>Response shape</td></tr><tr><td><code>analytics/investment_withdrawal.py</code></td><td>Missed count and named fund from streams</td><td>Existing cases plus a twin and a bounce</td></tr><tr><td><code>dashboard/portfolio_insights.py</code></td><td>No logic change</td><td>Total excludes stopped, includes missed</td></tr><tr><td><code>SipTimeline.tsx</code></td><td>Chips, stopped detail, as-of line</td><td>Component cases per state</td></tr><tr><td><code>SipsPrintTable.tsx</code></td><td>Last paid and reason columns</td><td>Print test</td></tr><tr><td><code>Docs/PRD-03</code> FR-6</td><td>Replace "active indefinitely" with the agreed rule</td><td>None</td></tr></tbody></table></div><p><b>Risk: medium.</b> Counts and monthly totals will change, mostly downwards. Say so in the release note. Only the affected test files are run at each step.</p></section>
+
+<h2 class="part" id="screens">12. Screens: today and proposed</h2>
+<section>
+<div class="two">
+<div class="card"><h3>Stopped tab today</h3><div class="row"><span>SBI Small Cap Fund<br><span class="mute">Prateek</span></span><span>₹5,000 <span class="tag warn">Stopped</span></span></div><div class="row"><span>Axis Bluechip Fund<br><span class="mute">Lalchand</span></span><span>₹2,000 <span class="tag warn">Stopped</span></span></div></div>
+<div class="card"><h3>Stopped tab proposed</h3><div class="row"><span>SBI Small Cap Fund<br><span class="mute">Prateek · ₹5,000 a month · last paid 5 Jul</span></span><span class="tag warn">Stopped</span></div>
+<div class="strip"><span class="p">May</span><span class="p">Jun</span><span class="p">Jul</span><span class="m">Aug</span><span class="m">Sep</span><span class="m">Oct</span><span class="m">Nov</span></div>
+<div class="row"><span>Axis Bluechip Fund<br><span class="mute">Lalchand · last paid 5 Mar · not a cancelled SIP</span></span><span class="tag">Fund fully sold</span></div><p class="mute">Judged on the statement dated 20 Nov 2026. Upload a newer one to refresh.</p></div>
+</div>
+<p>Active tab: a step-up reads "HDFC Flexi Cap ₹5,000 → ₹7,500 since Mar 2026". This month: unpaid future rows are labelled "Expected".</p>
+
+<h3>Desktop mockups</h3><p>The real app shell and the SIPs card as built, with made-up data. Each set starts with "Today". Phone screens are left out.</p><div class="desk" data-k="UP"></div><div class="desk" data-k="ST"></div><div class="desk" data-k="MO"></div><div class="desk" data-k="SU"></div></section>
+
+<h2 class="part" id="build">13. Build plan (test first, only after your go)</h2>
+<section>
+<div class="card"><h3>0 · Check one real statement (you, 2 minutes)</h3><p>Open your latest statement PDF, search (Ctrl+F) the fund that shows wrongly, and tell me: the wording of its last SIP rows, any line with "cancel", "cease" or "regist", the statement period, and whether you had one or two SIPs in it. This says which causes you are hitting.</p></div>
+<div class="card"><h3>1 · Status (causes 1, 2)</h3><p>Tests from the table above; day-aware missed count; statement date from stored folio lists (as <code>reconciliation.py</code> does); fix the two tests. Test merged members and folios with no rows. <code>investment_withdrawal.py</code> uses the same helpers. No migration.</p></div>
+<div class="card"><h3>2 · Streams (causes 3, 4, 6, 7, 8)</h3><p>Replace amount grouping; drop reversed instalments; step-ups; completed SIPs.</p></div>
+<div class="card"><h3>3 · Screens (causes 5, 11, 12)</h3><p>Expected rows, last paid, reason, statement date, across Overview, Home, Investment and Withdrawal, search, print and the Transactions banner. Phone screens are left out.</p></div>
+<div class="card"><h3>4 · Only if step 0 shows it (causes 9, 10, 13)</h3><p>Cancellation lines, wording fallback, weekly and quarterly cadence.</p></div>
+<h4>What else it can affect, loading time, undo</h4>
+<ul><li>Risk: medium. SIP counts, monthly totals and "missed" numbers will change on Overview, Home and Investment and Withdrawal, mostly downwards.</li><li>The old estimate was about 17 source files and 8 test files mentioning SIPs.</li><li>Streams work on transactions already loaded. Reading stored statements is extra data per request: measure it, and only if slow add one "last listed on" date to the folio (a column and a backfill).</li><li>No stored SIP state, so reverting the code restores today's behaviour.</li></ul>
+
+</section>
+
+<h2 class="part" id="questions">14. Decisions for you</h2><section><p>Pick an option for each, add a note if you like, then copy your answers and paste them back. Your choices are saved in this browser. <b>Answering is not a go to build.</b></p><div id="qs"></div>
+<div style="border-top:1px solid var(--line);padding-top:16px;margin-top:8px"><h3 style="margin-top:0">Your answers</h3><p class="small" id="count"></p><textarea id="out" rows="14" readonly aria-label="Your answers as text"></textarea><div class="btnrow"><button id="copy" type="button">Copy my answers</button><button id="allrec" type="button">Pick all recommended for unanswered</button><button id="clear" type="button">Clear</button><span id="copied" class="small" role="status"></span></div></div></section></main>
+<script>(function(){var G=[["Decisions from the investigation", [{"id": "D25", "t": "What counts as stopped?", "why": "A CAS statement is all the app has, so the app has to decide from it.", "o": [{"k": "a", "l": "Keep inferring, with the fixes above", "d": "Uses data we have; still a guess when the statement is old.", "rec": true}, {"k": "b", "l": "Let users mark a SIP stopped", "d": "Right immediately, but needs storage and users to remember.", "rec": false}, {"k": "c", "l": "Hide the Stopped tab until proven", "d": "No wrong rows there, but Active and totals stay wrong.", "rec": false}], "r": "It uses data we have and fixes the causes above."}, {"id": "D26", "t": "Limit and word", "why": "Changes the 5 October decision.", "o": [{"k": "a", "l": "Flag at 1 missed, Stopped at 2, keep the word \"Stopped\"", "d": "Changes the 5 October decision.", "rec": true}, {"k": "b", "l": "Keep 3", "d": "Lines up with the fund-house failed-debit rule, but your complaint stays.", "rec": false}, {"k": "c", "l": "Call it \"Cancelled\"", "d": "Matches the request, claims more than a statement proves.", "rec": false}], "r": "A cancelled SIP shows quickly, and the word claims no more than a statement proves."}, {"id": "D27", "t": "Changed amount", "why": "Today a different amount is a different SIP.", "o": [{"k": "a", "l": "One SIP with an amount history", "d": "Removes false Stopped rows.", "rec": true}, {"k": "b", "l": "Keep separate and hide older ones", "d": "Simpler, hides real data.", "rec": false}], "r": "It removes the false Stopped row at its cause."}, {"id": "D28", "t": "Telling same-amount SIPs apart (new)", "why": "Causes 3 and 4.", "o": [{"k": "a", "l": "Streams by debit day and label", "d": "Each SIP gets its own state.", "rec": true}, {"k": "b", "l": "Keep amount groups but count only recent months", "d": "Smaller, still merges a stopped twin's history.", "rec": false}], "r": "It is the only one of the two that shows a stopped twin as stopped."}, {"id": "D29", "t": "Grace period (new)", "why": "For holidays and late debits.", "o": [{"k": "a", "l": "7 days", "d": "Covers holidays and late debits.", "rec": true}, {"k": "b", "l": "5 days", "d": "Faster, a few false flags around long weekends.", "rec": false}, {"k": "c", "l": "10 days", "d": "Very safe, slower.", "rec": false}], "r": "It allows for holidays and late debits."}, {"id": "D30", "t": "Lift the 31 October hold?", "why": "Is this planning only, or should stopped SIPs be scheduled for building?", "o": [{"k": "a", "l": "Planning only", "d": "Keep the hold.", "rec": false}, {"k": "b", "l": "Lift the hold: build the status fix first", "d": "Causes 1 and 2 on their own, then streams and screens.", "rec": true}, {"k": "c", "l": "Lift the hold: build steps 1 to 3 together", "d": "One release.", "rec": false}], "r": "The status fix is small and removes the two most common wrong answers early."}]], ["Further questions for the solution", [{"id": "Q1", "t": "Which solution?", "why": "Decides the size of the work and whether the database changes. See section 7.", "o": [{"k": "a", "l": "Tune the current rules", "d": "Small and quick. Stopped twins, step-ups, bounces and finished SIPs stay wrong.", "rec": false}, {"k": "b", "l": "SIP streams worked out on read", "d": "Fixes C1\u2013C8, C11, C12. No database change.", "rec": true}, {"k": "c", "l": "Stored SIP register", "d": "Same accuracy as B, with new tables, migration and upkeep.", "rec": false}, {"k": "d", "l": "User marks SIPs stopped", "d": "Right only where someone remembers to mark.", "rec": false}], "r": "It is the smallest option that fixes the merged-SIP fault, needs no migration and is undone by reverting code."}, {"id": "Q5", "t": "Does a SIP with 1 missed debit stay in the monthly total?", "why": "Changes the headline figure on Overview and Home.", "o": [{"k": "a", "l": "Yes, with a Missed chip", "d": "Total stays until we are confident.", "rec": true}, {"k": "b", "l": "No, remove it at once", "d": "Total moves up and down with single failures.", "rec": false}], "r": "One miss is usually a failed payment, not the end of the SIP."}, {"id": "Q6", "t": "The newest statement is more than 45 days old. What should the card do?", "why": "We cannot know about anything after it.", "o": [{"k": "a", "l": "Show \"as of\" date and ask for a new statement", "d": "Rows and total stay.", "rec": true}, {"k": "b", "l": "Mark every SIP \"Unconfirmed\"", "d": "Very cautious, noisy.", "rec": false}, {"k": "c", "l": "Leave unconfirmed SIPs out of the total", "d": "Totals can drop to zero for old uploads.", "rec": false}, {"k": "d", "l": "Show nothing extra", "d": "As today.", "rec": false}], "r": "It is honest without making the card useless."}, {"id": "Q7", "t": "Missed count on Investment and Withdrawal: count what?", "why": "Today it adds up instalments across active SIPs.", "o": [{"k": "a", "l": "Instalments missed", "d": "\"3 missed instalments\".", "rec": false}, {"k": "b", "l": "SIPs with a miss", "d": "\"2 SIPs missed a debit\".", "rec": true}], "r": "It tells you how many things to check."}, {"id": "Q9", "t": "Where do finished and fully sold SIPs go?", "why": "They are not cancellations.", "o": [{"k": "a", "l": "Stopped tab, with a reason chip", "d": "One place, clearly labelled.", "rec": true}, {"k": "b", "l": "A separate Ended tab", "d": "Cleaner, one more tab.", "rec": false}, {"k": "c", "l": "Hide them", "d": "Short list, history lost.", "rec": false}], "r": "No new tab, and the reason chip removes the confusion."}, {"id": "Q10", "t": "Should you be able to mark a SIP stopped yourself?", "why": "The only way to be right before a new statement arrives. Needs one new table.", "o": [{"k": "a", "l": "Not now", "d": "Decide after seeing B in use.", "rec": true}, {"k": "b", "l": "Yes, in this work", "d": "Adds a table, an action and undo.", "rec": false}], "r": "B may remove the need; a stored mark is hard to take back once people rely on it."}, {"id": "Q11", "t": "This month: unpaid rows?", "why": "Today they look like real debits.", "o": [{"k": "a", "l": "Label them Expected or Missed", "d": "Full picture of the month.", "rec": true}, {"k": "b", "l": "Show only paid rows", "d": "Simple; upcoming debits vanish.", "rec": false}], "r": "You keep the month's plan and can see which part really happened."}, {"id": "Q12", "t": "How long do stopped SIPs stay listed?", "why": "Long histories pile up old rows.", "o": [{"k": "a", "l": "Last 12 months, with \"Show older\"", "d": "Short list, nothing lost.", "rec": true}, {"k": "b", "l": "All of them", "d": "Complete, can be long.", "rec": false}], "r": "Recent stops are what you act on."}, {"id": "Q14", "t": "Can you check one real statement (step 0)?", "why": "Tells us which causes you are hitting.", "o": [{"k": "a", "l": "Yes, I will add the wording in the note box", "d": "Best evidence.", "rec": true}, {"k": "b", "l": "No, build on the synthetic cases", "d": "Faster; C9 and C10 stay unknown.", "rec": false}], "r": "It takes a few minutes and may change phase 4."}]]],KEY="sip-answers-v2",ANS={},all=[];
+try{ANS=JSON.parse(localStorage.getItem(KEY)||"{}")||{};}catch(e){}
+var host=document.getElementById("qs");
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(ANS));}catch(e){}render();}
+function render(){var n=0;var lines=all.map(function(q){var a=ANS[q.id]||{},o=q.o.filter(function(x){return x.k===a.c;})[0];if(o)n++;return q.id+" "+q.t+" -> "+(o?o.k+") "+o.l:"(no answer)")+(a.n?" | note: "+a.n:"");});
+ document.getElementById("out").value="Stopped SIPs answers\n"+lines.join("\n");document.getElementById("count").textContent=n+" of "+all.length+" answered";}
+function draw(){host.textContent="";all=[];G.forEach(function(g){host.appendChild(el("div","qgroup",g[0]));g[1].forEach(function(q){all.push(q);var d=el("div","q");d.appendChild(el("h3","",q.id+" · "+q.t));d.appendChild(el("p","why",q.why));
+ q.o.forEach(function(o){var l=el("label","o"),i=document.createElement("input");i.type="radio";i.name=q.id;i.checked=!!ANS[q.id]&&ANS[q.id].c===o.k;i.onchange=function(){ANS[q.id]=ANS[q.id]||{};ANS[q.id].c=o.k;save();};
+  var s=el("span"),b=el("b","",o.k+") "+o.l);if(o.rec)b.appendChild(el("span","rec","Recommended"));s.appendChild(b);s.appendChild(el("span","d",o.d));l.appendChild(i);l.appendChild(s);d.appendChild(l);});
+ var w=el("p","why");w.appendChild(el("strong","","Why recommended: "));w.appendChild(document.createTextNode(q.r));d.appendChild(w);
+ var t=document.createElement("input");t.type="text";t.placeholder="Note or your own answer (optional)";t.setAttribute("aria-label",q.id+" note");t.value=(ANS[q.id]&&ANS[q.id].n)||"";t.oninput=function(){ANS[q.id]=ANS[q.id]||{};ANS[q.id].n=t.value;save();};d.appendChild(t);host.appendChild(d);});});render();}
+draw();
+document.getElementById("allrec").onclick=function(){all.forEach(function(q){ANS[q.id]=ANS[q.id]||{};if(!ANS[q.id].c)ANS[q.id].c=q.o.filter(function(o){return o.rec;})[0].k;});save();draw();};
+document.getElementById("clear").onclick=function(){ANS={};save();draw();document.getElementById("copied").textContent="Cleared.";};
+document.getElementById("copy").onclick=function(){var ta=document.getElementById("out"),m=document.getElementById("copied");function fb(){ta.focus();ta.select();m.textContent="Selected. Press Ctrl+C.";}
+ try{navigator.clipboard.writeText(ta.value).then(function(){m.textContent="Copied.";},fb);}catch(e){fb();}};})();</script>
+<script>(function(){
+var I={
+home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+receipt:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/>',
+pie:'<path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
+trend:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+land:'<path d="M3 21h18M5 21V10M19 21V10M9.5 21V10M14.5 21V10M3 10l9-6 9 6z"/>',
+coins:'<circle cx="9" cy="9" r="6"/><path d="M15.5 9.5a6 6 0 1 1-6 6"/>',
+bld:'<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/>',
+shapes:'<rect x="3" y="13" width="8" height="8" rx="1"/><circle cx="17" cy="17" r="4"/><path d="m12 3 5 8H7z"/>',
+candle:'<path d="M7 4v16M17 4v16"/><rect x="5" y="8" width="4" height="7"/><rect x="15" y="6" width="4" height="9"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+piggy:'<path d="M5 11a7 6 0 0 1 13-2h2v4h-2a7 6 0 0 1-3 4v3h-3v-2H9v2H6v-3a6 6 0 0 1-1-6z"/><path d="M15 10h.01"/>',
+cd:'<path d="m6 9 6 6 6-6"/>',cu:'<path d="m6 15 6-6 6 6"/>',cl:'<path d="m15 18-6-6 6-6"/>',cr:'<path d="m9 18 6-6-6-6"/>',
+moon:'<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
+dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',up:'<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+chat:'<path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.2-4.6A8 8 0 1 1 21 12z"/>',
+info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+check:'<path d="m5 12 5 5 9-10"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',
+file:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
+shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+card:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
+link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+book:'<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11"/>',
+edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',pin:'<path d="M12 17v5M8 3h8l-1 6 3 4H6l3-4z"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',spark:'<path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',
+bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+scan:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8"/>',
+logout:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
+refresh:'<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>'
+};
+function ic(n,s){s=s||18;return '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>';}
+
+function ni(icon,label,cls,extra){return '<div class="ni '+(cls||'')+'">'+ic(icon)+'<span>'+label+'</span>'+(extra||'')+'</div>';}
+function sidebar(){
+ var h='<aside class="sb"><div class="logo"><b>U</b>Unifolio</div><div style="display:flex;flex-direction:column;gap:2px">';
+ h+=ni('cl','Back','')+ni('brief','Investments','')+'<div class="ni" style="color:var(--tx)">'+ic('trend')+'<span>Equity</span><span style="margin-left:auto">'+ic('cu',14)+'</span></div>'
+  +ni('candle','Direct Stocks','ch dis')+ni('pie','Mutual Fund','ch on')+ni('globe','US Stock','ch dis')+ni('piggy','FDs & bonds','ch dis')
+  +ni('land','Debt','dis')+ni('coins','Gold','dis')+ni('bld','Real Estate','dis')+ni('shapes','Others','dis');
+ h+='</div><div class="sbf">'+ni('user','Profile','')+ni('help','Help & Support','dis')+'</div></aside>';
+ return h;
+}
+function topbar(){return '<header class="tb"><div class="mira"><span style="color:var(--ac)">✦</span><b>Ask Mira</b><span class="mu">Ask anything about your funds…</span></div><div class="tbr"><span class="ob">'+ic('dl',16)+'Export</span><span class="ob sel">Sharma family'+ic('cd',16)+'</span><span class="ob">+ Add data</span><span class="vsep"></span><span class="ob" style="width:40px;padding:0;justify-content:center">'+ic('moon',17)+'</span></div></header>';}
+function shell(body,over){return '<div class="app">'+sidebar()+'<div class="mc">'+topbar()+'<div class="pg">'+body+'</div></div>'+(over||'')+'</div>';}
+function page(t,s,body){return '<div class="ph"><div><h1>'+t+'</h1>'+(s?'<div class="sub">'+s+'</div>':'')+'</div></div>'+body;}
+var MFT=['Overview','Performance','Allocation','Holdings','Transactions','Overlap','Other Analytics'];
+var MFS={Overview:["All Investments","Your family's mutual fund portfolio — holdings, allocation, and performance in one place."],Allocation:["Allocation","Where your money sits: asset class, market cap, category and fund house."],'Other Analytics':["Other Analytics","Insights and scenarios for your mutual funds."]};
+function mf(tab,body){var t=MFS[tab]||[tab,''];
+ var bar='<div class="tabs"><div>'+MFT.map(function(x){return '<span class="tab'+(x===tab?' on':'')+'">'+x+'</span>';}).join('')+'</div><span class="btn rd s" style="height:36px">Add Investment</span></div>';
+ var ds='<div class="ds"><span class="mu b6">Data as on</span><span>NAV 17 Dec 2026</span><span class="mu">·</span><span>Statements up to 15 Dec 2026</span><span class="mu">·</span><span>Fund holdings 30 Nov 2026</span></div>';
+ return page(t[0],t[1],bar+ds+body);}
+function ov(inner,kind,style){return '<div class="ov"></div><div class="'+(kind||'dlg')+'"'+(style?' style="'+style+'"':'')+'>'+inner+'</div>';}
+function dot(c){return '<span class="dot" style="background:'+c+'"></span>';}
+function chip(t,k){return '<span class="chip '+(k||'k-m')+'">'+t+'</span>';}
+function hbars(rows){return rows.map(function(r){return '<div style="margin-bottom:11px"><div class="fb sm" style="margin-bottom:5px"><span class="f" style="gap:8px">'+(r[3]?dot(r[3]):'')+'<span class="b6">'+r[0]+'</span>'+(r[4]?'<span class="xs mu">'+r[4]+'</span>':'')+'</span><span class="num bd">'+r[1]+'</span></div><div class="bar"><i style="width:'+r[2]+'%;background:'+(r[3]||'var(--c1)')+'"></i></div></div>';}).join('');}
+function stack(parts){return '<div class="bar" style="height:14px;border-radius:7px">'+parts.map(function(p){return '<i style="width:'+p[1]+'%;background:'+p[2]+'" title="'+p[0]+'"></i>';}).join('')+'</div><div class="f xs" style="flex-wrap:wrap;gap:6px 16px;margin-top:10px">'+parts.map(function(p){return '<span class="f" style="gap:6px">'+dot(p[2])+p[0]+' <b class="num">'+p[1]+'%</b></span>';}).join('')+'</div>';}
+function seg(items,on){return '<span class="seg">'+items.map(function(x){return '<span class="'+(x===on?'on':'')+'">'+x+'</span>';}).join('')+'</span>';}
+
+/* ---------- fund page ---------- */
+var CB={name:'Alpha Corporate Bond Fund',plan:'Direct · Growth',amc:'Alpha Mutual Fund',cat:'Corporate Bond Fund'};
+var LQ={name:'Beacon Liquid Fund',plan:'Direct · Growth',amc:'Beacon Mutual Fund',cat:'Liquid Fund'};
+function fundHead(f,o){o=o||{};
+ var chips=chip(f.cat)+(o.type?chip(o.type,'k-i'):'')+(o.extra||'');
+ var stats=[['Current value',o.v||'₹8,42,610'],['Invested','₹7,50,000'],['Gain',(o.g||'+₹92,610'),'pos'],['XIRR',o.x||'7.9%'],['NAV · 27 Nov','₹'+(o.nav||'38.4127')]].concat(o.debt?[['YTM',o.ytm||'7.38%'],['Mod. duration',o.md||'3.1 yrs']]:[]);
+ return '<div class="xs mu" style="margin-bottom:10px">Mutual Funds › Holdings › '+f.name+'</div>'
+ +'<div class="fb" style="align-items:flex-start;margin-bottom:16px"><div><h1>'+f.name+'</h1><div class="f sm mu" style="margin-top:6px;gap:8px;flex-wrap:wrap">'+f.plan+' · '+f.amc+' '+chips+'</div></div><div class="f"><span class="btn o s">Compare</span><span class="btn o s">'+ic('more',16)+'</span></div></div>'
+ +'<div class="cd" style="padding:14px 20px;margin-bottom:16px"><div class="g" style="grid-template-columns:repeat('+stats.length+',1fr)">'+stats.map(function(s,i){return '<div style="'+(i?'border-left:1px solid var(--dv);padding-left:16px':'')+'"><div class="eyebrow">'+s[0]+'</div><div class="mid '+(s[2]||'')+'" style="margin-top:4px;'+(i>=5?'color:var(--it)':'')+'">'+s[1]+'</div></div>';}).join('')+'</div></div>'
+ +'<div class="f" style="gap:24px;border-bottom:1px solid var(--dv);margin-bottom:16px">'+['Overview','Insights','Overlap'].map(function(t,i){return '<span class="sm '+(i?'mu':'b6')+'" style="padding:8px 0;'+(i?'':'border-bottom:2px solid var(--ac)')+'">'+t+'</span>';}).join('')+'</div>';}
+function line(pts,col,dash){return '<polyline fill="none" stroke="'+col+'" stroke-width="2.2" '+(dash?'stroke-dasharray="6 5"':'')+' points="'+pts+'"/>';}
+function perfCard(o){o=o||{};
+ var fund='0,150 60,146 120,140 180,137 240,128 300,124 360,117 420,110 480,104 540,96 600,88 660,80 720,72';
+ var peer='0,150 60,147 120,143 180,140 240,133 300,129 360,123 420,117 480,112 540,105 600,98 660,92 720,85';
+ var svg='<svg viewBox="0 0 720 170" width="100%" height="170" preserveAspectRatio="none" style="display:block">'+[40,80,120,160].map(function(y){return '<line x1="0" x2="720" y1="'+y+'" y2="'+y+'" stroke="var(--ln)"/>';}).join('')+(o.peer?line(peer,'var(--c3)',1):'')+line(fund,'var(--ac)')+'<circle cx="720" cy="72" r="4" fill="var(--ac)"/></svg>';
+ var leg='<div class="f xs mu" style="margin-top:8px;gap:16px">'+'<span class="f" style="gap:6px">'+dot('var(--ac)')+'This fund</span>'+(o.peer?'<span class="f" style="gap:6px">'+dot('var(--c3)')+'Peer median · Corporate Bond, Direct, 21 funds <span class="chip k-m" style="font-size:10.5px">not an index</span></span>':'')+'</div>';
+ var note=o.peer?'<div class="ban b-i" style="margin-top:12px">'+ic('info',16)+'<span>The fund\'s official benchmark (CRISIL Corporate Debt A-II) is not available to us as a daily series. Its returns as printed by the fund house are below.</span></div>'
+ +'<table style="margin-top:8px"><thead><tr><th></th><th class="r">1Y</th><th class="r">3Y</th><th class="r">5Y</th></tr></thead><tbody><tr><td>This fund</td><td class="r">8.1%</td><td class="r">7.6%</td><td class="r">6.9%</td></tr><tr><td>Peer median</td><td class="r">7.8%</td><td class="r">7.3%</td><td class="r">6.7%</td></tr><tr><td>CRISIL Corporate Debt A-II <span class="xs mu">as printed, 31 Oct 2026</span></td><td class="r">7.9%</td><td class="r">7.4%</td><td class="r">6.8%</td></tr></tbody></table>'
+ :'<div class="ban b-w" style="margin-top:12px">'+ic('info',16)+'<span><b>Benchmark:</b> as printed in the fund house\'s factsheet. No daily line available.</span></div>';
+ return '<div class="cd"><div class="fb" style="margin-bottom:10px"><span class="h3">Performance</span>'+seg(['1Y','3Y','5Y','All'],'3Y')+'</div>'+svg+leg+note+'</div>';}
+function emptyCard(t,msg){return '<div class="cd"><div class="h3" style="margin-bottom:10px">'+t+'</div><div class="ghost" style="padding:26px">'+msg+'</div></div>';}
+function riskToday(){return '<div class="cd"><div class="h3" style="margin-bottom:8px">Risk metrics <span class="xs mu">3Y</span></div>'+[['Volatility','1.42%'],['Max drawdown','−1.9%'],['Sharpe ratio','0.71'],['Beta','No benchmark']].map(function(r){return '<div class="rw"><span class="bd">'+r[0]+'</span><b class="num">'+r[1]+'</b></div>';}).join('')+'<div class="xs mu" style="margin-top:6px">Risk-free rate 6.5%</div></div>';}
+function riskNew(liquid){var rows=liquid?[['Volatility','0.18%','Low','k-pos'],['Max drawdown','−0.0%','Low','k-pos'],['Sharpe ratio','Not shown','','',1],['Mod. duration','0.11 yrs','','k-i']]:[['Volatility','1.42%','Typical','k-w'],['Max drawdown','−1.9%','Low','k-pos'],['Sharpe ratio','0.94','Fair','k-w'],['Mod. duration','3.1 yrs','Typical for Medium & long','k-i']];
+ return '<div class="cd"><div class="h3" style="margin-bottom:8px">Risk metrics <span class="xs mu">3Y · bands vs '+(liquid?'Overnight & liquid':'Medium & long')+' funds</span></div>'+rows.map(function(r){return '<div class="rw"><span class="bd">'+r[0]+'</span><span class="f">'+(r[4]?'<span class="xs mu">Not meaningful for a liquid fund</span>':'<b class="num">'+r[1]+'</b>'+(r[2]?chip(r[2],r[3]):''))+'</span></div>';}).join('')+'<div class="xs mu" style="margin-top:6px">Risk-free rate: 91-day T-bill, 5.62% average over the period</div></div>';}
+function debtProfile(o){o=o||{};var it=o.liquid?[['Portfolio YTM','6.42%'],['Mod. duration','0.16 yrs'],['Macaulay duration','0.17 yrs'],['Avg maturity','0.16 yrs'],['Risk class (PRC)','A-I'],['Riskometer','Low to moderate']]:[['Portfolio YTM','7.38%'],['Mod. duration','3.10 yrs'],['Macaulay duration','3.31 yrs'],['Avg maturity','4.20 yrs'],['Risk class (PRC)','B-III'],['Riskometer','Moderate']];
+ return '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Debt profile</span><span class="xs mu">'+(o.basis||'From the fund house\'s portfolio file, 31 Oct 2026')+'</span></div><div class="g" style="grid-template-columns:repeat(3,1fr);gap:14px 18px">'+it.map(function(r){return '<div><div class="eyebrow">'+r[0]+'</div><div class="mid" style="margin-top:3px;font-size:18px">'+r[1]+'</div></div>';}).join('')+'</div>'+(o.liquid?'':'<div class="xs mu" style="margin-top:12px">PRC B-III: moderate interest-rate risk, relatively high credit risk allowed by the scheme rules (the limit, not what it holds now).</div>')+'</div>';}
+function creditCard(o){o=o||{};var parts=o.liquid?[['Sovereign',18,'var(--c2)'],['A1+ / AAA',74,'var(--c1)'],['Cash & TREPS',8,'var(--c6)']]:[['Sovereign',22,'var(--c2)'],['AAA & A1+',63,'var(--c1)'],['AA',9,'var(--c3)'],['A & below',2,'var(--nt)'],['Cash & TREPS',4,'var(--c6)']];
+ return '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Credit quality</span><span class="xs mu">Share of the fund</span></div>'+stack(parts)+'</div>';}
+function ladder(liquid){var rows=liquid?[['Under 30 days','46%',92],['30 to 91 days','49%',98],['Over 91 days','0%',0],['Cash & TREPS','5%',10]]:[['Under 1 year','14%',28],['1 to 3 years','38%',76],['3 to 5 years','27%',54],['5 to 10 years','15%',30],['Over 10 years','2%',4],['Cash & TREPS','4%',8]];
+ return '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Maturity ladder</span><span class="xs mu">When the fund\'s bonds pay back</span></div>'+hbars(rows.map(function(r){return [r[0],r[1],r[2],'var(--c3)'];}))+'</div>';}
+function bondHoldings(liquid){var rows=liquid?[['91 Day T-Bill','SOV','T-bill','5.58%','12 Dec 2026','7.9%'],['Punjab National Bank CD','A1+','CD','6.41%','04 Jan 2027','5.1%'],['Reliance Retail Ventures CP','A1+','CP','6.55%','19 Jan 2027','4.6%'],['NABARD CP','A1+','CP','6.38%','29 Dec 2026','4.2%'],['HDFC Bank CD','A1+','CD','6.36%','08 Feb 2027','3.9%']]:[['7.18% GOI 2033','SOV','G-Sec','6.52%','14 Aug 2033','9.4%'],['7.55% REC Ltd','AAA','Bond','7.21%','10 May 2030','6.8%'],['7.49% NABARD','AAA','Bond','7.12%','16 Oct 2028','5.9%'],['8.04% Sundaram Finance','AAA','NCD','7.66%','20 Jul 2029','4.4%'],['8.65% Aadhar Housing Finance','AA','NCD','8.42%','15 Mar 2029','3.1%']];
+ return '<div class="cd" style="padding:8px 20px"><div class="fb" style="padding:10px 0"><span class="h3">Top holdings</span><span class="sm lnk">All 64 holdings</span></div><table><thead><tr><th>Instrument</th><th>Rating</th><th>Type</th><th class="r">Yield</th><th>Matures</th><th class="r">% of fund</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td><b>'+r[0]+'</b></td><td>'+chip(r[1],r[1]==='AA'?'k-w':(r[1]==='SOV'?'k-i':'k-pos'))+'</td><td class="mu">'+r[2]+'</td><td class="r">'+r[3]+'</td><td>'+r[4]+'</td><td class="r b6">'+r[5]+'</td></tr>';}).join('')+'</tbody></table></div>';}
+function allocTabsCard(today,liquid){if(today){return '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Fund allocation</span>'+seg(['Market Cap','Sector','Asset Type'],'Market Cap')+'</div><div class="ghost" style="padding:30px">No equity holdings to classify.<br><span class="xs">Not shown: 100% of the fund (cash, debt, unlisted). Disclosure 31 Oct 2026.</span></div></div>';}
+ var rows=liquid?[['Commercial paper','41%',82,'var(--c1)'],['Certificates of deposit','33%',66,'var(--c2)'],['T-bills','18%',36,'var(--c3)'],['TREPS & cash','8%',16,'var(--c6)']]:[['Corporate bonds & NCDs','61%',100,'var(--c1)'],['Government securities','18%',36,'var(--c2)'],['State loans (SDL)','4%',8,'var(--c4)'],['Securitised debt (PTC)','9%',18,'var(--c5)'],['CDs & CP','4%',8,'var(--c3)'],['TREPS & cash','4%',8,'var(--c6)']];
+ return '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Fund allocation</span>'+seg(['Rating','Instrument','Maturity'],'Instrument')+'</div>'+hbars(rows)+'</div>';}
+function fundToday(){return shell(fundHead(CB)+'<div class="g" style="grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start"><div class="g">'+perfCard()+emptyCard('Top holdings','No equity holdings in this fund\'s latest disclosure.')+'</div><div class="g">'+allocTabsCard(1)+riskToday()+'<div class="cd"><div class="h3">Unifolio score</div><div class="mid" style="margin-top:6px">62 <span class="sm mu">/ 100</span></div><div class="xs mu">Includes valuation (P/E, P/B) and benchmark-based parts</div></div></div></div>');}
+function fundNew(){return shell(fundHead(CB,{debt:1,type:'Debt · Medium & long'})+'<div class="g" style="grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start"><div class="g">'+perfCard({peer:1})+bondHoldings()+'</div><div class="g">'+debtProfile()+creditCard()+ladder()+'</div></div>');}
+function fundNew2(){return shell(fundHead(CB,{debt:1,type:'Debt · Medium & long'})+'<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div class="g">'+allocTabsCard(0)+riskNew()+'</div><div class="g"><div class="cd"><div class="h3">Unifolio score</div><div class="ban b-i" style="margin-top:10px">'+ic('info',16)+'<span><b>Not scored yet.</b> Our score covers diversified equity funds for now; parts like P/E and benchmark capture do not apply to bonds. A debt score is planned.</span></div></div><div class="cd"><div class="h3" style="margin-bottom:8px">Investment details</div>'+[['Category','Corporate Bond Fund'],['Debt type','Medium & long'],['Expense ratio','0.32%'],['Exit load','Nil'],['Fund size','₹24,180 Cr']].map(function(r){return '<div class="rw"><span class="bd">'+r[0]+'</span><b>'+r[1]+'</b></div>';}).join('')+'</div></div></div>');}
+function fundLiquid(){return shell(fundHead(LQ,{debt:1,type:'Debt · Overnight & liquid',v:'₹12,40,215',g:'+₹40,215',x:'6.6%',nav:'4,812.3310',ytm:'6.42%',md:'0.16 yrs'})+'<div class="g" style="grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start"><div class="g">'+bondHoldings(1)+allocTabsCard(0,1)+'</div><div class="g">'+debtProfile({liquid:1})+creditCard({liquid:1})+riskNew(1)+'</div></div>');}
+function fundMissing(){return shell(fundHead(CB,{debt:1,type:'Debt · Medium & long',ytm:'7.41%',md:'3.0 yrs'})+'<div class="ban b-w" style="margin-bottom:16px">'+ic('alert',16)+'<span>The October portfolio file from Alpha Mutual Fund is not in yet. Holdings and credit quality below are from <b>30 Sep 2026</b>.</span></div><div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div class="g">'+debtProfile({basis:'From the fund house\'s factsheet, 31 Oct 2026 (portfolio file had no summary)'})+'</div><div class="g">'+creditCard()+'</div></div><div class="g" style="margin-top:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div class="cd"><div class="h3">Where each number comes from</div>'+[['Portfolio YTM, durations, avg maturity','Factsheet, 31 Oct'],['Credit quality, instruments, maturity ladder','Portfolio file, 30 Sep'],['Rating of 3 bonds','Not in file, shown as Unrated']].map(function(r){return '<div class="rw sm"><span class="bd">'+r[0]+'</span><span>'+r[1]+'</span></div>';}).join('')+'</div>'+emptyCard('Top holdings (30 Sep)','Same table as the normal state, dated 30 Sep 2026')+'</div>');}
+
+/* ---------- allocation ---------- */
+function donut(parts,label){var a=0,g=parts.map(function(p){var s=a;a+=p[1];return p[2]+' '+s+'% '+a+'%';}).join(',');return '<div class="donut" style="background:conic-gradient('+g+')"><b>'+label+'</b></div>';}
+function legend(rows){return '<div style="flex:1;min-width:0">'+rows.map(function(r){return '<div class="rw sm" style="padding:7px 0"><span class="f" style="gap:8px">'+dot(r[2])+r[0]+(r[3]?' <span class="xs mu">'+r[3]+'</span>':'')+'</span><span class="num b6">'+r[1]+'%</span></div>';}).join('')+'</div>';}
+function assetCard(today,cash){var p=today?[['Equity',64,'var(--c1)'],['Debt',31,'var(--c3)'],['Gold',3,'var(--c6)'],['Others',2,'var(--c5)']]:(cash?[['Equity',55,'var(--c1)'],['Debt',35,'var(--c3)'],['Arbitrage (cash-like)',5,'var(--c2)'],['Gold',3,'var(--c6)'],['Others',2,'var(--c5)']]:[['Equity',58,'var(--c1)'],['Debt',35,'var(--c3)'],['Gold',3,'var(--c6)'],['Others',4,'var(--c5)']]);
+ var sw=today?'':'<span class="f sm" style="gap:8px">Show arbitrage as disclosed equity <span class="sw'+(cash?' off':'')+'"></span></span>';
+ return '<div class="cd"><div class="fb" style="margin-bottom:14px"><span class="h3">Look-Through Asset Allocation</span>'+sw+'</div><div class="f" style="gap:28px;align-items:center">'+donut(p,'₹1.24 Cr')+legend(p.map(function(x){return [x[0],x[1],x[2],x[0]==='Equity'&&today?'includes ₹6.2 L arbitrage, ₹9.8 L equity savings':''];}))+'</div>'+(today?'<div class="xs mu" style="margin-top:10px">Arbitrage switch is hidden: no fund matched "Arbitrage Fund".</div>':'')+'</div>';}
+function debtCard(){var t=[['Overnight & liquid','₹14.2 L',33,'var(--c2)'],['Money market','₹5.1 L',12,'var(--c4)'],['Short term','₹8.6 L',20,'var(--c3)'],['Medium & long','₹8.4 L',19,'var(--c5)'],['Target maturity','₹5.0 L',12,'var(--c6)'],['Government','₹1.7 L',4,'var(--c1)']];
+ return '<div class="cd"><div class="fb" style="margin-bottom:14px"><div><span class="h3">Your debt</span><div class="xs mu" style="margin-top:2px">₹43.0 L across 9 funds · look-through of 8 (1 FMP file missing)</div></div>'+seg(['Debt type','Credit quality','Maturity'],'Debt type')+'</div>'
+ +'<div class="g" style="grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">'+[['Weighted YTM','7.02%'],['Weighted mod. duration','1.9 yrs'],['AAA & sovereign','88%'],['If rates rise 1%','≈ −₹81,700','neg']].map(function(s){return '<div style="border:1px solid var(--dv);border-radius:12px;padding:12px 14px"><div class="eyebrow">'+s[0]+'</div><div class="mid '+(s[2]||'')+'" style="margin-top:4px;font-size:19px">'+s[1]+'</div></div>';}).join('')+'</div>'
+ +hbars(t.map(function(r){return [r[0],r[1]+' · '+r[2]+'%',r[2]*3,r[3]];}))+'<div class="xs mu">The rate estimate uses each fund\'s modified duration; it ignores convexity and credit moves and is not a forecast.</div></div>';}
+function debtDrill(){return '<div class="cd"><div class="fb" style="margin-bottom:12px"><span class="h3">Your debt · Credit quality</span>'+seg(['Debt type','Credit quality','Maturity'],'Credit quality')+'</div>'+stack([['Sovereign',31,'var(--c2)'],['AAA & A1+',57,'var(--c1)'],['AA',7,'var(--c3)'],['A & below',1,'var(--nt)'],['Cash & TREPS',4,'var(--c6)']])+'<table style="margin-top:16px"><thead><tr><th>AA and below, by fund</th><th>Debt type</th><th class="r">Your money in AA or lower</th><th class="r">Share of fund</th></tr></thead><tbody>'+[['Alpha Corporate Bond','Medium & long','₹84,300','11%'],['Crest Credit Risk','Credit risk','₹1,62,900','58%'],['Delta Short Term','Short term','₹41,200','6%']].map(function(r){return '<tr><td><b>'+r[0]+'</b></td><td>'+chip(r[1])+'</td><td class="r">'+r[2]+'</td><td class="r">'+r[3]+'</td></tr>';}).join('')+'</tbody></table></div>';}
+function allocToday(){return shell(mf('Allocation','<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start">'+assetCard(1)+'<div class="cd"><div class="h3" style="margin-bottom:12px">By category</div>'+hbars([['Flexi Cap','22%',44,'var(--c1)'],['Liquid','11%',22,'var(--c2)'],['Large Cap','10%',20,'var(--c1)'],['Equity Savings','8%',16,'var(--c4)'],['Other Scheme - Index Funds','4%',8,'var(--c5)'],['Arbitrage','5%',10,'var(--c3)']])+'<div class="xs mu">Target-maturity index funds sit under "Other Scheme - Index Funds" and count as Other on the donut.</div></div></div>'));}
+function allocNew(cash){return shell(mf('Allocation','<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start">'+assetCard(0,cash)+debtCard()+'</div>'));}
+function allocDrill(){return shell(mf('Allocation','<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start">'+assetCard(0,1)+debtDrill()+'</div>'));}
+
+/* ---------- holdings table ---------- */
+var HR_TODAY=[['Beacon Liquid Fund','Liquid Fund','₹12,40,215','+₹40,215','6.6%'],['Alpha Corporate Bond Fund','Corporate Bond Fund','₹8,42,610','+₹92,610','7.9%'],['Echo Equity Savings Fund','Equity Savings','₹9,81,400','+₹1,31,400','9.2%'],['Delta CRISIL-IBX Gilt Apr 2029 Index Fund','Other Scheme - Index Funds','₹5,02,300','+₹52,300','7.4%'],['Gamma FMP Series 312 (1,100 days)','Income','₹4,61,880','+₹61,880','7.1%'],['Franklin India Short Term Income Plan (Segregated - 1)','Credit Risk Fund','₹38,200','+₹38,200','—'],['Franklin India Short Term Income Plan','Credit Risk Fund','₹1,18,450','−₹1,31,550','−4.2%']];
+var HR_NEW=[['Beacon Liquid Fund',['Debt','Overnight & liquid'],'₹12,40,215','+₹40,215','6.6%',''],['Alpha Corporate Bond Fund',['Debt','Medium & long'],'₹8,42,610','+₹92,610','7.9%',''],['Echo Equity Savings Fund',['Hybrid','Equity savings'],'₹9,81,400','+₹1,31,400','9.2%',''],['Delta CRISIL-IBX Gilt Apr 2029 Index Fund',['Debt','Target maturity'],'₹5,02,300','+₹52,300','7.4%','Matures Apr 2029'],['Gamma FMP Series 312 (1,100 days)',['Debt','Fixed maturity'],'₹4,61,880','+₹61,880','7.1%','Matures 12 Mar 2027'],['Franklin India Short Term Income Plan',['Debt','Credit risk'],'₹1,18,450','−₹94,050','−4.2%','Wound up'],['  └ Side pocket (Segregated - 1)',['Debt','Credit risk'],'₹38,200','+₹700','—','Side pocket']];
+function htable(n){var rows=n?HR_NEW:HR_TODAY;return '<div class="cd" style="padding:8px 20px"><div class="fb" style="padding:10px 0"><span class="h3">Mutual Funds</span><span class="sm mu">7 funds</span></div><table><thead><tr><th>Fund</th><th>'+(n?'Class · type':'Category')+'</th><th class="r">Current value</th><th class="r">Gain/Loss</th><th class="r">XIRR</th>'+(n?'<th>Status</th>':'')+'</tr></thead><tbody>'+rows.map(function(r){var cat=n?'<span class="f" style="gap:6px">'+chip(r[1][0],r[1][0]==='Hybrid'?'k-w':'k-i')+'<span class="xs bd">'+r[1][1]+'</span></span>':chip(r[1]);var st=n?'<td>'+(r[5]?chip(r[5],r[5]==='Wound up'||r[5]==='Side pocket'?'k-n':'k-m'):'')+'</td>':'';return '<tr><td><b'+(r[0].indexOf('└')>0?' style="font-weight:500;color:var(--tb)"':'')+'>'+r[0].replace('  └','&nbsp;&nbsp;└')+'</b></td><td>'+cat+'</td><td class="r">'+r[2]+'</td><td class="r '+(r[3][0]==='−'?'neg':'pos')+'">'+r[3]+'</td><td class="r">'+r[4]+'</td>'+st+'</tr>';}).join('')+'</tbody></table></div>';}
+function htToday(){return shell(mf('Overview',htable(0)+'<div class="ban b-w">'+ic('info',16)+'<span>Today: Equity Savings counts as Equity on the donut, the index fund and FMP count as Other and Debt by heading, and the side pocket shows a gain of 100% of its value because it carries no cost.</span></div>'));}
+function htNew(){return shell(mf('Overview',htable(1)+'<div class="cd" style="padding:12px 20px"><div class="fb"><span class="h3">Closed holdings <span class="sm mu">2</span></span><span class="mu">'+ic('cd',16)+'</span></div><div class="rw sm"><span><b>Gamma FMP Series 288</b> <span class="mu">Matured 18 Jun 2026</span></span><span>Paid out ₹5,61,240 · gain +₹61,240 · XIRR 7.3%</span></div></div>'));}
+function htSide(){var dr='<div class="fb" style="align-items:flex-start"><div><div class="h2">Side pocket: how the cost was split</div><div class="sm mu" style="margin-top:4px">Franklin India Short Term Income Plan · segregated 24 Apr 2020</div></div><span class="x">'+ic('x')+'</span></div>'
+ +'<div class="sm bd">When a fund moves a bad bond into a side pocket, your units are split in two. Your original cost is split between them by their prices on that day.</div>'
+ +'<table><tbody>'+[['Original cost','₹2,50,000'],['Main fund NAV on 24 Apr 2020','₹38.12'],['Side pocket NAV on 24 Apr 2020','₹6.73'],['Cost kept by main fund (85%)','₹2,12,500'],['Cost moved to side pocket (15%)','₹37,500']].map(function(r){return '<tr><td>'+r[0]+'</td><td class="r b6">'+r[1]+'</td></tr>';}).join('')+'</tbody></table>'
+ +'<div class="sm bd">Holding period for both starts on your original purchase date. Recoveries paid from the side pocket are shown as redemptions.</div><div class="ban b-i">'+ic('info',16)+'<span>The method follows section 49(2AG) of the Income-tax Act.</span></div>';
+ return shell(mf('Overview',htable(1)),ov(dr,'drw'));}
+
+/* ---------- scenarios ---------- */
+function plan(body){return page('Planning','Explore different financial scenarios to plan better and make more informed decisions.','<div class="xs mu" style="margin-bottom:12px">Planning › Explore market scenarios</div>'+body);}
+function scToday(){return shell(plan('<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div class="cd"><div class="h3" style="margin-bottom:10px">Hypothetical: Rate shock</div><div class="ban b-w">'+ic('alert',16)+'<span>Hypothetical scenarios are switched off until the 45 assumptions are reviewed.</span></div><table style="margin-top:12px"><thead><tr><th>Bucket</th><th class="r">Assumed move</th></tr></thead><tbody><tr><td>Debt-short</td><td class="r">−1%</td></tr><tr><td>Debt-long</td><td class="r">−4%</td></tr></tbody></table><div class="xs mu" style="margin-top:8px">A Low Duration fund and a 10-year gilt fund both get −4%.</div></div><div class="cd"><div class="h3" style="margin-bottom:10px">Crisis: IL&amp;FS, Aug–Nov 2018</div>'+[['Alpha Corporate Bond','Category average stand-in','+1.1%'],['Crest Credit Risk','Category average stand-in','−0.4%']].map(function(r){return '<div class="rw"><span><b>'+r[0]+'</b><div class="xs mu">'+r[1]+'</div></span><b>'+r[2]+'</b></div>';}).join('')+'</div></div>'));}
+function scNew(){var rows=[['Beacon Liquid Fund','Overnight & liquid','0.16','₹12.40 L','−0.2%','−₹1,980'],['Alpha Corporate Bond','Medium & long','3.10','₹8.43 L','−3.1%','−₹26,120'],['Delta IBX Gilt Apr 2029','Target maturity','2.05','₹5.02 L','−2.1%','−₹10,300'],['Gamma FMP 312','Fixed maturity','0.29','₹4.62 L','−0.3%','−₹1,340'],['Crest Credit Risk','Credit risk','2.40','₹2.81 L','−2.4%','−₹6,740'],['Echo Equity Savings (debt part)','Hybrid','1.80','₹3.27 L','−1.8%','−₹5,890'],['Zeta Gilt Fund and 2 others','Government','4.55','₹6.45 L','−4.5%','−₹29,320']];
+ return shell(plan('<div class="cd"><div class="fb" style="margin-bottom:12px"><div><span class="h3">If interest rates rise</span><div class="xs mu" style="margin-top:2px">Estimate per fund: modified duration × rate change. Ignores convexity and credit moves.</div></div>'+seg(['+0.5%','+1%','+2%','−1%'],'+1%')+'</div><table><thead><tr><th>Fund</th><th>Debt type</th><th class="r">Mod. duration</th><th class="r">Your value</th><th class="r">Estimated move</th><th class="r">In rupees</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td><b>'+r[0]+'</b></td><td>'+chip(r[1])+'</td><td class="r">'+r[2]+' yrs</td><td class="r">'+r[3]+'</td><td class="r neg">'+r[4]+'</td><td class="r neg b6">'+r[5]+'</td></tr>';}).join('')+'<tr><td><b>Your debt, total</b></td><td></td><td class="r">1.9 yrs</td><td class="r">₹43.0 L</td><td class="r neg">−1.9%</td><td class="r neg b7">−₹81,700</td></tr></tbody></table></div>'
+ +'<div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:16px;align-items:start"><div class="cd"><div class="h3" style="margin-bottom:8px">If credit spreads widen</div>'+[['AAA & sovereign','+0.25%','−₹13,900'],['AA','+1.0%','−₹6,200'],['A & below','+3.0%','−₹2,100']].map(function(r){return '<div class="rw"><span>'+r[0]+' <span class="xs mu">spread '+r[1]+'</span></span><b class="neg">'+r[2]+'</b></div>';}).join('')+'<div class="xs mu" style="margin-top:6px">Spread assumptions per rating need sign-off (Q15).</div></div><div class="cd"><div class="h3" style="margin-bottom:8px">Crisis: IL&amp;FS, Aug–Nov 2018</div>'+[['Alpha Corporate Bond','This fund\'s own NAV','+1.4%'],['Crest Credit Risk','This fund\'s own NAV','−3.8%'],['Delta IBX Gilt Apr 2029','Fund launched 2023 · Gilt peer median stand-in','+2.2%']].map(function(r){return '<div class="rw"><span><b>'+r[0]+'</b><div class="xs mu">'+r[1]+'</div></span><b class="'+(r[2][0]==='−'?'neg':'pos')+'">'+r[2]+'</b></div>';}).join('')+'</div></div>'));}
+
+/* ---------- v2: unknown, and why ---------- */
+function why(label,val,reason,act,k){return '<div class="rw" style="align-items:flex-start"><span class="bd" style="min-width:170px">'+label+'</span><span style="flex:1"><b>'+val+'</b>'+(k?' '+chip(k[0],k[1]):'')+'<div class="xs mu" style="margin-top:3px">'+reason+'</div></span>'+(act?'<span class="sm lnk">'+act+'</span>':'')+'</div>';}
+function unknownFund(){return shell(fundHead(CB,{debt:1,type:'Debt · Medium & long',ytm:'7.41%',md:'—'})+'<div class="ban b-w" style="margin-bottom:16px">'+ic('alert',16)+'<span>The October portfolio file from Alpha Mutual Fund is not in yet. Holdings and credit quality are from <b>30 Sep 2026</b>.</span></div><div class="g" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start"><div class="cd"><div class="fb" style="margin-bottom:6px"><span class="h3">Debt profile</span><span class="xs mu">Each number says where it comes from</span></div>'
+ +why('Portfolio YTM','7.41%','Computed from the rows of the 30 Sep file.','',['Computed','k-m'])
+ +why('Modified duration','Unknown','The file has no duration summary and the October factsheet is not in yet. Shown when either arrives.','')
+ +why('Average maturity','4.2 yrs','From the factsheet, 31 Oct 2026.','',['Factsheet','k-i'])
+ +why('Risk class (PRC)','Unknown','Alpha\'s files do not print the risk-class cell.','')
+ +why('Unrated bonds','6% of the fund','These rows have no rating in the file. They are counted as "Unrated".','')
+ +'</div><div class="g">'+creditCard()+'<div class="cd"><div class="h3" style="margin-bottom:8px">Class</div><div class="f" style="gap:8px">'+chip('Debt · from the name','k-w')+'</div><div class="xs mu" style="margin-top:8px">This fund is in no scheme master, so its class comes from its name, not its category.</div></div></div></div>');}
+function closedNoPrice(){var rows=HR_NEW.slice(0,2).concat([['Gamma FMP Series 144',['Debt','Fixed maturity'],'—','—','—','No price']]);
+ var tb='<div class="cd" style="padding:8px 20px"><div class="fb" style="padding:10px 0"><span class="h3">Mutual Funds</span><span class="sm mu">3 funds</span></div><table><thead><tr><th>Fund</th><th>Class · type</th><th class="r">Current value</th><th class="r">Gain/Loss</th><th class="r">XIRR</th><th>Status</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td><b>'+r[0]+'</b></td><td><span class="f" style="gap:6px">'+chip(r[1][0],'k-i')+'<span class="xs bd">'+r[1][1]+'</span></span></td><td class="r">'+r[2]+'</td><td class="r '+(r[3][0]==='−'?'neg':'pos')+'">'+r[3]+'</td><td class="r">'+r[4]+'</td><td>'+(r[5]?chip(r[5],'k-w'):'')+'</td></tr>';}).join('')+'</tbody></table></div>';
+ return shell(mf('Overview','<div class="ban b-w" style="margin-bottom:16px">'+ic('alert',16)+'<span><b>1 fund is not counted in your totals.</b> Gamma FMP Series 144 matured in 2023 and has no price. Last NAV 14 Mar 2023. <span class="lnk">Why?</span></span></div>'+tb));}
+
+/* ---------- SIP screens ---------- */
+var F={a:'Alpha Flexi Cap Fund',b:'Beacon Small Cap Fund',c:'Delta Large Cap Fund',d:'Zeta Mid Cap Fund'};
+function av(n){return '<span style="width:26px;height:26px;border-radius:8px;background:var(--ibg);color:var(--it);display:inline-grid;place-items:center;font-size:11px;font-weight:700;flex:none">'+n.slice(0,1)+'</span>';}
+function row(fund,sub,right,extra){return '<div class="rw" style="align-items:flex-start"><div class="f" style="align-items:flex-start">'+av(fund)+'<div><div class="b6">'+fund+'</div><div class="xs mu" style="margin-top:2px">'+sub+'</div>'+(extra||'')+'</div></div><div class="f b6 num">'+right+'</div></div>';}
+function strip(s){return '<div class="f" style="gap:3px;margin-top:6px">'+['Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map(function(m,i){var c=s[i];return '<span style="width:36px;text-align:center;font-size:10.5px;border-radius:5px;padding:2px 0;'+(c==='p'?'background:var(--ac);color:#fff':c==='m'?'border:1px dashed var(--nt);color:var(--nt)':'border:1px solid var(--dv);color:var(--tm)')+'">'+m+'</span>';}).join('')+'</div>';}
+function card(tab,counts,total,next,body,foot){
+ var head='<div class="fb" style="margin-bottom:14px"><span class="h3">SIPs '+ic('info',13)+'</span><span class="f">'+(next?chip('Next: '+next,'k-i'):'')+chip('Monthly SIP total '+total,'k-i')+'</span></div>';
+ var tabs=seg(['Upcoming ('+counts[0]+')','This Month','Stopped ('+counts[1]+')'],tab===0?'Upcoming ('+counts[0]+')':tab===1?'This Month':'Stopped ('+counts[1]+')');
+ return shell(mf('Overview','<div class="cd">'+head+'<div style="margin-bottom:14px">'+tabs+'</div>'+body+(foot?'<div class="xs mu" style="margin-top:12px">'+foot+'</div>':'')+'</div>'));}
+function caps(list){return '<div class="f" style="margin-bottom:14px">'+list.map(function(c,i){return '<div style="min-width:86px;text-align:center;border-radius:12px;padding:10px;border:1px solid '+(i?'var(--dv)':'var(--ac)')+';background:'+(i?'var(--cd)':'var(--posbg)')+'"><div class="mid">'+c[0]+'</div><div class="xs">JAN</div><div class="b6 sm">'+c[1]+'</div></div>';}).join('')+'</div>';}
+var AS='As of the statement dated 15 Dec 2026. Upload a newer statement to refresh.';
+var upToday=card(0,[4,1],'₹27,500','Alpha · 5 Jan · ₹7,500',caps([['05','₹20,000'],['20','₹7,500']])+row(F.a,'Rahul · 5 Jan 2027','₹7,500')+row(F.b,'Rahul · 5 Jan 2027 (stopped in September)','₹5,000')+row(F.c,'Anita · 5 Jan 2027 (two SIPs, one stopped in April)','₹7,500 ×2'));
+var upNew=card(0,[3,3],'₹15,000','Alpha · 5 Jan · ₹7,500',caps([['05','₹11,000'],['20','₹4,000']])+row(F.a,'Rahul · 5 Jan 2027 · ₹5,000 → ₹7,500 since Jul','₹7,500')+row(F.c,'Anita · 5 Jan 2027','₹3,500')+row(F.d,'Anita · 20 Jan 2027 · last paid 20 Oct',chip('Missed 20 Nov','k-w')+' ₹4,000'),AS);
+var stToday=card(2,[4,1],'₹27,500','Alpha · 5 Jan · ₹7,500',row(F.a,'Rahul',  '₹5,000 '+chip('Stopped','k-w')),'');
+var stNew=card(2,[3,3],'₹15,000','Alpha · 5 Jan · ₹7,500',row(F.b,'Rahul · ₹5,000 a month · last paid 5 Sep 2026 · 3 missed',chip('Stopped','k-w'),strip('ppppmmm'))+row(F.c,'Anita · ₹7,500 a month on the 20th · last paid 20 Apr 2026 · 7 missed',chip('Stopped','k-w'),strip('mmmmmmm'))+row('Kappa Liquid Fund','Rahul · ₹2,000 a month · instalment 6 of 6 paid 5 Sep 2026',chip('Completed','k-i'))+'<div class="sm" style="padding-top:12px;color:var(--it)">Show older (stopped before Dec 2025)</div>',AS);
+function month(rows){return '<div class="f" style="margin-bottom:10px"><span class="ob" style="height:32px;padding:0 10px">←</span><span class="b6">December 2026</span><span class="ob" style="height:32px;padding:0 10px">→</span></div>'+rows;}
+var moToday=card(1,[4,1],'₹27,500','Alpha · 5 Jan · ₹7,500',month(row(F.a,'Rahul · 5 Dec 2026','₹7,500')+row(F.b,'Rahul · 5 Dec 2026','₹5,000')+row(F.c,'Anita · 5 Dec 2026','₹7,500')+row(F.c,'Anita · 5 Dec 2026','₹7,500')));
+var moNew=card(1,[3,3],'₹15,000','Alpha · 5 Jan · ₹7,500',month(row(F.a,'Rahul · 5 Dec 2026',chip('Paid','k-pos')+' ₹7,500')+row(F.c,'Anita · 5 Dec 2026',chip('Paid','k-pos')+' ₹3,500')+row(F.d,'Anita · 20 Dec 2026',chip('Expected','k-i')+' ₹4,000')),AS);
+var moPast=card(1,[3,3],'₹15,000','Alpha · 5 Jan · ₹7,500',month(row(F.d,'Anita · 20 Nov 2026',chip('Missed','k-w')+' ₹4,000')+row(F.a,'Rahul · 5 Nov 2026',chip('Paid','k-pos')+' ₹7,500')).replace('December','November'),AS);
+function sum(n,t,miss,note){return shell(mf('Transactions','<div class="cd" style="max-width:640px"><div class="h3" style="margin-bottom:12px">SIP summary</div><div class="f" style="gap:40px;margin-bottom:12px"><div><div class="eyebrow">Active SIPs</div><div class="big">'+n+'</div></div><div><div class="eyebrow">Monthly amount</div><div class="big">'+t+'</div></div></div><div class="rw"><span>'+miss+'</span></div><div class="xs mu" style="margin-top:8px">'+note+'</div></div>'));}
+var SETS={
+ UP:['Upcoming tab',[{s:'Today',c:'A SIP stopped in September and a stopped twin still show as running. The monthly total is ₹27,500.',h:upToday},{s:'Proposed',c:'Only SIPs still debiting. A step-up is one row, a single miss is flagged, and the date of the statement is stated.',h:upNew}]],
+ ST:['Stopped tab',[{s:'Today',c:'Only the old amount of a stepped-up SIP is listed, which was never stopped. The real stops are missing.',h:stToday},{s:'Proposed',c:'Last paid date, misses, a month strip (green paid, red missed) and a reason: stopped, completed or fully sold.',h:stNew}]],
+ MO:['This Month tab',[{s:'Today',c:'Four debits are listed; two never happened and one is counted twice.',h:moToday},{s:'Proposed: this month',c:'Each row says Paid or Expected.',h:moNew},{s:'Proposed: a past month',c:'A missed debit is shown as missed, never as an instalment.',h:moPast}]],
+ SU:['SIP summary (Investment and Withdrawal)',[{s:'Today',c:'Count and amount include stopped SIPs.',h:sum('5','₹27,500','6 missed instalments · Beacon Small Cap Fund','')},{s:'Proposed',c:'Active count and amount match the card; the miss line names what to check.',h:sum('3','₹15,000','1 SIP missed a debit · Zeta Mid Cap Fund, 20 Nov',AS)}]]
+};
+var URL={UP:'/portfolio/mutual-funds',ST:'/portfolio/mutual-funds',MO:'/portfolio/mutual-funds',SU:'/portfolio/mutual-funds/transactions'};
+var DARK=false;try{DARK=localStorage.getItem('sip-desk-dark')==='1';}catch(e){}
+function frame(k,i){var st=SETS[k][1][i];return '<div class="chrome"><i></i><i></i><i></i><span>unifolio · '+(st.u||URL[k])+'</span></div>'+st.h.replace('<div class="app">','<div class="app'+(DARK?' dk':'')+'">');}
+function fit(vp){var sc=vp.firstChild;if(!sc)return;var s=vp.clientWidth/1440;sc.style.transform='scale('+s+')';vp.style.height=Math.ceil(sc.offsetHeight*s)+'px';}
+var desks=[];
+document.querySelectorAll('.desk[data-k]').forEach(function(el){
+ var k=el.getAttribute('data-k'),set=SETS[k];if(!set)return;var cur=0;
+ el.innerHTML='<div class="desk-h"><div class="t">Desktop preview · '+set[0]+'<small>1440 × 900 desktop, real app shell. '+set[1].length+' states. Illustrative data.</small></div><div class="desk-ctl"><button type="button" data-a="theme">'+(DARK?'Light app':'Dark app')+'</button><button type="button" data-a="full">Full size ↗</button></div></div><div class="desk-tabs" role="tablist" aria-label="'+set[0]+' states"></div><p class="desk-cap"></p><div class="desk-vp"><div class="desk-sc"></div></div>';
+ var tabs=el.querySelector('.desk-tabs'),cap=el.querySelector('.desk-cap'),vp=el.querySelector('.desk-vp'),sc=el.querySelector('.desk-sc');
+ set[1].forEach(function(st,i){var b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.textContent=(i+1)+'. '+st.s;b.addEventListener('click',function(){cur=i;draw();});tabs.appendChild(b);});
+ function draw(){[].forEach.call(tabs.children,function(b,i){b.setAttribute('aria-selected',i===cur?'true':'false');});cap.textContent=set[1][cur].c;sc.innerHTML=frame(k,cur);fit(vp);}
+ el.querySelector('[data-a=full]').addEventListener('click',function(){openFull(k,cur);});
+ el.querySelector('[data-a=theme]').addEventListener('click',function(){DARK=!DARK;try{localStorage.setItem('sip-desk-dark',DARK?'1':'0');}catch(e){}desks.forEach(function(d){d();});});
+ desks.push(function(){el.querySelector('[data-a=theme]').textContent=DARK?'Light app':'Dark app';draw();});
+ draw();
+ if(window.ResizeObserver)new ResizeObserver(function(){fit(vp);}).observe(vp);else window.addEventListener('resize',function(){fit(vp);});
+});
+function openFull(k,i){var set=SETS[k],o=document.createElement('div');o.className='desk-full';o.setAttribute('role','dialog');o.setAttribute('aria-label',set[0]+' full size');
+ function render(){o.innerHTML='<div class="desk-full-bar"><span><b>'+set[0]+'</b> · '+(i+1)+'/'+set[1].length+' · '+set[1][i].s+' · actual size (1440 px)</span><span style="display:flex;gap:8px"><button type="button" data-a="p">‹ Prev</button><button type="button" data-a="n">Next ›</button><button type="button" data-a="c">Close ✕</button></span></div><div class="desk-sc" style="border-radius:10px;overflow:hidden">'+frame(k,i)+'</div>';
+  o.querySelector('[data-a=p]').onclick=function(){i=(i-1+set[1].length)%set[1].length;render();};o.querySelector('[data-a=n]').onclick=function(){i=(i+1)%set[1].length;render();};o.querySelector('[data-a=c]').onclick=close;o.querySelector('[data-a=c]').focus();}
+ function close(){document.removeEventListener('keydown',key);o.remove();}
+ function key(e){if(e.key==='Escape')close();if(e.key==='ArrowRight'){i=(i+1)%set[1].length;render();}if(e.key==='ArrowLeft'){i=(i-1+set[1].length)%set[1].length;render();}}
+ document.addEventListener('keydown',key);document.body.appendChild(o);render();}
+})();
+</script></body></html>
