@@ -1,0 +1,620 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rule Radar: planning</title><meta name="claude:search" content="Research and planning workbook for a system that watches Indian regulators and data sources such as SEBI and RBI for rule, format and website changes, alerts staff and drafts fixes. Options, database, backend and admin screen changes, mockups and open questions."><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=DM+Sans:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap"><style>
+/* Layout: one 1000px reading column of white sections; item sections use label/value rows; mockups use the app's own light look */
+:root{--bg:#f6f7f5;--surface:#fff;--ink:#16201a;--muted:#5d6a62;--line:#dfe4e0;--green:#16a34a;--greenbg:#e6f5ec;--warn:#b45309;--warnbg:#fdf1de;--neg:#b42318;--negbg:#fdecec;--blue:#1d4ed8;--bluebg:#e8eefc;--code:#eef1ee}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1511;--surface:#171f19;--ink:#e8eee9;--muted:#9aa99f;--line:#2a352d;--green:#4ade80;--greenbg:#173424;--warn:#f0b35a;--warnbg:#3a2a12;--neg:#f58a80;--negbg:#3a1a18;--blue:#8fb0ff;--bluebg:#1b2a52;--code:#202a23;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1511;--surface:#171f19;--ink:#e8eee9;--muted:#9aa99f;--line:#2a352d;--green:#4ade80;--greenbg:#173424;--warn:#f0b35a;--warnbg:#3a2a12;--neg:#f58a80;--negbg:#3a1a18;--blue:#8fb0ff;--bluebg:#1b2a52;--code:#202a23;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.55;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:26px}
+h1{font-family:'DM Sans',Inter,sans-serif;font-size:30px;margin:0;line-height:1.2;text-wrap:balance}
+h2{font-family:'DM Sans',Inter,sans-serif;font-size:21px;margin:0 0 10px;text-wrap:balance}
+h3{font-size:15px;margin:18px 0 6px}
+p{margin:0 0 10px;max-width:75ch}
+ul,ol{margin:0 0 10px;padding-left:22px}li{margin-bottom:4px}
+.sub{color:var(--muted)}
+section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px;min-width:0}
+code,.mono{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);padding:12px;border-radius:10px;overflow-x:auto;margin:0 0 10px;line-height:1.5}
+.pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--code);color:var(--muted);white-space:nowrap}
+.pill.g{background:var(--greenbg);color:var(--green)}.pill.w{background:var(--warnbg);color:var(--warn)}.pill.b{background:var(--bluebg);color:var(--blue)}.pill.r{background:var(--negbg);color:var(--neg)}
+.callout{border-left:4px solid var(--warn);background:var(--warnbg);padding:12px 16px;border-radius:0 10px 10px 0;margin-bottom:10px}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:8px 0 14px}.kpi-row .kp{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}.kpi-row .kl{font-size:12px;color:var(--muted)}.kpi-row .kv{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}.kpi-row .ks{font-size:12.5px;color:var(--muted)}
+.callout.ok{border-color:var(--green);background:var(--greenbg)}.callout.info{border-color:var(--blue);background:var(--bluebg)}
+.callout p:last-child,.callout ul:last-child{margin-bottom:0}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.small{font-size:12.5px;color:var(--muted)}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}.toc a{color:var(--blue)}
+h2.part{font-size:23px;border-top:3px solid var(--green);padding-top:18px;margin:18px 0 0}
+.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 16px;border-top:1px solid var(--line);padding:12px 0}
+.kv>b{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.kv>div{min-width:0}
+@media(max-width:700px){.kv{grid-template-columns:1fr}}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px}
+.ihead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.ihead .id{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--green);font-weight:600}
+/* mockups: fixed app colors on purpose, they show the product, not this page */
+.ui{font-family:'Manrope',Inter,sans-serif;color:#111;background:#FCFCFC;border:1px solid #ECECEC;border-radius:12px;padding:14px;font-size:13px;line-height:1.4;min-width:0;overflow-x:auto}
+.ui *{box-sizing:border-box}
+.ui .tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px;color:#717171;display:block}
+.ui .h{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:15px}
+.ui .mut{color:#717171;font-size:12px}
+.ui .card{background:#fff;border:1px solid #ECECEC;border-radius:12px;padding:12px;min-width:0}
+.ui .big{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:22px;font-variant-numeric:tabular-nums}
+.ui .row{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:4px 0;border-bottom:1px solid #F3F3F3}.ui .row:last-child{border-bottom:0}
+.ui .row b{font-variant-numeric:tabular-nums}
+.ui .g3{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr));gap:10px}
+.ui .g2{display:grid;grid-template-columns:repeat(2,minmax(200px,1fr));gap:10px}
+.ui .bar{height:8px;border-radius:99px;background:#ECECEC;overflow:hidden;margin:3px 0 6px}.ui .bar i{display:block;height:100%;background:#22C55E}.ui .bar i.b{background:#2563EB}
+.ui .chip{display:inline-block;font-size:11px;font-weight:600;border-radius:99px;padding:2px 8px;background:#F0F0F0;color:#4B4B4B;white-space:nowrap}
+.ui .chip.g{background:#E9F9EF;color:#15803D}.ui .chip.a{background:#FEF3E2;color:#92400E}.ui .chip.r{background:#FDECEC;color:#B42318}.ui .chip.on{background:#111;color:#fff}
+.ui .btn{display:inline-block;padding:6px 12px;border-radius:9px;font-weight:600;font-size:12.5px;background:#22C55E;color:#fff;font-family:'DM Sans',Inter,sans-serif}
+.ui .btn.sec{background:#fff;border:1px solid #DFDFDF;color:#111}
+.ui .field{border:1px solid #DFDFDF;background:#fff;border-radius:10px;padding:7px 10px;color:#9B9B9B;margin:4px 0 8px;font-size:12.5px}
+.ui .lab{font-size:12px;font-weight:600;color:#4B4B4B}
+.ui .note{border-left:3px solid #22C55E;background:#fff;border-radius:0 10px 10px 0;padding:8px 10px;margin-bottom:8px;border-top:1px solid #ECECEC;border-right:1px solid #ECECEC;border-bottom:1px solid #ECECEC}
+.ui .note.b{border-left-color:#2563EB}.ui .note.p{border-left-color:#7C3AED}.ui .note.o{border-left-color:#C2410C}
+.ui .nt{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#717171}
+.ui table{font-size:12px;background:#fff;min-width:520px}.ui th{font-size:10.5px;color:#717171}.ui td,.ui th{border-bottom:1px solid #F0F0F0;padding:6px 8px}
+.ui .disc{font-size:11px;color:#717171;margin-top:8px}
+.ui .tile-add{border:1.5px dashed #BDBDBD;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;color:#4B4B4B;font-weight:600;min-height:92px}
+.ui .plus{width:30px;height:30px;border-radius:50%;border:1.5px solid #717171;display:inline-flex;align-items:center;justify-content:center;font-size:18px}
+.ui .pos{color:#15803D;font-weight:600}.ui .neg{color:#C2410C;font-weight:600}
+@media(max-width:640px){.ui .g3,.ui .g2{grid-template-columns:1fr}}
+/* questions */
+.q{border-top:1px solid var(--line);padding:16px 0}
+.q h3{font-size:15.5px;margin:0 0 4px}
+.why{font-size:13px;color:var(--muted);margin:0 0 10px;max-width:78ch}
+.o{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:var(--surface)}
+.o:has(input:checked){border-color:var(--green);background:var(--greenbg)}
+.o input{margin-top:4px;flex:none}
+.o b{display:block;font-size:14px}
+.o span.d{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.badge.ans{background:var(--blue)}.badge.ch{background:var(--ink)}
+.badge{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--surface);background:var(--green);padding:1px 8px;border-radius:99px;margin-left:6px}
+.q input[type=text]{width:100%;box-sizing:border-box;margin-top:4px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.qgroup{font-family:'DM Sans',Inter,sans-serif;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--green);margin:22px 0 0}
+#out{width:100%;box-sizing:border-box;font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}
+.row{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#copy{background:var(--green);color:#fff;border:0;border-radius:9px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+button:focus-visible,.o:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+/* ---------- Desktop preview frame ---------- */
+.desk{margin:20px 0 6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:16px;min-width:0}
+.desk-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.desk-h .t{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:16px}
+.desk-h .t small{display:block;font-family:Inter,sans-serif;font-weight:400;font-size:12.5px;color:var(--muted)}
+.desk-ctl{display:flex;gap:8px;flex-wrap:wrap}
+.desk-ctl button,.desk-tabs button{font:inherit;font-size:12.5px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;min-height:32px}
+.desk-ctl button:hover,.desk-tabs button:hover{border-color:var(--green)}
+.desk-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.desk-tabs button[aria-selected="true"]{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+.desk-tabs button:focus-visible,.desk-ctl button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.desk-cap{font-size:13.5px;color:var(--ink);margin:0 0 12px;padding:10px 12px;border-left:3px solid var(--green);background:var(--greenbg);border-radius:0 8px 8px 0}
+.desk-vp{position:relative;overflow:hidden;border-radius:10px;border:1px solid var(--line);background:#E9E9E9}
+.desk-sc{position:absolute;top:0;left:0;width:1440px;transform-origin:0 0}
+.desk-full{position:fixed;inset:0;z-index:1000;background:rgba(10,10,10,.82);overflow:auto;padding:56px 24px 24px}
+.desk-full .desk-sc{position:relative;margin:0 auto;transform:none}
+.desk-full-bar{position:fixed;top:0;left:0;right:0;z-index:1001;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px;background:#111;color:#fff;font-size:13px}
+.desk-full-bar button{font:inherit;font-size:13px;padding:6px 14px;border-radius:99px;border:1px solid #444;background:#222;color:#fff;cursor:pointer}
+.chrome{height:38px;background:#E4E4E4;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid #D4D4D4}
+.chrome i{width:11px;height:11px;border-radius:50%;background:#C9C9C9;display:inline-block}
+.chrome i:nth-child(1){background:#FF5F57}.chrome i:nth-child(2){background:#FEBC2E}.chrome i:nth-child(3){background:#28C840}
+.chrome span{margin-left:18px;flex:0 1 520px;height:24px;border-radius:7px;background:#F7F7F7;color:#6B6B6B;font:12px Inter,sans-serif;display:flex;align-items:center;padding:0 12px}
+
+/* ---------- The app (Unifolio desktop, 1440 wide) ---------- */
+.app{--p:#FCFCFC;--cd:#F5F5F5;--el:#FFFFFF;--dv:#ECECEC;--ln:#F3F3F3;--tx:#111111;--tb:#4B4B4B;--tm:#717171;--bi:#DFDFDF;--dis:#C4C4C4;--ac:#22C55E;
+ --pos:#15803D;--posbg:#EAFBF0;--wt:#B45309;--wbg:#FEF3E2;--wbd:#FCE0B0;--nt:#C1272D;--nbg:#FDECEC;--it:#3730A3;--ibg:#EEEDFC;--ibd:#D2CFF6;--hov:#ECECEC;--sk:#EFEFEF;
+ --c1:#22C55E;--c2:#0D9488;--c3:#2563EB;--c4:#6366F1;--c5:#8B5CF6;--c6:#D97706;--c7:#EC4899;
+ width:1440px;min-height:900px;display:flex;position:relative;background:var(--p);color:var(--tx);font-family:Manrope,Inter,system-ui,sans-serif;font-size:14px;line-height:1.45;text-align:left;overflow:hidden}
+.app.dk{--p:#111111;--cd:#1A1A1A;--el:#1C1C1C;--dv:#2E2E2E;--ln:#262626;--tx:#FCFCFC;--tb:#A3A3A3;--tm:#A3A3A3;--bi:#2E2E2E;--dis:#5A5A5A;
+ --pos:#34D399;--posbg:rgba(34,197,94,.14);--wt:#FBBF24;--wbg:rgba(251,191,36,.12);--wbd:rgba(251,191,36,.35);--nt:#F87171;--nbg:rgba(248,113,113,.13);--it:#A5B4FC;--ibg:rgba(99,102,241,.16);--ibd:rgba(129,140,248,.35);--hov:#262626;--sk:#262626;
+ --c2:#2DD4BF;--c3:#60A5FA;--c4:#818CF8;--c5:#A78BFA;--c6:#FBBF24;--c7:#F472B6}
+.app *{box-sizing:border-box}
+.app svg{flex:none}
+.app .sb{width:224px;flex:none;background:var(--cd);border-right:1px solid var(--dv);padding:16px 12px;display:flex;flex-direction:column}
+.app .logo{display:flex;align-items:center;gap:9px;padding:2px 10px;margin-bottom:16px;font-family:'DM Sans',sans-serif;font-weight:700;font-size:19px;letter-spacing:-.01em}
+.app .logo b{width:28px;height:28px;border-radius:8px;background:var(--ac);display:inline-grid;place-items:center;color:#fff;font-size:15px}
+.app .ni{position:relative;display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 10px;font-size:14px;font-weight:500;color:var(--tm);border-radius:8px}
+.app .ni.on{color:var(--tx);font-weight:600;border-radius:0}
+.app .ni.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ac)}
+.app .ni.dis{color:var(--dis)}
+.app .ni.ch{padding-left:34px}
+.app .ni .new{margin-left:auto}
+.app .sbf{margin-top:auto;border-top:1px solid var(--dv);padding-top:12px}
+.app .mc{flex:1;min-width:0;display:flex;flex-direction:column}
+.app .tb{display:flex;align-items:center;gap:12px;background:var(--cd);border-bottom:1px solid var(--dv);padding:20px 24px}
+.app .mira{flex:1;min-width:256px;height:44px;display:flex;align-items:center;gap:12px;border-radius:12px;padding:0 16px;font-size:14px;border:1px solid color-mix(in srgb,var(--ac) 28%,var(--cd));background:color-mix(in srgb,var(--ac) 10%,var(--cd))}
+.app .tbr{margin-left:auto;display:flex;align-items:center;gap:12px}
+.app .ob{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 14px;border:1px solid var(--bi);border-radius:12px;background:var(--cd);font-weight:600;font-size:14px;color:var(--tx);white-space:nowrap}
+.app .sel{width:192px;justify-content:space-between;font-weight:500}
+.app .vsep{width:1px;height:24px;background:var(--bi)}
+.app .pg{padding:24px;position:relative;flex:1}
+.app .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}
+.app h1{font-family:'DM Sans',sans-serif;font-size:24px;font-weight:600;margin:0;line-height:1.25;color:var(--tx)}
+.app .sub{margin-top:8px;font-size:14px;color:var(--tb)}
+.app .cd{background:var(--el);border:1px solid var(--dv);border-radius:14px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04);min-width:0}
+.app .cd.dash{border-style:dashed;border-width:1.5px;border-color:color-mix(in srgb,var(--ac) 45%,var(--dv));background:color-mix(in srgb,var(--ac) 4%,var(--el))}
+.app .ghost{border:1.5px dashed var(--dv);border-radius:14px;padding:18px;text-align:center;color:var(--tm);font-size:13px}
+.app .h2{font-family:'DM Sans',sans-serif;font-size:18px;font-weight:600;line-height:1.3}
+.app .h3{font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;line-height:1.3}
+.app .mu{color:var(--tm)}.app .bd{color:var(--tb)}.app .sm{font-size:12.5px}.app .xs{font-size:11.5px}.app .b6{font-weight:600}.app .b7{font-weight:700}
+.app .num{font-variant-numeric:tabular-nums}
+.app .mono{background:none;padding:0;border:0;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px}
+.app .big{font-family:'DM Sans',sans-serif;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1.15}
+.app .mid{font-family:'DM Sans',sans-serif;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.app .pos{color:var(--pos)}.app .neg{color:var(--nt)}.app .wrn{color:var(--wt)}
+.app .eyebrow{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--tm)}
+.app .chip{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.app .k-pos{background:var(--posbg);color:var(--pos)}.app .k-w{background:var(--wbg);color:var(--wt)}.app .k-n{background:var(--nbg);color:var(--nt)}.app .k-i{background:var(--ibg);color:var(--it)}.app .k-m{background:var(--hov);color:var(--tb)}
+.app .new{background:var(--ac);color:#fff;border-radius:99px;font-size:10px;font-weight:700;padding:1px 7px;letter-spacing:.04em;text-transform:uppercase}
+.app .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 16px;border-radius:10px;font-weight:600;font-size:14px;background:var(--ac);color:#fff;white-space:nowrap;border:1px solid var(--ac)}
+.app .btn.o{background:var(--el);color:var(--tx);border-color:var(--bi)}
+.app .btn.q{background:transparent;color:var(--tb);border-color:transparent}
+.app .btn.s{height:32px;padding:0 12px;font-size:13px;border-radius:9px}
+.app .btn.rd{border-radius:99px}
+.app .btn.off{background:var(--dv);border-color:var(--dv);color:var(--dis)}
+.app .lnk{color:var(--pos);font-weight:600}
+.app .tabs{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--dv);background:var(--el);border-radius:16px;padding:8px;margin-bottom:16px}
+.app .tabs>div{display:flex;gap:4px;flex-wrap:wrap}
+.app .tab{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:12px;font-size:12.5px;font-weight:500;color:var(--tm)}
+.app .tab.on{background:var(--posbg);color:var(--pos);font-weight:600}
+.app .seg{display:inline-flex;border:1px solid var(--dv);border-radius:10px;padding:3px;background:var(--cd);gap:2px}
+.app .seg>span{padding:5px 12px;border-radius:8px;font-size:13px;font-weight:500;color:var(--tm)}
+.app .seg>span.on{background:var(--el);color:var(--tx);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.app .ds{display:flex;align-items:center;gap:12px;border:1px solid var(--dv);background:var(--el);border-radius:12px;padding:8px 16px;font-size:12px;margin-bottom:16px}
+.app .g{display:grid;gap:16px}
+.app .f{display:flex;align-items:center;gap:10px}
+.app .fb{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app .rw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--ln);font-size:13.5px}
+.app .rw:last-child{border-bottom:0}
+.app table{width:100%;border-collapse:collapse;font-size:13px}
+.app th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--tm);padding:8px 10px;border-bottom:1px solid var(--dv);white-space:nowrap}
+.app td{padding:11px 10px;border-bottom:1px solid var(--ln);font-variant-numeric:tabular-nums;vertical-align:middle}
+.app td,.app td b,.app b,.app strong{color:inherit}.app td{color:var(--tx)}
+.app tr:last-child td{border-bottom:0}
+.app .r{text-align:right}
+.app .bar{height:8px;background:var(--hov);border-radius:99px;overflow:hidden;display:flex}.app .bar i{display:block;height:100%}
+.app .inp{height:40px;border:1px solid var(--bi);border-radius:10px;padding:0 12px;display:flex;align-items:center;gap:8px;color:var(--tx);background:var(--el);font-size:14px}
+.app .inp.ph{color:var(--tm)}.app .inp.err{border-color:var(--nt);box-shadow:0 0 0 3px var(--nbg)}.app .inp.wn{border-color:var(--wt)}.app .inp.fo{border-color:var(--ac);box-shadow:0 0 0 3px var(--posbg)}
+.app .ta{height:96px;align-items:flex-start;padding:10px 12px}
+.app .lbl{font-size:13px;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.app .hint{font-size:12px;margin-top:5px;color:var(--tm)}.app .hint.e{color:var(--nt)}.app .hint.w{color:var(--wt)}
+.app .ov{position:absolute;inset:0;background:rgba(17,17,17,.45);z-index:5}
+.app .dlg{position:absolute;z-index:6;left:50%;top:150px;transform:translateX(-50%);width:500px;background:var(--el);border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,.28);padding:24px;display:flex;flex-direction:column;gap:16px}
+.app .drw{position:absolute;z-index:6;right:0;top:0;bottom:0;width:480px;background:var(--el);box-shadow:-16px 0 48px rgba(0,0,0,.2);padding:24px;display:flex;flex-direction:column;gap:16px;border-left:1px solid var(--dv)}
+.app .x{width:32px;height:32px;border-radius:8px;display:inline-grid;place-items:center;color:var(--tm)}
+.app .ban{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.45}
+.app .b-w{background:var(--wbg);border:1px solid var(--wbd);color:var(--tx)}.app .b-w svg{color:var(--wt)}
+.app .b-i{background:var(--ibg);border:1px solid var(--ibd);color:var(--tx)}.app .b-i svg{color:var(--it)}
+.app .b-p{background:var(--posbg);border:1px solid color-mix(in srgb,var(--ac) 30%,transparent);color:var(--tx)}.app .b-p svg{color:var(--pos)}
+.app .toast{position:absolute;z-index:7;bottom:28px;left:50%;transform:translateX(-50%);background:#2A2A2A;color:#fff;border-radius:12px;padding:12px 16px;font-size:13.5px;display:flex;gap:14px;align-items:center;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+.app .toast .lnk{color:#4ADE80}
+.app .sk{background:var(--sk);border-radius:8px;position:relative;overflow:hidden}
+.app .sk:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent)}
+.app.dk .sk:after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent)}
+.app .av{width:52px;height:52px;border-radius:50%;display:inline-grid;place-items:center;font-weight:700;color:#fff;font-family:'DM Sans',sans-serif;font-size:17px;flex:none}
+.app .av.s{width:32px;height:32px;font-size:12px}
+.app .av.dashv{background:transparent;border:2px dashed var(--bi);color:var(--tm)}
+.app .pn{position:sticky;top:8px;border:1px solid var(--dv);background:var(--el);border-radius:14px;padding:10px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.app .pi{display:flex;align-items:center;gap:12px;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:500;color:var(--tb)}
+.app .pi svg{color:var(--tm)}
+.app .pi.on{background:var(--posbg);color:var(--tx);font-weight:600}.app .pi.on svg{color:var(--pos)}
+.app .pi.sub{padding-left:42px;font-size:13.5px}
+.app .sw{width:38px;height:22px;border-radius:99px;background:var(--ac);position:relative;flex:none}
+.app .sw:after{content:"";position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.app .sw.off{background:var(--bi)}.app .sw.off:after{right:auto;left:3px}
+.app .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.app .donut{width:132px;height:132px;border-radius:50%;position:relative;flex:none}
+.app .donut:after{content:"";position:absolute;inset:22px;border-radius:50%;background:var(--el)}
+.app .donut b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1;font-family:'DM Sans',sans-serif;font-size:13px;text-align:center;line-height:1.2}
+.app .note{border:1px solid var(--dv);border-left:3px solid var(--c1);background:var(--el);border-radius:0 12px 12px 0;padding:14px 16px}
+.app .step{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--tm)}
+.app .step i{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;font-style:normal;font-size:12px;border:1.5px solid var(--bi);background:var(--el)}
+.app .step.on{color:var(--tx)}.app .step.on i{background:var(--ac);border-color:var(--ac);color:#fff}
+.app .step.dn i{background:var(--posbg);border-color:var(--posbg);color:var(--pos)}
+.app .stepline{flex:1;height:1.5px;background:var(--dv);min-width:24px}
+.app .heat td.h{text-align:center;font-weight:600;border-radius:6px}
+.app .disc{font-size:11.5px;color:var(--tm);margin-top:18px;padding-top:12px;border-top:1px solid var(--dv)}
+.app .ic{width:34px;height:34px;border-radius:9px;display:inline-grid;place-items:center;border:1px solid var(--bi);color:var(--tb);background:var(--el)}
+.app .tile-ic{width:36px;height:36px;border-radius:10px;display:inline-grid;place-items:center;flex:none}
+
+</style><style>
+.flow{display:flex;flex-direction:column;gap:12px}
+.lane{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg)}
+.lane.bad-lane{border-color:var(--neg);background:var(--negbg)}
+.lane-t{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:13.5px;margin-bottom:10px}
+.steps{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.steps>i{align-self:center;font-style:normal;color:var(--muted)}
+.st{flex:1 1 140px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-weight:600;font-size:13px;display:flex;flex-direction:column;gap:4px}
+.st small{font-weight:400;color:var(--muted);font-size:12px}
+.st .bad,.st .warn{font-size:11px;font-weight:600;border-radius:6px;padding:1px 6px;width:fit-content;background:var(--negbg);color:var(--neg)}
+.st .warn{background:var(--warnbg);color:var(--warn)}
+.side{font-size:13px;color:var(--ink);margin-top:10px}
+.tl{display:flex;flex-direction:column;border-left:3px solid var(--green);margin-left:6px}
+.tl>div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;padding:6px 0 6px 14px;font-size:13.5px;position:relative}
+.tl>div:before{content:"";position:absolute;left:-7.5px;top:12px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:3px solid var(--green)}
+@media(max-width:600px){.tl>div{grid-template-columns:1fr;gap:2px}}
+table.opt td{font-size:13px}
+.app .oc{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:700;white-space:nowrap;letter-spacing:.01em}
+.app .oc:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.app .o-ok{background:var(--posbg);color:var(--pos)}.app .o-w{background:var(--wbg);color:var(--wt)}.app .o-n{background:var(--nbg);color:var(--nt)}.app .o-i{background:var(--ibg);color:var(--it)}.app .o-m{background:var(--hov);color:var(--tb)}
+.app .kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.app .drop{border:2px dashed color-mix(in srgb,var(--ac) 50%,var(--dv));border-radius:14px;background:color-mix(in srgb,var(--ac) 5%,var(--el));padding:26px;text-align:center}
+.app .dots{display:flex;gap:3px}.app .dots i{width:16px;height:16px;border-radius:4px;display:block;background:var(--hov)}
+.app .dots i.g{background:var(--ac)}.app .dots i.w{background:#F59E0B}.app .dots i.n{background:var(--nt)}
+.app .sbo .ni{font-size:13.5px}
+.app .cnt{margin-left:auto;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;background:var(--wbg);color:var(--wt)}
+.ext{position:absolute;z-index:8;right:24px;top:52px;width:380px;background:#fff;border:1px solid #DFDFDF;border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.25);font-family:Manrope,Inter,sans-serif;color:#111;font-size:13px;overflow:hidden}
+.ext .eh{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #ECECEC;font-family:'DM Sans',sans-serif;font-weight:700}
+.ext .eh b{width:22px;height:22px;border-radius:6px;background:#22C55E;color:#fff;display:inline-grid;place-items:center;font-size:12px}
+.ext .er{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #F3F3F3}
+.ext .er .mu{color:#717171;font-size:12px}
+.site{background:#fff;color:#1b1b1b;font-family:Arial,sans-serif;min-height:862px;width:1440px;position:relative}
+.site .nav{height:64px;background:#0b3d6e;color:#fff;display:flex;align-items:center;padding:0 40px;gap:28px;font-size:14px}
+.site .nav b{font-size:18px;margin-right:30px}
+.site .ct{padding:36px 40px}
+.site table{width:100%;border-collapse:collapse;font-size:14px;margin-top:16px}
+.site td,.site th{border-bottom:1px solid #e3e3e3;padding:12px 8px;text-align:left}
+.site .dl{background:#0b3d6e;color:#fff;border-radius:4px;padding:6px 12px;font-size:13px}
+.spn,.cpn{position:absolute;z-index:8;right:0;top:0;bottom:0;width:440px;background:#fff;border-left:1px solid #DFDFDF;box-shadow:-8px 0 24px rgba(0,0,0,.08);font-family:Manrope,Inter,sans-serif;color:#111;font-size:13px;overflow:hidden}
+.spn .eh,.cpn .eh{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid #ECECEC;font-family:'DM Sans',sans-serif;font-weight:700;font-size:15px}
+.spn .eh b{width:22px;height:22px;border-radius:6px;background:#22C55E;color:#fff;display:inline-grid;place-items:center;font-size:12px}
+.spn .env,.cpn .env{margin-left:auto;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;background:#EAFBF0;color:#15803D}
+.spn .sec{padding:14px 16px;border-bottom:1px solid #F3F3F3}.spn .sec.act{background:#F6FDF8}
+.spn .tag{font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;background:#22C55E;color:#fff}
+.spn .hint{margin-top:10px;border:1px solid #DCEFE2;background:#F3FBF6;border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5}
+.spn .prog{height:6px;border-radius:99px;background:#ECECEC;margin-top:10px;overflow:hidden}.spn .prog i{display:block;height:100%;background:#22C55E}
+.spn .er{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #F3F3F3}
+.spn .ck{display:flex;gap:10px;align-items:flex-start;padding:7px 0}
+.mu2{color:#717171;font-size:12px;line-height:1.45}
+.pb{display:inline-block;padding:6px 12px;border:1px solid #DFDFDF;border-radius:9px;font-weight:700;font-size:12.5px;background:#fff;color:#111}.pb.p{background:#22C55E;border-color:#22C55E;color:#fff}
+.cpn{background:#FAF9F5;font-family:Inter,system-ui,sans-serif}.cpn .eh{background:#FAF9F5}
+.cpn .cm{margin:12px 14px 0;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #E8E6DC;line-height:1.5}.cpn .cm.me{background:#F0EEE6;font-family:'JetBrains Mono',monospace;font-size:12.5px;width:fit-content;margin-left:auto}
+.cpn .cplan,.cpn .cperm{margin:12px 14px 0;padding:12px;border-radius:12px;background:#fff;border:1px solid #E8E6DC}.cpn .cperm{border-color:#D97757;box-shadow:0 0 0 3px rgba(217,119,87,.12)}
+.cpn .cs{display:flex;gap:8px;align-items:flex-start;margin:10px 14px 0;font-size:12.5px;line-height:1.45}
+.cpn .cnote{margin:12px 14px;font-size:12px;color:#5E5D59;border-top:1px dashed #E8E6DC;padding-top:10px}
+.cpn .pb.p{background:#D97757;border-color:#D97757}
+.mail{width:1440px;min-height:900px;background:#F2F2F2;padding:32px 0;font-family:Manrope,Inter,sans-serif;color:#111}
+.mail .mb{width:680px;margin:0 auto;background:#fff;border-radius:14px;border:1px solid #E5E5E5;padding:28px 32px}
+</style><style>
+html{scroll-behavior:smooth}
+nav.rail{display:none}
+@media(min-width:1300px){main{margin-left:max(236px,calc(50% - 500px))}nav.rail{display:flex;flex-direction:column;gap:2px;position:fixed;top:32px;left:max(16px,calc(50% - 736px));width:200px;max-height:calc(100vh - 64px);overflow:auto;font-size:13px}header .toc{display:none}nav.rail b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}nav.rail a{color:var(--ink);text-decoration:none;padding:3px 0}nav.rail a:hover{color:var(--green)}}
+.tl>div{grid-template-columns:200px minmax(0,1fr)}
+@media(max-width:600px){.tl>div{grid-template-columns:1fr}}
+</style></head><body><nav class="rail" aria-label="Contents"><b>Contents</b><a href="#bottom">0 Bottom line</a><a href="#kinds">1 Kinds of change</a><a href="#have">2 What we have</a><a href="#gap">3 The NSE lesson</a><a href="#map">4 Impact map</a><a href="#src">5 Sources</a><a href="#tools">6 Tools</a><a href="#opt">7 Options</a><a href="#des">8 Design</a><a href="#mock">9 Screens</a><a href="#ai">10 AI and fixes</a><a href="#plan">11 Phases</a><a href="#questions">12 Open questions</a></nav>
+<main>
+<header style="display:flex;flex-direction:column;gap:10px"><span class="pill g" style="width:fit-content">Planning only · nothing built</span> <span class="pill b" style="width:fit-content">18 Dec 2026 · live code read at qa-fixes-rc2 (36a7d8f1)</span> <span class="pill b" style="width:fit-content">v3 · your answers applied 18 Dec: Q1 (a), Q3 (c), Q6 (a)</span><h1>Rule Radar: catch SEBI, RBI, format and website changes, and fix them in time</h1><p class="sub">One planning workbook: what we already have, the options, free and paid tools, and for the recommended design the changes to database, backend and admin screens, with desktop previews. No code, database or document was changed.</p><nav class="toc" aria-label="Contents"><a href="#bottom">0 Bottom line</a><a href="#kinds">1 Kinds of change</a><a href="#have">2 What we have</a><a href="#gap">3 The NSE lesson</a><a href="#map">4 Impact map</a><a href="#src">5 Sources</a><a href="#tools">6 Tools</a><a href="#opt">7 Options</a><a href="#des">8 Design</a><a href="#mock">9 Screens</a><a href="#ai">10 AI and fixes</a><a href="#plan">11 Phases</a><a href="#questions">12 Open questions</a></nav></header>
+<section id="bottom"><h2>0 · Bottom line</h2>
+<div class="callout ok"><p><b>Watch, alert within hours and explain, with no new paid service.</b> Our own watcher runs inside the app with no AI. Each alert says what was found, which parts of our app it touches and any deadline. For a fuller explanation, one button copies the item for Claude. People do all the fixing.</p></div>
+<div class="tablewrap"><table><tr><th>You decided</th><th>What it means here</th></tr>
+<tr><td><b>Q1:</b> alert and explain only</td><td>No drafted code, no pull requests, no GitHub connection.</td></tr>
+<tr><td><b>Q3:</b> no paid AI key, keep it free</td><td>The server never calls an AI.</td></tr>
+<tr><td><b>Q6:</b> hear within a few hours</td><td>Check every 2 hours and email each matching item straight away.</td></tr></table></div>
+<div class="kpi-row">
+<div class="kp"><span class="kl">Outside addresses already checked daily</span><span class="kv">~100</span><span class="ks">Moves, blocks, file type, JSON keys</span></div>
+<div class="kp"><span class="kl">Regulator circulars read today</span><span class="kv">0</span><span class="ks">Only two RBI data pages are read</span></div>
+<div class="kp"><span class="kl">New tables needed</span><span class="kv">1</span><span class="ks">reg_items</span></div>
+<div class="kp"><span class="kl">Extra monthly cost</span><span class="kv">$0</span><span class="ks">No paid key and no new service</span></div>
+</div></section>
+<section id="kinds"><h2 class="part">1 · What kinds of change we must catch</h2>
+<p>"SEBI changed something" is really five different problems. Each needs a different detector.</p>
+<div class="tablewrap"><table><tr><th>Kind</th><th>Example</th><th>How to catch it</th></tr>
+<tr><td><b>A. A rule or number changes</b></td><td>Tax rate, stamp duty, expense limit, fund category names</td><td>Read new circulars and notifications</td></tr>
+<tr><td><b>B. A file or data format changes</b></td><td>A new column in a fund house's portfolio Excel; AMFI renames a JSON field; a new CAS layout</td><td>Check the <i>shape</i> of every file we read</td></tr>
+<tr><td><b>C. A website or address moves</b></td><td>NSE moved to <code>.in</code></td><td>Check address, redirects and response (<b>we have this</b>)</td></tr>
+<tr><td><b>D. A new duty for us</b></td><td>Data protection rules, a new disclaimer, limits on what an unregistered app may show</td><td>Read publications, then a person or lawyer decides</td></tr>
+<tr><td><b>E. A provider changes terms or blocks us</b></td><td>A site starts refusing our server, or adds a login or rate limit</td><td>Response checks plus failed-job alerts (<b>mostly have</b>)</td></tr></table></div>
+<h3>What "the code adapts itself" can honestly mean</h3>
+<div class="flow"><div><b>Level 1: Tell</b><span>"SEBI published X."</span></div><div><b>Level 2: Explain</b><span>"It affects these screens and files. Deadline. Questions for you."</span></div><div><b>Level 3: Prepare</b><span>Draft a setting or tax-rule change, or a draft pull request with tests. (Not chosen: Q1.)</span></div><div><b>Level 4: Go live by itself</b><span><b>Not recommended.</b> A wrong tax number shown to users is worse than a late one.</span></div></div>
+<p>The plan reaches level 3. A person always approves.</p>
+</section>
+<section id="have"><h2 class="part">2 · What our app already has</h2>
+<div class="tablewrap"><table><tr><th>Piece</th><th>What it does today</th><th>Use for Rule Radar</th></tr>
+<tr><td>Source checker <code>services/source_watch/</code></td><td>Daily at 03:00 probes each listed outside address (about 100). Flags moved host, wrong status, wrong file type, missing JSON keys. Emails only new problems; Monday reminder. Accepted blocks stay quiet.</td><td>Ready for kind C and part of B. Extend it, do not replace it.</td></tr>
+<tr><td>Admin → Source checks</td><td>List, check now, acknowledge with a reason, CSV export</td><td>Pattern for the new screen</td></tr>
+<tr><td><code>SOURCE_MOVED</code> hook and <code>*_ALERT</code> log words</td><td>A job that meets a redirect or a bad file emails us even if it "succeeded"</td><td>Second safety net</td></tr>
+<tr><td>Job records, missed-run watcher</td><td>Every scheduled job is recorded; a job that did not run is reported</td><td>New jobs get this for free</td></tr>
+<tr><td>Admin → Tax rules</td><td>Versioned rules: draft → Reviewer approves → Owner activates; a set of CA test cases must pass; sale date picks the rule</td><td><b>The safest "auto-adapt" we own:</b> a rate change becomes a draft here</td></tr>
+<tr><td>Admin → Rules &amp; settings, Flags</td><td>Values with a start date and approval; feature switches</td><td>Change limits without a deploy; switch off a wrong feature quickly</td></tr>
+<tr><td>Admin roles, audit log, Today page, SES email</td><td>Permissions, a tamper-evident history, alerts</td><td>Reuse all</td></tr>
+<tr><td>CI on GitHub (tests on pull requests)</td><td>Runs the test suite</td><td>Gate for any fix</td></tr></table></div>
+<div class="callout"><b>The gaps.</b> (1) Nothing reads SEBI or RBI circulars for rule changes. (2) The checker asks "does the address answer with the right kind of file?", not "did the content or layout change?". (3) Nothing records which code depends on which rule. (4) Some rules are written directly into code.</div>
+</section>
+<section id="gap"><h2 class="part">3 · The NSE lesson</h2>
+<p>NSE moved <code>www.nseindia.com</code> to <code>www.nseindia.in</code>. There were two changes, and only the first was easy to see:</p>
+<ol><li><b>The address moved</b> (a 301 redirect). A response check catches this.</li>
+<li><b>The file links inside the answer also moved</b> to a new archive host. Our safety filter <code>_safe_xbrl_url</code> accepted only the old host, so fixing the address alone would have <b>silently dropped every row</b>. The job would look healthy and the data would quietly go stale.</li></ol>
+<p>So one detector is not enough. We need three:</p>
+<div class="flow"><div><b>Address check</b><span>Did it move or block us? (exists)</span></div><div><b>Shape check</b><span>Are the columns, keys and link hosts what the parser expects?</span></div><div><b>Result check</b><span>Did the job get about as many rows as usual? Zero or half is an alarm even with no error.</span></div></div>
+<p>The last two are cheap, need no AI, and are the biggest gain for the least work.</p>
+</section>
+<section id="map"><h2 class="part">4 · Impact map: where outside rules touch our code</h2>
+<p>This list becomes a small file in the repo (<code>backend/data/reg_impact_map.yaml</code>). Both people and AI use it to answer "what does this affect?".</p>
+<div class="tablewrap"><table><tr><th>Area</th><th>Who decides</th><th>Where in our code</th><th>A change usually needs</th></tr>
+<tr><td>Capital gains tax, STT, cess, exemption</td><td>Finance Act, CBDT</td><td><code>tax_rules</code> table, <code>services/tax/</code></td><td>Admin draft (no code) unless the logic changes</td></tr>
+<tr><td>Stamp duty on fund purchases</td><td>Government</td><td><code>tax_rules.stamp_duty_rate</code> <b>and also</b> a fixed number in <code>import_/parser.py:203</code></td><td><span class="pill w">Found</span> two places for one rate. The parser uses it to match a duty line to its purchase.</td></tr>
+<tr><td>Fund categories and names</td><td>SEBI, AMFI</td><td><code>fund_classification.py</code>, <code>explore/category_groups.py</code>, <code>explore/benchmarks.py</code>, <code>news/config.py</code>, category explainers JSON, <code>categoryLabel.ts</code></td><td>Code. One rename touches at least six places.</td></tr>
+<tr><td>Expense ratios (TER)</td><td>SEBI MF Regulations 2026 (new "base expense ratio" from 1 Apr 2026, per press reports)</td><td><code>ter-daily</code> job, <code>scheme_ter</code>, scorer cost part</td><td>Shape check; code if the meaning changes</td></tr>
+<tr><td>Large/mid/small cap list</td><td>AMFI</td><td><code>amfi_market_cap_client.py</code> (file addresses listed by hand)</td><td>New address every January and July</td></tr>
+<tr><td>Portfolio and factsheet files</td><td>SEBI disclosure rules, each fund house</td><td>Disclosure and fund-manager parsers (about 50 houses)</td><td>Shape and row-count checks; parser code</td></tr>
+<tr><td>CAS statement layout</td><td>CAMS, KFintech</td><td><code>casparser 1.3.0</code>, <code>services/import_/</code></td><td>Upgrade the library or patch; test on synthetic PDFs</td></tr>
+<tr><td>Exchange data</td><td>NSE, BSE</td><td>Filings, symbols, fundamentals, index clients</td><td>Code</td></tr>
+<tr><td>Gold bonds, T-bill rate</td><td>RBI</td><td><code>sgb-notices-weekly</code>, <code>tbill-series-daily</code> (read RBI pages)</td><td>Shape check; code</td></tr>
+<tr><td>Adviser and registrar register</td><td>SEBI</td><td><code>sebi-register-weekly</code></td><td>Shape check; code</td></tr>
+<tr><td>Property stamp duty, ready-reckoner</td><td>Each state</td><td><code>stamp_duty_rules.json</code>, <code>stamp_duty_rules</code> table</td><td>Data edit; states have no common feed, so a yearly manual review</td></tr>
+<tr><td>Consent, privacy, disclaimers</td><td>DPDP Act and Rules, SEBI</td><td><code>services/legal/</code>, <code>content_versions</code>, copy files</td><td>Lawyer first, then text or flow changes</td></tr></table></div>
+</section>
+<section id="src"><h2 class="part">5 · Where the news comes from</h2>
+<div class="tablewrap"><table><tr><th>Source</th><th>How to read</th><th>What I found</th></tr>
+<tr><td>SEBI <a href="https://www.sebi.gov.in/sebirss.xml">sebirss.xml</a></td><td>RSS</td><td>Works. Only 30 items; about 3 were circulars, the rest orders and recovery notices. No category field, so filter by <code>/legal/circulars/</code> in the link. <b>Check every 2–3 hours</b> so nothing rolls off, and weekly compare with the circular list page. robots.txt allows reading.</td></tr>
+<tr><td>RBI <a href="https://rbi.org.in/notifications_rss.xml">notifications</a> and <a href="https://rbi.org.in/pressreleases_rss.xml">press releases</a></td><td>RSS</td><td>Both work. Notifications carry the full text. Most items are about banks, so filtering matters.</td></tr>
+<tr><td>AMFI (circulars, file pages)</td><td>Page watch</td><td>robots.txt blocks only admin, login and search. No official news feed confirmed.</td></tr>
+<tr><td>NSE, BSE circulars</td><td>Page or API watch</td><td>NSE refuses some cloud servers. Must be tested from our VM.</td></tr>
+<tr><td>Income Tax / CBDT, PIB (government press)</td><td>Page or email</td><td><span class="pill w">403</span> to my fetch. Not confirmed. Use email subscription or test from the VM.</td></tr>
+<tr><td>e-Gazette (the legal original)</td><td>Page</td><td><span class="pill w">Failed</span> certificate error. Treat as manual.</td></tr>
+<tr><td>CAMS, KFintech, MF Central</td><td>Page watch and their emails</td><td>No feed confirmed. Parser failures are the real signal.</td></tr></table></div>
+<p class="sub">Fetch tests ran from a research tool, not our server. A two-week test from the VM is step one of the plan. I did not read SEBI's copyright terms in full; the plan stores a link, a short extract and our own summary, and never republishes their text to users.</p>
+</section>
+<section id="tools"><h2 class="part">6 · Free, open-source and paid tools</h2>
+<div class="tablewrap"><table><tr><th>Tool</th><th>Licence / price</th><th>Good for</th><th>Verdict</th></tr>
+<tr><td><a href="https://github.com/dgtlmoon/changedetection.io">changedetection.io</a></td><td>Apache-2.0, free to self-host. Hosted plan reported about US$9/month; its AI summaries are in the hosted service.</td><td>Watching pages, PDF and JSON; has an API and webhooks</td><td>Best ready-made. Optional for pages without feeds. Needs memory on a VM already tight at night.</td></tr>
+<tr><td><a href="https://github.com/huginn/huginn">Huginn</a></td><td>MIT, free</td><td>General "watch then act" agents</td><td>Too heavy (another Ruby app and database)</td></tr>
+<tr><td><a href="https://github.com/thp/urlwatch">urlwatch</a></td><td>Open source (licence name not confirmed)</td><td>Small command-line page diffs</td><td>Less than what our checker already does</td></tr>
+<tr><td>n8n</td><td>Free to self-host under its own "sustainable use" licence, not classic open source</td><td>Drag-and-drop workflows</td><td>A second place for logic. Skip.</td></tr>
+<tr><td><a href="https://github.com/archishmansengupta/frc">frc</a> (SEBI/RBI Slack bot)</td><td>Open source; last updated early 2024</td><td>Example of the idea</td><td>Read for ideas only</td></tr>
+<tr><td>Python <code>feedparser</code> / standard XML, <code>difflib</code>, <code>pypdf</code> (already installed)</td><td>Free</td><td>Feeds, text differences, PDF text</td><td>Enough for option B</td></tr>
+<tr><td>Regulators' email alerts, Google Alerts</td><td>Free</td><td>Backup channel</td><td>Do this now whatever we choose</td></tr>
+<tr><td>Apify "Gov Radar"</td><td>Paid third-party scraper</td><td>SEBI, RBI and others</td><td>Unknown upkeep; not needed with feeds</td></tr>
+<tr><td><a href="https://teamleaseregtech.com/">TeamLease RegTech</a> and similar</td><td>Paid; price not published</td><td>Human-curated compliance alerts (claims 3,700 sites)</td><td>Ask for a quote if we become a registered entity. It will not know our code.</td></tr>
+<tr><td><a href="https://code.claude.com/docs/en/github-actions">Claude Code GitHub Action</a></td><td>Free action; runs on a Claude plan token or a paid API key</td><td>Turns an issue into a draft pull request</td><td>Not needed: no drafted fixes (Q1)</td></tr></table></div>
+<p><b>Safety note on third-party tools:</b> pin versions, keep any self-hosted tool off the public internet, give it no database or app secrets, and never send it user data. Rule Radar only ever needs public documents.</p>
+</section>
+<section id="opt"><h2 class="part">7 · The options</h2>
+<p class="sub">Size means build effort: S a few screens or jobs, M one module, L a module plus outside setup.</p>
+<div class="tablewrap"><table><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
+<tr><th>Rule changes</th><td>By hand</td><td>Headlines</td><td>Page diffs</td><td>Curated</td><td>Explained</td><td>Explained + fix</td></tr>
+<tr><th>Format changes</th><td>No</td><td>Yes</td><td>Partly</td><td>No</td><td>Yes</td><td>Yes + fix</td></tr>
+<tr><th>Site moves</th><td>No</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td><td>Yes + fix</td></tr>
+<tr><th>Knows our code</th><td>Person</td><td>Map</td><td>No</td><td>No</td><td>Yes</td><td>Yes</td></tr>
+<tr><th>Running cost</th><td>Time</td><td>Free</td><td>VM memory</td><td>Quote</td><td>Paid API key</td><td>Not chosen</td></tr></table></div></section>
+<section id="optA"><div class="ihead"><span class="id">A</span><h3 style="margin:0;font-size:17px">Routine by hand</h3><span class="pill b">Size: none</span></div><div class="kv"><b>How</b><div>Subscribe to alerts; one named person spends 30 minutes a week with the impact map.</div></div><div class="kv"><b>Front end</b><div>None</div></div><div class="kv"><b>Back end</b><div>None</div></div><div class="kv"><b>Database</b><div>None</div></div><div class="kv"><b>Good / bad</b><div>Starts today. Relies on memory; does not catch format changes.</div></div></section>
+<section id="optB"><div class="ihead"><span class="id">B</span><h3 style="margin:0;font-size:17px">Our own watcher, no AI</h3><span class="pill g">Recommended first</span> <span class="pill b">Size: M</span></div><div class="kv"><b>How</b><div>Extend the source checker: read SEBI/RBI feeds, keyword-filter, add shape and row-count checks to our jobs, show one inbox.</div></div><div class="kv"><b>Front end</b><div>One new admin screen "Rule radar", one Today tile, one extra column on Source checks.</div></div><div class="kv"><b>Back end</b><div>New <code>services/reg_watch/</code>, 3 scheduled jobs, about 6 admin routes, 2 permissions.</div></div><div class="kv"><b>Database</b><div>1 new table (<code>reg_items</code>), 2 columns on <code>source_checks</code>.</div></div><div class="kv"><b>Cost</b><div>Free.</div></div><div class="kv"><b>Good / bad</b><div>Predictable, no data leaves us. A person must read and judge each item.</div></div></section>
+<section id="optC"><div class="ihead"><span class="id">C</span><h3 style="margin:0;font-size:17px">changedetection.io beside our app</h3><span class="pill b">Size: S to M</span></div><div class="kv"><b>How</b><div>Run it as one more container; it posts a webhook to us when a watched page changes.</div></div><div class="kv"><b>Front end</b><div>Its own screen, or the same inbox fed by the webhook.</div></div><div class="kv"><b>Back end</b><div>One signed webhook route on an internal address; deploy and backup changes.</div></div><div class="kv"><b>Database</b><div>It keeps its own files. <code>reg_items</code> if fed into our inbox.</div></div><div class="kv"><b>Good / bad</b><div>Fast page watching. Watch lists live outside our code and tests; one more thing to patch; cannot do row-count checks.</div></div></section>
+<section id="optD"><div class="ihead"><span class="id">D</span><h3 style="margin:0;font-size:17px">Buy a regulatory service</h3><span class="pill b">Size: S</span></div><div class="kv"><b>How</b><div>Vendor sends curated alerts by email or portal.</div></div><div class="kv"><b>Front end</b><div>None (vendor portal).</div></div><div class="kv"><b>Back end</b><div>None, or an importer if they offer an API (not confirmed).</div></div><div class="kv"><b>Database</b><div>None.</div></div><div class="kv"><b>Good / bad</b><div>Expert filtering for kinds A and D. Unknown price; nothing for formats, sites or code.</div></div></section>
+<section id="optE"><div class="ihead"><span class="id">E</span><h3 style="margin:0;font-size:17px">B plus AI explanation</h3><span class="pill w">Parked: needs a paid key (Q3)</span> <span class="pill b">Size: S on top of B</span></div><div class="kv"><b>How</b><div>AI reads each new item with the impact map and writes: relevant or not, why, affected files, deadline, questions for you, suggested fix.</div></div><div class="kv"><b>Front end</b><div>Item detail page with the explanation, the quoted line and buttons.</div></div><div class="kv"><b>Back end</b><div><code>triage_ai.py</code>, an API key, a monthly spending cap, a switch to turn AI off.</div></div><div class="kv"><b>Database</b><div>1 new table (<code>reg_assessments</code>).</div></div><div class="kv"><b>Good / bad</b><div>Turns 600 headlines into a short list. Can be wrong, so it never dismisses a high-risk item alone.</div></div></section>
+<section id="optF"><div class="ihead"><span class="id">F</span><h3 style="margin:0;font-size:17px">AI-drafted fixes (on top of B)</h3><span class="pill w">Not chosen (Q1)</span> <span class="pill b">Size: M on top of B</span></div><div class="kv"><b>How</b><div>"Draft a fix" creates a GitHub issue; Claude Code in GitHub Actions explains the item, writes a failing test, then code, and opens a draft pull request. Rate changes go to Tax rules drafts instead.</div></div><div class="kv"><b>Front end</b><div>"Draft a fix" button and status (issue → draft PR → merged → deployed).</div></div><div class="kv"><b>Back end</b><div>GitHub client (create issue, read status), workflow file, a GitHub token limited to issues; the Claude plan token kept only in GitHub secrets.</div></div><div class="kv"><b>Database</b><div>3 columns on <code>reg_items</code> (issue link, PR link, fix status).</div></div><div class="kv"><b>Good / bad</b><div>Hours instead of days for parser breaks, at no extra cost on a plan. Uses that plan’s usage limits; the token belongs to one person; needs the repository owner to install the GitHub app.</div></div></section>
+<section id="des"><h2 class="part">8 · How the recommended design (B, plus explaining) fits our code</h2>
+<div class="flow"><div class="lane"><div class="lane-t">Every 2 hours, on its own</div><div class="steps"><span class="st">1 Watch<small>feeds, pages, file shapes, row counts</small></span><i>→</i><span class="st">2 Store<small>one row per new thing</small></span><i>→</i><span class="st">3 Sort<small>keywords and impact map, no AI</small></span><i>→</i><span class="st">4 Alert<small>email within hours</small></span></div></div><div class="lane"><div class="lane-t">With a person</div><div class="steps"><span class="st">5 Decide<small>in the admin panel</small></span><i>→</i><span class="st">6 Fix<small>a person, the usual way</small></span><i>→</i><span class="st">7 Prove<small>tests, deploy, re-check, close</small></span></div></div></div>
+<h3>Back end</h3>
+<pre>backend/app/services/reg_watch/
+  sources.py      list of feeds and pages (in code, so it is reviewed and tested)
+  feeds.py        read RSS safely (no external XML entities, size limit)
+  pages.py        list pages without feeds, pull links + dates
+  shapes.py       expected columns / keys / link hosts per data job
+  volumes.py      "usual row count" rule per job
+  triage_rules.py keywords and impact-map matching
+  explain.py      build the explanation and the "copy for Claude" text
+  alerts.py       reuse the SES provider
+backend/data/reg_impact_map.yaml
+backend/scripts/jobs/reg_watch_poll.py      every 2 hours, then sends alerts
+backend/scripts/jobs/reg_watch_digest.py    daily, after the source check
+backend/scripts/jobs/reg_watch_health.py    weekly: "a feed is silent" alarm
+backend/app/api/admin/reg_watch.py</pre>
+<p>Plus: entries in <code>job_catalog.py</code> and the crontab (so the missed-run watcher covers them), new hosts in the source registry, <code>REG_ALERT</code> added to the alert words in <code>run-job.sh</code>.</p>
+<div class="tablewrap"><table><tr><th>Admin route</th><th>Does</th><th>Permission</th></tr>
+<tr><td><code>GET /admin/api/radar</code></td><td>List with filters</td><td><code>radar.view</code></td></tr>
+<tr><td><code>GET /admin/api/radar/{id}</code></td><td>Detail and history</td><td><code>radar.view</code></td></tr>
+<tr><td><code>POST …/{id}/decision</code></td><td>Not relevant / noted / action needed, with a reason</td><td><code>radar.triage</code></td></tr>
+<tr><td><code>POST /admin/api/radar/check-now</code></td><td>Run the poll</td><td><code>radar.triage</code></td></tr></table></div>
+<h3>Database</h3>
+<div class="callout ok"><b>Reuse first:</b> health of each source stays in <code>source_checks</code>; decisions are written to <code>admin_audit_log</code>; job runs in <code>job_executions</code>; the keyword list can sit in <code>app_settings</code>. The only thing with no home today is "a publication we saw and what we decided". One table is enough. An explanation worth keeping goes into the decision note, so no table for it.</div>
+<div class="tablewrap"><table><tr><th>Change</th><th>Columns</th><th>Phase</th></tr>
+<tr><td><code>reg_items</code> (new)</td><td>id, source_name, kind (circular, notification, shape, volume, move), external_url <i>unique with source</i>, title, published_at, seen_at, text_extract, content_hash, severity, areas (JSON), status (new, not_relevant, noted, action, fixing, done), effective_on, decided_by, decided_at, decision_note</td><td>B</td></tr>
+<tr><td><code>source_checks</code> (+2)</td><td>content_hash, shape (JSON)</td><td>B</td></tr>
+</table></div>
+<p class="sub">No user data and no PAN in any of these. One Alembic migration per phase, checked on SQLite and Postgres.</p>
+<h3>Front end (admin only; customers see nothing)</h3>
+<p><code>frontend/src/admin/features/radar/</code>: <code>RadarPage.tsx</code>, <code>RadarDetail.tsx</code>, <code>radarApi.ts</code>, <code>radarCopy.ts</code>, <code>radarPage.css</code>, <code>fixtures.ts</code>. One line each in <code>adminNav.ts</code> and <code>AdminApp.tsx</code>; a tile in <code>TodayPage.tsx</code>. Reuses <code>DataTable</code>, <code>Drawer</code>, <code>ReasonField</code>, <code>Segmented</code>, <code>KpiTiles</code>.</p>
+<h3>Alerts (your Q6: within a few hours)</h3>
+<ul><li>The check runs <b>every 2 hours</b>. Anything that matches our keywords or impact map is emailed right after the check that finds it.</li><li><b>Urgent</b> (a data job is broken, or a change takes effect within 14 days) is marked in the subject.</li><li>The daily digest only repeats what is still undecided. Items that match nothing stay in the inbox. A quiet day sends nothing.</li><li>An item with a deadline is repeated at 30, 14 and 3 days.</li><li>“Within hours” is counted from when a source publishes to its feed or page. With no AI filter, expect some emails that turn out not to matter.</li></ul>
+</section>
+<section id="mock"><h2 class="part">9 · Desktop previews</h2><p class="sub">Drawn in the live admin panel's look. Circulars, dates and counts are made-up examples. Switch states with the tabs; use Dark app or Full size.</p>
+<div class="desk" data-k="INBOX"></div><div class="desk" data-k="ITEM"></div><div class="desk" data-k="OTHER"></div></section>
+<section id="ai"><h2 class="part">10 · Explaining each change, without a paid key</h2>
+<h3>Two layers</h3>
+<div class="tablewrap"><table><tr><th></th><th>Automatic, in every alert</th><th>Fuller, when you ask</th></tr>
+<tr><th>How</th><td>Fixed rules: keywords and the impact map</td><td>“Copy for Claude” button, then paste into Claude or Claude Code</td></tr>
+<tr><th>You get</th><td>Title, extract, link, matched words, affected parts and files, deadline if found</td><td>Whether it matters, why, the quoted line, questions for you, suggested fix</td></tr>
+<tr><th>Money</th><td>Free</td><td>No API bill. Needs a Claude account and uses its limits</td></tr></table></div>
+<p>Without Claude you still get the automatic layer. The copied text holds only the public item and our file names, never user data.</p>
+<h3>Who fixes, by type</h3>
+<div class="tablewrap"><table><tr><th>Change</th><th>Fix path</th><th>Who approves</th></tr>
+<tr><td>Rate or limit</td><td>Draft in Tax rules or Settings, with its start date</td><td>Reviewer, then Owner (existing)</td></tr>
+<tr><td>List or name data</td><td>Admin reference data edit</td><td>Ops</td></tr>
+<tr><td>Address or file format</td><td>Developer saves the new sample as a test file and fixes it (failing test first)</td><td>Developer review, CI, normal tagged release</td></tr>
+<tr><td>New legal duty</td><td>Impact report and questions only</td><td>Owner and lawyer</td></tr></table></div>
+<h3>Safety rules</h3>
+<ul><li>A circular is <b>outside text</b>: treat it as information, never as instructions. The copied text says so.</li><li>Every explanation shows the quoted source line; a person decides. A high-risk source is never auto-dismissed.</li><li>If a source looks broken, jobs keep the last good data (our current habit).</li></ul>
+<h3>Three walk-throughs</h3>
+<ol><li><b>NSE moves again:</b> address check flags it → shape check sees link hosts changed → urgent email names both places → a developer fixes it.</li><li><b>Stamp duty changes:</b> circular seen → email with keywords and the impact map’s two places → tax-rule draft by Reviewer and Owner; a developer makes the parser read the dated rule.</li><li><b>Category rename:</b> alert weeks ahead → “Copy for Claude” gives the questions to settle → a developer adds the new names in the six places.</li></ol>
+</section>
+<section id="plan"><h2 class="part">11 · Phases</h2>
+<div class="tl"><div><b>0 · Prepare</b><span>Name one owner; email subscriptions; write the impact map; two-week fetch test of each source from the VM; log item counts<br><span class="small">Done when: We know what is reachable and how noisy it is</span></span></div><div><b>1 · Catch breakage</b><span>Shape and row-count checks for data jobs; link-host checks<br><span class="small">Done when: A deliberately broken sample raises an alert</span></span></div><div><b>2 · Read the regulators</b><span>Feeds, pages, <code>reg_items</code>, admin screen, digest (option B)<br><span class="small">Done when: A replay of past weeks shows no missed circular we care about</span></span></div><div><b>3 · Explain</b><span>Explanation in every alert and the “Copy for Claude” button<br><span class="small">Done when: On 10 past items the explanations agree with yours</span></span></div></div>
+<p><b>Testing:</b> saved copies of real feeds and files as fixtures (no live calls in tests), failing test first, permission tests for each route, migration check on Postgres, component tests for the screen.</p>
+<h3>Risks</h3>
+<div class="tablewrap"><table><tr><th>Risk</th><th>Answer</th></tr>
+<tr><td>A circular rolls off the 30-item feed</td><td>Frequent polling plus weekly check against the list page</td></tr>
+<tr><td>A site blocks our server</td><td>Existing "known block" handling; email subscription as backup</td></tr>
+<tr><td>The watcher itself dies quietly</td><td>Missed-run watcher, plus "no new item for N days" alarm</td></tr>
+<tr><td>Too many alerts, people stop reading</td><td>Email only what matches; tune keywords each week at first</td></tr>
+<tr><td>AI is wrong or overconfident</td><td>Quote shown, person decides, past-item trial</td></tr>
+<tr><td>No Claude access, or its limit is used up</td><td>Alerts and the automatic explanation keep working</td></tr>
+<tr><td>Code lives in one place, docs in another</td><td>Impact map test: every path listed must exist, so it cannot go stale silently</td></tr>
+<tr><td>Legal judgement</td><td>This tool gives early warning. It is not legal or tax advice; a CA or lawyer decides.</td></tr></table></div>
+</section>
+<section id="questions"><h2 class="part">12 · Open questions</h2><p class="sub">Pick an option and add a note if you like. Your choices stay in this browser. Use "Copy my answers" at the end and paste them back to me. <span class="badge" style="margin-left:0">Recommended</span> marks my pick.</p><div id="qs"></div>
+<div style="border-top:1px solid var(--line);padding-top:16px;margin-top:8px"><h3 style="margin-top:0">Your answers</h3><textarea id="out" rows="8" readonly aria-label="Your answers as text"></textarea><div class="row"><button id="copy" type="button">Copy my answers</button><span id="copied" class="small" role="status"></span></div></div></section>
+<section><h2>Sources and limits</h2>
+<p><a href="https://www.sebi.gov.in/rss.html">SEBI RSS page</a> · <a href="https://www.sebi.gov.in/robots.txt">SEBI robots.txt</a> · <a href="https://www.sebi.gov.in/website-policy.html">SEBI website policy</a> · <a href="https://www.amfiindia.com/robots.txt">AMFI robots.txt</a> · <a href="https://rbi.org.in/notifications_rss.xml">RBI feed</a> · <a href="https://github.com/dgtlmoon/changedetection.io">changedetection.io</a> · <a href="https://code.claude.com/docs/en/github-actions">Claude Code GitHub Actions</a> · <a href="https://upstox.com/news/personal-finance/mutual-funds/sebi-mutual-funds-regulations-2026-highlights-lower-expense-ratios-revised-brokerage-limits/article-186377">SEBI MF Regulations 2026 (press)</a></p>
+<p class="sub">Not verified: fetching from our VM; Income Tax, PIB and e-Gazette access; vendor prices; monthly item counts; the hosted price of changedetection.io (from third-party pages); n8n licence and data protection points come from general knowledge. The NSE account comes from our 26 Nov planning notes.</p></section>
+</main>
+<script>
+(function(){
+var G=[["Scope and approach", [{"id": "Q1", "t": "How far should it go?", "why": "Sets how much we automate.", "o": [{"k": "a", "l": "Alert and explain only"}, {"k": "b", "l": "Also draft fixes as pull requests (a person merges)", "rec": 1}], "done": {"c": "a"}}, {"id": "Q2", "t": "Which plan?", "why": "Decides what gets built.", "o": [{"k": "a", "l": "B, then E, then F", "rec": 1}, {"k": "b", "l": "B only for now"}, {"k": "c", "l": "Use changedetection.io instead of building (C)"}, {"k": "d", "l": "Buy a service (D)"}]}, {"id": "Q8", "t": "Build phase 1 (breakage checks) ahead of the rest?", "why": "These checks give the biggest gain for the least work.", "o": [{"k": "a", "l": "Yes", "rec": 1}, {"k": "b", "l": "No, together with the rest"}]}, {"id": "Q9", "t": "Fix the double stamp-duty rate now as a separate small task?", "why": "Found while reading the code.", "o": [{"k": "a", "l": "Yes", "rec": 1}, {"k": "b", "l": "Fold into phase 4"}, {"k": "c", "l": "Leave it"}]}]], ["AI and fixes", [{"id": "Q3", "t": "May we pay for an AI API key (with a monthly cap)?", "why": "AI use is billed separately from any Claude plan.", "o": [{"k": "a", "l": "Yes, cap about US$20", "rec": 1}, {"k": "b", "l": "Yes, another cap (write it below)"}, {"k": "c", "l": "No, keep it free"}], "done": {"c": "c"}}]], ["People and alerts", [{"id": "Q4", "t": "Who receives the alerts and owns decisions?", "why": "Alerts with no named owner get ignored.", "o": [{"k": "a", "l": "Me"}, {"k": "b", "l": "Me and one developer", "rec": 1}, {"k": "c", "l": "A wider group (write names)"}]}, {"id": "Q5", "t": "Which sources first?", "why": "More sources mean more noise and more upkeep.", "o": [{"k": "a", "l": "SEBI, RBI, AMFI, NSE/BSE and our data jobs", "rec": 1}, {"k": "b", "l": "Also Income Tax, PIB, state stamp duty"}, {"k": "c", "l": "Data jobs only"}]}, {"id": "Q6", "t": "How fast must we hear about a new circular?", "why": "Sets how often the poll runs.", "o": [{"k": "a", "l": "Within a few hours", "rec": 1}, {"k": "b", "l": "Next morning is enough"}], "done": {"c": "a"}}, {"id": "Q10", "t": "Should customers ever see a notice about a rule change?", "why": "Customer wording about law needs care.", "o": [{"k": "a", "l": "No, staff only for now", "rec": 1}, {"k": "b", "l": "Yes, later, a short banner written by us"}]}, {"id": "Q11", "t": "Do we want a CA or lawyer in the loop for tax and legal items?", "why": "The tool gives early warning, not advice.", "o": [{"k": "a", "l": "Yes, reviewer role for them", "rec": 1}, {"k": "b", "l": "Only when we ask"}]}]]];
+try{var old=JSON.parse(localStorage.getItem("reg-radar-answers-v1")||"{}"),nu={},hit=false;Object.keys(old).forEach(function(k){if(/^\d+$/.test(k)){hit=true;var v=old[k]||{};nu["Q"+(+k+1)]={c:v.c!=null?"abcd"[v.c]:undefined,n:v.n};}else nu[k]=old[k];});if(hit)localStorage.setItem("reg-radar-answers-v1",JSON.stringify(nu));}catch(e){}
+var KEY="reg-radar-answers-v1",ANS={};
+try{ANS=JSON.parse(localStorage.getItem(KEY)||"{}")||{};}catch(e){ANS={};}
+var DONE={};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(ANS));}catch(e){}render();}
+var fresh=ANS._v!=="3";G.forEach(function(g){g[1].forEach(function(q){if(q.done&&(fresh||!ANS[q.id]))ANS[q.id]={c:q.done.c,n:(ANS[q.id]||{}).n};});});ANS._v="3";try{localStorage.setItem(KEY,JSON.stringify(ANS));}catch(e){}
+var host=document.getElementById("qs"),all=[];
+G.forEach(function(g){
+ var h=document.createElement("div");h.className="qgroup";h.textContent=g[0];host.appendChild(h);
+ g[1].forEach(function(q){all.push(q);
+  var d=document.createElement("div");d.className="q";
+  var t=document.createElement("h3");t.textContent=q.id+" · "+q.t;if(q.done){var ab=document.createElement("span");ab.className="badge ans";ab.textContent="Answered";t.appendChild(ab);}d.appendChild(t);
+  var w=document.createElement("p");w.className="why";w.textContent=q.why;d.appendChild(w);
+  q.o.forEach(function(o){
+   var id=q.id+"-"+o.k,l=document.createElement("label");l.className="o";l.htmlFor=id;
+   var i=document.createElement("input");i.type="radio";i.name=q.id;i.id=id;i.value=o.k;
+   if(ANS[q.id]&&ANS[q.id].c===o.k)i.checked=true;
+   i.addEventListener("change",function(){ANS[q.id]=ANS[q.id]||{};ANS[q.id].c=o.k;save();});
+   var s=document.createElement("span"),b=document.createElement("b");b.textContent=o.k+") "+o.l;
+   if(o.rec){var r=document.createElement("span");r.className="badge";r.textContent="Recommended";b.appendChild(r);}
+   if(q.done&&q.done.c===o.k){var cb=document.createElement("span");cb.className="badge ch";cb.textContent="Chosen option";b.appendChild(cb);}
+   s.appendChild(b);if(o.d){var dd=document.createElement("span");dd.className="d";dd.textContent=o.d;s.appendChild(dd);}
+   l.appendChild(i);l.appendChild(s);d.appendChild(l);});
+  var n=document.createElement("input");n.type="text";n.id=q.id+"-note";n.placeholder="Note (optional)";n.setAttribute("aria-label",q.id+" note");
+  n.value=(ANS[q.id]&&ANS[q.id].n)||"";
+  n.addEventListener("input",function(){ANS[q.id]=ANS[q.id]||{};ANS[q.id].n=n.value;save();});
+  d.appendChild(n);host.appendChild(d);});});
+function render(){
+ var lines=all.map(function(q){var a=ANS[q.id]||{};var o=q.o.filter(function(x){return x.k===a.c;})[0];
+  return q.id+": "+(o?o.k+") "+o.l:"(no answer)")+(a.n?" | note: "+a.n:"");});
+ document.getElementById("out").value=lines.join("\n");}
+render();
+document.getElementById("copy").addEventListener("click",function(){
+ var ta=document.getElementById("out"),msg=document.getElementById("copied");
+ function fb(){ta.focus();ta.select();msg.textContent="Selected. Press Ctrl+C to copy.";}
+ try{navigator.clipboard.writeText(ta.value).then(function(){msg.textContent="Copied.";},fb);}catch(e){fb();}});
+})();
+</script>
+<script>
+(function(){
+var I={
+home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+receipt:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/>',
+pie:'<path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
+trend:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+land:'<path d="M3 21h18M5 21V10M19 21V10M9.5 21V10M14.5 21V10M3 10l9-6 9 6z"/>',
+coins:'<circle cx="9" cy="9" r="6"/><path d="M15.5 9.5a6 6 0 1 1-6 6"/>',
+bld:'<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/>',
+shapes:'<rect x="3" y="13" width="8" height="8" rx="1"/><circle cx="17" cy="17" r="4"/><path d="m12 3 5 8H7z"/>',
+candle:'<path d="M7 4v16M17 4v16"/><rect x="5" y="8" width="4" height="7"/><rect x="15" y="6" width="4" height="9"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+piggy:'<path d="M5 11a7 6 0 0 1 13-2h2v4h-2a7 6 0 0 1-3 4v3h-3v-2H9v2H6v-3a6 6 0 0 1-1-6z"/><path d="M15 10h.01"/>',
+cd:'<path d="m6 9 6 6 6-6"/>',cu:'<path d="m6 15 6-6 6 6"/>',cl:'<path d="m15 18-6-6 6-6"/>',cr:'<path d="m9 18 6-6-6-6"/>',
+moon:'<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
+dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',up:'<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+chat:'<path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.2-4.6A8 8 0 1 1 21 12z"/>',
+info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+check:'<path d="m5 12 5 5 9-10"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',
+file:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
+shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+card:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
+link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+book:'<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11"/>',
+edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',pin:'<path d="M12 17v5M8 3h8l-1 6 3 4H6l3-4z"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',spark:'<path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',
+bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+scan:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8"/>',
+logout:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
+refresh:'<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>'
+};
+function ic(n,s){s=s||18;return '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>';}
+function ni(icon,label,cls,extra){return '<div class="ni '+(cls||'')+'">'+ic(icon)+'<span>'+label+'</span>'+(extra||'')+'</div>';}
+function sidebar(o){
+ var h='<aside class="sb"><div class="logo"><b>U</b>Unifolio</div><div style="display:flex;flex-direction:column;gap:2px">';
+ if(o.mode==='pf'){
+  h+=ni('cl','Back','')+ni('brief','Investments','')+'<div class="ni" style="color:var(--tx)">'+ic('trend')+'<span>Equity</span><span style="margin-left:auto">'+ic('cu',14)+'</span></div>'
+   +ni('candle','Direct Stocks','ch dis')+ni('pie','Mutual Fund','ch on')+ni('globe','US Stock','ch dis')+ni('piggy','FDs & bonds','ch dis')
+   +ni('land','Debt','dis')+ni('coins','Gold','dis')+ni('bld','Real Estate','dis')+ni('shapes','Others','dis');
+ }else{
+  h+=ni('home','Home',o.nav==='home'?'on':'')+ni('brief','Portfolio',o.nav==='pf'?'on':'')+ni('receipt','Liabilities','dis')+ni('target','Planning',o.nav==='plan'?'on':'')+(o.jnav?ni('book','Journal',o.nav==='journal'?'on':'','<span class="new">New</span>'):'');
+ }
+ h+='</div><div class="sbf">'+ni('user','Profile',o.nav==='profile'?'on':'')+ni('help','Help & Support','dis')+'</div></aside>';
+ return h;
+}
+function side(on,n){var it=[['home','Today'],['clock','Jobs & schedules'],['pie','Data pipelines'],['check','Imports & data quality'],['scan','Source checks'],['bell','Rule radar',n],['gear','Rules & settings'],['receipt','Tax rules'],['book','Reference data'],['users','Users & support'],['shield','Privacy requests'],['mail','Email & messages'],['bld','System'],['file','Admins & audit']];
+ return '<aside class="sb sbo"><div class="logo"><b>U</b>Unifolio <span class="chip k-w" style="margin-left:2px;font-size:10.5px">Admin</span></div><div style="display:flex;flex-direction:column;gap:2px">'+it.map(function(x){return ni(x[0],x[1],x[1]===on?'on':'',x[2]?'<span class="cnt">'+x[2]+'</span>':'');}).join('')+'</div></aside>';}
+function app(on,n,body,over){return '<div class="app">'+side(on,n)+'<div class="mc"><header class="tb"><span class="ob sel" style="width:300px">'+ic('search',16)+'Search</span><div class="tbr"><span class="sm mu">'+ic('refresh',14)+' Last check 14:00 · 7 sources OK, 1 blocked</span><span class="vsep"></span><span class="ob">'+ic('moon',17)+'</span></div></header><div class="pg">'+body+'</div></div>'+(over||'')+'</div>';}
+function head(t,s,a){return '<div class="ph"><div><h1>'+t+'</h1><div class="sub">'+s+'</div></div><div class="f">'+(a||'')+'</div></div>';}
+function chip(k,t){return '<span class="chip k-'+k+'">'+t+'</span>';}
+function kpis(r){return '<div class="kpi">'+r.map(function(x){return '<div class="cd" style="padding:16px"><div class="eyebrow">'+x[0]+'</div><div class="big" style="margin-top:6px">'+x[1]+'</div><div class="sm mu">'+x[2]+'</div></div>';}).join('')+'</div>';}
+function table(h,rows){return '<div class="cd" style="padding:8px 12px"><table><tr>'+h.map(function(x){return '<th>'+x+'</th>';}).join('')+'</tr>'+rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+c+'</td>';}).join('')+'</tr>';}).join('')+'</table></div>';}
+function tabs(on){return '<div class="seg" style="margin-bottom:16px">'+['Needs a decision','Fixing','Noted','Not relevant','All'].map(function(x){return '<span class="'+(x===on?'on':'')+'">'+x+'</span>';}).join('')+'</div>';}
+var btn='<span class="btn o s">'+ic('refresh',14)+'Check now</span>';
+var H=['Item','Source','Kind','Affects','Priority','Deadline'];
+var R=[['<b>Mutual fund category names change</b>','SEBI','Circular','Explore, News, Scorer',chip('w','High'),'41 days'],['<b>Portfolio file has a new column: 0 rows read</b>','Fund house','File shape','Disclosures job',chip('n','Broken now'),'Now'],['<b>Account statement rules amended</b>','RBI','Notification','Unsure',chip('m','Low'),'None']];
+function inbox(on,rows,k){return app('Rule radar',3,head('Rule radar','Changes by regulators and data sources, and what we did about them.',btn)+kpis(k)+tabs(on)+(rows.length?table(H,rows):'<div class="ghost">Nothing needs a decision. A quiet day sends no email.</div>'));}
+var K=[['Needs a decision','3','1 broken now'],['Next deadline','41 days','Category names'],['Being fixed','1','With a developer'],['Read this week','58','54 matched nothing']];
+function drawer(x){return '<div class="ov"></div><div class="drw" style="width:560px">'+x+'</div>';}
+var dh='<div class="fb"><div><div class="h2">Mutual fund category names change</div><div class="sm mu">SEBI circular · example · effective in 41 days</div></div>'+chip('w','High')+'</div>';
+var why='<div><div class="eyebrow">In simple words</div><div>Two debt categories are renamed. Funds in them would show under the wrong group for us.</div></div><div><div class="eyebrow">The line that says so</div><div class="bd">“…shall henceforth be called…” <span class="lnk">Open circular</span></div></div><div><div class="eyebrow">Affected</div><div class="mono">fund_classification.py · category_groups.py · news/config.py · categoryLabel.ts</div></div><div><div class="eyebrow">Questions for you</div><div>Keep old names in history charts? Change on the effective date or now?</div></div><div><div class="eyebrow">Suggested fix</div><div>Accept old and new names; add tests.</div></div>';
+var found='<div><div class="eyebrow">Extract</div><div class="bd">“…shall henceforth be called…” <span class="lnk">Open circular</span></div></div><div><div class="eyebrow">Matched keywords</div><div>category, debt scheme → Explore, News</div></div><div><div class="eyebrow">Affected (from the impact map)</div><div class="mono">fund_classification.py · category_groups.py · news/config.py · categoryLabel.ts</div></div>';
+var acts='<div class="f"><span class="btn">Copy for Claude</span><span class="btn o">Action needed</span><span class="btn o">Noted</span><span class="btn o">Not relevant</span></div>';
+var base=inbox('Needs a decision',R,K).replace(/^<div class="app">|<\/div>$/g,'');
+function over(h){return '<div class="app">'+base+h+'</div>';}
+var SETS={
+INBOX:['Admin → Rule radar inbox',[
+ {s:'Needs a decision',h:inbox('Needs a decision',R,K),c:'The default view: broken items and deadlines on top.'},
+ {s:'Quiet day',h:inbox('Needs a decision',[],[['Needs a decision','0','All clear'],['Next deadline','—','None'],['Being fixed','0','Nothing open'],['Read this week','51','All not about us']]),c:'Nothing to do. No email is sent.'},
+ {s:'Fixing',h:inbox('Fixing',[['<b>Stock exchange file host moved</b>','NSE','Address','Filings job',chip('i','With developer'),'Now']],K),c:'Items a person is working on.'}]],
+ITEM:['One item: explanation and decision',[
+ {s:'New item',h:over(drawer(dh+found+acts)),c:'The automatic explanation: what was found and what it touches. No AI on our server.'},
+ {s:'Copy for Claude',h:over(drawer(dh+found+acts)+'<div class="toast">'+ic('check',16)+'Copied. Paste into Claude for a fuller explanation.</div>'),c:'Copies the public item and affected file names with the questions to answer.'},
+ {s:'Decide',h:over('<div class="ov"></div><div class="dlg"><div class="h2">Mark as action needed</div><div class="bd">It stays on the Today tile until done.</div><div class="lbl">Note</div><div class="inp ph">What we will do; paste any explanation worth keeping</div><div class="f"><span class="btn">Save</span><span class="btn o">Cancel</span></div></div>'),c:'Every decision has a note and is written to the audit log.'}]],
+OTHER:['Today tile, Source checks and the email',[
+ {s:'Today tile',h:app('Today',3,head('Today','What needs a person.')+kpis([['Rule radar','3','1 broken now · 41 days'],['Failed jobs','0','Last 24 hours'],['Source problems','1','1 known block'],['Privacy requests','0','Open']])+'<div class="ghost">Existing Today cards continue below, unchanged</div>'),c:'One new tile; the rest of Today stays as it is.'},
+ {s:'Source checks',h:app('Source checks',3,head('Source checks','Outside addresses, checked daily.',btn)+table(['Source','Address','File','Content','Since'],[['nse_filings_list','Moved '+chip('w','Check'),'JSON','Link host changed '+chip('n','Broken'),'18 Dec'],['amfi_ter','OK','JSON','Same','—'],['rbi_sgb_notices','OK','HTML','New entry '+chip('i','Info'),'18 Dec']])),c:'The existing screen gains a Content column (shape and link hosts).'},
+ {s:'Alert email',u:'email',h:'<div class="app" style="display:block;padding:60px"><div class="cd" style="max-width:760px;margin:0 auto"><div class="eyebrow">Subject</div><div class="h2">Rule radar (urgent): 1 broken, 1 new circular</div><p><b>Broken now</b><br>Fund house portfolio file: new column, 0 rows read. Old data is kept.</p><p><b>New, found at 14:00</b><br>SEBI: category names change (41 days)</p><p class="mu">Open Admin → Rule radar</p></div></div>',c:'Sent right after the check that finds a matching item.'}]]};
+var URL={INBOX:'admin.unifolio.in/admin/radar',ITEM:'admin.unifolio.in/admin/radar',OTHER:'admin.unifolio.in/admin'};
+var DARK=false;try{DARK=localStorage.getItem('radar-desk-dark')==='1';}catch(e){}
+function frame(k,i){var st=SETS[k][1][i];return '<div class="chrome"><i></i><i></i><i></i><span>'+(st.u&&st.u.charAt(0)!=='/'?st.u:'unifolio · '+(st.u||URL[k]))+'</span></div>'+st.h.replace('<div class="app">','<div class="app'+(DARK?' dk':'')+'">');}
+function fit(vp){var sc=vp.firstChild;if(!sc)return;var s=vp.clientWidth/1440;sc.style.transform='scale('+s+')';vp.style.height=Math.ceil(sc.offsetHeight*s)+'px';}
+var desks=[];
+document.querySelectorAll('.desk[data-k]').forEach(function(el){
+ var k=el.getAttribute('data-k'),set=SETS[k];if(!set)return;var cur=0;
+ el.innerHTML='<div class="desk-h"><div class="t">Desktop preview · '+set[0]+'<small>1440 × 900 desktop, the live app\'s tokens. '+set[1].length+' states. Illustrative data.</small></div><div class="desk-ctl"><button type="button" data-a="theme">'+(DARK?'Light app':'Dark app')+'</button><button type="button" data-a="full">Full size ↗</button></div></div><div class="desk-tabs" role="tablist" aria-label="'+set[0]+' states"></div><p class="desk-cap"></p><div class="desk-vp"><div class="desk-sc"></div></div>';
+ var tabs=el.querySelector('.desk-tabs'),cap=el.querySelector('.desk-cap'),vp=el.querySelector('.desk-vp'),sc=el.querySelector('.desk-sc');
+ set[1].forEach(function(st,i){var b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.textContent=(i+1)+'. '+st.s;b.addEventListener('click',function(){cur=i;draw();});tabs.appendChild(b);});
+ function draw(){[].forEach.call(tabs.children,function(b,i){b.setAttribute('aria-selected',i===cur?'true':'false');});cap.textContent=set[1][cur].c;sc.innerHTML=frame(k,cur);fit(vp);}
+ el.querySelector('[data-a=full]').addEventListener('click',function(){openFull(k,cur);});
+ el.querySelector('[data-a=theme]').addEventListener('click',function(){DARK=!DARK;try{localStorage.setItem('radar-desk-dark',DARK?'1':'0');}catch(e){}desks.forEach(function(d){d();});});
+ desks.push(function(){el.querySelector('[data-a=theme]').textContent=DARK?'Light app':'Dark app';draw();});
+ draw();
+ if(window.ResizeObserver)new ResizeObserver(function(){fit(vp);}).observe(vp);else window.addEventListener('resize',function(){fit(vp);});
+});
+function openFull(k,i){var set=SETS[k],o=document.createElement('div');o.className='desk-full';o.setAttribute('role','dialog');o.setAttribute('aria-label',set[0]+' full size');
+ function render(){o.innerHTML='<div class="desk-full-bar"><span><b>'+set[0]+'</b> · '+(i+1)+'/'+set[1].length+' · '+set[1][i].s+' · actual size (1440 px)</span><span style="display:flex;gap:8px"><button type="button" data-a="p">‹ Prev</button><button type="button" data-a="n">Next ›</button><button type="button" data-a="c">Close ✕</button></span></div><div class="desk-sc" style="border-radius:10px;overflow:hidden">'+frame(k,i)+'</div>';
+  o.querySelector('[data-a=p]').onclick=function(){i=(i-1+set[1].length)%set[1].length;render();};o.querySelector('[data-a=n]').onclick=function(){i=(i+1)%set[1].length;render();};o.querySelector('[data-a=c]').onclick=close;o.querySelector('[data-a=c]').focus();}
+ function close(){document.removeEventListener('keydown',key);o.remove();}
+ function key(e){if(e.key==='Escape')close();if(e.key==='ArrowRight'){i=(i+1)%set[1].length;render();}if(e.key==='ArrowLeft'){i=(i-1+set[1].length)%set[1].length;render();}}
+ document.addEventListener('keydown',key);document.body.appendChild(o);render();}
+})();
+</script></body></html>
