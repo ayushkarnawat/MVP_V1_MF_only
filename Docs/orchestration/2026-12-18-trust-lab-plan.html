@@ -1,0 +1,765 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trust lab: planning</title><meta name="claude:search" content="Research and planning workbook for a tool that measures Unifolio data accuracy and security on a schedule. Options, before and after flows, database, backend and admin changes, mockups, lane plan and open questions."><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=DM+Sans:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap"><style>
+/* Same layout as the Rule Radar workbook */
+:root{--bg:#f6f7f5;--surface:#fff;--ink:#16201a;--muted:#5d6a62;--line:#dfe4e0;--green:#16a34a;--greenbg:#e6f5ec;--warn:#b45309;--warnbg:#fdf1de;--neg:#b42318;--negbg:#fdecec;--blue:#1d4ed8;--bluebg:#e8eefc;--code:#eef1ee}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1511;--surface:#171f19;--ink:#e8eee9;--muted:#9aa99f;--line:#2a352d;--green:#4ade80;--greenbg:#173424;--warn:#f0b35a;--warnbg:#3a2a12;--neg:#f58a80;--negbg:#3a1a18;--blue:#8fb0ff;--bluebg:#1b2a52;--code:#202a23;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1511;--surface:#171f19;--ink:#e8eee9;--muted:#9aa99f;--line:#2a352d;--green:#4ade80;--greenbg:#173424;--warn:#f0b35a;--warnbg:#3a2a12;--neg:#f58a80;--negbg:#3a1a18;--blue:#8fb0ff;--bluebg:#1b2a52;--code:#202a23;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.55;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:26px}
+h1{font-family:'DM Sans',Inter,sans-serif;font-size:30px;margin:0;line-height:1.2;text-wrap:balance}
+h2{font-family:'DM Sans',Inter,sans-serif;font-size:21px;margin:0 0 10px;text-wrap:balance}
+h3{font-size:15px;margin:18px 0 6px}
+p{margin:0 0 10px;max-width:75ch}
+ul,ol{margin:0 0 10px;padding-left:22px}li{margin-bottom:4px}
+.sub{color:var(--muted)}
+section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px;min-width:0}
+code,.mono{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);padding:12px;border-radius:10px;overflow-x:auto;margin:0 0 10px;line-height:1.5}
+.pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--code);color:var(--muted);white-space:nowrap}
+.pill.g{background:var(--greenbg);color:var(--green)}.pill.w{background:var(--warnbg);color:var(--warn)}.pill.b{background:var(--bluebg);color:var(--blue)}.pill.r{background:var(--negbg);color:var(--neg)}
+.callout{border-left:4px solid var(--warn);background:var(--warnbg);padding:12px 16px;border-radius:0 10px 10px 0;margin-bottom:10px}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:8px 0 14px}.kpi-row .kp{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}.kpi-row .kl{font-size:12px;color:var(--muted)}.kpi-row .kv{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}.kpi-row .ks{font-size:12.5px;color:var(--muted)}
+.callout.ok{border-color:var(--green);background:var(--greenbg)}.callout.info{border-color:var(--blue);background:var(--bluebg)}
+.callout p:last-child,.callout ul:last-child{margin-bottom:0}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.small{font-size:12.5px;color:var(--muted)}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}.toc a{color:var(--blue)}
+h2.part{font-size:23px;border-top:3px solid var(--green);padding-top:18px;margin:18px 0 0}
+.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 16px;border-top:1px solid var(--line);padding:12px 0}
+.kv>b{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.kv>div{min-width:0}
+@media(max-width:700px){.kv{grid-template-columns:1fr}}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px}
+.ihead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.ihead .id{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--green);font-weight:600}
+/* mockups: fixed app colors on purpose, they show the product, not this page */
+.ui{font-family:'Manrope',Inter,sans-serif;color:#111;background:#FCFCFC;border:1px solid #ECECEC;border-radius:12px;padding:14px;font-size:13px;line-height:1.4;min-width:0;overflow-x:auto}
+.ui *{box-sizing:border-box}
+.ui .tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px;color:#717171;display:block}
+.ui .h{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:15px}
+.ui .mut{color:#717171;font-size:12px}
+.ui .card{background:#fff;border:1px solid #ECECEC;border-radius:12px;padding:12px;min-width:0}
+.ui .big{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:22px;font-variant-numeric:tabular-nums}
+.ui .row{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:4px 0;border-bottom:1px solid #F3F3F3}.ui .row:last-child{border-bottom:0}
+.ui .row b{font-variant-numeric:tabular-nums}
+.ui .g3{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr));gap:10px}
+.ui .g2{display:grid;grid-template-columns:repeat(2,minmax(200px,1fr));gap:10px}
+.ui .bar{height:8px;border-radius:99px;background:#ECECEC;overflow:hidden;margin:3px 0 6px}.ui .bar i{display:block;height:100%;background:#22C55E}.ui .bar i.b{background:#2563EB}
+.ui .chip{display:inline-block;font-size:11px;font-weight:600;border-radius:99px;padding:2px 8px;background:#F0F0F0;color:#4B4B4B;white-space:nowrap}
+.ui .chip.g{background:#E9F9EF;color:#15803D}.ui .chip.a{background:#FEF3E2;color:#92400E}.ui .chip.r{background:#FDECEC;color:#B42318}.ui .chip.on{background:#111;color:#fff}
+.ui .btn{display:inline-block;padding:6px 12px;border-radius:9px;font-weight:600;font-size:12.5px;background:#22C55E;color:#fff;font-family:'DM Sans',Inter,sans-serif}
+.ui .btn.sec{background:#fff;border:1px solid #DFDFDF;color:#111}
+.ui .field{border:1px solid #DFDFDF;background:#fff;border-radius:10px;padding:7px 10px;color:#9B9B9B;margin:4px 0 8px;font-size:12.5px}
+.ui .lab{font-size:12px;font-weight:600;color:#4B4B4B}
+.ui .note{border-left:3px solid #22C55E;background:#fff;border-radius:0 10px 10px 0;padding:8px 10px;margin-bottom:8px;border-top:1px solid #ECECEC;border-right:1px solid #ECECEC;border-bottom:1px solid #ECECEC}
+.ui .note.b{border-left-color:#2563EB}.ui .note.p{border-left-color:#7C3AED}.ui .note.o{border-left-color:#C2410C}
+.ui .nt{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#717171}
+.ui table{font-size:12px;background:#fff;min-width:520px}.ui th{font-size:10.5px;color:#717171}.ui td,.ui th{border-bottom:1px solid #F0F0F0;padding:6px 8px}
+.ui .disc{font-size:11px;color:#717171;margin-top:8px}
+.ui .tile-add{border:1.5px dashed #BDBDBD;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;color:#4B4B4B;font-weight:600;min-height:92px}
+.ui .plus{width:30px;height:30px;border-radius:50%;border:1.5px solid #717171;display:inline-flex;align-items:center;justify-content:center;font-size:18px}
+.ui .pos{color:#15803D;font-weight:600}.ui .neg{color:#C2410C;font-weight:600}
+@media(max-width:640px){.ui .g3,.ui .g2{grid-template-columns:1fr}}
+/* questions */
+.q{border-top:1px solid var(--line);padding:16px 0}
+.q h3{font-size:15.5px;margin:0 0 4px}
+.why{font-size:13px;color:var(--muted);margin:0 0 10px;max-width:78ch}
+.o{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:var(--surface)}
+.o:has(input:checked){border-color:var(--green);background:var(--greenbg)}
+.o input{margin-top:4px;flex:none}
+.o b{display:block;font-size:14px}
+.o span.d{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.badge.ans{background:var(--blue)}.badge.ch{background:var(--ink)}
+.badge{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--surface);background:var(--green);padding:1px 8px;border-radius:99px;margin-left:6px}
+.q input[type=text]{width:100%;box-sizing:border-box;margin-top:4px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.qgroup{font-family:'DM Sans',Inter,sans-serif;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--green);margin:22px 0 0}
+#out{width:100%;box-sizing:border-box;font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}
+.row{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#copy{background:var(--green);color:#fff;border:0;border-radius:9px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+button:focus-visible,.o:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+/* ---------- Desktop preview frame ---------- */
+.desk{margin:20px 0 6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:16px;min-width:0}
+.desk-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.desk-h .t{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:16px}
+.desk-h .t small{display:block;font-family:Inter,sans-serif;font-weight:400;font-size:12.5px;color:var(--muted)}
+.desk-ctl{display:flex;gap:8px;flex-wrap:wrap}
+.desk-ctl button,.desk-tabs button{font:inherit;font-size:12.5px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;min-height:32px}
+.desk-ctl button:hover,.desk-tabs button:hover{border-color:var(--green)}
+.desk-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.desk-tabs button[aria-selected="true"]{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+.desk-tabs button:focus-visible,.desk-ctl button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.desk-cap{font-size:13.5px;color:var(--ink);margin:0 0 12px;padding:10px 12px;border-left:3px solid var(--green);background:var(--greenbg);border-radius:0 8px 8px 0}
+.desk-vp{position:relative;overflow:hidden;border-radius:10px;border:1px solid var(--line);background:#E9E9E9}
+.desk-sc{position:absolute;top:0;left:0;width:1440px;transform-origin:0 0}
+.desk-full{position:fixed;inset:0;z-index:1000;background:rgba(10,10,10,.82);overflow:auto;padding:56px 24px 24px}
+.desk-full .desk-sc{position:relative;margin:0 auto;transform:none}
+.desk-full-bar{position:fixed;top:0;left:0;right:0;z-index:1001;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px;background:#111;color:#fff;font-size:13px}
+.desk-full-bar button{font:inherit;font-size:13px;padding:6px 14px;border-radius:99px;border:1px solid #444;background:#222;color:#fff;cursor:pointer}
+.chrome{height:38px;background:#E4E4E4;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid #D4D4D4}
+.chrome i{width:11px;height:11px;border-radius:50%;background:#C9C9C9;display:inline-block}
+.chrome i:nth-child(1){background:#FF5F57}.chrome i:nth-child(2){background:#FEBC2E}.chrome i:nth-child(3){background:#28C840}
+.chrome span{margin-left:18px;flex:0 1 520px;height:24px;border-radius:7px;background:#F7F7F7;color:#6B6B6B;font:12px Inter,sans-serif;display:flex;align-items:center;padding:0 12px}
+
+/* ---------- The app (Unifolio desktop, 1440 wide) ---------- */
+.app{--p:#FCFCFC;--cd:#F5F5F5;--el:#FFFFFF;--dv:#ECECEC;--ln:#F3F3F3;--tx:#111111;--tb:#4B4B4B;--tm:#717171;--bi:#DFDFDF;--dis:#C4C4C4;--ac:#22C55E;
+ --pos:#15803D;--posbg:#EAFBF0;--wt:#B45309;--wbg:#FEF3E2;--wbd:#FCE0B0;--nt:#C1272D;--nbg:#FDECEC;--it:#3730A3;--ibg:#EEEDFC;--ibd:#D2CFF6;--hov:#ECECEC;--sk:#EFEFEF;
+ --c1:#22C55E;--c2:#0D9488;--c3:#2563EB;--c4:#6366F1;--c5:#8B5CF6;--c6:#D97706;--c7:#EC4899;
+ width:1440px;min-height:900px;display:flex;position:relative;background:var(--p);color:var(--tx);font-family:Manrope,Inter,system-ui,sans-serif;font-size:14px;line-height:1.45;text-align:left;overflow:hidden}
+.app.dk{--p:#111111;--cd:#1A1A1A;--el:#1C1C1C;--dv:#2E2E2E;--ln:#262626;--tx:#FCFCFC;--tb:#A3A3A3;--tm:#A3A3A3;--bi:#2E2E2E;--dis:#5A5A5A;
+ --pos:#34D399;--posbg:rgba(34,197,94,.14);--wt:#FBBF24;--wbg:rgba(251,191,36,.12);--wbd:rgba(251,191,36,.35);--nt:#F87171;--nbg:rgba(248,113,113,.13);--it:#A5B4FC;--ibg:rgba(99,102,241,.16);--ibd:rgba(129,140,248,.35);--hov:#262626;--sk:#262626;
+ --c2:#2DD4BF;--c3:#60A5FA;--c4:#818CF8;--c5:#A78BFA;--c6:#FBBF24;--c7:#F472B6}
+.app *{box-sizing:border-box}
+.app svg{flex:none}
+.app .sb{width:224px;flex:none;background:var(--cd);border-right:1px solid var(--dv);padding:16px 12px;display:flex;flex-direction:column}
+.app .logo{display:flex;align-items:center;gap:9px;padding:2px 10px;margin-bottom:16px;font-family:'DM Sans',sans-serif;font-weight:700;font-size:19px;letter-spacing:-.01em}
+.app .logo b{width:28px;height:28px;border-radius:8px;background:var(--ac);display:inline-grid;place-items:center;color:#fff;font-size:15px}
+.app .ni{position:relative;display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 10px;font-size:14px;font-weight:500;color:var(--tm);border-radius:8px}
+.app .ni.on{color:var(--tx);font-weight:600;border-radius:0}
+.app .ni.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ac)}
+.app .ni.dis{color:var(--dis)}
+.app .ni.ch{padding-left:34px}
+.app .ni .new{margin-left:auto}
+.app .sbf{margin-top:auto;border-top:1px solid var(--dv);padding-top:12px}
+.app .mc{flex:1;min-width:0;display:flex;flex-direction:column}
+.app .tb{display:flex;align-items:center;gap:12px;background:var(--cd);border-bottom:1px solid var(--dv);padding:20px 24px}
+.app .mira{flex:1;min-width:256px;height:44px;display:flex;align-items:center;gap:12px;border-radius:12px;padding:0 16px;font-size:14px;border:1px solid color-mix(in srgb,var(--ac) 28%,var(--cd));background:color-mix(in srgb,var(--ac) 10%,var(--cd))}
+.app .tbr{margin-left:auto;display:flex;align-items:center;gap:12px}
+.app .ob{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 14px;border:1px solid var(--bi);border-radius:12px;background:var(--cd);font-weight:600;font-size:14px;color:var(--tx);white-space:nowrap}
+.app .sel{width:192px;justify-content:space-between;font-weight:500}
+.app .vsep{width:1px;height:24px;background:var(--bi)}
+.app .pg{padding:24px;position:relative;flex:1}
+.app .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}
+.app h1{font-family:'DM Sans',sans-serif;font-size:24px;font-weight:600;margin:0;line-height:1.25;color:var(--tx)}
+.app .sub{margin-top:8px;font-size:14px;color:var(--tb)}
+.app .cd{background:var(--el);border:1px solid var(--dv);border-radius:14px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04);min-width:0}
+.app .cd.dash{border-style:dashed;border-width:1.5px;border-color:color-mix(in srgb,var(--ac) 45%,var(--dv));background:color-mix(in srgb,var(--ac) 4%,var(--el))}
+.app .ghost{border:1.5px dashed var(--dv);border-radius:14px;padding:18px;text-align:center;color:var(--tm);font-size:13px}
+.app .h2{font-family:'DM Sans',sans-serif;font-size:18px;font-weight:600;line-height:1.3}
+.app .h3{font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;line-height:1.3}
+.app .mu{color:var(--tm)}.app .bd{color:var(--tb)}.app .sm{font-size:12.5px}.app .xs{font-size:11.5px}.app .b6{font-weight:600}.app .b7{font-weight:700}
+.app .num{font-variant-numeric:tabular-nums}
+.app .mono{background:none;padding:0;border:0;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px}
+.app .big{font-family:'DM Sans',sans-serif;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1.15}
+.app .mid{font-family:'DM Sans',sans-serif;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.app .pos{color:var(--pos)}.app .neg{color:var(--nt)}.app .wrn{color:var(--wt)}
+.app .eyebrow{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--tm)}
+.app .chip{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.app .k-pos{background:var(--posbg);color:var(--pos)}.app .k-w{background:var(--wbg);color:var(--wt)}.app .k-n{background:var(--nbg);color:var(--nt)}.app .k-i{background:var(--ibg);color:var(--it)}.app .k-m{background:var(--hov);color:var(--tb)}
+.app .new{background:var(--ac);color:#fff;border-radius:99px;font-size:10px;font-weight:700;padding:1px 7px;letter-spacing:.04em;text-transform:uppercase}
+.app .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 16px;border-radius:10px;font-weight:600;font-size:14px;background:var(--ac);color:#fff;white-space:nowrap;border:1px solid var(--ac)}
+.app .btn.o{background:var(--el);color:var(--tx);border-color:var(--bi)}
+.app .btn.q{background:transparent;color:var(--tb);border-color:transparent}
+.app .btn.s{height:32px;padding:0 12px;font-size:13px;border-radius:9px}
+.app .btn.rd{border-radius:99px}
+.app .btn.off{background:var(--dv);border-color:var(--dv);color:var(--dis)}
+.app .lnk{color:var(--pos);font-weight:600}
+.app .tabs{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--dv);background:var(--el);border-radius:16px;padding:8px;margin-bottom:16px}
+.app .tabs>div{display:flex;gap:4px;flex-wrap:wrap}
+.app .tab{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:12px;font-size:12.5px;font-weight:500;color:var(--tm)}
+.app .tab.on{background:var(--posbg);color:var(--pos);font-weight:600}
+.app .seg{display:inline-flex;border:1px solid var(--dv);border-radius:10px;padding:3px;background:var(--cd);gap:2px}
+.app .seg>span{padding:5px 12px;border-radius:8px;font-size:13px;font-weight:500;color:var(--tm)}
+.app .seg>span.on{background:var(--el);color:var(--tx);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.app .ds{display:flex;align-items:center;gap:12px;border:1px solid var(--dv);background:var(--el);border-radius:12px;padding:8px 16px;font-size:12px;margin-bottom:16px}
+.app .g{display:grid;gap:16px}
+.app .f{display:flex;align-items:center;gap:10px}
+.app .fb{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app .rw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--ln);font-size:13.5px}
+.app .rw:last-child{border-bottom:0}
+.app table{width:100%;border-collapse:collapse;font-size:13px}
+.app th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--tm);padding:8px 10px;border-bottom:1px solid var(--dv);white-space:nowrap}
+.app td{padding:11px 10px;border-bottom:1px solid var(--ln);font-variant-numeric:tabular-nums;vertical-align:middle}
+.app td,.app td b,.app b,.app strong{color:inherit}.app td{color:var(--tx)}
+.app tr:last-child td{border-bottom:0}
+.app .r{text-align:right}
+.app .bar{height:8px;background:var(--hov);border-radius:99px;overflow:hidden;display:flex}.app .bar i{display:block;height:100%}
+.app .inp{height:40px;border:1px solid var(--bi);border-radius:10px;padding:0 12px;display:flex;align-items:center;gap:8px;color:var(--tx);background:var(--el);font-size:14px}
+.app .inp.ph{color:var(--tm)}.app .inp.err{border-color:var(--nt);box-shadow:0 0 0 3px var(--nbg)}.app .inp.wn{border-color:var(--wt)}.app .inp.fo{border-color:var(--ac);box-shadow:0 0 0 3px var(--posbg)}
+.app .ta{height:96px;align-items:flex-start;padding:10px 12px}
+.app .lbl{font-size:13px;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.app .hint{font-size:12px;margin-top:5px;color:var(--tm)}.app .hint.e{color:var(--nt)}.app .hint.w{color:var(--wt)}
+.app .ov{position:absolute;inset:0;background:rgba(17,17,17,.45);z-index:5}
+.app .dlg{position:absolute;z-index:6;left:50%;top:150px;transform:translateX(-50%);width:500px;background:var(--el);border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,.28);padding:24px;display:flex;flex-direction:column;gap:16px}
+.app .drw{position:absolute;z-index:6;right:0;top:0;bottom:0;width:480px;background:var(--el);box-shadow:-16px 0 48px rgba(0,0,0,.2);padding:24px;display:flex;flex-direction:column;gap:16px;border-left:1px solid var(--dv)}
+.app .x{width:32px;height:32px;border-radius:8px;display:inline-grid;place-items:center;color:var(--tm)}
+.app .ban{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.45}
+.app .b-w{background:var(--wbg);border:1px solid var(--wbd);color:var(--tx)}.app .b-w svg{color:var(--wt)}
+.app .b-i{background:var(--ibg);border:1px solid var(--ibd);color:var(--tx)}.app .b-i svg{color:var(--it)}
+.app .b-p{background:var(--posbg);border:1px solid color-mix(in srgb,var(--ac) 30%,transparent);color:var(--tx)}.app .b-p svg{color:var(--pos)}
+.app .toast{position:absolute;z-index:7;bottom:28px;left:50%;transform:translateX(-50%);background:#2A2A2A;color:#fff;border-radius:12px;padding:12px 16px;font-size:13.5px;display:flex;gap:14px;align-items:center;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+.app .toast .lnk{color:#4ADE80}
+.app .sk{background:var(--sk);border-radius:8px;position:relative;overflow:hidden}
+.app .sk:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent)}
+.app.dk .sk:after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent)}
+.app .av{width:52px;height:52px;border-radius:50%;display:inline-grid;place-items:center;font-weight:700;color:#fff;font-family:'DM Sans',sans-serif;font-size:17px;flex:none}
+.app .av.s{width:32px;height:32px;font-size:12px}
+.app .av.dashv{background:transparent;border:2px dashed var(--bi);color:var(--tm)}
+.app .pn{position:sticky;top:8px;border:1px solid var(--dv);background:var(--el);border-radius:14px;padding:10px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.app .pi{display:flex;align-items:center;gap:12px;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:500;color:var(--tb)}
+.app .pi svg{color:var(--tm)}
+.app .pi.on{background:var(--posbg);color:var(--tx);font-weight:600}.app .pi.on svg{color:var(--pos)}
+.app .pi.sub{padding-left:42px;font-size:13.5px}
+.app .sw{width:38px;height:22px;border-radius:99px;background:var(--ac);position:relative;flex:none}
+.app .sw:after{content:"";position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.app .sw.off{background:var(--bi)}.app .sw.off:after{right:auto;left:3px}
+.app .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.app .donut{width:132px;height:132px;border-radius:50%;position:relative;flex:none}
+.app .donut:after{content:"";position:absolute;inset:22px;border-radius:50%;background:var(--el)}
+.app .donut b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1;font-family:'DM Sans',sans-serif;font-size:13px;text-align:center;line-height:1.2}
+.app .note{border:1px solid var(--dv);border-left:3px solid var(--c1);background:var(--el);border-radius:0 12px 12px 0;padding:14px 16px}
+.app .step{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--tm)}
+.app .step i{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;font-style:normal;font-size:12px;border:1.5px solid var(--bi);background:var(--el)}
+.app .step.on{color:var(--tx)}.app .step.on i{background:var(--ac);border-color:var(--ac);color:#fff}
+.app .step.dn i{background:var(--posbg);border-color:var(--posbg);color:var(--pos)}
+.app .stepline{flex:1;height:1.5px;background:var(--dv);min-width:24px}
+.app .heat td.h{text-align:center;font-weight:600;border-radius:6px}
+.app .disc{font-size:11.5px;color:var(--tm);margin-top:18px;padding-top:12px;border-top:1px solid var(--dv)}
+.app .ic{width:34px;height:34px;border-radius:9px;display:inline-grid;place-items:center;border:1px solid var(--bi);color:var(--tb);background:var(--el)}
+.app .tile-ic{width:36px;height:36px;border-radius:10px;display:inline-grid;place-items:center;flex:none}
+
+</style><style>
+.flow{display:flex;flex-direction:column;gap:12px}
+.lane{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg)}
+.lane.bad-lane{border-color:var(--neg);background:var(--negbg)}
+.lane-t{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:13.5px;margin-bottom:10px}
+.steps{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.steps>i{align-self:center;font-style:normal;color:var(--muted)}
+.st{flex:1 1 140px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-weight:600;font-size:13px;display:flex;flex-direction:column;gap:4px}
+.st small{font-weight:400;color:var(--muted);font-size:12px}
+.st .bad,.st .warn{font-size:11px;font-weight:600;border-radius:6px;padding:1px 6px;width:fit-content;background:var(--negbg);color:var(--neg)}
+.st .warn{background:var(--warnbg);color:var(--warn)}
+.side{font-size:13px;color:var(--ink);margin-top:10px}
+.tl{display:flex;flex-direction:column;border-left:3px solid var(--green);margin-left:6px}
+.tl>div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;padding:6px 0 6px 14px;font-size:13.5px;position:relative}
+.tl>div:before{content:"";position:absolute;left:-7.5px;top:12px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:3px solid var(--green)}
+@media(max-width:600px){.tl>div{grid-template-columns:1fr;gap:2px}}
+table.opt td{font-size:13px}
+.app .oc{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:700;white-space:nowrap;letter-spacing:.01em}
+.app .oc:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.app .o-ok{background:var(--posbg);color:var(--pos)}.app .o-w{background:var(--wbg);color:var(--wt)}.app .o-n{background:var(--nbg);color:var(--nt)}.app .o-i{background:var(--ibg);color:var(--it)}.app .o-m{background:var(--hov);color:var(--tb)}
+.app .kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.app .drop{border:2px dashed color-mix(in srgb,var(--ac) 50%,var(--dv));border-radius:14px;background:color-mix(in srgb,var(--ac) 5%,var(--el));padding:26px;text-align:center}
+.app .dots{display:flex;gap:3px}.app .dots i{width:16px;height:16px;border-radius:4px;display:block;background:var(--hov)}
+.app .dots i.g{background:var(--ac)}.app .dots i.w{background:#F59E0B}.app .dots i.n{background:var(--nt)}
+.app .sbo .ni{font-size:13.5px}
+.app .cnt{margin-left:auto;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;background:var(--wbg);color:var(--wt)}
+.ext{position:absolute;z-index:8;right:24px;top:52px;width:380px;background:#fff;border:1px solid #DFDFDF;border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.25);font-family:Manrope,Inter,sans-serif;color:#111;font-size:13px;overflow:hidden}
+.ext .eh{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #ECECEC;font-family:'DM Sans',sans-serif;font-weight:700}
+.ext .eh b{width:22px;height:22px;border-radius:6px;background:#22C55E;color:#fff;display:inline-grid;place-items:center;font-size:12px}
+.ext .er{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #F3F3F3}
+.ext .er .mu{color:#717171;font-size:12px}
+.site{background:#fff;color:#1b1b1b;font-family:Arial,sans-serif;min-height:862px;width:1440px;position:relative}
+.site .nav{height:64px;background:#0b3d6e;color:#fff;display:flex;align-items:center;padding:0 40px;gap:28px;font-size:14px}
+.site .nav b{font-size:18px;margin-right:30px}
+.site .ct{padding:36px 40px}
+.site table{width:100%;border-collapse:collapse;font-size:14px;margin-top:16px}
+.site td,.site th{border-bottom:1px solid #e3e3e3;padding:12px 8px;text-align:left}
+.site .dl{background:#0b3d6e;color:#fff;border-radius:4px;padding:6px 12px;font-size:13px}
+.spn,.cpn{position:absolute;z-index:8;right:0;top:0;bottom:0;width:440px;background:#fff;border-left:1px solid #DFDFDF;box-shadow:-8px 0 24px rgba(0,0,0,.08);font-family:Manrope,Inter,sans-serif;color:#111;font-size:13px;overflow:hidden}
+.spn .eh,.cpn .eh{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid #ECECEC;font-family:'DM Sans',sans-serif;font-weight:700;font-size:15px}
+.spn .eh b{width:22px;height:22px;border-radius:6px;background:#22C55E;color:#fff;display:inline-grid;place-items:center;font-size:12px}
+.spn .env,.cpn .env{margin-left:auto;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;background:#EAFBF0;color:#15803D}
+.spn .sec{padding:14px 16px;border-bottom:1px solid #F3F3F3}.spn .sec.act{background:#F6FDF8}
+.spn .tag{font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;background:#22C55E;color:#fff}
+.spn .hint{margin-top:10px;border:1px solid #DCEFE2;background:#F3FBF6;border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5}
+.spn .prog{height:6px;border-radius:99px;background:#ECECEC;margin-top:10px;overflow:hidden}.spn .prog i{display:block;height:100%;background:#22C55E}
+.spn .er{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #F3F3F3}
+.spn .ck{display:flex;gap:10px;align-items:flex-start;padding:7px 0}
+.mu2{color:#717171;font-size:12px;line-height:1.45}
+.pb{display:inline-block;padding:6px 12px;border:1px solid #DFDFDF;border-radius:9px;font-weight:700;font-size:12.5px;background:#fff;color:#111}.pb.p{background:#22C55E;border-color:#22C55E;color:#fff}
+.cpn{background:#FAF9F5;font-family:Inter,system-ui,sans-serif}.cpn .eh{background:#FAF9F5}
+.cpn .cm{margin:12px 14px 0;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #E8E6DC;line-height:1.5}.cpn .cm.me{background:#F0EEE6;font-family:'JetBrains Mono',monospace;font-size:12.5px;width:fit-content;margin-left:auto}
+.cpn .cplan,.cpn .cperm{margin:12px 14px 0;padding:12px;border-radius:12px;background:#fff;border:1px solid #E8E6DC}.cpn .cperm{border-color:#D97757;box-shadow:0 0 0 3px rgba(217,119,87,.12)}
+.cpn .cs{display:flex;gap:8px;align-items:flex-start;margin:10px 14px 0;font-size:12.5px;line-height:1.45}
+.cpn .cnote{margin:12px 14px;font-size:12px;color:#5E5D59;border-top:1px dashed #E8E6DC;padding-top:10px}
+.cpn .pb.p{background:#D97757;border-color:#D97757}
+.mail{width:1440px;min-height:900px;background:#F2F2F2;padding:32px 0;font-family:Manrope,Inter,sans-serif;color:#111}
+.mail .mb{width:680px;margin:0 auto;background:#fff;border-radius:14px;border:1px solid #E5E5E5;padding:28px 32px}
+</style><style>
+html{scroll-behavior:smooth}
+nav.rail{display:none}
+@media(min-width:1300px){main{margin-left:max(236px,calc(50% - 500px))}nav.rail{display:flex;flex-direction:column;gap:2px;position:fixed;top:32px;left:max(16px,calc(50% - 736px));width:200px;max-height:calc(100vh - 64px);overflow:auto;font-size:13px}header .toc{display:none}nav.rail b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}nav.rail a{color:var(--ink);text-decoration:none;padding:3px 0}nav.rail a:hover{color:var(--green)}}
+.tl>div{grid-template-columns:200px minmax(0,1fr)}
+@media(max-width:600px){.tl>div{grid-template-columns:1fr}}
+
+.xl{width:1440px;min-height:760px;background:#0d1117;color:#e6edf3;font-family:Inter,system-ui,sans-serif;padding:40px 48px;box-sizing:border-box}
+.xl .xs{color:#8b949e;font-size:14px}.xl .xg{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}
+.xl .xc{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:16px}.xl .xe{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#8b949e}.xl .xb{font-size:30px;font-weight:700;margin-top:4px}
+.xl .term{background:#010409;border:1px solid #30363d;border-radius:10px;padding:22px;font-family:"JetBrains Mono",monospace;font-size:15px;line-height:1.7;color:#c9d1d9;margin:0;white-space:pre-wrap}
+section>section{margin-top:18px}
+</style></head><body><nav class="rail" aria-label="Contents"><b>Contents</b><a href="#bottom">0 Bottom line</a><a href="#mean">1 What we measure</a><a href="#have">2 What we have</a><a href="#acc">3 Accuracy checks</a><a href="#sec">4 Security checks</a><a href="#safe">5 Tester safety</a><a href="#tools">6 Tools</a><a href="#opt">7 Options</a><a href="#des">8 Recommended design</a><a href="#mock">9 Screens</a><a href="#build">10 Build plan</a><a href="#risk">11 Phases and risks</a><a href="#questions">12 Open questions</a></nav>
+<main>
+<header style="display:flex;flex-direction:column;gap:10px"><span class="pill g" style="width:fit-content">Planning only · nothing built</span> <span class="pill b" style="width:fit-content">18 Dec 2026 · code read at release lane qa-fixes-2 (36a7d8f1), Alembic 0099</span><h1>Trust lab: measure our data accuracy and our security, on a schedule</h1><p class="sub">A tool for us, not for customers. This workbook covers what to measure, the options for where it lives, the before and after flows, what changes in front end, back end and database, screen previews, and how the 7 lanes would build it. No code, database or document was changed.</p><nav class="toc" aria-label="Contents"><a href="#bottom">0 Bottom line</a><a href="#mean">1 What we measure</a><a href="#have">2 What we have</a><a href="#acc">3 Accuracy checks</a><a href="#sec">4 Security checks</a><a href="#safe">5 Tester safety</a><a href="#tools">6 Tools</a><a href="#opt">7 Options</a><a href="#des">8 Recommended design</a><a href="#mock">9 Screens</a><a href="#build">10 Build plan</a><a href="#risk">11 Phases and risks</a><a href="#questions">12 Open questions</a></nav></header>
+
+<section id="bottom"><h2>0 · Bottom line</h2>
+<div class="callout ok"><p><b>Recommended: Option D, a hybrid.</b> Put the <b>accuracy checks inside our app and admin panel</b>, because they need our database, our Decimal maths and our job runner, and we already have the pattern (Source checks, Data quality, job catalog). Put the <b>security tests in a separate private repo</b> that attacks the app from outside, because a security tester should not live inside what it tests, and its test accounts and attack code should not sit in the app. Both write into one scorecard in the admin panel. No AI runs in the checks, so there is no per-run cost.</p></div>
+<div class="kpi-row">
+<div class="kp"><span class="kl">Scheduled accuracy checks today</span><span class="kv">0 recurring</span><span class="ks">Golden tests run in CI; the rest are manual or one-off</span></div>
+<div class="kp"><span class="kl">Security scanners in CI today</span><span class="kv">0</span><span class="ks">No dependency, secret, code or container scan</span></div>
+<div class="kp"><span class="kl">New database tables (option D)</span><span class="kv">3</span><span class="ks">runs, checks, findings</span></div>
+<div class="kp"><span class="kl">Extra monthly cost (option D)</span><span class="kv">$0</span><span class="ks">Free tools; outside pen test is a separate one-off</span></div>
+</div>
+<p><b>What I need from you</b> is in section 12: mainly which option (Q1), where results may be seen (Q2), and how test accounts sign in (Q4). The first things worth doing do not depend on any answer: add dependency and secret scans to CI (about half a day) and the nightly accuracy invariants.</p>
+</section>
+
+<section id="mean"><h2 class="part">1 · What "accurate" and "secure" must mean here</h2>
+<p>"Is the data accurate?" is really five different questions, and "is it secure?" is six. Each needs a different kind of test, so the plan names them separately.</p>
+<div class="grid2">
+<div><h3>Accuracy: five questions</h3><ol><li><b>Consistent?</b> Do our own numbers agree with each other (units × NAV = value, family = sum of members)?</li><li><b>Fresh?</b> Is the data recent (NAV not stale, jobs ran)?</li><li><b>Reproducible?</b> Does a known input (synthetic statement) still give the known answer?</li><li><b>Independent?</b> Does a second, separately written calculation give the same XIRR, tax and return?</li><li><b>Matches the outside world?</b> Do our NAVs, returns and holdings match AMFI, factsheets and the statement?</li></ol></div>
+<div><h3>Security: six questions</h3><ol><li><b>Code and parts safe?</b> Known-vulnerable libraries, secrets in code, risky patterns.</li><li><b>Set up safely?</b> TLS, headers, open docs pages, email spoofing records.</li><li><b>Can one user see another's data?</b> The most important test for a money app.</li><li><b>Can it be broken or flooded?</b> Odd inputs, bad uploads, scraping, rate limits.</li><li><b>Does private data leak?</b> PAN, tokens or emails in responses, logs, exports, backups.</li><li><b>Can we recover and prove it?</b> Backup restore, audit chain, privacy requests.</li></ol></div>
+</div>
+<h3>Tolerances (my proposal, you can change them)</h3>
+<div class="tablewrap"><table><tr><th>Kind of number</th><th>Pass rule</th></tr>
+<tr><td>Money, units, NAV we store</td><td>Exact to the stored decimal places (we use Decimal, never float)</td></tr>
+<tr><td>XIRR against an independent calculation</td><td>Difference below 1e-9 (the 20 Oct check agreed to about 3e-16)</td></tr>
+<tr><td>Returns against a printed factsheet</td><td>Within rounding of the printed figure (0.01 percentage point)</td></tr>
+<tr><td>Counts (units, rows, funds)</td><td>Exact; a known, dated exception must be recorded as "accepted" with a reason and an expiry</td></tr></table></div>
+<div class="callout info"><p><b>What a score can and cannot say.</b> Passing means "none of the checks we wrote found a problem". It is not a certificate, and it does not replace an outside penetration test or a CA's sign-off on tax logic. The page will say so.</p></div>
+</section>
+
+<section id="have"><h2 class="part">2 · What we already have</h2>
+<p class="sub">Read from the release lane, because the docs worktree has no app code. Facts verified in files.</p>
+<div class="tablewrap"><table><tr><th>Piece</th><th>What it does today</th><th>Use for the tester</th></tr>
+<tr><td>Synthetic statements + <code>truth.json</code></td><td>39 fictitious statements with expected units, value and cost; a gate runs them (85 of 88 runs pass, 3 known failures about opening-cost convention). <b>Run by hand.</b></td><td>Core of the golden replay. Needs scheduling.</td></tr>
+<tr><td>Home, portfolio and fund synthetic gates; golden JSON; XIRR tests</td><td>Scripts compare real routes to recomputed truth; golden files for Explore, fund page, scorer; Gold and Real Estate goldens. Tests run in CI on each push.</td><td>Reuse as checks. Already CI-covered pieces stay in CI.</td></tr>
+<tr><td><code>benchmark_series_check.py</code>, rk4 reconcile scripts</td><td>Compare against printed factsheet returns and recount category pools. <b>One-off, manual.</b></td><td>Becomes the external-reference layer, scheduled.</td></tr>
+<tr><td>Import reconciliation (<code>units_differ</code>)</td><td>At import, compares units with the statement's closing units</td><td>Same idea, run again on stored data</td></tr>
+<tr><td>Freshness jobs</td><td>Explore freshness 08:30, NAV "behind" alert, source checks 03:00, missed-run watcher every 15 min, audit chain verify 02:20</td><td>Reuse; scorecard just shows them</td></tr>
+<tr><td>Admin: Data quality, Source checks, Jobs, audit log</td><td>Routes under <code>/admin/api/*</code>, roles owner/ops/support/reviewer, hash-chained audit log, job catalog with cron lines</td><td>Pattern and plumbing for the new screen</td></tr>
+<tr><td>Security controls</td><td>Admin origin check, email-OTP admin sign-in with lockout, hashed session tokens, PAN encrypted (AES-256-GCM), startup guards, pinned requirements, Caddy headers (HSTS, nosniff, DENY frame), <code>/docs</code> off outside development</td><td>Each becomes a test ("is it still true?")</td></tr>
+<tr><td>Security plan of 14 Dec (4 pages, 30 findings)</td><td>Plan and findings; none of the code items built yet</td><td>The tester proves each fix and catches a regression</td></tr></table></div>
+<h3>Gaps found while reading (these are the reason to build it)</h3>
+<div class="callout"><ul>
+<li><b>No recurring accuracy watcher.</b> The 14 Dec data-safety page (F24) says nothing watches for stale NAV, big NAV jumps, duplicate transactions, or units that differ from the statement after upload.</li>
+<li><b>No comparison to the outside world on a schedule.</b> AMFI and mfapi.in are only ingestion sources. Checks against printed factsheets were one-off.</li>
+<li><b>CI has 3 jobs and no security scanning</b> (no pip-audit, npm audit, gitleaks, Semgrep, Trivy, ZAP). Frontend lint exists but CI does not run it.</li>
+<li><b>No scripted "user A reads user B" test.</b> It is planned (<code>list_routes.py</code>, canary seeding) but not built.</li>
+<li><b>Staging risk the tester must watch:</b> the OTP mode defaults to "stub" (code returned in the response) and there is no startup guard against it (F5). Also no CSP, no admin TOTP, <code>/household/search-index</code> returns the whole index.</li>
+<li><b>Docs drift:</b> docs say 413 routes; a quick count gave about 327. Method not confirmed, so "docs match code" is itself a candidate check.</li></ul></div>
+</section>
+
+<section id="acc"><h2 class="part">3 · Accuracy check catalogue</h2>
+<p>Five layers, cheapest first. Every check is a small function with an ID, a tolerance and a source of truth, so adding one later is about 30 lines. "Where" says what environment it can run in: <b>any</b> (read-only, safe on real data), <b>staging</b>, or <b>CI</b> (synthetic only).</p>
+<div class="tablewrap"><table><tr><th>ID</th><th>Check</th><th>Source of truth</th><th>How often</th><th>Where</th></tr>
+<tr><td colspan="5"><b>Layer 1 · Consistent and fresh (read-only SQL, nightly)</b></td></tr>
+<tr><td class="mono">A1</td><td>Latest NAV of every held fund is no older than 1 business day vs AMFI date</td><td>AMFI NAV file date</td><td>Nightly + after NAV job</td><td>any</td></tr>
+<tr><td class="mono">A2</td><td>No NAV day-on-day move above 15% without a split, bonus or payout flag</td><td>Our own <code>nav_history</code></td><td>Nightly</td><td>any</td></tr>
+<tr><td class="mono">A3</td><td>For each holding, sum of transaction units equals stored units, and the last statement's closing units</td><td>Transactions and <code>units_differ</code></td><td>Nightly</td><td>any</td></tr>
+<tr><td class="mono">A4</td><td>No duplicate transactions (same member, folio, date, units, amount)</td><td>Transactions</td><td>Nightly</td><td>any</td></tr>
+<tr><td class="mono">A5</td><td>Value = Σ units × NAV; allocation adds to 100%; family = Σ members; no negative units; no float column in a money path</td><td>Maths + schema</td><td>Nightly</td><td>any</td></tr>
+<tr><td class="mono">A6</td><td>No orphans (holding without scheme, scheme not in AMFI master, ISIN mismatch)</td><td>Reference tables</td><td>Nightly</td><td>any</td></tr>
+<tr><td class="mono">A7</td><td>Stored ranks, scores and returns equal a fresh recompute on a random sample of funds (rk4 method)</td><td>Recompute</td><td>Weekly</td><td>any</td></tr>
+<tr><td colspan="5"><b>Layer 2 · Reproducible (known input, known answer)</b></td></tr>
+<tr><td class="mono">A8</td><td>Synthetic statement gate: import the 39 PDFs through the real API; dashboard and analytics must equal <code>truth.json</code></td><td><code>truth.json</code></td><td>Weekly + every release + after deploy</td><td>staging / CI</td></tr>
+<tr><td class="mono">A9</td><td>Golden files for Explore, fund page, scorer v2, Gold and Real Estate</td><td>Golden JSON</td><td>Every PR (exists)</td><td>CI</td></tr>
+<tr><td colspan="5"><b>Layer 3 · Independent recomputation</b></td></tr>
+<tr><td class="mono">A10</td><td>XIRR re-done by a separate slow method (bisection, high-precision Decimal) on N random portfolios</td><td>Second implementation</td><td>Weekly</td><td>any</td></tr>
+<tr><td class="mono">A11</td><td>Capital gains, lots and grandfathering against the CA-approved tax test cases; sale date picks the rule version</td><td>CA test cases</td><td>Weekly + on tax-rule change</td><td>staging / CI</td></tr>
+<tr><td class="mono">A12</td><td>Absolute return and CAGR rebuilt from <code>nav_history</code></td><td>Recompute</td><td>Weekly</td><td>any</td></tr>
+<tr><td colspan="5"><b>Layer 4 · Matches the outside world</b></td></tr>
+<tr><td class="mono">A13</td><td>Our NAV equals a fresh AMFI NAV file, and a second source (mfapi.in) for a sample</td><td>AMFI, mfapi.in</td><td>Daily sample, weekly full</td><td>any</td></tr>
+<tr><td class="mono">A14</td><td>Our fund returns vs the printed factsheet returns, per fund house</td><td>Factsheet PDFs (never committed)</td><td>Monthly, after hand import</td><td>staging</td></tr>
+<tr><td class="mono">A15</td><td>Owner's own real statement: totals vs our dashboard (aggregates only, nothing stored)</td><td>The statement</td><td>Monthly, by the owner</td><td>manual</td></tr>
+<tr><td class="mono">A16</td><td>TER, AUM and category vs AMFI</td><td>AMFI files</td><td>Monthly</td><td>any</td></tr>
+<tr><td colspan="5"><b>Layer 5 · What the screen shows</b></td></tr>
+<tr><td class="mono">A17</td><td>Five key pages: the number printed (₹ format, lakh/crore, rounding) equals the API value</td><td>The API</td><td>After each deploy</td><td>staging</td></tr>
+<tr><td class="mono">A18</td><td>Docs match code (route count, table count, Alembic head)</td><td>Code</td><td>Weekly</td><td>CI</td></tr></table></div>
+<p class="sub">Known failures stay visible: the 3 opening-cost cases in the gate become <b>accepted findings</b> with a reason and an expiry date, so they neither block nor disappear.</p>
+</section>
+
+<section id="sec"><h2 class="part">4 · Security check catalogue</h2>
+<p>Mapped to the <a href="https://owasp.org/www-project-api-security/">OWASP API Security Top 10 (2023)</a> and, for the broader list, OWASP's application checklist (ASVS; I did not confirm which version is current). Privacy checks cover what the 14 Dec plan asked for; legal duties under the DPDP Act still need a lawyer.</p>
+<div class="tablewrap"><table><tr><th>ID</th><th>Check</th><th>Tool idea</th><th>How often</th><th>Where it hits</th></tr>
+<tr><td colspan="5"><b>Group 1 · Code and parts</b></td></tr>
+<tr><td class="mono">S1</td><td>Known-vulnerable Python and npm packages (today: pypdf 5.1.0 flagged, F3)</td><td>pip-audit, npm audit / OSV-Scanner</td><td>Every PR + weekly</td><td>Repo only</td></tr>
+<tr><td class="mono">S2</td><td>Secrets in code and git history</td><td>gitleaks</td><td>Every PR + weekly</td><td>Repo only</td></tr>
+<tr><td class="mono">S3</td><td>Risky code patterns (injection, unsafe deserialisation, weak crypto)</td><td>Semgrep Community, Bandit</td><td>Every PR</td><td>Repo only</td></tr>
+<tr><td class="mono">S4</td><td>Container image and compose file (root user, old base images, unpinned Caddy)</td><td>Trivy</td><td>Weekly + each image build</td><td>Image only</td></tr>
+<tr><td colspan="5"><b>Group 2 · Set up safely</b></td></tr>
+<tr><td class="mono">S5</td><td>TLS grade, HSTS, CSP present, CORS not wildcard, <code>/docs</code> and <code>/openapi.json</code> closed, dev routes closed in production, SPF/DKIM/DMARC, only expected ports open</td><td>sslyze or testssl.sh, small Python probe, DNS lookups</td><td>Weekly + after deploy</td><td>Outside, read-only</td></tr>
+<tr><td colspan="5"><b>Group 3 · Who can see what</b></td></tr>
+<tr><td class="mono">S6</td><td>Sign-in rules: wrong-code lockout, session expiry, token dead after sign-out, stub OTP refused in production, admin only from allowed origin</td><td>Python tests with <code>httpx</code></td><td>Weekly + after deploy</td><td>Staging API</td></tr>
+<tr><td class="mono">S7</td><td><b>Cross-user sweep:</b> two synthetic households, A and B. For every route in the route table, call it as A with B's IDs; expect 403 or 404 and no B data. Also: customer token on every <code>/admin/api/*</code> route; every admin role against every permission</td><td>Route table + generated cases</td><td>Weekly + after deploy</td><td>Staging API</td></tr>
+<tr><td colspan="5"><b>Group 4 · Break it</b></td></tr>
+<tr><td class="mono">S8</td><td>Odd inputs per the API schema (server errors, schema violations); bad uploads (broken PDF, huge file, zip bomb, wrong password)</td><td>Schemathesis, own upload cases</td><td>Weekly</td><td><b>Local synthetic copy only</b></td></tr>
+<tr><td class="mono">S9</td><td>Burst and scrape tests: rate limits, bulk endpoints, the whole-index endpoint, canary rows</td><td>Own script</td><td>Weekly</td><td>Staging, throttled</td></tr>
+<tr><td class="mono">S10</td><td>Web scan: passive (safe) against staging; active only against the local copy (your Q17 answer)</td><td>OWASP ZAP</td><td>Weekly passive; monthly active</td><td>Staging / local copy</td></tr>
+<tr><td colspan="5"><b>Group 5 · Private data does not leak</b></td></tr>
+<tr><td class="mono">S11</td><td>A fake PAN and fake email ("canaries") are planted in the synthetic households. They must not appear unmasked in any API response, error page, export, log line, email, or backup dump</td><td>Own scanner with regex + canary strings</td><td>Weekly + after deploy</td><td>Staging responses, logs</td></tr>
+<tr><td class="mono">S12</td><td>Privacy requests: export and delete work end to end for a synthetic user; the 30-day PDF deletion actually deletes</td><td>Own script</td><td>Monthly</td><td>Staging</td></tr>
+<tr><td colspan="5"><b>Group 6 · Recover and prove</b></td></tr>
+<tr><td class="mono">S13</td><td>Restore the latest backup to a scratch database; row counts match; backup is encrypted (F17, F32)</td><td>Script on the VM</td><td>Monthly</td><td>VM, scratch DB</td></tr>
+<tr><td class="mono">S14</td><td>Admin audit hash chain verifies; no gaps (exists as a nightly job)</td><td>Existing job</td><td>Nightly</td><td>Existing</td></tr>
+<tr><td class="mono">S15</td><td>Outside penetration test and, later, a bug-bounty</td><td>Human</td><td>Before production, then yearly</td><td>Outside party</td></tr></table></div>
+</section>
+
+<section id="safe"><h2 class="part">5 · The tester is itself a risk: ground rules</h2>
+<ul>
+<li><b>Synthetic data only for anything active.</b> Attacks and fuzzing run against a local copy seeded with synthetic households (your Q17 answer). Staging gets only read-only probes and the two-household sweep. Production never gets active tests.</li>
+<li><b>Real data stays read-only.</b> Accuracy checks A1–A7 and A12 are read-only SQL through a database role with <code>SELECT</code> only. Results store IDs, counts and differences, never names, PAN, emails or full rows. A redaction function (the one in <code>services/admin/crypto.py</code>) runs on every stored detail.</li>
+<li><b>Test accounts are marked.</b> Synthetic households carry a clear name prefix (for example <code>tl_</code>) so every check can refuse to touch anything else.</li>
+<li><b>Credentials live in one place.</b> GitHub secrets for the external repo; the app's own settings for the in-app runner. Nothing in code, nothing in results.</li>
+<li><b>Vulnerability details are not public.</b> The security repo is private; its dashboard is behind a login or only inside the admin panel. A public list of our open holes would itself be a hole.</li>
+<li><b>A kill switch and a schedule window.</b> One admin flag pauses every run; heavy runs go outside Indian market hours and the 14:00 NAV window.</li>
+<li><b>Failures of the tester are alarms too.</b> If a run does not happen (the existing missed-run watcher) or reports "0 checks", that is a failure, never a pass.</li></ul>
+</section>
+
+<section id="tools"><h2 class="part">6 · Tools: free, open source and paid</h2>
+<div class="tablewrap"><table><tr><th>Tool</th><th>Licence / price</th><th>Good for</th><th>Verdict</th></tr>
+<tr><td><a href="https://www.zaproxy.org/docs/automate/automation-framework/">OWASP ZAP</a></td><td>Free; Apache 2.0 per a third-party listing (check the repo)</td><td>Web scan. Baseline = passive and safe; API scan reads our OpenAPI file; YAML "automation framework" for repeatable runs</td><td>Use (passive on staging, active on local copy)</td></tr>
+<tr><td><a href="https://schemathesis.readthedocs.io/">Schemathesis</a></td><td>Open source (licence not confirmed here)</td><td>Generates odd-but-valid requests from OpenAPI; works with FastAPI, can call the app directly without network</td><td>Use on the local copy</td></tr>
+<tr><td>Semgrep Community Edition</td><td>Engine LGPL 2.1; the free edition lacks cross-file analysis and reporting; vendor-adjacent sources say paid finds more</td><td>Pattern-based code scan</td><td>Use, with Bandit; expect fewer finds than a paid tool</td></tr>
+<tr><td>Bandit, pip-audit, OSV-Scanner / npm audit</td><td>Free (from memory, not re-checked)</td><td>Python code issues; vulnerable packages</td><td>Use</td></tr>
+<tr><td>gitleaks</td><td>MIT per a roundup</td><td>Secrets in git history</td><td>Use</td></tr>
+<tr><td>Trivy</td><td>Apache 2.0 per a roundup</td><td>Image and config scan</td><td>Use</td></tr>
+<tr><td>sslyze or testssl.sh, <code>httpx</code>, <code>dnspython</code></td><td>Free</td><td>TLS and header probes, DNS records</td><td>Use</td></tr>
+<tr><td>Hypothesis, plain <code>decimal</code>/<code>mpmath</code></td><td>Free</td><td>Random portfolios; high-precision second XIRR</td><td>Use for accuracy layer 3</td></tr>
+<tr><td>Great Expectations, Soda Core, pandera</td><td>Third-party pages say GX Core is Apache 2.0 under new stewardship and Soda Core moved to the Elastic licence (<b>not verified</b>)</td><td>Generic data-quality rules</td><td>Skip. Our checks need our own Decimal services; avoids licence change and another dependency.</td></tr>
+<tr><td>Playwright (for A17)</td><td>Free</td><td>Read numbers off the real page</td><td>Use, small</td></tr>
+<tr><td>Snyk, StackHawk, Probely, Detectify and similar</td><td>Paid; prices not checked</td><td>Hosted scanning and dashboards</td><td>Option E. Not needed yet.</td></tr>
+<tr><td>Outside pen-test firm</td><td>Paid; quote needed</td><td>Human attackers, business-logic flaws</td><td>Plan before production</td></tr></table></div>
+<p class="sub">Search results were mostly blogs and package pages. Licences marked "from memory" or "per a roundup" should be confirmed before we depend on a tool.</p>
+</section>
+
+<section id="opt"><h2 class="part">7 · The options</h2>
+<p class="sub">Size: S a few days of one lane, M one module, L a module plus outside setup.</p>
+<div class="tablewrap"><table><tr><th></th><th>A · Scripts and CI only</th><th>B · All inside the admin panel</th><th>C · Separate repo and dashboard</th><th>D · Hybrid (recommended)</th><th>E · Buy hosted tools</th></tr>
+<tr><th>Accuracy checks</th><td>Yes, via DB read role</td><td>Yes, best fit</td><td>Only through API</td><td>Yes, inside app</td><td>No</td></tr>
+<tr><th>Security tests</th><td>Yes</td><td>Risky: attacker inside the target</td><td>Yes, best fit</td><td>Yes, outside</td><td>Yes</td></tr>
+<tr><th>One place to look</th><td>Report files</td><td>Yes</td><td>Separate site</td><td>Yes (admin scorecard)</td><td>Vendor portals</td></tr>
+<tr><th>Needs UI work</th><td>None</td><td>Large</td><td>Medium</td><td>Medium</td><td>None</td></tr>
+<tr><th>New attack surface</th><td>None</td><td>Run-now routes</td><td>Public site</td><td>Small (admin routes)</td><td>Vendor access</td></tr>
+<tr><th>Running cost</th><td>Free</td><td>Free</td><td>Free to low</td><td>Free</td><td>Subscription</td></tr>
+<tr><th>Size</th><td>S–M</td><td>L</td><td>L</td><td>M + M</td><td>S</td></tr></table></div>
+
+<h3>Today, before any option</h3>
+<div class="flow"><div class="lane bad-lane"><div class="lane-t">How we check accuracy and security now</div><div class="steps"><span class="st">Change code<small>or data job runs</small></span><i>→</i><span class="st">CI runs unit tests<small>golden files in CI</small></span><i>→</i><span class="st">Deploy to staging<small>by guide</small></span><i>→</i><span class="st">A person runs the gate, QA rounds<small>by hand, when remembered</small><span class="bad">Not scheduled</span></span><i>→</i><span class="st">Security<small>an occasional review (14 Dec intern pass)</small><span class="bad">No regression test</span></span></div><div class="side">Between releases nothing looks. A stale NAV or a leak introduced by a change is found by luck or a customer.</div></div></div>
+
+<section id="optA" style="border:0;padding:0;background:none"><div class="ihead"><span class="id">A</span><h3 style="margin:0;font-size:17px">Scripts and CI only</h3><span class="pill b">Size: S to M</span></div>
+<div class="kv"><b>What we build</b><div>A new folder <code>backend/trustlab/</code> of check scripts, plus GitHub Actions workflows: on every PR (scans, goldens), nightly and weekly (cron). Results are a JSON file and an HTML report saved as a workflow artifact; failures open a GitHub issue. Accuracy checks reach the database through a read-only role over an SSH tunnel from a runner, or run on the VM by cron and email a summary.</div></div>
+<div class="kv"><b>After flow</b><div><div class="flow"><div class="lane"><div class="steps"><span class="st">Schedule fires<small>Actions cron or VM cron</small></span><i>→</i><span class="st">Checks run<small>scripts</small></span><i>→</i><span class="st">JSON + HTML report<small>artifact</small></span><i>→</i><span class="st">Failure → GitHub issue + email</span></div></div></div></div></div>
+<div class="kv"><b>Front end</b><div>None. Report is a static HTML file.</div></div>
+<div class="kv"><b>Back end</b><div>Scripts only. For accuracy, a read-only database role; no new routes.</div></div>
+<div class="kv"><b>Database</b><div>None (a read-only role). History kept as report files, so no trend charts and no "accepted known failure" state.</div></div>
+<div class="kv"><b>Good / bad</b><div>Fastest start, smallest attack surface. Hard to see trends, to triage, or to share a status with non-developers; GitHub runners reaching our database is awkward and a risk.</div></div></section>
+
+<section id="optB" style="border:0;padding:0;background:none"><div class="ihead"><span class="id">B</span><h3 style="margin:0;font-size:17px">Everything inside the admin panel</h3><span class="pill b">Size: L</span></div>
+<div class="kv"><b>What we build</b><div>A "Trust lab" module in admin: runner service, check registry, 3 tables, scheduled jobs, screens. Security tests also run from the VM against our own API.</div></div>
+<div class="kv"><b>After flow</b><div><div class="flow"><div class="lane"><div class="steps"><span class="st">VM cron job<small>job catalog</small></span><i>→</i><span class="st">Runner calls checks<small>accuracy + security</small></span><i>→</i><span class="st">Rows in 3 tables</span><i>→</i><span class="st">Admin screen + email</span></div></div></div></div></div>
+<div class="kv"><b>Front end</b><div><code>admin/features/trust/</code> with overview, run detail, finding drawer, a Today tile.</div></div>
+<div class="kv"><b>Back end</b><div><code>services/trust_lab/</code>, <code>api/admin/trust.py</code>, 3 permissions, job catalog entries and cron lines.</div></div>
+<div class="kv"><b>Database</b><div>3 new tables; one Alembic migration.</div></div>
+<div class="kv"><b>Good / bad</b><div>One place, uses existing patterns, great for accuracy. Security tests run from inside the target with the app's own network position, so they miss what an outsider sees (TLS, DNS, open ports, blocking) and put attack code and test credentials on the production VM. Most work.</div></div></section>
+
+<section id="optC" style="border:0;padding:0;background:none"><div class="ihead"><span class="id">C</span><h3 style="margin:0;font-size:17px">Separate repo with its own dashboard (for example on Vercel)</h3><span class="pill b">Size: L</span></div>
+<div class="kv"><b>What we build</b><div>A new private repo <code>unifolio-trust-lab</code>: Python test suites for both pillars, GitHub Actions cron, results into its own small database or JSON, and a static dashboard (React + Vite, like our stack) hosted separately. Accuracy runs black-box through the API with synthetic households, or through a read-only tunnel.</div></div>
+<div class="kv"><b>After flow</b><div><div class="flow"><div class="lane"><div class="steps"><span class="st">Actions cron<small>outside the VM</small></span><i>→</i><span class="st">Suites hit staging API</span><i>→</i><span class="st">Results JSON committed or pushed</span><i>→</i><span class="st">Dashboard site + email</span></div></div></div></div></div>
+<div class="kv"><b>Front end</b><div>A new standalone dashboard app (one more thing to build and host).</div></div>
+<div class="kv"><b>Back end</b><div>None in the app, apart from a test-login helper and a read-only role if it needs data.</div></div>
+<div class="kv"><b>Database</b><div>None in the app. Its own store of runs and findings.</div></div>
+<div class="kv"><b>Good / bad</b><div>Cleanest separation; can test from a real outside address. But accuracy loses the database and our Decimal code; a second site holding our open vulnerabilities must be locked down (Vercel login features and limits not verified); and nobody sees it unless they visit. Vercel can host the dashboard but not run long scans, which stay in GitHub Actions.</div></div></section>
+
+<section id="optD" style="border:0;padding:0;background:none"><div class="ihead"><span class="id">D</span><h3 style="margin:0;font-size:17px">Hybrid: accuracy inside the app, security outside, one scorecard</h3><span class="pill g">Recommended</span> <span class="pill b">Size: M + M</span></div>
+<div class="kv"><b>What we build</b><div><b>Part 1 (in the app):</b> the Trust lab module from option B but only for accuracy and the scorecard. <b>Part 2 (outside):</b> private repo <code>unifolio-security-lab</code> with S1–S12, run by GitHub Actions on a schedule and after each deploy. Each security run ends by posting a small signed summary to one admin route, which stores it as a run. Details are in section 8.</div></div>
+<div class="kv"><b>After flow</b><div><div class="flow"><div class="lane"><div class="lane-t">Accuracy (inside)</div><div class="steps"><span class="st">VM cron 02:40</span><i>→</i><span class="st">Layer 1–4 checks<small>read-only</small></span><i>→</i><span class="st">Run + check rows</span><i>→</i><span class="st">New failure → finding + email</span></div></div><div class="lane"><div class="lane-t">Security (outside)</div><div class="steps"><span class="st">Actions: PR, weekly, post-deploy</span><i>→</i><span class="st">Scans + probes + 2-household sweep</span><i>→</i><span class="st">Private report artifact</span><i>→</i><span class="st">Signed summary → admin scorecard</span></div></div></div></div></div>
+<div class="kv"><b>Front end</b><div>Admin Trust lab: Overview, Accuracy, Security, Findings, Runs (the security tab shows summaries and links to the private report).</div></div>
+<div class="kv"><b>Back end</b><div>In app: <code>services/trust_lab/</code>, <code>api/admin/trust.py</code> (about 9 routes, one is the signed ingest), jobs. Outside: the new repo.</div></div>
+<div class="kv"><b>Database</b><div>3 new tables, no changes to existing tables, one read-only database role.</div></div>
+<div class="kv"><b>Good / bad</b><div>Each part sits where it works best, one place to look, no attack code on the VM. Cost: two codebases and one small inbound route (signed, admin host only, replay-protected). If you dislike that route, the alternative is the admin app pulling the summary from a private GitHub release (Q2).</div></div></section>
+
+<section id="optE" style="border:0;padding:0;background:none"><div class="ihead"><span class="id">E</span><h3 style="margin:0;font-size:17px">Buy hosted tools</h3><span class="pill w">Not now</span> <span class="pill b">Size: S</span></div>
+<div class="kv"><b>What we build</b><div>Subscribe to a hosted dependency and web scanner; keep accuracy as option A scripts.</div></div>
+<div class="kv"><b>Front end / back end / database</b><div>None, or a webhook receiver.</div></div>
+<div class="kv"><b>Good / bad</b><div>Less to build and maintain for security. Prices unchecked; our data and routes go to a vendor; nothing for accuracy, which is the bigger gap; it knows nothing about our cross-user rules.</div></div></section>
+<div class="callout info"><p><b>Whatever we choose, also do now:</b> turn on pip-audit, npm audit and gitleaks in CI (F11, about half a day), and plan the outside pen test (S15). They are option-independent.</p></div>
+</section>
+
+<section id="des"><h2 class="part">8 · Recommended design (option D) in detail</h2>
+<div class="flow"><div class="lane"><div class="lane-t">Architecture</div><div class="steps"><span class="st">In the app<small><code>services/trust_lab/</code> registry of checks A1–A18</small></span><i>→</i><span class="st">3 tables<small>runs, checks, findings</small></span><i>→</i><span class="st">Admin screens<small>scorecard, drill-down, triage</small></span><i>←</i><span class="st">Outside repo<small>S1–S12 suites in Actions</small></span></div></div></div>
+<h3>Back end (in the app)</h3>
+<pre>backend/app/services/trust_lab/
+  registry.py     @check(id, layer, tolerance, where) decorator; one function per check
+  accuracy/       layer1_invariants.py layer2_golden.py layer3_independent.py
+                  layer4_external.py   (each check returns expected, actual, detail)
+  independent/    xirr_bisect.py  tax_cases.py   (second implementation, Decimal only)
+  runner.py       runs a suite, times each check, redacts detail, writes rows
+  findings.py     fingerprint a failure; open / reopen / auto-resolve; accepted-with-expiry
+  scorecard.py    pass rate per layer and per group, trend, open findings by severity
+  ingest.py       verify HMAC + timestamp + nonce on security summaries
+backend/app/api/admin/trust.py
+backend/scripts/jobs/trust_accuracy_nightly.py   02:40
+backend/scripts/jobs/trust_accuracy_weekly.py    Sunday 03:30
+backend/scripts/jobs/trust_postdeploy.py         called by the deploy script
+backend/scripts/seed_trust_households.py         creates tl_ households (synthetic)
+backend/data/trust_checklist.yaml                OWASP mapping + the check list for the coverage view</pre>
+<p>Plus: permissions in <code>services/admin/roles.py</code>, entries in <code>job_catalog.py</code> and the crontab (so the missed-run watcher covers them), a read-only database role, and the router included in <code>main.py</code>.</p>
+<div class="tablewrap"><table><tr><th>Admin route</th><th>Does</th><th>Permission</th></tr>
+<tr><td><code>GET /admin/api/trust/scorecard</code></td><td>Pass rates, trend, open findings</td><td><code>trust.view</code></td></tr>
+<tr><td><code>GET /admin/api/trust/runs</code>, <code>/runs/{id}</code></td><td>Run list; checks of one run</td><td><code>trust.view</code></td></tr>
+<tr><td><code>GET /admin/api/trust/findings</code>, <code>/findings/{id}</code></td><td>Findings with filters and detail</td><td><code>trust.view</code></td></tr>
+<tr><td><code>POST …/findings/{id}/decision</code></td><td>Accept (reason + expiry), false positive, mark fixed (re-run must pass)</td><td><code>trust.triage</code></td></tr>
+<tr><td><code>POST /admin/api/trust/run-now</code></td><td>Run one suite now (accuracy only; rate limited)</td><td><code>trust.run</code></td></tr>
+<tr><td><code>POST /admin/api/trust/ingest</code></td><td>Security summary from the outside repo; signed</td><td>Signed secret, not a person</td></tr></table></div>
+<h3>Database (one migration, number assigned at merge; head is 0099)</h3>
+<div class="callout ok"><b>Reuse first:</b> job runs stay in <code>job_executions</code>; every decision goes to <code>admin_audit_log</code>; stale NAV and source health stay where they are, the scorecard only reads them. The new tables only hold what has no home: "a check ran with this result" and "a problem we are tracking".</div>
+<div class="tablewrap"><table><tr><th>Table</th><th>Columns</th></tr>
+<tr><td><code>trust_runs</code> (new)</td><td>id, suite (accuracy_nightly, accuracy_weekly, postdeploy, security_weekly, security_pr), trigger (cron, deploy, manual, external), env, git_sha, started_at, finished_at, status, counts (passed, failed, warned, skipped), summary (JSON), source (app or outside repo)</td></tr>
+<tr><td><code>trust_checks</code> (new)</td><td>id, run_id, check_id (A2, S7…), status, severity, expected, actual, tolerance, detail (JSON, redacted), duration_ms</td></tr>
+<tr><td><code>trust_findings</code> (new)</td><td>id, fingerprint <i>unique</i>, check_id, severity, first_seen, last_seen, status (open, accepted, false_positive, fixed), decided_by, decided_at, decision_note, accepted_until, ticket_url, last_run_id</td></tr></table></div>
+<p class="sub">No user data and no PAN in any of these; a unit test scans stored details for PAN-shaped text. Nothing is added to existing tables, so a rollback is a plain table drop. Checked on SQLite and Postgres.</p>
+<h3>The outside repo (private)</h3>
+<pre>unifolio-security-lab/
+  targets.yaml          which hosts, which are allowed to be actively tested
+  suites/
+    s1_deps/  s2_secrets/  s3_sast/  s4_image/     scanners and config
+    s5_posture/                                    TLS, headers, DNS, ports
+    s6_auth/  s7_authz_sweep/                      two-household tests
+    s8_fuzz/  s9_burst/  s10_zap/                  local copy only for active
+    s11_leaks/  s12_privacy/                       canaries and requests
+  lib/  login.py  report.py  redact.py  post_summary.py
+  .github/workflows/  pr.yml  weekly.yml  postdeploy.yml  local-copy.yml
+  README.md             rules from section 5</pre>
+<p>The "local copy" workflow starts our own backend image plus a Postgres service inside Actions, seeds the synthetic households, then runs the active suites against that. It never touches staging data. Test sign-in on staging uses the stub OTP that staging has today; for production it must be a different, non-production-only mechanism (Q4).</p>
+<h3>Findings lifecycle and alerts</h3>
+<ul><li>A failed check opens a finding keyed by a fingerprint (check ID + object kind), so one problem shows once however many runs repeat it.</li>
+<li>If the next run passes, the finding auto-resolves to "fixed"; if it returns, it reopens.</li>
+<li>"Accepted" needs a reason and an end date; when the date passes it reopens (this is how the 3 known gate failures live).</li>
+<li><b>Email</b> when a finding is new or gets worse: High immediately, Medium in the daily digest. A quiet day sends nothing. A run that did not happen or ran 0 checks emails as a failure.</li>
+<li>"Copy for Claude" on a finding copies the check ID, expected vs actual, redacted sample and file names, so a developer can paste it into Claude. No AI runs on our server.</li></ul>
+<h3>Cadence</h3>
+<div class="tablewrap"><table><tr><th>When</th><th>Accuracy</th><th>Security</th></tr>
+<tr><td>Every PR (CI)</td><td>A9 goldens, A18 docs drift</td><td>S1, S2, S3</td></tr>
+<tr><td>After each staging deploy</td><td>A1, A5, A8 (small set), A17</td><td>S5, S6, S7, S11</td></tr>
+<tr><td>Nightly</td><td>A1–A6, A13 sample</td><td>S14 (exists)</td></tr>
+<tr><td>Weekly</td><td>A7, A8 full, A10–A12, A13 full</td><td>S1–S5 full, S8, S9, S10 passive</td></tr>
+<tr><td>Monthly</td><td>A14, A15 (owner), A16</td><td>S10 active (local copy), S12, S13</td></tr>
+<tr><td>Before production, then yearly</td><td>CA sign-off on tax cases</td><td>S15 outside pen test</td></tr></table></div>
+<h3>Scoring</h3>
+<p>Two numbers, not one: <b>Accuracy</b> = passed checks weighted by severity, per layer; <b>Security</b> = open findings by severity, how long each has been open, and how many of the checklist items have a working test (coverage). A single "trust score" invites gaming and hides a High finding behind many green ticks, so I recommend lists and per-pillar figures only (Q13).</p>
+</section>
+
+<section id="mock"><h2 class="part">9 · Desktop previews</h2><p class="sub">Drawn in the admin panel's look (option D, with B's screens being the same minus the outside-repo link). The second set shows option C's separate dashboard and the command-line view of option A. All numbers are made-up examples.</p>
+<div class="desk" data-k="ADMIN"></div><div class="desk" data-k="OUTSIDE"></div></section>
+
+<section id="build"><h2 class="part">10 · How we would build it</h2>
+<h3>Lane assumption</h3>
+<p>Claude orchestrates (contracts, integration, review). Codex lanes do back end; Antigravity lanes do front end and configuration. You wrote "3 anti-gravity, 3 Codex and 4 anti-gravity" which adds to 10; I read it as <b>7 lanes: 3 Codex + 4 Antigravity</b> (Q12). Fallback order if Codex hits its limit: Antigravity Sonnet 5.5, then Gemini, then all-Claude.</p>
+<div class="tablewrap"><table><tr><th>Lane</th><th>Worker</th><th>Builds</th><th>Owns (no one else edits)</th><th>Needs</th></tr>
+<tr><td><b>W0</b> contract</td><td>Claude</td><td>Check contract (inputs, result shape, tolerance rules), API contract, table spec, fixtures, mock data, 1-page handoff per lane</td><td><code>Docs/orchestration/trustlab-contract/</code></td><td>Your answers Q1–Q6</td></tr>
+<tr><td><b>C1</b></td><td>Codex</td><td>Migration, models, registry, runner, findings, scorecard, admin routes, permissions, job catalog, crontab, ingest with HMAC</td><td><code>services/trust_lab/{registry,runner,findings,scorecard,ingest}.py</code>, <code>api/admin/trust.py</code>, migration, roles, catalog</td><td>W0</td></tr>
+<tr><td><b>C2</b></td><td>Codex</td><td>Accuracy layers 1–2 (A1–A9), synthetic household seeder, read-only DB role</td><td><code>services/trust_lab/accuracy/layer1*, layer2*</code>, seeder script</td><td>W0; C1 registry stub</td></tr>
+<tr><td><b>C3</b></td><td>Codex</td><td>Accuracy layers 3–4 (A10–A16), independent XIRR and tax recompute, AMFI and mfapi comparison, docs-drift check</td><td><code>services/trust_lab/{accuracy/layer3*,layer4*,independent/}</code></td><td>W0; C1 registry stub</td></tr>
+<tr><td><b>A1</b></td><td>Antigravity</td><td>Admin Overview and Accuracy tab, tiles, run detail</td><td><code>frontend/src/admin/features/trust/{Overview,Accuracy,…}</code></td><td>W0 mock data; C1 routes</td></tr>
+<tr><td><b>A2</b></td><td>Antigravity</td><td>Findings list, finding drawer, decision dialogs, "Copy for Claude", Today tile, nav entry</td><td><code>…/trust/{Findings,Drawer,…}</code>, <code>adminNav.ts</code>, <code>TodayPage.tsx</code> line</td><td>W0; C1 routes</td></tr>
+<tr><td><b>A3</b></td><td>Antigravity</td><td>Outside repo part 1: scaffold, login helper, S1–S5 (scanners, posture), workflows, report and summary poster</td><td>New repo, <code>suites/s1–s5</code>, <code>lib/</code>, <code>.github/</code></td><td>W0; C1 ingest contract</td></tr>
+<tr><td><b>A4</b></td><td>Antigravity</td><td>Outside repo part 2: S6–S12 (auth, cross-user sweep, fuzz, burst, ZAP, leaks, privacy), local-copy workflow</td><td>New repo, <code>suites/s6–s12</code></td><td>A3 scaffold; C2 seeder</td></tr></table></div>
+<p class="sub">Antigravity usually builds front end for us; A3 and A4 are scripts and YAML in a new repo, which I think suits it but flag it in Q12 in case you prefer Codex for them.</p>
+<h3>Order</h3>
+<div class="tl"><div><b>Wave 0</b><span>Claude: contracts, fixtures, mock data, lane handoffs copied into each lane folder, then prompts</span></div><div><b>Wave 1 (parallel)</b><span>C1, C2, A1, A3 start. C3, A2, A4 start as soon as their dependency is merged (C1 registry stub, C1 routes, A3 scaffold)</span></div><div><b>Wave 2</b><span>C3, A2, A4 finish; Claude integrates; the Postgres-only tests are run by the manager (Codex cannot run TestClient tests)</span></div><div><b>Gate</b><span>One whole-batch Opus review (security-sensitive: ingest route, read-only role, redaction), Sonnet for mid reviews; one combined staging deploy at the end with a guide</span></div></div>
+<h3>Keeping build cost down</h3>
+<ul><li><b>Contract first:</b> one short contract and fixture set means workers do not re-derive anything; each lane gets a one-page handoff, not the whole plan.</li>
+<li><b>Registry pattern:</b> every check is a small function from a template, so C2 and C3 repeat one shape instead of inventing structure.</li>
+<li><b>No AI at run time:</b> checks are SQL and Python; reruns cost nothing in tokens.</li>
+<li><b>Reuse, do not rewrite:</b> the gates, goldens and <code>units_differ</code> logic get wrapped as checks, not rebuilt; screens reuse <code>DataTable</code>, <code>Drawer</code>, <code>ReasonField</code>, <code>KpiTiles</code>.</li>
+<li><b>Mocks double as fixtures:</b> front-end lanes build against W0's JSON, so they never wait for the back end.</li></ul>
+<h3>Testing the tester</h3>
+<ul><li>Every check gets a <b>planted-fault test</b>: break a fixture on purpose (a stale NAV, a duplicated row, a leaked canary) and the check must fail. A check that cannot fail is worthless.</li>
+<li>Failing test first, per project rule; permission test for every route; migration check on Postgres; component tests for screens; a test that stored details never contain PAN-shaped text.</li></ul>
+</section>
+
+<section id="risk"><h2 class="part">11 · Phases and risks</h2>
+<div class="tl"><div><b>0 · Quick wins (any option)</b><span>pip-audit, npm audit, gitleaks in CI; run frontend lint in CI; upgrade pypdf<br><span class="small">Done when: a deliberately vulnerable pin fails CI</span></span></div>
+<div><b>1 · Accuracy v1</b><span>Tables, runner, layer 1 and 2, admin Overview and Findings, email<br><span class="small">Done when: a planted stale NAV and a planted duplicate each raise one finding and one email</span></span></div>
+<div><b>2 · Security lab v1</b><span>Outside repo: S1–S5, S6, S7, S11, post-deploy run, summary into the scorecard<br><span class="small">Done when: a planted cross-user leak and a planted canary leak both fail</span></span></div>
+<div><b>3 · Accuracy v2</b><span>Layers 3 and 4, monthly factsheet comparison<br><span class="small">Done when: a deliberately wrong XIRR is caught by A10</span></span></div>
+<div><b>4 · Security lab v2</b><span>Fuzz, burst, ZAP, privacy requests, restore drill<br><span class="small">Done when: restore drill and local-copy active scan run unattended for 4 weeks</span></span></div>
+<div><b>5 · Before production</b><span>Outside pen test; CA sign-off on tax checks; production read-only accuracy only</span></div></div>
+<h3>Risks</h3>
+<div class="tablewrap"><table><tr><th>Risk</th><th>Answer</th></tr>
+<tr><td>The tester damages data or leaks it</td><td>Section 5: synthetic-only active tests, SELECT-only role, redaction, marked accounts, kill switch</td></tr>
+<tr><td>Checks pass because they are weak</td><td>Planted-fault tests; independent second implementation; outside pen test</td></tr>
+<tr><td>Too many alerts, people stop reading</td><td>Email only new or worse findings; Medium in digest; accepted items stay quiet until expiry</td></tr>
+<tr><td>The tester stops running silently</td><td>Missed-run watcher; "0 checks" counts as failure; outside repo posts a heartbeat the admin expects</td></tr>
+<tr><td>Test sign-in becomes a back door</td><td>Test login only in non-production; production tests use read-only accuracy only (Q4)</td></tr>
+<tr><td>The inbound ingest route is attacked</td><td>HMAC signature, timestamp window, one-time nonce, admin host only, tiny body limit; or switch to pull (Q2)</td></tr>
+<tr><td>Tolerances too tight and noisy</td><td>Two-week dry run to set them before alerts are switched on</td></tr>
+<tr><td>Passing is mistaken for "secure" or "correct"</td><td>The page says what is not covered; pen test and CA review stay on the plan</td></tr>
+<tr><td>Legal duties missed</td><td>This tool is evidence for DPDP work, not legal advice; a lawyer decides</td></tr></table></div>
+</section>
+
+<section id="questions"><h2 class="part">12 · Open questions</h2><p class="sub">Pick an option and add a note if you like. Your choices stay in this browser. Use "Copy my answers" at the end and paste them back to me. <span class="badge" style="margin-left:0">Recommended</span> marks my pick.</p><div id="qs"></div>
+<div style="border-top:1px solid var(--line);padding-top:16px;margin-top:8px"><h3 style="margin-top:0">Your answers</h3><textarea id="out" rows="8" readonly aria-label="Your answers as text"></textarea><div class="row"><button id="copy" type="button">Copy my answers</button><span id="copied" class="small" role="status"></span></div></div></section>
+<section><h2>Sources and limits</h2>
+<p><a href="https://www.zaproxy.org/docs/automate/automation-framework/">ZAP automation framework</a> · <a href="https://zaproxy.org/docs/docker/baseline-scan/">ZAP baseline scan</a> · <a href="https://schemathesis.readthedocs.io/">Schemathesis docs</a> · <a href="https://semgrep.dev/products/community-edition/">Semgrep Community Edition</a> · <a href="https://docs.semgrep.dev/semgrep-pro-vs-oss">Semgrep CE vs paid</a> · <a href="https://owasp.org/www-project-api-security/">OWASP API Security Top 10</a> · <a href="https://docs.datacontract.com/comparison">data-quality tool comparison</a> · our own <code>2026-12-14-security-*.html</code> pages, <code>2026-10-20-benchmark-xirr-check.md</code>, <code>2026-11-19-rk4-real-pool-reconciliation.md</code></p>
+<p class="sub">Not verified: current licences of Schemathesis, pip-audit, Bandit, ZAP (third-party listing only); GX and Soda licence changes (one third-party page); vendor prices; Vercel access-control features; which OWASP ASVS version is current; whether Actions runners can reach staging through our firewall rules; the route count (327 vs 413). Code facts come from the release lane at 36a7d8f1, not from this docs worktree. Tool and licence notes come from search snippets, not full pages.</p></section>
+</main>
+
+<script>
+(function(){
+var G=[["Scope and approach", [{"id": "Q1", "t": "Which option should we build?", "why": "Decides everything else. D keeps accuracy where the data is and security where an attacker would stand.", "o": [{"k": "a", "l": "D \u00b7 Hybrid: accuracy in the admin panel, security in a separate private repo", "rec": 1}, {"k": "b", "l": "B \u00b7 Everything inside the admin panel"}, {"k": "c", "l": "C \u00b7 Separate repo and dashboard for everything"}, {"k": "d", "l": "A \u00b7 Scripts and CI only, no screens"}, {"k": "e", "l": "E \u00b7 Buy hosted tools for security"}]}, {"id": "Q11", "t": "Do the quick CI wins now, as a separate small task?", "why": "pip-audit, npm audit, gitleaks and frontend lint in CI, plus the pypdf upgrade. Needs no design.", "o": [{"k": "a", "l": "Yes, now", "rec": 1}, {"k": "b", "l": "Fold into phase 1"}, {"k": "c", "l": "Leave to the security plan"}]}, {"id": "Q13", "t": "One trust score, or per-pillar figures and lists?", "why": "A single number can hide a High finding behind many green ticks.", "o": [{"k": "a", "l": "Per-pillar figures and lists, no single score", "rec": 1}, {"k": "b", "l": "Also a single headline number"}]}]], ["Where it runs and who sees it", [{"id": "Q2", "t": "How do security results reach the admin scorecard?", "why": "Push adds one signed inbound route; pull adds none but needs a GitHub read token in the app.", "o": [{"k": "a", "l": "Push: outside repo posts a signed summary", "rec": 1}, {"k": "b", "l": "Pull: admin reads a private GitHub release"}, {"k": "c", "l": "No link; two separate places to look"}]}, {"id": "Q3", "t": "Which environments does it cover?", "why": "Production does not exist yet. Active attacks never touch real data.", "o": [{"k": "a", "l": "Staging now; later production with read-only accuracy checks only", "rec": 1}, {"k": "b", "l": "Staging only, for now and later"}, {"k": "c", "l": "Local synthetic copy only"}]}, {"id": "Q4", "t": "How do test users sign in?", "why": "Staging uses the stub OTP today (a known risk, F5). Production needs something that cannot become a back door.", "o": [{"k": "a", "l": "Staging: stub OTP for tl_ test users. Production: no test sign-in; read-only accuracy only", "rec": 1}, {"k": "b", "l": "A special test-only token endpoint, off in production"}, {"k": "c", "l": "Real email OTP to a test mailbox"}]}, {"id": "Q9", "t": "May Schemathesis and ZAP active scans run only on a local copy inside CI?", "why": "Extends your Q17 answer: seeded synthetic copy, never staging data.", "o": [{"k": "a", "l": "Yes", "rec": 1}, {"k": "b", "l": "Also allow active scans on staging, off hours"}]}]], ["Running it", [{"id": "Q5", "t": "Who receives alerts and owns findings?", "why": "Alerts with no named owner get ignored.", "o": [{"k": "a", "l": "Me"}, {"k": "b", "l": "Me and one developer", "rec": 1}, {"k": "c", "l": "A wider group (write names)"}]}, {"id": "Q6", "t": "How often?", "why": "Cost is only run time, not tokens.", "o": [{"k": "a", "l": "Nightly accuracy, weekly security, a small set after every deploy, monthly deep checks", "rec": 1}, {"k": "b", "l": "Weekly for everything"}, {"k": "c", "l": "Only before releases"}]}, {"id": "Q7", "t": "Alert policy?", "why": "Too many emails and people stop reading them.", "o": [{"k": "a", "l": "High immediately; Medium in the daily digest; quiet days send nothing", "rec": 1}, {"k": "b", "l": "Everything immediately"}]}, {"id": "Q14", "t": "Should the 3 known synthetic-gate failures become accepted findings with an expiry?", "why": "They are an opening-cost convention question. They should stay visible but not block.", "o": [{"k": "a", "l": "Yes, expiry 31 Jan", "rec": 1}, {"k": "b", "l": "Fix the convention first"}]}]], ["Accuracy sources and outside help", [{"id": "Q8", "t": "Which outside sources may accuracy checks compare against?", "why": "Each source is another dependency that can change or block us.", "o": [{"k": "a", "l": "AMFI NAV file, mfapi.in, and monthly factsheets", "rec": 1}, {"k": "b", "l": "Also MF Central and the owner's real statement (monthly, aggregates only)"}, {"k": "c", "l": "AMFI only"}]}, {"id": "Q10", "t": "When do we commission an outside penetration test?", "why": "No scanner replaces human attackers. Budget needs a quote.", "o": [{"k": "a", "l": "Before production goes live", "rec": 1}, {"k": "b", "l": "Now, on staging"}, {"k": "c", "l": "Not yet"}]}]], ["Building it", [{"id": "Q12", "t": "Lane split: 3 Codex + 4 Antigravity, with Antigravity also building the outside-repo scripts?", "why": "Your message listed 3, 3 and 4 lanes. I read it as 7. Antigravity usually does front end.", "o": [{"k": "a", "l": "Yes: Codex does back end and accuracy; Antigravity does screens and the outside repo", "rec": 1}, {"k": "b", "l": "Codex does the outside repo too; fewer Antigravity lanes"}, {"k": "c", "l": "Different split (write below)"}]}, {"id": "Q15", "t": "Name?", "why": "Shows in the admin nav and repo name.", "o": [{"k": "a", "l": "Trust lab", "rec": 1}, {"k": "b", "l": "Health check"}, {"k": "c", "l": "Assurance"}]}]]];
+var DONE={};
+var KEY="trust-lab-answers-v1",ANS={};
+try{ANS=JSON.parse(localStorage.getItem(KEY)||"{}")||{};}catch(e){ANS={};}
+var DONE={};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(ANS));}catch(e){}render();}
+var fresh=ANS._v!=="3";G.forEach(function(g){g[1].forEach(function(q){if(q.done&&(fresh||!ANS[q.id]))ANS[q.id]={c:q.done.c,n:(ANS[q.id]||{}).n};});});ANS._v="3";try{localStorage.setItem(KEY,JSON.stringify(ANS));}catch(e){}
+var host=document.getElementById("qs"),all=[];
+G.forEach(function(g){
+ var h=document.createElement("div");h.className="qgroup";h.textContent=g[0];host.appendChild(h);
+ g[1].forEach(function(q){all.push(q);
+  var d=document.createElement("div");d.className="q";
+  var t=document.createElement("h3");t.textContent=q.id+" · "+q.t;if(q.done){var ab=document.createElement("span");ab.className="badge ans";ab.textContent="Answered";t.appendChild(ab);}d.appendChild(t);
+  var w=document.createElement("p");w.className="why";w.textContent=q.why;d.appendChild(w);
+  q.o.forEach(function(o){
+   var id=q.id+"-"+o.k,l=document.createElement("label");l.className="o";l.htmlFor=id;
+   var i=document.createElement("input");i.type="radio";i.name=q.id;i.id=id;i.value=o.k;
+   if(ANS[q.id]&&ANS[q.id].c===o.k)i.checked=true;
+   i.addEventListener("change",function(){ANS[q.id]=ANS[q.id]||{};ANS[q.id].c=o.k;save();});
+   var s=document.createElement("span"),b=document.createElement("b");b.textContent=o.k+") "+o.l;
+   if(o.rec){var r=document.createElement("span");r.className="badge";r.textContent="Recommended";b.appendChild(r);}
+   if(q.done&&q.done.c===o.k){var cb=document.createElement("span");cb.className="badge ch";cb.textContent="Chosen option";b.appendChild(cb);}
+   s.appendChild(b);if(o.d){var dd=document.createElement("span");dd.className="d";dd.textContent=o.d;s.appendChild(dd);}
+   l.appendChild(i);l.appendChild(s);d.appendChild(l);});
+  var n=document.createElement("input");n.type="text";n.id=q.id+"-note";n.placeholder="Note (optional)";n.setAttribute("aria-label",q.id+" note");
+  n.value=(ANS[q.id]&&ANS[q.id].n)||"";
+  n.addEventListener("input",function(){ANS[q.id]=ANS[q.id]||{};ANS[q.id].n=n.value;save();});
+  d.appendChild(n);host.appendChild(d);});});
+function render(){
+ var lines=all.map(function(q){var a=ANS[q.id]||{};var o=q.o.filter(function(x){return x.k===a.c;})[0];
+  return q.id+": "+(o?o.k+") "+o.l:"(no answer)")+(a.n?" | note: "+a.n:"");});
+ document.getElementById("out").value=lines.join("\n");}
+render();
+document.getElementById("copy").addEventListener("click",function(){
+ var ta=document.getElementById("out"),msg=document.getElementById("copied");
+ function fb(){ta.focus();ta.select();msg.textContent="Selected. Press Ctrl+C to copy.";}
+ try{navigator.clipboard.writeText(ta.value).then(function(){msg.textContent="Copied.";},fb);}catch(e){fb();}});
+})();
+</script>
+<script>
+(function(){
+var I={
+home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+receipt:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/>',
+pie:'<path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
+trend:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+land:'<path d="M3 21h18M5 21V10M19 21V10M9.5 21V10M14.5 21V10M3 10l9-6 9 6z"/>',
+coins:'<circle cx="9" cy="9" r="6"/><path d="M15.5 9.5a6 6 0 1 1-6 6"/>',
+bld:'<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/>',
+shapes:'<rect x="3" y="13" width="8" height="8" rx="1"/><circle cx="17" cy="17" r="4"/><path d="m12 3 5 8H7z"/>',
+candle:'<path d="M7 4v16M17 4v16"/><rect x="5" y="8" width="4" height="7"/><rect x="15" y="6" width="4" height="9"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+piggy:'<path d="M5 11a7 6 0 0 1 13-2h2v4h-2a7 6 0 0 1-3 4v3h-3v-2H9v2H6v-3a6 6 0 0 1-1-6z"/><path d="M15 10h.01"/>',
+cd:'<path d="m6 9 6 6 6-6"/>',cu:'<path d="m6 15 6-6 6 6"/>',cl:'<path d="m15 18-6-6 6-6"/>',cr:'<path d="m9 18 6-6-6-6"/>',
+moon:'<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
+dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',up:'<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+chat:'<path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.2-4.6A8 8 0 1 1 21 12z"/>',
+info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+check:'<path d="m5 12 5 5 9-10"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',
+file:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
+shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+card:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
+link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+book:'<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11"/>',
+edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',pin:'<path d="M12 17v5M8 3h8l-1 6 3 4H6l3-4z"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',spark:'<path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',
+bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+scan:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8"/>',
+logout:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
+refresh:'<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>'
+};
+function ic(n,s){s=s||18;return '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>';}
+function ni(icon,label,cls,extra){return '<div class="ni '+(cls||'')+'">'+ic(icon)+'<span>'+label+'</span>'+(extra||'')+'</div>';}
+function side(on,n){var it=[['home','Today'],['clock','Jobs & schedules'],['pie','Data pipelines'],['check','Imports & data quality'],['scan','Source checks'],['target','Trust lab',n],['gear','Rules & settings'],['receipt','Tax rules'],['book','Reference data'],['users','Users & support'],['shield','Privacy requests'],['mail','Email & messages'],['bld','System'],['file','Admins & audit']];
+ return '<aside class="sb sbo"><div class="logo"><b>U</b>Unifolio <span class="chip k-w" style="margin-left:2px;font-size:10.5px">Admin</span></div><div style="display:flex;flex-direction:column;gap:2px">'+it.map(function(x){return ni(x[0],x[1],x[1]===on?'on':'',x[2]?'<span class="cnt">'+x[2]+'</span>':'');}).join('')+'</div></aside>';}
+function app(on,n,body,over){return '<div class="app">'+side(on,n)+'<div class="mc"><header class="tb"><span class="ob sel" style="width:300px">'+ic('search',16)+'Search</span><div class="tbr"><span class="sm mu">'+ic('clock',14)+' Last accuracy run 02:40 · security run Sun 03:30</span><span class="vsep"></span><span class="ob">'+ic('moon',17)+'</span></div></header><div class="pg">'+body+'</div></div>'+(over||'')+'</div>';}
+function head(t,s,a){return '<div class="ph"><div><h1>'+t+'</h1><div class="sub">'+s+'</div></div><div class="f">'+(a||'')+'</div></div>';}
+function chip(k,t){return '<span class="chip k-'+k+'">'+t+'</span>';}
+function kpis(r){return '<div class="kpi">'+r.map(function(x){return '<div class="cd" style="padding:16px"><div class="eyebrow">'+x[0]+'</div><div class="big" style="margin-top:6px">'+x[1]+'</div><div class="sm mu">'+x[2]+'</div></div>';}).join('')+'</div>';}
+function table(h,rows){return '<div class="cd" style="padding:8px 12px"><table><tr>'+h.map(function(x){return '<th>'+x+'</th>';}).join('')+'</tr>'+rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+c+'</td>';}).join('')+'</tr>';}).join('')+'</table></div>';}
+function tabs(on){return '<div class="seg" style="margin-bottom:16px">'+['Overview','Accuracy','Security','Findings','Runs'].map(function(x){return '<span class="'+(x===on?'on':'')+'">'+x+'</span>';}).join('')+'</div>';}
+function drawer(x){return '<div class="ov"></div><div class="drw" style="width:560px">'+x+'</div>';}
+var runBtn='<span class="btn o s">'+ic('refresh',14)+'Run accuracy now</span>';
+var K=[['Accuracy checks passing','96.4%','212 of 220 · last night 02:40'],['Security findings open','2 High · 7 Med','1 new since last week'],['Synthetic gate','85 / 88','3 accepted, expire 31 Jan'],['Next runs','Tonight 02:40','Security: Sunday 03:30']];
+function bars(rows){return '<div class="cd">'+rows.map(function(r){return '<div class="rw"><span style="width:210px">'+r[0]+'</span><div class="bar" style="flex:1"><i style="width:'+r[1]+'%;background:'+(r[1]<90?'#F59E0B':'#22C55E')+'"></i></div><b class="num" style="width:90px;text-align:right">'+r[2]+'</b></div>';}).join('')+'</div>';}
+var ovBody=head('Trust lab','How right our numbers are, and how safe the app is, checked on a schedule.',runBtn)+tabs('Overview')+kpis(K)
+ +'<div class="g" style="grid-template-columns:1fr 1fr"><div><div class="h3" style="margin-bottom:8px">Accuracy by layer</div>'+bars([['1 · Consistent and fresh',94,'31 / 33'],['2 · Reproducible',97,'87 / 90'],['3 · Independent recompute',100,'24 / 24'],['4 · Matches outside world',92,'46 / 50'],['5 · What the screen shows',100,'10 / 10']])+'</div>'
+ +'<div><div class="h3" style="margin-bottom:8px">Security by group</div>'+bars([['1 · Code and parts',70,'1 High'],['2 · Set up safely',80,'1 Medium (no CSP)'],['3 · Who can see what',100,'0 of 327 routes leak'],['4 · Break it',90,'2 Medium'],['5 · Private data leaks',100,'0 canaries found'],['6 · Recover and prove',85,'restore 41 days ago']])+'</div></div>'
+ +'<div class="h3" style="margin:18px 0 8px">Recent runs</div>'+table(['Run','When','Suite','Result','Where'],[['<b>#412</b>','Today 02:40','Accuracy nightly',chip('w','2 failed · 1 new'),'In app'],['<b>#411</b>','Sun 03:30','Security weekly',chip('w','1 new Medium'),'Outside repo'],['<b>#410</b>','Fri 17:05','After deploy qa-fixes-rc2',chip('pos','All passed'),'Both']]);
+var AH=['Check','Layer','Result','Expected','Actual','Tolerance'];
+var accBody=head('Trust lab','Accuracy checks of run #412 (nightly, 02:40).',runBtn)+tabs('Accuracy')+table(AH,[
+ ['<span class="mono">A1</span> NAV is fresh','1',chip('pos','Pass'),'≤ 1 business day','0 days','exact'],
+ ['<span class="mono">A2</span> No unexplained NAV jump','1',chip('n','Fail · 2 funds'),'none above 15%','+31.2%, −18.4%','exact'],
+ ['<span class="mono">A3</span> Units equal statement','1',chip('pos','Pass'),'0 differences','0','exact'],
+ ['<span class="mono">A4</span> No duplicate transactions','1',chip('w','Warn · 1 pair'),'0','1 pair','exact'],
+ ['<span class="mono">A8</span> Synthetic gate vs truth.json','2',chip('pos','Pass'),'85 / 88','85 / 88 (3 accepted)','exact'],
+ ['<span class="mono">A10</span> XIRR vs independent method','3',chip('pos','Pass'),'diff &lt; 1e-9','4e-13 max (200 portfolios)','1e-9'],
+ ['<span class="mono">A13</span> NAV vs AMFI file','4',chip('n','Fail · 3 funds'),'equal','3 differ by one day','exact']]);
+var fd='<div class="fb"><div><div class="h2">A2 · NAV jump without a corporate action</div><div class="sm mu">Layer 1 · first seen last night · 2 funds</div></div>'+chip('n','High')+'</div>'
+ +'<div><div class="eyebrow">What we saw</div><div>Two funds moved more than 15% in one day and neither has a split, bonus or payout recorded.</div></div>'
+ +'<div class="cd" style="padding:6px 12px">'+table(['Scheme code','Date','Previous','New','Change'],[['1xxxxx','17 Dec','₹41.2310','₹54.0902','+31.2%'],['1yyyyy','17 Dec','₹18.7740','₹15.3190','−18.4%']])+'</div>'
+ +'<div><div class="eyebrow">Likely cause</div><div class="bd">Corporate action not in our table, or a wrong line in the AMFI file. Held by 3 synthetic households, 0 real.</div></div>'
+ +'<div><div class="eyebrow">Re-check</div><div class="mono">trust run --check A2 --env staging</div></div>'
+ +'<div class="f"><span class="btn">Copy for Claude</span><span class="btn o">Accept with reason</span><span class="btn o">False positive</span><span class="btn off">Mark fixed (re-run must pass)</span></div>';
+var secBody=head('Trust lab','Security findings, from the outside repo run #411 and the in-app checks.',runBtn)+tabs('Security')
+ +'<div class="g" style="grid-template-columns:1.3fr 1fr"><div>'+table(['Finding','Severity','Open','Check'],[
+ ['<b>pypdf 5.1.0 has known vulnerabilities</b>',chip('n','High'),'34 days','<span class="mono">S1</span>'],
+ ['<b>No Content-Security-Policy header</b>',chip('w','Medium'),'34 days','<span class="mono">S5</span>'],
+ ['<b>Stub OTP mode accepted on staging</b>',chip('w','Medium'),'34 days','<span class="mono">S6</span>'],
+ ['<b>Whole search index returned in one call</b>',chip('w','Medium'),'7 days','<span class="mono">S9</span>'],
+ ['<b>DMARC policy is none</b>',chip('m','Low'),'34 days','<span class="mono">S5</span>']])
+ +'</div><div><div class="h3" style="margin-bottom:8px">OWASP API Top 10 coverage</div><div class="cd">'+[['API1 Object-level access','Tested · S7'],['API2 Broken authentication','Tested · S6'],['API3 Property-level exposure','Partly · S11'],['API4 Resource consumption','Partly · S9'],['API5 Function-level access','Tested · S7'],['API6 Sensitive business flows','Not yet'],['API7 Server-side requests','Not yet'],['API8 Misconfiguration','Tested · S5'],['API9 Inventory','Tested · A18'],['API10 Unsafe third-party use','Partly · S1']].map(function(r){return '<div class="rw"><span>'+r[0]+'</span>'+chip(r[1].indexOf('Tested')==0?'pos':(r[1].indexOf('Partly')==0?'w':'m'),r[1])+'</div>';}).join('')+'</div></div></div>'
+ +'<div class="sm mu" style="margin-top:12px">Details live in the private report for run #411. This page shows summaries only. A pass here is not a certificate.</div>';
+var base=app('Trust lab',2,ovBody).replace(/^<div class="app">|<\/div>$/g,'');
+var SETS={
+ADMIN:['Admin → Trust lab (option D)',[
+ {s:'Overview',h:app('Trust lab',2,ovBody),c:'One scorecard: accuracy by layer, security by group, next runs. Both pillars on one page.'},
+ {s:'Accuracy checks',h:app('Trust lab',2,accBody),c:'Every check with expected, actual and tolerance. Failures link to a finding.'},
+ {s:'A finding',h:'<div class="app">'+app('Trust lab',2,accBody).replace(/^<div class="app">|<\/div>$/g,'')+drawer(fd)+'</div>',c:'Redacted sample, likely cause, how to re-check, and decisions with a note. Every decision goes to the audit log.'},
+ {s:'Security tab',h:app('Trust lab',2,secBody),c:'Summaries from the outside repo. Coverage against the OWASP API list shows what is not yet tested.'},
+ {s:'Today tile',h:app('Today',2,head('Today','What needs a person.')+kpis([['Trust lab','2 failed','1 new · 2 High open'],['Failed jobs','0','Last 24 hours'],['Source problems','1','1 known block'],['Privacy requests','0','Open']])+'<div class="ghost">Existing Today cards continue below, unchanged</div>'),c:'One new tile; the rest of Today stays as it is.'},
+ {s:'Alert email',u:'email',h:'<div class="app" style="display:block;padding:60px"><div class="cd" style="max-width:760px;margin:0 auto"><div class="eyebrow">Subject</div><div class="h2">Trust lab: 1 new High finding (A2 NAV jump), 1 new Medium</div><p><b>New, found at 02:40</b><br>A2: two funds moved over 15% with no corporate action recorded.</p><p><b>Still open</b><br>pypdf vulnerable version (34 days).</p><p class="mu">Open Admin → Trust lab → Findings</p></div></div>',c:'Sent only for new or worse findings. A quiet night sends nothing.'}]],
+OUTSIDE:['Options A and C: terminal and separate dashboard',[
+ {s:'Terminal (option A)',u:'terminal: unifolio-security-lab',h:'<div class="xl"><pre class="term">$ trustlab run --suite weekly --env staging\nS1  deps ............ FAIL  pypdf 5.1.0  (1 High)\nS2  secrets ......... ok    0 findings in 4,812 commits\nS3  code patterns ... ok    2 info\nS4  image ........... ok\nS5  posture ......... WARN  no CSP · DMARC=none\nS6  auth ............ WARN  stub OTP accepted (staging)\nS7  cross-user ...... ok    327 routes x 2 households, 0 leaks\nS9  burst ........... WARN  search index returns 12,408 rows\nS11 canary leaks .... ok    0 of 6 canaries seen\nSummary: 1 High, 3 Medium. Report: out/2026-12-20.html\nPosted signed summary to admin (run #411)</pre></div>',c:'What a developer sees. Same checks, no admin screen. Option A stops here.'},
+ {s:'Separate dashboard (option C)',u:'trust-lab.example.vercel.app',h:'<div class="xl"><h2 style="margin:0 0 4px;font-size:26px">unifolio-security-lab</h2><div class="xs">Private. Login required. Staging, run #411, Sun 03:30</div><div class="xg"><div class="xc"><div class="xe">High</div><div class="xb">1</div></div><div class="xc"><div class="xe">Medium</div><div class="xb">3</div></div><div class="xc"><div class="xe">Low</div><div class="xb">2</div></div><div class="xc"><div class="xe">Routes tested</div><div class="xb">327</div></div></div><div class="xc" style="margin-top:14px"><div class="xe">Findings over time (weeks)</div><div class="xs" style="font-size:22px;letter-spacing:2px;margin-top:6px">▁▂▂▃▃▂▂▁▂▃</div></div><div class="xc" style="margin-top:14px"><div class="xe">Why option C needs care</div><div class="xs">This page lists our open weaknesses. It must sit behind a login and never be public. Accuracy numbers need the database, so this dashboard would show security only, or accuracy via the API.</div></div></div>',c:'A standalone site. Works, but it is a second place to look and a second place to protect.'}]]};
+
+var URL={ADMIN:'admin.unifolio.in/admin/trust',OUTSIDE:''};
+
+var DARK=false;try{DARK=localStorage.getItem('trust-desk-dark')==='1';}catch(e){}
+function frame(k,i){var st=SETS[k][1][i];return '<div class="chrome"><i></i><i></i><i></i><span>'+(st.u&&st.u.charAt(0)!=='/'?st.u:'unifolio · '+(st.u||URL[k]))+'</span></div>'+st.h.replace('<div class="app">','<div class="app'+(DARK?' dk':'')+'">');}
+function fit(vp){var sc=vp.firstChild;if(!sc)return;var s=vp.clientWidth/1440;sc.style.transform='scale('+s+')';vp.style.height=Math.ceil(sc.offsetHeight*s)+'px';}
+var desks=[];
+document.querySelectorAll('.desk[data-k]').forEach(function(el){
+ var k=el.getAttribute('data-k'),set=SETS[k];if(!set)return;var cur=0;
+ el.innerHTML='<div class="desk-h"><div class="t">Desktop preview · '+set[0]+'<small>1440 × 900 desktop, the live app\'s tokens. '+set[1].length+' states. Illustrative data.</small></div><div class="desk-ctl"><button type="button" data-a="theme">'+(DARK?'Light app':'Dark app')+'</button><button type="button" data-a="full">Full size ↗</button></div></div><div class="desk-tabs" role="tablist" aria-label="'+set[0]+' states"></div><p class="desk-cap"></p><div class="desk-vp"><div class="desk-sc"></div></div>';
+ var tabs=el.querySelector('.desk-tabs'),cap=el.querySelector('.desk-cap'),vp=el.querySelector('.desk-vp'),sc=el.querySelector('.desk-sc');
+ set[1].forEach(function(st,i){var b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.textContent=(i+1)+'. '+st.s;b.addEventListener('click',function(){cur=i;draw();});tabs.appendChild(b);});
+ function draw(){[].forEach.call(tabs.children,function(b,i){b.setAttribute('aria-selected',i===cur?'true':'false');});cap.textContent=set[1][cur].c;sc.innerHTML=frame(k,cur);fit(vp);}
+ el.querySelector('[data-a=full]').addEventListener('click',function(){openFull(k,cur);});
+ el.querySelector('[data-a=theme]').addEventListener('click',function(){DARK=!DARK;try{localStorage.setItem('trust-desk-dark',DARK?'1':'0');}catch(e){}desks.forEach(function(d){d();});});
+ desks.push(function(){el.querySelector('[data-a=theme]').textContent=DARK?'Light app':'Dark app';draw();});
+ draw();
+ if(window.ResizeObserver)new ResizeObserver(function(){fit(vp);}).observe(vp);else window.addEventListener('resize',function(){fit(vp);});
+});
+function openFull(k,i){var set=SETS[k],o=document.createElement('div');o.className='desk-full';o.setAttribute('role','dialog');o.setAttribute('aria-label',set[0]+' full size');
+ function render(){o.innerHTML='<div class="desk-full-bar"><span><b>'+set[0]+'</b> · '+(i+1)+'/'+set[1].length+' · '+set[1][i].s+' · actual size (1440 px)</span><span style="display:flex;gap:8px"><button type="button" data-a="p">‹ Prev</button><button type="button" data-a="n">Next ›</button><button type="button" data-a="c">Close ✕</button></span></div><div class="desk-sc" style="border-radius:10px;overflow:hidden">'+frame(k,i)+'</div>';
+  o.querySelector('[data-a=p]').onclick=function(){i=(i-1+set[1].length)%set[1].length;render();};o.querySelector('[data-a=n]').onclick=function(){i=(i+1)%set[1].length;render();};o.querySelector('[data-a=c]').onclick=close;o.querySelector('[data-a=c]').focus();}
+ function close(){document.removeEventListener('keydown',key);o.remove();}
+ function key(e){if(e.key==='Escape')close();if(e.key==='ArrowRight'){i=(i+1)%set[1].length;render();}if(e.key==='ArrowLeft'){i=(i-1+set[1].length)%set[1].length;render();}}
+ document.addEventListener('keydown',key);document.body.appendChild(o);render();}
+})();
+</script></body></html>
