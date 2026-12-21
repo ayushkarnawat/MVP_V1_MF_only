@@ -31,6 +31,9 @@ def main():
         with SessionLocal() as db:
             result = run(db, args.amc, args.file, args.as_of, date.today(), allow_old=args.allow_old, allow_any_date=args.allow_any_date)
     except (ValueError, OSError) as exc:
+        # A rejected file changes nothing; record it so a changed layout or wrong file is noticed (21 Dec 2026).
+        from app.services.admin import degraded
+        degraded.record_degraded("By-hand holdings import", type(exc).__name__, args.amc, str(exc)[:200])
         parser.exit(1, str(exc)+'\n')
     print(' '.join(f'{key}={result[key]}' for key in ('matched', 'unmatched', 'schemes_written')))
 

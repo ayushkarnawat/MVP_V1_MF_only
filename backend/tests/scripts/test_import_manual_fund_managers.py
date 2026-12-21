@@ -321,3 +321,14 @@ def test_old_zerodha_name_imports_under_amfi_house_name(tmp_path, db_session):
          patch.object(cli, "import_pages", return_value=(1, 0)) as imported:
         cli.run(db_session, "Zerodha Mutual Fund", [f], today=date(2026, 10, 12), this_month_only=True)
     assert imported.call_args.args[1] == "Zerodha CASE Mutual Fund"
+
+
+def test_a_rejected_file_is_recorded_as_a_quietly_failing_part(tmp_path, db_session):
+    # 21 Dec 2026: seven houses were rejected as not_a_factsheet and nobody was told.
+    f = tmp_path / "kotak.pdf"
+    f.write_bytes(b"%PDF-fake")
+    with patch.object(cli, "extract_page_text", return_value=["page"] * 5), \
+         patch.object(cli, "looks_like_current_factsheet", return_value=(False, "not_a_factsheet")), \
+         patch("app.services.admin.degraded.record_degraded") as record, pytest.raises(SystemExit):
+        cli.run(db_session, "Kotak Mahindra Mutual Fund", [f], today=date(2026, 10, 12))
+    record.assert_called_once_with("By-hand factsheet import", "not_a_factsheet", "Kotak Mahindra Mutual Fund", "kotak.pdf")

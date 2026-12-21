@@ -34,6 +34,13 @@ def _file_as_on(pages, entry, today: date) -> date | None:
     return max((value for value in dates if value is not None and value <= today + timedelta(days=7)), default=None)
 
 
+def _record_rejection(amc_name: str, reason: str, filename: str) -> None:
+    # A rejected file changes nothing, so without this a layout change stays unnoticed until someone reads a log
+    # (21 Dec 2026: seven houses were rejected as not_a_factsheet). Nothing here ever raises.
+    from app.services.admin import degraded
+    degraded.record_degraded("By-hand factsheet import", reason, amc_name, filename)
+
+
 def run(db, amc_name: str, pdfs: list[Path], today: date,
         this_month_only: bool = False, as_of: date | None = None) -> dict[str, int]:
     amc_name = canonical_amc_name(amc_name)  # a former house name (e.g. "Zerodha Mutual Fund") still works
@@ -55,6 +62,7 @@ def run(db, amc_name: str, pdfs: list[Path], today: date,
         ok, reason = looks_like_current_factsheet(pages, reader, as_of if as_of is not None else today, as_on_pattern=entry.as_on_pattern, min_schemes=entry.min_schemes)
         if not ok:
             # Checked for every file before writing anything, so a wrong file changes nothing.
+            _record_rejection(amc_name, reason, pdf.name)
             sys.exit(f"{pdf.name}: {reason} -- download this month's factsheet and run again.")
         file_date = _file_as_on(pages, entry, today)
         if as_of is not None and (file_date is None or (as_of - file_date).days > 45):

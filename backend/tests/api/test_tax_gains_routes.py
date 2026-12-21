@@ -152,3 +152,14 @@ def test_routes_require_authentication():
     with TestClient(app) as client:
         for path in ('/household/aggregate/tax-gains',f'/household-members/{uuid4()}/tax-gains','/tax-gains/years'):
             assert client.get(path).status_code == 401
+
+
+def test_missing_equity_rate_rule_empties_the_rate_tiles_and_is_recorded(api):
+    from unittest.mock import patch
+    from app.services.tax.rules import NoTaxRule
+
+    with patch('app.api.tax_gains.rule_for', side_effect=NoTaxRule()), \
+         patch('app.services.admin.degraded.record_degraded') as record:
+        body = api.get('/household/aggregate/tax-gains').json()
+    assert body['tiles']['rates'] == {'equity_stcg': None, 'equity_ltcg': None, 'cess': None}
+    assert record.call_args.args[:2] == ('Tax and gains', 'no_equity_rate_rule')

@@ -44,6 +44,9 @@ def _tax_gains(db, user, member_id, tax_year, now):
         rule = rule_for(db,TaxClass.EQUITY_ORIENTED,min(today,end))
     except NoTaxRule:
         rule = None
+        # The tiles then show no rate. Say so, so a missing rule is found by us and not by a stakeholder.
+        from app.services.admin import degraded
+        degraded.record_degraded("Tax and gains", "no_equity_rate_rule", tax_year, "rate tiles are empty")
     values = {field.name:getattr(report,field.name) for field in fields(report)}
     money_fields = ('realised_st','realised_lt','lt_exempt','lt_taxable','estimated_tax',
                     'unrealised','unrealised_lt','unrealised_st')
