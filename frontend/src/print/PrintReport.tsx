@@ -99,7 +99,9 @@ export function PrintReport() {
   const [options, setOptions] = useState<PrintOptions | null>(null);
   const [failed, setFailed] = useState(false);
   const printed = useRef(false);
-  const required = useMemo(() => options ? [...options.sectionIds, "report-meta"] : [], [options]);
+  // Wait only for sections that are drawn. A `skip` section (Fund scores) never reports "done", so listing it here
+  // made every full export time out after 60 s (EXP-PAGE, 20-21 Dec 2026).
+  const required = useMemo(() => options ? [...options.sectionIds.filter(id => !PRINT_SECTIONS[id].skip), "report-meta"] : [], [options]);
 
   useEffect(() => {
     if (initial.current === undefined) {

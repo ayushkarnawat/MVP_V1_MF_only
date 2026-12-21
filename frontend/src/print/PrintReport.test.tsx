@@ -253,3 +253,11 @@ it("browser mode uses the session without an override and prints once after read
 it("pass mode never opens the browser print window", async () => {
   const print = vi.spyOn(window, "print").mockImplementation(() => {}); render(<PrintReport />); await waitFor(() => expect(document.documentElement).toHaveAttribute("data-print-ready", "true")); expect(print).not.toHaveBeenCalled();
 });
+it("becomes ready with every section selected, including the skipped Fund scores", async () => {
+  // 20-21 Dec 2026: the skipped section stayed on the wait list, never reported done, and the page timed out.
+  open(Object.keys(PRINT_SECTIONS));
+  render(<PrintReport />);
+  await waitFor(() => expect(document.documentElement.dataset.printReady).toBe("true"));
+  expect(document.documentElement.dataset.printError).toBeUndefined();
+  expect(document.documentElement.dataset.printPending).toBeUndefined();
+});
