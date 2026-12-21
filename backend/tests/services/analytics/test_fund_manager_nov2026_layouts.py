@@ -110,6 +110,29 @@ def test_kotak_nov2026_skips_ceased_manager_and_ignores_holdings_above_the_title
     assert _people(page) == [("Devender Singhal", None, "02-Nov-26")]
 
 
+def test_kotak_nov2026_wrapped_title_with_erstwhile_note():
+    page = LAYOUTS["kotak"](
+        "The risk of the benchmark is Very High\nKOTAK GLOBAL EMERGING MARKET OVERSEAS \n"
+        "EQUITY ACTIVE FOF (Erstwhile known as Kotak Global \nEmerging Market Overseas Equity Omni FOF)\n"
+        "An open-ended fund of fund scheme investing in active overseas mutual fund schemes\n"
+        "Name of Fund Manager:\nMr. Arjun Khanna\nTotal Experience: 18 years\nManaging Since: 09-May-19\nNAV/Unit Regular Plan\n")
+    assert page.heading == "KOTAK GLOBAL EMERGING MARKET OVERSEAS EQUITY ACTIVE FOF"
+    assert _people(page) == [("Arjun Khanna", None, "09-May-19")]
+
+
+def test_kotak_nov2026_printed_names_match_navall_families_exactly():
+    from types import SimpleNamespace
+    from app.services.analytics.amfi_factsheet_client import MATCH_METHOD_EXACT, build_families, match_scheme_page
+    from app.services.analytics.fund_manager_layouts import SchemePage
+    families = build_families([SimpleNamespace(amc_name="Kotak Mahindra Mutual Fund", base_name=name, sebi_category="",
+                                               isin=None, isin_reinvest=None)
+                               for name in ("Kotak Infrastructure and Economic Reform Fund", "Kotak Nifty 200 Momentum 30 ETF")])
+    for heading, base in [("KOTAK INFRASTRUCTURE & ECONOMIC REFORM FUND", "Kotak Infrastructure and Economic Reform Fund"),
+                          ("KOTAK NIFTY200 MOMENTUM 30 ETF", "Kotak Nifty 200 Momentum 30 ETF")]:
+        family, method, _ = match_scheme_page(SchemePage(heading, []), families)
+        assert (family.base_name, method) == (base, MATCH_METHOD_EXACT)
+
+
 def test_jm_nov2026_title_above_additional_information_and_roles():
     page = LAYOUTS["jm"](JM_ELSS)
     assert page.heading == "JM ELSS - Tax Saver Fund"
