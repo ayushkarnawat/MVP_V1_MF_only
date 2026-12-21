@@ -1,0 +1,128 @@
+{
+  "tax_year": "2026-27",
+  "year_label": "FY 2026-27 (Apr–Mar)",
+  "available_years": ["2026-27", "2025-26"],
+  "rule_version": "v2026.1",
+  "rule_reviewed": "2026-04-01",
+  "rules_ca_reviewed": true,
+  "parts": [
+    {
+      "member_id": "00000000-0000-4000-8000-000000000001",
+      "name": "Rahul",
+      "estimate": {
+        "member_id": "00000000-0000-4000-8000-000000000001",
+        "buckets": {
+          "equity_st": "42300.00",
+          "equity_lt": "186400.00",
+          "slab": "10000.00",
+          "other_lt": "0.00"
+        },
+        "exemption": "125000.00",
+        "exempt_used": "125000.00",
+        "lt_taxable": "61400.00",
+        "lines": [
+          {
+            "key": "ltcg_above_exemption",
+            "amount": "7675.00",
+            "rate": "0.125000"
+          },
+          {
+            "key": "equity_stcg",
+            "amount": "8460.00",
+            "rate": "0.200000"
+          },
+          {
+            "key": "slab_gains",
+            "amount": "3000.00",
+            "rate": "0.30"
+          },
+          {
+            "key": "cess",
+            "amount": "765.40",
+            "rate": "0.040000"
+          }
+        ],
+        "total": "19900.40",
+        "slab_missing": false,
+        "slab_gain_untaxed": "0.00",
+        "surcharge_notice": null,
+        "partial": false
+      },
+      "realised": [
+        {
+          "member_id": "00000000-0000-4000-8000-000000000001",
+          "folio_id": "00000000-0000-4000-8000-000000000301",
+          "scheme_id": "00000000-0000-4000-8000-000000000201",
+          "sale_txn_id": "00000000-0000-4000-8000-000000000401",
+          "fund": "Beacon Large Cap",
+          "amc": "Beacon MF",
+          "isin": "INF000000001",
+          "bought": "2022-08-05",
+          "sold": "2026-06-12",
+          "units": "420.115",
+          "cost": "162000.00",
+          "value": "348400.00",
+          "grandfathered": false,
+          "grandfathered_value": null,
+          "cost_for_tax": "162000.00",
+          "term": "long",
+          "gain": "186400.00",
+          "long_term_on": null,
+          "rule_version": "v2026.1",
+          "tax_class": "equity_oriented",
+          "reason": null
+        }
+      ],
+      "unrealised": [],
+      "unknown": [],
+      "income": [],
+      "tds_total": "0.00",
+      "warnings": [],
+      "unavailable_lots": []
+    }
+  ],
+  "realised_st": "42300.00",
+  "realised_lt": "186400.00",
+  "lt_exempt": "125000.00",
+  "lt_taxable": "61400.00",
+  "estimated_tax": "19900.40",
+  "unrealised": "1035910.00",
+  "unrealised_lt": "892400.00",
+  "unrealised_st": "143510.00",
+  "by_amc": [
+    {
+      "amc": "Beacon MF",
+      "long_term": "186400.00",
+      "short_term": "42300.00",
+      "lt_pct": "81.5042",
+      "st_pct": "18.4958"
+    }
+  ],
+  "slab_missing_names": [],
+  "nav_date": "2026-11-25",
+  "tiles": {
+    "realised_st": "42300.00",
+    "realised_lt": "186400.00",
+    "lt_exempt": "125000.00",
+    "lt_taxable": "61400.00",
+    "estimated_tax": "19900.40",
+    "unrealised": "1035910.00",
+    "unrealised_lt": "892400.00",
+    "unrealised_st": "143510.00",
+    "rates": {
+      "equity_stcg": "0.200000",
+      "equity_ltcg": "0.125000",
+      "cess": "0.040000"
+    },
+    "exemption": "125000.00"
+  },
+  "slab_missing": [],
+  "has_sales": true,
+  "statements_to": "2026-10-31",
+  "unavailable_funds": [],
+  "warnings": [],
+  "partial": false,
+  "realised_partial": false,
+  "unrealised_partial": false,
+  "not_included": []
+}
