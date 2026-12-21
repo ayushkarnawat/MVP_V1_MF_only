@@ -13,6 +13,11 @@ const KEY_ORDER: EstimateKey[] = [
   "cess",
 ];
 
+// A missing rate (no tax rule for the year) must read as no rate, never as "0%".
+function fillRate(template: string, rate: string | null | undefined): string {
+  return rate ? template.replace("{rate}", formatRatePercent(rate)) : template.replace(/\s*(at\s+)?\{rate\}%/, "");
+}
+
 function labelForKey(
   key: EstimateKey,
   rate: string | null,
@@ -20,14 +25,12 @@ function labelForKey(
 ): string {
   switch (key) {
     case "ltcg_above_exemption":
-      return TAX_GAINS_COPY.ltAbove
-        .replace("{exemption}", formatBareRupees(data.tiles.exemption))
-        .replace("{rate}", formatRatePercent(rate ?? data.tiles.rates.equity_ltcg));
-    case "equity_stcg":
-      return TAX_GAINS_COPY.equitySt.replace(
-        "{rate}",
-        formatRatePercent(rate ?? data.tiles.rates.equity_stcg),
+      return fillRate(
+        TAX_GAINS_COPY.ltAbove.replace("{exemption}", formatBareRupees(data.tiles.exemption)),
+        rate ?? data.tiles.rates.equity_ltcg,
       );
+    case "equity_stcg":
+      return fillRate(TAX_GAINS_COPY.equitySt, rate ?? data.tiles.rates.equity_stcg);
     case "slab_gains":
       return rate
         ? TAX_GAINS_COPY.debtGainsAtRate.replace("{rate}", formatRatePercent(rate))
@@ -35,10 +38,7 @@ function labelForKey(
     case "surcharge":
       return rate ? `Surcharge ${formatRatePercent(rate)}%` : "Surcharge";
     case "cess":
-      return TAX_GAINS_COPY.cess.replace(
-        "{rate}",
-        formatRatePercent(rate ?? data.tiles.rates.cess),
-      );
+      return fillRate(TAX_GAINS_COPY.cess, rate ?? data.tiles.rates.cess);
   }
 }
 
