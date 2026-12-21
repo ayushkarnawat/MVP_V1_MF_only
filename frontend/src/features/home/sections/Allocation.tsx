@@ -13,7 +13,7 @@ import { AllocationDonut } from "../components/AllocationDonut";
 import { AllocationLegendRow } from "../components/AllocationLegendRow";
 import { FamilyCards } from "../components/FamilyCards";
 import { PartialDataBadge } from "../../../components/PartialDataBadge";
-import { formatDate } from "@/lib/format";
+import { formatDataDate } from "@/lib/dataDates";
 import { formatCompactRupees, formatRupeesWhole } from "../homeFormat";
 import type { AllocationResponse } from "../types";
 import { netPropertyRow } from "../allocationMapping";
@@ -234,7 +234,7 @@ export function Allocation({
       {data.by_category_pct || data.holdings_as_of ? (
         <p data-testid="allocation-footnote" className="mt-3 text-xs text-[var(--ui-text-muted)]">
           {data.by_category_pct ? `${Number(data.by_category_pct)}% sorted by fund category, not holdings. ` : ""}
-          {data.holdings_as_of ? `Holdings as of ${formatDate(data.holdings_as_of).replace(/^0(\d)/, "$1")} or later.` : ""}
+          {data.holdings_as_of ? `${formatDataDate("holdings", data.holdings_as_of)} or later.` : ""}
         </p>
       ) : null}
 

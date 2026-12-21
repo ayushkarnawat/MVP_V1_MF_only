@@ -12,6 +12,17 @@ describe("cachedFetch", () => {
     invalidateApiCache();
   });
 
+  it("clears the cached reads after any successful write sent through it", async () => {
+    const mockFetch = vi.fn().mockImplementation(async () => jsonResponse({ value: 1 }));
+    vi.stubGlobal("fetch", mockFetch);
+    await cachedFetch("http://api/x", { method: "GET" });
+    await cachedFetch("http://api/x", { method: "GET" });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await cachedFetch("http://api/y", { method: "POST" });
+    await cachedFetch("http://api/x", { method: "GET" });
+    expect(mockFetch).toHaveBeenCalledTimes(3); // the POST, then a fresh GET
+  });
+
   it("dedupes a repeated GET to the same url within the TTL window", async () => {
     const mockFetch = vi.fn().mockResolvedValue(jsonResponse({ value: 1 }));
     vi.stubGlobal("fetch", mockFetch);

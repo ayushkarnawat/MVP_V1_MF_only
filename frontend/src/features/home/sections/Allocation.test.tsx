@@ -55,7 +55,7 @@ describe("Allocation: footnote", () => {
     const data = { ...fixture<AllocationResponse>("allocation_family"), by_category_pct: "41.5", holdings_as_of: "2026-09-30" };
     setup({ data });
     expect(screen.getByTestId("allocation-footnote")).toHaveTextContent("41.5% sorted by fund category, not holdings.");
-    expect(screen.getByTestId("allocation-footnote")).toHaveTextContent(/Holdings as of .*2026.* or later\./);
+    expect(screen.getByTestId("allocation-footnote")).toHaveTextContent("Holdings as on September 2026 or later.");
   });
   it("shows no footnote when every fund has holdings and no date is stored", () => {
     setup({ data: { ...fixture<AllocationResponse>("allocation_family"), by_category_pct: null, holdings_as_of: null } });

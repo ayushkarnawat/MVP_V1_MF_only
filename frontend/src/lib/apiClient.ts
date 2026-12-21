@@ -74,6 +74,10 @@ export async function cachedFetch(url: string, options: RequestInit = {}): Promi
   }
 
   const response = await fetch(url, options);
+  // Any write that goes through here may have changed what the cached reads show (21 Dec 2026 QA: the app had
+  // 27 explicit invalidate calls for 69 write sites, so a missed one showed old numbers for up to a minute).
+  // Clearing on every non-GET makes "forgot to invalidate" impossible for writes sent through this function.
+  if (!isGet && !bypass && response.ok && options.method && options.method.toUpperCase() !== "GET") invalidateApiCache();
   if (isGet && response.ok) {
     // `fetch()` resolves when response headers arrive, before its body is
     // necessarily complete. Caching a live Response clone lets a later
