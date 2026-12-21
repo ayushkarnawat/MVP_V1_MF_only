@@ -13,7 +13,7 @@ Rules that keep this honest (from `portfolio-disclosure-manual-import-guide.md`)
 | `ITI Mutual Fund` | https://www.itiamc.com/statuory-disclosure?type=Scheme+Related+Disclosures | October workbook (check the month inside; the August one is not October) |
 | `JM Financial Mutual Fund` | https://www.jmfinancialmf.com/downloads/Portfolio-Disclosure | **one workbook per scheme**, all of them (several files in one command) |
 | `HSBC Mutual Fund` | https://www.assetmanagement.hsbc.co.in/en/mutual-funds/investor-resources/information-library | all the scheme-wise monthly portfolio spreadsheets |
-| `Bandhan Mutual Fund` | https://bandhanmutual.com/downloads/portfolio-summary/monthly | the monthly holdings workbook |
+| `Bandhan Mutual Fund` | https://bandhanmutual.com/statutory-disclosures/scheme-portfolios (Monthly and Half Yearly tab; Downloads & Forms, Statutory Disclosures, Disclosure of Detailed Scheme Portfolios). The older Portfolio Summary page (https://bandhanmutual.com/downloads/portfolio-summary/monthly) lists the debt workbook only (seen 21 Dec 2026), so it is not enough on its own | the monthly holdings workbook |
 
 Open each page in a normal browser on your own computer (some of these sites block servers). Put every download in one folder, for example `D:\disclosures-nov\`, with short names without spaces: `Edelweiss.xlsx`, `Mahindra.xlsx`, `Invesco.xlsx`, `ITI.xlsx`, `JM-1.xlsx`, `JM-2.xlsx`, `HSBC.xlsx`, `Bandhan.xlsx`. If a house has not published October yet, skip it and note it; do not use September's file.
 

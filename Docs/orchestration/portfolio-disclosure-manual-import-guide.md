@@ -15,7 +15,7 @@ Consumers read only `WRITTEN` batches.
 | ITI Mutual Fund | https://www.itiamc.com/statuory-disclosure?type=Scheme+Related+Disclosures — monthly portfolio disclosure (the misspelled route is the recorded official path). The supplied consolidated workbook is August 2026, not September. |
 | JM Financial Mutual Fund | https://www.jmfinancialmf.com/downloads/Portfolio-Disclosure — download each scheme's workbook; supplied September Large Cap and Mid Cap files are verified. |
 | HSBC Mutual Fund | https://www.assetmanagement.hsbc.co.in/en/mutual-funds/investor-resources/information-library — download all required scheme-wise monthly portfolio spreadsheets. |
-| Bandhan Mutual Fund | https://bandhanmutual.com/downloads/portfolio-summary/monthly — download the monthly holdings workbook in the browser. This is the seventh MANUAL registry row. |
+| Bandhan Mutual Fund | https://bandhanmutual.com/statutory-disclosures/scheme-portfolios (Monthly and Half Yearly tab; Downloads & Forms, Statutory Disclosures, Disclosure of Detailed Scheme Portfolios). The older Portfolio Summary page (https://bandhanmutual.com/downloads/portfolio-summary/monthly) lists the debt workbook only (seen 21 Dec 2026), so it is not enough on its own — download the monthly holdings workbook in the browser. This is the seventh MANUAL registry row. |
 
 For September, use these commands, replacing local filenames with your downloads:
 
