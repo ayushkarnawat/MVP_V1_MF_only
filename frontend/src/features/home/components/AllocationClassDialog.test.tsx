@@ -22,6 +22,13 @@ describe("AllocationClassDialog", () => {
     expect(dialog).toHaveTextContent(formatRupees("2200.00"));
     expect(dialog).toHaveTextContent(formatLegendPercent("42.21"));
   });
+  it("tags a fund that has no holdings file yet as placed by category", () => {
+    open({ ...ROW, funds: [ROW.funds![0], { scheme_id: "s3", name: "Gamma Small Cap Fund - Direct Growth", value: "300.00", share_of_class: "13.64", by_category: true }] });
+    const tags = screen.getAllByTestId("fund-by-category");
+    expect(tags).toHaveLength(1);
+    expect(tags[0]).toHaveTextContent("by category");
+    expect(tags[0].closest("tr")).toHaveTextContent("Gamma Small Cap Fund");
+  });
   it("lists the funds in the order given with value and share of the class", () => {
     open();
     const table = screen.getByRole("table", { name: "Funds in Equity" });

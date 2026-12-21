@@ -50,6 +50,19 @@ describe("Allocation: states", () => {
   });
 });
 
+describe("Allocation: footnote", () => {
+  it("says how much was sorted by category and the holdings date", () => {
+    const data = { ...fixture<AllocationResponse>("allocation_family"), by_category_pct: "41.5", holdings_as_of: "2026-09-30" };
+    setup({ data });
+    expect(screen.getByTestId("allocation-footnote")).toHaveTextContent("41.5% sorted by fund category, not holdings.");
+    expect(screen.getByTestId("allocation-footnote")).toHaveTextContent(/Holdings as of .*2026.* or later\./);
+  });
+  it("shows no footnote when every fund has holdings and no date is stored", () => {
+    setup({ data: { ...fixture<AllocationResponse>("allocation_family"), by_category_pct: null, holdings_as_of: null } });
+    expect(screen.queryByTestId("allocation-footnote")).toBeNull();
+  });
+});
+
 describe("Allocation: the donut and the legend", () => {
   it("titles the card and shows the compact total in the centre", () => {
     setup();
