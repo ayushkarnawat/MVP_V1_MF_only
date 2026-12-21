@@ -43,12 +43,15 @@ def part_a(db, scheme_id: uuid.UUID, user_id: uuid.UUID, sample: int) -> None:
     ids = [scheme_id] + [s for s in dict.fromkeys(held + others) if s != scheme_id]
     failures = defaultdict(list)
     ok = 0
+    ok_ids, bad_ids = [], []
     for sid in ids:
         try:
             overview(db, user_id, sid)
             ok += 1
+            ok_ids.append(sid)
         except Exception as exc:  # report the failure, never stop
             db.rollback()
+            bad_ids.append(sid)
             frames = traceback.extract_tb(exc.__traceback__)
             where = "%s:%s" % (frames[-1].filename.split("/app/")[-1], frames[-1].lineno) if frames else "?"
             name = db.get(Scheme, sid)
@@ -59,20 +62,41 @@ def part_a(db, scheme_id: uuid.UUID, user_id: uuid.UUID, sample: int) -> None:
         print("  %3d x %s" % (len(items), key))
         for line in items[:4]:
             print("        " + line)
+    # Is a missing stored expense ratio what separates failing funds from working ones?
+    from sqlalchemy import text as t
+    for label, ids_ in (("FAILED", bad_ids), ("OK", ok_ids)):
+        if ids_:
+            row = db.execute(t("SELECT count(*), count(*) FILTER (WHERE ter IS NULL) FROM explore_fund_metrics WHERE scheme_id = ANY(:i)"),
+                             {"i": ids_}).one()
+            pub = db.execute(t("SELECT count(DISTINCT scheme_id) FROM scheme_ter WHERE ter_value IS NOT NULL AND scheme_id = ANY(:i)"),
+                             {"i": ids_}).scalar()
+            print("  %s funds: %d tried; with a metrics row: %d, of which no stored TER: %d; with a published TER: %d" % (label, len(ids_), row[0], row[1], pub))
 
 
-def part_b(db, user_id: uuid.UUID, only_negative: bool = False) -> None:
+def part_b(db, user_id: uuid.UUID, only_negative: bool = False, live: bool = False) -> None:
     print("== B. Lifetime return, user %s... ==" % str(user_id)[:8])
     members = db.scalars(select(HouseholdMember).where(HouseholdMember.user_id == user_id)
                          .order_by(HouseholdMember.created_at, HouseholdMember.id)).all()
     groups = [("Family", [m.id for m in members])] + [("M%d" % (i + 1), [m.id]) for i, m in enumerate(members)]
     for label, ids in groups:
-        holdings = asyncio.run(compute_holdings(db, ids, allow_stale_today=True, stored_only=True))
+        # live=True follows the screen's own path (compute_holdings with its defaults); the default is the stored-prices path.
+        if live:
+            # The app keeps one shared web client tied to the event loop that first used it; each asyncio.run here makes a
+            # new loop, so drop the old client first (the app itself runs in a single loop and never hits this).
+            import app.services.dashboard.nav as nav_module
+            nav_module._nav_http_client = None
+            # Nothing may be saved: the live path normally commits missing fund prices to nav_history, so turn that
+            # commit into a no-op; the final rollback then discards them.
+            async def _no_commit(_db):
+                db.flush()
+            nav_module.commit_off_loop = _no_commit
+            db.commit = db.flush
+        holdings = asyncio.run(compute_holdings(db, ids) if live else compute_holdings(db, ids, allow_stale_today=True, stored_only=True))
         summary = calculate_dashboard_xirr(db, ids, holdings)
         value = sum((Decimal(h.current_value) for h in holdings if h.current_value is not None), Decimal(0))
         negative = summary.lifetime_xirr is not None and Decimal(summary.lifetime_xirr) < 0
         if only_negative and not negative:
-            print("-- %s: lifetime_xirr=%s (not negative, detail skipped)" % (label, summary.lifetime_xirr))
+            print("-- %s: value=%s lifetime_xirr=%s (not negative, detail skipped)" % (label, value, summary.lifetime_xirr))
             continue
         print("-- %s: holdings=%d value=%s lifetime_xirr=%s current_xirr=%s since_purchase=%s opening_lot=%s" % (
             label, len(holdings), value, summary.lifetime_xirr, summary.current_holdings_xirr,
@@ -96,23 +120,33 @@ def main() -> None:
     parser.add_argument("--scheme-id", default="00000000-0000-0000-0000-000000000000", help="the Nippon India Large Cap scheme id from the page address")
     parser.add_argument("--sample", type=int, default=60)
     parser.add_argument("--all-users", action="store_true", help="part B only: every user, detail only for negative returns")
+    parser.add_argument("--live", action="store_true", help="part B: use the screen's own live holdings path instead of stored prices; drops READ ONLY (nothing is committed)")
+    parser.add_argument("--user-prefix", default=None, help="part B: only the user whose id starts with this (e.g. e1e8c6ed)")
+    parser.add_argument("--detail", action="store_true", help="part B: print the flow detail even when the return is not negative")
     parser.add_argument("--skip-a", action="store_true", help="skip the Explore check (part A)")
     args = parser.parse_args()
     with SessionLocal() as db:
-        db.execute(__import__("sqlalchemy").text("SET TRANSACTION READ ONLY"))
+        if not args.live:
+            db.execute(__import__("sqlalchemy").text("SET TRANSACTION READ ONLY"))
         user_id = db.execute(select(HouseholdMember.user_id).join(Folio, Folio.household_member_id == HouseholdMember.id)
                              .group_by(HouseholdMember.user_id).order_by(func.count(Folio.id).desc()).limit(1)).scalar()
         print("user with most folios: %s..." % str(user_id)[:8])
+        from sqlalchemy import text as _t
+        before = db.execute(_t("SELECT count(*) FROM nav_history")).scalar()
         if not args.skip_a:
             part_a(db, uuid.UUID(args.scheme_id), user_id, args.sample)
         if args.all_users:
             users = [r[0] for r in db.execute(select(HouseholdMember.user_id).join(Folio, Folio.household_member_id == HouseholdMember.id)
                      .group_by(HouseholdMember.user_id).order_by(func.count(Folio.id).desc())).all()]
             for uid in users:
-                part_b(db, uid, only_negative=True)
+                if args.user_prefix and not str(uid).startswith(args.user_prefix):
+                    continue
+                part_b(db, uid, only_negative=not args.detail, live=args.live)
         else:
-            part_b(db, user_id)
+            part_b(db, user_id, live=args.live)
         db.rollback()
+        after = db.execute(_t("SELECT count(*) FROM nav_history")).scalar()
+        print("nav_history rows before=%s after=%s (%s)" % (before, after, "unchanged" if before == after else "CHANGED"))
 
 
 if __name__ == "__main__":
