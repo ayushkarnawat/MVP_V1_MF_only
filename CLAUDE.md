@@ -68,7 +68,8 @@ Older dated paragraphs that used to be here (Sept to Dec 2026) are in the git hi
 
 **Where things stand (18 Dec 2026):** the web app is feature complete for the current scope and deployed to the one
 staging environment (LeapSwitch VM, `ls-redesign.unifolio.in`, admin at `admin.unifolio.in`) at tag `qa-fixes-rc2`
-(`36a7d8f1`, branch `release/qa-fixes-2`, Alembic 0099). QA round 3 is under way. Details: `session.md`.
+(`36a7d8f1`, Alembic 0099). QA round 3 is under way. Since 21 Dec 2026 `leapswitch-redesign` is the one working line
+(branch rule in `AGENTS.md`). Details: `session.md`.
 
 **⚠ PRIORITY 1 — status not confirmed since the 10 Nov 2026 06:00 IST run date passed (outcome of that `fund-managers-monthly` run is not recorded in this checkout; ask the owner before calling it open or closed):** fund-manager factsheet access gaps. 10 fund houses (689 live funds) need a monthly hand import and 5 (33 funds) have no factsheet; no alert exists for a skipped month; AWS-blocking of the 40 "automatic" ones is only partly answered (the 28 Oct run from the LeapSwitch VM processed 34 of 40; HDFC 403 and JM 406 still blocked); HDFC's passive file is untested; the long-term fix (ask AMCs / license vendor data) is undecided. **When asked what's left, start here:** `DEFERRED_FEATURES.md`'s top section (to-do list in order) and `Docs/orchestration/subproject1-execution/a04-factsheet-access-gaps.html`.
 

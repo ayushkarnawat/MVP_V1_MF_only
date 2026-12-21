@@ -1,6 +1,6 @@
-# Session state: 2026-12-18 (current-state snapshot)
+# Session state: 2026-12-21 (current-state snapshot)
 
-**Status:** Current. **Last verified against code:** 2026-12-18 (`36a7d8f1`, tag `qa-fixes-rc2`, Alembic head **0099**).
+**Status:** Current. **Last verified against code:** 2026-12-21 (`leapswitch-redesign`; app code identical to tag `qa-fixes-rc2` = `36a7d8f1`, Alembic head **0099**).
 
 This file is overwritten each session. It says **where things stand now**, not how we got here. The permanent record is
 `log.md` (append-only), `decisions.md` (product and technical decisions), `backend.md` / `database.md` (backend and schema changes),
@@ -12,9 +12,9 @@ orchestration records. Read this file, then `CLAUDE.md` and `AGENTS.md`, before 
 
 The web app is feature complete for the current scope and **deployed to the one staging environment** (LeapSwitch VM,
 `ls-redesign.unifolio.in`, admin at `admin.unifolio.in`) at tag **`qa-fixes-rc2`** (`36a7d8f1dae94b14ff848be238dd5c7fedda85e8`,
-branch `release/qa-fixes-2`, deployed by the manager on 18 Dec 2026, no migration in that release). QA round 3 is under way:
+deployed by the manager on 18 Dec 2026, no migration in that release; since 21 Dec that code is merged into `leapswitch-redesign`). QA round 3 is under way:
 the automated half is done and passed; the owner's 45-minute manual list (M-01 to M-23) is the open gate.
-No production environment exists. Nothing is committed or pushed from this documentation refresh yet.
+No production environment exists.
 
 ## 2. What is built (modules)
 
@@ -41,9 +41,9 @@ Not built: see `DEFERRED_FEATURES.md` section A (SMS provider, GA4, Connected Ac
 
 ## 3. Code and release state
 
-- **Code truth:** branch `release/qa-fixes-2`, tag `qa-fixes-rc2` = `36a7d8f1` (17 Dec 2026); Alembic head **0099** (`stamp_duty_rule_source`).
+- **Code truth:** branch `leapswitch-redesign` (the one working line). Tag `qa-fixes-rc2` = `36a7d8f1` (17 Dec 2026) is what staging runs; Alembic head **0099** (`stamp_duty_rule_source`).
   Earlier in the QA round: `qa-fixes-rc1` = `8492aff0` (migrations 0098 admin reminders, 0099 Maharashtra stamp-duty rule source), `staging-rc8` = `f2dde553` (0097).
-- **Docs branch:** `leapswitch-redesign` (this worktree) carries the newest documents; its code folders are stale. The documentation refresh of 18 Dec 2026 (`Docs/doc-refresh/`) is uncommitted.
+- **Branch clean-up (21 Dec 2026, owner approved):** `release/qa-fixes-2` was merged into `leapswitch-redesign` (merge `f2fd9624`; only docs conflicted; the app code, front end and migrations are byte-identical to `qa-fixes-rc2`), then deleted. GitHub now has exactly five branches: `leapswitch-redesign` (working line, LeapSwitch VM), `feat/enhanced-ui` (AWS staging, frozen), `feat/leapswitch-staging` (old `ls-staging` link, frozen), `main` and `production` (unchanged since 26 Sep; not moved until the AWS move). Thirteen merged branches deleted on GitHub (unique files from `ui-round-2` and `batch/mf-m0` were first copied in, `94fd353a`); all local lane branches, all extra worktrees (Windows, `.claude/worktrees`, WSL), the five Aug-Sep stashes and about 19 GB of WSL test copies removed (WSL home keeps `~/cr6-fe` and `~/qa-venv`). Tags untouched. Full backup of every ref and stash from before: `D:\git-backups\2026-12-21\`. Rule: `AGENTS.md` "Branches and environments". The VM checkout stays on its local `leapswitch-redesign` at `qa-fixes-rc2`; the next deploy fetches a tag from the trunk.
 - **Tag history and meaning:** `Docs/Operations-and-Deployment.md` section 11.
 - **Test state on the tag:** backend 7,161 passed (+2,055 on the final fixes), Postgres-only 117 of 117, front end 10,378 tests, types and lint clean, both bundles build.
   Known gaps: five front-end contract tests fail on a clean checkout (test-only); CI does not run the Postgres-only tests. `Docs/Testing-Strategy.md`.
@@ -74,6 +74,11 @@ QA `2026-12-17-qa-round2-report.md`, `2026-12-18-qa-round3-report.md`. A deploy 
 7. Chain gold month line (F4) and Parag Parikh rank display (F6) to be confirmed in manual QA.
 8. Holdings-history backfill: dry runs done for 51 houses; no committed run.
 9. Items listed in `DEFERRED_FEATURES.md` section A.
+
+**Engineering, found 21 Dec (read-only VM checks, outputs in `/tmp/export-pending-check.txt` and `/tmp/diagnose_qa_dec21.txt` on the VM)**
+- Analytics "Export PDF" (20 Dec 13:14): failed after 60 s waiting; the one section that never finished is `analytics-scores`; one blocked request (`/css2`, the web-font stylesheet). No newer export in the last 72 h.
+- Explore "Fund at a glance": 65 of 145 schemes fail, all with `ValueError: x must belong to the peer set` at `app/services/metrics/library.py:272`, including the reported Nippon India Large Cap (`119492d1-...`).
+- Lifetime return: on the account with the most folios the returns are positive (family +115.8% p.a.; every cash flow is dated 2026, mostly opening balances), so the -17.9% report is not reproduced on that account; it may be a different account.
 
 **Manager**
 10. Confirm the 06:45 IST Explore metrics run and the 07:00 gold run on `qa-fixes-rc2`; SBI Liquid holdings (no November disclosure loaded); gold 24K rate gaps (25 dates listed in the 17 Dec record); two skipped RBI notices.
