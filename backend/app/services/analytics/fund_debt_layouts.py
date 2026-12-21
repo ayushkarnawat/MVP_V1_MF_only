@@ -4,7 +4,7 @@ from decimal import Decimal
 import re
 
 from app.services.analytics.fund_manager_layouts import (
-    _absl_scheme_heading, _axis_heading, _brand_line_heading, _canara_heading,
+    _absl_scheme_heading, _axis_nov2026_heading, _brand_line_heading, _canara_heading,
     _dsp_heading, _groww_heading,
 )
 
@@ -23,7 +23,8 @@ class DebtReading:
 _HEADINGS = {
     "abakkus": lambda p: _brand_line_heading(p, "Abakkus "),
     "absl": _absl_scheme_heading,
-    "axis": _axis_heading,
+    # Falls back to the pre-Nov 2026 upper-case "AXIS ..." title itself.
+    "axis": _axis_nov2026_heading,
     "canara": _canara_heading,
     "capitalmind": lambda p: _brand_line_heading(p, "Capitalmind "),
     "dsp": _dsp_heading,
@@ -34,16 +35,20 @@ _NUMBER = r"(\d+(?:\.\d+)?)"
 
 def _label_value(page: str, label: str) -> Decimal | None:
     # A complete labelled row only: do not read prose, holdings or NA's next row.
+    # Real PDF text ends lines with "\r\n" (pypdfium2), so "\r" counts as line-end space.
+    # Axis (Nov 2026) numbers the rows without a dot and puts the unit in brackets:
+    # "2 Average Maturity (days): 29".
     match = re.search(
-        rf"^[ \t]*(?:\d+\.[ \t]*)?{label}[ \t]*[*#@]*[ \t]*"
-        rf"(?:\((?:years|%)\))?[ \t]*:?[ \t]*(?:\n[ \t]*)?"
-        rf"{_NUMBER}[ \t]*(%|days?|years?)?[ \t]*[*#@]*[ \t]*$",
+        rf"^[ \t]*(?:\d+\.[ \t]*|\d+[ \t]+)?{label}[ \t]*[*#@]*[ \t]*"
+        rf"(?:\((years|days|%)\))?[ \t]*:?[ \t]*(?:\r?\n[ \t]*)?"
+        rf"{_NUMBER}[ \t]*(%|days?|years?)?[ \t]*[*#@]*[ \t\r]*$",
         page, re.M | re.I,
     )
     if match is None:
         return None
-    value = Decimal(match[1])
-    return value / Decimal(365) if (match[2] or "").lower() in {"day", "days"} else value
+    value = Decimal(match[2])
+    unit = (match[3] or match[1] or "").lower()
+    return value / Decimal(365) if unit in {"day", "days"} else value
 
 
 def read_debt_numbers(layout: str, pages: list[str], boxes=None) -> list[DebtReading]:
@@ -67,14 +72,16 @@ def read_debt_numbers(layout: str, pages: list[str], boxes=None) -> list[DebtRea
             modified, maturity, macaulay, ytm = map(Decimal, table.groups())
         else:
             ytm_label = {
-                "axis": r"Annualised Portfolio YTM",
+                # Nov 2026: "6 Yield to Maturity (%) 7.11" (also prints a separate
+                # "Annualized Portfolio Yield", which is not the YTM).
+                "axis": r"(?:Annualised Portfolio YTM|Yield to Maturity)",
                 "canara": r"Annualised Portfolio YTM",
                 "dsp": r"PORTFOLIO YTM",
             }.get(layout, r"(?:Yield to Maturity|YTM)")
             ytm = _label_value(page, ytm_label)
             modified = _label_value(page, r"Modified Duration")
             macaulay = _label_value(page, r"PORTFOLIO MACAULAY\s+DURATION" if layout == "dsp" else r"Macaulay Duration")
-            maturity = _label_value(page, r"RESIDUAL MATURITY" if layout == "axis" else r"Average Maturity")
+            maturity = _label_value(page, r"(?:RESIDUAL MATURITY|Average Maturity)" if layout == "axis" else r"Average Maturity")
         if all(value is None for value in (ytm, modified, macaulay, maturity)):
             continue
         page_number = getattr(pages, "page_numbers", range(1, len(pages) + 1))[index]

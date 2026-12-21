@@ -15,7 +15,8 @@ from app.services.analytics.fund_manager_layouts import LAYOUTS, SchemePage, Wor
 
 logger = logging.getLogger(__name__)
 NEEDS_BOXES = frozenset({"whiteoak", "uti", "groww", "franklin"})
-_LABEL = re.compile(r"^\s*[#*]*(?:(?:AMFI\s+)?Tier\s*(?:I|1)\s+|First\s+Tier\s+|Scheme\s+)?Benchmark(?:\s+(?:Name|Index))?\s*[:–-]?\s*(.*)$", re.I)
+# Axis (Nov 2026) marks the label itself: "Benchmark Name#: BSE 100 TRI".
+_LABEL = re.compile(r"^\s*[#*]*(?:(?:AMFI\s+)?Tier\s*(?:I|1)\s+|First\s+Tier\s+|Scheme\s+)?Benchmark(?:\s+(?:Name|Index))?\s*[#*]*\s*[:–-]?\s*(.*)$", re.I)
 _EXTRA = re.compile(r"^\s*[#*]*(?:Additional|Addl\.?)\s*(?:Benchmark)(?:\s+Index)?\s*[:–-]?\s*(.*)$", re.I)
 # UTI prints "Nifty200 Momentum 30" and "NIFTY50 Equal Weight" with the number straight after the
 # family name, and "Price of Gold" as the Gold ETF's benchmark.
@@ -56,7 +57,11 @@ def _name(lines: list[str], start: str, offset: int) -> str | None:
     # SBI/Axis performance rows put numbers after the declared name. Never
     # mistake a SIP value for a return (printed returns have a separate reader).
     text = re.split(r"(?<=TRI)\)?\s+(?=(?:NA|N/A|[+-]?\d+(?:\.\d+)?(?:%|\s)))", text, maxsplit=1)[0]
-    text = re.sub(r"\s*\(Tier 1\)\s*$", "", text, flags=re.I).strip()
+    # ITI (Nov 2026) runs a sentence on in its performance note: "Benchmark: Nifty 500 Multicap
+    # 50:25:25 TRI. Fund Managers: Mr. ..." -- the name ends at the full stop after TRI/Index.
+    text = re.split(r"(?<=TRI)\.\s+|(?<=Index)\.\s+", text, maxsplit=1)[0]
+    # "(Tier 1)", and Axis's "(AMFI tier I Benchmark)" (Nov 2026), label the name; not part of it.
+    text = re.sub(r"\s*\((?:AMFI\s+)?Tier\s*(?:1|I)(?:\s+Benchmark)?\)\s*$", "", text, flags=re.I).strip()
     return text if _START.match(text) else None
 
 
@@ -308,6 +313,10 @@ def benchmark_block(layout: str, text: str, words: list[Word] | None) -> tuple[s
         if not words:
             return None, None
         return _uti_block(words) if layout == "uti" else _groww_block(words)
+    if layout == "whiteoak" and re.search(r"(?mi)^[ \t]*Benchmark Name[ \t]+[A-Za-z0-9]", text):
+        # WhiteOak's Nov 2026 template prints "Benchmark Name BSE 500 TRI" as one text line under
+        # the title; the box reader below was built for the older card layout and misreads it.
+        return _text_block(text)
     if layout not in NEEDS_BOXES:
         return _text_block(text)
     if not words:
@@ -392,6 +401,39 @@ def read_benchmarks(layout: str, pages, boxes=None) -> list[BenchmarkReading]:
     return result
 
 
+_STANDARD_HEADER = re.compile(
+    r"Scheme\s+Returns\s*%?\s*[-(]?\s*Regular[^A-Za-z0-9]*Scheme\s+Returns\s*%?\s*[-(]?\s*Direct[^A-Za-z0-9]*"
+    r"Benchmark\s+Returns\s*%", re.I)
+_STANDARD_VALUE = r"(-|NA|N/A|[-+]?\d+(?:\.\d+)?%?)"
+
+
+def _standard_returns_table(text: str):
+    """SEBI's standard performance table, which Axis, ITI, Invesco, JM and WhiteOak print from Nov 2026:
+    columns "Scheme Returns % - Regular | Scheme Returns % - Direct | Benchmark Returns %", rows
+    "Returns for last 1 year 14.61% 16.35% 4.10%" (Axis wraps the label: "Returns for last 1 \nyear").
+    The benchmark is the third value. Fail closed unless the header order is printed and each of the
+    1, 3 and 5 year rows appears exactly once; "-" or NA is no value."""
+    empty = (None, None, None, None)
+    flat = " ".join(text.split())
+    header = _STANDARD_HEADER.search(flat)
+    if not header:
+        return empty
+    after = flat[header.end():]
+    values = []
+    for years in (1, 3, 5):
+        rows = re.findall(rf"Returns for (?:the )?last {years} years?\s+{_STANDARD_VALUE}\s+{_STANDARD_VALUE}\s+{_STANDARD_VALUE}(?![\d.%])",
+                          after, re.I)
+        if len(rows) != 1:
+            return empty
+        raw = rows[0][2]
+        values.append(None if raw.upper() in {"-", "NA", "N/A"} else Decimal(raw.rstrip("%")))
+    if all(value is None for value in values):
+        return empty
+    from app.services.analytics.amfi_factsheet_client import _latest_as_on
+    as_of = _latest_as_on([text], date.today())
+    return (*values, as_of) if as_of else empty
+
+
 def read_printed_returns(text: str, declared: str):
     """Fail closed unless the printed period order and benchmark row are clear.
 
@@ -403,7 +445,7 @@ def read_printed_returns(text: str, declared: str):
     empty = (None, None, None, None)
     header = re.search(r"\bPeriod\s+1 Year\s+3 Years\s+5 Years\s+Since Inception", text, re.I)
     if not header:
-        return empty
+        return _standard_returns_table(text)
     after = text[header.end():]
     # Limit to this table; never continue into a later SIP-performance table.
     after = re.split(r"SIP Performance|Past performance", after, maxsplit=1, flags=re.I)[0]
