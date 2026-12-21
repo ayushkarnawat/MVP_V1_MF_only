@@ -23,6 +23,12 @@ CASES = [
 ]
 
 
+@pytest.fixture(autouse=True)
+def _no_database(monkeypatch):
+    # These tests pass db=None; the peer data version (newest Explore metrics run) needs a real session.
+    monkeypatch.setattr(peers, "peer_data_version", lambda db: None)
+
+
 def _scheme():
     return SimpleNamespace(id=uuid.uuid4(), sebi_category="Large Cap", plan_type="DIRECT")
 
