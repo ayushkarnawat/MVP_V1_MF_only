@@ -44,6 +44,21 @@ Before writing any new staging deploy guide, read `Docs/orchestration/deploy-gui
 its lessons into the guide (look-gate allowed pages, searching every built file, reloading the AMFI cache,
 expected counts, race-test commands). Append new lessons there after each deploy.
 
+## Branches and environments (owner rule, 21 Dec 2026)
+
+GitHub keeps exactly five branches. Do not create long-lived branches beside them.
+
+| Branch | What it is | Rule |
+|---|---|---|
+| `leapswitch-redesign` | The one working line. Feeds the LeapSwitch (CloudPe) VM: `ls-redesign.unifolio.in` and `admin.unifolio.in`, checkout `/opt/unifolio-redesign`. | All work merges here. A deploy is a **tag** on this line (for example `qa-fixes-rc2`), never a separate release branch. |
+| `feat/enhanced-ui` | The branch the AWS staging (ECS) deploy guides used, Sep to Oct 2026. | Frozen. Do not commit to it. It is kept until AWS staging is brought up to date. |
+| `feat/leapswitch-staging` | Fed the first LeapSwitch link `ls-staging.unifolio.in` (Oct 2026). That link answers 404 since the VM moved to the redesign. | Frozen, kept for history. |
+| `main`, `production` | Unchanged since 26 Sep 2026. `main` is GitHub's default branch and the branch CI runs on. | Do not move them until the staging work is finished and the move to AWS starts; the owner then sets the main, production and AWS rule. |
+
+- Task branches, lane branches and worktrees (including `.claude/worktrees/agent-*` and WSL copies) are short-lived: delete them locally and on GitHub as soon as they are merged into `leapswitch-redesign`.
+- If a release needs isolating from unfinished work, cut a tag (or a short-lived branch that is merged back and deleted after the deploy), not a standing `release/*` branch.
+- The 21 Dec 2026 clean-up merged `release/qa-fixes-2` (the deployed `qa-fixes-rc2`) into `leapswitch-redesign` and deleted every other branch. A full backup of all refs and stashes from before it is at `D:\git-backups\2026-12-21\`.
+
 ## Setup commands
 
 Run from the repository root unless stated. Full test guidance: `Docs/Testing-Strategy.md`.
