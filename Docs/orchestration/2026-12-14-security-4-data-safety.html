@@ -140,6 +140,71 @@ button:focus-visible,summary:focus-visible,.o:focus-within{outline:2px solid var
 
 <div class="panel" id="p-plan" role="tabpanel" hidden>
 
+<section class="card">
+<h2>How we build it, in detail</h2>
+<p class="small">Added 21 Dec 2026 after reading the backend on <code>leapswitch-redesign</code> (routes, <code>get_data_user</code>, the search and fund-page routes, <code>request_guard.py</code>, <code>legal/registry.py</code>, the daily jobs). Read-only: nothing was run against staging. Numbers marked "starting value" are my proposals to tune from real logs, not facts.</p>
+
+<h3>What is exposed today</h3>
+<div class="callout"><p><b>Good:</b> every data route sits behind <code>get_data_user</code> or <code>get_current_user</code> (97 uses). The only open routes I found are sign-in, the public legal documents and two dev routes. Calculations (score, returns, XIRR, peers) run on the server; the browser only receives results.</p></div>
+<div class="callout bad"><p><b>The real scraping gap:</b> signing up costs only an email code, so "logged in" does not mean "trusted". The fund-page routes (<code>/fund-page/{scheme_id}/score</code>, <code>/insights</code>, <code>/peers</code>, <code>/overlap</code> and the rest, plus <code>/analytics/funds/{scheme_id}/score</code>) load <b>any</b> fund by id through <code>_scheme_or_404</code>, not only funds the user holds. Fund ids are random UUIDs, so they cannot be guessed, but any response that lists funds hands them out. I did not find a "list every fund" route in the files I read; confirm with the route inventory in step 1. If one exists, a single account could walk the whole fund universe and collect our scores and insights.</p></div>
+<div class="callout info"><p><b>Smaller than it looks:</b> <code>/household/search-index</code> returns only the signed-in user's own funds (name, AMC, category, manager, holders, SIP status). It is not a database dump. It needs a limit to protect the server, not to protect data. Also no source maps are configured in <code>vite.config</code>, so Vite's default (off) applies; verify the production build ships none.</p></div>
+
+<h3>The build, step by step</h3>
+<div class="tablewrap"><table>
+<tr><th>Step</th><th>What we do</th><th>How, exact files</th><th>What it stops</th></tr>
+<tr><td class="id">1</td><td><b>Map every route</b> before changing anything</td><td>New <code>backend/scripts/list_routes.py</code> walks the FastAPI route table and prints, per route: method and path, auth dependency, whether it takes a fund or member id, whether it returns a list, and whether the list is paged. A test fails if a new route is not classified.</td><td>Finds any bulk or "whole universe" route and any route that reads a fund the user does not hold. Nothing else below should be sized until this list exists.</td></tr>
+<tr><td class="id">2</td><td><b>Shared limiter</b> (finding F8)</td><td>New <code>backend/app/core/rate_limit.py</code>, stored in the database because production runs 3 workers (the existing OTP guard in <code>services/auth/request_guard.py</code> already uses database rows and an advisory lock; copy that pattern). Called from <code>api/fund_page.py</code>, <code>api/analytics.py</code>, <code>api/search.py</code>, <code>api/export.py</code>, <code>api/imports.py</code>. Per-user and per-IP windows; answers 429 with <code>Retry-After</code>; the frontend shows the one "Too many requests" message.</td><td>Fast bulk pulls. A script that fires thousands of requests a minute is stopped; a person clicking around never notices.</td></tr>
+<tr><td class="id">3</td><td><b>A separate cap on distinct funds read</b> per account</td><td>Same limiter, one extra bucket keyed on (user, <code>scheme_id</code>): count how many different funds an account opens per day. Starting value: a generous cap such as 150 distinct funds a day, then tune from the logs in step 4. Funds the user already holds do not count.</td><td>The slow scrape. Someone who walks every fund politely, one every few seconds, still has to touch thousands of different funds; a normal investor touches a handful beyond their own.</td></tr>
+<tr><td class="id">4</td><td><b>Record and watch</b> (finding F15)</td><td>New <code>security_events</code> table and <code>services/security_events.py</code> (the F15 plan on the other tab). Log limiter hits, the distinct-funds counter crossing 50% and 100% of its cap, bursts of 403/404, and rejected uploads. One daily email digest listing the top accounts by fund reads.</td><td>Silent scraping. Today nothing records it, so we could not tell it was happening or tune steps 2 and 3.</td></tr>
+<tr><td class="id">5</td><td><b>Return only what each screen needs</b></td><td>Use the step 1 list to compare each response model in <code>services/fund_page/schemas.py</code> and <code>services/search/schemas.py</code> with what the screen shows. Drop unused fields. Page or cap any list.</td><td>Over-sharing: data that no screen shows but a scraper would still collect.</td></tr>
+<tr><td class="id">6</td><td><b>Close the route map</b> (finding F31)</td><td><code>docs_url</code>, <code>redoc_url</code> and <code>openapi_url</code> set to <code>None</code> outside development in <code>backend/app/main.py</code>.</td><td>Reverse engineering by reading. Today the public <code>/openapi.json</code> lists about 327 routes with their parameters.</td></tr>
+<tr><td class="id">7</td><td><b>Plant tell-tales</b> so a copy can be proven</td><td>New <code>backend/scripts/seed_canaries.py</code>. Start with the safe kind: small deliberate quirks in <i>descriptive</i> curated text and in rounding-level digits of curated values, recorded in a private list. If the same quirk appears in someone else's product or data, it is ours. <b>Not</b> fake funds in the real tables at first: a fake fund would enter category averages and rankings and could spoil real numbers.</td><td>Proves copying after the fact. It does not prevent it. You choose which dataset gets them.</td></tr>
+<tr><td class="id">8</td><td><b>Say it in the Terms</b></td><td>Add a no-scraping, no-resale clause. The text lives in <code>services/legal/documents/</code>; <code>registry.py</code> hashes it and the version string must be bumped, after which every user is asked to accept again by itself. Today the versions are placeholders (<code>tos-placeholder-2026-10-01</code>). Needs counsel.</td><td>Gives a legal basis to act against a scraper; not a technical block.</td></tr>
+<tr><td class="id">9</td><td><b>Firewall and bot control, only if needed</b></td><td>Decide after two to four weeks of step 4 data. If the logs show scraping, put a web firewall in front (the Cloudflare option discussed on the post-quantum page would deliver both).</td><td>Distributed scrapers that spread across many IPs and accounts.</td></tr>
+<tr><td class="id">10</td><td><b>Not doing:</b> obfuscating the JavaScript</td><td>Nothing.</td><td>It slows a beginner for an hour, makes our own debugging harder and costs speed.</td></tr>
+</table></div>
+
+<h3>Who can see what, before and after</h3>
+<div class="ba">
+<div><h3>Before</h3><ol>
+<li>Anyone signs up with an email code.</li>
+<li>Any signed-in account can open any fund's score and insights by id.</li>
+<li>No shared limit across the 3 workers, and no count of how many funds an account reads.</li>
+<li>Nothing is recorded, so scraping would go unseen.</li>
+<li>The full route list is public at <code>/openapi.json</code>.</li>
+</ol></div>
+<div><h3>After</h3><ol>
+<li>Same sign-up.</li>
+<li class="new">Fund reads are counted per account and capped per day.</li>
+<li class="new">One shared limiter for all workers; fast bursts get a 429.</li>
+<li class="new">Limiter hits and unusual reading land in <code>security_events</code> and a daily email.</li>
+<li class="new">Route list closed; responses trimmed to what screens use.</li>
+</ol></div>
+</div>
+
+<h3>What this does and does not prevent</h3>
+<ul>
+<li><b>Reverse engineering the code:</b> the browser already has only the API shape and results. The scoring and analytics logic never reaches it, so reading the JavaScript does not reveal how a score is made. Closing the route map (step 6) removes the easy guide to the API.</li>
+<li><b>Scraping:</b> we make it slow, visible and provable (steps 2 to 4, 7, 8). We do not make it impossible. Anyone allowed to see a number on their screen can write it down; the aim is that nobody can copy the whole fund universe cheaply.</li>
+<li><b>One decision this raises:</b> should the deep fund pages (score, insights, peers) be open for funds a user does <i>not</i> hold? That is a product choice. Limiting them to held funds is the strongest protection but changes what users can do; the caps above keep today's behaviour. Raise it with the Explore work.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>How data safety and accuracy get fixed</h2>
+<div class="tablewrap"><table>
+<tr><th>Item</th><th>Today (from the code)</th><th>What we do and how</th></tr>
+<tr><td class="id">F12</td><td>PAN and lookup keys: one key, ciphertext has no key id.</td><td>Change <code>services/import_/crypto.py</code> to store a version marker, key id, nonce and data. Old values read as key 0, so nothing breaks. Add a "previous key" slot in <code>config.py</code>, a start-up check in <code>main.py</code> that the secrets differ, and a resumable re-encrypt script that rewraps rows in batches. Same pattern the Vault key already follows.</td></tr>
+<tr><td class="id">F17</td><td>Backups are plain database dumps in object storage.</td><td>In <code>deploy/leapswitch/scripts/backup.sh</code> encrypt each dump with <code>age</code> before upload; <code>restore.sh</code> decrypts. The private key is held by two named people. Then do one restore drill into a scratch database to prove it works (finding F32).</td></tr>
+<tr><td class="id">Retention</td><td>CAS files are kept 30 days (<code>CAS_FILE_RETENTION_DAYS</code> in <code>file_storage.py</code>); in-memory upload buffers expire after 15 minutes; a daily job (<code>delete_expired_accounts_daily.py</code>) removes accounts past their deletion window; logs are kept 7 days.</td><td>Write one table: each data type, how long it lives, why, and what deletes it. Add the missing piece, which is backups: decide how many days a backup lives, so a deleted account disappears from every backup within that period. The number, and the log period against the one-year expectation (F23), are decisions for you and counsel.</td></tr>
+<tr><td class="id">F23</td><td>Privacy policy and terms are placeholders; no data export; consent can be withdrawn only by deleting the account.</td><td>Replace the documents under <code>services/legal/documents/</code> and bump versions in <code>registry.py</code> (everyone re-accepts). Build a data-export route that returns the user's own records. Add consent withdrawal (finding F9). Duties start May 2027.</td></tr>
+<tr><td class="id">F24</td><td>The import gate checks each fund at upload. Nothing watches the data afterwards.</td><td>New daily job in <code>backend/scripts/jobs/</code>, written like the existing <code>refresh_*_daily.py</code> jobs. It runs plain database checks and sends one report: <b>stale NAV</b> (a fund's latest NAV older than a set number of business days); <b>big jumps</b> (one-day NAV move above a threshold, flagged for a person, not auto-fixed); <b>duplicate transactions</b> (same folio, date, amount, units and type); <b>invariants per portfolio</b> (units times NAV equals value, invested minus withdrawn matches the FIFO lots, XIRR inside a sane range); <b>units versus the last statement</b> (closing units from the latest import against what we compute). All maths in <code>Decimal</code>, never <code>float</code>. Thresholds are starting values until we see a week of real output.</td></tr>
+<tr><td class="id">As-of</td><td>Figures do not always show their date.</td><td>Add an "as of" stamp next to each headline number, taken from the NAV date the number used. Small frontend change.</td></tr>
+<tr><td class="id">Hidden scenarios</td><td>No independent check of expected numbers.</td><td>The Dark Factory scenario lane keeps checking known-answer portfolios every night, which catches a wrong calculation the daily watcher cannot see.</td></tr>
+</table></div>
+<p class="small">What this does not cover: the legal numbers (how many days, what counts as a breach) need counsel, and the thresholds above need a real week of data before they are fixed.</p>
+</section>
+
 <details>
 <summary>D. Anti-copy and scraping <span class="hint">Protect the valuable part, not the JavaScript</span></summary>
 <div class="body">
