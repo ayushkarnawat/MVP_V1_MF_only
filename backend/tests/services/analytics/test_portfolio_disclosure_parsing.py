@@ -304,6 +304,45 @@ def test_find_header_row_matches_pct_to_aum_header():
     assert result[1]["pct_to_nav"] == 5
 
 
+def _hsbc_nov2026_rows(title):
+    # Shape of HSBC's Nov 2026 per-scheme workbooks: the weight column is spelled out
+    # ("Percentage to Net Assets", no "%"), and the full title sits on row 2.
+    return [["HSBC Mutual Fund"], [title],
+            [f"{title}(An open ended fund of fund scheme investing in HSBC Global Investment Funds)"],
+            ["Portfolio Statement as of November 30, 2026"], [],
+            ["Name of the Instrument", "ISIN", "Rating/Industries", "Quantity", "Market Value\n (Rs in Lacs)",
+             "Percentage to Net Assets", "Yield of the Instrument (%)", "YTC @"],
+            ["Foreign Mutual Fund Units"],
+            ["HSBC GIF Asia Pacific Ex Japan Equity High Dividend", "LU0000000001", "", 1000, 980.50, 98.05],
+            ["TREPS", "", "", "", 19.50, 1.95],
+            ["Grand Total", "", "", "", 1000.00, 100.00]]
+
+
+def test_find_header_row_matches_spelled_out_percentage_to_net_assets():
+    rows = _hsbc_nov2026_rows("HSBC Brazil Fund")
+    result = find_header_row(rows)
+    assert result is not None
+    assert result[0] == 5
+    assert result[1]["pct_to_nav"] == 5
+    assert result[1]["market_value"] == 4
+
+
+def test_hsbc_nov2026_workbook_parses_and_keeps_ex_japan_in_title():
+    # "(Ex Japan)" is part of the name, not an "(ex: old name)" note: the title must not be cut
+    # to "HSBC Asia Pacific".
+    [sheet] = parse_workbook(_xlsx_bytes({"HOAPDF": _hsbc_nov2026_rows("HSBC Asia Pacific (Ex Japan) Dividend Yield Fund")}))
+    assert sheet.error is None
+    assert len(sheet.holdings) == 2
+    assert sum(h.pct_to_nav for h in sheet.holdings) == Decimal("100.00")
+    assert sheet.holdings[0].market_value == Decimal("98050000.00")
+    assert sheet.title_candidates == ("HSBC Asia Pacific (Ex Japan) Dividend Yield Fund",)
+
+
+def test_title_ex_former_name_note_still_cut_when_name_survives():
+    [sheet] = parse_workbook(_xlsx_bytes({"S1": [["Fund A Flexi Cap Fund (ex: Fund A Multi Cap Fund)"], *_HOLDING_ROWS]}))
+    assert sheet.title_candidates == ("Fund A Flexi Cap Fund",)
+
+
 def test_parse_sheet_rows_stops_at_total_catches_sub_total_and_stamps_asset_type():
     _, columns = find_header_row(_HOLDING_ROWS)
     holdings = parse_sheet_rows(_HOLDING_ROWS[1:], columns, Decimal("100000"))

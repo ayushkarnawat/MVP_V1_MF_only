@@ -8,6 +8,7 @@ and optionally its word boxes, returning one SchemePage, several SchemePages, or
 no schemes. The registry (fund_manager_resolvers.py) selects each AMC's layout."""
 from __future__ import annotations
 
+import inspect
 import re
 from dataclasses import dataclass, field
 from typing import Callable
@@ -103,11 +104,15 @@ def bullets_slash(page: str) -> list[dict] | None:
 
 def hdfc_table(page: str) -> list[dict] | None:
     """HDFC: "FUND MANAGER ¥ / Name Since Total Exp / Rahul Baijal July 29, 2022 Over 25 years /
-    Bhagyesh Kagalkar (Gold/Silver Instruments) August 26,2026 …" -- no Mr., dates wrap."""
-    block = re.search(r"FUND MANAGER\s*¥?(.*?)(?:DATE OF ALLOTMENT|NAV\s*\(|ASSETS UNDER)", page, re.S)
+    Bhagyesh Kagalkar (Gold/Silver Instruments) August 26,2026 …" -- no Mr., dates wrap.
+
+    Nov 2026: the header reads "Name Managing Since Total Exp" (left glued to the first name,
+    "Name Managing Since Total Exp Rahul Baijal", until both headers were stripped) and the
+    block can run straight into "MINIMUM INVESTMENT" with no allotment/NAV/AUM line between."""
+    block = re.search(r"FUND MANAGER(?: DETAILS)?\s*¥?(.*?)(?:DATE OF ALLOTMENT|NAV\s*\(|ASSETS UNDER|MINIMUM INVESTMENT)", page, re.S)
     if not block:
         return None
-    text = " ".join(block.group(1).split()).replace("Name Since Total Exp", " ")
+    text = re.sub(r"Name\s+(?:Managing\s+)?Since\s+Total\s+Exp", " ", " ".join(block.group(1).split()))
     managers = [
         # A bracketed "(Ashish Shah w.e.f September 11, 2026)" announces a handover, not a role:
         # the file describes the fund at its month-end, so the listed manager stays.
@@ -1150,6 +1155,185 @@ def _reader(managers: Callable[[str], list[dict] | None], heading: Callable[[str
     return read
 
 
+# --- November 2026 templates -------------------------------------------------------------
+# Found 21 Dec 2026 on the 30 Nov 2026 factsheets: Trust, Invesco, Kotak, JM, WhiteOak and Axis
+# moved to SEBI-style "Name of Fund Manager(s) / Total Experience / Managing Since" blocks and the
+# old readers read 0 scheme pages, so the monthly import rejected the files as 'not_a_factsheet'.
+# Each new reader is a fallback tried only when the AMC's old reader reads nothing from a page
+# (the older layouts' fixtures keep passing unchanged), except ITI, whose new reader goes first
+# because the old one reads a partial manager list from the new pages (Balanced Advantage lost
+# Nilay Dalal, Arbitrage lost Animesh Singh).
+
+_HONORIFIC = r"(?:Mr|Ms|Mrs|Dr)\."
+
+
+def _joined(page: str) -> str:
+    return " ".join(page.split())
+
+
+def _role(raw: str | None) -> str | None:
+    return " ".join(raw.split()) if raw else None
+
+
+def _sebi_people(text: str, since_label: str, date_pattern: str) -> list[dict]:
+    """"Mr. X [(role)] Total Experience: N years <since_label> <date>", one match per person."""
+    return [{"name": _clean_name(m.group(1)), "role": _role(m.group(2)), "since_raw": " ".join(m.group(3).split())}
+            for m in re.finditer(rf"({_HONORIFIC}\s*[A-Za-z.' ]+?)\s*(?:\(([^)]+)\))?\s*Total Experience\s*:?\s*\d+\s*[Yy]ears?\s*"
+                                 rf"{since_label}\s*({date_pattern})", text)]
+
+
+def iti_nov2026(page: str) -> list[dict] | None:
+    """ITI Nov 2026: "FUND MANAGER Mr. Rohan Korde Total Experience: 18 years Managing Since 04-Nov-24"
+    (some pages print "Managing\\nSince (08-May-26)"; U+FFFE can stand in for the hyphens)."""
+    if "SCHEME DETAILS" not in page and "QUANTITATIVE DATA" not in page:
+        return None
+    block = re.search(r"FUND MANAGER\s*(.*?)(?:PORTFOLIO DETAILS|AUM \(in|NAV as on|FUND PERFORMANCE|LOAD STRUCTURE|$)", page, re.S)
+    if not block:
+        return None
+    return _sebi_people(_joined(block.group(1)), r"Managing Since\s*:?\s*\(?",
+                        r"\d{1,2}[-\ufffe][A-Za-z]{3}[-\ufffe]\d{2,4}|" + _DATE) or None
+
+
+def trust_nov2026(page: str) -> list[dict] | None:
+    """Trust Nov 2026: "Name of Fund Managers Mr. X Total Experience: N years Managing Since: 1st February, 2024"
+    or "... Managing Since: Inception" (kept as printed; the date parser leaves it unparsed)."""
+    block = re.search(r"Name of Fund Managers?(.*?)(?:Lump sum Amount|Minimum Investment|Entry Load|$)", page, re.S)
+    if not block:
+        return None
+    return _sebi_people(_joined(block.group(1)), r"Managing Since\s*:?\s*\(?",
+                        r"\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+,?\s+\d{4}|Inception") or None
+
+
+def invesco_nov2026(page: str) -> list[dict] | None:
+    """Invesco Nov 2026: "Name of Fund Managers: Mr. X Total Experience 20 Years Experience in managing this
+    fund: Since March 01, 2025"."""
+    block = re.search(r"Name of Fund Managers?\s*:(.*?)(?:Lumpsum Amount|NAV/Unit|Minimum Investment|$)", page, re.S)
+    if not block:
+        return None
+    return _sebi_people(_joined(block.group(1)), r"Experience in managing this fund\s*:\s*Since", r"[A-Za-z]+ \d{1,2}, \d{4}") or None
+
+
+def kotak_nov2026(page: str) -> list[dict] | None:
+    """Kotak Nov 2026: "Name of Fund Manager: Mr. X Managing Since: 01-Jan-24 Total Experience: 20 years".
+    "Total Experience" and "Managing Since" come in either order. A handover prints
+    "Ceased as Fund Manager w.e.f.: 09-Nov-26" in the outgoing manager's segment: that manager is
+    skipped (the file describes the fund at its month-end)."""
+    block = re.search(r"Name of Fund Managers?\s*:(.*?)(?:NAV/Unit|Fund Manager And Experience|Minimum Investment|$)", page, re.S)
+    if not block:
+        return None
+    managers = []
+    for segment in re.split(rf"(?={_HONORIFIC})", _joined(block.group(1))):
+        name = re.match(rf"({_HONORIFIC}\s*[A-Za-z.' ]+?)\s*(?:\(([^)]+)\))?\s*(?:Total Experience|Managing Since|Ceased)", segment)
+        if not name or re.search(r"\bCeased\b", segment, re.I):
+            continue
+        since = re.search(r"Managing Since\s*:?\s*(\d{1,2}-[A-Za-z]{3,9}-\d{2,4}|\d{1,2}(?:st|nd|rd|th)? [A-Za-z]+,? \d{4}|" + _DATE + ")", segment)
+        managers.append({"name": _clean_name(name.group(1)), "role": _role(name.group(2)), "since_raw": since.group(1) if since else None})
+    return managers or None
+
+
+def _kotak_nov2026_heading(page: str) -> str:
+    # The Nov 2026 page prints its top-10 holdings (often other Kotak funds) above the title, so
+    # the first "KOTAK " line can be a holding. The title is the upper-case KOTAK line(s) directly
+    # above the scheme-type sentence ("An open-ended ..." or "Large cap fund - An open-ended ...").
+    lines = [line.strip() for line in page.splitlines() if line.strip()]
+    for i, line in enumerate(lines):
+        if not line.startswith("KOTAK ") or re.search(r"\d+\.\d+$", line):
+            continue
+        title, j = line, i + 1
+        while j < len(lines) and lines[j].isupper() and not re.search(r"\d+\.\d+$", lines[j]) and j - i < 3:
+            title, j = f"{title} {lines[j]}", j + 1
+        if j < len(lines) and re.search(r"\ban open[- ]ended\b", lines[j], re.I):
+            return " ".join(title.split(" (")[0].split())
+    # Otherwise the first KOTAK line that is neither a holding (ends in a weight) nor a company.
+    kept = "\n".join(line for line in page.splitlines()
+                     if not re.search(r"\d+\.\d+\s*$", line.strip()) and not re.search(r"\b(?:LTD|LIMITED)\b", line, re.I))
+    return _brand_line_heading(kept, "KOTAK ")
+
+
+def jm_nov2026(page: str) -> list[dict] | None:
+    """JM Nov 2026: a table "Name of the Fund Managers Total Experience Managing Since / Mr. X 20 years Dec 2024"."""
+    block = re.search(r"Name of the Fund\s+Managers\s+Total\s+Experience\s+Managing\s+Since(.*?)(?:Fund Details|Fund Manager Details|$)", page, re.S)
+    if not block:
+        return None
+    return [{"name": _clean_name(m.group(1)), "role": _role(m.group(2)), "since_raw": m.group(3)}
+            for m in re.finditer(rf"({_HONORIFIC}\s*[A-Za-z.' ]+?)\s*(?:\(([^)]+)\))?\s*\d+\s*years\s+([A-Za-z]{{3,9}}\.? \d{{4}})",
+                                 _joined(block.group(1)))] or None
+
+
+def _jm_nov2026_heading(page: str) -> str:
+    old = _jm_heading(page)
+    if old:
+        return old
+    # Nov 2026: the title sits right above "Additional Information pertaining to Portfolio".
+    title = re.search(r"(?m)^(JM [^\n]+?)\s*\n\s*Additional Information pertaining", page)
+    return " ".join(title.group(1).split()) if title else ""
+
+
+def whiteoak_nov2026(page: str) -> list[dict] | None:
+    """WhiteOak Nov 2026: "Fund Manager Details / Mr. X (Equity) 22 Years Sep 1, 2022 ... *Brief inference"."""
+    if not _whiteoak_heading(page):
+        return None
+    block = re.search(r"Fund Manager Details(.*?)(?:\*Brief inference|$)", page, re.S)
+    if not block:
+        return None
+    return [{"name": _clean_name(m.group(1)), "role": _role(m.group(2)), "since_raw": m.group(3)}
+            for m in re.finditer(rf"({_HONORIFIC}\s*[A-Za-z.' ]+?)\s*(?:\(([^)]+)\))?\s*\d+\s*Years\s+({_DATE})", _joined(block.group(1)))] or None
+
+
+def _axis_nov2026_heading(page: str) -> str:
+    old = _axis_heading(page)
+    if old:
+        return old
+    # Nov 2026: a mixed-case "Axis ..." title. Equity pages open with it, directly above the
+    # "Past Performance is not an indicator" running line; debt pages print it mid-page, at most
+    # three lines above "Type of Scheme:".
+    lines = [line.strip() for line in page.splitlines() if line.strip()]
+    for i, line in enumerate(lines[:-1]):
+        if line.startswith("Axis ") and lines[i + 1].startswith("Past Performance is not an indicator"):
+            return line
+    for i, line in enumerate(lines):
+        if line.startswith("Type of Scheme:"):
+            for prev in reversed(lines[max(0, i - 3):i]):
+                if prev.startswith("Axis ") and not prev.endswith((",", ".")):
+                    return prev
+    return ""
+
+
+def axis_nov2026(page: str) -> list[dict] | None:
+    """Axis Nov 2026: "Name of Fund Managers Total Experience Managing Since / Mr. X 20 Years 01.06.24"."""
+    if not _axis_nov2026_heading(page):
+        return None
+    block = re.search(r"Name of Fund\s+Managers\s+Total\s+Experience\s+Managing\s+Since(.*?)(?:Minimum Investment|$)", page, re.S)
+    if not block:
+        return None
+    # dd.mm.yy is written as dd-mm-20yy so _parse_managing_since's "%d-%m-%Y" reads it day-first
+    # (Indian files never print month-first).
+    return [{"name": _clean_name(m.group(1)), "role": _role(m.group(2)), "since_raw": f"{m.group(3)}-{m.group(4)}-20{m.group(5)}"}
+            for m in re.finditer(rf"({_HONORIFIC}\s*[A-Za-z.' ]+?)\s*(?:\(([^)]+)\))?\s*\d+\s*Years\s+(\d{{2}})\.(\d{{2}})\.(\d{{2}})",
+                                 _joined(block.group(1)))] or None
+
+
+def _first_reading(*readers: Callable[..., SchemePage | list[SchemePage] | None]) -> Callable[..., SchemePage | list[SchemePage] | None]:
+    """The first reader that reads a scheme from the page wins (page-level, so a new template's
+    reader never mixes its managers with an old reader's heading)."""
+    def takes_words(reader) -> bool:
+        try:
+            inspect.signature(reader).bind("", None)
+            return True
+        except TypeError:
+            return False
+    word_readers = {id(reader) for reader in readers if takes_words(reader)}
+
+    def read(page: str, words: list[Word] | None = None):
+        found = None
+        for reader in readers:
+            found = reader(page, words) if id(reader) in word_readers else reader(page)
+            if found:
+                return found
+        return found
+    return read
+
+
 # One reader per AMC: a manager layout plus where that AMC prints the scheme name.
 # Task 8 adds an entry per onboarded AMC (reusing a layout where the shape matches).
 LAYOUTS: dict[str, Callable[..., SchemePage | list[SchemePage] | None]] = {
@@ -1165,19 +1349,21 @@ LAYOUTS: dict[str, Callable[..., SchemePage | list[SchemePage] | None]] = {
     "motilal": _reader(motilal_managers, _motilal_heading),
     "ask": _reader(ask_managers, lambda p: _brand_line_heading(p, "ASK Liquid Fund")),
     "bandhan": _reader(bullets_slash, _bandhan_heading),
-    "invesco": _reader(invesco_managers, _invesco_heading),
-    "jm": _reader(jm_managers, _jm_heading),
+    "invesco": _first_reading(_reader(invesco_managers, _invesco_heading), _reader(invesco_nov2026, _invesco_heading)),
+    "jm": _first_reading(_reader(jm_managers, _jm_heading), _reader(jm_nov2026, _jm_nov2026_heading)),
     "360": one360_page,
     "angel": _reader(angel_managers, lambda p: _run7_heading(p, "Angel One ")),
     "boi": _reader(boi_managers, lambda p: _run7_heading(p, "Bank of India ")),
     "baroda": _reader(baroda_managers, lambda p: _run7_heading(p, "Baroda BNP Paribas ")),
     "franklin": franklin_pages,
     "jio": _reader(jio_managers, lambda p: _run7_heading(p, "JioBlackRock ")),
-    "axis": axis_pages,
+    "axis": _first_reading(axis_pages, _reader(axis_nov2026, _axis_nov2026_heading)),
     "icici": icici_pages,
-    "iti": _reader(iti_managers, lambda p: _brand_line_heading(p, "ITI ")),
-    "trust": _reader(trust_managers, lambda p: _brand_line_heading(p, "TRUSTMF ")),
-    "whiteoak": _reader(whiteoak_managers, _whiteoak_heading),
+    "iti": _first_reading(_reader(iti_nov2026, lambda p: _brand_line_heading(p, "ITI ")),
+                          _reader(iti_managers, lambda p: _brand_line_heading(p, "ITI "))),
+    "trust": _first_reading(_reader(trust_managers, lambda p: _brand_line_heading(p, "TRUSTMF ")),
+                            _reader(trust_nov2026, lambda p: _brand_line_heading(p, "TRUSTMF "))),
+    "whiteoak": _first_reading(_reader(whiteoak_managers, _whiteoak_heading), _reader(whiteoak_nov2026, _whiteoak_heading)),
     "choice": _reader(choice_managers, _choice_heading),
     "pgim": _reader(pgim_managers, _pgim_heading),
     "uti": _reader(uti_managers, _uti_heading),
@@ -1202,6 +1388,6 @@ LAYOUTS: dict[str, Callable[..., SchemePage | list[SchemePage] | None]] = {
     "nippon": _reader(bullets_slash, lambda p: _brand_line_heading(p, "Nippon India")),
     "edelweiss": _reader(bullets_slash, _first_line_heading),
     "hdfc": _reader(hdfc_table, _first_line_heading),
-    "kotak": _reader(kotak_line, lambda p: _brand_line_heading(p, "KOTAK ")),
+    "kotak": _first_reading(_reader(kotak_line, lambda p: _brand_line_heading(p, "KOTAK ")), _reader(kotak_nov2026, _kotak_nov2026_heading)),
     "absl": _reader(absl_line, lambda p: _brand_line_heading(p, "Aditya Birla Sun Life")),
 }

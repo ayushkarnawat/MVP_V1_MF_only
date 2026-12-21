@@ -34,7 +34,8 @@ _HEADER_PATTERNS = {
     "ytm": re.compile(r"^(?!.*\b(?:call|ytc)\b)(?:ytm\b|%?\s*yield\b)", re.I),
     "quantity": re.compile(r"\bquantity\b", re.I),
     "market_value": re.compile(r"(?:market|mkt)[ /-]*(?:fair[ /-]*)?val(?:ue)?", re.I),
-    "pct_to_nav": re.compile(r"%\s*(?:to|of)?\s*(?:net\s*)?(?:asset|nav|aum)", re.I),
+    # HSBC (Nov 2026) spells the symbol out: "Percentage to Net Assets".
+    "pct_to_nav": re.compile(r"(?:%|\bpercent(?:age)?)\s*(?:to|of)?\s*(?:net\s*)?(?:asset|nav|aum)", re.I),
     # A per-holding date column (DSP and The Wealth Company, Nov 2026). Anchored, so "Yield to
     # Maturity", "Residual Maturity (Years)" and swap tables' "Maturity/Next Interest Fixing" stay out.
     "maturity_date": re.compile(r"^(?:maturity\s*date|date\s+of\s+maturity|maturity)\s*[*#@^~]*$", re.I),
@@ -322,7 +323,11 @@ def _title_candidates(rows):
             if statement:
                 text = statement.group(1)
             text = re.split(r'\s*(?:\(|[-–]\s*)?\bAn?\s+open[- ]ended\b', text, maxsplit=1, flags=re.I)[0].strip(' -–(')
-            text = re.split(r'\s*\(\s*(?:formerly|erstwhile|erst\b|an?\b|ex\b\s*:?)', text, maxsplit=1, flags=re.I)[0].strip()
+            cut = re.split(r'\s*\(\s*(?:formerly|erstwhile|erst\b|an?\b|ex\b\s*:?)', text, maxsplit=1, flags=re.I)[0].strip()
+            # "(Ex Japan)" is part of a name, not a former name: "HSBC Asia Pacific (Ex Japan) Dividend
+            # Yield Fund" (Nov 2026) would be cut to "HSBC Asia Pacific". Keep the cut only when what
+            # is left still reads as a scheme name.
+            text = cut if re.search(r'\b(?:fund|ETF|FOF|FMP|plan|scheme)\b', cut, re.I) else text
             text = re.split(r'\s+\b(?:AS ON|FOR THE (?:MONTH|PERIOD)|PORTFOLIO AS)\b', text, maxsplit=1, flags=re.I)[0].strip()
             if (not text or not re.search(r'[A-Za-z]', text)
                     or re.search(r'\bmutual fund\b', text, re.I)
