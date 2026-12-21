@@ -7,7 +7,7 @@ export const TAX_GAINS_COPY = {
   st: "Realised short-term", lt: "Realised long-term", tax: "Estimated tax", unrealised: "Unrealised gain",
   equitySt: "Equity STCG at {rate}%", exemption: "₹{exempt} exempt · ₹{taxable} taxable", cessIncluded: "Incl. {rate}% cess · indicative", unrealisedSplit: "₹{lt} long-term · ₹{st} short-term",
   byAmc: "Realised gains by fund house", longTerm: "Long-term", shortTerm: "Short-term", estimate: "How the estimate is worked out",
-  ltAbove: "LTCG above ₹{exemption} at {rate}%", debtGains: "Debt fund gains at your slab", cess: "Cess {rate}%", setSlab: "Set your tax slab",
+  ltAbove: "LTCG above ₹{exemption} at {rate}%", debtGains: "Debt fund gains at your slab", debtGainsAtRate: "Debt fund gains at your slab, {rate}%", cess: "Cess {rate}%", setSlab: "Set your tax slab",
   lots: "Lots sold this year", realised: "Realised", unrealisedView: "Unrealised", headers: ["Fund", "Bought", "Sold", "Units", "Cost", "Sale value", "Term", "Gain"],
   unrealisedHeaders: ["Fund", "Bought", "Units", "Cost", "Value", "Term", "Gain", "Long-term on"], ltChip: "LT", stChip: "ST", grandfathered: "LT · grandfathered", unknown: "Unknown", needsDate: "Needs date",
   unknownOne: "1 sale can't be counted yet.", unknownMany: "{n} sales can't be counted yet.",

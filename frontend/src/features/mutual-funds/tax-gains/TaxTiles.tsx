@@ -17,7 +17,9 @@ export function TaxTiles({ data }: TaxTilesProps) {
   ) : null;
 
   const stSub = has_sales
-    ? TAX_GAINS_COPY.equitySt.replace("{rate}", formatRatePercent(tiles.stcg_rate))
+    ? tiles.rates.equity_stcg !== null
+      ? TAX_GAINS_COPY.equitySt.replace("{rate}", formatRatePercent(tiles.rates.equity_stcg))
+      : null
     : TAX_GAINS_COPY.nothingSold;
 
   const ltSub = has_sales
@@ -29,7 +31,9 @@ export function TaxTiles({ data }: TaxTilesProps) {
     : TAX_GAINS_COPY.unusedExemption.replace("{amount}", formatBareRupees(tiles.exemption));
 
   const taxSub = has_sales
-    ? TAX_GAINS_COPY.cessIncluded.replace("{rate}", formatRatePercent(tiles.cess_rate))
+    ? tiles.rates.cess !== null
+      ? TAX_GAINS_COPY.cessIncluded.replace("{rate}", formatRatePercent(tiles.rates.cess))
+      : null
     : TAX_GAINS_COPY.noSales;
 
   const unrealisedSub =
@@ -45,7 +49,7 @@ export function TaxTiles({ data }: TaxTilesProps) {
         <div data-testid="mf-tg-tile-st" className={`${styles.card} ${styles.tileCard}`}>
           <div className={styles.eyebrow}>{TAX_GAINS_COPY.st}</div>
           <div className={styles.tileValue}>{formatRupees(tiles.realised_st)}</div>
-          <div className={styles.tileSub}>{stSub}</div>
+          {stSub && <div className={styles.tileSub}>{stSub}</div>}
           {salesPartial}
         </div>
       )}
@@ -63,7 +67,7 @@ export function TaxTiles({ data }: TaxTilesProps) {
         <div data-testid="mf-tg-tile-tax" className={`${styles.card} ${styles.tileCard}`}>
           <div className={styles.eyebrow}>{TAX_GAINS_COPY.tax}</div>
           <div className={styles.tileValue}>{formatRupees(tiles.estimated_tax)}</div>
-          <div className={styles.tileSub}>{taxSub}</div>
+          {taxSub && <div className={styles.tileSub}>{taxSub}</div>}
           {surchargeNotice && (
             <div data-testid="mf-tg-surcharge-notice" className={styles.tileSub}>
               {surchargeNotice}

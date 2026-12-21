@@ -23,7 +23,9 @@ export interface MemberTaxPart {
 }
 export interface TaxTiles {
   realised_st: string | null; realised_lt: string | null; lt_exempt: string | null; lt_taxable: string | null; estimated_tax: string | null;
-  unrealised: string | null; unrealised_lt: string | null; unrealised_st: string | null; stcg_rate: string; ltcg_rate: string; cess_rate: string; exemption: string;
+  unrealised: string | null; unrealised_lt: string | null; unrealised_st: string | null;
+  rates: { equity_stcg: string | null; equity_ltcg: string | null; cess: string | null };
+  exemption: string;
 }
 export interface TaxGainsResponse {
   tax_year: string; year_label: string; available_years: string[]; rule_version: string; rule_reviewed: boolean; rules_ca_reviewed?: boolean; parts: MemberTaxPart[];

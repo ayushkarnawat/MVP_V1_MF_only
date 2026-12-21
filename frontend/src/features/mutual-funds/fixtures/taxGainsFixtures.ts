@@ -186,9 +186,11 @@ const data = {
     "unrealised": "1035910",
     "unrealised_lt": "892400",
     "unrealised_st": "143510",
-    "stcg_rate": "0.20",
-    "ltcg_rate": "0.125",
-    "cess_rate": "0.04",
+    "rates": {
+      "equity_stcg": "0.200000",
+      "equity_ltcg": "0.125000",
+      "cess": "0.040000"
+    },
     "exemption": "125000"
   },
   "realised_st": "42300",
@@ -254,4 +256,11 @@ export const partialTotals = { ...report, data: { ...data,
       estimate: { ...data.parts[0].estimate, member_id: unknownLot.member_id, partial: true, total: null, exempt_used: null,
         lt_taxable: null, buckets: { equity_st: null, equity_lt: null, slab: null, other_lt: null },
         lines: data.parts[0].estimate.lines.map(line => ({ ...line, amount: null })) } }],
+} } satisfies TaxGainsScreenData;
+export const ratesMissing = { ...report, data: { ...data,
+  tiles: { ...data.tiles, rates: { equity_stcg: null, equity_ltcg: null, cess: null } },
+} } satisfies TaxGainsScreenData;
+export const withSlabRate = { ...report, data: { ...data,
+  parts: [{ ...data.parts[0], estimate: { ...data.parts[0].estimate,
+    lines: data.parts[0].estimate.lines.map(line => line.key === "slab_gains" ? { ...line, amount: "3000.00", rate: "0.30" } : line) } }],
 } } satisfies TaxGainsScreenData;
