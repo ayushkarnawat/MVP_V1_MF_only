@@ -126,14 +126,14 @@ h2.part{font-size:23px;border-top:3px solid var(--green);padding-top:18px;margin
 <p class="sub">Everything is built on local branches only. Nothing is pushed, merged or deployed. Opus review comes after all items are built.</p>
 <table><tr><th>Item</th><th>State</th><th>Where</th></tr>
 <tr><td>1 PDF wait list</td><td>Built, tested (fails without the fix)</td><td>Claude, batch/qa3-be</td></tr>
-<tr><td>2 Rupee sign</td><td><b>Blocked:</b> neither bundled font contains the rupee glyph, so a font file must be downloaded (needs the owner's OK)</td><td>-</td></tr>
-<tr><td>3 Home allocation</td><td>Built: funds with no holdings file sorted by SEBI category, "by category" tag, footnote with the share and the oldest holdings month. Not built: Others pop-up grouping, no-price footnote</td><td>Claude, batch/qa3-be</td></tr>
+<tr><td>2 Rupee sign</td><td>Built: neither bundled font had the rupee glyph, so a 4-weight Manrope subset (only the rupee sign, from Google Fonts, owner approved) is listed first in the screen and PDF font stacks. Not yet seen in a real PDF</td><td>Claude</td></tr>
+<tr><td>3 Home allocation</td><td>Built: funds with no holdings file sorted by SEBI category, "by category" tag, footnote with the share and the oldest holdings month. Others pop-up now groups "looked through from holdings" and "sorted by category"; footnote also counts funds without a price</td><td>Claude, batch/qa3-be</td></tr>
 <tr><td>4 Explore peer-set error</td><td>Built, tested. Only the failing placement is skipped</td><td>Claude</td></tr>
-<tr><td>5 Import list</td><td>With Antigravity (packet A)</td><td>ag-qa3-ui</td></tr>
+<tr><td>5 Import list</td><td>Built by Antigravity, diff checked against the packet, merged (option A list, 12 / 3 / 1 / 0 funds tested)</td><td>ag-qa3-ui</td></tr>
 <tr><td>6 Lifetime return</td><td>Built: holdings cache checks a data fingerprint, so another worker's change is seen</td><td>Claude</td></tr>
-<tr><td>7 Tax rates</td><td>With Antigravity (packet B)</td><td>ag-qa3-tax</td></tr>
+<tr><td>7 Tax rates</td><td>Built by Antigravity, diff checked, merged (tiles read the nested rates, slab percent shown, contract test from backend-shaped JSON)</td><td>ag-qa3-tax</td></tr>
 <tr><td>8 Other caches</td><td>Built: distributor comparison, peer cache and category ranking use data versions; browser cache now clears after any write; rule added to AGENTS.md. Settings and flags (60 s) and Explore lists (key already holds the data fingerprint) need no change</td><td>Claude</td></tr>
-<tr><td>10 Quietly failing parts</td><td>Built: table (Alembic 0100), recorder, hourly email job to owner admins, Admin Today tile and lines. Hooked into Explore, PDF export and Home fallback. Not hooked yet: Tax tiles, rejected by-hand imports</td><td>Claude</td></tr>
+<tr><td>10 Quietly failing parts</td><td>Built: table (Alembic 0100), recorder, hourly email job to owner admins, Admin Today tile and lines. Hooked into Explore, PDF export, Home fallback, a missing Tax rate rule, and rejected by-hand factsheet and holdings imports</td><td>Claude</td></tr>
 <tr><td>11 By-hand readers</td><td>Already fixed and pushed by the other session</td><td>leapswitch-redesign</td></tr></table></section>
 <section id="build"><h2>How we build it</h2>
 <p>These fixes are small (a few lines to one component each). The setup of 3 Codex lanes and 4 Antigravity lanes is more than they need. For accuracy, my recommendation:</p>
