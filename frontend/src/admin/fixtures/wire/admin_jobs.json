@@ -158,6 +158,19 @@
       "warnings": []
     },
     {
+      "can_run_now": true,
+      "display_name": "Quietly failing parts email",
+      "group": "degraded-digest-hourly",
+      "has_dry_run": false,
+      "job": "degraded-digest-hourly",
+      "last_run_at": null,
+      "next_at": "2026-12-04T12:40:00Z",
+      "schedule_text": "10 * * * *",
+      "status": "ok",
+      "took_seconds": null,
+      "warnings": []
+    },
+    {
       "can_run_now": false,
       "display_name": "Delete expired accounts daily",
       "group": "delete-expired-accounts-daily",

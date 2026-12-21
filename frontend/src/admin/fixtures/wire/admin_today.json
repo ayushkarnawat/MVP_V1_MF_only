@@ -158,6 +158,13 @@
       "note": "0.0% bounced",
       "tone": "neutral",
       "value": "0"
+    },
+    {
+      "key": "degraded",
+      "label": "Quietly failing parts",
+      "note": "Seen in the last 3 days",
+      "tone": "pos",
+      "value": "0"
     }
   ]
 }
