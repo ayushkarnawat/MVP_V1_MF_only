@@ -231,10 +231,13 @@ export function Allocation({
         </div>
       </div>
 
-      {data.by_category_pct || data.holdings_as_of ? (
+      {data.by_category_pct || data.holdings_as_of || (data.not_counted?.length ?? 0) > 0 ? (
         <p data-testid="allocation-footnote" className="mt-3 text-xs text-[var(--ui-text-muted)]">
           {data.by_category_pct ? `${Number(data.by_category_pct)}% sorted by fund category, not holdings. ` : ""}
-          {data.holdings_as_of ? `${formatDataDate("holdings", data.holdings_as_of)} or later.` : ""}
+          {data.holdings_as_of ? `${formatDataDate("holdings", data.holdings_as_of)} or later. ` : ""}
+          {(data.not_counted?.length ?? 0) > 0
+            ? `${data.not_counted!.length} fund${data.not_counted!.length === 1 ? "" : "s"} without a price ${data.not_counted!.length === 1 ? "is" : "are"} left out of these shares.`
+            : ""}
         </p>
       ) : null}
 

@@ -29,6 +29,18 @@ describe("AllocationClassDialog", () => {
     expect(tags[0]).toHaveTextContent("by category");
     expect(tags[0].closest("tr")).toHaveTextContent("Gamma Small Cap Fund");
   });
+  it("names the two groups inside Others: looked through from holdings, and sorted by category", () => {
+    open({ key: "others", label: "Others", status: "live", value: "1000.00", percentage: "10.00", funds: [
+      { scheme_id: "c1", name: "Cash-like Fund", value: "200.00", share_of_class: "20.00" },
+      { scheme_id: "h1", name: "Tata Arbitrage Fund", value: "800.00", share_of_class: "80.00", by_category: true },
+    ] });
+    const groups = screen.getAllByTestId("others-group").map(group => group.textContent);
+    expect(groups).toEqual(["Looked through from holdings", "Funds sorted by category (no holdings file yet)"]);
+  });
+  it("shows no group headings in a class that has only one kind of fund", () => {
+    open();
+    expect(screen.queryByTestId("others-group")).toBeNull();
+  });
   it("lists the funds in the order given with value and share of the class", () => {
     open();
     const table = screen.getByRole("table", { name: "Funds in Equity" });

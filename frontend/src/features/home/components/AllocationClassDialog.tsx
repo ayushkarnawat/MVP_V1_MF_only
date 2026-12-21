@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Info } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -48,6 +49,16 @@ export function AllocationClassDialog({ open, onClose, row, bySource, hideValues
   const sourceEntries = bySource ? Object.entries(bySource) : [];
   const hasSources = sourceEntries.length > 0;
 
+  // Others mixes funds looked through from holdings (cash and the like) with funds that have no holdings file yet and
+  // were placed by category (hybrids, arbitrage). Name the two groups so the pop-up explains what is in the slice.
+  const groupOthers = row.key === "others" && funds.some((fund) => fund.by_category) && funds.some((fund) => !fund.by_category);
+  const groupHeading = (fund: ClassFundOut, index: number) => {
+    if (!groupOthers) return null;
+    const previous = index > 0 ? funds[index - 1] : null;
+    if (previous && Boolean(previous.by_category) === Boolean(fund.by_category)) return null;
+    return fund.by_category ? "Funds sorted by category (no holdings file yet)" : "Looked through from holdings";
+  };
+
   const holdingContent = (
     <>
       {funds.length === 0 ? (
@@ -62,8 +73,14 @@ export function AllocationClassDialog({ open, onClose, row, bySource, hideValues
             </tr>
           </thead>
           <tbody>
-            {funds.map((fund) => (
-              <tr key={fund.scheme_id} className="border-b border-[var(--ui-divider)]">
+            {funds.map((fund, index) => (
+              <Fragment key={fund.scheme_id}>
+              {groupHeading(fund, index) ? (
+                <tr data-testid="others-group">
+                  <th scope="rowgroup" colSpan={3} className="pt-3 pb-1 text-xs font-semibold text-[var(--ui-text-muted)]">{groupHeading(fund, index)}</th>
+                </tr>
+              ) : null}
+              <tr className="border-b border-[var(--ui-divider)]">
                 <td className="py-2 pr-3">
                   <span className="inline-flex items-center gap-2 text-[var(--ui-text)]">
                     <SchemeLogo schemeName={fund.name} size="sm" />
@@ -74,6 +91,7 @@ export function AllocationClassDialog({ open, onClose, row, bySource, hideValues
                 <td className="py-2 px-3 text-[var(--ui-text)]">{money(fund.value)}</td>
                 <td className="py-2 pl-3 text-[var(--ui-text-muted)]">{formatLegendPercent(fund.share_of_class)}</td>
               </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>
