@@ -28,9 +28,9 @@ def test_today_adapters_are_idempotent_and_pipelines_stay_absent(db_session, mon
     monkeypatch.setattr(today, '_PROVIDERS', {'jobs': today._PROVIDERS['jobs']})
     register_providers()
     register_providers()
-    assert list(today._PROVIDERS) == ['jobs', 'debt', 'scorer_v2', 'sources', 'quality', 'privacy', 'reference', 'mfcentral', 'email', 'system']
+    assert list(today._PROVIDERS) == ['jobs', 'debt', 'scorer_v2', 'degraded', 'sources', 'quality', 'privacy', 'reference', 'mfcentral', 'email', 'system']
     result = today.today(db_session, datetime(2026, 12, 2, tzinfo=timezone.utc))
-    assert [t.key for t in result.tiles] == ['jobs', 'sources', 'quality', 'mfcentral', 'email']
+    assert [t.key for t in result.tiles] == ['jobs', 'sources', 'quality', 'mfcentral', 'email', 'degraded']
     assert all(t.note != 'Could not be read' for t in result.tiles)
     assert any(line.link == '/admin/system' for line in result.needs_a_person.lines)
 
@@ -62,7 +62,7 @@ def test_held_folios_need_a_person(db_session, monkeypatch):
     assert result.tile.tone == 'warn'
     assert result.lines
 
-def test_line_provider_failure_preserves_five_tiles(db_session, monkeypatch):
+def test_line_provider_failure_preserves_six_tiles(db_session, monkeypatch):
     from app.services.admin import today_modules as adapters
     monkeypatch.setattr(today, '_PROVIDERS', {'jobs': today._PROVIDERS['jobs']})
     adapters.register_providers()
@@ -70,6 +70,6 @@ def test_line_provider_failure_preserves_five_tiles(db_session, monkeypatch):
         raise RuntimeError('private data')
     monkeypatch.setattr(adapters.privacy, 'rows', unavailable)
     result = today.today(db_session, datetime(2026, 12, 2, tzinfo=timezone.utc))
-    assert len(result.tiles) == 5
+    assert len(result.tiles) == 6  # the fifth, 'Quietly failing parts', was added 21 Dec 2026
     assert any(line.link == '/admin/privacy' for line in result.needs_a_person.lines)
     assert 'private data' not in result.model_dump_json()
