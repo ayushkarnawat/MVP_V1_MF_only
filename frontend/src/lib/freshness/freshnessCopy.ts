@@ -24,7 +24,10 @@ export const FR = {
   daysOld: (days: number) => `${days} ${days === 1 ? "day" : "days"} old`,
   summaryTitle: (name: string) => `${name}'s statement is in`,
   summarySubtitle: (to: string, previous: string) => `Up to ${to} · replaces the one up to ${previous}`,
-  sinceLast: "Since the last statement", newTransactions: "New transactions", newFund: "New fund", valueChange: "Value change",
+  sinceLast: "Since the last statement", newTransactions: "New transactions", valueChange: "Value change",
+  newFunds: (n: number) => `New funds (${n})`,
+  scrollForMore: "scroll for more",
+  newFundsNote: "Names as in your statement. Amounts and units are in Portfolio.",
   missingFolio: (folio: string, fund: string) => `Folio ${folio} (${fund}) is missing from this statement. It may be registered with a different email or mobile.`,
   checkFolioHealth: "Check folio health", done: "Done", addStatement: "Add statement",
   // NEW: plan-declared strings absent from the drawings; owner confirmation is a packet gate.

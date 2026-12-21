@@ -21,13 +21,18 @@ describe("ChangeSummaryDialog", () => {
     expect(screen.getByText("Up to 31 Oct 2026 · replaces the one up to 30 Sep 2026", { exact: true })).toBeInTheDocument();
     expect(screen.getByText("Since the last statement", { exact: true })).toBeInTheDocument();
     for (const [id, label, value] of [
-      ["new-transactions", "New transactions", "2"], ["new-fund", "New fund", "Delta Short Duration"],
+      ["new-transactions", "New transactions", "2"],
       ["value-change", "Value change", "+₹18,240"],
     ]) {
       const row = within(screen.getByTestId(`mf-fr-cs-row-${id}`));
       expect(row.getByText(label, { exact: true })).toBeInTheDocument();
       expect(row.getByText(value, { exact: true })).toBeInTheDocument();
     }
+    const newFundRow = within(screen.getByTestId("mf-fr-cs-row-new-fund"));
+    expect(newFundRow.getByText("New funds (1)", { exact: true })).toBeInTheDocument();
+    expect(newFundRow.getByRole("list", { name: "New funds (1)" })).toBeInTheDocument();
+    expect(newFundRow.getAllByTestId("mf-fr-cs-new-fund-item")).toHaveLength(1);
+    expect(newFundRow.getByText("Delta Short Duration", { exact: true })).toBeInTheDocument();
     expect(screen.getByText("+₹18,240")).toHaveClass("text-[var(--pos-text)]");
     expect(screen.getByTestId("mf-fr-cs-missing")).toHaveTextContent("Folio ••••4471 (Beacon Liquid) is missing from this statement. It may be registered with a different email or mobile.");
     const link = screen.getByTestId("mf-fr-cs-link");
@@ -37,9 +42,41 @@ describe("ChangeSummaryDialog", () => {
   });
   it("omits_rows_and_warning_when_the_summary_has_none", () => {
     mount([{ ...fxChangeSummary, new_funds: [], value_change: null, missing_folios: [] }]);
-    expect(screen.queryByText("New fund", { exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("mf-fr-cs-row-new-fund")).not.toBeInTheDocument();
+    expect(screen.queryByText(/New funds/)).not.toBeInTheDocument();
     expect(screen.queryByText("Value change", { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByTestId("mf-fr-cs-missing")).not.toBeInTheDocument();
+  });
+  it("renders_12_new_funds_in_a_focusable_scroll_list_with_hint_and_note", () => {
+    const funds = Array.from({ length: 12 }, (_, i) => `Sample Mutual Fund ${i + 1} - Direct Plan - Growth`);
+    mount([{ ...fxChangeSummary, new_funds: funds }]);
+    const block = within(screen.getByTestId("mf-fr-cs-row-new-fund"));
+    expect(block.getByText("New funds (12)", { exact: true })).toBeInTheDocument();
+    expect(block.getByText("scroll for more", { exact: true })).toBeInTheDocument();
+    expect(block.getByText("Names as in your statement. Amounts and units are in Portfolio.", { exact: true })).toBeInTheDocument();
+    const list = block.getByRole("list", { name: "New funds (12)" });
+    expect(list).toHaveAttribute("tabindex", "0");
+    const items = block.getAllByRole("listitem");
+    expect(items).toHaveLength(12);
+    expect(items.map((el) => el.textContent)).toEqual(funds);
+  });
+  it("renders_3_new_funds_without_scroll_hint_and_not_focusable", () => {
+    const funds = ["Fund One", "Fund Two", "Fund Three"];
+    mount([{ ...fxChangeSummary, new_funds: funds }]);
+    const block = within(screen.getByTestId("mf-fr-cs-row-new-fund"));
+    expect(block.getByText("New funds (3)", { exact: true })).toBeInTheDocument();
+    expect(block.queryByText("scroll for more", { exact: true })).not.toBeInTheDocument();
+    const list = block.getByRole("list", { name: "New funds (3)" });
+    expect(list).not.toHaveAttribute("tabindex");
+    expect(block.getAllByRole("listitem")).toHaveLength(3);
+  });
+  it("renders_a_very_long_fund_name_without_truncation", () => {
+    const longName = "Very Long AMC Name Ultra Mega Multi Asset Allocation Opportunities Fund - Direct Plan - Growth Option (Formerly Known As Something Even Longer)";
+    mount([{ ...fxChangeSummary, new_funds: [longName] }]);
+    const item = screen.getByTestId("mf-fr-cs-new-fund-item");
+    expect(item).toHaveTextContent(longName);
+    expect(item).not.toHaveAttribute("title");
+    expect(item.querySelector(".truncate")).toBeNull();
   });
   it("done_advances_one_person_at_a_time_then_finishes", () => {
     const { onDone } = mount([fxChangeSummary, { ...fxChangeSummary, member_id: "rahul", member_name: "Rahul" }]);

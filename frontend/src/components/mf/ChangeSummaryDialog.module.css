@@ -73,6 +73,84 @@
   font-variant-numeric: tabular-nums;
 }
 
+.newFundsBlock {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-divider);
+}
+
+.newFundsBlock:last-child {
+  border-bottom: 0;
+}
+
+.newFundsHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13.5px;
+  margin-bottom: 8px;
+}
+
+.newFundsHeading {
+  font-weight: 600;
+}
+
+.scrollHint {
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+}
+
+.newFundsList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 228px;
+  overflow-y: auto;
+  border: 1px solid var(--ui-divider);
+  border-radius: 10px;
+  background: var(--ui-card);
+}
+
+.newFundsList:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.newFundItem {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ui-divider);
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 400;
+  text-align: left;
+}
+
+.newFundItem:last-child {
+  border-bottom: 0;
+}
+
+.newFundDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pos-text);
+  flex: none;
+  margin-top: 6px;
+}
+
+.newFundName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.newFundsNote {
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+  margin-top: 6px;
+}
+
 .nothingNew {
   margin: 0;
   font-size: 13.5px;
