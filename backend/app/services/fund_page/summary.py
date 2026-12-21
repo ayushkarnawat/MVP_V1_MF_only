@@ -124,7 +124,7 @@ def _share_of_portfolio(
 ) -> str | None:
     if current_value is None:
         return None
-    cached = peek_cached_holdings(ctx.member_ids)
+    cached = peek_cached_holdings(ctx.member_ids, db)
     if cached is not None:
         total = quantize_amount(
             sum((quantize_amount(Decimal(row.current_value)) for row in cached if row.current_value is not None), Decimal("0"))

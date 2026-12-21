@@ -1409,3 +1409,24 @@ def test_coarse_cas_heading_with_no_name_hint_keeps_its_legacy_bucket():
         [row] = asyncio.run(compute_holdings(db, [member.id]))
 
     assert row.asset_class == "Equity"
+
+
+def test_cache_is_dropped_when_another_worker_changes_the_transactions(db_session):
+    # 21 Dec QA (-17.9% lifetime return): staging runs 3 workers, each with its own holdings cache. An import
+    # handled by another worker never calls invalidate_holdings_cache here, so this worker kept old rows for 15 min.
+    import asyncio
+
+    member, schemes = _stored_holdings(db_session)
+    with patch("app.services.dashboard.nav._fetch_nav_history", new=AsyncMock(side_effect=AssertionError("unexpected fetch"))):
+        before = asyncio.run(compute_holdings(db_session, [member.id]))
+        assert peek_cached_holdings([member.id], db_session) == before
+        folio = db_session.query(Folio).filter(Folio.scheme_id == schemes[0].id).one()
+        db_session.add(Transaction(folio_id=folio.id, import_id=db_session.query(Import).one().id,
+                                   type=TransactionType.PURCHASE, date=date(2024, 2, 1),
+                                   amount=Decimal("5000"), units=Decimal("100"), nav=Decimal("50")))
+        db_session.commit()
+        assert peek_cached_holdings([member.id], db_session) is None  # the old entry is no longer trusted
+        after = asyncio.run(compute_holdings(db_session, [member.id]))
+    units = {row.scheme_id: Decimal(row.units_held) for row in after}
+    assert units[str(schemes[0].id)] == Decimal("200")
+    assert {row.scheme_id: Decimal(row.units_held) for row in before}[str(schemes[0].id)] == Decimal("100")

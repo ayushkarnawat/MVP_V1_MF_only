@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from decimal import Decimal, ROUND_FLOOR
 from typing import TypedDict
 
-from sqlalchemy import case, func
+from sqlalchemy import String, case, cast, func
 from sqlalchemy.orm import Session
 
 from app.models.enums import CostSource, PlanType, SchemeSource, TransactionType
@@ -70,6 +70,19 @@ _holdings_cache_clock = time.monotonic
 class _HoldingsCacheEntry:
     rows: list[HoldingRow]
     cached_at: float
+    # What the members' transactions looked like when the rows were computed. Another worker's import changes
+    # this, so this worker stops serving its own old rows at once instead of after the 15-minute TTL (21 Dec QA:
+    # a worker kept pre-import holdings while the return calculation read the new transactions: -17.9%).
+    data_version: tuple = ()
+
+
+def _holdings_data_version(db: Session, member_ids) -> tuple:
+    """A cheap fingerprint of the members' transactions; it changes when any worker imports or edits data."""
+    row = db.query(
+        func.count(Transaction.id), func.coalesce(func.sum(Transaction.amount), 0),
+        func.coalesce(func.sum(Transaction.units), 0), func.max(cast(Transaction.import_id, String)),
+    ).join(Folio, Folio.id == Transaction.folio_id).filter(Folio.household_member_id.in_(list(member_ids))).one()
+    return tuple(str(value) for value in row)
 
 
 # Key: (members, day, scheme_ids, allow_stale_today), plus a trailing True only for a stored-only read, so the
@@ -93,14 +106,18 @@ def invalidate_holdings_cache(household_member_id: uuid.UUID) -> None:
             del _holdings_cache[key]
 
 
-def peek_cached_holdings(household_member_ids: list[uuid.UUID]) -> list[HoldingRow] | None:
-    """Read today's cache without computing, evicting or extending it."""
+def peek_cached_holdings(household_member_ids: list[uuid.UUID], db: Session | None = None) -> list[HoldingRow] | None:
+    """Read today's cache without computing, evicting or extending it.
+
+    Pass `db` to also reject an entry computed before another worker changed the transactions."""
     cache_key = (tuple(sorted(household_member_ids)), today_ist(), None, False)
     with _holdings_cache_lock:
         entry = _holdings_cache.get(cache_key)
         if entry is None or _holdings_cache_clock() - entry.cached_at > _HOLDINGS_CACHE_TTL_SECONDS:
             return None
-        return entry.rows
+    if db is not None and entry.data_version != _holdings_data_version(db, cache_key[0]):
+        return None
+    return entry.rows
 
 
 class FifoState:
@@ -298,11 +315,12 @@ async def compute_holdings(
     cache_key = (tuple(sorted(household_member_ids)), today_ist(), scheme_ids, allow_stale_today)
     if stored_only:
         cache_key += (True,)
+    data_version = _holdings_data_version(db, cache_key[0])
     with _holdings_cache_lock:
         cached_entry = _holdings_cache.get(cache_key)
         if cached_entry is not None:
             cache_age = _holdings_cache_clock() - cached_entry.cached_at
-            if cache_age <= _HOLDINGS_CACHE_TTL_SECONDS:
+            if cache_age <= _HOLDINGS_CACHE_TTL_SECONDS and cached_entry.data_version == data_version:
                 return cached_entry.rows
             del _holdings_cache[cache_key]
         generation = tuple(_holdings_cache_generation[member_id] for member_id in cache_key[0])
@@ -496,6 +514,7 @@ async def compute_holdings(
             _holdings_cache[cache_key] = _HoldingsCacheEntry(
                 rows=rows,
                 cached_at=_holdings_cache_clock(),
+                data_version=data_version,
             )
     return rows
 
