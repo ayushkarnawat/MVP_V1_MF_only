@@ -45,8 +45,8 @@ def main() -> int:
         members = db.query(HouseholdMember).filter(HouseholdMember.user_id == uid).order_by(HouseholdMember.created_at, HouseholdMember.id).all()
         scopes = [("Family", [m.id for m in members])] + [("M%d" % (i + 1), [m.id]) for i, m in enumerate(members)]
         for label, ids in scopes:
-            holdings = asyncio.run(compute_holdings(db, ids))
-            scope = asyncio.run(compute_disclosure_scope(db, ids, holdings=holdings))
+            holdings = asyncio.run(compute_holdings(db, ids, allow_stale_today=True, stored_only=True))  # stored prices: saves nothing
+            scope = asyncio.run(compute_disclosure_scope(db, ids, holdings=holdings))  # passing holdings avoids a second live load
             print("== %s: value=%s covered=%s (%s of value have a holdings disclosure)" % (label, scope.total, scope.covered, pct(scope.covered, scope.total)))
             by_cat = {}
             for sid, value in sorted(scope.values.items(), key=lambda kv: -kv[1]):
