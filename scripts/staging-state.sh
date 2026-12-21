@@ -36,9 +36,14 @@ TF_DIR="infra/envs/staging"
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
 
+# Why job-* schedules are toggled too (2026-12-17): the 12 `job-*` data-job schedules
+# (NAV, benchmarks, TER...) launch ECS tasks that need RDS and the NAT instance. In `off`
+# they would fire against a stopped database and fail, so `off` disables them and
+# `minimal`/`bump` re-enable them. LeapSwitch runs its own copies of these jobs from its
+# crontab, so AWS being off does not stop LS data refreshes.
 set_schedules_state() {
   local target="$1"
-  for name in $(aws scheduler list-schedules --query "Schedules[?contains(Name,'night-')].Name" --output text); do
+  for name in $(aws scheduler list-schedules --query "Schedules[?contains(Name,'night-') || contains(Name,'-job-')].Name" --output text); do
     aws scheduler get-schedule --name "$name" \
       | jq --arg state "$target" 'del(.Arn, .CreationDate, .LastModificationDate) | .State = $state' \
       > "$TMP_DIR/$name.json"
@@ -128,7 +133,7 @@ show_status() {
     --query "Reservations[].Instances[].{Id:InstanceId,State:State.Name}" --output table
 
   echo "--- Night schedules ---"
-  aws scheduler list-schedules --query "Schedules[?contains(Name, 'night-')].{Name:Name,State:State}" --output table
+  aws scheduler list-schedules --query "Schedules[?contains(Name, 'night-') || contains(Name,'-job-')].{Name:Name,State:State}" --output table
 }
 
 case "${1:-}" in

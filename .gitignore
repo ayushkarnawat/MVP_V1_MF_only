@@ -77,3 +77,6 @@ tfplan-*
 # under synthetic/ stays out.
 /Docs/CAS Files/synthetic/**/*.pdf
 !/Docs/CAS Files/synthetic/pdfs/**/*.pdf
+
+# Local preview-server config for the Claude desktop app (per machine)
+**/.claude/launch.json
