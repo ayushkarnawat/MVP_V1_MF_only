@@ -257,9 +257,17 @@ def risk_section(db: Session, scheme_id: UUID, *, now: datetime | None = None) -
                     placement_reason = "pool_under_minimum"
                 else:
                     directed = [-x for x in ranked] if better == "lower" else ranked
-                    pct = library.percentile_average_rank(directed, -value if better == "lower" else value)
-                    if pct is not None:
-                        placement = Placement(pct=plain(pct, 1), peers=len(ranked))
+                    target = -value if better == "lower" else value
+                    if target not in directed:
+                        # The basis fund's own figure is missing from the peer list (it ranks only funds with a full
+                        # window): show the number and skip only this placement, never fail the card (21 Dec QA).
+                        from app.services.admin import degraded
+                        degraded.record_degraded("Explore risk section", "value_not_in_peer_list", str(scheme_id), metric)
+                        placement_reason = "pool_under_minimum"  # nearest existing reason: not ranked against peers
+                    else:
+                        pct = library.percentile_average_rank(directed, target)
+                        if pct is not None:
+                            placement = Placement(pct=plain(pct, 1), peers=len(ranked))
             items.append(Metric(key=metric, value=_printed(value), unit=unit, better=better,
                                 basis="stored_3y_daily" if stored else "monthly_36m", reason=reason,
                                 placement=placement, placement_reason=placement_reason, category_median=category_median))

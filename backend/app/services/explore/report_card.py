@@ -197,6 +197,7 @@ def _level(db, key, basis, value, values, reason, now, words=LEVEL_WORDS):
     if value not in ranked:
         # The value is not one of the peers' own figures (for example a published figure beside a stored peer
         # list); ranking it would raise, so show the tag as unavailable instead of failing the whole card.
+        degraded.record_degraded("Explore overview", "value_not_in_peer_list", "", f"level {key}")
         return MissingTag(key=key, reason=reason)
     pct = library.percentile_average_rank(ranked, value)
     band = band_for(pct)

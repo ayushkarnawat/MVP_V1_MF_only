@@ -1041,8 +1041,8 @@ def test_full_coverage_keeps_existing_last_fund_rounding():
 
 def test_uncovered_funds_are_sorted_by_category_not_left_in_others():
     # 21 Dec QA: Invesco and Mahindra Manulife have no holdings file, so their equity funds were all "Others".
-    from app.services.home.allocation import sort_uncovered_by_category
-    mix = sort_uncovered_by_category(_mix(), [
+    from app.services.home.allocation import ClassFund, sort_uncovered_by_category
+    mix = sort_uncovered_by_category(_mix(funds={"equity": (ClassFund("s-cov", "Covered Fund", Decimal("54000"), Decimal("100.00")),)}), [
         ("s-equity", "Invesco India Small Cap Fund", Decimal("9000"), "Equity Schemes - Small Cap Fund"),
         ("s-hybrid", "Tata Arbitrage Fund", Decimal("3000"), "Hybrid Scheme - Arbitrage Fund"),
     ])
@@ -1061,3 +1061,52 @@ def test_funds_that_already_have_holdings_are_not_moved():
     base = _mix(funds={"equity": (ClassFund("s1", "Covered Fund", Decimal("1000"), Decimal("10.00")),)})
     moved = sort_uncovered_by_category(base, [("s1", "Covered Fund", Decimal("1000"), "Equity Scheme - Flexi Cap Fund")])
     assert moved == base
+
+
+def test_a_stored_mix_without_fund_lists_is_left_alone():
+    # Review finding M1: an old payload has no fund lists, so every fund would look uncovered and count twice.
+    from app.services.home.allocation import sort_uncovered_by_category
+    mix = _mix()
+    assert sort_uncovered_by_category(mix, [("s", "Some Equity Fund", Decimal("5000"), "Equity Scheme - Large Cap Fund")]) is mix
+
+
+def test_no_more_moves_out_of_others_than_the_stored_mix_counted_as_uncovered():
+    from app.services.home.allocation import ClassFund, sort_uncovered_by_category
+    base = _mix(funds={"equity": (ClassFund("s-cov", "Covered Fund", Decimal("54000"), Decimal("100.00")),)})
+    moved = sort_uncovered_by_category(base, [  # the stored remainder is 90000 - 81000 = 9000; ask for 20000
+        ("a", "Fund A", Decimal("12000"), "Equity Scheme - Large Cap Fund"),
+        ("b", "Fund B", Decimal("8000"), "Equity Scheme - Mid Cap Fund")])
+    assert moved.equity == Decimal("63000") and moved.others == Decimal("4500")
+
+
+def test_the_same_fund_held_by_two_members_is_one_by_category_row():
+    from app.services.home.allocation import ClassFund, _class_funds
+    result = _class_funds([ClassFund("s", "Invesco Small Cap", Decimal("3000"), Decimal("0"), by_category=True),
+                           ClassFund("s", "Invesco Small Cap", Decimal("1000"), Decimal("0"), by_category=True)],
+                          Decimal("10000"), covered_value=Decimal("0"))
+    assert [(f.scheme_id, f.value) for f in result] == [("s", Decimal("4000"))]
+
+
+def test_with_assets_the_covered_funds_are_not_scaled_up_by_the_by_category_funds(db_session):
+    # Review finding H1: shares of a class added to 140% when the account had any manual asset.
+    from types import SimpleNamespace
+    from app.services.home.allocation import ClassFund
+    user, members = _household(db_session, 1)
+    mix = _mix(equity=Decimal("10000"), debt=Decimal("0"), gold=Decimal("0"), others=Decimal("0"),
+               total_value=Decimal("10000"), covered_value=Decimal("6000"),
+               funds={"equity": (ClassFund("cov", "Covered Fund", Decimal("6000"), Decimal("60.00")),
+                                 ClassFund("tail", "Invesco Small Cap", Decimal("4000"), Decimal("0"), by_category=True))})
+    mf = build_allocation(total_value=Decimal("10000"), mix=mix, buckets=None, members=None)
+    networth = SimpleNamespace(
+        has_assets=True, by_source={}, tracked_wealth=Decimal("0"), footnotes=[], rough_entry_count=0,
+        performance_value=Decimal("0"), performance_excluded_value=Decimal("0"), member_values={},
+        classes={"equity": SimpleNamespace(gross_value=Decimal("10000"), net_value=Decimal("10000")),
+                 "gold": SimpleNamespace(gross_value=Decimal("500"), net_value=Decimal("500"))})
+    with patch("app.services.home.allocation._load_mf_allocation", new=AsyncMock(return_value=mf)), \
+         patch("app.services.networth.aggregator.compute_networth", new=AsyncMock(return_value=networth)):
+        result = __import__("asyncio").run(load_allocation(
+            db_session, user.id, scope="aggregate", household_member_ids=[members[0].id],
+            members=[(members[0].id, members[0].name)]))
+    equity = _live_rows(result)["equity"]
+    assert sum(f.value for f in equity.funds) == Decimal("10000.00")
+    assert sum(f.share_of_class for f in equity.funds) <= Decimal("100.00")

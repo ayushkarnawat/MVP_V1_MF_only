@@ -116,6 +116,10 @@ Run from the repository root unless stated. Full test guidance: `Docs/Testing-St
   two-worker test must prove a change on "another worker" is seen. Likewise every guard that skips or catches a
   failure so the page keeps working must also call `degraded.record_degraded(...)` (`services/admin/degraded.py`),
   so the owner is emailed and Admin Today lists it. Never record a person's data there.
+  Known limits: the holdings fingerprint (count, sum of amount and units, newest import id) cannot see a plan-type
+  or member-name change that leaves those the same, so another worker may serve old rows until the 15-minute TTL
+  ends; the settings and feature-flag caches are 60-second TTL caches with no fingerprint; and a repeated failure
+  from one worker is recorded at most once every ten minutes.
 
 ## Architecture at a glance
 

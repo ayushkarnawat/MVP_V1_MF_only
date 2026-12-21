@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, DateTime, Integer, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, DateTime, Index, Integer, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -13,7 +13,8 @@ class DegradedPart(Base):
     technical detail (21 Dec 2026 QA: the PDF export and Explore overview failed for weeks without anyone knowing)."""
 
     __tablename__ = "degraded_parts"
-    __table_args__ = (UniqueConstraint("feature", "kind", "scope_key", name="uq_degraded_parts_feature_kind_scope"),)
+    __table_args__ = (UniqueConstraint("feature", "kind", "scope_key", name="uq_degraded_parts_feature_kind_scope"),
+                      Index("ix_degraded_parts_last_seen", "last_seen"))
 
     id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
     feature: Mapped[str] = mapped_column(Text)

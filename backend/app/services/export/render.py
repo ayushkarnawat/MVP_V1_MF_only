@@ -375,7 +375,8 @@ async def run_export(job_id: str, user_id: uuid.UUID, options: ExportOptions,
     finally:
         job = jobs.read_job(job_id)
         status = job["status"] if job else "failed"
-        if status == "failed":
+        # busy and too_large are caused by what the user asked for, not by a fault in the export.
+        if status == "failed" and ((job or {}).get("error_code") or "failed") not in ("busy", "too_large"):
             from app.services.admin import degraded
             degraded.record_degraded("PDF export", (job or {}).get("error_code") or "failed", scope_kind,
                                      f"sections={len(options.section_ids)} blocked_requests={blocked[0]}")

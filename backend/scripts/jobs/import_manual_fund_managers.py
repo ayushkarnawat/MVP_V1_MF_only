@@ -68,6 +68,7 @@ def run(db, amc_name: str, pdfs: list[Path], today: date,
         if as_of is not None and (file_date is None or (as_of - file_date).days > 45):
             # --as-of may only relax the 45-day age limit for the file's own real-clock date; a caption later
             # than the real today (+7 days) never counts, so a stray future date cannot make an old file look current.
+            _record_rejection(amc_name, "stale_month", pdf.name)
             sys.exit(f"{pdf.name}: stale_month (no usable 'as on' date within 45 days of --as-of; a future date is not accepted) -- download this month's factsheet and run again.")
         file_dates.append((pdf.name, file_date))
         if as_of is not None and file_date is not None and (today - file_date).days > 45:

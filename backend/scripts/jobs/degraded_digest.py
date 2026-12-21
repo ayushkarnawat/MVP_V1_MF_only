@@ -14,8 +14,8 @@ def main() -> int:
         with SessionLocal() as db:
             covered = send_digest(db, datetime.now(timezone.utc))
             emit_summary(rows_emailed=covered)
-    except Exception:
-        print("Degraded-parts digest failed.", file=sys.stderr)
+    except Exception as exc:
+        print(f"Degraded-parts digest failed: {type(exc).__name__}", file=sys.stderr)
         return 1
     return 0
 

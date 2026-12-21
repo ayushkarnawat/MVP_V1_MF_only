@@ -184,8 +184,14 @@ def sort_uncovered_by_category(
 
     `uncovered` is (scheme_id, scheme_name, value, sebi_category). Hybrids still land in Others by category,
     but are named in the class pop-up and the footnote. The mix keeps its own shares for covered funds."""
+    if not any(mix.funds.values()):
+        # A payload stored before fund lists existed cannot tell covered funds from uncovered ones: moving any
+        # fund would count it twice, so leave the stored mix exactly as it is.
+        return mix
     weights = {"equity": mix.equity, "debt": mix.debt, "gold": mix.gold, "real_estate": mix.real_estate, "others": mix.others}
     funds = {key: list(value) for key, value in mix.funds.items()}
+    # Only what the stored mix itself counted as uncovered can move out of Others; never more.
+    budget = max(mix.total_value - mix.covered_value, Decimal("0"))
     known = {fund.scheme_id for values in mix.funds.values() for fund in values}
     moved = Decimal("0")
     for scheme_id, name, value, category in uncovered:
@@ -193,8 +199,10 @@ def sort_uncovered_by_category(
             continue
         key = bucket_class(category or "", name)
         if key != "others":  # an "others" fund already sits in the Others remainder; only name it in the pop-up
-            weights[key] += value
-            moved += value
+            step = min(value, budget)
+            weights[key] += step
+            moved += step
+            budget -= step
         funds.setdefault(key, []).append(ClassFund(scheme_id, name, value, Decimal("0.00"), by_category=True))
     # What moved out of the Others remainder (never below zero).
     weights["others"] = max(weights["others"] - moved, Decimal("0"))
@@ -232,12 +240,16 @@ def bucket_values(items: Iterable[tuple[Decimal, str]]) -> dict[str, Decimal]:
 def _class_funds(
     funds: Sequence[ClassFund], class_value: Decimal, *, covered_value: Decimal | None = None,
 ) -> tuple[ClassFund, ...]:
-    category_funds = [fund for fund in funds if fund.by_category and fund.value > 0]
+    merged: dict[str, ClassFund] = {}
+    for fund in funds:  # the same fund held by two members is one row
+        if fund.by_category and fund.value > 0:
+            held = merged.get(fund.scheme_id)
+            merged[fund.scheme_id] = fund if held is None else replace(held, value=held.value + fund.value)
     funds = [fund for fund in funds if not fund.by_category]
     tail = tuple(
         ClassFund(fund.scheme_id, fund.name, fund.value,
                   _percentage_down(fund.value, class_value) if class_value > 0 else Decimal("0.00"), by_category=True)
-        for fund in sorted(category_funds, key=lambda fund: (-fund.value, fund.scheme_id))
+        for fund in sorted(merged.values(), key=lambda fund: (-fund.value, fund.scheme_id))
     )
     return _class_funds_covered(funds, class_value, covered_value=covered_value) + tail
 
@@ -348,6 +360,10 @@ def build_allocation(
                 covered_values[key] = min(live_values[key], quantize_amount(
                     live_values[key] * mix.disclosed_values[key] / weights[key]
                 ))
+    for key in LIVE_KEYS:  # funds placed by category are never "covered", whatever the stored disclosure says
+        placed = sum((fund.value for fund in source_funds.get(key, ()) if fund.by_category), Decimal("0"))
+        if placed > 0:
+            covered_values[key] = max(min(covered_values[key], live_values[key] - placed), Decimal("0"))
     classes = tuple(
         ClassRow(
             key=key,
@@ -458,9 +474,10 @@ async def _load_mf_allocation(
                 for row, value in valued_rows
             ))
     if mix is None:
-        from app.services.admin import degraded
-        # No usable stored mix: Home falls back to fund categories only. Scope is the view, never a person.
-        degraded.record_degraded("Home allocation", "no_stored_mix", scope, "category-only fallback")
+        if not not_counted:  # an unpriced fund forces this path by design; only a missing stored mix is a fault
+            from app.services.admin import degraded
+            # No usable stored mix: Home falls back to fund categories only. Scope is the view, never a person.
+            degraded.record_degraded("Home allocation", "no_stored_mix", scope, "category-only fallback")
         categories = dict(
             db.query(Scheme.id, Scheme.sebi_category)
             .filter(Scheme.id.in_(scheme_ids))
@@ -509,7 +526,7 @@ async def load_allocation(
         percentage=percentages.get(row.key, Decimal('0.00')),
         funds=_class_funds(row.funds,
             result.classes[row.key].gross_value if row.key in result.classes else Decimal('0'),
-            covered_value=min(sum((f.value for f in row.funds), Decimal('0')),
+            covered_value=min(sum((f.value for f in row.funds if not f.by_category), Decimal('0')),
                               result.classes[row.key].gross_value if row.key in result.classes else Decimal('0'))),
     ) if row.status == 'live' else row for row in mf.classes)
     member_rows = None
@@ -517,7 +534,9 @@ async def load_allocation(
         member_percentages = spread_cents(Decimal('100.00'), result.member_values) if gross else {}
         member_rows = tuple(MemberShare(mid, name, result.member_values.get(mid, Decimal('0')),
             member_percentages.get(mid, Decimal('0.00'))) for mid, name in members)
-    return replace(mf, total_value=gross, classes=classes, members=member_rows,
+    by_category_pct = (_percentage(mf.by_category_value, gross)
+                       if mf.by_category_value is not None and gross > 0 else None)
+    return replace(mf, total_value=gross, classes=classes, members=member_rows, by_category_pct=by_category_pct,
         by_source=result.by_source, tracked_wealth=result.tracked_wealth,
         footnotes=tuple(result.footnotes), rough_entry_count=result.rough_entry_count,
         performance_value=result.performance_value, performance_excluded_value=result.performance_excluded_value,

@@ -20,6 +20,8 @@ def factory(monkeypatch):
     Base.metadata.create_all(engine, tables=[DegradedPart.__table__, AdminUser.__table__])
     session_factory = sessionmaker(bind=engine, expire_on_commit=False)
     monkeypatch.setattr(degraded, "SessionLocal", session_factory)
+    monkeypatch.setattr(degraded, "_THROTTLE_SECONDS", 0)  # the throttle has its own test
+    degraded._last_written.clear()
     with session_factory() as db:
         db.add(AdminUser(name="Owner", email="owner@example.test", role="owner", status="active"))
         db.add(AdminUser(name="Ops", email="ops@example.test", role="ops", status="active"))
@@ -104,3 +106,20 @@ def test_today_page_gets_a_tile_and_a_line(factory):
         result = degraded.contribution(db, NOW)
         assert result.tile.value == "1" and result.tile.tone == "warn"
         assert "PDF export" in result.lines[0].text
+
+
+def test_the_same_failure_is_written_once_per_ten_minutes_by_one_worker(factory, monkeypatch):
+    # Review finding M3: a hot page must not write to the database on every view.
+    monkeypatch.setattr(degraded, "_THROTTLE_SECONDS", 600)
+    degraded._last_written.clear()
+    for _ in range(5):
+        degraded.record_degraded("Explore overview", "value_not_in_peer_list", "fund-1", "tile ter")
+    with factory() as db:
+        assert db.scalars(select(DegradedPart.count)).one() == 1
+
+
+def test_a_long_standing_part_is_reminded_daily_and_never_bursts(factory):
+    with factory() as db:
+        _row(db, first_seen=NOW - timedelta(days=2), last_emailed_at=NOW - timedelta(hours=2),
+             count_at_email=1, count=1 + degraded.BURST_COUNT, last_seen=NOW)
+        assert degraded.due_for_email(db, NOW) == []  # not new any more: only the daily reminder applies

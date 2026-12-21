@@ -10,7 +10,9 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+import time
+
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -31,8 +33,20 @@ def _utc(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
+_THROTTLE_SECONDS = 600
+_last_written: dict[tuple[str, str, str], float] = {}  # per worker: a hot page must not write on every view
+
+
 def record_degraded(feature: str, kind: str, scope_key: str = "", detail: str = "") -> None:
-    """Record one quiet failure. Uses its own session and swallows every error, so a guard can call it freely."""
+    """Record one quiet failure. Uses its own session and swallows every error, so a guard can call it freely.
+
+    A failure repeated within ten minutes by the same worker is dropped: it is the same problem, and a page view
+    must not cost a database write."""
+    key = (feature, kind, scope_key)
+    now = time.monotonic()
+    if now - _last_written.get(key, -_THROTTLE_SECONDS) < _THROTTLE_SECONDS:
+        return
+    _last_written[key] = now
     try:
         with SessionLocal() as db:
             _upsert(db, feature, kind, scope_key, detail)
@@ -47,9 +61,9 @@ def _upsert(db: Session, feature: str, kind: str, scope_key: str, detail: str) -
         row = db.scalar(select(DegradedPart).where(
             DegradedPart.feature == feature, DegradedPart.kind == kind, DegradedPart.scope_key == scope_key))
         if row is not None:
-            row.count += 1
-            row.last_seen = now
-            row.last_detail = detail
+            # One atomic update, so two workers never lose each other's increment.
+            db.execute(update(DegradedPart).where(DegradedPart.id == row.id).values(
+                count=DegradedPart.count + 1, last_seen=now, last_detail=detail))
             db.commit()
             return
         try:
@@ -103,7 +117,8 @@ def due_for_email(db: Session, now: datetime) -> list[DegradedPart]:
         since = now - _utc(row.last_emailed_at)
         if _utc(row.last_seen) > _utc(row.last_emailed_at) and since >= REMIND_AFTER:
             due.append(row)
-        elif row.count - row.count_at_email >= BURST_COUNT and since >= BURST_AFTER:
+        elif (row.count - row.count_at_email >= BURST_COUNT and since >= BURST_AFTER
+              and _utc(row.first_seen) >= now - REMIND_AFTER):  # a burst is a new problem, not a long-standing one
             due.append(row)
     return due
 
