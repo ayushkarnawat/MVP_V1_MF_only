@@ -6,7 +6,7 @@
 .print-fund-scores {
   width: 180mm;
   color: var(--print-ink);
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
 }
 
 .print-fund-scores-count {

@@ -68,10 +68,10 @@ export default {
         sm: "var(--radius-sm, 8px)",
       },
       fontFamily: {
-        sans: ["Manrope", "system-ui", "-apple-system", "sans-serif"],
-        display: ["DM Sans", "system-ui", "-apple-system", "sans-serif"],
-        heading: ["DM Sans", "system-ui", "-apple-system", "sans-serif"],
-        body: ["Manrope", "system-ui", "-apple-system", "sans-serif"],
+        sans: ["Unifolio Rupee", "Manrope", "system-ui", "-apple-system", "sans-serif"],
+        display: ["Unifolio Rupee", "DM Sans", "system-ui", "-apple-system", "sans-serif"],
+        heading: ["Unifolio Rupee", "DM Sans", "system-ui", "-apple-system", "sans-serif"],
+        body: ["Unifolio Rupee", "Manrope", "system-ui", "-apple-system", "sans-serif"],
         serif: ["Instrument Serif", "Newsreader", "Playfair Display", "Georgia", "serif"],
       },
       boxShadow: {

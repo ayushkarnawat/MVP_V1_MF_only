@@ -29,7 +29,7 @@
 }
 
 .h3 {
-  font-family: "DM Sans", sans-serif;
+  font-family: "Unifolio Rupee", "DM Sans", sans-serif;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
@@ -96,7 +96,7 @@
   place-items: center;
   font-weight: 700;
   color: var(--ui-elevated);
-  font-family: "DM Sans", sans-serif;
+  font-family: "Unifolio Rupee", "DM Sans", sans-serif;
   font-size: 12px;
   flex: none;
 }

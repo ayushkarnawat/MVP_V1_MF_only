@@ -13,3 +13,40 @@
   font-display: swap;
   src: url("./fonts/Manrope-latin.woff2") format("woff2");
 }
+
+@font-face {
+  font-family: "Unifolio Rupee";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+20B9;
+  src: url("./fonts/Manrope-400-rupee.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Unifolio Rupee";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+20B9;
+  src: url("./fonts/Manrope-500-rupee.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Unifolio Rupee";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+20B9;
+  src: url("./fonts/Manrope-600-rupee.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Unifolio Rupee";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+20B9;
+  src: url("./fonts/Manrope-700-rupee.woff2") format("woff2");
+}
+

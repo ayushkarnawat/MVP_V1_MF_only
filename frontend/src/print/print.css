@@ -4,7 +4,7 @@
 
   @top-left {
     content: "Mutual Fund Portfolio Report";
-    font-family: "DM Sans", sans-serif;
+    font-family: "Unifolio Rupee", "DM Sans", sans-serif;
     font-weight: 700;
     font-size: 9.4pt;
     color: var(--print-ink);
@@ -23,7 +23,7 @@
 
   @top-right {
     content: var(--print-header-scope, "");
-    font-family: "Manrope", sans-serif;
+    font-family: "Unifolio Rupee", "Manrope", sans-serif;
     font-weight: 400;
     font-size: 8.8pt;
     color: var(--print-ink-2);
@@ -34,7 +34,7 @@
 
   @bottom-left {
     content: var(--print-footer-left, "");
-    font-family: "Manrope", sans-serif;
+    font-family: "Unifolio Rupee", "Manrope", sans-serif;
     font-weight: 400;
     font-size: 8pt;
     color: var(--print-ink-3);
@@ -44,7 +44,7 @@
 
   @bottom-right {
     content: "Page " counter(page) " of " counter(pages);
-    font-family: "Manrope", sans-serif;
+    font-family: "Unifolio Rupee", "Manrope", sans-serif;
     font-weight: 400;
     font-size: 8pt;
     color: var(--print-ink-3);
@@ -85,7 +85,7 @@
 .print-template {
   background: var(--print-white);
   color: var(--print-ink);
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
@@ -146,7 +146,7 @@
   left: 15mm;
   top: 70.2mm;
   margin: 0;
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 600;
   font-size: 8pt;
   line-height: 1;
@@ -160,7 +160,7 @@
   left: 15mm;
   top: 78.5mm;
   margin: 0;
-  font-family: "DM Sans", sans-serif;
+  font-family: "Unifolio Rupee", "DM Sans", sans-serif;
   font-weight: 700;
   font-size: 40pt;
   line-height: 44pt;
@@ -172,7 +172,7 @@
   left: 15.2mm;
   top: 165.5mm;
   margin: 0;
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 700;
   font-size: 8.3pt;
   line-height: 1;
@@ -186,7 +186,7 @@
   left: 15.2mm;
   top: 172.5mm;
   margin: 0;
-  font-family: "DM Sans", sans-serif;
+  font-family: "Unifolio Rupee", "DM Sans", sans-serif;
   font-weight: 700;
   font-size: 22pt;
   line-height: 1.15;
@@ -198,7 +198,7 @@
   left: 15.2mm;
   top: 183.4mm;
   margin: 0;
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 400;
   font-size: 11pt;
   line-height: 1.3;
@@ -225,7 +225,7 @@
 
 .print-cover-meta-label {
   margin: 0 0 0.4mm 0;
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 400;
   font-size: 8.3pt;
   line-height: 1.2;
@@ -234,7 +234,7 @@
 
 .print-cover-meta-value {
   margin: 0;
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 700;
   font-size: 10.6pt;
   line-height: 1.3;
@@ -247,7 +247,7 @@
   top: 273.2mm;
   width: 178.1mm;
   margin: 0;
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 400;
   font-size: 7pt;
   line-height: 3.9mm;
@@ -277,14 +277,14 @@
 }
 
 .print-running-header-title {
-  font-family: "DM Sans", sans-serif;
+  font-family: "Unifolio Rupee", "DM Sans", sans-serif;
   font-weight: 700;
   font-size: 8.5pt;
   color: var(--print-ink);
 }
 
 .print-running-header-scope {
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 400;
   font-size: 9pt;
   color: var(--print-ink-2);
@@ -294,7 +294,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 400;
   font-size: 7pt;
   color: var(--print-ink-3);
@@ -315,7 +315,7 @@
 
 .print-contents-eyebrow {
   margin: 0.5mm 0 4.2mm 0;
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 700;
   font-size: 8.5pt;
   line-height: 1;
@@ -326,7 +326,7 @@
 
 .print-contents-title {
   margin: 0 0 10.6mm 0;
-  font-family: "DM Sans", sans-serif;
+  font-family: "Unifolio Rupee", "DM Sans", sans-serif;
   font-weight: 700;
   font-size: 27pt;
   line-height: 1.15;
@@ -340,7 +340,7 @@
 .print-contents-group-label {
   margin: 0 0 3.7mm 0;
   padding-top: 1.1mm;
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 700;
   font-size: 7.5pt;
   line-height: 1.2;
@@ -362,7 +362,7 @@
 }
 
 .print-contents-entry-title {
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 600;
   font-size: 10.5pt;
   color: var(--print-ink);
@@ -376,7 +376,7 @@
 }
 
 .print-contents-page {
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 500;
   font-size: 10.5pt;
   color: var(--print-ink);
@@ -393,7 +393,7 @@
 
 .print-tab-eyebrow {
   margin: 1.1mm 0 3mm 0;
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 700;
   font-size: 8.5pt;
   line-height: 1;
@@ -404,7 +404,7 @@
 
 .print-tab-title {
   margin: 0;
-  font-family: "DM Sans", sans-serif;
+  font-family: "Unifolio Rupee", "DM Sans", sans-serif;
   font-weight: 700;
   font-size: 28pt;
   line-height: 1.15;
@@ -419,7 +419,7 @@
 
 .print-section-title {
   margin: 0;
-  font-family: "DM Sans", sans-serif;
+  font-family: "Unifolio Rupee", "DM Sans", sans-serif;
   font-weight: 700;
   font-size: 16pt;
   line-height: 1;
@@ -428,7 +428,7 @@
 
 .print-section-subtitle {
   margin: 2.5mm 0 0 0;
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 400;
   font-size: 8.5pt;
   line-height: 1.3;
@@ -449,7 +449,7 @@
 
 .print-notes-heading {
   margin: 0 0 1.7mm 0;
-  font-family: "DM Sans", sans-serif;
+  font-family: "Unifolio Rupee", "DM Sans", sans-serif;
   font-weight: 700;
   font-size: 10.5pt;
   line-height: 1.3;
@@ -458,7 +458,7 @@
 
 .print-notes-paragraph {
   margin: 0;
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-weight: 400;
   font-size: 9.5pt;
   line-height: 1.55;
