@@ -108,12 +108,37 @@ export function ChangeSummaryDialog({ summaries, onDone }: ChangeSummaryDialogPr
               <b className={styles.value}>{current.new_transactions}</b>
             </div>
 
-            {current.new_funds.length > 0 && (
-              <div data-testid="mf-fr-cs-row-new-fund" className={styles.row}>
-                <span>{FR.newFund}</span>
-                <b className={styles.value}>{current.new_funds.join(", ")}</b>
-              </div>
-            )}
+            {current.new_funds.length > 0 && (() => {
+              const heading = FR.newFunds(current.new_funds.length);
+              const canScroll = current.new_funds.length > 6;
+              return (
+                <div data-testid="mf-fr-cs-row-new-fund" className={styles.newFundsBlock}>
+                  <div className={styles.newFundsHeader}>
+                    <span className={styles.newFundsHeading}>{heading}</span>
+                    {canScroll && (
+                      <span className={styles.scrollHint}>{FR.scrollForMore}</span>
+                    )}
+                  </div>
+                  <ul
+                    className={styles.newFundsList}
+                    aria-label={heading}
+                    tabIndex={canScroll ? 0 : undefined}
+                  >
+                    {current.new_funds.map((fund, idx) => (
+                      <li
+                        key={`${idx}-${fund}`}
+                        data-testid="mf-fr-cs-new-fund-item"
+                        className={styles.newFundItem}
+                      >
+                        <span className={styles.newFundDot} aria-hidden="true" />
+                        <span className={styles.newFundName}>{fund}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className={styles.newFundsNote}>{FR.newFundsNote}</div>
+                </div>
+              );
+            })()}
 
             {valueChange && (
               <div data-testid="mf-fr-cs-row-value-change" className={styles.row}>
