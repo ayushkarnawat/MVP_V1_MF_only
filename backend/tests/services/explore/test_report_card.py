@@ -323,3 +323,17 @@ def test_holdings_gap_does_not_compare_nonconsecutive_months(history):
     result=changed(history)
     assert result["previous_month"] is None
     assert [x["key"] for x in result["lines"]]==["manager","cost"]
+
+
+def test_published_ter_missing_from_peer_list_skips_only_its_placement(fund):
+    # 21 Dec QA: a fund with a published expense ratio but no stored one used to raise "x must belong to the
+    # peer set" and blank the whole Overview card. Now only the expense-ratio placement is dropped.
+    fund.get(ExploreFundMetrics, SID).ter = None
+    fund.get(ExploreFundMetrics, UUID(int=107)).ter = Decimal("0.80")  # keeps six peers with a stored figure
+    fund.flush()
+    result = module.numbers_with_context_for(fund, module.resolve(fund, SID), now=NOW,
+                                             expense_ratio=(Decimal("0.77"), date(2026, 11, 1)))
+    assert result.status == "ready"
+    ter = result.items[-1]
+    assert (ter.key, ter.value, ter.placement, ter.placement_reason) == ("ter", "0.7700", None, "no_value")
+    assert all(item.placement is not None for item in result.items[:-1])

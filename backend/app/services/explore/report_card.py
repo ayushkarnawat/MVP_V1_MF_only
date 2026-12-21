@@ -193,6 +193,10 @@ def _level(db, key, basis, value, values, reason, now, words=LEVEL_WORDS):
     flag = peer_flag(len(ranked), db=db, on=now.date())
     if flag == "not_ranked":
         return MissingTag(key=key, reason="pool_under_minimum")
+    if value not in ranked:
+        # The value is not one of the peers' own figures (for example a published figure beside a stored peer
+        # list); ranking it would raise, so show the tag as unavailable instead of failing the whole card.
+        return MissingTag(key=key, reason=reason)
     pct = library.percentile_average_rank(ranked, value)
     band = band_for(pct)
     return LevelTag(key=key, band=band, word=words[band], pct=plain(pct, 1), peers=len(ranked),
@@ -325,6 +329,10 @@ def numbers_with_context_for(db: Session, resolved: Resolved | None, *, now: dat
                 reason = "no_value"
             elif peer_flag(len(ranked), db=db, on=now.date()) == "not_ranked":
                 reason = "pool_under_minimum"
+            elif rank_value not in ranked:
+                # A published expense ratio can be missing from the metrics-job peer list (no stored figure for
+                # this fund). Show the value and skip only its placement; never fail the whole card (21 Dec QA).
+                reason = "no_value"
             else:
                 directed = [-x for x in ranked] if better == "lower" else ranked
                 placement = Placement(pct=plain(library.percentile_average_rank(
