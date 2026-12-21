@@ -61,8 +61,8 @@ def part_a(db, scheme_id: uuid.UUID, user_id: uuid.UUID, sample: int) -> None:
             print("        " + line)
 
 
-def part_b(db, user_id: uuid.UUID) -> None:
-    print("== B. Lifetime return ==")
+def part_b(db, user_id: uuid.UUID, only_negative: bool = False) -> None:
+    print("== B. Lifetime return, user %s... ==" % str(user_id)[:8])
     members = db.scalars(select(HouseholdMember).where(HouseholdMember.user_id == user_id)
                          .order_by(HouseholdMember.created_at, HouseholdMember.id)).all()
     groups = [("Family", [m.id for m in members])] + [("M%d" % (i + 1), [m.id]) for i, m in enumerate(members)]
@@ -70,6 +70,10 @@ def part_b(db, user_id: uuid.UUID) -> None:
         holdings = asyncio.run(compute_holdings(db, ids, allow_stale_today=True, stored_only=True))
         summary = calculate_dashboard_xirr(db, ids, holdings)
         value = sum((Decimal(h.current_value) for h in holdings if h.current_value is not None), Decimal(0))
+        negative = summary.lifetime_xirr is not None and Decimal(summary.lifetime_xirr) < 0
+        if only_negative and not negative:
+            print("-- %s: lifetime_xirr=%s (not negative, detail skipped)" % (label, summary.lifetime_xirr))
+            continue
         print("-- %s: holdings=%d value=%s lifetime_xirr=%s current_xirr=%s since_purchase=%s opening_lot=%s" % (
             label, len(holdings), value, summary.lifetime_xirr, summary.current_holdings_xirr,
             summary.lifetime_since_purchase, summary.has_opening_lot))
@@ -89,16 +93,25 @@ def part_b(db, user_id: uuid.UUID) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--scheme-id", required=True, help="the Nippon India Large Cap scheme id from the page address")
+    parser.add_argument("--scheme-id", default="00000000-0000-0000-0000-000000000000", help="the Nippon India Large Cap scheme id from the page address")
     parser.add_argument("--sample", type=int, default=60)
+    parser.add_argument("--all-users", action="store_true", help="part B only: every user, detail only for negative returns")
+    parser.add_argument("--skip-a", action="store_true", help="skip the Explore check (part A)")
     args = parser.parse_args()
     with SessionLocal() as db:
         db.execute(__import__("sqlalchemy").text("SET TRANSACTION READ ONLY"))
         user_id = db.execute(select(HouseholdMember.user_id).join(Folio, Folio.household_member_id == HouseholdMember.id)
                              .group_by(HouseholdMember.user_id).order_by(func.count(Folio.id).desc()).limit(1)).scalar()
         print("user with most folios: %s..." % str(user_id)[:8])
-        part_a(db, uuid.UUID(args.scheme_id), user_id, args.sample)
-        part_b(db, user_id)
+        if not args.skip_a:
+            part_a(db, uuid.UUID(args.scheme_id), user_id, args.sample)
+        if args.all_users:
+            users = [r[0] for r in db.execute(select(HouseholdMember.user_id).join(Folio, Folio.household_member_id == HouseholdMember.id)
+                     .group_by(HouseholdMember.user_id).order_by(func.count(Folio.id).desc())).all()]
+            for uid in users:
+                part_b(db, uid, only_negative=True)
+        else:
+            part_b(db, user_id)
         db.rollback()
 
 
