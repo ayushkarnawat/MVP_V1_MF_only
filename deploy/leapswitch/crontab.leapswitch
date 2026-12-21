@@ -32,6 +32,7 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 # Registry initialization runs at startup and deploy, before these are enabled.
 */15 * * * *              $RUN watch-missed-runs scripts/jobs/watch_missed_runs.py
 */15 * * * *              $RECORD_WRAP host-stats sh $HOST_STATS
+10 * * * *                $RUN degraded-digest-hourly scripts/jobs/degraded_digest.py
 20 2 * * *                $RUN admin-audit-verify-daily scripts/jobs/verify_admin_audit.py
 0 9 * * *                 sh $SNAPSHOT
 

@@ -330,7 +330,9 @@ def test_compute_distributor_comparison_batches_transaction_fetch_regardless_of_
     engine = db.get_bind()
 
     def _capture(conn, cursor, statement, parameters, context, executemany):
-        if "transactions" in statement.lower() and statement.strip().lower().startswith("select"):
+        # The one-row data-version fingerprint (count/sum/max) is not the per-folio fetch this test guards against.
+        if ("transactions" in statement.lower() and statement.strip().lower().startswith("select")
+                and "count(transactions.id)" not in statement.lower()):
             statements.append(statement)
 
     event.listen(engine, "before_cursor_execute", _capture)
@@ -441,6 +443,28 @@ def test_compute_distributor_comparison_invalidated_by_holdings_cache_generation
         second = asyncio.run(compute_distributor_comparison(db, [member.id]))
 
     assert Decimal(second[0].current_value) != Decimal(first[0].current_value)
+
+
+def test_distributor_cache_is_dropped_when_another_worker_changes_the_transactions():
+    # 21 Dec 2026 QA: the generation counter only moves on the worker that imported; the data fingerprint does not.
+    import asyncio
+
+    db = _session()
+    member = _household_member(db)
+    scheme = _scheme(db)
+    folio = _folio(db, member, scheme, "AAA", "ARN-11111")
+    _txn(db, folio, TransactionType.PURCHASE, date(2024, 1, 1), Decimal("5000.00"), Decimal("100.000"), Decimal("50.0000"))
+    resolve = AsyncMock(side_effect=_fake_resolve_arn({"ARN-11111": SimpleNamespace(distributor_name="Alpha", status=ArnStatus.ACTIVE)}))
+    navs = _mock_nav_batch({scheme.id: (Decimal("60.0000"), date.today())})
+    with (
+        patch("app.services.dashboard.distributor_comparison.get_navs_on_or_before", new=navs),
+        patch("app.services.dashboard.distributor_comparison.resolve_arn", new=resolve),
+    ):
+        first = asyncio.run(compute_distributor_comparison(db, [member.id]))
+        # Another worker imports more units: no invalidate call happens in THIS process.
+        _txn(db, folio, TransactionType.PURCHASE, date(2024, 6, 1), Decimal("5000.00"), Decimal("100.000"), Decimal("50.0000"))
+        second = asyncio.run(compute_distributor_comparison(db, [member.id]))
+    assert Decimal(second[0].current_value) == Decimal(first[0].current_value) * 2
 
 
 import asyncio

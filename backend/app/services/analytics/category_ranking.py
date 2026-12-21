@@ -24,6 +24,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.reference import NavHistory, Scheme, SchemeAaum
+from app.services.fund_page.peer_cache import peer_data_version
 from app.services.analytics.schemas import (
     AggregateCategoryRankingResponse,
     CategoryRankingSummary,
@@ -56,7 +57,7 @@ _BLEND_WEIGHT_5YR = Decimal("0.6")
 # `get_category_universe` result already shares the same category.
 _CATEGORY_RETURNS_CACHE_TTL_SECONDS = 15 * 60
 _category_returns_clock = time.monotonic
-_category_returns_cache: dict[object, tuple[float, date, dict[uuid.UUID, tuple[Decimal | None, Decimal, Decimal | None, Decimal]]]] = {}
+_category_returns_cache: dict[object, tuple[float, date, dict[uuid.UUID, tuple[Decimal | None, Decimal, Decimal | None, Decimal]], object]] = {}
 # Extra period rows from the very same bounded NAV lookup. The existing
 # cache retains its original keys and legacy result dictionaries. Holding
 # the legacy object also invalidates this view when tests/callers clear it.
@@ -177,11 +178,13 @@ async def _category_returns_detailed(
         return {}
     sebi_category = cache_key or universe[0].sebi_category
     now = _category_returns_clock()
+    # Another worker's cache can hold numbers from before the last nightly run; the run's time is part of the check.
+    version = peer_data_version(db)
     with _category_returns_cache_lock:
         cached = _category_returns_cache.get(sebi_category)
     if cached is not None:
-        cached_at, cached_today, returns = cached
-        if cached_today == today and now - cached_at <= _CATEGORY_RETURNS_CACHE_TTL_SECONDS:
+        cached_at, cached_today, returns, cached_version = cached
+        if cached_today == today and cached_version == version and now - cached_at <= _CATEGORY_RETURNS_CACHE_TTL_SECONDS:
             if not include_short_history:
                 return returns
             with _category_returns_cache_lock:
@@ -192,7 +195,7 @@ async def _category_returns_detailed(
     all_periods = await _compute_category_returns_detailed(db, universe, today, include_short_history=True)
     returns = {sid: values for sid, values in all_periods.items() if values[1] is not None}
     with _category_returns_cache_lock:
-        _category_returns_cache[sebi_category] = (now, today, returns)
+        _category_returns_cache[sebi_category] = (now, today, returns, version)
         _category_short_history_cache[sebi_category] = (returns, all_periods)
     return all_periods if include_short_history else returns
 

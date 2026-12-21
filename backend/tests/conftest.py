@@ -183,3 +183,15 @@ def seed_security_kind(engine):
     from app.services.notifications.kinds import KIND_SEED
     with engine.begin() as connection:
         connection.execute(NotificationKind.__table__.insert(), asdict(next(k for k in KIND_SEED if k.key == "security_account")))
+
+
+@pytest.fixture(autouse=True)
+def _never_write_degraded_rows_to_the_default_database(monkeypatch):
+    """Guards record failures by themselves; tests must not write them to the default database. Tests of the
+    recorder itself replace SessionLocal with their own."""
+    from app.services.admin import degraded
+
+    def refuse(*args, **kwargs):
+        raise RuntimeError("tests must not write degraded rows to the default database")
+
+    monkeypatch.setattr(degraded, "SessionLocal", refuse)

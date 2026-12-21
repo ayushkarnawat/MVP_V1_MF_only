@@ -39,6 +39,7 @@ from app.services.dashboard.holdings import (
     _LOT_CONSUMING_TYPES,
     _holdings_cache_generation,
     _holdings_cache_lock,
+    _holdings_data_version,
     _process_folio_lots,
     invalidate_holdings_cache,
 )
@@ -56,7 +57,7 @@ _distributor_cache_clock = time.monotonic
 class _DistributorCacheEntry:
     rows: list[DistributorPortfolioRow]
     cached_at: float
-    generation: tuple[int, ...]
+    generation: tuple
 
 
 _distributor_cache: dict[tuple[tuple[uuid.UUID, ...], date], _DistributorCacheEntry] = {}
@@ -89,8 +90,11 @@ async def compute_distributor_comparison(
     # code would never see it). _distributor_cache_lock nests inside,
     # guarding only the local dict; imported, not modified, so holdings.py
     # stays untouched.
+    # The counter above only moves on the worker that handled the import. The stored transactions' own fingerprint
+    # is the same on every worker, so another worker's older entry is rejected too (21 Dec 2026 QA, see holdings.py).
+    data_version = _holdings_data_version(db, list(cache_key[0]))
     with _holdings_cache_lock, _distributor_cache_lock:
-        generation = tuple(_holdings_cache_generation[member_id] for member_id in cache_key[0])
+        generation = (tuple(_holdings_cache_generation[member_id] for member_id in cache_key[0]), data_version)
         cached_entry = _distributor_cache.get(cache_key)
         if cached_entry is not None:
             cache_age = _distributor_cache_clock() - cached_entry.cached_at
@@ -100,7 +104,7 @@ async def compute_distributor_comparison(
 
     def _publish_if_current(rows: list[DistributorPortfolioRow]) -> None:
         with _holdings_cache_lock, _distributor_cache_lock:
-            current_generation = tuple(_holdings_cache_generation[m] for m in cache_key[0])
+            current_generation = (tuple(_holdings_cache_generation[m] for m in cache_key[0]), data_version)
             if generation == current_generation:
                 _distributor_cache[cache_key] = _DistributorCacheEntry(
                     rows=rows, cached_at=_distributor_cache_clock(), generation=generation

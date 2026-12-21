@@ -20,6 +20,7 @@ from app.services.explore.peer_rule import PeerFlag, peer_flag
 from app.services.explore.pool_monthly import load_pool_monthly
 from app.services.fund_page.schemas import plain
 from app.services.settings import get_setting
+from app.services.admin import degraded
 
 BandCode = Literal["top", "above", "middle", "below", "bottom"]
 BAND_FLOORS = (("top", Decimal(90)), ("above", Decimal(65)), ("middle", Decimal(35)),
@@ -330,6 +331,8 @@ def numbers_with_context_for(db: Session, resolved: Resolved | None, *, now: dat
             elif peer_flag(len(ranked), db=db, on=now.date()) == "not_ranked":
                 reason = "pool_under_minimum"
             elif rank_value not in ranked:
+                degraded.record_degraded("Explore overview", "value_not_in_peer_list",
+                                         str(resolved.subject.page.id) if resolved else "", f"tile {key}")
                 # A published expense ratio can be missing from the metrics-job peer list (no stored figure for
                 # this fund). Show the value and skip only its placement; never fail the whole card (21 Dec QA).
                 reason = "no_value"

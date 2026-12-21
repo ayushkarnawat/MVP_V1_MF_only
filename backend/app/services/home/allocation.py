@@ -458,6 +458,9 @@ async def _load_mf_allocation(
                 for row, value in valued_rows
             ))
     if mix is None:
+        from app.services.admin import degraded
+        # No usable stored mix: Home falls back to fund categories only. Scope is the view, never a person.
+        degraded.record_degraded("Home allocation", "no_stored_mix", scope, "category-only fallback")
         categories = dict(
             db.query(Scheme.id, Scheme.sebi_category)
             .filter(Scheme.id.in_(scheme_ids))

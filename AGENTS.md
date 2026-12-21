@@ -108,6 +108,14 @@ Run from the repository root unless stated. Full test guidance: `Docs/Testing-St
   (partitioning, reference-data separation, one monolith at this team size). Do not gold-plate: check
   `DEFERRED_FEATURES.md` section A for what is knowingly not built (for example production hosting,
   HNI-specific flows, broker linking) and the PRD's "Out of scope" list before adding anything.
+- **No in-process cache without a data version, and no silent guard without a record.** Staging runs three
+  workers, each with its own memory, so a cache that is cleared only where a change happened shows different
+  answers depending on which worker replies (21 Dec 2026: Performance showed -17.9% on a profit). Every new
+  cache key or entry must carry a cheap fingerprint of the data it was built from (see `_holdings_data_version`
+  in `services/dashboard/holdings.py` and `peer_data_version` in `services/fund_page/peer_cache.py`), and a
+  two-worker test must prove a change on "another worker" is seen. Likewise every guard that skips or catches a
+  failure so the page keeps working must also call `degraded.record_degraded(...)` (`services/admin/degraded.py`),
+  so the owner is emailed and Admin Today lists it. Never record a person's data there.
 
 ## Architecture at a glance
 

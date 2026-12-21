@@ -8,6 +8,7 @@ from app.models import (  # noqa: F401
     admin,
     admin_modules,
     admin_reminders,
+    degraded,
     app_settings,
     analytics,
     auth,

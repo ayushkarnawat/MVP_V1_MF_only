@@ -94,3 +94,24 @@ def test_failed_compute_is_not_cached_and_releases_the_lock():
 
     assert asyncio.run(exercise()) == "recovered"
     assert calls == 2
+
+
+def test_entry_is_dropped_when_the_data_version_changes():
+    # 21 Dec 2026 QA: a worker that cached before the nightly run must not keep serving its old answer.
+    from app.services.fund_page.peer_cache import PeerCache
+
+    calls = []
+
+    async def compute():
+        calls.append(1)
+        return len(calls)
+
+    cache = PeerCache(day=lambda: date(2026, 10, 23))
+
+    async def exercise():
+        first = await cache.get_or_compute(("k",), compute, version="run-1")
+        same = await cache.get_or_compute(("k",), compute, version="run-1")
+        after = await cache.get_or_compute(("k",), compute, version="run-2")
+        return first, same, after
+
+    assert asyncio.run(exercise()) == (1, 1, 2)

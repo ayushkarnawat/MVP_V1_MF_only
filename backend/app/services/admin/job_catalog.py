@@ -113,6 +113,7 @@ CATALOG: tuple[JobSpec, ...] = (
     _job("news-refresh", "15 7,10,13,16,19,22 * * *", "scripts/jobs/refresh_news.py", "--hours", "5"),
     _job("news-refresh-catchup", "30 23 * * *", "scripts/jobs/refresh_news.py", "--hours", "26"),
     _job("watch-missed-runs", "*/15 * * * *", "scripts/jobs/watch_missed_runs.py", expected=5, late=20, display="Missed-run watcher"),
+    _job("degraded-digest-hourly", "10 * * * *", "scripts/jobs/degraded_digest.py", expected=5, display="Quietly failing parts email"),
     _job("admin-audit-verify-daily", "20 2 * * *", "scripts/jobs/verify_admin_audit.py", expected=5, display="Audit chain verification"),
 )
 

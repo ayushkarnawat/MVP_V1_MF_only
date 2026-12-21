@@ -24,7 +24,7 @@ from app.services.analytics.risk_metrics import (
 )
 from app.services.analytics.scheme_universe import get_category_peers
 from app.services.fund_page.benchmark_select import benchmark_for_scheme
-from app.services.fund_page.peer_cache import peer_cache
+from app.services.fund_page.peer_cache import peer_cache, peer_data_version
 from app.services.fund_page.performance import period_start
 from app.services.fund_page.schemas import (
     CalendarYearReturn,
@@ -154,6 +154,7 @@ async def category_series(
            scheme.id if period_start(period, today) is None else None)
     return await peer_cache.get_or_compute(
         key, lambda: _category_series_uncached(db, scheme, period, today),
+        version=peer_data_version(db),
     )
 
 
@@ -230,6 +231,7 @@ async def category_returns(
     key = (scheme.sebi_category, scheme.plan_type, today, "returns", None, scheme.id)
     return await peer_cache.get_or_compute(
         key, lambda: _category_returns_uncached(db, scheme, today),
+        version=peer_data_version(db),
     )
 
 
@@ -319,6 +321,7 @@ async def rolling_returns(
     key = (scheme.sebi_category, scheme.plan_type, today, "rolling", window_years, scheme.id)
     return await peer_cache.get_or_compute(
         key, lambda: _rolling_returns_uncached(db, scheme, window_years, today),
+        version=peer_data_version(db),
     )
 
 
@@ -455,6 +458,7 @@ async def period_returns(
     key = (scheme.sebi_category, scheme.plan_type, today, "period_returns", period, scheme.id)
     return await peer_cache.get_or_compute(
         key, lambda: _period_returns_uncached(db, scheme, period, today),
+        version=peer_data_version(db),
     )
 
 
@@ -516,6 +520,7 @@ async def calendar_year_returns(
     key = (scheme.sebi_category, scheme.plan_type, today, "calendar_years", n, scheme.id)
     return await peer_cache.get_or_compute(
         key, lambda: _calendar_year_returns_uncached(db, scheme, today, n),
+        version=peer_data_version(db),
     )
 
 
@@ -609,4 +614,5 @@ async def risk_return_scatter(
     key = (scheme.sebi_category, scheme.plan_type, today, "scatter", None, scheme.id)
     return await peer_cache.get_or_compute(
         key, lambda: _risk_return_scatter_uncached(db, scheme, today),
+        version=peer_data_version(db),
     )
