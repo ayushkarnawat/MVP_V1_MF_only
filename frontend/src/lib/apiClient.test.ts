@@ -23,6 +23,15 @@ describe("cachedFetch", () => {
     expect(mockFetch).toHaveBeenCalledTimes(3); // the POST, then a fresh GET
   });
 
+  it("also clears the cached reads after a write that opts out of the cache (a Retry POST)", async () => {
+    const mockFetch = vi.fn().mockImplementation(async () => jsonResponse({ value: 1 }));
+    vi.stubGlobal("fetch", mockFetch);
+    await cachedFetch("http://api/x", { method: "GET" });
+    await cachedFetch("http://api/y", { method: "POST", cache: "no-store" });
+    await cachedFetch("http://api/x", { method: "GET" });
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+
   it("dedupes a repeated GET to the same url within the TTL window", async () => {
     const mockFetch = vi.fn().mockResolvedValue(jsonResponse({ value: 1 }));
     vi.stubGlobal("fetch", mockFetch);
