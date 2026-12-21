@@ -38,6 +38,8 @@ class ClassFund:
     name: str
     value: Decimal
     share_of_class: Decimal
+    # True for a fund that has no holdings file yet: it is placed by its SEBI category, not by its holdings.
+    by_category: bool = False
 
 
 @dataclass(frozen=True)
@@ -78,6 +80,7 @@ class StoredMix:
     real_estate: Decimal = Decimal("0")
     funds: Mapping[str, tuple[ClassFund, ...]] = field(default_factory=dict)
     disclosed_values: Mapping[str, Decimal] = field(default_factory=dict)
+    holdings_as_of: date | None = None  # the oldest holdings file behind the mix
 
 
 @dataclass(frozen=True)
@@ -99,6 +102,10 @@ class Allocation:
     performance_excluded_value: Decimal = Decimal("0")
     # Net (after loans) property class total; classes[].value stays gross. None for MF-only payloads.
     real_estate_net: Decimal | None = None
+    # Funds with no holdings file yet, sorted by their SEBI category (21 Dec QA, Invesco and Mahindra Manulife).
+    by_category_value: Decimal | None = None
+    by_category_pct: Decimal | None = None
+    holdings_as_of: date | None = None
 
 
 def _zero(value: Decimal) -> Decimal:
@@ -124,6 +131,8 @@ def parse_stored_allocation(
         covered = Decimal(str(summary["covered_value"]))
         nav_value = summary["nav_as_of"]
         nav_as_of = date.fromisoformat(nav_value) if nav_value is not None else None
+        holdings_value = summary.get("holdings_as_of")
+        holdings_as_of = date.fromisoformat(str(holdings_value)[:10]) if holdings_value else None
         class_values = {key: Decimal("0") for key in ("equity", "debt", "gold", "cash_like", "real_estate", "others")}
         class_funds: dict[str, list[ClassFund]] = {}
         for row in summary["as_disclosed"]["classes"]:
@@ -164,7 +173,34 @@ def parse_stored_allocation(
         covered_value=covered,
         nav_as_of=nav_as_of,
         computed_at=computed,
+        holdings_as_of=holdings_as_of,
     )
+
+
+def sort_uncovered_by_category(
+    mix: StoredMix, uncovered: Iterable[tuple[str, str, Decimal, str]],
+) -> StoredMix:
+    """Place funds that have no holdings file into their SEBI category instead of Others.
+
+    `uncovered` is (scheme_id, scheme_name, value, sebi_category). Hybrids still land in Others by category,
+    but are named in the class pop-up and the footnote. The mix keeps its own shares for covered funds."""
+    weights = {"equity": mix.equity, "debt": mix.debt, "gold": mix.gold, "real_estate": mix.real_estate, "others": mix.others}
+    funds = {key: list(value) for key, value in mix.funds.items()}
+    known = {fund.scheme_id for values in mix.funds.values() for fund in values}
+    moved = Decimal("0")
+    for scheme_id, name, value, category in uncovered:
+        if scheme_id in known or value <= 0:
+            continue
+        key = bucket_class(category or "", name)
+        if key != "others":  # an "others" fund already sits in the Others remainder; only name it in the pop-up
+            weights[key] += value
+            moved += value
+        funds.setdefault(key, []).append(ClassFund(scheme_id, name, value, Decimal("0.00"), by_category=True))
+    # What moved out of the Others remainder (never below zero).
+    weights["others"] = max(weights["others"] - moved, Decimal("0"))
+    return replace(mix, equity=weights["equity"], debt=weights["debt"], gold=weights["gold"],
+                   real_estate=weights["real_estate"], others=weights["others"],
+                   funds={key: tuple(value) for key, value in funds.items()})
 
 
 REIT_NAME_MARKERS = ('reit', 'real estate investment trust', 'real estate trust', 'nexus select trust')
@@ -194,6 +230,24 @@ def bucket_values(items: Iterable[tuple[Decimal, str]]) -> dict[str, Decimal]:
 
 
 def _class_funds(
+    funds: Sequence[ClassFund], class_value: Decimal, *, covered_value: Decimal | None = None,
+) -> tuple[ClassFund, ...]:
+    category_funds = [fund for fund in funds if fund.by_category and fund.value > 0]
+    funds = [fund for fund in funds if not fund.by_category]
+    tail = tuple(
+        ClassFund(fund.scheme_id, fund.name, fund.value,
+                  _percentage_down(fund.value, class_value) if class_value > 0 else Decimal("0.00"), by_category=True)
+        for fund in sorted(category_funds, key=lambda fund: (-fund.value, fund.scheme_id))
+    )
+    return _class_funds_covered(funds, class_value, covered_value=covered_value) + tail
+
+
+def _percentage_down(value: Decimal, total: Decimal) -> Decimal:
+    # Rounded down so the shares of a class never add to more than 100.
+    return (value / total * Decimal("100")).quantize(PERCENT_PLACES, rounding=ROUND_DOWN)
+
+
+def _class_funds_covered(
     funds: Sequence[ClassFund], class_value: Decimal, *, covered_value: Decimal | None = None,
 ) -> tuple[ClassFund, ...]:
     covered_value = class_value if covered_value is None else covered_value
@@ -318,6 +372,10 @@ def build_allocation(
             )
             for member in members
         )
+    by_category_value = None
+    if source == "analytics":
+        placed = sum((fund.value for values in mix.funds.values() for fund in values if fund.by_category), Decimal("0"))
+        by_category_value = placed if placed > 0 else None
     return Allocation(
         source=source,
         approximate=approximate,
@@ -327,6 +385,9 @@ def build_allocation(
         mix_as_of=mix_as_of,
         mix_computed_at=mix_computed_at,
         members=member_rows,
+        by_category_value=by_category_value,
+        by_category_pct=_percentage(by_category_value, total_value) if by_category_value is not None and total_value > 0 else None,
+        holdings_as_of=mix.holdings_as_of if source == "analytics" else None,
     )
 
 
@@ -383,8 +444,20 @@ async def _load_mf_allocation(
 
     buckets = None
     funds: dict[str, list[ClassFund]] = {}
+    scheme_ids = {uuid.UUID(row.scheme_id) for row, _ in valued_rows}
+    if mix is not None:
+        # Funds with no holdings file yet were all counted as Others; sort them by their SEBI category instead.
+        known = {fund.scheme_id for values in mix.funds.values() for fund in values}
+        uncovered_ids = {uuid.UUID(row.scheme_id) for row, _ in valued_rows if row.scheme_id not in known}
+        if uncovered_ids:  # no extra query when every held fund has a holdings file
+            uncovered_categories = dict(
+                db.query(Scheme.id, Scheme.sebi_category).filter(Scheme.id.in_(uncovered_ids)).all()
+            )
+            mix = sort_uncovered_by_category(mix, (
+                (row.scheme_id, row.scheme_name, value, uncovered_categories.get(uuid.UUID(row.scheme_id), "") or "")
+                for row, value in valued_rows
+            ))
     if mix is None:
-        scheme_ids = {uuid.UUID(row.scheme_id) for row, _ in valued_rows}
         categories = dict(
             db.query(Scheme.id, Scheme.sebi_category)
             .filter(Scheme.id.in_(scheme_ids))

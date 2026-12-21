@@ -815,9 +815,9 @@ def test_allocation_route_funds_are_present_and_typed():
         equity = next(row for row in body["classes"] if row["key"] == "equity")
         assert equity["funds"] == [
             {"scheme_id": str(uid("scheme-large")), "name": "Asha Large Cap",
-             "value": "1210.00", "share_of_class": "55.00"},
+             "value": "1210.00", "share_of_class": "55.00", "by_category": False},
             {"scheme_id": str(uid("scheme-flexi")), "name": "Asha Flexi Cap",
-             "value": "990.00", "share_of_class": "45.00"},
+             "value": "990.00", "share_of_class": "45.00", "by_category": False},
         ]
         assert all(isinstance(row["funds"], list) for row in body["classes"])
         schemas = runtime.client.get("/openapi.json").json()["components"]["schemas"]

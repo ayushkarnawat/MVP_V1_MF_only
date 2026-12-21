@@ -123,6 +123,7 @@ def _mix(**changes):
         "covered_value": Decimal("81000"),
         "nav_as_of": date(2026, 10, 23),
         "computed_at": COMPUTED_AT,
+        "holdings_as_of": date(2026, 9, 30),  # the stored section's oldest holdings file
     }
     values.update(changes)
     return StoredMix(**values)
@@ -687,8 +688,9 @@ def test_loader_statement_budgets_for_analytics_and_fallback(db_session):
         event.remove(db_session.bind, "before_cursor_execute", listener)
         counts.append(len(statements))
         db_session.expire_all()
-    # Legacy analytics/fallback each cost 2; add exactly one active-asset existence query.
-    assert counts == [3, 3]
+    # Legacy analytics/fallback each cost 2; add exactly one active-asset existence query. The analytics path adds
+    # one more only because this held fund has no holdings file and its SEBI category must be read.
+    assert counts == [4, 3]
 
 
 def test_loader_does_not_mutate_section_or_call_recompute_or_dispatch(db_session):
@@ -1035,3 +1037,27 @@ def test_full_coverage_keeps_existing_last_fund_rounding():
     assert [fund.value for fund in result] == [Decimal("1000.00")] * 7
     assert [fund.share_of_class for fund in result] == [Decimal("14.29")] * 6 + [Decimal("14.26")]
     assert sum((fund.share_of_class for fund in result), Decimal("0")) == Decimal("100.00")
+
+
+def test_uncovered_funds_are_sorted_by_category_not_left_in_others():
+    # 21 Dec QA: Invesco and Mahindra Manulife have no holdings file, so their equity funds were all "Others".
+    from app.services.home.allocation import sort_uncovered_by_category
+    mix = sort_uncovered_by_category(_mix(), [
+        ("s-equity", "Invesco India Small Cap Fund", Decimal("9000"), "Equity Schemes - Small Cap Fund"),
+        ("s-hybrid", "Tata Arbitrage Fund", Decimal("3000"), "Hybrid Scheme - Arbitrage Fund"),
+    ])
+    assert mix.equity == Decimal("63000") and mix.others == Decimal("4500")  # 13500 - 9000; the hybrid stays in Others
+    result = build_allocation(total_value=Decimal("90000"), mix=mix, buckets=None, members=None)
+    rows = {row.key: row for row in result.classes}
+    assert rows["equity"].percentage == Decimal("70.00") and rows["others"].percentage == Decimal("5.00")
+    assert [(f.name, f.by_category) for f in rows["equity"].funds if f.by_category] == [("Invesco India Small Cap Fund", True)]
+    assert [(f.name, f.by_category) for f in rows["others"].funds if f.by_category] == [("Tata Arbitrage Fund", True)]
+    assert result.by_category_pct == Decimal("13.33") and result.holdings_as_of == date(2026, 9, 30)
+    assert sum(f.share_of_class for f in rows["equity"].funds) <= Decimal("100.00")
+
+
+def test_funds_that_already_have_holdings_are_not_moved():
+    from app.services.home.allocation import ClassFund, sort_uncovered_by_category
+    base = _mix(funds={"equity": (ClassFund("s1", "Covered Fund", Decimal("1000"), Decimal("10.00")),)})
+    moved = sort_uncovered_by_category(base, [("s1", "Covered Fund", Decimal("1000"), "Equity Scheme - Flexi Cap Fund")])
+    assert moved == base

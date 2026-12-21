@@ -114,6 +114,7 @@ class ClassFundOut(HomeModel):
     name: str
     value: PlainDecimal
     share_of_class: PlainDecimal
+    by_category: bool = False  # no holdings file yet: placed by SEBI category
 
 
 class ClassRowOut(HomeModel):
@@ -146,6 +147,8 @@ class AllocationResponse(Envelope):
     classes: list[ClassRowOut]
     covered_pct: PlainDecimal | None
     mix_as_of: date | None
+    by_category_pct: PlainDecimal | None = None
+    holdings_as_of: date | None = None
     members: list[MemberShareOut] | None
 
 

@@ -273,6 +273,8 @@ async def _allocation(db: Session, user: User, member_id: uuid.UUID | None, now_
             funds=tuple(replace(fund, value=_money(fund.value)) for fund in row.funds)), from_attributes=True) for row in allocation.classes],
         covered_pct=allocation.covered_pct,
         mix_as_of=allocation.mix_as_of,
+        by_category_pct=allocation.by_category_pct,
+        holdings_as_of=allocation.holdings_as_of,
         **({
             'by_source': {key: {source: _money(value) for source, value in sources.items()}
                           for key, sources in allocation.by_source.items()},
