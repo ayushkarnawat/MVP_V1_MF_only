@@ -1240,8 +1240,16 @@ def _kotak_nov2026_heading(page: str) -> str:
         if not line.startswith("KOTAK ") or re.search(r"\d+\.\d+$", line):
             continue
         title, j = line, i + 1
-        while j < len(lines) and lines[j].isupper() and not re.search(r"\d+\.\d+$", lines[j]) and j - i < 3:
+        # A wrapped title line may carry the start of an "(Erstwhile known as ...)" note:
+        # "KOTAK GLOBAL EMERGING MARKET OVERSEAS / EQUITY ACTIVE FOF (Erstwhile known as Kotak Global /
+        # Emerging Market Overseas Equity Omni FOF) / An open-ended ...".
+        while (j < len(lines) and j - i < 3 and "(" not in title
+               and lines[j].split("(")[0].strip().isupper() and not re.search(r"\d+\.\d+$", lines[j])):
             title, j = f"{title} {lines[j]}", j + 1
+        if "(" in title and ")" not in title.split("(", 1)[1]:
+            while j < len(lines) and j - i < 5 and ")" not in lines[j]:
+                j += 1
+            j += 1  # the line that closes the note
         if j < len(lines) and re.search(r"\ban open[- ]ended\b", lines[j], re.I):
             return " ".join(title.split(" (")[0].split())
     # Otherwise the first KOTAK line that is neither a holding (ends in a weight) nor a company.

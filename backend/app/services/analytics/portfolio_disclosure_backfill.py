@@ -39,6 +39,7 @@ from app.models.enums import DisclosureBatchStatus
 from app.models.reference import DisclosureBatch, Scheme, SchemeHolding, SchemeHoldingHistory
 from app.services.analytics import portfolio_disclosure_client as client_module
 from app.services.analytics.amfi_factsheet_client import build_families
+from app.services.analytics.portfolio_disclosure_matching import disclosure_families
 from app.services.analytics.portfolio_disclosure_parsing import SUM_CHECK_MAX, SUM_CHECK_MIN
 from app.services.analytics.portfolio_disclosure_resolvers import (
     AMC_DISCLOSURE_RESOLVERS, DisclosureResolverKind,
@@ -284,7 +285,8 @@ def holdings_from_files(amc_name: str, scheme_rows: Sequence[Scheme], files: Ite
     """Parse and match one month's files. When one fund matches in two files of the same month
     (a fortnightly file beside the month-end one), the latest-dated file wins."""
     entry = AMC_DISCLOSURE_RESOLVERS.get(amc_name)
-    families = build_families(list(scheme_rows))
+    # Whitespace twins only: a past month has no reliable "live now" signal to break name ties.
+    families = disclosure_families(build_families(list(scheme_rows)))
     result = MonthParse()
     filled: set[str] = set()
     for month_file in sorted(files, key=lambda item: item.as_of, reverse=True):

@@ -485,6 +485,13 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
     'Edelweiss Mutual Fund': DisclosureResolverEntry(
         kind=DisclosureResolverKind.MANUAL,
         note="Confirmed BOT_BLOCKED across 4 passes -- Akamai (akamai-grn header); the real disclosure page was found via Wayback but it's a client-rendered SPA shell with no static links and no capturable API.",
+        # November 2026 index short forms. The original key is still tried first, so the
+        # "BHARAT Bond ETF FOF - April 2030/2031" names already in the index keep matching.
+        name_abbreviations=(
+            ('Edelweiss MSCI (I) DM & WD HC 45 ID Fund', 'Edelweiss MSCI India Domestic & World Healthcare 45 Index Fund'),
+            ('Edel NY LMcap250 Pl 8 13 yr GS 70 30 IDX', 'Edelweiss Nifty LargeMidcap250 Plus 8-13yr G-Sec 70:30 Index Fund'),
+            ('BHARAT Bond FOF', 'BHARAT Bond ETF FOF'),
+        ),
     ),
     'Mahindra Manulife Mutual Fund': DisclosureResolverEntry(
         kind=DisclosureResolverKind.MANUAL,

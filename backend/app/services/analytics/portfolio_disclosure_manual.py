@@ -18,6 +18,7 @@ from app.models.reference import DisclosureBatch, Scheme
 from app.services.analytics.amfi_factsheet_client import build_families
 from app.services.analytics.portfolio_disclosure_client import _alert, _filename_as_of_date, _latest_month_end, _plan_matches, LocatedFile
 from app.services.analytics.debt_file_alerts import debt_house_alerts
+from app.services.analytics.portfolio_disclosure_matching import disclosure_families, live_scheme_ids
 from app.services.analytics.portfolio_disclosure_parsing import extract_zip_members, parse_workbook, read_index_sheet, sniff_workbook_format
 from app.services.analytics.portfolio_disclosure_resolvers import AMC_DISCLOSURE_RESOLVERS, DisclosureResolverKind
 from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch
@@ -86,6 +87,10 @@ def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes
             sheets_with_maps.append((member, sheets, read_index_sheet(body)))
         prepared.append((filename, data, disclosed, sheets_with_maps))
     families = build_families(db.query(Scheme).filter_by(amc_name=amc_name, is_active=True).all())
+    # Liveness is judged against the newest month in this upload.
+    if prepared:
+        newest = max(item[2] for item in prepared)
+        families = disclosure_families(families, live_scheme_ids(db, families, newest))
     matched = unmatched = written = 0
     with db.begin_nested():
         for filename, data, disclosed, members in prepared:

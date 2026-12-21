@@ -66,6 +66,16 @@ _AMC_FUND_ALIASES = {
         "Union ELSS Tax Saver Fund": "Union ELSS Tax Saver Fund (Formerly Union Tax Saver (ELSS) Fund",
     },
     "UTI Mutual Fund": {"UTI FOCUSED FUND": "UTI Focused Fund (30 stocks)"},
+    # Nov 2026 printed names against the 16 Dec 2026 NAVAll families. Managers matched these by
+    # fuzzy score already; benchmark and reported-figure matching takes exact names only.
+    "Kotak Mahindra Mutual Fund": {
+        "KOTAK INFRASTRUCTURE & ECONOMIC REFORM FUND": "Kotak Infrastructure and Economic Reform Fund",
+        "KOTAK BANKING & FINANCIAL SERVICES FUND": "Kotak Banking and Financial Services Fund",
+        "KOTAK NIFTY200 MOMENTUM 30 ETF": "Kotak Nifty 200 Momentum 30 ETF",
+    },
+    "WhiteOak Capital Mutual Fund": {
+        "WhiteOak Capital Diversified Equity Small Cap": "WhiteOak Capital Diversified Equity Small Cap Active FOF",
+    },
     "Sundaram Mutual Fund": {
         "Sundaram Aggressive Hybrid Fund": "Sundaram Aggressive Hybrid Fund (Formerly Known as Principal Hybrid Equity Fund)",
         "Sundaram Arbitrage Fund": "Sundaram Arbitrage Fund(Formerly Known as Prinicpal Arbitrage Fund)",
