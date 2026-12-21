@@ -86,14 +86,14 @@
     "classes": [
       {
         "key": "mutual_funds",
-        "value_rupees": 3012,
-        "share_pct": 100.0,
+        "value_rupees": 2002,
+        "share_pct": 66.5,
         "tracked": true
       },
       {
         "key": "gold",
-        "value_rupees": 0,
-        "share_pct": 0.0,
+        "value_rupees": 1010,
+        "share_pct": 33.5,
         "tracked": true
       },
       {
