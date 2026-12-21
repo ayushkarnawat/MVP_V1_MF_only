@@ -14,7 +14,7 @@
   border-radius: 999px;
   background: var(--print-chip-bg);
   color: var(--print-ink-2);
-  font-family: "Manrope", sans-serif;
+  font-family: "Unifolio Rupee", "Manrope", sans-serif;
   font-size: 8.2pt;
   font-weight: 600;
 }
@@ -36,7 +36,7 @@
   margin: 0 0 3.5mm 0;
   padding-bottom: 1.5mm;
   border-bottom: 1px solid var(--print-hairline);
-  font-family: "DM Sans", sans-serif;
+  font-family: "Unifolio Rupee", "DM Sans", sans-serif;
   font-weight: 700;
   font-size: 13pt;
   line-height: 1.25;

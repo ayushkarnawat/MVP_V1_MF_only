@@ -107,7 +107,9 @@ describe("print template guard rails", () => {
     const fontFamilyMatches = Array.from(fontsCss.matchAll(/font-family:\s*["']([^"']+)["']/g)).map(
       (m) => m[1],
     );
-    expect(new Set(fontFamilyMatches)).toEqual(new Set(["DM Sans", "Manrope"]));
+    // "Unifolio Rupee" is a Manrope subset holding only the rupee sign (U+20B9): neither Latin file has one.
+    expect(new Set(fontFamilyMatches)).toEqual(new Set(["DM Sans", "Manrope", "Unifolio Rupee"]));
+    expect(fontsCss.match(/unicode-range: U\+20B9;/g)).toHaveLength(4);
     expect(fontsCss).toContain("font-weight: 700");
     expect(fontsCss).toContain("font-weight: 400 700");
   });
