@@ -263,7 +263,7 @@ def risk_section(db: Session, scheme_id: UUID, *, now: datetime | None = None) -
                         # window): show the number and skip only this placement, never fail the card (21 Dec QA).
                         from app.services.admin import degraded
                         degraded.record_degraded("Explore risk section", "value_not_in_peer_list", str(scheme_id), metric)
-                        placement_reason = "pool_under_minimum"  # nearest existing reason: not ranked against peers
+                        placement_reason = None  # no wrong reason shown; the number stays, the placement is skipped
                     else:
                         pct = library.percentile_average_rank(directed, target)
                         if pct is not None:

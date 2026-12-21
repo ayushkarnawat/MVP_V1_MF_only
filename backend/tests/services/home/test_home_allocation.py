@@ -1110,3 +1110,23 @@ def test_with_assets_the_covered_funds_are_not_scaled_up_by_the_by_category_fund
     equity = _live_rows(result)["equity"]
     assert sum(f.value for f in equity.funds) == Decimal("10000.00")
     assert sum(f.share_of_class for f in equity.funds) <= Decimal("100.00")
+
+
+def test_class_shares_stay_within_100_when_prices_moved_since_the_mix_was_stored():
+    # Round-2 review: a stored mix is in old money and the fund values are today's; with prices up 5.6% the gold
+    # class showed a fund at 210% of its class.
+    from datetime import datetime, timezone
+    from app.services.home.allocation import ClassFund, StoredMix, sort_uncovered_by_category
+    mix = StoredMix(equity=Decimal("900"), debt=Decimal("0"), gold=Decimal("0"), others=Decimal("94.5"),
+                    total_value=Decimal("994.5"), covered_value=Decimal("900"), nav_as_of=None,
+                    computed_at=datetime.now(timezone.utc),
+                    funds={"equity": (ClassFund("cov", "Covered", Decimal("900"), Decimal("100")),)},
+                    disclosed_values={"equity": Decimal("900")})
+    moved = sort_uncovered_by_category(mix, [
+        ("a", "A Fund", Decimal("90"), "Equity Scheme - Large Cap Fund"),
+        ("b", "B Gold Fund", Decimal("10"), "Other Scheme - Gold ETF")], scale=Decimal("994.5") / Decimal("1050"))
+    result = build_allocation(total_value=Decimal("1050"), mix=moved, buckets=None, members=None)
+    for row in result.classes:
+        if row.status == "live" and row.funds:
+            assert sum((f.share_of_class for f in row.funds), Decimal("0")) <= Decimal("100.00"), row.key
+    assert sum((row.value for row in result.classes if row.status == "live"), Decimal("0")) == Decimal("1050.00")

@@ -70,6 +70,6 @@ def test_line_provider_failure_preserves_six_tiles(db_session, monkeypatch):
         raise RuntimeError('private data')
     monkeypatch.setattr(adapters.privacy, 'rows', unavailable)
     result = today.today(db_session, datetime(2026, 12, 2, tzinfo=timezone.utc))
-    assert len(result.tiles) == 6  # the fifth, 'Quietly failing parts', was added 21 Dec 2026
+    assert len(result.tiles) == 6  # the sixth, 'Quietly failing parts', was added 21 Dec 2026
     assert any(line.link == '/admin/privacy' for line in result.needs_a_person.lines)
     assert 'private data' not in result.model_dump_json()

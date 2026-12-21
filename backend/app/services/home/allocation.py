@@ -178,11 +178,13 @@ def parse_stored_allocation(
 
 
 def sort_uncovered_by_category(
-    mix: StoredMix, uncovered: Iterable[tuple[str, str, Decimal, str]],
+    mix: StoredMix, uncovered: Iterable[tuple[str, str, Decimal, str]], scale: Decimal = Decimal("1"),
 ) -> StoredMix:
     """Place funds that have no holdings file into their SEBI category instead of Others.
 
-    `uncovered` is (scheme_id, scheme_name, value, sebi_category). Hybrids still land in Others by category,
+    `uncovered` is (scheme_id, scheme_name, value, sebi_category). Values are today's; the stored mix is in the money of
+    the day it was computed, so `scale` (stored total / today's total) brings them to the same money before anything
+    moves, and the fund rows keep today's value. Hybrids still land in Others by category,
     but are named in the class pop-up and the footnote. The mix keeps its own shares for covered funds."""
     if not any(mix.funds.values()):
         # A payload stored before fund lists existed cannot tell covered funds from uncovered ones: moving any
@@ -199,7 +201,7 @@ def sort_uncovered_by_category(
             continue
         key = bucket_class(category or "", name)
         if key != "others":  # an "others" fund already sits in the Others remainder; only name it in the pop-up
-            step = min(value, budget)
+            step = min(value * scale, budget)
             weights[key] += step
             moved += step
             budget -= step
@@ -246,12 +248,15 @@ def _class_funds(
             held = merged.get(fund.scheme_id)
             merged[fund.scheme_id] = fund if held is None else replace(held, value=held.value + fund.value)
     funds = [fund for fund in funds if not fund.by_category]
-    tail = tuple(
-        ClassFund(fund.scheme_id, fund.name, fund.value,
-                  _percentage_down(fund.value, class_value) if class_value > 0 else Decimal("0.00"), by_category=True)
-        for fund in sorted(merged.values(), key=lambda fund: (-fund.value, fund.scheme_id))
-    )
-    return _class_funds_covered(funds, class_value, covered_value=covered_value) + tail
+    covered_rows = _class_funds_covered(funds, class_value, covered_value=covered_value)
+    room = max(Decimal("100.00") - sum((fund.share_of_class for fund in covered_rows), Decimal("0")), Decimal("0"))
+    tail_rows = []
+    for fund in sorted(merged.values(), key=lambda fund: (-fund.value, fund.scheme_id)):
+        # Never let the class add up to more than 100, whatever the stored and today's money look like.
+        share = min(_percentage_down(fund.value, class_value) if class_value > 0 else Decimal("0.00"), room)
+        room -= share
+        tail_rows.append(ClassFund(fund.scheme_id, fund.name, fund.value, share, by_category=True))
+    return covered_rows + tuple(tail_rows)
 
 
 def _percentage_down(value: Decimal, total: Decimal) -> Decimal:
@@ -472,7 +477,7 @@ async def _load_mf_allocation(
             mix = sort_uncovered_by_category(mix, (
                 (row.scheme_id, row.scheme_name, value, uncovered_categories.get(uuid.UUID(row.scheme_id), "") or "")
                 for row, value in valued_rows
-            ))
+            ), scale=mix.total_value / total_value if total_value > 0 else Decimal("1"))
     if mix is None:
         if not not_counted:  # an unpriced fund forces this path by design; only a missing stored mix is a fault
             from app.services.admin import degraded
