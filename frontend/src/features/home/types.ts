@@ -93,7 +93,7 @@ export interface WealthSeriesResponse extends Envelope {
   benchmark_series?: BenchmarkSeriesEntry[];
 }
 
-export interface ClassFundOut { scheme_id: string; name: string; value: string; share_of_class: string }
+export interface ClassFundOut { scheme_id: string; name: string; value: string; share_of_class: string; by_category?: boolean }
 export interface ClassRowOut {
   key: string;
   label: string;
@@ -110,6 +110,10 @@ export interface AllocationResponse extends Envelope {
   classes: ClassRowOut[];
   covered_pct: string | null;
   mix_as_of: string | null;
+  /** Share of the portfolio in funds with no holdings file yet, placed by SEBI category. */
+  by_category_pct?: string | null;
+  /** Oldest holdings file behind the mix. */
+  holdings_as_of?: string | null;
   members: MemberShareOut[] | null;
 }
 

@@ -68,6 +68,7 @@ export function AllocationClassDialog({ open, onClose, row, bySource, hideValues
                   <span className="inline-flex items-center gap-2 text-[var(--ui-text)]">
                     <SchemeLogo schemeName={fund.name} size="sm" />
                     <span>{fund.name}</span>
+                    {fund.by_category ? <span data-testid="fund-by-category" className="text-xs text-[var(--ui-text-muted)]">by category</span> : null}
                   </span>
                 </td>
                 <td className="py-2 px-3 text-[var(--ui-text)]">{money(fund.value)}</td>

@@ -17,7 +17,7 @@ const EXTRAS: Record<string, string[]> = {
     "period", "start", "end", "clamped", "empty", "points", "start_value", "end_value", "net_contributions",
     "change_amount", "change_pct", "change_method", "benchmark",
   ],
-  allocation: ["source", "approximate", "total_value", "classes", "covered_pct", "mix_as_of", "members"],
+  allocation: ["source", "approximate", "total_value", "classes", "covered_pct", "mix_as_of", "by_category_pct", "holdings_as_of", "members"],
   movers: [
     "requested_view", "view", "fell_back", "estimated", "coverage_pct", "net_change", "net_pct",
     "previous_value", "previous_nav_date", "gains", "losses", "others_count", "others_change",
