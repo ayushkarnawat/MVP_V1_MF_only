@@ -68,6 +68,11 @@ def part_b(db, user_id: uuid.UUID, only_negative: bool = False, live: bool = Fal
     groups = [("Family", [m.id for m in members])] + [("M%d" % (i + 1), [m.id]) for i, m in enumerate(members)]
     for label, ids in groups:
         # live=True follows the screen's own path (compute_holdings with its defaults); the default is the stored-prices path.
+        if live:
+            # The app keeps one shared web client tied to the event loop that first used it; each asyncio.run here makes a
+            # new loop, so drop the old client first (the app itself runs in a single loop and never hits this).
+            import app.services.dashboard.nav as nav_module
+            nav_module._nav_http_client = None
         holdings = asyncio.run(compute_holdings(db, ids) if live else compute_holdings(db, ids, allow_stale_today=True, stored_only=True))
         summary = calculate_dashboard_xirr(db, ids, holdings)
         value = sum((Decimal(h.current_value) for h in holdings if h.current_value is not None), Decimal(0))
@@ -98,6 +103,8 @@ def main() -> None:
     parser.add_argument("--sample", type=int, default=60)
     parser.add_argument("--all-users", action="store_true", help="part B only: every user, detail only for negative returns")
     parser.add_argument("--live", action="store_true", help="part B: use the screen's own live holdings path instead of stored prices; drops READ ONLY (nothing is committed)")
+    parser.add_argument("--user-prefix", default=None, help="part B: only the user whose id starts with this (e.g. e1e8c6ed)")
+    parser.add_argument("--detail", action="store_true", help="part B: print the flow detail even when the return is not negative")
     parser.add_argument("--skip-a", action="store_true", help="skip the Explore check (part A)")
     args = parser.parse_args()
     with SessionLocal() as db:
@@ -112,7 +119,9 @@ def main() -> None:
             users = [r[0] for r in db.execute(select(HouseholdMember.user_id).join(Folio, Folio.household_member_id == HouseholdMember.id)
                      .group_by(HouseholdMember.user_id).order_by(func.count(Folio.id).desc())).all()]
             for uid in users:
-                part_b(db, uid, only_negative=True, live=args.live)
+                if args.user_prefix and not str(uid).startswith(args.user_prefix):
+                    continue
+                part_b(db, uid, only_negative=not args.detail, live=args.live)
         else:
             part_b(db, user_id, live=args.live)
         db.rollback()
