@@ -24,6 +24,10 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Docker's default /dev/shm is 64 MB; Postgres parallel workers share memory there. On staging
+    # (15 Dec 2026) one big Explore metrics pool failed with DiskFull "could not resize shared
+    # memory segment". 1 GB of the VM's 16 GB; parallel queries elsewhere need it too.
+    shm_size: 1gb
     environment:
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -65,6 +69,8 @@ services:
     volumes:
       - ../../backend/alembic.ini:/app/alembic.ini:ro
       - ../../backend/alembic:/app/alembic:ro
+      - ../../backend/data:/app/data:ro
+      - /var/lib/unifolio:/var/lib/unifolio:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -93,6 +99,8 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
+    volumes:
+      - /var/lib/unifolio:/var/lib/unifolio:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -117,13 +125,21 @@ services:
     ports:
       - "80:80"
       - "443:443"
-    env_file: .env
+    # Only what the Caddyfile reads ({$VAR} placeholders). The internet-facing proxy used to get the whole
+    # .env (env_file), i.e. every app secret (VAULT_MASTER_KEY, DB and object-storage credentials). The
+    # defaults repeat the Caddyfile's own, so an unset variable never becomes an empty site address.
+    # A change here needs the caddy container recreated: docker compose up -d --no-deps caddy
+    environment:
+      LS_FRONTEND_DOMAIN: ${LS_FRONTEND_DOMAIN:-ls-staging.unifolio.in}
+      LS_API_DOMAIN: ${LS_API_DOMAIN:-ls-staging-api.unifolio.in}
+      LS_REDESIGN_DOMAIN: ${LS_REDESIGN_DOMAIN:-ls-redesign.unifolio.in}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Absolute paths are set in .env on the VM (MAIN_/REDESIGN_FRONTEND_DIST) so
       # running compose from either checkout never swaps one link's bundle for the other's.
       - ${MAIN_FRONTEND_DIST:-../../frontend/dist}:/srv/frontend:ro
       - ${REDESIGN_FRONTEND_DIST:-../../frontend/dist}:/srv/frontend-redesign:ro
+      - ${ADMIN_FRONTEND_DIST:-../../frontend/dist-admin}:/srv/frontend-admin:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

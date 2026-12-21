@@ -1,4 +1,11 @@
 {
+  "peer_median": {
+    "label": "Peer median · Corporate Bond, Direct, 1 funds",
+    "fund_count": 1,
+    "state": "hidden",
+    "points": [],
+    "hidden_reason": "below_minimum"
+  },
   "status": "ready",
   "scheme_id": "92769a73-3a1e-5c03-8a0e-7fc438116b0e",
   "period": "1Y",

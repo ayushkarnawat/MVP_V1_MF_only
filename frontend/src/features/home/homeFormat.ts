@@ -3,7 +3,7 @@ import {
   formatDate,
   formatPercent,
   formatRupees,
-  scoreBand,
+  formatRupeesWhole,
 } from "../../lib/format";
 
 export {
@@ -11,7 +11,7 @@ export {
   formatDate,
   formatPercent,
   formatRupees,
-  scoreBand,
+  formatRupeesWhole,
 };
 
 export function changeDirection(value: string | null | undefined): "up" | "down" | "flat" {

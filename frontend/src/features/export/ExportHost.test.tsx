@@ -1,12 +1,13 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ChartPie } from "lucide-react";
 import { renderInShell } from "../../shell/testing";
 import { ExportHost } from "./ExportHost";
 import { parsePrintFragment } from "../../print/printFragment";
 import { resetFolioVisibilityForTests } from "../../lib/folioVisibility";
 const api = vi.hoisted(() => ({ createExport: vi.fn(), getExportStatus: vi.fn(), downloadExportFile: vi.fn(), cancelExport: vi.fn() }));
 vi.mock("./api", async original => ({ ...await original<typeof import("./api")>(), ...api }));
-vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ me: { self_name: "Demo Holder" } }) }));
+vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ me: { self_name: "Demo Holder" } }), useOptionalAuth: () => ({ me: { self_name: "Demo Holder" } }) }));
 const members = [{ id: "11111111-1111-4111-8111-111111111111", name: "Demo Holder" }, { id: "22222222-2222-4222-8222-222222222222", name: "Demo Member" }];
 function mount(path = "/portfolio/mutual-funds/performance", household = members) { return renderInShell(<ExportHost />, { path, scope: { members: household } }); }
 function open() { fireEvent.click(screen.getByRole("button", { name: "Export PDF" })); return screen.getByRole("dialog"); }
@@ -20,6 +21,13 @@ afterEach(() => { cleanup(); resetFolioVisibilityForTests(); vi.useRealTimers();
 it("opens choose with This tab on a Mutual Funds tab and Full report elsewhere", () => {
   const view = mount(); const dialog = open(); expect(within(dialog).getByRole("radio", { name: "This tab" })).toBeChecked(); view.unmount();
   mount("/home"); expect(within(open()).getByRole("radio", { name: "Full report" })).toBeChecked();
+});
+it("selects only the Tax & Gains summary when exporting that tab", async () => {
+  const routes = [{ id: "tax-gains", path: "/portfolio/mutual-funds/tax-and-gains", icon: ChartPie, label: "Tax & Gains", title: "Tax & Gains", layout: "app", scope: "family-or-member", status: "live", section: null, order: 0 } as const];
+  renderInShell(<ExportHost />, { path: routes[0].path, routes, scope: { members } });
+  expect(within(open()).getByRole("radio", { name: "This tab" })).toBeChecked();
+  await start();
+  expect(api.createExport.mock.calls[0][0].section_ids).toEqual(["tax-and-gains-summary"]);
 });
 it("starts the job, keeps working, reopens preparing, reaches ready and exports another", async () => {
   mount(); open(); await start(); expect(screen.getByRole("heading", { name: "Preparing your report" })).toBeInTheDocument(); fireEvent.click(screen.getByRole("button", { name: "Run in background" })); expect(screen.queryByRole("dialog")).toBeNull();

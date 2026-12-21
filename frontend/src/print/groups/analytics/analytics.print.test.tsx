@@ -69,7 +69,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); analyticsStore.invalidate(); vi.restoreAllMocks(); });
 
 it("registers every section of the group", async () => {
-  expect(Object.keys(analyticsPrintSections).sort()).toEqual([...ids].sort());
+  expect(Object.keys(analyticsPrintSections).filter(id => id !== "analytics-scores").sort()).toEqual([...ids].sort());
   for (const id of ids) {
     const view = mount(id);
     await waitFor(() => expect(view.settled).toHaveBeenCalledWith(id, true));

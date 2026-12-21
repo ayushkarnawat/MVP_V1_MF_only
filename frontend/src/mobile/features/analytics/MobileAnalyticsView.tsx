@@ -1,7 +1,8 @@
 import { ValuationSection } from "@/features/analytics/ValuationSection";
 import { OverlapSection } from "@/features/analytics/OverlapSection";
 import { AssetAllocationSection } from "@/features/analytics/AssetAllocationSection";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useInRouterContext, useNavigate } from "react-router";
 import { formatIndianCurrency } from "@/lib/decimal";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,10 +14,11 @@ import { CapAllocationSection } from "@/features/analytics/CapAllocationSection"
 import { TerSection } from "@/features/analytics/TerSection";
 import { CategoryRankingSection } from "@/features/analytics/CategoryRankingSection";
 import { FundManagerSection } from "@/features/analytics/FundManagerSection";
-import { ScorerSection } from "@/features/analytics/ScorerSection";
 import { InvestmentWithdrawalSection } from "@/features/analytics/InvestmentWithdrawalSection";
 import { BenchmarkSection } from "@/features/analytics/BenchmarkSection";
-import { FundScoreDetailModal } from "@/features/analytics/FundScoreDetailModal";
+import { fetchFundScores } from "@/features/fund-scores/api";
+import type { FundScoresPayload, FundScoresUnavailable } from "@/features/fund-scores/types";
+import { MobileFundScores } from "./MobileFundScores";
 import type {
   ValuationSummary,
   OverlapSummary,
@@ -31,7 +33,6 @@ import type {
   FundVsBenchmarkSummary,
   InvestmentWithdrawalResult,
   PortfolioBenchmarkSummary,
-  PortfolioScoreSummary,
   WeightedTerSummary,
 } from "@/features/analytics/types";
 
@@ -52,12 +53,17 @@ const AGGREGATE_FIELD: Record<AnalyticsSectionName, string> = {
   benchmark_funds: "comparison",
   category_ranking: "ranking",
   ranking: "ranking",
-  score: "score",
   investment_withdrawal: "data",
   fund_manager: "fund_manager",
 };
 
+function MobileFundScoresRouted({ data }: { data: FundScoresPayload | FundScoresUnavailable }) {
+  const navigate = useNavigate();
+  return <MobileFundScores data={data} onOpenFund={(schemeId) => navigate(`/explore/funds/${schemeId}`)} />;
+}
+
 export function MobileAnalyticsView({ memberId = null }: MobileAnalyticsViewProps) {
+  const inRouter = useInRouterContext();
   const isAggregate = !memberId;
   const scope = memberId || "combined";
   const { sections, fetchError, hasFailedSection, isRetrying, retry } = useAnalyticsScope(scope);
@@ -78,7 +84,6 @@ export function MobileAnalyticsView({ memberId = null }: MobileAnalyticsViewProp
   const terComparison = unwrap<DirectRegularTerComparison>("ter_direct_regular");
   const ranking = unwrap<CategoryRankingSummary>("category_ranking");
   const fundManager = unwrap<FundManagerAllocationSummary>("fund_manager");
-  const scoreSummary = unwrap<PortfolioScoreSummary>("score");
   const portfolioBenchmark = unwrap<PortfolioBenchmarkSummary>("benchmark");
   const fundBenchmark = unwrap<FundVsBenchmarkSummary>("benchmark_funds");
 
@@ -93,21 +98,30 @@ export function MobileAnalyticsView({ memberId = null }: MobileAnalyticsViewProp
   const terLoading = !isSectionSettled(sections.ter) || !isSectionSettled(sections.ter_direct_regular);
   const rankingLoading = !isSectionSettled(sections.category_ranking);
   const fundManagerLoading = !isSectionSettled(sections.fund_manager);
-  const scoreLoading = !isSectionSettled(sections.score);
   const investmentWithdrawalLoading = !isSectionSettled(sections.investment_withdrawal);
   const benchmarkLoading =
     !isSectionSettled(sections.benchmark) || !isSectionSettled(sections.benchmark_funds);
 
-  // S20 Modal State
-  const [selectedSchemeId, setSelectedSchemeId] = useState<string | null>(null);
-  const [selectedSchemeName, setSelectedSchemeName] = useState<string | undefined>(undefined);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [fundScores, setFundScores] = useState<FundScoresPayload | FundScoresUnavailable | null>(null);
+  const [fundScoresLoading, setFundScoresLoading] = useState(true);
 
-  const handleOpenScoreModal = (schemeId: string, schemeName: string) => {
-    setSelectedSchemeId(schemeId);
-    setSelectedSchemeName(schemeName);
-    setIsModalOpen(true);
-  };
+  useEffect(() => {
+    let cancelled = false;
+    setFundScoresLoading(true);
+    fetchFundScores(scope)
+      .then((res) => {
+        if (!cancelled) setFundScores(res);
+      })
+      .catch(() => {
+        if (!cancelled) setFundScores(null);
+      })
+      .finally(() => {
+        if (!cancelled) setFundScoresLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scope]);
 
   if (fetchError) {
     return (
@@ -182,11 +196,25 @@ export function MobileAnalyticsView({ memberId = null }: MobileAnalyticsViewProp
       <FundManagerSection data={fundManager} isLoading={fundManagerLoading} />
 
       {/* Section 4: Scorer */}
-      <ScorerSection
-        scoreSummary={scoreSummary}
-        isLoading={scoreLoading}
-        onSelectFundScore={handleOpenScoreModal}
-      />
+      {fundScoresLoading ? (
+        <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-2xs space-y-3">
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-14 w-full rounded-lg" />
+          <Skeleton className="h-14 w-full rounded-lg" />
+        </div>
+      ) : fundScores ? (
+        inRouter ? (
+          <MobileFundScoresRouted data={fundScores} />
+        ) : (
+          <MobileFundScores
+            data={fundScores}
+            onOpenFund={(schemeId) => {
+              window.history.pushState({}, "", `/explore/funds/${schemeId}`);
+              window.dispatchEvent(new PopStateEvent("popstate"));
+            }}
+          />
+        )
+      ) : null}
 
       {/* Section 5: Benchmark Comparison */}
       <BenchmarkSection
@@ -198,14 +226,6 @@ export function MobileAnalyticsView({ memberId = null }: MobileAnalyticsViewProp
       {/* Section 6: Investment & Withdrawal (attribute 14) */}
       <InvestmentWithdrawalSection data={investmentWithdrawal} isLoading={investmentWithdrawalLoading} />
 
-      {/* S20 Modal */}
-      <FundScoreDetailModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        schemeId={selectedSchemeId}
-        schemeName={selectedSchemeName}
-        initialData={scoreSummary?.funds.find((f) => f.scheme_id === selectedSchemeId) ?? null}
-      />
     </div>
   );
 }

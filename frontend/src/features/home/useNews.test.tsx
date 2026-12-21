@@ -187,6 +187,11 @@ describe("useNews: coming back to the tab", () => {
     vi.spyOn(Date, "now").mockReturnValue(T);
     const view = render(<Probe scope={FAMILY} scopeKey="aggregate" />);
     await waitFor(() => expect(text("status")).toBe("data"));
+    // useNews stamps "last answer" in a passive effect. waitFor can see the committed DOM before that effect
+    // runs; under load it then runs inside a later act(), after Date.now has been moved on, and the five
+    // minute wait starts late. React flushes pending passive effects before any new render, so a same-props
+    // rerender runs it here, while the clock still reads T.
+    view.rerender(<Probe scope={FAMILY} scopeKey="aggregate" />);
     return { api, ...view };
   }
 

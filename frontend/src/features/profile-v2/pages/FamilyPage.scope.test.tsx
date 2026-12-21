@@ -17,7 +17,7 @@ import FamilyPage from "./FamilyPage";
 // clear the API cache, then ask the scope provider to reload its members, which drops a pick that no longer exists.
 const auth = vi.hoisted(() => ({ me: null as MeResponse | null, logout: vi.fn(), refreshMe: vi.fn() }));
 const members = vi.hoisted(() => ({ list: vi.fn() }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("@/features/auth/api", () => ({ listHouseholdMembers: members.list, getHouseholdMembers: members.list }));
 vi.mock("@/features/import/api", () => ({ getHouseholdImportHistory: vi.fn(), deleteMemberPortfolio: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ invalidateApiCache: vi.fn() }));

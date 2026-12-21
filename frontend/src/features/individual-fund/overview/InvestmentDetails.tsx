@@ -1,12 +1,17 @@
 import { useState } from "react";
+import { Badge } from "@/components/Badge";
 import { DataDateLabel } from "@/components/DataDateLabel";
 import { FolioNumber } from "@/components/mf/FolioNumber";
 import { Skeleton } from "@/components/ui/skeleton";
+import { APPROXIMATE_COPY } from "@/lib/approximateCopy";
 import { CLICK_ROW, DISABLED } from "@/lib/clickable";
 import { formatDate, formatRupees } from "@/lib/format";
 import { useScope } from "@/shell/scope/ScopeContext";
 import {
   COMING_SOON,
+  heldByLine,
+  notHeldLine,
+  DEBT_DETAIL_LABELS,
   type TileId,
 } from "../fundCopy";
 import {
@@ -16,11 +21,13 @@ import {
   formatSignedRupees,
   formatXirr,
 } from "../fundFormat";
-import type { FolioInfo, SummaryResponse } from "../types";
+import type { CompositionResponse, FolioInfo, FundPageMode, SummaryResponse } from "../types";
 import { TileDialog } from "./TileDialog";
 
 export interface InvestmentDetailsProps {
   summary: SummaryResponse;
+  mode?: FundPageMode;
+  composition?: CompositionResponse | null;
   refreshing?: boolean;
 }
 
@@ -50,10 +57,14 @@ function FolioRow({ folio, scope }: FolioRowProps) {
 
 export function InvestmentDetails({
   summary,
+  mode = "portfolio",
   refreshing,
+  composition,
 }: InvestmentDetailsProps) {
-  const { selectedMember } = useScope();
+  const { viewMode, selectedMember } = useScope();
   const [tile, setTile] = useState<TileId | null>(null);
+
+  if (mode === "explore") return null;
 
   const { details } = summary;
 
@@ -104,7 +115,25 @@ export function InvestmentDetails({
       id: "invested",
       label: "Invested amount",
       tile: "invested",
-      value: formatRupees(details.invested),
+      value: details.opening_lot ? (
+        <span className="flex flex-col items-end">
+          <span>{formatRupees(details.invested)}</span>
+          {details.opening_lot.cost_source === "nav_on_start" ? (
+            <span data-testid="approx-badge" className="mt-0.5">
+              <Badge variant="warning">{APPROXIMATE_COPY.badge}</Badge>
+            </span>
+          ) : (
+            <span
+              data-testid="approx-note"
+              className="block text-xs font-normal text-[var(--ui-text-muted)]"
+            >
+              {APPROXIMATE_COPY.note}
+            </span>
+          )}
+        </span>
+      ) : (
+        formatRupees(details.invested)
+      ),
     },
     {
       id: "value",
@@ -190,10 +219,27 @@ export function InvestmentDetails({
           data-testid="details-not-held"
           className="py-2 text-sm text-[var(--ui-text-muted)]"
         >
-          {`Not held by ${selectedMember?.name ?? "this member"}.`}
+          {`${notHeldLine(viewMode === "member" ? selectedMember?.name ?? "this member" : undefined)}.`}
+          {viewMode === "member" && summary.held_by_other_members.length > 0 && (
+            <span className="block">{heldByLine(summary.held_by_other_members.map(member => member.name))}</span>
+          )}
         </p>
       ) : (
         <ul aria-label="Investment details" className="divide-y divide-[var(--ui-divider)]">
+          {(composition?.kind === "debt" || summary.scheme.category.startsWith("Debt Scheme")) ? (
+            <>
+              <li className="flex items-center justify-between py-2 text-sm">
+                <span className="text-[var(--ui-text-muted)]">{DEBT_DETAIL_LABELS.category}</span>
+                <span className="font-semibold text-[var(--ui-text)]">{summary.scheme.category}</span>
+              </li>
+              <li className="flex items-center justify-between py-2 text-sm">
+                <span className="text-[var(--ui-text-muted)]">{DEBT_DETAIL_LABELS.debtType}</span>
+                <span className="font-semibold text-[var(--ui-text)]">
+                  {composition?.debt_profile?.debt_type?.label ?? DEBT_DETAIL_LABELS.unknown}
+                </span>
+              </li>
+            </>
+          ) : null}
           {rows.map((row) => (
             <li key={row.id}>
               <div

@@ -63,7 +63,7 @@ export function breakdownTotals(rows: FundBreakdownRow[]): { invested: string; w
 
 export function transactionLabel(entry: InvestmentWithdrawalEntry): string {
   const labels: Record<string, string> = {
-    purchase_sip: "SIP", purchase: "Lump sum", redemption: "Redemption", dividend_payout: "Dividend payout",
+    tds: "TDS", purchase_sip: "SIP", purchase: "Lump sum", redemption: "Redemption", dividend_payout: "Dividend payout",
     switch_in: "Switch in", switch_out: "Switch out", reversal: "Bounced SIP (reversed)", opening_balance: "Opening holdings",
   };
   return Object.prototype.hasOwnProperty.call(labels, entry.type) ? labels[entry.type] : toTitleCase(entry.type);

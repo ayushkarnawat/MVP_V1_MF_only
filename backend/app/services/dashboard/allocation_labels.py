@@ -1,9 +1,6 @@
-def asset_class_bucket(sebi_category: str) -> str:
-    category = sebi_category.lower()
-    if "equity" in category:
-        return "Equity"
-    if "debt" in category or "income" in category or "liquid" in category or "money market" in category:
-        return "Debt"
-    if "hybrid" in category:
-        return "Hybrid"
-    return "Other"
+from app.services.fund_classification import _legacy_heading_fallback, classify_fund, legacy_bucket
+
+
+def asset_class_bucket(sebi_category: str, scheme_name: str = "") -> str:
+    fc = _legacy_heading_fallback(classify_fund(sebi_category, scheme_name), sebi_category)
+    return legacy_bucket(fc, sebi_category)

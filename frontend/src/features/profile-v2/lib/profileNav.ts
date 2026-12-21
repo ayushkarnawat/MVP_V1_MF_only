@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   CreditCard,
+  Database,
   FileText,
   Link2,
   Settings,
@@ -21,6 +22,7 @@ export interface ProfileNavItem {
   label: string;
   path: string;
   icon: LucideIcon;
+  badge?: string;
   children?: ReadonlyArray<ProfileNavChild>;
 }
 
@@ -42,6 +44,24 @@ export const PROFILE_NAV: ReadonlyArray<ProfileNavItem> = [
     label: "Connected Accounts",
     path: paths.profileConnectedAccounts(),
     icon: Link2,
+  },
+  {
+    id: "folio-health",
+    label: "Folio health",
+    path: paths.profileFolioHealth(),
+    icon: ShieldCheck,
+  },
+  {
+    id: "documents",
+    label: "Documents",
+    path: paths.profileDocuments(),
+    icon: FileText,
+  },
+  {
+    id: "data-sources",
+    label: "Data sources",
+    path: paths.dataSources(),
+    icon: Database,
   },
   {
     id: "settings",

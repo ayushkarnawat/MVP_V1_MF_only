@@ -16,7 +16,7 @@ from app.services.analytics import benchmark, recompute
 from app.services.dashboard import nav, xirr as dashboard_xirr
 from app.services.dashboard.aggregate import get_aggregate_holdings
 from app.services.dashboard.holdings import compute_holdings, invalidate_holdings_cache
-from services.dashboard.test_xirr import _disclaimer_scenario
+from services.dashboard.test_dashboard_xirr import _disclaimer_scenario
 
 from .fixtures import FIXTURES
 

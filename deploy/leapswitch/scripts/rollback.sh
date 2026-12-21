@@ -21,6 +21,19 @@ if ! docker image inspect leapswitch-backend:previous >/dev/null 2>&1; then
 	exit 1
 fi
 
+# Refuse a rollback that would change nothing: :previous is the image the backend is already running
+# (the symptom of :previous having been recorded from a hand-built :latest; see lib-deploy.sh).
+# shellcheck disable=SC1091
+. ./scripts/lib-deploy.sh
+previous_id=$(docker image inspect -f '{{.Id}}' leapswitch-backend:previous 2>/dev/null || true)
+running_id=$(running_backend_image)
+if [ -n "$running_id" ] && [ "$previous_id" = "$running_id" ]; then
+	echo "leapswitch-backend:previous ($previous_id) is the image the backend is ALREADY running;" >&2
+	echo "rolling back would change nothing. Tag the image you want first, e.g." >&2
+	echo "  docker tag <image id or before-<release> tag> leapswitch-backend:previous" >&2
+	exit 1
+fi
+
 docker tag leapswitch-backend:previous leapswitch-backend:latest
 
 docker compose up -d

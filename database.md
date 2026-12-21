@@ -186,6 +186,10 @@ Up, down, up was run on Postgres for 0050, 0051 and 0052. The next free number i
 - This completes the old deferred "drop `users.primary_goal`" item (reserved as 0021, then 0023, then 0024).
 - `alembic heads` prints exactly `0053 (head)` on the merge of the change-requests release into UI round 2 (commit `1aad77c2`); the release itself ends at `0052`. The next free number is `0054`; the manager asks the owner before taking it (`Docs/orchestration/2026-11-03-release-branch-model.md`).
 
+## 2026-12-10/11 - Migrations 0085 to 0096 (Gold and Real Estate program; head goes 0084 to 0096)
+
+- `0085_gre_spine`: asset spine tables and gold/property detail tables (see `backend.md`). `0086_gre_metals`: `metal_rates`, `metal_rate_anchors`, `gold_etf_backing`, `metal_rate_calibrations`. `0087_gre_plumbing`: seeds feature flags `gold` and `real_estate` (off, three environments) and four notification kinds; no table. `0088_gre_consent_purpose` and `0091_gre_consent_document_type`: `asset_tracking` added to the consent enums (Postgres `ALTER TYPE`). `0089_gre_price_index`: `price_index_series`. `0090_gre_re_reference`: `pin_directory`, `stamp_duty_rules`. `0092_gre_rr`: `rr_rates` and `property_details.rr_zone_ref` foreign key (SET NULL). `0093_gre_sgb`: `sgb_series` and `gold_details.sgb_series_id` foreign key (RESTRICT). `0094_gre_borrower_share`: nullable `borrower_share_pct` on loans. `0095_gre_gold_splits`: `scheme_corporate_actions`. `0096_gre_reminder_state`: `asset_reminder_state`.
+- All additive. `sv2-retire-rc` also uses 0085 and is left out until staging. Numbering ledger: `Docs/orchestration/mf-migration-ledger.md`.
 
 ---
 

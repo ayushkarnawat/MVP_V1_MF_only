@@ -6,7 +6,7 @@ import { renderInShell } from "@/shell/testing";
 import SettingsPage from "./SettingsPage";
 
 const auth = vi.hoisted(() => ({ logout: vi.fn() }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 const dev = vi.hoisted(() => ({ enabled: false }));
 vi.mock("@/features/dev/useDevToolsEnabled", () => ({ useDevToolsEnabled: () => dev.enabled }));
 

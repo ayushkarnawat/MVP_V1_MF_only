@@ -1,0 +1,44 @@
+{
+  "as_of": "2026-09-30",
+  "items": [
+    {
+      "kind": "rent",
+      "amount": "45000",
+      "from_date": "2021-07-01",
+      "to_date": null,
+      "frequency": "monthly",
+      "deposit": "90000",
+      "escalation_pct": "0",
+      "renewal_months": 11,
+      "vacancy_months_per_year": 0
+    },
+    {
+      "kind": "maintenance",
+      "amount": "60000",
+      "from_date": "2026-09-30",
+      "to_date": null,
+      "frequency": "annual",
+      "deposit": "0",
+      "escalation_pct": "0",
+      "renewal_months": 11,
+      "vacancy_months_per_year": 0
+    },
+    {
+      "kind": "property_tax",
+      "amount": "20000",
+      "from_date": "2026-09-30",
+      "to_date": null,
+      "frequency": "annual",
+      "deposit": "0",
+      "escalation_pct": "0",
+      "renewal_months": 11,
+      "vacancy_months_per_year": 0
+    }
+  ],
+  "annual_rent": "540000",
+  "annual_net_rent": "460000",
+  "gross_yield": "4",
+  "yield_on_cost": "6.506024096385542168674698795",
+  "net_yield": "3.407407407407407407407407407",
+  "total_return_with_rent_pct": null
+}

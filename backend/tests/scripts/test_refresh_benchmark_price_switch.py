@@ -8,7 +8,7 @@ def _run_job(db_session, monkeypatch, price_indices):
     job = _load_job("refresh_benchmark_daily")
     calls = []
 
-    async def fake_ensure_index_history_fresh(db, index, start_date, end_date, *, return_type, fresh_within):
+    async def fake_ensure_index_history_fresh(db, index, start_date, end_date, *, return_type, fresh_within, **_):
         calls.append((index, return_type))
         return True
 

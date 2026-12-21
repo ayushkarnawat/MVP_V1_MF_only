@@ -38,6 +38,20 @@ class User(Base):
     )
     pending_deletion: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     deletion_scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    contact_suggestions_dismissed: Mapped[list[str] | None] = mapped_column(
+        JSON(none_as_null=True), nullable=True, default=list, server_default="[]",
+    )
+
+
+class UserWatchlist(Base):
+    __tablename__ = "user_watchlist"
+    __table_args__ = (Index("ix_user_watchlist_scheme_id", "scheme_id"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    scheme_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schemes.id"), primary_key=True)
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False,
+                                             server_default=text("CURRENT_TIMESTAMP"))
+    alerts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
 
 
 class HouseholdMember(Base):
@@ -121,6 +135,7 @@ class HouseholdMember(Base):
     detected_pan_encrypted: Mapped[str | None] = mapped_column(String)
     detected_pan_hash: Mapped[str | None] = mapped_column(String)
     pan_conflict: Mapped[MemberPanConflict | None] = mapped_column(enum_column(MemberPanConflict))
+    reminders_off_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_head: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )

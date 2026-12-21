@@ -13,7 +13,8 @@ const route: ShellRoute = {
   scope: "none",
   status: "live",
   title: "Tax Information",
-  page: () => import("../../features/profile-v2/pages/comingSoonPages").then(m => ({ default: m.TaxPage })),
+  // The built Tax Information page (the old "coming soon" TaxPage stays in comingSoonPages, unused).
+  page: () => import("../../features/profile-v2/tax/TaxInformationRoute"),
 };
 
 export default route;

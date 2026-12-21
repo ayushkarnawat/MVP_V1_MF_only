@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from math import ceil
+import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -15,6 +16,7 @@ from app.models.user import HouseholdMember, User
 from app.services.auth import request_guard
 from app.services.auth.device_info import capture_request_metadata, get_client_ip
 from app.config import settings
+from app.services.settings import FlagReadError, flag_enabled
 from app.services.auth.identity import (
     EmailCollisionError,
     PendingVerificationError,
@@ -701,7 +703,20 @@ def _me_response(user: User, db: DbSession) -> MeResponse:
         .first()
     )
     pending_status = peek_pending_head_change(db, user)
+    try:
+        # An explicit allow-list of the flags the customer app reads, never every flag.
+        # vault_forwarding gates the Vault's forwarding section (VaultScreen) and /vault/inbox.
+        flags = {
+            "mfcentral": flag_enabled(db, "mfcentral", account_id=user.id),
+            "vault_forwarding": flag_enabled(db, "vault_forwarding", account_id=user.id),
+            # gold / real_estate gate the asset screens (useFeatureFlag, AddGoldRoute, AddPropertyRoute).
+            "gold": flag_enabled(db, "gold", account_id=user.id),
+            "real_estate": flag_enabled(db, "real_estate", account_id=user.id),
+        }
+    except FlagReadError:
+        flags = {}
     return MeResponse(
+        flags=flags,
         user_id=str(user.id),
         phone_number=user.phone_number,
         email=user.email,
@@ -908,6 +923,7 @@ def verify_contact_change(
     # is skipped until onboarding is complete. The event and the cooling-off are still recorded above.
     if raw_reverse_token is not None and user.onboarding_completed_at is not None:
         send_contact_change_notice(
+            db, account_id=user.id,
             channel=body.channel,
             old_value=current_identifier,
             account_email=user.email,
@@ -915,6 +931,13 @@ def verify_contact_change(
             raw_token=raw_reverse_token,
             also_notify=open_previous_emails(db, user.id),
         )
+        try:
+            db.commit()  # The caller owns the notification audit transaction too.
+        except Exception as exc:
+            # The contact change is already committed; audit persistence must
+            # keep the notice's existing log-and-continue failure behavior.
+            db.rollback()
+            logging.getLogger(__name__).error("Could not record contact change notice error=%s", type(exc).__name__)
     return _me_response(user, db)
 
 

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Callable, Literal
 
 from app.services.fund_page.insights.constants import (
@@ -67,7 +67,11 @@ def _number(value: Decimal) -> str:
 
 
 def _pct(value: Decimal) -> str:
-    return f"{_number(value)}%"
+    return f"{_number(value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))}%"
+
+
+def _share_pct(value: Decimal) -> str:
+    return _pct(max(Decimal(0), min(Decimal(100), value)))
 
 
 def _calendar_counts(inputs: InsightInputs) -> tuple[int, int] | None:
@@ -122,7 +126,7 @@ def rule_expense_ratio_vs_category(inputs: InsightInputs) -> Fact | None:
 def rule_top5_weight(inputs: InsightInputs) -> Fact | None:
     if inputs.top5_weight is None or inputs.top5_weight < 0:
         return None
-    weight = _pct(inputs.top5_weight)
+    weight = _share_pct(inputs.top5_weight)
     if inputs.top5_weight >= TOP_FIVE_CONCENTRATED:
         template, list_name, tone = "top5_concentrated", "key", "warn"
     elif inputs.top5_weight < TOP_FIVE_SPREAD:
@@ -141,7 +145,7 @@ def rule_sector_concentration(inputs: InsightInputs) -> Fact | None:
     sector, value = max(inputs.sector_weights.items(), key=lambda item: (item[1], item[0]))
     if value < SECTOR_CONCENTRATION:
         return None
-    weight = _pct(value)
+    weight = _share_pct(value)
     return Fact(
         "sector_concentration", "consideration", "warn",
         TEMPLATES["sector"].format(sector=sector, weight=weight),
@@ -155,7 +159,7 @@ def rule_overlap(inputs: InsightInputs) -> Fact | None:
     fund, value = max(inputs.overlap_pairs, key=lambda item: (item[1], item[0]))
     if value < OVERLAP_SHOWN:
         return None
-    weight = _pct(value)
+    weight = _share_pct(value)
     consideration = value >= OVERLAP_CONSIDERATION
     return Fact(
         "overlap", "consideration" if consideration else "key",
@@ -207,7 +211,7 @@ def rule_market_cap_spread(inputs: InsightInputs) -> Fact | None:
         return None
     if any(inputs.cap_shares[label] < CAP_SPREAD_MIN for label in required):
         return None
-    values = {label: _pct(inputs.cap_shares[label]) for label in required}
+    values = {label: _share_pct(inputs.cap_shares[label]) for label in required}
     return Fact(
         "market_cap_spread", "strength", "pos",
         TEMPLATES["cap_spread"].format(

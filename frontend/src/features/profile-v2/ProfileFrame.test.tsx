@@ -4,7 +4,7 @@ import { buildRegistry } from "@/shell/registry/buildRegistry";
 import { renderInShell } from "@/shell/testing";
 import { ProfileFrame } from "./ProfileFrame";
 
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => ({ logout: vi.fn() }) }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => ({ logout: vi.fn() }), useOptionalAuth: () => ({ logout: vi.fn() }) }));
 
 const routes = buildRegistry().map(route => route.id.startsWith("profile") ? { ...route, status: "live" as const } : route);
 

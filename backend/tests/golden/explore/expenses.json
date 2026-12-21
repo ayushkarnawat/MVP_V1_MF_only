@@ -1,0 +1,29 @@
+{
+  "status": "ready",
+  "scheme_id": "00000000-0000-0000-0000-00000000005b",
+  "plan": "direct",
+  "as_of": "2026-12-08",
+  "computed_at": "2026-12-08T12:00:00Z",
+  "direct": {
+    "scheme_id": "00000000-0000-0000-0000-00000000005b", "latest": "0.63", "latest_month": "2026-11-01",
+    "series": [{"month": "2026-08-01", "ter": "0.70"}, {"month": "2026-09-01", "ter": "0.68"},
+               {"month": "2026-10-01", "ter": "0.65"}, {"month": "2026-11-01", "ter": "0.63"}]
+  },
+  "regular": {
+    "scheme_id": "00000000-0000-0000-0000-00000000005c", "latest": "1.54", "latest_month": "2026-11-01",
+    "series": [{"month": "2026-08-01", "ter": "1.60"}, {"month": "2026-09-01", "ter": "1.58"},
+               {"month": "2026-10-01", "ter": "1.55"}, {"month": "2026-11-01", "ter": "1.54"}]
+  },
+  "history_from": "2026-08-01", "history_months": 4,
+  "category": {"plan": "direct", "pool_size": 6, "median": "0.6650", "gap_bps": "-3.50", "reason": null},
+  "change_12m": {"value": null, "reason": "history_under_12_months"},
+  "long_run": {
+    "principal": "1000000", "years": 15, "gross_return_pct": "12", "note": "illustration_not_forecast",
+    "lines": [
+      {"key": "this_fund", "plan": "direct", "ter": "0.63", "end_value": "5029482"},
+      {"key": "category_median", "plan": "direct", "ter": "0.6650", "end_value": "5005825"},
+      {"key": "other_plan", "plan": "regular", "ter": "1.54", "end_value": "4447087"}
+    ]
+  },
+  "long_run_reason": null
+}

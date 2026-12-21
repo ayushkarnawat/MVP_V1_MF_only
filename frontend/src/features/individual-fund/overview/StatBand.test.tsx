@@ -1,18 +1,22 @@
 import { fireEvent, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getFundScore } from "@/features/explore/api";
+import type { FundScore } from "@/features/explore/types";
 import { renderInShell } from "@/shell/testing";
 import { IDS, fixture } from "../fixtures";
-import type { ScoreResponse, SummaryResponse } from "../types";
-import type { FundSection } from "../useFundSection";
+import type { SummaryResponse } from "../types";
+import readyScore from "./fixtures/score_ready_with_diagnostics.json";
 import { StatBand } from "./StatBand";
 
-const members = [{ id: IDS.asha, name: "ASHA RAO" }, { id: IDS.dev, name: "Dev Rao" }, { id: IDS.meera, name: "Meera Rao" }];
-const score = (over: Partial<FundSection<ScoreResponse>> = {}): FundSection<ScoreResponse> => ({
-  status: "ready", data: fixture<ScoreResponse>("score_stored"), reason: null, error: null, retry: vi.fn(), ...over,
+vi.mock("@/features/explore/api", () => ({ getFundScore: vi.fn() }));
+beforeEach(() => {
+  vi.mocked(getFundScore).mockReset();
+  vi.mocked(getFundScore).mockResolvedValue(readyScore as FundScore);
 });
 
-function mount(summary: SummaryResponse = fixture<SummaryResponse>("summary_family"), props: { score?: FundSection<ScoreResponse>; refreshing?: boolean } = {}, scope = {}) {
-  return renderInShell(<StatBand summary={summary} score={props.score ?? score()} refreshing={props.refreshing} />, { scope });
+const members = [{ id: IDS.asha, name: "ASHA RAO" }, { id: IDS.dev, name: "Dev Rao" }, { id: IDS.meera, name: "Meera Rao" }];
+function mount(summary: SummaryResponse = fixture<SummaryResponse>("summary_family"), props: { refreshing?: boolean } = {}, scope = {}) {
+  return renderInShell(<StatBand summary={summary} refreshing={props.refreshing} />, { scope });
 }
 
 /** The value that sits next to a label in a dialog's definition list. */
@@ -166,42 +170,69 @@ describe("StatBand", () => {
     expect(dialog).toHaveTextContent("XIRR weighs when your money went in, so it differs from the fund's own return table.");
   });
 
-  it("the score card sits beside the band and opens its own dialog", () => {
+  it("the score card sits beside the band", async () => {
     mount();
-    expect(within(screen.getByTestId("score-card")).getByTestId("score-number")).toHaveTextContent("79");
-    fireEvent.click(screen.getByTestId("score-card"));
-    expect(screen.getByRole("dialog", { name: "Unifolio Fund Score" })).toBeInTheDocument();
+    expect(await screen.findByTestId("fund-score-section")).toBeInTheDocument();
+    expect(within(await screen.findByTestId("ex-score-card")).getByTestId("ex-score-value")).toHaveTextContent("77.7");
   });
 
   it("the score is its own section: a loading or failed score leaves the tiles showing", () => {
-    mount(undefined, { score: score({ status: "loading", data: null }) });
-    expect(screen.getByRole("status", { name: "Loading score" })).toBeInTheDocument();
+    vi.mocked(getFundScore).mockImplementation(() => new Promise(() => {}));
+    mount();
+    expect(screen.queryByTestId("fund-score-section")).not.toBeInTheDocument();
     expect(screen.getByTestId("tile-value-figure")).toHaveTextContent("₹2,250");
   });
 
-  it("test_not_held_replaces_tiles_with_message_and_link_to_combined (the score card stays)", () => {
+  it("test_not_held_replaces_tiles_with_message_and_link_to_combined (the score card stays)", async () => {
     const setAggregate = vi.fn();
-    // The real not-held golden is scoped to Dev Rao, and only ASHA RAO holds the fund.
-    mount(fixture<SummaryResponse>("summary_not_held"), {}, { members, viewMode: "member", memberId: IDS.dev, setAggregate });
+    // The other-member golden is scoped to Dev Rao, and only ASHA RAO holds the fund.
+    mount(fixture<SummaryResponse>("summary_other_member"), {}, { members, viewMode: "member", memberId: IDS.dev, setAggregate });
     expect(screen.getByTestId("not-held")).toHaveTextContent("Not held by Dev Rao");
     expect(screen.getByTestId("not-held")).toHaveTextContent("Held by ASHA RAO.");
     expect(screen.queryByTestId("tile-value")).toBeNull();
-    expect(screen.getByTestId("score-card")).toBeInTheDocument();
+    expect(await screen.findByTestId("fund-score-section")).toBeInTheDocument();
+    // The section shows once its own score call resolves; the card inside makes a second call, so wait for it too.
+    expect(await screen.findByTestId("ex-score-card")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "View Family Combined" }));
     expect(setAggregate).toHaveBeenCalledTimes(1);
   });
 
   it("when two members hold the fund the not-held line names both, in the API order", () => {
-    const body = fixture<SummaryResponse>("summary_not_held");
+    const body = fixture<SummaryResponse>("summary_other_member");
     body.held_by_other_members = [{ id: IDS.asha, name: "ASHA RAO" }, { id: IDS.meera, name: "Meera Rao" }];
     mount(body, {}, { members, viewMode: "member", memberId: IDS.dev });
     expect(screen.getByTestId("not-held")).toHaveTextContent("Held by ASHA RAO, Meera Rao.");
   });
 
-  it("while a new member's figures load the tiles show a loading status instead of the old member's numbers", () => {
+  it("while a new member's figures load the tiles show a loading status instead of the old member's numbers", async () => {
     mount(undefined, { refreshing: true });
     expect(screen.getByRole("status", { name: "Loading figures" })).toBeInTheDocument();
     expect(screen.queryByTestId("tile-value")).toBeNull();
-    expect(screen.getByTestId("score-card")).toBeInTheDocument();
+    expect(await screen.findByTestId("fund-score-section")).toBeInTheDocument();
+    // The section shows once its own score call resolves; the card inside makes a second call, so wait for it too.
+    expect(await screen.findByTestId("ex-score-card")).toBeInTheDocument();
+  });
+
+  it("stat_band_is_full_width_and_not_stretched", () => {
+    mount();
+    const section = screen.getByRole("region", { name: "Fund summary" });
+    expect(section.className).toContain("flex-col");
+    expect(section.className).not.toContain("lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]");
+    const box = screen.getByTestId("qf-stat-band-box");
+    expect(box.className).toContain("w-full");
+  });
+
+  it("score_card_renders_below_the_band", async () => {
+    mount();
+    const box = screen.getByTestId("qf-stat-band-box");
+    const scoreSection = await screen.findByTestId("fund-score-section");
+    expect(box.compareDocumentPosition(scoreSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("no_element_has_a_forced_min_height_equal_to_the_card", () => {
+    mount();
+    const box = screen.getByTestId("qf-stat-band-box");
+    expect(box.className).not.toMatch(/\bmin-h-\[/);
+    expect(box.className).not.toMatch(/\bh-\[/);
   });
 });

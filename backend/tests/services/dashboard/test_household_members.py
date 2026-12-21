@@ -14,6 +14,8 @@ from app.services.dashboard.household_members import (
     DuplicateSelfMemberError,
     create_household_member,
     list_household_members,
+    member_to_response,
+    statement_member_ids,
 )
 
 
@@ -358,3 +360,50 @@ def test_refresh_lost_race_at_inner_flush_does_not_raise(monkeypatch):
     monkeypatch.undo()
     db.expire_all()
     assert m.pan_conflict == MemberPanConflict.OTHER_ACCOUNT and m.pan_lookup_hash is None
+
+
+def test_manual_member_is_listed_with_no_statements_and_a_created_at(db_session):
+    user = _user(db_session)
+    member = create_household_member(db_session, user.id, "Arjun Sharma", Relationship.CHILD)
+    response = member_to_response(member, user, has_statements=False)
+    assert (response.origin, response.has_statements, response.created_at) == ("manual", False, member.created_at)
+    assert member_to_response(member, user).has_statements is False
+
+
+def test_has_statements_is_computed_from_confirmed_imports_not_stored(db_session):
+    from app.models.enums import ImportStatus
+    from app.models.imports import Import
+
+    assert not hasattr(HouseholdMember, "has_statements")
+    user = _user(db_session)
+    member = create_household_member(db_session, user.id, "Arjun Sharma", Relationship.CHILD)
+    other_user = _user(db_session, "+919000000094")
+    other = create_household_member(db_session, other_user.id, "Other Member", Relationship.CHILD)
+    pending = Import(household_member_id=member.id, status=ImportStatus.PENDING, uploaded_at=datetime.now(timezone.utc))
+    db_session.add(pending)
+    db_session.flush()
+    assert member.id not in statement_member_ids(db_session, user.id)
+    for target in (member, member, other):
+        db_session.add(Import(household_member_id=target.id, status=ImportStatus.CONFIRMED,
+                              uploaded_at=datetime.now(timezone.utc)))
+    db_session.flush()
+    assert statement_member_ids(db_session, user.id) == {member.id}
+    assert member_to_response(member, user).has_statements is True
+
+
+def test_a_duplicate_name_is_allowed_not_blocked(db_session):
+    user = _user(db_session)
+    first = create_household_member(db_session, user.id, "Priya Sharma", Relationship.SPOUSE)
+    second = create_household_member(db_session, user.id, "Priya Sharma", Relationship.SIBLING)
+    assert first.id != second.id
+
+
+def test_statement_state_is_not_guessed_for_a_detached_member():
+    from app.models.enums import MemberNameSource, MemberOrigin
+
+    member = HouseholdMember(id=uuid.uuid4(), user_id=uuid.uuid4(), name="Arjun Sharma",
+        relationship=Relationship.CHILD, origin=MemberOrigin.MANUAL, name_source=MemberNameSource.USER_ENTERED,
+        created_at=datetime.now(timezone.utc))
+    with pytest.raises(ValueError, match="has_statements"):
+        member_to_response(member)
+    assert member_to_response(member, has_statements=False).has_statements is False

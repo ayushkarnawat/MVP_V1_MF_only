@@ -35,3 +35,16 @@ No local Postgres. Every test marked for Postgres (`TEST_DATABASE_URL`) is liste
 3. P1-0b `backend/tests/functional_postgres/test_mfc_quota_concurrency.py` (3 race cases) (0312729d)
 4. Debt P1 `backend/tests/functional_postgres/test_debt_p1_columns_pg.py` (e7bb37f7, batch/debt-p1-be-a; now refers to `0070_debt_p1_columns`)
 5. Debt P3 `backend/tests/functional_postgres/test_debt_p3_migration.py` (43cde23e, batch/debt-p3-be; now refers to `0071_debt_p3_peer_stats_class_log.py`)
+
+## Gold and Real Estate program (batch/gre), numbered 10 Dec 2026
+Base head 0084 (sv2-rc). 0085 gre_spine (H-F1), 0086 gre_metals (H-G1), 0087 gre_plumbing and 0088 gre_consent_purpose (H-F2), 0089 gre_price_index (H-R2). **Collision to resolve at staging:** `sv2-retire-rc` also uses 0085 and is deliberately not in this base; when it is merged during the staging run, renumber it after the last GRE migration.
+
+0091 gre_consent_document_type (H-X2: adds `asset_tracking` to the consentdocumenttype enum; the Postgres-only ALTER TYPE runs on the VM). Numbered 10 Dec evening.
+0092 gre_rr (H-R6: rr_rates table and the `property_details.rr_zone_ref` foreign key, ON DELETE SET NULL). Numbered 10 Dec evening.
+0093 gre_sgb (H-G3: sgb_series master and the `gold_details.sgb_series_id` foreign key, ON DELETE RESTRICT). Numbered 10 Dec evening.
+0094 gre_borrower_share (H-R7: nullable borrower_share on loans, 0 to 1 check). Numbered 10 Dec night.
+0095 gre_gold_splits (H-G6b: scheme_corporate_actions). Numbered 10 Dec night.
+0096 gre_reminder_state (H-G7: asset_reminder_state). Numbered 10 Dec night.
+
+## V1 retirement, renumbered 14 Dec 2026
+0097 sv2_retire_v1_drop_fund_scores (SB-16, from `sv2-retire-rc`, where it was 0085 and collided with 0085_gre_spine). Cherry-picked onto `gre-rc3` as `sv2-retire-rc2`; `down_revision = "0096"`; `HEAD_REVISION = "0097"`. Deletes cached composite-score `ranking` rows in `analytics_sections` and drops `fund_scores`; the downgrade recreates an empty `fund_scores` only. Deployed last, after GRE; database rollback is the pre-deploy dump.

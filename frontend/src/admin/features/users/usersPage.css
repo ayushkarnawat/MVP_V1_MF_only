@@ -1,0 +1,267 @@
+.ufa-u-ph {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.ufa-u-h1 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.25;
+  color: var(--ui-text);
+}
+
+.ufa-u-sub {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--shell-text-body, var(--ui-text-muted));
+}
+
+.ufa-u-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.ufa-u-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 260px;
+  max-width: 520px;
+  display: flex;
+  align-items: center;
+}
+
+.ufa-u-search-ic {
+  position: absolute;
+  left: 12px;
+  color: var(--ui-text-muted);
+  pointer-events: none;
+}
+
+.ufa-u-search-inp {
+  height: 40px;
+  padding-left: 36px;
+}
+
+.ufa-u-xs {
+  font-size: 11.5px;
+}
+
+.ufa-u-sm {
+  font-size: 12.5px;
+}
+
+.ufa-u-mu {
+  color: var(--ui-text-muted);
+}
+
+.ufa-u-b6 {
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+.ufa-u-hits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ufa-u-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.ufa-u-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ufa-u-fb {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ufa-u-f {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ufa-u-av {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-weight: 700;
+  color: var(--ui-tooltip-text);
+  background: var(--c3);
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 12px;
+  flex: none;
+}
+
+.ufa-u-chip-pos {
+  background: var(--pos-bg);
+  color: var(--pos-text);
+}
+
+.ufa-u-facts {
+  margin-top: 12px;
+}
+
+.ufa-u-rw {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-divider);
+  font-size: 13.5px;
+}
+
+.ufa-u-rw:last-child {
+  border-bottom: 0;
+}
+
+.ufa-u-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ufa-u-action-neg {
+  color: var(--neg-text);
+}
+
+.ufa-u-h3 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0 0 8px;
+  color: var(--ui-text);
+}
+
+.ufa-u-table-wrap {
+  overflow-x: auto;
+}
+
+.ufa-u-ban-mt {
+  margin-top: 14px;
+}
+
+.ufa-u-bg-btn {
+  margin-top: 12px;
+}
+
+.ufa-u-ov {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
+  z-index: 40;
+}
+
+.ufa-u-dlg {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  top: 110px;
+  transform: translateX(-50%);
+  width: min(540px, calc(100vw - 32px));
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--ui-text);
+}
+
+.ufa-u-dlg-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.ufa-u-btn-grow {
+  flex: 1;
+}
+
+.ufa-u-field-inp {
+  height: 40px;
+}
+
+.ufa-u-notes-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ufa-u-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ufa-u-note-item {
+  background: var(--ui-card);
+  border: 1px solid var(--ui-divider);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.ufa-u-portfolio {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ufa-u-status {
+  margin-bottom: 12px;
+}
+
+.ufa-u-pre {
+  margin: 0;
+  padding: 12px;
+  background: var(--ui-card);
+  border: 1px solid var(--ui-divider);
+  border-radius: 10px;
+  font-size: 12px;
+  overflow-x: auto;
+  color: var(--ui-text);
+}
+
+@media (max-width: 1024px) {
+  .ufa-u-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ufa-u-dlg {
+    transition: none;
+  }
+}

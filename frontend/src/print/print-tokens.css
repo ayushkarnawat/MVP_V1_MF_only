@@ -13,4 +13,6 @@
   --print-hairline: #e6e9ec;
   --print-leader: #cad0ca;
   --print-row-rule: #f5f6f5;
+  --print-chip-bg: #f2f4f7;
+  --print-note-bg: #f9fafb;
 }

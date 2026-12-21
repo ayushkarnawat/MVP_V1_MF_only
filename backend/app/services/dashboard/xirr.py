@@ -10,16 +10,16 @@ from sqlalchemy.orm import Session
 
 from app.models.folio import Folio
 from app.models.transaction import Transaction
-from app.models.enums import TransactionOrigin, TransactionType
+from app.models.enums import TransactionType
 from app.services.analytics.xirr import xirr
 from app.services.dashboard.cash_flow import _CREDIT_TYPES, _DEBIT_TYPES
 from app.services.dashboard.schemas import HoldingRow, XirrBasis, XirrCaution, XirrDisclaimerOut
-from app.services.lot_rules import LOT_CONSUMING_TYPES, apply_lot_rules, cost_per_unit, paid_amount
+from app.services.lot_rules import LOT_CONSUMING_TYPES, apply_lot_rules, cost_per_unit, is_opening_lot, paid_amount
 
 # #3: a gift isn't cash, but for returns a gift received is money put in at
 # its value and a gift given is money taken out, so neither distorts XIRR.
 _XIRR_DEBIT_TYPES = _DEBIT_TYPES | {TransactionType.GIFT_IN}
-_RELEVANT_TYPES = _XIRR_DEBIT_TYPES | _CREDIT_TYPES | {TransactionType.GIFT_OUT}
+_RELEVANT_TYPES = _XIRR_DEBIT_TYPES | _CREDIT_TYPES | {TransactionType.GIFT_OUT, TransactionType.TDS}
 _FUND_DEBIT_TYPES = _XIRR_DEBIT_TYPES | {TransactionType.SWITCH_IN}
 _FUND_RELEVANT_TYPES = _RELEVANT_TYPES | {TransactionType.SWITCH_IN, TransactionType.SWITCH_OUT}
 # The disclaimer's lineage replay needs every lot-adding row, including the
@@ -70,6 +70,7 @@ class DashboardXirrSummary:
     current_holdings_since_purchase: str | None = None
     lifetime_xirr_caution: XirrCaution | None = None
     current_holdings_xirr_caution: XirrCaution | None = None
+    has_opening_lot: bool = False
 
 
 @dataclass(frozen=True)
@@ -87,6 +88,32 @@ def _signed_amount(
     return -paid_amount(transaction) if transaction.type in (_XIRR_DEBIT_TYPES | extra_debit_types) else paid_amount(transaction)
 
 
+def net_signed_flows(
+    transactions: list[Transaction],
+    extra_debit_types: frozenset[TransactionType] = frozenset(),
+) -> list[tuple[Transaction, Decimal]]:
+    """Each cash-flow row with its signed amount; the single TDS rule for every XIRR path.
+
+    A TDS row is netted into the same-folio same-date DIVIDEND_PAYOUT (which is
+    recorded gross); a TDS with no payout to net against contributes no flow.
+    """
+    # Folios identify both member and scheme. Imports share one persisted TDS
+    # row, so querying transactions (without provenance joins) counts it once.
+    tds_by_payout: dict[tuple[uuid.UUID, date], Decimal] = defaultdict(lambda: Decimal("0"))
+    for transaction in transactions:
+        if transaction.type == TransactionType.TDS:
+            tds_by_payout[transaction.folio_id, transaction.date] += transaction.amount
+    rows: list[tuple[Transaction, Decimal]] = []
+    for transaction in transactions:
+        if transaction.type == TransactionType.TDS:
+            continue
+        amount = _signed_amount(transaction, extra_debit_types)
+        if transaction.type == TransactionType.DIVIDEND_PAYOUT:
+            amount += tds_by_payout.pop((transaction.folio_id, transaction.date), Decimal("0"))
+        rows.append((transaction, amount))
+    return rows
+
+
 def portfolio_cash_flows(
     transactions: list[Transaction],
     current_value: Decimal,
@@ -97,8 +124,7 @@ def portfolio_cash_flows(
 ) -> list[tuple[date, Decimal]]:
     """Build signed flows, optionally counting only each row's dated share for the disclaimer."""
     flows = []
-    for transaction in transactions:
-        amount = _signed_amount(transaction, extra_debit_types)
+    for transaction, amount in net_signed_flows(transactions, extra_debit_types):
         if dated_share is not None and id(transaction) in dated_share:
             amount *= dated_share[id(transaction)]
             if amount == 0:
@@ -188,7 +214,7 @@ def _replay_opening_lineage(
     # buys (as holdings.py does) or a statement-start-day redemption would
     # find no lots and be silently lost. sorted() is stable, so ties keep SQL order.
     for txn in sorted(folio_transactions, key=lambda t: (t.date, t.type in LOT_CONSUMING_TYPES)):
-        is_opening = txn.origin == TransactionOrigin.CAS_OPENING
+        is_opening = is_opening_lot(txn)
         opening_before = sum((lot[0] for lot in lots if lot[2]), Decimal("0"))
         apply_lot_rules(lots, txn.type, txn.units, cost_per_unit(txn.units, txn.nav, txn.amount, txn.stamp_duty),
                          lambda u, n: [u, n, is_opening])
@@ -271,7 +297,7 @@ def _build_disclaimer(
     # _opening_lineage). A MANUAL opening balance carries a user-entered date,
     # so it stays a real flow -- dropping its cost while its units remain in
     # the terminal value would overstate alt_xirr.
-    alt_flows = [t for t in relevant if t.origin != TransactionOrigin.CAS_OPENING]
+    alt_flows = [t for t in relevant if not is_opening_lot(t)]
     # Sale proceeds follow the same rule as cost and value: the part of a sale
     # FIFO took from the opening lot belongs to undated units, so only the
     # dated share stays in (PR review). Dividend payouts are not scaled -- they
@@ -365,6 +391,7 @@ def calculate_dashboard_xirr(
     lineage_by_scheme, opening_sold_share = _opening_lineage_by_scheme(transaction_rows)
 
     return DashboardXirrSummary(
+        has_opening_lot=any(is_opening_lot(t) for t in lifetime_transactions),
         lifetime_xirr=xirr_string(lifetime.rate),
         current_holdings_xirr=xirr_string(current.rate),
         as_of=price_date,

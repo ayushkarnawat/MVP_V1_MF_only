@@ -10,7 +10,7 @@ import { useSearchIntent } from "./useSearchIntent";
 // The scope provider and the page's intent hook both tidy the same history entry. This runs them together on the REAL
 // provider: a jump with a member and a section must scroll once, land on the member and leave no intent behind.
 const auth = vi.hoisted(() => ({ me: { user_id: "account-a" } }));
-vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("../../features/auth/api", () => ({ getHouseholdMembers: vi.fn() }));
 vi.mock("../../lib/apiClient", () => ({ invalidateApiCache: vi.fn() }));
 

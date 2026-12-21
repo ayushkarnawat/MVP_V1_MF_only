@@ -1,0 +1,115 @@
+import importlib
+import importlib.util
+import json
+from datetime import date
+
+from sqlalchemy import select
+
+from app.models.admin import AdminAuditLog, AdminAuditVerification, AdminUser
+from app.models.reference import FundScoreV2, Scheme
+from app.services.admin.audit import verify_chain
+
+
+def setup_reminders(db, monkeypatch, *, second_month=False):
+    assert importlib.util.find_spec("app.services.admin.reminders") is not None, "Reminder service is missing"
+    service = importlib.import_module("app.services.admin.reminders")
+    from app.models.admin_reminders import AdminReminder
+
+    db.add_all([
+        AdminUser(email="invented.owner@example.test", name="Owner", role="owner", status="active"),
+        AdminUser(email="invented.ops@example.test", name="Ops", role="ops", status="active"),
+        AdminUser(email="invented.inactive@example.test", name="Inactive", role="owner", status="deactivated"),
+        AdminReminder(key="scorer-insight-line", message="Approved test steps", earliest_date=date(2027, 1, 16),
+                      condition_key="published_score_months>=2", recipient="owner"),
+        AdminReminder(key="scorer-insight-line-late", message="the second month is not published; ask the manager.",
+                      earliest_date=date(2027, 1, 25), condition_key="published_score_months<2", recipient="owner"),
+    ])
+    scheme = Scheme(name="Invented Flexi Cap", amc_name="Invented", sebi_category="Flexi Cap")
+    db.add(scheme)
+    db.flush()
+    rows = [(date(2026, 11, 29), "PUBLISHED"), (date(2026, 11, 30), "PUBLISHED"),
+            (date(2026, 12, 30), "DRAFT"), (date(2026, 12, 29), "HELD"),
+            (date(2027, 2, 28), "PUBLISHED")]
+    if second_month:
+        rows.append((date(2026, 12, 31), "PUBLISHED"))
+    for as_of, status in rows:
+        db.add(FundScoreV2(scheme_id=scheme.id, as_of=as_of, status=status, amfi_code="999001",
+                           plan_type="DIRECT", sebi_category="Flexi Cap", tier="FULL", methodology_version="2"))
+    db.commit()
+    sent = []
+
+    class Mailbox:
+        def send_email(self, *, to, subject, body):
+            sent.append((to, subject, body))
+
+    monkeypatch.setattr(service, "get_email_provider", Mailbox)
+    return service.run_due_reminders, AdminReminder, sent
+
+
+def test_not_sent_before_date(db_session, monkeypatch):
+    run, model, sent = setup_reminders(db_session, monkeypatch, second_month=True)
+    assert run(db_session, date(2027, 1, 15)) == []
+    assert not sent
+    assert all(row.sent_at is None for row in db_session.scalars(select(model)))
+
+
+def test_not_sent_when_condition_false_before_second_month(db_session, monkeypatch):
+    run, _, sent = setup_reminders(db_session, monkeypatch)
+    assert run(db_session, date(2027, 1, 16)) == []
+    assert run(db_session, date(2027, 1, 24)) == []
+    assert not sent
+
+
+def test_sent_once_when_due_and_condition_true(db_session, monkeypatch):
+    run, model, sent = setup_reminders(db_session, monkeypatch, second_month=True)
+    assert run(db_session, date(2027, 1, 16)) == ["scorer-insight-line"]
+    assert sent == [("invented.owner@example.test", "Test the Scorer insight line: two months of scores now exist",
+                     "Approved test steps")]
+    db_session.expire_all()
+    assert db_session.scalar(select(model).where(model.key == "scorer-insight-line")).sent_at is not None
+    assert run(db_session, date(2027, 1, 25)) == []
+    assert len(sent) == 1
+
+
+def test_second_run_sends_nothing(db_session, monkeypatch):
+    run, _, sent = setup_reminders(db_session, monkeypatch, second_month=True)
+    assert run(db_session, date(2027, 1, 22)) == ["scorer-insight-line"]
+    assert run(db_session, date(2027, 1, 22)) == []
+    assert len(sent) == 1
+
+
+def test_late_email_sent_on_25_jan_when_still_one_month(db_session, monkeypatch):
+    run, model, sent = setup_reminders(db_session, monkeypatch)
+    assert run(db_session, date(2027, 1, 25)) == ["scorer-insight-line-late"]
+    assert sent == [("invented.owner@example.test", "the second month is not published; ask the manager.",
+                     "the second month is not published; ask the manager.")]
+    assert run(db_session, date(2027, 1, 26)) == []
+    assert db_session.scalar(select(model).where(model.key == "scorer-insight-line")).sent_at is None
+
+
+def test_audit_entry_written(db_session, monkeypatch):
+    run, _, _ = setup_reminders(db_session, monkeypatch, second_month=True)
+    assert run(db_session, date(2027, 1, 22)) == ["scorer-insight-line"]
+    row = db_session.scalar(select(AdminAuditLog))
+    assert row.action == "admin_reminder.sent"
+    assert row.target == "scorer-insight-line"
+    assert row.actor_label == "system"
+    assert row.after == {"key": "scorer-insight-line"}
+    assert verify_chain(db_session).ok
+
+
+def test_audit_job_still_succeeds_when_reminder_step_raises(db_session, monkeypatch, capsys):
+    from contextlib import nullcontext
+    from scripts.jobs import verify_admin_audit
+
+    def failed(db, today):
+        raise RuntimeError("invented-private-delivery-detail")
+
+    monkeypatch.setattr(verify_admin_audit, "SessionLocal", lambda: nullcontext(db_session))
+    monkeypatch.setattr(verify_admin_audit, "run_due_reminders", failed, raising=False)
+    assert verify_admin_audit.main() == 0
+    output = capsys.readouterr()
+    assert "Reminder delivery failed." in output.err
+    assert "invented-private" not in output.err
+    assert json.loads(output.out.removeprefix("JOB_SUMMARY "))["chain_ok"] == 1
+    assert db_session.scalar(select(AdminAuditVerification)).ok

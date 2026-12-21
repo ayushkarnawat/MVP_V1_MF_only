@@ -35,7 +35,10 @@
       "pct": "8.00",
       "is_proxied": true,
       "proxy_basis": "asset_class_average:Gold",
-      "is_frozen": false
+      "is_frozen": false,
+      "basis": null,
+      "basis_note": null,
+      "basis_label": null
     },
     {
       "scheme_id": "cf09c887-92a1-5b49-a624-7f067ed6a2c8",
@@ -43,7 +46,10 @@
       "pct": "1.00",
       "is_proxied": false,
       "proxy_basis": null,
-      "is_frozen": false
+      "is_frozen": false,
+      "basis": "own_nav",
+      "basis_note": "This fund's own NAV",
+      "basis_label": "This fund's own NAV"
     }
   ],
   "by_member": [
@@ -59,7 +65,10 @@
           "rupee_impact": "80.80",
           "is_proxied": true,
           "proxy_basis": "asset_class_average:Gold",
-          "is_frozen": false
+          "is_frozen": false,
+          "basis": null,
+          "basis_note": null,
+          "basis_label": null
         },
         {
           "scheme_id": "cf09c887-92a1-5b49-a624-7f067ed6a2c8",
@@ -67,7 +76,10 @@
           "rupee_impact": "20.02",
           "is_proxied": false,
           "proxy_basis": null,
-          "is_frozen": false
+          "is_frozen": false,
+          "basis": "own_nav",
+          "basis_note": "This fund's own NAV",
+          "basis_label": "This fund's own NAV"
         }
       ]
     }
@@ -88,5 +100,9 @@
       "pct": "8.00"
     }
   ],
-  "funds_data_available": true
+  "funds_data_available": true,
+  "debt_rows": [],
+  "debt_total": null,
+  "rate_change_pp": null,
+  "credit_rows": []
 }

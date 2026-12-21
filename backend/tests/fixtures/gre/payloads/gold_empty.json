@@ -1,0 +1,35 @@
+{
+  "as_of": "2026-09-30",
+  "scope": "combined",
+  "status": "current",
+  "price": {
+    "price_per_g": "15500",
+    "as_of": "2026-09-30",
+    "method": "etf_nav_derived",
+    "label": "Gold price",
+    "low_confidence": false,
+    "stale_business_days": 0,
+    "anchor_warning": false,
+    "label_blocked": false,
+    "inputs_count": 0,
+    "spread_pct": "0",
+    "description": "Unifolio's estimate of the 24K (999) gold price, before GST and making charges. Usually within 0.5% of the market benchmark. Jewellers' buy and sell prices differ."
+  },
+  "tiles": {
+    "total_value": "0",
+    "invested": "0",
+    "profit_loss": "0",
+    "xirr": null,
+    "gold_quantity": "0",
+    "sgb_interest_received": "0",
+    "share_of_tracked_wealth": null,
+    "next_sgb_maturity": null,
+    "excluded_count": 0,
+    "excluded_value": "0"
+  },
+  "type_split": [],
+  "holdings": [],
+  "excluded_count": 0,
+  "excluded_value": "0",
+  "footnote": null
+}

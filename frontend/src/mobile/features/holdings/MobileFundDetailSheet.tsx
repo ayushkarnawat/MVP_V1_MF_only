@@ -4,6 +4,7 @@ import { Badge } from "@/components/Badge";
 import { navPriceBadge } from "@/components/mf/navPriceBadge";
 import { FundSignal } from "@/components/FundSignal";
 import { Button } from "@/components/ui/button";
+import { APPROXIMATE_COPY } from "@/lib/approximateCopy";
 import { cn, formatDdMmYyyy } from "@/lib/utils";
 import { X, ArrowDownRight, ArrowUpRight } from "lucide-react";
 import type { HoldingRow } from "@/features/dashboard/types";
@@ -136,6 +137,20 @@ export function MobileFundDetailSheet({
               <span className="font-display text-base font-semibold text-[var(--color-ink)] tabular-nums type-data mt-1">
                 ₹{formatCurrency(invested)}
               </span>
+              {holding.opening_lot ? (
+                holding.opening_lot.cost_source === "nav_on_start" ? (
+                  <span data-testid="approx-badge" className="mt-1">
+                    <Badge variant="warning">{APPROXIMATE_COPY.badge}</Badge>
+                  </span>
+                ) : (
+                  <span
+                    data-testid="approx-note"
+                    className="block text-xs text-[var(--color-text-secondary)] mt-1"
+                  >
+                    {APPROXIMATE_COPY.note}
+                  </span>
+                )
+              ) : null}
             </div>
 
 <div className="col-span-2 flex justify-between gap-3 p-3 text-sm"><span>Total return incl. realised</span><span className="tabular-nums">{navUnavailable || holding.current_profit_total === null ? "—" : `₹${formatCurrency(Number(holding.current_profit_total))}`}</span></div>

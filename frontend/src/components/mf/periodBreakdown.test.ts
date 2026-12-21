@@ -55,7 +55,7 @@ describe("breakdownTotals", () => {
 });
 
 it.each([
-  ["purchase_sip", "SIP"], ["purchase", "Lump sum"], ["redemption", "Redemption"], ["dividend_payout", "Dividend payout"],
+  ["tds", "TDS"], ["purchase_sip", "SIP"], ["purchase", "Lump sum"], ["redemption", "Redemption"], ["dividend_payout", "Dividend payout"],
   ["switch_in", "Switch in"], ["switch_out", "Switch out"], ["reversal", "Bounced SIP (reversed)"],
   ["opening_balance", "Opening holdings"], ["BONUS", "Bonus"], ["constructor", "Constructor"], ["__proto__", "__proto__"],
 ])("labels %s as %s", (type, label) => {

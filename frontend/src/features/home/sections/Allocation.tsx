@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import type { ContractBWealth } from "@/types/qaFixes";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   compareDecimalStrings,
@@ -7,12 +8,14 @@ import {
   soonRows,
 } from "../allocationCopy";
 import { AllocationClassDialog } from "../components/AllocationClassDialog";
+import type { AllocationGre } from "../components/ShareOfWealthTiles.props";
 import { AllocationDonut } from "../components/AllocationDonut";
 import { AllocationLegendRow } from "../components/AllocationLegendRow";
 import { FamilyCards } from "../components/FamilyCards";
 import { PartialDataBadge } from "../../../components/PartialDataBadge";
-import { formatCompactRupees } from "../homeFormat";
+import { formatCompactRupees, formatRupeesWhole } from "../homeFormat";
 import type { AllocationResponse } from "../types";
+import { netPropertyRow } from "../allocationMapping";
 import { useHeldActive } from "../useHeldActive";
 
 export interface AllocationProps {
@@ -24,6 +27,7 @@ export interface AllocationProps {
   onSelectMember: (id: string) => void;
   onShowFamily?: () => void;
   onRetry: () => void;
+  contractWealth?: ContractBWealth | null;
 }
 
 export function Allocation({
@@ -35,6 +39,7 @@ export function Allocation({
   onSelectMember,
   onShowFamily,
   onRetry,
+  contractWealth = null,
 }: AllocationProps) {
   const { active, enter, leave } = useHeldActive();
   const setActive = useCallback((key: string | null) => (key === null ? leave() : enter(key)), [enter, leave]);
@@ -123,22 +128,23 @@ export function Allocation({
           Add investments to see allocation
         </p>
         <div className="mt-4 space-y-1">
-          {soon.map((row) => (
-            <div
-              key={row.key}
-              data-testid={`legend-soon-${row.key}`}
-              aria-disabled="true"
-              className="flex items-center justify-between p-1.5 rounded-lg text-sm text-[var(--ui-text-muted)] opacity-70"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="h-2.5 w-2.5 rounded-sm shrink-0 bg-[var(--ui-divider)]" />
-                <span className="truncate">{row.label}</span>
+          {!contractWealth &&
+            soon.map((row) => (
+              <div
+                key={row.key}
+                data-testid={`legend-soon-${row.key}`}
+                aria-disabled="true"
+                className="flex items-center justify-between p-1.5 rounded-lg text-sm text-[var(--ui-text-muted)] opacity-70"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="h-2.5 w-2.5 rounded-sm shrink-0 bg-[var(--ui-divider)]" />
+                  <span className="truncate">{row.label}</span>
+                </div>
+                <span className="rounded-full px-2 py-0.5 text-xs font-medium border border-[var(--ui-divider)] bg-[var(--ui-bg)] text-[var(--ui-text-muted)]">
+                  Coming soon
+                </span>
               </div>
-              <span className="rounded-full px-2 py-0.5 text-xs font-medium border border-[var(--ui-divider)] bg-[var(--ui-bg)] text-[var(--ui-text-muted)]">
-                Coming soon
-              </span>
-            </div>
-          ))}
+            ))}
         </div>
       </div>
     );
@@ -146,7 +152,10 @@ export function Allocation({
 
   const soon = soonRows(data.classes);
   // Look the row up in the response, not in liveRows(): that helper keeps only the five display fields.
-  const selectedRow = selected ? data.classes.find((row) => row.key === selected) : undefined;
+  const baseRow = selected ? data.classes.find((row) => row.key === selected) : undefined;
+  // Real Estate: classes[] is gross but the by-source amounts are net of loans, so show the net row (same as its tile).
+  const netRow = baseRow?.key === "real_estate" ? netPropertyRow(data) : null;
+  const selectedRow = netRow && baseRow ? { ...netRow, percentage: netRow.percentage ?? baseRow.percentage } : baseRow;
 
   return (
     <div className="rounded-xl bg-[var(--ui-elevated)] border border-[var(--ui-divider)] p-4">
@@ -179,7 +188,11 @@ export function Allocation({
         <div className="shrink-0">
           <AllocationDonut
             rows={donutRows}
-            centerValue={formatCompactRupees(data.total_value)}
+            centerValue={
+              contractWealth
+                ? formatRupeesWhole(contractWealth.total_rupees)
+                : formatCompactRupees(data.total_value)
+            }
             onSliceClick={openClass}
             activeKey={active}
             onActiveChange={setActive}
@@ -197,26 +210,27 @@ export function Allocation({
               onLeave={leave}
             />
           ))}
-          {soon.map((row) => (
-            <div
-              key={row.key}
-              data-testid={`legend-soon-${row.key}`}
-              aria-disabled="true"
-              className="flex items-center justify-between p-1.5 rounded-lg text-sm text-[var(--ui-text-muted)] opacity-70"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="h-2.5 w-2.5 rounded-sm shrink-0 bg-[var(--ui-divider)]" />
-                <span className="truncate">{row.label}</span>
+          {!contractWealth &&
+            soon.map((row) => (
+              <div
+                key={row.key}
+                data-testid={`legend-soon-${row.key}`}
+                aria-disabled="true"
+                className="flex items-center justify-between p-1.5 rounded-lg text-sm text-[var(--ui-text-muted)] opacity-70"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="h-2.5 w-2.5 rounded-sm shrink-0 bg-[var(--ui-divider)]" />
+                  <span className="truncate">{row.label}</span>
+                </div>
+                <span className="rounded-full px-2 py-0.5 text-xs font-medium border border-[var(--ui-divider)] bg-[var(--ui-bg)] text-[var(--ui-text-muted)]">
+                  Coming soon
+                </span>
               </div>
-              <span className="rounded-full px-2 py-0.5 text-xs font-medium border border-[var(--ui-divider)] bg-[var(--ui-bg)] text-[var(--ui-text-muted)]">
-                Coming soon
-              </span>
-            </div>
-          ))}
+            ))}
         </div>
       </div>
 
-      {selectedRow ? <AllocationClassDialog open row={selectedRow} onClose={() => setSelected(null)} returnFocusRef={openerRef} /> : null}
+      {selectedRow ? <AllocationClassDialog open row={selectedRow} netOfLoans={netRow !== null} bySource={(data as Partial<AllocationGre>).by_source?.[selectedRow.key]} onClose={() => setSelected(null)} returnFocusRef={openerRef} /> : null}
 
       {data.members != null ? (
         <FamilyCards members={data.members} onSelectMember={onSelectMember} />

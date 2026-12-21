@@ -12,9 +12,10 @@ from typing import Literal
 
 from sqlalchemy.orm import Session
 
-from app.models.enums import MemberNameSource, MemberPanSource, Relationship
+from app.models.enums import MemberNameSource, MemberOrigin, MemberPanSource, Relationship
 from app.models.user import HouseholdMember
 from app.services.import_.crypto import hash_pan
+from app.services.import_.manual_members import find_manual_member
 from app.services.import_.name_match import compare_names, has_more_tokens, normalise_name
 from app.services.import_.pan_claims import classify_detected_pan
 from app.services.import_.people import ParsedPerson
@@ -168,8 +169,20 @@ def plan_people(
             plans.append(PersonPlan(p.key, status, member.id, name, update, member.name, None))
             continue
 
+        if status == "new":
+            named = find_manual_member(members, p, people=people)
+            if named is not None:
+                plans.append(PersonPlan(
+                    p.key, "existing_member", named.id, p.name,
+                    plan_member_name_update(named, p.name), named.name, None, matched_by_name=True,
+                ))
+                continue
+
         if not p.pan and not p.needs_name:
             named = find_member_by_exact_name(members, p.name)
+            if named is not None and named.origin == MemberOrigin.MANUAL and has_no_pan(named):
+                plans.append(PersonPlan(p.key, "new", None, p.name, "none", None, named.id))
+                continue
             if named is not None:
                 plans.append(PersonPlan(
                     p.key, "existing_member", named.id,

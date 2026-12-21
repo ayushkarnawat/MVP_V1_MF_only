@@ -9,7 +9,7 @@ import { invalidateApiCache } from "@/lib/apiClient";
 import ImportHistoryPage from "./ImportHistoryPage";
 
 const auth = vi.hoisted(() => ({ logout: vi.fn() }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("@/features/auth/api", () => ({ listHouseholdMembers: vi.fn() }));
 vi.mock("@/features/import/api", () => ({ getHouseholdImportHistory: vi.fn(), deleteHouseholdImport: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ invalidateApiCache: vi.fn() }));

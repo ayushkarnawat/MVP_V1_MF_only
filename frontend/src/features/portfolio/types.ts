@@ -73,6 +73,7 @@ export interface PortfolioSummaryResponse extends Envelope {
   current_holdings_since_purchase?: string | null;
   lifetime_xirr_disclaimer: XirrDisclaimerOut | null;
   current_holdings_xirr_disclaimer: XirrDisclaimerOut | null;
+  has_opening_lot?: boolean;
 }
 
 export interface ValuePoint {

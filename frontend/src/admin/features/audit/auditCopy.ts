@@ -1,0 +1,21 @@
+export const auditCopy = {
+  title: "Audit log",
+  subtitle: "Every admin action. Read-only: nobody can edit or delete a line, Owners included.",
+  exportCsv: "Export CSV",
+  allPeople: "All people",
+  allModules: "All modules",
+  last30Days: "Last 30 days",
+  entries: "entries",
+  headers: ["When", "Who", "Module", "Action", "Before → after", "Reason"],
+  roles: { owner: "Owner", ops: "Ops", support: "Support", reviewer: "Reviewer" },
+  sessionLead: (minutes: number) => `Your session ends in ${minutes} minutes`,
+  sessionIdle: (minutes: number) => ` because nothing has happened for ${minutes} minutes. Unsaved changes are kept as a draft.`,
+  staySignedIn: "Stay signed in",
+  // NEW: no mockup for these states, pickers, pagination or singular countdown.
+  NEW_last7Days: "Last 7 days",
+  NEW_empty: "No audit entries match these filters.",
+  NEW_loading: "Loading audit log…",
+  NEW_more: "Show more",
+  NEW_chainBroken: (id: number) => `The audit log could not be verified. First line that does not match: ${id}.`,
+  NEW_sessionOneMinute: "Your session ends in 1 minute",
+} as const;

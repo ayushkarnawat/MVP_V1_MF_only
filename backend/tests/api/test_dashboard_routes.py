@@ -274,3 +274,60 @@ def test_distributor_member_and_aggregate_expose_optional_plan_nav_and_saving(cl
         by_plan = {r["plan_type"]:r for r in rows}
         assert by_plan["regular"]["nav_unavailable_schemes"] == ["Test Regular"]
         assert by_plan["direct"]["schemes"][0]["annual_ter_saving"] == "1.00"
+
+
+def test_list_route_has_statements_matches_member_status_has_data(client):
+    import uuid
+    from datetime import datetime, timezone
+    from app.models.enums import ImportStatus
+    from app.models.imports import Import
+    from app.models.user import HouseholdMember
+    from app.services.dashboard.aggregate import get_member_statuses
+    from tests.api.test_head_change_routes import _db
+
+    headers = _authed_headers(client, "+919000000095")
+    members = [client.post("/household-members", json={"name": name, "relationship": "child"}, headers=headers).json()
+               for name in ("Arjun Sharma", "Priya Sharma", "Priya Sharma")]
+    assert len({m["id"] for m in members}) == 3
+    assert all(m["has_statements"] is False and m["created_at"] for m in members)
+    db = _db(client)
+    try:
+        row = db.get(HouseholdMember, uuid.UUID(members[0]["id"]))
+        db.add(Import(household_member_id=row.id, status=ImportStatus.CONFIRMED, uploaded_at=datetime.now(timezone.utc)))
+        db.commit()
+        expected = {s.id: s.has_data for s in get_member_statuses(db, row.user_id)}
+    finally:
+        db.close()
+    response = client.get("/household-members", headers=headers)
+    assert response.status_code == 200, response.text
+    assert {m["id"]: m["has_statements"] for m in response.json()} == expected
+
+
+def test_manual_member_with_no_folios_can_be_removed(client, monkeypatch):
+    from app.api import dashboard
+
+    monkeypatch.setattr(dashboard, "claim_and_dispatch_recompute", lambda *args, **kwargs: None)
+    headers = _authed_headers(client, "+919000000096")
+    created = client.post("/household-members", json={"name": "Arjun Sharma", "relationship": "child"}, headers=headers)
+    assert created.status_code == 200, created.text
+    response = client.delete(f"/household-members/{created.json()['id']}/portfolio?remove_member=true", headers=headers)
+    assert response.status_code == 200, response.text
+    assert created.json()["id"] not in {m["id"] for m in client.get("/household-members", headers=headers).json()}
+
+
+def test_second_self_is_still_409_and_blank_name_still_422(client):
+    import uuid
+    from app.models.enums import MemberNameSource
+    from app.models.user import HouseholdMember
+    from tests.api.test_head_change_routes import _db
+
+    headers = _authed_headers(client, "+919000000097")
+    member = client.post("/household-members", json={"name": "Arjun Sharma", "relationship": "self"}, headers=headers).json()
+    db = _db(client)
+    try:
+        db.get(HouseholdMember, uuid.UUID(member["id"])).name_source = MemberNameSource.CAS
+        db.commit()
+    finally:
+        db.close()
+    assert client.post("/household-members", json={"name": "Another Self", "relationship": "self"}, headers=headers).status_code == 409
+    assert client.post("/household-members", json={"name": "   ", "relationship": "child"}, headers=headers).status_code == 422

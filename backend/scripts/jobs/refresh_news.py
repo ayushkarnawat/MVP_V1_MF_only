@@ -25,6 +25,8 @@ except ImportError:  # Windows has no `resource` module; the job runs on Linux, 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -32,6 +34,7 @@ from app.db.session import SessionLocal
 from app.models.news import JobRun, NewsItem
 from app.services.news.ingest import ingest_window
 from app.services.news.normalise import Dictionaries, load_dictionaries, store_items, tag_title
+from app.services.news.fund_match import build_fund_matcher, store_fund_news, purge_fund_news
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +93,7 @@ async def main_async(db: Session, *, hours: int = 5, dry_run: bool = False) -> i
     now_utc = datetime.now(timezone.utc)
 
     try:
-        async with httpx.AsyncClient(
+        async with httpx.AsyncClient(event_hooks=client_hooks("gdelt"),
             timeout=60, follow_redirects=True, headers={"User-Agent": _USER_AGENT},
         ) as client:
             articles, stats = await ingest_window(client, now_utc, hours, disabled_sources=_disabled_sources())
@@ -122,6 +125,17 @@ async def main_async(db: Session, *, hours: int = 5, dry_run: bool = False) -> i
         db.rollback()
         logger.exception("news_refresh: failed")
         return 1
+
+    try:
+        matcher = build_fund_matcher(db)
+        fund_result = store_fund_news(db, articles, matcher, dictionaries, now_utc)
+        fund_purged = purge_fund_news(db, now_utc)
+        db.commit()
+        logger.info("fund_news inserted=%d skipped_existing=%d purged=%d",
+                    fund_result.inserted, fund_result.skipped_existing, fund_purged)
+    except Exception:
+        db.rollback()
+        logger.exception("FUND_NEWS_ALERT news_refresh: fund news failed")
 
     if stats.files_missing or stats.files_failed:
         logger.warning(

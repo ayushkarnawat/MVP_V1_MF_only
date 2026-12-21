@@ -121,5 +121,13 @@
       }
     ]
   },
-  "unclassified_pct": "16.0000"
+  "unclassified_pct": "16.0000",
+  "kind": "equity",
+  "holdings_state": null,
+  "debt_profile": null,
+  "allocation_rating": [],
+  "allocation_instrument": [],
+  "allocation_maturity": [],
+  "bond_top10": [],
+  "state_notes": []
 }

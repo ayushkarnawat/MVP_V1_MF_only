@@ -8,9 +8,10 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy.orm import Session as DbSession
+from sqlalchemy.orm import Session as DbSession, object_session
 
-from app.models.enums import MemberNameSource, MemberOrigin, Relationship
+from app.models.enums import ImportStatus, MemberNameSource, MemberOrigin, Relationship
+from app.models.imports import Import
 from app.models.user import HouseholdMember, User
 from app.services.dashboard.profile_completion import (
     completion_percent,
@@ -98,7 +99,24 @@ def get_household_member_for_user(
     return db.query(HouseholdMember).filter_by(id=member_id, user_id=user_id).first()
 
 
-def member_to_response(m: HouseholdMember, user: User | None = None) -> HouseholdMemberResponse:
+def statement_member_ids(db: DbSession, user_id: uuid.UUID) -> set[uuid.UUID]:
+    rows = (db.query(Import.household_member_id)
+            .join(HouseholdMember, HouseholdMember.id == Import.household_member_id)
+            .filter(HouseholdMember.user_id == user_id, Import.status == ImportStatus.CONFIRMED)
+            .distinct().all())
+    return {row[0] for row in rows}
+
+
+def member_to_response(
+    m: HouseholdMember, user: User | None = None, *, has_statements: bool | None = None,
+) -> HouseholdMemberResponse:
+    if has_statements is None:
+        db = object_session(m)
+        if db is None:
+            raise ValueError("Pass has_statements for a detached member.")
+        has_statements = (db.query(Import.id)
+                          .filter(Import.household_member_id == m.id, Import.status == ImportStatus.CONFIRMED)
+                          .first() is not None)
     encrypted = m.pan_encrypted or m.detected_pan_encrypted
     missing = missing_profile_fields(
         m,
@@ -106,6 +124,8 @@ def member_to_response(m: HouseholdMember, user: User | None = None) -> Househol
         account_email=user.email if user is not None else None,
     )
     return HouseholdMemberResponse(
+        created_at=m.created_at,
+        has_statements=has_statements,
         id=str(m.id),
         name=m.name,
         relationship=m.relationship,

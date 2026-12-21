@@ -1,4 +1,5 @@
 import asyncio
+import gzip
 import json
 import io
 import logging
@@ -21,13 +22,15 @@ from app.services.analytics.portfolio_disclosure_resolvers import (
 )
 
 
+AMFI_NAVALL_SNAPSHOT = Path(__file__).parents[2] / "fixtures/portfolio_disclosures/amfi_navall_2026-12-16.txt.gz"
+
+
 def _cached_navall_text():
-    """The real AMFI NAVAll file kept by hand under backend/.cache (git-ignored). A clean checkout or CI has none:
-    skip these real-data checks there instead of failing (found 20 Nov: five tests failed in every fresh worktree)."""
-    path = Path(__file__).parents[3] / ".cache/amfi_navall/nav_all.txt"
-    if not path.exists():
-        pytest.skip(f"needs the saved AMFI file {path} (not in git)")
-    return path.read_text(encoding="utf-8")
+    """A real AMFI NAVAll file, committed (downloaded 16 Dec 2026). These checks used to read the hand-kept,
+    git-ignored backend/.cache copy, which skipped in a clean checkout, failed wherever the copy was older or
+    newer than the one the golden map was made from, and changed mid-run when another test refreshed it."""
+    with gzip.open(AMFI_NAVALL_SNAPSHOT, "rt", encoding="utf-8") as handle:
+        return handle.read()
 
 
 @pytest.fixture
@@ -1097,7 +1100,7 @@ def test_run3b_zerodha_redirect_payload_and_exact_workbook_title(monkeypatch):
             return httpx.Response(200, text=rsc_page({'id':'uuid-test','name':'ZARBI - Monthly Portfolio September 2026','url':url.replace('%20',' '),'modTs':'2026-10-09T09:39:25Z'}))
         assert str(r.url) == url
         return httpx.Response(200,content=fixture)
-    files=locate_run3('Zerodha',handler,monkeypatch)
+    files=locate_run3('Zerodha CASE',handler,monkeypatch)
     assert len(files)==1 and files[0].scheme_hint=='ZERODHA ARBITRAGE FUND'
     assert files[0].as_of_date==date(2026,9,30) and files[0].data==fixture
 
@@ -1240,7 +1243,7 @@ def test_run3b_choice_tree_only_published_month_end_overnight(monkeypatch):
     assert_located(locate_run3('Choice',handler,monkeypatch),[url],['Choice Overnight Fund'])
 
 
-@pytest.mark.parametrize('amc',['Jio BlackRock','quant','Abakkus','Zerodha','Unifi','Tata','Sundaram','Bajaj Finserv','AlphaGrep','The Wealth Company','360 ONE','Motilal Oswal','Choice'])
+@pytest.mark.parametrize('amc',['Jio BlackRock','quant','Abakkus','Zerodha CASE','Unifi','Tata','Sundaram','Bajaj Finserv','AlphaGrep','The Wealth Company','360 ONE','Motilal Oswal','Choice'])
 def test_run3b_empty_payload_never_guesses_a_date(monkeypatch,amc):
     # Synthetic negative responses in the documented containers, no dates/files.
     def handler(r):
@@ -1427,6 +1430,30 @@ def test_run4_unmatched_aggregated_and_zero_summary(db_session,monkeypatch,mock_
     assert client.monthly_zero_batch_summary(db_session,date(2026,10,3))==['Example Mutual Fund','ITI Mutual Fund']
 
 
+def test_successful_refresh_saves_raw_before_parsing(db_session, monkeypatch, mock_http):
+    import threading
+    event_loop_thread = threading.get_ident()
+    seed(db_session)
+    url = 'https://example.test/portfolio-30-Sep-26.xlsx'
+    content = workbook()
+    saved = []
+    def save(*args):
+        assert threading.get_ident() != event_loop_thread
+        saved.append(args)
+        return False
+    monkeypatch.setattr(client, 'save_raw_disclosure', save)
+    original = client._parse_file
+    def parse(file, amc):
+        assert saved == [('example-mutual-fund', date(2026, 9, 30), 'portfolio-30-Sep-26.xlsx', content)]
+        return original(file, amc)
+    monkeypatch.setattr(client, '_parse_file', parse)
+    result, _ = run_refresh(db_session, monkeypatch, mock_http, {
+        'https://example.test/list': httpx.Response(200, text=f'<a href="{url}">all</a>'),
+        url: httpx.Response(200, content=content),
+    }, today=date(2026, 10, 3))
+    assert saved and result.schemes_written == 1
+
+
 def test_run4_single_fallback_alert_and_failed_archive(db_session,monkeypatch,mock_http,caplog):
     seed(db_session)
     old='https://example.test/portfolio-31-Aug-26.xlsx'
@@ -1579,7 +1606,7 @@ def test_run4b_real_fixtures_match_cached_master(db_session):
         ('Trust Mutual Fund','trust_asof_2026-09-30-trimmed.xlsx','TMFLIQ','TRUSTMF Liquid Fund'),
         ('Helios Mutual Fund','helios-flexi-cap_asof_2026-09-30.xls','HFCF','Helios Flexi Cap Fund'),
         ('Samco Mutual Fund','samco-arbitrage_asof_2026-09-30.xlsx',None,'Samco Arbitrage Fund'),
-        ('Zerodha Mutual Fund','zerodha-arbitrage_asof_2026-09-30.xlsx',None,'Zerodha Arbitrage Fund'),
+        ('Zerodha CASE Mutual Fund','zerodha-arbitrage_asof_2026-09-30.xlsx',None,'Zerodha CASE Arbitrage Fund'),
         ('Angel One Mutual Fund','angel-one-nifty-50-etf_asof_2026-09-30.xlsx',None,'Angel One Nifty 50 ETF'),
         ('Old Bridge Mutual Fund','old-bridge-arbitrage_asof_2026-09-30.xlsx',None,'Old Bridge Arbitrage Fund'),
         ('Capitalmind Mutual Fund','capitalmind-arbitrage_asof_2026-09-30.xlsx',None,'Capitalmind Arbitrage Fund'),
@@ -1644,8 +1671,15 @@ def test_run4b_samco_relative_preferred_and_404_variant_fallback(db_session,monk
     db_session.query(SchemeHolding).delete();db_session.query(DisclosureBatch).delete();db_session.commit()
     routes[relative]=httpx.Response(500)
     requests.clear()
+    # 9 Dec 2026: Samco's site route answered 500 while the listed media copy served the
+    # same file, so the other copy is now tried on any failure, not only on 404.
+    assert asyncio.run(client.refresh_portfolio_disclosures(db_session,today=date(2026,10,3))).schemes_written==1
+    assert requests[1:]==[relative,absolute]
+    db_session.query(SchemeHolding).delete();db_session.query(DisclosureBatch).delete();db_session.commit()
+    routes[absolute]=httpx.Response(500)
+    requests.clear()
     assert asyncio.run(client.refresh_portfolio_disclosures(db_session,today=date(2026,10,3))).amcs_failed==1
-    assert requests[1:]==[relative]  # alternatives are tried only on 404
+    assert requests[1:]==[relative,absolute]
 
 
 def test_run4b_union_missing_slugs_quiet_but_whole_amc_missing_gated(db_session,monkeypatch,mock_http,caplog):
@@ -1666,6 +1700,9 @@ def test_run4b_union_missing_slugs_quiet_but_whole_amc_missing_gated(db_session,
     state['available']=False
     caplog.clear()
     result=asyncio.run(client.refresh_portfolio_disclosures(db_session,today=date(2026,10,3)))
+    # Day 3 is inside SEBI's 10 days: "not published yet" is waiting, not failed (Dec 2026).
+    assert result.amcs_failed==0 and result.amcs_waiting==1 and not caplog.text
+    result=asyncio.run(client.refresh_portfolio_disclosures(db_session,today=date(2026,10,12)))
     assert result.amcs_failed==1 and not caplog.text
     asyncio.run(client.refresh_portfolio_disclosures(db_session,today=date(2026,10,10)))
     assert 'reason=no_file_found' in caplog.text and 'reason=error' not in caplog.text
@@ -1831,7 +1868,7 @@ def _run4c_inventory(prefixes=None):
         groups.setdefault(row.amc_name,[]).append(Scheme(name=row.name,base_name=row.base_name,
             amc_name=row.amc_name,sebi_category=row.sebi_category,isin=row.isin,is_active=True))
     pools={amc:build_families(rows) for amc,rows in groups.items()}
-    aliases={'360-one':'360 ONE Mutual Fund','whiteoak':'WhiteOak Capital Mutual Fund'}
+    aliases={'360-one':'360 ONE Mutual Fund','whiteoak':'WhiteOak Capital Mutual Fund','zerodha':'Zerodha CASE Mutual Fund'}
     for amc in AMC_DISCLOSURE_RESOLVERS:
         slug=client._slugify_scheme_name(amc.removesuffix(' Mutual Fund'))
         aliases.setdefault(slug,amc)
@@ -1914,3 +1951,56 @@ def test_run4c_active_pool_ignores_inactive_canonical_twin(db_session,monkeypatc
 def test_run4c_date_window_boundaries(monkeypatch,disclosed,allowed):
     monkeypatch.setattr(client,'_locate_month_end',lambda:date(2026,9,30))
     assert client._date_allowed(disclosed) is allowed
+
+
+def test_zerodha_reads_the_new_casefunds_site_files_still_on_the_old_asset_host(monkeypatch):
+    # 9 Dec 2026 live check: www.zerodhafundhouse.com redirects to www.zerodhacasefunds.com, and the
+    # November workbooks are still served from assets.zerodhafundhouse.com (no assets.zerodhacasefunds.com).
+    entry = AMC_DISCLOSURE_RESOLVERS['Zerodha CASE Mutual Fund']
+    assert entry.landing_url == 'https://www.zerodhacasefunds.com/resources/disclosures'
+    url = 'https://assets.zerodhafundhouse.com/statutory-reports/portfolio-disclosures/ZARBI%20-%20Monthly%20Portfolio%20November%202026.xlsx'
+    fixture = (Path(__file__).resolve().parents[2]/'fixtures/portfolio_disclosures/zerodha-arbitrage_asof_2026-09-30.xlsx').read_bytes()
+    def handler(r):
+        if r.url.host == 'www.zerodhacasefunds.com' and r.url.path == '/resources/disclosures':
+            return httpx.Response(200, text=rsc_page({'id':'uuid-test','name':'ZARBI - Monthly Portfolio November 2026','url':url.replace('%20',' ')}))
+        assert str(r.url) == url, f'unexpected request {r.url}'
+        return httpx.Response(200, content=fixture)
+    files = locate_run3('Zerodha CASE', handler, monkeypatch, as_of=date(2026, 11, 30))
+    assert [f.source_url for f in files] == [url]
+    assert files[0].as_of_date == date(2026, 11, 30) and files[0].scheme_hint == 'ZERODHA ARBITRAGE FUND'
+
+
+def _families_for(amc, names):
+    from app.services.analytics.amfi_factsheet_client import build_families
+    return build_families([Scheme(id=uuid.uuid4(), name=f'{n} - Direct - Growth', amc_name=amc, base_name=n,
+                                  sebi_category='Other Scheme - Other ETFs') for n in names])
+
+
+def test_kotak_portfolio_of_title_is_a_full_title_so_silver_etf_matches():
+    # Kotak November 2026: index "SIL -> Kotak Silver ETF", sheet title "Portfolio of Kotak Silver ETF as on 30-Nov-2026".
+    from app.services.analytics.portfolio_disclosure_parsing import ParsedSheet, _title_candidates
+    amc = 'Kotak Mahindra Mutual Fund'
+    families = _families_for(amc, ['Kotak Silver ETF', 'Kotak Silver ETF Fund of Fund', 'Kotak Gold Silver Passive FOF'])
+    assert _title_candidates([['Portfolio of Kotak Silver ETF as on 30-Nov-2026']]) == ('Kotak Silver ETF',)
+    assert _title_candidates([['Portfolio of Kotak Long Term Fund (Erst with known as Kotak Long Duration Fund) as on 30-Nov-2026']]) == ('Kotak Long Term Fund',)
+    file = client.LocatedFile(None, 'https://example.test/k.xlsx', date(2026, 11, 30))
+    index = {'SIL': 'Kotak Silver ETF', 'SOF': 'Kotak Silver ETF Fund of Fund'}
+    sil = ParsedSheet('SIL', [], None, title_candidates=_title_candidates([['Portfolio of Kotak Silver ETF as on 30-Nov-2026']]))
+    sof = ParsedSheet('SOF', [], None, title_candidates=_title_candidates([['Portfolio of Kotak Silver ETF Fund of Fund as on 30-Nov-2026']]))
+    assert client._match_sheet(sil, file, file.source_url, index, families, amc)[0].base_name == 'Kotak Silver ETF'
+    assert client._match_sheet(sof, file, file.source_url, index, families, amc)[0].base_name == 'Kotak Silver ETF Fund of Fund'
+
+
+def test_baroda_bbp_short_form_expands_to_the_house_name():
+    from app.services.analytics.portfolio_disclosure_parsing import ParsedSheet
+    amc = 'Baroda BNP Paribas Mutual Fund'
+    families = _families_for(amc, ['Baroda BNP Paribas Income Plus Arbitrage Active Fund of Funds',
+                                   'Baroda BNP Paribas Arbitrage Fund', 'Baroda BNP Paribas Large Cap Fund',
+                                   'Baroda BNP Paribas Large and Mid Cap fund'])
+    file = client.LocatedFile(None, 'https://example.test/b.xls', date(2026, 11, 30))
+    index = {'T0ME43': 'BBP Income Plus Arbitrage Active FOF', 'YR54': 'Baroda BNP Paribas Large & Mid Cap Fund'}
+    sheet = ParsedSheet('T0ME43', [], None, title_candidates=('BBP Income Plus Arbitrage Active FOF',))
+    match = client._match_sheet(sheet, file, file.source_url, index, families, amc)
+    assert match is not None and match[0].base_name == 'Baroda BNP Paribas Income Plus Arbitrage Active Fund of Funds'
+    sheet = ParsedSheet('YR54', [], None, title_candidates=('Baroda BNP Paribas Large & Mid Cap Fund',))
+    assert client._match_sheet(sheet, file, file.source_url, index, families, amc)[0].base_name == 'Baroda BNP Paribas Large and Mid Cap fund'

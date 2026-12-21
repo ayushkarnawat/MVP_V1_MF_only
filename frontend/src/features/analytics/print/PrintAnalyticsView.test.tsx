@@ -17,47 +17,8 @@ const payload: AnalyticsExportPayload = {
   terComparison: null,
   ranking: null,
   fundManager: null,
-  scoreSummary: {
-    funds: [
-      {
-        scheme_id: "s-1",
-        scheme_name: "Test Flexi Cap Fund",
-        category_unavailable: false,
-        insufficient_history: false,
-        thin_category: false,
-        risk_adjusted_tier: 4,
-        cost_adjustment: "0.25",
-        final_score: "72.5",
-        return_percentile: "70",
-        risk_percentile: "65",
-        consistency_hit_rate: "80",
-        scheme_return: null,
-        category_avg_return: null,
-        downside_deviation: null,
-        category_avg_downside_deviation: null,
-        consistency_hits: null,
-        consistency_total_windows: null,
-      },
-    ],
-    weighted_score: "72.5",
-    covered_value: "100000",
-    total_value: "100000",
-    uncovered_schemes: [],
-  },
   portfolioBenchmark: null,
   fundBenchmark: null,
-};
-
-const fundRankingRow = {
-  scheme_id: "s-9", scheme_name: "Ranked Flexi Cap Fund", category_name: "Equity Scheme - Flexi Cap Fund",
-  category_unavailable: false, insufficient_history: false, thin_category: false, too_few_peers: false,
-  composite_score: "81.40", category_rank: 8, category_size: 62, category_universe_size: 70, percentile: "87.10",
-  return_1y: null, ranked_as: null, neighbors: [],
-  components: {
-    return_3y: { percentile: "92", raw: "0.241" }, return_5y: { percentile: null, raw: null },
-    category_relative: { percentile: null, raw: null }, low_volatility: { percentile: null, raw: null },
-    low_ter: { percentile: null, raw: null },
-  },
 };
 
 describe("PrintAnalyticsView", () => {
@@ -84,14 +45,6 @@ describe("PrintAnalyticsView", () => {
     expect(screen.getByText("Current Category Fund")).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Returns by period" })).toBeInTheDocument();
     expect(screen.queryByText("Category Rank:")).not.toBeInTheDocument();
-  });
-
-  it("legacy_print_view_compiles_without_fund_ranking", async () => {
-    vi.spyOn(api, "getExportPayload").mockResolvedValue({ ...payload, fundRanking: { funds: [fundRankingRow] } });
-    render(<PrintAnalyticsView />);
-    await waitFor(() => expect(document.documentElement.dataset.printReady).toBe("true"));
-    expect(screen.queryByText(/Ranked Flexi Cap Fund/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Fund Ranking" })).not.toBeInTheDocument();
   });
 
   it("prints fund managers from their own export field after Category Ranking", async () => {
@@ -127,19 +80,6 @@ describe("PrintAnalyticsView", () => {
     expect(screen.getByText("Jane Doe").closest("tr")).toHaveTextContent("₹1,50,000");
     expect(screen.queryByText("Printed Fund One")).not.toBeInTheDocument();
     expect(screen.queryByText("Assistant Fund Manager")).not.toBeInTheDocument();
-  });
-
-  it("still prints an older export saved before fund ranking existed", async () => {
-    render(<PrintAnalyticsView />);
-    await waitFor(() => expect(screen.getByText("Test Flexi Cap Fund")).toBeInTheDocument());
-    expect(screen.queryByText(/Ranked Flexi Cap Fund/)).not.toBeInTheDocument();
-  });
-
-  it("renders every fund's score card inline, with no click required", async () => {
-    render(<PrintAnalyticsView />);
-    await waitFor(() => expect(screen.getByText("Test Flexi Cap Fund")).toBeInTheDocument());
-    expect(screen.getByText("7.3")).toBeInTheDocument();
-    expect(screen.getByText("Family Aggregate")).toBeInTheDocument();
   });
 
   it("sets the print-ready marker once rendered", async () => {
@@ -196,7 +136,7 @@ describe("PrintAnalyticsView", () => {
 
     it("renders an older export without the new fields exactly as before", async () => {
       render(<PrintAnalyticsView />);
-      await screen.findByText("Test Flexi Cap Fund");
+      await screen.findByText("Family Aggregate");
       for (const name of ["Look-through asset allocation", "Market-cap allocation", "Overall stock holdings", "Fund overlap", "Portfolio valuation", "Investment & Withdrawal"]) {
         expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
       }

@@ -11,9 +11,31 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.models.enums import AssetType, DisclosureBatchStatus
-from app.models.reference import DisclosureBatch, SchemeHolding
+from app.models.reference import DisclosureBatch, SchemeHolding, SchemeReportedValuation
+from app.services.analytics.debt_instruments import prc_cell_to_numbers, riskometer_to_number
 from app.services.analytics.amfi_factsheet_client import FundFamily
-from app.services.analytics.portfolio_disclosure_parsing import ParsedHolding, SUM_CHECK_MIN, SUM_CHECK_MAX
+from app.services.analytics.debt_numbers import computed_debt_numbers
+from app.services.analytics.portfolio_disclosure_parsing import DebtFooter, ParsedHolding, SUM_CHECK_MIN, SUM_CHECK_MAX
+from app.services.fund_classification import AssetClass, classify_fund
+
+metric_priority = ("file_footer", "factsheet", "computed")
+
+
+def upsert_debt_metric(db: Session, scheme_id: uuid.UUID, reference_period: date,
+                       metric: str, value: Decimal, method: str, source_file: str, page: int = 0) -> None:
+    """Keep the best available source for this exact scheme, period and metric."""
+    db.flush()
+    row = db.query(SchemeReportedValuation).filter_by(
+        scheme_id=scheme_id, reference_period=reference_period, metric=metric).one_or_none()
+    if row is not None and row.method in metric_priority:
+        if metric_priority.index(row.method) < metric_priority.index(method):
+            return
+    if row is None:
+        row = SchemeReportedValuation(scheme_id=scheme_id, reference_period=reference_period, metric=metric)
+        db.add(row)
+    row.value, row.basis, row.method = value, "not_stated", method
+    row.source_file, row.page = source_file, page
+    row.parsed_at = datetime.now(timezone.utc)
 
 # Deliberately wide (Q9's deepened fix): exists to catch a header/terminator mismatch
 # the fixture set didn't cover (an entire section silently dropped), not to flag normal
@@ -52,6 +74,7 @@ def write_disclosure_batch(
     holdings: list[ParsedHolding], match_method: str, match_confidence: Decimal,
     parse_errors: list[dict] | None = None,
     declared_total: Decimal | None = None,
+    footer: DebtFooter | None = None,
 ) -> int:
     """Writes to every plan/option row of the matched family -- holdings are identical
     across a fund's plan variants, the same precedent as attribute 04's
@@ -87,6 +110,10 @@ def write_disclosure_batch(
             db.flush()
         else:
             db.query(SchemeHolding).filter_by(batch_id=batch.id).delete()
+            db.query(SchemeReportedValuation).filter_by(
+                scheme_id=scheme.id, reference_period=as_of_date).filter(
+                SchemeReportedValuation.method.in_(("file_footer", "computed"))).delete(
+                synchronize_session=False)
         batch.source_url = source_url
         batch.amc_name = amc_name
         batch.match_method = match_method
@@ -101,7 +128,45 @@ def write_disclosure_batch(
                 id=uuid.uuid4(), batch_id=batch.id, instrument_name=holding.instrument_name,
                 isin=holding.isin, sector_raw=holding.sector_raw, asset_type=holding.asset_type,
                 quantity=holding.quantity, market_value=holding.market_value, pct_to_nav=holding.pct_to_nav,
+                rating_raw=holding.rating_raw, rating_bucket=holding.rating_bucket, ytm=holding.ytm,
+                maturity_date=holding.maturity_date, instrument_kind=holding.instrument_kind,
             ))
+        is_debt_family = (status is DisclosureBatchStatus.WRITTEN
+                          and classify_fund(scheme.sebi_category, scheme.name).asset_class in {AssetClass.DEBT, AssetClass.HYBRID})
+        if is_debt_family and footer is not None:
+            metrics = {key: getattr(footer, key) for key in (
+                "portfolio_ytm", "modified_duration", "macaulay_duration", "average_maturity")}
+            prc = prc_cell_to_numbers(footer.prc_cell) if footer.prc_cell else None
+            if prc is not None:
+                metrics.update(prc_rate_class=Decimal(prc[0]), prc_credit_class=Decimal(prc[1]))
+            risk = riskometer_to_number(footer.riskometer) if footer.riskometer else None
+            if risk is not None:
+                metrics["riskometer"] = Decimal(risk)
+            for metric, value in metrics.items():
+                if value is not None:
+                    upsert_debt_metric(db, scheme.id, as_of_date, metric, value, "file_footer", source_url)
+        if is_debt_family:
+            _write_computed_metrics(db, scheme.id, batch, as_of_date, source_url)
         written += 1
     db.flush()
     return written
+
+
+def _write_computed_metrics(db: Session, scheme_id: uuid.UUID, batch: DisclosureBatch,
+                            as_of_date: date, source_url: str) -> None:
+    """Computed fallback (lowest source priority): only for the scheme's newest WRITTEN
+    batch, so an older re-parse never stamps a stale period; the writer's priority rule
+    keeps a footer or factsheet value for the same scheme, period and metric."""
+    db.flush()
+    newest = (
+        db.query(DisclosureBatch.as_of_date)
+        .filter_by(scheme_id=scheme_id, status=DisclosureBatchStatus.WRITTEN)
+        .order_by(DisclosureBatch.as_of_date.desc()).limit(1).scalar()
+    )
+    if newest != as_of_date:
+        return
+    holdings = db.query(SchemeHolding).filter_by(batch_id=batch.id).all()
+    holdings = [h for h in holdings if h.market_value is not None]
+    for metric, value in computed_debt_numbers(db, holdings, as_of_date).items():
+        upsert_debt_metric(db, scheme_id, as_of_date, metric, value.quantize(Decimal("0.0001")),
+                           "computed", source_url)

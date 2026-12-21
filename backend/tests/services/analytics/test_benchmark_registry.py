@@ -226,6 +226,7 @@ def test_one_new_index_with_an_empty_or_failed_fetch_alerts_and_never_stops_the_
     import httpx
     job = _load_job("refresh_benchmark_daily")
     monkeypatch.setattr(client, "_fetched_from", {})
+    monkeypatch.setattr(job, "_RETRY_DELAYS", (0, 0))   # fix round 2: retries kept, pauses skipped in tests
     today = date.today().strftime("%d %b %Y")
 
     def answer(request):

@@ -153,7 +153,7 @@ export function ImportPathChoice({
           </div>
 
           <div className="flex-1 min-w-0 space-y-0.5">
-            <strong className="block font-display font-bold text-xs sm:text-[14px] text-[var(--color-ink)] group-hover:text-[#22C55E] transition-colors">
+            <strong className="block font-display font-semibold text-xs sm:text-[14px] leading-[1.45] text-[var(--color-ink)] group-hover:text-[#22C55E] transition-colors">
               Request from CAMS
             </strong>
             <span className="block text-[11px] sm:text-xs text-[#5C5C5C] dark:text-[#A3A3A3] leading-snug font-normal">
@@ -183,7 +183,7 @@ export function ImportPathChoice({
           </div>
 
           <div className="flex-1 min-w-0 space-y-0.5">
-            <strong className="block font-display font-bold text-xs sm:text-[14px] text-[var(--color-ink)] group-hover:text-[#22C55E] transition-colors">
+            <strong className="block font-display font-semibold text-xs sm:text-[14px] leading-[1.45] text-[var(--color-ink)] group-hover:text-[#22C55E] transition-colors">
               Already have a statement
             </strong>
             <span className="block text-[11px] sm:text-xs text-[#5C5C5C] dark:text-[#A3A3A3] leading-snug font-normal">

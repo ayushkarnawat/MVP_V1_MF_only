@@ -1,3 +1,5 @@
+import type { CrisisDebtFields, DebtScenarioFields } from "@/lib/debtScenarioTypes";
+
 // frontend/src/features/scenarios/types.ts
 export type ScenarioType = "CRASH" | "BULL_RUN" | "POLICY_RATE" | "HYPOTHETICAL";
 export type ScenarioResultShape = "standard" | "multi_phase" | "redemption_freeze" | "hypothetical";
@@ -28,7 +30,7 @@ export interface ScenarioPhase {
   pct: string | null;
 }
 
-export interface ScenarioFund {
+export interface ScenarioFund extends CrisisDebtFields {
   scheme_id: string;
   scheme_name: string;
   pct: string | null;
@@ -62,7 +64,7 @@ export interface ScenarioHypotheticalAssumption {
   assumption_note: string;
 }
 
-export interface ScenarioResult {
+export interface ScenarioResult extends DebtScenarioFields {
   scenario: ScenarioSummary;
   portfolio_impact_pct: string | null;  // Σ rupee impact ÷ covered_value (fix 6)
   rupee_impact: string | null;

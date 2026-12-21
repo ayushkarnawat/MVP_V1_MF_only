@@ -9,7 +9,7 @@ const EXTRAS: Record<string, string[]> = {
   summary: [
     "members", "total_value", "total_invested", "unrealized_gain", "unrealized_pct", "realized_gain", "today_gain",
     "today_pct", "previous_nav_date", "lifetime_xirr", "current_holdings_xirr", "lifetime_xirr_disclaimer",
-    "current_holdings_xirr_disclaimer",
+    "current_holdings_xirr_disclaimer", "has_opening_lot",
   ],
   allocation: ["members", "buckets"],
   series: ["members", "days", "start", "end", "empty", "points"],

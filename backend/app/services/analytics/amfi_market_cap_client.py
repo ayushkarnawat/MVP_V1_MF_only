@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 import pypdfium2
 from sqlalchemy import insert
 from sqlalchemy.exc import SQLAlchemyError
@@ -111,7 +113,7 @@ def recent_periods(today: date) -> tuple[date, ...]:
 
 
 async def _fetch_pdf(url: str) -> bytes:
-    async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("amfi_market_cap"), timeout=60, follow_redirects=True) as client:
         response = await client.get(url)
         response.raise_for_status()
         return response.content

@@ -28,6 +28,7 @@ from app.models.auth import (
 from app.models.enums import AuthIdentityProvider
 from app.models.user import User
 from app.services.auth.email_provider import get_email_provider
+from app.services.notifications.service import send_required_now
 from app.services.auth.email_templates import contact_changed_email
 from app.services.auth.head_eligibility import _email_key, _phone_key
 
@@ -124,7 +125,9 @@ def open_previous_emails(db: DbSession, user_id: uuid.UUID) -> list[str]:
 
 
 def send_contact_change_notice(
+    db: DbSession,
     *,
+    account_id: uuid.UUID,
     channel: str,
     old_value: str | None,
     account_email: str | None,
@@ -157,7 +160,9 @@ def send_contact_change_notice(
     )
     for recipient in recipients:
         try:
-            get_email_provider().send_email(recipient, subject, text, html)
+            send_required_now(db, kind="security_account", to=recipient, subject=subject, text=text, html=html,
+                              account_id=account_id, provider=get_email_provider(),
+                              dedupe_key=f"contact:{hashlib.sha256(raw_token.encode()).hexdigest()}:{hashlib.sha256(recipient.strip().lower().encode()).hexdigest()}")
         except Exception as exc:
             logger.error("Contact change notice not sent error=%s", type(exc).__name__)
 

@@ -451,3 +451,55 @@ def test_series_with_no_option_words_at_all_is_kept_as_growth(tmp_path):
     peers = asyncio.run(client.get_category_peers(_session(), "Equity Scheme - Contra Fund", None))
     assert [scheme.amfi_code for scheme in peers.schemes] == ["1"]
     assert [name for name, _ in peers.excluded_funds] == ["Storybook Payout Fund"]
+
+
+@pytest.mark.parametrize("prefix", ["Debt Scheme", "Income/Debt Oriented Schemes"])
+def test_low_duration_and_ultra_short_to_short_term_share_one_peer_group(prefix):
+    assert canonical_category(f"{prefix} - Low Duration Fund") == canonical_category(
+        "Debt Scheme - Ultra Short to Short Term Fund"
+    )
+
+
+@pytest.mark.parametrize("prefix", ["Debt Scheme", "Income/Debt Oriented Schemes"])
+def test_floater_alias(prefix):
+    assert canonical_category(f"{prefix} - Floater Fund") == canonical_category(
+        "Debt Scheme - Floating Interest Rates Fund"
+    )
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("Equity Scheme - ELSS- Tax Saver Fund", "Equity Scheme - ELSS"),
+    ("Equity Scheme - Sectoral Fund", "Equity Scheme - Sectoral/ Thematic"),
+    ("Equity Scheme - Thematic Fund", "Equity Scheme - Sectoral/ Thematic"),
+    ("Hybrid Scheme - Balanced Advantage Fund/ Dynamic Asset Allocation",
+     "Hybrid Scheme - Dynamic Asset Allocation or Balanced Advantage"),
+    ("Hybrid Scheme - Equity Savings Fund", "Hybrid Scheme - Equity Savings"),
+    ("Hybrid Scheme - Multi Asset Allocation Fund", "Hybrid Scheme - Multi Asset Allocation"),
+    ("Debt Scheme - Banking and PSU Debt Fund", "Debt Scheme - Banking and PSU Fund"),
+    ("Debt Scheme - Dynamic Term Fund", "Debt Scheme - Dynamic Bond"),
+    ("Debt Scheme - Ultra Short Term Fund", "Debt Scheme - Ultra Short Duration Fund"),
+    ("Debt Scheme - Short Term Fund", "Debt Scheme - Short Duration Fund"),
+    ("Debt Scheme - Medium Term Fund", "Debt Scheme - Medium Duration Fund"),
+    ("Debt Scheme - Medium to Long Term Fund", "Debt Scheme - Medium to Long Duration Fund"),
+    ("Debt Scheme - Long Term Fund", "Debt Scheme - Long Duration Fund"),
+])
+def test_existing_aliases_unchanged(raw, expected):
+    assert canonical_category(raw) == expected
+
+
+@pytest.mark.parametrize("prefix", ["Debt Scheme", "Income/Debt Oriented Schemes"])
+def test_adjacent_categories_never_merged(prefix):
+    categories = [
+        "Gilt Fund",
+        "Gilt Fund with 10 year constant duration",
+        "Ultra Short Duration Fund",
+        "Ultra Short to Short Term Fund",
+        "Short Duration Fund",
+        "Medium Duration Fund",
+        "Medium to Long Duration Fund",
+        "Long Duration Fund",
+        "Sectoral Debt Fund",
+    ]
+    keys = [canonical_category(f"{prefix} - {category}") for category in categories]
+    assert keys[-1] == "Debt Scheme - Sectoral Debt Fund"
+    assert len(set(keys)) == len(categories)

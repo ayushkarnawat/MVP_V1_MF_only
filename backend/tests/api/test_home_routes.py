@@ -77,7 +77,7 @@ def test_summary_response_has_exact_contract_and_plain_decimal_json():
         members=[],
     )
     assert list(response.model_fields) == [
-        "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
+        "not_counted", "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
         "display_name", "greeting", "scope_label", "change_amount", "change_pct",
         "direction", "status_phrase", "since_label", "since_date", "top_contributor",
         "top_contributor_scheme_id",
@@ -85,6 +85,7 @@ def test_summary_response_has_exact_contract_and_plain_decimal_json():
         "total_value", "members",
     ]
     assert response.model_dump(mode="json") == {
+        "not_counted": [],
         "scope": "aggregate",
         "member_id": None,
         "nav_as_of": "2026-10-23",
@@ -136,7 +137,8 @@ def test_openapi_registers_exactly_the_home_paths(client):
     } | {
         f"/household-members/{{member_id}}/home/{suffix}" for suffix in HOME_SUFFIXES
     } | {"/household/aggregate/home/news", "/household-members/{member_id}/home/news"}
-    assert {path for path in paths if "/home/" in path} == expected
+    # Explore has its own /explore/home/portfolio route (H1-13); only the Home tab's household paths are counted here.
+    assert {path for path in paths if "/home/" in path and not path.startswith("/explore/")} == expected
     for path in expected:
         assert paths[path]["get"]["tags"] == ["home"]
 
@@ -228,9 +230,13 @@ def test_all_twelve_routes_return_exact_envelopes(home_client):
         response = client.get(path)
         assert response.status_code == 200, (path, response.text)
         body = response.json()
-        assert list(body)[:6] == [
-            "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at"
-        ]
+        envelope = ["scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at"]
+        if path.endswith("/wealth-series"):
+            assert "not_counted" not in body  # Empty defaults are omitted on this route.
+        else:
+            envelope.insert(0, "not_counted")
+            assert body["not_counted"] == []
+        assert list(body)[:len(envelope)] == envelope
 
 
 def test_home_identity_chain_and_allocation_reconcile(home_client):

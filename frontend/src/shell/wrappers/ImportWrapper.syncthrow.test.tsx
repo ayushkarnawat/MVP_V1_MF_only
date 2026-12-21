@@ -5,7 +5,7 @@ import ImportWrapper from "./ImportWrapper";
 
 // Independent review of C-9, finding 5: a refreshMembers that throws synchronously (a double that is not async) must not stop the
 // page from navigating back. The real provider is async; this guards the wrapper itself.
-vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "account-a" } }) }));
+vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "account-a" } }), useOptionalAuth: () => ({ me: { user_id: "account-a" } }) }));
 vi.mock("../scope/ScopeContext", () => ({
   useScope: () => ({
     members: [{ id: "a", name: "Alice" }], memberId: "a", viewMode: "member",

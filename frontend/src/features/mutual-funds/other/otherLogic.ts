@@ -7,7 +7,6 @@ import type {
   CategoryRankingSummary,
   CategoryRankRow,
   DirectRegularTerComparison,
-  FundScoreRow,
   FundTerRow,
   PeriodReturn,
   PeriodRank,
@@ -16,11 +15,8 @@ import type {
   WeightedTerSummary,
 } from "../types";
 
-export const SHOW_FUND_QUALITY_SCORES = false;
-
 export const GROUP_TITLES = {
   cost: "Cost & Valuation",
-  scorer: "Fund Quality Scorer",
   category: "Category Average Comparison",
   ranking: "Performance Ranking",
 } as const;
@@ -31,7 +27,6 @@ export const CARD_TITLES = {
     "Portfolio Valuation vs. Benchmarks",
     "Valuation by Fund",
   ],
-  scorer: ["Fund Quality Scores"],
   category: ["Returns against the category average"],
   ranking: ["Rank in your fund's category"],
 } as const satisfies Record<keyof typeof GROUP_TITLES, readonly string[]>;
@@ -460,199 +455,6 @@ export function deltaSentence(data: ValuationSummary, kind: ValuationKind): stri
   });
 
   return `${parts.join("")}.`;
-}
-
-// ---- Scorer logic ----
-
-export type FactorKey = "return" | "risk" | "consistency";
-export const FACTOR_KEYS: readonly FactorKey[] = ["return", "risk", "consistency"] as const;
-export const FACTOR_LABELS = {
-  return: "Return",
-  risk: "Downside protection",
-  consistency: "Consistency of outperformance",
-} as const;
-
-export type Verdict = "excellent" | "strong" | "weak" | "poor";
-export const VERDICT_LABEL: Record<Verdict, string> = {
-  excellent: "Excellent",
-  strong: "Strong",
-  weak: "Weak",
-  poor: "Poor",
-};
-
-export function displayTier(backendTier: number): number {
-  return 6 - backendTier;
-}
-
-export function tierTone(tier: number): PercentileTier {
-  return tier <= 2 ? "high" : tier === 3 ? "mid" : "low";
-}
-
-export function tierCaption(tier: number): string {
-  return tier <= 2 ? "Top Tier Performer" : tier === 3 ? "Average Category Rank" : "Below Category Average";
-}
-
-export function whatThisMeans(tier: number): string {
-  switch (tier) {
-    case 1:
-      return "A strong choice within its category based on historical data — suitable if you're comfortable with typical risk for this fund type.";
-    case 2:
-      return "A solid, dependable option within its category based on historical data.";
-    case 3:
-      return "An average performer within its category — worth comparing against a few alternatives before deciding.";
-    case 4:
-      return "A below-average performer within its category — consider reviewing whether it still fits your goals.";
-    case 5:
-      return "One of the weaker performers within its category based on historical data — worth a closer look before adding more.";
-    default:
-      return "An average performer within its category — worth comparing against a few alternatives before deciding.";
-  }
-}
-
-export function portfolioVerdict(score: string): { label: string; tone: PercentileTier } {
-  if (compareDecimalStrings(score, "70") >= 0) return { label: "High Quality Portfolio", tone: "high" };
-  if (compareDecimalStrings(score, "50") >= 0) return { label: "Moderate Quality Portfolio", tone: "mid" };
-  return { label: "Needs Review", tone: "low" };
-}
-
-export function verdictWord(percentile: string): Verdict {
-  if (compareDecimalStrings(percentile, "80") >= 0) return "excellent";
-  if (compareDecimalStrings(percentile, "50") >= 0) return "strong";
-  if (compareDecimalStrings(percentile, "20") >= 0) return "weak";
-  return "poor";
-}
-
-const FACTOR_SENTENCES: Record<FactorKey, Record<Verdict, string>> = {
-  return: {
-    excellent: "Strong long-term performance — has consistently outperformed similar funds.",
-    strong: "Solid long-term performance, generally in line with or ahead of similar funds.",
-    weak: "Below-average long-term performance compared to similar funds.",
-    poor: "Long-term performance has lagged most similar funds.",
-  },
-  risk: {
-    excellent: "Strong downside protection — has historically lost less than peers in falling markets.",
-    strong: "Reasonable downside protection compared to similar funds.",
-    weak: "Below-average downside protection — has historically fallen more than peers in weak markets.",
-    poor: "Weak downside protection — has historically lost more than most peers in falling markets.",
-  },
-  consistency: {
-    excellent: "Very consistent — has beaten its category median in most 12-month periods.",
-    strong: "Fairly consistent — has beaten its category median in more than half of 12-month periods.",
-    weak: "Inconsistent — has beaten its category median in less than half of 12-month periods.",
-    poor: "Highly inconsistent — has rarely beaten its category median over rolling 12-month periods.",
-  },
-};
-
-export function assessFactor(
-  key: FactorKey,
-  percentile: string
-): {
-  key: FactorKey;
-  bucket: "strength" | "watchout";
-  dot: "green" | "orange" | "red";
-  verdict: Verdict;
-  sentence: string;
-} {
-  const verdict = verdictWord(percentile);
-  const dot =
-    compareDecimalStrings(percentile, "50") >= 0
-      ? "green"
-      : compareDecimalStrings(percentile, "20") >= 0
-        ? "orange"
-        : "red";
-  const bucket = dot === "green" ? "strength" : "watchout";
-  const sentence = FACTOR_SENTENCES[key][verdict];
-  return { key, bucket, dot, verdict, sentence };
-}
-
-export function factorPercentiles(
-  fund: FundScoreRow
-): Record<FactorKey, string> | null {
-  if (
-    fund.return_percentile === null ||
-    fund.risk_percentile === null ||
-    fund.consistency_hit_rate === null ||
-    fund.return_percentile === undefined ||
-    fund.risk_percentile === undefined ||
-    fund.consistency_hit_rate === undefined
-  ) {
-    return null;
-  }
-  return {
-    return: fund.return_percentile,
-    risk: fund.risk_percentile,
-    consistency: fund.consistency_hit_rate,
-  };
-}
-
-const STRONG_PHRASES: Record<FactorKey, string> = {
-  return: "strong long-term performance",
-  risk: "strong downside protection",
-  consistency: "consistent outperformance of peers",
-};
-
-const WEAK_PHRASES: Record<FactorKey, string> = {
-  return: "weaker long-term performance",
-  risk: "weaker downside protection",
-  consistency: "inconsistent performance versus peers",
-};
-
-export function whySentence(fund: FundScoreRow): string | null {
-  const pctMap = factorPercentiles(fund);
-  if (!pctMap || fund.risk_adjusted_tier === null || fund.risk_adjusted_tier === undefined) return null;
-  const tier = displayTier(fund.risk_adjusted_tier);
-
-  const strongest = FACTOR_KEYS.reduce((best, k) =>
-    compareDecimalStrings(pctMap[k], pctMap[best]) > 0 ? k : best
-  );
-  const weakest = FACTOR_KEYS.reduce((worst, k) =>
-    compareDecimalStrings(pctMap[k], pctMap[worst]) < 0 ? k : worst
-  );
-
-  const bonus = fund.cost_adjustment !== null && fund.cost_adjustment !== undefined && compareDecimalStrings(fund.cost_adjustment, "0.25") === 0;
-  const penalty = fund.cost_adjustment !== null && fund.cost_adjustment !== undefined && compareDecimalStrings(fund.cost_adjustment, "-0.25") === 0;
-
-  if (tier === 1 || tier === 2) {
-    return `Scores well mainly due to ${STRONG_PHRASES[strongest]}${bonus ? " and low cost" : ""}.`;
-  }
-  if (tier === 4 || tier === 5) {
-    return `Held back mainly by ${WEAK_PHRASES[weakest]}${penalty ? " and higher-than-average cost" : ""}.`;
-  }
-  return `Performs roughly in line with similar funds, with strength in ${STRONG_PHRASES[strongest]} balanced by ${WEAK_PHRASES[weakest]}.`;
-}
-
-export function costLine(adjustment: string | null | undefined): string {
-  if (adjustment === null || adjustment === undefined) return "Cost: no adjustment recorded.";
-  if (compareDecimalStrings(adjustment, "0") === 0) return "Cost: category-median TER, no adjustment.";
-  if (compareDecimalStrings(adjustment, "0") > 0) {
-    return `Cost bonus: +${formatLookthroughPercent(adjustment, 2)} for a below-category expense ratio.`;
-  }
-  const abs = adjustment.startsWith("-") ? adjustment.slice(1) : adjustment;
-  return `Cost penalty: -${formatLookthroughPercent(abs, 2)} for an above-category expense ratio.`;
-}
-
-export const SCORE_EXPLAINER: readonly [string, string, string] = [
-  "Every fund is compared only with other funds in its own SEBI category, so a Large Cap fund is never ranked against a Mid Cap fund. Each fund gets a score out of 100 built from three things: Return (45%), Risk (30%, how much it loses in bad months; lower is better) and Consistency (25%, how often it has beaten its category average).",
-  "A small cost adjustment is applied on top: up to 0.25 points up or down, depending on whether the fund's expense ratio is lower or higher than its category average. Differences under 0.05 percentage points are ignored.",
-  "Tiers: Tier 1 is the top 20% of its category, Tier 2 the next 20%, down to Tier 5 for the bottom 20%. Portfolio label: 70 or more is High Quality Portfolio, 50 to 69 is Moderate Quality Portfolio, and below 50 is Needs Review. A modelling opinion based on past data, not a guarantee of future returns.",
-] as const;
-
-export function isScored(fund: FundScoreRow): boolean {
-  return (
-    !fund.category_unavailable &&
-    !fund.insufficient_history &&
-    fund.final_score !== null &&
-    fund.final_score !== undefined &&
-    fund.risk_adjusted_tier !== null &&
-    fund.risk_adjusted_tier !== undefined
-  );
-}
-
-export function unscoredReason(fund: FundScoreRow): string {
-  if (fund.category_unavailable) {
-    return "SEBI category data is not available for this fund.";
-  }
-  return "This fund does not have enough historical NAV data to evaluate downside risk and 12-month rolling consistency.";
 }
 
 // ---- Rankings logic ----

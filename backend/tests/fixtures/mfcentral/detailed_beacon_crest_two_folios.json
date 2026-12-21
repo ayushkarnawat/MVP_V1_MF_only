@@ -1,0 +1,82 @@
+{
+  "fromDate": "2026-04-01",
+  "toDate": "2026-10-31",
+  "investor": {
+    "name": "Rahul",
+    "email": "rahul@example.com"
+  },
+  "folios": [
+    {
+      "amc": "Beacon Mutual Fund",
+      "amcCode": "BEACON",
+      "folio": "2001/1",
+      "nomineeStatus": "Y",
+      "kycStatus": "OK",
+      "email": "rahul@example.com",
+      "taxStatus": "Individual",
+      "schemes": [
+        {
+          "scheme": "Beacon Flexi Cap Fund - Direct Plan - Growth",
+          "isin": "INF900B01010",
+          "amfi": "900002",
+          "open": "0",
+          "closingBalance": "10",
+          "transactions": [
+            {
+              "userTrxnNo": "U1",
+              "trxnType": "purchase",
+              "trxnDate": "2026-05-01",
+              "trxnAmount": "500",
+              "trxnUnits": "10",
+              "trxnNav": "50",
+              "amountIncludesStampDuty": false,
+              "sttTax": "0",
+              "stampDuty": "0",
+              "totalTax": "0"
+            }
+          ]
+        }
+      ],
+      "lien": false,
+      "unitsAvailable": "10.0004",
+      "redeemAllowed": true,
+      "switchAllowed": true
+    },
+    {
+      "amc": "Crest Mutual Fund",
+      "amcCode": "CREST",
+      "folio": "3001/1",
+      "nomineeStatus": "Y",
+      "kycStatus": "OK",
+      "email": "rahul@example.com",
+      "taxStatus": "Individual",
+      "schemes": [
+        {
+          "scheme": "Crest Flexi Cap Fund - Direct Plan - Growth",
+          "isin": "INF900C01010",
+          "amfi": "900003",
+          "open": "0",
+          "closingBalance": "20",
+          "transactions": [
+            {
+              "userTrxnNo": "U1",
+              "trxnType": "purchase",
+              "trxnDate": "2026-05-01",
+              "trxnAmount": "1000",
+              "trxnUnits": "20",
+              "trxnNav": "50",
+              "amountIncludesStampDuty": false,
+              "sttTax": "0",
+              "stampDuty": "0",
+              "totalTax": "0"
+            }
+          ]
+        }
+      ],
+      "lien": false,
+      "unitsAvailable": "10.0004",
+      "redeemAllowed": true,
+      "switchAllowed": true
+    }
+  ]
+}

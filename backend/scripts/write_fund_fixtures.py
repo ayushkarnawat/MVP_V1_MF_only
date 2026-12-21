@@ -67,8 +67,6 @@ REQUESTS = {
     "holdings_all.json": FixtureSpec("/fund-page/{scheme_id}/holdings"),
     "manager.json": FixtureSpec("/fund-page/{scheme_id}/manager"),
     "manager_none.json": FixtureSpec("/fund-page/{scheme_id}/manager", "no_managers"),
-    "score_stored.json": FixtureSpec("/fund-page/{scheme_id}/score"),
-    "score_computed.json": FixtureSpec("/fund-page/{scheme_id}/score", "no_sections"),
     "peers_series_1y.json": FixtureSpec("/fund-page/{scheme_id}/peers/series?period=1Y"),
     "peers_returns.json": FixtureSpec("/fund-page/{scheme_id}/peers/returns"),
     "peers_unavailable.json": FixtureSpec("/fund-page/{scheme_id}/peers/returns", "no_peers"),

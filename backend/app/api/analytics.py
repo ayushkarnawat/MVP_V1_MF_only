@@ -1,12 +1,13 @@
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session as DbSession
 
 from app.db.session import get_db
+from app.api.home import get_now_ist
 from app.models.analytics import AnalyticsSection
-from app.models.reference import Scheme
 from app.models.user import User
 from app.services.analytics.dispatch import dispatcher
 from app.services.analytics.pdf_export import (
@@ -19,9 +20,9 @@ from app.services.analytics.schemas import (
     AnalyticsRetryResponse,
     AnalyticsScopeResponse,
     AnalyticsSectionState,
-    FundScoreRow,
 )
-from app.services.analytics.scorer import compute_fund_score
+from app.services.analytics.scorer_v2.held_funds import FundScoresPayload, ScopeRef, held_fund_scores
+from app.services.explore.score_card import Unavailable
 from app.services.auth.session import get_data_user
 from app.services.dashboard.member_details import require_member
 from app.services.export.pass_token import is_export_pass
@@ -35,16 +36,20 @@ class AnalyticsExportRequest(BaseModel):
     payload: dict
 
 
-@router.get("/funds/{scheme_id}/score", response_model=FundScoreRow)
-async def get_fund_score(
-    scheme_id: uuid.UUID,
+@router.get("/fund-scores", response_model=FundScoresPayload | Unavailable)
+def get_fund_scores(
+    scope: str = "combined",
     user: User = Depends(get_data_user),
     db: DbSession = Depends(get_db),
+    now: datetime = Depends(get_now_ist),
 ):
-    scheme = db.get(Scheme, scheme_id)
-    if scheme is None:
-        raise HTTPException(status_code=404, detail="Scheme not found.")
-    return await compute_fund_score(db, scheme)
+    member_id = None
+    if scope != "combined":
+        try:
+            member_id = uuid.UUID(scope)
+        except ValueError as exc:
+            raise HTTPException(400, 'scope must be "combined" or a household member id.') from exc
+    return held_fund_scores(db, ScopeRef(user.id, member_id), now.date())
 
 
 @router.get("/{scope}", response_model=AnalyticsScopeResponse)

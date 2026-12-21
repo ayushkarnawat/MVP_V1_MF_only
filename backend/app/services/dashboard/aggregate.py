@@ -86,6 +86,7 @@ async def get_aggregate_holdings(db: Session, user_id: uuid.UUID) -> AggregateHo
                 "xirr_caution": caution if caution in ("young", "single_transaction") else None,
             }
     return AggregateHoldingsResponse(
+        has_opening_lot=xirr_summary.has_opening_lot,
         consolidated=consolidate_holdings(holdings, rates),
         realized_summary=compute_realized_summary(db, [m.id for m in members]),
         members=statuses,

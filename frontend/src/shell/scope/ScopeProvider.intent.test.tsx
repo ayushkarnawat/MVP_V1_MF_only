@@ -9,7 +9,7 @@ import { readScopeIntent } from "./scopeIntent";
 
 // These tests run on the REAL ScopeProvider (not TestScopeProvider, whose setAggregate behaves differently).
 const auth = vi.hoisted(() => ({ me: { user_id: "account-a" } }));
-vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("../../features/auth/api", () => ({ getHouseholdMembers: vi.fn() }));
 vi.mock("../../lib/apiClient", () => ({ invalidateApiCache: vi.fn() }));
 

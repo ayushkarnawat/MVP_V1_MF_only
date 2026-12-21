@@ -1,0 +1,119 @@
+{
+  "not_counted": [],
+  "scope": "aggregate",
+  "member_id": null,
+  "nav_as_of": "2026-10-23",
+  "partial": false,
+  "missing_funds": [],
+  "computed_at": "2026-10-23T13:00:00Z",
+  "source": "analytics",
+  "approximate": false,
+  "total_value": "5212.00",
+  "classes": [
+    {
+      "key": "equity",
+      "label": "Equity",
+      "status": "live",
+      "value": "2200.00",
+      "percentage": "42.21",
+      "funds": []
+    },
+    {
+      "key": "debt",
+      "label": "Debt",
+      "status": "live",
+      "value": "2002.00",
+      "percentage": "38.41",
+      "funds": []
+    },
+    {
+      "key": "gold",
+      "label": "Gold",
+      "status": "live",
+      "value": "1010.00",
+      "percentage": "19.38",
+      "funds": []
+    },
+    {
+      "key": "real_estate",
+      "label": "Real Estate (property and REITs)",
+      "status": "live",
+      "value": "0.00",
+      "percentage": "0.00",
+      "funds": []
+    },
+    {
+      "key": "others",
+      "label": "Others",
+      "status": "live",
+      "value": "0.00",
+      "percentage": "0.00",
+      "funds": []
+    },
+    {
+      "key": "direct_stocks",
+      "label": "Direct stocks",
+      "status": "coming_soon",
+      "value": null,
+      "percentage": null,
+      "funds": []
+    },
+    {
+      "key": "fds_bonds",
+      "label": "FDs and bonds",
+      "status": "coming_soon",
+      "value": null,
+      "percentage": null,
+      "funds": []
+    },
+    {
+      "key": "us_stocks",
+      "label": "US stocks",
+      "status": "coming_soon",
+      "value": null,
+      "percentage": null,
+      "funds": []
+    }
+  ],
+  "covered_pct": "100.00",
+  "mix_as_of": "2026-10-23",
+  "members": [
+    {
+      "id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
+      "name": "ASHA RAO",
+      "value": "2200.00",
+      "percentage": "42.21"
+    },
+    {
+      "id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "name": "Dev Rao",
+      "value": "3012.00",
+      "percentage": "57.79"
+    }
+  ],
+  "by_source": {
+    "equity": {
+      "mutual_funds": "2200.00"
+    },
+    "debt": {
+      "mutual_funds": "2002.00"
+    },
+    "gold": {
+      "manual": "600.00",
+      "mf_folios": "310.00",
+      "gold_inside_other_funds": "100.00"
+    },
+    "real_estate": {
+      "manual": "0.00"
+    },
+    "others": {}
+  },
+  "tracked_wealth": "5212.00",
+  "footnotes": [
+    "rough_entries",
+    "includes 1 rough entry"
+  ],
+  "rough_entry_count": 1,
+  "performance_value": "4612.00",
+  "performance_excluded_value": "600.00"
+}

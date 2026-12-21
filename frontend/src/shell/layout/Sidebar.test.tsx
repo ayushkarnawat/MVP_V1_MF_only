@@ -34,6 +34,16 @@ function row(label: string): HTMLElement {
 }
 
 describe("sidebar", () => {
+  it("opens Contacts from the shared footer and marks it current", () => {
+    mount("/home");
+    const contact = row("Contacts");
+    expect(contact).toHaveAttribute("href", "/contacts");
+    expect(row("Profile").compareDocumentPosition(contact) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(contact.compareDocumentPosition(row("Help & Support")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(contact);
+    expect(screen.getByTestId("location")).toHaveTextContent("/contacts");
+    expect(row("Contacts")).toHaveAttribute("aria-current", "page");
+  });
   it("uses dark text, semibold type and no fill on the active row", async () => {
     const result = await postcss([tailwindcss({
       content: [{ raw: readFileSync("src/shell/layout/SidebarItem.tsx", "utf8"), extension: "tsx" }],
@@ -76,7 +86,7 @@ describe("sidebar", () => {
   it("shows the main menu, shared footer and the existing logo", () => {
     mount();
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
-    for (const label of ["Home", "Portfolio", "Liabilities", "Planning", "Profile", "Help & Support"]) {
+    for (const label of ["Home", "Portfolio", "Liabilities", "Planning", "Profile", "Contacts", "Help & Support"]) {
       expect(within(nav).getByText(label)).toBeInTheDocument();
     }
     expect(within(nav).queryByText("Equity")).not.toBeInTheDocument();
@@ -87,7 +97,7 @@ describe("sidebar", () => {
   it("shows Portfolio mode, the Equity children and the shared footer", () => {
     sessionStorage.setItem(equityKey, "true");
     mount("/portfolio");
-    for (const label of ["Back", "Investments", "Equity", "Direct Stocks", "Mutual Fund", "US Stock", "FDs & bonds", "Debt", "Gold", "Real Estate", "Others", "Profile", "Help & Support"]) {
+    for (const label of ["Back", "Investments", "Equity", "Direct Stocks", "Mutual Fund", "US Stock", "FDs & bonds", "Debt", "Gold", "Real Estate", "Others", "Profile", "Contacts", "Help & Support"]) {
       expect(within(screen.getByRole("navigation")).getByText(label)).toBeInTheDocument();
     }
     expect(within(screen.getByRole("navigation")).queryByText("Liabilities")).not.toBeInTheDocument();

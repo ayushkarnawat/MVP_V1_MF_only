@@ -19,12 +19,26 @@ from app.services.auth.email_provider import EmailSendError, SesEmailProvider
 OPS_ALERT_EMAIL_ENV = "OPS_ALERT_EMAIL"
 
 
+def build_message(job_name: str, code: str, output: str, *, host_label: str = "LeapSwitch staging") -> tuple[str, str]:
+    if code == "ATTENTION":
+        return (
+            f"[{host_label}] {job_name} needs attention",
+            f"{job_name} finished with exit 0 on {host_label}.\n\nMatching output:\n{output}"[:8000],
+        )
+    return (
+        f"[{host_label}] {job_name} failed (exit {code})",
+        f"{job_name} exited {code} on {host_label}.\n\nLast output:\n{output}",
+    )
+
+
 def main() -> int:
     if len(sys.argv) != 3:
         print("usage: send_job_failure_alert.py <job_name> <exit_code>", file=sys.stderr)
         return 2
     job_name, exit_code = sys.argv[1], sys.argv[2]
-    output = sys.stdin.read()[-8000:]
+    output = sys.stdin.read()
+    if exit_code != "ATTENTION":
+        output = output[-8000:]
 
     to_email = os.environ.get(OPS_ALERT_EMAIL_ENV, "")
     if not to_email:
@@ -35,10 +49,11 @@ def main() -> int:
         return 1
 
     try:
+        subject, body = build_message(job_name, exit_code, output)
         SesEmailProvider().send_email(
             to=to_email,
-            subject=f"[LeapSwitch staging] {job_name} failed (exit {exit_code})",
-            body=f"{job_name} exited {exit_code} on LeapSwitch staging.\n\nLast output:\n{output}",
+            subject=subject,
+            body=body,
         )
     except EmailSendError as exc:
         print(f"failed to send failure alert: {exc}", file=sys.stderr)

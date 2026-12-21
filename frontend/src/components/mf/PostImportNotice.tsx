@@ -2,11 +2,14 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { CircleCheck, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { ChangeSummary } from "@/lib/freshness/types";
+import { ChangeSummaryDialog } from "./ChangeSummaryDialog";
 import { NewFundsList, type NewFund } from "./NewFundsList";
 import { useAuth } from "@/features/auth/AuthContext";
 
 export interface PostImportNoticeContent {
   text: string;
+  changeSummaries?: ChangeSummary[];
   details?: string[];
   newFunds?: NewFund[];
   members?: { name: string; added: number; skipped: number }[];
@@ -23,6 +26,7 @@ export function PostImportNotice() {
   const location = useLocation();
   const navigate = useNavigate();
   const [listOpen, setListOpen] = useState(false);
+  const [summaryDismissed, setSummaryDismissed] = useState(false);
   const state = location.state as NoticeState;
   const notice = me && state?.importNoticeUser === me.user_id ? state.importNotice ?? null : null;
   if (!notice) return null;
@@ -164,6 +168,13 @@ export function PostImportNotice() {
             </DialogContent>
           </Dialog>
         </>
+      )}
+
+      {!summaryDismissed && notice.changeSummaries && notice.changeSummaries.length > 0 && (
+        <ChangeSummaryDialog
+          summaries={notice.changeSummaries}
+          onDone={() => setSummaryDismissed(true)}
+        />
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { DistributorComparisonModal } from "../../../components/mf/DistributorComparisonModal";
 import { PostImportNotice } from "../../../components/mf/PostImportNotice";
@@ -11,23 +11,26 @@ import { WealthGraph } from "../../../components/wealth-graph/WealthGraph";
 import type { WealthDateRange, WealthPeriod } from "../../../components/wealth-graph/types";
 import { useWealthSeries } from "../../../components/wealth-graph/useWealthSeries";
 import { useImport, useScope } from "../../../shell/scope/ScopeContext";
-import { getWealthBenchmarks, getWealthSeries } from "../api";
+import { getPortfolioSynopsis, getWealthBenchmarks, getWealthSeries } from "../api";
 import { pickBenchmarks, readStoredBenchmarks, writeStoredBenchmarks } from "../../../components/wealth-graph/benchmarkChoice";
 import { PartialDataBadge } from "../../../components/PartialDataBadge";
+import { compareDecimalStrings } from "../../../lib/decimal";
 import { istToday } from "../../../lib/homeToday";
 import { useMfAnalytics } from "../data/analyticsStore";
 import { useMfDashboard, useMfSection } from "../data/useMfDashboard";
 import { MutualFundsFrame, useMfFrame } from "../frame/MutualFundsFrame";
 import {
   buildOverviewInsights,
-  buildSynopsis,
   monthlySipTotal,
   parseSortParams,
   type SortState,
 } from "../mfCopy";
 import { CoverageGapGate } from "./CoverageGapGate";
+import { ClosedHoldings } from "./ClosedHoldings";
 import { HoldingsTable, type SchemeXirrMeta } from "./HoldingsTable";
 import { soldFundsScope } from "./legacyLogic";
+import { NoStatementsPrompt } from "./NoStatementsPrompt";
+import { NotCountedBanner } from "./NotCountedBanner";
 import { filterHoldingRows } from "./overviewSearch";
 import {
   AmcAllocationCard,
@@ -36,6 +39,7 @@ import {
 } from "./OverviewCards";
 import { SipTimeline } from "./SipTimeline";
 import { SummaryStrip } from "./SummaryStrip";
+import { SynopsisBand } from "./SynopsisBand";
 
 function OverviewWealthGraph({ holdingsReady }: { holdingsReady: boolean }) {
   const { viewMode, memberId, scopeKey, selectedMember } = useScope();
@@ -113,15 +117,34 @@ function OverviewBody({
   chips: SearchChip[];
   onCounts: (total: number, matched: number) => void;
 }) {
-  const { viewMode, memberId } = useScope();
+  const { viewMode, memberId, scopeKey, selectedMember, flags } = useScope();
   const { openImport } = useImport();
   const { openMira } = useMfFrame();
   const [params, setParams] = useSearchParams();
   const [distributorsOpen, setDistributorsOpen] = useState(false);
+  const holdingsRef = useRef<HTMLDivElement>(null);
+
+  const noStatements =
+    viewMode === "member" && selectedMember?.profile?.has_statements === false;
+  const synopsisEnabled = !noStatements && (viewMode === "aggregate" || memberId !== null);
 
   const dash = useMfDashboard();
   const bench = useMfAnalytics("benchmark_funds");
+  const synopsisLoad = useMfSection(
+    signal => (synopsisEnabled ? getPortfolioSynopsis({ viewMode, memberId }, signal) : Promise.resolve(null)),
+    [scopeKey, synopsisEnabled],
+  );
   const importFor = viewMode === "member" ? memberId ?? undefined : undefined;
+
+  const navAsOf = useMemo(() => {
+    if (synopsisLoad.data?.nav_as_of) return synopsisLoad.data.nav_as_of;
+    if (dash.holdings.status !== "data" || !dash.holdings.data) return null;
+    const dates = dash.holdings.data
+      .filter(r => !r.nav_unavailable && r.current_value !== null && compareDecimalStrings(r.current_value, "0") > 0 && r.current_nav_date)
+      .map(r => r.current_nav_date as string)
+      .sort();
+    return dates[0] ?? null;
+  }, [synopsisLoad.data?.nav_as_of, dash.holdings.status, dash.holdings.data]);
 
   const consolidated =
     viewMode === "aggregate" && dash.consolidated.status === "data" ? dash.consolidated.data : null;
@@ -183,6 +206,18 @@ function OverviewBody({
     dash.history.retry();
     bench.retry();
   };
+
+  const flagOn = Boolean(flags?.mfcentral);
+
+  if (noStatements && selectedMember) {
+    return (
+      <NoStatementsPrompt
+        member={selectedMember}
+        flagOn={flagOn}
+        openImport={id => openImport(id)}
+      />
+    );
+  }
 
   // Case 1: Page Error when both holdings and allocation failed
   if (dash.holdings.status === "error" && dash.allocation.status === "error") {
@@ -247,14 +282,12 @@ function OverviewBody({
     dash.allocation.status === "data" &&
     dash.allocation.data !== null;
 
-  const synopsis = bothPresent
-    ? buildSynopsis(dash.allocation.data!, dash.holdings.data!, sipTotal)
-    : null;
   const insightsLines = bothPresent
     ? buildOverviewInsights(dash.allocation.data!, dash.holdings.data!, sipTotal)
     : null;
   const eitherLoading =
     dash.holdings.status === "loading" || dash.allocation.status === "loading";
+  const notCountedFunds = dash.notCounted.data;
 
   return (
     <div className="flex flex-col gap-[18px]">
@@ -264,25 +297,46 @@ function OverviewBody({
         xirr={dash.xirr}
         realized={dash.realized}
         history={dash.history}
-        synopsis={synopsis}
+        navAsOf={navAsOf}
+      />
+      <SynopsisBand
+        data={synopsisLoad.data?.synopsis ?? null}
+        status={synopsisLoad.status}
+        scopeName={viewMode === "aggregate" ? "Family Combined" : (selectedMember?.name ?? "")}
+        isMemberScope={viewMode === "member"}
+        flagOn={flagOn}
+        onRetry={synopsisLoad.retry}
+        onUpdateMember={id => openImport(id)}
       />
       <OverviewWealthGraph holdingsReady={dash.holdings.status === "data" && dash.holdings.data !== null} />
       <SipTimeline sips={dash.sips} query={query} chips={chips} />
-      <HoldingsTable
-        holdings={dash.holdings}
-        consolidated={consolidated}
-        xirrByScheme={xirrByScheme}
-        xirrMetaByScheme={xirrMetaByScheme}
-        sort={sort}
-        onSort={onSort}
-        query={query}
-        chips={chips}
-        onAnalyse={openMira}
-        onCompareDistributors={() => setDistributorsOpen(true)}
+      <NotCountedBanner
+        funds={notCountedFunds}
+        onWhy={() => {
+          holdingsRef.current?.scrollIntoView({
+            behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+            block: "start",
+          });
+        }}
       />
+      <div ref={holdingsRef}>
+        <HoldingsTable
+          holdings={dash.holdings}
+          consolidated={consolidated}
+          xirrByScheme={xirrByScheme}
+          xirrMetaByScheme={xirrMetaByScheme}
+          sort={sort}
+          onSort={onSort}
+          query={query}
+          chips={chips}
+          onAnalyse={openMira}
+          onCompareDistributors={() => setDistributorsOpen(true)}
+        />
+      </div>
       <div data-legacy="sold-funds" className="contents">
         <SoldFundsSection summary={dash.realized.data} memberId={soldFundsScope(viewMode, memberId)} />
       </div>
+      <ClosedHoldings funds={dash.realized.data?.funds ?? []} memberId={soldFundsScope(viewMode, memberId)} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <AmcAllocationCard allocation={dash.allocation} holdings={dash.holdings} />
         <FamilyMembersCard holdings={dash.holdings} members={dash.members} />

@@ -4,6 +4,64 @@ from unittest.mock import patch
 
 import pytest
 
+
+@pytest.mark.parametrize('equity', [False, True])
+def test_axis_manual_intake_writes_debt_metrics(db_session, equity):
+    import uuid
+    from decimal import Decimal
+    from pathlib import Path
+    from app.models.reference import Scheme, SchemeReportedValuation
+    from unittest.mock import Mock
+    downloaded_pdf = Mock(name='axis.pdf')
+    downloaded_pdf.name = 'axis.pdf'
+    downloaded_pdf.read_bytes.return_value = b'%PDF-fake'
+    text = (Path(__file__).parents[1] / 'fixtures/factsheets/axis_snapshot.txt').read_text(encoding='utf-8')
+    if equity:
+        text = 'AXIS LARGE CAP FUND\nAs on September 30, 2026\n'
+    db_session.add(Scheme(id=uuid.uuid4(), name='Axis Long Term Fund - Direct Plan - Growth',
+        base_name='Axis Long Term Fund', amc_name='Axis Mutual Fund', sebi_category='Debt Scheme - Long Duration Fund'))
+    db_session.flush()
+    with patch.object(cli, 'extract_page_text', return_value=text.split('\f')), \
+         patch.object(cli, 'extract_page_words', return_value=[[] for _ in text.split('\f')]), \
+         patch.object(cli, 'looks_like_current_factsheet', return_value=(True, 'ok')), \
+         patch.object(cli, 'import_pages', return_value=(1, 0)):
+        cli.run(db_session, 'Axis Mutual Fund', [downloaded_pdf], date(2026, 10, 5), this_month_only=True)
+    rows = {r.metric: r for r in db_session.query(SchemeReportedValuation) if r.method == 'factsheet'}
+    if equity:
+        assert rows == {}
+    else:
+        assert rows['portfolio_ytm'].value == Decimal('7.42')
+        assert rows['modified_duration'].value == Decimal('10.26')
+        assert all(r.reference_period == date(2026, 8, 31) for r in rows.values())
+
+
+def test_september_factsheet_keeps_footer_priority_in_october(db_session):
+    import uuid
+    from decimal import Decimal
+    from app.models.reference import Scheme
+    from app.services.analytics.portfolio_disclosure_writer import upsert_debt_metric
+    from app.services.fund_page.debt_composition import build_debt_profile
+    from unittest.mock import Mock
+    downloaded_pdf = Mock(name='axis.pdf')
+    downloaded_pdf.name = 'axis.pdf'
+    downloaded_pdf.read_bytes.return_value = b'%PDF-fake'
+    scheme = Scheme(id=uuid.uuid4(), name='Axis Long Term Fund - Direct Plan - Growth',
+        base_name='Axis Long Term Fund', amc_name='Axis Mutual Fund', sebi_category='Debt Scheme - Long Duration Fund')
+    db_session.add(scheme)
+    db_session.flush()
+    upsert_debt_metric(db_session, scheme.id, date(2026, 9, 30), 'portfolio_ytm',
+                      Decimal('6.42'), 'file_footer', 'disclosure.xlsx')
+    db_session.flush()
+    text = 'AXIS LONG TERM FUND\nAs on September 30, 2026\nAnnualised Portfolio YTM\n7%\n'
+    with patch.object(cli, 'extract_page_text', return_value=[text]), \
+         patch.object(cli, 'extract_page_words', return_value=[[]]), \
+         patch.object(cli, 'looks_like_current_factsheet', return_value=(True, 'ok')), \
+         patch.object(cli, 'import_pages', return_value=(1, 0)):
+        cli.run(db_session, 'Axis Mutual Fund', [downloaded_pdf], date(2026, 10, 5), this_month_only=True)
+    profile = build_debt_profile(db_session, scheme, date(2026, 10, 5))
+    assert profile.ytm == Decimal('6.42')
+    assert profile.as_of['ytm'] == date(2026, 9, 30)
+
 from scripts.jobs import import_manual_fund_managers as cli
 
 
@@ -252,3 +310,14 @@ def test_valuation_reference_month_follows_the_files_own_date_when_overridden(do
          patch.object(cli, "import_reported_valuation") as stored:
         cli.run(db_session, "Nippon India Mutual Fund", [downloaded_pdf], today, this_month_only=True, as_of=as_of)
     assert stored.call_args.args[3] == (expected if as_of else today.replace(day=1))
+
+
+def test_old_zerodha_name_imports_under_amfi_house_name(tmp_path, db_session):
+    """The registry key follows AMFI's rename to "Zerodha CASE Mutual Fund"; the old name still works here."""
+    f = tmp_path / "zerodha.pdf"
+    f.write_bytes(b"%PDF-fake")
+    with patch.object(cli, "extract_page_text", return_value=["page"] * 5), \
+         patch.object(cli, "looks_like_current_factsheet", return_value=(True, "ok")), \
+         patch.object(cli, "import_pages", return_value=(1, 0)) as imported:
+        cli.run(db_session, "Zerodha Mutual Fund", [f], today=date(2026, 10, 12), this_month_only=True)
+    assert imported.call_args.args[1] == "Zerodha CASE Mutual Fund"

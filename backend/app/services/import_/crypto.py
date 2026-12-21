@@ -96,3 +96,8 @@ def encrypt_bytes(data: bytes, key_provider: KeyProvider = default_key_provider)
 def decrypt_bytes(token: str, key_provider: KeyProvider = default_key_provider) -> bytes:
     raw = base64.b64decode(token, validate=True)
     return AESGCM(key_provider.encryption_key()).decrypt(raw[:12], raw[12:], None)
+
+
+def hash_text(value: str, key_provider: KeyProvider = default_key_provider) -> str:
+    """Hash exact canonical text without PAN's case or whitespace normalization."""
+    return hmac.new(key_provider.lookup_pepper(), value.encode("utf-8"), hashlib.sha256).hexdigest()

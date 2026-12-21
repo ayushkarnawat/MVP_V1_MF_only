@@ -1,3 +1,4 @@
+import type { RateChangePP } from "@/lib/debtScenarioTypes";
 import { API_BASE_URL, ApiError, cachedFetch, parseErrorDetail } from "../../lib/apiClient";
 import { getToken } from "../auth/session";
 import type { ScenarioResult, ScenarioSummary } from "./types";
@@ -16,7 +17,8 @@ export async function listScenarios(curated: boolean, signal?: AbortSignal): Pro
   return response.json();
 }
 
-export async function getScenarioResult(scenarioId: string, signal?: AbortSignal): Promise<ScenarioResult> {
-  const response = await authFetch(`/scenarios/${encodeURIComponent(scenarioId)}/results`, signal);
+export async function getScenarioResult(scenarioId: string, signal?: AbortSignal, ratePp?: RateChangePP): Promise<ScenarioResult> {
+  const query = ratePp ? `?rate_pp=${encodeURIComponent(ratePp)}` : "";
+  const response = await authFetch(`/scenarios/${encodeURIComponent(scenarioId)}/results${query}`, signal);
   return response.json();
 }

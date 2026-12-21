@@ -173,7 +173,7 @@ def test_sips_for_month_uses_actual_transaction_when_one_exists_in_month():
     _sip_txn(db, folio, date(2026, 7, 5), amount=Decimal("1000.00"))
     _sip_txn(db, folio, date(2026, 8, 7), amount=Decimal("1200.00"))
 
-    rows = compute_sips_for_month(db, [member.id], 2026, 8)
+    rows = compute_sips_for_month(db, [member.id], 2026, 8, today=date(2026, 8, 18))
     assert len(rows) == 2  # distinct amounts are distinct active series
     actual = next(row for row in rows if Decimal(row.amount) == Decimal("1200.00"))
     assert actual.date == date(2026, 8, 7)
@@ -188,7 +188,7 @@ def test_sips_for_month_uses_projected_date_when_no_actual_transaction():
     _sip_txn(db, folio, date(2026, 7, 5), amount=Decimal("1000.00"))
     # August skipped entirely — no actual transaction.
 
-    rows = compute_sips_for_month(db, [member.id], 2026, 8)
+    rows = compute_sips_for_month(db, [member.id], 2026, 8, today=date(2026, 8, 18))
     assert len(rows) == 1
     assert rows[0].date == date(2026, 8, 5)
     assert Decimal(rows[0].amount) == Decimal("1000.00")

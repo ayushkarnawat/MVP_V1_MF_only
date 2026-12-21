@@ -36,6 +36,7 @@ from app.services.dashboard.household_members import (
     create_household_member,
     list_household_members,
     member_to_response,
+    statement_member_ids,
 )
 from app.services.dashboard.member_details import (
     MemberDetailsError,
@@ -46,6 +47,7 @@ from app.services.dashboard.member_profile import MemberProfileRequest, save_mem
 from app.api.imports import claim_and_dispatch_recompute
 from app.services.import_.deletion import (
     ImportNotFoundError,
+    MemberOwnsAssetError,
     MemberRemovalBlockedError,
     delete_member_portfolio,
 )
@@ -110,13 +112,15 @@ def create_member(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except InvalidPersonNameError as exc:
         raise HTTPException(status_code=422, detail={"code": exc.code, "message": exc.message}) from exc
-    return member_to_response(member, user)
+    return member_to_response(member, user, has_statements=False)
 
 #return household members
 @router.get("/household-members", response_model=list[HouseholdMemberResponse])
 def list_members(user: User = Depends(get_data_user), db: DbSession = Depends(get_db)):
     refresh_pan_conflicts(db, user.id)
-    return [member_to_response(m, user) for m in list_household_members(db, user.id)]
+    with_statements = statement_member_ids(db, user.id)
+    return [member_to_response(m, user, has_statements=m.id in with_statements)
+            for m in list_household_members(db, user.id)]
 
 
 # Plain `def` (threadpool): commits (bb5225f).
@@ -138,7 +142,7 @@ def put_member_profile(
         raise HTTPException(status_code=409, detail={"code": exc.code, "message": exc.message}) from exc
     except InvalidPersonNameError as exc:
         raise HTTPException(status_code=422, detail={"code": exc.code, "message": exc.message}) from exc
-    return member_to_response(member, user)
+    return member_to_response(member, user, has_statements=member.id in statement_member_ids(db, user.id))
 
 
 # Plain `def` (threadpool): commits (F31 / bb5225f).
@@ -172,6 +176,8 @@ def delete_household_member_portfolio(
         result = delete_member_portfolio(db, user.id, member_id, remove_member, background_tasks=background_tasks)
     except ImportNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Household member not found.") from exc
+    except MemberOwnsAssetError as exc:
+        raise HTTPException(status_code=409, detail={"code": "member_owns_asset", "message": str(exc)}) from exc
     except MemberRemovalBlockedError as exc:
         raise HTTPException(
             status_code=409,
@@ -201,6 +207,7 @@ async def get_member_holdings(
     holdings = await compute_holdings(db, [member_id])
     xirr_summary = calculate_dashboard_xirr(db, [member_id], holdings)
     return MemberHoldingsResponse(
+        has_opening_lot=xirr_summary.has_opening_lot,
         realized_summary=compute_realized_summary(db, [member_id]),
         holdings=holdings,
         lifetime_xirr=xirr_summary.lifetime_xirr,

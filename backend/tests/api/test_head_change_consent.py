@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from app.models.enums import ConsentAction
 from app.services.legal.consent import SIGNUP_DOCUMENTS, ConsentEvidence, record_consent
 from app.services.legal.registry import current_document
-from tests.api.test_auth_routes import _consent
+from tests.api.test_api_auth_routes import _consent
 from tests.api.test_head_change_routes import _db, _signup
 
 

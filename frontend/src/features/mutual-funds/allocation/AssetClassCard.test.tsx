@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fb from "../fixtures/mfB";
+import { classificationAllocation } from "../fixtures/classification";
 import { expectInteractivity } from "../testing";
 import type { AssetAllocationSummary } from "../types";
 import { renderInShell as render } from "@/shell/testing";
@@ -19,6 +20,65 @@ const mount = (data: AssetAllocationSummary | null = fb.assetAllocation(), state
   render(<AssetClassCard state={state} data={data} onRetry={onRetry} />);
 const legend = () => within(screen.getByRole("list", { name: "Look-through asset breakdown" }));
 
+describe("debt classification", () => {
+  it("shows the default arbitrage note for one fund", () => {
+    mount(classificationAllocation());
+    expect(screen.getByTestId("arbitrage-note").textContent).toBe("Beacon Arbitrage Fund is shown as its own Arbitrage (cash-like) slice. Tick the box to count it as equity, as the fund discloses it.");
+  });
+
+  it("shows the default arbitrage note with the fund names", () => {
+    const data = classificationAllocation();
+    data.arbitrage_funds.push({ scheme_id: "CLASS-ARBITRAGE-2", scheme_name: "Alpha Arbitrage Fund" });
+    mount(data);
+    expect(screen.getByTestId("arbitrage-note").textContent).toBe("Beacon Arbitrage Fund, Alpha Arbitrage Fund are shown as their own Arbitrage (cash-like) slice. Tick the box to count them as equity, as the funds disclose it.");
+  });
+
+  it("switches to the as-disclosed arbitrage note when the box is ticked", () => {
+    const data = classificationAllocation();
+    data.arbitrage_funds.push({ scheme_id: "CLASS-ARBITRAGE-2", scheme_name: "Alpha Arbitrage Fund" });
+    mount(data);
+    fireEvent.click(screen.getByTestId("arbitrage-toggle"));
+    expect(screen.getByTestId("arbitrage-note").textContent).toBe("Beacon Arbitrage Fund, Alpha Arbitrage Fund are counted as equity, as the funds disclose it. Untick the box to show them as Arbitrage (cash-like).");
+  });
+
+  it("switches to the as-disclosed arbitrage note for one fund when the box is ticked", () => {
+    mount(classificationAllocation());
+    fireEvent.click(screen.getByTestId("arbitrage-toggle"));
+    expect(screen.getByTestId("arbitrage-note").textContent).toBe("Beacon Arbitrage Fund is counted as equity, as the fund discloses it. Untick the box to show it as Arbitrage (cash-like).");
+  });
+
+  it("defaults to the cash-like variant when arbitrage funds exist", () => {
+    mount(classificationAllocation());
+    const toggle = screen.getByTestId("arbitrage-toggle");
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAccessibleName("Show arbitrage as disclosed equity");
+    expect(screen.getByTestId("debt-alloc-arbitrage-slice")).toBeInTheDocument();
+    expect(legend().getByRole("button", { name: /Arbitrage \(cash-like\)/ })).toHaveTextContent("5.0%");
+    expect(legend().getByRole("button", { name: /Equity/ })).toHaveTextContent("55.0%");
+  });
+
+  it("checking the switch shows the as-disclosed variant and removes the slice", () => {
+    mount(classificationAllocation());
+    const toggle = screen.getByTestId("arbitrage-toggle");
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(screen.queryByTestId("debt-alloc-arbitrage-slice")).not.toBeInTheDocument();
+    expect(legend().queryByRole("button", { name: /Arbitrage \(cash-like\)/ })).not.toBeInTheDocument();
+    expect(legend().getByRole("button", { name: /Equity/ })).toHaveTextContent("58.0%");
+    expect(legend().getByRole("button", { name: /Debt/ })).toHaveTextContent("35.0%");
+  });
+
+  it("no arbitrage funds shows no switch and no slice", () => {
+    const data = classificationAllocation();
+    data.arbitrage_funds = [];
+    data.arbitrage_as_cash = structuredClone(data.as_disclosed);
+    mount(data);
+    expect(screen.queryByTestId("arbitrage-toggle")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("debt-alloc-arbitrage-slice")).not.toBeInTheDocument();
+    expect(legend().queryByRole("button", { name: /Arbitrage \(cash-like\)/ })).not.toBeInTheDocument();
+  });
+});
+
 describe("content", () => {
   it("shows the heading, the info mark, the dates, the explanation, the centre and the five classes with one-place percentages", () => {
     mount();
@@ -28,8 +88,8 @@ describe("content", () => {
     expect(screen.getByText("Cash is included under Debt")).toBeInTheDocument();
     expect(screen.getByTestId("donut-centre-label")).toHaveTextContent("Covered value");
     expect(screen.getByTestId("donut-centre-value")).toHaveTextContent("₹42.50 L");
-    expect(legend().getAllByRole("button").map(button => button.textContent)).toEqual(["Equity78.0%", "Debt17.0%", "Gold5.0%", "Real Estate (REITs and InvITs)0.0%"]);
-    expect(screen.getByTestId("largest-asset-class")).toHaveTextContent("Largest asset class: Equity (78.0%)");
+    expect(legend().getAllByRole("button").map(button => button.textContent)).toEqual(["Equity70.0%", "Debt17.0%", "Gold5.0%", "Real Estate (REITs and InvITs)0.0%", "Arbitrage (cash-like)8.0%"]);
+    expect(screen.getByTestId("largest-asset-class")).toHaveTextContent("Largest asset class: Equity (70.0%)");
   });
   it("shows the full coverage banner: share, each reason, the age note and the derivative share", () => {
     mount();
@@ -49,7 +109,7 @@ describe("content", () => {
   });
   it("notes negative net positions and draws them as zero", () => {
     const data = fb.assetAllocation();
-    data.as_disclosed.classes[1] = { key: "debt", value: "-127500.00", percentage: "-3.00" };
+    data.arbitrage_as_cash.classes[1] = { key: "debt", value: "-127500.00", percentage: "-3.00" };
     mount(data);
     expect(screen.getByText("Negative net positions are listed with their signed percentages; the donut shows positive exposures.")).toBeInTheDocument();
     expect(legend().getByRole("button", { name: /Debt/ })).toHaveTextContent("-3.0%");
@@ -81,16 +141,16 @@ describe("states", () => {
 describe("arbitrage funds as cash-like", () => {
   it("names the arbitrage fund, and moves its whole value into Debt in the legend and headline", () => {
     mount();
-    const toggle = screen.getByRole("checkbox", { name: "Treat arbitrage funds as cash-like" });
+    const toggle = screen.getByRole("checkbox", { name: "Show arbitrage as disclosed equity" });
     expect(toggle).not.toBeChecked();
-    expect(screen.getByTestId("arbitrage-note")).toHaveTextContent("Applies to HDFC Arbitrage Fund. Entire fund value moves to Debt; Equity Savings is unchanged.");
+    expect(screen.getByTestId("arbitrage-note")).toHaveTextContent("HDFC Arbitrage Fund is shown as its own Arbitrage (cash-like) slice. Tick the box to count it as equity, as the fund discloses it.");
     fireEvent.click(toggle);
     expect(toggle).toBeChecked();
     expect(toggle).toHaveAttribute("aria-checked", "true");
-    expect(legend().getAllByRole("button").map(button => button.textContent)).toEqual(["Equity70.0%", "Debt25.0%", "Gold5.0%", "Real Estate (REITs and InvITs)0.0%"]);
-    expect(screen.getByTestId("largest-asset-class")).toHaveTextContent("Largest asset class: Equity (70.0%)");
+    expect(legend().getAllByRole("button").map(button => button.textContent)).toEqual(["Equity78.0%", "Debt17.0%", "Gold5.0%", "Real Estate (REITs and InvITs)0.0%"]);
+    expect(screen.getByTestId("largest-asset-class")).toHaveTextContent("Largest asset class: Equity (78.0%)");
     fireEvent.click(toggle);
-    expect(legend().getByRole("button", { name: /Equity/ })).toHaveTextContent("78.0%");
+    expect(legend().getByRole("button", { name: /Equity/ })).toHaveTextContent("70.0%");
   });
   it("says there are none when the household holds no arbitrage fund", () => {
     const data = fb.assetAllocation();
@@ -103,7 +163,7 @@ describe("arbitrage funds as cash-like", () => {
 describe("the single donut", () => {
   it("draws class arcs without an outer ring", () => {
     mount();
-    expect(screen.getAllByTestId(/^inner-/).map(arc => arc.getAttribute("data-testid"))).toEqual(["inner-equity", "inner-debt", "inner-gold", "inner-real_estate"]);
+    expect(screen.getAllByTestId(/^inner-/).map(arc => arc.getAttribute("data-testid"))).toEqual(["inner-equity", "inner-debt", "inner-gold", "inner-real_estate", "inner-arbitrage"]);
     expect(screen.queryAllByTestId(/^outer-/)).toHaveLength(0);
   });
   it("dims other class arcs on hover and restores them", () => {
@@ -143,7 +203,7 @@ describe("the drill panel", () => {
     document.body.appendChild(target);
     mount();
     fireEvent.click(legend().getByRole("button", { name: /Equity/ }));
-    expect(screen.getByTestId("drill-class-total")).toHaveTextContent("Equity total: ₹33,15,000 · 78.0%");
+    expect(screen.getByTestId("drill-class-total")).toHaveTextContent("Equity total: ₹29,75,000 · 70.0%");
     fireEvent.click(screen.getByRole("button", { name: "See the stock-level split in Market-Cap Allocation" }));
     expect(target.scrollIntoView).toHaveBeenCalled();
     target.remove();
@@ -159,8 +219,8 @@ describe("the drill panel", () => {
   it("keeps the selected class, with its new numbers, when the arbitrage switch changes the figures", () => {
     mount();
     fireEvent.click(legend().getByRole("button", { name: /Equity/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Treat arbitrage funds as cash-like" }));
-    expect(screen.getByTestId("drill-class-total")).toHaveTextContent("Equity total: ₹29,75,000 · 70.0%");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show arbitrage as disclosed equity" }));
+    expect(screen.getByTestId("drill-class-total")).toHaveTextContent("Equity total: ₹33,15,000 · 78.0%");
   });
 });
 
@@ -173,9 +233,9 @@ describe("chart type", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Bar Chart" }));
     expect(screen.queryByRole("img", { name: "Asset class chart" })).not.toBeInTheDocument();
     const bars = within(screen.getByRole("list", { name: "Look-through asset breakdown" }));
-    expect(bars.getAllByRole("button").map(button => button.textContent)).toEqual(["Equity78.0%", "Debt17.0%", "Gold5.0%", "Real Estate (REITs and InvITs)0.0%"]);
+    expect(bars.getAllByRole("button").map(button => button.textContent)).toEqual(["Equity70.0%", "Debt17.0%", "Gold5.0%", "Real Estate (REITs and InvITs)0.0%", "Arbitrage (cash-like)8.0%"]);
     expect(bars.getByRole("button", { name: /Debt/ })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByTestId("bar-equity")).toHaveStyle({ width: "78%" });
+    expect(screen.getByTestId("bar-equity")).toHaveStyle({ width: "70%" });
     expect(screen.getByRole("region", { name: "Debt detail" })).toBeInTheDocument();
     expect(screen.getByTestId("drill-class-total")).toHaveTextContent("Debt total: ₹7,22,500 · 17.0%");
     fireEvent.click(screen.getByRole("radio", { name: "Donut" }));
@@ -216,7 +276,7 @@ describe("T1.2 five classes", () => {
   });
   it("hides Others at 0 percent", () => {
     const data = fiveClasses();
-    Object.assign(data.as_disclosed.classes[4], { value: "0", percentage: "0" });
+    Object.assign(data.arbitrage_as_cash.classes[4], { value: "0", percentage: "0" });
     mount(data);
     expect(legend().getAllByRole("button")).toHaveLength(4);
     expect(screen.queryByTestId("legend-others")).not.toBeInTheDocument();
@@ -238,7 +298,7 @@ describe("T1.2 five classes", () => {
   });
   it("old payload shows updating state", () => {
     const old = fb.assetAllocation();
-    old.as_disclosed.classes = old.as_disclosed.classes.slice(0, 3).concat({ key: "cash_like", value: "0", percentage: "0" });
+    old.arbitrage_as_cash.classes = old.arbitrage_as_cash.classes.slice(0, 3).concat({ key: "cash_like", value: "0", percentage: "0" });
     mount(old);
     expect(screen.getByRole("status")).toHaveTextContent(/updating/i);
     expect(screen.getByRole("heading", { name: "Look-Through Asset Allocation" })).toBeInTheDocument();

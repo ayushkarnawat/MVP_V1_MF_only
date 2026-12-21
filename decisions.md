@@ -1184,6 +1184,13 @@ The merge of the prepared V1 retirement (`batch/sv2-retire`, Codex-15's SB-16, m
 - Nothing built, nothing sent.
 
 
+## 10 to 11 Dec 2026 (owner): Gold and Real Estate build decisions
+
+- Delhi Ready Reckoner real table (`load_rr_delhi.py`, `# OWNER-CHECKED` csv) signed off; no "illustrative" hint on Delhi rows.
+- SGB payment correction raises only (a lower amount returns 422; revisit later). Unit-split confirmation stays admin-only. Per-family reminder cap not built (platform-wide, shown read-only). Minors' gold is out. Primary button stays #22C55E (do not flag again).
+- Accepted changes that reach MF-only users: the Home label "Real Estate (property and REITs)"; gold/silver and REIT fund-of-funds reclassified by name on the Home fallback path; MF XIRR blank for gold-fund holders; Home values rounded half-up to paise; the Portfolio family total changes for gold-fund holders.
+- The weekday market-holiday failure email on the daily gold rate job is left as is. The "+ Add data" dropdown is kept for MF-only users. Reminder wording "In-app" and "Email" and the indigo info colour approved. All pending wording and new backend error messages approved (record `Docs/orchestration/2026-12-10-gre-lane-board.md`).
+
 ## 2026-12-16: QA fixes execution decisions
 - **Base is tag `gold-dispersion-rc7` (`1680b5cf`)**, not `leapswitch-redesign`; the manager confirms. New migrations: 0098 `admin_reminders` built; 0099 stamp-duty rule source not built; 0100 dropped (the duplicate-with-MF notice is computed at read time).
 - **Contract A is additive** over the live `ScoreCard`; user identity stays the UUID, not an integer `family_id`.

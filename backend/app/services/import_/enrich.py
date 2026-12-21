@@ -19,6 +19,8 @@ from typing import Any
 
 import httpx
 
+from app.services.source_watch.hooks import client_hooks
+
 MFAPI_BASE = "https://api.mfapi.in"
 DEFAULT_CACHE_DIR = Path(__file__).resolve().parent.parent.parent.parent / ".cache" / "mfapi"
 SCHEMES_TTL = timedelta(hours=24)
@@ -32,7 +34,7 @@ async def _get_http_client() -> httpx.AsyncClient:
     if _http_client is None:
         async with _http_client_lock:
             if _http_client is None:
-                _http_client = httpx.AsyncClient(timeout=30.0)
+                _http_client = httpx.AsyncClient(event_hooks=client_hooks("mfapi"), timeout=30.0)
     return _http_client
 
 

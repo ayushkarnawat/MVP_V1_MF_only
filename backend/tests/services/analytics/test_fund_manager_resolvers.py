@@ -5,7 +5,7 @@ import pytest
 
 
 @pytest.mark.parametrize("amc,layout,landing", [
-    ("Zerodha Mutual Fund", "zerodha", "https://www.zerodhafundhouse.com/resources/fund-documents"),
+    ("Zerodha CASE Mutual Fund", "zerodha", "https://www.zerodhacasefunds.com/resources/fund-documents"),
     ("Unifi Mutual Fund", "unifi", "https://unifimf.com/factsheet/"),
     ("Shriram Mutual Fund", "shriram", "https://www.shriramamc.in/factsheet"),
     ("Quantum Mutual Fund", "quantum", "https://www.quantumamc.com/factsheets/combined/-1/0/0"),
@@ -150,3 +150,30 @@ def test_uti_document_patterns_match_both_file_namings():
     }
     for url, wanted in urls.items():
         assert [p for p in (active, passive) if re.search(p, url, re.I)] == [wanted], url
+
+
+def test_zerodha_key_is_amfi_house_name_and_old_name_is_an_alias():
+    """AMFI renamed the house "Zerodha CASE Mutual Fund"; the job matches schemes on amc_name exactly, so the
+    registry key must be the new name. The old name still resolves (e.g. typed into the manual-import CLI)."""
+    from app.services.analytics.fund_manager_resolvers import canonical_amc_name
+
+    assert "Zerodha CASE Mutual Fund" in AMC_RESOLVERS
+    assert "Zerodha Mutual Fund" not in AMC_RESOLVERS
+    assert canonical_amc_name("Zerodha Mutual Fund") == "Zerodha CASE Mutual Fund"
+    assert canonical_amc_name("Zerodha CASE Mutual Fund") == "Zerodha CASE Mutual Fund"
+    assert canonical_amc_name("Quantum Mutual Fund") == "Quantum Mutual Fund"
+
+
+def test_moved_fund_house_addresses_use_the_new_pages():
+    # 9 Dec 2026 source-watch audit: these houses moved their pages; the code follows them.
+    invesco = AMC_RESOLVERS["Invesco Mutual Fund"]
+    assert invesco.landing_url == "https://www.invescomutualfund.com/literature-forms/factsheets"
+    assert invesco.kind is ResolverKind.MANUAL  # still imported by hand; only the address moved
+    ilfs = AMC_RESOLVERS["IL&FS Mutual Fund (IDF)"]
+    assert ilfs.landing_url == "https://www.ilfsinfrafund.com/other.html"
+    assert ilfs.layout is None  # still no factsheet: the job keeps skipping it
+    assert "factsheet" in ilfs.note.lower()
+    for entry in AMC_RESOLVERS.values():
+        assert "zerodhafundhouse.com" not in (entry.landing_url or "")
+        assert "invescomutualfund.com/literature-and-form" not in (entry.landing_url or "")
+        assert "other.php" not in (entry.landing_url or "")

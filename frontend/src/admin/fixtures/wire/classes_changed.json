@@ -1,0 +1,20 @@
+[
+  {
+    "before": {
+      "asset_class": "debt",
+      "debt_type": "short_term",
+      "source": "category",
+      "tax_class": "specified"
+    },
+    "heading": "Debt Scheme - Corporate Bond Fund",
+    "name": "Invented Corporate Bond Fund",
+    "now": {
+      "asset_class": "debt",
+      "debt_type": "medium_long",
+      "source": "category",
+      "tax_class": "specified"
+    },
+    "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+    "seen_on": "2026-11-30"
+  }
+]

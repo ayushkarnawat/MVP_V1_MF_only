@@ -81,6 +81,7 @@ class ImportStatus(str, enum.Enum):
 class SourceCasType(str, enum.Enum):
     CAMS = "cams"
     KFINTECH = "kfintech"
+    MFCENTRAL = "mfcentral"
 
 
 class ImportErrorType(str, enum.Enum):
@@ -123,6 +124,7 @@ class TransactionType(str, enum.Enum):
     DIVIDEND_PAYOUT = "dividend_payout"
     DIVIDEND_REINVEST = "dividend_reinvest"
     SEGREGATION = "segregation"
+    TDS = "tds"
     STT = "stt"
     STAMP_DUTY = "stamp_duty"
     MISC = "misc"
@@ -178,6 +180,10 @@ class ConsentDocumentType(str, enum.Enum):
     TERMS_OF_SERVICE = "terms_of_service"
     PRIVACY_POLICY = "privacy_policy"
     PAN_DISCLAIMER = "pan_disclaimer"
+    VAULT_STORING = "vault_storing"
+    VAULT_FORWARDING = "vault_forwarding"
+    EXPLORE_PORTFOLIO_FIT = "explore_portfolio_fit"
+    ASSET_TRACKING = "asset_tracking"
 
 
 class ConsentAction(str, enum.Enum):
@@ -186,10 +192,14 @@ class ConsentAction(str, enum.Enum):
 
 
 class ConsentPurpose(str, enum.Enum):
+    ASSET_TRACKING = "asset_tracking"
     SERVICE_AGREEMENT = "service_agreement"
     ACCOUNT_AND_AUTHENTICATION = "account_and_authentication"
     PORTFOLIO_TRACKING_ANALYTICS = "portfolio_tracking_analytics"
     CAS_PAN_PROCESSING = "cas_pan_processing"
+    VAULT_STORING = "vault_storing"
+    VAULT_FORWARDING = "vault_forwarding"
+    EXPLORE_PORTFOLIO_FIT = "explore_portfolio_fit"
 
 
 class SchemeSource(str, enum.Enum):

@@ -19,7 +19,7 @@ INVESTED_TYPES = frozenset({
 })
 _NON_FUND_TYPES = frozenset({
     TransactionType.OPENING_BALANCE, TransactionType.STT, TransactionType.STAMP_DUTY,
-    TransactionType.MISC, TransactionType.REVERSAL,
+    TransactionType.MISC, TransactionType.REVERSAL, TransactionType.TDS,
 })
 
 

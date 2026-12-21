@@ -1,4 +1,6 @@
 import { ChevronDown, Plus, TriangleAlert } from "lucide-react";
+import { InvestmentsAssetRows } from "@/shell/InvestmentsAssetRows";
+import { getInvestmentsAllocation, useAssetClassesEnabled } from "@/shell/investmentsAllocation";
 import { PageSearch } from "@/components/search/PageSearch";
 import { PageLayout } from "@/shell/layout/PageLayout";
 import { useImport, useScope } from "@/shell/scope/ScopeContext";
@@ -42,6 +44,13 @@ export default function PortfolioPage() {
   const allocation = usePortfolioSection(
     (signal) => getPortfolioAllocation(scope, signal),
     [scopeKey]
+  );
+
+  // MF-only users (Gold and Real Estate both off) make no class-allocation call at all.
+  const assetClasses = useAssetClassesEnabled();
+  const classes = usePortfolioSection(
+    signal => assetClasses ? getInvestmentsAllocation(scope, signal) : Promise.resolve(null),
+    [scopeKey, assetClasses]
   );
 
   const series = usePortfolioSection(
@@ -119,6 +128,7 @@ export default function PortfolioPage() {
       }
     >
       <div className="flex flex-col gap-[18px]">
+        {classes.status === "data" && <InvestmentsAssetRows data={classes.data} />}
         {isPageError ? (
           <div className="rounded-2xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-8 text-center flex flex-col items-center max-w-md mx-auto my-8">
             <div className="h-10 w-10 rounded-full bg-[var(--warn-bg)] flex items-center justify-center text-[var(--warn-text)] mb-3">

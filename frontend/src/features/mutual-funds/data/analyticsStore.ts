@@ -188,7 +188,6 @@ const AGGREGATE_FIELD: Record<string, string> = {
   benchmark_funds: "comparison",
   category_ranking: "ranking",
   ranking: "ranking",
-  score: "score",
   investment_withdrawal: "data",
   fund_manager: "fund_manager",
 };

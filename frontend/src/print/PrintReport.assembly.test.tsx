@@ -59,6 +59,14 @@ it("tab headings appear once per requested tab, in tab order, with the tab label
   open({ sectionIds: ["analytics-cost", "performance-returns", "overview-sips"] }); const view = render(<PrintReport />); await screen.findAllByText("SIPs"); // the contents list repeats the title
   expect([...view.container.querySelectorAll(".print-tab-title")].map(node => node.textContent)).toEqual(["Overview", "Performance", "Other Analytics", "Notes"]);
 });
+it("labels the Tax & Gains summary in the tab heading and contents", async () => {
+  open({ sectionIds: ["tax-and-gains-summary"] });
+  const view = render(<PrintReport />);
+  await screen.findByRole("region", { name: "Contents" });
+  expect(view.container.querySelector(".print-tab-title")).toHaveTextContent("Tax & Gains");
+  expect(entries(view.container)[0]).toHaveTextContent("Tax & Gains");
+  expect(view.container.querySelector('[data-print-section="tax-and-gains-summary"]')).not.toBeNull();
+});
 it("sections inside a tab follow its own order whatever the requested order", async () => {
   open({ sectionIds: [...ids].reverse() }); const view = render(<PrintReport />); await screen.findAllByText("SIPs");
   expect([...view.container.querySelectorAll("[data-print-section]")].map(node => node.getAttribute("data-print-section"))).toEqual(ids);

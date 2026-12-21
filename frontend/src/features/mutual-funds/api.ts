@@ -3,6 +3,7 @@ import { sumDecimalStrings } from "../../lib/decimal";
 import { wealthSeriesPath } from "../../components/wealth-graph/useWealthSeries";
 import type { WealthBenchmarkOption, WealthSeriesData, WealthSeriesQuery } from "../../components/wealth-graph/types";
 import { getToken } from "../auth/session";
+import type { FundXray } from "./xray/xrayTypes";
 import type {
   AllocationSummary,
   AnalyticsScopeResponse,
@@ -10,6 +11,7 @@ import type {
   FamilyMemberStatus,
   HistoryPoint,
   HoldingRow,
+  NotCountedFund,
   ConsolidatedHolding,
   MfScopeArg,
   MonthDetail,
@@ -17,6 +19,7 @@ import type {
   SipMonthlyRow,
   SipRow,
   SnapshotRow,
+  SynopsisResponse,
   XirrBundle,
 } from "./types";
 
@@ -56,44 +59,62 @@ export interface HoldingsBundle {
   members: FamilyMemberStatus[];
   xirr: XirrBundle;
   realized: RealizedSummary | null;
+  notCounted: NotCountedFund[];
 }
 
-export async function getHoldingsBundle(scope: MfScopeArg, signal?: AbortSignal): Promise<HoldingsBundle> {
-  const res = await authFetch(mfPath(scope, "holdings"), { signal });
-  const body = await res.json();
-  return {
-    ...(scope.viewMode === "aggregate" && body.consolidated != null ? { consolidated: body.consolidated } : {}),
-    holdings: body.holdings ?? [],
-    members: body.members ?? [],
-    xirr: {
-      lifetime: body.lifetime_xirr ?? null,
-      current: body.current_holdings_xirr ?? null,
-      ...(body.xirr_as_of !== undefined ? { xirr_as_of: body.xirr_as_of ?? null } : {}),
-      ...(body.lifetime_xirr_basis !== undefined
-        ? { lifetime_xirr_basis: body.lifetime_xirr_basis ?? null }
-        : {}),
-      ...(body.current_holdings_xirr_basis !== undefined
-        ? { current_holdings_xirr_basis: body.current_holdings_xirr_basis ?? null }
-        : {}),
-      ...(body.lifetime_xirr_caution !== undefined
-        ? { lifetime_xirr_caution: body.lifetime_xirr_caution ?? null }
-        : {}),
-      ...(body.current_holdings_xirr_caution !== undefined
-        ? { current_holdings_xirr_caution: body.current_holdings_xirr_caution ?? null }
-        : {}),
-      ...(body.lifetime_since_purchase !== undefined
-        ? { lifetime_since_purchase: body.lifetime_since_purchase ?? null }
-        : {}),
-      ...(body.current_holdings_since_purchase !== undefined
-        ? { current_holdings_since_purchase: body.current_holdings_since_purchase ?? null }
-        : {}),
-      disclaimers: {
-        lifetime: body.lifetime_xirr_disclaimer ?? null,
-        current: body.current_holdings_xirr_disclaimer ?? null,
+const _holdingsInFlight = new Map<string, Promise<HoldingsBundle>>();
+
+export async function getHoldingsBundle(scope: MfScopeArg, _signal?: AbortSignal): Promise<HoldingsBundle> {
+  const path = mfPath(scope, "holdings");
+  const key = `${getToken() ?? ""}|${path}`;
+  const existing = _holdingsInFlight.get(key);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    // No caller signal here: this request is shared, so one caller aborting (React StrictMode, a tab change) must not fail the others.
+    const res = await authFetch(path);
+    const body = await res.json();
+    return {
+      ...(scope.viewMode === "aggregate" && body.consolidated != null ? { consolidated: body.consolidated } : {}),
+      holdings: body.holdings ?? [],
+      members: body.members ?? [],
+      notCounted: body.not_counted ?? [],
+      xirr: {
+        lifetime: body.lifetime_xirr ?? null,
+        current: body.current_holdings_xirr ?? null,
+        ...(body.xirr_as_of !== undefined ? { xirr_as_of: body.xirr_as_of ?? null } : {}),
+        ...(body.lifetime_xirr_basis !== undefined
+          ? { lifetime_xirr_basis: body.lifetime_xirr_basis ?? null }
+          : {}),
+        ...(body.current_holdings_xirr_basis !== undefined
+          ? { current_holdings_xirr_basis: body.current_holdings_xirr_basis ?? null }
+          : {}),
+        ...(body.lifetime_xirr_caution !== undefined
+          ? { lifetime_xirr_caution: body.lifetime_xirr_caution ?? null }
+          : {}),
+        ...(body.current_holdings_xirr_caution !== undefined
+          ? { current_holdings_xirr_caution: body.current_holdings_xirr_caution ?? null }
+          : {}),
+        ...(body.lifetime_since_purchase !== undefined
+          ? { lifetime_since_purchase: body.lifetime_since_purchase ?? null }
+          : {}),
+        ...(body.current_holdings_since_purchase !== undefined
+          ? { current_holdings_since_purchase: body.current_holdings_since_purchase ?? null }
+          : {}),
+        ...(body.has_opening_lot !== undefined ? { has_opening_lot: Boolean(body.has_opening_lot) } : {}),
+        disclaimers: {
+          lifetime: body.lifetime_xirr_disclaimer ?? null,
+          current: body.current_holdings_xirr_disclaimer ?? null,
+        },
       },
-    },
-    realized: body.realized_summary ?? null,
-  };
+      realized: body.realized_summary ?? null,
+    };
+  })().finally(() => {
+    _holdingsInFlight.delete(key);
+  });
+
+  _holdingsInFlight.set(key, promise);
+  return promise;
 }
 
 export async function getAllocation(scope: MfScopeArg, signal?: AbortSignal): Promise<AllocationSummary> {
@@ -182,6 +203,11 @@ export async function retryAnalyticsScope(scope: string): Promise<unknown> {
   return await res.json();
 }
 
+export async function getFundXray(scope: MfScopeArg, signal?: AbortSignal): Promise<FundXray> {
+  const res = await authFetch(mfPath(scope, "fund-xray"), { signal });
+  return res.json() as Promise<FundXray>;
+}
+
 // The Overview's wealth graph (Batch D, D-7). Mutual Funds keeps its own loaders so it does not import the Home feature.
 export interface WealthBenchmarksReply {
   options: WealthBenchmarkOption[];
@@ -200,4 +226,9 @@ export async function getWealthSeries<T extends WealthSeriesData = WealthSeriesD
 ): Promise<T> {
   const res = await authFetch(wealthSeriesPath(scope, query), { signal });
   return res.json() as Promise<T>;
+}
+
+export async function getPortfolioSynopsis(scope: MfScopeArg, signal?: AbortSignal): Promise<SynopsisResponse> {
+  const res = await authFetch(mfPath(scope, "portfolio-insights?include=synopsis"), { signal });
+  return res.json();
 }

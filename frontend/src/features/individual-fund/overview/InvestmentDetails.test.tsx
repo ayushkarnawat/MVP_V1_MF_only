@@ -221,7 +221,7 @@ describe("InvestmentDetails", () => {
   });
 
   it("test_not_held: a member who does not hold the fund sees the short message and no figures, and the heading stays", () => {
-    mount(fixture<SummaryResponse>("summary_not_held"), {}, { members, viewMode: "member", memberId: IDS.dev });
+    mount(fixture<SummaryResponse>("summary_other_member"), {}, { members, viewMode: "member", memberId: IDS.dev });
     expect(screen.getByRole("heading", { name: "Your Investment Details" })).toBeInTheDocument();
     expect(screen.getByTestId("details-not-held")).toHaveTextContent("Not held by Dev Rao.");
     expect(screen.queryByTestId("detail-units")).toBeNull();

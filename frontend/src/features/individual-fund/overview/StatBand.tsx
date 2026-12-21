@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { Badge } from "@/components/Badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { APPROXIMATE_COPY } from "@/lib/approximateCopy";
 import { CLICK_ROW } from "@/lib/clickable";
+import { formatDecimal } from "@/lib/decimal";
 import { formatPercent, formatRupees } from "@/lib/format";
 import { useScope } from "@/shell/scope/ScopeContext";
-import type { SummaryResponse, ScoreResponse } from "../types";
-import type { FundSection } from "../useFundSection";
-import { TILE_TITLES, type TileId } from "../fundCopy";
+import type { CompositionResponse, FundPageMode, SummaryResponse } from "../types";
+import { DEBT_DETAIL_LABELS, DEBT_STAT_LABELS, FUND_FRAME_COPY, heldByLine, notHeldLine, TILE_TITLES, type TileId } from "../fundCopy";
 import {
   changeDirection,
   formatSignedPercent,
@@ -15,17 +17,18 @@ import {
   planPill,
   shareLine,
 } from "../fundFormat";
-import { ScoreCard } from "./ScoreCard";
+import { FundScoreSection } from "./FundScoreSection";
 import { TileDialog } from "./TileDialog";
 
 export interface StatBandProps {
   summary: SummaryResponse;
-  score: FundSection<ScoreResponse>;
+  mode?: FundPageMode;
   refreshing?: boolean;
+  composition?: CompositionResponse | null;
 }
 
-export function StatBand({ summary, score, refreshing }: StatBandProps) {
-  const { selectedMember, setAggregate } = useScope();
+export function StatBand({ summary, refreshing, composition, mode = "portfolio" }: StatBandProps) {
+  const { viewMode, selectedMember, setAggregate } = useScope();
   const [tile, setTile] = useState<TileId | null>(null);
 
   const { tiles } = summary;
@@ -51,23 +54,21 @@ export function StatBand({ summary, score, refreshing }: StatBandProps) {
       return (
         <div role="status" data-testid="not-held" className="p-4 space-y-2">
           <p className="text-sm font-medium text-[var(--ui-text)]">
-            {`Not held by ${selectedMember?.name ?? "this member"}`}
+            {notHeldLine(viewMode === "member" ? selectedMember?.name ?? "this member" : undefined)}
           </p>
-          {summary.held_by_other_members &&
+          {viewMode === "member" && summary.held_by_other_members &&
             summary.held_by_other_members.length > 0 && (
               <p className="text-xs text-[var(--ui-text-muted)]">
-                {`Held by ${summary.held_by_other_members
-                  .map((m) => m.name)
-                  .join(", ")}.`}
+                {heldByLine(summary.held_by_other_members.map((m) => m.name))}
               </p>
             )}
-          <button
+          {viewMode === "member" && <button
             type="button"
             onClick={setAggregate}
             className="text-xs font-semibold text-[var(--c2)] hover:underline"
           >
-            View Family Combined
-          </button>
+            {FUND_FRAME_COPY.familyCombined}
+          </button>}
         </div>
       );
     }
@@ -101,11 +102,25 @@ export function StatBand({ summary, score, refreshing }: StatBandProps) {
       }
     };
 
+    const debtProfile =
+      composition?.kind === "debt"
+        ? composition.debt_profile
+        : null;
+    const debtYtm = debtProfile?.ytm ?? null;
+    const debtModDuration = debtProfile?.modified_duration ?? null;
+    const extraCols = (debtYtm !== null ? 1 : 0) + (debtModDuration !== null ? 1 : 0);
+    const mdColsClass =
+      extraCols === 2
+        ? "md:grid-cols-7"
+        : extraCols === 1
+          ? "md:grid-cols-6"
+          : "md:grid-cols-5";
+
     return (
       <div
         role="group"
         aria-label="Key figures"
-        className="grid grid-cols-2 divide-y divide-[var(--ui-divider)] md:grid-cols-5 md:divide-y-0 md:divide-x md:divide-[var(--ui-divider)]"
+        className={`grid grid-cols-2 divide-y divide-[var(--ui-divider)] ${mdColsClass} md:divide-y-0 md:divide-x md:divide-[var(--ui-divider)]`}
       >
         {/* 1. Value */}
         <div
@@ -163,6 +178,20 @@ export function StatBand({ summary, score, refreshing }: StatBandProps) {
           >
             {formatRupees(tiles.invested)}
           </span>
+          {summary.details.opening_lot ? (
+            summary.details.opening_lot.cost_source === "nav_on_start" ? (
+              <span data-testid="approx-badge" className="block mt-0.5">
+                <Badge variant="warning">{APPROXIMATE_COPY.badge}</Badge>
+              </span>
+            ) : (
+              <span
+                data-testid="approx-note"
+                className="block text-xs mt-0.5 text-[var(--ui-text-muted)]"
+              >
+                {APPROXIMATE_COPY.note}
+              </span>
+            )
+          ) : null}
         </div>
 
         {/* 3. Gain */}
@@ -256,6 +285,30 @@ export function StatBand({ summary, score, refreshing }: StatBandProps) {
             </span>
           ) : null}
         </div>
+
+        {/* 6. YTM (debt only) */}
+        {debtYtm !== null ? (
+          <div className="p-3">
+            <div className="text-xs text-[var(--ui-text-muted)]">
+              {DEBT_STAT_LABELS.ytm}
+            </div>
+            <span className="block text-[19px] font-bold font-display tabular-nums mt-1 text-[var(--info-text)]">
+              {formatPercent(debtYtm, { digits: 2 })}
+            </span>
+          </div>
+        ) : null}
+
+        {/* 7. Mod. duration (debt only) */}
+        {debtModDuration !== null ? (
+          <div className="p-3">
+            <div className="text-xs text-[var(--ui-text-muted)]">
+              {DEBT_STAT_LABELS.modified_duration}
+            </div>
+            <span className="block text-[19px] font-bold font-display tabular-nums mt-1 text-[var(--info-text)]">
+              {`${formatDecimal(debtModDuration)} ${DEBT_DETAIL_LABELS.years}`}
+            </span>
+          </div>
+        ) : null}
       </div>
     );
   };
@@ -263,12 +316,15 @@ export function StatBand({ summary, score, refreshing }: StatBandProps) {
   return (
     <section
       aria-label="Fund summary"
-      className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
+      className="flex flex-col gap-4"
     >
-      <div className="rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-4">
+      <div
+        data-testid="qf-stat-band-box"
+        className="w-full rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-4"
+      >
         {renderFigures()}
       </div>
-      <ScoreCard score={score} />
+      {mode === "portfolio" && <FundScoreSection schemeId={summary.scheme.id} />}
       <TileDialog
         tile={tile}
         summary={summary}

@@ -1,3 +1,5 @@
+import { flagEnabled } from "../../lib/featureFlags";
+import { paths } from "../nav/paths";
 import type { ShellRoute } from "./types";
 import { resolveRoute } from "../nav/resolve";
 
@@ -73,4 +75,23 @@ export function validateRegistry(routes: ShellRoute[]): string[] {
     }
   }
   return errors;
+}
+
+
+// Keep the menu rows present while preventing a direct URL from loading a disabled asset page.
+export function withAssetFlags(routes: ShellRoute[], flags: Record<string, boolean>): ShellRoute[] {
+  return routes.map((route): ShellRoute => {
+    const key = (route.id === "portfolio-gold" || route.id === "portfolio-gold-holding" || route.id === "portfolio-gold-past" || route.id === "portfolio-gold-add") ? "gold"
+      : (route.id === "portfolio-real-estate" || route.id === "portfolio-real-estate-property" || route.id === "portfolio-real-estate-add") ? "real_estate" : null;
+    // Data sources only describes the Gold and Real Estate feeds, so an MF-only user has no such page.
+    if (route.id === "profile-data-sources") {
+      return flagEnabled({ flags }, "gold") || flagEnabled({ flags }, "real_estate")
+        ? route
+        : { ...route, status: "placeholder", page: undefined, redirectTo: paths.profile() };
+    }
+    if (!key) return route;
+    return flagEnabled({ flags }, key)
+      ? { ...route, status: "live", redirectTo: undefined }
+      : { ...route, status: "placeholder", page: undefined, redirectTo: paths.portfolio() };
+  });
 }

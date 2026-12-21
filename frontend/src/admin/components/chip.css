@@ -1,0 +1,35 @@
+.ufa-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 99px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ufa-chip-pos {
+  background: var(--pos-bg);
+  color: var(--pos-text);
+}
+
+.ufa-chip-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.ufa-chip-neg {
+  background: var(--neg-bg);
+  color: var(--neg-text);
+}
+
+.ufa-chip-info {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.ufa-chip-muted {
+  background: var(--ui-row-hover);
+  color: var(--shell-text-body);
+}

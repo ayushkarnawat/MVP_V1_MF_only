@@ -1,3 +1,4 @@
+import gzip
 import io
 import uuid
 from datetime import date
@@ -12,12 +13,11 @@ from app.services.analytics import portfolio_disclosure_manual as manual
 
 
 def _cached_navall_text():
-    """The real AMFI NAVAll file kept by hand under backend/.cache (git-ignored). A clean checkout or CI has none:
-    skip these real-data checks there instead of failing (found 20 Nov: five tests failed in every fresh worktree)."""
-    path = Path(__file__).parents[3] / ".cache/amfi_navall/nav_all.txt"
-    if not path.exists():
-        pytest.skip(f"needs the saved AMFI file {path} (not in git)")
-    return path.read_text(encoding="utf-8")
+    """The committed real AMFI NAVAll snapshot (16 Dec 2026) that the run4c client checks read too, instead of
+    the hand-kept, git-ignored backend/.cache copy (skipped in a clean checkout, drifted with every refresh)."""
+    path = Path(__file__).parents[2] / "fixtures/portfolio_disclosures/amfi_navall_2026-12-16.txt.gz"
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        return handle.read()
 
 
 def seed(db, base='ITI Flexi Cap Fund', amc='ITI Mutual Fund'):

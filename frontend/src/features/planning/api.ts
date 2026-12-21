@@ -1,3 +1,4 @@
+import type { RateChangePP } from "@/lib/debtScenarioTypes";
 import { API_BASE_URL, ApiError, cachedFetch, parseErrorDetail } from "@/lib/apiClient";
 import { getToken } from "../auth/session";
 import type { ScenarioResult, ScenarioSummary } from "./types";
@@ -21,9 +22,13 @@ export async function listScenarios(curated: boolean, signal?: AbortSignal): Pro
 export async function getScenarioResult(
   scenarioId: string,
   signal?: AbortSignal,
-  memberId?: string
+  memberId?: string,
+  ratePp?: RateChangePP
 ): Promise<ScenarioResult> {
-  const query = memberId ? `?member_id=${encodeURIComponent(memberId)}` : "";
+  const parts: string[] = [];
+  if (memberId) parts.push(`member_id=${encodeURIComponent(memberId)}`);
+  if (ratePp) parts.push(`rate_pp=${encodeURIComponent(ratePp)}`);
+  const query = parts.length ? `?${parts.join("&")}` : "";
   const response = await authFetch(`/scenarios/${encodeURIComponent(scenarioId)}/results${query}`, signal);
   return response.json();
 }

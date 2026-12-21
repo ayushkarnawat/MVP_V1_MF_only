@@ -13,7 +13,7 @@ const route: ShellRoute = {
   scope: "none",
   status: "live",
   title: "Notifications",
-  page: () => import("../../features/profile-v2/pages/comingSoonPages").then(m => ({ default: m.NotificationsPage })),
+  page: () => import("../wrappers/NotificationsSettingsWrapper"),
 };
 
 export default route;

@@ -29,6 +29,12 @@ describe("LineAreaChart", () => {
     expect(screen.getByTestId("series-area-value").getAttribute("fill")).toMatch(/^url\(#.+-value\)$/);
   });
 
+  it("dashes only a series that asks for it", () => {
+    render(<LineAreaChart {...base} series={[base.series[0], { ...base.series[0], key: "peer", dashed: true }]} />);
+    expect(screen.getByTestId("series-line-peer").getAttribute("stroke-dasharray")).toBe("6 4");
+    expect(screen.getByTestId("series-line-value").hasAttribute("stroke-dasharray")).toBe(false);
+  });
+
   it("does not draw an area for a series without area", () => {
     render(<LineAreaChart {...base} series={[{ ...base.series[0], area: false }]} />);
     expect(screen.queryByTestId("series-area-value")).toBeNull();

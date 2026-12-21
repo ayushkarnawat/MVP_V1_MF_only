@@ -124,3 +124,28 @@ export function formatDecimal(value: string): string {
   const formatted = `${digits.slice(0, -2)}.${digits.slice(-2)}`;
   return negative && scaled !== 0n ? `-${formatted}` : formatted;
 }
+
+/** Exact multiplication for decimal-string rates and quantities, without rounding. */
+export function multiplyDecimalStrings(a: string, b: string): string {
+  const valid = /^[+-]?\d+(?:\.\d*)?$/;
+  if (!valid.test(a.trim()) || !valid.test(b.trim())) throw new Error("Invalid decimal");
+  const left = decimalParts(a.trim());
+  const right = decimalParts(b.trim());
+  const scale = left.fraction.length + right.fraction.length;
+  const product = BigInt(left.whole + left.fraction) * BigInt(right.whole + right.fraction);
+  const digits = product.toString().padStart(scale + 1, "0");
+  const fraction = scale ? digits.slice(-scale).replace(/0+$/, "") : "";
+  const whole = scale ? digits.slice(0, -scale) : digits;
+  return (product !== 0n && left.negative !== right.negative ? "-" : "") + whole + (fraction ? "." + fraction : "");
+}
+
+/** Rounds a non-negative or signed decimal string half-up (away from zero) to
+ * 2 places, exactly (BigInt), so it fits the API's 2-decimal Money fields. */
+export function roundToPaise(value: string): string {
+  const match = value.trim().match(/^([+-]?)(\d+)(?:\.(\d*))?$/);
+  if (!match) throw new Error("Invalid decimal");
+  const fraction = (match[3] ?? "").padEnd(3, "0");
+  const scaled = BigInt(match[2]) * 100n + BigInt(fraction.slice(0, 2)) + (fraction[2] >= "5" ? 1n : 0n);
+  const digits = scaled.toString().padStart(3, "0");
+  return `${match[1] === "-" && scaled !== 0n ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}

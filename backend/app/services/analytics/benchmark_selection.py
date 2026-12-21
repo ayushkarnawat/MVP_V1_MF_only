@@ -24,7 +24,7 @@ from typing import Callable
 from app.services.analytics.benchmark_names import canonical_index_name, normalise_benchmark_name
 from app.services.analytics.benchmark_notes import benchmark_note
 from app.services.analytics.scenario_asset_class import underlying_asset_class
-from app.services.dashboard.allocation_labels import asset_class_bucket
+from app.services.fund_classification import _legacy_heading_fallback, classify_fund, legacy_bucket
 
 # Same words as frontend/src/lib/benchmarkDisplay.ts (a test compares the two files).
 SOURCE_LABELS: dict[str, str] = {
@@ -137,14 +137,22 @@ _GOLD_OR_SILVER_NAME = re.compile(r"\b(gold|silver)\b", re.I)
 
 def _category_index_applies(category: str, scheme_name: str, row: CategoryRow) -> bool:
     wanted = "Debt-short" if row.bucket == "Hybrid" else "Equity"   # the only Hybrid row is arbitrage
-    if underlying_asset_class(category, scheme_name) != wanted:
+    underlying = underlying_asset_class(category, scheme_name)
+    # A category benchmark can still use a coarse statement heading when the
+    # name supplies no asset hint; its heading-only classifier remains unknown.
+    if underlying == "Other":
+        underlying = underlying_asset_class(category, "")
+    if underlying != wanted:
         return False
     return not (row.bucket == "Equity" and _GOLD_OR_SILVER_NAME.search(scheme_name))
 
 
-def category_row(category: str) -> CategoryRow | None:
+def category_row(category: str, scheme_name: str = "") -> CategoryRow | None:
     lower = category.lower()
-    bucket = asset_class_bucket(category)
+    # Legacy statement headings ("Equity Scheme - Mid cap", bare "EQUITY") are unknown to the strict classifier;
+    # keep their old keyword bucket here so they still get a category index.
+    fc = classify_fund(category, "")
+    bucket = legacy_bucket(_legacy_heading_fallback(fc, category), category)
     for row in CATEGORY_INDEX:
         if row.bucket == bucket and all(t in lower for t in row.tokens) and not any(t in lower for t in row.not_tokens):
             return row
@@ -183,7 +191,7 @@ def choose_benchmark(
 
     # 3. The category's standard index. A fund that names a benchmark we cannot match keeps the
     #    existing "closest" label (its own index is not held), shown with the name beside it.
-    row = category_row(category)
+    row = category_row(category, scheme_name)
     if row is not None and not _category_index_applies(category, scheme_name, row):
         row = None
     if row is not None and is_active(row.target):

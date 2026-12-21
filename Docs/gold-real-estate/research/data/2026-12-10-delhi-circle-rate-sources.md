@@ -1,0 +1,6 @@
+# Delhi circle rates: sources found 10 Dec 2026 (for Task M-2 and H-R6)
+- **Rates (scan, transcribed, owner spot-check pending):** https://revenue.delhi.gov.in/sites/default/files/revenue/revised_circle-rate-english0001.pdf (same file as `.../ereg/notification.pdf`); Gazette 22/09/2014, effective 23.09.2014. Residential land Rs/sqm: A 774000, B 245520, C 159840, D 127680, E 70080, F 56640, G 46200, H 23280. G and H cross-check against DDA's 2019 charges sheet. Draft CSV and spot-check sheet are beside this note.
+- **Colony to category map (text PDF, 46 pages, about 2,000 rows):** https://revenue.delhi.gov.in/sites/default/files/revenue/act/colony1.pdf (linked at revenue.delhi.gov.in/revenue/e-sub-registrar, S.No. 24). Built from a 2011 spreadsheet; whether it still matches current categories is not confirmed. Generic names ("Dwarka") recur across districts; "Dwarka Sector 10" is not listed on its own.
+- **Revision status:** no official notification after 2014 found. Press (Oct 2025 to 29 Oct 2026) says a revision is under way and "soon". The 2014 rates look in force on 10 Dec 2026 but that is unconfirmed by an official source.
+- Sanity pair: Vasant Vihar = A (774000); Dwarka (the main entry) = D (127680).
+- Downloaded copies (untrusted) were in the session scratchpad `delhi_cat\`, not in the repo.

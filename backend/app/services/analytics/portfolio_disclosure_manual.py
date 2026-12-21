@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import io
 import zipfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import PureWindowsPath
 
 from sqlalchemy.orm import Session
@@ -16,7 +16,8 @@ from sqlalchemy.orm import Session
 from app.models.enums import DisclosureBatchStatus as Status
 from app.models.reference import DisclosureBatch, Scheme
 from app.services.analytics.amfi_factsheet_client import build_families
-from app.services.analytics.portfolio_disclosure_client import _filename_as_of_date, _latest_month_end, _plan_matches, LocatedFile
+from app.services.analytics.portfolio_disclosure_client import _alert, _filename_as_of_date, _latest_month_end, _plan_matches, LocatedFile
+from app.services.analytics.debt_file_alerts import debt_house_alerts
 from app.services.analytics.portfolio_disclosure_parsing import extract_zip_members, parse_workbook, read_index_sheet, sniff_workbook_format
 from app.services.analytics.portfolio_disclosure_resolvers import AMC_DISCLOSURE_RESOLVERS, DisclosureResolverKind
 from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch
@@ -47,6 +48,7 @@ def manual_queue_summary(db: Session, today: date | None = None) -> dict[str, in
 
 def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes]],
                         as_of: date | None, today: date, *, allow_old: bool = False, allow_any_date: bool = False) -> dict[str, int]:
+    started = datetime.now(timezone.utc)  # debt footer e-mails: once per house per disclosure month
     entry = AMC_DISCLOSURE_RESOLVERS.get(amc_name)
     if entry is None or entry.kind is not DisclosureResolverKind.MANUAL:
         raise ValueError(f'{amc_name!r} is not a manual-import AMC')
@@ -104,6 +106,10 @@ def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes
                     family, method, confidence = match
                     written += write_disclosure_batch(db, family, disclosed, amc_name,
                         'manual:'+filename, sheet.holdings, method, confidence,
-                        declared_total=sheet.declared_total)
+                        declared_total=sheet.declared_total, footer=sheet.footer)
                     matched += 1
+    if written:
+        for period in sorted({item[2] for item in prepared}):
+            for line in debt_house_alerts(db, amc_name, period, since=started):
+                _alert("ALL", "debt_columns", line)
     return {'matched': matched, 'unmatched': unmatched, 'schemes_written': written}

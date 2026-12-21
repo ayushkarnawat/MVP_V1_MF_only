@@ -14,6 +14,7 @@ category, refused when the runner-up is within 0.05."""
 from __future__ import annotations
 
 import html
+import asyncio
 import inspect
 import json
 import logging
@@ -27,6 +28,8 @@ from decimal import Decimal
 from difflib import SequenceMatcher
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 import pypdfium2 as pdfium
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -38,6 +41,8 @@ from app.services.analytics.fund_manager_layouts import SchemePage, LAYOUTS, Wor
 from app.services.analytics.benchmark_layouts import NEEDS_BOXES as BENCHMARK_NEEDS_BOXES, read_benchmarks
 from app.services.analytics.fund_manager_resolvers import AMC_RESOLVERS, ResolverEntry, ResolverKind
 from app.services.analytics.fund_valuation_layouts import NEEDS_BOXES, ValuationReading, read_valuation
+from app.services.analytics.fund_debt_layouts import DebtReading, read_debt_numbers
+from app.services.explore.scheme_facts_extract import MAX_DOCUMENT_BYTES
 
 MATCH_METHOD_ISIN = "ISIN"
 MATCH_METHOD_EXACT = "EXACT"
@@ -333,7 +338,7 @@ async def _fetch_amfi_directory() -> dict[str, str]:
     """{AMFI company name: factsheet landing URL}, re-fetched every run (AMCs move their
     pages). Keys are AMFI's company names ("Aditya Birla Sun Life AMC Limited"), which the
     registry maps to our fund-house names -- `schemes.amc_name` never appears here."""
-    async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("amfi_factsheet_directory"), timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as client:
         resp = await client.get(AMFI_FACTSHEET_DIRECTORY_URL)
         resp.raise_for_status()
     return _parse_amfi_directory_payload(resp.text)
@@ -477,8 +482,8 @@ async def _static_link_candidates(client: httpx.AsyncClient, landing_url: str, l
             # document ids (HSBC's UUIDs) carry year-like digits unrelated to the factsheet's month.
             named = f"{urllib.parse.unquote(urllib.parse.urlparse(href).path.rsplit('/', 1)[-1])} {text}"
             when = _link_date(named) if _link_date(named)[0] else _link_date(joined)
-            if urllib.parse.urlparse(landing_url).hostname == "www.zerodhafundhouse.com":
-                # This site's published filenames use "Factsheet - Aug 26.pdf".
+            if urllib.parse.urlparse(landing_url).hostname in {"www.zerodhafundhouse.com", "www.zerodhacasefunds.com"}:
+                # This site's published filenames use "Factsheet - Aug 26.pdf" (moved to zerodhacasefunds.com, Dec 2026).
                 short = re.search(r"Factsheet\s*-\s*([A-Za-z]+)\s+(\d{2})\.pdf", named, re.I)
                 if short and short.group(1)[:3].lower() in _MONTHS:
                     when = (2000 + int(short.group(2)), _MONTHS[short.group(1)[:3].lower()])
@@ -540,6 +545,24 @@ def _latest_as_on(pages: list[str], today: date | None = None) -> date | None:
     if today is not None:
         found = [d for d in found if d <= today + timedelta(days=7)]
     return max(found) if found else None
+
+
+def debt_factsheet_periods(pages: list[str], today: date, as_on_pattern: str | None = None) -> dict[str, date]:
+    by_file: dict[str, list[str]] = {}
+    sources = pages.source_files if isinstance(pages, FactsheetPages) else [""] * len(pages)
+    for source, page in zip(sources, pages):
+        by_file.setdefault(source, []).append(page)
+    periods = {}
+    for source, texts in by_file.items():
+        if as_on_pattern is None:
+            period = _latest_as_on(texts, today)
+        else:
+            dates = [_parse_managing_since(match.group(1)) for text in texts
+                     for match in re.finditer(as_on_pattern, text, re.I)]
+            period = max((value for value in dates if value is not None and value <= today + timedelta(days=7)), default=None)
+        if period is not None:
+            periods[source] = period
+    return periods
 
 
 def _read_schemes(reader, text: str, words: list[Word] | None = None) -> list[SchemePage]:
@@ -689,21 +712,38 @@ def import_benchmarks(db: Session, amc: str, readings, verified_on: date) -> tup
 
 
 def import_reported_valuation(
-    db: Session, amc: str, readings: list[ValuationReading], reference_period: date,
+    db: Session, amc: str, readings: list[ValuationReading | DebtReading], reference_period: date,
+    *, debt_periods: dict[str, date] | None = None,
 ) -> tuple[int, int]:
     """Upsert reported metrics without committing; the caller owns the AMC transaction."""
-    if not readings:
+    if not any(isinstance(reading, ValuationReading) for reading in readings):
         previous = (reference_period.replace(day=1) - timedelta(days=1)).replace(day=1)
         had_values = (db.query(SchemeReportedValuation.id)
                       .join(Scheme, Scheme.id == SchemeReportedValuation.scheme_id)
                       .filter(Scheme.amc_name == amc,
-                              SchemeReportedValuation.reference_period == previous).first())
+                              SchemeReportedValuation.reference_period == previous,
+                              SchemeReportedValuation.metric.in_(("pe", "pb"))).first())
         if had_values:
             _alert(amc, "valuation_missing", "No reported P/E or P/B values; last month had values")
+    if not readings:
         return 0, 0
     families = build_families(db.query(Scheme).filter(Scheme.amc_name == amc).all())
     matched, unmatched, pending = set(), 0, {}
     for reading in readings:
+        period = reference_period
+        if isinstance(reading, DebtReading):
+            if debt_periods is not None:
+                period = debt_periods.get(reading.source_file)
+                if period is None:
+                    continue
+            metrics = (("portfolio_ytm", reading.ytm, "not_stated"),
+                       ("modified_duration", reading.modified_duration, "not_stated"),
+                       ("macaulay_duration", reading.macaulay_duration, "not_stated"),
+                       ("average_maturity", reading.average_maturity, "not_stated"))
+            reading_method = "factsheet"
+        else:
+            metrics = (("pe", reading.pe, reading.pe_basis), ("pb", reading.pb, reading.pb_basis))
+            reading_method = reading.method
         results = match_scheme_families(SchemePage(reading.heading, []), families)
         # Reported figures must never be attached to a similar but different
         # scheme: keep the shared matcher's exact aliases/variant handling,
@@ -715,20 +755,22 @@ def import_reported_valuation(
             continue
         for family, _, _ in results:
             for scheme in family.schemes:
-                for metric, value, basis in (("pe", reading.pe, reading.pe_basis), ("pb", reading.pb, reading.pb_basis)):
+                for metric, value, basis in metrics:
                     if value is None:
                         continue
-                    key = (scheme.id, reference_period, metric)
+                    key = (scheme.id, period, metric)
                     row = pending.get(key)
                     if row is None:
                         row = db.query(SchemeReportedValuation).filter_by(
-                            scheme_id=scheme.id, reference_period=reference_period, metric=metric,
+                            scheme_id=scheme.id, reference_period=period, metric=metric,
                         ).one_or_none()
                         if row is None:
-                            row = SchemeReportedValuation(scheme_id=scheme.id, reference_period=reference_period, metric=metric)
+                            row = SchemeReportedValuation(scheme_id=scheme.id, reference_period=period, metric=metric)
                             db.add(row)
                         pending[key] = row
-                    row.value, row.basis, row.method = value, basis, reading.method
+                    if isinstance(reading, DebtReading) and row.method == "file_footer":
+                        continue
+                    row.value, row.basis, row.method = value, basis, reading_method
                     row.source_file, row.page = reading.source_file, reading.page
                     row.parsed_at = datetime.now(timezone.utc)
             matched.add((family.amc_name, family.base_name))
@@ -743,6 +785,30 @@ def _families_matched_last_month(db: Session, amc_name: str, reference_period: d
         .filter(Scheme.amc_name == amc_name, SchemeFundManager.reference_period == previous)
         .scalar() or 0
     )
+
+
+def _save_factsheet_pdf(entry: ResolverEntry, url: str, today: date, pdf: bytes) -> None:
+    if len(pdf) > MAX_DOCUMENT_BYTES:
+        logger.warning('factsheet document archive skipped: exceeds extractor size limit (%s bytes)', MAX_DOCUMENT_BYTES)
+        return
+    try:
+        # Local import avoids the disclosure client's build_families import cycle.
+        from app.services.analytics.portfolio_disclosure_client import save_scheme_document
+
+        amc_key = next((name for name, registered in AMC_RESOLVERS.items()
+                        if registered == entry), entry.directory_name)
+        filename = urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit('/', 1)[-1]) or 'factsheet.pdf'
+        if not filename.lower().endswith('.pdf'):
+            filename += '.pdf'
+        year, month = _link_date(filename)
+        period = today.replace(day=1)
+        if 2015 <= year <= today.year and 1 <= month <= 12:
+            candidate_month = date(year, month, 1)
+            if candidate_month <= period:
+                period = candidate_month
+        save_scheme_document(amc_key, 'factsheet', period, filename, pdf)
+    except Exception:
+        logger.warning('factsheet document archive failed', exc_info=True)
 
 
 async def _resolve_and_read(client, entry: ResolverEntry, directory: dict[str, str], reader, today: date) -> tuple[list[str] | None, str]:
@@ -774,6 +840,16 @@ async def _resolve_and_read(client, entry: ResolverEntry, directory: dict[str, s
                 pages = FactsheetPages(pages, extract_page_words(pdf))
             ok, reason = looks_like_current_factsheet(pages, reader, today, as_on_pattern=entry.as_on_pattern, min_schemes=entry.min_schemes)
             if ok:
+                try:
+                    from app.services.analytics import portfolio_disclosure_client as archive
+                    if not archive._RAW_ARCHIVE_DISABLED:
+                        await asyncio.wait_for(
+                            asyncio.to_thread(_save_factsheet_pdf, entry, url, today, pdf), timeout=60)
+                except TimeoutError:
+                    archive._RAW_ARCHIVE_DISABLED = True
+                    logger.warning('factsheet document archive timeout after 60 seconds; disabled for this run')
+                except Exception:
+                    logger.warning('factsheet document archive failed', exc_info=True)
                 combined.extend(pages)
                 words.extend(pages.words if needs_boxes else [[] for _ in pages])
                 source_files.extend([url] * len(pages))
@@ -1032,6 +1108,8 @@ _MIN_DIRECTORY_ENTRIES = 40  # 57 AMCs on 9 Oct
 
 
 async def refresh_fund_managers(db: Session) -> FundManagerRefreshResult:
+    from app.services.analytics import portfolio_disclosure_client
+    portfolio_disclosure_client._RAW_ARCHIVE_DISABLED = False
     started = time.perf_counter()
     try:
         directory = await _fetch_amfi_directory()
@@ -1047,7 +1125,7 @@ async def refresh_fund_managers(db: Session) -> FundManagerRefreshResult:
     reference_period = today.replace(day=1)
     amcs_processed = amcs_failed = schemes_matched = schemes_unmatched = 0
 
-    async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("amfi_factsheets"), timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as client:
         for amc_name, entry in AMC_RESOLVERS.items():
             # Manual AMCs come in through the CLI; an AMC without a reader isn't onboarded yet
             # (Task 8) -- its schemes show as "not available yet", never guessed.
@@ -1062,7 +1140,9 @@ async def refresh_fund_managers(db: Session) -> FundManagerRefreshResult:
                     continue
                 matched, unmatched = import_pages(db, amc_name, pages, reader, reference_period)
                 readings = read_valuation(entry.layout, pages, getattr(pages, "words", None))
-                import_reported_valuation(db, amc_name, readings, reference_period)
+                readings += read_debt_numbers(entry.layout, pages, getattr(pages, "words", None))
+                import_reported_valuation(db, amc_name, readings, reference_period,
+                                          debt_periods=debt_factsheet_periods(pages, today, entry.as_on_pattern))
                 import_benchmarks(db, amc_name, read_benchmarks(entry.layout, pages, getattr(pages, "words", None)), today)
                 await commit_off_loop(db)  # per AMC: a later AMC failing never undoes this one
                 last = _families_matched_last_month(db, amc_name, reference_period)

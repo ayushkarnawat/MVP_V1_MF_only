@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeResponse } from "@/features/auth/types";
 import { getLegalDocuments, getMyConsents } from "@/features/legal/api";
+import { getVaultConsentStatus } from "@/features/mutual-funds/vault/vaultApi";
 import { DOCS } from "@/features/legal/testFixtures";
 import { buildRegistry } from "@/shell/registry/buildRegistry";
 import { renderInShell } from "@/shell/testing";
@@ -15,13 +16,20 @@ const auth = vi.hoisted(() => ({
   refreshMe: vi.fn(),
   requestAccountDeletion: vi.fn(),
 }));
-vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/features/auth/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 // The terms block is the existing section, unchanged; it reads the legal documents through this module.
 vi.mock("@/features/legal/api", async importOriginal => ({
   ...(await importOriginal<typeof import("@/features/legal/api")>()),
   getLegalDocuments: vi.fn(),
   getMyConsents: vi.fn(),
 }));
+
+vi.mock("@/features/mutual-funds/vault/vaultApi", () => ({
+  getVaultConsentStatus: vi.fn(),
+  withdrawVaultConsent: vi.fn(),
+  deleteVaultDocumentsNow: vi.fn(),
+}));
+const NO_VAULT = { storing: "none", forwarding: "none", withdrawn_at: null, delete_after: null, documents_left: 0, on_hold: false } as const;
 
 const LIVE_ROUTES = buildRegistry().map(route => route.id.startsWith("profile") ? { ...route, status: "live" as const } : route);
 
@@ -42,6 +50,7 @@ beforeEach(() => {
   auth.requestAccountDeletion.mockResolvedValue(undefined);
   vi.mocked(getLegalDocuments).mockResolvedValue(DOCS);
   vi.mocked(getMyConsents).mockResolvedValue(CONSENTS_FIXTURE);
+  vi.mocked(getVaultConsentStatus).mockResolvedValue(NO_VAULT);
 });
 
 describe("DataPrivacyPage: the page", () => {
@@ -69,10 +78,22 @@ describe("DataPrivacyPage: the page", () => {
     expect(auth.refreshMe).not.toHaveBeenCalled();
   });
 
-  it("offers no export and no consent withdrawal (both wait for the lawyer)", async () => {
+  it("offers no export, and no withdrawal for an account that never used the Vault (the sign-up consents wait for the lawyer)", async () => {
     mount();
     await ready();
+    await waitFor(() => expect(getVaultConsentStatus).toHaveBeenCalledTimes(1));
     expect(content().textContent).not.toMatch(/export|withdraw|download my data/i);
+  });
+
+  it("adds the Vault consents card, with its Withdraw buttons, after the consents once the Vault was agreed to", async () => {
+    vi.mocked(getVaultConsentStatus).mockResolvedValue({ ...NO_VAULT, storing: "given", forwarding: "given", documents_left: 2 });
+    mount();
+    await ready();
+    await screen.findByTestId("vault-consents-card");
+    const headings = within(content()).getAllByRole("heading", { level: 2 }).map(heading => heading.textContent);
+    expect(headings).toEqual(["Terms of Service", "Your consents", "Vault consents", "What we store", "Delete account"]);
+    expect(within(screen.getByTestId("vault-consents-card")).getAllByRole("button", { name: "Withdraw" })).toHaveLength(2);
+    expect(content().textContent).not.toMatch(/export|download my data/i);
   });
 });
 

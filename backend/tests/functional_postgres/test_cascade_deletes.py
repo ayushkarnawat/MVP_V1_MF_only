@@ -23,10 +23,11 @@ def postgres_url():
 
 def _migrate(postgres_url: str, monkeypatch) -> None:
     monkeypatch.setenv("DATABASE_URL", postgres_url)
-    subprocess.run(
+    reset = subprocess.run(
         [sys.executable, "-m", "alembic", "downgrade", "base"],
         cwd=BACKEND_DIR, capture_output=True, text=True,
     )
+    assert reset.returncode == 0, reset.stderr
     result = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=BACKEND_DIR, capture_output=True, text=True,

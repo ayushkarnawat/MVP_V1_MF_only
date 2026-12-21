@@ -10,7 +10,7 @@ BENCHMARK_LABELS: dict[str, str] = {spec.key: index_label(spec.key) for spec in 
 
 
 def benchmark_for(scheme: Scheme) -> BenchmarkIndex | None:
-    if asset_class_bucket(scheme.sebi_category) != "Equity":
+    if asset_class_bucket(scheme.sebi_category, scheme.name) != "Equity":
         return None
     return _benchmark_index_for_category(scheme.sebi_category)
 

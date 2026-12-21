@@ -22,13 +22,41 @@ export interface FolioSlice {
   value: string | null;
 }
 export interface OpeningLotInfo { units: string; since: string; cost_source: "cas_cost" | "nav_on_start" | "manual" }
-export interface HoldingRow {
+// P5 Task 4 contract, pending captured route samples. Optional additions preserve older payloads.
+export type HoldingStatus = "held" | "matured" | "wound_up" | "side_pocket" | "no_price";
+export interface SegregationBlock {
+  date: string;
+  original_cost: string;
+  main_nav: string | null;
+  pocket_nav: string | null;
+  main_cost: string | null;
+  pocket_cost: string | null;
+  main_share_pct: string | null;
+  parent_scheme_id: string | null;
+  approximate?: boolean;
+}
+export interface NotCountedFund {
+  scheme_id: string;
+  name: string;
+  last_nav_date: string | null;
+  reason: string;
+}
+export interface HoldingStatusFields {
+  status?: HoldingStatus;
+  maturity_date?: string | null;
+  maturity_approximate?: boolean;
+  segregation?: SegregationBlock | null;
+}
+export interface HoldingRow extends HoldingStatusFields {
   folios?: FolioSlice[];
   opening_lot?: OpeningLotInfo | null;
   scheme_id: string;
   scheme_name: string;
   amc_name?: string;
   asset_class?: string;
+  debt_type?: string | null;
+  class_source?: string;
+  low_confidence?: boolean;
   household_member_id: string;
   household_member_name: string;
   plan_type: PlanType;
@@ -59,11 +87,14 @@ export interface ConsolidatedHoldingChild extends Omit<HoldingRow, "average_nav"
   xirr_caution?: XirrCaution | null;
   since_purchase_return?: string | null;
 }
-export interface ConsolidatedHolding {
+export interface ConsolidatedHolding extends HoldingStatusFields {
   scheme_id: string;
   scheme_name: string;
   amc_name: string;
   asset_class: string;
+  debt_type?: string | null;
+  class_source?: string;
+  low_confidence?: boolean;
   plan_type: PlanType;
   plan_verified: boolean;
   sebi_category: string | null;
@@ -120,6 +151,11 @@ export interface SipMonthlyRow {
 }
 
 export interface RealizedFund {
+  closed_reason?: "matured" | null;
+  maturity_date?: string | null;
+  payout?: string | null;
+  gain?: string | null;
+  xirr?: string | null;
   scheme_id: string;
   scheme_name: string;
   household_member_id: string;
@@ -135,6 +171,7 @@ export interface FamilyMemberStatus { id: string; name: string; has_data: boolea
 export interface XirrDisclaimer { alt_xirr: string | null; opening_cost_share: string }
 
 export interface AggregateHoldingsResponse {
+  not_counted?: NotCountedFund[];
   consolidated?: ConsolidatedHolding[] | null;
   members: FamilyMemberStatus[];
   holdings: HoldingRow[];
@@ -149,9 +186,12 @@ export interface AggregateHoldingsResponse {
   current_holdings_since_purchase?: string | null;
   lifetime_xirr_disclaimer?: XirrDisclaimer | null;
   current_holdings_xirr_disclaimer?: XirrDisclaimer | null;
+  /** True when any lot in these figures is an opening-balance lot. */
+  has_opening_lot?: boolean;
   realized_summary?: RealizedSummary;
 }
 export interface MemberHoldingsResponse {
+  not_counted?: NotCountedFund[];
   holdings: HoldingRow[];
   lifetime_xirr: string | null;
   current_holdings_xirr: string | null;
@@ -164,6 +204,8 @@ export interface MemberHoldingsResponse {
   current_holdings_since_purchase?: string | null;
   lifetime_xirr_disclaimer?: XirrDisclaimer | null;
   current_holdings_xirr_disclaimer?: XirrDisclaimer | null;
+  /** True when any lot in these figures is an opening-balance lot. */
+  has_opening_lot?: boolean;
   realized_summary?: RealizedSummary;
 }
 export interface AggregateAllocationResponse { members: FamilyMemberStatus[]; allocation: AllocationSummary }
@@ -232,7 +274,7 @@ export interface CoverageGapItem {
 // ---- analytics (GET /analytics/{scope}) ----
 export const ANALYTICS_SECTION_NAMES = [
   "allocation", "ter", "ter_direct_regular", "benchmark", "benchmark_funds", "category_ranking", "ranking",
-  "score", "investment_withdrawal", "fund_manager", "stock_holdings", "cap_allocation", "asset_allocation",
+  "investment_withdrawal", "fund_manager", "stock_holdings", "cap_allocation", "asset_allocation",
   "overlap", "valuation",
 ] as const;
 export type AnalyticsSectionName = (typeof ANALYTICS_SECTION_NAMES)[number];
@@ -385,7 +427,7 @@ export interface CapAllocationSummary {
   hide_headlines: boolean;
   excluded_share: string;
 }
-export type AssetClassKey = "equity" | "debt" | "gold" | "cash_like" | "real_estate" | "others";
+export type AssetClassKey = "equity" | "debt" | "arbitrage" | "gold" | "cash_like" | "real_estate" | "others";
 /** ASKS-FE-M (C160): a fund inside one asset class. `percentage` is the share of that class (positive parts only), not of the portfolio. */
 export interface AssetAllocationClassFund { scheme_id: string; scheme_name: string; value: string; percentage: string }
 export interface AssetAllocationClass {
@@ -401,7 +443,39 @@ export interface AssetAllocationVariant {
   equity_outer: AssetAllocationOuter[];
   cap_allocation: CapAllocationSummary;
 }
+// Captured allocation route contract (fixtures/wire/asset_allocation_debt.json).
+export interface DebtAllocationRow { key: string; label: string; percentage: string }
+export interface DebtTypeRow {
+  key: string;
+  label: string;
+  value: string;
+  percentage: string;
+  funds: AssetAllocationClassFund[];
+}
+export interface DebtCoverage { funds_total: number; funds_looked_through: number }
+export interface DebtMetricCoverage { funds_total: number; funds_with_metric: number; value_pct: string }
+export interface DebtLookThrough {
+  by_type: DebtTypeRow[];
+  by_maturity: DebtAllocationRow[];
+  credit_funds: DebtCreditFundRow[];
+  by_rating: DebtAllocationRow[];
+  weighted_ytm: string | null;
+  weighted_modified_duration: string | null;
+  rate_shock_1pct: string | null;
+  ytm_coverage?: DebtMetricCoverage;
+  duration_coverage?: DebtMetricCoverage;
+  coverage: DebtCoverage;
+}
+// AL/04 AA-or-lower rows per fund.
+export interface DebtCreditFundRow {
+  scheme_id: string;
+  scheme_name: string;
+  debt_type: string;
+  value: string;
+  percentage: string;
+}
 export interface AssetAllocationSummary {
+  debt?: DebtLookThrough | null;
   as_disclosed: AssetAllocationVariant;
   arbitrage_as_cash: AssetAllocationVariant;
   total_portfolio_value: string;
@@ -569,7 +643,7 @@ export interface OverlapSummary {
 }
 
 // ---- MF-C: Other Analytics (backend: ValuationSummary, WeightedTerSummary, DirectRegularTerComparison, CategoryRankingSummary,
-// PortfolioScoreSummary, FundRankingSummary) ----
+// PerformanceRankingResult) ----
 export interface ValuationMissingStock { isin: string | null; instrument_name: string; exposure_value: string; percentage_equity: string; reason: string }
 export interface ValuationValue {
   value: string | null;
@@ -673,62 +747,6 @@ export interface CategoryRankRow {
   category_avg_funds_without_size?: number;
 }
 export interface CategoryRankingSummary { funds: CategoryRankRow[] }
-export interface FundScoreRow {
-  scheme_id: string;
-  scheme_name: string;
-  category_unavailable: boolean;
-  insufficient_history: boolean;
-  thin_category: boolean;
-  /** Backend convention: 5 is the best tier. The page shows 6 minus this, so Tier 1 is best. */
-  risk_adjusted_tier: number | null;
-  cost_adjustment: string | null;
-  final_score: string | null;
-  return_percentile: string | null;
-  risk_percentile: string | null;
-  consistency_hit_rate: string | null;
-  scheme_return?: string | null;
-  category_avg_return?: string | null;
-  downside_deviation?: string | null;
-  category_avg_downside_deviation?: string | null;
-  consistency_hits?: number | null;
-  consistency_total_windows?: number | null;
-}
-export interface PortfolioScoreSummary {
-  funds: FundScoreRow[];
-  weighted_score: string | null;
-  covered_value: string;
-  total_value: string;
-  uncovered_schemes: string[];
-}
-export interface FundRankingNeighbor { scheme_id: string; scheme_name: string; category_rank: number; composite_score: string }
-export interface FundRankingComponent { percentile: string | null; raw: string | null }
-export interface FundRankingComponents {
-  return_3y: FundRankingComponent;
-  return_5y: FundRankingComponent;
-  category_relative: FundRankingComponent;
-  low_volatility: FundRankingComponent;
-  low_ter: FundRankingComponent;
-}
-export interface FundRankingRow {
-  scheme_id: string;
-  scheme_name: string;
-  category_name: string | null;
-  category_unavailable: boolean;
-  insufficient_history: boolean;
-  thin_category: boolean;
-  too_few_peers: boolean;
-  composite_score: string | null;
-  category_rank: number | null;
-  category_size: number;
-  category_universe_size: number;
-  percentile: string | null;
-  return_1y: string | null;
-  ranked_as: string | null;
-  neighbors: FundRankingNeighbor[];
-  components: FundRankingComponents;
-  horizons?: Partial<Record<"1y" | "3y" | "5y", PeriodReturn>>;
-  plan_type?: string | null;
-}
 export type PerformancePeriod = "1Y" | "3Y" | "5Y";
 export interface PeriodRank {
   rank: number | null;
@@ -746,7 +764,6 @@ export interface PerformanceRankingFund {
 }
 export interface PerformanceRankingResult { funds: PerformanceRankingFund[] }
 
-export interface FundRankingSummary { funds: FundRankingRow[] }
 
 /** What useMfAnalytics(name) returns as `data`. Sections the later bundles use are typed loosely until then. */
 export interface SectionPayloads {
@@ -756,7 +773,6 @@ export interface SectionPayloads {
   ter_direct_regular: DirectRegularTerComparison;
   category_ranking: CategoryRankingSummary;
   ranking: PerformanceRankingResult;
-  score: PortfolioScoreSummary;
   benchmark: PortfolioBenchmarkSummary;
   benchmark_funds: FundVsBenchmarkSummary;
   investment_withdrawal: InvestmentWithdrawalResult;
@@ -769,7 +785,7 @@ export interface SectionPayloads {
 export type SectionPayload<S extends AnalyticsSectionName> = S extends keyof SectionPayloads ? SectionPayloads[S] : Record<string, unknown>;
 
 // ---- view types ----
-export type MfTabId = "overview" | "performance" | "allocation" | "holdings" | "transactions" | "overlap" | "analytics";
+export type { MfTabId } from "../../lib/pageSections";
 export type MfScopeArg = { viewMode: "aggregate" | "member"; memberId: string | null };
 export interface Load<T> { status: "loading" | "data" | "error"; data: T | null; retry: () => void }
 export interface XirrBundle {
@@ -783,5 +799,65 @@ export interface XirrBundle {
   lifetime_since_purchase?: string | null;
   current_holdings_since_purchase?: string | null;
   disclaimers: { lifetime: XirrDisclaimer | null; current: XirrDisclaimer | null };
+  has_opening_lot?: boolean;
 }
 export interface Slice { key: string; label: string; value: string; pct: string; color: string }
+
+// ---- PA-12: portfolio synopsis (PA-10/11 response mirror) ----
+export interface FigureBasis { method: string; source: "holdings" | "disclosures"; as_of: string | null }
+export interface CountFigure extends FigureBasis { value: number }
+export interface SynopsisRanked extends FigureBasis { name: string; value: string; pct: string; bar_pct: string }
+export interface FundWeight extends FigureBasis { scheme_id: string; fund_name: string; value: string; pct: string; member_names: string[] }
+export interface LargestFund extends FundWeight { folio_count: number; is_only_fund: boolean }
+export interface SmallHoldings extends FigureBasis {
+  line_pct: string;
+  items: FundWeight[];
+  weights: FundWeight[];
+  smallest: FundWeight | null;
+  total_value: string;
+  total_pct: string;
+}
+export interface SynopsisMemberShare extends FigureBasis { member_id: string; name: string; value: string; pct: string; selected: boolean }
+export interface SynopsisMixItem extends FigureBasis { key: "equity" | "debt" | "gold" | "others"; value: string; pct: string }
+export interface SourceGroup { source: "cas" | "mfcentral"; member_names: string[]; as_of: string }
+export interface StaleMember { member_id: string; name: string; days: number; last_date: string }
+export interface SynopsisPlanSplitEntry { value: string; pct: string }
+export interface SynopsisPlanSplit { direct: SynopsisPlanSplitEntry; regular: SynopsisPlanSplitEntry; unclassified: SynopsisPlanSplitEntry }
+export interface SynopsisSips { active_count: number; monthly_total: string }
+export interface SynopsisOut {
+  plan_split: SynopsisPlanSplit | null;
+  sips: SynopsisSips;
+  unique_funds: CountFigure;
+  folio_count: CountFigure;
+  fund_house_count: CountFigure;
+  member_count: CountFigure;
+  top_amcs: SynopsisRanked[];
+  top_stocks: { items: SynopsisRanked[]; coverage_pct: string; coverage_low: boolean; unpublished_fund_count: number } | null;
+  largest_fund: LargestFund | null;
+  asset_mix: FigureBasis & { items: SynopsisMixItem[] };
+  member_shares: SynopsisMemberShare[];
+  selected_member_id: string | null;
+  small_holdings: SmallHoldings;
+  sources: SourceGroup[];
+  stale: StaleMember[];
+}
+export interface SynopsisResponse {
+  scope: "aggregate" | "member";
+  member_id: string | null;
+  nav_as_of: string | null;
+  partial: boolean;
+  missing_funds: { scheme_id: string; name: string }[];
+  computed_at: string;
+  members: FamilyMemberStatus[] | null;
+  insights: {
+    largest_holding: { scheme_id: string; fund_name: string; amc_name: string; value: string; pct_of_portfolio: string } | null;
+    spread: { fund_count: number; amc_count: number };
+    plan_split: SynopsisPlanSplit | null;
+    largest_amc: { amc_name: string; value: string; pct_of_portfolio: string; fund_count: number } | null;
+    sips: SynopsisSips;
+  };
+  synopsis: SynopsisOut | null;
+  empty: boolean;
+  empty_reason: "no_holdings" | "no_prices" | null;
+  total_value: string;
+}

@@ -1,5 +1,5 @@
 import { compareDecimalStrings, sumDecimalStrings } from "../../../lib/decimal";
-import { percentOf, slugify } from "../mfCopy";
+import { CLASSIFICATION_COPY, percentOf, slugify } from "../mfCopy";
 import type {
   AnalyticsAllocationBucket,
   AssetAllocationClassFund,
@@ -21,6 +21,7 @@ export interface AnalyticsCardProps<T> {
 export const ASSET_LABELS: Record<AssetClassKey, string> = {
   equity: "Equity",
   debt: "Debt",
+  arbitrage: CLASSIFICATION_COPY.arbitrageSlice,
   gold: "Gold",
   cash_like: "Cash-like",
   real_estate: "Real Estate (REITs and InvITs)",

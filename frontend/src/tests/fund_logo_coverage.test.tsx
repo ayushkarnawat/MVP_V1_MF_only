@@ -134,7 +134,7 @@ describe("SchemeLogo and AMC logo map", () => {
 describe("T7.1 worklist coverage — every listed component renders SchemeLogo when naming a fund or AMC", () => {
   it("allocation cards render SchemeLogo on drill-downs and By AMC rows", () => {
     const assetData = fb.assetAllocation();
-    assetData.as_disclosed.classes[0].funds = [
+    assetData.arbitrage_as_cash.classes[0].funds = [
       { scheme_id: "S-KOTAK", scheme_name: "Kotak Multi Cap Fund", value: "1000", percentage: "100" },
     ];
     const assetView = renderInShell(<AssetClassCard state="ready" data={assetData} onRetry={vi.fn()} />);

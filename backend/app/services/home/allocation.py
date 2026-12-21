@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timezone
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Literal
@@ -15,13 +15,14 @@ from app.services.dashboard.allocation_labels import asset_class_bucket
 from app.services.dashboard.holdings import compute_holdings
 from app.services.home.movers import spread_cents
 from app.services.home.stored import load_fresh_sections, scope_key_for
+from app.services.dashboard.schemas import NotCountedFund, not_counted_funds
 
 
 ALLOCATION_CLASSES: tuple[tuple[str, str, Literal["live", "coming_soon"]], ...] = (
     ("equity", "Equity", "live"),
     ("debt", "Debt", "live"),
     ("gold", "Gold", "live"),
-    ("real_estate", "Real Estate (REITs and InvITs)", "live"),
+    ("real_estate", "Real Estate (property and REITs)", "live"),
     ("others", "Others", "live"),
     ("direct_stocks", "Direct stocks", "coming_soon"),
     ("fds_bonds", "FDs and bonds", "coming_soon"),
@@ -89,6 +90,15 @@ class Allocation:
     mix_as_of: date | None
     mix_computed_at: datetime | None
     members: tuple[MemberShare, ...] | None
+    not_counted: tuple[NotCountedFund, ...] = ()
+    by_source: Mapping[str, Mapping[str, Decimal]] = field(default_factory=dict)
+    tracked_wealth: Decimal | None = None
+    footnotes: tuple[str, ...] = ()
+    rough_entry_count: int = 0
+    performance_value: Decimal | None = None
+    performance_excluded_value: Decimal = Decimal("0")
+    # Net (after loans) property class total; classes[].value stays gross. None for MF-only payloads.
+    real_estate_net: Decimal | None = None
 
 
 def _zero(value: Decimal) -> Decimal:
@@ -157,14 +167,21 @@ def parse_stored_allocation(
     )
 
 
-def bucket_class(sebi_category: str) -> Literal["equity", "debt", "gold", "others"]:
-    bucket = asset_class_bucket(sebi_category)
+REIT_NAME_MARKERS = ('reit', 'real estate investment trust', 'real estate trust', 'nexus select trust')
+
+
+def bucket_class(sebi_category: str, scheme_name: str = "") -> Literal["equity", "debt", "gold", "real_estate", "others"]:
+    text = (sebi_category + " " + scheme_name).lower()
+    if "invit" in text or "infrastructure investment trust" in text:
+        return "others"
+    if any(marker in text for marker in REIT_NAME_MARKERS):
+        return "real_estate"
+    bucket = asset_class_bucket(sebi_category, scheme_name)
     if bucket == "Equity":
         return "equity"
     if bucket == "Debt":
         return "debt"
-    category = sebi_category.lower()
-    if "gold" in category or "silver" in category:
+    if "gold" in text or "silver" in text:
         return "gold"
     return "others"
 
@@ -313,7 +330,7 @@ def build_allocation(
     )
 
 
-async def load_allocation(
+async def _load_mf_allocation(
     db: Session,
     user_id: uuid.UUID,
     *,
@@ -324,6 +341,7 @@ async def load_allocation(
     rows = await compute_holdings(
         db, list(household_member_ids), allow_stale_today=True, stored_only=True
     )
+    not_counted = tuple(not_counted_funds(rows))
     valued_rows = [
         (row, quantize_amount(Decimal(row.current_value)))
         for row in rows
@@ -344,9 +362,9 @@ async def load_allocation(
         ]
 
     if total_value == 0:
-        return build_allocation(
+        return replace(build_allocation(
             total_value=Decimal("0.00"), mix=None, buckets=None, members=member_values
-        )
+        ), not_counted=not_counted)
 
     scope_key = scope_key_for(scope, household_member_ids)
     sections = load_fresh_sections(
@@ -359,6 +377,9 @@ async def load_allocation(
     mix = None
     if section := sections.get("asset_allocation"):
         mix = parse_stored_allocation(section.payload, section.computed_at)
+    if not_counted:
+        # A cached mix may still contain the excluded fund; rebuild from valued rows.
+        mix = None
 
     buckets = None
     funds: dict[str, list[ClassFund]] = {}
@@ -371,16 +392,57 @@ async def load_allocation(
         )
         buckets = {key: Decimal("0.00") for key in LIVE_KEYS}
         for row, value in valued_rows:
-            key = bucket_class(categories.get(uuid.UUID(row.scheme_id), "") or "")
+            key = bucket_class(categories.get(uuid.UUID(row.scheme_id), "") or "", row.scheme_name)
             buckets[key] += value
             funds.setdefault(key, []).append(ClassFund(
                 scheme_id=row.scheme_id, name=row.scheme_name, value=value,
                 share_of_class=Decimal("0.00"),
             ))
-    return build_allocation(
+    return replace(build_allocation(
         total_value=total_value,
         mix=mix,
         buckets=buckets,
         members=member_values,
         funds=funds,
-    )
+    ), not_counted=not_counted)
+
+
+async def load_allocation(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    scope: Literal["aggregate", "member"],
+    household_member_ids: Sequence[uuid.UUID],
+    members: Sequence[tuple[uuid.UUID, str]],
+    on: date | None = None,
+) -> Allocation:
+    from app.services.assets.valuations import today_ist
+    from app.services.networth.aggregator import compute_networth
+
+    mf = await _load_mf_allocation(db, user_id, scope=scope,
+        household_member_ids=household_member_ids, members=members)
+    result = await compute_networth(db, household_member_ids, on or today_ist(),
+        user_id=user_id, _mf_allocation=mf, trusted_members=True)
+    if not result.has_assets:
+        return replace(mf, by_source=result.by_source)
+    gross = sum((c.gross_value for c in result.classes.values()), Decimal('0'))
+    percentages = spread_cents(Decimal('100.00'), {k: c.gross_value for k, c in result.classes.items()}) if gross else {}
+    # Merge after reading: stored analytics payloads and their keys are untouched.
+    classes = tuple(replace(row,
+        value=result.classes[row.key].gross_value if row.key in result.classes else Decimal('0'),
+        percentage=percentages.get(row.key, Decimal('0.00')),
+        funds=_class_funds(row.funds,
+            result.classes[row.key].gross_value if row.key in result.classes else Decimal('0'),
+            covered_value=min(sum((f.value for f in row.funds), Decimal('0')),
+                              result.classes[row.key].gross_value if row.key in result.classes else Decimal('0'))),
+    ) if row.status == 'live' else row for row in mf.classes)
+    member_rows = None
+    if scope == 'aggregate' and len(members) > 1:
+        member_percentages = spread_cents(Decimal('100.00'), result.member_values) if gross else {}
+        member_rows = tuple(MemberShare(mid, name, result.member_values.get(mid, Decimal('0')),
+            member_percentages.get(mid, Decimal('0.00'))) for mid, name in members)
+    return replace(mf, total_value=gross, classes=classes, members=member_rows,
+        by_source=result.by_source, tracked_wealth=result.tracked_wealth,
+        footnotes=tuple(result.footnotes), rough_entry_count=result.rough_entry_count,
+        performance_value=result.performance_value, performance_excluded_value=result.performance_excluded_value,
+        real_estate_net=result.classes['real_estate'].net_value if 'real_estate' in result.classes else Decimal('0'))

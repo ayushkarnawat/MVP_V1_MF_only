@@ -1,0 +1,26 @@
+{
+  "offices": [
+    {
+      "office_name": "Baner",
+      "office_type": "S.O"
+    },
+    {
+      "office_name": "Balewadi",
+      "office_type": "B.O"
+    },
+    {
+      "office_name": "Pashan",
+      "office_type": "S.O"
+    }
+  ],
+  "district": "Pune",
+  "state_code": "MH",
+  "index_geo_code": "PUNE",
+  "sources": [
+    {
+      "name": "India Post via data.gov.in",
+      "url": "https://www.data.gov.in/",
+      "attribution": "Contains India Post PIN directory information from data.gov.in, licensed under GODL-India."
+    }
+  ]
+}

@@ -3,11 +3,115 @@ import type {
   PerformancePeriod,
   PeriodReturnsResponse,
   RollingWindow,
-  ScoreResponse,
   Tone,
 } from "./types";
 
 export const COMING_SOON = "Coming soon";
+
+export const DEBT_RISK_COPY = {
+  title: "Risk metrics",
+  mediumLongBands: "3Y \u00b7 bands vs Medium & long funds",
+  liquidBands: "3Y \u00b7 bands vs Overnight & liquid funds",
+  volatility: "Volatility",
+  maxDrawdown: "Max drawdown",
+  sharpe: "Sharpe ratio",
+  modifiedDuration: "Mod. duration",
+  low: "Low",
+  typical: "Typical",
+  hiddenSharpe: "Not meaningful for a liquid fund",
+  typicalDuration: "Typical for Medium & long",
+} as const;
+
+export const DEBT_PEER_COPY = {
+  notAnIndex: "not an index",
+  smallGroup: "Small peer group",
+  fundRow: "This fund",
+  peerRow: "Peer median",
+  printedColumns: ["1Y", "3Y", "5Y"],
+} as const;
+
+export function riskFreeRateLine(label: string): string {
+  return `Risk-free rate: ${label}`;
+}
+
+export function debtBenchmarkNote(benchmark: string): string {
+  return `The fund's official benchmark (${benchmark}) is not available to us as a daily series. Its returns as printed by the fund house are below.`;
+}
+
+export function debtPrintedAsOf(dateLabel: string): string {
+  return `as printed, ${dateLabel}`;
+}
+
+export const DEBT_DETAIL_LABELS = {
+  score: "Unifolio score",
+  debtType: "Debt type",
+  category: "Category",
+  unknown: "Unknown",
+  unratedBonds: "Unrated bonds",
+  class: "Class",
+  years: "yrs",
+  missing: "—",
+  unrated: "NR",
+  sovereign: "SOV",
+  aa: "AA",
+};
+export const DEBT_PRC_RISK_WORDS = ["relatively low", "moderate", "relatively high"] as const;
+export const DEBT_RISKOMETER_WORDS = [
+  "Low", "Low to Moderate", "Moderate", "Moderately High", "High", "Very High",
+] as const;
+export const DEBT_INSTRUMENT_KIND_LABELS: Record<string, string> = {
+  gsec: "G-Sec", bond: "Bond", ncd: "NCD", tbill: "T-bill", cd: "CD", cp: "CP",
+};
+export const DEBT_CARD_TITLES = {
+  profile: "Debt profile",
+  credit: "Credit quality",
+  maturity: "Maturity ladder",
+  holdings: "Top holdings",
+};
+export const DEBT_LADDER_SUBTITLE = "When the fund's bonds pay back";
+export const DEBT_CREDIT_SUBTITLE = "Share of the fund";
+export const DEBT_PROFILE_LABELS = {
+  ytm: "Portfolio YTM",
+  modified_duration: "Mod. duration",
+  macaulay_duration: "Macaulay duration",
+  average_maturity: "Avg maturity",
+  prc: "Risk class (PRC)",
+  riskometer: "Riskometer",
+};
+export function debtPrcSentence(cell: string, rateRisk: string, creditRisk: string): string {
+  return `PRC ${cell}: ${rateRisk} interest-rate risk, ${creditRisk} credit risk allowed by the scheme rules (the limit, not what it holds now).`;
+}
+export const DEBT_NOT_SCORED_TITLE = "Not scored yet.";
+export const DEBT_NOT_SCORED_REASON =
+  "Our score covers diversified equity funds for now; parts like P/E and benchmark capture do not apply to bonds. A debt score is planned.";
+export const DEBT_ALLOCATION_TABS = [
+  { value: "allocation_rating", label: "Rating" },
+  { value: "allocation_instrument", label: "Instrument" },
+  { value: "allocation_maturity", label: "Maturity" },
+] as const;
+export const DEBT_HOLDING_HEADERS = ["Instrument", "Rating", "Type", "Yield", "Matures", "% of fund"] as const;
+export function debtHoldingsCountText(count: number): string {
+  return `All ${count} holdings`;
+}
+export const DEBT_BASIS_LABELS = {
+  file_footer: "From the fund house's portfolio file",
+  computed: "Computed",
+  factsheet: "Factsheet",
+};
+export const DEBT_STAT_LABELS = { ytm: "YTM", modified_duration: "Mod. duration" };
+export const DEBT_REASON_COPY = {
+  file_late: (month: string, house: string, batchDate: string) =>
+    `${month}'s file from ${house} is not in yet. Holdings and credit quality are from ${batchDate}.`,
+  no_footer: (basis: "factsheet" | "computed") =>
+    basis === "factsheet" ? "Duration and yield are from the factsheet" : "computed from the rows",
+  no_file_for_type: "We don't hold a portfolio file for this kind of fund yet.",
+  no_rating_in_file: 'These rows have no rating in the file. They are counted as "Unrated".',
+  price_unavailable: (lastNav: string) =>
+    `No price available. Last NAV ${lastNav}. Not counted in your totals.`,
+  low_confidence_class: "Debt \u00b7 from the name",
+};
+export const DEBT_UNKNOWN_PRC_REASON = "Alpha's files do not print the risk-class cell.";
+export const DEBT_PROVENANCE_TITLE = "Where each number comes from";
 
 export type TileId = "value" | "invested" | "gain" | "xirr" | "ter";
 
@@ -67,41 +171,6 @@ export function columnHeader(column: string): string {
   if (column === "since_inception") return "Since inception";
   if (column === "since_first_investment") return "Since first investment";
   return column;
-}
-
-export function scoreSentence(word: string): string {
-  switch (word) {
-    case "Excellent":
-      return "Outstanding returns for the risk taken, at a low cost.";
-    case "Strong":
-      return "Consistent performance, reasonable costs and strong portfolio quality.";
-    case "Good":
-      return "Solid returns with a few areas that could be better.";
-    case "Average":
-      return "Returns and risk are close to what similar funds offer.";
-    case "Weak":
-      return "Returns have trailed similar funds for the risk taken.";
-    case "Poor":
-      return "Returns and risk compare poorly with similar funds.";
-    default:
-      return "";
-  }
-}
-
-export function scoreNoRingText(score: ScoreResponse): string | null {
-  if (score.insufficient_history) {
-    return "Not enough history to score this fund yet.";
-  }
-  if (score.category_unavailable) {
-    return "This fund has no category to compare it with.";
-  }
-  if (score.thin_category) {
-    return "Too few funds in this category for a reliable score.";
-  }
-  if (score.final_score === null) {
-    return "No score available yet.";
-  }
-  return null;
 }
 
 export type RiskKey = "volatility" | "max_drawdown" | "sharpe" | "beta";
@@ -307,3 +376,20 @@ export function scatterCaption(
   return `Returns and volatility from ${start} to ${end}. ${count} ${noun} compared, including this one.`;
 }
 
+
+// TODO(copy): Explore navigation labels and family not-held wording.
+export const FUND_FRAME_COPY = {
+  explore: "Explore",
+  backToExplore: "Back to Explore",
+  familyNotHeld: "Not held by anyone in your family",
+  familyCombined: "View Family Combined",
+  exploreNotFound: "We couldn't find this fund. The link may be wrong.",
+} as const;
+
+export function notHeldLine(memberName?: string): string {
+  return memberName ? `Not held by ${memberName}` : FUND_FRAME_COPY.familyNotHeld;
+}
+
+export function heldByLine(names: readonly string[]): string {
+  return `Held by ${names.join(", ")}.`;
+}

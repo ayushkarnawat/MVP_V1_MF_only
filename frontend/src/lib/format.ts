@@ -5,11 +5,6 @@ export interface PercentOptions {
   signed?: boolean;
 }
 
-export type ScoreBand = {
-  word: string;
-  color: string;
-};
-
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function parseDecimal(value: string | null | undefined): { isNegative: boolean; intPartStr: string; fracPartStr: string } | null {
@@ -34,7 +29,7 @@ function roundToWhole(parsed: { isNegative: boolean; intPartStr: string; fracPar
   return { isNegative, whole };
 }
 
-function formatIndianInteger(n: bigint): string {
+export function formatIndianInteger(n: bigint): string {
   const s = n.toString();
   if (s.length <= 3) return s;
   const last3 = s.slice(-3);
@@ -51,20 +46,34 @@ export function formatRupees(value: string | null | undefined): string {
   return isNegative ? `-₹${formatted}` : `₹${formatted}`;
 }
 
+export function formatRupeesWhole(value: number | string | null | undefined): string {
+  if (value == null) return "—";
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return "—";
+    return formatRupees(String(Math.round(value)));
+  }
+  return formatRupees(value);
+}
+
 export function formatCompactRupees(value: string | null | undefined): string {
   const parsed = parseDecimal(value);
   if (!parsed) return "—";
-  const { isNegative, whole: r } = roundToWhole(parsed);
+  const r = BigInt(parsed.intPartStr);
+  const scale = 10n ** BigInt(parsed.fracPartStr.length);
+  const exact = r * scale + BigInt(parsed.fracPartStr || "0");
+  const roundHundredths = (rupeesPerHundredth: bigint): bigint => {
+    const divisor = rupeesPerHundredth * scale;
+    return exact / divisor + (2n * (exact % divisor) >= divisor ? 1n : 0n);
+  };
 
   if (r < 100000n) {
     return formatRupees(value);
   }
 
-  const prefix = isNegative ? "-₹" : "₹";
+  const prefix = parsed.isNegative ? "-₹" : "₹";
 
   if (r < 10000000n) {
-    const remLakh = r % 1000n;
-    const hundredthsLakh = r / 1000n + (remLakh >= 500n ? 1n : 0n);
+    const hundredthsLakh = roundHundredths(1000n);
     if (hundredthsLakh < 10000n) {
       const intPart = hundredthsLakh / 100n;
       const fracPart = (hundredthsLakh % 100n).toString().padStart(2, "0");
@@ -72,11 +81,10 @@ export function formatCompactRupees(value: string | null | undefined): string {
     }
   }
 
-  const remCr = r % 100000n;
-  const hundredthsCr = r / 100000n + (remCr >= 50000n ? 1n : 0n);
+  const hundredthsCr = roundHundredths(100000n);
   const intPart = hundredthsCr / 100n;
   const fracPart = (hundredthsCr % 100n).toString().padStart(2, "0");
-  return `${prefix}${intPart}.${fracPart} Cr`;
+  return `${prefix}${formatIndianInteger(intPart)}.${fracPart} Cr`;
 }
 
 export function formatPercent(value: string | null | undefined, options?: PercentOptions): string {
@@ -143,14 +151,26 @@ export function formatDate(iso: string | null | undefined): string {
   return `${day} ${MONTH_NAMES[monthNum - 1]} ${year}`;
 }
 
-export function scoreBand(finalScore: number): ScoreBand {
-  if (typeof finalScore !== "number" || !isFinite(finalScore)) {
-    return { word: "Poor", color: "#C1272D" };
-  }
-  if (finalScore >= 85) return { word: "Excellent", color: "#15803D" };
-  if (finalScore >= 70) return { word: "Strong", color: "#22C55E" };
-  if (finalScore >= 55) return { word: "Good", color: "#65A30D" };
-  if (finalScore >= 40) return { word: "Average", color: "#CA8A04" };
-  if (finalScore >= 25) return { word: "Weak", color: "#EA580C" };
-  return { word: "Poor", color: "#C1272D" };
+export type AreaUnit = "sq_ft" | "sq_m" | "sq_yd" | "acre" | "guntha";
+
+const AREA_LABELS: Record<AreaUnit, string> = {
+  sq_ft: "sq ft", sq_m: "sq m", sq_yd: "sq yd", acre: "acre", guntha: "guntha",
+};
+
+function formatQuantity(value: string, suffix: string): string {
+  const parsed = parseDecimal(value);
+  if (!parsed) return "—";
+  let hundredths = BigInt(parsed.intPartStr) * 100n + BigInt(parsed.fracPartStr.slice(0, 2).padEnd(2, "0"));
+  if ((parsed.fracPartStr[2] ?? "0") >= "5") hundredths += 1n;
+  const whole = formatIndianInteger(hundredths / 100n);
+  const fraction = (hundredths % 100n).toString().padStart(2, "0").replace(/0+$/, "");
+  return (parsed.isNegative && hundredths > 0n ? "-" : "") + whole + (fraction ? "." + fraction : "") + " " + suffix;
+}
+
+export function formatGrams(g: string): string {
+  return formatQuantity(g, "g");
+}
+
+export function formatArea(value: string, unit: AreaUnit): string {
+  return formatQuantity(value, AREA_LABELS[unit]);
 }

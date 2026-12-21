@@ -52,7 +52,6 @@ UNION ALL SELECT 'scheme_reported_valuation', count(*) FROM scheme_reported_valu
 UNION ALL SELECT 'scheme_aaum', count(*) FROM scheme_aaum
 UNION ALL SELECT 'benchmark_index_history', count(*) FROM benchmark_index_history
 UNION ALL SELECT 'arn_directory', count(*) FROM arn_directory
-UNION ALL SELECT 'fund_scores', count(*) FROM fund_scores
 ORDER BY t;
 "
 
@@ -72,6 +71,18 @@ DELETE FROM sessions;
 DELETE FROM pending_identity_verifications;
 DELETE FROM otp_requests;
 DELETE FROM auth_identities;
+-- Gold and Real Estate (0085 onward): asset rows point at users and members, children first
+DELETE FROM asset_reminder_state;
+DELETE FROM property_reference_values;
+DELETE FROM property_recurring_items;
+DELETE FROM property_details;
+DELETE FROM gold_details;
+DELETE FROM liability_balances;
+DELETE FROM asset_liabilities;
+DELETE FROM asset_valuations;
+DELETE FROM asset_cash_flows;
+DELETE FROM asset_owners;
+DELETE FROM assets;
 DELETE FROM household_members;
 DELETE FROM household_member_merges;
 DELETE FROM users;

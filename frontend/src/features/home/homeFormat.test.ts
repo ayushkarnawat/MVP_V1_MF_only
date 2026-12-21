@@ -11,7 +11,6 @@ import {
   formatSignedPercent,
   formatSignedRupees,
   greetingLine,
-  scoreBand,
 } from "./homeFormat";
 
 describe("re-exports of the shared kit helpers", () => {
@@ -20,7 +19,6 @@ describe("re-exports of the shared kit helpers", () => {
     expect(formatCompactRupees).toBe(kit.formatCompactRupees);
     expect(formatPercent).toBe(kit.formatPercent);
     expect(formatDate).toBe(kit.formatDate);
-    expect(scoreBand).toBe(kit.scoreBand);
   });
 });
 

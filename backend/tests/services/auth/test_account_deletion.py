@@ -348,3 +348,59 @@ def test_hard_delete_discards_member_review_and_memory(db_session):
     assert hard_delete_expired_accounts(db_session,storage=FakeStorage()) == 1
     assert sid not in _preview_sessions
     assert db_session.get(Import,uuid.UUID(sid)) is None
+
+
+def test_account_erasure_removes_admin_notes(db_session):
+    from app.models.admin import AdminUser
+    from app.models.admin_modules import AdminNote
+    now = datetime.now(timezone.utc)
+    user = User(phone_number="+919100005555", created_at=now, pending_deletion=True, deletion_scheduled_at=now-timedelta(days=1))
+    admin = AdminUser(name="Ops", email="notes@example.test", role="ops", status="active")
+    db_session.add_all([user, admin])
+    db_session.flush()
+    db_session.add(AdminNote(account_id=user.id, by_admin_id=admin.id, note="Invented support note"))
+    db_session.commit()
+    assert hard_delete_expired_accounts(db_session, now=now) == 1
+    assert db_session.query(AdminNote).count() == 0
+    assert db_session.query(User).count() == 0
+
+
+def test_erasure_keeps_consent_and_removes_vault_notifications_and_admin_notes(db_session, tmp_path):
+    from pathlib import Path
+
+    from app.models.admin import AdminUser
+    from app.models.admin_modules import AdminNote
+    from app.models.consent import ConsentRecord
+    from app.models.notifications import Notification, NotificationDelivery, NotificationPreference
+    from app.models.stored_objects import StoredObject
+    from app.services.import_.file_storage import LocalFileStorage
+    from app.services.stored_objects import store
+
+    now = datetime.now(timezone.utc)
+    user = User(phone_number="+919100005556", created_at=now)
+    admin = AdminUser(name="Invented Ops", email="erasure@example.test", role="ops", status="active")
+    db_session.add_all([user, admin])
+    db_session.flush()
+    uid = user.id
+    storage = LocalFileStorage(str(tmp_path))
+    obj = store.put(db_session, owner_user_id=uid,
+                    data=(Path(__file__).parents[2] / "fixtures/vault/invented_soa.pdf").read_bytes(),
+                    name="invented_soa.pdf", mime="application/pdf", kind="vault_document", storage=storage)
+    reference = obj.storage_ref
+    db_session.add_all([
+        AdminNote(account_id=uid, by_admin_id=admin.id, note="Invented note"),
+        Notification(account_id=uid, kind="security_account", title="Invented", body="Invented", dedupe_key="erase"),
+        NotificationDelivery(account_id=uid, kind="security_account", channel="email", dedupe_key="erase"),
+        NotificationPreference(account_id=uid, kind="*", channel="*", on=True),
+    ])
+    schedule_account_deletion(db_session, user, reason="other", now=now)
+    consent_ids = {row.id for row in db_session.query(ConsentRecord).filter_by(user_id=uid)}
+    assert consent_ids
+    assert storage.read(reference)
+
+    assert hard_delete_expired_accounts(db_session, now=now + DELETION_GRACE_PERIOD, storage=storage) == 1
+
+    for model in (User, StoredObject, AdminNote, Notification, NotificationDelivery, NotificationPreference):
+        assert db_session.query(model).count() == 0
+    assert {row.id for row in db_session.query(ConsentRecord).filter_by(user_id=uid)} == consent_ids
+    assert not (tmp_path / reference).exists()

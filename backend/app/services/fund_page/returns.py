@@ -15,7 +15,7 @@ from app.models.reference import BenchmarkIndexHistory, NavHistory, Scheme
 from app.services.analytics.nse_indices_client import get_index_level_on_or_before
 from app.services.analytics.xirr import xirr
 from app.services.dashboard.holdings import FifoState, _load_folio_transactions, compute_holdings
-from app.services.dashboard.xirr import _FUND_DEBIT_TYPES, _signed_amount, latest_holding_price_date
+from app.services.dashboard.xirr import _FUND_DEBIT_TYPES, latest_holding_price_date, net_signed_flows
 from app.services.fund_page.benchmark_select import BENCHMARK_LABELS, benchmark_for_scheme
 from app.services.fund_page.performance import latest_nav_date, period_start
 from app.services.fund_page.schemas import ReturnsResponse, Unavailable, plain
@@ -210,9 +210,10 @@ def _window_flows(
     end: date,
 ) -> list[CashFlow] | None:
     flows = [
-        (transaction.date, _signed_amount(transaction, _SWITCH_IN))
-        for transaction in transactions
-        if start <= transaction.date <= end
+        (transaction.date, amount)
+        for transaction, amount in net_signed_flows(
+            [t for t in transactions if start <= t.date <= end], _SWITCH_IN
+        )
     ]
     opening_units = _opening_units(db, ctx.member_ids, scheme.id, start)
     if opening_units:

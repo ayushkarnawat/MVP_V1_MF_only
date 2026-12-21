@@ -3,9 +3,10 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
-from sqlalchemy import or_
+from sqlalchemy import or_, select
 
 from app.models.account_deletion import AccountDeletionSurvey
+from app.models.admin_modules import AdminNote, PrivacyRequest
 from app.models.analytics import AnalyticsRecomputeStatus, AnalyticsSection
 from app.models.auth import (
     AuthIdentity,
@@ -25,8 +26,12 @@ from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
 from app.services.analytics.recompute import bump_recompute_generation
 from app.services.import_.file_storage import FileStorage, default_file_storage
+from app.services.contacts.privacy import delete_for_user as delete_contacts_for_user
 from app.services.legal.consent import ConsentEvidence, record_consent
 from app.services.legal.registry import current_documents
+from app.services.notifications.cleanup import delete_for_user as delete_notifications_for_user
+from app.services.tax.profiles import delete_for_user as delete_tax_profiles_for_user
+from app.services.stored_objects.store import delete_all_for_user
 
 logger = logging.getLogger(__name__)
 
@@ -71,15 +76,30 @@ def schedule_account_deletion(
 
 
 def reactivate_account(db: Session, user: User) -> None:
-    # The caller may have added consent rows to this session first; this
-    # commit lands them atomically with the reactivation.
-    user.pending_deletion = False
-    user.deletion_scheduled_at = None
-    db.commit()
+    from app.services.admin.audit import _lock_writer, audit_system
+
+    try:
+        _lock_writer(db)
+        user = db.scalar(select(User).where(User.id == user.id).with_for_update())
+        user.pending_deletion = False
+        user.deletion_scheduled_at = None
+        requests = db.scalars(select(PrivacyRequest).where(PrivacyRequest.account_id == user.id,
+            PrivacyRequest.kind == "erasure", PrivacyRequest.status == "in_grace").with_for_update())
+        for row in requests:
+            row.status, row.closed_at = "open", None
+            row.record = {k:v for k,v in row.record.items() if k != "erasure_started_at"}
+            row.record = {**row.record, "erasure_cancelled_at":datetime.now(timezone.utc).isoformat()}
+            audit_system(db, "privacy.erasure_cancelled", str(row.id), after={"status":"open"},
+                         reason="Account reactivated during deletion grace period")
+        # The caller's consent rows commit atomically with reactivation and reconciliation.
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
 
 def hard_delete_expired_accounts(
-    db: Session, *, now: datetime | None = None, storage: FileStorage = default_file_storage
+    db: Session, *, now: datetime | None = None, storage: FileStorage | None = None
 ) -> int:
     cutoff = now or datetime.now(timezone.utc)
     expired_users = (
@@ -94,6 +114,17 @@ def hard_delete_expired_accounts(
 
     file_references: set[str] = set()
     for user in expired_users:
+        from app.services.assets.privacy import delete_for_user as delete_assets_for_user
+        delete_assets_for_user(db, user.id)
+        from app.services.vault.privacy import delete_for_user
+        delete_for_user(db, user.id)
+        delete_contacts_for_user(db, user.id)
+        delete_notifications_for_user(db, user.id)
+        delete_tax_profiles_for_user(db, user.id)
+        from app.services.journal.lifecycle import delete_journal_for_user
+
+        delete_journal_for_user(db, user.id)
+        delete_all_for_user(db, user.id, storage=storage)
         # Make an already-running analytics worker stale in the same
         # transaction that removes the household graph.
         bump_recompute_generation(db, user.id)
@@ -152,6 +183,7 @@ def hard_delete_expired_accounts(
 
         db.query(AuthIdentity).filter_by(user_id=user.id).delete(synchronize_session=False)
         db.query(HouseholdMember).filter_by(user_id=user.id).delete(synchronize_session=False)
+        db.query(AdminNote).filter_by(account_id=user.id).delete(synchronize_session=False)
         db.delete(user)
 
     db.commit()
@@ -161,7 +193,7 @@ def hard_delete_expired_accounts(
     # already gone and the bucket's 30-day lifecycle rule reaps the object.
     for reference in sorted(file_references):
         try:
-            storage.delete(reference)
+            (storage if storage is not None else default_file_storage).delete(reference)
         except Exception:
             logger.exception("Could not delete stored CAS file %s during account deletion", reference)
     return len(expired_users)

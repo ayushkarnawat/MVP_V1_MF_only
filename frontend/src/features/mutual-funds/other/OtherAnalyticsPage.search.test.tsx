@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import fundScoresReady from "@/features/fund-scores/fixtures/fund_scores.json";
+import type { FundScoresPayload } from "@/features/fund-scores/types";
 import type { PageFilterSource } from "../../../components/search/searchResultTypes";
 import { ImportContext, ScopeContext } from "../../../shell/scope/ScopeContext";
 import type { ScopeValue } from "../../../shell/scope/scopeTypes";
@@ -14,9 +16,10 @@ import { CostValuationGroup } from "./CostValuationGroup";
 import { PerformanceRankingGroup } from "./PerformanceRankingGroup";
 import OtherAnalyticsPage from "./OtherAnalyticsPage";
 
-const api = vi.hoisted(() => ({ getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn() }));
+const api = vi.hoisted(() => ({ getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn(), fetchFundScores: vi.fn() }));
 const searchProps = vi.hoisted(() => vi.fn());
 vi.mock("../api", () => api);
+vi.mock("@/features/fund-scores/api", () => ({ fetchFundScores: api.fetchFundScores }));
 vi.mock("../../auth/session", () => ({ getToken: () => "example-session" }));
 vi.mock("../../../components/search/PageSearch", () => ({
   PageSearch: (props: PageFilterSource & { userId: string | null }) => {
@@ -55,7 +58,10 @@ function mount(search = "", children: ReactNode = <OtherAnalyticsPage />) {
     </ImportContext.Provider></ScopeContext.Provider>
   </MemoryRouter>);
 }
-const ready = () => screen.findByTestId("ter-weighted");
+const ready = async () => {
+  await screen.findByTestId("ter-weighted");
+  await screen.findByTestId("fund-scores-group");
+};
 function valuationCard() {
   return screen.getByRole("heading", { name: "Valuation by Fund" }).closest("section")!;
 }
@@ -83,6 +89,7 @@ beforeEach(() => {
   response.sections.category_ranking = { payload: { ranking: { funds: categories } }, ...settled };
   response.sections.ranking = { payload: { ranking }, ...settled };
   api.getAnalyticsScope.mockResolvedValue(response);
+  api.fetchFundScores.mockResolvedValue(structuredClone(fundScoresReady) as FundScoresPayload);
 });
 afterEach(() => { cleanup(); analyticsStore.invalidate(); });
 
@@ -147,7 +154,7 @@ describe("OtherAnalyticsPage search", () => {
     await ready();
     expect(headings()).toEqual(titles);
     for (const text of explanations) expect(screen.getByText(text)).toBeInTheDocument();
-    expect(screen.queryByTestId("group-scorer")).not.toBeInTheDocument();
+    expect(screen.getByTestId("group-scorer")).toBeInTheDocument();
     expect(screen.getByTestId("page-search-stub")).toBeInTheDocument();
     matching.unmount();
     mount("?q=unrelated");

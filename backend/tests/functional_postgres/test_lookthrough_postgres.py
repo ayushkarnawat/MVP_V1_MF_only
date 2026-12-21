@@ -34,7 +34,11 @@ def pg():
     with admin.begin() as conn:
         conn.execute(text(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE"))
         conn.execute(text(f"CREATE SCHEMA {SCHEMA}"))
-    engine = create_engine(url, connect_args={"options": f"-csearch_path={SCHEMA}"})
+        # Migration 0076 installs pg_trgm in public; a fresh test database may not have run it yet.
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public"))
+    # `public` for extension objects (pg_trgm); translate map keeps tables in the schema.
+    engine = create_engine(url, connect_args={"options": f"-csearch_path={SCHEMA},public"},
+                           execution_options={"schema_translate_map": {None: SCHEMA}})
     Base.metadata.create_all(engine)
     session = sessionmaker(autoflush=False, bind=engine)()
     try:

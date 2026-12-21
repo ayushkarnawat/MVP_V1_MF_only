@@ -22,6 +22,12 @@ LITERAL = re.compile(r"""(["'`])(/[A-Za-z][^"'`\s]*)\1""")
 ALLOW: set[str] = {"/file"}  # a suffix test in export/api.ts (path.endsWith("/file")), not a call
 
 
+# Files that build URLs by string concatenation (`assetGet("/real-estate/properties/" + id + "/growth")`), so the
+# scanner only sees the pieces. A piece from these files is accepted when some route ends with it or starts with it
+# at a segment boundary ("/growth" -> .../properties/{id}/growth; "/places/pin" -> /places/pin/{pin}).
+CONCAT_FILES = {"frontend/src/features/gold/api.ts", "frontend/src/features/real-estate/api.ts"}
+
+
 def normalise(raw: str) -> str:
     """'/scenarios/${id}/results${query}?x=1' -> '/scenarios/{p}/results'."""
     path = raw.split("?", 1)[0]
@@ -43,17 +49,30 @@ def find_unknown(literals: dict[str, list[str]], openapi_paths: list[str]) -> li
     for path, files in sorted(literals.items()):
         if path in ALLOW:
             continue
+        if set(files) <= CONCAT_FILES and any(
+                sample.endswith(path) or sample.startswith(path + "/") or sample == path for sample in samples):
+            continue
         pattern = re.compile("^" + re.escape(path).replace(re.escape("{p}"), "[^/]+") + "$")
         if not any(pattern.match(sample) for sample in samples):
             bad.append(f"{path}  ({', '.join(sorted(set(files)))})")
     return bad
 
 
+# A file that builds every URL as `${API_BASE_URL}/journal${path}` calls its literals relative to that
+# prefix ("/notes" means "/journal/notes"); the prefix is read from the file, not guessed.
+PREFIX = re.compile(r"API_BASE_URL\}(/[A-Za-z][\w-]*)\$\{[A-Za-z_]+\}")
+
+
 def scan(files: list[Path]) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     for f in files:
-        for m in LITERAL.finditer(f.read_text(encoding="utf-8")):
-            found.setdefault(normalise(m.group(2)), []).append(str(f.relative_to(ROOT)).replace("\\", "/"))
+        text = f.read_text(encoding="utf-8")
+        prefix = PREFIX.search(text)
+        for m in LITERAL.finditer(text):
+            path = normalise(m.group(2))
+            if prefix and not path.startswith(prefix.group(1) + "/") and path != prefix.group(1):
+                path = prefix.group(1) + path
+            found.setdefault(path, []).append(str(f.relative_to(ROOT)).replace("\\", "/"))
     return found
 
 

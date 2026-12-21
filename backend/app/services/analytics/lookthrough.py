@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -109,6 +109,7 @@ class DisclosureScope:
     ages: dict[uuid.UUID, LookthroughFundAge]
     nav_as_of: date | None
     coverage: LookthroughCoverage
+    nav_dates: dict[uuid.UUID, date] = field(default_factory=dict)
 
 
 async def get_disclosure_scope(db: Session, household_member_ids: list[uuid.UUID]) -> DisclosureScope:
@@ -185,7 +186,7 @@ async def compute_disclosure_scope(
         {sid: snapshot(s, ("id", "name", "sebi_category")) for sid, s in schemes.items()},
         {sid: snapshot(b, ("id", "as_of_date")) for sid, b in selected.items()},
         [snapshot(r, ("id", "batch_id", "isin", "instrument_name", "sector_raw", "asset_type", "pct_to_nav")) for r in raw_rows],
-        ages, nav_as_of, coverage,
+        ages, nav_as_of, coverage, nav_dates,
     )
 
 

@@ -1,0 +1,8 @@
+# Handoff: gre-h-r7 (H-R7: income and debt API)
+**Status:** OPEN (round 5, started early: H-R3, H-R4 and H-R5b are merged). **Plan:** backend plan, "Task H-R7" (routes, tests and payload names are listed there); rules `2026-12-10-gre-common-rules.md` (including "Fewer blocked reports"); spec 6.4 to 6.6, 12.C (section 12 wins).
+**Work in:** `C:\Users\Dell\lanes\unifolio-gre-r2`, branch `batch/gre-h-r7` (cut from `batch/gre`). Worker: Codex. No shell, no git.
+**Read first:** `ui-common-rules-codex.md`, `wave-common-rules.md`, the common rules, the plan section, the merged `backend/app/api/real_estate.py` and `tests/api/test_real_estate.py` (H-R4: reuse its projection builders, auth and error pattern; add routes to the same module), `services/real_estate/{loans,rent,returns,ownership}.py`, `tests/fixtures/gre/payloads/re_*.json` (the existing payload style).
+## Task queue
+That one task. API TestClient tests: write them, do not run them (Claude runs). Tests and implementation in the same pass. Persisted borrower share (H-R3 left it for this task): if a table column is needed, write the migration `XXXX_gre_borrower_share.py` (`revision = "XXXX_gre_borrower_share"`, double quotes, `# NUMBERED AT MERGE`); otherwise reuse the existing JSON column and say so. Money fields are strings. New payloads: `re_loan.json`, `re_rent.json`, `re_rent_check.json`, `re_past.json`, built by hand from `re_family_x.json` so numbers match the PDF (loan golden: balance 4,500,648 after 63 EMIs).
+## What the plan leaves to you
+Decide and report: request body shapes (the simplest that carries the plan's fields), the quick-capture body (type, area or value, city; creates a rough property in fixed mode), error code names (reuse existing ones). Report line: CODEX REPORT: H-R7.

@@ -30,6 +30,7 @@ from collections import defaultdict
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -63,6 +64,7 @@ from app.services.dashboard.xirr import _RELEVANT_TYPES as _XIRR_RELEVANT_TYPES,
 from app.services.dashboard.xirr import (
     PortfolioXirrDisplay,
     latest_holding_price_date,
+    net_signed_flows,
     portfolio_cash_flows,
     portfolio_xirr_display,
     unpriced_holding_scheme_ids,
@@ -123,6 +125,13 @@ def _signed_amount(
     return -amount if txn.type in debit_types else amount
 
 
+def signed_flow_pairs(
+    transactions: Sequence[Transaction], extra_debit_types: frozenset[TransactionType] = frozenset()
+) -> list[tuple[date, Decimal]]:
+    """(date, signed amount) pairs with the one shared TDS rule (see net_signed_flows)."""
+    return [(txn.date, amount) for txn, amount in net_signed_flows(list(transactions), extra_debit_types)]
+
+
 async def _benchmark_xirr_for_transactions(
     db: Session,
     transactions: list[Transaction],
@@ -140,7 +149,7 @@ async def _benchmark_xirr_for_transactions(
 
     net_units = Decimal("0")
     flows: list[tuple[date, Decimal]] = []
-    for txn in transactions:
+    for txn, signed in net_signed_flows(list(transactions), extra_debit_types):
         level = get_index_level_on_or_before(db, index, txn.date, return_type=BenchmarkReturnType.TRI)
         if level is None:
             # This index has no history covering this transaction's date
@@ -148,7 +157,6 @@ async def _benchmark_xirr_for_transactions(
             # hypothetical stream rather than crashing the whole comparison.
             continue
         index_value, _ = level
-        signed = _signed_amount(txn, extra_debit_types)
         if signed < 0:
             net_units += -signed / index_value
         else:
@@ -543,10 +551,10 @@ def compute_fund_vs_declared_benchmark(
             elif old_window.window != "SI" and (start is None or opening is None):
                 reason = "The starting investment value is not available for this period."
             else:
-                flows = [
-                    (txn.date, _signed_amount(txn, frozenset({TransactionType.SWITCH_IN})))
-                    for txn in transactions if (start is None or start < txn.date) and txn.date <= fund_ctx.today
-                ]
+                flows = signed_flow_pairs(
+                    [txn for txn in transactions if (start is None or start < txn.date) and txn.date <= fund_ctx.today],
+                    frozenset({TransactionType.SWITCH_IN}),
+                )
                 checked = audited_index_replay(
                     levels.get(choice.index_key, IndexLevels([], [])), flows, start, opening, fund_ctx.today,
                     solve=choice.index_key != previous.benchmark_index,

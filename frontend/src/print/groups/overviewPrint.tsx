@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { AmcSectionPrint, FamilySectionPrint, HistorySectionPrint, InsightsSectionPrint, MutualFundsSectionPrint, SipsSectionPrint } from "./overview/OverviewSections";
+import { AmcSectionPrint, AtAGlanceSectionPrint, FamilySectionPrint, HistorySectionPrint, InsightsSectionPrint, MutualFundsSectionPrint, SipsSectionPrint } from "./overview/OverviewSections";
 
 export const overviewPrintSections: Record<string, () => ReactNode> = {
+  "overview-at-a-glance": () => <AtAGlanceSectionPrint />,
   "overview-value-over-time": () => <HistorySectionPrint />,
   "overview-sips": () => <SipsSectionPrint />,
   "overview-mutual-funds": () => <MutualFundsSectionPrint />,

@@ -56,6 +56,7 @@ const AXI = "Axis International Fund of Fund";
 
 // As disclosed. Equity 3315000.00 = 1190000.00 + 892500.00 + 595000.00 + 340000.00 + 297500.00.
 const DISCLOSED_FUNDS: Record<AssetAllocationClass["key"], AssetAllocationClassFund[]> = {
+  arbitrage: [],
   equity: [
     f("S-KOTAK", KOTAK, "1190000.00", "35.89743589743589743589743590"),
     f("S-JM", JM, "892500.00", "26.92307692307692307692307692"),
@@ -73,25 +74,21 @@ const DISCLOSED_FUNDS: Record<AssetAllocationClass["key"], AssetAllocationClassF
   cash_like: [f("S-HDOV", OVN, "76500.00", "60.0"), f("S-KOTAK", KOTAK, "51000.00", "40.0")],
 };
 
-// With arbitrage as cash: the 340000.00 of HDFC Arbitrage moves from equity (2975000.00 = 1190000 + 892500 + 595000 + 297500,
-// shares exactly 40, 30, 20 and 10 %) to cash-like (467500.00 = 340000 + 76500 + 51000).
+// With arbitrage as its own slice: 340000.00 leaves equity (2975000.00 = 1190000 + 892500 + 595000 + 297500,
+// shares exactly 40, 30, 20 and 10 %). Debt stays 722500.00, including the ordinary cash holdings.
 const AS_CASH_FUNDS: Record<AssetAllocationClass["key"], AssetAllocationClassFund[]> = {
+  arbitrage: [f("S-HDARB", ARB, "340000.00", "100")],
   equity: [
     f("S-KOTAK", KOTAK, "1190000.00", "40.0"),
     f("S-JM", JM, "892500.00", "30.0"),
     f("S-HDFC", HDFC, "595000.00", "20.0"),
     f("S-SBI", SBI, "297500.00", "10.0"),
   ],
-  // Whole arbitrage value joins Debt: 1062500 = 552500+340000+119000+51000.
-  debt: [f("S-HDOV", OVN, "552500.00", "52"), f("S-HDARB", ARB, "340000.00", "32"), f("S-SBI", SBI, "119000.00", "11.2"), f("S-KOTAK", KOTAK, "51000.00", "4.8")],
+  debt: DISCLOSED_FUNDS.debt,
   real_estate: [],
   others: [],
   gold: DISCLOSED_FUNDS.gold,
-  cash_like: [
-    f("S-HDARB", ARB, "340000.00", "72.72727272727272727272727273"),
-    f("S-HDOV", OVN, "76500.00", "16.36363636363636363636363636"),
-    f("S-KOTAK", KOTAK, "51000.00", "10.90909090909090909090909091"),
-  ],
+  cash_like: DISCLOSED_FUNDS.cash_like,
 };
 
 /** The look-through asset allocation with `funds` on every class of both variants. */

@@ -4,9 +4,9 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.services.analytics.schemas import FundScoreRow
+from app.services.analytics.schemas import AllocationRowOut
 
 
 class FundModel(BaseModel):
@@ -92,11 +92,19 @@ class OtherMemberOut(FundModel):
     name: str
 
 
+class VariantOut(FundModel):
+    scheme_id: str
+    plan: Literal["direct", "regular"] | None
+    option: Literal["growth", "idcw_payout", "idcw_reinvest", "bonus", "other"]
+    held: bool
+
+
 class SummaryResponse(FundModel):
     status: Literal["ready"] = "ready"
     scope: str
     held: bool
     held_by_other_members: list[OtherMemberOut]
+    variants: list[VariantOut] = Field(default_factory=list)
     nav_as_of: date | None
     nav_stale: bool
     has_history: bool
@@ -121,7 +129,16 @@ class PeriodReturnsOut(FundModel):
     benchmark: str | None
 
 
+class PeerMedianOut(FundModel):
+    label: str
+    fund_count: int
+    state: Literal["ok", "small", "hidden"]
+    points: list[PerformancePoint]
+    hidden_reason: str | None = None
+
+
 class PerformanceResponse(FundModel):
+    peer_median: PeerMedianOut | None = None
     benchmark_source: str | None = None
     declared_benchmark_name: str | None = None
     benchmark_note: str | None = None
@@ -157,21 +174,26 @@ class RiskMetricOut(FundModel):
     value: str | None
     band: str | None
     tone: str | None
+    hidden_reason: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class RiskResponse(FundModel):
     status: Literal["ready"] = "ready"
+    debt_type: str | None = None
     scheme_id: str
     window_start: date
     window_end: date
     points: int
     life_window: bool
     risk_free_rate: str
+    risk_free_source: Literal["series", "fallback"] = "fallback"
+    risk_free_label: str = ""
     volatility: RiskMetricOut
     max_drawdown: RiskMetricOut
     sharpe: RiskMetricOut
     beta: RiskMetricOut
     beta_reason: Literal["insufficient_shared_dates", "no_benchmark"] | None
+    modified_duration: RiskMetricOut | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class CompositionHoldingOut(FundModel):
@@ -198,15 +220,67 @@ class CompositionAllocationOut(FundModel):
     asset_type: list[AssetAllocationBucketOut]
 
 
+class DebtTypeOut(FundModel):
+    key: str
+    label: str
+
+
+class DebtProfileOut(FundModel):
+    debt_type: DebtTypeOut | None = None
+    ytm: Decimal | None
+    modified_duration: Decimal | None
+    macaulay_duration: Decimal | None
+    average_maturity: Decimal | None
+    prc_rate_class: int | None
+    prc_credit_class: int | None
+    riskometer: int | None
+    basis: dict[str, Literal["file_footer", "factsheet", "computed"] | None]
+    as_of: dict[str, date | None]
+
+
+class DebtBondRowOut(FundModel):
+    instrument_name: str
+    rating: str | None
+    rating_bucket: str | None
+    instrument_kind: str | None
+    ytm: Decimal | None
+    maturity_date: date | None
+    percentage: Decimal
+
+
+class StateNoteOut(FundModel):
+    card: str
+    reason: str
+    sentence: str
+
+
 class CompositionResponse(FundModel):
     status: Literal["ready"] = "ready"
     scheme_id: str
-    holdings_as_of: date
+    holdings_as_of: date | None
     age_tag: Literal["older_than_60_days"] | None
     stock_count: int
     top10: list[CompositionHoldingOut]
     allocation: CompositionAllocationOut
     unclassified_pct: str
+    kind: Literal["equity", "debt", "hybrid"] = "equity"
+    holdings_state: Literal["not_loaded", "no_ratings", "ok"] | None = None
+    debt_profile: DebtProfileOut | None = None
+    allocation_rating: list[AllocationRowOut] = Field(default_factory=list)
+    allocation_instrument: list[AllocationRowOut] = Field(default_factory=list)
+    allocation_maturity: list[AllocationRowOut] = Field(default_factory=list)
+    bond_top10: list[DebtBondRowOut] = Field(default_factory=list)
+    state_notes: list[StateNoteOut] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_missing_holdings_date(self):
+        if self.holdings_as_of is None and not (
+            self.kind == "debt" and not self.bond_top10
+            and not self.top10 and self.stock_count == 0
+            and any(note.reason == "no_file_for_type" for note in self.state_notes)
+        ):
+            raise ValueError("holdings_as_of is required unless a debt portfolio file is missing")
+        return self
 
 
 class HoldingRowOut(CompositionHoldingOut):
@@ -237,10 +311,24 @@ class ManagerResponse(FundModel):
     managers: list[ManagerOut]
 
 
-class ScoreResponse(FundScoreRow):
+class ExploreScoreResponse(FundModel):
     status: Literal["ready"] = "ready"
-    source: Literal["stored", "computed"]
+    scheme_id: str
+    scheme_name: str
+    source: Literal["stored"] = "stored"
     computed_at: datetime
+    score: str
+    band: str | None
+    return_percentile: str | None
+    consistency_percentile: str | None
+    downside_risk_percentile: str | None
+    risk_adjusted_percentile: str | None
+    upside_participation_percentile: str | None
+    valuation_percentile: str | None
+    cost_efficiency_percentile: str | None
+    flags: list[str]
+    score_as_of: date | None
+    not_scored_reason: str | None
 
 
 class CategorySeriesResponse(FundModel):

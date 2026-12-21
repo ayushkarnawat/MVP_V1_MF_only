@@ -28,5 +28,6 @@
   "lifetime_xirr": "0.3488967977667153354496159637",
   "current_holdings_xirr": "0.3488967977667153354496159637",
   "lifetime_xirr_disclaimer": null,
-  "current_holdings_xirr_disclaimer": null
+  "current_holdings_xirr_disclaimer": null,
+  "has_opening_lot": false
 }

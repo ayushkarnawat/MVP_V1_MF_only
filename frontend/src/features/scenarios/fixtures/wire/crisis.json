@@ -1,0 +1,309 @@
+{
+  "assumptions_not_set": false,
+  "benchmarks": [],
+  "by_asset_class": [
+    {
+      "bucket": "Equity",
+      "covered_value": "52405.31",
+      "pct": "0.80",
+      "rupee_impact": "419.29"
+    },
+    {
+      "bucket": "Debt",
+      "covered_value": "187609.02",
+      "pct": "0.69",
+      "rupee_impact": "1302.60"
+    }
+  ],
+  "by_fund": [
+    {
+      "basis": "own_nav",
+      "basis_label": "This fund's own NAV",
+      "basis_note": "This fund's own NAV",
+      "is_frozen": false,
+      "is_proxied": false,
+      "pct": "0.76",
+      "proxy_basis": null,
+      "scheme_id": "2db5d481-e652-5c0b-8400-c77928bb5c38",
+      "scheme_name": "Invented Arbitrage Fund"
+    },
+    {
+      "basis": "own_nav",
+      "basis_label": "This fund's own NAV",
+      "basis_note": "This fund's own NAV",
+      "is_frozen": false,
+      "is_proxied": false,
+      "pct": "0.64",
+      "proxy_basis": null,
+      "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
+      "scheme_name": "Invented Liquid Fund"
+    },
+    {
+      "basis": null,
+      "basis_label": null,
+      "basis_note": null,
+      "is_frozen": false,
+      "is_proxied": false,
+      "pct": "0.81",
+      "proxy_basis": null,
+      "scheme_id": "543c73aa-ef31-50b1-9da2-34396326a4b8",
+      "scheme_name": "Invented Flexi Cap Fund"
+    },
+    {
+      "basis": "own_nav",
+      "basis_label": "This fund's own NAV",
+      "basis_note": "This fund's own NAV",
+      "is_frozen": false,
+      "is_proxied": false,
+      "pct": "0.67",
+      "proxy_basis": null,
+      "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
+      "scheme_name": "Invented Gilt Fund"
+    },
+    {
+      "basis": "own_nav",
+      "basis_label": "This fund's own NAV",
+      "basis_note": "This fund's own NAV",
+      "is_frozen": false,
+      "is_proxied": false,
+      "pct": "0.73",
+      "proxy_basis": null,
+      "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
+      "scheme_name": "Invented Wound Up Fund"
+    },
+    {
+      "basis": "unavailable",
+      "basis_label": "NAV history unavailable for this window",
+      "basis_note": "NAV history unavailable for this window",
+      "is_frozen": false,
+      "is_proxied": true,
+      "pct": null,
+      "proxy_basis": "no_comparable_data",
+      "scheme_id": "3b89e7c2-700a-544d-b80d-8ec01ec360f2",
+      "scheme_name": "Invented Unpriced Fund"
+    },
+    {
+      "basis": null,
+      "basis_label": null,
+      "basis_note": null,
+      "is_frozen": false,
+      "is_proxied": false,
+      "pct": "0.79",
+      "proxy_basis": null,
+      "scheme_id": "736fe665-775f-5bd7-9f55-5c0301921db9",
+      "scheme_name": "Invented Large Cap Fund"
+    },
+    {
+      "basis": "own_nav",
+      "basis_label": "This fund's own NAV",
+      "basis_note": "This fund's own NAV",
+      "is_frozen": false,
+      "is_proxied": false,
+      "pct": "0.70",
+      "proxy_basis": null,
+      "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
+      "scheme_name": "Invented Credit Risk Fund"
+    },
+    {
+      "basis": "own_nav",
+      "basis_label": "This fund's own NAV",
+      "basis_note": "This fund's own NAV",
+      "is_frozen": false,
+      "is_proxied": false,
+      "pct": "0.68",
+      "proxy_basis": null,
+      "scheme_id": "daeaf162-2e1d-589f-b428-cbab9bc7311f",
+      "scheme_name": "Invented FMP (31 Mar 2028)"
+    },
+    {
+      "basis": "own_nav",
+      "basis_label": "This fund's own NAV",
+      "basis_note": "This fund's own NAV",
+      "is_frozen": false,
+      "is_proxied": false,
+      "pct": "0.65",
+      "proxy_basis": null,
+      "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+      "scheme_name": "Invented Corporate Bond Fund"
+    },
+    {
+      "basis": "own_nav",
+      "basis_label": "This fund's own NAV",
+      "basis_note": "This fund's own NAV",
+      "is_frozen": false,
+      "is_proxied": false,
+      "pct": "0.71",
+      "proxy_basis": null,
+      "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
+      "scheme_name": "Invented Credit Risk Fund - Segregated Portfolio 1"
+    }
+  ],
+  "by_member": [
+    {
+      "funds": [
+        {
+          "basis": "own_nav",
+          "basis_label": "This fund's own NAV",
+          "basis_note": "This fund's own NAV",
+          "is_frozen": false,
+          "is_proxied": false,
+          "proxy_basis": null,
+          "rupee_impact": "193.53",
+          "scheme_id": "2db5d481-e652-5c0b-8400-c77928bb5c38",
+          "scheme_name": "Invented Arbitrage Fund"
+        },
+        {
+          "basis": "own_nav",
+          "basis_label": "This fund's own NAV",
+          "basis_note": "This fund's own NAV",
+          "is_frozen": false,
+          "is_proxied": false,
+          "proxy_basis": null,
+          "rupee_impact": "139.89",
+          "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
+          "scheme_name": "Invented Liquid Fund"
+        },
+        {
+          "basis": null,
+          "basis_label": null,
+          "basis_note": null,
+          "is_frozen": false,
+          "is_proxied": false,
+          "proxy_basis": null,
+          "rupee_impact": "214.26",
+          "scheme_id": "543c73aa-ef31-50b1-9da2-34396326a4b8",
+          "scheme_name": "Invented Flexi Cap Fund"
+        },
+        {
+          "basis": "own_nav",
+          "basis_label": "This fund's own NAV",
+          "basis_note": "This fund's own NAV",
+          "is_frozen": false,
+          "is_proxied": false,
+          "proxy_basis": null,
+          "rupee_impact": "152.16",
+          "scheme_id": "88ac4c97-c740-5991-b880-2d35386624b1",
+          "scheme_name": "Invented Gilt Fund"
+        },
+        {
+          "basis": "own_nav",
+          "basis_label": "This fund's own NAV",
+          "basis_note": "This fund's own NAV",
+          "is_frozen": false,
+          "is_proxied": false,
+          "proxy_basis": null,
+          "rupee_impact": "178.86",
+          "scheme_id": "9f06c812-8561-5bd0-a844-9b20705fa37c",
+          "scheme_name": "Invented Wound Up Fund"
+        }
+      ],
+      "household_member_id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
+      "member_name": "ASHA RAO",
+      "pct": "0.73",
+      "rupee_impact": "878.70"
+    },
+    {
+      "funds": [
+        {
+          "basis": "unavailable",
+          "basis_label": "NAV history unavailable for this window",
+          "basis_note": "NAV history unavailable for this window",
+          "is_frozen": false,
+          "is_proxied": true,
+          "proxy_basis": "no_comparable_data",
+          "rupee_impact": null,
+          "scheme_id": "3b89e7c2-700a-544d-b80d-8ec01ec360f2",
+          "scheme_name": "Invented Unpriced Fund"
+        },
+        {
+          "basis": null,
+          "basis_label": null,
+          "basis_note": null,
+          "is_frozen": false,
+          "is_proxied": false,
+          "proxy_basis": null,
+          "rupee_impact": "205.03",
+          "scheme_id": "736fe665-775f-5bd7-9f55-5c0301921db9",
+          "scheme_name": "Invented Large Cap Fund"
+        },
+        {
+          "basis": "own_nav",
+          "basis_label": "This fund's own NAV",
+          "basis_note": "This fund's own NAV",
+          "is_frozen": false,
+          "is_proxied": false,
+          "proxy_basis": null,
+          "rupee_impact": "165.17",
+          "scheme_id": "75f9932a-4f41-50e2-a3bf-978c754a9cb9",
+          "scheme_name": "Invented Credit Risk Fund"
+        },
+        {
+          "basis": "own_nav",
+          "basis_label": "This fund's own NAV",
+          "basis_note": "This fund's own NAV",
+          "is_frozen": false,
+          "is_proxied": false,
+          "proxy_basis": null,
+          "rupee_impact": "157.41",
+          "scheme_id": "daeaf162-2e1d-589f-b428-cbab9bc7311f",
+          "scheme_name": "Invented FMP (31 Mar 2028)"
+        },
+        {
+          "basis": "own_nav",
+          "basis_label": "This fund's own NAV",
+          "basis_note": "This fund's own NAV",
+          "is_frozen": false,
+          "is_proxied": false,
+          "proxy_basis": null,
+          "rupee_impact": "144.82",
+          "scheme_id": "edc2259b-e457-5ed1-ae52-3a8374bbe4b0",
+          "scheme_name": "Invented Corporate Bond Fund"
+        },
+        {
+          "basis": "own_nav",
+          "basis_label": "This fund's own NAV",
+          "basis_note": "This fund's own NAV",
+          "is_frozen": false,
+          "is_proxied": false,
+          "proxy_basis": null,
+          "rupee_impact": "170.76",
+          "scheme_id": "fa94731a-6acf-57c6-9a1d-3c61a9495249",
+          "scheme_name": "Invented Credit Risk Fund - Segregated Portfolio 1"
+        }
+      ],
+      "household_member_id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "member_name": "Dev Rao",
+      "pct": "0.71",
+      "rupee_impact": "843.19"
+    }
+  ],
+  "covered_value": "240014.33",
+  "credit_rows": [],
+  "debt_rows": [],
+  "debt_total": null,
+  "funds_data_available": true,
+  "hypothetical_assumptions": [],
+  "no_data_funds": 0,
+  "phases": [],
+  "portfolio_impact_pct": "0.72",
+  "rate_change_pp": null,
+  "rupee_impact": "1721.89",
+  "scenario": {
+    "description": "Synthetic NAV history, real scenario computation.",
+    "display_rank": 2,
+    "end_date": "2020-04-30",
+    "had_redemption_freeze_schemes": null,
+    "has_phases": false,
+    "is_ongoing": false,
+    "name": "Invented crisis window",
+    "parent_scenario_id": null,
+    "quick_debt_pct": null,
+    "quick_equity_pct": null,
+    "quick_market_pct": null,
+    "quick_weight_quarter": null,
+    "scenario_id": "f51d0f7f-4002-516f-8ea3-6571c27918a3",
+    "scenario_type": "CRASH",
+    "start_date": "2020-03-02"
+  },
+  "total_value": "240014.33"
+}

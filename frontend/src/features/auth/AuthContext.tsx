@@ -11,6 +11,7 @@ import {
 } from "./api";
 import { clearToken, getToken, setToken } from "./session";
 import { clearSearchState } from "../../components/search/searchIndexStore";
+import { clearCompareTray } from "../explore/useCompareTray";
 import { invalidateApiCache } from "../../lib/apiClient";
 import type { AccountDeletionReason, ContactChangeChannel, MeResponse, OtpRequestResponse, UpdateMeBody } from "./types";
 
@@ -83,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(null);
     // Nothing of the signed-out person may stay for the next one: recents, the search index and cached GETs.
     clearSearchState();
+    clearCompareTray();
     invalidateApiCache();
     // Desktop only; the mobile app keeps its own behaviour (same test App.tsx uses to detect a mobile route).
     if (typeof window !== "undefined" && !window.location.pathname.startsWith("/mobile") && !window.location.hash.startsWith("#/mobile")) {
@@ -131,6 +133,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
+}
+
+/** Like useAuth but returns null outside a provider (shell route gating renders in provider-less tests; flags default to off). */
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
 }
 
 export function useAuth(): AuthContextValue {

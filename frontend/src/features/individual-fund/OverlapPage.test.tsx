@@ -126,7 +126,7 @@ describe("OverlapPage", () => {
     api.overlap.mockImplementation((_id: string, scope: string) =>
       Promise.resolve(scope === IDS.dev ? un("not_held") : fixture<OverlapResponse>("overlap_fund")));
     api.summary.mockImplementation((_id: string, scope: string) =>
-      Promise.resolve(fixture<SummaryResponse>(scope === IDS.dev ? "summary_not_held" : "summary_family")));
+      Promise.resolve(fixture<SummaryResponse>(scope === IDS.dev ? "summary_other_member" : "summary_family")));
     mount({ scope: { members, viewMode: "member", memberId: IDS.dev } });
     expect(await screen.findByTestId("section-unavailable")).toHaveTextContent("You don't hold this fund in this view.");
     expect(screen.getByRole("heading", { level: 1, name: NAME })).toBeInTheDocument();

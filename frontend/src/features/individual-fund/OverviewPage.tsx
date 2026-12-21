@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { NoteThisButton } from "@/components/journal/NoteThisButton";
 import { fundPageApi } from "./api";
 import { FundPageFrame } from "./FundPageFrame";
 import { useFundPageScope, useFundSection } from "./useFundSection";
+import { CreditQualityBar } from "./overview/CreditQualityBar";
+import { DebtProfileBand } from "./overview/DebtProfileBand";
+import { DebtStateNotes } from "./overview/DebtStateNotes";
 import { FundAllocation } from "./overview/FundAllocation";
 import { InvestmentDetails } from "./overview/InvestmentDetails";
+import { MaturityLadder } from "./overview/MaturityLadder";
+import { NotScoredCard } from "./overview/NotScoredCard";
 import { CurrentReturnsChart } from "./overview/CurrentReturnsChart";
 import { PerformanceChart } from "./overview/PerformanceChart";
 import { ReturnsModeToggle } from "./overview/ReturnsModeToggle";
@@ -12,19 +18,15 @@ import { ReturnsTable } from "./overview/ReturnsTable";
 import { RiskMetrics } from "./overview/RiskMetrics";
 import { StatBand } from "./overview/StatBand";
 import { TopHoldings } from "./overview/TopHoldings";
-import type { CompositionResponse, ReturnsMode, ReturnsResponse, ScoreResponse } from "./types";
+import type { CompositionResponse, FundPageMode, ReturnsMode, ReturnsResponse } from "./types";
 
-export function OverviewPage({ schemeId }: { schemeId: string }) {
+export function OverviewPage({ schemeId, mode: pageMode = "portfolio", basePath }: { schemeId: string; mode?: FundPageMode; basePath?: string }) {
   const scope = useFundPageScope();
-
-  const score = useFundSection<ScoreResponse>(
-    (signal) => fundPageApi.score(schemeId, scope, signal),
-    [schemeId, scope]
-  );
 
   // The returns basis is shared by the performance card (graph) and the Returns table. The Current request is
   // made once, when Actual XIRR is first chosen, and read by both.
-  const [mode, setMode] = useState<ReturnsMode>("inception");
+  const [selectedMode, setMode] = useState<ReturnsMode>("inception");
+  const mode = pageMode === "explore" ? "inception" : selectedMode;
   const [wantCurrent, setWantCurrent] = useState(false);
   // Keyboard users: the toggle is drawn in a different card per mode, so the button that has focus is replaced.
   // When focus was inside the performance card, it is handed to the same option in the card that is now shown.
@@ -44,34 +46,50 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
   const current = useFundSection<ReturnsResponse>(
     (signal) => fundPageApi.returns(schemeId, "current", scope, signal),
     [schemeId, scope],
-    { enabled: wantCurrent }
+    { enabled: pageMode === "portfolio" && wantCurrent }
   );
-  const toggle = <ReturnsModeToggle mode={mode} onChange={changeMode} />;
+  const toggle = <ReturnsModeToggle pageMode={pageMode} mode={mode} onChange={changeMode} />;
 
   // Fund-level composition: single request shared by Top 10 Holdings and Fund Allocation
   const composition = useFundSection<CompositionResponse>(
     (signal) => fundPageApi.composition(schemeId, signal),
     [schemeId]
   );
+  const isDebt = composition.status === "ready" && composition.data?.kind === "debt";
 
   return (
     <FundPageFrame
       schemeId={schemeId}
+      mode={pageMode}
+      basePath={basePath}
       tab="overview"
       aboveTabs={(ctx) => (
         <StatBand
+          mode={pageMode}
           summary={ctx.summary}
-          score={score}
           refreshing={ctx.refreshing}
+          composition={composition.status === "ready" ? composition.data : null}
         />
       )}
     >
       {(ctx) => (
-        /* Narrow screen order: Performance, Details, Returns, Risk, Top 10, Allocation */
-        <div
-          data-testid="overview-grid"
-          className="grid gap-5 xl:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]"
-        >
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <NoteThisButton
+              prefill={{
+                source: "fund_page",
+                links: [{ kind: "scheme", targetId: schemeId, label: ctx.summary.scheme.name }],
+              }}
+            />
+          </div>
+          {isDebt && composition.data ? (
+            <DebtStateNotes composition={composition.data} />
+          ) : null}
+          {/* Narrow screen order: Performance, Details, Returns, Risk, Top 10, Allocation */}
+          <div
+            data-testid="overview-grid"
+            className="grid gap-5 xl:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]"
+          >
           <div
             data-testid="overview-left"
             className="contents min-w-0 xl:block xl:space-y-5"
@@ -122,15 +140,27 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
             data-testid="overview-right"
             className="contents min-w-0 xl:block xl:space-y-5"
           >
+            {isDebt && composition.data ? (
+              <>
+                <DebtProfileBand composition={composition.data} />
+                <CreditQualityBar composition={composition.data} />
+                <MaturityLadder composition={composition.data} />
+                {pageMode === "portfolio" && <NotScoredCard />}
+              </>
+            ) : null}
+            {pageMode === "portfolio" && (
             <div
               data-testid="slot-details"
               className="order-2 min-w-0 xl:order-none"
             >
               <InvestmentDetails
+                composition={composition.status === "ready" ? composition.data : null}
+                mode={pageMode}
                 summary={ctx.summary}
                 refreshing={ctx.refreshing}
               />
             </div>
+            )}
             <div
               data-testid="slot-risk"
               className="order-4 min-w-0 xl:order-none"
@@ -148,6 +178,7 @@ export function OverviewPage({ schemeId }: { schemeId: string }) {
                 }
               />
             </div>
+          </div>
           </div>
         </div>
       )}

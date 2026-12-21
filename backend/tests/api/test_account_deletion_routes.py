@@ -1,6 +1,32 @@
 from datetime import datetime, timedelta, timezone
 
-from .test_auth_routes import _consent
+from .test_api_auth_routes import _consent
+
+
+def test_hard_delete_removes_journal(db_session, monkeypatch):
+    from app.models.user import User
+    from app.models.journal import JournalNote
+    from app.services.journal.notes import create_note
+    from app.services.auth.account_deletion import hard_delete_expired_accounts
+    from app.services.journal import lifecycle
+    from sqlalchemy import select
+    now = datetime.now(timezone.utc)
+    user = User(phone_number="+919000009131", created_at=now, pending_deletion=True,
+                deletion_scheduled_at=now-timedelta(days=1))
+    db_session.add(user)
+    db_session.flush()
+    create_note(db_session, user_id=user.id, member_id=None, type_key="free_note", title="Review",
+                body_doc={"type": "doc"}, links=[])
+    db_session.commit()
+    deleted = []
+    real_delete = lifecycle.delete_journal_for_user
+    def delete(db, user_id):
+        deleted.append(user_id)
+        return real_delete(db, user_id)
+    monkeypatch.setattr(lifecycle, "delete_journal_for_user", delete)
+    assert hard_delete_expired_accounts(db_session, now=now) == 1
+    assert deleted == [user.id]
+    assert db_session.scalar(select(JournalNote)) is None
 
 
 def _signup(client, phone: str) -> str:

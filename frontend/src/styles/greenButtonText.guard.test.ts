@@ -11,6 +11,8 @@ const FILES: Record<string, string> = {
   "../features/dashboard/XirrDisclaimerModal.module.css": "src/features/dashboard/XirrDisclaimerModal.module.css",
   "../features/export/ExportDialog.tsx": "src/features/export/ExportDialog.tsx",
   "../features/auth/Q2Investing.tsx": "src/features/auth/Q2Investing.tsx",
+  "../features/explore/components/CompareTray.tsx": "src/features/explore/components/CompareTray.tsx",
+  "../features/explore/components/PortfolioFitCard.tsx": "src/features/explore/components/PortfolioFitCard.tsx",
 };
 const sources: Record<string, string> = Object.fromEntries(
   Object.entries(FILES).map(([key, file]) => [key, readFileSync(resolve(file), "utf8").replace(/\r/g, "")]),
@@ -69,6 +71,13 @@ describe("green button labels", () => {
           expect(button[0], file).not.toMatch(/(?:text-\[#(?:111111|000000)\]|color:\s*["']#(?:111111|000000)["'])/i);
         }
       }
+    }
+  });
+  it("explore_green_buttons_use_the_fixed_white_token", () => {
+    for (const file of ["../features/explore/components/CompareTray.tsx", "../features/explore/components/PortfolioFitCard.tsx"]) {
+      const text = read(file);
+      expect(text, file).toContain("var(--ui-on-green)");
+      expect(text, file).not.toMatch(/var\(--pos\)[\s\S]{0,40}color:\s*"var\(--ui-(?:page|elevated)\)"/);
     }
   });
 });

@@ -7,7 +7,19 @@ def band_for(
     metric: str,
     value: Decimal,
     fund_class: str,
+    debt_type: str | None = None,
+    thresholds: tuple[Decimal, Decimal] | None = None,
 ) -> tuple[str, str] | None:
+    if fund_class == "Debt":
+        if debt_type is None or thresholds is None or metric not in {"volatility", "max_drawdown"}:
+            return None
+        magnitude = -value if metric == "max_drawdown" else value
+        p33, p67 = thresholds
+        if magnitude < p33:
+            return "Low", "pos"
+        if magnitude <= p67:
+            return "Typical", "warn"
+        return "High", "neg"
     if fund_class != "Equity":
         return None
     if metric == "volatility":

@@ -1,0 +1,17 @@
+{
+  "as_of": "2026-12-07",
+  "computed_at": "2026-12-07T12:00:00Z",
+  "category": null,
+  "plan": "direct",
+  "stale": false,
+  "rows": [
+    {
+      "key": "meridian_mutual_fund",
+      "name": "Meridian Mutual Fund",
+      "fund_count": 6,
+      "average_ret_3y": "12.000000",
+      "total_aum": "41000000.0000",
+      "data_flags": []
+    }
+  ]
+}

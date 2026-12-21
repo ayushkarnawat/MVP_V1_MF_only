@@ -40,6 +40,11 @@ export function ProfileNav() {
               <AppLink to={item.path} className={linkClass}>
                 <Icon size={19} aria-hidden="true" className={iconClass} />
                 <span>{item.label}</span>
+                {item.badge ? (
+                  <span className="ml-auto rounded-full bg-[var(--shell-accent)] px-[7px] py-[1px] text-[10px] font-bold uppercase tracking-[0.04em] text-white">
+                    {item.badge}
+                  </span>
+                ) : null}
               </AppLink>
             </li>
           );

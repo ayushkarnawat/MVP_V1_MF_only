@@ -29,13 +29,27 @@ import {
   sparkTrend,
 } from "../mfCopy";
 import type { HistoryPoint, HoldingRow, Load, RealizedSummary, XirrBundle } from "../types";
+import { synopsisCopy, synopsisText } from "./synopsisCopy";
+
+const NAV_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function navDateLabel(date: string, year: boolean): string | null {
+  const parts = date.split("-");
+  if (parts.length !== 3) return null;
+  const [y, m, d] = parts;
+  const month = NAV_MONTHS[Number(m) - 1];
+  const day = Number(d);
+  if (!month || !Number.isFinite(day)) return null;
+  return `${day} ${month}${year ? ` ${y}` : ""}`;
+}
 
 export interface SummaryStripProps {
   holdings: Load<HoldingRow[]>;
   xirr: Load<XirrBundle>;
   realized: Load<RealizedSummary | null>;
   history: Load<HistoryPoint[]>;
-  synopsis: string | null;
+  synopsis?: string | null;
+  navAsOf?: string | null;
 }
 
 export function SummaryStrip({
@@ -43,7 +57,8 @@ export function SummaryStrip({
   xirr,
   realized,
   history,
-  synopsis,
+  synopsis = null,
+  navAsOf = null,
 }: SummaryStripProps) {
   const [basis, setBasis] = useState<"lifetime" | "current">("lifetime");
   const [isDisclaimerOpen, setIsDisclaimerOpen] = useState(false);
@@ -151,6 +166,9 @@ export function SummaryStrip({
     );
   };
 
+  const navShort = navAsOf ? navDateLabel(navAsOf, false) : null;
+  const navFull = navAsOf ? navDateLabel(navAsOf, true) : null;
+
   return (
     <div className="flex flex-col gap-3">
       <SummaryBar
@@ -158,7 +176,22 @@ export function SummaryStrip({
         lead={
           <SummaryLead
             testId="metric-total-value"
-            label="Total Portfolio Value"
+            ariaLabel="Total Portfolio Value"
+            label={
+              <>
+                Total Portfolio Value
+                {navShort && navFull && (
+                  <span
+                    data-testid="mf-01-nav-chip"
+                    title={synopsisText(synopsisCopy.navTitle, { date: navFull })}
+                    className="ml-2 inline-flex items-center gap-1 rounded-full bg-[var(--ui-row-hover)] px-2 py-[1px] align-[1px] text-[10.5px] font-semibold normal-case tracking-normal text-[var(--shell-text-body)] whitespace-nowrap"
+                  >
+                    <Clock size={11} aria-hidden="true" />
+                    {synopsisText(synopsisCopy.navChip, { date: navShort })}
+                  </span>
+                )}
+              </>
+            }
             icon={<Wallet className="h-3.5 w-3.5" aria-hidden="true" />}
             info={
               <InfoMark

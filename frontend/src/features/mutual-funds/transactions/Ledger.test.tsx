@@ -139,3 +139,17 @@ describe("fund names stay plain text (IF-E)", () => {
     expect(screen.getByTestId("ledger-row-t-0067").querySelector('[data-testid="scheme-logo"], div.shadow-2xs')).not.toBeNull();
   });
 });
+
+
+import { openNote } from "@/lib/journal/noteIntent";
+vi.mock("@/lib/journal/noteIntent", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/journal/noteIntent")>(), openNote: vi.fn() }));
+
+it("Journal wiring: Why did I do this links the expanded transaction", () => {
+  render(<Harness filter="all" />);
+  fireEvent.click(screen.getByTestId("ledger-row-t-0067"));
+  const button = screen.getByTestId("mf-02-note-this");
+  expect(button).toHaveAccessibleName("Why did I do this?");
+  fireEvent.click(button);
+  const entry = buckets().flatMap(bucket => bucket.entries).find(entry => entry.transaction_id === "t-0067")!;
+  expect(openNote).toHaveBeenLastCalledWith(expect.objectContaining({ source: "transaction", links: expect.arrayContaining([{ kind: "transaction", targetId: entry.transaction_id, label: expect.any(String) }, { kind: "member", targetId: entry.household_member_id, label: entry.household_member_name }]) }));
+});

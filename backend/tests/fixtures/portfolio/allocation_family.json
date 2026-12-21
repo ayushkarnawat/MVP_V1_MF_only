@@ -1,4 +1,5 @@
 {
+  "not_counted": [],
   "scope": "aggregate",
   "member_id": null,
   "nav_as_of": "2026-10-23",
@@ -21,11 +22,11 @@
     {
       "label": "Mutual Funds",
       "status": "live",
-      "current_value": "5212.00",
-      "percentage": "100.00",
-      "invested": "5000.00",
-      "gain_loss": "212.00",
-      "xirr": "0.3488967977667153354496159637"
+      "current_value": "4202.00",
+      "percentage": "80.6",
+      "invested": "4000.00",
+      "gain_loss": "202.00",
+      "xirr": null
     },
     {
       "label": "Direct Stocks",
@@ -65,18 +66,18 @@
     },
     {
       "label": "Gold",
-      "status": "coming_soon",
-      "current_value": null,
-      "percentage": null,
-      "invested": null,
-      "gain_loss": null,
+      "status": "live",
+      "current_value": "1010.00",
+      "percentage": "19.4",
+      "invested": "1000.00",
+      "gain_loss": "10.00",
       "xirr": null
     },
     {
       "label": "Real Estate",
-      "status": "coming_soon",
-      "current_value": null,
-      "percentage": null,
+      "status": "live",
+      "current_value": "0.00",
+      "percentage": "0.0",
       "invested": null,
       "gain_loss": null,
       "xirr": null
@@ -90,5 +91,38 @@
       "gain_loss": null,
       "xirr": null
     }
-  ]
+  ],
+  "wealth": {
+    "total_rupees": 5212,
+    "classes": [
+      {
+        "key": "mutual_funds",
+        "value_rupees": 5212,
+        "share_pct": 100.0,
+        "tracked": true
+      },
+      {
+        "key": "gold",
+        "value_rupees": 0,
+        "share_pct": 0.0,
+        "tracked": true
+      },
+      {
+        "key": "real_estate_net",
+        "value_rupees": 0,
+        "share_pct": 0.0,
+        "tracked": true
+      }
+    ],
+    "untracked": [
+      "direct_stocks",
+      "fds_bonds",
+      "us_stocks"
+    ],
+    "market_change": {
+      "amount_rupees": 12,
+      "pct": 0.23,
+      "basis": "market_priced_assets"
+    }
+  }
 }

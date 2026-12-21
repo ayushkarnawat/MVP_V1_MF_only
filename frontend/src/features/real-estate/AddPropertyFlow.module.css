@@ -1,0 +1,415 @@
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-family: var(--font-body);
+  color: var(--ui-text);
+}
+
+.steps {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-caption-size);
+  color: var(--ui-text-muted);
+}
+
+.stepItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stepActive {
+  color: var(--ui-text);
+}
+
+.stepDone {
+  color: var(--pos-text);
+}
+
+.stepCircle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-elevated);
+  font-size: var(--type-caption-size);
+  font-weight: 700;
+}
+
+.stepActive .stepCircle {
+  border-color: var(--pos);
+  background: var(--pos);
+  color: var(--ui-on-green);
+}
+
+.stepDone .stepCircle {
+  border-color: var(--pos-text);
+  background: var(--pos-bg);
+  color: var(--pos-text);
+}
+
+.stepLine {
+  flex: 1;
+  height: 1px;
+  background: var(--ui-divider);
+}
+
+.tilePick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.tileBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-elevated);
+  color: var(--ui-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-fast), background-color var(--motion-fast);
+}
+
+.tileBtn:hover {
+  border-color: var(--ui-border-hover);
+}
+
+.tileBtnActive {
+  border-color: var(--pos);
+  background: var(--pos-bg);
+}
+
+.tileTitle {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--type-caption-size);
+  color: var(--ui-text);
+}
+
+.tileSub {
+  font-size: var(--type-caption-size);
+  color: var(--ui-text-muted);
+}
+
+.fgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.twoCols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+.input,
+.select {
+  width: 100%;
+  min-height: var(--space-8);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-elevated);
+  color: var(--ui-text);
+  font-family: var(--font-body);
+  font-size: var(--type-caption-size);
+  box-sizing: border-box;
+}
+
+.inputAuto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--space-8);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--pos-bg);
+  background: var(--pos-bg);
+  color: var(--pos-text);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+}
+
+.inputAutoInput {
+  border: none;
+  background: transparent;
+  color: var(--pos-text);
+  font-family: var(--font-body);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+  width: 100%;
+  outline: none;
+}
+
+.autoBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--ui-elevated);
+  color: var(--pos-text);
+  font-size: var(--type-caption-size);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hint {
+  font-size: var(--type-caption-size);
+  color: var(--ui-text-muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-elevated);
+  color: var(--ui-text);
+  font-size: var(--type-caption-size);
+  cursor: pointer;
+}
+
+.chipActive {
+  border-color: var(--pos);
+  background: var(--pos-bg);
+  color: var(--pos-text);
+  font-weight: 600;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-elevated);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.panelTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--type-body-size);
+  font-weight: 700;
+  color: var(--ui-text);
+}
+
+.subHeading {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--type-caption-size);
+  font-weight: 700;
+  color: var(--ui-text);
+}
+
+.neutralBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--ui-card);
+  color: var(--ui-text-muted);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+}
+
+.outlinedBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text-muted);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+}
+
+.bannerInfo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--info-border);
+  background: var(--info-bg);
+  color: var(--info-text);
+  font-size: var(--type-caption-size);
+}
+
+.bannerWarn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: var(--type-caption-size);
+}
+
+.bannerContent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.bannerIcon {
+  flex-shrink: 0;
+}
+
+.bannerLink {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.bannerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.linkBtn {
+  background: transparent;
+  border: none;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--type-caption-size);
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.footerRight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.btnSecondary {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-elevated);
+  color: var(--ui-text);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btnPrimary {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--pos);
+  background: var(--pos);
+  color: var(--ui-on-green);
+  font-size: var(--type-caption-size);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btnPrimary:disabled {
+  border-color: var(--ui-disabled-border);
+  background: var(--ui-card);
+  color: var(--ui-disabled-text);
+  cursor: not-allowed;
+}
+
+.inlineRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.inlineRow .input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+.inlineRow .select,
+.inlineRow .chip {
+  width: auto;
+  flex-shrink: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.focusable:focus-visible,
+.tileBtn:focus-visible,
+.chip:focus-visible,
+.input:focus-visible,
+.select:focus-visible,
+.btnSecondary:focus-visible,
+.btnPrimary:focus-visible,
+.linkBtn:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tileBtn {
+    transition: none;
+  }
+}

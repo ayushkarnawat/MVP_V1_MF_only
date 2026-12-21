@@ -208,7 +208,35 @@ class NewFundOut(BaseModel):
     transactions: list[NewFundTxOut]
 
 
+class ChangeBreakdownOut(BaseModel):
+    sip_instalments: int = 0
+    purchases: int = 0
+    redemptions: int = 0
+    switches: int = 0
+    other: int = 0
+
+
+class MissingFolioOut(BaseModel):
+    folio_masked: str
+    fund_name: str
+    last_seen_as_of: date
+
+
+class ChangeSummaryOut(BaseModel):
+    member_id: uuid.UUID
+    member_name: str
+    statement_to: date | None
+    replaces_to: date | None
+    new_transactions: int
+    breakdown: ChangeBreakdownOut
+    new_funds: list[str]
+    new_folios: int
+    value_change: PlainDecimal | None
+    missing_folios: list[MissingFolioOut]
+
+
 class PersonConfirmResult(BaseModel):
+    held: int = 0
     person_key: str
     member_id: str
     name: str
@@ -217,16 +245,28 @@ class PersonConfirmResult(BaseModel):
     skipped: int
     new_funds: list[NewFundOut] = Field(default_factory=list)
     created: bool = False
+    change_summary: ChangeSummaryOut | None = None
+
+
+class ImportJournalSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    member_id: uuid.UUID
+    first_import: bool
+    count: int
+    kinds: list[str]
 
 
 class ImportConfirmResponse(BaseModel):
     # Totals across people; import_id is Me's import (else the first).
     added: int
     skipped: int
+    held: int = 0
     import_id: str
     warnings: list[str] = Field(default_factory=list)
     people: list[PersonConfirmResult] = Field(default_factory=list)
     upload_group_id: str | None = None
+    journal: list[ImportJournalSummary] = Field(default_factory=list)
 
 
 class HouseholdImportHistoryItem(BaseModel):

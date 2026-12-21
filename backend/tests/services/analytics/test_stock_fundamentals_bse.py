@@ -212,7 +212,8 @@ def test_bse_missing_or_unreadable_file_is_nonfatal_and_preserves_rows(db_sessio
     assert (row.pe_ratio, row.pb_ratio, row.as_of_date, row.bse_scrip_code) == (Decimal("7"), Decimal("2"), date(2026, 10, 12), None)
     assert not any(request.url.path.endswith(".BO") for request in fake.calls)
     if status == 404:
-        assert "no file today" in caplog.text
+        # Fix round 2: a missing day steps back up to a week; only a whole week with no file alerts.
+        assert "bse_file_unusable reason=no_file_in_seven_days" in caplog.text
     else:
         assert "STOCK_FUNDAMENTALS_ALERT" in caplog.text and "bse_file_unusable" in caplog.text
 

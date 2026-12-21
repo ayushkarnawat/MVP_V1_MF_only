@@ -87,6 +87,16 @@ backend_needs_build() {
 	return 1
 }
 
+# Image id the running backend container was started from (empty when none is running). This, not
+# :latest, is what :previous must point at: a `docker compose build` run by hand before deploy.sh (the
+# MF release guide's step 7 did exactly that) has already moved :latest to the NEW image, and tagging
+# that as :previous made rollback.sh a no-op.
+running_backend_image() {
+	cid=$(docker compose ps -q backend 2>/dev/null | head -n 1)
+	[ -n "$cid" ] || return 0
+	docker inspect -f '{{.Image}}' "$cid" 2>/dev/null || true
+}
+
 record_backend_commit() {
 	if mkdir -p "$DEPLOY_STATE_DIR" 2>/dev/null &&
 		git rev-parse HEAD >"$BACKEND_STATE_FILE" 2>/dev/null; then

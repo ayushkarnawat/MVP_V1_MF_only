@@ -189,6 +189,50 @@ describe("InstrumentAllocation: hover popup", () => {
     fireEvent.mouseEnter(screen.getByTestId("legend-mutual-funds"));
     expect(screen.getByTestId("popup-xirr")).toHaveTextContent("—");
   });
+
+  it("real_estate_hover_shows_invested_and_gain", () => {
+    const data = fixture<PortfolioAllocationResponse>("allocation_family");
+    data.buckets = data.buckets.map((bucket) =>
+      bucket.label === "Real Estate"
+        ? {
+            ...bucket,
+            status: "live",
+            current_value: "18000000",
+            percentage: "62.2",
+            invested: "15000000",
+            gain_loss: "3000000",
+            xirr: null,
+          }
+        : bucket
+    );
+    setup({ data });
+    fireEvent.mouseEnter(screen.getByTestId("legend-real-estate"));
+    expect(screen.getByTestId("popup-invested")).toHaveTextContent("₹1,50,00,000");
+    expect(screen.getByTestId("popup-gain")).toHaveTextContent("+₹30,00,000");
+    expect(screen.getByTestId("popup-xirr")).toHaveTextContent("—");
+  });
+
+  it("hover_dash_only_for_null_fields", () => {
+    const data = fixture<PortfolioAllocationResponse>("allocation_family");
+    data.buckets = data.buckets.map((bucket) =>
+      bucket.label === "Real Estate"
+        ? {
+            ...bucket,
+            status: "live",
+            current_value: "18000000",
+            percentage: "62.2",
+            invested: "15000000",
+            gain_loss: null,
+            xirr: null,
+          }
+        : bucket
+    );
+    setup({ data });
+    fireEvent.mouseEnter(screen.getByTestId("legend-real-estate"));
+    expect(screen.getByTestId("popup-invested")).toHaveTextContent("₹1,50,00,000");
+    expect(screen.getByTestId("popup-gain")).toHaveTextContent("—");
+    expect(screen.getByTestId("popup-xirr")).toHaveTextContent("—");
+  });
 });
 
 describe("InstrumentAllocation: filter and sort", () => {

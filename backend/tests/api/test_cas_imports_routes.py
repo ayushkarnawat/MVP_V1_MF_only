@@ -15,7 +15,7 @@ def isolate_cas_file_storage(tmp_path, monkeypatch):
     """Prevent the success-path test below (which reaches store_cas_file via
     the real upload+retry-password route) from writing to disk via the
     module-level default_file_storage singleton -- same isolation Task 6
-    needed in test_service.py, since the singleton captures
+    needed in test_import_service.py, since the singleton captures
     settings.cas_file_storage_dir once at import time (monkeypatching the
     setting itself would silently no-op)."""
     monkeypatch.setattr(file_storage_module.default_file_storage, "_base_dir", tmp_path)

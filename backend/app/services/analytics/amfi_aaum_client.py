@@ -35,6 +35,8 @@ from datetime import date, datetime
 from decimal import Decimal
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 from sqlalchemy.orm import Session
 
 from app.db.session import commit_off_loop
@@ -59,7 +61,7 @@ def _parse_years_csv(raw: str) -> list[dict]:
 
 
 async def _fetch_financial_years() -> list[dict]:
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("amfi_aaum"), timeout=30.0) as client:
         resp = await client.get(AMFI_AAUM_BASE, params={"strType": "Typewise", "MF_ID": 0})
         resp.raise_for_status()
         raw = resp.json().get("data", "")
@@ -67,7 +69,7 @@ async def _fetch_financial_years() -> list[dict]:
 
 
 async def _fetch_periods(fy_id: int) -> list[dict]:
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("amfi_aaum"), timeout=30.0) as client:
         resp = await client.get(AMFI_AAUM_BASE, params={"strType": "Typewise", "MF_ID": 0, "fyId": fy_id})
         resp.raise_for_status()
         data = resp.json().get("data", {})
@@ -75,7 +77,7 @@ async def _fetch_periods(fy_id: int) -> list[dict]:
 
 
 async def _fetch_aaum_rows(fy_id: int, period_id: int) -> list[dict]:
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with httpx.AsyncClient(event_hooks=client_hooks("amfi_aaum"), timeout=30.0) as client:
         resp = await client.get(
             AMFI_AAUM_BASE, params={"strType": "Typewise", "MF_ID": 0, "fyId": fy_id, "periodId": period_id}
         )

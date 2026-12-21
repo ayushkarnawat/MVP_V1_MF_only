@@ -1,5 +1,6 @@
 import type { Load, XirrBundle } from "../../../features/mutual-funds/types";
 import { formatXirr } from "../../../features/mutual-funds/mfCopy";
+import { APPROXIMATE_COPY } from "../../../lib/approximateCopy";
 import { toPercentString } from "../../../lib/decimal";
 import { formatPercent } from "../../../lib/format";
 
@@ -24,5 +25,6 @@ export function ReturnsXirrPrint({ load }: { load: Load<XirrBundle> }) {
         </div>}
       </div>;
     })}
+    {load.data.has_opening_lot === true && <p data-testid="print-opening-note" className="text-xs text-[var(--ui-text-muted)]">{APPROXIMATE_COPY.note}</p>}
   </div>;
 }

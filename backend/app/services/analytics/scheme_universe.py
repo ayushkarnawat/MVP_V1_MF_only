@@ -24,11 +24,15 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.session import commit_off_loop
-from app.models.reference import Scheme
+from app.models.reference import NavHistory, Scheme
 from app.models.enums import SchemePlanType
+from app.services.explore.peer_rule import PoolRow
 
 NAV_ALL_URL = "https://portal.amfiindia.com/spages/NAVAll.txt"
 DEFAULT_CACHE_DIR = Path(__file__).resolve().parent.parent.parent.parent / ".cache" / "amfi_navall"
@@ -138,8 +142,7 @@ def _parse_nav_all(text: str) -> list[UniverseRow]:
 
 # AMFI's NAVAll.txt headings are supplied per AMC, so one SEBI category appears under
 # several spellings (9 Oct: 101 headings for ~80 categories). Peers are matched on this
-# canonical form. Explicit lists, no fuzzy matching; headings whose mapping would be a
-# guess (e.g. "Ultra Short to Short Term Fund", "Floating Interest Rates Fund") are left as is.
+# canonical form. Explicit rename lists, no fuzzy matching or adjacent-category merges.
 _PREFIX_ALIASES = {
     "Equity Schemes": "Equity Scheme",
     "Hybrid Schemes": "Hybrid Scheme",
@@ -157,6 +160,8 @@ _CATEGORY_ALIASES = {
     "Hybrid Scheme - Multi Asset Allocation Fund": "Hybrid Scheme - Multi Asset Allocation",
     "Debt Scheme - Banking and PSU Debt Fund": "Debt Scheme - Banking and PSU Fund",
     "Debt Scheme - Dynamic Term Fund": "Debt Scheme - Dynamic Bond",
+    "Debt Scheme - Low Duration Fund": "Debt Scheme - Ultra Short to Short Term Fund",
+    "Debt Scheme - Floater Fund": "Debt Scheme - Floating Interest Rates Fund",
     "Debt Scheme - Ultra Short Term Fund": "Debt Scheme - Ultra Short Duration Fund",
     "Debt Scheme - Short Term Fund": "Debt Scheme - Short Duration Fund",
     "Debt Scheme - Medium Term Fund": "Debt Scheme - Medium Duration Fund",
@@ -238,7 +243,7 @@ class SchemeUniverseClient:
         self._rows: list[UniverseRow] | None = None
 
     async def _fetch_nav_all_text(self) -> str:
-        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(event_hooks=client_hooks("amfi_nav_all"), timeout=30.0, follow_redirects=True) as client:
             resp = await client.get(NAV_ALL_URL)
             resp.raise_for_status()
             return resp.text
@@ -374,3 +379,33 @@ async def get_category_universe(db: Session, sebi_category: str) -> list[Scheme]
 
 async def get_category_peers(db: Session, sebi_category: str, plan_type: SchemePlanType | None) -> CategoryPeers:
     return await scheme_universe_client.get_category_peers(db, sebi_category, plan_type)
+
+
+def load_pool(db: Session, category_key: str, plan_type: str | None, *, on: date | None = None) -> list[PoolRow]:
+    """Read a category/plan pool and its stored price bounds without session writes."""
+    columns = (
+        Scheme.id, Scheme.amfi_code, Scheme.family_key, Scheme.plan_type,
+        Scheme.option_kind, Scheme.name,
+    )
+    price_join = NavHistory.scheme_id == Scheme.id
+    if on is not None:
+        price_join = price_join & (NavHistory.date <= on)
+    statement = (
+        select(*columns, func.min(NavHistory.date), func.max(NavHistory.date))
+        .outerjoin(NavHistory, price_join)
+        .where(Scheme.sebi_category == category_key, Scheme.plan_type == plan_type)
+        .group_by(*columns)
+        .order_by(Scheme.id)
+    )
+    with db.no_autoflush:
+        rows = db.execute(statement).all()
+    return [
+        PoolRow(
+            scheme_id=scheme_id, amfi_code=amfi_code, fund_key=family_key or str(scheme_id),
+            plan_type=plan.value if plan is not None else "unknown", option_kind=option_kind or "other", nav_date=last,
+            history_days=(last - first).days if first is not None and last is not None else 0,
+            # Match Explore search's Institutional/Retail class exclusion.
+            is_legacy_class=any(word in name.lower() for word in ("institutional", "retail")),
+        )
+        for scheme_id, amfi_code, family_key, plan, option_kind, name, first, last in rows
+    ]

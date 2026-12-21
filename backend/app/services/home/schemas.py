@@ -6,6 +6,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 
+from app.services.dashboard.schemas import NotCountedFund
+
 
 PlainDecimal = Annotated[
     Decimal,
@@ -27,6 +29,7 @@ class MissingFund(HomeModel):
 
 
 class Envelope(HomeModel):
+    not_counted: list[NotCountedFund] = Field(default_factory=list)
     scope: Literal["aggregate", "member"]
     member_id: str | None
     nav_as_of: date | None
@@ -130,6 +133,13 @@ class MemberShareOut(HomeModel):
 
 
 class AllocationResponse(Envelope):
+    by_source: dict[str, dict[str, PlainDecimal]] = Field(default_factory=dict)
+    tracked_wealth: PlainDecimal | None = None
+    footnotes: list[str] = Field(default_factory=list)
+    rough_entry_count: int = 0
+    performance_value: PlainDecimal | None = None
+    performance_excluded_value: PlainDecimal = Decimal('0')
+    real_estate_net: PlainDecimal | None = None
     source: Literal["analytics", "dashboard_buckets"]
     approximate: bool
     total_value: PlainDecimal
@@ -187,7 +197,7 @@ class MoversAllResponse(MoversResponse):
 
 
 class WorthCardOut(HomeModel):
-    kind: Literal["weak_fund", "underperforming", "high_expense", "concentration"]
+    kind: Literal["weak_fund", "band_drop", "underperforming", "high_expense", "concentration"]
     rank: int
     scheme_id: str | None
     scheme_name: str | None

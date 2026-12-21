@@ -37,7 +37,7 @@ from app.models.enums import (
 )
 from app.models.reference import BenchmarkIndexHistory
 from app.models.transaction import Transaction
-from app.services.analytics.benchmark import _portfolio_xirr, _signed_amount, _xirr_str
+from app.services.analytics.benchmark import _portfolio_xirr, _xirr_str, signed_flow_pairs
 from app.services.analytics.schemas import BenchmarkWindowRow, FundWindowXirr, IndexXirrRow
 from app.services.analytics.xirr import xirr
 from app.services.analytics.xirr_fast import xirr_fast
@@ -327,7 +327,7 @@ def compute_window_rows(
     rows = []
     for window in WINDOWS:
         if window == "SI":
-            flows = [(txn.date, _signed_amount(txn)) for txn in transactions]
+            flows = signed_flow_pairs(transactions)
             # Reuse the supplied pair only if it was solved at this window's end date.
             reuse_legacy = since_inception is not None and ctx.today == (since_inception.price_date or date.today())
             if reuse_legacy:
@@ -387,11 +387,7 @@ def compute_window_rows(
             )
             continue
 
-        flows = [
-            (txn.date, _signed_amount(txn))
-            for txn in transactions
-            if start < txn.date <= ctx.today
-        ]
+        flows = signed_flow_pairs([txn for txn in transactions if start < txn.date <= ctx.today])
         portfolio_rate = xirr_fast(
             [(start, -start_value), *flows, (ctx.today, current_value)]
         )
@@ -432,10 +428,7 @@ def compute_fund_window_rows(
     index_levels = levels.get(index, IndexLevels([], []))
     for window in WINDOWS:
         if window == "SI":
-            flows = [
-                (txn.date, _signed_amount(txn, extra_debits))
-                for txn in fund_transactions
-            ]
+            flows = signed_flow_pairs(fund_transactions, extra_debits)
             if since_inception is not None and ctx.today == (since_inception_price_date or date.today()):
                 fund_rate, benchmark_rate = since_inception
             elif since_inception is not None:
@@ -470,11 +463,9 @@ def compute_fund_window_rows(
             # second CAS brought a second folio); a fund that is new in the window has no start value.
             rows.append(FundWindowXirr(window=window, fund_xirr=None, benchmark_xirr=None))
             continue
-        flows = [
-            (txn.date, _signed_amount(txn, extra_debits))
-            for txn in fund_transactions
-            if start < txn.date <= ctx.today
-        ]
+        flows = signed_flow_pairs(
+            [txn for txn in fund_transactions if start < txn.date <= ctx.today], extra_debits
+        )
         fund_rate = xirr_fast(
             [(start, -start_value), *flows, (ctx.today, fund_current_value)]
         )

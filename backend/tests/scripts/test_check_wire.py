@@ -32,3 +32,14 @@ def test_real_front_end_matches_the_real_route_table():
     from app.main import app
     bad = check_wire.find_unknown(check_wire.scan(check_wire.front_end_files()), list(app.openapi()["paths"]))
     assert bad == []
+
+
+def test_prefix_built_urls_are_read_relative_to_their_prefix(tmp_path, monkeypatch):
+    f = tmp_path / "frontend" / "src" / "features" / "journal" / "api.ts"
+    f.parent.mkdir(parents=True)
+    f.write_text('const r = (path) => fetch(`${API_BASE_URL}/journal${path}`);\nr("/notes"); r(`/notes/${id}`);\n',
+                 encoding="utf-8")
+    monkeypatch.setattr(check_wire, "ROOT", tmp_path)
+    found = check_wire.scan([f])
+    assert set(found) == {"/journal/notes", "/journal/notes/{p}"}
+    assert check_wire.find_unknown(found, ["/journal/notes", "/journal/notes/{note_id}"]) == []

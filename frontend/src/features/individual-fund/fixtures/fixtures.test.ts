@@ -1,16 +1,18 @@
+import { existsSync, readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
 import type {
+  AllocationRowOut, DebtBondRowOut, DebtProfileOut, StateNoteOut,
   AllocationSlice, AssetTypeSlice, CategoryReturnsResponse, CategorySeriesResponse, CompareCommonHolding, CompareFund,
   CompareMarketCap, CompareUniqueHolding, CompositionResponse, CurrentCells, CurrentReturnsResponse, EvidenceItem,
   ExpenseRatio, Fact, FolioInfo, FolioNumberResponse, HoldingRowOut, HoldingsListResponse, ImpactAmount, InceptionCells,
   InceptionReturnsResponse, InsightsResponse, ManagerOut, ManagerResponse, MemberRef, OverlapCommonHolding,
   OverlapCompareResponse, OverlapDistribution, OverlapFundRef, OverlapResponse, OverlapSector, OverlapSectorStock,
   OverlapTopFund, PerformanceResponse, PeriodBucket, PeriodReturnsResponse, RiskMetric, RiskResponse, RollingPoint,
-  RollingResponse, SchemeInfo, ScatterPointOut, ScatterResponse, ScoreResponse, SeriesPoint, SummaryDetails,
-  SummaryResponse, SummaryTiles, TopHolding, Unavailable,
+  RollingResponse, SchemeInfo, ScatterPointOut, ScatterResponse, SeriesPoint, SummaryDetails,
+  FundVariant, SummaryResponse, SummaryTiles, TopHolding, Unavailable,
 } from "../types";
 import { FIXTURE_NAMES, IDS, fixture } from "./index";
-import { type Schema, anything, arr, bool, either, lit, nullable, num, obj, optional, str } from "./schema";
+import { type Schema, arr, bool, either, lit, nullable, num, obj, optional, str } from "./schema";
 
 // The contract guard: every golden fixture (a byte-identical copy of the backend file) must match the contract types
 // field for field. When the backend regenerates a golden, this test is what tells us the backend and types.ts still agree.
@@ -28,11 +30,15 @@ const tiles: Schema<SummaryTiles> = obj<SummaryTiles>({
 });
 const details: Schema<SummaryDetails> = obj<SummaryDetails>({
   units: nstr, average_nav: nstr, current_nav: nstr, invested: nstr, current_value: nstr, gain: nstr, gain_pct: nstr,
-  xirr: nstr, first_investment: nstr, last_investment: nstr, opening_lot: anything, folios: arr(folio),
+  xirr: nstr, first_investment: nstr, last_investment: nstr, opening_lot: nullable(obj<NonNullable<SummaryDetails["opening_lot"]>>({ units: str, since: str, cost_source: lit("cas_cost", "nav_on_start", "manual") })), folios: arr(folio),
+});
+const fundVariant = obj<FundVariant>({
+  scheme_id: str, plan: nullable(lit("direct", "regular")),
+  option: lit("growth", "idcw_payout", "idcw_reinvest", "bonus", "other"), held: bool,
 });
 const summary: Schema<SummaryResponse> = obj<SummaryResponse>({
   status: lit("ready"), scope: str, held: bool, held_by_other_members: arr(memberRef), nav_as_of: str, nav_stale: bool,
-  has_history: bool, scheme, tiles, details,
+  has_history: bool, variants: optional(arr(fundVariant)), scheme, tiles, details,
 });
 const folioNumber: Schema<FolioNumberResponse> = obj<FolioNumberResponse>({ status: lit("ready"), folio_id: str, folio_number: str });
 const periods = lit("1M", "3M", "6M", "1Y", "3Y", "5Y", "All");
@@ -70,10 +76,31 @@ const risk: Schema<RiskResponse> = obj<RiskResponse>({
 const top: Schema<TopHolding> = obj<TopHolding>({ name: str, isin: str, sector: str, weight: str });
 const slice: Schema<AllocationSlice> = obj<AllocationSlice>({ label: str, pct: str });
 const assetSlice: Schema<AssetTypeSlice> = obj<AssetTypeSlice>({ key: str, label: str, pct: str });
+const debtProfile: Schema<DebtProfileOut> = obj<DebtProfileOut>({
+  debt_type: optional(nullable(obj<{ key: string; label: string }>({ key: str, label: str }))),
+  ytm: nstr, modified_duration: nstr, macaulay_duration: nstr, average_maturity: nstr,
+  prc_rate_class: nullable(num), prc_credit_class: nullable(num), riskometer: nullable(num),
+  basis: { check: (value, path) => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return [`${path}: expected object`];
+    return Object.entries(value).flatMap(([key, entry]) => nullable(lit("file_footer", "factsheet", "computed")).check(entry, `${path}.${key}`));
+  } },
+  as_of: { check: (value, path) => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return [`${path}: expected object`];
+    return Object.entries(value).flatMap(([key, entry]) => nstr.check(entry, `${path}.${key}`));
+  } },
+});
+const debtAllocation: Schema<AllocationRowOut> = obj<AllocationRowOut>({ key: str, label: str, percentage: str });
+const debtBond: Schema<DebtBondRowOut> = obj<DebtBondRowOut>({
+  instrument_name: str, rating: nstr, rating_bucket: nstr, instrument_kind: nstr, ytm: nstr, maturity_date: nstr, percentage: str,
+});
+const stateNote: Schema<StateNoteOut> = obj<StateNoteOut>({ card: str, reason: str, sentence: str });
 const composition: Schema<CompositionResponse> = obj<CompositionResponse>({
   status: lit("ready"), scheme_id: str, holdings_as_of: str, age_tag: nstr, stock_count: num, top10: arr(top),
   allocation: obj<CompositionResponse["allocation"]>({ market_cap: arr(slice), sector: arr(slice), asset_type: arr(assetSlice) }),
   unclassified_pct: str,
+  kind: optional(lit("equity", "debt", "hybrid")), debt_profile: optional(nullable(debtProfile)),
+  allocation_rating: optional(arr(debtAllocation)), allocation_instrument: optional(arr(debtAllocation)),
+  allocation_maturity: optional(arr(debtAllocation)), bond_top10: optional(arr(debtBond)), state_notes: optional(arr(stateNote)),
 });
 const holdingRow: Schema<HoldingRowOut> = obj<HoldingRowOut>({ name: str, isin: nstr, sector: str, asset_type: str, weight: str });
 const holdings: Schema<HoldingsListResponse> = obj<HoldingsListResponse>({
@@ -82,13 +109,6 @@ const holdings: Schema<HoldingsListResponse> = obj<HoldingsListResponse>({
 const managerOut: Schema<ManagerOut> = obj<ManagerOut>({ name: str, role: str, managing_since: str, tenure_years: str });
 const manager: Schema<ManagerResponse> = obj<ManagerResponse>({
   status: lit("ready"), scheme_id: str, reference_period: str, details_available: bool, managers: arr(managerOut),
-});
-const score: Schema<ScoreResponse> = obj<ScoreResponse>({
-  status: lit("ready"), source: lit("stored", "computed"), computed_at: str, scheme_id: str, scheme_name: str,
-  category_unavailable: bool, insufficient_history: bool, thin_category: bool, risk_adjusted_tier: nullable(num),
-  cost_adjustment: nstr, final_score: nstr, return_percentile: nstr, risk_percentile: nstr, consistency_hit_rate: nstr,
-  scheme_return: nstr, category_avg_return: nstr, downside_deviation: nstr, category_avg_downside_deviation: nstr,
-  consistency_hits: nullable(num), consistency_total_windows: nullable(num),
 });
 const categorySeries: Schema<CategorySeriesResponse> = obj<CategorySeriesResponse>({
   status: lit("ready"), period: periods, granularity: lit("daily", "month_end"), category: str, peers_used: num,
@@ -152,14 +172,13 @@ const compare: Schema<OverlapCompareResponse> = obj<OverlapCompareResponse>({
 });
 
 const SCHEMAS: Record<string, Schema<unknown>> = {
-  summary_family: summary, summary_member: summary, summary_not_held: summary, summary_cas_only: summary,
+  summary_family: summary, summary_member: summary, summary_not_held: summary, summary_other_member: summary, summary_cas_only: summary,
   folio_number: folioNumber,
   performance_1y_equity: performance, performance_1y_debt_no_benchmark: performance, performance_all_young_fund: performance,
   returns_inception: inceptionReturns, returns_current: currentReturns, returns_current_not_held: unavailable,
   risk_equity: risk, risk_life_window: risk, risk_no_history: unavailable,
   composition, composition_no_disclosure: unavailable, holdings_all: holdings,
   manager, manager_none: unavailable,
-  score_stored: score, score_computed: score,
   peers_series_1y: categorySeries, peers_returns: categoryReturns, peers_unavailable: unavailable,
   rolling_3y: rolling, rolling_no_history: unavailable,
   period_returns_1y: periodReturns, period_returns_5y: periodReturns,
@@ -169,8 +188,8 @@ const SCHEMAS: Record<string, Schema<unknown>> = {
 };
 
 describe("Individual Fund golden fixtures", () => {
-  it("has the 35 files of the backend golden folder (Appendix A.3), the three Overlap-tab files included", () => {
-    expect(FIXTURE_NAMES).toHaveLength(35);
+  it("has the goldens left after the V1 score fixtures were retired, plus the household not-held golden", () => {
+    expect(FIXTURE_NAMES).toHaveLength(34);
     expect(FIXTURE_NAMES).toEqual(Object.keys(SCHEMAS).sort());
     expect(FIXTURE_NAMES).toEqual(expect.arrayContaining(["overlap_fund", "overlap_unavailable", "overlap_compare"]));
   });
@@ -213,9 +232,6 @@ describe("Individual Fund golden fixtures", () => {
       expect(typeof value).toBe("string");
     }
     expect(body.nav_as_of).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    // The stored score carries a UTC "Z" stamp; the computed one carries an explicit +05:30 offset (a real difference between the two).
-    expect(fixture<ScoreResponse>("score_stored").computed_at).toMatch(/Z$/);
-    expect(fixture<ScoreResponse>("score_computed").computed_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/);
   });
 
   it("the golden ids are the ones IDS names, so a test can use them without reading a file", () => {
@@ -262,7 +278,7 @@ describe("Individual Fund golden fixtures", () => {
   });
 
   it("the not-held summary has every personal field null but keeps the scheme and the expense ratio", () => {
-    const body = fixture<SummaryResponse>("summary_not_held");
+    const body = fixture<SummaryResponse>("summary_other_member");
     expect(body.held).toBe(false);
     expect(body.scope).toBe(IDS.dev);
     expect(body.held_by_other_members).toEqual([{ id: IDS.asha, name: "ASHA RAO" }]);
@@ -364,4 +380,20 @@ it("accepts optional benchmark metadata while keeping old fixture contracts", ()
   expect(performance.check({ ...fixture<PerformanceResponse>("performance_1y_equity"),
     benchmark_source: "closest", declared_benchmark_name: "BSE 500 TRI", benchmark_note: "Backend note.",
   }, "performance")).toEqual([]);
+});
+
+it("household_not_held_golden_parses_as_summary", () => {
+  const body = fixture<SummaryResponse>("summary_not_held");
+  expect(summary.check(body, "summary_not_held")).toEqual([]);
+  expect(body.scope).toBe("combined");
+  expect(body.held).toBe(false);
+  expect(body.held_by_other_members).toEqual([]);
+  expect(Object.values(body.tiles).every(value => value === null)).toBe(true);
+});
+
+const backendGoldenPath = "../backend/tests/golden/fund_page/summary_not_held.json";
+// Frontend-only checkouts omit the backend golden; Claude runs this in a full checkout.
+it.skipIf(!existsSync(backendGoldenPath))("household_not_held_fixture_is_a_byte_copy_of_backend_golden", () => {
+  expect(readFileSync("src/features/individual-fund/fixtures/summary_not_held.json"))
+    .toEqual(readFileSync(backendGoldenPath));
 });

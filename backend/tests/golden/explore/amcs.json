@@ -1,0 +1,17 @@
+{
+  "as_of": "2026-12-07",
+  "computed_at": "2026-12-07T12:00:00Z",
+  "category": null,
+  "plan": "direct",
+  "stale": false,
+  "rows": [
+    {
+      "key": "example_mutual_fund",
+      "name": "Example Mutual Fund",
+      "fund_count": 2,
+      "average_ret_3y": "11.000000",
+      "total_aum": "200.0000",
+      "data_flags": []
+    }
+  ]
+}

@@ -2,15 +2,18 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/apiClient";
+import { getFundScore } from "@/features/explore/api";
+import type { FundScore } from "@/features/explore/types";
 import { buildRegistry } from "@/shell/registry/buildRegistry";
 import { useScope } from "@/shell/scope/ScopeContext";
 import { renderInShell } from "@/shell/testing";
 import { deferred } from "./__support__/deferred";
 import OverviewRoute, { OverviewPage } from "./OverviewPage";
 import { IDS, fixture } from "./fixtures";
+import readyScore from "./overview/fixtures/score_ready_with_diagnostics.json";
 import type {
   CategoryReturnsResponse, CategorySeriesResponse, CompositionResponse, HoldingsListResponse, InceptionReturnsResponse, PerformanceResponse,
-  RiskResponse, ScoreResponse, SummaryResponse, Unavailable,
+  RiskResponse, SummaryResponse, Unavailable,
 } from "./types";
 
 // The kit charts cannot measure a width in jsdom, so they are stubs; everything else is the real page.
@@ -21,10 +24,11 @@ vi.mock("@/components/ui/charts", () => ({
   GroupedBarChart: () => <div data-testid="grouped-bar-chart" />,
 }));
 const api = vi.hoisted(() => ({
-  summary: vi.fn(), performance: vi.fn(), returns: vi.fn(), score: vi.fn(), categorySeries: vi.fn(), categoryReturns: vi.fn(),
+  summary: vi.fn(), performance: vi.fn(), returns: vi.fn(), categorySeries: vi.fn(), categoryReturns: vi.fn(),
   risk: vi.fn(), composition: vi.fn(), holdings: vi.fn(), folioNumber: vi.fn(),
 }));
 vi.mock("./api", () => ({ fundPageApi: api }));
+vi.mock("@/features/explore/api", () => ({ getFundScore: vi.fn() }));
 
 const PATH = `/portfolio/mutual-funds/funds/${IDS.scheme}`;
 const members = [{ id: IDS.asha, name: "ASHA RAO" }, { id: IDS.dev, name: "Dev Rao" }, { id: IDS.meera, name: "Meera Rao" }];
@@ -34,7 +38,7 @@ function setDefaults() {
   api.summary.mockImplementation(() => Promise.resolve(fixture<SummaryResponse>("summary_family")));
   api.performance.mockImplementation(() => Promise.resolve(fixture<PerformanceResponse>("performance_1y_equity")));
   api.returns.mockImplementation((_id: string, mode: string) => Promise.resolve(mode === "current" ? fixture("returns_current") : fixture<InceptionReturnsResponse>("returns_inception")));
-  api.score.mockImplementation(() => Promise.resolve(fixture<ScoreResponse>("score_stored")));
+  vi.mocked(getFundScore).mockImplementation(() => Promise.resolve(readyScore as FundScore));
   api.categorySeries.mockImplementation(() => Promise.resolve(fixture<CategorySeriesResponse>("peers_series_1y")));
   api.categoryReturns.mockImplementation(() => Promise.resolve(fixture<CategoryReturnsResponse>("peers_returns")));
   api.risk.mockImplementation(() => Promise.resolve(fixture<RiskResponse>("risk_equity")));
@@ -56,7 +60,7 @@ describe("OverviewPage", () => {
     mount();
     expect(await screen.findByRole("heading", { level: 1, name: NAME })).toBeInTheDocument();
     expect(await screen.findByTestId("tile-value-figure")).toHaveTextContent("₹2,250");
-    expect(await screen.findByTestId("score-number")).toHaveTextContent("79");
+    expect(await screen.findByTestId("ex-score-value")).toHaveTextContent("77.7");
     expect(await screen.findByRole("heading", { name: "Performance" })).toBeInTheDocument();
     expect(await screen.findByTestId("line-chart")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Returns" })).toBeInTheDocument();
@@ -86,39 +90,34 @@ describe("OverviewPage", () => {
   });
 
   it("test_tier1_and_2_render_before_tier3_resolves: summary, performance and inception returns show while the score and the category are pending", async () => {
-    const score = deferred<ScoreResponse>();
+    const score = deferred<FundScore>();
     const categorySeries = deferred<CategorySeriesResponse>();
     const categoryReturns = deferred<CategoryReturnsResponse>();
-    api.score.mockReturnValue(score.promise);
+    vi.mocked(getFundScore).mockReturnValue(score.promise);
     api.categorySeries.mockReturnValue(categorySeries.promise);
     api.categoryReturns.mockReturnValue(categoryReturns.promise);
     mount();
     expect(await screen.findByTestId("tile-value-figure")).toHaveTextContent("₹2,250");
     expect(await screen.findByTestId("line-chart")).toBeInTheDocument();
     expect(await screen.findByTestId("cell-fund-1Y")).toHaveTextContent("10.0%");
-    expect(screen.getByRole("status", { name: "Loading score" })).toBeInTheDocument();
+    expect(screen.queryByTestId("fund-score-section")).not.toBeInTheDocument();
     expect(screen.getByTestId("legend-category-figure")).toHaveTextContent("…");
     expect(screen.getByTestId("cell-category-1Y")).toHaveAttribute("data-state", "pending");
     await act(async () => {
-      score.resolve(fixture<ScoreResponse>("score_stored"));
+      score.resolve(readyScore as FundScore);
       categorySeries.resolve(fixture<CategorySeriesResponse>("peers_series_1y"));
       categoryReturns.resolve(fixture<CategoryReturnsResponse>("peers_returns"));
     });
-    expect(screen.getByTestId("score-number")).toHaveTextContent("79");
+    expect(await screen.findByTestId("ex-score-value")).toHaveTextContent("77.7");
     expect(screen.getByTestId("legend-category-figure")).toHaveTextContent("+10.8%");
     expect(screen.getByTestId("cell-category-1Y")).toHaveTextContent("10.8%");
   });
 
   it("test_failed_card_shows_error_and_retry_refetches_only_that_card (the score)", async () => {
-    api.score.mockRejectedValueOnce(new Error("down")).mockImplementation(() => Promise.resolve(fixture<ScoreResponse>("score_stored")));
+    vi.mocked(getFundScore).mockRejectedValue(new Error("down"));
     mount();
-    expect(await screen.findByText("Couldn't load the score.")).toBeInTheDocument();
-    expect(screen.getByTestId("tile-value-figure")).toHaveTextContent("₹2,250");
-    const before = { summary: api.summary.mock.calls.length, performance: api.performance.mock.calls.length, returns: api.returns.mock.calls.length };
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByTestId("score-number")).toHaveTextContent("79");
-    expect(api.score).toHaveBeenCalledTimes(2);
-    expect({ summary: api.summary.mock.calls.length, performance: api.performance.mock.calls.length, returns: api.returns.mock.calls.length }).toEqual(before);
+    expect(await screen.findByTestId("tile-value-figure")).toHaveTextContent("₹2,250");
+    expect(screen.queryByTestId("fund-score-section")).not.toBeInTheDocument();
   });
 
   it("a failed performance does not blank the other cards", async () => {
@@ -133,14 +132,14 @@ describe("OverviewPage", () => {
     const un = (reason: string): Unavailable => ({ status: "unavailable", reason });
     api.performance.mockImplementation(() => Promise.resolve(un("no_history")));
     api.returns.mockImplementation(() => Promise.resolve(un("no_history")));
-    api.score.mockImplementation(() => Promise.resolve(un("peers_unavailable")));
+    vi.mocked(getFundScore).mockImplementation(() => Promise.resolve({ status: "unavailable", reason: "score_off" }));
     api.categorySeries.mockImplementation(() => Promise.resolve(un("peers_unavailable")));
     api.categoryReturns.mockImplementation(() => Promise.resolve(un("peers_unavailable")));
     api.risk.mockImplementation(() => Promise.resolve(un("no_history")));
     api.composition.mockImplementation(() => Promise.resolve(un("no_disclosure")));
     mount();
     expect(await screen.findByRole("heading", { level: 1, name: NAME })).toBeInTheDocument();
-    expect(await screen.findByText("Category comparison is not available for this fund yet.")).toBeInTheDocument();
+    expect(screen.queryByTestId("fund-score-section")).not.toBeInTheDocument();
     // Performance, Returns, Top 10 Holdings and Fund Allocation each print their own reason; Risk Metrics has its own short message.
     await screen.findByTestId("risk-unavailable");
     expect(screen.getAllByTestId("section-unavailable")).toHaveLength(4);
@@ -153,9 +152,8 @@ describe("OverviewPage", () => {
   it("test_family_scope_default_combined: every scoped request says combined", async () => {
     mount();
     await screen.findByTestId("tile-value-figure");
-    await screen.findByTestId("score-number");
+    await screen.findByTestId("ex-score-value");
     expect(api.summary).toHaveBeenCalledWith(IDS.scheme, "combined", expect.any(AbortSignal));
-    expect(api.score).toHaveBeenCalledWith(IDS.scheme, "combined", expect.any(AbortSignal));
     expect(api.returns).toHaveBeenCalledWith(IDS.scheme, "inception", "combined", expect.any(AbortSignal));
     expect(api.performance).toHaveBeenCalledWith(IDS.scheme, "1Y", expect.any(AbortSignal));
   });
@@ -166,7 +164,6 @@ describe("OverviewPage", () => {
     await screen.findByTestId("tile-value-figure");
     expect(screen.getByTestId("tile-value-figure")).toHaveTextContent("₹750");
     expect(api.summary).toHaveBeenCalledWith(IDS.scheme, IDS.dev, expect.any(AbortSignal));
-    expect(api.score).toHaveBeenCalledWith(IDS.scheme, IDS.dev, expect.any(AbortSignal));
     expect(api.returns).toHaveBeenCalledWith(IDS.scheme, "inception", IDS.dev, expect.any(AbortSignal));
   });
 
@@ -177,7 +174,7 @@ describe("OverviewPage", () => {
     }
     renderInShell(<><OverviewPage schemeId={IDS.scheme} /><Picker /></>, { path: PATH, scope: { members, viewMode: "aggregate" } });
     await screen.findByTestId("tile-value-figure");
-    await screen.findByTestId("score-number");
+    await screen.findByTestId("ex-score-value");
     await screen.findByTestId("cell-category-1Y");
     await screen.findByTestId("legend-category-figure");
     await screen.findByTestId("risk-row-volatility");
@@ -186,7 +183,6 @@ describe("OverviewPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pick Dev" }));
     await act(async () => {});
     expect(api.summary).toHaveBeenCalledWith(IDS.scheme, IDS.dev, expect.any(AbortSignal));
-    expect(api.score).toHaveBeenCalledWith(IDS.scheme, IDS.dev, expect.any(AbortSignal));
     expect(api.returns).toHaveBeenCalledWith(IDS.scheme, "inception", IDS.dev, expect.any(AbortSignal));
     expect(api.performance).not.toHaveBeenCalled();
     expect(api.categorySeries).not.toHaveBeenCalled();
@@ -212,12 +208,12 @@ describe("OverviewPage", () => {
   });
 
   it("test_not_held_member_shows_fund_level_cards: the tiles say who holds it, the chart and the table stay", async () => {
-    api.summary.mockImplementation(() => Promise.resolve(fixture<SummaryResponse>("summary_not_held")));
+    api.summary.mockImplementation(() => Promise.resolve(fixture<SummaryResponse>("summary_other_member")));
     mount({ scope: { members, viewMode: "member", memberId: IDS.dev } });
     expect(await screen.findByTestId("not-held")).toHaveTextContent("Not held by Dev Rao");
     expect(await screen.findByTestId("line-chart")).toBeInTheDocument();
     expect(await screen.findByTestId("cell-fund-1Y")).toHaveTextContent("10.0%");
-    expect(screen.getByTestId("score-number")).toHaveTextContent("79");
+    expect(await screen.findByTestId("ex-score-value")).toHaveTextContent("77.7");
   });
 
   it("an unknown fund shows the not found page and no sections", async () => {
@@ -325,7 +321,7 @@ describe("OverviewPage", () => {
   });
 
   it("test_not_held_member_shows_fund_level_cards (right column): the details say who does not hold it, the risk, holdings and allocation stay, and the centre reads 100%", async () => {
-    api.summary.mockImplementation(() => Promise.resolve(fixture<SummaryResponse>("summary_not_held")));
+    api.summary.mockImplementation(() => Promise.resolve(fixture<SummaryResponse>("summary_other_member")));
     mount({ scope: { members, viewMode: "member", memberId: IDS.dev } });
     expect(await screen.findByTestId("details-not-held")).toHaveTextContent("Not held by Dev Rao.");
     expect(await screen.findByTestId("risk-volatility-value")).toHaveTextContent("0.0%");
@@ -462,4 +458,24 @@ describe("OverviewPage: the returns toggle and the Actual XIRR graph (UI round 2
     expect(await screen.findByTestId("line-chart")).toBeInTheDocument();
     expect(within(toggle()).getByRole("button", { name: "Model Portfolio Returns" })).toHaveAttribute("aria-pressed", "true");
   });
+});
+
+
+import { openNote } from "@/lib/journal/noteIntent";
+vi.mock("@/lib/journal/noteIntent", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/journal/noteIntent")>(), openNote: vi.fn() }));
+
+it("Journal wiring: fund page prefills its exact scheme link", async () => {
+  mount();
+  await screen.findByRole("heading", { level: 1, name: NAME });
+  fireEvent.click(screen.getByTestId("mf-02-note-this"));
+  expect(openNote).toHaveBeenLastCalledWith(expect.objectContaining({ source: "fund_page", links: [{ kind: "scheme", targetId: IDS.scheme, label: NAME }] }));
+});
+
+it("explore_overview_hides_investment_details_and_actual_returns", async () => {
+  api.summary.mockResolvedValue(fixture<SummaryResponse>("summary_not_held"));
+  renderInShell(<OverviewPage schemeId={IDS.scheme} mode="explore" basePath={`/explore/funds/${IDS.scheme}`} />);
+  await screen.findByTestId("overview-grid");
+  expect(screen.queryByTestId("slot-details")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Actual XIRR" })).toBeNull();
+  expect(api.returns.mock.calls.every(call => call[1] === "inception")).toBe(true);
 });

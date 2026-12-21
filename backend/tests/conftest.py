@@ -1,3 +1,4 @@
+import base64
 import sys
 from pathlib import Path
 
@@ -23,6 +24,19 @@ def _enforce_sqlite_foreign_keys(engine):
     @event.listens_for(engine, "connect")
     def _set_pragma(dbapi_connection, _):
         dbapi_connection.execute("PRAGMA foreign_keys=ON")
+
+
+@pytest.fixture(autouse=True)
+def _gold_and_real_estate_flags_on(request, monkeypatch):
+    """The gold and real_estate flags default OFF in production. Switch them on for every test so the
+    asset suites stay green, except tests marked `real_asset_flags`, which exercise the real reader."""
+    if request.node.get_closest_marker("real_asset_flags"):
+        return
+    from app.services.assets import flag_gate
+
+    real = flag_gate.flag_enabled
+    monkeypatch.setattr(flag_gate, "flag_enabled",
+                        lambda db, key, **kw: True if key in flag_gate.ASSET_CLASS_FLAGS.values() else real(db, key, **kw))
 
 
 @pytest.fixture(autouse=True)
@@ -70,6 +84,37 @@ def _default_test_pan_keys(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _default_test_vault_keys(monkeypatch):
+    """Fixed, distinct test values keep shell secrets out of tests and expose
+    accidental swaps between the master keys, pepper and unsubscribe secret."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "vault_master_key_previous_version", 2)
+
+    for name, value in (
+        ("vault_master_key", b"v" * 32),
+        ("vault_master_key_previous", b"p" * 32),
+        ("vault_hmac_pepper", b"h" * 32),
+        ("unsubscribe_secret", b"u" * 32),
+    ):
+        monkeypatch.setattr(settings, name, base64.b64encode(value).decode("ascii"))
+
+
+@pytest.fixture(autouse=True)
+def _isolated_navall_cache(monkeypatch, tmp_path_factory):
+    """Keep every test away from the shared AMFI NAVAll cache. Without this, a test that reached the
+    category-universe client fetched the live file into backend/.cache/amfi_navall (the hand-kept copy the
+    run4c real-data checks read) and memoised the rows on the module-level client, so later tests saw
+    whatever AMFI served that day: an order-dependent leak. Tests that pass their own cache_dir are unaffected."""
+    from app.services.analytics import scheme_universe
+
+    cache = tmp_path_factory.mktemp("navall_cache")
+    monkeypatch.setattr(scheme_universe, "DEFAULT_CACHE_DIR", cache)
+    monkeypatch.setattr(scheme_universe.scheme_universe_client, "cache_dir", cache)
+    monkeypatch.setattr(scheme_universe.scheme_universe_client, "_rows", None)
+
+
+@pytest.fixture(autouse=True)
 def _enable_legacy_unflowed_phone_signup(monkeypatch):
     """~16 test files mint a session with a bare, flow-less phone verify
     (the legacy branch of /auth/otp/verify). That branch is off by default
@@ -91,6 +136,7 @@ def db_session():
     )
     _enforce_sqlite_foreign_keys(engine)
     Base.metadata.create_all(engine)
+    seed_security_kind(engine)
     TestSessionLocal = sessionmaker(autoflush=False, bind=engine)
     session = TestSessionLocal()
     try:
@@ -114,6 +160,7 @@ def client():
     )
     _enforce_sqlite_foreign_keys(engine)
     Base.metadata.create_all(engine)
+    seed_security_kind(engine)
     TestSessionLocal = sessionmaker(autoflush=False, bind=engine)
 
     def override_get_db():
@@ -127,3 +174,12 @@ def client():
     yield TestClient(app)
     app.dependency_overrides.pop(get_db, None)
 
+
+
+def seed_security_kind(engine):
+    """create_all has no migration seed data; mirror the required-mail FK row."""
+    from dataclasses import asdict
+    from app.models.notifications import NotificationKind
+    from app.services.notifications.kinds import KIND_SEED
+    with engine.begin() as connection:
+        connection.execute(NotificationKind.__table__.insert(), asdict(next(k for k in KIND_SEED if k.key == "security_account")))

@@ -42,13 +42,14 @@ function nav() { return screen.getByRole("navigation", { name: "On this page" })
 function open() { fireEvent.mouseEnter(nav()); }
 
 describe("SectionRail", () => {
-  it("shows on tabs with three or more rendered sections and not on holdings or transactions", () => {
-    for (const tab of ["overview", "performance", "allocation", "overlap", "analytics", "holdings", "transactions"] as const) {
+  it("includes three-section Holdings and hides the index for Tax & Gains, Journal and Transactions", () => {
+    for (const tab of ["overview", "performance", "allocation", "overlap", "analytics", "holdings", "tax-and-gains", "journal", "transactions"] as const) {
       const view = mount(sectionsForTab(tab));
-      if (tab === "holdings" || tab === "transactions") {
+      if (tab === "tax-and-gains" || tab === "journal" || tab === "transactions") {
         expect(screen.queryByRole("navigation", { name: "On this page" })).not.toBeInTheDocument();
       } else {
         expect(nav()).toBeInTheDocument();
+        expect(within(nav()).getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(sectionsForTab(tab).map(section => `#${section.anchor}`));
       }
       view.unmount();
     }

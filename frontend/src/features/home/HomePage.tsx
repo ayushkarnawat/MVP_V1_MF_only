@@ -1,6 +1,11 @@
 import { useState } from "react";
+import type { ContractBWealth } from "@/types/qaFixes";
 import { PageSearch } from "@/components/search/PageSearch";
 import { useWealthSeries } from "@/components/wealth-graph/useWealthSeries";
+import { rowsInScope } from "@/lib/freshness/format";
+import { useFreshness } from "@/lib/freshness/useFreshness";
+import { paths } from "@/shell/nav/paths";
+import { useAppNavigate } from "@/shell/nav/useAppNavigate";
 import { useImport, useScope } from "../../shell/scope/ScopeContext";
 import { MiraComingSoonDialog } from "../../shell/mira/MiraComingSoonDialog";
 import {
@@ -20,6 +25,7 @@ import {
 import type { DateRange } from "./components/DateRangeCalendar";
 import { istToday } from "../../lib/homeToday";
 import { Allocation } from "./sections/Allocation";
+import { ShareOfWealth } from "./ShareOfWealth";
 import { Glance } from "./sections/Glance";
 import { Greeting } from "./sections/Greeting";
 import { Movers } from "./sections/Movers";
@@ -35,10 +41,13 @@ import { useHomeSection } from "./useHomeSection";
 import { useNews } from "./useNews";
 import { useStaleWhileLoading } from "./useStaleWhileLoading";
 
-export function HomePage({ today }: { today?: string } = {}) {
+export function HomePage({ today, contractWealth: contractWealthProp = null }: { today?: string; contractWealth?: ContractBWealth | null } = {}) {
   const todayIso = today ?? istToday();
   const { viewMode, memberId, scopeKey, selectedMember, userId, setMember, setAggregate } = useScope();
   const { openImport } = useImport();
+  const navigate = useAppNavigate();
+  const freshness = useFreshness();
+  const scopedFreshness = freshness.data ? rowsInScope(freshness.data.rows, { viewMode, memberId }) : undefined;
   const scope: HomeScopeArg = { viewMode, memberId };
 
   const [period, setPeriod] = useState<HomePeriod>("1M");
@@ -54,6 +63,8 @@ export function HomePage({ today }: { today?: string } = {}) {
   const benchmarks = useHomeSection(signal => getBenchmarks(scope, signal), [scopeKey]);
   const allocation = useHomeSection(signal => getAllocation(scope, signal), [scopeKey]);
   const worth = useHomeSection(signal => getWorthALook(scope, signal), [scopeKey]);
+  // The household wealth object rides on the summary payload; a prop (tests) still wins.
+  const contractWealth = contractWealthProp ?? summary.data?.wealth ?? null;
 
   const benchmarkOptions = benchmarks.data?.options ?? [];
   const benchmarkSettled = benchmarks.status !== "loading";
@@ -129,6 +140,9 @@ export function HomePage({ today }: { today?: string } = {}) {
           summary={summary.data}
           onImport={openImport}
           onTopMover={handleTopMover}
+          freshnessRows={scopedFreshness}
+          mfcLive={freshness.data?.mfc_live ?? false}
+          onManageFreshness={() => navigate(paths.profileNotifications())}
           search={
             <PageSearch
               pageKey="home"
@@ -163,8 +177,13 @@ export function HomePage({ today }: { today?: string } = {}) {
           refreshing={wealth.refreshing}
           onImport={importForScope}
           onInfo={() => setMiraOpen(true)}
+          contractWealth={contractWealth}
         />
       </div>
+
+      {(allocation.status === "data" || contractWealth) && (
+        <ShareOfWealth data={allocation.data} contractWealth={contractWealth} />
+      )}
 
       {!noHoldings && (
         <>
@@ -186,6 +205,7 @@ export function HomePage({ today }: { today?: string } = {}) {
                 onSelectMember={setMember}
                 onShowFamily={setAggregate}
                 onRetry={allocation.retry}
+                contractWealth={contractWealth}
               />
             </div>
             <div data-testid="home-movers" className="xl:col-start-1">

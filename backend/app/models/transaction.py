@@ -2,7 +2,7 @@ import uuid
 from datetime import date as date_
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Numeric, PrimaryKeyConstraint, SmallInteger, String, UniqueConstraint, Uuid
+from sqlalchemy import ForeignKey, Index, Numeric, PrimaryKeyConstraint, SmallInteger, String, UniqueConstraint, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -23,6 +23,10 @@ class Transaction(Base):
             "folio_id", "date", "amount", "units", "type", "occurrence",
             name="uq_transactions_folio_date_amount_units_type_occ",
         ),
+        # Postgres requires the partition date in unique indexes; the matcher
+        # enforces one external reference per folio across dates.
+        Index("uq_transactions_folio_external_ref", "folio_id", "external_ref", "date", unique=True,
+              sqlite_where=text("external_ref IS NOT NULL"), postgresql_where=text("external_ref IS NOT NULL")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, default=uuid.uuid4)
@@ -37,6 +41,7 @@ class Transaction(Base):
     # rows imported before 0032 (decided 7 Oct).
     stamp_duty: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     raw_description: Mapped[str | None] = mapped_column(String)
+    external_ref: Mapped[str | None] = mapped_column(String)
     # The earliest-statement rule replaces only CAS openings, never manual lots.
     origin: Mapped[TransactionOrigin] = mapped_column(
         enum_column(TransactionOrigin), nullable=False, default=TransactionOrigin.CAS_ROW,

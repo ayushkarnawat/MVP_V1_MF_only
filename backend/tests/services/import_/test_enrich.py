@@ -161,6 +161,7 @@ def test_get_json_lazily_creates_and_reuses_shared_client():
         async def __aexit__(self, *_args):
             return None
 
+    redirect_hooks = enrich.client_hooks("mfapi")
     shared_client = FakeAsyncClient()
     client = MfApiClient()
 
@@ -171,10 +172,11 @@ def test_get_json_lazily_creates_and_reuses_shared_client():
     with (
         patch.object(enrich, "_http_client", None, create=True),
         patch.object(enrich.httpx, "AsyncClient", return_value=shared_client) as client_factory,
+        patch.object(enrich, "client_hooks", return_value=redirect_hooks),
     ):
         asyncio.run(fetch_twice())
 
-    client_factory.assert_called_once_with(timeout=30.0)
+    client_factory.assert_called_once_with(timeout=30.0, event_hooks=redirect_hooks)
     assert shared_client.get.await_args_list[0].args == ("https://example.test/first",)
     assert shared_client.get.await_args_list[1].args == ("https://example.test/second",)
 

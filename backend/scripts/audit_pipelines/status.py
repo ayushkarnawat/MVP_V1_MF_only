@@ -256,6 +256,7 @@ DISCOVERY_HEADER = ["amc_name", "kind", "result", "records_seen", "exact_month_e
 def discover(target: date, schemes_by_house: dict[str, list], *, timeout: float = DISCOVERY_TIMEOUT_SECONDS):
     """S5: run every registered locator in discovery mode with the relaxed date window."""
     import httpx
+    from app.services.source_watch.hooks import client_hooks
 
     from app.services.analytics import portfolio_disclosure_client as client_mod
     from app.services.analytics.portfolio_disclosure_resolvers import DisclosureResolverKind
@@ -298,7 +299,7 @@ def discover(target: date, schemes_by_house: dict[str, list], *, timeout: float 
         token_discovery = client_mod._DISCOVERY_ONLY.set(True)
         token_today = client_mod._RUN_TODAY.set(target + timedelta(days=1))
         try:
-            async with httpx.AsyncClient(timeout=client_mod._HTTP_TIMEOUT, headers=client_mod._HEADERS,
+            async with httpx.AsyncClient(event_hooks=client_hooks("portfolio_disclosures"), timeout=client_mod._HTTP_TIMEOUT, headers=client_mod._HEADERS,
                                          follow_redirects=True) as http_client:
                 for amc_name, entry in sorted(_disclosure_registry().items()):
                     rows.append(await one_house(http_client, amc_name, entry))

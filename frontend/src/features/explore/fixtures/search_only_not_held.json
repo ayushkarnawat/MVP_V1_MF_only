@@ -1,0 +1,24 @@
+{
+  "your_funds": [],
+  "all_funds": [
+    {
+      "scheme_id": "00000000-0000-0000-0000-000000000001",
+      "name": "Amber Equity Fund - Direct Plan - Growth",
+      "amc_name": "Example Mutual Fund",
+      "category": "Flexi Cap",
+      "plan": "direct",
+      "option": "growth",
+      "held": false,
+      "nav": "12.3456",
+      "nav_date": "2026-12-07",
+      "data_flags": []
+    }
+  ],
+  "fund_houses": [],
+  "managers": [],
+  "stocks": [],
+  "total_matches": 1,
+  "hint": null,
+  "as_of": "2026-12-07",
+  "computed_at": "2026-12-07T12:00:00Z"
+}

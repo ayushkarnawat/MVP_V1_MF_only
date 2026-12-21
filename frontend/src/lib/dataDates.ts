@@ -5,7 +5,10 @@ export type DataDateKind =
   | "fees"
   | "marketCapList"
   | "factsheet"
-  | "managerDetails";
+  | "managerDetails"
+  | "goldRate"
+  | "propertyValue"
+  | "priceIndex";
 
 const SHORT_MONTHS = [
   "Jan",
@@ -66,6 +69,9 @@ type KindFormat =
   | { tier: "month"; noun: string; prep: string };
 
 const KIND_FORMAT: Record<DataDateKind, KindFormat> = {
+  goldRate: { tier: "day", noun: "Prices", prep: "as on" },
+  propertyValue: { tier: "day", noun: "Value", prep: "as on" },
+  priceIndex: { tier: "month", noun: "Index", prep: "as on" },
   prices: { tier: "day", noun: "Prices", prep: "as on" },
   ratios: { tier: "day", noun: "Ratios", prep: "as on" },
   holdings: { tier: "month", noun: "Holdings", prep: "as on" },
@@ -82,6 +88,9 @@ const OLDER_THRESHOLD_DAYS: Partial<Record<DataDateKind, number>> = {
 };
 
 const MS_PER_DAY = 86_400_000;
+
+export const DATA_AS_ON_LABEL = "Data as on";
+export const DATA_DATE_AS_ON = KIND_FORMAT.prices.prep;
 
 /**
  * Formats an ISO date or date-time string without its leading noun (e.g. "as on 23 Oct 2026").

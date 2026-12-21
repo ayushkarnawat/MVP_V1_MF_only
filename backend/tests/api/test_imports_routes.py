@@ -20,6 +20,99 @@ from app.services.import_.parser import (
 from .import_helpers import PAN_DISCLAIMER_VERSION, _authed_headers, _authed_headers_and_member, _parse, _test_db
 
 
+@pytest.mark.parametrize("source", ["cams", "mfcentral"])
+@pytest.mark.parametrize("first", [True, False])
+def test_confirm_returns_journal_summary(db_session, monkeypatch, source, first):
+    from datetime import datetime, timedelta, timezone
+    from app.api.imports import confirm_import_route
+    from app.models.enums import ImportStatus, SourceCasType
+    from app.models.imports import Import
+    from app.models.journal import PortfolioEvent
+    from app.models.user import User, HouseholdMember
+    from app.services.events import registry
+    from app.services.events.generators import new_fund
+    from app.services.import_.schemas import ImportConfirmRequest, ImportConfirmResponse
+    from tests.services.events.test_generators import fund, txn
+    from types import SimpleNamespace
+    from sqlalchemy import select
+
+    now = datetime(2026, 12, 2, 6, tzinfo=timezone.utc)
+    user = User(phone_number="+919000009130", created_at=now)
+    db_session.add(user)
+    db_session.flush()
+    member = HouseholdMember(user_id=user.id, name="Invented", created_at=now)
+    db_session.add(member)
+    db_session.flush()
+    if not first:
+        db_session.add(Import(household_member_id=member.id, status=ImportStatus.CONFIRMED,
+            statement_from_date=date(2026, 1, 1), statement_to_date=date(2026, 9, 30),
+            uploaded_at=now-timedelta(days=30), confirmed_at=now-timedelta(days=30)))
+    record = Import(household_member_id=member.id, status=ImportStatus.CONFIRMED,
+        source_cas_type=SourceCasType(source), statement_from_date=date(2026, 1, 1),
+        statement_to_date=date(2026, 11, 30), uploaded_at=now, confirmed_at=now)
+    db_session.add(record)
+    db_session.flush()
+    p = SimpleNamespace(member=member, imp=record)
+    _, folio = fund(db_session, p)
+    txn(db_session, p, folio, date(2026, 11, 5))
+    db_session.commit()
+    def broken(db, ctx):
+        raise RuntimeError("Generator failure must not fail confirm")
+    monkeypatch.setattr(registry, "GENERATORS", {"new_fund": new_fund, "broken": broken})
+    monkeypatch.setattr("app.api.imports.confirm_import", lambda *a, **k:
+        ImportConfirmResponse(added=1, skipped=0, import_id=str(record.id)))
+    monkeypatch.setattr("app.api.imports.try_claim_recompute", lambda *a: False)
+    result = confirm_import_route(ImportConfirmRequest(session_id="fixture", household_member_id=str(member.id)),
+                                  BackgroundTasks(), user, db_session)
+    assert result.model_dump(mode="json")["journal"] == [{"member_id": str(member.id),
+        "first_import": first, "count": 0 if first else 1, "kinds": [] if first else ["new_fund"]}]
+    db_session.expire_all()
+    row = db_session.scalar(select(PortfolioEvent))
+    assert row.from_history is first
+
+
+def test_journal_router_mounted(client):
+    assert client.get("/journal/notes").status_code == 401
+
+
+def test_confirm_journal_failure_rolls_back_events_but_keeps_import(db_session, monkeypatch):
+    from datetime import datetime, timezone
+    from app.api.imports import confirm_import_route
+    from app.models.enums import ImportStatus
+    from app.models.imports import Import
+    from app.models.journal import PortfolioEvent
+    from app.models.user import User, HouseholdMember
+    from app.services.events import registry
+    from app.services.import_.schemas import ImportConfirmRequest, ImportConfirmResponse
+    from sqlalchemy import select
+
+    now = datetime(2026, 12, 2, tzinfo=timezone.utc)
+    user = User(phone_number="+919000009132", created_at=now)
+    db_session.add(user)
+    db_session.flush()
+    member = HouseholdMember(user_id=user.id, name="Invented", created_at=now)
+    db_session.add(member)
+    db_session.flush()
+    record = Import(household_member_id=member.id, status=ImportStatus.CONFIRMED,
+                    uploaded_at=now, confirmed_at=now)
+    db_session.add(record)
+    db_session.commit()
+    async def broken(db, import_id):
+        db.add(PortfolioEvent(user_id=user.id, member_id=member.id, kind="new_fund", subject="test",
+            occurred_on=now.date(), facts={}, dedupe_key="rolled-back"))
+        db.flush()
+        raise RuntimeError("failure after writing")
+    monkeypatch.setattr(registry, "run_after_import_detail", broken)
+    monkeypatch.setattr("app.api.imports.confirm_import", lambda *a, **k:
+        ImportConfirmResponse(added=1, skipped=0, import_id=str(record.id)))
+    monkeypatch.setattr("app.api.imports.try_claim_recompute", lambda *a: False)
+    response = confirm_import_route(ImportConfirmRequest(session_id="fixture", household_member_id=str(member.id)),
+                                    BackgroundTasks(), user, db_session)
+    assert response.added == 1 and response.journal == []
+    assert db_session.get(Import, record.id).status == ImportStatus.CONFIRMED
+    assert db_session.scalar(select(PortfolioEvent)) is None
+
+
 @pytest.fixture(autouse=True)
 def isolate_cas_file_storage(tmp_path, monkeypatch):
     """Prevent test_parse_then_confirm_lands_a_transaction_in_the_real_db (the

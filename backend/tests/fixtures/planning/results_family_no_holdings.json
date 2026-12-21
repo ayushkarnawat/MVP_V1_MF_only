@@ -48,5 +48,9 @@
   "hypothetical_assumptions": [],
   "assumptions_not_set": false,
   "by_asset_class": [],
-  "funds_data_available": true
+  "funds_data_available": true,
+  "debt_rows": [],
+  "debt_total": null,
+  "rate_change_pp": null,
+  "credit_rows": []
 }

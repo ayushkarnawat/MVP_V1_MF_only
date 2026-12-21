@@ -3,6 +3,14 @@
   "scope": "combined",
   "held": true,
   "held_by_other_members": [],
+  "variants": [
+    {
+      "scheme_id": "2c652f6f-008c-58a5-90a5-d1f2e331823f",
+      "plan": "direct",
+      "option": "other",
+      "held": true
+    }
+  ],
   "nav_as_of": "2026-10-23",
   "nav_stale": false,
   "has_history": true,

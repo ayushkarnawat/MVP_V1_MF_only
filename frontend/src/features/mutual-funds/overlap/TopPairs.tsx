@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { NoteThisButton } from "../../../components/journal/NoteThisButton";
 import { SchemeLogo } from "../../../components/SchemeLogo";
 import { formatPercent } from "../../../lib/format";
 import { usePrintMode } from "../../../lib/printMode";
@@ -171,13 +172,25 @@ export function TopPairs({
                             {pair.common_total}
                           </td>
                           <td className="py-3 pl-3 pr-2 text-xs">
-                            <Link
-                              to={paths.mutualFunds.compare(pair.fund_a.scheme_id, pair.fund_b.scheme_id)}
-                              aria-label={`View more: ${pair.fund_a.scheme_name} and ${pair.fund_b.scheme_name}`}
-                              className="font-semibold text-[var(--pos-text)] hover:underline"
-                            >
-                              View more <span aria-hidden="true">→</span>
-                            </Link>
+                            <div className="flex items-center gap-3">
+                              <Link
+                                to={paths.mutualFunds.compare(pair.fund_a.scheme_id, pair.fund_b.scheme_id)}
+                                aria-label={`View more: ${pair.fund_a.scheme_name} and ${pair.fund_b.scheme_name}`}
+                                className="font-semibold text-[var(--pos-text)] hover:underline"
+                              >
+                                View more <span aria-hidden="true">→</span>
+                              </Link>
+                              <NoteThisButton
+                                prefill={{
+                                  source: "overlap",
+                                  links: [pair.fund_a, pair.fund_b].map(fund => ({
+                                    kind: "scheme",
+                                    targetId: fund.scheme_id,
+                                    label: fund.scheme_name,
+                                  })),
+                                }}
+                              />
+                            </div>
                           </td>
                         </tr>
                       );

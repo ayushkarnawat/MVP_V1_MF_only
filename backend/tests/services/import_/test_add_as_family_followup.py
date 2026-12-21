@@ -17,7 +17,7 @@ from app.services.import_.crypto import hash_pan
 from app.services.import_.parser import parse_cas_pdf_bytes
 from app.services.import_.pan_claims import classify_detected_pan
 from app.services.import_.service import ImportPromptError, _preview_sessions, start_import_session
-from tests.services.import_.test_service import (
+from tests.services.import_.test_import_service import (
     _db_member, _resolve_family, _confirm_family_review, _identity_snapshot,
 )
 

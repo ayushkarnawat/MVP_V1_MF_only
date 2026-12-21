@@ -1,3 +1,5 @@
+import type { ChangeSummary } from "@/lib/freshness/types";
+
 export interface SchemeMatchPreview {
   temp_id: string;
   name: string;
@@ -122,6 +124,14 @@ export interface PersonConfirmResult {
   new_funds?: NewFund[];
   /** True when the person became a new household member in this confirm. */
   created?: boolean;
+  change_summary?: ChangeSummary | null;
+}
+
+export interface ImportJournalSummary {
+  member_id: string;
+  first_import: boolean;
+  count: number;
+  kinds: string[];
 }
 
 export interface ImportConfirmResponse {
@@ -131,6 +141,7 @@ export interface ImportConfirmResponse {
   warnings: string[];
   people: PersonConfirmResult[];
   upload_group_id: string | null;
+  journal?: ImportJournalSummary[];
 }
 
 /** Every 409 an upload-time call can raise, plus the 410 session_expired. */

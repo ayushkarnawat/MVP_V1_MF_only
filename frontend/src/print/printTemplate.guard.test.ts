@@ -92,7 +92,7 @@ describe("print template guard rails", () => {
         const target = match[1];
         // The template pieces import nothing from a feature; the route and the section wrappers may import the Mutual Funds
         // sections, their types and the session (the route's own guard enforces the same rule from the other side).
-        const allowed = /\/features\/(?:mutual-funds\/|auth\/session$)/.test(target);
+        const allowed = /\/features\/(?:mutual-funds\/|auth\/session$|fund-scores\/(?:fundScoresLogic|types)$|explore\/exploreCopy$)/.test(target);
         if ((target.startsWith("@/features/") || target.includes("/features/")) && !allowed) {
           throw new Error(`${rel} imports from another feature: ${target}`);
         }

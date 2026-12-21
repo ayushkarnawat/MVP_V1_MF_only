@@ -73,43 +73,43 @@ describe("FamilyStrip: the people", () => {
     expect(screen.getAllByTestId("strip-member")).toHaveLength(3);
   });
 
-  it("a one-person household shows that person and the Add statement tile", () => {
+  it("a one-person household shows that person and the Add family member tile", () => {
     mount(HOUSEHOLD_SOLO_FIXTURE);
     expect(screen.getAllByTestId("strip-member")).toHaveLength(1);
-    expect(screen.getByTestId("add-statement-tile")).toBeInTheDocument();
+    expect(screen.getByTestId("mf-a-add-tile")).toBeInTheDocument();
   });
 });
 
-describe("FamilyStrip: the Add statement tile", () => {
-  it("is the last tile, dashed, a button named 'Add statement' with the caption 'For a family member'", () => {
+describe("FamilyStrip: the Add family member tile", () => {
+  it("is the last tile, dashed, with 'Add family member' and 'Name and relation'", () => {
     mount();
-    const tile = screen.getByTestId("add-statement-tile");
+    const tile = screen.getByTestId("mf-a-add-tile");
     expect(tile.tagName).toBe("BUTTON");
-    expect(tile).toHaveAccessibleName("Add statement");
-    expect(tile).toHaveTextContent("Add statement");
-    expect(tile).toHaveTextContent("For a family member");
+    expect(tile).toHaveAccessibleName("Add family member");
+    expect(within(tile).getByText("Add family member", { exact: true })).toBeInTheDocument();
+    expect(within(tile).getByText("Name and relation", { exact: true })).toBeInTheDocument();
     expect(tile.innerHTML).toContain("border-dashed");
     const items = within(screen.getByRole("list", { name: "Family members" })).getAllByRole("listitem");
     expect(items).toHaveLength(4);
     expect(items[3]).toContainElement(tile);
   });
 
-  it("calls onAddStatement when pressed", () => {
+  it("calls the dialog-opening callback when pressed", () => {
     mount();
-    fireEvent.click(screen.getByRole("button", { name: "Add statement" }));
+    fireEvent.click(screen.getByTestId("mf-a-add-tile"));
     expect(onAddStatement).toHaveBeenCalledTimes(1);
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("is the only tile with no members: the strip never offers Add Member", () => {
+  it("offers Add family member as the only tile with no members", () => {
     mount([]);
     expect(screen.queryAllByTestId("strip-member")).toHaveLength(0);
-    expect(screen.getByTestId("add-statement-tile")).toBeInTheDocument();
-    expect(screen.queryByText(/add member/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("mf-a-add-tile")).toBeInTheDocument();
+    expect(screen.getByText("Add family member", { exact: true })).toBeInTheDocument();
   });
 
   it("its icon is hidden from assistive technology", () => {
     mount();
-    for (const icon of screen.getByTestId("add-statement-tile").querySelectorAll("svg")) expect(icon).toHaveAttribute("aria-hidden", "true");
+    for (const icon of screen.getByTestId("mf-a-add-tile").querySelectorAll("svg")) expect(icon).toHaveAttribute("aria-hidden", "true");
   });
 });

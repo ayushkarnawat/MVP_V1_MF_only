@@ -47,7 +47,7 @@ def test_portfolio_allocation_response_has_exact_contract_and_plain_decimal_json
         ],
     )
     assert list(response.model_fields) == [
-        "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
+        "not_counted", "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
         "members", "buckets",
     ]
     dumped = response.model_dump(mode="json")
@@ -72,7 +72,7 @@ def test_portfolio_summary_response_has_exact_contract_and_plain_decimal_json():
         lifetime_xirr_disclaimer=None, current_holdings_xirr_disclaimer=None,
     )
     assert list(response.model_fields) == [
-        "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
+        "not_counted", "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
         "members", "total_value", "total_invested", "unrealized_gain", "unrealized_pct",
         "realized_gain", "today_gain", "today_pct", "previous_nav_date",
         "lifetime_xirr", "current_holdings_xirr",
@@ -81,6 +81,8 @@ def test_portfolio_summary_response_has_exact_contract_and_plain_decimal_json():
         "xirr_as_of", "lifetime_xirr_basis", "current_holdings_xirr_basis",
         "lifetime_since_purchase", "current_holdings_since_purchase",
         "lifetime_xirr_caution", "current_holdings_xirr_caution",
+        # Debt P5 Task 10: an opening-balance lot is in the figures (additive).
+        "has_opening_lot",
     ]
     dumped = response.model_dump(mode="json")
     assert dumped["members"] is None
@@ -95,7 +97,7 @@ def test_portfolio_value_series_response_has_exact_contract_and_plain_decimal_js
         empty=False, points=[PointOut(date=date(2026, 10, 23), value=Decimal("5212.00"))],
     )
     assert list(response.model_fields) == [
-        "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
+        "not_counted", "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
         "members", "days", "start", "end", "empty", "points",
     ]
     dumped = response.model_dump(mode="json")
@@ -159,8 +161,8 @@ def test_all_six_portfolio_routes_return_200_with_exact_envelope(portfolio_clien
         response = client.get(path)
         assert response.status_code == 200, (path, response.text)
         body = response.json()
-        assert list(body)[:6] == [
-            "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
+        assert list(body)[:7] == [
+            "not_counted", "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
         ]
 
 
@@ -194,7 +196,10 @@ def test_portfolio_summary_total_value_matches_home_summary(portfolio_client):
     allocation = client.get("/household/aggregate/portfolio-allocation").json()
     series = client.get("/household/aggregate/portfolio-value-series?days=30").json()
     assert summary["total_value"] == home_summary["total_value"]
-    assert summary["total_value"] == allocation["buckets"][0]["current_value"]
+    assert Decimal(summary["total_value"]) == sum(
+        (Decimal(bucket["current_value"]) for bucket in allocation["buckets"] if bucket["status"] == "live"),
+        Decimal("0.00"),
+    )
     assert series["points"][-1]["value"] == summary["total_value"]
     assert summary["today_gain"] == home_summary["change_amount"]
 
@@ -324,7 +329,10 @@ def test_portfolio_parity_with_home_across_variants(variant, monkeypatch):
                 Decimal("0.00"),
             )
             assert summary["total_value"] == home_summary["total_value"]
-            assert summary["total_value"] == allocation["buckets"][0]["current_value"]
+            assert Decimal(summary["total_value"]) == sum(
+                (Decimal(bucket["current_value"]) for bucket in allocation["buckets"] if bucket["status"] == "live"),
+                Decimal("0.00"),
+            )
             assert Decimal(summary["total_value"]) == holdings_total
             if not series["empty"]:
                 assert series["points"][-1]["value"] == summary["total_value"]

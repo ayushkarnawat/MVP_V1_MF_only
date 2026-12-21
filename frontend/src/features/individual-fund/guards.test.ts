@@ -22,7 +22,7 @@ describe("Individual Fund front-end guards", () => {
     for (const expected of [
       "api.ts", "fundCopy.ts", "fundFormat.ts", "types.ts", "useFundSection.ts", "FundPageFrame.tsx", "OverviewPage.tsx",
       "components/SectionState.tsx", "components/Segmented.tsx",
-      "overview/PerformanceChart.tsx", "overview/ReturnsTable.tsx", "overview/ScoreCard.tsx", "overview/StatBand.tsx", "overview/TileDialog.tsx",
+      "overview/PerformanceChart.tsx", "overview/ReturnsTable.tsx", "overview/StatBand.tsx", "overview/TileDialog.tsx",
       "overview/InvestmentDetails.tsx", "overview/RiskMetrics.tsx", "overview/TopHoldings.tsx", "overview/AllHoldingsDialog.tsx",
       "overview/FundAllocation.tsx", "overview/holdingDialogs.tsx",
       "InsightsPage.tsx", "insights/FactRow.tsx", "insights/EvidenceDialog.tsx", "insights/SmartInsightsCards.tsx", "insights/InsightList.tsx",
@@ -67,7 +67,14 @@ describe("Individual Fund front-end guards", () => {
     const offenders: string[] = [];
     for (const file of FILES) {
       for (const match of read(file).matchAll(/from\s+["']@\/features\/([^"']+)["']/g)) {
-        const allowed = match[1] === "individual-fund" || match[1].startsWith("individual-fund/") || match[1] === "auth/session";
+        const allowed =
+          match[1] === "individual-fund" ||
+          match[1].startsWith("individual-fund/") ||
+          match[1] === "auth/session" ||
+          match[1] === "explore/api" ||
+          match[1] === "explore/types" ||
+          match[1] === "explore/components/ScoreCard" ||
+          match[1] === "explore/exploreCopy";
         if (!allowed) offenders.push(`${name(file)} -> @/features/${match[1]}`);
       }
     }

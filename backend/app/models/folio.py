@@ -1,7 +1,9 @@
 import re
 import uuid
+from datetime import date, datetime
+from decimal import Decimal
 
-from sqlalchemy import false, Boolean, ForeignKey, JSON, String, UniqueConstraint, Uuid
+from sqlalchemy import false, Boolean, Date, DateTime, ForeignKey, JSON, Numeric, String, UniqueConstraint, Uuid
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -39,4 +41,12 @@ class Folio(Base):
     plan_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     has_coverage_gap: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     coverage_gap_details: Mapped[dict | None] = mapped_column(JSON().with_variant(postgresql.JSONB(), "postgresql"))
+    last_seen_as_of: Mapped[date | None] = mapped_column(Date)
+    last_seen_source: Mapped[str | None] = mapped_column(String)
+    units_check: Mapped[str] = mapped_column(String, nullable=False, default="not_checked", server_default="not_checked")
+    units_check_diff: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
+    units_check_on: Mapped[date | None] = mapped_column(Date)
+    fix_marked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_seen_import_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("imports.id", ondelete="SET NULL"))
+    missing_dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

@@ -7,9 +7,12 @@ import { fundPageApi } from "../api";
 import { SectionState } from "../components/SectionState";
 import {
   BETA_DASH_NOTE,
+  DEBT_RISK_COPY,
   RISK_LIFE_WINDOW_NOTE,
   RISK_ROWS,
+  riskFreeRateLine,
   riskUnavailableText,
+  type RiskKey,
   type RiskRowInfo,
 } from "../fundCopy";
 import {
@@ -17,15 +20,31 @@ import {
   riskBarPercent,
   toneChipClass,
 } from "../fundFormat";
-import type { RiskResponse } from "../types";
+import type { RiskMetric, RiskWireResponse } from "../types";
 import { useFundSection } from "../useFundSection";
 
 export interface RiskMetricsProps {
   schemeId: string;
 }
 
+type DebtRiskKey = RiskKey | "modified_duration";
+type DebtRiskMetric = RiskMetric & { hidden_reason?: string | null };
+type DebtRiskWireData = RiskWireResponse & {
+  debt_type?: string | null;
+  modified_duration?: DebtRiskMetric;
+  beta?: DebtRiskMetric;
+  sharpe: DebtRiskMetric;
+};
+
+interface DisplayRiskRow {
+  key: DebtRiskKey;
+  label: string;
+  metric: DebtRiskMetric;
+  modalInfo: RiskRowInfo | null;
+}
+
 export function RiskMetrics({ schemeId }: RiskMetricsProps) {
-  const risk = useFundSection<RiskResponse>(
+  const risk = useFundSection<RiskWireResponse>(
     (signal) => fundPageApi.risk(schemeId, signal),
     [schemeId]
   );
@@ -40,17 +59,78 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
     }
   };
 
-  const rows = risk.data
-    ? RISK_ROWS.filter((row) => {
-        if (
-          row.key === "beta" &&
-          risk.data!.beta.value === null &&
-          risk.data!.beta_reason === "no_benchmark"
-        ) {
-          return false;
-        }
-        return true;
-      })
+  const debtData = risk.data as DebtRiskWireData | null;
+  const isDebt = Boolean(
+    debtData &&
+      (debtData.modified_duration !== undefined ||
+        debtData.debt_type != null)
+  );
+  const riskBandsSubtitle = !isDebt
+    ? null
+    : debtData?.debt_type === "overnight_liquid" ||
+        debtData?.debt_type === "money_market"
+      ? DEBT_RISK_COPY.liquidBands
+      : debtData?.debt_type === "medium_long"
+        ? DEBT_RISK_COPY.mediumLongBands
+        : null;
+
+  const displayRows: DisplayRiskRow[] = debtData
+    ? isDebt
+      ? [
+          {
+            key: "volatility",
+            label: DEBT_RISK_COPY.volatility,
+            metric: debtData.volatility,
+            modalInfo: RISK_ROWS[0],
+          },
+          {
+            key: "max_drawdown",
+            label: DEBT_RISK_COPY.maxDrawdown,
+            metric: debtData.max_drawdown,
+            modalInfo: RISK_ROWS[1],
+          },
+          {
+            key: "sharpe",
+            label: DEBT_RISK_COPY.sharpe,
+            metric: debtData.sharpe,
+            modalInfo: RISK_ROWS[2],
+          },
+          ...(debtData.modified_duration !== undefined
+            ? [
+                {
+                  key: "modified_duration" as const,
+                  label: DEBT_RISK_COPY.modifiedDuration,
+                  metric: debtData.modified_duration,
+                  modalInfo: null,
+                },
+              ]
+            : debtData.beta && (debtData.beta.value !== null || debtData.beta_reason !== "no_benchmark")
+              ? [
+                  {
+                    key: "beta" as const,
+                    label: RISK_ROWS[3].label,
+                    metric: debtData.beta,
+                    modalInfo: RISK_ROWS[3],
+                  },
+                ]
+              : []),
+        ]
+      : RISK_ROWS.filter((row) => {
+          if (
+            row.key === "beta" &&
+            (!debtData.beta ||
+              (debtData.beta.value === null &&
+                debtData.beta_reason === "no_benchmark"))
+          ) {
+            return false;
+          }
+          return true;
+        }).map((row) => ({
+          key: row.key,
+          label: row.label,
+          metric: debtData[row.key],
+          modalInfo: row,
+        }))
     : [];
 
   return (
@@ -59,15 +139,34 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
       className="rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-4"
     >
       <div className="flex items-center justify-between pb-3">
-        <h3
-          id="risk-title"
-          className="text-base font-semibold text-[var(--ui-text)]"
-        >
-          Risk Metrics{" "}
-          <span className="text-xs font-normal text-[var(--ui-text-muted)]">
-            {risk.data?.life_window ? "(since launch)" : "(3Y)"}
-          </span>
-        </h3>
+        {isDebt ? (
+          <div>
+            <h3
+              id="risk-title"
+              className="text-base font-semibold text-[var(--ui-text)]"
+            >
+              {DEBT_RISK_COPY.title}
+            </h3>
+            {riskBandsSubtitle ? (
+              <p
+                data-testid="risk-bands-subtitle"
+                className="text-xs text-[var(--ui-text-muted)]"
+              >
+                {riskBandsSubtitle}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <h3
+            id="risk-title"
+            className="text-base font-semibold text-[var(--ui-text)]"
+          >
+            Risk Metrics{" "}
+            <span className="text-xs font-normal text-[var(--ui-text-muted)]">
+              {risk.data?.life_window ? "(since launch)" : "(3Y)"}
+            </span>
+          </h3>
+        )}
       </div>
 
       {risk.status === "unavailable" ? (
@@ -84,21 +183,55 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
           reason={risk.reason}
           onRetry={risk.retry}
         >
-          {risk.data ? (
+          {debtData ? (
             <div className="space-y-3">
               <div className="divide-y divide-[var(--ui-divider)]">
-                {rows.map((row) => {
-                  const metric = risk.data![row.key];
+                {displayRows.map((row) => {
+                  const metric = row.metric;
+                  const formatKey = row.key;
+                  const isHidden =
+                    metric.hidden_reason === "not_meaningful_for_type";
+
+                  if (isHidden) {
+                    return (
+                      <div
+                        key={row.key}
+                        data-testid={`risk-row-${row.key}`}
+                        className="grid grid-cols-[minmax(0,1.3fr)_56px_minmax(60px,1fr)_84px] items-center gap-2 py-2 text-sm"
+                      >
+                        <span className="truncate text-[var(--ui-text-muted)]">
+                          {row.label}
+                        </span>
+                        <span
+                          data-testid="debt-risk-hidden-reason"
+                          className="col-span-3 text-right text-xs text-[var(--ui-text-muted)]"
+                        >
+                          {DEBT_RISK_COPY.hiddenSharpe}
+                        </span>
+                      </div>
+                    );
+                  }
+
+                  const modalInfo = row.modalInfo;
+                  const interactiveProps = modalInfo
+                    ? {
+                        role: "button" as const,
+                        tabIndex: 0,
+                        "aria-haspopup": "dialog" as const,
+                        onClick: () => setOpen(modalInfo),
+                        onKeyDown: (e: React.KeyboardEvent) =>
+                          handleKeyDown(e, modalInfo),
+                      }
+                    : {};
+
                   return (
                     <div
                       key={row.key}
-                      role="button"
-                      tabIndex={0}
-                      aria-haspopup="dialog"
                       data-testid={`risk-row-${row.key}`}
-                      onClick={() => setOpen(row)}
-                      onKeyDown={(e) => handleKeyDown(e, row)}
-                      className={`grid grid-cols-[minmax(0,1.3fr)_56px_minmax(60px,1fr)_84px] items-center gap-2 py-2 text-sm ${CLICK_ROW}`}
+                      {...interactiveProps}
+                      className={`grid grid-cols-[minmax(0,1.3fr)_56px_minmax(60px,1fr)_84px] items-center gap-2 py-2 text-sm ${
+                        modalInfo ? CLICK_ROW : ""
+                      }`}
                     >
                       <span className="truncate text-[var(--ui-text-muted)]">
                         {row.label}
@@ -112,7 +245,7 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
                         }
                         className="text-right font-semibold text-[var(--ui-text)]"
                       >
-                        {formatRiskValue(row.key, metric.value)}
+                        {formatRiskValue(formatKey, metric.value)}
                       </b>
                       <div aria-hidden="true" className="flex items-center">
                         <div className="h-[7px] w-full overflow-hidden rounded-full bg-[var(--ui-divider)]">
@@ -120,7 +253,7 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
                             data-testid={`risk-${row.key}-bar`}
                             className="block h-full rounded-full bg-[var(--c4)]"
                             style={{
-                              width: `${riskBarPercent(row.key, metric.value)}%`,
+                              width: `${riskBarPercent(formatKey, metric.value)}%`,
                             }}
                           />
                         </div>
@@ -147,10 +280,12 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
                 data-testid="risk-footnote"
                 className="text-xs text-[var(--ui-text-muted)]"
               >
-                {`${formatDate(risk.data.window_start)} to ${formatDate(risk.data.window_end)}, ${risk.data.points} daily points. Risk-free rate ${formatPercent(toPercentString(risk.data.risk_free_rate), { digits: 1 })}.`}
+                {debtData.risk_free_label
+                  ? riskFreeRateLine(debtData.risk_free_label)
+                  : `${formatDate(debtData.window_start)} to ${formatDate(debtData.window_end)}, ${debtData.points} daily points. Risk-free rate ${formatPercent(toPercentString(debtData.risk_free_rate), { digits: 1 })}.`}
               </p>
 
-              {risk.data.life_window ? (
+              {debtData.life_window ? (
                 <p
                   data-testid="risk-life-note"
                   className="text-xs text-[var(--ui-text-muted)]"
@@ -175,27 +310,27 @@ export function RiskMetrics({ schemeId }: RiskMetricsProps) {
                     <div className="flex justify-between gap-3 py-2 text-sm">
                       <dt className="text-[var(--ui-text-muted)]">Value</dt>
                       <dd className="font-semibold text-[var(--ui-text)]">
-                        {formatRiskValue(open.key, risk.data[open.key].value)}
+                        {formatRiskValue(open.key, debtData[open.key].value)}
                       </dd>
                     </div>
-                    {risk.data[open.key].band !== null ? (
+                    {debtData[open.key].band !== null ? (
                       <div className="flex justify-between gap-3 py-2 text-sm">
                         <dt className="text-[var(--ui-text-muted)]">Band</dt>
                         <dd className="font-semibold text-[var(--ui-text)]">
-                          {risk.data[open.key].band}
+                          {debtData[open.key].band}
                         </dd>
                       </div>
                     ) : null}
                     <div className="flex justify-between gap-3 py-2 text-sm">
                       <dt className="text-[var(--ui-text-muted)]">Window</dt>
                       <dd className="font-semibold text-[var(--ui-text)]">
-                        {`${formatDate(risk.data.window_start)} to ${formatDate(risk.data.window_end)}`}
+                        {`${formatDate(debtData.window_start)} to ${formatDate(debtData.window_end)}`}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-3 py-2 text-sm">
                       <dt className="text-[var(--ui-text-muted)]">Daily points</dt>
                       <dd className="font-semibold text-[var(--ui-text)]">
-                        {String(risk.data.points)}
+                        {String(debtData.points)}
                       </dd>
                     </div>
                   </dl>

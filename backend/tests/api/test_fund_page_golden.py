@@ -22,7 +22,6 @@ from app.services.fund_page.schemas import (
     RiskResponse,
     RollingResponse,
     ScatterResponse,
-    ScoreResponse,
     SummaryResponse,
     Unavailable,
 )
@@ -47,13 +46,24 @@ def _old_shape_and_checked_metadata(generated):
     from app.services.analytics.benchmark_notes import benchmark_note
     expected = _committed()
     for name, payload in generated.items():
+        if payload.get("status") == "ready" and name.startswith("risk_"):
+            added = {"risk_free_rate", "risk_free_source", "risk_free_label"}
+            # P3 Task 4: debt funds also carry modified_duration (conditional, additive).
+            added |= {"modified_duration", "debt_type"} & set(payload)
+            assert set(payload) == set(expected[name]) | added
+            assert payload["risk_free_source"] == "fallback"
+            assert payload["risk_free_rate"] == "0.065"
+            assert payload["risk_free_label"] == "Configured fallback, 6.50%"
+            added -= set(expected[name])
+            generated[name] = {key: value for key, value in payload.items() if key not in added}
+            continue
         if payload.get("status") != "ready" or not name.startswith(("performance_", "returns_")):
             continue
         added = {"benchmark_source", "declared_benchmark_name", "benchmark_note"}
         if name.startswith("returns_"):
             added.add("printed_as_of")
             assert payload["printed_as_of"] is None
-        assert set(payload) == set(expected[name]) | added
+        assert set(payload) == set(expected[name]) | added | ({"peer_median"} if name.startswith("performance_") else set())
         source = "none" if name == "performance_1y_debt_no_benchmark.json" else "category"
         assert payload["benchmark_source"] == source
         assert payload["declared_benchmark_name"] is None
@@ -102,7 +112,6 @@ def test_every_fixture_validates_against_the_response_models():
         "composition": TypeAdapter(CompositionResponse | Unavailable),
         "holdings_": TypeAdapter(HoldingsListResponse | Unavailable),
         "manager": TypeAdapter(ManagerResponse | Unavailable),
-        "score_": TypeAdapter(ScoreResponse),
         "peers_series": TypeAdapter(CategorySeriesResponse | Unavailable),
         "peers_returns": TypeAdapter(CategoryReturnsResponse | Unavailable),
         "peers_unavailable": unavailable,

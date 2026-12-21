@@ -8,7 +8,7 @@ import { FIXTURE_NAMES, FIXTURE_STATUS, fixture } from "./index";
 // the backend's home fixture: Asha and Dev, four funds, all of one AMC ("Home Test AMC"), all Direct plans.
 const KEYS = [
   "scope", "member_id", "nav_as_of", "partial", "missing_funds", "computed_at",
-  "members", "total_value", "empty", "empty_reason", "insights",
+  "members", "total_value", "empty", "empty_reason", "insights", "freshness",
 ];
 const INSIGHT_KEYS = ["largest_holding", "spread", "plan_split", "largest_amc", "sips"];
 const NAMES = [

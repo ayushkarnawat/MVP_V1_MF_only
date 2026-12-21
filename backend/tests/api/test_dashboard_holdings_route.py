@@ -33,6 +33,7 @@ def test_holdings_route_returns_empty_list_for_member_with_no_folios(client):
     assert response.status_code == 200
     assert response.json() == {
         "holdings": [],
+        "has_opening_lot": False,
         "realized_summary": {"total": "0.00", "funds": []},
         "lifetime_xirr": None,
         "current_holdings_xirr": None,
@@ -46,6 +47,7 @@ def test_holdings_route_returns_empty_list_for_member_with_no_folios(client):
         "current_holdings_since_purchase": None,
         "lifetime_xirr_caution": None,
         "current_holdings_xirr_caution": None,
+        "not_counted": [],
     }
 
 

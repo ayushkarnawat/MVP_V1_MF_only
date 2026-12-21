@@ -1,0 +1,29 @@
+[
+  {
+    "email": "wire-ops@example.invalid",
+    "id": "81ca3383-ad5f-56e7-a80c-8ee1cf134606",
+    "last_sign_in_at": null,
+    "name": "Invented Operator",
+    "pending_owner_grant_id": null,
+    "role": "ops",
+    "sessions": [],
+    "status": "active"
+  },
+  {
+    "email": "wire-owner@example.invalid",
+    "id": "c12a567e-a420-5c80-8c47-c83ad36a8bd6",
+    "last_sign_in_at": null,
+    "name": "Invented Owner",
+    "pending_owner_grant_id": null,
+    "role": "owner",
+    "sessions": [
+      {
+        "id": "5d2bf42e-75af-577b-bf65-a81914ed9300",
+        "ip_masked": "Unavailable",
+        "last_seen": "2026-12-04T12:00:00Z",
+        "started": "2026-12-04T12:00:00Z"
+      }
+    ],
+    "status": "active"
+  }
+]

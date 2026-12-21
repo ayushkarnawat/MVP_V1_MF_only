@@ -1,7 +1,7 @@
 import { formatDate, formatPercent, formatRupees } from "@/lib/format";
 import { formatDecimal, toPercentString } from "@/lib/decimal";
 import type { PerformancePeriod, SeriesPoint, Tone } from "./types";
-import type { RiskKey } from "./fundCopy";
+import { DEBT_DETAIL_LABELS, type RiskKey } from "./fundCopy";
 
 export { formatDate };
 
@@ -167,7 +167,7 @@ export function lastPct(
 }
 
 export function formatRiskValue(
-  key: RiskKey,
+  key: RiskKey | "modified_duration",
   value: string | null | undefined
 ): string {
   if (value == null) return "—";
@@ -176,11 +176,12 @@ export function formatRiskValue(
   if (key === "volatility" || key === "max_drawdown") {
     return formatPercent(s, { digits: 1 });
   }
+  if (key === "modified_duration") return `${formatDecimal(s)} ${DEBT_DETAIL_LABELS.years}`;
   return formatDecimal(s);
 }
 
 export function riskBarPercent(
-  key: RiskKey,
+  key: RiskKey | "modified_duration",
   value: string | null | undefined
 ): number {
   if (value == null) return 0;
@@ -194,7 +195,9 @@ export function riskBarPercent(
         ? 45
         : key === "sharpe"
           ? 2
-          : 1.5;
+          : key === "modified_duration"
+            ? 10 // years; a long-duration debt fund tops out near 10
+            : 1.5;
   const scaled = (raw / scale) * 100;
   const minVal = key === "sharpe" ? 4 : 0;
   const clamped = Math.min(100, Math.max(minVal, scaled));

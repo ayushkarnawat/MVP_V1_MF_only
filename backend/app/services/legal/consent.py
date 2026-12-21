@@ -31,6 +31,12 @@ SIGNUP_DOCUMENTS = (ConsentDocumentType.TERMS_OF_SERVICE, ConsentDocumentType.PR
 UPLOAD_DOCUMENTS = (ConsentDocumentType.PAN_DISCLAIMER,)
 
 
+def consent_trail(db: Session, user_id: uuid.UUID) -> list[ConsentRecord]:
+    """Chronological evidence, including records retained after account deletion."""
+    return list(db.scalars(select(ConsentRecord).where(ConsentRecord.user_id == user_id)
+                           .order_by(ConsentRecord.recorded_at, ConsentRecord.id)))
+
+
 class AcceptedDocument(BaseModel):
     document_type: ConsentDocumentType
     document_version: str

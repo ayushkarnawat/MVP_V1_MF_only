@@ -1,0 +1,116 @@
+.ufa-res-ph {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.ufa-res-h1 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.25;
+  color: var(--ui-text);
+}
+
+.ufa-res-sub {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--shell-text-body, var(--ui-text-muted));
+}
+
+.ufa-res-card {
+  margin-bottom: 16px;
+}
+
+.ufa-res-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ufa-res-h2 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+  color: var(--ui-text);
+}
+
+.ufa-res-bar {
+  height: 8px;
+  background: var(--ui-row-hover);
+  border-radius: 99px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.ufa-res-bar-fill {
+  height: 100%;
+  background: var(--pos);
+  transition: width var(--motion-fast, 150ms ease-out);
+}
+
+.ufa-res-chip-info {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.ufa-res-chip-pos {
+  background: var(--pos-bg);
+  color: var(--pos-text);
+}
+
+.ufa-res-empty {
+  color: var(--ui-text-muted);
+  font-size: 13.5px;
+}
+
+.ufa-res-ov {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
+  z-index: 40;
+}
+
+.ufa-res-dlg {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  top: 120px;
+  transform: translateX(-50%);
+  width: min(500px, calc(100vw - 32px));
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--ui-text);
+}
+
+.ufa-res-field-inp {
+  height: 40px;
+}
+
+.ufa-res-dlg-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ufa-res-ban {
+  margin-bottom: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ufa-res-bar-fill {
+    transition: none;
+  }
+}

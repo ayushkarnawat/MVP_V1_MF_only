@@ -195,11 +195,12 @@ def test_plan_name_only_person_attaches_to_exact_name_member(db_session):
     assert (plans[0].status, plans[0].member_id, plans[0].matched_by_name) == ("existing_member", kavita.id, True)
 
 
-def test_plan_name_only_person_attaches_to_user_added_member_as_existing(db_session):
+def test_plan_name_only_person_asks_about_user_added_member(db_session):
     user = _user(db_session)
     kavita = _member(db_session, user, "Kavita Shanbhag", relationship=Relationship.PARENT)
     plans = plan_people(db_session, user.id, [_person("p3", "KAVITA SHANBHAG")], None)
-    assert (plans[0].status, plans[0].member_id, plans[0].matched_by_name) == ("existing_member", kavita.id, True)
+    assert (plans[0].status, plans[0].member_id, plans[0].matched_by_name) == ("new", None, False)
+    assert plans[0].same_person_member_id == kavita.id
 
 
 def test_plan_name_only_person_variant_name_stays_new(db_session):
@@ -305,13 +306,13 @@ def test_plan_cas_named_member_mismatch_still_asks(db_session):
 
 
 def test_plan_user_entered_exact_name_match_is_none(db_session):
-    # Name-matched (5A) member: same rule as a PAN match; an exact match
-    # normalises equal, so nothing to rename.
+    # Exact names do not trigger a rename; a PAN-less manual match still asks.
     user = _user(db_session)
     kavita = _member(db_session, user, "Kavita  Shanbhag", relationship=Relationship.PARENT,
                      name_source=MemberNameSource.USER_ENTERED)
     plans = plan_people(db_session, user.id, [_person("p3", "KAVITA SHANBHAG")], None)
-    assert (plans[0].member_id, plans[0].name_update) == (kavita.id, "none")
+    assert (plans[0].member_id, plans[0].name_update) == (None, "none")
+    assert plans[0].same_person_member_id == kavita.id
 
 
 def test_plan_me_with_permanent_pan_and_user_entered_name_updates(db_session):

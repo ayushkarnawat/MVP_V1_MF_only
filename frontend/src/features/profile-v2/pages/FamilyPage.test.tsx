@@ -206,10 +206,10 @@ describe("FamilyPage: the page", () => {
     expect(within(cardOf("Aditi Surve")).getByTestId("field-phone")).toHaveTextContent("Not added");
   });
 
-  it("never offers Add Member, Show or Hide, and shows no unmasked PAN", async () => {
+  it("offers Add family member, no Show or Hide, and shows no unmasked PAN", async () => {
     mount();
     await ready();
-    expect(screen.queryByText(/add member/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("mf-a-add-tile")).toHaveTextContent("Add family member");
     for (const card of cards()) expect(within(card).queryByRole("button", { name: /show|hide|reveal|copy/i })).not.toBeInTheDocument();
     expect(content().textContent).not.toMatch(/[A-Z]{5}[0-9]{4}[A-Z]/);
   });
@@ -266,7 +266,7 @@ describe("FamilyPage: the statements cannot be loaded", () => {
     mount();
     await ready();
     expect(screen.getByRole("button", { name: "Delete Aditi Surve from your family" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Add statement" })).toBeEnabled();
+    expect(screen.getByTestId("mf-a-add-tile")).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Delete Aditi Surve from your family" }));
     expect(screen.getByRole("dialog", { name: "Delete Aditi Surve from your family?" })).toBeInTheDocument();
   });
@@ -283,23 +283,24 @@ describe("FamilyPage: no members yet", () => {
     vi.mocked(listHouseholdMembers).mockResolvedValue([]);
   });
 
-  it("shows the strip with only the Add statement tile and the empty line in the list card, and no card", async () => {
+  it("shows the strip with only the Add family member tile and the empty line in the list card, and no card", async () => {
     mount();
     expect(await screen.findByTestId("family-empty")).toHaveTextContent("No family members yet. Add a statement and we will find the people in it.");
     expect(screen.getByTestId("family-strip")).toBeInTheDocument();
     expect(screen.queryAllByTestId("strip-member")).toHaveLength(0);
-    expect(screen.getByTestId("add-statement-tile")).toBeInTheDocument();
+    const tile = screen.getByTestId("mf-a-add-tile");
+    expect(within(tile).getByText("Add family member", { exact: true })).toBeInTheDocument();
+    expect(within(tile).getByText("Name and relation", { exact: true })).toBeInTheDocument();
     expect(screen.queryByTestId("member-card")).not.toBeInTheDocument();
     expect(within(screen.getByTestId("family-list")).getByTestId("family-empty")).toBeInTheDocument();
   });
 
-  it("the Add statement tile goes straight to the import flow with no person chosen, and opens no dialog", async () => {
+  it("the Add family member tile opens the dialog without opening the import flow", async () => {
     const { openImport } = mount();
     await screen.findByTestId("family-empty");
-    fireEvent.click(screen.getByRole("button", { name: "Add statement" }));
-    expect(openImport).toHaveBeenCalledTimes(1);
-    expect(openImport).toHaveBeenCalledWith();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("mf-a-add-tile"));
+    expect(await screen.findByRole("dialog", { name: "Add family member" })).toBeInTheDocument();
+    expect(openImport).not.toHaveBeenCalled();
   });
 });
 
@@ -331,39 +332,23 @@ describe("FamilyPage: the strip", () => {
   });
 });
 
-describe("FamilyPage: Add statement", () => {
-  it("the tile asks 'for whom', listing every household member", async () => {
+describe("FamilyPage: Add family member", () => {
+  it("the tile opens the Add family member dialog", async () => {
     const { openImport } = mount();
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Add statement" }));
-    const dialogBox = screen.getByRole("dialog", { name: "Add statement for whom?" });
-    expect(within(dialogBox).getAllByTestId("whom-option").map(option => option.getAttribute("aria-label"))).toEqual(["Siddharth Surve", "Aditi Surve", "Ramesh Surve"]);
+    const tile = screen.getByTestId("mf-a-add-tile");
+    expect(within(tile).getByText("Add family member", { exact: true })).toBeInTheDocument();
+    expect(within(tile).getByText("Name and relation", { exact: true })).toBeInTheDocument();
+    fireEvent.click(tile);
+    expect(await screen.findByRole("dialog", { name: "Add family member" })).toBeInTheDocument();
     expect(openImport).not.toHaveBeenCalled();
-  });
-
-  it("picking a person opens the import flow for that person only, and closes the dialog", async () => {
-    const { openImport } = mount();
-    await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Add statement" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aditi Surve" }));
-    expect(openImport).toHaveBeenCalledTimes(1);
-    expect(openImport).toHaveBeenCalledWith("m-spouse");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("picking the account holder passes the self member's id", async () => {
-    const { openImport } = mount();
-    await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Add statement" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Siddharth Surve" }));
-    expect(openImport).toHaveBeenCalledWith("m-self");
   });
 
   it("Cancel closes the dialog without opening the import flow", async () => {
     const { openImport } = mount();
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Add statement" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByTestId("mf-a-add-tile"));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Add family member" })).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(openImport).not.toHaveBeenCalled();
   });

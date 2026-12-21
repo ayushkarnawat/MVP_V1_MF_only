@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fx from "./fixtures";
+import { fxEquityDefault } from "./xray/fixtures/xrayFixtures";
 
 const mocks = vi.hoisted(() => ({ cachedFetch: vi.fn(), token: "tok-1" as string | null }));
 vi.mock("../../lib/apiClient", async importOriginal => ({ ...(await importOriginal<typeof import("../../lib/apiClient")>()), cachedFetch: mocks.cachedFetch }));
@@ -8,7 +9,7 @@ vi.mock("../auth/session", () => ({ getToken: () => mocks.token }));
 import { API_BASE_URL, ApiError } from "../../lib/apiClient";
 import {
   getAllocation, getAnalyticsScope, getCoverageGaps, getHistoryPoints, getHoldingsBundle, getMonthDetail, getSips, getSipsMonthly,
-  mfPath, retryAnalyticsScope,
+  mfPath, retryAnalyticsScope, getFundXray,
 } from "./api";
 
 const AGG = { viewMode: "aggregate", memberId: null } as const;
@@ -16,6 +17,17 @@ const MEM = { viewMode: "member", memberId: "m 1" } as const;
 const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
 const lastUrl = () => String(mocks.cachedFetch.mock.calls.at(-1)?.[0]);
 const lastInit = () => mocks.cachedFetch.mock.calls.at(-1)?.[1] as RequestInit;
+
+it("getFundXray reads aggregate and encoded member routes, preserving thresholds and the abort signal", async () => {
+  const controller = new AbortController();
+  for (const [scope, path] of [[AGG, "/household/aggregate/fund-xray"], [MEM, "/household-members/m%201/fund-xray"]] as const) {
+    mocks.cachedFetch.mockResolvedValue(ok(fxEquityDefault));
+    expect(await getFundXray(scope, controller.signal)).toEqual(fxEquityDefault);
+    expect(lastUrl()).toBe(`${API_BASE_URL}${path}`);
+    expect(lastInit().signal).toBe(controller.signal);
+    expect((lastInit().headers as Headers).get("Authorization")).toBe("Bearer tok-1");
+  }
+});
 
 beforeEach(() => { mocks.cachedFetch.mockReset(); mocks.token = "tok-1"; });
 
@@ -63,14 +75,18 @@ describe("holdings bundle", () => {
   });
   it("treats absent XIRR, disclaimer and realised fields as null", async () => {
     mocks.cachedFetch.mockResolvedValue(ok({ members: [], holdings: [] }));
-    expect(await getHoldingsBundle(AGG)).toEqual({ holdings: [], members: [], xirr: { lifetime: null, current: null, disclaimers: { lifetime: null, current: null } }, realized: null });
+    expect(await getHoldingsBundle(AGG)).toEqual({ holdings: [], members: [], xirr: { lifetime: null, current: null, disclaimers: { lifetime: null, current: null } }, realized: null, notCounted: [] });
   });
-  it("passes the abort signal and omits the header without a token", async () => {
+  it("carries the opening-balance flag when the response has it", async () => {
+    mocks.cachedFetch.mockResolvedValue(ok({ members: [], holdings: [], has_opening_lot: true }));
+    expect((await getHoldingsBundle(AGG)).xirr.has_opening_lot).toBe(true);
+  });
+  it("omits the header without a token and does not tie the shared request to one caller's signal", async () => {
     mocks.token = null;
     mocks.cachedFetch.mockResolvedValue(ok(fx.aggregateHoldings()));
     const controller = new AbortController();
     await getHoldingsBundle(AGG, controller.signal);
-    expect(lastInit().signal).toBe(controller.signal);
+    expect(lastInit().signal).toBeUndefined();
     expect((lastInit().headers as Headers).has("Authorization")).toBe(false);
   });
   it("throws an ApiError carrying the status on a failed response", async () => {

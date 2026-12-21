@@ -11,8 +11,9 @@ import { ScopeContext } from "../../../shell/scope/ScopeContext";
 import { PRINT_SECTIONS } from "../../sectionRegistry";
 import { PrintSettledContext } from "../../usePrintSettled";
 import { holdingsPrintSections } from "../holdingsPrint";
+import { fxEquityDefault } from "../../../features/mutual-funds/xray/fixtures/xrayFixtures";
 
-const mocks = vi.hoisted(() => ({ getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getAnalyticsScope: vi.fn(), retryAnalyticsScope: vi.fn(), getFundXray: vi.fn() }));
 vi.mock("../../../features/mutual-funds/api", () => mocks);
 vi.mock("../../../features/auth/session", () => ({ getToken: () => "invented-print-token" }));
 const ids = ["holdings-top-by-fund", "holdings-all-stocks"];
@@ -40,11 +41,19 @@ beforeEach(() => { analyticsStore.invalidate(); Object.values(mocks).forEach(moc
 afterEach(() => { cleanup(); analyticsStore.invalidate(); });
 
 it("registers every section of the group", async () => {
-  expect(Object.keys(holdingsPrintSections).sort()).toEqual([...ids].sort());
-  for (const id of ids) {
+  const groupIds = [...ids, "holdings-xray"];
+  mocks.getFundXray.mockResolvedValue(structuredClone(fxEquityDefault));
+  expect(Object.keys(holdingsPrintSections).sort()).toEqual([...groupIds].sort());
+  for (const id of groupIds) {
     const view = mount(id);
     await waitFor(() => expect(view.settled).toHaveBeenCalledWith(id, true));
     expect(view.container.textContent).not.toContain("This section is not in the PDF yet.");
+    if (id === "holdings-xray") {
+      expect(screen.getAllByTestId(/^mf-xr-print-fund-/)).toHaveLength(fxEquityDefault.funds.length);
+      for (const [index, fund] of fxEquityDefault.funds.entries()) {
+        expect(screen.getByTestId(`mf-xr-print-fund-${index + 1}`)).toHaveTextContent(fund.name);
+      }
+    }
     expectStatic(view.container);
     view.unmount();
   }

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from datetime import date
-from typing import Literal
+from collections.abc import Iterable
+from datetime import date, datetime
+from typing import Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.models.enums import ArnStatus, PlanType, Relationship, TransactionType
 
@@ -19,6 +20,8 @@ class HouseholdMemberCreate(BaseModel):
 
 
 class HouseholdMemberResponse(BaseModel):
+    created_at: datetime | None = None
+    has_statements: bool = True
     id: str
     name: str
     # NULL until chosen in the Complete profile popup (optional).
@@ -66,7 +69,43 @@ class FolioSlice(BaseModel):
     value: str | None
 
 
+class SegregationBlock(BaseModel):
+    date: date
+    original_cost: str
+    main_nav: str | None
+    pocket_nav: str | None
+    main_cost: str
+    pocket_cost: str
+    main_share_pct: str | None = None
+    parent_scheme_id: str | None = None
+    approximate: bool = False
+
+
+class NotCountedFund(BaseModel):
+    scheme_id: str
+    name: str
+    last_nav_date: date | None = None
+    reason: str
+
+
+def not_counted_funds(rows: Iterable[HoldingRow]) -> list[NotCountedFund]:
+    by_scheme: dict[str, NotCountedFund] = {}
+    for row in rows:
+        if getattr(row, "status", "held") != "no_price" and not row.nav_unavailable:
+            continue
+        item = NotCountedFund(scheme_id=row.scheme_id, name=row.scheme_name,
+                              last_nav_date=row.current_nav_date, reason="no_price")
+        previous = by_scheme.get(item.scheme_id)
+        if previous is None or (item.last_nav_date or date.min) > (previous.last_nav_date or date.min):
+            by_scheme[item.scheme_id] = item
+    return sorted(by_scheme.values(), key=lambda item: (item.name, item.scheme_id))
+
+
 class HoldingRow(BaseModel):
+    status: str = "held"
+    maturity_date: date | None = None
+    maturity_approximate: bool = False
+    segregation: SegregationBlock | None = None
     folios: list[FolioSlice] = Field(default_factory=list)
     stale_nav: bool = False
     # A fund in no master (CAS-only): valued at the NAV its statement printed.
@@ -75,6 +114,9 @@ class HoldingRow(BaseModel):
     scheme_name: str
     amc_name: str
     asset_class: str = "Other"
+    debt_type: str | None = None
+    class_source: str = "category"
+    low_confidence: bool = False
     household_member_id: str
     household_member_name: str
     plan_type: PlanType
@@ -103,10 +145,17 @@ class ConsolidatedHoldingChild(HoldingRow):
 
 
 class ConsolidatedHolding(BaseModel):
+    status: str = "held"
+    maturity_date: date | None = None
+    maturity_approximate: bool = False
+    segregation: SegregationBlock | None = None
     scheme_id: str
     scheme_name: str
     amc_name: str
     asset_class: str
+    debt_type: str | None = None
+    class_source: str = "category"
+    low_confidence: bool = False
     plan_type: PlanType
     plan_verified: bool = True
     sebi_category: str | None = None
@@ -272,6 +321,10 @@ class MemberStatus(BaseModel):
 
 
 class RealizedFund(BaseModel):
+    payout: str | None = None
+    gain: str | None = None
+    xirr: str | None = None
+    closed_reason: str | None = None
     scheme_id: str
     scheme_name: str
     household_member_id: str
@@ -286,7 +339,18 @@ class RealizedSummary(BaseModel):
     funds: list[RealizedFund]
 
 
-class AggregateHoldingsResponse(BaseModel):
+class HoldingsResponse(BaseModel):
+    has_opening_lot: bool = False
+    holdings: list[HoldingRow]
+    not_counted: list[NotCountedFund] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def list_not_counted(self) -> Self:
+        self.not_counted = not_counted_funds(self.holdings)
+        return self
+
+
+class AggregateHoldingsResponse(HoldingsResponse):
     consolidated: list[ConsolidatedHolding] | None = None
     realized_summary: RealizedSummary
     members: list[MemberStatus]
@@ -304,7 +368,7 @@ class AggregateHoldingsResponse(BaseModel):
     current_holdings_xirr_disclaimer: XirrDisclaimerOut | None = None
 
 
-class MemberHoldingsResponse(BaseModel):
+class MemberHoldingsResponse(HoldingsResponse):
     realized_summary: RealizedSummary
     holdings: list[HoldingRow]
     lifetime_xirr: str | None

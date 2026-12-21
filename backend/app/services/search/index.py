@@ -66,7 +66,7 @@ def build_search_index(db: Session, user_id: uuid.UUID, today: date) -> SearchIn
     for scheme in sorted(schemes, key=lambda scheme: (scheme.name, str(scheme.id))):
         # Holdings derives asset_class from category; the scheme master has no asset_class column.
         manager = _pick_for_fund(managers[scheme.id], _ManagerFund(
-            sebi_category=scheme.sebi_category, asset_class=asset_class_bucket(scheme.sebi_category or ""),
+            sebi_category=scheme.sebi_category, asset_class=asset_class_bucket(scheme.sebi_category or "", scheme.name),
         )).row
         funds.append(SearchFund(
             scheme_id=str(scheme.id), name=scheme.name, amc_name=scheme.amc_name,

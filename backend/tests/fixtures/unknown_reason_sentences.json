@@ -1,0 +1,9 @@
+{
+  "not_in_source": "Your CAS doesn't show {fact_label}. MF Central does.",
+  "only_yes_no": "MF Central shows a nominee is registered but not their name.",
+  "blank_in_statement": "Your CAS of {date} left this blank for this folio.",
+  "summary_statement": "A summary CAS lists holdings only, no transactions or nominees.",
+  "folio_not_seen": "This folio wasn't in your MF Central fetch, so we only have what your CAS showed.",
+  "stale": "Last seen {date} in your {source}. It may have changed.",
+  "history_incomplete": "Your statement starts in {month_year}, so we don't know when units held before then were bought."
+}

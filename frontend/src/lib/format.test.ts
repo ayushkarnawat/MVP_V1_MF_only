@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCompactRupees, formatDate, formatPercent, formatRupees, scoreBand } from "./format";
+import { formatArea, formatGrams, formatCompactRupees, formatDate, formatPercent, formatRupees, formatRupeesWhole } from "./format";
 
 describe("formatRupees", () => {
   it("groups in the Indian style with a rupee sign", () => {
@@ -33,7 +33,20 @@ describe("formatRupees", () => {
   });
 });
 
+describe("formatRupeesWhole", () => {
+  it("formatRupeesWhole_28959272_is_2_89_59_272", () => {
+    expect(formatRupeesWhole(28959272)).toBe("₹2,89,59,272");
+    expect(formatRupeesWhole("28959272")).toBe("₹2,89,59,272");
+    expect(formatRupeesWhole(null)).toBe("—");
+  });
+});
+
 describe("formatCompactRupees", () => {
+  it("rounds once from the exact value and groups large crore amounts", () => {
+    expect(formatCompactRupees("1234499.6")).toBe("₹12.34 L");
+    expect(formatCompactRupees("123456789012")).toBe("₹12,345.68 Cr");
+    expect(formatCompactRupees("-123456789012")).toBe("-₹12,345.68 Cr");
+  });
   it("shows whole rupees below one lakh", () => {
     expect(formatCompactRupees("99999")).toBe("₹99,999");
     expect(formatCompactRupees("0")).toBe("₹0");
@@ -107,26 +120,19 @@ describe("formatDate", () => {
   });
 });
 
-describe("scoreBand", () => {
-  it.each([
-    [100, "Excellent", "#15803D"],
-    [85, "Excellent", "#15803D"],
-    [84.99, "Strong", "#22C55E"],
-    [82, "Strong", "#22C55E"],
-    [70, "Strong", "#22C55E"],
-    [69.99, "Good", "#65A30D"],
-    [55, "Good", "#65A30D"],
-    [54.99, "Average", "#CA8A04"],
-    [40, "Average", "#CA8A04"],
-    [39.99, "Weak", "#EA580C"],
-    [25, "Weak", "#EA580C"],
-    [24.99, "Poor", "#C1272D"],
-    [0, "Poor", "#C1272D"],
-  ])("score %s is %s", (score, word, color) => {
-    expect(scoreBand(score)).toEqual({ word, color });
-  });
-
-  it("treats a non-finite score as Poor rather than throwing", () => {
-    expect(scoreBand(Number.NaN)).toEqual({ word: "Poor", color: "#C1272D" });
+describe("asset quantities", () => {
+  it("formats grams and area with Indian grouping", () => {
+    expect(formatGrams("258.065")).toBe("258.07 g");
+    expect(formatGrams("123456.0700")).toBe("1,23,456.07 g");
+    expect(formatGrams("999.999")).toBe("1,000 g");
+    expect(formatGrams("9007199254740993.0149")).toBe("9,00,71,99,25,47,40,993.01 g");
+    expect(formatGrams("-0.004")).toBe("0 g");
+    expect(formatArea("1200", "sq_ft")).toBe("1,200 sq ft");
+    expect(formatArea("123456.125", "sq_m")).toBe("1,23,456.13 sq m");
+    expect(formatArea("1200", "sq_yd")).toBe("1,200 sq yd");
+    expect(formatArea("2.5", "acre")).toBe("2.5 acre");
+    expect(formatArea("20", "guntha")).toBe("20 guntha");
+    expect(formatGrams("bad")).toBe("—");
+    expect(formatArea("", "sq_ft")).toBe("—");
   });
 });

@@ -4,7 +4,7 @@ import { ApiError } from "../../../lib/apiClient";
 import { DetailsEditor } from "./DetailsEditor";
 
 const auth = vi.hoisted(() => ({ requestContactChange: vi.fn(), verifyContactChange: vi.fn() }));
-vi.mock("../AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("../AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 const api = vi.hoisted(() => ({ listHouseholdMembers: vi.fn(), updateMemberProfile: vi.fn() }));
 vi.mock("../api", async () => {
   const actual = await vi.importActual<typeof import("../api")>("../api");

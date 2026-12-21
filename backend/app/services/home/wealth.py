@@ -14,7 +14,7 @@ from app.models.enums import BenchmarkIndex, BenchmarkReturnType, TransactionTyp
 from app.models.folio import Folio
 from app.models.reference import BenchmarkIndexHistory
 from app.models.transaction import Transaction
-from app.services.dashboard.xirr import _FUND_RELEVANT_TYPES, _signed_amount
+from app.services.dashboard.xirr import _FUND_RELEVANT_TYPES, net_signed_flows
 from app.services.home.context import HomeInputs, ScopeContext
 from app.services.home.series import (
     SeriesPoint,
@@ -201,6 +201,27 @@ def _price_on_or_before(prices: Sequence[tuple[date, Decimal]], day: date) -> De
     return found
 
 
+def _period_flows(
+    transaction_rows: Sequence[tuple[Transaction, uuid.UUID]],
+    navs: dict[uuid.UUID, Sequence[tuple[date, Decimal]]],
+) -> list[tuple[date, Decimal]]:
+    """Investor-perspective flows (money in positive) with the shared TDS rule: netted into a
+    same-day payout, dropped when unmatched (net_signed_flows)."""
+    extra_debits = frozenset({TransactionType.SWITCH_IN})
+    scheme_by_txn = {id(transaction): scheme_id for transaction, scheme_id in transaction_rows}
+    flows = []
+    for transaction, signed in net_signed_flows([row[0] for row in transaction_rows], extra_debits):
+        if transaction.type == TransactionType.OPENING_BALANCE:
+            # The units already existed; the statement's cost is not money that came in on this date. They
+            # enter the period at what they were worth that day (review F3). Without a price, fall back to cost.
+            price = _price_on_or_before(navs.get(scheme_by_txn[id(transaction)], ()), transaction.date)
+            if price is not None:
+                flows.append((transaction.date, transaction.units * price))
+                continue
+        flows.append((transaction.date, -signed))
+    return flows
+
+
 def build_wealth_series(
     db: Session,
     ctx: ScopeContext,
@@ -253,17 +274,7 @@ def build_wealth_series(
         )
         .order_by(Transaction.date, Transaction.id)
     ).all() if ctx.member_ids else []
-    extra_debits = frozenset({TransactionType.SWITCH_IN})
-    flows = []
-    for transaction, scheme_id in transaction_rows:
-        if transaction.type == TransactionType.OPENING_BALANCE:
-            # The units already existed; the statement's cost is not money that came in on this date. They
-            # enter the period at what they were worth that day (review F3). Without a price, fall back to cost.
-            price = _price_on_or_before(navs.get(scheme_id, ()), transaction.date)
-            if price is not None:
-                flows.append((transaction.date, transaction.units * price))
-                continue
-        flows.append((transaction.date, -_signed_amount(transaction, extra_debits)))
+    flows = _period_flows(transaction_rows, navs)
 
     requested_benchmarks = tuple(dict.fromkeys(benchmarks))
     levels_by_index: dict[BenchmarkIndex, list[tuple[date, Decimal]]] = {

@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     auth_guard_check_limit: int = 30
     auth_guard_window_minutes: int = 10
 
+    admin_origin: str = ""
+    admin_hash_pepper: str = ""
+    admin_worker_token: str = ""
+    admin_ip_allowlist: str = ""
+
     # PAN encryption (ADR-004 reopened 2026-09-18). Dev/demo key source —
     # production maps this to a Secrets Manager secret encrypted by the
     # already-staged KMS key (infra/modules/security), injected the same
@@ -38,6 +43,22 @@ class Settings(BaseSettings):
     pan_encryption_key: str = ""
     pan_lookup_pepper: str = ""
     cas_file_storage_dir: str = "var/cas_files"
+
+    nse_filings_base_url: str = "https://www.nseindia.in"
+    vault_master_key: str = ""
+    vault_storage_backend: str = "local"
+    vault_storage_dir: str = "var/vault_files"
+    vault_storage_bucket_name: str = ""
+    vault_master_key_version: int = 1
+    vault_master_key_previous: str = ""
+    vault_master_key_previous_version: int = 0
+    vault_hmac_pepper: str = ""
+    vault_inbox_domain: str = ""
+    vault_inbound_bucket: str = ""
+    vault_inbound_queue_url: str = ""
+    unsubscribe_secret: str = ""
+    ses_feedback_topic_arn: str = ""
+    source_check_enabled: bool = True
 
     # /auth/otp/verify with no `flow` and no pending_token used to create a
     # phone-only account on the spot, with no consent and no email step. Every

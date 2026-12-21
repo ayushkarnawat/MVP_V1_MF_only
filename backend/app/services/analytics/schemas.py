@@ -292,51 +292,6 @@ class CategoryRankRow(BaseModel):
     category_avg_funds_without_size: int = 0
 
 
-class FundScoreRow(BaseModel):
-    """PRD-04 FR-5/FR-7 — one fund's composite score plus the full
-    breakdown (return_percentile, risk_percentile, consistency_hit_rate)
-    so it's never displayed as a bare number or a single-word label. The
-    six `*_return`/`*_deviation`/`consistency_*` fields below are the raw
-    numbers behind those percentiles — computed in `scorer.py` regardless,
-    now also threaded through for the card's "See the evidence" section
-    instead of being discarded after the percentile conversion."""
-
-    scheme_id: str
-    scheme_name: str
-    category_unavailable: bool
-    insufficient_history: bool
-    thin_category: bool
-    risk_adjusted_tier: int | None
-    cost_adjustment: str | None
-    final_score: str | None
-    return_percentile: str | None
-    risk_percentile: str | None
-    consistency_hit_rate: str | None
-    scheme_return: str | None
-    category_avg_return: str | None
-    downside_deviation: str | None
-    category_avg_downside_deviation: str | None
-    consistency_hits: int | None
-    consistency_total_windows: int | None
-
-
-class PortfolioScoreSummary(BaseModel):
-    """PRD-04 FR-6 — AUM-weighted (by the member's own holding value, same
-    convention as FR-10's weighted TER) roll-up of held funds' final_score,
-    computed on-read, never stored."""
-
-    funds: list[FundScoreRow]
-    weighted_score: str | None
-    covered_value: str
-    total_value: str
-    uncovered_schemes: list[str]
-
-
-class AggregatePortfolioScoreResponse(BaseModel):
-    members: list[MemberStatus]
-    score: PortfolioScoreSummary
-
-
 class CategoryRankingSummary(BaseModel):
     funds: list[CategoryRankRow]
 
@@ -520,6 +475,9 @@ class ScenarioFundResult(BaseModel):
     is_proxied: bool
     proxy_basis: str | None
     is_frozen: bool
+    basis: str | None = None
+    basis_note: str | None = None
+    basis_label: str | None = None
 
 
 class ScenarioMemberFundResult(BaseModel):
@@ -529,6 +487,9 @@ class ScenarioMemberFundResult(BaseModel):
     is_proxied: bool = False
     proxy_basis: str | None = None
     is_frozen: bool = False
+    basis: str | None = None
+    basis_note: str | None = None
+    basis_label: str | None = None
 
 
 class ScenarioMemberResult(BaseModel):
@@ -557,6 +518,30 @@ class ScenarioAssetClassRow(BaseModel):
     pct: str | None
 
 
+class DebtScenarioRow(BaseModel):
+    scheme_id: str
+    name: str
+    debt_type: str | None
+    modified_duration: str | None
+    value: str
+    move_pct: str
+    move_rupees: str
+    basis: Literal["duration", "assumption_no_duration"]
+
+
+class DebtScenarioTotal(BaseModel):
+    value: str
+    move_pct: str
+    move_rupees: str
+
+
+class CreditScenarioRow(BaseModel):
+    label: Literal["AAA & sovereign", "AA", "A & below"]
+    spread_pp: str
+    move_rupees: str | None
+    available: bool = True
+
+
 class ScenarioResultRow(BaseModel):
     scenario: ScenarioSummaryRow
     portfolio_impact_pct: str | None   # Σ rupee impact ÷ covered_value (fix 6)
@@ -572,6 +557,10 @@ class ScenarioResultRow(BaseModel):
     assumptions_not_set: bool
     by_asset_class: list[ScenarioAssetClassRow] = []
     funds_data_available: bool = True
+    debt_rows: list[DebtScenarioRow] = []
+    debt_total: DebtScenarioTotal | None = None
+    rate_change_pp: str | None = None
+    credit_rows: list[CreditScenarioRow] = []
 
 
 class AssetAllocationClassFund(CoverageFund):
@@ -580,7 +569,7 @@ class AssetAllocationClassFund(CoverageFund):
 
 
 class AssetAllocationClass(BaseModel):
-    key: Literal["equity", "debt", "gold", "cash_like", "real_estate", "others"]
+    key: Literal["equity", "debt", "gold", "cash_like", "real_estate", "others", "arbitrage"]
     value: Decimal
     percentage: Decimal
     # Optional (MF-B ask C133, Asset Class drill): funds contributing to the class,
@@ -600,7 +589,52 @@ class AssetAllocationVariant(BaseModel):
     cap_allocation: CapAllocationSummary
 
 
+class AllocationRowOut(BaseModel):
+    key: str
+    label: str
+    percentage: Decimal
+
+
+class DebtTypeRow(BaseModel):
+    key: str
+    label: str
+    value: Decimal
+    percentage: Decimal
+    funds: list[AssetAllocationClassFund]
+
+
+class DebtCoverage(BaseModel):
+    funds_total: int
+    funds_looked_through: int
+
+
+class DebtMetricCoverage(BaseModel):
+    funds_total: int = 0
+    funds_with_metric: int = 0
+    value_pct: Decimal = Decimal("0")
+
+
+class DebtCreditFund(CoverageFund):
+    debt_type: str
+    value: Decimal
+    percentage: Decimal
+
+
+class DebtLookThrough(BaseModel):
+    by_type: list[DebtTypeRow]
+    by_rating: list[AllocationRowOut]
+    by_maturity: list[AllocationRowOut] = Field(default_factory=list)
+    credit_funds: list[DebtCreditFund] = Field(default_factory=list)
+    weighted_ytm: Decimal | None = None
+    weighted_modified_duration: Decimal | None = None
+    ytm_coverage: DebtMetricCoverage = Field(default_factory=DebtMetricCoverage)
+    duration_coverage: DebtMetricCoverage = Field(default_factory=DebtMetricCoverage)
+    rate_shock_1pct: Decimal | None = None
+    coverage: DebtCoverage
+
+
 class AssetAllocationSummary(BaseModel):
+    debt: DebtLookThrough | None = None
     as_disclosed: AssetAllocationVariant
     arbitrage_as_cash: AssetAllocationVariant
     total_portfolio_value: Decimal

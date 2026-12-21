@@ -43,5 +43,13 @@
         "folio_number": "CAS-ONLY-1"
       }
     ]
-  }
+  },
+  "variants": [
+    {
+      "scheme_id": "8dab2639-73ac-56f1-be54-c1c6267bd58b",
+      "plan": "direct",
+      "option": "other",
+      "held": true
+    }
+  ]
 }

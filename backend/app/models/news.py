@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy.dialects import postgresql
-from sqlalchemy import CheckConstraint, DateTime, Index, Integer, JSON, String, UniqueConstraint, Uuid
+from sqlalchemy import CheckConstraint, DateTime, Index, Integer, JSON, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -41,3 +41,21 @@ class JobRun(Base):
 
     job_name: Mapped[str] = mapped_column(String(64), primary_key=True)
     last_success_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class FundNewsItem(Base):
+    __tablename__ = "fund_news_items"
+    __table_args__ = (
+        UniqueConstraint("family_key", "url", name="uq_fund_news_items_family_url"),
+        CheckConstraint("matched_by IN ('fund_name', 'house_and_manager')", name="ck_fund_news_items_matched_by"),
+        Index("ix_fund_news_items_family_published", "family_key", "published_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    family_key: Mapped[str] = mapped_column(Text, nullable=False)
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    matched_by: Mapped[str] = mapped_column(Text, nullable=False)

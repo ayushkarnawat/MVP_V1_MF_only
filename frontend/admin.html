@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Unifolio Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script>
+      (function() {
+        var stored = localStorage.getItem('unifolio_theme');
+        document.documentElement.setAttribute('data-theme', stored === 'dark' ? 'dark' : 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"><p id="boot" style="font:15px sans-serif;padding:24px;color:#333">Loading the admin panel…</p></div>
+    <script>
+      /* Staff-only site: if the page is still empty after 5 seconds, print why instead of a white screen. */
+      (function () {
+        var errs = [];
+        window.addEventListener("error", function (e) {
+          errs.push("error: " + (e.message || (e.target && e.target.src) || "?"));
+        });
+        window.addEventListener("unhandledrejection", function (e) {
+          errs.push("rejection: " + ((e.reason && e.reason.message) || e.reason));
+        });
+        setTimeout(function () {
+          var root = document.getElementById("root");
+          var text = root ? root.innerText.trim() : "";
+          if (text !== "" && !document.getElementById("boot")) return;
+          var box = document.createElement("pre");
+          box.setAttribute("data-testid", "mf-ad-boot-diagnostic");
+          box.style.cssText =
+            "position:fixed;inset:16px;padding:16px;background:#fff;color:#b00020;font:13px monospace;white-space:pre-wrap;overflow:auto;z-index:99999;border:2px solid #b00020";
+          box.textContent =
+            "The admin page did not draw. Send this text to Claude.\n\n" +
+            (errs.length ? errs.join("\n") : "no script error was seen") +
+            "\n\npage: " + location.pathname +
+            "\nroot text length: " + text.length +
+            "\nagent: " + navigator.userAgent;
+          document.body.appendChild(box);
+        }, 5000);
+      })();
+    </script>
+    <script type="module" src="/src/admin/main.tsx"></script>
+  </body>
+</html>

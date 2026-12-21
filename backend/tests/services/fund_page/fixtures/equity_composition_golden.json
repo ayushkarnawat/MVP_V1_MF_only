@@ -1,0 +1,138 @@
+{
+  "status": "ready",
+  "scheme_id": "4c597d5b-5669-55ab-9b4c-8fe0d5d3040f",
+  "holdings_as_of": "2026-09-30",
+  "age_tag": null,
+  "stock_count": 12,
+  "top10": [
+    {
+      "name": "Stock 01",
+      "isin": "INE000000001",
+      "sector": "Master Sector",
+      "weight": "9.0000"
+    },
+    {
+      "name": "Stock 02",
+      "isin": "INE000000002",
+      "sector": "Raw Sector 2",
+      "weight": "8.0000"
+    },
+    {
+      "name": "Stock 03",
+      "isin": "INE000000003",
+      "sector": "Raw Sector 3",
+      "weight": "7.0000"
+    },
+    {
+      "name": "Stock 04",
+      "isin": "INE000000004",
+      "sector": "Raw Sector 4",
+      "weight": "6.0000"
+    },
+    {
+      "name": "Stock 05",
+      "isin": "INE000000005",
+      "sector": "Raw Sector 5",
+      "weight": "5.0000"
+    },
+    {
+      "name": "Stock 06",
+      "isin": "INE000000006",
+      "sector": "Raw Sector 6",
+      "weight": "4.0000"
+    },
+    {
+      "name": "Stock 07",
+      "isin": "INE000000007",
+      "sector": "Raw Sector 7",
+      "weight": "3.0000"
+    },
+    {
+      "name": "Stock 08",
+      "isin": "INE000000008",
+      "sector": "Raw Sector 0",
+      "weight": "2.5000"
+    },
+    {
+      "name": "Stock 09",
+      "isin": "INE000000009",
+      "sector": "Raw Sector 1",
+      "weight": "2.0000"
+    },
+    {
+      "name": "Stock 10",
+      "isin": "INE000000010",
+      "sector": "Raw Sector 2",
+      "weight": "1.5000"
+    }
+  ],
+  "allocation": {
+    "market_cap": [
+      {
+        "label": "Large",
+        "pct": "90.8163"
+      },
+      {
+        "label": "Mid",
+        "pct": "7.1429"
+      },
+      {
+        "label": "Small",
+        "pct": "2.0408"
+      }
+    ],
+    "sector": [
+      {
+        "label": "Raw Sector 2",
+        "pct": "9.5000"
+      },
+      {
+        "label": "Master Sector",
+        "pct": "9.0000"
+      },
+      {
+        "label": "Raw Sector 3",
+        "pct": "8.0000"
+      },
+      {
+        "label": "Raw Sector 4",
+        "pct": "6.5000"
+      },
+      {
+        "label": "Raw Sector 5",
+        "pct": "5.0000"
+      },
+      {
+        "label": "Raw Sector 6",
+        "pct": "4.0000"
+      },
+      {
+        "label": "Others",
+        "pct": "7.5000"
+      }
+    ],
+    "asset_type": [
+      {
+        "key": "equity",
+        "label": "Equity",
+        "pct": "49.5000"
+      },
+      {
+        "key": "debt",
+        "label": "Debt",
+        "pct": "3.0000"
+      },
+      {
+        "key": "cash_equivalent",
+        "label": "Cash and equivalents",
+        "pct": "2.0000"
+      },
+      {
+        "key": "derivative",
+        "label": "Derivative",
+        "pct": "1.0000"
+      }
+    ]
+  },
+  "unclassified_pct": "6.5000"
+}

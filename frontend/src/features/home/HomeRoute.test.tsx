@@ -11,7 +11,7 @@ import { MEMBERS, mockHomeApi } from "./testing/homeApi";
 // The whole front-end suite runs many files at once: give async queries room so a slow machine does not fail them.
 configure({ asyncUtilTimeout: 5000 });
 
-vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "u-1" } }) }));
+vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ me: { user_id: "u-1" } }), useOptionalAuth: () => ({ me: { user_id: "u-1" } }) }));
 
 afterEach(() => { vi.unstubAllGlobals(); });
 

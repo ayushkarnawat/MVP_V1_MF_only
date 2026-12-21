@@ -1,4 +1,5 @@
 {
+  "not_counted": [],
   "scope": "aggregate",
   "member_id": null,
   "nav_as_of": "2026-10-23",
@@ -32,5 +33,38 @@
       "name": "Dev Rao",
       "has_data": true
     }
-  ]
+  ],
+  "wealth": {
+    "total_rupees": 5212,
+    "classes": [
+      {
+        "key": "mutual_funds",
+        "value_rupees": 5212,
+        "share_pct": 100.0,
+        "tracked": true
+      },
+      {
+        "key": "gold",
+        "value_rupees": 0,
+        "share_pct": 0.0,
+        "tracked": true
+      },
+      {
+        "key": "real_estate_net",
+        "value_rupees": 0,
+        "share_pct": 0.0,
+        "tracked": true
+      }
+    ],
+    "untracked": [
+      "direct_stocks",
+      "fds_bonds",
+      "us_stocks"
+    ],
+    "market_change": {
+      "amount_rupees": 12,
+      "pct": 0.23,
+      "basis": "market_priced_assets"
+    }
+  }
 }

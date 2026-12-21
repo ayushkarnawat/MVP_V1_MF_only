@@ -1,0 +1,70 @@
+{
+  "fromDate": "2018-01-01",
+  "toDate": "2026-11-30",
+  "investor": {
+    "name": "Rahul",
+    "email": "rahul@example.com"
+  },
+  "folios": [
+    {
+      "amc": "Alpha Mutual Fund",
+      "amcCode": "ALPHA",
+      "folio": "1001 / 1",
+      "nomineeStatus": "Y",
+      "kycStatus": "OK",
+      "email": "rahul@example.com",
+      "taxStatus": "Individual",
+      "schemes": [
+        {
+          "scheme": "Alpha Flexi Cap Fund - Direct Plan - Growth",
+          "isin": "INF900A01010",
+          "amfi": "900001",
+          "open": "0",
+          "closingBalance": "25.0004",
+          "transactions": [
+            {
+              "userTrxnNo": "OLD",
+              "trxnType": "purchase",
+              "trxnDate": "2019-05-01",
+              "trxnAmount": "1000",
+              "trxnUnits": "20",
+              "trxnNav": "50",
+              "amountIncludesStampDuty": false,
+              "sttTax": "0",
+              "stampDuty": "0",
+              "totalTax": "0"
+            },
+            {
+              "userTrxnNo": "U1",
+              "trxnType": "purchase",
+              "trxnDate": "2026-05-01",
+              "trxnAmount": "500.025",
+              "trxnUnits": "10.0004",
+              "trxnNav": "50",
+              "amountIncludesStampDuty": true,
+              "sttTax": "0",
+              "stampDuty": "0.025",
+              "totalTax": "0"
+            },
+            {
+              "userTrxnNo": "R1",
+              "trxnType": "redemption",
+              "trxnDate": "2026-11-05",
+              "trxnAmount": "-250",
+              "trxnUnits": "-5",
+              "trxnNav": "50",
+              "amountIncludesStampDuty": false,
+              "sttTax": "0",
+              "stampDuty": "0",
+              "totalTax": "0"
+            }
+          ]
+        }
+      ],
+      "lien": false,
+      "unitsAvailable": "10.0004",
+      "redeemAllowed": true,
+      "switchAllowed": true
+    }
+  ]
+}

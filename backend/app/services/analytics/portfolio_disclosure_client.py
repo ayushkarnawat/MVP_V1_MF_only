@@ -12,6 +12,7 @@ import html
 import ast
 import json
 import logging
+import os
 import re
 import time
 import urllib.parse
@@ -23,9 +24,13 @@ import calendar
 from contextvars import ContextVar
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+from pathlib import PureWindowsPath
+from typing import Literal
 
 import httpx
+
+from app.services.source_watch.hooks import client_hooks
 import openpyxl
 import xlrd
 from sqlalchemy.orm import Session
@@ -42,12 +47,15 @@ from app.services.analytics.portfolio_disclosure_resolvers import (
     AMC_DISCLOSURE_RESOLVERS, DisclosureFileShape, DisclosureResolverEntry, DisclosureResolverKind,
 )
 from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch
+from app.services.analytics.debt_file_alerts import debt_house_alerts
 from app.services.analytics.portfolio_disclosure_retention import archive_failed_file
+from app.services.import_.file_storage import build_s3_client
 
 logger = logging.getLogger(__name__)
 _HTTP_TIMEOUT = 90.0
 _DISCOVERY_ONLY = ContextVar('portfolio_disclosure_discovery_only', default=False)
 _RUN_TODAY = ContextVar('portfolio_disclosure_run_today', default=None)
+_RAW_ARCHIVE_DISABLED = False
 _ALERT_DAYS = (10, 20)
 _HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"}
 _MAX_WORKBOOK_BYTES = 60 * 1024 * 1024
@@ -68,6 +76,7 @@ class LocatedFile:
     as_of_date: date
     scheme_hint: str | None = None
     alternatives: tuple[str, ...] = ()
+    failure: str | None = None  # _plain_cause of a failed download (data is None)
 
 
 @dataclass(frozen=True)
@@ -78,6 +87,47 @@ class PortfolioDisclosureRefreshResult:
     amcs_not_onboarded: int = 0
     schemes_written: int = 0
     seconds: float = 0.0  # elapsed time only; never a financial value
+    # Houses whose target-month file is not out yet but still within SEBI's 10 days.
+    amcs_waiting: int = 0
+
+
+def save_raw_disclosure(amc_key: str, month: date, filename: str, content: bytes) -> bool:
+    return _save_archive('portfolio-disclosures', amc_key, month, filename, content)
+
+
+def save_scheme_document(
+    amc_key: str, kind: Literal["factsheet"], month: date, filename: str, content: bytes,
+) -> bool:
+    return _save_archive('scheme-docs', amc_key, month, filename, content, kind=kind)
+
+
+def _save_archive(
+    prefix: str, amc_key: str, month: date, filename: str, content: bytes,
+    *, kind: Literal["factsheet"] | None = None,
+) -> bool:
+    global _RAW_ARCHIVE_DISABLED
+    if _RAW_ARCHIVE_DISABLED:
+        return False
+    try:
+        bucket = os.environ.get('PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET')
+        if not bucket:
+            _RAW_ARCHIVE_DISABLED = True
+            return False
+        slug = re.sub(r'[^a-z0-9]+', '-', amc_key.lower()).strip('-') or 'unknown'
+        name = PureWindowsPath(filename).name
+        if name in {'', '.', '..'}:
+            name = 'disclosure.bin'
+        if len(name) > 200:
+            suffix = PureWindowsPath(name).suffix
+            name = name[:200 - len(suffix)] + suffix if len(suffix) < 200 else name[:200]
+        folder = f'{prefix}/{slug}' + (f'/{kind}' if kind else '')
+        key = f'{folder}/{month:%Y-%m}/{name}'
+        build_s3_client().put_object(Bucket=bucket, Key=key, Body=content)
+        return True
+    except Exception as exc:
+        _RAW_ARCHIVE_DISABLED = True
+        logger.warning('%s archive failed: %s', kind or 'raw disclosure', exc)
+        return False
 
 
 def _filename_as_of_date(url: str) -> date | None:
@@ -155,8 +205,10 @@ def _usable_hint(value: str | None) -> str | None:
 
 def _match_sheet(sheet, file, member, index_map, families, amc_name, *, file_shape=None):
     """Shared match-key policy: trusted names first; raw codes and prefixes EXACT only."""
+    title_keys = {key for key in (sheet.scheme_title, *sheet.title_candidates) if key}
+
     def candidate_match(key, exact_only=False):
-        match = match_scheme_name(key, families)
+        match = match_scheme_name(key, families, full_title=key in title_keys)
         if match and (exact_only or re.search(r'\binterval\b.*\bseries\b', key, re.I)) and match[1] != 'EXACT':
             return None
         return match
@@ -172,6 +224,9 @@ def _match_sheet(sheet, file, member, index_map, families, amc_name, *, file_sha
     short_amc = re.sub(r'\s+Mutual Fund$', '', amc_name, flags=re.I)
     keys = list(dict.fromkeys(key for key in keys if key and not re.fullmatch(
         re.escape(short_amc) + r'(?:\s+Mutual)?\s+Fund', key, re.I)))
+    # A house short form ("BBP ...") is the full house name; try the expanded name right after it.
+    for short, full in (entry.name_abbreviations if entry else ()):
+        keys = list(dict.fromkeys(k for key in keys for k in (key, re.sub(r'^' + re.escape(short) + r'\b', full, key))))
     prefixes = entry.name_prefixes if entry and entry.name_prefixes else (short_amc,)
     for key in keys:
         match = candidate_match(key)
@@ -240,8 +295,68 @@ async def _static_regex_candidates(client: httpx.AsyncClient, entry: DisclosureR
             for href, label in _extract_links(resp.text) if _candidate_allowed(entry, href, label)]
 
 
+def _is_missing_object(exc: Exception) -> bool:
+    """True when the server says "no such file", not "you may not have it".
+
+    S3 buckets without public listing answer 403 AccessDenied for a key that does not
+    exist (Kotak's month-end path before it is published, HDFC's invented paths), so a
+    403 carrying that S3 body means "missing", like a 404. Any other 403 is a refusal.
+    """
+    if not isinstance(exc, httpx.HTTPStatusError):
+        return False
+    response = exc.response
+    if response.status_code == 404:
+        return True
+    try:
+        body = response.content[:2048]
+    except httpx.ResponseNotRead:
+        return False
+    return response.status_code == 403 and b"<Code>AccessDenied</Code>" in body
+
+
+# S3 sends the same AccessDenied body for a missing key and for a bucket-policy or IP block, so "not found"
+# can never be proven; every alert that says so carries this note (a reader must not rule out a block).
+_MISSING_OR_REFUSED_NOTE = "(file missing, or the host refused access: S3 answers both the same way)"
+
+
+def _plain_cause(exc: Exception | None) -> str:
+    """One short, stable word for an alert reader: why this AMC or file failed."""
+    if exc is None:
+        return "not_a_workbook"
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        if _is_missing_object(exc):
+            return "file_not_found"
+        if status in {401, 403, 406, 429}:
+            # The site refused this server (seen 7 Dec 2026 from the VM; the same requests
+            # answer 200 from an Indian home connection): not a parser problem.
+            return f"refused_http_{status}"
+        if status >= 500:
+            return f"site_error_http_{status}"
+        return f"http_{status}"
+    if isinstance(exc, httpx.TimeoutException):
+        return "timeout"
+    if isinstance(exc, httpx.HTTPError):
+        return "network_error"
+    return "parse_or_code_error"
+
+
+_MAX_ERROR_BODY_BYTES = 4096  # enough for an S3 <Error> document; an error page is never read in full
+
+
 async def _download_workbook(client: httpx.AsyncClient, url: str) -> bytes | None:
     async with client.stream("GET", url) as resp:
+        if resp.status_code >= 400:
+            # Read only the head of the error page: enough for _is_missing_object to tell an S3
+            # "no such key" 403 from a real refusal, without trusting the server to send a small body.
+            head = bytearray()
+            async for chunk in resp.aiter_bytes():
+                head.extend(chunk)
+                if len(head) >= _MAX_ERROR_BODY_BYTES:
+                    break
+            capped = httpx.Response(resp.status_code, headers=resp.headers,
+                                    content=bytes(head[:_MAX_ERROR_BODY_BYTES]), request=resp.request)
+            capped.raise_for_status()
         resp.raise_for_status()
         body = bytearray()
         async for chunk in resp.aiter_bytes():
@@ -387,8 +502,12 @@ def _response_json(response):
 
 
 async def _json_request(client, entry, as_of, *, headers=None, body=None, params=None):
+    # Say what a browser's fetch() says. Trust answered 406 Not Acceptable to the VM on
+    # 7 Dec 2026; from a home connection it answers 200 with or without this header, so the
+    # 406 is most likely a firewall rule for the server's network, but a JSON Accept removes
+    # the one header-side reason a server could have for a 406.
     kwargs = {'params': _request_values(entry.request_params if params is None else params, as_of),
-              'headers': {**_HEADERS, **(headers or {})}}
+              'headers': {**_HEADERS, 'Accept': 'application/json, text/plain, */*', **(headers or {})}}
     if entry.http_method.upper() == 'POST':
         kwargs['json'] = _request_values(entry.request_body if body is None else body, as_of)
     response = await client.request(entry.http_method, entry.endpoint_url, **kwargs)
@@ -423,10 +542,34 @@ def _file_url(url: str, base: str, rewrite_host=None):
     return str(httpx.URL(joined))
 
 
+def _last_business_day(month_end: date) -> date:
+    """The month-end, or the Friday before it when it falls on a weekend (holidays are not modelled)."""
+    day = month_end
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    return day
+
+
+def _month_end_disclosure(disclosed: date | None, as_of: date) -> date | None:
+    """A portfolio "as on" the month's last business day is that month-end's portfolio.
+
+    Franklin titled October 2026 "As on October 30, 2026" (31 October was a Saturday), so an
+    exact-day comparison silently dropped every Franklin file. Only the weekend days back to the
+    last business day count: a flat window would re-date a genuine mid-period file ("as on 26th")
+    or a fortnightly 15th to the month-end; those stay as they are and are still rejected.
+    A month-end holiday on a weekday is not covered (no holiday calendar here).
+    """
+    if (disclosed is not None and (disclosed.year, disclosed.month) == (as_of.year, as_of.month)
+            and _last_business_day(as_of) <= disclosed < as_of):
+        return as_of
+    return disclosed
+
+
 async def _fetch_dated_records(client, records, as_of, *, keep_all=True):
     """Source metadata can date opaque URLs; an undated source never gets a default."""
     results, seen = [], set()
     for url, disclosed, hint in records:
+        disclosed = _month_end_disclosure(disclosed, as_of)
         if not url or disclosed != as_of or not _date_allowed(disclosed) or url in seen or not _WORKBOOK_URL.search(url):
             continue
         seen.add(url)
@@ -1032,6 +1175,24 @@ async def _locate_nj(client, entry, scheme_rows):
     return result
 
 
+async def _locate_baroda(client, entry, scheme_rows):
+    """Baroda BNP Paribas renamed its all-funds file (by 9 Dec 2026) to
+    Monthly_Portfolio_BOBBNPMF_30th_Nov_<id>.xls: no year in the name, so the date comes from
+    the listing's own title ("Monthly Portfolio - all funds as on 30th November 2026"), which
+    sits in a <p class="file-name"> just before the Download link."""
+    as_of = _locate_month_end()
+    page = await client.get(entry.landing_url); page.raise_for_status()
+    records = []
+    # The tempered gap never crosses into the next item's title.
+    for title, href in re.findall(r'<p[^>]*class=["\'][^"\']*file-name[^"\']*["\'][^>]*>(.*?)</p>'
+                                  r'(?:(?!file-name).)*?<a\b[^>]*href=["\']([^"\']+)["\']',
+                                  page.text, re.I | re.S):
+        title = ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', title)).split())
+        if re.search(entry.link_pattern or '', title, re.I):
+            records.append((_file_url(href, str(page.url)), _disclosed_date(title), None))
+    return await _fetch_dated_records(client, records, as_of, keep_all=False)
+
+
 _CUSTOM_LOCATORS = {
     'franklin': _locate_franklin, 'axis': _locate_axis, 'lic': _locate_lic,
     'sbi': _locate_sbi, 'trust': _locate_trust, 'mirae': _locate_mirae,
@@ -1042,7 +1203,7 @@ _CUSTOM_LOCATORS = {
     'zerodha': _locate_zerodha, 'unifi': _locate_unifi, 'tata': _locate_tata,
     'sundaram': _locate_sundaram, 'bajaj': _locate_bajaj, 'alphagrep': _locate_alphagrep,
     'wealth': _locate_wealth, '360': _locate_360, 'motilal': _locate_motilal, 'choice': _locate_choice,
-    'quantum': _locate_quantum, 'nj': _locate_nj,
+    'quantum': _locate_quantum, 'nj': _locate_nj, 'baroda': _locate_baroda,
 }
 
 
@@ -1082,8 +1243,16 @@ async def _locate_wayback_cached_page(client: httpx.AsyncClient, entry: Disclosu
     cached = await _wayback_get(client, f"https://web.archive.org/web/2id_/{entry.landing_url}")
     cached.raise_for_status()
     candidates = []
-    for href, label in _extract_links(cached.text):
-        if not _candidate_allowed(entry, href, label):
+    links = [(href, label) for href, label in _extract_links(cached.text) if _candidate_allowed(entry, href, label)]
+    # HDFC's embedded JSON carries each file three times: "title" and "filename" (a bare
+    # name) and "url" (the real files.hdfcfund.com/s3fs-public/... link). A bare name joined
+    # to the landing page invents a path that does not exist (111 false 403 errors, first
+    # run 7 Dec 2026), so it is used only when no real link names the same file.
+    def _name(href):
+        return urllib.parse.unquote(urllib.parse.urlsplit(href).path.rsplit("/", 1)[-1])
+    linked_names = {_name(href) for href, _ in links if "/" in href}
+    for href, label in links:
+        if "/" not in href and _name(href) in linked_names:
             continue
         absolute = urllib.parse.urljoin(entry.landing_url, href)
         parsed = urllib.parse.urlsplit(absolute)
@@ -1109,6 +1278,41 @@ async def _locate_wayback(client: httpx.AsyncClient, entry: DisclosureResolverEn
 def _alert(amc_name: str, reason: str, detail: str) -> None:
     logger.warning("PORTFOLIO_DISCLOSURE_ALERT amc=%s reason=%s detail=%s",
                    " ".join(amc_name.split()), " ".join(reason.split()), " ".join(detail.split()))
+
+
+def _outcome(amc_name: str, outcome: str, reason: str, target: date, written: int) -> None:
+    """One INFO line per fund house per run, so the log always says which house ended how
+    and why (the 7 Dec 2026 run counted 33 failures, most with no line naming them)."""
+    logger.info("PORTFOLIO_DISCLOSURE_OUTCOME amc=%s outcome=%s reason=%s target=%s schemes_written=%d",
+                " ".join(amc_name.split()), outcome, reason, target, written)
+
+
+def _summarise_causes(causes: list[str]) -> str:
+    """Most common cause first, with its count: e.g. refused_http_403x3+not_a_workbookx1."""
+    if not causes:
+        return 'file_errors'
+    counts = {}
+    for cause in causes:
+        counts[cause] = counts.get(cause, 0) + 1
+    return '+'.join(f'{cause}x{n}' for cause, n in sorted(counts.items(), key=lambda item: (-item[1], item[0])))
+
+
+_PUBLICATION_DAYS = 10  # SEBI: monthly and half-yearly portfolios within 10 days of the period end
+
+
+def _publication_due(entry: DisclosureResolverEntry, target: date) -> date:
+    """Last day on which a missing target-period file is still "not published yet".
+
+    Day 10 itself already counts as late, as before: it is the day the existing
+    no_file_found alert fires (_ALERT_DAYS), so waiting ends on day 9."""
+    period_end = target
+    if entry.cadence == 'half_yearly':
+        # Same half-year rule as _locate_taurus: the newest completed March or September.
+        year, month = target.year, 9 if target.month >= 9 else 3
+        if target.month < 3:
+            year, month = year - 1, 9
+        period_end = date(year, month, calendar.monthrange(year, month)[1])
+    return period_end + timedelta(days=_PUBLICATION_DAYS - 1)
 
 
 def _already_written(db: Session, amc_name: str, as_of_date: date) -> bool:
@@ -1222,26 +1426,36 @@ async def _iter_located_files(client, entry, scheme_rows, skip_urls: set[str], s
             if single:
                 break
             continue
-        error = None
+        error = error_exc = None
         data = None
         quiet_miss = False
         urls = (reference.source_url, *reference.alternatives)
         for index, url in enumerate(urls):
+            error = error_exc = None
             try:
                 data = await _download_workbook(client, url)
             except (httpx.HTTPError, httpx.InvalidURL, httpx.StreamError) as exc:
                 status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
-                if status == 404 and index + 1 < len(urls):
+                error, error_exc = f'{type(exc).__name__}: {exc}', exc
+                if index + 1 < len(urls):
+                    # Another listed copy of the same file exists (Samco: the site's download
+                    # route answered 500 on 7 Dec 2026 while media.samcomf.com served the file).
                     continue
-                if entry.file_shape is DisclosureFileShape.DETERMINISTIC_TEMPLATE and status in {404, 500}:
+                if entry.file_shape is DisclosureFileShape.DETERMINISTIC_TEMPLATE and (
+                        status == 500 or _is_missing_object(exc)):
                     quiet_miss = True
-                error = f'{type(exc).__name__}: {exc}'
+                break
+            if data is None and index + 1 < len(urls):
+                continue  # an HTML page under a workbook name: try the other copy
             break
         if quiet_miss:
             continue
         if data is None:
-            _alert(scheme_rows[0].amc_name, 'error', f'file={reference.source_url} {error or "unavailable or invalid workbook"}')
-            yield reference
+            cause = _plain_cause(error_exc)
+            note = f' {_MISSING_OR_REFUSED_NOTE}' if cause == 'file_not_found' else ''
+            _alert(scheme_rows[0].amc_name, 'error',
+                   f'cause={cause}{note} file={reference.source_url} {error or "unavailable or invalid workbook"}')
+            yield replace(reference, failure=cause)
             continue
         try:
             hint = _downloaded_hint(data, entry, reference.scheme_hint)
@@ -1302,13 +1516,16 @@ def _parse_file(file: LocatedFile, amc_name: str):
 
 
 async def refresh_portfolio_disclosures(db: Session, today: date | None = None) -> PortfolioDisclosureRefreshResult:
+    global _RAW_ARCHIVE_DISABLED
+    _RAW_ARCHIVE_DISABLED = False
     started = time.perf_counter()
+    run_started = datetime.now(timezone.utc)  # debt footer e-mails: once per house per disclosure month
     effective_today = today or date.today()
     target = _latest_month_end(today) if today is not None else _latest_month_end()
     token = _RUN_TODAY.set(today)
-    amcs_processed = amcs_failed = amcs_not_onboarded = schemes_written = 0
+    amcs_processed = amcs_failed = amcs_not_onboarded = amcs_waiting = schemes_written = 0
     try:
-        async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as http_client:
+        async with httpx.AsyncClient(event_hooks=client_hooks("portfolio_disclosures"), timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as http_client:
             for amc_name, entry in AMC_DISCLOSURE_RESOLVERS.items():
                 if entry.kind is DisclosureResolverKind.MANUAL:
                     if _alert_due(effective_today):
@@ -1323,8 +1540,10 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                 try:
                     scheme_rows = db.query(Scheme).filter_by(amc_name=amc_name, is_active=True).all()
                     if not scheme_rows:
-                        _alert(amc_name, 'zero_schemes_matched', 'registry key has no scheme_master rows')
+                        _alert(amc_name, 'zero_schemes_matched',
+                               'registry key has no scheme_master rows (has AMFI renamed this fund house?)')
                         amcs_failed += 1
+                        _outcome(amc_name, 'failed', 'name_not_in_scheme_master', target, 0)
                         continue
                     families = build_families(scheme_rows)
                     skip_urls = _written_source_urls(db, amc_name, target)
@@ -1335,14 +1554,23 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     unmatched_names = []
                     skip_prior = _written_prior_months(db, amc_name, target)
                     prior_hits: list[str] = []
+                    failure_causes: list[str] = []
                     async for file in _iter_located_files(http_client, entry, scheme_rows, skip_urls, skip_prior, prior_hits):
                         files_seen += 1
                         newest = max(newest or file.as_of_date, file.as_of_date)
                         if file.data is None:
                             failed = True
+                            failure_causes.append(file.failure or 'download_failed')
                             failed_newest = max(failed_newest or file.as_of_date, file.as_of_date)
                             del file
                             continue
+                        await asyncio.to_thread(
+                            save_raw_disclosure,
+                            re.sub(r'[^a-z0-9]+', '-', amc_name.lower()).strip('-'),
+                            file.as_of_date,
+                            urllib.parse.unquote(urllib.parse.urlsplit(file.source_url).path.rsplit('/', 1)[-1]),
+                            file.data,
+                        )
                         if file.as_of_date < target and _alert_due(effective_today):
                             _alert(amc_name, 'stale_fallback', f'target={target} used={file.as_of_date}')
                         file_failed = False
@@ -1371,7 +1599,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                         family, method, confidence = match
                                         written_this_file += write_disclosure_batch(db, family, file.as_of_date,
                                             amc_name, file.source_url, sheet.holdings, method, confidence,
-                                            parse_errors=parse_errors, declared_total=sheet.declared_total)
+                                            parse_errors=parse_errors, declared_total=sheet.declared_total,
+                                            footer=sheet.footer)
                                         batches = db.query(DisclosureBatch).filter(
                                             DisclosureBatch.scheme_id.in_([scheme.id for scheme in family.schemes]),
                                             DisclosureBatch.as_of_date == file.as_of_date).all()
@@ -1386,7 +1615,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                             written_this_file = 0
                             failed_batches = []
                             failed = True
-                            _alert(amc_name, 'error', f'file={file.source_url} {type(exc).__name__}: {exc}'[:300])
+                            failure_causes.append('unreadable_file')
+                            _alert(amc_name, 'error', f'cause=unreadable_file file={file.source_url} {type(exc).__name__}: {exc}'[:300])
                         if failed_batches:
                             location = archive_failed_file(file.data, amc_name, file.as_of_date,
                                 urllib.parse.unquote(urllib.parse.urlsplit(file.source_url).path.rsplit('/', 1)[-1]))
@@ -1396,33 +1626,52 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                         del file
                     if unmatched_names:
                         _alert(amc_name, 'unmatched_scheme', ' | '.join(unmatched_names))
+                    waiting = False
                     if not files_seen and not skip_urls:
                         if prior_hits:
                             # Last month's file is already stored and the new month is not out yet:
                             # a quiet no-op, with the late-file alert only on days 10 and 20.
                             if _alert_due(effective_today):
                                 _alert(amc_name, 'target_month_not_published', f'target={target}')
+                        elif effective_today <= _publication_due(entry, target):
+                            # SEBI gives fund houses 10 days after month-end. Before that, "no
+                            # file for the month yet" is normal, not a failure (most of the 33
+                            # "failed" houses of the 7 Dec 2026 run were this).
+                            waiting = True
                         else:
                             failed = True
+                            failure_causes.append('no_file_found_after_deadline')
                             if _alert_due(effective_today):
-                                _alert(amc_name, 'no_file_found', entry.landing_url or entry.url_template or '')
+                                _alert(amc_name, 'no_file_found',
+                                       f"{entry.landing_url or entry.url_template or ''} {_MISSING_OR_REFUSED_NOTE}")
                     if (entry.kind is DisclosureResolverKind.WAYBACK_LOCATE and newest
                             and newest < target and _alert_due(effective_today)):
                         _alert(amc_name, 'stale_wayback_capture', f'newest={newest}')
                     await commit_off_loop(db)
+                    if written_this_amc and newest:
+                        for line in debt_house_alerts(db, amc_name, newest, since=run_started):
+                            _alert("ALL", "debt_columns", line)
                     schemes_written += written_this_amc
                     if failed:
                         amcs_failed += 1
+                        _outcome(amc_name, 'failed', _summarise_causes(failure_causes), target, written_this_amc)
+                    elif waiting:
+                        amcs_waiting += 1
+                        _outcome(amc_name, 'waiting', 'target_month_not_published_yet', target, 0)
                     else:
                         amcs_processed += 1
+                        _outcome(amc_name, 'written' if written_this_amc else 'up_to_date',
+                                 'ok' if written_this_amc else 'nothing_new', target, written_this_amc)
                 except Exception as exc:
                     db.rollback()
-                    _alert(amc_name, 'error', f'{type(exc).__name__}: {exc}'[:300])
+                    cause = _plain_cause(exc)
+                    _alert(amc_name, 'error', f'cause={cause} {type(exc).__name__}: {exc}'[:300])
                     amcs_failed += 1
+                    _outcome(amc_name, 'failed', cause, target, 0)
     finally:
         _RUN_TODAY.reset(token)
     return PortfolioDisclosureRefreshResult(
         success=True, amcs_processed=amcs_processed, amcs_failed=amcs_failed,
         amcs_not_onboarded=amcs_not_onboarded, schemes_written=schemes_written,
-        seconds=round(time.perf_counter() - started, 1),
+        seconds=round(time.perf_counter() - started, 1), amcs_waiting=amcs_waiting,
     )

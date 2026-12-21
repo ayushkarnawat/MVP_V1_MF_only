@@ -12,10 +12,12 @@ from sqlalchemy.orm import Session
 from fastapi import BackgroundTasks
 
 from app.models.analytics import AnalyticsSection
+from app.models.contacts import Contact
 from app.models.enums import MemberOrigin, MemberPanSource, Relationship
 from app.models.folio import Folio
 from app.models.imports import Import
 from app.models.member_history import HouseholdMemberMerge, HouseholdMemberNameChange
+from app.models.notifications import NotificationPreference
 from app.models.transaction import Transaction
 from app.models.transaction_import import TransactionImport
 from app.services.import_.preview_store import PREVIEW_STATUSES, discard_member_reviews
@@ -91,6 +93,10 @@ def merge_member_into(
         (f.scheme_id, f.folio_key): f
         for f in db.query(Folio).filter(Folio.household_member_id == target.id).all()
     }
+    from app.services.assets.privacy import on_member_merged as on_asset_member_merged
+    on_asset_member_merged(db, target.id, source.id)
+    from app.services.vault.privacy import on_member_merged
+    on_member_merged(db, from_member_id=source.id, into_member_id=target.id)
     folios_moved = 0
     dropped = 0
     touched_target_folios: set[uuid.UUID] = set()
@@ -141,6 +147,9 @@ def merge_member_into(
     db.query(HouseholdMemberNameChange).filter(
         HouseholdMemberNameChange.household_member_id == source.id
     ).delete(synchronize_session=False)
+    db.query(NotificationPreference).filter(
+        NotificationPreference.member_id == source.id
+    ).delete(synchronize_session=False)
     db.add(
         HouseholdMemberMerge(
             user_id=user_id, kept_member_id=target.id, removed_member_id=source.id,
@@ -151,6 +160,9 @@ def merge_member_into(
     # A locked source can point at an import that now belongs to the target;
     # clear it so the member row deletes cleanly.
     source.detected_from_import_id = None
+    db.query(Contact).filter_by(user_id=user_id, household_member_id=source.id).update(
+        {Contact.household_member_id: target.id}, synchronize_session="fetch",
+    )
     db.flush()
     db.delete(source)
     if same_pan and target.pan_source == MemberPanSource.USER_ENTERED:

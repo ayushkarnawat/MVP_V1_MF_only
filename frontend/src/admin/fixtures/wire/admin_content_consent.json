@@ -1,0 +1,40 @@
+[
+  {
+    "accepted_label": "—",
+    "approved_by": null,
+    "body": {
+      "text": "**Receive documents by email**\n\n- Unifolio gives you a private forwarding address. Documents attached to emails sent there from recognised senders are filed in your Vault. If we cannot tell whose a document is, we hold it for up to 24 hours for you to choose, then remove it.\n- Unifolio reads only what is sent to that address; it does not connect to your mailbox.\n- Activity shows what arrived and what happened to it.\n- A forwarded CAS is held for up to 24 hours so you can import it, then removed. The clean-up can take about an hour longer.\n- You can turn forwarding off at any time."
+    },
+    "created_by": "c12a567e-a420-5c80-8c47-c83ad36a8bd6",
+    "effective_from": "2026-12-04",
+    "effective_label": "Needs legal OK",
+    "id": "2b155695-0b4b-523f-9fea-7e6e8893557a",
+    "key": "vault_forwarding",
+    "kind": "consent",
+    "label": "Vault: forwarding statements by email",
+    "needs_legal_ok": true,
+    "published_at": null,
+    "status": "draft",
+    "version": 1,
+    "version_label": "v1 draft"
+  },
+  {
+    "accepted_label": "—",
+    "approved_by": null,
+    "body": {
+      "text": "**Keep documents in your Vault**\n\n- Unifolio stores the mutual fund documents you upload or have sent to your Vault, so you can view and download them.\n- These documents can contain personal details, including PAN, as printed on them.\n- Files are stored encrypted. Unifolio support staff cannot open them.\n- CAS files are not kept in the Vault.\n- A file password is remembered only if you tick that option; it is stored encrypted.\n- You can delete any document at any time. Deleting your account removes your documents and saved passwords.\n- Removing a family member removes their documents. Copies in system backups expire with the backups."
+    },
+    "created_by": "c12a567e-a420-5c80-8c47-c83ad36a8bd6",
+    "effective_from": "2026-12-04",
+    "effective_label": "Needs legal OK",
+    "id": "9beb3e7e-b563-50ea-bb25-bc75a830489a",
+    "key": "vault_storing",
+    "kind": "consent",
+    "label": "Vault: storing documents",
+    "needs_legal_ok": true,
+    "published_at": null,
+    "status": "draft",
+    "version": 1,
+    "version_label": "v1 draft"
+  }
+]

@@ -2,6 +2,59 @@ import { compareDecimalStrings, diffDecimalStrings, sumDecimalStrings, toPercent
 import { formatPercent, formatRupees } from "../../lib/format";
 import type { AllocationSummary, HistoryPoint, HoldingRow, LookthroughCoverage, SipRow } from "./types";
 
+export const DEBT_HOLDINGS_COPY = {
+  statusColumn: "Status",
+  matures: (date: string) => `Matures ${date}`,
+  woundUp: "Wound up",
+  sidePocket: "Side pocket",
+  close: "Close",
+  noPrice: "No price",
+  // n is the pocket's order among the same fund's pockets (by segregation date), not a fixed 1.
+  sideRow: (n: number) => `└ Side pocket (Segregated - ${n})`,
+  closedTitle: "Closed holdings",
+  matured: (date: string) => `Matured ${date}`,
+  closedPayout: (payout: string, gain: string, xirr: string) => `Paid out ${payout} · gain ${gain} · XIRR ${xirr}`,
+  drawerTitle: "Side pocket: how the cost was split",
+  drawerSubtitle: (name: string, date: string) => `${name} · segregated ${date}`,
+  splitExplanation: "When a fund moves a bad bond into a side pocket, your units are split in two. Your original cost is split between them by their prices on that day.",
+  originalCost: "Original cost",
+  mainNav: (date: string) => `Main fund NAV on ${date}`,
+  pocketNav: (date: string) => `Side pocket NAV on ${date}`,
+  mainCost: (share: string) => `Cost kept by main fund (${share}%)`,
+  pocketCost: (share: string) => `Cost moved to side pocket (${share}%)`,
+  holdingPeriod: "Holding period for both starts on your original purchase date. Recoveries paid from the side pocket are shown as redemptions.",
+  method: "The method follows section 49(2AG) of the Income-tax Act.",
+  notCounted: (count: number) => count === 1 ? "1 fund is not counted in your totals." : `${count} funds are not counted in your totals.`,
+  // The backend sends a reason CODE (today only "no_price"); the banner maps it here, never shows the code.
+  notCountedReasons: { no_price: "has no price" } as Record<string, string>,
+  notCountedDetail: (name: string, reason: string, lastNav: string) => `${name} ${reason}. Last NAV ${lastNav}.`,
+  why: "Why?",
+} as const;
+
+export const CLASSIFICATION_COPY = {
+  columnHeader: "Class · type",
+  arbitrageSlice: "Arbitrage (cash-like)",
+  arbitrageToggle: "Show arbitrage as disclosed equity",
+  arbitrageNoteDefault: (names: string, count: number) => count === 1
+    ? `${names} is shown as its own Arbitrage (cash-like) slice. Tick the box to count it as equity, as the fund discloses it.`
+    : `${names} are shown as their own Arbitrage (cash-like) slice. Tick the box to count them as equity, as the funds disclose it.`,
+  arbitrageNoteAsDisclosed: (names: string, count: number) => count === 1
+    ? `${names} is counted as equity, as the fund discloses it. Untick the box to show it as Arbitrage (cash-like).`
+    : `${names} are counted as equity, as the funds disclose it. Untick the box to show them as Arbitrage (cash-like).`,
+  lowConfidenceTitle: "Decided from the fund's name",
+} as const;
+
+export const DEBT_TYPE_LABELS = {
+  overnight_liquid: "Overnight & liquid",
+  money_market: "Money market",
+  short_term: "Short term",
+  medium_long: "Medium & long",
+  government: "Government",
+  credit_risk: "Credit risk",
+  target_maturity: "Target maturity",
+  fixed_maturity: "Fixed maturity",
+} as const;
+
 export function changeDirection(value: string | null | undefined): "up" | "down" | "flat" {
   if (value == null) return "flat";
   const trimmed = value.trim();
@@ -440,3 +493,20 @@ export function sparkTrend(points: HistoryPoint[]): "up" | "down" | "flat" {
   if (cmp < 0) return "down";
   return "flat";
 }
+
+export const YOUR_DEBT_COPY = {
+  title: "Your debt",
+  years: "yrs",
+  approximate: "≈",
+  unknown: "—",
+  maturityEmpty: "Maturity data is not available yet.",
+  subtitleComplete: (value: string, total: number, lookedThrough: number) =>
+    `${value} across ${total} funds · look-through of ${lookedThrough}`,
+  subtitle: (value: string, total: number, lookedThrough: number, missingFmp: number) =>
+    `${value} across ${total} funds · look-through of ${lookedThrough} (${missingFmp} FMP file missing)`,
+  views: ["Debt type", "Credit quality", "Maturity"],
+  tiles: ["Weighted YTM", "Weighted mod. duration", "AAA & sovereign", "If rates rise 1%"],
+  rateNote: "The rate estimate uses each fund's modified duration; it ignores convexity and credit moves and is not a forecast.",
+  drillTitle: "Your debt · Credit quality",
+  drillHeaders: ["AA and below, by fund", "Debt type", "Your money in AA or lower", "Share of fund"],
+} as const;

@@ -1,0 +1,6 @@
+{
+  "document_type": "asset_tracking",
+  "document_version": "synthetic-v1",
+  "accepted": false,
+  "content": "What we keep\nGold: type, weight, purity, purchase details, where it is kept\nProperty: type, PIN and locality, purchase, value, rent, loans, co-owners’ relation\nNot kept: street address, tenant names, documents\nWhy and who sees it\nWhy: to value your gold and property, show returns and send reminders\nWho sees it: you and members of your family account\nNever: sold, or used for advertising\nWithdraw: any time in Profile; we then delete it"
+}

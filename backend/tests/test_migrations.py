@@ -4,6 +4,512 @@ from pathlib import Path
 
 import pytest
 
+HEAD_REVISION = "0099"
+
+
+DEBT_P1_COLUMNS = {"rating_raw", "rating_bucket", "ytm", "maturity_date", "instrument_kind"}
+DEBT_P1_METRICS = (
+    "portfolio_ytm", "modified_duration", "macaulay_duration", "average_maturity",
+    "prc_rate_class", "prc_credit_class", "riskometer",
+)
+
+
+@pytest.fixture
+def debt_p1_db(tmp_path, monkeypatch):
+    from sqlalchemy import create_engine, text
+
+    path = tmp_path / "debt-p1.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
+    result = _alembic("upgrade", "0069")
+    assert result.returncode == 0, result.stderr
+    engine = create_engine(f"sqlite:///{path}")
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO schemes (id, name, amc_name, sebi_category) "
+                          "VALUES (:id, 'Synthetic Fund', 'Synthetic AMC', 'Debt')"),
+                     {"id": "1" * 32})
+        conn.execute(text("INSERT INTO disclosure_batches "
+                          "(id, scheme_id, as_of_date, amc_name, status) "
+                          "VALUES (:id, :scheme, '2026-09-30', 'Synthetic AMC', 'written')"),
+                     {"id": "2" * 32, "scheme": "1" * 32})
+        conn.execute(text("INSERT INTO scheme_holdings "
+                          "(id, batch_id, instrument_name, sector_raw, asset_type, market_value, pct_to_nav) "
+                          "VALUES (:id, :batch, 'Synthetic Bond', 'CRISIL AAA', 'debt', 100, 100)"),
+                     {"id": "3" * 32, "batch": "2" * 32})
+        for metric in ("pe", "pb"):
+            _debt_p1_insert_metric(conn, metric, "harmonic")
+    result = _alembic("upgrade", "head")
+    assert result.returncode == 0, result.stderr
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+
+
+
+@pytest.fixture
+def debt_p3_database(monkeypatch):
+    import importlib.util
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import Column, MetaData, Table, Uuid, create_engine, text
+
+    path = BACKEND_DIR / "alembic/versions/0071_debt_p3_peer_stats_class_log.py"
+    spec = importlib.util.spec_from_file_location("debt_p3_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    assert migration.revision == "0071"
+    assert migration.down_revision == "0070"
+    assert "NUMBERED AT MERGE" not in path.read_text(encoding="utf-8")
+    engine = create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("PRAGMA foreign_keys=ON"))
+            Table("schemes", MetaData(), Column("id", Uuid, primary_key=True)).create(connection)
+            connection.execute(text("CREATE TABLE debt_p3_sentinel (value TEXT)"))
+            connection.execute(text("INSERT INTO debt_p3_sentinel VALUES ('preserved')"))
+            monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
+            yield connection, migration
+    finally:
+        engine.dispose()
+
+
+def _debt_p1_insert_metric(conn, metric, method):
+    import uuid
+    from sqlalchemy import text
+
+    conn.execute(text("INSERT INTO scheme_reported_valuation "
+                      "(id, scheme_id, reference_period, metric, value, basis, method, source_file, page, parsed_at) "
+                      "VALUES (:id, :scheme, '2026-09-30', :metric, '6.4200', 'not_stated', "
+                      ":method, 'synthetic.xlsx', 0, '2026-10-01 00:00:00')"),
+                 {"id": uuid.uuid4().hex, "scheme": "1" * 32, "metric": metric, "method": method})
+
+
+class Test_debt_p1:
+    def test_upgrade_adds_five_nullable_columns_and_keeps_rows(self, debt_p1_db):
+        from sqlalchemy import inspect, text
+        from app.models.reference import SchemeHolding, SchemeReportedValuation
+
+        columns = {c["name"]: c for c in inspect(debt_p1_db).get_columns("scheme_holdings")}
+        for name in DEBT_P1_COLUMNS:
+            assert name in columns
+            assert columns[name]["nullable"] is True
+            assert str(columns[name]["type"]) == str(SchemeHolding.__table__.c[name].type)
+        assert (columns["ytm"]["type"].precision, columns["ytm"]["type"].scale) == (8, 4)
+        with debt_p1_db.connect() as conn:
+            row = conn.execute(text("SELECT * FROM scheme_holdings")).mappings().one()
+            assert row["sector_raw"] == "CRISIL AAA"
+            assert all(row[name] is None for name in DEBT_P1_COLUMNS)
+        model_checks = {c.name: str(c.sqltext) for c in SchemeReportedValuation.__table__.constraints
+                        if hasattr(c, "sqltext")}
+        assert {c["name"]: c["sqltext"] for c in inspect(debt_p1_db).get_check_constraints(
+            "scheme_reported_valuation")} == model_checks
+
+    def test_old_pe_pb_rows_still_insert_and_read(self, debt_p1_db):
+        from sqlalchemy import text
+
+        with debt_p1_db.begin() as conn:
+            assert conn.execute(text("SELECT metric FROM scheme_reported_valuation ORDER BY metric")).scalars().all() == ["pb", "pe"]
+            conn.execute(text("DELETE FROM scheme_reported_valuation"))
+            for metric in ("pe", "pb"):
+                _debt_p1_insert_metric(conn, metric, "weighted_average")
+            assert conn.execute(text("SELECT count(*) FROM scheme_reported_valuation")).scalar_one() == 2
+
+    @pytest.mark.parametrize("metric", DEBT_P1_METRICS)
+    @pytest.mark.parametrize("method", ("file_footer", "factsheet", "computed"))
+    def test_debt_metric_row_inserts_with_method_file_footer(self, debt_p1_db, metric, method):
+        from decimal import Decimal
+        from sqlalchemy import select
+        from app.models.reference import SchemeReportedValuation
+
+        table = SchemeReportedValuation.__table__
+        with debt_p1_db.begin() as conn:
+            _debt_p1_insert_metric(conn, metric, method)
+            row = conn.execute(select(table).where(table.c.metric == metric)).one()
+            assert (row.value, row.basis, row.method, row.page) == (Decimal("6.4200"), "not_stated", method, 0)
+
+    def test_unknown_metric_still_rejected(self, debt_p1_db):
+        from sqlalchemy.exc import IntegrityError
+
+        with debt_p1_db.begin() as conn:
+            with pytest.raises(IntegrityError), conn.begin_nested():
+                _debt_p1_insert_metric(conn, "unknown_metric", "file_footer")
+            with pytest.raises(IntegrityError), conn.begin_nested():
+                _debt_p1_insert_metric(conn, "portfolio_ytm", "unknown_method")
+
+    def test_downgrade_removes_columns(self, debt_p1_db):
+        from sqlalchemy import inspect, text
+
+        result = _alembic("downgrade", "0069")
+        assert result.returncode == 0, result.stderr
+        assert not DEBT_P1_COLUMNS & {c["name"] for c in inspect(debt_p1_db).get_columns("scheme_holdings")}
+        with debt_p1_db.begin() as conn:
+            assert conn.execute(text("SELECT sector_raw FROM scheme_holdings")).scalar_one() == "CRISIL AAA"
+            assert conn.execute(text("SELECT count(*) FROM scheme_reported_valuation")).scalar_one() == 2
+            from sqlalchemy.exc import IntegrityError
+            with pytest.raises(IntegrityError), conn.begin_nested():
+                _debt_p1_insert_metric(conn, "portfolio_ytm", "file_footer")
+        result = _alembic("upgrade", "head")
+        assert result.returncode == 0, result.stderr
+
+
+def test_debt_p3_tables_created_and_old_rows_untouched(debt_p3_database):
+    from datetime import date
+    from decimal import Decimal
+
+    from sqlalchemy import inspect, select, text
+    from sqlalchemy.exc import IntegrityError
+    from app.models.reference import DebtPeerStats, FundClassLog
+
+    connection, migration = debt_p3_database
+    before = connection.execute(text("SELECT type,name,sql FROM sqlite_master ORDER BY type,name")).all()
+    migration.upgrade()
+    inspector = inspect(connection)
+    assert set(inspector.get_table_names()) == {
+        "schemes", "debt_p3_sentinel", "debt_peer_stats", "fund_class_log",
+    }
+    for model in (DebtPeerStats, FundClassLog):
+        table = model.__table__
+        columns = {c["name"]: c for c in inspector.get_columns(table.name)}
+        assert set(columns) == set(table.columns.keys())
+        for column in table.columns:
+            assert columns[column.name]["nullable"] == column.nullable
+            assert str(columns[column.name]["type"]) == str(column.type.compile(connection.dialect))
+        assert inspector.get_pk_constraint(table.name)["constrained_columns"] == list(table.primary_key.columns.keys())
+    assert inspector.get_pk_constraint("debt_peer_stats")["constrained_columns"] == [
+        "debt_type", "plan_type", "metric",
+    ]
+    assert inspector.get_foreign_keys("fund_class_log")[0]["referred_table"] == "schemes"
+    seen_at = {c["name"]: c for c in inspector.get_columns("fund_class_log")}["seen_at"]
+    assert seen_at["nullable"] is True
+    assert FundClassLog.__table__.c.seen_at.type.timezone is True
+    assert [i["column_names"] for i in inspector.get_indexes("fund_class_log")] == [["scheme_id", "seen_on"]]
+    table = DebtPeerStats.__table__
+    row = dict(debt_type="GILT", plan_type="direct", metric="volatility",
+               p33=Decimal("1.123456"), p67=Decimal("2.654321"), funds=6, as_of=date(2026, 11, 30))
+    connection.execute(table.insert().values(**row))
+    stored = connection.execute(select(table)).one()
+    assert stored.p33 == row["p33"] and stored.p67 == row["p67"]
+    with pytest.raises(IntegrityError), connection.begin_nested():
+        connection.execute(table.insert().values(**row))
+    migration.downgrade()
+    assert connection.execute(text("SELECT type,name,sql FROM sqlite_master ORDER BY type,name")).all() == before
+    assert connection.execute(text("SELECT value FROM debt_p3_sentinel")).scalar_one() == "preserved"
+
+
+def test_class_log_requires_scheme(debt_p3_database):
+    import uuid
+    from datetime import date
+
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+    from app.models.reference import FundClassLog
+
+    connection, migration = debt_p3_database
+    migration.upgrade()
+    table = FundClassLog.__table__
+    scheme_id = uuid.uuid4()
+    row = dict(asset_class="DEBT", debt_type=None, tax_class="specified_mf",
+               source="category", seen_on=date(2026, 11, 30))
+    for missing in (None, scheme_id):
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(table.insert().values(scheme_id=missing, **row))
+    connection.execute(text("INSERT INTO schemes (id) VALUES (:id)"), {"id": scheme_id.hex})
+    connection.execute(table.insert().values(scheme_id=scheme_id, **row))
+    stored = connection.execute(table.select()).one()
+    assert isinstance(stored.id, uuid.UUID)
+    assert stored.scheme_id == scheme_id and stored.debt_type is None
+
+
+def test_mf_migrations_form_single_numbered_chain():
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    script = ScriptDirectory.from_config(config)
+    assert script.get_heads() == [HEAD_REVISION]
+    for number in range(55, 72):
+        revision = script.get_revision(f"{number:04d}")
+        assert revision.down_revision == f"{number - 1:04d}"
+        assert revision.dependencies is None
+
+
+def test_p2_b2_migration_is_additive_on_sqlite(monkeypatch):
+    import importlib.util
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+
+    path = Path(__file__).resolve().parents[1] / "alembic/versions/0068_vault.py"
+    spec = importlib.util.spec_from_file_location("vault_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    assert migration.down_revision == "0067"
+    assert 'NUMBERED AT MERGE' not in path.read_text(encoding="utf-8")
+    engine = create_engine("sqlite://")
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE users (id CHAR(32) PRIMARY KEY, legacy TEXT)"))
+        connection.execute(text("INSERT INTO users VALUES ('invented', 'kept')"))
+        before = connection.execute(text("PRAGMA table_info(users)")).all()
+        monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
+        migration.upgrade()
+        expected = {"vault_documents", "statement_requests", "statement_inboxes", "statement_inbox_items", "statement_passwords"}
+        assert set(inspect(connection).get_table_names()) == {"users"} | expected
+        assert connection.execute(text("PRAGMA table_info(users)")).all() == before
+        assert connection.execute(text("SELECT legacy FROM users")).scalar_one() == "kept"
+        assert "stored_object_id" in {c["name"] for c in inspect(connection).get_columns("vault_documents")}
+        inbox_columns = {c["name"] for c in inspect(connection).get_columns("statement_inbox_items")}
+        assert "name_enc" in inbox_columns
+        assert not any("pan" in name.lower() for name in inbox_columns)
+        migration.downgrade()
+        assert inspect(connection).get_table_names() == ["users"]
+    engine.dispose()
+
+
+def test_p1_c3_migration_is_additive_on_sqlite(tmp_path, monkeypatch):
+    import sqlite3
+    import uuid
+
+    path = tmp_path / "contacts.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
+    up = _alembic("upgrade", "0061")
+    assert up.returncode == 0, up.stderr
+    added = {
+        "arn_directory": {"address", "city", "pin", "phone", "email", "valid_till", "euin", "details_checked_at"},
+        "users": {"contact_suggestions_dismissed"},
+    }
+    new_tables = {"contacts", "intermediary_register", "escalation_directory"}
+    with sqlite3.connect(path) as conn:
+        before = {
+            table: {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")}
+            for table in added
+        }
+        old_tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        conn.execute(
+            "INSERT INTO arn_directory(arn_code, distributor_name, status) VALUES(?, ?, ?)",
+            ("ARN-112233", "Alpha Services", "active"),
+        )
+    up = _alembic("upgrade", "0062")
+    assert up.returncode == 0, up.stderr
+    with sqlite3.connect(path) as conn:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert tables == old_tables | new_tables
+        for table, old_columns in before.items():
+            after = {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")}
+            assert set(after) == set(old_columns) | added[table]
+            for name, old in old_columns.items():
+                assert after[name] == old
+            assert all(after[name][3] == 0 for name in added[table])
+        assert conn.execute("SELECT distributor_name, phone, email FROM arn_directory").fetchone() == (
+            "Alpha Services", None, None,
+        )
+        columns = {r[1]: r for r in conn.execute("PRAGMA table_info(contacts)")}
+        for field in ("phone", "whatsapp", "email", "grievance_email"):
+            assert field not in columns
+            assert columns[f"{field}_encrypted"][3] == 0
+            assert columns[f"{field}_hash"][3] == 0
+        assert columns["household_member_id"][3] == 0
+        assert columns["source"][4] == "'manual'"
+        indexes = {r[1] for r in conn.execute("PRAGMA index_list(contacts)")}
+        assert "ix_contacts_user_id_deleted_at" in indexes
+        assert [r[2] for r in conn.execute("PRAGMA index_info(ix_contacts_user_id_deleted_at)")] == ["user_id", "deleted_at"]
+        fks = {r[3]: (r[2], r[4]) for r in conn.execute("PRAGMA foreign_key_list(contacts)")}
+        assert fks == {
+            "user_id": ("users", "id"), "household_member_id": ("household_members", "id"),
+            "escalation_id": ("escalation_directory", "id"),
+        }
+        pk = [r[1] for r in conn.execute("PRAGMA table_info(intermediary_register)") if r[5]]
+        assert pk == ["reg_no"]
+        values = (uuid.uuid4().hex, "amc", "Alpha Mutual Fund", "Alpha Mutual Fund", "https://alpha.example/grievance")
+        conn.execute("INSERT INTO escalation_directory(id, kind, ref_key, name, source_url) VALUES(?, ?, ?, ?, ?)", values)
+        assert conn.execute("SELECT status FROM escalation_directory").fetchone() == ("draft",)
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO escalation_directory(id, kind, ref_key, name, source_url) VALUES(?, ?, ?, ?, ?)",
+                (uuid.uuid4().hex, *values[1:]),
+            )
+    down = _alembic("downgrade", "0061")
+    assert down.returncode == 0, down.stderr
+    with sqlite3.connect(path) as conn:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert tables == old_tables
+        for table, old_columns in before.items():
+            assert {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")} == old_columns
+        assert conn.execute("SELECT distributor_name FROM arn_directory").fetchone() == ("Alpha Services",)
+    again = _alembic("upgrade", "0062")
+    assert again.returncode == 0, again.stderr
+
+
+def test_admin_modules_migration_adds_five_tables_and_roundtrips(monkeypatch):
+    import importlib.util
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+    from app.db.base import Base
+    from app.models.admin_modules import AdminNote, ContentVersion, PrivacyRequest, EmailEvent, SiteBanner
+
+    path = Path(__file__).resolve().parents[1] / "alembic/versions/0064_admin_modules.py"
+    spec = importlib.util.spec_from_file_location("admin_modules_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    assert migration.revision == "0064"
+    assert migration.down_revision == "0063"
+    assert 'NUMBERED AT MERGE' not in path.read_text(encoding="utf-8")
+    models = (AdminNote, ContentVersion, PrivacyRequest, EmailEvent, SiteBanner)
+    names = {model.__tablename__ for model in models}
+    engine = create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("PRAGMA foreign_keys=ON"))
+            Base.metadata.create_all(connection, tables=[t for t in Base.metadata.sorted_tables if t.name not in names])
+            connection.execute(text("CREATE TABLE ad2_sentinel (value TEXT)"))
+            connection.execute(text("INSERT INTO ad2_sentinel VALUES ('preserved')"))
+            before = connection.execute(text("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name")).fetchall()
+            monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
+            migration.upgrade()
+            after = connection.execute(text("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name")).fetchall()
+            assert set(before) <= set(after)
+            assert {r[1] for r in after if r[0] == "table"} - {r[1] for r in before if r[0] == "table"} == names
+            inspector = inspect(connection)
+            for model in models:
+                table = model.__table__
+                actual = {c["name"]: c for c in inspector.get_columns(table.name)}
+                assert set(actual) == set(table.columns.keys())
+                for column in table.columns:
+                    assert actual[column.name]["nullable"] == column.nullable
+                    assert str(actual[column.name]["type"]) == str(column.type.compile(engine.dialect))
+                assert {c["sqltext"] for c in inspector.get_check_constraints(table.name)} == {
+                    str(c.sqltext) for c in table.constraints if hasattr(c, "sqltext")}
+                assert {tuple(c["column_names"]) for c in inspector.get_unique_constraints(table.name)} == {
+                    tuple(c.columns.keys()) for c in table.constraints if c.__class__.__name__ == "UniqueConstraint"}
+                assert {(tuple(f["constrained_columns"]), f["referred_table"], tuple(f["referred_columns"]))
+                        for f in inspector.get_foreign_keys(table.name)} == {
+                    ((f.parent.name,), f.column.table.name, (f.column.name,)) for f in table.foreign_keys}
+            migration.downgrade()
+            assert connection.execute(text("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name")).fetchall() == before
+            assert connection.execute(text("SELECT value FROM ad2_sentinel")).scalar_one() == "preserved"
+    finally:
+        engine.dispose()
+
+
+def test_admin_migration_adds_only_new_tables(tmp_path, monkeypatch):
+    import sqlite3
+
+    path = tmp_path / "admin-core.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
+    baseline = _alembic("upgrade", "0059")
+    assert baseline.returncode == 0, baseline.stderr
+    with sqlite3.connect(path) as connection:
+        before = connection.execute(
+            "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"
+        ).fetchall()
+        connection.execute("CREATE TABLE admin_migration_sentinel (value TEXT)")
+        connection.execute("INSERT INTO admin_migration_sentinel VALUES ('preserved')")
+    up = _alembic("upgrade", "0060")
+    assert up.returncode == 0, up.stderr
+    with sqlite3.connect(path) as connection:
+        after = connection.execute(
+            "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"
+        ).fetchall()
+        assert set(before) <= set(after)
+        assert connection.execute("SELECT value FROM admin_migration_sentinel").fetchone() == ("preserved",)
+        assert {row[1] for row in after if row[0] == "table"} - {row[1] for row in before if row[0] == "table"} == {
+            "admin_users", "admin_sessions", "admin_audit_log", "job_registry", "job_executions", "admin_migration_sentinel"
+        }
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(admin_users)")}
+        assert not any(name.startswith("totp_") or name in {"last_totp_step", "recovery_code_hashes"} for name in columns)
+        registry_columns = {row[1]: row for row in connection.execute("PRAGMA table_info(job_registry)")}
+        assert registry_columns["created_at"][3] == 1
+        assert registry_columns["created_at"][4] is not None
+        connection.execute("INSERT INTO admin_audit_log (actor_label,action,target,reason,at,prev_hash,hash) "
+                           "VALUES ('system','test.created','test','Test','2026-12-01','genesis','test')")
+        for statement in ("UPDATE admin_audit_log SET reason='changed'", "DELETE FROM admin_audit_log"):
+            with pytest.raises(sqlite3.IntegrityError, match="admin_audit_log_append_only"):
+                connection.execute(statement)
+    down = _alembic("downgrade", "0059")
+    assert down.returncode == 0, down.stderr
+    with sqlite3.connect(path) as connection:
+        assert connection.execute("SELECT value FROM admin_migration_sentinel").fetchone() == ("preserved",)
+        assert not connection.execute("SELECT name FROM sqlite_master WHERE type='table' AND name IN "
+                                      "('admin_users','admin_sessions','admin_audit_log','job_registry','job_executions')").fetchall()
+
+
+def test_admin_registry_creation_timestamp_server_default_and_not_null(monkeypatch):
+    import importlib.util
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.exc import IntegrityError
+
+    path = Path(__file__).resolve().parents[1] / "alembic/versions/0060_admin_core.py"
+    spec = importlib.util.spec_from_file_location("admin_registry_timestamp_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    engine = create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE TABLE timestamp_sentinel (value TEXT)"))
+            connection.execute(text("INSERT INTO timestamp_sentinel VALUES ('preserved')"))
+            monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
+            migration.upgrade()
+            columns = {column["name"]: column for column in inspect(connection).get_columns("job_registry")}
+            assert columns["created_at"]["nullable"] is False
+            assert columns["created_at"]["default"] is not None
+            connection.execute(text('INSERT INTO job_registry(name,"group",display_name,schedule,owner,expected_minutes,late_after_minutes) '
+                                    "VALUES ('test','test','Test','0 6 * * *','ops',5,15)"))
+            assert connection.execute(text("SELECT created_at FROM job_registry WHERE name='test'")).scalar_one() is not None
+            with pytest.raises(IntegrityError):
+                with connection.begin_nested():
+                    connection.execute(text('INSERT INTO job_registry(name,"group",display_name,schedule,owner,expected_minutes,late_after_minutes,created_at) '
+                                            "VALUES ('null-test','test','Test','0 6 * * *','ops',5,15,NULL)"))
+            migration.downgrade()
+            assert connection.execute(text("SELECT value FROM timestamp_sentinel")).scalar_one() == "preserved"
+    finally:
+        engine.dispose()
+
+
+def test_p1_0b_migration_is_additive_on_sqlite(tmp_path, monkeypatch):
+    import sqlite3
+
+    path = tmp_path / "source-layer.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
+    tables = ("imports", "folios", "transactions", "transaction_imports")
+    new_tables = {"folio_facts", "folio_fact_history", "member_coverage", "folio_sightings",
+                  "source_differences", "mfc_hits"}
+    base = _alembic("upgrade", "0058")
+    assert base.returncode == 0, base.stderr
+    with sqlite3.connect(path) as conn:
+        before = {table: {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")} for table in tables}
+    upgraded = _alembic("upgrade", "0059")
+    assert upgraded.returncode == 0, upgraded.stderr
+    with sqlite3.connect(path) as conn:
+        after = {table: {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")} for table in tables}
+        for table, columns in before.items():
+            for name, column in columns.items():
+                assert name in after[table]
+                assert after[table][name][2:4] == column[2:4]
+            for name in after[table].keys() - columns.keys():
+                column = after[table][name]
+                assert column[3] == 0 or column[4] is not None
+        assert set(after["folios"]) - set(before["folios"]) == {
+            "last_seen_as_of", "last_seen_source", "units_check", "units_check_diff", "units_check_on",
+        }
+        assert set(after["transactions"]) - set(before["transactions"]) == {"external_ref"}
+        found = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert new_tables <= found
+        index = conn.execute("SELECT sql FROM sqlite_master WHERE name='uq_transactions_folio_external_ref'").fetchone()
+        assert index and "UNIQUE" in index[0] and "external_ref IS NOT NULL" in index[0]
+        assert "date" in index[0]
+    down = _alembic("downgrade", "0058")
+    assert down.returncode == 0, down.stderr
+    with sqlite3.connect(path) as conn:
+        found = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert new_tables.isdisjoint(found)
+        for table, columns in before.items():
+            assert {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")} == columns
+
 
 def test_0045_is_in_the_chain_and_sqlite_upgrade_then_downgrade_to_0043(tmp_path, monkeypatch):
     path = tmp_path / "benchmark-index-0045.db"
@@ -11,7 +517,23 @@ def test_0045_is_in_the_chain_and_sqlite_upgrade_then_downgrade_to_0043(tmp_path
 
     heads = _alembic("heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.strip() == "0054 (head)"
+    assert heads.stdout.strip() == f"{HEAD_REVISION} (head)"
+
+    up = _alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    down = _alembic("downgrade", "0043")
+    assert down.returncode == 0, down.stderr
+
+
+
+
+def test_0045_is_in_the_chain_and_sqlite_upgrade_then_downgrade_to_0043_contacts_lane(tmp_path, monkeypatch):
+    path = tmp_path / "benchmark-index-0045.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
+
+    heads = _alembic("heads")
+    assert heads.returncode == 0, heads.stderr
+    assert heads.stdout.strip() == f"{HEAD_REVISION} (head)"
 
     up = _alembic("upgrade", "head")
     assert up.returncode == 0, up.stderr
@@ -349,7 +871,7 @@ def test_alembic_upgrade_creates_all_tables(tmp_path, monkeypatch):
         "users", "household_members", "imports", "schemes", "folios",
         "transactions", "nav_history", "scheme_ter", "scheme_aaum",
         "benchmark_index_history", "arn_directory", "portfolio_snapshots",
-        "fund_scores", "otp_requests", "sessions",
+        "otp_requests", "sessions",
         "auth_identities", "pending_identity_verifications",
         "account_deletion_surveys",
         "disclosure_batches", "scheme_holdings",
@@ -366,7 +888,7 @@ def test_alembic_upgrade_creates_all_tables(tmp_path, monkeypatch):
     # link-based email confirmation mechanism it backed no longer exists.
     assert "email_confirmation_tokens" not in tables
     # password_reset_tokens is dropped outright by 0008 -- password auth
-    # itself no longer exists (remove-password-auth handoff spec §1).
+    # itself no longer exists (remove-password-auth handoff spec Â§1).
     assert "password_reset_tokens" not in tables
 
 
@@ -384,7 +906,7 @@ def test_transaction_dedupe_constraint_includes_type_after_upgrade(tmp_path, mon
 
     def _unique_constraint_columns(conn) -> set[str]:
         for row in conn.execute("PRAGMA index_list('transactions')").fetchall():
-            # row: (seq, name, unique, origin, partial) — origin 'u' means
+            # row: (seq, name, unique, origin, partial) â€” origin 'u' means
             # the index backs a UNIQUE constraint (not a plain CREATE INDEX
             # or the PRIMARY KEY).
             if row[2] == 1 and row[3] == "u":
@@ -408,7 +930,7 @@ def test_transaction_dedupe_constraint_includes_type_after_upgrade(tmp_path, mon
 
 
 def test_alembic_handles_percent_in_database_url(tmp_path, monkeypatch):
-    """configparser interpolates '%' — a URL-encoded credential (e.g. %40 for
+    """configparser interpolates '%' â€” a URL-encoded credential (e.g. %40 for
     '@') must not crash env.py with ValueError: invalid interpolation syntax."""
     db_path = tmp_path / "pct%40db.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_path}")
@@ -442,7 +964,7 @@ def test_multi_method_auth_migration_round_trip(tmp_path, monkeypatch):
     conn = sqlite3.connect(db_path)
     otp_columns = {row[1] for row in conn.execute("PRAGMA table_info(otp_requests)")}
     # At head (0007), email is back (re-widened for the email-OTP signup
-    # step) — this test only checks the 0004 shape, so stop at 0006 first
+    # step) â€” this test only checks the 0004 shape, so stop at 0006 first
     # for the "narrowed" assertion below instead of asserting against head.
     assert "phone_number" in otp_columns
     session_columns = {row[1] for row in conn.execute("PRAGMA table_info(sessions)")}
@@ -457,7 +979,7 @@ def test_multi_method_auth_migration_round_trip(tmp_path, monkeypatch):
 
     conn = sqlite3.connect(db_path)
     otp_columns_at_0006 = {row[1] for row in conn.execute("PRAGMA table_info(otp_requests)")}
-    # At 0006, email column is narrowed back out — only phone_number remains
+    # At 0006, email column is narrowed back out â€” only phone_number remains
     assert "email" not in otp_columns_at_0006
     conn.close()
 
@@ -477,17 +999,17 @@ def _alembic(*args):
 
 
 def test_backfill_migration_creates_phone_otp_identity_for_preexisting_users(tmp_path, monkeypatch):
-    """Migration 0005 (Design Spec §1's Migration note). Without this backfill,
+    """Migration 0005 (Design Spec Â§1's Migration note). Without this backfill,
     a `users` row that predates multi-method auth has no `auth_identities` row,
     so the login path reads it as brand-new and tries to INSERT a second `User`
-    with the same UNIQUE phone number — an unhandled 500 on an ordinary login."""
+    with the same UNIQUE phone number â€” an unhandled 500 on an ordinary login."""
     import sqlite3
     import uuid
 
     db_path = tmp_path / "backfill.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_path}")
 
-    # Stop at 0004 — schema in place, backfill not yet run — so the row below
+    # Stop at 0004 â€” schema in place, backfill not yet run â€” so the row below
     # is created in exactly the state a pre-existing production row is in.
     up_to_0004 = _alembic("upgrade", "0004")
     assert up_to_0004.returncode == 0, up_to_0004.stderr
@@ -496,7 +1018,7 @@ def test_backfill_migration_creates_phone_otp_identity_for_preexisting_users(tmp
     already_linked_id = uuid.uuid4()
     conn = sqlite3.connect(db_path)
     # sa.Uuid() is CHAR(32) hex on SQLite; DateTime(timezone=True) is a
-    # 'YYYY-MM-DD HH:MM:SS.ffffff' string. Raw table access on purpose — the
+    # 'YYYY-MM-DD HH:MM:SS.ffffff' string. Raw table access on purpose â€” the
     # ORM models describe today's schema, not the schema at revision 0004.
     conn.executemany(
         "INSERT INTO users (id, phone_number, created_at) VALUES (?, ?, ?)",
@@ -505,7 +1027,7 @@ def test_backfill_migration_creates_phone_otp_identity_for_preexisting_users(tmp
             (already_linked_id.hex, "+919876500002", "2026-02-03 04:05:06.000000"),
         ],
     )
-    # Second user already has its identity — proves upgrade() is re-runnable
+    # Second user already has its identity â€” proves upgrade() is re-runnable
     # and does not create a duplicate (which the (provider, provider_subject)
     # UNIQUE constraint would reject anyway).
     conn.execute(
@@ -535,7 +1057,7 @@ def test_backfill_migration_creates_phone_otp_identity_for_preexisting_users(tmp
     assert backfilled[0] == legacy_id.hex
     assert backfilled[1] == "phone_otp"
     assert backfilled[2] == "+919876500001"
-    assert backfilled[3] is None  # never users.email — a phone identity has no email claim
+    assert backfilled[3] is None  # never users.email â€” a phone identity has no email claim
     # All three timestamps come from users.created_at, per the spec's note that
     # a verified phone was always a precondition for the User row existing.
     assert backfilled[4] == "2026-01-02 03:04:05.000000"
@@ -544,7 +1066,7 @@ def test_backfill_migration_creates_phone_otp_identity_for_preexisting_users(tmp
 
 
 def test_backfill_migration_upgrade_is_idempotent(tmp_path, monkeypatch):
-    """A second run must be a no-op, not a UNIQUE violation — the migration is
+    """A second run must be a no-op, not a UNIQUE violation â€” the migration is
     re-runnable by design (see 0005's downgrade() docstring for why downgrade
     deliberately leaves the rows in place, which makes re-upgrade a real path)."""
     import sqlite3
@@ -577,13 +1099,13 @@ def test_backfill_migration_upgrade_is_idempotent(tmp_path, monkeypatch):
 
 
 def test_email_password_auth_migration_upgrade_downgrade_upgrade(tmp_path, monkeypatch):
-    """0006 → 0005 → 0006 round-trip: email+password auth schema changes."""
+    """0006 â†’ 0005 â†’ 0006 round-trip: email+password auth schema changes."""
     import sqlite3
 
     db_path = tmp_path / "email_password_auth.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_path}")
 
-    # Pinned to 0006 (not head) — this test asserts 0006's own shape
+    # Pinned to 0006 (not head) â€” this test asserts 0006's own shape
     # (otp_requests narrowed, email_confirmation_tokens present), which 0007
     # deliberately changes again. See test_email_otp_signup_migration_round_trip
     # for 0007's own shape.
@@ -640,7 +1162,7 @@ def test_email_password_auth_migration_upgrade_downgrade_upgrade(tmp_path, monke
 
 def test_email_otp_signup_migration_round_trip(tmp_path, monkeypatch):
     """0007 -> 0006 -> 0007 round-trip (2026-08-17 email-otp-signup handoff
-    spec §1): otp_requests re-widened to accept email again, plus its CHECK
+    spec Â§1): otp_requests re-widened to accept email again, plus its CHECK
     constraint, and email_confirmation_tokens dropped outright."""
     import sqlite3
 
@@ -718,7 +1240,7 @@ def test_email_otp_signup_migration_round_trip(tmp_path, monkeypatch):
 
 def test_remove_password_auth_migration_round_trip(tmp_path, monkeypatch):
     """0008 -> 0007 -> 0008 round-trip (remove-password-auth handoff spec
-    §1): password auth is removed entirely -- auth_identities.password_hash,
+    Â§1): password auth is removed entirely -- auth_identities.password_hash,
     auth_identities.email_confirmed_at, pending_identity_verifications.
     password_hash, and the password_reset_tokens table are all dropped.
     EMAIL_PASSWORD stays defined in the enum (not exercised at the schema
@@ -1322,11 +1844,11 @@ def test_0027_merge_keeps_at_most_one_valid_cas_opening(tmp_path, monkeypatch):
     conn.execute("INSERT INTO imports (id, household_member_id, status, uploaded_at) VALUES ('i1', 'm1', 'confirmed', ?)", (ts,))
     ins = ("INSERT INTO transactions (id, date, folio_id, import_id, type, amount, units, nav, origin, occurrence)"
            " VALUES (?, ?, ?, 'i1', ?, 1000, ?, 10, ?, 1)")
-    # scheme 1: FY opening (fa) + 10-year history (fb, more rows → kept)
+    # scheme 1: FY opening (fa) + 10-year history (fb, more rows â†’ kept)
     conn.execute(ins, ("o1", "2025-04-01", "fa", "opening_balance", 100, "cas_opening"))
     conn.execute(ins, ("r1", "2016-05-05", "fb", "purchase", 100, "cas_row"))
     conn.execute(ins, ("r2", "2017-05-05", "fb", "purchase", 5, "cas_row"))
-    # scheme 2: two openings, no real rows before either → keep only the earliest
+    # scheme 2: two openings, no real rows before either â†’ keep only the earliest
     conn.execute(ins, ("o2", "2025-04-01", "fc", "opening_balance", 30, "cas_opening"))
     conn.execute(ins, ("o3", "2021-04-01", "fd", "opening_balance", 20, "cas_opening"))
     conn.execute(ins, ("r3", "2025-06-01", "fd", "purchase", 1, "cas_row"))
@@ -1619,7 +2141,7 @@ def test_stock_master_model_has_decimal_ratios_and_no_foreign_keys():
     assert list(table.primary_key.columns.keys()) == ["isin"]
     assert not table.foreign_keys
     # nse_symbol added by migration 0044 (Home News backend, owner-approved
-    # third sanctioned existing-test edit — see NB1 handoff section 13).
+    # third sanctioned existing-test edit â€” see NB1 handoff section 13).
     assert set(table.columns.keys()) == {"isin", "name", "sector", "pe_ratio", "pb_ratio", "as_of_date", "source", "pb_source", "footnote", "nse_symbol", "bse_scrip_code", "pe_as_of", "pb_as_of", "pe_source",
         # added by migration 0052 (T2.12 Step B)
         "book_value_per_share", "book_value_as_of", "book_value_filing_ref", "book_value_basis"}
@@ -1777,11 +2299,20 @@ def test_0048_downgrade_recreates_exact_0034_tables_empty(tmp_path, monkeypatch)
         engine.dispose()
 
 
+def test_head_is_the_admin_core_migration(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'h.db'}")
+    heads = _alembic("heads")
+    assert heads.returncode == 0, heads.stderr
+    assert heads.stdout.strip() == f"{HEAD_REVISION} (head)"
+
+
+
+
 def test_head_is_the_request_guard_migration(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'h.db'}")
     heads = _alembic("heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.strip() == "0054 (head)"
+    assert heads.stdout.strip() == f"{HEAD_REVISION} (head)"
 
 
 def test_0053_upgrade_downgrade_upgrade_round_trip(tmp_path, monkeypatch):
@@ -1823,3 +2354,187 @@ def test_0053_upgrade_downgrade_upgrade_round_trip(tmp_path, monkeypatch):
 
     again = _alembic("upgrade", "head")
     assert again.returncode == 0, again.stderr
+
+
+def test_admin_security_migration_preserves_audit_and_protects_checkpoints(monkeypatch):
+    import importlib.util
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.exc import IntegrityError
+
+    def load(name):
+        path = Path(__file__).resolve().parents[1] / f"alembic/versions/{name}.py"
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    engine = create_engine("sqlite://")
+    core, security = load("0060_admin_core"), load("0061_admin_security_fixes")
+    try:
+        with engine.begin() as connection:
+            operations = Operations(MigrationContext.configure(connection))
+            monkeypatch.setattr(core, "op", operations)
+            monkeypatch.setattr(security, "op", operations)
+            core.upgrade()
+            connection.execute(text("INSERT INTO admin_audit_log(actor_label,action,target,reason,at,prev_hash,hash) "
+                                    "VALUES ('system','test.created','test','Test','2026-12-01','genesis','original')"))
+            security.upgrade()
+            assert "invited_at" in {c["name"] for c in inspect(connection).get_columns("admin_users")}
+            connection.execute(text("INSERT INTO admin_audit_verifications(at,head_id,head_hash,ok) "
+                                    "VALUES ('2026-12-02',1,'original',1)"))
+            for sql in ("DELETE FROM admin_audit_verifications", "UPDATE admin_audit_verifications SET head_id=0"):
+                with pytest.raises(IntegrityError, match="admin_audit_log_append_only"):
+                    with connection.begin_nested():
+                        connection.execute(text(sql))
+            security.downgrade()
+            assert connection.execute(text("SELECT hash FROM admin_audit_log")).scalar_one() == "original"
+            assert "invited_at" not in {c["name"] for c in inspect(connection).get_columns("admin_users")}
+            assert "admin_signin_sources" not in inspect(connection).get_table_names()
+            core.downgrade()
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.postgres
+def test_admin_security_postgres_migration_preserves_audit_and_blocks_truncate(monkeypatch):
+    import importlib.util
+    import os
+    import uuid
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.exc import DBAPIError
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL unset")
+    modules = []
+    for name in ("0060_admin_core", "0061_admin_security_fixes"):
+        path = Path(__file__).resolve().parents[1] / f"alembic/versions/{name}.py"
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        modules.append(module)
+    core, security = modules
+    schema = "admin_security_" + uuid.uuid4().hex
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text(f'CREATE SCHEMA "{schema}"'))
+            connection.execute(text(f'SET LOCAL search_path TO "{schema}"'))
+            operations = Operations(MigrationContext.configure(connection))
+            monkeypatch.setattr(core, "op", operations)
+            monkeypatch.setattr(security, "op", operations)
+            core.upgrade()
+            # Simulate the deployed, pre-review trigger set.
+            connection.execute(text("DROP TRIGGER admin_audit_log_no_truncate ON admin_audit_log"))
+            connection.execute(text("INSERT INTO admin_audit_log(actor_label,action,target,reason,at,prev_hash,hash) "
+                                    "VALUES ('system','test.created','test','Test',now(),'genesis','original')"))
+            security.upgrade()
+            assert "invited_at" in {c["name"] for c in inspect(connection).get_columns("admin_users")}
+            connection.execute(text("INSERT INTO admin_audit_verifications(at,head_id,head_hash,ok) "
+                                    "VALUES (now(),1,'original',true)"))
+            for sql in ("TRUNCATE admin_audit_log", "TRUNCATE admin_audit_verifications",
+                        "DELETE FROM admin_audit_verifications", "UPDATE admin_audit_verifications SET head_id=0"):
+                with pytest.raises(DBAPIError, match="admin_audit_log_append_only"):
+                    with connection.begin_nested():
+                        connection.execute(text(sql))
+            security.downgrade()
+            assert connection.execute(text("SELECT hash FROM admin_audit_log")).scalar_one() == "original"
+            assert "admin_signin_sources" not in inspect(connection).get_table_names()
+            core.downgrade()
+            connection.execute(text(f'DROP SCHEMA "{schema}"'))
+    finally:
+        engine.dispose()
+
+
+def test_p2a_schema_seed_and_roundtrip():
+    import importlib.util
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+
+    engine = create_engine("sqlite://")
+    with engine.begin() as conn:
+        for sql in (
+            "CREATE TABLE schemes (id CHAR(32) PRIMARY KEY, name TEXT NOT NULL)",
+            "CREATE TABLE household_members (id CHAR(32) PRIMARY KEY)",
+            "CREATE TABLE admin_users (id CHAR(32) PRIMARY KEY)",
+            "CREATE TABLE transactions (id CHAR(32) PRIMARY KEY, type VARCHAR(32))",
+            "INSERT INTO schemes VALUES ('invented', 'Alpha')",
+        ):
+            conn.execute(text(sql))
+        modules = []
+        for name in ("0066_tax_tables", "0067_tax_rules_seed_2026_27"):
+            path = Path(__file__).resolve().parents[1] / f"alembic/versions/{name}.py"
+            assert path.exists(), f"missing migration {name}"
+            assert "NUMBERED AT MERGE" not in path.read_text(encoding="utf-8")
+            spec = importlib.util.spec_from_file_location(name, path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            module.op = Operations(MigrationContext.configure(conn))
+            module.upgrade()
+            modules.append(module)
+        assert {"tax_rules", "member_tax_profiles"} <= set(inspect(conn).get_table_names())
+        assert conn.execute(text("SELECT name FROM schemes")).scalar_one() == "Alpha"
+        rows = conn.execute(text("SELECT * FROM tax_rules")).mappings().all()
+        assert len(rows) == 8
+        assert all(r["status"] == "active" and r["version_label"] == "v2026.1" for r in rows)
+        equity = next(r for r in rows if r["tax_class"] == "equity_oriented")
+        assert str(equity["stcg_rate"]) == "0.2"
+        assert equity["exemption_amount"] == 125000
+        assert all("CA" in r["approval_note"] and "placeholder" in r["approval_note"].lower() for r in rows)
+        for module in reversed(modules):
+            module.downgrade()
+        assert set(inspect(conn).get_table_names()) == {"schemes", "household_members", "admin_users", "transactions"}
+        assert {c["name"] for c in inspect(conn).get_columns("schemes")} == {"id", "name"}
+
+
+@pytest.fixture
+def x1_search_columns_migration():
+    import importlib.util
+
+    path = BACKEND_DIR / "alembic/versions/0076_x1_scheme_search_columns.py"
+    spec = importlib.util.spec_from_file_location("x1_search_columns", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    return migration
+
+
+def test_x1_scheme_search_columns_sqlite_roundtrip(x1_search_columns_migration):
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.exc import IntegrityError
+    from app.models.reference import Scheme
+
+    migration = x1_search_columns_migration
+    assert migration.down_revision == "0075"
+    engine = create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE TABLE schemes (id TEXT PRIMARY KEY, name TEXT)"))
+            connection.execute(text("INSERT INTO schemes VALUES ('synthetic', 'Preserved')"))
+            with Operations.context(MigrationContext.configure(connection)):
+                for _ in range(2):
+                    migration.upgrade()
+                    columns = {c["name"]: c for c in inspect(connection).get_columns("schemes")}
+                    for name in ("option_kind", "family_key", "search_key"):
+                        assert columns[name]["nullable"]
+                        assert str(columns[name]["type"]) == str(Scheme.__table__.c[name].type)
+                    indexes = {i["name"]: i["column_names"] for i in inspect(connection).get_indexes("schemes")}
+                    for name in ("option_kind", "family_key", "search_key"):
+                        assert indexes[f"ix_schemes_{name}"] == [name]
+                    assert "ix_schemes_search_key_trgm" not in indexes
+                    assert connection.execute(text("SELECT option_kind FROM schemes")).scalar_one() is None
+                    for kind in ("growth", "idcw_payout", "idcw_reinvest", "bonus", "other"):
+                        connection.execute(text("UPDATE schemes SET option_kind=:kind"), {"kind": kind})
+                    with pytest.raises(IntegrityError), connection.begin_nested():
+                        connection.execute(text("UPDATE schemes SET option_kind='invalid'"))
+                    migration.downgrade()
+                    assert {c["name"] for c in inspect(connection).get_columns("schemes")} == {"id", "name"}
+                    assert connection.execute(text("SELECT name FROM schemes")).scalar_one() == "Preserved"
+    finally:
+        engine.dispose()

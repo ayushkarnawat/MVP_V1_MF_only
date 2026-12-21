@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from typing import Sequence
@@ -10,6 +10,7 @@ from app.services.dashboard.portfolio_schemas import zero_unsigned
 from app.services.dashboard.schemas import HoldingRow, RealizedSummary, XirrBasis, XirrCaution, XirrDisclaimerOut
 from app.services.dashboard.xirr import DashboardXirrSummary
 from app.services.home.movers import Movers
+from app.services.dashboard.schemas import NotCountedFund, not_counted_funds
 
 
 PCT = Decimal("0.0001")
@@ -36,6 +37,8 @@ class PortfolioSummary:
     current_holdings_since_purchase: str | None = None
     lifetime_xirr_caution: XirrCaution | None = None
     current_holdings_xirr_caution: XirrCaution | None = None
+    not_counted: list[NotCountedFund] = field(default_factory=list)
+    has_opening_lot: bool = False
 
 
 def compute_portfolio_summary(
@@ -59,6 +62,8 @@ def compute_portfolio_summary(
         if total_invested != 0 else None
     )
     return PortfolioSummary(
+        has_opening_lot=xirr_summary.has_opening_lot or any(row.opening_lot is not None for row in valued),
+        not_counted=not_counted_funds(holdings),
         total_value=total_value,
         total_invested=total_invested,
         unrealized_gain=unrealized_gain,

@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { PrintAnalyticsView } from './features/analytics/print/PrintAnalyticsView.tsx'
 import { PrintReport } from './print/PrintReport.tsx'
+import { DocumentPrint } from './print/document/DocumentPrint.tsx'
 import { ReverseContactChangePage } from './features/auth/ReverseContactChangePage.tsx'
 import { UndoHeadChangePage } from './features/auth/UndoHeadChangePage.tsx'
 import { LegalPage, legalTypeForPath } from './features/legal/LegalPage.tsx'
@@ -21,6 +22,8 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {window.location.pathname.replace(/\/+$/, "") === "/print/report" ? (
       <PrintReport />
+    ) : window.location.pathname.replace(/\/+$/, "") === "/print/document" ? (
+      <DocumentPrint />
     ) : isPrintRoute ? (
       <PrintAnalyticsView />
     ) : legalType ? (

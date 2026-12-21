@@ -14,6 +14,13 @@ class PassRoute:
 # Home reads stored prices and may fill the shared in-process holdings cache.
 # Names come from the fragment; member management is deliberately excluded.
 PASS_READ_ROUTES: dict[str, PassRoute] = {
+    '/reports/jobs/{job_id}/document': PassRoute('none', None, True),
+    "/household/aggregate/tax-gains": PassRoute("none", None, True),
+    "/household-members/{member_id}/tax-gains": PassRoute("path", "member_id", True),
+    "/household/aggregate/fund-xray": PassRoute("none", None, True),
+    "/household-members/{member_id}/fund-xray": PassRoute("path", "member_id", True),
+    "/household/aggregate/portfolio-insights": PassRoute("none", None, True),
+    "/household-members/{member_id}/portfolio-insights": PassRoute("path", "member_id", True),
     "/household/aggregate/holdings": PassRoute("none", None, True),
     "/household-members/{member_id}/holdings": PassRoute("path", "member_id", True),
     "/household/aggregate/allocation": PassRoute("none", None, True),

@@ -1,0 +1,482 @@
+/* Shared Admin UI kit styles (P1-ad-2 AD2-11).
+   Colours come strictly from palette-tokens.css / shell tokens (no hex, no rgba). */
+
+.ufa-card {
+  background: var(--ui-elevated);
+  border: 1px solid var(--ui-divider);
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.ufa-eyebrow {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+
+.ufa-h2 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0;
+  color: var(--ui-text);
+}
+
+.ufa-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 99px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ufa-chip-neg {
+  background: var(--neg-bg);
+  color: var(--neg-text);
+}
+
+.ufa-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  background: var(--pos);
+  color: var(--ui-tooltip-text);
+  white-space: nowrap;
+  border: 1px solid var(--pos);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ufa-btn-o {
+  background: var(--ui-elevated);
+  color: var(--ui-text);
+  border-color: var(--shell-border-input, var(--ui-disabled-border));
+}
+
+.ufa-btn-s {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 9px;
+}
+
+.ufa-btn:focus-visible,
+.ufa-seg-btn:focus-visible,
+.ufa-drawer-close:focus-visible,
+.ufa-sw:focus-visible,
+.ufa-inp:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+/* KpiTiles */
+.ufa-kpi-grid {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ufa-kpi-tile {
+  padding: 16px;
+}
+
+.ufa-kpi-val {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-top: 6px;
+  color: var(--ui-text);
+}
+
+.ufa-kpi-val.ufa-tone-pos {
+  color: var(--pos-text);
+}
+
+.ufa-kpi-val.ufa-tone-neg {
+  color: var(--neg-text);
+}
+
+.ufa-kpi-val.ufa-tone-warn {
+  color: var(--warn-text);
+}
+
+.ufa-kpi-val.ufa-tone-info {
+  color: var(--info-text);
+}
+
+.ufa-kpi-note {
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+  margin-top: 4px;
+}
+
+/* Segmented */
+.ufa-seg {
+  display: inline-flex;
+  border: 1px solid var(--ui-divider);
+  border-radius: 10px;
+  padding: 3px;
+  background: var(--ui-card);
+  gap: 2px;
+  margin-bottom: 16px;
+}
+
+.ufa-seg-btn {
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-text-muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.ufa-seg-btn.is-on {
+  background: var(--ui-elevated);
+  color: var(--ui-text);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.ufa-seg-btn:disabled {
+  color: var(--ui-disabled-text);
+  cursor: not-allowed;
+}
+
+/* Drawer */
+.ufa-ov {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
+  z-index: 40;
+}
+
+.ufa-drw {
+  position: fixed;
+  z-index: 41;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: min(480px, 100vw);
+  background: var(--ui-elevated);
+  box-shadow: var(--shadow-md);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-left: 1px solid var(--ui-divider);
+  overflow-y: auto;
+}
+
+.ufa-drw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ufa-drawer-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--ui-text-muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.ufa-drawer-close:hover {
+  background: var(--ui-row-hover);
+  color: var(--ui-text);
+}
+
+/* ReasonField */
+.ufa-lbl-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.ufa-lbl {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ui-text);
+}
+
+.ufa-lbl-row .ufa-lbl {
+  margin-bottom: 0;
+}
+
+.ufa-chip.ufa-req-chip {
+  font-size: 10.5px;
+}
+
+.ufa-inp {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--shell-border-input, var(--ui-disabled-border));
+  border-radius: 10px;
+  padding: 0 12px;
+  color: var(--ui-text);
+  background: var(--ui-elevated);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.ufa-reason-ta {
+  height: 64px;
+  padding: 10px 12px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.ufa-inp.is-err {
+  border-color: var(--neg-text);
+}
+
+.ufa-hint {
+  font-size: 12px;
+  margin-top: 5px;
+  color: var(--ui-text-muted);
+}
+
+.ufa-hint-err {
+  color: var(--neg-text);
+}
+
+/* Switch */
+.ufa-sw {
+  width: 38px;
+  height: 22px;
+  border-radius: 99px;
+  background: var(--pos);
+  border: 0;
+  padding: 0;
+  position: relative;
+  flex: none;
+  cursor: pointer;
+  transition: background var(--motion-fast, 150ms ease-out);
+}
+
+.ufa-sw::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ui-tooltip-text);
+}
+
+.ufa-sw.is-off {
+  background: var(--shell-border-input, var(--ui-disabled-border));
+}
+
+.ufa-sw.is-off::after {
+  right: auto;
+  left: 3px;
+}
+
+.ufa-sw:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Stepper */
+.ufa-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  flex-wrap: wrap;
+}
+
+.ufa-step-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ufa-step-item:not(:last-child) {
+  flex: 1;
+  min-width: 0;
+}
+
+.ufa-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-text-muted);
+}
+
+.ufa-step-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 12px;
+  border: 1.5px solid var(--shell-border-input, var(--ui-disabled-border));
+  background: var(--ui-elevated);
+  flex: none;
+}
+
+.ufa-step.is-on {
+  color: var(--ui-text);
+}
+
+.ufa-step.is-on .ufa-step-dot {
+  background: var(--pos);
+  border-color: var(--pos);
+  color: var(--ui-tooltip-text);
+}
+
+.ufa-step.is-dn .ufa-step-dot {
+  background: var(--pos-bg);
+  border-color: var(--pos-bg);
+  color: var(--pos-text);
+}
+
+.ufa-stepline {
+  flex: 1;
+  height: 1.5px;
+  background: var(--ui-divider);
+  min-width: 24px;
+}
+
+/* Banner */
+.ufa-ban {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ui-text);
+}
+
+.ufa-ban-w {
+  background: var(--warn-bg);
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+}
+
+.ufa-ban-w svg {
+  color: var(--warn-text);
+  flex: none;
+}
+
+.ufa-ban-i {
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+}
+
+.ufa-ban-i svg {
+  color: var(--info-text);
+  flex: none;
+}
+
+.ufa-ban-p {
+  background: var(--pos-bg);
+  border: 1px solid color-mix(in srgb, var(--pos) 30%, transparent);
+}
+
+.ufa-ban-p svg {
+  color: var(--pos-text);
+  flex: none;
+}
+
+.ufa-ban-n {
+  background: var(--neg-bg);
+  border: 1px solid var(--neg);
+}
+
+.ufa-ban-n svg {
+  color: var(--neg-text);
+  flex: none;
+}
+
+/* DataTable */
+.ufa-table-card {
+  padding: 8px 20px;
+}
+
+.ufa-table-card.is-compact {
+  padding: 8px 12px;
+}
+
+.ufa-table-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 0 8px;
+}
+
+.ufa-table-scroll {
+  overflow-x: auto;
+}
+
+.ufa-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ufa-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--ui-divider);
+  white-space: nowrap;
+}
+
+.ufa-table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--ui-divider);
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+  color: var(--ui-text);
+}
+
+.ufa-table tr:last-child td {
+  border-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ufa-sw {
+    transition: none;
+  }
+}

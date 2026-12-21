@@ -4,10 +4,10 @@ The P/B of a held stock is the day's close divided by the book value per share i
 half-year or year-end filing; Yahoo and screener.in stay as labelled fallbacks in the daily job.
 
 Source (verified 2 Nov 2026 from the VM, see Docs/orchestration/cr-r2-filings-book-value-handoff.md):
-  1. GET https://www.nseindia.com/companies-listing/corporate-integrated-filing   (once per run, for the cookie)
-  2. GET https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=<SYMBOL>&type=Integrated%20Filing-%20Financials
+  1. GET <nse_filings_base_url>/companies-listing/corporate-integrated-filing   (once per run, for the cookie)
+  2. GET <nse_filings_base_url>/api/integrated-filing-results?index=equities&symbol=<SYMBOL>&type=Integrated%20Filing-%20Financials
      Rows carry qe_Date ("30-SEP-2026"), consolidated ("Consolidated"/"Standalone"), audited and xbrl (a bare XML file).
-  3. GET <xbrl>   (nsearchives.nseindia.com)
+  3. GET <xbrl>   (nseindia.com / nseindia.in and their subdomains)
 The balance sheet is only in the March and September filings.
 
 Rules kept here: at least two seconds between requests, no retries, a 401/403/429 stops the whole run, one
@@ -26,19 +26,26 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Protocol
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode, urljoin, urlsplit
 
 import httpx
 
+from app.services.source_watch.hooks import client_hooks
+
+from app.config import settings
 from app.db.session import commit_off_loop
 from app.services.analytics.nse_indices_client import _USER_AGENT
 
 logger = logging.getLogger(__name__)
 
-NSE_BASE = "https://www.nseindia.com"
-HANDSHAKE_URL = NSE_BASE + "/companies-listing/corporate-integrated-filing"
-LIST_URL = NSE_BASE + "/api/integrated-filing-results"
+ALLOWED_XBRL_DOMAINS: tuple[str, ...] = ("nseindia.com", "nseindia.in")
 FILING_TYPE = "Integrated Filing- Financials"
+
+
+def filings_urls(base: str | None = None) -> tuple[str, str]:
+    base = (settings.nse_filings_base_url if base is None else base).rstrip("/")
+    return base + "/companies-listing/corporate-integrated-filing", base + "/api/integrated-filing-results"
+
 
 MIN_SECONDS_BETWEEN_REQUESTS = 2.0
 BLOCKED_STATUSES = frozenset({401, 403, 429})
@@ -140,18 +147,21 @@ def _safe_xbrl_url(value) -> str | None:
     if not isinstance(value, str):
         return None
     url = value.strip()
-    parts = urlsplit(url)
-    host = (parts.hostname or "").lower()
-    if parts.scheme != "https" or parts.username or parts.password:
+    try:
+        parts = urlsplit(url)
+    except ValueError:
         return None
-    if host != "nseindia.com" and not host.endswith(".nseindia.com"):
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or parts.username is not None or parts.password is not None:
+        return None
+    if not any(host == domain or host.endswith("." + domain) for domain in ALLOWED_XBRL_DOMAINS):
         return None
     return url
 
 
-def _records(payload) -> list[dict]:
+def _records(payload) -> list[object]:
     if isinstance(payload, list):
-        return [row for row in payload if isinstance(row, dict)]
+        return payload
     if isinstance(payload, dict):
         for key in ("data", "results", "records"):
             if key in payload:
@@ -163,6 +173,8 @@ def parse_filing_rows(payload) -> list[FilingRow]:
     """Keep only rows we can read completely: a date, a known basis and an NSE-hosted xbrl address."""
     rows = []
     for raw in _records(payload):
+        if not isinstance(raw, dict):
+            continue
         when = _parse_qe_date(raw.get("qe_Date"))
         basis = str(raw.get("consolidated") or "").strip().lower()
         url = _safe_xbrl_url(raw.get("xbrl"))
@@ -377,10 +389,12 @@ class NseFilingsClient:
                  sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
                  monotonic: Callable[[], float] = time.monotonic,
                  min_interval: float = MIN_SECONDS_BETWEEN_REQUESTS):
-        self._http = http or httpx.AsyncClient(
+        self._handshake_url, self._list_url = filings_urls()
+        self.last_raw_row_count: int = 0
+        self._http = http or httpx.AsyncClient(event_hooks=client_hooks("nse_filings_list"),
             timeout=60, follow_redirects=False,
             headers={"User-Agent": _USER_AGENT, "Accept": "application/json,text/html,*/*",
-                     "Accept-Language": "en-US,en;q=0.9", "Referer": HANDSHAKE_URL})
+                     "Accept-Language": "en-US,en;q=0.9", "Referer": self._handshake_url})
         self._sleep, self._monotonic, self._min_interval = sleep, monotonic, min_interval
         self._last_finished: float | None = None
 
@@ -397,6 +411,13 @@ class NseFilingsClient:
                 status = response.status_code
                 if status in BLOCKED_STATUSES:
                     raise NseAccessBlocked(status)
+                if 300 <= status < 400 and response.headers.get("Location"):
+                    try:
+                        host = urlsplit(urljoin(str(response.url), response.headers["Location"])).hostname
+                    except ValueError:
+                        host = None
+                    if host:
+                        raise FilingSourceError(f"moved_to:{host.lower()}")
                 if status != 200:
                     raise FilingSourceError(f"status_{status}")
                 chunks, size = [], 0
@@ -412,15 +433,17 @@ class NseFilingsClient:
             self._last_finished = self._monotonic()
 
     async def handshake(self) -> None:
-        await self._get(HANDSHAKE_URL, max_bytes=MAX_LIST_BYTES * 4)
+        await self._get(self._handshake_url, max_bytes=MAX_LIST_BYTES * 4)
 
     async def list_filings(self, symbol: str) -> list[FilingRow]:
-        body = await self._get(LIST_URL, params={"index": "equities", "symbol": symbol, "type": FILING_TYPE},
+        self.last_raw_row_count = 0
+        body = await self._get(self._list_url, params={"index": "equities", "symbol": symbol, "type": FILING_TYPE},
                                max_bytes=MAX_LIST_BYTES)
         try:
             payload = json.loads(body.decode("utf-8-sig"))
         except (ValueError, UnicodeError) as exc:
             raise FilingSourceError("list_not_json") from exc
+        self.last_raw_row_count = len(_records(payload))
         return parse_filing_rows(payload)
 
     async def fetch_xbrl(self, url: str) -> bytes:
@@ -444,7 +467,7 @@ class FilingsRunResult:
     updated: int = 0
     unchanged: int = 0
     skipped: int = 0
-    stopped: str | None = None      # None, or why the run stopped early (blocked_<status>, handshake_failed, source_unusable)
+    stopped: str | None = None      # blocked_<status>, handshake_failed, source_unusable, moved, no_readable_filings
 
 
 async def refresh_filings_book_values(store: BookValueStore, targets: Sequence[tuple[str, str]], source: FilingsSource,
@@ -452,18 +475,26 @@ async def refresh_filings_book_values(store: BookValueStore, targets: Sequence[t
     """targets: (isin, nse_symbol) of held equity stocks. A block or outage stops the run; stored values are kept."""
     today = today or date.today()
     considered = updated = unchanged = skipped = faults_in_a_row = 0
+    dropped = 0
     try:
         await source.handshake()
     except NseAccessBlocked as exc:
         logger.warning("FILINGS_BOOK_VALUE_ALERT blocked status=%d stage=handshake", exc.status)
         return FilingsRunResult(False, stopped=f"blocked_{exc.status}")
     except FilingSourceError as exc:
+        if exc.reason.startswith("moved_to:"):
+            logger.warning("FILINGS_BOOK_VALUE_ALERT moved_to host=%s", exc.reason.removeprefix("moved_to:"))
+            return FilingsRunResult(False, stopped="moved")
         logger.warning("FILINGS_BOOK_VALUE_ALERT handshake_failed reason=%s", exc.reason)
         return FilingsRunResult(False, stopped="handshake_failed")
     for isin, symbol in sorted(targets, key=lambda t: (t[1], t[0])):
         considered += 1
         try:
-            chosen = select_filing(await source.list_filings(symbol), today=today)
+            rows = await source.list_filings(symbol)
+            raw_count = getattr(source, "last_raw_row_count", None)
+            if raw_count is not None and raw_count > 0 and not rows:
+                dropped += 1
+            chosen = select_filing(rows, today=today)
             faults_in_a_row = 0
             if chosen is None:
                 skipped += 1
@@ -487,6 +518,9 @@ async def refresh_filings_book_values(store: BookValueStore, targets: Sequence[t
             logger.warning("FILINGS_BOOK_VALUE_ALERT blocked status=%d symbol=%s", exc.status, symbol)
             return FilingsRunResult(False, considered, updated, unchanged, skipped, f"blocked_{exc.status}")
         except FilingSourceError as exc:
+            if exc.reason.startswith("moved_to:"):
+                logger.warning("FILINGS_BOOK_VALUE_ALERT moved_to host=%s", exc.reason.removeprefix("moved_to:"))
+                return FilingsRunResult(False, considered, updated, unchanged, skipped, "moved")
             skipped += 1
             faults_in_a_row += 1
             logger.info("FILINGS_BOOK_VALUE_SKIP symbol=%s reason=%s", symbol, exc.reason)
@@ -501,6 +535,9 @@ async def refresh_filings_book_values(store: BookValueStore, targets: Sequence[t
             skipped += 1
             faults_in_a_row = 0
             logger.info("FILINGS_BOOK_VALUE_SKIP symbol=%s error=%s", symbol, type(exc).__name__)
+    if considered and dropped == considered:
+        logger.warning("FILINGS_BOOK_VALUE_ALERT no_readable_filings considered=%d", considered)
+        return FilingsRunResult(False, considered, updated, unchanged, skipped, "no_readable_filings")
     if considered and skipped * 5 > considered:
         # Same threshold as the daily stock job: a few insurers and odd filers are normal, a fifth is not.
         logger.warning("FILINGS_BOOK_VALUE_ALERT many_stocks_skipped skipped=%d considered=%d", skipped, considered)

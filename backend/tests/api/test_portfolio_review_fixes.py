@@ -159,7 +159,10 @@ def test_summary_total_is_the_sum_of_per_row_rounded_values_not_a_rounded_sum(mo
     assert exact == Decimal("5212.010"), "the fixture must hold half-paise values for this test to mean anything"
     # 1,210.00 + 990.01 + 2,002.00 + 1,010.01
     assert summary["total_value"] == "5212.02"
-    assert allocation["buckets"][0]["current_value"] == "5212.02"
+    # The gold fund is its own live bucket now (reclassified by name, accepted GRE change), so the live buckets
+    # together carry the headline.
+    live = [b for b in allocation["buckets"] if b["status"] == "live"]
+    assert sum(Decimal(b["current_value"]) for b in live) == Decimal("5212.02")
     assert home["total_value"] == "5212.02"
 
 
@@ -332,7 +335,13 @@ def test_summary_and_allocation_skip_the_disclosure_weights_query(suffix):
     finally:
         runtime.close()
     assert statements
-    assert not [s for s in statements if "disclosure" in s.lower() or "scheme_holdings" in s.lower()]
+    # The classifier's look_through_mixes is one batched, rank-limited query (asset_type + pct_to_nav only) that the
+    # routes need to classify funds; it is not the heavy per-holding weights query this test guards against.
+    heavy = [s for s in statements if ("disclosure" in s.lower() or "scheme_holdings" in s.lower())
+             and "anon_1.rank" not in s.lower()]
+    mixes = [s for s in statements if "anon_1.rank" in s.lower() and "scheme_holdings" in s.lower()]
+    assert not heavy
+    assert len(mixes) <= 1
 
 
 def test_value_series_builder_does_not_read_transactions_and_matches_the_full_wealth_series():
@@ -401,7 +410,10 @@ def test_summary_and_allocation_match_an_independent_oracle_on_every_transaction
             expected = {root: oracle_totals(db, ids, FIXED_NOW.date()) for root, ids in scopes.items()}
         for root in scopes:
             summary = _get(runtime, f"{root}/portfolio-summary")
-            bucket = _get(runtime, f"{root}/portfolio-allocation")["buckets"][0]
+            # Gold funds are a separate live bucket (accepted GRE change): total the live buckets.
+            live = [b for b in _get(runtime, f"{root}/portfolio-allocation")["buckets"] if b["status"] == "live"]
+            bucket = {"invested": sum(Decimal(b["invested"]) for b in live if b["invested"] is not None),
+                      "gain_loss": sum(Decimal(b["gain_loss"]) for b in live if b["gain_loss"] is not None)}
             oracle = expected[root]
             assert Decimal(summary["total_invested"]) == oracle["invested"], root
             assert Decimal(summary["total_value"]) == oracle["value"], root
