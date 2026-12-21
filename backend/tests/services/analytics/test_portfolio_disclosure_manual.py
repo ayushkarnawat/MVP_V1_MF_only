@@ -157,8 +157,11 @@ def test_run4c_bandhan_titles_no_contra_and_inactive_queue(db_session):
     names={db_session.get(Scheme,b.scheme_id).base_name.lower() for b in batches}
     assert 'bandhan credit risk fund' in names and 'bandhan overnight fund' in names
     assert 'bandhan contra fund' not in names
-    # Four names have ambiguous duplicate canonical families in this cache.
-    assert result['matched'] == 19 and result['unmatched'] == 4
+    # The four names that used to tie (Money Market, Gilt, 10 year Constant Maturity Gilt, Dynamic
+    # Term) were AMFI whitespace twins such as "Bandhan Money  Market Fund"; disclosure_families
+    # merges them, so every sheet now matches.
+    assert result['matched'] == 23 and result['unmatched'] == 0
+    assert 'bandhan money market fund' in names and 'bandhan gilt fund' in names
 
 
 def test_run4c_manual_non_month_end_requires_explicit_override(db_session):

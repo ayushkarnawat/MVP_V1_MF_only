@@ -39,7 +39,9 @@ from app.db.session import commit_off_loop
 from app.models.enums import DisclosureBatchStatus
 from app.models.reference import DisclosureBatch, Scheme
 from app.services.analytics.amfi_factsheet_client import build_families
-from app.services.analytics.portfolio_disclosure_matching import match_scheme_name
+from app.services.analytics.portfolio_disclosure_matching import (
+    disclosure_families, live_scheme_ids, match_scheme_name,
+)
 from app.services.analytics.portfolio_disclosure_parsing import (
     extract_zip_members, parse_workbook, sniff_workbook_format, read_index_sheet,
 )
@@ -1546,6 +1548,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                         _outcome(amc_name, 'failed', 'name_not_in_scheme_master', target, 0)
                         continue
                     families = build_families(scheme_rows)
+                    families = disclosure_families(families, live_scheme_ids(db, families, target))
                     skip_urls = _written_source_urls(db, amc_name, target)
                     files_seen = written_this_amc = 0
                     failed = False
