@@ -1209,3 +1209,8 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Dropped:** agents (7b), Collector extension, email inbox, run-outcomes table, separate digest email, and most of OP-1 to OP-24. Results use Admin Jobs and `degraded_parts` instead.
 - **Found by running the code:** SBI's November file name gives no date, LIC's second workbook is never read, and the by-hand holdings importer refuses every automatic house (so Bajaj, WhiteOak, Trust and Angel One have no way in).
 - **Proposed change to a documented rule:** a failed re-read must not delete good holdings (`portfolio_disclosure_writer.py`). Not built; needs the go with release R1.
+
+## 2026-12-22 (later): correction, the Collector extension is the main route (AMC plan v11)
+- **Owner:** the Collector extension (A2) is the main way in: the person only downloads, the extension does the rest. The Admin page (A1) is the fallback. This replaces "no browser extension" in the entry above, which was a misreading. The plan keeps the detail level of v9.
+- **Orchestrator (can be overturned):** Q10 a, Q11 a, Q19 a (press Save for the first month, then automatic when all rules pass), Q30 a. The Collector gets its own 90-day browser key in a new small table, because Admin sign-ins end after 8 hours and refuse other origins. Downloads go into `Downloads/Unifolio`, because Chrome's source lists the Downloads folder itself as blocked; to be proven first in a real Chrome.
+- **Left for the owner:** Q14, Q16, Q36, Q38 and new Q40 (may the extension press many download buttons at once on sites that refuse automation).
