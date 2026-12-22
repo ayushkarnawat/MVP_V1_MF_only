@@ -67,7 +67,7 @@ Order, up to three lanes at once: **wave 2** U1, U5a, U6; **wave 3** U2, U3, U4 
 
 **Mockup:** `a2c-2`. **Fixture:** `due_list.json`, `due_list_empty.json`.
 
-**Produces:** `PanelShell({ title, badge, children })`; `PanelButton({ primary, onClick, disabled, children })`; `ResultLine({ tone: "ok" | "bad" | "warn" | "muted", title, note })`; `HouseList({ due, onOpen })`; `NextHouse({ item, onOpenPage, onNotOutYet })`.
+**Produces:** `PanelShell({ title, badge, children })`; `PanelButton({ primary, onClick, disabled, children })`; `ResultLine({ tone: "ok" | "bad" | "warn" | "muted", title, note })`; `HouseList({ due, onOpen, onOpenPage, onNotOutYet })`, which draws the month's counts, then `NextHouse({ item, onOpenPage, onNotOutYet })` for the first item that is `due`, `late` or `auto_failed`, then every other item in the given order.
 
 **Copy**
 
@@ -80,7 +80,7 @@ Order, up to three lanes at once: **wave 2** U1, U5a, U6; **wave 3** U2, U3, U4 
 | 1 file last month · saved 21 Dec | `{n} file(s) last month · saved {d Mon}`; the second part only if saved before |
 | What to pick / "…". Not the fortnightly debt file. | `What to pick`, `hint.pick`, then `hint.avoid` |
 | Open page, Not out yet | same |
-| Holdings · 44 files last month — to do | `{Kind} · {n} files last month`; right side by status |
+| Holdings · 44 files last month; Factsheet · 1 file; Holdings · 17 files | `{Kind} · {n} file(s)`; "last month" is added only for a house still to do with more than one file |
 | Holdings · automatic run failed — failed | `auto_failed` |
 | saved; 1 needs a look | `saved`; `{problem_count} needs a look` |
 
@@ -197,7 +197,7 @@ Right-side words and tones: `to do` grey, `late` amber, `failed` red, `needs a l
 | Remove, Open | Remove only for saved rows |
 | Remove this month? / Edelweiss · holdings · 31 December 2026 | from the row |
 | Members see the November holdings of these funds again after the next morning run. The files stay stored, so you can check and save them again. | month before the period |
-| Reason, Cancel, Remove | existing `ReasonField` |
+| Reason, Cancel, Remove | same; a one-line input as drawn, not the live `ReasonField`, which adds words |
 
 **Behaviour:** the table has 430 px free at its right only while a panel is open; without one it uses the full width. The chosen row has the light green background. For a factsheet the remove text says "managers and ratios". The history time shows the date as well when it is not today.
 
