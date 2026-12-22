@@ -8,6 +8,7 @@ from tests.api.admin.test_pipeline_routes import api, BODY, BASE, COLLECTOR, DAT
 ADDRESSES = [('GET', '/due'), ('POST', '/intakes'), ('GET', '/intakes/1'),
              ('POST', '/intakes/1/files'), ('DELETE', '/intakes/1/files/' + 'a' * 64),
              ('POST', '/intakes/1/cancel')]
+ADDRESSES += [('POST', '/intakes/1/check'), ('POST', '/intakes/1/save')]
 
 
 def test_collector_upload_records_device_and_forces_extension_source(api):

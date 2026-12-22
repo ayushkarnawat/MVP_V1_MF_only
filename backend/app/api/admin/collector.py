@@ -8,7 +8,7 @@ from app.api.admin.pipelines import CollectorStartIntake, Database, IntakeRoute,
 from app.models.admin import AdminUser
 from app.models.pipelines import CollectorDevice
 from app.schemas.pipelines import DueList, Intake, Sha256, UploadResult
-from app.services.intake import due, files, intakes
+from app.services.intake import due, files, intakes, run
 
 router = APIRouter(prefix='/admin/api/collector', tags=['collector'], route_class=IntakeRoute)
 Identity = Annotated[tuple[AdminUser, CollectorDevice], Depends(require_collector)]
@@ -50,3 +50,15 @@ def cancel_intake(id: int, db: Database, identity: Identity) -> Intake:
     row = intakes.get(db, id)
     intakes.cancel(db, identity[0], row)
     return due.to_contract(db, row)
+
+
+@router.post('/intakes/{id}/check', response_model=Intake, status_code=202)
+def check_intake(id: int, db: Database, identity: Identity) -> Intake:
+    run.queue_action(db, identity[0], id, 'check')
+    return due.to_contract(db, intakes.get(db, id))
+
+
+@router.post('/intakes/{id}/save', response_model=Intake, status_code=202)
+def save_intake(id: int, db: Database, identity: Identity) -> Intake:
+    run.queue_action(db, identity[0], id, 'save')
+    return due.to_contract(db, intakes.get(db, id))
