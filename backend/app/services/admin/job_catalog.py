@@ -96,7 +96,7 @@ CATALOG: tuple[JobSpec, ...] = (
     _job("valuation-monthly", "15 7 21 * *", "scripts/jobs/valuation_monthly.py", expected=60),
     _job("benchmark-daily", "0 6 * * *", "scripts/jobs/refresh_benchmark_daily.py"),
     _job("ter-daily", "20 6 * * *", "scripts/jobs/refresh_ter_daily.py"),
-    _job("fund-managers-monthly", "0 6 10 * *", "scripts/jobs/refresh_fund_managers_monthly.py"),
+    _job("fund-managers-monthly", "0 6 8-25 * *", "scripts/jobs/refresh_fund_managers_monthly.py"),
     _job("scheme-facts-extract", "0 3 * * 0", "scripts/jobs/scheme_facts_extract.py"),
     _job("manual-factsheets-check", "0 6 15 * *", "scripts/jobs/check_manual_factsheets.py"),
     _job("portfolio-disclosures-daily", "45 5 1-20 * *", "scripts/jobs/refresh_portfolio_disclosures_daily.py"),

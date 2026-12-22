@@ -15,9 +15,9 @@ logger = logging.getLogger(__name__)
 async def main_async(db) -> None:
     result = await refresh_fund_managers(db)
     logger.info(
-        "refresh_fund_managers_monthly: success=%s amcs_processed=%d amcs_failed=%d "
+        "refresh_fund_managers_monthly: success=%s amcs_processed=%d amcs_failed=%d amcs_waiting=%d "
         "schemes_matched=%d schemes_unmatched=%d seconds=%.1f",
-        result.success, result.amcs_processed, result.amcs_failed,
+        result.success, result.amcs_processed, result.amcs_failed, result.amcs_waiting,
         result.schemes_matched, result.schemes_unmatched, result.seconds,
     )
 

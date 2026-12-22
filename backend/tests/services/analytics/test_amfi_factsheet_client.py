@@ -347,6 +347,142 @@ def _fixture_pages():
     return (Path(__file__).resolve().parents[2] / "fixtures/factsheets/edelweiss.txt").read_text(encoding="utf-8").split("\f")
 
 
+@pytest.fixture
+def f7_house(db_session, monkeypatch):
+    from app.services.analytics import amfi_factsheet_client as client
+    from app.services.analytics.fund_manager_resolvers import ResolverEntry, ResolverKind
+    scheme = _scheme("Edelweiss Large & Mid Cap Fund", amc="Example Mutual Fund")
+    db_session.add(scheme)
+    db_session.commit()
+    monkeypatch.setattr(client, "AMC_RESOLVERS", {scheme.amc_name: ResolverEntry(
+        ResolverKind.STATIC_LINK, "Example", layout="edelweiss",
+        landing_url="https://example.test/factsheet.pdf")})
+    monkeypatch.setattr(client, "_fetch_amfi_directory", AsyncMock(return_value={}))
+    monkeypatch.setattr(client, "_save_factsheet_pdf", lambda *args: None)
+    downloads = []
+    def handler(request):
+        downloads.append(str(request.url))
+        return httpx.Response(200, content=b"%PDF-fixture")
+    _http(monkeypatch, handler)
+    return client, downloads
+
+
+def test_f7_8_january_with_november_factsheet_waits(db_session, monkeypatch, caplog, f7_house):
+    from app.models.reference import SchemeFundManager
+    client, _ = f7_house
+    monkeypatch.setattr(client, "extract_page_text", lambda _: [
+        _fixture_pages()[0].replace("August 31, 2026", "November 30, 2026")] * 3)
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2027, 1, 8)))
+    assert result.amcs_waiting == 1 and result.amcs_failed == 0
+    assert db_session.query(SchemeFundManager).filter_by(reference_period=date(2027, 1, 1)).count() == 0
+    assert "FUND_MANAGER_ALERT" not in caplog.text
+
+
+@pytest.mark.parametrize("as_on", ["December 25, 2026", "December 31, 2026", "January 2, 2027"])
+def test_f7_12_january_with_december_factsheet_loads(db_session, monkeypatch, f7_house, as_on):
+    from app.models.reference import SchemeFundManager
+    client, _ = f7_house
+    monkeypatch.setattr(client, "extract_page_text", lambda _: [
+        _fixture_pages()[0].replace("August 31, 2026", as_on)] * 3)
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2027, 1, 12)))
+    assert result.amcs_processed == 1 and result.amcs_failed == 0
+    assert db_session.query(SchemeFundManager).filter_by(reference_period=date(2027, 1, 1)).count() > 0
+
+
+def test_f7_november_factsheet_with_an_early_december_date_waits(db_session, monkeypatch, f7_house):
+    from app.models.reference import SchemeFundManager
+    client, _ = f7_house
+    monkeypatch.setattr(client, "extract_page_text", lambda _: [
+        _fixture_pages()[0].replace("August 31, 2026", "December 5, 2026")] * 3)
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2027, 1, 8)))
+    assert result.amcs_waiting == 1 and db_session.query(SchemeFundManager).count() == 0
+
+
+@pytest.mark.parametrize("day,recorded", [(12, []), (25, ["no_funds_matched"])])
+def test_f7_file_that_matches_no_fund_is_a_failure(db_session, monkeypatch, f7_house, day, recorded):
+    from app.services.admin import degraded
+    client, _ = f7_house
+    alerts = []
+    monkeypatch.setattr(degraded, "record_degraded", lambda *args: alerts.append(args[-1]))
+    monkeypatch.setattr(client, "extract_page_text", lambda _: [
+        _fixture_pages()[0].replace("August 31, 2026", "December 31, 2026")] * 3)
+    monkeypatch.setattr(client, "import_pages", lambda *args: (0, 3))
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2027, 1, day)))
+    assert (result.amcs_processed, result.amcs_failed) == (0, 1) and alerts == recorded
+
+
+def test_f7_failed_newest_download_is_not_waiting(monkeypatch):
+    from app.services.analytics import amfi_factsheet_client as client
+    from app.services.analytics.fund_manager_resolvers import ResolverEntry, ResolverKind
+    entry = ResolverEntry(ResolverKind.STATIC_LINK, "Example AMC", landing_url="https://example.test")
+    monkeypatch.setattr(client, "_static_link_candidates", AsyncMock(return_value=["https://x.test/new", "https://x.test/old"]))
+    monkeypatch.setattr(client, "_download_pdf", AsyncMock(side_effect=[None, b"old"]))
+    monkeypatch.setattr(client, "extract_page_text", lambda _: ["old"])
+    monkeypatch.setattr(client, "looks_like_current_factsheet", lambda *a, **k: (False, "stale_month"))
+    assert asyncio.run(client._resolve_and_read(None, entry, {}, None, date(2027, 1, 8))) == (None, "fetch_failed")
+
+
+def test_f7_second_run_skips_done_houses(db_session, monkeypatch, f7_house):
+    client, downloads = f7_house
+    monkeypatch.setattr(client, "extract_page_text", lambda _: [
+        _fixture_pages()[0].replace("August 31, 2026", "December 31, 2026")] * 3)
+    first = asyncio.run(client.refresh_fund_managers(db_session, today=date(2027, 1, 12)))
+    assert first.amcs_processed == 1
+    downloads.clear()
+    monkeypatch.setattr(client, "_fetch_amfi_directory", AsyncMock(side_effect=AssertionError("already done")))
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2027, 1, 13)))
+    assert downloads == []
+    assert (result.amcs_processed, result.amcs_failed, result.amcs_waiting) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("reason", ["stale_month", "no_factsheet_link", "fetch_failed", "not_a_factsheet", "no_landing_url", "error"])
+def test_f7_day_25_alerts_for_each_house_still_older(db_session, monkeypatch, f7_house, reason):
+    from app.services.admin import degraded
+    client, _ = f7_house
+    alerts = []
+    monkeypatch.setattr(degraded, "record_degraded", lambda *args: alerts.append(args))
+    resolver = AsyncMock(side_effect=RuntimeError("broken")) if reason == "error" else AsyncMock(return_value=(None, reason))
+    monkeypatch.setattr(client, "_resolve_and_read", resolver)
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2027, 1, 25)))
+    assert alerts == [("AMC factsheets", "no_file_found", "Example Mutual Fund", reason)]
+    assert result.amcs_waiting == int(reason == "stale_month")
+    assert result.amcs_failed == int(reason != "stale_month")
+
+
+def test_f7_reference_period():
+    from app.services.analytics import amfi_factsheet_client as client
+    assert client.factsheet_reference_period(date(2026, 12, 31)) == date(2027, 1, 1)
+
+
+@pytest.mark.parametrize("broken", [False, True])
+def test_f7_directory_failure_reports_pending_houses_on_day_25(db_session, monkeypatch, f7_house, broken):
+    from app.services.admin import degraded
+    client, _ = f7_house
+    alerts = []
+    monkeypatch.setattr(degraded, "record_degraded", lambda *args: alerts.append(args))
+    monkeypatch.setattr(client, "_MIN_DIRECTORY_ENTRIES", 40)
+    if broken:
+        monkeypatch.setattr(client, "_fetch_amfi_directory", AsyncMock(side_effect=ValueError("broken directory")))
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2027, 1, 25)))
+    assert result.success is False
+    assert alerts == [("AMC factsheets", "no_file_found", "Example Mutual Fund", "directory_failed")]
+
+
+@pytest.mark.parametrize("day,alerts", [(8, 1), (9, 0), (24, 0), (25, 1)])
+@pytest.mark.parametrize("reason", ["fetch_failed", "error"])
+def test_f7_other_failures_alert_only_at_window_edges(db_session, monkeypatch, caplog, f7_house, day, alerts, reason):
+    from app.services.admin import degraded
+    client, _ = f7_house
+    caplog.set_level("INFO")
+    monkeypatch.setattr(degraded, "record_degraded", lambda *args: None)
+    resolver = AsyncMock(side_effect=RuntimeError("broken")) if reason == "error" else AsyncMock(return_value=(None, reason))
+    monkeypatch.setattr(client, "_resolve_and_read", resolver)
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2027, 1, day)))
+    assert result.amcs_failed == 1 and result.amcs_waiting == 0
+    assert sum("FUND_MANAGER_ALERT" in message for message in caplog.messages) == alerts
+    assert f"reason={reason}" in caplog.text
+
+
 def _http(monkeypatch, handler):
     from app.services.analytics import amfi_factsheet_client as client
     real_client = httpx.AsyncClient
@@ -457,7 +593,7 @@ def test_refresh_isolates_failure_commits_next_amc_skips_manual_and_pending(db_s
             return httpx.Response(200, content=b"%PDF-current")
         raise AssertionError(f"unexpected request {request.url}")
     _http(monkeypatch, handler)
-    result = asyncio.run(client.refresh_fund_managers(db_session))
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2026, 10, 8)))
     assert (result.amcs_processed, result.amcs_failed, result.schemes_matched) == (1, 1, 1)
     assert db_session.query(SchemeFundManager).count() == 3
     assert len([r for r in caplog.records if "FUND_MANAGER_ALERT" in r.message]) == 1
@@ -473,7 +609,7 @@ def test_refresh_logs_collapsed_matching(db_session, monkeypatch, caplog):
     monkeypatch.setattr(client, "import_pages", lambda *args: (5, 0))
     monkeypatch.setattr(client, "_families_matched_last_month", lambda *args: 40)
     _http(monkeypatch, lambda request: (_ for _ in ()).throw(AssertionError("network forbidden")))
-    result = asyncio.run(client.refresh_fund_managers(db_session))
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2026, 10, 8)))
     assert result.amcs_processed == 1
     assert "reason=matching_collapsed" in caplog.text
 
@@ -493,11 +629,13 @@ def test_rejected_amc_preserves_last_month(db_session, monkeypatch, caplog, reas
     monkeypatch.setattr(client, "_fetch_amfi_directory", AsyncMock(return_value={}))
     monkeypatch.setattr(client, "_resolve_and_read", AsyncMock(return_value=(None, reason)))
     _http(monkeypatch, lambda request: (_ for _ in ()).throw(AssertionError("network forbidden")))
-    result = asyncio.run(client.refresh_fund_managers(db_session))
-    assert result.amcs_failed == 1
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2026, 10, 8)))
+    assert result.amcs_failed == int(reason != "stale_month")
+    assert result.amcs_waiting == int(reason == "stale_month")
     assert db_session.query(SchemeFundManager).one().id == row.id
-    assert len([r for r in caplog.records if "FUND_MANAGER_ALERT" in r.message]) == 1
-    assert f"reason={reason}" in caplog.text
+    assert len([r for r in caplog.records if "FUND_MANAGER_ALERT" in r.message]) == int(reason != "stale_month")
+    if reason != "stale_month":
+        assert f"reason={reason}" in caplog.text
 
 
 def test_alert_detail_is_kept_on_one_log_line(caplog):
@@ -521,7 +659,7 @@ def test_reader_lookup_failure_does_not_abort_next_amc(db_session, monkeypatch, 
     monkeypatch.setattr(client, "_fetch_amfi_directory", AsyncMock(return_value={}))
     monkeypatch.setattr(client, "_resolve_and_read", AsyncMock(return_value=(_fixture_pages(), "ok")))
     _http(monkeypatch, lambda request: (_ for _ in ()).throw(AssertionError("network forbidden")))
-    result = asyncio.run(client.refresh_fund_managers(db_session))
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2026, 10, 8)))
     assert (result.amcs_processed, result.amcs_failed) == (1, 1)
     assert db_session.query(SchemeFundManager).count() == 3
     assert len([r for r in caplog.records if "FUND_MANAGER_ALERT" in r.message]) == 1
@@ -902,7 +1040,7 @@ def test_multi_document_import_commits_once_or_rolls_back_the_whole_amc(db_sessi
             raise RuntimeError("second file write failed")
         return upsert(db, scheme, *args, **kwargs)
     monkeypatch.setattr(client, "upsert_scheme_fund_managers", write)
-    result = asyncio.run(client.refresh_fund_managers(db_session))
+    result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2026, 10, 8)))
     if fail_second_file:
         assert (result.amcs_processed, result.amcs_failed) == (0, 1)
         assert db_session.query(SchemeFundManager).count() == 0
