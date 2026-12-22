@@ -398,7 +398,7 @@ def test_f7_november_factsheet_with_an_early_december_date_waits(db_session, mon
     assert result.amcs_waiting == 1 and db_session.query(SchemeFundManager).count() == 0
 
 
-@pytest.mark.parametrize("day,recorded", [(12, []), (25, ["no_funds_matched"])])
+@pytest.mark.parametrize("day,recorded", [(12, ["no funds matched"]), (25, ["no funds matched"])])
 def test_f7_file_that_matches_no_fund_is_a_failure(db_session, monkeypatch, f7_house, day, recorded):
     from app.services.admin import degraded
     client, _ = f7_house
@@ -444,7 +444,16 @@ def test_f7_day_25_alerts_for_each_house_still_older(db_session, monkeypatch, f7
     resolver = AsyncMock(side_effect=RuntimeError("broken")) if reason == "error" else AsyncMock(return_value=(None, reason))
     monkeypatch.setattr(client, "_resolve_and_read", resolver)
     result = asyncio.run(client.refresh_fund_managers(db_session, today=date(2027, 1, 25)))
-    assert alerts == [("AMC factsheets", "no_file_found", "Example Mutual Fund", reason)]
+    expected = {
+        "stale_month": ("no_file_found", "not out yet"),
+        "no_factsheet_link": ("no_file_found", "no factsheet link"),
+        "fetch_failed": ("could_not_read", "could not read the file"),
+        "not_a_factsheet": ("could_not_read", "not a factsheet"),
+        "no_landing_url": ("no_file_found", "no landing url"),
+        "error": ("could_not_read", "could not read the file"),
+    }
+    kind, detail = expected[reason]
+    assert alerts == [("AMC factsheets", kind, "Example Mutual Fund", detail)]
     assert result.amcs_waiting == int(reason == "stale_month")
     assert result.amcs_failed == int(reason != "stale_month")
 

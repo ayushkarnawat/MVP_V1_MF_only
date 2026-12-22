@@ -344,6 +344,7 @@ class FundManagerRefreshResult:
     schemes_unmatched: int = 0
     seconds: float = 0.0
     amcs_waiting: int = 0
+    by_hand: int = 0
 
 
 async def _fetch_amfi_directory() -> dict[str, str]:
@@ -845,11 +846,14 @@ async def _resolve_and_read(client, entry: ResolverEntry, directory: dict[str, s
         if not candidates:
             return None, "no_factsheet_link"
         reason = "fetch_failed"
+        failure_cause = "fetch_failed"
         download_failed = False
         for url in candidates:  # newest current file for each required pattern
             try:
                 pdf = await _download_pdf(client, url)
-            except httpx.HTTPError:
+            except httpx.HTTPError as exc:
+                from app.services.analytics.portfolio_disclosure_client import _plain_cause
+                failure_cause = _plain_cause(exc)
                 pdf = None
             if pdf is None:
                 download_failed = True
@@ -876,7 +880,7 @@ async def _resolve_and_read(client, entry: ResolverEntry, directory: dict[str, s
                 break
         else:
             # An older file behind a newest one we could not fetch is a failed download, not "not out yet".
-            return None, "fetch_failed" if download_failed and reason == "stale_month" else reason
+            return None, failure_cause if download_failed and reason in {"stale_month", "fetch_failed"} else reason
     # Validation finishes before any import; refresh imports this union once and
     # commits once per AMC. Counts are unique families even across several files.
     return FactsheetPages(combined, words, source_files=source_files, page_numbers=page_numbers), "ok"
@@ -1139,16 +1143,32 @@ def house_has_factsheet(db: Session, amc_name: str, reference_period: date) -> b
 
 async def refresh_fund_managers(db: Session, today: date | None = None) -> FundManagerRefreshResult:
     from app.services.analytics import portfolio_disclosure_client
+    from app.services.analytics.house_alerts import alert_kind, close_house, held_by_users, house_detail, new_or_renamed_houses, report_house
     portfolio_disclosure_client._RAW_ARCHIVE_DISABLED = False
     started = time.perf_counter()
     today = today or date.today()
     required_month = today.replace(day=1) - timedelta(days=1)
     reference_period = factsheet_reference_period(required_month)
+    try:
+        users = held_by_users(db)
+    except Exception:  # only words in an alert: never a reason to skip the factsheets
+        db.rollback()
+        logger.exception("held_by_users failed")
+        users = {}
+    manual = stale_manual_houses(db, today)
+    stale = {house.amc for house in manual}
     pending = {amc: entry for amc, entry in AMC_RESOLVERS.items()
                if entry.kind is not ResolverKind.MANUAL and entry.layout is not None
                and not house_has_factsheet(db, amc, reference_period)}
+    for amc, entry in AMC_RESOLVERS.items():
+        if entry.layout and amc not in pending and amc not in stale:
+            close_house(db, "factsheet", amc)
+    db.commit()
+    for house in manual:
+        report_house("factsheet", house.amc, "due_by_hand",
+                     house_detail("manual_upload_pending", users.get(house.amc, 0)), today=today)
     if not pending:
-        return FundManagerRefreshResult(success=True)
+        return FundManagerRefreshResult(success=True, by_hand=len(manual))
 
     def directory_failed(detail: str) -> None:
         _alert("ALL", "directory_failed", detail)
@@ -1160,17 +1180,25 @@ async def refresh_fund_managers(db: Session, today: date | None = None) -> FundM
         directory = await _fetch_amfi_directory()
     except (httpx.HTTPError, ValueError) as exc:
         directory_failed(repr(exc))
-        return FundManagerRefreshResult(success=False)
+        return FundManagerRefreshResult(success=False, by_hand=len(manual))
     if len(directory) < _MIN_DIRECTORY_ENTRIES:
         # The page changed shape: one alert, not a flood of per-AMC no_landing_url alerts.
         directory_failed(f"parsed {len(directory)} AMCs")
-        return FundManagerRefreshResult(success=False)
+        return FundManagerRefreshResult(success=False, by_hand=len(manual))
+
+    try:
+        new_or_renamed_houses(db, directory)
+    except Exception:
+        db.rollback()
+        logger.exception("new_or_renamed_houses failed")
 
     amcs_processed = amcs_failed = amcs_waiting = schemes_matched = schemes_unmatched = 0
 
-    def missing(amc_name: str, reason: str, detail: str) -> None:
-        if today.day >= 25:
-            degraded.record_degraded("AMC factsheets", "no_file_found", amc_name, reason)
+    def missing(amc_name: str, reason: str, detail: str, *, cause: str | None = None) -> None:
+        cause = cause or reason
+        kind = alert_kind(cause)
+        if kind != "no_file_found" or today.day >= 25:
+            report_house("factsheet", amc_name, kind, house_detail(cause, users.get(amc_name, 0)), today=today)
         if reason == "stale_month":
             return
         if today.day <= 8 or today.day >= 25:
@@ -1201,6 +1229,8 @@ async def refresh_fund_managers(db: Session, today: date | None = None) -> FundM
                 import_reported_valuation(db, amc_name, readings, reference_period,
                                           debt_periods=debt_factsheet_periods(pages, today, entry.as_on_pattern))
                 import_benchmarks(db, amc_name, read_benchmarks(entry.layout, pages, getattr(pages, "words", None)), today)
+                if matched:
+                    close_house(db, "factsheet", amc_name)
                 await commit_off_loop(db)  # per AMC: a later AMC failing never undoes this one
                 last = _families_matched_last_month(db, amc_name, reference_period)
                 if not matched:
@@ -1216,7 +1246,8 @@ async def refresh_fund_managers(db: Session, today: date | None = None) -> FundM
                 schemes_unmatched += unmatched
             except Exception as exc:  # card 2: one AMC breaking never stops the rest
                 db.rollback()
-                missing(amc_name, "error", f"{type(exc).__name__}: {exc}"[:300])
+                missing(amc_name, "error", f"{type(exc).__name__}: {exc}"[:300],
+                        cause=portfolio_disclosure_client._plain_cause(exc))
                 amcs_failed += 1
 
     return FundManagerRefreshResult(
@@ -1224,4 +1255,5 @@ async def refresh_fund_managers(db: Session, today: date | None = None) -> FundM
         schemes_matched=schemes_matched, schemes_unmatched=schemes_unmatched,
         seconds=round(time.perf_counter() - started, 1),
         amcs_waiting=amcs_waiting,
+        by_hand=len(manual),
     )

@@ -7,6 +7,7 @@ member names never override it. Non-month-end dates require --allow-any-date;
 from __future__ import annotations
 
 import io
+import os
 import zipfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import PureWindowsPath
@@ -15,6 +16,8 @@ from sqlalchemy.orm import Session
 
 from app.models.enums import DisclosureBatchStatus as Status
 from app.models.reference import DisclosureBatch, Scheme
+from app.services.admin import degraded
+from app.services.analytics import portfolio_disclosure_client as client
 from app.services.analytics.amfi_factsheet_client import build_families
 from app.services.analytics.portfolio_disclosure_client import _alert, _filename_as_of_date, _latest_month_end, _plan_matches, LocatedFile
 from app.services.analytics.debt_file_alerts import debt_house_alerts
@@ -49,10 +52,11 @@ def manual_queue_summary(db: Session, today: date | None = None) -> dict[str, in
 
 def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes]],
                         as_of: date | None, today: date, *, allow_old: bool = False, allow_any_date: bool = False) -> dict[str, int]:
+    client._RAW_ARCHIVE_DISABLED = False
     started = datetime.now(timezone.utc)  # debt footer e-mails: once per house per disclosure month
     entry = AMC_DISCLOSURE_RESOLVERS.get(amc_name)
-    if entry is None or entry.kind is not DisclosureResolverKind.MANUAL:
-        raise ValueError(f'{amc_name!r} is not a manual-import AMC')
+    if entry is None:
+        raise ValueError(f'{amc_name!r} is not a known fund house')
     if not files:
         raise ValueError('At least one workbook is required')
     prepared = []
@@ -92,8 +96,10 @@ def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes
         newest = max(item[2] for item in prepared)
         families = disclosure_families(families, live_scheme_ids(db, families, newest))
     matched = unmatched = written = 0
+    archive_files = []
     with db.begin_nested():
         for filename, data, disclosed, members in prepared:
+            file_written = 0
             file = LocatedFile(data, 'manual:'+filename, disclosed)
             # ZIP member filenames identify schemes, never the disclosure date.
             is_zip = len(members) > 1 or members[0][0] != filename
@@ -109,10 +115,17 @@ def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes
                         unmatched += 1
                         continue
                     family, method, confidence = match
-                    written += write_disclosure_batch(db, family, disclosed, amc_name,
+                    count = write_disclosure_batch(db, family, disclosed, amc_name,
                         'manual:'+filename, sheet.holdings, method, confidence,
                         declared_total=sheet.declared_total, footer=sheet.footer)
+                    written += count
+                    file_written += count
                     matched += 1
+            if file_written:
+                archive_files.append((filename, data, disclosed))
+    for filename, data, disclosed in archive_files:
+        if not client.save_raw_disclosure(amc_name, disclosed, filename, data) and os.getenv('PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET'):
+            degraded.record_degraded('AMC holdings', 'storage_failed', amc_name)
     if written:
         for period in sorted({item[2] for item in prepared}):
             for line in debt_house_alerts(db, amc_name, period, since=started):
