@@ -104,7 +104,8 @@ def _seed(url):
         _batch(db, b1, TARGET, Status.FAILED,
                errors=[{"sheet": "Beta Value", "reason": "failed_sum_check", "detail": "total 87.2"}])
         _batch(db, b1, PRIOR, Status.WRITTEN)
-        _batch(db, b2, TARGET, Status.WRITTEN)
+        # A bad re-read kept the good holdings: still written, and the reason is stored.
+        _batch(db, b2, TARGET, Status.WRITTEN, errors=[{"kept_previous": True, "failed_source_url": "x"}])
         _batch(db, b2, PRIOR, Status.WRITTEN)
         _batch(db, b3, TARGET, Status.FAILED, errors=None)
         # Imported in November but dated in September: the file's own date decides, so it is stale.
@@ -197,7 +198,8 @@ def test_e4_stale_uses_as_of_date_not_import_date(database_url, tmp_path):
 def test_e5_lists_parse_errors_per_failed_batch(database_url, tmp_path):
     rows = _read(_run(database_url, tmp_path)["E5"])
     got = {r["scheme_name"]: r for r in rows}
-    assert set(got) == {"Beta Value Fund - Direct", "Beta Gilt Fund - Direct"}   # failed batches only
+    # Failed batches, and written ones whose last re-read failed.
+    assert set(got) == {"Beta Value Fund - Direct", "Beta Gilt Fund - Direct", "Beta Bond Fund - Direct"}
     assert "failed_sum_check" in got["Beta Value Fund - Direct"]["parse_errors"]
     assert got["Beta Value Fund - Direct"]["as_of_date"] == "2026-10-31"
     assert got["Beta Value Fund - Direct"]["source_kind"] in ("automatic", "manual", "unknown")

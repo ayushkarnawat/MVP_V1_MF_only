@@ -1,3 +1,4 @@
+from dataclasses import replace
 # backend/tests/services/analytics/test_portfolio_disclosure_resolvers.py
 from app.services.analytics.portfolio_disclosure_resolvers import (
     AMC_DISCLOSURE_RESOLVERS, DisclosureFileShape, DisclosureResolverKind,
@@ -110,7 +111,7 @@ def test_captured_chains_and_payloads_are_deferred_with_evidence_notes():
             "Bank of India", "Taurus"]
     for amc in amcs:
         entry = AMC_DISCLOSURE_RESOLVERS[f"{amc} Mutual Fund"]
-        assert entry.kind is DisclosureResolverKind.JSON_API
+        assert entry.kind is (DisclosureResolverKind.MANUAL if amc in {'Bajaj Finserv', 'Trust', 'WhiteOak Capital'} else DisclosureResolverKind.JSON_API)
         assert "Capture 2026-10-13" in entry.note
         assert "Task 11" in entry.note
 
@@ -133,9 +134,9 @@ def test_run3_scoped_locators_are_implemented_and_have_captured_requests():
               "WhiteOak Capital": "whiteoak", "ICICI Prudential": "icici", "UTI": "uti"}
     for amc, locator in scoped.items():
         entry = AMC_DISCLOSURE_RESOLVERS[f"{amc} Mutual Fund"]
-        assert entry.kind is DisclosureResolverKind.JSON_API
+        assert entry.kind is (DisclosureResolverKind.MANUAL if amc in {'Bajaj Finserv', 'Trust', 'WhiteOak Capital'} else DisclosureResolverKind.JSON_API)
         assert entry.custom_locator == locator and locator in client._CUSTOM_LOCATORS
-        assert entry.file_shape is not None and client._is_locate_implemented(entry)
+        assert entry.file_shape is not None and client._is_locate_implemented(replace(entry, kind=DisclosureResolverKind.JSON_API))
         assert "Capture 2026-10-13" in entry.note and "NEEDS LIVE VERIFICATION" not in entry.note
         assert entry.endpoint_url
     assert AMC_DISCLOSURE_RESOLVERS["Taurus Mutual Fund"].cadence == "half_yearly"
@@ -159,3 +160,12 @@ def test_run3b_every_nonmanual_registry_row_is_implemented():
         entry = AMC_DISCLOSURE_RESOLVERS[name+' Mutual Fund']
         assert entry.custom_locator == key and key in client._CUSTOM_LOCATORS
         assert entry.cadence == 'monthly' and entry.file_shape is not None
+
+
+def test_f3_four_houses_are_by_hand():
+    assert all(AMC_DISCLOSURE_RESOLVERS[n].kind is DisclosureResolverKind.MANUAL for n in
+        ('Bajaj Finserv Mutual Fund', 'WhiteOak Capital Mutual Fund', 'Trust Mutual Fund', 'Angel One Mutual Fund'))
+
+
+def test_f10_bandhan_page():
+    assert AMC_DISCLOSURE_RESOLVERS['Bandhan Mutual Fund'].landing_url == 'https://bandhanmutual.com/statutory-disclosures/scheme-portfolios'
