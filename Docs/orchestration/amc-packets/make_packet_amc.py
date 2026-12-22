@@ -26,6 +26,11 @@ HOUSE_RULES = """## House rules, checked by the Admin's own guard tests
 - No `any`, `console`, `Intl.`, `parseFloat` or `toFixed`. For dates use `toLocaleDateString` and `toLocaleTimeString` with `timeZone: "Asia/Kolkata"`; a plain date such as `2026-12-31` is read and shown in UTC.
 - Class names start with `amc-`. Never `ad-`, `ads-` or `ad_`: ad blockers hide them.
 - Nothing is imported from another feature's folder. Sample data is imported by tests only.
+- A table's own `td` colour beats a single class: write a muted cell as `.amc-x-table td.amc-muted`, and check every grey text in the element table this way.
+- `index.css` hides the border of every focused input inside a `div`. An input of yours sets its focus border and shadow with `!important`.
+- The panel's parts already exist in `panel/`: `PanelShell`, `PanelButton`, `ResultLine`, `panel.css` (`amc-sec`, `amc-hint`, `amc-mu2`, `amc-er`, `amc-next-actions`, the tone classes). Reuse them; never copy or edit them.
+
+**Your report goes into ONE fenced code block** (three backticks), so that it can be copied with one click. Nothing before or after the block.
 
 **How to work:** use the file tools only. Run no shell command and no git command; this machine blocks them and a blocked command stops the task. Claude runs the tests, types, lint and the comparison with the pictures. Read the test file first: it is the contract, and if it disagrees with this packet, follow the test and say so in the report. Do not stop for a small doubt: build everything else and list the doubt."""
 SHELL = ("sb", "chrome")  # the live sidebar; the drawn browser bar
