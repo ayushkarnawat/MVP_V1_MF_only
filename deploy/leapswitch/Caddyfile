@@ -73,6 +73,9 @@ admin.unifolio.in {
     encode gzip
     header X-Robots-Tag "noindex, nofollow"
     handle /admin/api/* {
+        request_body {
+            max_size 64MB
+        }
         reverse_proxy backend:8000
     }
     handle {

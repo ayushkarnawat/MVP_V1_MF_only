@@ -1,7 +1,7 @@
 """Human-downloaded portfolio intake; shared parsing/matching/writing pipeline.
 
-The batch date comes only from --as-of or the outer filename. Dates inside ZIP
-member names never override it. Non-month-end dates require --allow-any-date;
+The printed sheet date is checked against --as-of or the outer filename. Dates
+inside ZIP member names never override it. Non-month-end dates require --allow-any-date;
 --allow-old never permits a future date.
 """
 from __future__ import annotations
@@ -9,6 +9,8 @@ from __future__ import annotations
 import io
 import os
 import zipfile
+from dataclasses import dataclass, field
+from decimal import Decimal
 from datetime import date, datetime, timedelta, timezone
 from pathlib import PureWindowsPath
 
@@ -22,9 +24,115 @@ from app.services.analytics.amfi_factsheet_client import build_families
 from app.services.analytics.portfolio_disclosure_client import _alert, _filename_as_of_date, _latest_month_end, _plan_matches, LocatedFile
 from app.services.analytics.debt_file_alerts import debt_house_alerts
 from app.services.analytics.portfolio_disclosure_matching import disclosure_families, live_scheme_ids
-from app.services.analytics.portfolio_disclosure_parsing import extract_zip_members, parse_workbook, read_index_sheet, sniff_workbook_format
+from app.services.analytics.portfolio_disclosure_parsing import ParsedSheet, extract_zip_members, parse_workbook, read_index_sheet, sniff_workbook_format
 from app.services.analytics.portfolio_disclosure_resolvers import AMC_DISCLOSURE_RESOLVERS, DisclosureResolverKind
-from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch
+from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch, declared_total_reconciles
+from app.schemas.pipelines import FileResult, SheetRow, UnmatchedSheet, WeightFailure
+
+
+@dataclass(frozen=True)
+class FileOutcome:
+    name: str
+    result: FileResult
+    reason: str | None
+    date_found: date | None
+    date_from: str | None
+    other_house: str | None
+
+
+@dataclass
+class ManualImportResult:
+    outcomes: list[FileOutcome] = field(default_factory=list)
+    matched: int = 0
+    unmatched: list[UnmatchedSheet] = field(default_factory=list)
+    sheets: list[SheetRow] = field(default_factory=list)
+    weight_failures: list[WeightFailure] = field(default_factory=list)
+
+
+def import_manual_files_detailed(db: Session, amc_name: str, files: list[tuple[str, bytes]], *,
+                                as_of: date, today: date, source_tag: str, quiet: bool) -> ManualImportResult:
+    result = ManualImportResult()
+    families = build_families(db.query(Scheme).filter_by(amc_name=amc_name, is_active=True).all())
+    families = disclosure_families(families, live_scheme_ids(db, families, as_of))
+    for filename, data in files:
+        disclosed = None
+        date_from = None
+        other_house = None
+        code: FileResult = 'ok'
+        try:
+            try:
+                sniff_workbook_format(data)
+                members = [(filename, data)]
+            except ValueError:
+                members = extract_zip_members(data)
+            parsed = [(name, parse_workbook(body), read_index_sheet(body)) for name, body in members]
+            sheets = [sheet for _, group, _ in parsed for sheet in group]
+            if not members or any(sheet.error for sheet in sheets):
+                code = 'unreadable'
+            elif not any(sheet.holdings for sheet in sheets):
+                code = 'no_table'
+        except Exception:
+            code = 'unreadable'
+        if code != 'ok':
+            result.outcomes.append(FileOutcome(filename, code, code, None, None, None))
+            continue
+        located = LocatedFile(data, 'manual:' + filename, as_of)
+        matching = [(name if len(parsed) > 1 or name != filename else located.source_url, group, index)
+                    for name, group, index in parsed]
+        plan = _plan_matches(located, amc_name, families, matching)
+        if not plan or any(amc_name.split(' Mutual Fund')[0].casefold() not in sheet.sheet_name.casefold() for sheet in sheets if sheet.holdings):
+            houses = db.query(Scheme.amc_name).filter(Scheme.is_active.is_(True), Scheme.amc_name != amc_name).distinct()
+            for (house,) in houses:
+                if house not in AMC_DISCLOSURE_RESOLVERS:
+                    continue
+                # The name is looked for first: building every house's funds for each file took minutes for 77 files.
+                if not any(house.split(' Mutual Fund')[0].casefold() in sheet.sheet_name.casefold()
+                           for sheet in sheets if sheet.holdings):
+                    continue
+                others = build_families(db.query(Scheme).filter_by(amc_name=house, is_active=True).all())
+                if _plan_matches(located, house, others, matching):
+                    other_house, code = house, 'wrong_house'
+                    break
+        try:
+            disclosed, date_from = check_file_date(filename, None, sheets)
+            if disclosed is None:
+                disclosed = _filename_as_of_date('https://manual.invalid/' + filename)
+                date_from = 'file_name'
+            if disclosed is None or (disclosed.year, disclosed.month) != (as_of.year, as_of.month) or disclosed > today:
+                if code == 'ok':
+                    code = 'wrong_month'
+        except ValueError:
+            if code == 'ok':
+                code = 'wrong_month'
+        result.outcomes.append(FileOutcome(filename, code, None if code == 'ok' else code,
+                                           disclosed, date_from, other_house))
+        if code != 'ok':
+            continue
+        for member, group, _ in matching:
+            for sheet in group:
+                if not sheet.holdings:
+                    continue
+                match = plan.get((member, sheet.sheet_name))
+                total = sum((h.pct_to_nav for h in sheet.holdings), Decimal('0'))
+                name = match[0].schemes[0].name if match else None
+                result.sheets.append(SheetRow(file=filename, sheet=sheet.sheet_name, scheme=name,
+                                              rows=len(sheet.holdings), our_total=f'{total:.1f}'))
+                if match is None:
+                    result.unmatched.append(UnmatchedSheet(file=filename, sheet=sheet.sheet_name))
+                    continue
+                result.matched += 1
+                valid = (declared_total_reconciles(sheet.holdings, sheet.declared_total) if sheet.declared_total is not None
+                         else Decimal('90') <= total <= Decimal('101'))
+                if not valid:
+                    result.weight_failures.append(WeightFailure(scheme=name, our_total=f'{total:.1f}',
+                        file_total=f'{sheet.declared_total:.1f}' if sheet.declared_total is not None else None, is_new=True))
+                    continue
+                family, method, confidence = match
+                write_disclosure_batch(db, family, as_of, amc_name, source_tag + filename,
+                    sheet.holdings, method, confidence, declared_total=sheet.declared_total, footer=sheet.footer)
+        if not quiet:
+            client.save_raw_disclosure(amc_name, as_of, filename, data)
+    return result
 
 
 def ensure_manual_queue_rows(db: Session, today: date) -> int:
@@ -50,6 +158,17 @@ def manual_queue_summary(db: Session, today: date | None = None) -> dict[str, in
     return result
 
 
+def check_file_date(filename: str, named: date | None, sheets: list[ParsedSheet]) -> tuple[date | None, str]:
+    dates = sorted({client._sheet_disclosure_date(sheet.as_on) for sheet in sheets if sheet.holdings and sheet.as_on is not None})
+    if len(dates) > 1:
+        raise ValueError(f'{filename}: has two different dates, {dates[0]:%d %B %Y} and {dates[1]:%d %B %Y}')
+    if not dates:
+        return named, 'file_name'
+    if named is not None and dates[0] != named:
+        raise ValueError(f'{filename}: the file says {dates[0]:%d %B %Y}, expected {named:%d %B %Y}')
+    return dates[0], 'sheet'
+
+
 def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes]],
                         as_of: date | None, today: date, *, allow_old: bool = False, allow_any_date: bool = False) -> dict[str, int]:
     client._RAW_ARCHIVE_DISABLED = False
@@ -65,13 +184,7 @@ def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes
         filename = PureWindowsPath(filename).name
         if not filename.lower().endswith(('.xls', '.xlsx', '.zip')):
             raise ValueError(f'{filename}: expected .xls/.xlsx/.zip')
-        disclosed = as_of or _filename_as_of_date('https://manual.invalid/'+filename)
-        if disclosed is None:
-            raise ValueError(f'{filename}: date missing; supply --as-of')
-        if not allow_any_date and (disclosed + timedelta(days=1)).day != 1:
-            raise ValueError(f'{filename}: expected a month-end date; use --allow-any-date for an intentional non-month-end import')
-        if disclosed > today or (not allow_old and (today-disclosed).days > 45):
-            raise ValueError(f'{filename}: future or more than 45 days old; --allow-old permits old dates only')
+        named = as_of or _filename_as_of_date('https://manual.invalid/'+filename)
         try:
             sniff_workbook_format(data)
         except ValueError:
@@ -89,6 +202,16 @@ def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes
             if not sheets or any(sheet.error for sheet in sheets):
                 raise ValueError(f'{filename}/{member}: unreadable workbook/sheet')
             sheets_with_maps.append((member, sheets, read_index_sheet(body)))
+        disclosed, _ = check_file_date(filename, None if allow_any_date else named,
+                                      [sheet for _, sheets, _ in sheets_with_maps for sheet in sheets])
+        if allow_any_date and named is not None:
+            disclosed = named
+        if disclosed is None:
+            raise ValueError(f'{filename}: date missing; supply --as-of')
+        if not allow_any_date and (disclosed + timedelta(days=1)).day != 1:
+            raise ValueError(f'{filename}: expected a month-end date; use --allow-any-date for an intentional non-month-end import')
+        if disclosed > today or (not allow_old and (today-disclosed).days > 45):
+            raise ValueError(f'{filename}: future or more than 45 days old; --allow-old permits old dates only')
         prepared.append((filename, data, disclosed, sheets_with_maps))
     families = build_families(db.query(Scheme).filter_by(amc_name=amc_name, is_active=True).all())
     # Liveness is judged against the newest month in this upload.
