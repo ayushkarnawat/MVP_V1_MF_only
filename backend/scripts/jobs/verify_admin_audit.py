@@ -1,6 +1,7 @@
 import sys
-from datetime import date
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -40,7 +41,7 @@ def main() -> int:
                 print("Audit alert delivery failed.", file=sys.stderr)
         try:
             with SessionLocal() as db:
-                run_due_reminders(db, date.today())
+                run_due_reminders(db, datetime.now(ZoneInfo("Asia/Kolkata")).date())
                 db.commit()
         except Exception:
             print("Reminder delivery failed.", file=sys.stderr)

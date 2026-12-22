@@ -9,6 +9,8 @@ from app.models.admin import AdminAuditLog, AdminAuditVerification, AdminUser
 from app.models.reference import FundScoreV2, Scheme
 from app.services.admin.audit import verify_chain
 
+import pytest
+
 
 def setup_reminders(db, monkeypatch, *, second_month=False):
     assert importlib.util.find_spec("app.services.admin.reminders") is not None, "Reminder service is missing"
@@ -113,3 +115,82 @@ def test_audit_job_still_succeeds_when_reminder_step_raises(db_session, monkeypa
     assert "invented-private" not in output.err
     assert json.loads(output.out.removeprefix("JOB_SUMMARY "))["chain_ok"] == 1
     assert db_session.scalar(select(AdminAuditVerification)).ok
+
+
+def setup_amc_reminder(db, monkeypatch, key="amc-2027-01-11"):
+    from app.models.admin_reminders import AdminReminder
+    from app.services.admin import reminders
+
+    row = AdminReminder(key=key, earliest_date=date.fromisoformat(key[4:]),
+                        message="Have the December holdings arrived?\n1. Check each house.\n2. Check the email.",
+                        condition_key="always", recipient="team")
+    db.add(row)
+    db.commit()
+    sent = []
+
+    class Mailbox:
+        def send_email(self, **message):
+            sent.append(message)
+
+    monkeypatch.setenv("OPS_ALERT_EMAIL", "a@x.in,b@x.in,c@x.in")
+    monkeypatch.setattr(reminders, "get_email_provider", Mailbox)
+    return reminders, row, sent
+
+
+def test_reminder_always_condition_goes_to_the_team(db_session, monkeypatch):
+    service, row, sent = setup_amc_reminder(db_session, monkeypatch)
+    assert service.run_due_reminders(db_session, today=date(2027, 1, 10)) == []
+    assert service.run_due_reminders(db_session, today=date(2027, 1, 11)) == [row.key]
+    assert sent[0]["to"] == "a@x.in,b@x.in,c@x.in"
+    assert row.sent_at is not None
+    assert service.run_due_reminders(db_session, today=date(2027, 1, 11)) == []
+    assert len(sent) == 1
+
+
+def test_reminder_subject_is_the_first_line(db_session, monkeypatch):
+    service, _, sent = setup_amc_reminder(db_session, monkeypatch)
+    service.run_due_reminders(db_session, today=date(2027, 1, 11))
+    assert sent and sent[0]["subject"] == "Unifolio data check: Have the December holdings arrived?"
+    assert sent[0]["body"] == "1. Check each house.\n2. Check the email."
+
+
+def test_reminder_uses_the_india_date(db_session, monkeypatch):
+    from contextlib import nullcontext
+    from datetime import datetime, timezone
+    from scripts.jobs import verify_admin_audit as job
+
+    service, row, sent = setup_amc_reminder(db_session, monkeypatch, "amc-2026-12-31")
+    received_dates = []
+
+    def run(db, today):
+        received_dates.append(today)
+        return service.run_due_reminders(db, today)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 30, 20, 50, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(job, "datetime", Clock, raising=False)
+    monkeypatch.setattr(job, "SessionLocal", lambda: nullcontext(db_session))
+    monkeypatch.setattr(job, "run_due_reminders", run)
+    assert job.main() == 0
+    assert received_dates == [date(2026, 12, 31)]
+    assert sent and row.sent_at is not None
+
+
+def test_amc_failed_send_is_not_marked_sent(db_session, monkeypatch):
+    service, row, sent = setup_amc_reminder(db_session, monkeypatch)
+
+    class FailedMailbox:
+        def send_email(self, **message):
+            raise RuntimeError("Delivery failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "get_email_provider", FailedMailbox)
+        with pytest.raises(RuntimeError, match="Delivery failed"):
+            service.run_due_reminders(db_session, today=date(2027, 1, 11))
+    assert row.sent_at is None
+    assert db_session.scalar(select(AdminAuditLog)) is None
+    assert service.run_due_reminders(db_session, today=date(2027, 1, 11)) == [row.key]
+    assert len(sent) == 1
