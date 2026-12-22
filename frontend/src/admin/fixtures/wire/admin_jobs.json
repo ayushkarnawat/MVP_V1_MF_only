@@ -466,7 +466,7 @@
       "job": "portfolio-disclosures-daily",
       "last_run_at": null,
       "next_at": "2026-12-05T00:15:00Z",
-      "schedule_text": "05:45, days 1–20",
+      "schedule_text": "05:45, days 1–25",
       "status": "ok",
       "took_seconds": null,
       "warnings": []

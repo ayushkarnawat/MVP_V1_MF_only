@@ -16,6 +16,8 @@ deployed by the manager on 18 Dec 2026, no migration in that release; since 21 D
 the automated half is done and passed; the owner's 45-minute manual list (M-01 to M-23) is the open gate.
 No production environment exists.
 
+**22 Dec 2026:** AMC pipelines Release 1 (Alembic head **0101**) is merged into `leapswitch-redesign` but **not deployed**; staging still runs `qa-fixes-rc2`. It must be on staging before the 02:20 run of 31 Dec. Releases 2 and 3 are being built on `batch/amc-*` branches; see `Docs/superpowers/plans/2026-12-22-amc-pipelines-master-plan.md` and `Docs/orchestration/delegation-log.md`.
+
 ## 2. What is built (modules)
 
 Product: a mutual-fund-led wealth platform for Indian households. Stack: React + Vite SPA (plus a separate Admin SPA), FastAPI

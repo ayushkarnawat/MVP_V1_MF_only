@@ -458,3 +458,10 @@ def test_banner_direction_matches_combined_exposure(assembly):
         assembly.batch(index, [("INE009A01010", "Shared Stock", after, "IT")])
     banner = assembly.build().funds[0].exposure_banner
     assert (banner.before, banner.after, banner.direction) == (Decimal("1.9"), Decimal("1.5"), "fell")
+
+
+def test_a_by_hand_house_with_other_funds_stored_is_not_called_unreadable():
+    house = next(name for name, entry in fund_xray.AMC_DISCLOSURE_RESOLVERS.items()
+                 if entry.kind == fund_xray.DisclosureResolverKind.MANUAL)
+    assert "does not publish" in fund_xray._unavailable_reason(house)
+    assert fund_xray._unavailable_reason(house, {house}) == f"No stored holdings are available from {house} yet."

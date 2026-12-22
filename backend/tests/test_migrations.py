@@ -4,7 +4,50 @@ from pathlib import Path
 
 import pytest
 
-HEAD_REVISION = "0100"
+HEAD_REVISION = "0101"
+
+
+def test_migration_adds_seven_rows_and_downgrade_removes_only_them(monkeypatch):
+    import importlib.util
+    import re
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, text
+
+    root = Path(__file__).resolve().parents[1]
+
+    def load(name):
+        spec = importlib.util.spec_from_file_location(name, root / "alembic/versions" / name)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    migration = load("0101_january_reminders.py")
+    assert (migration.revision, migration.down_revision) == ("0101", "0100")
+    previous = load("0098_admin_reminders.py")
+    plan = (root.parent / "Docs/superpowers/plans/2026-12-22-amc-pipelines-backend-plan.md").read_text(encoding="utf-8")
+    appendix = plan.split("## Appendix: reminder text for Task R1-5", 1)[1]
+    approved = re.findall(r"\*\*(\d{4}-\d{2}-\d{2})\*\* ([^\n]+)\n\n```text\n(.*?)\n```", appendix, re.S)
+    assert len(approved) == 7
+    engine = create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            operations = Operations(MigrationContext.configure(connection))
+            monkeypatch.setattr(previous, "op", operations)
+            previous.upgrade()
+            connection.execute(text("INSERT INTO admin_reminders (key, message, earliest_date, condition_key, recipient) "
+                                    "VALUES ('amc-unrelated', 'Keep me', '2027-03-01', 'always', 'team')"))
+            before = connection.execute(text("SELECT * FROM admin_reminders ORDER BY key")).all()
+            monkeypatch.setattr(migration, "op", operations)
+            migration.upgrade()
+            rows = connection.execute(text("SELECT key, message, earliest_date, condition_key, recipient, sent_at "
+                                           "FROM admin_reminders WHERE key != 'amc-unrelated' AND key LIKE 'amc-%' ORDER BY key")).all()
+            assert rows == [(f"amc-{day}", f"{subject}\n{body}\n", day, "always", "team", None)
+                            for day, subject, body in approved]
+            migration.downgrade()
+            assert connection.execute(text("SELECT * FROM admin_reminders ORDER BY key")).all() == before
+    finally:
+        engine.dispose()
 
 
 DEBT_P1_COLUMNS = {"rating_raw", "rating_bucket", "ytm", "maturity_date", "instrument_kind"}

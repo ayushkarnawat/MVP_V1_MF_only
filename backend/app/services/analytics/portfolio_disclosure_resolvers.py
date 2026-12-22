@@ -103,7 +103,7 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
         link_pattern='Monthly_Portfolio_Disclosure',
     ),
     'Angel One Mutual Fund': DisclosureResolverEntry(
-        kind=DisclosureResolverKind.STATIC_REGEX,
+        kind=DisclosureResolverKind.MANUAL,
         file_shape=DisclosureFileShape.MULTI_FILE_SINGLE_SCHEME,
         landing_url='https://www.angelonemf.com/downloads',
         link_pattern='monthly-portfolio',
@@ -209,7 +209,7 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
     ),
     'Bandhan Mutual Fund': DisclosureResolverEntry(
         kind=DisclosureResolverKind.MANUAL,
-        landing_url='https://bandhanmutual.com/downloads/portfolio-summary/monthly',
+        landing_url='https://bandhanmutual.com/statutory-disclosures/scheme-portfolios',
         note='Capture 2026-10-13: "the listing that names it is an AES-encrypted API".',
     ),
     'Jio BlackRock Mutual Fund': DisclosureResolverEntry(
@@ -266,7 +266,7 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
         note="Capture 2026-10-13 / Task 11b: POST statutorydisclosures.aspx/displaydisclouser {id:'2026',cat:'MONTHLY PORTFOLIO'}, then displaydisclouser1/2 FUND - WISE; d HTML -> /Admin/disclouser/; combined and per-fund files.",
     ),
     'Bajaj Finserv Mutual Fund': DisclosureResolverEntry(
-        kind=DisclosureResolverKind.JSON_API,
+        kind=DisclosureResolverKind.MANUAL,
         file_shape=DisclosureFileShape.SINGLE_WORKBOOK_MULTI_SHEET,
         landing_url='https://www.bajajamc.com/downloads?tab=portfolio',
         endpoint_url='https://www.bajajamc.com/wp-admin/admin-ajax.php',
@@ -401,7 +401,7 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
         note='Capture 2026-10-13 / Task 11a: POST www.boimf.in/AjaxService.asmx/GetDocuments; case-sensitive folderName="MONTHLY PORTFOLIO"; decode d JSON string -> Documents[].FolderUrl/DocName; Index translation remains 11b.',
     ),
     'Trust Mutual Fund': DisclosureResolverEntry(
-        kind=DisclosureResolverKind.JSON_API,
+        kind=DisclosureResolverKind.MANUAL,
         file_shape=DisclosureFileShape.SINGLE_WORKBOOK_MULTI_SHEET,
         endpoint_url='https://www.trustmf.com/api/api/Trust/GetData',
         response_json_path='resultSetArray',
@@ -465,7 +465,7 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
         note='Capture 2026-10-13 / Task 11a: GET /financials/portfolio select ids; field_hy_portfolio_year_target_id=562 (2026), field_hy_portfolio_month_target_id=435 (March)/436 (September); September empty; March xlsx href has leading space.',
     ),
     'WhiteOak Capital Mutual Fund': DisclosureResolverEntry(
-        kind=DisclosureResolverKind.JSON_API,
+        kind=DisclosureResolverKind.MANUAL,
         file_shape=DisclosureFileShape.MULTI_FILE_SINGLE_SCHEME,
         custom_locator='whiteoak',
         landing_url='https://mf.whiteoakamc.com/regulatory-disclosures/scheme-portfolios',

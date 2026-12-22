@@ -9,6 +9,7 @@ from app.models.admin_reminders import AdminReminder
 from app.models.reference import FundScoreV2
 from app.services.admin.audit import _lock_writer, audit_system
 from app.services.auth.email_provider import get_email_provider
+from app.services.admin.recipients import alert_recipients
 
 
 def run_due_reminders(db: Session, today: date) -> list[str]:
@@ -22,17 +23,21 @@ def run_due_reminders(db: Session, today: date) -> list[str]:
         ).order_by(AdminReminder.earliest_date, AdminReminder.key).with_for_update()).all()
         if not due:
             return sent
-        dates = db.scalars(select(FundScoreV2.as_of).where(
-            FundScoreV2.status == "PUBLISHED", FundScoreV2.as_of <= today,
-        ).distinct()).all()
-        months = len({(value.year, value.month) for value in dates})
-        conditions = {"published_score_months>=2": months >= 2, "published_score_months<2": months < 2}
+        conditions = {"always": True}
         for reminder in due:
+            if reminder.condition_key in ("published_score_months>=2", "published_score_months<2") and len(conditions) == 1:
+                dates = db.scalars(select(FundScoreV2.as_of).where(
+                    FundScoreV2.status == "PUBLISHED", FundScoreV2.as_of <= today,
+                ).distinct()).all()
+                months = len({(value.year, value.month) for value in dates})
+                conditions.update({"published_score_months>=2": months >= 2, "published_score_months<2": months < 2})
             # An unknown condition key must skip that reminder, never stop the others or fail the audit job.
             if not conditions.get(reminder.condition_key, False):
                 continue
             recipient = reminder.recipient
-            if recipient == "owner":
+            if recipient == "team":
+                recipient = ",".join(alert_recipients(db))
+            elif recipient == "owner":
                 recipient = ",".join(db.scalars(select(AdminUser.email).where(
                     AdminUser.role == "owner", AdminUser.status == "active",
                 ).order_by(AdminUser.email)))
@@ -40,7 +45,11 @@ def run_due_reminders(db: Session, today: date) -> list[str]:
                 continue
             subject = ("Test the Scorer insight line: two months of scores now exist"
                        if reminder.key == "scorer-insight-line" else reminder.message)
-            get_email_provider().send_email(to=recipient, subject=subject, body=reminder.message)
+            body = reminder.message
+            if reminder.key.startswith("amc-"):
+                first_line, _, body = reminder.message.partition("\n")
+                subject = "Unifolio data check: " + first_line
+            get_email_provider().send_email(to=recipient, subject=subject, body=body)
             reminder.sent_at = datetime.now(timezone.utc)
             audit_system(db, "admin_reminder.sent", reminder.key,
                          after={"key": reminder.key}, reason="Due admin reminder sent")

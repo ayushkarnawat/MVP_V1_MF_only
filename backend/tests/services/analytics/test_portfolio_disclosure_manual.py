@@ -72,9 +72,9 @@ def test_invalid_call_writes_nothing(db_session, files, as_of, allow_old):
     assert db_session.query(DisclosureBatch).count() == 0
 
 
-def test_non_manual_rejected(db_session):
-    with pytest.raises(ValueError, match='manual'):
-        manual.import_manual_files(db_session, 'Axis Mutual Fund', [], None, date(2026, 10, 3))
+def test_f3_unknown_house_refused(db_session):
+    with pytest.raises(ValueError, match='known fund house'):
+        manual.import_manual_files(db_session, 'Unknown Mutual Fund', [], None, date(2026, 10, 3))
 
 
 def test_old_date_requires_override_and_empty_input_rejected(db_session):
@@ -197,3 +197,112 @@ def test_run4c_manual_duplicate_title_writes_neither(db_session,caplog):
     result=manual.import_manual_files(db_session,'ITI Mutual Fund',[('file.xlsx',buf.getvalue())],date(2026,9,30),date(2026,10,3))
     assert result=={'matched':0,'unmatched':2,'schemes_written':0}
     assert db_session.query(DisclosureBatch).count()==0 and 'reason=duplicate_match' in caplog.text
+
+
+def test_f3_automatic_house_loads_by_hand_and_stays_automatic(db_session):
+    from app.services.analytics.portfolio_disclosure_resolvers import AMC_DISCLOSURE_RESOLVERS, DisclosureResolverKind
+    seed(db_session, 'SBI Flexi Cap Fund', 'SBI Mutual Fund')
+    result = manual.import_manual_files(db_session, 'SBI Mutual Fund',
+        [('portfolio.xlsx', workbook('SBI Flexi Cap Fund'))], date(2026, 11, 30), date(2026, 12, 29))
+    assert result['schemes_written'] == 1
+    assert AMC_DISCLOSURE_RESOLVERS['SBI Mutual Fund'].kind is DisclosureResolverKind.JSON_API
+
+
+def test_f3_daily_job_keeps_the_by_hand_month(db_session, monkeypatch):
+    import asyncio
+    from app.services.analytics import portfolio_disclosure_client as client
+    seed(db_session, 'SBI Flexi Cap Fund', 'SBI Mutual Fund')
+    manual.import_manual_files(db_session, 'SBI Mutual Fund',
+        [('portfolio.xlsx', workbook('SBI Flexi Cap Fund'))], date(2026, 11, 30), date(2026, 12, 29))
+    before = [(b.id, b.status, b.source_url) for b in db_session.query(DisclosureBatch)]
+    async def no_files(*args, **kwargs):
+        if False:
+            yield
+    monkeypatch.setattr(client, '_iter_located_files', no_files)
+    monkeypatch.setattr(client, 'AMC_DISCLOSURE_RESOLVERS', {'SBI Mutual Fund': client.AMC_DISCLOSURE_RESOLVERS['SBI Mutual Fund']})
+    asyncio.run(client.refresh_portfolio_disclosures(db_session, today=date(2026, 12, 29)))
+    assert [(b.id, b.status, b.source_url) for b in db_session.query(DisclosureBatch)] == before
+    assert db_session.query(SchemeHolding).count() == 1
+
+
+def _run_daily_with_listed_file(db, monkeypatch, body, as_of=date(2026, 11, 30)):
+    import asyncio
+    from app.services.analytics import portfolio_disclosure_client as client
+    opened = []
+    async def listed(*args, **kwargs):
+        opened.append(as_of)
+        yield client.LocatedFile(body, 'https://house.test/november.xlsx', as_of)
+    monkeypatch.setattr(client, '_iter_located_files', listed)
+    monkeypatch.setattr(client, 'AMC_DISCLOSURE_RESOLVERS', {'SBI Mutual Fund': client.AMC_DISCLOSURE_RESOLVERS['SBI Mutual Fund']})
+    asyncio.run(client.refresh_portfolio_disclosures(db, today=date(2026, 12, 29)))
+    return opened
+
+
+def test_f3_daily_job_does_not_open_a_house_loaded_by_hand(db_session, monkeypatch):
+    seed(db_session, 'SBI Flexi Cap Fund', 'SBI Mutual Fund')
+    manual.import_manual_files(db_session, 'SBI Mutual Fund',
+        [('portfolio.xlsx', workbook('SBI Flexi Cap Fund'))], date(2026, 11, 30), date(2026, 12, 29))
+    assert _run_daily_with_listed_file(db_session, monkeypatch, workbook('SBI Flexi Cap Fund')) == []
+    assert db_session.query(DisclosureBatch).one().source_url == 'manual:portfolio.xlsx'
+
+
+@pytest.mark.parametrize('loaded', [date(2026, 11, 30), date(2026, 10, 31)])
+def test_f3_listed_file_fills_other_funds_but_keeps_the_by_hand_one(db_session, monkeypatch, loaded):
+    seed(db_session, 'SBI Flexi Cap Fund', 'SBI Mutual Fund')
+    manual.import_manual_files(db_session, 'SBI Mutual Fund',
+        [('portfolio.xlsx', workbook('SBI Flexi Cap Fund'))], loaded, date(2026, 12, 29), allow_old=True)
+    from app.models.reference import NavHistory, Scheme
+    seed(db_session, 'SBI Small Cap Fund', 'SBI Mutual Fund')
+    small = db_session.query(Scheme).filter_by(base_name='SBI Small Cap Fund').one()
+    db_session.add(NavHistory(scheme_id=small.id, date=loaded, nav=10))  # live, so the month is not complete
+    db_session.commit()
+    by_hand = db_session.query(DisclosureBatch).one().id
+    for name in ('SBI Flexi Cap Fund', 'SBI Small Cap Fund'):
+        assert _run_daily_with_listed_file(db_session, monkeypatch, workbook(name), loaded) == [loaded]
+    rows = {b.source_url: b.id for b in db_session.query(DisclosureBatch)}
+    assert rows['manual:portfolio.xlsx'] == by_hand
+    assert set(rows) == {'manual:portfolio.xlsx', 'https://house.test/november.xlsx'}
+
+
+@pytest.mark.parametrize('zipped', [False, True])
+def test_f11_by_hand_file_is_stored(db_session, monkeypatch, zipped):
+    import zipfile
+    from unittest.mock import Mock
+    from app.services.analytics import portfolio_disclosure_client as client
+    seed(db_session)
+    body = workbook()
+    filename = 'portfolio.xlsx'
+    if zipped:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as archive:
+            archive.writestr('holdings.xlsx', body)
+        body, filename = buf.getvalue(), 'portfolio.zip'
+    storage = Mock()
+    states = []
+    def store(**kwargs):
+        states.append((db_session.in_nested_transaction(), db_session.query(SchemeHolding).count()))
+    storage.put_object.side_effect = store
+    monkeypatch.setenv('PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET', 'test-private')
+    monkeypatch.setattr(client, 'build_s3_client', lambda: storage)
+    monkeypatch.setattr(client, '_RAW_ARCHIVE_DISABLED', True)
+    manual.import_manual_files(db_session, 'ITI Mutual Fund', [(filename, body)], date(2026, 11, 30), date(2026, 12, 29))
+    assert states == [(False, 1)]
+    storage.put_object.assert_called_once_with(Bucket='test-private', Key='portfolio-disclosures/iti-mutual-fund/2026-11/'+filename, Body=body)
+
+
+@pytest.mark.parametrize('bucket', [True, False])
+def test_f11_storage_failure_alerts_and_still_loads(db_session, monkeypatch, bucket):
+    from unittest.mock import Mock
+    from app.services.analytics import portfolio_disclosure_client as client
+    from app.services.admin import degraded
+    seed(db_session)
+    if bucket:
+        monkeypatch.setenv('PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET', 'test-private')
+    else:
+        monkeypatch.delenv('PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET', raising=False)
+    monkeypatch.setattr(client, 'build_s3_client', Mock(side_effect=RuntimeError('offline')))
+    calls = []
+    monkeypatch.setattr(degraded, 'record_degraded', lambda *args: calls.append(args))
+    result = manual.import_manual_files(db_session, 'ITI Mutual Fund', [('portfolio.xlsx', workbook())], date(2026, 11, 30), date(2026, 12, 29))
+    assert result['schemes_written'] == 1 and db_session.query(SchemeHolding).count() == 1
+    assert calls == ([('AMC holdings', 'storage_failed', 'ITI Mutual Fund')] if bucket else [])

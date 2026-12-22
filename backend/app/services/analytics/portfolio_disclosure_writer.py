@@ -69,6 +69,12 @@ def declared_total_reconciles(holdings: list[ParsedHolding], declared_total: Dec
     )
 
 
+def batch_failed(batch: DisclosureBatch) -> bool:
+    return batch.status is DisclosureBatchStatus.FAILED or any(
+        error.get("kept_previous") is True for error in (batch.parse_errors or [])
+    )
+
+
 def write_disclosure_batch(
     db: Session, family: FundFamily, as_of_date: date, amc_name: str, source_url: str,
     holdings: list[ParsedHolding], match_method: str, match_confidence: Decimal,
@@ -80,8 +86,8 @@ def write_disclosure_batch(
     across a fund's plan variants, the same precedent as attribute 04's
     `upsert_scheme_fund_managers`. Returns the number of scheme batches written.
 
-    A failed re-parse replaces the prior rows and marks the existing batch FAILED;
-    consumers read WRITTEN only. The refresh caller skips an already-WRITTEN URL.
+    A failed re-parse keeps the saved rows and records the failure; `batch_failed`
+    tells callers. The refresh caller skips an already-WRITTEN URL.
     """
     total_pct = sum((h.pct_to_nav for h in holdings), Decimal("0"))
     valid_total = total_pct.is_finite()
@@ -94,6 +100,13 @@ def write_disclosure_batch(
         if holdings and not parse_errors and valid_total
         else DisclosureBatchStatus.FAILED
     )
+    errors = list(parse_errors or [])
+    if not valid_total:
+        errors.append({
+            "error": "weights", "our_total": str(total_pct),
+            "file_total": str(declared_total) if declared_total is not None else None,
+            "rule": "declared±1.5" if declared_total is not None else "90-101",
+        })
     written = 0
     for scheme in family.schemes:
         batch = (
@@ -101,6 +114,10 @@ def write_disclosure_batch(
             .filter_by(scheme_id=scheme.id, as_of_date=as_of_date)
             .one_or_none()
         )
+        if (batch is not None and batch.status is DisclosureBatchStatus.WRITTEN
+                and status is DisclosureBatchStatus.FAILED):
+            batch.parse_errors = errors + [{"kept_previous": True, "failed_source_url": source_url}]
+            continue
         if batch is None:
             batch = DisclosureBatch(
                 id=uuid.uuid4(), scheme_id=scheme.id, as_of_date=as_of_date, amc_name=amc_name,
@@ -118,7 +135,7 @@ def write_disclosure_batch(
         batch.amc_name = amc_name
         batch.match_method = match_method
         batch.match_confidence = match_confidence
-        batch.parse_errors = parse_errors
+        batch.parse_errors = list(errors) if errors else None
         batch.status = status
         if status is DisclosureBatchStatus.WRITTEN:
             batch.raw_file_reference = None
