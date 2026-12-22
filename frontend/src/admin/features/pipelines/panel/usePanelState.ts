@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fileIdentity, wasSent, type FolderAccess } from "./folderPickup";
+import { fileIdentity, forgetSent, wasSent, type FolderAccess } from "./folderPickup";
 import { PanelApiError, type PanelApi } from "./panelApi";
 import type { DueItem, DueList, Intake, LocalNote, PanelUpload, Source } from "./types";
 import { uploadQueue, type UploadQueue } from "./uploadQueue";
@@ -15,6 +15,9 @@ export interface PanelState {
   keyInvalid: boolean;
   closed: string[];
   collecting: boolean;
+  folderState: "ready" | "ask" | "none" | null;
+  folderFiles: number;
+  busyElsewhere: boolean;
 }
 export interface PanelOptions { source: Source; subfolder: (item: DueItem) => string }
 export interface PanelActions {
@@ -29,21 +32,25 @@ export interface PanelActions {
   retry(name: string): Promise<void>;
   sendWaiting(): Promise<void>;
   clearFolder(): Promise<number>;
+  chooseFolder(force?: boolean): Promise<void>;
   back(): void;
   dropFiles(files: File[]): Promise<void>;
 }
 
 const initialState = (): PanelState => ({ due: null, intake: null, screen: "list", uploads: [], notes: [],
-  savedThisSession: [], offline: false, keyInvalid: false, closed: [], collecting: false });
+  savedThisSession: [], offline: false, keyInvalid: false, closed: [], collecting: false,
+  folderState: null, folderFiles: 0, busyElsewhere: false });
 const defaultOptions: PanelOptions = { source: "admin_collect", subfolder: () => "" };
 const houseKey = (item: DueItem) => `${item.kind}:${item.amc_name}`;
 type Later = Record<string, number>;
-function readLater(): Later {
+function readLater(key = "amc-later", fallback: Later = {}): Later {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem("amc-later") ?? "{}");
-    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-    return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, number] => typeof entry[1] === "number"));
-  } catch { return {}; }
+    const stored = localStorage.getItem(key);
+    if (stored === null) return fallback;
+    const value: unknown = JSON.parse(stored);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return fallback;
+    return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1])));
+  } catch { return fallback; }
 }
 function hasProblems(intake: Intake, notes: LocalNote[]): boolean {
   return intake.files.some(file => ["wrong_month", "wrong_house", "no_table", "unreadable"].includes(file.result)) ||
@@ -64,6 +71,8 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
   let polling = false;
   let pollController: AbortController | null = null;
   let queue: UploadQueue | null = null;
+  let queueId: number | null = null;
+  let queueGeneration = 0;
   let starting: Promise<Intake | null> | null = null;
   let pending: File[] = [];
   let checking = false;
@@ -73,7 +82,58 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
   let startedAt = 0;
   let scanGeneration = 0;
   let observations = new Map<string, { identity: string; at: number }>();
+  let starts = readLater("amc-started");
+  let lastSavedSub: string | null = null;
+  let folderCountGeneration = 0;
+  let releaseLock: (() => void) | null = null;
+  let lockEnded: Promise<unknown> = Promise.resolve();
+  const unsent = new Map<string, File[]>();
   const valid = (token: number) => active && generation === token;
+  const ended = (intake: Intake) => ["saved", "cancelled", "removed"].includes(intake.status);
+
+  function storeStarts() {
+    starts = Object.fromEntries(Object.entries(starts).sort((a, b) => a[1] - b[1]).slice(-100));
+    try { localStorage.setItem("amc-started", JSON.stringify(starts)); } catch { /* Keep start times for this session. */ }
+  }
+  async function folderStatus(token = generation) {
+    if (!folder) return;
+    try {
+      const folderState = await folder.state();
+      if (valid(token)) update({ folderState });
+    } catch (error) { failed(error, token); }
+  }
+  async function countFolder() {
+    const sub = lastSavedSub;
+    const token = ++folderCountGeneration;
+    if (!folder || sub === null) return;
+    try {
+      let folderFiles = 0;
+      for (const handle of await folder.list(sub)) if (wasSent(await handle.getFile())) folderFiles++;
+      if (active && token === folderCountGeneration) update({ folderFiles });
+    } catch (error) { failed(error, generation); }
+  }
+  async function refreshDue() {
+    const token = ++dueGeneration;
+    try {
+      const due = await api.due(state.due?.period);
+      if (!active || token !== dueGeneration) return;
+      serverDue = due;
+      update({ offline: false, keyInvalid: false });
+      reorderDue();
+    } catch (error) { if (token === dueGeneration) failed(error, generation); }
+  }
+  async function acquireLock(token: number, scanToken: number): Promise<boolean> {
+    if (typeof navigator === "undefined" || !navigator.locks) return true;
+    // One request after another: our own earlier lock is let go a moment after stopScanning, and would
+    // otherwise look like another tab.
+    return new Promise(resolve => {
+      lockEnded = lockEnded.then(() => navigator.locks.request("unifolio-collect", { ifAvailable: true }, async lock => {
+        if (!valid(token) || scanToken !== scanGeneration) { resolve(false); return; }
+        if (!lock) { update({ busyElsewhere: true }); resolve(false); return; }
+        await new Promise<void>(release => { releaseLock = release; resolve(true); });
+      })).catch(error => { failed(error, token); resolve(false); });
+    });
+  }
 
   function update(change: Partial<PanelState>) {
     if (!active) return;
@@ -84,10 +144,10 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
       evaluating = true;
       queueMicrotask(() => {
         evaluating = false;
-        if (!active || autoChecked || checking || starting || pending.length || !selected) return;
+        if (!active || state.keyInvalid || autoChecked || checking || starting || pending.length || !selected) return;
         const intake = state.intake;
         if (intake?.status === "open" && !intake.waiting && intake.error !== "check_stopped" &&
-          intake.expected_labels.length > 0 && intake.missing_labels.every(label => state.closed.includes(label)) && state.uploads.length === 0) {
+          intake.expected_labels.length > 0 && intake.missing_labels.every(label => state.closed.includes(label)) && state.uploads.length === 0 && !queue?.files().length) {
           autoChecked = true;
           void actions.checkNow();
         }
@@ -97,48 +157,90 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
   function failed(error: unknown, token: number) {
     if (!valid(token)) return;
     if (error instanceof PanelApiError) {
-      if (error.status === 401) update({ keyInvalid: true });
+      if (error.status === 401) {
+        actions.stop();
+        queue?.pause();
+        update({ keyInvalid: true });
+      }
       if (error.status === 0 || error.status >= 502 && error.status <= 504) update({ offline: true });
     }
   }
   function accept(intake: Intake, token: number) {
     if (!valid(token)) return;
+    if (queue && queueId !== intake.id) {
+      pending.push(...queue.files());
+      queue.dispose();
+      queue = null;
+      queueId = null;
+      queueGeneration++;
+      update({ uploads: [] });
+    }
     intakeRevision++;
     let screen = state.screen;
     if (intake.error !== "check_stopped") {
       if (intake.status === "saved") screen = "saved";
-      else if (hasProblems(intake, state.notes)) screen = "problems";
-      else if (intake.status === "ready" || intake.status === "needs_look") screen = "check";
+      else if (intake.status === "ready" || intake.status === "needs_look") screen = hasProblems(intake, state.notes) ? "problems" : "check";
       else screen = "collect";
     }
     const savedThisSession = intake.status === "saved" && !state.savedThisSession.some(saved => saved.id === intake.id)
       ? [...state.savedThisSession, intake] : state.savedThisSession;
     update({ intake: { ...intake, missing_labels: intake.missing_labels.filter(label => !state.closed.includes(label)) },
       screen, savedThisSession, offline: false, keyInvalid: false });
-    if (intake.status === "saved" || intake.status === "cancelled" || intake.status === "removed") actions.stop();
+    if (ended(intake)) {
+      actions.stop();
+      queue?.pause();
+    }
+    if (intake.status === "saved" && selected) {
+      lastSavedSub = options().subfolder(selected);
+      void countFolder();
+    }
   }
   function addNote(note: LocalNote) {
     const notes = [...state.notes.filter(row => row.kind !== note.kind || row.name !== note.name), note];
-    update({ notes, ...(note.kind === "duplicate" || state.screen === "collect" ? {} : { screen: "problems" as const }) });
+    const checked = state.intake?.status === "ready" || state.intake?.status === "needs_look";
+    update({ notes, ...(checked && state.intake && hasProblems(state.intake, notes) ? { screen: "problems" as const } : {}) });
   }
   function queueFor(intake: Intake): UploadQueue {
-    if (queue) return queue;
+    if (queue && queueId === intake.id) return queue;
+    queue?.dispose();
+    queueId = intake.id;
     const token = generation;
+    const queueToken = ++queueGeneration;
+    const current = () => valid(token) && queueGeneration === queueToken;
     queue = uploadQueue(api, intake.id, intake.period, options().source === "extension" ? selected?.page_url ?? null : null, {
-      uploads: uploads => { if (valid(token)) update({ uploads }); },
-      note: note => { if (valid(token)) addNote(note); },
-      result: result => accept(result.intake, token),
-      error: error => failed(error, token),
+      uploads: uploads => { if (current()) update({ uploads }); },
+      note: note => { if (current()) addNote(note); },
+      result: result => {
+        if (!current()) return;
+        const incoming = result.intake;
+        accept(state.intake?.status === "checking" && incoming.status === "open" ? {
+          ...state.intake, files: incoming.files, expected_labels: incoming.expected_labels, missing_labels: incoming.missing_labels,
+        } : incoming, token);
+      },
+      error: error => { if (current()) failed(error, token); },
     });
     return queue;
   }
   function stopScanning() {
+    releaseLock?.();
+    releaseLock = null;
     scanGeneration++;
     clearTimeout(scanTimer);
     scanTimer = undefined;
     observations.clear();
   }
+  const unsentKey = (item: DueItem) => `${state.due?.period ?? ""}:${houseKey(item)}`;
+  function forgetUnsent() {
+    queue?.dispose(true);
+    queue = null;
+    pending = [];
+  }
   function closeHouse() {
+    if (selected) {
+      const left = [...pending, ...(queue?.files() ?? [])];
+      if (left.length) unsent.set(unsentKey(selected), left);
+      else unsent.delete(unsentKey(selected));
+    }
     generation++;
     stopScanning();
     clearTimeout(pollTimer);
@@ -148,6 +250,8 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
     polling = false;
     queue?.dispose();
     queue = null;
+    queueId = null;
+    queueGeneration++;
     starting = null;
     pending = [];
     selected = null;
@@ -165,13 +269,14 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
     const token = generation;
     pollTimer = setTimeout(async () => {
       pollTimer = undefined;
-      if (!valid(token)) return;
+      const shown = state.intake;
+      if (!valid(token) || !shown) return;
       polling = true;
       const controller = new AbortController();
       pollController = controller;
       const revision = intakeRevision;
       try {
-        const answer = await api.get(intake.id, controller.signal);
+        const answer = await api.get(shown.id, controller.signal);
         if (revision === intakeRevision) accept(answer, token);
       } catch (error) { failed(error, token); }
       finally {
@@ -192,14 +297,23 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
   async function ensure(source: Source, forceStart = false): Promise<Intake | null> {
     if (!selected || !state.due) return null;
     if (starting) return starting;
-    if (state.intake && !forceStart) return state.intake;
+    if (state.intake && !forceStart && !ended(state.intake)) return state.intake;
     const token = generation;
     const item = selected;
     const promise = (async () => {
       try {
-        const intake = await api.start(item.kind, item.amc_name, state.due?.period ?? "", source);
+        const intake = !forceStart && !state.intake && item.intake_id !== null
+          ? await api.get(item.intake_id)
+          : await api.start(item.kind, item.amc_name, state.due?.period ?? "", source);
         if (!valid(token)) return null;
         accept(intake, token);
+        if (ended(intake)) {
+          if (forceStart) return null;
+          const fresh = await api.start(item.kind, item.amc_name, state.due?.period ?? "", source);
+          if (!valid(token)) return null;
+          accept(fresh, token);
+          return ended(fresh) ? null : fresh;
+        }
         return intake;
       } catch (error) { failed(error, token); return null; }
       finally { if (valid(token)) starting = null; }
@@ -209,10 +323,11 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
   }
   async function sendPending(onlyName?: string) {
     const token = generation;
-    const files = pending.filter(file => onlyName === undefined || file.name === onlyName);
-    if (files.length === 0) return;
+    const wanted = () => pending.filter(file => onlyName === undefined || file.name === onlyName);
+    if (wanted().length === 0 || state.keyInvalid) return;
     const intake = await ensure(options().source === "extension" ? "extension" : "admin_drop");
     if (!valid(token)) return;
+    const files = wanted(); // after ensure: a new intake hands the old queue's files back to pending
     if (!intake) {
       for (const file of files) addNote({ kind: "send_failed", name: file.name });
       return;
@@ -220,20 +335,21 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
     const identities = new Set(files.map(fileIdentity));
     pending = pending.filter(file => !identities.has(fileIdentity(file)));
     update({ notes: state.notes.filter(note => note.kind !== "send_failed" || !files.some(file => file.name === note.name)) });
-    queueFor(intake).add(files);
+    if (!ended(intake)) queueFor(intake).add(files, true);
   }
   async function scan(token: number, scanToken: number) {
     const item = selected;
     if (!folder || !item || !valid(token) || !state.collecting || scanToken !== scanGeneration) return;
     try {
-      if (await folder.state() !== "ready") return;
+      await folderStatus(token);
+      if (!valid(token) || !state.collecting || scanToken !== scanGeneration || state.folderState !== "ready") return;
       const handles = await folder.list(options().subfolder(item));
       const next = new Map<string, { identity: string; at: number }>();
       const stable: File[] = [];
       for (const handle of handles) {
         if (!/\.(xlsx|xls|zip|pdf)$/i.test(handle.name)) continue;
         const file = await handle.getFile();
-        if (file.lastModified < startedAt || wasSent(file, state.intake?.period)) continue;
+        if (file.lastModified < startedAt || state.intake && wasSent(file, state.intake.period, state.intake.id)) continue;
         const identity = fileIdentity(file);
         const previous = observations.get(file.name);
         const observation = previous?.identity === identity ? previous : { identity, at: Date.now() };
@@ -242,7 +358,7 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
       }
       if (!valid(token) || !state.collecting || scanToken !== scanGeneration) return;
       observations = next;
-      if (state.intake) queueFor(state.intake).add(stable);
+      if (state.intake && !ended(state.intake)) queueFor(state.intake).add(stable);
     } catch (error) { failed(error, token); }
     finally {
       if (valid(token) && state.collecting && scanToken === scanGeneration) scanTimer = setTimeout(() => { void scan(token, scanToken); }, 2000);
@@ -260,7 +376,9 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
       closeHouse();
       selected = item;
       const token = generation;
-      update({ intake: null, screen: "collect", uploads: [], notes: [], closed: [], collecting: false });
+      pending = unsent.get(unsentKey(item)) ?? [];
+      update({ intake: null, screen: "collect", uploads: [], closed: [], collecting: false, busyElsewhere: false,
+        notes: pending.map(file => ({ kind: "send_failed" as const, name: file.name })) });
       if (item.intake_id !== null) {
         const revision = intakeRevision;
         try {
@@ -276,6 +394,7 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
       reorderDue();
     },
     async start(item) {
+      const requestedAt = Date.now();
       if (!selected || houseKey(selected) !== houseKey(item)) {
         const opening = actions.openHouse(item);
         const token = generation;
@@ -287,19 +406,71 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
       const token = generation;
       stopScanning();
       const scanToken = scanGeneration;
-      startedAt = Date.now();
+      if (state.keyInvalid || !await acquireLock(token, scanToken)) return;
+      if (!valid(token) || scanToken !== scanGeneration) return;
+      update({ busyElsewhere: false });
+      await folderStatus(token);
+      if (!valid(token) || scanToken !== scanGeneration) return;
+      if (!state.due) await refreshDue();
+      if (!valid(token) || scanToken !== scanGeneration) return;
+      if (state.due) {
+        const key = `${state.due.period}:${houseKey(item)}`;
+        starts = readLater("amc-started", starts);
+        startedAt = starts[key] ?? requestedAt;
+        // Houses share one folder in the Admin page: after another house was collected, this house's old
+        // start time would pick up the other one's files.
+        if (options().subfolder(item) === "" && Object.entries(starts).some(([other, at]) => other !== key && at >= startedAt)) startedAt = requestedAt;
+        starts[key] = startedAt;
+        storeStarts();
+      }
       const intake = await ensure(options().source, true);
-      if (!intake || !valid(token) || scanToken !== scanGeneration) return;
+      if (!valid(token) || scanToken !== scanGeneration) return;
+      if (!intake || ended(intake)) { actions.stop(); return; }
       update({ collecting: true });
+      queue?.resume();
+      await sendPending();
+      if (!valid(token) || scanToken !== scanGeneration || !state.collecting) return;
       void scan(token, scanToken);
     },
     stop() { stopScanning(); update({ collecting: false }); },
-    checkNow: () => intakeAction(id => api.check(id)),
-    saveNow: () => intakeAction(id => api.save(id)),
+    checkNow: () => {
+      const names = new Set([...pending.map(file => file.name), ...(queue?.files() ?? []).map(file => file.name)]);
+      update({ notes: state.notes.filter(note => !["too_large", "wrong_type", "send_failed"].includes(note.kind) || names.has(note.name)) });
+      return intakeAction(id => api.check(id));
+    },
+    async saveNow() {
+      await intakeAction(async id => {
+        const intake = await api.save(id);
+        void refreshDue();
+        return intake;
+      });
+    },
     async cancel() {
       const token = generation;
-      if (!state.intake) { actions.back(); return; }
-      try { await api.cancel(state.intake.id); if (valid(token)) actions.back(); } catch (error) { failed(error, token); }
+      if (!state.intake) {
+        starts = readLater("amc-started", starts);
+        forgetUnsent();
+        if (selected && state.due) { delete starts[`${state.due.period}:${houseKey(selected)}`]; storeStarts(); }
+        actions.back();
+        return;
+      }
+      const intake = state.intake;
+      const cancellingQueue = queue;
+      actions.stop();
+      cancellingQueue?.pause();
+      try {
+        await api.cancel(intake.id);
+        cancellingQueue?.dispose(true);
+        forgetSent(intake.id);
+        starts = readLater("amc-started", starts);
+        delete starts[`${intake.period}:${houseKey(intake)}`];
+        storeStarts();
+        if (valid(token)) { forgetUnsent(); update({ offline: false }); actions.back(); }
+        else void refreshDue();
+      } catch (error) {
+        failed(error, token);
+        if (valid(token) && !state.keyInvalid) cancellingQueue?.resume();
+      }
     },
     markClosed(label) {
       if (state.closed.includes(label)) return;
@@ -315,6 +486,18 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
     },
     async sendWaiting() {
       const token = generation;
+      if (!state.due || state.keyInvalid) await refreshDue();
+      if (!valid(token)) return;
+      if ((selected && !state.intake && selected.intake_id !== null) || (state.keyInvalid && state.intake)) {
+        const id = state.intake?.id ?? selected?.intake_id;
+        if (id === null || id === undefined) return;
+        try { accept(await api.get(id), token); } catch (error) { failed(error, token); return; }
+      }
+      if (!valid(token) || state.keyInvalid) return;
+      if (state.intake && ended(state.intake) && queue?.files().length) {
+        const fresh = await ensure(options().source === "extension" ? "extension" : "admin_drop");
+        if (!fresh || !valid(token)) return;
+      }
       const failedNames = state.notes.filter(note => note.kind === "send_failed" && !pending.some(file => file.name === note.name)).map(note => note.name);
       await sendPending();
       if (!valid(token)) return;
@@ -322,11 +505,26 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
         update({ notes: state.notes.filter(note => note.name !== name || note.kind !== "send_failed") });
         queue?.retry(name);
       }
+      queue?.resume();
     },
-    async clearFolder() { return folder && selected ? folder.clear(options().subfolder(selected)) : 0; },
+    async chooseFolder(force = false) {
+      if (!folder) return;
+      const token = generation;
+      try { await folder.choose(force); await folderStatus(token); }
+      catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) failed(error, token); }
+    },
+    async clearFolder() {
+      if (!folder) return 0;
+      const sub = lastSavedSub ?? (selected ? options().subfolder(selected) : null);
+      if (sub === null) return 0;
+      const count = await folder.clear(sub);
+      await countFolder();
+      return count;
+    },
     back() {
       closeHouse();
       update({ intake: null, screen: "list", uploads: [], notes: [], closed: [], collecting: false });
+      void refreshDue();
     },
     async dropFiles(files) {
       if (!selected) return;
@@ -338,12 +536,8 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
     actions,
     mount() {
       active = true;
-      const token = ++dueGeneration;
-      void api.due().then(due => {
-        if (!active || token !== dueGeneration) return;
-        serverDue = due;
-        reorderDue();
-      }).catch(error => { if (token === dueGeneration) failed(error, generation); });
+      void folderStatus();
+      void refreshDue();
     },
     dispose() {
       active = false;

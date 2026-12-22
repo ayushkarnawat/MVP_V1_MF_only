@@ -1,11 +1,11 @@
 export interface FolderAccess {
   state(): Promise<"ready" | "ask" | "none">;
-  choose(): Promise<void>;
+  choose(force?: boolean): Promise<void>;
   list(sub: string): Promise<FileSystemFileHandle[]>;
   clear(sub: string): Promise<number>;
 }
 
-interface SentFile { name: string; size: number; lastModified: number; period: string }
+interface SentFile { name: string; size: number; lastModified: number; period: string; intake_id: number }
 let fallbackSent: SentFile[] = [];
 let writeFailed = false;
 
@@ -15,7 +15,8 @@ function sentFiles(): SentFile[] {
     if (!Array.isArray(parsed)) return fallbackSent;
     const rows = parsed.filter((row: unknown): row is SentFile => typeof row === "object" && row !== null &&
       "name" in row && typeof row.name === "string" && "size" in row && typeof row.size === "number" &&
-      "lastModified" in row && typeof row.lastModified === "number" && "period" in row && typeof row.period === "string").slice(-500);
+      "lastModified" in row && typeof row.lastModified === "number" && "period" in row && typeof row.period === "string" &&
+      "intake_id" in row && typeof row.intake_id === "number").slice(-500);
     return writeFailed ? fallbackSent : rows;
   } catch { return fallbackSent; }
 }
@@ -23,14 +24,21 @@ function sentFiles(): SentFile[] {
 export function fileIdentity(file: Pick<File, "name" | "size" | "lastModified">): string {
   return JSON.stringify([file.name, file.size, file.lastModified]);
 }
-export function wasSent(file: File, period?: string): boolean {
-  return sentFiles().some(row => (period === undefined || row.period === period) && fileIdentity(row) === fileIdentity(file));
+export function wasSent(file: File, period?: string, intakeId?: number): boolean {
+  return sentFiles().some(row => (period === undefined || row.period === period) &&
+    (intakeId === undefined || row.intake_id === intakeId) && fileIdentity(row) === fileIdentity(file));
 }
-export function rememberSent(file: File, period: string): void {
-  fallbackSent = [...sentFiles().filter(row => row.period !== period || fileIdentity(row) !== fileIdentity(file)),
-    { name: file.name, size: file.size, lastModified: file.lastModified, period }].slice(-500);
+function storeSent(rows: SentFile[]) {
+  fallbackSent = rows;
   try { localStorage.setItem("amc-sent", JSON.stringify(fallbackSent)); writeFailed = false; }
   catch { writeFailed = true; }
+}
+export function rememberSent(file: File, period: string, intakeId: number): void {
+  storeSent([...sentFiles().filter(row => row.intake_id !== intakeId || row.period !== period || fileIdentity(row) !== fileIdentity(file)),
+    { name: file.name, size: file.size, lastModified: file.lastModified, period, intake_id: intakeId }].slice(-500));
+}
+export function forgetSent(intakeId: number): void {
+  storeSent(sentFiles().filter(row => row.intake_id !== intakeId));
 }
 
 interface DirectoryHandle extends FileSystemDirectoryHandle {
@@ -97,11 +105,24 @@ export function folderAccess(): FolderAccess | null {
     async state() {
       await loaded;
       if (!handle) return "none";
-      return await handle.queryPermission({ mode: "readwrite" }) === "granted" ? "ready" : "ask";
+      try {
+        if (await handle.queryPermission({ mode: "readwrite" }) !== "granted") return "ask";
+        for await (const entry of handle.values()) { void entry; break; }
+        return "ready";
+      } catch (error) {
+        return error instanceof DOMException && error.name === "NotFoundError" ? "none" : "ask";
+      }
     },
-    async choose() {
+    async choose(force = false) {
       await loaded;
-      if (handle && await handle.requestPermission({ mode: "readwrite" }) === "granted") return;
+      if (!force && handle) {
+        try {
+          if (await handle.requestPermission({ mode: "readwrite" }) === "granted") {
+            for await (const entry of handle.values()) { void entry; break; }
+            return;
+          }
+        } catch { /* Replacing an unreadable folder requires the picker. */ }
+      }
       handle = await picker.call(globalThis, { id: "unifolio", mode: "readwrite", startIn: "downloads" });
       await storedHandle(handle);
     },

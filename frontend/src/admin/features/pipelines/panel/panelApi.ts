@@ -63,13 +63,18 @@ function panelApi(base: string, key?: string): PanelApi {
     upload: (id, file, pageUrl, onProgress, signal) => new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       const abort = () => xhr.abort();
-      const cleanup = () => signal?.removeEventListener("abort", abort);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const cleanup = () => { clearTimeout(timer); signal?.removeEventListener("abort", abort); };
       const fail = () => { cleanup(); reject(new PanelApiError(0, null)); };
+      const progress = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { xhr.abort(); fail(); }, 60_000);
+      };
       xhr.open("POST", `${base}/intakes/${id}/files`);
       xhr.withCredentials = credentials === "same-origin";
-      xhr.timeout = 20_000;
       for (const [name, value] of Object.entries(auth)) xhr.setRequestHeader(name, value);
       xhr.upload.onprogress = event => {
+        progress();
         if (event.lengthComputable && event.total > 0) onProgress(Math.min(100, Math.round(event.loaded * 100 / event.total)));
       };
       xhr.onerror = fail;
@@ -88,6 +93,7 @@ function panelApi(base: string, key?: string): PanelApi {
       const body = new FormData();
       body.append("file", file);
       if (pageUrl !== null) body.append("page_url", pageUrl);
+      progress();
       try { xhr.send(body); } catch { fail(); }
     }),
   };

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { intakeCollecting } from "./fixtures";
 import type { PanelApi } from "./panelApi";
 import { uploadQueue } from "./uploadQueue";
+import { rememberSent } from "./folderPickup";
+import { PanelApiError } from "./panelApi";
 import type { LocalNote, PanelUpload, UploadResult } from "./types";
 
 const flush = async () => { for (let n = 0; n < 12; n++) await Promise.resolve(); };
@@ -83,7 +85,7 @@ describe("upload queue", () => {
     second.queue.add([file("persist.xlsx")]);
     await flush();
     expect(upload).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(localStorage.getItem("amc-sent") ?? "[]")).toContainEqual({ name: "persist.xlsx", size: 1, lastModified: 123, period: "2026-12-31" });
+    expect(JSON.parse(localStorage.getItem("amc-sent") ?? "[]")).toContainEqual({ name: "persist.xlsx", size: 1, lastModified: 123, period: "2026-12-31", intake_id: 42 });
     second.queue.dispose();
     const next = uploadQueue({ upload } as PanelApi, 43, "2027-01-31", null, {
       uploads: () => undefined, note: () => undefined, result: () => undefined, error: () => undefined,
@@ -104,4 +106,53 @@ describe("upload queue", () => {
     queue.dispose();
     expect(signal?.aborted).toBe(true);
   });
+});
+
+it("sends a file to a different intake in the same period", async () => {
+  const upload = vi.fn().mockResolvedValue(result);
+  rememberSent(file("other-house.xlsx"), "2026-12-31", 43);
+  const { queue } = setup(upload);
+  queue.add([file("other-house.xlsx")]);
+  await flush();
+  expect(upload).toHaveBeenCalledTimes(1);
+  queue.dispose();
+});
+
+it("checks sent rows again immediately before a waiting file sends", async () => {
+  let release: ((value: UploadResult) => void) | undefined;
+  const upload = vi.fn<PanelApi["upload"]>().mockImplementationOnce(() => new Promise(resolve => { release = resolve; })).mockResolvedValue(result);
+  const { queue } = setup(upload);
+  queue.add([file("first.xlsx"), file("elsewhere.xlsx")]);
+  rememberSent(file("elsewhere.xlsx"), "2026-12-31", 42);
+  release?.(result);
+  await flush();
+  expect(upload).toHaveBeenCalledTimes(1);
+  queue.dispose();
+});
+
+it("replaces the failed same-name entry with the newer file", async () => {
+  const upload = vi.fn().mockRejectedValue(new Error("offline"));
+  const { queue } = setup(upload);
+  queue.add([file("replace.xlsx")]);
+  await flush();
+  const newer = new File(["new"], "replace.xlsx", { lastModified: 124 });
+  queue.add([newer]);
+  await flush();
+  queue.retry("replace.xlsx");
+  await flush();
+  expect(upload.mock.calls.map(call => call[1])).toEqual([file("replace.xlsx"), newer, newer]);
+  expect(upload.mock.calls[2][1]).toBe(newer);
+  queue.dispose();
+});
+
+it("pauses on 401 without losing the failed or waiting files", async () => {
+  const upload = vi.fn().mockRejectedValueOnce(new PanelApiError(401, "key_invalid")).mockResolvedValue(result);
+  const { queue } = setup(upload);
+  queue.add([file("key.xlsx"), file("waiting.xlsx")]);
+  await flush();
+  expect(upload).toHaveBeenCalledTimes(1);
+  queue.resume();
+  await flush();
+  expect(upload.mock.calls.map(call => call[1].name)).toEqual(["key.xlsx", "key.xlsx", "waiting.xlsx"]);
+  queue.dispose();
 });

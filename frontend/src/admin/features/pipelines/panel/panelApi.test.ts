@@ -43,6 +43,7 @@ describe("panel transport", () => {
   });
 
   it("uploads multipart by XHR, reports completion and supports abort", async () => {
+    vi.useFakeTimers();
     class Request {
       static last: Request;
       upload = { onprogress: null as ((event: { lengthComputable: boolean; loaded: number; total: number }) => void) | null };
@@ -68,12 +69,15 @@ describe("panel transport", () => {
     const api = collectorPanelApi("https://collector.example", "test-key");
     const request = api.upload(42, new File(["x"], "one.xlsx"), null, progress);
     const xhr = Request.last;
+    expect(xhr.timeout).toBe(0);
+    await vi.advanceTimersByTimeAsync(45_000);
     expect(xhr.url).toBe("https://collector.example/admin/api/collector/intakes/42/files");
     expect(xhr.withCredentials).toBe(false);
     expect(xhr.headers).toEqual({ Authorization: "Collector test-key" });
     expect(xhr.body?.get("file")).toBeInstanceOf(File);
     expect(xhr.body?.has("page_url")).toBe(false);
     xhr.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 2 });
+    await vi.advanceTimersByTimeAsync(45_000);
     xhr.onload?.();
     await request;
     expect(progress.mock.calls.map(call => call[0])).toEqual([50, 100]);
@@ -82,5 +86,10 @@ describe("panel transport", () => {
     const rejected = expect(cancelled).rejects.toMatchObject({ status: 0 });
     abort.abort();
     await rejected;
+    const stalled = api.upload(42, new File(["x"], "stalled.zip"), null, progress);
+    const timedOut = expect(stalled).rejects.toMatchObject({ status: 0 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await timedOut;
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

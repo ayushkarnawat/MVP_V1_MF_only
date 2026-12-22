@@ -1,5 +1,5 @@
 import { fileIdentity, rememberSent, wasSent } from "./folderPickup";
-import type { PanelApi } from "./panelApi";
+import { PanelApiError, type PanelApi } from "./panelApi";
 import type { LocalNote, PanelUpload, UploadResult } from "./types";
 
 export interface UploadQueueEvents {
@@ -9,9 +9,13 @@ export interface UploadQueueEvents {
   error(value: unknown): void;
 }
 export interface UploadQueue {
-  add(files: File[]): void;
+  /** `again`: a person chose these files, so one that failed before is sent again; the folder look never does that. */
+  add(files: File[], again?: boolean): void;
   retry(name: string): void;
-  dispose(): void;
+  pause(): void;
+  resume(): void;
+  files(): File[];
+  dispose(forget?: boolean): void;
 }
 interface Entry { file: File; pct: number; status: "queued" | "sending" | "failed" | "sent" | "rejected" }
 
@@ -20,23 +24,26 @@ export function uploadQueue(api: PanelApi, id: number, period: string, pageUrl: 
   const waiting: Entry[] = [];
   let running = false;
   let disposed = false;
+  let keepSent = true;
+  let paused = false;
   let controller: AbortController | null = null;
   function publish() {
     if (!disposed) events.uploads([...entries.values()].filter(row => row.status === "queued" || row.status === "sending")
       .map(row => ({ name: row.file.name, label: row.file.name.replace(/\.[^.]+$/, ""), pct: row.pct })));
   }
   async function drain() {
-    if (running || disposed) return;
+    if (running || disposed || paused) return;
     running = true;
-    while (waiting.length && !disposed) {
+    while (waiting.length && !disposed && !paused) {
       const entry = waiting.shift();
       if (!entry) break;
+      if (wasSent(entry.file, period, id)) { entry.status = "sent"; publish(); continue; }
       entry.status = "sending";
       controller = new AbortController();
       publish();
       try {
         const response = await api.upload(id, entry.file, pageUrl, pct => { entry.pct = pct; publish(); }, controller.signal);
-        rememberSent(entry.file, period);
+        if (keepSent) rememberSent(entry.file, period, id);
         if (disposed) break;
         entry.pct = 100;
         publish();
@@ -45,6 +52,17 @@ export function uploadQueue(api: PanelApi, id: number, period: string, pageUrl: 
         events.result(response);
       } catch (error) {
         if (disposed) break;
+        const unauthorized = error instanceof PanelApiError && error.status === 401;
+        if (paused || controller?.signal.aborted || unauthorized) {
+          if (unauthorized) paused = true;
+          entry.status = "queued";
+          entry.pct = 0;
+          waiting.unshift(entry);
+          if (unauthorized) events.error(error);
+          publish();
+          if (paused) break;
+          continue;
+        }
         entry.status = "failed";
         events.note({ kind: "send_failed", name: entry.file.name });
         events.error(error);
@@ -54,11 +72,21 @@ export function uploadQueue(api: PanelApi, id: number, period: string, pageUrl: 
     running = false;
   }
   return {
-    add(files) {
+    add(files, again = false) {
       if (disposed) return;
       for (const file of files) {
         const identity = fileIdentity(file);
-        if (entries.has(identity) || wasSent(file, period)) continue;
+        const known = entries.get(identity);
+        if (again && known?.status === "failed") {
+          known.status = "queued";
+          known.pct = 0;
+          waiting.push(known);
+          continue;
+        }
+        if (known || wasSent(file, period, id)) continue;
+        for (const [key, row] of entries) {
+          if (row.status === "failed" && row.file.name === file.name && row.file.lastModified <= file.lastModified) entries.delete(key);
+        }
         const entry: Entry = { file, pct: 0, status: "queued" };
         entries.set(identity, entry);
         const kind = file.size > 62_914_560 ? "too_large" : !/\.(xlsx|xls|zip|pdf)$/i.test(file.name) ? "wrong_type" : null;
@@ -78,6 +106,9 @@ export function uploadQueue(api: PanelApi, id: number, period: string, pageUrl: 
       publish();
       void drain();
     },
-    dispose() { disposed = true; controller?.abort(); waiting.length = 0; },
+    pause() { paused = true; controller?.abort(); },
+    resume() { if (!disposed) { paused = false; void drain(); } },
+    files: () => [...entries.values()].filter(row => row.status === "queued" || row.status === "sending" || row.status === "failed").map(row => row.file),
+    dispose(forget = false) { keepSent = keepSent && !forget; disposed = true; controller?.abort(); waiting.length = 0; },
   };
 }
