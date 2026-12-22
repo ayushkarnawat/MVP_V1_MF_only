@@ -37,6 +37,7 @@ class JobSpec:
     # (any recorded job start, the watcher, or app startup), after which the Admin drift view reports the
     # job missing from the crontab until the commented line is restored.
     requires_setting: str | None = None
+    internal_only: bool = False
 
 
 def is_recorded(spec: JobSpec) -> bool:
@@ -60,6 +61,10 @@ def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 1
 
 
 CATALOG: tuple[JobSpec, ...] = (
+    replace(_job('pipeline-intake', '@manual', 'scripts/jobs/pipeline_intake.py', expected=10),
+            internal_only=True, run_now=False,
+            params=MappingProxyType({'intake_id': ParamSpec('int', min=1),
+                                     'action': ParamSpec('choice', choices=('check', 'save'))})),
     # The owning lanes enable recording and run-now with their scripts and cron lines.
     _job("gold-rate-daily", "0 7 * * *", "scripts/jobs/refresh_metal_rates_daily.py"),
     _job("sgb-notices-weekly", "0 7 * * 1", "scripts/jobs/load_sgb_notices.py"),

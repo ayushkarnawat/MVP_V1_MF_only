@@ -130,6 +130,7 @@ case "$lane" in
   ex-x4-rt3) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x4-rt3/frontend" ;;
   ex-x4-rt4) SRC="/mnt/c/Users/Dell/lanes/unifolio-explore-x4-rt4/frontend" ;;
   ag-explore-*) SRC="/mnt/c/Users/Dell/${lane}/frontend" ;;   # Antigravity folders ag-explore-<wave>-<lane> next to the lanes folder
+  amc-*) SRC="$WT/unifolio-${lane}/frontend" ;;   # AMC pipelines lanes (22 Dec 2026), under $UNIFOLIO_WT_ROOT
   fe-*) SRC="$WT/unifolio-${lane}/frontend" ;;   # per-plan frontend integration worktrees (fe-b, fe-c1, fe-c3, fe-ad1, fe-ad2, fe-a)
   ag-*) SRC="$AG/${lane}/frontend" ;;
   *) echo "unknown lane $lane" >&2; exit 2 ;;

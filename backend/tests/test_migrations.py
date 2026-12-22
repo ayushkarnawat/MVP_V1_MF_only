@@ -4,7 +4,37 @@ from pathlib import Path
 
 import pytest
 
-HEAD_REVISION = "0101"
+HEAD_REVISION = "0102"
+
+
+def test_pipeline_intakes_0102_upgrade_downgrade(monkeypatch):
+    import importlib.util
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.exc import IntegrityError
+
+    path = Path(__file__).resolve().parents[1] / 'alembic/versions/0102_pipeline_intakes.py'
+    assert path.exists()
+    spec = importlib.util.spec_from_file_location('pipeline_migration', path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    assert (migration.revision, migration.down_revision) == ('0102', '0101')
+    engine = create_engine('sqlite://')
+    with engine.begin() as conn:
+        monkeypatch.setattr(migration, 'op', Operations(MigrationContext.configure(conn)))
+        migration.upgrade()
+        assert 'collector_devices' in inspect(conn).get_table_names()
+        insert = "INSERT INTO pipeline_intakes (kind,amc_name,period,source,created_by,status) VALUES ('holdings','Synthetic','2026-11-30','admin_drop','abc',:status)"
+        conn.execute(text(insert), {'status': 'open'})
+        with pytest.raises(IntegrityError):
+            conn.execute(text(insert), {'status': 'ready'})
+        conn.execute(text(insert), {'status': 'saved'})
+        with pytest.raises(IntegrityError):
+            conn.execute(text(insert), {'status': 'invalid'})
+        migration.downgrade()
+        assert not {'pipeline_intakes', 'collector_devices'} & set(inspect(conn).get_table_names())
+    engine.dispose()
 
 
 def test_migration_adds_seven_rows_and_downgrade_removes_only_them(monkeypatch):
