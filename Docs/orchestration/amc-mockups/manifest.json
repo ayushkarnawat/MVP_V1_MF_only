@@ -1,0 +1,82 @@
+[
+ {
+  "set": "a2c",
+  "state": 1,
+  "label": "1. Connect this browser",
+  "caption": "Once per browser, in the Admin site. The page hands the extension its own limited key. Revoking works like signing out a device.",
+  "file": "a2c-1.html",
+  "panel_only": false
+ },
+ {
+  "set": "a2c",
+  "state": 2,
+  "label": "2. This month in the side panel",
+  "caption": "The Collector stays open beside the fund house's page. It shows what is due and what to pick. \"Open page\" opens the house's own page; the extension fetches nothing.",
+  "file": "a2c-2.html",
+  "panel_only": true
+ },
+ {
+  "set": "a2c",
+  "state": 3,
+  "label": "3. You download, it does the rest",
+  "caption": "You clicked Download on the highlighted row. The Collector picked the file up, sent it, and shows what is inside next to last month.",
+  "file": "a2c-3.html",
+  "panel_only": true
+ },
+ {
+  "set": "a2c",
+  "state": 4,
+  "label": "4. A house with many files",
+  "caption": "Last month's file names become a checklist. Each download is ticked off, and the missing ones are named.",
+  "file": "a2c-4.html",
+  "panel_only": true
+ },
+ {
+  "set": "a2c",
+  "state": 5,
+  "label": "5. Wrong file caught",
+  "caption": "Another month, the same file twice, a file from another site, a notice, or a layout we cannot read yet. None of them is saved.",
+  "file": "a2c-5.html",
+  "panel_only": true
+ },
+ {
+  "set": "a2c",
+  "state": 6,
+  "label": "6. Saved, next house",
+  "caption": "What was saved this session, and the next house on the list.",
+  "file": "a2c-6.html",
+  "panel_only": true
+ },
+ {
+  "set": "adm",
+  "state": 1,
+  "label": "1. Collect (A2) in the Admin page",
+  "caption": "No extension needed. The fund house's page is in another tab, and this page picks up each download from the Unifolio folder.",
+  "file": "adm-1.html",
+  "panel_only": false
+ },
+ {
+  "set": "adm",
+  "state": 2,
+  "label": "2. Drop files (A1)",
+  "caption": "The fallback, one tab away in the same panel.",
+  "file": "adm-2.html",
+  "panel_only": false
+ },
+ {
+  "set": "adm",
+  "state": 3,
+  "label": "3. Check before saving",
+  "caption": "The result of a real import that was cancelled. One fund does not add up, so it is kept out and named.",
+  "file": "adm-3.html",
+  "panel_only": false
+ },
+ {
+  "set": "adm",
+  "state": 4,
+  "label": "4. History and Remove",
+  "caption": "Files from every route in one list. Remove asks for a reason and goes into the audit log.",
+  "file": "adm-4.html",
+  "panel_only": false
+ }
+]
