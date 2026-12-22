@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { useState } from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { IntakeHistory } from "./IntakeHistory";
 import { MonthTable } from "./MonthTable";
@@ -28,12 +27,12 @@ describe("MonthTable", () => {
     expect(container).toHaveTextContent("Automatic houses appear only when they are late or failed.");
   });
 
-  it("opens a house from its first cell and marks the chosen one", async () => {
+  it("opens a house from its first cell and marks the chosen one", () => {
     const onSelect = vi.fn();
     render(<MonthTable due={dueListAdmin} selected={dueListAdmin.items[1]} onSelect={onSelect} />);
     const rows = screen.getAllByTestId("amc-table-row");
     expect(rows.map(row => row.getAttribute("aria-selected"))).toEqual(["false", "true", "false", "false", "false", "false", "false"]);
-    await userEvent.click(within(within(rows[2]).getAllByRole("cell")[0]).getByRole("button", { name: "Bandhan" }));
+    fireEvent.click(within(within(rows[2]).getAllByRole("cell")[0]).getByRole("button", { name: "Bandhan" }));
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(dueListAdmin.items[2]);
   });
 });
@@ -57,13 +56,13 @@ describe("IntakeHistory", () => {
     expect(cells(screen.getAllByTestId("amc-history-row")[0])[0]).toBe("8 Feb 10:44");
   });
 
-  it("passes the row to the right action", async () => {
+  it("passes the row to the right action", () => {
     const onOpen = vi.fn();
     const onRemove = vi.fn();
     render(<IntakeHistory rows={history} today="2027-02-08" onOpen={onOpen} onRemove={onRemove} />);
     const rows = screen.getAllByTestId("amc-history-row");
-    await userEvent.click(within(rows[0]).getByRole("button", { name: /^Remove/ }));
-    await userEvent.click(within(rows[3]).getByRole("button", { name: /^Open/ }));
+    fireEvent.click(within(rows[0]).getByRole("button", { name: /^Remove/ }));
+    fireEvent.click(within(rows[3]).getByRole("button", { name: /^Open/ }));
     expect(onRemove).toHaveBeenCalledExactlyOnceWith(history[0]);
     expect(onOpen).toHaveBeenCalledExactlyOnceWith(history[3]);
   });
@@ -80,16 +79,17 @@ describe("RemoveDialog", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("Members see the November managers and ratios of these funds again after the next morning run. Benchmark names stay.");
   });
 
-  it("needs a reason and sends one request on a double click", async () => {
+  it("needs a reason and sends one request on a double click", () => {
     const onConfirm = vi.fn();
     render(<RemoveDialog intake={history[0]} onConfirm={onConfirm} onCancel={noop} />);
     const remove = screen.getByTestId("amc-remove-confirm");
     const reason = screen.getByRole("textbox", { name: "Reason" });
     expect(remove).toBeDisabled();
-    await userEvent.type(reason, "   ");
+    fireEvent.change(reason, { target: { value: "   " } });
     expect(remove).toBeDisabled();
-    await userEvent.type(reason, "Wrong file picked");
-    await userEvent.dblClick(remove);
+    fireEvent.change(reason, { target: { value: "Wrong file picked" } });
+    fireEvent.click(remove);
+    fireEvent.click(remove);
     expect(onConfirm).toHaveBeenCalledExactlyOnceWith("Wrong file picked");
   });
 
@@ -100,10 +100,11 @@ describe("RemoveDialog", () => {
         {open && <RemoveDialog intake={history[0]} onConfirm={noop} onCancel={() => setOpen(false)} />}</>;
     }
     render(<Page />);
-    for (const close of [() => userEvent.keyboard("{Escape}"), () => userEvent.click(screen.getByRole("button", { name: "Cancel" }))]) {
-      await userEvent.click(screen.getByRole("button", { name: "opener" }));
+    for (const close of [() => fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" }), () => fireEvent.click(screen.getByRole("button", { name: "Cancel" }))]) {
+      screen.getByRole("button", { name: "opener" }).focus();
+      fireEvent.click(screen.getByRole("button", { name: "opener" }));
       expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
-      await close();
+      close();
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(screen.getByRole("button", { name: "opener" })).toHaveFocus();
     }

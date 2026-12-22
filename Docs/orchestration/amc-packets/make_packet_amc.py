@@ -19,6 +19,15 @@ import packet_ref_gre as reference  # noqa: E402
 
 reference.ROOT = MOCKUPS
 TOKENS = json.loads((MOCKUPS / "tokens.json").read_text(encoding="utf-8"))
+HOUSE_RULES = """## House rules, checked by the Admin's own guard tests
+
+- Every `<button` tag carries `data-clickable=""` and `data-effect="<verb-noun>"` (for example `open-house`), written **before** `onClick`: the guard reads only up to the first `>`, and an arrow function contains one.
+- Colours only as `var(--ui-*)`, `var(--shell-*)`, `var(--pos*)`, `var(--neg*)`, `var(--warn*)`, `var(--info-*)`, or a `color-mix` of these. No hex, `rgb()`, `rgba()` or `hsl()` anywhere, comments included. Shadows are `var(--shadow-sm)` and `var(--shadow-md)`.
+- No `any`, `console`, `Intl.`, `parseFloat` or `toFixed`. For dates use `toLocaleDateString` and `toLocaleTimeString` with `timeZone: "Asia/Kolkata"`; a plain date such as `2026-12-31` is read and shown in UTC.
+- Class names start with `amc-`. Never `ad-`, `ads-` or `ad_`: ad blockers hide them.
+- Nothing is imported from another feature's folder. Sample data is imported by tests only.
+
+**How to work:** use the file tools only. Run no shell command and no git command; this machine blocks them and a blocked command stops the task. Claude runs the tests, types, lint and the comparison with the pictures. Read the test file first: it is the contract, and if it disagrees with this packet, follow the test and say so in the report. Do not stop for a small doubt: build everything else and list the doubt."""
 SHELL = ("sb", "chrome")  # the live sidebar; the drawn browser bar
 
 
@@ -68,7 +77,7 @@ def token_names() -> dict[str, dict[str, str]]:
     result = {}
     for theme, text in (("", light), (".dark", dark)):
         values = dict(re.findall(r"(--[\w-]+):\s*([^;]+);", text))
-        values["--color-text-secondary"] = "#A3A3A3" if theme else "#5C5C5C"
+        values["--shell-text-body"] = "#A3A3A3" if theme else "#4B4B4B"
         result[theme] = {}
         for token in used:
             value = values.get(token)
@@ -81,7 +90,7 @@ def token_names() -> dict[str, dict[str, str]]:
 def dark_values() -> dict[str, str]:
     css = (HERE.parents[2] / "frontend/src/styles/palette-tokens.css").read_text(encoding="utf-8")
     values = dict(re.findall(r"(--[\w-]+):\s*(#\w{6}|rgba\([^)]*\));", css[css.index('[data-theme="dark"] {'):]))
-    return {token: _rgb(value) for token, value in {**values, "--color-text-secondary": "#A3A3A3"}.items()}
+    return {token: _rgb(value) for token, value in {**values, "--shell-text-body": "#A3A3A3"}.items()}
 
 
 def _rgb(value: str) -> str:
@@ -133,7 +142,14 @@ def rules(states: list[str]) -> str:
             selector = rule.split("{")[0]
             if re.match(r"\s*\.(app|spn|pb|mu2)\b", selector) and set(re.findall(r"\.([\w-]+)", selector)) <= used:
                 keep.append(rule.strip())
-    return "\n".join(keep)
+    css = "\n".join(keep)
+    # The Admin's guard test refuses raw colours: use its own shadows and dialog shade (small, accepted differences).
+    css = css.replace("background:rgba(17,17,17,.45)", "background:color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent)")
+    css = re.sub(r"box-shadow:0 1px 2px rgba\([^)]*\)", "box-shadow:var(--shadow-sm)", css)
+    css = re.sub(r"box-shadow:0 \d+px \d+px rgba\([^)]*\)", "box-shadow:var(--shadow-md)", css)
+    if "rgba(" in css:
+        raise SystemExit("a raw colour is left in the style rules: " + re.search(r"[^{}]*\{[^}]*rgba[^}]*\}", css)[0])
+    return css
 
 
 def markup(state: str, panel_part: bool) -> str:
@@ -153,12 +169,12 @@ def build(packet: str) -> str:
     out = [f"# Packet {packet}: {card['title']}", "",
            f"**Worker:** Antigravity (front end only). **Folder:** `{card['folder']}`. **Branch:** `{card['branch']}`. **Base:** `{card['base']}`.",
            "", "**The mockup wins.** Position, size, spacing, weight, wording, order and icons are copied from it. If a sentence here and the "
-           "mockup disagree, stop and report. Names, numbers and dates in it are samples: the copy table says which data fills them.", "",
+           "mockup disagree, follow the mockup and say so in the report. Names, numbers and dates in it are samples: the copy table says which data fills them.", "",
            "Open these pictures first (light, then dark):", ""]
     for state in card["states"]:
         out.append(f"- `Docs/orchestration/amc-mockups/{state}.png` and `{state}.dark.png`"
                    + (" (only the panel at the right is yours)" if part and state.startswith("adm") else ""))
-    out += ["", delta.strip(), "", "## Colours", "", "Only live tokens, never a hex value. The drawing's rules below already use them.", "",
+    out += ["", delta.strip(), "", HOUSE_RULES, "", "## Colours", "", "Only live tokens, never a hex value. The drawing's rules below already use them.", "",
             "| Token | Light | Dark |", "|---|---|---|"]
     dark = dark_values()
     out += [f"| `{token}` | {value} | {dark[token]} |" for value, token in names[""].items()]

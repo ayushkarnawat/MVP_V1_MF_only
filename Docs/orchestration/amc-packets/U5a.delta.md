@@ -11,6 +11,7 @@
 - Data and callbacks come in as props; nothing is fetched here. Dates and times are shown in India time. "Today" comes in as a prop.
 - All strings live in the packet's own `copy` file as functions of data. No sample word in any component file.
 - **Font:** the one the Admin site already has. Set no `font-family` for text (it is inherited); titles drawn in DM Sans use `var(--font-display)`. Load no font.
+- In the Remove dialog, Cancel and Remove stand on one line, tops level. The drawing has them 4 px apart by mistake; this is the only place where you do not copy it.
 - Never add wording, helper text, buttons or tooltips. No new dependency. No git commands.
 
 **Produces:** `MonthTable({ due, selected, onSelect })`; `IntakeHistory({ rows, today, onOpen, onRemove })`; `RemoveDialog({ intake, onConfirm, onCancel })`.
@@ -39,4 +40,4 @@
 
 **Tests:** `frontend/src/admin/features/pipelines/U5a.test.tsx`. Never edit them.
 
-**Report, at most 10 lines:** files changed · tests passing · anything in the mockup you could not match, with the element and both values · any contradiction found.
+**Report, at most 10 lines:** files changed · what you could not check · anything in the mockup you could not match, with the element and both values · any contradiction found.

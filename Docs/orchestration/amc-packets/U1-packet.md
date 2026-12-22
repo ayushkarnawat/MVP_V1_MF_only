@@ -2,7 +2,7 @@
 
 **Worker:** Antigravity (front end only). **Folder:** `C:\Users\Dell\ag-amc-1`. **Branch:** `ag/amc-u1`. **Base:** `batch/amc-r3-int`.
 
-**The mockup wins.** Position, size, spacing, weight, wording, order and icons are copied from it. If a sentence here and the mockup disagree, stop and report. Names, numbers and dates in it are samples: the copy table says which data fills them.
+**The mockup wins.** Position, size, spacing, weight, wording, order and icons are copied from it. If a sentence here and the mockup disagree, follow the mockup and say so in the report. Names, numbers and dates in it are samples: the copy table says which data fills them.
 
 Open these pictures first (light, then dark):
 
@@ -21,7 +21,7 @@ Open these pictures first (light, then dark):
 - **Font:** the one the Admin site already has. Set no `font-family` for text (it is inherited); titles drawn in DM Sans use `var(--font-display)`. Load no font.
 - Never add wording, helper text, buttons or tooltips. No new dependency. No git commands.
 
-**Produces:** `PanelShell({ title, badge, children })`; `PanelButton({ primary, onClick, disabled, children })`; `ResultLine({ tone: "ok" | "bad" | "warn" | "muted", title, note })`; `HouseList({ due, onOpen, onOpenPage, onNotOutYet })`, which draws the month's counts, then `NextHouse({ item, onOpenPage, onNotOutYet })` for the first item that is `due`, `late` or `auto_failed`, then every other item in the given order.
+**Produces:** `PanelShell({ title, badge, children })`; `PanelButton({ primary, onClick, disabled, effect, testId, children })`, where `effect` is optional, fills `data-effect` and is `"panel-action"` when left out; `ResultLine({ tone: "ok" | "bad" | "warn" | "muted", title, note })`; `HouseList({ due, onOpen, onOpenPage, onNotOutYet })`, which draws the month's counts, then `NextHouse({ item, onOpenPage, onNotOutYet })` for the first item that is `due`, `late` or `auto_failed`, then every other item in the given order.
 
 **Copy**
 
@@ -46,7 +46,17 @@ Right-side words and tones: `to do` grey, `late` amber, `failed` red, `needs a l
 
 **Tests:** already written and failing: `frontend/src/admin/features/pipelines/panel/U1.test.tsx`. Never edit them.
 
-**Report, at most 10 lines:** files changed · tests passing · anything in the mockup you could not match, with the element and both values · any contradiction found.
+**Report, at most 10 lines:** files changed · what you could not check · anything in the mockup you could not match, with the element and both values · any contradiction found.
+
+## House rules, checked by the Admin's own guard tests
+
+- Every `<button` tag carries `data-clickable=""` and `data-effect="<verb-noun>"` (for example `open-house`), written **before** `onClick`: the guard reads only up to the first `>`, and an arrow function contains one.
+- Colours only as `var(--ui-*)`, `var(--shell-*)`, `var(--pos*)`, `var(--neg*)`, `var(--warn*)`, `var(--info-*)`, or a `color-mix` of these. No hex, `rgb()`, `rgba()` or `hsl()` anywhere, comments included. Shadows are `var(--shadow-sm)` and `var(--shadow-md)`.
+- No `any`, `console`, `Intl.`, `parseFloat` or `toFixed`. For dates use `toLocaleDateString` and `toLocaleTimeString` with `timeZone: "Asia/Kolkata"`; a plain date such as `2026-12-31` is read and shown in UTC.
+- Class names start with `amc-`. Never `ad-`, `ads-` or `ad_`: ad blockers hide them.
+- Nothing is imported from another feature's folder. Sample data is imported by tests only.
+
+**How to work:** use the file tools only. Run no shell command and no git command; this machine blocks them and a blocked command stops the task. Claude runs the tests, types, lint and the comparison with the pictures. Read the test file first: it is the contract, and if it disagrees with this packet, follow the test and say so in the report. Do not stop for a small doubt: build everything else and list the doubt.
 
 ## Colours
 
@@ -59,7 +69,7 @@ Only live tokens, never a hex value. The drawing's rules below already use them.
 | `--ui-elevated` | rgb(255, 255, 255) | rgb(33, 33, 33) |
 | `--ui-divider` | rgb(236, 236, 236) | rgb(46, 46, 46) |
 | `--ui-text` | rgb(17, 17, 17) | rgb(252, 252, 252) |
-| `--color-text-secondary` | rgb(92, 92, 92) | rgb(163, 163, 163) |
+| `--shell-text-body` | rgb(75, 75, 75) | rgb(163, 163, 163) |
 | `--ui-text-muted` | rgb(113, 113, 113) | rgb(163, 163, 163) |
 | `--ui-disabled-border` | rgb(223, 223, 223) | rgb(46, 46, 46) |
 | `--ui-disabled-text` | rgb(196, 196, 196) | rgb(90, 90, 90) |

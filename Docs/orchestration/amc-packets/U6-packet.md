@@ -2,7 +2,7 @@
 
 **Worker:** Antigravity (front end only). **Folder:** `C:\Users\Dell\ag-amc-3`. **Branch:** `ag/amc-u6`. **Base:** `batch/amc-r3-int`.
 
-**The mockup wins.** Position, size, spacing, weight, wording, order and icons are copied from it. If a sentence here and the mockup disagree, stop and report. Names, numbers and dates in it are samples: the copy table says which data fills them.
+**The mockup wins.** Position, size, spacing, weight, wording, order and icons are copied from it. If a sentence here and the mockup disagree, follow the mockup and say so in the report. Names, numbers and dates in it are samples: the copy table says which data fills them.
 
 Open these pictures first (light, then dark):
 
@@ -48,7 +48,17 @@ Open these pictures first (light, then dark):
 
 **Tests:** `frontend/src/admin/features/pipelines/U6.test.tsx`. Never edit them.
 
-**Report, at most 10 lines:** files changed · tests passing · anything in the mockup you could not match, with the element and both values · any contradiction found.
+**Report, at most 10 lines:** files changed · what you could not check · anything in the mockup you could not match, with the element and both values · any contradiction found.
+
+## House rules, checked by the Admin's own guard tests
+
+- Every `<button` tag carries `data-clickable=""` and `data-effect="<verb-noun>"` (for example `open-house`), written **before** `onClick`: the guard reads only up to the first `>`, and an arrow function contains one.
+- Colours only as `var(--ui-*)`, `var(--shell-*)`, `var(--pos*)`, `var(--neg*)`, `var(--warn*)`, `var(--info-*)`, or a `color-mix` of these. No hex, `rgb()`, `rgba()` or `hsl()` anywhere, comments included. Shadows are `var(--shadow-sm)` and `var(--shadow-md)`.
+- No `any`, `console`, `Intl.`, `parseFloat` or `toFixed`. For dates use `toLocaleDateString` and `toLocaleTimeString` with `timeZone: "Asia/Kolkata"`; a plain date such as `2026-12-31` is read and shown in UTC.
+- Class names start with `amc-`. Never `ad-`, `ads-` or `ad_`: ad blockers hide them.
+- Nothing is imported from another feature's folder. Sample data is imported by tests only.
+
+**How to work:** use the file tools only. Run no shell command and no git command; this machine blocks them and a blocked command stops the task. Claude runs the tests, types, lint and the comparison with the pictures. Read the test file first: it is the contract, and if it disagrees with this packet, follow the test and say so in the report. Do not stop for a small doubt: build everything else and list the doubt.
 
 ## Colours
 
@@ -61,7 +71,7 @@ Only live tokens, never a hex value. The drawing's rules below already use them.
 | `--ui-elevated` | rgb(255, 255, 255) | rgb(33, 33, 33) |
 | `--ui-divider` | rgb(236, 236, 236) | rgb(46, 46, 46) |
 | `--ui-text` | rgb(17, 17, 17) | rgb(252, 252, 252) |
-| `--color-text-secondary` | rgb(92, 92, 92) | rgb(163, 163, 163) |
+| `--shell-text-body` | rgb(75, 75, 75) | rgb(163, 163, 163) |
 | `--ui-text-muted` | rgb(113, 113, 113) | rgb(163, 163, 163) |
 | `--ui-disabled-border` | rgb(223, 223, 223) | rgb(46, 46, 46) |
 | `--ui-disabled-text` | rgb(196, 196, 196) | rgb(90, 90, 90) |
@@ -97,8 +107,8 @@ Only live tokens, never a hex value. The drawing's rules below already use them.
 .app .pg{padding:24px;position:relative;flex:1}
 .app .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}
 .app h1{font-family:'DM Sans',sans-serif;font-size:24px;font-weight:600;margin:0;line-height:1.25;color:var(--ui-text)}
-.app .sub{margin-top:8px;font-size:14px;color:var(--color-text-secondary)}
-.app .cd{background:var(--ui-elevated);border:1px solid var(--ui-divider);border-radius:14px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04);min-width:0}
+.app .sub{margin-top:8px;font-size:14px;color:var(--shell-text-body)}
+.app .cd{background:var(--ui-elevated);border:1px solid var(--ui-divider);border-radius:14px;padding:20px;box-shadow:var(--shadow-sm);min-width:0}
 .app .h3{font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;line-height:1.3}
 .app .mu{color:var(--ui-text-muted)}
 .app .sm{font-size:12.5px}
@@ -110,7 +120,7 @@ Only live tokens, never a hex value. The drawing's rules below already use them.
 .app .btn.s{height:32px;padding:0 12px;font-size:13px;border-radius:9px}
 .app .seg{display:inline-flex;border:1px solid var(--ui-divider);border-radius:10px;padding:3px;background:var(--ui-card);gap:2px}
 .app .seg>span{padding:5px 12px;border-radius:8px;font-size:13px;font-weight:500;color:var(--ui-text-muted)}
-.app .seg>span.on{background:var(--ui-elevated);color:var(--ui-text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.app .seg>span.on{background:var(--ui-elevated);color:var(--ui-text);font-weight:600;box-shadow:var(--shadow-sm)}
 .app table{width:100%;border-collapse:collapse;font-size:13px}
 .app th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ui-text-muted);padding:8px 10px;border-bottom:1px solid var(--ui-divider);white-space:nowrap}
 .app td{padding:11px 10px;border-bottom:1px solid var(--ui-divider);font-variant-numeric:tabular-nums;vertical-align:middle}
@@ -145,7 +155,7 @@ Pixels from the left and top of the page. Font is size/weight.
 | div.ph |  | 248 | 105 | 1168 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | 16px |
 | div |  | 248 | 105 | 530 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
 | h1 | Collector | 248 | 105 | 530 | 30 | 24px/600 | 30px | --ui-text | – | – | 0px | 0px | normal |
-| div.sub | The Chrome extension that sends the files you download. It never reads anything else. | 248 | 143 | 530 | 20 | 14px/400 | 20.3px | --color-text-secondary | – | – | 0px | 0px | normal |
+| div.sub | The Chrome extension that sends the files you download. It never reads anything else. | 248 | 143 | 530 | 20 | 14px/400 | 20.3px | --shell-text-body | – | – | 0px | 0px | normal |
 | div.cd |  | 248 | 187 | 1168 | 82 | 14px/400 | 20.3px | --ui-text | --ui-elevated | 1px solid --ui-divider | 14px | 20px | 16px |
 | span |  | 269 | 214 | 22 | 27 | 14px/400 | 20.3px | --pos-text | – | – | 0px | 0px | normal |
 | svg |  | 269 | 214 | 22 | 22 | 14px/400 | 20.3px | --pos-text | – | – | 0px | 0px | normal |

@@ -53,7 +53,7 @@ def stylesheet(html: str) -> str:
     app = re.search(r"width:1440px;min-height:900px;[^}]*\}", html)[0]
     return ("\n".join(lines) + "\n.app{" + to_tokens(app) + "\nhtml,body{margin:0;padding:0;background:var(--ui-page)}\n"
             + PALETTE.read_text(encoding="utf-8")
-            + '\n:root{--color-text-secondary:#5C5C5C}[data-theme="dark"]{--color-text-secondary:#A3A3A3}\n')
+            + '\n:root{--shell-text-body:#4B4B4B}[data-theme="dark"]{--shell-text-body:#A3A3A3}\n')
 
 
 def crop(path: Path) -> None:
@@ -99,7 +99,7 @@ def main() -> None:
             f'<!doctype html><html data-theme="light"><head><meta charset="utf-8"><title>{row["label"]}</title>{fonts}'
             f'<link rel="stylesheet" href="amc.css"></head><body><div class="mock">{inner}</div></body></html>\n',
             encoding="utf-8", newline="\n")
-    with ProcessPoolExecutor(max_workers=4) as pool:  # one browser per state; four at a time keeps the laptop usable
+    with ProcessPoolExecutor(max_workers=2) as pool:  # one browser per state; more than two ran an 8 GB laptop out of memory
         list(pool.map(render_state, manifest))
     (HERE / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(len(manifest), "states")

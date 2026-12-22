@@ -2,7 +2,7 @@
 
 **Worker:** Antigravity (front end only). **Folder:** `C:\Users\Dell\ag-amc-2`. **Branch:** `ag/amc-u5a`. **Base:** `batch/amc-r3-int`.
 
-**The mockup wins.** Position, size, spacing, weight, wording, order and icons are copied from it. If a sentence here and the mockup disagree, stop and report. Names, numbers and dates in it are samples: the copy table says which data fills them.
+**The mockup wins.** Position, size, spacing, weight, wording, order and icons are copied from it. If a sentence here and the mockup disagree, follow the mockup and say so in the report. Names, numbers and dates in it are samples: the copy table says which data fills them.
 
 Open these pictures first (light, then dark):
 
@@ -19,6 +19,7 @@ Open these pictures first (light, then dark):
 - Data and callbacks come in as props; nothing is fetched here. Dates and times are shown in India time. "Today" comes in as a prop.
 - All strings live in the packet's own `copy` file as functions of data. No sample word in any component file.
 - **Font:** the one the Admin site already has. Set no `font-family` for text (it is inherited); titles drawn in DM Sans use `var(--font-display)`. Load no font.
+- In the Remove dialog, Cancel and Remove stand on one line, tops level. The drawing has them 4 px apart by mistake; this is the only place where you do not copy it.
 - Never add wording, helper text, buttons or tooltips. No new dependency. No git commands.
 
 **Produces:** `MonthTable({ due, selected, onSelect })`; `IntakeHistory({ rows, today, onOpen, onRemove })`; `RemoveDialog({ intake, onConfirm, onCancel })`.
@@ -47,7 +48,17 @@ Open these pictures first (light, then dark):
 
 **Tests:** `frontend/src/admin/features/pipelines/U5a.test.tsx`. Never edit them.
 
-**Report, at most 10 lines:** files changed · tests passing · anything in the mockup you could not match, with the element and both values · any contradiction found.
+**Report, at most 10 lines:** files changed · what you could not check · anything in the mockup you could not match, with the element and both values · any contradiction found.
+
+## House rules, checked by the Admin's own guard tests
+
+- Every `<button` tag carries `data-clickable=""` and `data-effect="<verb-noun>"` (for example `open-house`), written **before** `onClick`: the guard reads only up to the first `>`, and an arrow function contains one.
+- Colours only as `var(--ui-*)`, `var(--shell-*)`, `var(--pos*)`, `var(--neg*)`, `var(--warn*)`, `var(--info-*)`, or a `color-mix` of these. No hex, `rgb()`, `rgba()` or `hsl()` anywhere, comments included. Shadows are `var(--shadow-sm)` and `var(--shadow-md)`.
+- No `any`, `console`, `Intl.`, `parseFloat` or `toFixed`. For dates use `toLocaleDateString` and `toLocaleTimeString` with `timeZone: "Asia/Kolkata"`; a plain date such as `2026-12-31` is read and shown in UTC.
+- Class names start with `amc-`. Never `ad-`, `ads-` or `ad_`: ad blockers hide them.
+- Nothing is imported from another feature's folder. Sample data is imported by tests only.
+
+**How to work:** use the file tools only. Run no shell command and no git command; this machine blocks them and a blocked command stops the task. Claude runs the tests, types, lint and the comparison with the pictures. Read the test file first: it is the contract, and if it disagrees with this packet, follow the test and say so in the report. Do not stop for a small doubt: build everything else and list the doubt.
 
 ## Colours
 
@@ -60,7 +71,7 @@ Only live tokens, never a hex value. The drawing's rules below already use them.
 | `--ui-elevated` | rgb(255, 255, 255) | rgb(33, 33, 33) |
 | `--ui-divider` | rgb(236, 236, 236) | rgb(46, 46, 46) |
 | `--ui-text` | rgb(17, 17, 17) | rgb(252, 252, 252) |
-| `--color-text-secondary` | rgb(92, 92, 92) | rgb(163, 163, 163) |
+| `--shell-text-body` | rgb(75, 75, 75) | rgb(163, 163, 163) |
 | `--ui-text-muted` | rgb(113, 113, 113) | rgb(163, 163, 163) |
 | `--ui-disabled-border` | rgb(223, 223, 223) | rgb(46, 46, 46) |
 | `--ui-disabled-text` | rgb(196, 196, 196) | rgb(90, 90, 90) |
@@ -96,11 +107,11 @@ Only live tokens, never a hex value. The drawing's rules below already use them.
 .app .pg{padding:24px;position:relative;flex:1}
 .app .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}
 .app h1{font-family:'DM Sans',sans-serif;font-size:24px;font-weight:600;margin:0;line-height:1.25;color:var(--ui-text)}
-.app .sub{margin-top:8px;font-size:14px;color:var(--color-text-secondary)}
-.app .cd{background:var(--ui-elevated);border:1px solid var(--ui-divider);border-radius:14px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04);min-width:0}
+.app .sub{margin-top:8px;font-size:14px;color:var(--shell-text-body)}
+.app .cd{background:var(--ui-elevated);border:1px solid var(--ui-divider);border-radius:14px;padding:20px;box-shadow:var(--shadow-sm);min-width:0}
 .app .h2{font-family:'DM Sans',sans-serif;font-size:18px;font-weight:600;line-height:1.3}
 .app .mu{color:var(--ui-text-muted)}
-.app .bd{color:var(--color-text-secondary)}
+.app .bd{color:var(--shell-text-body)}
 .app .sm{font-size:12.5px}
 .app .b6{font-weight:600}
 .app .chip{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
@@ -110,7 +121,7 @@ Only live tokens, never a hex value. The drawing's rules below already use them.
 .app .btn.s{height:32px;padding:0 12px;font-size:13px;border-radius:9px}
 .app .seg{display:inline-flex;border:1px solid var(--ui-divider);border-radius:10px;padding:3px;background:var(--ui-card);gap:2px}
 .app .seg>span{padding:5px 12px;border-radius:8px;font-size:13px;font-weight:500;color:var(--ui-text-muted)}
-.app .seg>span.on{background:var(--ui-elevated);color:var(--ui-text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.app .seg>span.on{background:var(--ui-elevated);color:var(--ui-text);font-weight:600;box-shadow:var(--shadow-sm)}
 .app .f{display:flex;align-items:center;gap:10px}
 .app .fb{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .app table{width:100%;border-collapse:collapse;font-size:13px}
@@ -124,15 +135,15 @@ Only live tokens, never a hex value. The drawing's rules below already use them.
 .app .inp.ph{color:var(--ui-text-muted)}
 .app .lbl{font-size:13px;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px}
 .app .hint{font-size:12px;margin-top:5px;color:var(--ui-text-muted)}
-.app .ov{position:absolute;inset:0;background:rgba(17,17,17,.45);z-index:5}
-.app .dlg{position:absolute;z-index:6;left:50%;top:150px;transform:translateX(-50%);width:500px;background:var(--ui-elevated);border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,.28);padding:24px;display:flex;flex-direction:column;gap:16px}
+.app .ov{position:absolute;inset:0;background:color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);z-index:5}
+.app .dlg{position:absolute;z-index:6;left:50%;top:150px;transform:translateX(-50%);width:500px;background:var(--ui-elevated);border-radius:16px;box-shadow:var(--shadow-md);padding:24px;display:flex;flex-direction:column;gap:16px}
 .app .x{width:32px;height:32px;border-radius:8px;display:inline-grid;place-items:center;color:var(--ui-text-muted)}
 .app .oc{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:700;white-space:nowrap;letter-spacing:.01em}
 .app .oc:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .app .o-ok{background:var(--pos-bg);color:var(--pos-text)}
 .app .o-w{background:var(--warn-bg);color:var(--warn-text)}
 .app .o-n{background:var(--neg-bg);color:var(--neg-text)}
-.app .o-m{background:var(--ui-row-hover);color:var(--color-text-secondary)}
+.app .o-m{background:var(--ui-row-hover);color:var(--shell-text-body)}
 .app .sbo .ni{font-size:13.5px}
 .spn .eh b{width:22px;height:22px;border-radius:6px;background:var(--pos);color:var(--ui-on-green);display:inline-grid;place-items:center;font-size:12px}
 .spn .sec{padding:14px 16px;border-bottom:1px solid var(--ui-divider)}
@@ -166,7 +177,7 @@ Pixels from the left and top of the page. Font is size/weight.
 | div.ph |  | 248 | 105 | 1168 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | 16px |
 | div |  | 248 | 105 | 386 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
 | h1 | Data pipelines | 248 | 105 | 386 | 30 | 24px/600 | 30px | --ui-text | – | – | 0px | 0px | normal |
-| div.sub | 9 of 21 done for December 2026. Click a house to load its files. | 248 | 143 | 386 | 20 | 14px/400 | 20.3px | --color-text-secondary | – | – | 0px | 0px | normal |
+| div.sub | 9 of 21 done for December 2026. Click a house to load its files. | 248 | 143 | 386 | 20 | 14px/400 | 20.3px | --shell-text-body | – | – | 0px | 0px | normal |
 | div |  | 248 | 187 | 1168 | 374 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px 430px 0px 0px | normal |
 | div.cd |  | 248 | 187 | 738 | 344 | 14px/400 | 20.3px | --ui-text | --ui-elevated | 1px solid --ui-divider | 14px | 0px | normal |
 | table |  | 249 | 188 | 736 | 342 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
@@ -305,7 +316,7 @@ Pixels from the left and top of the page. Font is size/weight.
 | div.ph |  | 248 | 105 | 1168 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | 16px |
 | div |  | 248 | 105 | 352 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
 | h1 | History | 248 | 105 | 352 | 30 | 24px/600 | 30px | --ui-text | – | – | 0px | 0px | normal |
-| div.sub | Every file from every route, who sent it and what it saved. | 248 | 143 | 352 | 20 | 14px/400 | 20.3px | --color-text-secondary | – | – | 0px | 0px | normal |
+| div.sub | Every file from every route, who sent it and what it saved. | 248 | 143 | 352 | 20 | 14px/400 | 20.3px | --shell-text-body | – | – | 0px | 0px | normal |
 | div.cd |  | 248 | 187 | 1168 | 349 | 14px/400 | 20.3px | --ui-text | --ui-elevated | 1px solid --ui-divider | 14px | 0px | normal |
 | table |  | 249 | 188 | 1166 | 347 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | thead |  | 249 | 188 | 1166 | 32 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
@@ -359,7 +370,7 @@ Pixels from the left and top of the page. Font is size/weight.
 | td.sm | 1 file | 603 | 473 | 150 | 62 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
 | td.sm | Dropped | 753 | 473 | 204 | 62 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
 | td |  | 957 | 473 | 302 | 62 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-m | Removed: wrong month | 967 | 494 | 162 | 21 | 11.5px/700 | 16.675px | --color-text-secondary | --ui-divider | – | 99px | 2px 9px | 5px |
+| span.oc.o-m | Removed: wrong month | 967 | 494 | 162 | 21 | 11.5px/700 | 16.675px | --shell-text-body | --ui-divider | – | 99px | 2px 9px | 5px |
 | td.r |  | 1260 | 473 | 155 | 62 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
 | span.btn.o.s | Open | 1347 | 484 | 58 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
 | div.ov |  | 0 | 0 | 1440 | 900 | 14px/400 | 20.3px | --ui-text | see rules | – | 0px | 0px | normal |
@@ -370,7 +381,7 @@ Pixels from the left and top of the page. Font is size/weight.
 | div.sm.mu | Edelweiss · holdings · 31 December 2026 | 494 | 201 | 223 | 18 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 0px | normal |
 | span.x |  | 914 | 174 | 32 | 32 | 14px/400 | 20.3px | --ui-text-muted | – | – | 8px | 0px | normal |
 | svg |  | 921 | 181 | 18 | 18 | 14px/400 | 20.3px | --ui-text-muted | – | – | 0px | 0px | normal |
-| div.sm.bd | Members see the November holdings of these funds again after the next morning run. The files stay stored, so you can check and save them again. | 494 | 236 | 452 | 36 | 12.5px/400 | 18.125px | --color-text-secondary | – | – | 0px | 0px | normal |
+| div.sm.bd | Members see the November holdings of these funds again after the next morning run. The files stay stored, so you can check and save them again. | 494 | 236 | 452 | 36 | 12.5px/400 | 18.125px | --shell-text-body | – | – | 0px | 0px | normal |
 | div |  | 494 | 288 | 452 | 65 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
 | div.lbl | Reason | 494 | 288 | 452 | 19 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 0px | 6px |
 | div.inp | Wrong file picked | 494 | 313 | 452 | 40 | 14px/400 | 20.3px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 10px | 0px 12px | 8px |

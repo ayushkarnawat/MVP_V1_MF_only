@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CollectorDevices } from "./CollectorDevices";
 import { connectCollector } from "./connectCollector";
@@ -20,11 +19,11 @@ describe("CollectorDevices", () => {
     expect(container).toHaveTextContent("What connecting does. Gives this browser its own key. The key can read the due list and send files. It cannot see users, portfolios or other Admin pages. It ends after 90 days, or when you revoke it here.");
   });
 
-  it("installed: connects once per press", async () => {
+  it("installed: connects once per press", () => {
     const onConnect = vi.fn();
     show({ state: "installed", expires_at: null }, { onConnect });
     expect(screen.getByTestId("amc-connect-state")).toHaveTextContent("The Collector is installed. It is not connected yet.");
-    await userEvent.click(screen.getByRole("button", { name: "Connect this browser" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect this browser" }));
     expect(onConnect).toHaveBeenCalledTimes(1);
   });
 
@@ -52,17 +51,19 @@ describe("CollectorDevices", () => {
     ]);
   });
 
-  it("asks once before revoking", async () => {
+  it("asks once before revoking", () => {
     const onRevoke = vi.fn();
     show({ state: "installed", expires_at: null }, { onRevoke });
-    const press = () => userEvent.click(screen.getAllByTestId("amc-revoke")[0]);
-    await press();
+    const press = () => fireEvent.click(screen.getAllByTestId("amc-revoke")[0]);
+    press();
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("Disconnect Work laptop · Unifolio data profile?");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(onRevoke).not.toHaveBeenCalled();
-    await press();
-    await userEvent.dblClick(within(screen.getByRole("dialog")).getByRole("button", { name: "Revoke" }));
+    press();
+    const revoke = within(screen.getByRole("dialog")).getByRole("button", { name: "Revoke" });
+    fireEvent.click(revoke);
+    fireEvent.click(revoke);
     expect(onRevoke).toHaveBeenCalledExactlyOnceWith(collectors[0]);
   });
 });

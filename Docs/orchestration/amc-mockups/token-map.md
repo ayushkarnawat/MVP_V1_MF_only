@@ -16,7 +16,7 @@ green tint, amber text `#B45309`, amber tint, red text `#C1272D`, red tint, indi
 | `#FDF1DE`, `#F3D9A8` | `--warn-bg`, `--warn-border` | `#FEF3E2`, `#FCE0B0` | amber note box |
 | `#BDBDBD` | `--ui-border-hover` | `#B8B8B8` | drop area's dashed border |
 | `#9A9A9A` | `--ui-text-muted` | `#717171` | grey clock icons |
-| `#4B4B4B` | `--color-text-secondary` | `#5C5C5C` | subtitles on the page |
+| `#4B4B4B` | `--shell-text-body` | `#4B4B4B` | subtitles on the page |
 | `#F6FDF8`, `#F3FBF6`, `#DCEFE2` | `--pos` at 4, 6 and 18% over `--ui-elevated` | within 1 to 3 steps | "Now" card, hint box and its border |
 
 Dark pictures use the live dark values; the artifact never drew the panel in dark.

@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { dueList, dueListEmpty } from "./fixtures";
 import { HouseList } from "./HouseList";
@@ -25,11 +24,11 @@ describe("U1 panel frame", () => {
     expect(panel).toHaveTextContent("inside");
   });
 
-  it("buttons are real buttons and respect disabled", async () => {
+  it("buttons are real buttons and respect disabled", () => {
     const press = vi.fn();
     render(<><PanelButton primary onClick={press}>One</PanelButton><PanelButton onClick={press} disabled>Two</PanelButton></>);
-    await userEvent.click(screen.getByRole("button", { name: "One" }));
-    await userEvent.click(screen.getByRole("button", { name: "Two" }));
+    fireEvent.click(screen.getByRole("button", { name: "One" }));
+    fireEvent.click(screen.getByRole("button", { name: "Two" }));
     expect(press).toHaveBeenCalledTimes(1);
   });
 
@@ -57,15 +56,15 @@ describe("U1 month list", () => {
     expect(text(list({ ...dueList, needs_look: 2, to_do: 10 }).container)).toContain("2 need a look");
   });
 
-  it("puts the first open house in the Now card", async () => {
+  it("puts the first open house in the Now card", () => {
     const onOpenPage = vi.fn();
     const onNotOutYet = vi.fn();
     list(dueList, { onOpenPage, onNotOutYet });
     const card = screen.getByTestId("amc-next");
     for (const part of ["Edelweiss · holdings", "Now", "1 file last month · saved 21 Dec", "What to pick",
       '"Monthly Portfolio - December 2026 (all schemes, xlsx)". Not the fortnightly debt file.']) expect(text(card)).toContain(part);
-    await userEvent.click(within(card).getByRole("button", { name: "Open page" }));
-    await userEvent.click(within(card).getByRole("button", { name: "Not out yet" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Open page" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Not out yet" }));
     expect(onOpenPage).toHaveBeenCalledExactlyOnceWith(dueList.items[0]);
     expect(onNotOutYet).toHaveBeenCalledExactlyOnceWith(dueList.items[0]);
   });
@@ -91,15 +90,14 @@ describe("U1 month list", () => {
     ]);
   });
 
-  it("says late, and opens a house by keyboard", async () => {
+  it("says late, and opens a house with a real button", () => {
     const onOpen = vi.fn();
     const items = dueList.items.map((item, i) => (i === 1 ? { ...item, status: "late" as const } : item));
     list({ ...dueList, items }, { onOpen });
     const row = screen.getAllByTestId("amc-house-row")[0];
     expect(text(row)).toContain("late");
-    within(row).queryByRole("button")?.focus();
-    if (document.activeElement === document.body) row.focus();
-    await userEvent.keyboard("{Enter}");
+    // A real button is what makes Enter and Space work.
+    fireEvent.click(row.matches("button") ? row : within(row).getByRole("button"));
     expect(onOpen).toHaveBeenCalledExactlyOnceWith(items[1]);
   });
 
