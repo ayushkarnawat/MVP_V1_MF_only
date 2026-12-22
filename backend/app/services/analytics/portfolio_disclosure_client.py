@@ -33,6 +33,7 @@ import httpx
 from app.services.source_watch.hooks import client_hooks
 import openpyxl
 import xlrd
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.db.session import commit_off_loop
@@ -81,6 +82,7 @@ class LocatedFile:
     alternatives: tuple[str, ...] = ()
     failure: str | None = None  # _plain_cause of a failed download (data is None)
     fill_gaps_only: bool = False
+    listed_urls: frozenset[str] = frozenset()  # every address listed this run; set with fill_gaps_only
 
 
 @dataclass(frozen=True)
@@ -136,7 +138,7 @@ def _save_archive(
 
 def _filename_as_of_date(url: str) -> date | None:
     filename = urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1])
-    month_first = re.search(rf'(?<![A-Za-z])({_MONTH_PATTERN})(?:\s*|[-_])(\d{{1,2}})(?:st|nd|rd|th)?(?:\s*,\s*|\s+|[-_])(20\d{{2}}|\d{{4}}(?!\d))', filename, re.I)
+    month_first = re.search(rf'(?<![A-Za-z])({_MONTH_PATTERN})(?:\s*|[-_])(\d{{1,2}})(?:st|nd|rd|th)?(?:\s*,\s*|\s+|[-_])(\d{{4}})(?!\d)', filename, re.I)
     if month_first:
         month, day, year = month_first.groups()
         try:
@@ -1423,6 +1425,7 @@ async def _iter_located_files(client, entry, scheme_rows, skip_urls: set[str], s
     # dates for every scheme. Take the newest as-of group; fall back to an older group only
     # when the newest produced no file (the caller raises the stale-fallback alert).
     references = _newest_group_first([ref for ref in references if _date_allowed(ref.as_of_date)])
+    listed_urls = frozenset(u for ref in references for u in (ref.source_url, *ref.alternatives))
     seen = set()
     yielded_month = None
     for reference in references:
@@ -1436,7 +1439,7 @@ async def _iter_located_files(client, entry, scheme_rows, skip_urls: set[str], s
             # fund is still missing, and then only fills gaps: it may be an older version of the first.
             if needs_more is None or not needs_more(reference.as_of_date):
                 break
-            reference = replace(reference, fill_gaps_only=True)
+            reference = replace(reference, fill_gaps_only=True, listed_urls=listed_urls)
         if skip_prior and any((u, reference.as_of_date) in skip_prior for u in (reference.source_url, *reference.alternatives)):
             # Already written for that exact month: nothing to do, and an older month
             # must not be tried while the newest listed file is this one.
@@ -1484,7 +1487,8 @@ async def _iter_located_files(client, entry, scheme_rows, skip_urls: set[str], s
             # Retain the bytes for Parse/archive and continue to later files.
             _alert(scheme_rows[0].amc_name, 'parse_error', f'file={reference.source_url} title: {exc}')
             hint = reference.scheme_hint
-        yield LocatedFile(data, url, reference.as_of_date, hint, fill_gaps_only=reference.fill_gaps_only)
+        yield LocatedFile(data, url, reference.as_of_date, hint, fill_gaps_only=reference.fill_gaps_only,
+                          listed_urls=reference.listed_urls)
         yielded_month = (reference.as_of_date.year, reference.as_of_date.month)
         del data
 
@@ -1610,6 +1614,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                             _alert(amc_name, 'stale_fallback', f'target={target} used={file.as_of_date}')
                         file_failed = False
                         failed_batches = []
+                        good_batches = 0
                         written_this_file = 0
                         by_hand = _by_hand_scheme_ids(db, amc_name, file.as_of_date)
                         try:
@@ -1635,12 +1640,16 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                         family, method, confidence = match
                                         if any(s.id in by_hand for s in family.schemes):
                                             continue
-                                        # FAILED too: when the first file's figures fail the check, an older version must not stand in.
+                                        # FAILED too, while the file that failed is still listed: an older version must not
+                                        # stand in for it. This same file, a replaced one or a by-hand load does not block,
+                                        # or a fund that failed once could never recover this month.
                                         if file.fill_gaps_only and (
                                                 not any(s.id in live_ids for s in family.schemes) or db.query(DisclosureBatch).filter(
                                                 DisclosureBatch.scheme_id.in_([s.id for s in family.schemes]),
                                                 DisclosureBatch.as_of_date == file.as_of_date,
-                                                DisclosureBatch.status.in_((DisclosureBatchStatus.WRITTEN, DisclosureBatchStatus.FAILED))).first()):
+                                                or_(DisclosureBatch.status == DisclosureBatchStatus.WRITTEN, and_(
+                                                    DisclosureBatch.status == DisclosureBatchStatus.FAILED,
+                                                    DisclosureBatch.source_url.in_(file.listed_urls - {file.source_url})))).first()):
                                             continue
                                         written_this_file += write_disclosure_batch(db, family, file.as_of_date,
                                             amc_name, file.source_url, sheet.holdings, method, confidence,
@@ -1653,6 +1662,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                             if batch_failed(batch):
                                                 file_failed = True
                                                 failed_batches.append(batch)
+                                            else:
+                                                good_batches += 1
                                         if any(batch_failed(batch) for batch in batches):
                                             _alert(amc_name, 'failed_sum_check', f'file={file.source_url} sheet={sheet.sheet_name}')
                         except Exception as exc:
@@ -1667,7 +1678,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                 urllib.parse.unquote(urllib.parse.urlsplit(file.source_url).path.rsplit('/', 1)[-1]))
                             for batch in failed_batches:
                                 batch.raw_file_reference = location
-                        if failed_batches and not written_this_file:
+                        if failed_batches and not good_batches:
                             # Nothing in the file could be used; without this the log says "nothing new".
                             failed = True
                             failure_causes.append('failed_sum_check')
@@ -1676,7 +1687,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     if unmatched_names:
                         _alert(amc_name, 'unmatched_scheme', ' | '.join(unmatched_names))
                     waiting = False
-                    if not files_seen and not skip_urls:
+                    # A by-hand load of part of the month must not hide that the house's own file is missing.
+                    if not files_seen and all(url.startswith('manual:') for url in skip_urls):
                         if prior_hits:
                             # Last month's file is already stored and the new month is not out yet:
                             # a quiet no-op, with the late-file alert only on days 10 and 20.

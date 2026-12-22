@@ -119,9 +119,10 @@ FROM (
 ORDER BY p.amc_name, p.scheme_name;
 
 -- @query E5
--- Question: why did each failed batch fail? (The structured reasons stored in parse_errors,
---           for the target month and the month before. Empty parse_errors means no structured
---           reason was stored, which is what a failed weight check looks like.)
+-- Question: why did each batch fail? (The structured reasons stored in parse_errors, for the
+--           target month and the month before. Also written batches whose last re-read failed and
+--           kept the good holdings: kept_previous. Empty parse_errors means no reason was stored,
+--           which is what a weight check that failed before December 2026 looks like.)
 -- Output columns: amc_name, scheme_name, as_of_date, source_kind, parse_errors
 --   (source_kind is automatic, manual or unknown; the file address itself is not returned.)
 SELECT b.amc_name AS amc_name,
@@ -134,6 +135,7 @@ SELECT b.amc_name AS amc_name,
             ELSE CAST(b.parse_errors AS TEXT) END AS parse_errors
 FROM disclosure_batches b
 JOIN schemes s ON s.id = b.scheme_id
-WHERE b.status = 'failed'
+WHERE (b.status = 'failed'
+       OR CAST(b.parse_errors AS TEXT) LIKE '%kept_previous%')
   AND b.as_of_date IN (:target_month_end, :prior_month_end)
 ORDER BY b.amc_name, s.name, b.as_of_date;
