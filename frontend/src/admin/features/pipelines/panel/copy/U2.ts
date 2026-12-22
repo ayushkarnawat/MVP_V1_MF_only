@@ -79,7 +79,7 @@ export function collectCountText(
   if (!hasList) {
     return fileCountText(receivedCount);
   }
-  return `${got} of ${expected} files`;
+  return `${got} of ${fileCountText(expected)}`;
 }
 
 export function collectingTitleText(

@@ -21,7 +21,6 @@ export interface FileChecklistProps {
   closed: string[];
   rows: number;
   choosing?: boolean;
-  onClosed?: (labels: string[]) => void;
   selected?: string[];
   onToggle?: (label: string) => void;
 }
@@ -62,29 +61,17 @@ export function FileChecklist({
   closed,
   rows,
   choosing = false,
-  selected,
+  selected = [],
   onToggle,
 }: FileChecklistProps) {
   const [expanded, setExpanded] = useState(false);
-  const [internalSelected, setInternalSelected] = useState<string[]>([]);
 
   const { missing } = computeCollectNumbers(intake, uploads, closed);
   const duplicates = duplicateLabelsSet(notes);
   const sortedReceived = sortReceivedFiles(intake.files);
 
   if (choosing) {
-    const activeSelected = selected ?? internalSelected;
-    const selectedSet = new Set(activeSelected);
-    const handleToggle = (label: string) => {
-      if (onToggle) {
-        onToggle(label);
-        return;
-      }
-      setInternalSelected((prev) =>
-        prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label],
-      );
-    };
-
+    const selectedSet = new Set(selected);
     return (
       <div className="amc-sec amc-sec-list" data-testid="amc-files">
         {missing.map((label) => (
@@ -97,7 +84,7 @@ export function FileChecklist({
               type="checkbox"
               className="amc-file-check"
               checked={selectedSet.has(label)}
-              onChange={() => handleToggle(label)}
+              onChange={() => onToggle?.(label)}
             />
             <span className="amc-er-name">{label}</span>
           </label>
