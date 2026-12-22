@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     pan_lookup_pepper: str = ""
     cas_file_storage_dir: str = "var/cas_files"
     intake_file_dir: str = "var/intake_files"
+    intake_auto_save: bool = False
 
     nse_filings_base_url: str = "https://www.nseindia.in"
     vault_master_key: str = ""
