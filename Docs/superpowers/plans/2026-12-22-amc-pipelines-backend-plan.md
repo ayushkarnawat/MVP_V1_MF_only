@@ -241,15 +241,18 @@ def test_no_house_processed_is_not_success(): assert result.success is False
 - [ ] **Step 2:** FAIL, implement, PASS. Find the exact cause strings in `_summarise_causes` (1292) and `_plain_cause` (324) first, and add any that the map above misses. Base `held_by_users` on the held-funds query in `app/services/dashboard/held_nav_refresh.py`. The digest e-mail sorts by it. `emit_summary` from `scripts/job_summary.py` prints the summary.
 - [ ] **Step 3:** Commit `pipelines: one named alert per house, honest results (section 5)`.
 
-### Task R2-4: Time limits and one recipient list (section 5) — by 7 January
+### Task R2-4: Time limits, and the digest to the whole list (section 5) — by 7 January
 
-**Files:** Modify `deploy/leapswitch/scripts/run-job.sh`, `scripts/jobs/degraded_digest.py` and `app/services/admin/degraded.py:126-151`, `scripts/send_job_failure_alert.py:54`, `app/services/admin/watcher.py:119`, `app/services/source_watch/check.py:177`, `deploy/leapswitch/.env.example:85`, `deploy/leapswitch/README.md`. Test `tests/scripts/test_run_job_attention_pattern.py`, `tests/services/admin/test_degraded.py`, `tests/services/admin/test_recipients.py`.
+**Files:** Create `deploy/leapswitch/scripts/job-minutes.txt`. Modify `deploy/leapswitch/scripts/run-job.sh`, `app/services/admin/degraded.py` (`send_digest`), `deploy/leapswitch/.env.example:85`, `deploy/leapswitch/README.md`. Test `tests/scripts/test_run_job_attention_pattern.py`, `tests/services/admin/test_degraded.py`, `tests/services/admin/test_job_catalog.py`.
 
-**Consumes:** `alert_recipients` (R1-5). **Produces:** `python -m app.scripts.job_minutes <job>` prints three times the catalogue's `expected_minutes`.
+**Consumes:** `alert_recipients` (R1-5). **Produces:** `job-minutes.txt`, one line per recorded job: `<job name> <minutes>`, minutes = three times the catalogue's `expected_minutes`.
 
-- [ ] **Step 1: Failing tests.** A stub job that sleeps is stopped and `run-job.sh` exits 124 and mails once; every one of the four senders reaches all three addresses in a comma-separated `OPS_ALERT_EMAIL`; an unknown job name gets 90 minutes.
-- [ ] **Step 2:** FAIL, implement (`timeout --kill-after=60 "${minutes}m" docker compose run …`, and remove the named container if it survives), PASS. Raise `expected` for a job only where its last 30 days in `job_executions` show it runs longer; Claude supplies those numbers in the handoff.
-- [ ] **Step 3:** Commit `jobs: time limit per job, alerts to the whole list`.
+The job-failure, missed-run and source-check e-mails already accept several addresses in `OPS_ALERT_EMAIL`, separated by commas; only the digest goes to owners alone. No change to those three.
+
+- [ ] **Step 1: Failing tests.** `job-minutes.txt` equals the catalogue for every recorded job (the test prints the right line when it differs); the shell reads 90 for a name not in the file; the command run in the container is `timeout --kill-after=60 <n>m python …`; a stub `docker` that exits 124 makes `run-job.sh` exit 124 and send one failure e-mail; the digest goes to all three addresses, and to the owners when the setting is empty.
+- [ ] **Step 2:** FAIL, implement, PASS. `timeout` runs **inside** the container, so the container ends by itself and nothing is left behind. The minutes are read with `awk` from the file: no extra container start, because some jobs run every minute.
+- [ ] **Step 3:** Before Release 2, Claude compares `expected_minutes` with the real durations of the last 30 days in `job_executions` and raises those that are too low.
+- [ ] **Step 4:** Commit `jobs: time limit per job, digest to the whole list`.
 
 ### Task R2-5: Expense ratios load in full (section 13) — by 20 January
 
@@ -284,7 +287,7 @@ def test_alert_after_three_incomplete_days(): assert degraded_calls == [("Expens
 
 **Files:** Modify `scripts/jobs/scorer_v2_monthly.py` (`run` 28). Test `tests/scripts/test_scorer_v2_monthly.py`.
 
-**Produces:** `ter_coverage(db: Session, scheme_ids: Collection[UUID], as_of: date) -> Decimal`: share of ranked funds with a `scheme_ter` value (not null) for the month of `as_of` or later.
+**Produces:** `ter_coverage(db: Session, scheme_ids: Collection[UUID], as_of: date) -> Decimal`: share of ranked funds whose latest expense ratio is not stale, by the `TerValue.stale` rule in `scorer_v2/inputs.py` (reuse `_latest_ters`).
 
 - [ ] **Step 1: Failing tests.** Coverage 49%: nothing is written, last month's scores are untouched, output has `SCORER_V2_ALERT ter_missing share=0.49`, exit code 1. Coverage 50%: scores are written. `--dry-run` reports the share and never holds.
 - [ ] **Step 2:** FAIL, implement next to the existing `risk_free_missing` path, PASS. Commit `scorer: keep last month's scores when most expense ratios are missing`.

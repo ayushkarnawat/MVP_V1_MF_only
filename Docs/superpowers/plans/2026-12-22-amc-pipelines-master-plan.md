@@ -50,7 +50,7 @@ Capacity is seven lanes at a time: three Codex, four Antigravity (owner, 22 Dec)
 
 | Wave | When | Codex 1 | Codex 2 | Codex 3 | Antigravity 1 | Antigravity 2 | Antigravity 3 |
 |---|---|---|---|---|---|---|---|
-| 1 | go to 29 Dec | R1-1 with R1-4, then R1-2, R1-3 | R1-5, then R2-4 | R2-5, R2-6, R2-7 | | | |
+| 1 | go to 29 Dec | R1-1 with R1-4, then R1-2, R1-3 | R1-5, then R2-4 | R2-5, R2-7, R2-6 | | | |
 | 2 | 29 Dec to 10 Jan | R2-1, then R2-3, then R2-9 | R2-2, then R3-1 | R3-6 | U1 | U5a | U6 |
 | 3 | 11 to 27 Jan | R3-2, then R3-4, then R3-5 | R3-3 | R3-7 | U2 | U3 | U4 |
 | 4 | 28 Jan to 9 Feb | corrections only | | | U5b | | |
