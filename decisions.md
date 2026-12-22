@@ -1258,3 +1258,6 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **22 Dec 2026, gold rate history:** 14 weekdays of 2026 have no rate and no Gold ETF price either; they look like market holidays, so nothing is refilled by hand.
 - **22 Dec 2026, last working day:** a holdings file dated the last working day of a month is saved under the month end for every fund house.
 - **22 Dec 2026, AMC Release 1** is merged into `leapswitch-redesign`. The staging guide is written only on the owner's word; the manager deploys.
+- **22 Dec 2026, one combined AMC deployment (owner):** the three AMC releases are staged together before 31 December, not one by one. Order: all work, one Opus review, fixes, a second Opus review, fixes if any, then one staging guide on the owner's word. The Release 1 guide (`amc-r1-rc1`) is on hold; deploying it alone is only a fallback and needs the owner's yes.
+- **22 Dec 2026, by-hand alerts:** a by-hand fund house is named as due only while nothing of the month is saved, so closed funds that never get a file do not keep an alert open.
+- **22 Dec 2026, server browser scope:** HDFC factsheets, Mahindra Manulife holdings and Bandhan's debt workbook only. Houses that refused the server on 22 Dec get none.

@@ -1,5 +1,7 @@
 # Staging deploy guide: AMC pipelines Release 1, 22 Dec 2026
 
+> **ON HOLD (22 Dec 2026). Do not run this guide.** The owner decided to stage all three releases together before 31 December, with one combined guide that comes later. If you have already started, stop at the next GATE and tell the owner how far you are.
+
 **Tag: `amc-r1-rc1` = `40847faeb93c55f6b4a4f1286379c5007863fe56` (branch `leapswitch-redesign`, pushed). Alembic head moves `0100` to `0101`: seven rows added to `admin_reminders`, no table or column changed.** Staging now runs `qa3-rc1` (`305578e4b064cd1eb9e373f5819ef9edcbb9b84b`, Alembic `0100`).
 
 **When: by 29 Dec 2026. Last chance: before the 02:20 run on 31 Dec**, with Part D done the same day. From 1 January the holdings job looks for December, and SBI's and LIC's November files can then only be loaded by hand, until 14 January.
