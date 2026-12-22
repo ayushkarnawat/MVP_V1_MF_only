@@ -1,0 +1,146 @@
+.amc-collector-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.amc-collector-title {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.25;
+  color: var(--ui-text);
+}
+
+.amc-collector-sub {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--shell-text-body);
+}
+
+.amc-browser-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.amc-browser-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.amc-browser-icon-pos {
+  color: var(--pos-text);
+}
+
+.amc-browser-icon-warn {
+  color: var(--warn-text);
+}
+
+.amc-browser-icon-muted {
+  color: var(--ui-text-muted);
+}
+
+.amc-browser-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.amc-browser-title {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ui-text);
+}
+
+.amc-browser-state {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ui-text-muted);
+}
+
+.amc-connect-btn {
+  color: var(--ui-on-green);
+}
+
+.amc-collector-banner {
+  margin-bottom: 16px;
+}
+
+.amc-devices-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.amc-devices-table th:first-child,
+.amc-devices-table td:first-child {
+  padding-left: 20px;
+}
+
+.amc-col-r {
+  text-align: right;
+}
+
+.amc-devices-table th.amc-col-r {
+  text-align: right;
+}
+
+.amc-devices-table td:has(button) {
+  height: 63px;
+}
+
+.amc-device-name {
+  font-weight: 600;
+}
+
+.amc-device-meta,
+.amc-devices-table td.amc-device-meta {
+  font-size: 12.5px;
+  color: var(--ui-text-muted);
+}
+
+.amc-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--ui-tooltip-bg) 55%, transparent);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 50;
+}
+
+.amc-dialog {
+  position: relative;
+  margin: 0;
+  width: min(400px, 100%);
+  background: var(--ui-elevated);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-divider);
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: var(--shadow-md);
+}
+
+.amc-dialog-title {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 0 0 16px;
+  color: var(--ui-text);
+}
+
+.amc-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
