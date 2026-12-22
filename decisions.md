@@ -1202,3 +1202,10 @@ The merge of the prepared V1 retirement (`batch/sv2-retire`, Codex-15's SB-16, m
 
 ### 2026-12-17: Gold rate backfill approved for staging
 Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-from 2026-10-10` on `refresh_metal_rates_daily.py`, rebuilding the 24K gap (10 Oct to 10 Dec) from the stored gold ETF NAV history. A few days around fund unit splits may stay empty. It goes into the staging guide as a required step, run by the manager. Follow-up after staging: make `ter-daily` fail loudly when AMFI returns 429 (it logs success today, so nobody is alerted).
+
+## 2026-12-22: AMC data pipelines plan cut down to v10 (plan only, nothing built)
+- **Owner:** no separate ops console, use the Admin panel; no browser extension, use a right-side panel on the Admin page; remove what is overengineered; Claude answers the open questions it can.
+- **Orchestrator (can be overturned in section 12 of the plan):** Q1, Q5, Q9 to Q13, Q15, Q17 to Q30 and Q31 to Q35, Q37, Q39 answered. **Left for the owner:** Q14 (letters to blocked houses), Q16 (vendor quotes), Q36 (outside heartbeat service), Q38 (hold Scorer V2 when expense ratios are missing).
+- **Dropped:** agents (7b), Collector extension, email inbox, run-outcomes table, separate digest email, and most of OP-1 to OP-24. Results use Admin Jobs and `degraded_parts` instead.
+- **Found by running the code:** SBI's November file name gives no date, LIC's second workbook is never read, and the by-hand holdings importer refuses every automatic house (so Bajaj, WhiteOak, Trust and Angel One have no way in).
+- **Proposed change to a documented rule:** a failed re-read must not delete good holdings (`portfolio_disclosure_writer.py`). Not built; needs the go with release R1.
