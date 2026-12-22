@@ -90,6 +90,19 @@ describe("U3 check result", () => {
     expect(screen.getByTestId("amc-save")).toBeEnabled();
   });
 
+  it("warns before a save replaces holdings from another source, also beside a fund that needs a look", () => {
+    const warning = "This replaces holdings already savedSome of these funds already have this month's holdings from another source. If you remove this save later, the earlier holdings do not come back.";
+    const { container } = check(withResult(intakeReady, { blockers: ["replaces_other_source"] }));
+    expect(text(container)).toContain(warning);
+    expect(text(container)).not.toContain("All green");
+    expect(screen.getByTestId("amc-save")).toBeEnabled();
+    cleanup();
+    const both = check(withResult(intakeReady, { blockers: ["weight_failure", "replaces_other_source"],
+      weight_failures: [{ scheme: "Other Fund", our_total: "70.0", file_total: null, is_new: true }] }, { status: "needs_look" })).container;
+    expect(text(both)).toContain(warning);
+    expect(text(both)).toContain("One fund needs a look");
+  });
+
   it("names unmatched sheets, also in the side panel", () => {
     check(withResult(intakeReady, { unmatched: [{ file: "a.xlsx", sheet: "EDNEW" }, { file: "a.xlsx", sheet: "EDOLD" }] }));
     expect(lines().at(-1)).toBe("Sheets that did not match2: EDNEW, EDOLD");

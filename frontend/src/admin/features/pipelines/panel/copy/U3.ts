@@ -161,6 +161,15 @@ export function buildCheckLines(intake: Intake, result: CheckResult, hosts: stri
   return lines;
 }
 
+/** Shown above the usual box, because saving here loses data that Remove cannot bring back. */
+export function replacesBox(result: CheckResult): CheckSummaryBox | null {
+  return result.blockers.includes("replaces_other_source") ? {
+    tone: "warn",
+    title: "This replaces holdings already saved",
+    body: "Some of these funds already have this month's holdings from another source. If you remove this save later, the earlier holdings do not come back.",
+  } : null;
+}
+
 export function checkSummaryBox(result: CheckResult, autoSaveOn: boolean): CheckSummaryBox | null {
   const failureCount = result.weight_failures.length;
   if (failureCount === 1) {
