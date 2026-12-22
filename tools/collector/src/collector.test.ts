@@ -1,8 +1,18 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { PanelActions, PanelState } from "@panel/usePanelState";
+import type { PanelApi } from "@panel/panelApi";
+import { intakeCollecting } from "../../../frontend/src/admin/features/pipelines/panel/fixtures";
 import { belongsToHouse, determineFilename, targetPath, subfolder, confirmHost } from "./downloads";
 import { connect } from "./connect";
 import due from "../../../frontend/src/admin/features/pipelines/panel/fixtures/due_list_admin.json";
+
+const panelHook = vi.hoisted(() => ({ use: vi.fn() }));
+vi.mock("@panel/usePanelState", () => ({ usePanelState: panelHook.use }));
+vi.mock("react-dom/client", () => ({ createRoot: () => ({ render: vi.fn() }) }));
+afterEach(() => vi.unstubAllGlobals());
 
 const active = { period: "2026-12-31", kind: "holdings", amc_name: "Kotak Mutual Fund", short_name: "Kotak", allowed_hosts: ["kotak.com"] };
 const item = { url: "https://kotak.com/x.xlsx", finalUrl: "", referrer: "https://kotak.com/page?q=secret#x", filename: "x.xlsx" };
@@ -72,9 +82,41 @@ describe("collector", () => {
   });
   it("accepts connection only from the exact Admin origin and base without echoing the key", async () => {
     const local = storage(); const base = "https://admin.unifolio.in";
-    for (const [origin, sentBase] of [[base + ".evil.com", base], [base, "https://other.com"]]) expect(await connect({ base: sentBase, key: "secret", name: "Test" }, { origin }, base, local)).toEqual({ ok: false });
+    for (const [origin, sentBase] of [[base + ".evil.com", base], [base, "https://other.com"]]) expect(await connect({ base: sentBase, id: "device-test", key: "secret", name: "Test" }, { origin }, base, local)).toEqual({ ok: false });
     expect(local.set).not.toHaveBeenCalled();
-    expect(await connect({ base, key: "secret", name: "Test" }, { origin: base }, base, local)).toEqual({ ok: true });
-    expect(local.data.connection).toEqual({ base, key: "secret", name: "Test" });
+    expect(await connect({ base, id: "device-test", key: "secret", name: "Test" }, { origin: base }, base, local)).toEqual({ ok: true });
+    expect(local.data.connection).toEqual({ base, id: "device-test", key: "secret", name: "Test" });
   });
+  it("answers status only for the built origin and base, with the stored id and never the key", async () => {
+    const base = "https://admin.unifolio.in";
+    const local = storage({ connection: { base, id: "device-test", key: "secret", name: "Test" } });
+    for (const origin of [base + ".evil.com", "http://admin.unifolio.in", undefined]) {
+      expect(await connect({ ask: "status", base }, { origin }, base, local)).toEqual({ ok: false });
+    }
+    expect(await connect({ ask: "status", base: base + "/wrong" }, { origin: base }, base, local)).toEqual({ ok: false });
+    expect(await connect({ ask: "status", base }, { origin: base }, base, local)).toEqual({ ok: true, id: "device-test" });
+    for (const initial of [{}, { connection: { base, key: "secret" } }, { connection: { base: "https://other.test", id: "other", key: "secret" } }]) {
+      expect(await connect({ ask: "status", base }, { origin: base }, base, storage(initial))).toEqual({ ok: true, id: null });
+    }
+    expect(local.set).not.toHaveBeenCalled();
+  });
+});
+
+it("shows stopped, waiting, checking file counts and the busy line by the HousePanel rules", async () => {
+  vi.stubGlobal("document", { getElementById: () => null });
+  const { Panel } = await import("./sidepanel");
+  const actions: PanelActions = {
+    addNote: vi.fn(), openHouse: vi.fn(), notOutYet: vi.fn(), start: vi.fn(), stop: vi.fn(), checkNow: vi.fn(), saveNow: vi.fn(), cancel: vi.fn(),
+    markClosed: vi.fn(), retry: vi.fn(), sendWaiting: vi.fn(), clearFolder: vi.fn(), chooseFolder: vi.fn(), back: vi.fn(), dropFiles: vi.fn(),
+  };
+  const api: PanelApi = { due: vi.fn(), start: vi.fn(), get: vi.fn(), upload: vi.fn(), removeFile: vi.fn(), check: vi.fn(), save: vi.fn(), cancel: vi.fn() };
+  const state: PanelState = { due: null, intake: intakeCollecting, screen: "list", uploads: [], notes: [], savedThisSession: [], offline: false, keyInvalid: false, closed: [], collecting: false, folderState: null, folderFiles: 0, busyElsewhere: true };
+  for (const mode of ["stopped", "waiting", "checking"] as const) {
+    panelHook.use.mockReturnValue([{ ...state, intake: { ...intakeCollecting, error: mode === "stopped" ? "check_stopped" : null, status: "checking", waiting: mode === "waiting" } }, actions]);
+    const html = renderToStaticMarkup(createElement(Panel, { api }));
+    expect(html).toContain("Another tab is collecting already.");
+    if (mode === "stopped") { expect(html).toContain("The check stopped."); expect(html).toContain("Check again"); }
+    if (mode === "waiting") { expect(html).toContain("Waiting for another check to finish."); expect(html).not.toContain("Checking "); }
+    else expect(html).toContain(`Checking ${intakeCollecting.files.length} ${intakeCollecting.files.length === 1 ? "file" : "files"}…`);
+  }
 });

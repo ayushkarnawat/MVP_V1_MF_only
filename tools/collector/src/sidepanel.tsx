@@ -17,6 +17,7 @@ import { collectorCopy } from "@panel/copy/U6";
 import { backLabel } from "@panel/copy/U3";
 import { settingsCopy } from "@panel/copy/U4";
 import { startCollectingLabel, stopLabel } from "@panel/copy/U2";
+import { u5bCopy } from "@panel/copy/U5b";
 import { confirmHost, httpsUrl, subfolder, type Confirmation, type Placed } from "./downloads";
 import "../../../frontend/src/styles/palette-tokens.css";
 import "../../../frontend/src/shell/theme/shell-tokens.css";
@@ -29,7 +30,7 @@ async function pageUrlFor(file: File): Promise<string | null> {
   if (matches.length !== 1) return null;
   return matches[0].pageUrl;
 }
-function Panel({ api }: { api: PanelApi }) {
+export function Panel({ api }: { api: PanelApi }) {
   const folder = useMemo(() => folderAccess(), []);
   const [selected, select] = useState<DueItem | null>(null);
   const [sheets, showSheets] = useState(false);
@@ -72,6 +73,10 @@ function Panel({ api }: { api: PanelApi }) {
     {state.offline && <PanelNotice kind="offline" onAction={() => void actions.sendWaiting()} />}
     {state.folderState === "none" && <PanelNotice kind="folder" onAction={() => void actions.chooseFolder()} />}
     {state.folderState === "ask" && <PanelNotice kind="folder_again" onAction={() => void actions.chooseFolder()} />}
+    {state.busyElsewhere && <div className="amc-sec" role="status">{u5bCopy.busyElsewhereText}</div>}
+    {intake?.error === "check_stopped" && <PanelNotice kind="stopped" onAction={() => void actions.checkNow()} />}
+    {intake?.waiting && <PanelNotice kind="waiting" onAction={() => undefined} />}
+    {intake?.status === "checking" && !intake.waiting && <PanelNotice kind="checking" fileCount={intake.files.length} onAction={() => undefined} />}
     {question && <PanelNotice kind="address" house={question.shortName} onAction={() => void confirmHost(question.house, question.host, true, chrome.storage)} onDecline={() => void confirmHost(question.house, question.host, false, chrome.storage)} />}
     {state.screen === "list" && state.due && <HouseList due={state.due} onOpen={open} onOpenPage={item => { open(item); openPage(item.page_url); }} onNotOutYet={actions.notOutYet} />}
     {state.screen === "collect" && selected && <>

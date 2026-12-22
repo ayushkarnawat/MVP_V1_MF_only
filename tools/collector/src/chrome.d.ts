@@ -6,7 +6,7 @@ declare const chrome: {
     onChanged: { addListener(listener: (changes: Record<string, { newValue?: unknown }>, area: string) => void): void; removeListener(listener: (changes: Record<string, { newValue?: unknown }>, area: string) => void): void };
   };
   runtime: {
-    onMessageExternal: { addListener(listener: (message: unknown, sender: { origin?: string }, respond: (value: { ok: boolean }) => void) => boolean): void };
+    onMessageExternal: { addListener(listener: (message: unknown, sender: { origin?: string }, respond: (value: { ok: boolean; id?: string | null }) => void) => boolean): void };
     getContexts(filter: { contextTypes: string[] }): Promise<unknown[]>;
   };
   sidePanel: { setPanelBehavior(options: { openPanelOnActionClick: boolean }): Promise<void> };
