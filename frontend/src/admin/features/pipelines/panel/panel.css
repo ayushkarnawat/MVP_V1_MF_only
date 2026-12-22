@@ -286,3 +286,33 @@
   font-size: 12px;
   text-align: right;
 }
+
+/* One line of a check or of a problem: icon, title, note. */
+.amc-ck {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 7px 0;
+}
+
+.amc-ck-ico {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  flex: none;
+}
+
+.amc-ck-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.amc-ck-title {
+  font-weight: 700;
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+}
+
+.amc-hint-flush {
+  margin-top: 0;
+}
