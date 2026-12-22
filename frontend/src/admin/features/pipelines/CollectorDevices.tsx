@@ -236,6 +236,11 @@ export function CollectorDevices({
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               closeRevokeDialog();
+            } else if (event.key === "Tab") {
+              // Two buttons: Tab and Shift+Tab both go to the other one, never to the page behind.
+              event.preventDefault();
+              const buttons = event.currentTarget.querySelectorAll("button");
+              buttons[document.activeElement === buttons[0] ? 1 : 0].focus();
             }
           }}
         >
@@ -250,6 +255,7 @@ export function CollectorDevices({
             <div className="amc-dialog-actions">
               <button
                 type="button"
+                autoFocus
                 data-clickable=""
                 data-effect="cancel-revoke"
                 className="ufa-btn ufa-btn-o ufa-btn-s"

@@ -16,6 +16,8 @@ import "./check.css";
 export interface CheckResultViewProps {
   intake: Intake;
   autoSaveOn: boolean;
+  /** The house's own sites: the "own site" line needs every file to come from one of them. */
+  allowedHosts: string[];
   onSave: () => void;
   onCancel: () => void;
   onSeeSheets: () => void;
@@ -60,6 +62,7 @@ function CheckIcon({ tone }: { tone: "ok" | "warn" }) {
 export function CheckResultView({
   intake,
   autoSaveOn,
+  allowedHosts,
   onSave,
   onCancel,
   onSeeSheets,
@@ -78,7 +81,7 @@ export function CheckResultView({
     );
   }
 
-  const lines = buildCheckLines(intake, result);
+  const lines = buildCheckLines(intake, result, allowedHosts);
   const summary = checkSummaryBox(result, autoSaveOn);
   // One save per check: a new check of the same house may be saved again.
   const checkKey = `${intake.id}:${result.checked_at}`;

@@ -63,18 +63,27 @@ export function checkHeadSubtitle(intake: Intake): string {
   return `${intake.files.length} files · checked just now`;
 }
 
-export function buildCheckLines(intake: Intake, result: CheckResult): CheckLineItem[] {
+/** Every file came from a page of the house, as the browser saw it. A dropped file has no page. */
+function fromHouseSite(intake: Intake, hosts: string[]): boolean {
+  return intake.files.length > 0 && intake.files.every(file => {
+    try {
+      const host = new URL(file.page_url ?? "").hostname;
+      return hosts.some(value => host === value.toLowerCase() || host.endsWith(`.${value.toLowerCase()}`));
+    } catch { return false; }
+  });
+}
+
+export function buildCheckLines(intake: Intake, result: CheckResult, hosts: string[]): CheckLineItem[] {
   const lines: CheckLineItem[] = [];
   const multi = intake.files.length > 1;
 
   if (intake.source === "extension") {
-    lines.push({
+    if (fromHouseSite(intake, hosts)) lines.push({
       key: "site",
       tone: "ok",
       title: `Downloaded from ${intake.short_name}'s own site`,
       notes: ["Address matches the list for this house"],
-    });
-    lines.push({
+    }, {
       key: "folder",
       tone: "ok",
       title: "Read from Downloads/Unifolio",

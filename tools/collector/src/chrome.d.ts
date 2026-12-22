@@ -7,7 +7,6 @@ declare const chrome: {
   };
   runtime: {
     onMessageExternal: { addListener(listener: (message: unknown, sender: { origin?: string }, respond: (value: { ok: boolean; id?: string | null }) => void) => boolean): void };
-    getContexts(filter: { contextTypes: string[] }): Promise<unknown[]>;
   };
   sidePanel: { setPanelBehavior(options: { openPanelOnActionClick: boolean }): Promise<void> };
   tabs: { create(options: { url: string }): Promise<unknown> };

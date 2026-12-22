@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { PanelActions, PanelState } from "@panel/usePanelState";
 import type { PanelApi } from "@panel/panelApi";
 import { intakeCollecting } from "../../../frontend/src/admin/features/pipelines/panel/fixtures";
-import { belongsToHouse, determineFilename, targetPath, subfolder, confirmHost } from "./downloads";
+import { belongsToHouse, determineFilename, targetPath, subfolder, confirmHost, isQuarantined, type Quarantined } from "./downloads";
 import { connect } from "./connect";
 import due from "../../../frontend/src/admin/features/pipelines/panel/fixtures/due_list_admin.json";
 
@@ -119,4 +119,14 @@ it("shows stopped, waiting, checking file counts and the busy line by the HouseP
     if (mode === "waiting") { expect(html).toContain("Waiting for another check to finish."); expect(html).not.toContain("Checking "); }
     else expect(html).toContain(`Checking ${intakeCollecting.files.length} ${intakeCollecting.files.length === 1 ? "file" : "files"}…`);
   }
+});
+
+it("remembers a file from an unconfirmed address, also as Chrome's second copy, for its own house only", async () => {
+  const session = storage({ active }); const local = storage();
+  await determineFilename({ url: "https://cdn.example/x.xlsx", finalUrl: "https://cdn.example/x.xlsx", referrer: "https://kotak.com/page", filename: "x.xlsx" }, vi.fn(), { session, local });
+  const rows = local.data.quarantined as Quarantined[];
+  expect(isQuarantined("x (1).xlsx", active.amc_name, rows, [])).toBe(true);
+  expect(isQuarantined("x.xlsx", active.amc_name, rows, ["cdn.example"])).toBe(false);
+  expect(isQuarantined("x.xlsx", "Other Mutual Fund", rows, [])).toBe(false);
+  expect(isQuarantined("y.xlsx", active.amc_name, rows, [])).toBe(false);
 });
