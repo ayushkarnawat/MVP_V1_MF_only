@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { DropZone } from "./DropZone";
 import { CheckResultView } from "./panel/CheckResultView";
 import { FileChecklist } from "./panel/FileChecklist";
+import { FileNotes, PanelError } from "./panel/FileNotes";
 import { PanelButton } from "./panel/PanelButton";
 import { PanelNotice } from "./panel/PanelNotice";
 import { PanelShell } from "./panel/PanelShell";
@@ -11,7 +12,6 @@ import { SheetsTable } from "./panel/SheetsTable";
 import { StartCollecting } from "./panel/StartCollecting";
 import { formatMonthYear } from "./panel/copy/U1";
 import { checkWhatIHaveLabel, collectHeading, openHousePageLabel } from "./panel/copy/U2";
-import { noteProblemCopy, tryAgainLabel } from "./panel/copy/U4";
 import { u5bCopy } from "./panel/copy/U5b";
 import type { DueItem } from "./panel/types";
 import type { PanelActions, PanelState } from "./panel/usePanelState";
@@ -34,7 +34,6 @@ export interface HousePanelProps {
 }
 
 const noop = () => undefined;
-const DROP_NOTE_KINDS = new Set(["too_large", "wrong_type", "send_failed"]);
 
 export function HousePanel({
   item,
@@ -57,6 +56,11 @@ export function HousePanel({
     asideRef.current?.focus();
   }, []);
 
+  // The pressed button often goes away with its screen; without this, Escape and Tab start from the page again.
+  useEffect(() => {
+    if (document.activeElement === null || document.activeElement === document.body) asideRef.current?.focus();
+  }, [state.screen, item.amc_name, item.kind, showSheets]);
+
   useEffect(() => {
     setShowSheets(false);
   }, [state.screen, state.intake?.id]);
@@ -70,7 +74,6 @@ export function HousePanel({
   const intake = state.intake;
   const showFolderNotice = way === "collect" && state.screen === "collect" && canCollect;
   const activeCollectIntake = state.collecting && intake ? intake : null;
-  const dropNotes = state.notes.filter((note) => DROP_NOTE_KINDS.has(note.kind));
   const hasFilesOrUploads = (intake !== null && intake.files.length > 0) || state.uploads.length > 0;
   const dropCheckDisabled =
     state.uploads.length > 0 ||
@@ -93,6 +96,7 @@ export function HousePanel({
         {state.offline ? (
           <PanelNotice kind="offline" onAction={() => void actions.sendWaiting()} />
         ) : null}
+        {state.error ? <PanelError /> : null}
         {showFolderNotice && state.folderState === "none" ? (
           <PanelNotice kind="folder" onAction={() => void actions.chooseFolder()} />
         ) : null}
@@ -120,7 +124,9 @@ export function HousePanel({
             />
           ) : (
             <CheckResultView
+              key={state.failures}
               intake={intake}
+              allowedHosts={item.allowed_hosts}
               autoSaveOn={state.due?.auto_save ?? false}
               onSave={() => void actions.saveNow()}
               onCancel={() => void actions.cancel()}
@@ -131,6 +137,7 @@ export function HousePanel({
 
         {state.screen === "problems" && intake ? (
           <ProblemsView
+            key={`${intake.result?.checked_at ?? ""}:${state.failures}`}
             intake={intake}
             notes={state.notes}
             onOpenPage={onOpenPage}
@@ -200,6 +207,7 @@ export function HousePanel({
                   onCheck={() => void actions.checkNow()}
                   onStop={actions.stop}
                 />
+                <FileNotes section notes={state.notes} house={item.short_name} onRetry={(name) => void actions.retry(name)} />
                 {!activeCollectIntake && intake && intake.files.length > 0 ? (
                   <>
                     <FileChecklist
@@ -242,32 +250,7 @@ export function HousePanel({
                 <div className="amc-sec">
                   <div className="amc-mu2 amc-step-heading">{u5bCopy.dropStep2Title}</div>
                   <DropZone onFiles={(files) => void actions.dropFiles(files)} />
-                  {dropNotes.length > 0 ? (
-                    <div className="amc-drop-notes">
-                      {dropNotes.map((note, index) => {
-                        const copy = noteProblemCopy(note, item.short_name);
-                        const toneClass =
-                          copy.tone === "bad" ? "amc-tone-bad" : "amc-tone-warn";
-                        return (
-                          <div
-                            key={`${note.kind}-${note.name}-${index}`}
-                            className="amc-drop-note"
-                          >
-                            <div className={toneClass}>{copy.title}</div>
-                            {copy.note ? <div className="amc-mu2">{copy.note}</div> : null}
-                            {copy.canRetry ? (
-                              <PanelButton
-                                effect="retry-file"
-                                onClick={() => void actions.retry(note.name)}
-                              >
-                                {tryAgainLabel}
-                              </PanelButton>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : null}
+                  <FileNotes notes={state.notes} house={item.short_name} onRetry={(name) => void actions.retry(name)} />
                 </div>
 
                 <div className="amc-sec">

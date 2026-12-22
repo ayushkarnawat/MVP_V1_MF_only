@@ -22,7 +22,7 @@ function fakeActions() {
   } satisfies PanelActions;
 }
 const base: PanelState = { due: dueListAdmin, intake: null, screen: "collect", uploads: [], notes: [], savedThisSession: [], offline: false,
-  keyInvalid: false, closed: [], collecting: false, folderState: "ready", folderFiles: 0, busyElsewhere: false };
+  keyInvalid: false, closed: [], collecting: false, folderState: "ready", folderFiles: 0, busyElsewhere: false, error: false, failures: 0 };
 
 function panel(state: Partial<PanelState> = {}, props: Partial<Parameters<typeof HousePanel>[0]> = {}) {
   const actions = fakeActions();

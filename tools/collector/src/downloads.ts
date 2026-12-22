@@ -7,6 +7,13 @@ export interface Active { period: string; kind: string; amc_name: string; short_
 export interface Download { url: string; finalUrl: string; referrer: string; filename: string }
 export interface Placed { path: string; pageUrl: string | null; host: string }
 export interface Confirmation { house: string; shortName: string; host: string; answered?: boolean }
+/** A file from an address nobody has confirmed. Kept in local storage: the file outlives a browser restart. */
+export interface Quarantined { name: string; house: string; host: string }
+/** Chrome saves a second x.xlsx as "x (1).xlsx". */
+const plainName = (name: string) => name.replace(/ \(\d+\)(?=(\.[^.]+)?$)/, "").toLowerCase();
+export function isQuarantined(name: string, house: string, rows: Quarantined[], approved: string[]): boolean {
+  return rows.some(row => row.house === house && plainName(row.name) === plainName(name) && !approved.includes(row.host));
+}
 export interface Stores { session: Store; local: Store }
 export type Suggest = (value?: { filename: string; conflictAction: "uniquify" }) => void;
 /** Many sites build the file in the page: its address is then `blob:https://site/id`, which names the site. */
@@ -64,6 +71,12 @@ export async function determineFilename(item: Download, suggest: Suggest, stores
     const confirmations = (session.confirmations ?? []) as Confirmation[];
     if (quarantine && !confirmations.some(row => row.house === active.amc_name && row.host === fileUrl.hostname)) {
       confirmations.push({ house: active.amc_name, shortName: active.short_name, host: fileUrl.hostname });
+    }
+    if (quarantine) {
+      const { quarantined } = await stores.local.get("quarantined");
+      const name = placedPath.split("/").at(-1) ?? "";
+      await stores.local.set({ quarantined: [...((quarantined ?? []) as Quarantined[]).filter(row => row.name !== name || row.house !== active.amc_name || row.host !== fileUrl.hostname),
+        { name, house: active.amc_name, host: fileUrl.hostname }].slice(-200) });
     }
     await stores.session.set({ placed: [...placed, { path: placedPath, pageUrl: cleanPage(item.referrer), host: fileUrl.hostname }].slice(-200), confirmations });
     result = { filename: placedPath, conflictAction: "uniquify" };

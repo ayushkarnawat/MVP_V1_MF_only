@@ -4,7 +4,7 @@ import { dueList, intakeCollecting, intakeReady, intakeProblems } from "./fixtur
 import { PanelApiError, type PanelApi } from "./panelApi";
 import { wasSent, rememberSent, type FolderAccess } from "./folderPickup";
 import type { Intake } from "./types";
-import { usePanelState } from "./usePanelState";
+import { forgetAllUnsent, usePanelState } from "./usePanelState";
 
 const open: Intake = { ...intakeCollecting, files: [], expected_labels: ["One"], missing_labels: ["One"] };
 const item = { ...dueList.items[1], intake_id: null };
@@ -18,7 +18,7 @@ function apiFake(change: Partial<PanelApi> = {}): PanelApi {
   };
 }
 const flush = async () => { await act(async () => { for (let n = 0; n < 20; n++) await Promise.resolve(); }); };
-beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-22T10:00:00Z")); });
+beforeEach(() => { localStorage.clear(); forgetAllUnsent(); vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-22T10:00:00Z")); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("panel state", () => {
@@ -131,7 +131,9 @@ describe("panel state", () => {
   });
 
   it("keeps check_stopped on the current screen and adds each saved intake once", async () => {
-    const api = apiFake({ check: async () => ({ ...open, error: "check_stopped" }) });
+    let stored = open;
+    const api = apiFake({ get: async () => stored, check: async () => ({ ...open, error: "check_stopped" }),
+      save: async () => { stored = { ...intakeReady, status: "saved" }; return stored; } });
     const { result } = renderHook(() => usePanelState(api, null, options));
     await flush();
     await act(async () => result.current[1].openHouse({ ...item, intake_id: 42 }));
@@ -650,4 +652,104 @@ it("a double click on Start still collects", async () => {
   await flush();
   expect(result.current[0].collecting).toBe(true);
   expect(result.current[0].busyElsewhere).toBe(false);
+});
+
+const late: Intake = { ...intakeReady, status: "needs_look", files: [intakeReady.files[0], { ...intakeReady.files[0], name: "late.xlsx", sha256: "b".repeat(64), result: "received" }] };
+
+it("checks once more when a file arrived during the check, instead of offering a save the server refuses", async () => {
+  const check = vi.fn().mockResolvedValueOnce(late).mockResolvedValue(intakeReady);
+  const api = apiFake({ check });
+  const { result } = renderHook(() => usePanelState(api, null, options));
+  await flush();
+  await act(async () => result.current[1].openHouse({ ...item, intake_id: 42 }));
+  await act(async () => result.current[1].checkNow());
+  await flush();
+  expect(check).toHaveBeenCalledTimes(2);
+  expect(result.current[0].screen).toBe("check");
+});
+
+it("does not check in a circle when the late file stays unchecked", async () => {
+  const check = vi.fn().mockResolvedValue(late);
+  const api = apiFake({ check });
+  const { result } = renderHook(() => usePanelState(api, null, options));
+  await flush();
+  await act(async () => result.current[1].openHouse({ ...item, intake_id: 42 }));
+  await act(async () => result.current[1].checkNow());
+  await flush(); await flush();
+  expect(check).toHaveBeenCalledTimes(2);
+  expect(result.current[0].screen).toBe("collect");
+});
+
+it("never saves a check that is not the one on the screen", async () => {
+  const newer: Intake = { ...intakeReady, result: { ...intakeReady.result!, checked_at: "2026-12-23T09:00:00+05:30", matched: 3 } };
+  const get = vi.fn().mockResolvedValueOnce(intakeReady).mockResolvedValue(newer);
+  const save = vi.fn().mockResolvedValue({ ...newer, status: "saved" });
+  const api = apiFake({ get, save });
+  const { result } = renderHook(() => usePanelState(api, null, options));
+  await flush();
+  await act(async () => result.current[1].openHouse({ ...item, intake_id: 42 }));
+  await act(async () => result.current[1].saveNow());
+  expect(save).not.toHaveBeenCalled();
+  expect(result.current[0].intake?.result?.matched).toBe(3);
+  await act(async () => result.current[1].saveNow());
+  expect(save).toHaveBeenCalledTimes(1);
+});
+
+it("reads the due list again when a queued save has ended, and forgets this house's start time", async () => {
+  const due = vi.fn().mockResolvedValue(dueList);
+  const get = vi.fn().mockResolvedValue(intakeReady);
+  const api = apiFake({ due, get, save: async () => ({ ...intakeReady, status: "checking" }) });
+  const { result } = renderHook(() => usePanelState(api, null, options));
+  await flush();
+  localStorage.setItem("amc-started", JSON.stringify({ [`${intakeReady.period}:${intakeReady.kind}:${intakeReady.amc_name}`]: 1 }));
+  await act(async () => result.current[1].openHouse({ ...item, intake_id: 42 }));
+  await act(async () => result.current[1].saveNow());
+  const before = due.mock.calls.length;
+  get.mockResolvedValue({ ...intakeReady, status: "saved" });
+  await act(async () => vi.advanceTimersByTimeAsync(2000));
+  expect(due).toHaveBeenCalledTimes(before + 1);
+  expect(localStorage.getItem("amc-started")).toBe("{}");
+});
+
+it("shows a refused action, reads the server's state and lets the button be pressed again", async () => {
+  const save = vi.fn().mockRejectedValueOnce(new PanelApiError(503, null)).mockRejectedValueOnce(new PanelApiError(409, "check_out_of_date"))
+    .mockResolvedValue({ ...intakeReady, status: "saved" });
+  const api = apiFake({ get: async () => intakeReady, save });
+  const { result } = renderHook(() => usePanelState(api, null, options));
+  await flush();
+  await act(async () => result.current[1].openHouse({ ...item, intake_id: 42 }));
+  await act(async () => result.current[1].saveNow());
+  expect(result.current[0]).toMatchObject({ offline: true, error: false, failures: 1 });
+  await act(async () => result.current[1].saveNow());
+  expect(result.current[0]).toMatchObject({ error: true, failures: 2, screen: "check" });
+  await act(async () => result.current[1].saveNow());
+  expect(result.current[0]).toMatchObject({ error: false, screen: "saved" });
+});
+
+it.each([["holdings", ["a.xlsx", "c.zip"]], ["factsheet", ["b.pdf"]]] as const)("a look for %s takes only its own file types", async (kind, want) => {
+  const upload = vi.fn().mockResolvedValue({ duplicate: false, file: intakeCollecting.files[0], intake: open });
+  const files = ["a.xlsx", "b.pdf", "c.zip"].map(name => new File(["x"], name, { lastModified: Date.now() + 1000 }));
+  const folder: FolderAccess = { state: async () => "ready", choose: async () => undefined, clear: async () => 0,
+    list: async () => files.map(file => ({ name: file.name, getFile: async () => file }) as unknown as FileSystemFileHandle) };
+  const api = apiFake({ upload });
+  const { result } = renderHook(() => usePanelState(api, folder, options));
+  await flush();
+  await act(async () => result.current[1].start({ ...item, kind }));
+  await act(async () => vi.advanceTimersByTimeAsync(4000));
+  await flush();
+  expect(upload.mock.calls.map(call => call[1].name)).toEqual(want);
+});
+
+it("keeps dropped files that were not sent when the panel is built anew", async () => {
+  const api = apiFake({ upload: async () => { throw new PanelApiError(0, null); } });
+  const first = renderHook(() => usePanelState(api, null, options));
+  await flush();
+  await act(async () => first.result.current[1].openHouse(item));
+  await act(async () => first.result.current[1].dropFiles([new File(["x"], "kept.xlsx")]));
+  await flush();
+  first.unmount();
+  const { result } = renderHook(() => usePanelState(api, null, options));
+  await flush();
+  await act(async () => result.current[1].openHouse(item));
+  expect(result.current[0].notes).toContainEqual({ kind: "send_failed", name: "kept.xlsx" });
 });

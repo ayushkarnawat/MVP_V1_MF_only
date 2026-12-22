@@ -132,7 +132,7 @@ export function folderAccess(): FolderAccess | null {
       if (!dir) return 0;
       let count = 0;
       for (const entry of await files(sub)) {
-        if (wasSent(await entry.getFile())) { await dir.removeEntry(entry.name); count++; }
+        try { if (wasSent(await entry.getFile())) { await dir.removeEntry(entry.name); count++; } } catch { /* Open in Excel, say: the count shows that it is still there. */ }
       }
       return count;
     },

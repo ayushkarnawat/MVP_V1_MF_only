@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CheckResultView } from "./CheckResultView";
 import { dueList, history, intakeNeedsLook, intakeReady } from "./fixtures";
@@ -11,7 +11,7 @@ import type { CheckResult, Intake } from "./types";
 const noop = () => undefined;
 const text = (element: HTMLElement) => (element.textContent ?? "").replace(/\s+/g, " ").trim();
 const check = (intake: Intake, on: { onSave?: () => void; onCancel?: () => void; onSeeSheets?: () => void; autoSaveOn?: boolean } = {}) =>
-  render(<CheckResultView intake={intake} autoSaveOn={on.autoSaveOn ?? false} onSave={on.onSave ?? noop} onCancel={on.onCancel ?? noop} onSeeSheets={on.onSeeSheets ?? noop} />);
+  render(<CheckResultView intake={intake} autoSaveOn={on.autoSaveOn ?? false} allowedHosts={["edelweissmf.com"]} onSave={on.onSave ?? noop} onCancel={on.onCancel ?? noop} onSeeSheets={on.onSeeSheets ?? noop} />);
 const lines = () => screen.getAllByTestId("amc-check-line").map(text);
 const withResult = (intake: Intake, change: Partial<CheckResult>, rest: Partial<Intake> = {}): Intake =>
   ({ ...intake, ...rest, result: { ...(intake.result as CheckResult), ...change } });
@@ -62,9 +62,19 @@ describe("U3 check result", () => {
     expect(text(container)).not.toContain("null");
   });
 
+  it("says own site only when every file came from a page of the house", () => {
+    const [first] = intakeReady.files;
+    for (const page_url of [null, "https://edelweissmf.com.example.test/x", "https://other.example/x"]) {
+      cleanup();
+      check({ ...intakeReady, files: [first, { ...first, name: "dropped.xlsx", page_url }] });
+      expect(screen.queryByText(/own site/)).toBeNull();
+      expect(screen.queryByText("Read from Downloads/Unifolio")).toBeNull();
+    }
+  });
+
   it("can be saved again after a new check of the same house", () => {
     const onSave = vi.fn();
-    const view = (intake: Intake) => <CheckResultView intake={intake} autoSaveOn={false} onSave={onSave} onCancel={noop} onSeeSheets={noop} />;
+    const view = (intake: Intake) => <CheckResultView intake={intake} autoSaveOn={false} allowedHosts={[]} onSave={onSave} onCancel={noop} onSeeSheets={noop} />;
     const { rerender } = render(view(intakeReady));
     fireEvent.click(screen.getByTestId("amc-save"));
     expect(screen.getByTestId("amc-save")).toBeDisabled();

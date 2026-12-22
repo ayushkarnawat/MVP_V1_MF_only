@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { AdminMe } from "../../lib/adminTypes";
 import { can } from "../../lib/permissions";
+import { signalSignedOut } from "../../lib/adminApi";
 import { adminErrorCopy } from "../../shell/adminErrorCopy";
 import { Banner } from "../../ui/Banner";
 import { CollectorDevices, type CollectorBrowserState } from "./CollectorDevices";
@@ -77,6 +78,7 @@ function PageMonth({ me, folder, way, onWay, month, months, connecting }: PageMo
   }, [month]);
   const [state, actions] = usePanelState(monthApi, folder, { source: way === "collect" ? "admin_collect" : "admin_drop", subfolder: () => "" });
   const period = month ?? state.due?.period ?? null;
+  useEffect(() => { if (state.keyInvalid) signalSignedOut(); }, [state.keyInvalid]);
   const [rows, setRows] = useState<Intake[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState(false);
