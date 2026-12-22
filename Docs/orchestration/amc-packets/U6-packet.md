@@ -17,6 +17,7 @@ Open these pictures first (light, then dark):
 - Use the live Admin parts where they fit the drawing: `AdminShell`, `Segmented`, `DataTable`, `Banner`, `Chip`, `adminUi.css`. The sidebar and the top bar are live; draw only the content.
 - Data and callbacks come in as props; nothing is fetched here. Dates and times are shown in India time. "Today" comes in as a prop.
 - All strings live in the packet's own `copy` file as functions of data. No sample word in any component file.
+- **Font:** the one the Admin site already has. Set no `font-family` for text (it is inherited); titles drawn in DM Sans use `var(--font-display)`. Load no font.
 - Never add wording, helper text, buttons or tooltips. No new dependency. No git commands.
 
 **Produces:** `CollectorDevices({ browser, devices, today, onConnect, onRevoke })` with `browser: { state: "not_installed" | "installed" | "connected" | "expired"; expires_at: string | null }`; `connectCollector(extensionId: string, payload: { base: string; key: string; name: string }): Promise<"connected" | "not_installed">`, using `chrome.runtime.sendMessage`.
@@ -121,7 +122,7 @@ Only live tokens, never a hex value. The drawing's rules below already use them.
 .app .b-i{background:var(--info-bg);border:1px solid var(--info-border);color:var(--ui-text)}
 .app .b-i svg{color:var(--info-text)}
 .app .sbo .ni{font-size:13.5px}
-.app{width:1440px;min-height:900px;display:flex;position:relative;background:var(--ui-page);color:var(--ui-text);font-family:Manrope,Inter,system-ui,sans-serif;font-size:14px;line-height:1.45;text-align:left;overflow:hidden}
+.app{width:1440px;min-height:900px;display:flex;position:relative;background:var(--ui-page);color:var(--ui-text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45;text-align:left;overflow:hidden}
 ```
 
 ## Mockup a2c-1: every element, measured
@@ -133,61 +134,61 @@ Pixels from the left and top of the page. Font is size/weight.
 | div.app |  | 0 | 0 | 1440 | 900 | 14px/400 | 20.3px | --ui-text | --ui-page | – | 0px | 0px | normal |
 | div.mc |  | 224 | 0 | 1216 | 900 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
 | header.tb |  | 224 | 0 | 1216 | 81 | 14px/400 | 20.3px | --ui-text | --ui-card | – | 0px | 20px 24px | 12px |
-| div.seg |  | 248 | 22 | 254 | 37 | 14px/400 | 20.3px | --ui-text | --ui-card | 1px solid --ui-divider | 10px | 3px | 2px |
-| span | This month | 252 | 26 | 92 | 29 | 13px/500 | 18.85px | --ui-text-muted | – | – | 8px | 5px 12px | normal |
-| span | History | 346 | 26 | 68 | 29 | 13px/500 | 18.85px | --ui-text-muted | – | – | 8px | 5px 12px | normal |
-| span.on | Collector | 416 | 26 | 82 | 29 | 13px/600 | 18.85px | --ui-text | --ui-elevated | – | 8px | 5px 12px | normal |
-| span.ob.sel | December 2026 files | 514 | 20 | 300 | 40 | 14px/500 | 20.3px | --ui-text | --ui-card | 1px solid --ui-disabled-border | 12px | 0px 14px | 7px |
-| svg |  | 529 | 32 | 16 | 16 | 14px/500 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
-| svg |  | 783 | 32 | 16 | 16 | 14px/500 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
+| div.seg |  | 248 | 22 | 246 | 37 | 14px/400 | 20.3px | --ui-text | --ui-card | 1px solid --ui-divider | 10px | 3px | 2px |
+| span | This month | 252 | 26 | 90 | 29 | 13px/500 | 18.85px | --ui-text-muted | – | – | 8px | 5px 12px | normal |
+| span | History | 344 | 26 | 67 | 29 | 13px/500 | 18.85px | --ui-text-muted | – | – | 8px | 5px 12px | normal |
+| span.on | Collector | 413 | 26 | 77 | 29 | 13px/600 | 18.85px | --ui-text | --ui-elevated | – | 8px | 5px 12px | normal |
+| span.ob.sel | December 2026 files | 506 | 20 | 300 | 40 | 14px/500 | 20.3px | --ui-text | --ui-card | 1px solid --ui-disabled-border | 12px | 0px 14px | 7px |
+| svg |  | 521 | 32 | 16 | 16 | 14px/500 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
+| svg |  | 775 | 32 | 16 | 16 | 14px/500 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
 | div.pg |  | 224 | 81 | 1216 | 819 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 24px | normal |
 | div.ph |  | 248 | 105 | 1168 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | 16px |
-| div |  | 248 | 105 | 552 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
-| h1 | Collector | 248 | 105 | 552 | 30 | 24px/600 | 30px | --ui-text | – | – | 0px | 0px | normal |
-| div.sub | The Chrome extension that sends the files you download. It never reads anything else. | 248 | 143 | 552 | 20 | 14px/400 | 20.3px | --color-text-secondary | – | – | 0px | 0px | normal |
+| div |  | 248 | 105 | 530 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
+| h1 | Collector | 248 | 105 | 530 | 30 | 24px/600 | 30px | --ui-text | – | – | 0px | 0px | normal |
+| div.sub | The Chrome extension that sends the files you download. It never reads anything else. | 248 | 143 | 530 | 20 | 14px/400 | 20.3px | --color-text-secondary | – | – | 0px | 0px | normal |
 | div.cd |  | 248 | 187 | 1168 | 82 | 14px/400 | 20.3px | --ui-text | --ui-elevated | 1px solid --ui-divider | 14px | 20px | 16px |
 | span |  | 269 | 214 | 22 | 27 | 14px/400 | 20.3px | --pos-text | – | – | 0px | 0px | normal |
 | svg |  | 269 | 214 | 22 | 22 | 14px/400 | 20.3px | --pos-text | – | – | 0px | 0px | normal |
-| div |  | 307 | 208 | 891 | 40 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
-| div.h3 | This browser | 307 | 208 | 891 | 20 | 15px/600 | 19.5px | --ui-text | – | – | 0px | 0px | normal |
-| div.sm.mu | The Collector is installed. It is not connected yet. | 307 | 230 | 891 | 18 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 0px | normal |
-| span.btn.s | Connect this browser | 1214 | 212 | 181 | 32 | 13px/600 | 18.85px | --ui-on-green | --pos | 1px solid --pos | 9px | 0px 12px | 7px |
-| svg |  | 1227 | 221 | 15 | 15 | 13px/600 | 18.85px | --ui-on-green | – | – | 0px | 0px | normal |
+| div |  | 307 | 208 | 899 | 40 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
+| div.h3 | This browser | 307 | 208 | 899 | 20 | 15px/600 | 19.5px | --ui-text | – | – | 0px | 0px | normal |
+| div.sm.mu | The Collector is installed. It is not connected yet. | 307 | 230 | 899 | 18 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 0px | normal |
+| span.btn.s | Connect this browser | 1222 | 212 | 173 | 32 | 13px/600 | 18.85px | --ui-on-green | --pos | 1px solid --pos | 9px | 0px 12px | 7px |
+| svg |  | 1235 | 221 | 15 | 15 | 13px/600 | 18.85px | --ui-on-green | – | – | 0px | 0px | normal |
 | div.ban.b-i |  | 248 | 285 | 1168 | 64 | 13px/400 | 18.85px | --ui-text | --info-bg | 1px solid --info-border | 12px | 12px 14px | 10px |
 | svg |  | 263 | 298 | 18 | 18 | 13px/400 | 18.85px | --info-text | – | – | 0px | 0px | normal |
 | div | Gives this browser its own key. The key can read the due list and send files. It cannot see users, portfolios or other Admin pages. It ends after 90 days, or when you revoke it here. | 291 | 298 | 1110 | 38 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| b | What connecting does. | 291 | 298 | 146 | 18 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| b | What connecting does. | 291 | 298 | 140 | 17 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | div.cd |  | 248 | 365 | 1168 | 202 | 14px/400 | 20.3px | --ui-text | --ui-elevated | 1px solid --ui-divider | 14px | 0px | normal |
 | table |  | 249 | 366 | 1166 | 200 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | thead |  | 249 | 366 | 1166 | 32 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | tr |  | 249 | 366 | 1166 | 32 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| th | Browser | 249 | 366 | 430 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px 8px 20px | normal |
-| th | Connected | 679 | 366 | 164 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
-| th | Last used | 843 | 366 | 164 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
-| th.r | Files this month | 1007 | 366 | 224 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
-| th |  | 1231 | 366 | 184 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
-| tbody |  | 249 | 398 | 1166 | 168 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| th | Browser | 249 | 366 | 432 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px 8px 20px | normal |
+| th | Connected | 681 | 366 | 163 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| th | Last used | 844 | 366 | 157 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| th.r | Files this month | 1001 | 366 | 229 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| th |  | 1230 | 366 | 185 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| tbody |  | 249 | 398 | 1166 | 167 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | tr |  | 249 | 398 | 1166 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.b6 | Work laptop · Unifolio data profile | 249 | 398 | 430 | 63 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.sm.mu | 5 Feb | 679 | 398 | 164 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td.sm.mu | Today 10:42 | 843 | 398 | 164 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td.r | 62 files | 1007 | 398 | 224 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.r |  | 1231 | 398 | 184 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.btn.o.s | Revoke | 1334 | 410 | 71 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
+| td.b6 | Work laptop · Unifolio data profile | 249 | 398 | 432 | 63 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.sm.mu | 5 Feb | 681 | 398 | 163 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td.sm.mu | Today 10:42 | 844 | 398 | 157 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td.r | 62 files | 1001 | 398 | 229 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.r |  | 1230 | 398 | 185 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.btn.o.s | Revoke | 1337 | 410 | 68 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
 | tr |  | 249 | 461 | 1166 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.b6 | Intern laptop · Unifolio data profile | 249 | 461 | 430 | 63 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.sm.mu | 6 Feb | 679 | 461 | 164 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td.sm.mu | Yesterday | 843 | 461 | 164 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td.r | 21 files | 1007 | 461 | 224 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.r |  | 1231 | 461 | 184 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.btn.o.s | Revoke | 1334 | 473 | 71 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
-| tr |  | 249 | 524 | 1166 | 42 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.b6 | Old laptop | 249 | 524 | 430 | 42 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.sm.mu | 12 Jan | 679 | 524 | 164 | 42 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td.sm.mu | – | 843 | 524 | 164 | 42 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td.r | 0 files | 1007 | 524 | 224 | 42 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.r |  | 1231 | 524 | 184 | 42 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.sm.mu | Revoked 1 Feb | 1322 | 537 | 83 | 17 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 0px | normal |
+| td.b6 | Intern laptop · Unifolio data profile | 249 | 461 | 432 | 63 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.sm.mu | 6 Feb | 681 | 461 | 163 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td.sm.mu | Yesterday | 844 | 461 | 157 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td.r | 21 files | 1001 | 461 | 229 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.r |  | 1230 | 461 | 185 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.btn.o.s | Revoke | 1337 | 473 | 68 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
+| tr |  | 249 | 524 | 1166 | 41 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| td.b6 | Old laptop | 249 | 524 | 432 | 41 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.sm.mu | 12 Jan | 681 | 524 | 163 | 41 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td.sm.mu | – | 844 | 524 | 157 | 41 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td.r | 0 files | 1001 | 524 | 229 | 41 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.r |  | 1230 | 524 | 185 | 41 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.sm.mu | Revoked 1 Feb | 1324 | 537 | 81 | 16 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 0px | normal |
 
 ## Mockup a2c-1: markup, word for word
 

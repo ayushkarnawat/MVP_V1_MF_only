@@ -26,6 +26,9 @@ TOKENS = json.loads((HERE / "tokens.json").read_text(encoding="utf-8"))
 SETS = (("A2C", "a2c", 6), ("ADM", "adm", 4))
 FONTS = ("file:", "https://fonts.googleapis.com/", "https://fonts.gstatic.com/")
 PANEL_WIDTH, HEIGHT = 440, 900
+# The Admin site asks for Manrope but does not load it, so its text is the system font. The owner chose to keep that
+# (22 Dec 2026): the pictures are drawn in it. Headings stay DM Sans, which the Admin loads.
+ADMIN_TEXT = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif'
 _VARS = re.compile(r"var\((--[a-z0-9]+)\)")
 _HEX = re.compile(r"#[0-9A-Fa-f]{3,6}\b")
 
@@ -67,6 +70,7 @@ def render_state(row: dict) -> None:
 
 def main() -> None:
     source = ARTIFACT.read_text(encoding="utf-8")
+    source = re.sub(r"'?Manrope'?,Inter,(?:system-ui,)?sans-serif", ADMIN_TEXT, source)
     fonts = re.search(r'<link rel="stylesheet" href="https://fonts[^>]*>', source)[0]
     (HERE / "amc.css").write_text(stylesheet(source), encoding="utf-8", newline="\n")
     manifest = []

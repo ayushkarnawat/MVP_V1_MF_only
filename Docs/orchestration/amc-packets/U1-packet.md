@@ -18,6 +18,7 @@ Open these pictures first (light, then dark):
 - All strings live in `copy/U1.ts` as functions of data. No sample word ("HSBC", "December 2026", "300", "Kotak", "Edelweiss") in any component file.
 - "Nothing left to load" has no drawing: under the counts, one line in the hint box's style, `Everything is in for {Month YYYY}.` (approved words).
 - Dates and times are shown in India time.
+- **Font:** the one the Admin site already has. Set no `font-family` for text (it is inherited); titles drawn in DM Sans use `var(--font-display)`. Load no font.
 - Never add wording, helper text, buttons or tooltips. No new dependency. No git commands.
 
 **Produces:** `PanelShell({ title, badge, children })`; `PanelButton({ primary, onClick, disabled, children })`; `ResultLine({ tone: "ok" | "bad" | "warn" | "muted", title, note })`; `HouseList({ due, onOpen, onOpenPage, onNotOutYet })`, which draws the month's counts, then `NextHouse({ item, onOpenPage, onNotOutYet })` for the first item that is `due`, `late` or `auto_failed`, then every other item in the given order.
@@ -99,7 +100,7 @@ Only live tokens, never a hex value. The drawing's rules below already use them.
 .mu2{color:var(--ui-text-muted);font-size:12px;line-height:1.45}
 .pb{display:inline-block;padding:6px 12px;border:1px solid var(--ui-disabled-border);border-radius:9px;font-weight:700;font-size:12.5px;background:var(--ui-elevated);color:var(--ui-text)}
 .pb.p{background:var(--pos);border-color:var(--pos);color:var(--ui-on-green)}
-.app{width:1440px;min-height:900px;display:flex;position:relative;background:var(--ui-page);color:var(--ui-text);font-family:Manrope,Inter,system-ui,sans-serif;font-size:14px;line-height:1.45;text-align:left;overflow:hidden}
+.app{width:1440px;min-height:900px;display:flex;position:relative;background:var(--ui-page);color:var(--ui-text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45;text-align:left;overflow:hidden}
 ```
 
 ## Mockup a2c-2: every element, measured
@@ -118,17 +119,17 @@ Pixels from the left and top of the panel. Font is size/weight.
 | div.prog |  | 17 | 92 | 407 | 6 | 13px/400 | 18.85px | --ui-text | --ui-divider | – | 99px | 0px | normal |
 | i |  | 17 | 92 | 175 | 6 | 13px/400 | 18.85px | --ui-text | --pos | – | 0px | 0px | normal |
 | div.mu2 | · 1 needs a look · 11 to do | 17 | 102 | 407 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
-| b | 9 of 21 done | 17 | 102 | 68 | 17 | 12px/700 | 17.4px | --ui-text | – | – | 0px | 0px | normal |
+| b | 9 of 21 done | 17 | 102 | 71 | 16 | 12px/700 | 17.4px | --ui-text | – | – | 0px | 0px | normal |
 | div.sec.act |  | 1 | 135 | 439 | 201 | 13px/400 | 18.85px | --ui-text | see rules | – | 0px | 14px 16px | normal |
 | div |  | 17 | 149 | 407 | 22 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div | Edelweiss · holdings | 17 | 149 | 146 | 22 | 15px/700 | 21.75px | --ui-text | – | – | 0px | 0px | normal |
-| span.tag | Now | 385 | 150 | 39 | 20 | 11px/700 | 15.95px | --ui-on-green | --pos | – | 99px | 2px 8px | normal |
+| div | Edelweiss · holdings | 17 | 149 | 140 | 22 | 15px/700 | 21.75px | --ui-text | – | – | 0px | 0px | normal |
+| span.tag | Now | 384 | 150 | 40 | 20 | 11px/700 | 15.95px | --ui-on-green | --pos | – | 99px | 2px 8px | normal |
 | div.mu2 | 1 file last month · saved 21 Dec | 17 | 173 | 407 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
 | div.hint | "Monthly Portfolio - December 2026 (all schemes, xlsx)". Not the fortnightly debt file. | 17 | 200 | 407 | 78 | 12.5px/400 | 18.75px | --ui-text-muted | see rules | 1px solid see rules | 10px | 10px 12px | normal |
-| b | What to pick | 30 | 211 | 76 | 17 | 12.5px/700 | 18.75px | --ui-text-muted | – | – | 0px | 0px | normal |
+| b | What to pick | 30 | 212 | 75 | 16 | 12.5px/700 | 18.75px | --ui-text-muted | – | – | 0px | 0px | normal |
 | div |  | 17 | 288 | 407 | 32 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | 8px |
-| span.pb.p | Open page | 17 | 288 | 91 | 32 | 12.5px/700 | 18.125px | --ui-on-green | --pos | 1px solid --pos | 9px | 6px 12px | normal |
-| span.pb | Not out yet | 116 | 288 | 94 | 32 | 12.5px/700 | 18.125px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 6px 12px | normal |
+| span.pb.p | Open page | 17 | 288 | 90 | 32 | 12.5px/700 | 18.125px | --ui-on-green | --pos | 1px solid --pos | 9px | 6px 12px | normal |
+| span.pb | Not out yet | 115 | 288 | 94 | 32 | 12.5px/700 | 18.125px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 6px 12px | normal |
 | div.sec |  | 1 | 335 | 439 | 344 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | div.er |  | 1 | 335 | 439 | 57 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 10px 16px | 10px |
 | div |  | 17 | 345 | 367 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
@@ -146,20 +147,20 @@ Pixels from the left and top of the panel. Font is size/weight.
 | div.mu2 | Factsheet · 1 file | 17 | 479 | 367 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
 | span | to do | 394 | 469 | 30 | 17 | 12px/700 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
 | div.er |  | 1 | 507 | 439 | 57 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 10px 16px | 10px |
-| div |  | 17 | 517 | 364 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div | SBI | 17 | 517 | 364 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div.mu2 | Holdings · automatic run failed | 17 | 536 | 364 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
-| span | failed | 391 | 526 | 33 | 17 | 12px/700 | 17.4px | --neg-text | – | – | 0px | 0px | normal |
+| div |  | 17 | 517 | 365 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div | SBI | 17 | 517 | 365 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div.mu2 | Holdings · automatic run failed | 17 | 536 | 365 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
+| span | failed | 392 | 526 | 32 | 17 | 12px/700 | 17.4px | --neg-text | – | – | 0px | 0px | normal |
 | div.er |  | 1 | 564 | 439 | 57 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 10px 16px | 10px |
-| div |  | 17 | 574 | 363 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div | Mahindra Manulife | 17 | 574 | 363 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div.mu2 | Holdings · 1 file | 17 | 593 | 363 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
-| span | saved | 390 | 584 | 34 | 17 | 12px/700 | 17.4px | --pos-text | – | – | 0px | 0px | normal |
+| div |  | 17 | 574 | 365 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div | Mahindra Manulife | 17 | 574 | 365 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div.mu2 | Holdings · 1 file | 17 | 593 | 365 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
+| span | saved | 392 | 584 | 32 | 17 | 12px/700 | 17.4px | --pos-text | – | – | 0px | 0px | normal |
 | div.er |  | 1 | 621 | 439 | 57 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 10px 16px | 10px |
-| div |  | 17 | 631 | 317 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div | JM Financial | 17 | 631 | 317 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div.mu2 | Holdings · 17 files | 17 | 650 | 317 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
-| span | 1 needs a look | 344 | 641 | 80 | 17 | 12px/700 | 17.4px | --warn-text | – | – | 0px | 0px | normal |
+| div |  | 17 | 631 | 316 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div | JM Financial | 17 | 631 | 316 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div.mu2 | Holdings · 17 files | 17 | 650 | 316 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
+| span | 1 needs a look | 343 | 641 | 81 | 17 | 12px/700 | 17.4px | --warn-text | – | – | 0px | 0px | normal |
 
 ## Mockup a2c-2: markup, word for word
 

@@ -32,7 +32,7 @@ h2.part{font-size:23px;border-top:3px solid var(--green);padding-top:18px;margin
 .ihead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
 .ihead .id{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--green);font-weight:600}
 /* mockups: fixed app colors on purpose, they show the product, not this page */
-.ui{font-family:'Manrope',Inter,sans-serif;color:#111;background:#FCFCFC;border:1px solid #ECECEC;border-radius:12px;padding:14px;font-size:13px;line-height:1.4;min-width:0;overflow-x:auto}
+.ui{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#111;background:#FCFCFC;border:1px solid #ECECEC;border-radius:12px;padding:14px;font-size:13px;line-height:1.4;min-width:0;overflow-x:auto}
 .ui *{box-sizing:border-box}
 .ui .tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px;color:#717171;display:block}
 .ui .h{font-family:'DM Sans',Inter,sans-serif;font-weight:700;font-size:15px}
@@ -238,7 +238,7 @@ table.opt td{font-size:13px}
 .app .dots i.g{background:var(--pos)}.app .dots i.w{background:#F59E0B}.app .dots i.n{background:var(--neg-text)}
 .app .sbo .ni{font-size:13.5px}
 .app .cnt{margin-left:auto;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;background:var(--warn-bg);color:var(--warn-text)}
-.ext{position:absolute;z-index:8;right:24px;top:52px;width:380px;background:#fff;border:1px solid #DFDFDF;border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.25);font-family:Manrope,Inter,sans-serif;color:#111;font-size:13px;overflow:hidden}
+.ext{position:absolute;z-index:8;right:24px;top:52px;width:380px;background:#fff;border:1px solid #DFDFDF;border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.25);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#111;font-size:13px;overflow:hidden}
 .ext .eh{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #ECECEC;font-family:'DM Sans',sans-serif;font-weight:700}
 .ext .eh b{width:22px;height:22px;border-radius:6px;background:#22C55E;color:#fff;display:inline-grid;place-items:center;font-size:12px}
 .ext .er{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #F3F3F3}
@@ -250,7 +250,7 @@ table.opt td{font-size:13px}
 .site table{width:100%;border-collapse:collapse;font-size:14px;margin-top:16px}
 .site td,.site th{border-bottom:1px solid #e3e3e3;padding:12px 8px;text-align:left}
 .site .dl{background:#0b3d6e;color:#fff;border-radius:4px;padding:6px 12px;font-size:13px}
-.spn,.cpn{position:absolute;z-index:8;right:0;top:0;bottom:0;width:440px;background:var(--ui-elevated);border-left:1px solid var(--ui-disabled-border);box-shadow:-8px 0 24px rgba(0,0,0,.08);font-family:Manrope,Inter,sans-serif;color:var(--ui-text);font-size:13px;overflow:hidden}
+.spn,.cpn{position:absolute;z-index:8;right:0;top:0;bottom:0;width:440px;background:var(--ui-elevated);border-left:1px solid var(--ui-disabled-border);box-shadow:-8px 0 24px rgba(0,0,0,.08);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ui-text);font-size:13px;overflow:hidden}
 .spn .eh,.cpn .eh{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--ui-divider);font-family:'DM Sans',sans-serif;font-weight:700;font-size:15px}
 .spn .eh b{width:22px;height:22px;border-radius:6px;background:var(--pos);color:var(--ui-on-green);display:inline-grid;place-items:center;font-size:12px}
 .spn .env,.cpn .env{margin-left:auto;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;background:var(--pos-bg);color:var(--pos-text)}
@@ -268,9 +268,9 @@ table.opt td{font-size:13px}
 .cpn .cs{display:flex;gap:8px;align-items:flex-start;margin:10px 14px 0;font-size:12.5px;line-height:1.45}
 .cpn .cnote{margin:12px 14px;font-size:12px;color:#5E5D59;border-top:1px dashed #E8E6DC;padding-top:10px}
 .cpn .pb.p{background:#D97757;border-color:#D97757}
-.mail{width:1440px;min-height:900px;background:#F2F2F2;padding:32px 0;font-family:Manrope,Inter,sans-serif;color:#111}
+.mail{width:1440px;min-height:900px;background:#F2F2F2;padding:32px 0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#111}
 .mail .mb{width:680px;margin:0 auto;background:#fff;border-radius:14px;border:1px solid #E5E5E5;padding:28px 32px}
-.app{width:1440px;min-height:900px;display:flex;position:relative;background:var(--ui-page);color:var(--ui-text);font-family:Manrope,Inter,system-ui,sans-serif;font-size:14px;line-height:1.45;text-align:left;overflow:hidden}
+.app{width:1440px;min-height:900px;display:flex;position:relative;background:var(--ui-page);color:var(--ui-text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45;text-align:left;overflow:hidden}
 html,body{margin:0;padding:0;background:var(--ui-page)}
 /* Data-viz and semantic palette shared by the redesigned pages (the shared UI kit).
    Light is the default; dark follows the system setting unless data-theme="light" forces light,
