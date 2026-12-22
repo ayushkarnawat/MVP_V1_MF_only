@@ -289,7 +289,7 @@ table.opt td{font-size:13px}
 </head><body>
 <main>
 <header style="display:flex;flex-direction:column;gap:10px">
-  <span class="pill g" style="width:fit-content">Planning only · nothing built from this version yet</span> <span class="pill b" style="width:fit-content">v14 · 22 Dec 2026 · all questions answered, server browser also for Bandhan and Mahindra</span>
+  <span class="pill g" style="width:fit-content">Planning only · nothing built from this version yet</span> <span class="pill b" style="width:fit-content">v15 · 22 Dec 2026 · implementation plans written, outside server-down service skipped for now</span>
   <h1>AMC data pipelines: the Collector, the fixes and the automatic jobs</h1>
   <p class="sub">How we stop the monthly chaos with factsheets and portfolio disclosures. You download the files; the Collector does everything after that. It runs in two places: a panel on the right side of Chrome, and the Admin site. Drag and drop (A1) sits beside it in the Admin site as the fallback. The automatic jobs get a short list of fixes and alerts that name the fund house.</p>
   <p class="small">Checked against <code>leapswitch-redesign</code> at <code>87c7323e</code> (database version 0100) on 22 Dec. Staging still runs <code>nov-amc-rc1</code> in our records. Earlier versions are in git: v9 at <code>d30ff037</code>, v10 at <code>165d87aa</code>, v11 at <code>2610b9be</code>, v12 at <code>e2468c3f</code>, v13 at <code>093edab1</code>. Phone views are out of scope.</p>
@@ -728,7 +728,7 @@ table.opt td{font-size:13px}
   created_at, last_used_at, expires_at, revoked_at</pre>
 <h3>What we use as it is</h3>
 <div class="tablewrap"><table><thead><tr><th>Table</th><th>Used for</th></tr></thead><tbody>
-<tr><td><code>disclosure_batches</code></td><td>Newest month per house, last month's counts, and the rows already marked "awaiting manual upload", which the daily job creates for by-hand houses. <code>raw_file_reference</code> already starts with <code>manual:</code> for by-hand files, so undo knows what to remove.</td></tr>
+<tr><td><code>disclosure_batches</code></td><td>Newest month per house, last month's counts, and the rows already marked "awaiting manual upload", which the daily job creates for by-hand houses. <code>source_url</code> already starts with <code>manual:</code> for by-hand files, so undo knows what to remove.</td></tr>
 <tr><td><code>scheme_fund_managers</code></td><td>Newest factsheet month per house</td></tr>
 <tr><td><code>degraded_parts</code></td><td>Alerts per house (section 5)</td></tr>
 <tr><td><code>job_executions</code>, <code>admin_audit_log</code></td><td>The record of each check and save, and who did it</td></tr>
@@ -811,7 +811,7 @@ table.opt td{font-size:13px}
 <div class="kv"><b>Gold rate<br><span class="pill">S</span></b><div><p style="margin:0 0 6px"><b>Today:</b> <code>refresh_metal_rates_daily.py</code> runs once at 07:00 for the previous day only. A miss is not filled by itself. The backfill on 17 Dec added 47 dates; 25 were still listed as missing.</p><p style="margin:0 0 6px"><b>Change:</b> compare the 25 dates with market holidays first. Then look back ten days on every run and fill what is missing, and run a second time at about 10:30.</p><p style="margin:0"><b>Tests:</b> a missed day is filled the next day; a holiday is not reported as a gap.</p></div></div>
 <div class="kv"><b>Every scheduled job<br><span class="pill">S</span></b><div>The time limit from section 5.</div></div>
 <div class="kv"><b>Backups<br><span class="pill">S</span></b><div>Restore one backup into an empty throw-away database, once, count the main tables, and write the steps down. No code. Never into staging.</div></div>
-<div class="kv"><b>Server-down alert<br><span class="pill">S</span></b><div><p style="margin:0 0 6px"><b>Today:</b> every alert is sent by the server itself, so nothing tells us when the whole server is down.</p><p style="margin:0 0 6px"><b>Change:</b> one cron line. Every ten minutes the server checks that the app answers, then opens a private Healthchecks.io link. If the link is not opened for 30 minutes, Healthchecks.io emails the three people. It sees only the time and our server's address.</p><p style="margin:0"><b>Cost:</b> none. The free plan has 20 checks and we need one. The code is open source (BSD). We use their hosted version, because a copy on our own server would go down with it. The manager creates the account, and the link is kept in the server settings, not in git.</p></div></div>
+<div class="kv"><b>Server-down alert<br><span class="pill">S</span></b><div><p style="margin:0 0 6px"><b>Today:</b> every alert is sent by the server itself, so nothing tells us when the whole server is down.</p><p style="margin:0"><b>Skipped for now</b> (you, 22 Dec). Until something like it is added, nothing tells us when the whole server is down; someone has to notice. If we want it later: Healthchecks.io, free for 20 checks and open source, and one cron line.</p></div></div>
 <div class="kv"><b>Fund scores without expense ratios<br><span class="pill">S</span></b><div>Before publishing, the monthly score job counts funds with no current expense ratio. If more than half are missing, it keeps last month's scores and records an alert. Fewer gaps are handled as today.</div></div>
 <div class="kv"><b>PDF and tax report export</b><div>Fixed in the code: the page waited for a section that never reported ready (<code>9ccc110c</code>), and the tax tiles are corrected (<code>05379a97</code>). Nothing more is planned. A real export on staging, Part F of the <code>qa3-rc1</code> deploy guide, is the check that closes it.</div></div>
 <div class="kv"><b>Pipelines that read AMC files</b><div>Debt pages (yield, maturity, ratings), gold ETF backing, Explore, Scorer V2, Home allocation and fund facts all use the holdings files. They need no change here and gain from every fix above.</div></div>
@@ -819,7 +819,7 @@ table.opt td{font-size:13px}
 <div class="tablewrap"><table><thead><tr><th>ID</th><th>Item</th><th>Decision</th><th>Why</th></tr></thead><tbody>
 <tr><td>OP-1</td><td>Limits for every job: time, memory, how many at once</td><td><span class="pill w">partly</span></td><td>The time limit only (section 5). Memory limits when a job is shown to use too much.</td></tr>
 <tr><td>OP-2</td><td>Clean up jobs stuck in "running"</td><td><span class="pill r">out</span></td><td>The time limit ends them.</td></tr>
-<tr><td>OP-3</td><td>A signal to an outside service</td><td><span class="pill g">keep</span></td><td>Q36, yes: Healthchecks.io, free. Section 13.</td></tr>
+<tr><td>OP-3</td><td>A signal to an outside service</td><td><span class="pill r">not now</span></td><td>Q36: skipped by you on 22 Dec. Section 13.</td></tr>
 <tr><td>OP-4</td><td>A test that every alert word is emailed; fewer repeats</td><td><span class="pill r">out</span></td><td>New alerts use <code>record_degraded</code>, which needs no word list and already groups repeats.</td></tr>
 <tr><td>OP-5</td><td>Counts and honest exits for every small job</td><td><span class="pill w">partly</span></td><td>The two AMC jobs and expense ratios now. Others when we touch them.</td></tr>
 <tr><td>OP-6</td><td>Start jobs after each other, not by the clock</td><td><span class="pill r">out</span></td><td>No wrong result has been traced to it. Moving expense ratios out of the 06:00 rush helps.</td></tr>
@@ -901,7 +901,7 @@ table.opt td{font-size:13px}
 <tr><td><b>Catch-up</b></td><td>N1–N9</td><td>You, manager</td><td>Section 15A, right after R1 is on staging</td><td>The November column in 15A.4</td></tr>
 <tr><td rowspan="4"><b>R2</b> Dates, alerts, others<br><span class="small">F4, F7 and alerts by 7 Jan, server browser by 10 Jan, the rest by 31 Jan</span></td><td>R2-a</td><td>Codex</td><td>F4, F6, F7</td><td>F7 is proven with last month's factsheet on the 8th</td></tr>
 <tr><td>R2-b</td><td>Codex</td><td>All of section 5</td><td>A house made to fail on purpose appears by name on Admin Today and in the email</td></tr>
-<tr><td>R2-c</td><td>Codex, Antigravity</td><td>Expense ratios, gold rate, restore test, server-down alert, score hold; DU-1, DU-2, DU-5</td><td>December expense ratios load in full. The server-down alert arrives when the signal is paused on purpose</td></tr>
+<tr><td>R2-c</td><td>Codex, Antigravity</td><td>Expense ratios, gold rate, restore test, score hold; DU-1, DU-2, DU-5</td><td>December expense ratios load in full. Scores are held in a test with most ratios missing</td></tr>
 <tr><td>R2-d</td><td>Codex</td><td>Server browser (8A), only for houses that passed the VM check</td><td>One real run on the VM: same scheme counts as a by-hand load; Opus checks that every refusal stops it</td></tr>
 <tr><td rowspan="5"><b>R3</b> Collector and Admin page<br><span class="small">before 10 Feb</span></td><td>R3-0 test</td><td>Claude with you, in real Chrome</td><td>The three browser behaviours in 7.1. Can be done now; needs nothing from R1 or R2</td><td>Works, or fallback chosen, before R3-b starts</td></tr>
 <tr><td>R3-a</td><td>Codex</td><td>Migration, <code>services/intake</code>, worker job, both sets of addresses</td><td>Opus review: undo, the origin exception, the browser key</td></tr>
@@ -1037,7 +1037,7 @@ table.opt td{font-size:13px}
 <tr><td>Q16 Data vendors</td><td>b (yours)</td><td>Not now.</td></tr>
 <tr><td><b>Q30 Collector and the Admin panel</b></td><td><b>d</b> (yours)</td><td>"The full A2" means the Chrome panel and the Admin panel. The Admin site exists, so there is nothing to wait for.</td></tr>
 <tr><td>Q40 Download-all button</td><td>No (yours)</td><td>A person clicks each file; look again after the first round.</td></tr>
-<tr><td>Q36 Outside alert service</td><td>Yes (yours), if free</td><td>Healthchecks.io. Free for 20 checks, and open source. Section 13.</td></tr>
+<tr><td>Q36 Outside alert service</td><td>Skipped for now (yours)</td><td>Can be added later in one step. Section 13.</td></tr>
 <tr><td>Q38 Hold fund scores</td><td>Yes (yours)</td><td>Only when expense ratios are missing for most funds.</td></tr>
 <tr><td>Name our automatic jobs use</td><td>No change (yours)</td><td>They keep the browser name they send today. The server browser uses its own name.</td></tr>
 <tr><td>November fund scores</td><td>Not recalculated (yours)</td><td>The 22 January run uses December data.</td></tr>
@@ -1050,7 +1050,7 @@ table.opt td{font-size:13px}
 <section id="questions">
 <h2>18 · Open questions</h2>
 <p class="sub">Pick an option and add a note if you like. Your choices stay in this browser. Use "Copy my answers" at the end and paste them back to me. <span class="badge" style="margin-left:0">Recommended</span> marks the original pick. <span class="badge ans">Answered</span> and <span class="badge ch">Chosen</span> mark your answers (Q2–Q4 and Q6–Q8 on 28 Nov; Q14, Q16, Q30, Q36, Q38 and Q40 on 22 Dec) and mine of 22 Dec (the rest). If you had already picked something in this browser, your pick stays selected. Answers are not a go: nothing is built until you say so.</p>
-<div class="callout ok"><p><b>Nothing is left open here.</b> Q36 and Q38 were answered on 22 Dec, in the <a href="#q31">table at the end</a>. Implementation plans come next, when you say so.</p></div>
+<div class="callout ok"><p><b>Nothing is left open here.</b> Q36 and Q38 were answered on 22 Dec, in the <a href="#q31">table at the end</a>. The implementation plans are written, in <code>Docs/superpowers/plans/2026-12-22-amc-pipelines-*</code>. Building starts when you say so.</p></div>
 <div id="qs"></div>
 <h3 id="q31">Questions Q31 to Q40</h3><p class="sub">Not in the answer widget above. Reply in chat with the numbers; <b>recommended</b> first. Section numbers and item names in older questions refer to version 9.</p>
 <div class="tablewrap"><table><thead><tr><th>#</th><th>Question</th><th>Options</th></tr></thead><tbody>
