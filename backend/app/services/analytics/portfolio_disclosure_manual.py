@@ -1,7 +1,7 @@
 """Human-downloaded portfolio intake; shared parsing/matching/writing pipeline.
 
-The batch date comes only from --as-of or the outer filename. Dates inside ZIP
-member names never override it. Non-month-end dates require --allow-any-date;
+The printed sheet date is checked against --as-of or the outer filename. Dates
+inside ZIP member names never override it. Non-month-end dates require --allow-any-date;
 --allow-old never permits a future date.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ from app.services.analytics.amfi_factsheet_client import build_families
 from app.services.analytics.portfolio_disclosure_client import _alert, _filename_as_of_date, _latest_month_end, _plan_matches, LocatedFile
 from app.services.analytics.debt_file_alerts import debt_house_alerts
 from app.services.analytics.portfolio_disclosure_matching import disclosure_families, live_scheme_ids
-from app.services.analytics.portfolio_disclosure_parsing import extract_zip_members, parse_workbook, read_index_sheet, sniff_workbook_format
+from app.services.analytics.portfolio_disclosure_parsing import ParsedSheet, extract_zip_members, parse_workbook, read_index_sheet, sniff_workbook_format
 from app.services.analytics.portfolio_disclosure_resolvers import AMC_DISCLOSURE_RESOLVERS, DisclosureResolverKind
 from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch
 
@@ -50,6 +50,17 @@ def manual_queue_summary(db: Session, today: date | None = None) -> dict[str, in
     return result
 
 
+def check_file_date(filename: str, named: date | None, sheets: list[ParsedSheet]) -> tuple[date | None, str]:
+    dates = sorted({client._sheet_disclosure_date(sheet.as_on) for sheet in sheets if sheet.holdings and sheet.as_on is not None})
+    if len(dates) > 1:
+        raise ValueError(f'{filename}: has two different dates, {dates[0]:%d %B %Y} and {dates[1]:%d %B %Y}')
+    if not dates:
+        return named, 'file_name'
+    if named is not None and dates[0] != named:
+        raise ValueError(f'{filename}: the file says {dates[0]:%d %B %Y}, expected {named:%d %B %Y}')
+    return dates[0], 'sheet'
+
+
 def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes]],
                         as_of: date | None, today: date, *, allow_old: bool = False, allow_any_date: bool = False) -> dict[str, int]:
     client._RAW_ARCHIVE_DISABLED = False
@@ -65,13 +76,7 @@ def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes
         filename = PureWindowsPath(filename).name
         if not filename.lower().endswith(('.xls', '.xlsx', '.zip')):
             raise ValueError(f'{filename}: expected .xls/.xlsx/.zip')
-        disclosed = as_of or _filename_as_of_date('https://manual.invalid/'+filename)
-        if disclosed is None:
-            raise ValueError(f'{filename}: date missing; supply --as-of')
-        if not allow_any_date and (disclosed + timedelta(days=1)).day != 1:
-            raise ValueError(f'{filename}: expected a month-end date; use --allow-any-date for an intentional non-month-end import')
-        if disclosed > today or (not allow_old and (today-disclosed).days > 45):
-            raise ValueError(f'{filename}: future or more than 45 days old; --allow-old permits old dates only')
+        named = as_of or _filename_as_of_date('https://manual.invalid/'+filename)
         try:
             sniff_workbook_format(data)
         except ValueError:
@@ -89,6 +94,16 @@ def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes
             if not sheets or any(sheet.error for sheet in sheets):
                 raise ValueError(f'{filename}/{member}: unreadable workbook/sheet')
             sheets_with_maps.append((member, sheets, read_index_sheet(body)))
+        disclosed, _ = check_file_date(filename, None if allow_any_date else named,
+                                      [sheet for _, sheets, _ in sheets_with_maps for sheet in sheets])
+        if allow_any_date and named is not None:
+            disclosed = named
+        if disclosed is None:
+            raise ValueError(f'{filename}: date missing; supply --as-of')
+        if not allow_any_date and (disclosed + timedelta(days=1)).day != 1:
+            raise ValueError(f'{filename}: expected a month-end date; use --allow-any-date for an intentional non-month-end import')
+        if disclosed > today or (not allow_old and (today-disclosed).days > 45):
+            raise ValueError(f'{filename}: future or more than 45 days old; --allow-old permits old dates only')
         prepared.append((filename, data, disclosed, sheets_with_maps))
     families = build_families(db.query(Scheme).filter_by(amc_name=amc_name, is_active=True).all())
     # Liveness is judged against the newest month in this upload.
