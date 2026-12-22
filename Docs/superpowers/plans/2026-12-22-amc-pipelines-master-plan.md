@@ -10,6 +10,8 @@
 
 **Spec:** `Docs/orchestration/2026-11-27-amc-data-pipelines-plan.html` (v15). **It wins over these plans**, except for the five corrections in "Where the plans differ from the artifact" below, which come from the code.
 
+**Changed by the owner on 22 Dec 2026: one combined deployment.** All three releases go to staging together, before 31 December, not one by one. Wherever this plan still says "R1 by 29 Dec", "R2 by 7 Jan" or "R3 before 10 Feb", this wins. The order at the end: (1) all work of the three releases is finished and merged on one branch, full tests pass; (2) one Opus review of everything; (3) fixes; (4) a second Opus review; (5) fixes, if any; (6) the owner says so, and Claude writes **one** staging guide. The Release 1 guide of 22 Dec (`amc-r1-rc1`) is on hold and is the base for the combined one. Hard limit: staging and one holdings run before 02:20 on 31 December, or SBI's and LIC's November files are loaded by hand until 14 January. **Fallback, needs the owner's yes:** if the combined release is not ready on 29 December, deploy `amc-r1-rc1` alone.
+
 **Nothing here starts until the owner says so.** That includes handoffs, packets, worktrees and mockup extraction.
 
 ## Global Constraints
@@ -23,7 +25,7 @@
 - **Dates:** "today" in any job is the India date, `datetime.now(ZoneInfo("Asia/Kolkata")).date()`.
 - **Period:** one meaning everywhere in new code: the **month end of the data** (`2026-12-31`), for holdings and factsheets. Factsheet rows are stored under the first day of the following month (`2027-01-01`); only `factsheet_reference_period(period)` converts.
 - **Tests:** Codex cannot run TestClient tests (they stall); Claude runs them. The manager runs Postgres-only tests; they are listed in the staging guide.
-- **Deploys:** one guide per release, written only on the owner's word. The manager deploys.
+- **Deploys:** one combined guide for all three releases, written only on the owner's word (22 Dec 2026). The manager deploys.
 - **Out of scope:** the outside server-down service (Q36, skipped by the owner on 22 Dec, so nothing tells us when the whole server is down), vendor quotes (Q16), a "download all" button (Q40), AI agents, email inbox, a separate console, rerunning November scores.
 
 ## Review Focus
