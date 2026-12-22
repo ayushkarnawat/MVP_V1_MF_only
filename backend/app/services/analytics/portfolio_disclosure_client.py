@@ -573,14 +573,43 @@ def _month_end_disclosure(disclosed: date | None, as_of: date) -> date | None:
     return disclosed
 
 
+def _sheet_disclosure_date(day: date) -> date:
+    return _month_end_disclosure(day, date(day.year, day.month, calendar.monthrange(day.year, day.month)[1]))
+
+
+def _date_free_identity(text: str | None, as_of: date | None = None) -> str | None:
+    if text is None:
+        return None
+    # Only whole dates go. "Nifty 50" and "Nifty 500", or "Gilt Apr 2028" and "Gilt Jun 2028", are different funds.
+    sep = r'[\s._,/-]*'
+    day = r'(?<!\d)\d{1,2}(?:st|nd|rd|th)?'
+    for pattern in (rf'{day}{sep}{_MONTH_PATTERN}{sep}(?:\d{{4}}|\d{{2}})(?!\d)',
+                    rf'(?<![a-z]){_MONTH_PATTERN}{sep}{day}{sep}\d{{4}}(?!\d)',
+                    r'(?<!\d)\d{4}[._/-]\d{1,2}[._/-]\d{1,2}(?!\d)', r'(?<!\d)\d{1,2}[._/-]\d{1,2}[._/-]\d{2,4}(?!\d)',
+                    r'(?<!\d)\d{8}(?!\d)'):
+        text = re.sub(pattern, '', text, flags=re.I)
+    if as_of is not None:  # "January 2027" without a day: only the file's own month, never a maturity month
+        text = re.sub(rf'(?<![a-z]){as_of:%b}[a-z]*{sep}{as_of.year}(?!\d)', '', text, flags=re.I)
+    return re.sub(r'[\W_]+', '', text).lower()
+
+
+def _file_identity(url: str, hint: str | None, as_of: date) -> str:
+    return _date_free_identity(hint or urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit('/', 1)[-1]), as_of)
+
+
 async def _fetch_dated_records(client, records, as_of, *, keep_all=True):
     """Source metadata can date opaque URLs; an undated source never gets a default."""
     records = list(records)
+    # Only a file we can use may replace the last-working-day one.
+    exact = {_file_identity(url, hint, as_of) for url, disclosed, hint in records
+             if disclosed == as_of and url and _WORKBOOK_URL.search(url)}
     undated = sum(disclosed is None for _, disclosed, _ in records)
     if records and undated == len(records):
         _UNDATED_LISTING.set(True)
     results, seen = [], set()
     for url, disclosed, hint in records:
+        if url and disclosed != as_of and _month_end_disclosure(disclosed, as_of) == as_of and _file_identity(url, hint, as_of) in exact:
+            continue
         disclosed = _month_end_disclosure(disclosed, as_of)
         if not url or disclosed != as_of or not _date_allowed(disclosed) or url in seen or not _WORKBOOK_URL.search(url):
             continue
@@ -1409,6 +1438,16 @@ async def _iter_located_files(client, entry, scheme_rows, skip_urls: set[str], s
         references = await _locate_and_fetch(client, entry, scheme_rows)
     finally:
         _DISCOVERY_ONLY.reset(token)
+    def reference_identity(ref):
+        return _file_identity(ref.source_url, None, ref.as_of_date)
+    exact = {(ref.as_of_date, reference_identity(ref)) for ref in references
+             if ref.as_of_date == _sheet_disclosure_date(ref.as_of_date)}
+    references = [ref for ref in references
+                  if ref.as_of_date == _sheet_disclosure_date(ref.as_of_date)
+                  or (_sheet_disclosure_date(ref.as_of_date), reference_identity(ref)) not in exact]
+    # A file dated the last working day (29 January 2027, a Friday) is that month-end's portfolio for every
+    # house, not only for the locators that go through _fetch_dated_records.
+    references = [replace(ref, as_of_date=_sheet_disclosure_date(ref.as_of_date)) for ref in references]
     if entry.prefer_site_variants:
         groups = {}
         host = urllib.parse.urlsplit(entry.landing_url).netloc
@@ -1617,6 +1656,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                         good_batches = 0
                         written_this_file = 0
                         by_hand = _by_hand_scheme_ids(db, amc_name, file.as_of_date)
+                        sheet_date_alerted = False
                         try:
                             match_plan = _plan_matches(file, amc_name, families, _parse_file(file, amc_name), file_shape=entry.file_shape)
                             with db.begin_nested():
@@ -1629,6 +1669,11 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                             _alert(amc_name, 'parse_error', f'file={member} sheet={sheet.sheet_name} {sheet.error}')
                                         if not sheet.holdings:
                                             continue
+                                        if sheet.as_on is not None and not sheet_date_alerted:
+                                            first = _sheet_disclosure_date(sheet.as_on)
+                                            if first != file.as_of_date:
+                                                _alert(amc_name, 'sheet_date_differs', f'file={file.source_url} sheet={first} file_date={file.as_of_date}')
+                                                sheet_date_alerted = True
                                         parse_errors = ([{'file': member, 'sheet': sheet.sheet_name, 'error': sheet.error}]
                                                         if sheet.error else None)
                                         match_key = sheet.scheme_title or file.scheme_hint or index_map.get(sheet.sheet_name, sheet.sheet_name)

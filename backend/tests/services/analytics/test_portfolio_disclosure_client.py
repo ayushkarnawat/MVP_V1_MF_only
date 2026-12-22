@@ -22,6 +22,75 @@ from app.services.analytics.portfolio_disclosure_resolvers import (
 )
 
 
+def _f6_fetch(monkeypatch, listed, as_of, keep_all=True):
+    monkeypatch.setattr(client, '_date_allowed', lambda day: True)
+    async def download(http, url):
+        return b'workbook'
+    monkeypatch.setattr(client, '_download_workbook', download)
+    records = [(f'https://example.test/{hint}-{day}.xlsx', date(as_of.year, as_of.month, int(day)), hint)
+               for day, hint in listed]
+    return asyncio.run(client._fetch_dated_records(None, records, as_of, keep_all=keep_all))
+
+
+@pytest.mark.parametrize('listed,taken', [(['31'], ['31']), (['29'], ['29']), (['31', '29'], ['31'])])
+def test_f6_31_january_2027(monkeypatch, listed, taken):
+    files = _f6_fetch(monkeypatch, [(d, 'Fund A') for d in listed], date(2027, 1, 31))
+    assert [f.source_url.rsplit('-', 1)[1].split('.')[0] for f in files] == taken
+
+
+def test_f6_28_february_2027(monkeypatch):
+    files = _f6_fetch(monkeypatch, [('26', 'Fund A')], date(2027, 2, 28))
+    assert len(files) == 1 and files[0].as_of_date == date(2027, 2, 28)
+    files = _f6_fetch(monkeypatch, [('26', 'Fund A'), ('28', 'Fund A')], date(2027, 2, 28))
+    assert [f.source_url for f in files] == ['https://example.test/Fund A-28.xlsx']
+
+
+def test_f6_different_funds_keep_business_day(monkeypatch):
+    files = _f6_fetch(monkeypatch, [('31', 'Fund A January 2027'), ('29', 'fund A-29-Jan-2027'), ('29', 'Fund B')], date(2027, 1, 31))
+    assert [f.scheme_hint for f in files] == ['Fund A January 2027', 'Fund B']
+
+
+def test_f6_exact_month_end_listed_second(monkeypatch):
+    files = _f6_fetch(monkeypatch, [('29', 'Fund A'), ('31', 'Fund A')], date(2027, 1, 31), False)
+    assert [f.source_url for f in files] == ['https://example.test/Fund A-31.xlsx']
+
+
+def test_f6_static_exact_month_end(monkeypatch):
+    monkeypatch.setattr(client, '_date_allowed', lambda day: True)
+    async def locate(*args):
+        return [client.LocatedFile(None, f'https://example.test/portfolio-{d}-Jan-2027.xlsx', date(2027, 1, int(d))) for d in ['29', '31']]
+    async def download(*args):
+        return workbook()
+    monkeypatch.setattr(client, '_locate_and_fetch', locate)
+    monkeypatch.setattr(client, '_download_workbook', download)
+    async def collect():
+        return [f async for f in client._iter_located_files(None, static_entry(Shape.MULTI_FILE_SINGLE_SCHEME), [], set())]
+    assert [f.source_url for f in asyncio.run(collect())] == ['https://example.test/portfolio-31-Jan-2027.xlsx']
+
+
+@pytest.mark.parametrize('printed,alerts', [('31 October 2026', 1), ('30 November 2026', 0), (None, 0)])
+def test_f4_daily_date_alert_keeps_holdings(db_session, monkeypatch, mock_http, printed, alerts, caplog):
+    seed(db_session)
+    wb = openpyxl.load_workbook(io.BytesIO(workbook([('Example Equity Fund', 50, 100), ('Other Fund', 50, 100)])))
+    if printed:
+        for ws in wb:
+            ws.insert_rows(1)
+            ws.cell(1, 1, 'Portfolio as on ' + printed)
+    buf = io.BytesIO()
+    wb.save(buf)
+    wb.close()
+    url = 'https://example.test/portfolio-30-Nov-2026.xlsx'
+    with caplog.at_level(logging.WARNING):
+        run_refresh(db_session, monkeypatch, mock_http, {
+            'https://example.test/list': httpx.Response(200, text=f'<a href="{url}">portfolio</a>'),
+            url: httpx.Response(200, content=buf.getvalue())}, today=date(2026, 12, 3))
+    messages = [r.message for r in caplog.records if 'sheet_date_differs' in r.message]
+    assert len(messages) == alerts
+    if alerts:
+        assert f'file={url} sheet=2026-10-31 file_date=2026-11-30' in messages[0]
+    assert db_session.query(SchemeHolding).count() == 1
+
+
 AMFI_NAVALL_SNAPSHOT = Path(__file__).parents[2] / "fixtures/portfolio_disclosures/amfi_navall_2026-12-16.txt.gz"
 
 
@@ -2036,3 +2105,39 @@ def test_baroda_bbp_short_form_expands_to_the_house_name():
     assert match is not None and match[0].base_name == 'Baroda BNP Paribas Income Plus Arbitrage Active Fund of Funds'
     sheet = ParsedSheet('YR54', [], None, title_candidates=('Baroda BNP Paribas Large & Mid Cap Fund',))
     assert client._match_sheet(sheet, file, file.source_url, index, families, amc)[0].base_name == 'Baroda BNP Paribas Large and Mid Cap fund'
+
+
+def test_f6_last_working_day_file_is_saved_under_the_month_end(db_session, monkeypatch, mock_http, caplog):
+    seed(db_session)
+    monkeypatch.setattr(client, "AMC_DISCLOSURE_RESOLVERS", {"Example Mutual Fund": static_entry()})
+    url = "https://example.test/portfolio-29-Jan-2027.xlsx"
+    mock_http({"https://example.test/list": httpx.Response(200, text=f'<a href="{url}">All</a>'),
+               url: httpx.Response(200, content=workbook())})
+    asyncio.run(client.refresh_portfolio_disclosures(db_session, today=date(2027, 2, 12)))
+    assert [b.as_of_date for b in db_session.query(DisclosureBatch)] == [date(2027, 1, 31)]
+    assert "sheet_date_differs" not in caplog.text
+
+
+@pytest.mark.parametrize("left,right,same", [
+    ("Portfolio 30th January 2027.xlsx", "Portfolio 31st January 2027.xlsx", True),
+    ("FundA-31-Jan-2027.xlsx", "FundA_29.01.2027.xlsx", True),
+    ("Fund A January 29, 2027", "Fund A 20270131", True),
+    ("Nifty 50 31-Jan-2027", "Nifty 500 29-Jan-2027", False),
+    ("Gilt Apr 2028 31-Jan-2027", "Gilt Jun 2028 29-Jan-2027", False),
+    ("FundA-31-Jan-2027.xlsx", "FundB-29-Jan-2027.xlsx", False),
+])
+def test_f6_identity_drops_only_the_date(left, right, same):
+    assert (client._date_free_identity(left) == client._date_free_identity(right)) is same
+
+
+@pytest.mark.parametrize("exact_name,kept", [("all-31-Jan-2027.pdf", True), ("FundB-31-Jan-2027.xlsx", True), ("all-31-Jan-2027.xlsx", False)])
+def test_f6_last_working_day_file_gives_way_only_to_the_same_workbook(monkeypatch, exact_name, kept):
+    monkeypatch.setattr(client, "_date_allowed", lambda day: True)
+    token = client._DISCOVERY_ONLY.set(True)
+    try:
+        rows = asyncio.run(client._fetch_dated_records(None, [
+            (f"https://example.test/{exact_name}", date(2027, 1, 31), None),
+            ("https://example.test/all-29-Jan-2027.xlsx", date(2027, 1, 29), None)], date(2027, 1, 31)))
+    finally:
+        client._DISCOVERY_ONLY.reset(token)
+    assert any(row.source_url.endswith("all-29-Jan-2027.xlsx") for row in rows) is kept

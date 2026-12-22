@@ -15,6 +15,54 @@ from app.services.analytics.portfolio_disclosure_parsing import (
 )
 
 
+@pytest.mark.parametrize('house', ['bandhan', 'edelweiss', 'mahindra', 'invesco', 'iti', 'jm', 'hsbc'])
+def test_f4_saved_title_date(house):
+    from app.services.analytics import portfolio_disclosure_parsing as parsing
+    rows = [line.split('\t') for line in (_FIXTURES / 'as_on_text' / f'{house}.txt').read_text().splitlines()]
+    assert parsing.read_as_on(rows) == date(2026, 11, 30)
+
+
+@pytest.mark.parametrize('title', ['as on November 30,2026', 'AS AT November 30, 2026',
+    'as of 30 Nov 2026', 'ason date: 30-Nov-2026', 'month ended 30th November 2026',
+    'period ended 30.11.2026', 'as on - 30/11/2026'])
+def test_f4_date_forms(title):
+    from app.services.analytics import portfolio_disclosure_parsing as parsing
+    assert parsing.read_as_on([[title]]) == date(2026, 11, 30)
+
+
+@pytest.mark.parametrize('value', ['30th September 2026', date(2026, 9, 30), 46295])
+def test_f4_next_nonempty_cell(value):
+    from app.services.analytics import portfolio_disclosure_parsing as parsing
+    assert parsing.read_as_on([['Inception 1 January 2020'], ['as on:', None, value]]) == date(2026, 9, 30)
+
+
+@pytest.mark.parametrize('rows', [[['FOR SEPTEMBER 2026']], [['Disclosure November, 2026']],
+    [['as on 31 November 2026']], [['30/11/2026']], [['']] * 15 + [['as on 30/11/2026']],
+    [['Name of Instrument', 'ISIN', 'Market Value (Rs. lakh)', '% to NAV'], ['as on 30/11/2026']]])
+def test_f4_no_readable_title_date(rows):
+    from app.services.analytics import portfolio_disclosure_parsing as parsing
+    assert parsing.read_as_on(rows) is None
+
+
+@pytest.mark.parametrize('house', ['bajaj-finserv', 'whiteoak-liquid', 'trust', 'angel-one-nifty-50-etf'])
+def test_f4_saved_september_workbooks(house):
+    path = next(_FIXTURES.glob(house + '_asof_*'))
+    assert all(s.as_on == date(2026, 9, 30) for s in parse_workbook(path.read_bytes()) if s.holdings)
+
+
+def test_f4_all_saved_workbook_dates():
+    import re
+    for path in sorted(_FIXTURES.glob('*_asof_*')):
+        if path.suffix not in {'.xls', '.xlsx'}:
+            continue
+        expected = date.fromisoformat(re.search(r'_asof_(\d{4}-\d{2}-\d{2})', path.name)[1])
+        for sheet in parse_workbook(path.read_bytes()):
+            if sheet.holdings:
+                assert sheet.as_on in {expected, None}, (path.name, sheet.sheet_name, sheet.as_on)
+                if not path.name.startswith(('shriram', 'zerodha', 'tata')):
+                    assert sheet.as_on == expected, (path.name, sheet.sheet_name)
+
+
 @pytest.mark.parametrize('fmt', ['xlsx', 'xls'])
 @pytest.mark.parametrize('sheet_name,code_header', [('Index', 'Scheme Code'), ('Index', 'Short Name'), ('Sheet1', 'Scheme'), ('Scheme', 'ACRONYM')])
 def test_run3b_read_index_header_variants_and_product_description(fmt, sheet_name, code_header):
@@ -1429,3 +1477,13 @@ def test_uti_average_maturity_after_the_scheme_total_is_read_but_annexure_is_not
     sheets = parse_workbook(_xlsx_bytes({"EXPOSURE": rows}))
     assert [len(s.holdings) for s in sheets] == [1, 1]
     assert [s.footer.average_maturity for s in sheets] == [Decimal("6.5328"), Decimal("0.0027")]
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Portfolio as on : 30th November, 2026", date(2026, 11, 30)),
+    ("as on 30 November, 2026", date(2026, 11, 30)),
+    ("NAV as on 01-Dec-2026", None),
+])
+def test_as_on_with_a_comma_and_never_a_nav_date(text, expected):
+    from app.services.analytics.portfolio_disclosure_parsing import read_as_on
+    assert read_as_on([[text]]) == expected
