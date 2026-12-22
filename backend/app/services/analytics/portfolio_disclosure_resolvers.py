@@ -6,6 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from enum import Enum
 
+from app.services.analytics.server_browser import Agree, Choose, Click, ServerBrowserSpec
+
 
 class DisclosureResolverKind(str, Enum):
     STATIC_REGEX = "static_regex"
@@ -58,6 +60,7 @@ class DisclosureResolverEntry:
     # (or an unknown house first shows the gap), and the house's own stored history wins over it.
     prints_debt_footer: bool | None = None
     prefer_site_variants: bool = False
+    server_browser: ServerBrowserSpec | None = None
 
 
 
@@ -209,6 +212,9 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
     ),
     'Bandhan Mutual Fund': DisclosureResolverEntry(
         kind=DisclosureResolverKind.MANUAL,
+        server_browser=ServerBrowserSpec(
+            'https://bandhanmutual.com/downloads/portfolio-summary/monthly', (),
+            r'.*(?:{month_name}.*{yyyy}|{dd}[-_]{mm}[-_]{yyyy}).*\.xlsx?', 1),
         landing_url='https://bandhanmutual.com/statutory-disclosures/scheme-portfolios',
         note='Capture 2026-10-13: "the listing that names it is an AES-encrypted API".',
     ),
@@ -495,6 +501,11 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
     ),
     'Mahindra Manulife Mutual Fund': DisclosureResolverEntry(
         kind=DisclosureResolverKind.MANUAL,
+        server_browser=ServerBrowserSpec('https://www.mahindramanulife.com/downloads', (
+            Agree('I AM NOT A US PERSON/RESIDENT OF CANADA'), Click('Mandatory Disclosures'),
+            Click('Portfolio Disclosure'), Click('Monthly Portfolio Disclosure'),
+            Choose('Year', '{yyyy}'), Choose('Month', '{month_name}')),
+            r'portfolio.*{month_name}.*{yyyy}.*\.xlsx?', 1),
         note="Confirmed across 4 passes -- the investorapi.mahindramanulife.com endpoint returns a genuinely AES-encrypted payload (directly observed, not inferred); real static files exist (/uploads/download/{uuid}.xlsx) but the UUID isn't discoverable without decrypting the API. Per the project's standing constraint against cracking encrypted vendor APIs.",
     ),
     'Invesco Mutual Fund': DisclosureResolverEntry(

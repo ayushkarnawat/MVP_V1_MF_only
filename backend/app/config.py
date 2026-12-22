@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     unsubscribe_secret: str = ""
     ses_feedback_topic_arn: str = ""
     source_check_enabled: bool = True
+    server_browser_enabled: bool = False
+    server_browser_blocked_houses: str = ""
 
     # /auth/otp/verify with no `flow` and no pending_token used to create a
     # phone-only account on the spot, with no consent and no email step. Every

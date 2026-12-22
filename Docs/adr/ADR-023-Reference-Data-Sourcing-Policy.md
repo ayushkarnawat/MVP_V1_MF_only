@@ -22,5 +22,13 @@ The product needs data that commercial vendors sell (NAV and holdings feeds, IBJ
 ## Consequences
 Recurring manual work (monthly hand imports); fragility to site changes (mitigated by alerts); legal exposure on terms of use is accepted and documented, not eliminated. Commercial launch needs counsel and, for NHB data, written permission.
 
+## Amendment, 22 Dec 2026: limited server browser, off by default
+
+The owner permits unchanged Chromium, launched like PDF export, to use the public page's own controls for HDFC's two factsheets, Mahindra Manulife's monthly holdings file, and Bandhan's debt workbook only. These registry entries remain MANUAL. `SERVER_BROWSER_ENABLED` defaults to false; `SERVER_BROWSER_BLOCKED_HOUSES` is a comma-separated list of houses that must not be visited. No user agent override, site key extraction, login, captcha solving or alternate request after a refusal is permitted.
+
+An enabled visit must first read robots.txt and stop at a disallow, HTTP 401/403/406/429, a human check, a sign-in page, or changed Mahindra declaration wording. Only the exact declaration `I AM NOT A US PERSON/RESIDENT OF CANADA` is approved (confirmed true for the company on 22 Dec). Visits use a fresh browser, close it on every exit, run one house at a time, last at most two minutes and accept files of at most 60 MB whose names match the target month. Older listed files are never selected.
+
+Before daily-job activation, visits must be limited to one per house per India day, before 07:00, and stopped after refusals on three distinct days for the target month. `degraded_parts` visit/refusal bookkeeping must be excluded from failure email and Admin Today. Daily-job wiring and record creation are pending this exclusion: the current degraded service treats every row as a failure, and editing that service requires an expansion of the R2-9 file list. No scheduled browser visits are activated by this amendment's initial implementation.
+
 ## Evidence
 `decisions.md` 6 Oct, 8 Oct, 10 Oct, 12 Oct, 13 Oct, 23 Oct, 3 Nov, 23 Nov, 1 Dec, 10 Dec 2026; `Docs/analytics/investigations/`; `Docs/gold-real-estate/PROGRAM-SCOPE.md`; `backend/app/services/analytics/portfolio_disclosure_*.py`, `backend/app/services/source_watch/`; `backend/scripts/jobs/`.
