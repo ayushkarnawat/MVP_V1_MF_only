@@ -60,7 +60,7 @@ Capacity is seven lanes at a time: three Codex, four Antigravity (owner, 22 Dec)
 **What must be finished before a run starts** (beyond the order inside its lane):
 - R2-1 and R2-2: Release 1 merged. R2-3: R2-1 and R2-2. R2-9: R2-3, and the manager's VM result; if that is late, R2-9 moves to wave 3 behind R3-2, and nothing else waits.
 - R3-1: M-2. R3-3: R3-1. R3-2: R3-1 and R2-3. R3-4: R2-9 merged or put off, because both change the importers.
-- R3-6 and every packet: R3-0 done, M-1 to M-3 done, wording approved. U2, U3, U4: U1 merged. U5b: U2, U3, U4, U5a, U6 merged, and R3-5 in the integration branch.
+- R3-6, U2, U3, U4, U5b: R3-0 done. U1, U5a, U6 only need M-1 to M-3 and the approved wording: no result in the R3-0 table changes these three screens, so they start on 22 Dec, during wave 1. U2, U3, U4: U1 merged. U5b: U2, U3, U4, U5a, U6 merged, and R3-5 in the integration branch.
 
 **Branches and folders.** Base: the tip of `origin/leapswitch-redesign` when the run's wave starts, or the lane's previous branch. A new branch per release, so that work finished early is never deployed with an earlier release.
 
@@ -69,7 +69,7 @@ Capacity is seven lanes at a time: three Codex, four Antigravity (owner, 22 Dec)
 | Codex 1 | `C:\Users\Dell\lanes\unifolio-amc-c1` | `batch/amc-r1-c1`, `batch/amc-r2-c1`, `batch/amc-r3-c1` |
 | Codex 2 | `C:\Users\Dell\lanes\unifolio-amc-c2` | `batch/amc-r1-c2`, `batch/amc-r2-c2`, `batch/amc-r3-c2` |
 | Codex 3 | `C:\Users\Dell\lanes\unifolio-amc-c3` | `batch/amc-r2-c3`, `batch/amc-r3-c3` |
-| Antigravity 1 to 3 | `C:\Users\Dell\ag-amc-1` to `ag-amc-3` | `batch/amc-r3-ui1` to `ui3` |
+| Antigravity 1 to 3 | `C:\Users\Dell\ag-amc-1` to `ag-amc-3` | `ag/amc-<packet>`, cut from `batch/amc-r3-red` |
 | Integration, Claude | `C:\Users\Dell\lanes\unifolio-amc-int` | `batch/amc-r1-int`, `batch/amc-r2-int`, `batch/amc-r3-int` |
 
 **Shared files.** `portfolio_disclosure_client.py` is changed by Codex 1 only. `degraded.py` by R2-4, then R2-3, which starts from it. `amfi_factsheet_client.py` by R2-2, then R2-3, R2-9 and R3-4. `job_catalog.py` and `crontab.leapswitch` get one-line edits from several lanes; Claude merges them. Each packet owns its own files and its own copy file.
