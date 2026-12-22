@@ -18,10 +18,11 @@ MAP: dict[str, AlertKind] = {
     **{f"http_{status}": "could_not_read" for status in range(400, 600)},
     **{f"site_error_http_{status}": "could_not_read" for status in range(500, 600)},
     **{f"{prefix}{status}": "refused" for prefix in ("http_", "refused_http_") for status in (401, 403, 406, 429)},
-    **{cause: "no_file_found" for cause in ("no_file_found_after_deadline", "file_not_found", "no_file_found", "no_factsheet_link", "no_landing_url", "no_link", "not_out_yet", "stale_month")},
+    **{cause: "no_file_found" for cause in ("target_month_not_published", "no_file_found_after_deadline", "file_not_found", "no_file_found", "no_factsheet_link", "no_landing_url", "no_link", "not_out_yet", "stale_month")},
     **{cause: "could_not_read" for cause in ("unreadable_file", "download_failed", "fetch_failed", "not_a_factsheet", "not_a_workbook", "timeout", "network_error", "parse_or_code_error", "matching_collapsed", "no_funds_matched", "error")},
     "date_not_readable": "date_not_readable", "failed_sum_check": "weights_do_not_add_up",
     "manual_upload_pending": "due_by_hand", "due_by_hand": "due_by_hand",
+    "name_not_in_scheme_master": "could_not_read",
 }
 PLAIN = {"refused": "the site refused our server", "no_file_found": "no file found",
          "date_not_readable": "date not readable", "could_not_read": "could not read the file",
@@ -38,7 +39,8 @@ def house_detail(cause: str, users: int) -> str:
     plain = {"stale_month": "not out yet", "timeout": "the site timed out",
              "no_landing_url": "no landing url", "no_factsheet_link": "no factsheet link",
              "not_a_factsheet": "not a factsheet", "no_funds_matched": "no funds matched",
-             "matching_collapsed": "matching collapsed"}.get(cause, PLAIN[alert_kind(cause)])
+             "matching_collapsed": "matching collapsed",
+             "name_not_in_scheme_master": "name not in scheme master"}.get(cause, PLAIN[alert_kind(cause)])
     return plain + (f"; held by {users} of our users" if users else "")
 
 

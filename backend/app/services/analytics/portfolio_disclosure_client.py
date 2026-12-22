@@ -95,6 +95,7 @@ class PortfolioDisclosureRefreshResult:
     seconds: float = 0.0  # elapsed time only; never a financial value
     # Houses whose target-month file is not out yet but still within SEBI's 10 days.
     amcs_waiting: int = 0
+    by_hand: int = 0
 
 
 def save_raw_disclosure(amc_key: str, month: date, filename: str, content: bytes) -> bool:
@@ -1578,6 +1579,11 @@ def _parse_file(file: LocatedFile, amc_name: str):
 
 
 async def refresh_portfolio_disclosures(db: Session, today: date | None = None) -> PortfolioDisclosureRefreshResult:
+    from app.services.analytics import house_alerts
+    from app.services.admin import degraded
+    from app.models.degraded import DegradedPart
+    from sqlalchemy import delete
+
     global _RAW_ARCHIVE_DISABLED
     _RAW_ARCHIVE_DISABLED = False
     started = time.perf_counter()
@@ -1586,10 +1592,47 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
     target = _latest_month_end(today) if today is not None else _latest_month_end()
     token = _RUN_TODAY.set(today)
     amcs_processed = amcs_failed = amcs_not_onboarded = amcs_waiting = schemes_written = 0
+    by_hand = 0
+    try:
+        users = house_alerts.held_by_users(db)
+    except Exception:
+        db.rollback()
+        logger.exception('held_by_users failed')
+        degraded.record_degraded('AMC holdings', 'alert_helper_failed', 'All fund houses', 'Could not count users holding funds')
+        users = {}
+
+    def report(amc_name: str, cause: str) -> None:
+        try:
+            house_alerts.report_house('holdings', amc_name, house_alerts.alert_kind(cause),
+                house_alerts.house_detail(cause, users.get(amc_name, 0)), today=effective_today)
+        except Exception:
+            logger.exception('report_house failed')
+            degraded.record_degraded('AMC holdings', 'alert_helper_failed', amc_name, 'Could not report the fund house')
+
+    def close(amc_name: str) -> None:
+        try:
+            with db.begin_nested():
+                house_alerts.close_house(db, 'holdings', amc_name)
+        except Exception:
+            logger.exception('close_house failed')
+            degraded.record_degraded('AMC holdings', 'alert_helper_failed', amc_name, 'Could not clear the fund house alert')
+
     try:
         async with httpx.AsyncClient(event_hooks=client_hooks("portfolio_disclosures"), timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as http_client:
             for amc_name, entry in AMC_DISCLOSURE_RESOLVERS.items():
                 if entry.kind is DisclosureResolverKind.MANUAL:
+                    waiting = db.query(DisclosureBatch).filter_by(amc_name=amc_name, as_of_date=target,
+                        status=DisclosureBatchStatus.AWAITING_MANUAL_UPLOAD).count()
+                    # Rows of closed funds wait for ever (21 Dec 2026: 54 for HSBC with all its files loaded), so a
+                    # house is late only while nothing of the month is saved: the same rule as the due list.
+                    has_month = db.query(DisclosureBatch.id).filter_by(amc_name=amc_name, as_of_date=target,
+                        status=DisclosureBatchStatus.WRITTEN).first() is not None
+                    if waiting and not has_month:
+                        by_hand += 1
+                        report(amc_name, 'manual_upload_pending')
+                    else:
+                        close(amc_name)
+                    await commit_off_loop(db)
                     if _alert_due(effective_today):
                         waiting = db.query(DisclosureBatch).filter_by(amc_name=amc_name, as_of_date=target,
                             status=DisclosureBatchStatus.AWAITING_MANUAL_UPLOAD).count()
@@ -1606,6 +1649,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                'registry key has no scheme_master rows (has AMFI renamed this fund house?)')
                         amcs_failed += 1
                         _outcome(amc_name, 'failed', 'name_not_in_scheme_master', target, 0)
+                        report(amc_name, 'name_not_in_scheme_master')
                         continue
                     families = build_families(scheme_rows)
                     live_ids = live_scheme_ids(db, families, target)
@@ -1622,6 +1666,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     if _by_hand_scheme_ids(db, amc_name, target) and not needs_more(target):
                         amcs_processed += 1  # a person loaded the whole month: no request to the house
                         _outcome(amc_name, 'up_to_date', 'nothing_new', target, 0)
+                        close(amc_name)
+                        await commit_off_loop(db)
                         continue
                     skip_urls = _written_source_urls(db, amc_name, target)
                     files_seen = written_this_amc = 0
@@ -1655,7 +1701,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                         failed_batches = []
                         good_batches = 0
                         written_this_file = 0
-                        by_hand = _by_hand_scheme_ids(db, amc_name, file.as_of_date)
+                        by_hand_ids = _by_hand_scheme_ids(db, amc_name, file.as_of_date)
                         sheet_date_alerted = False
                         try:
                             match_plan = _plan_matches(file, amc_name, families, _parse_file(file, amc_name), file_shape=entry.file_shape)
@@ -1683,7 +1729,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                                 unmatched_names.append(match_key)
                                             continue
                                         family, method, confidence = match
-                                        if any(s.id in by_hand for s in family.schemes):
+                                        if any(s.id in by_hand_ids for s in family.schemes):
                                             continue
                                         # FAILED too, while the file that failed is still listed: an older version must not
                                         # stand in for it. This same file, a replaced one or a by-hand load does not block,
@@ -1756,6 +1802,12 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     if (entry.kind is DisclosureResolverKind.WAYBACK_LOCATE and newest
                             and newest < target and _alert_due(effective_today)):
                         _alert(amc_name, 'stale_wayback_capture', f'newest={newest}')
+                    if not failed and not waiting:
+                        if db.query(DisclosureBatch).filter_by(amc_name=amc_name, as_of_date=target,
+                                status=DisclosureBatchStatus.WRITTEN).first():
+                            close(amc_name)
+                        else:
+                            report(amc_name, 'target_month_not_published')
                     await commit_off_loop(db)
                     if written_this_amc and newest:
                         for line in debt_house_alerts(db, amc_name, newest, since=run_started):
@@ -1764,6 +1816,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     if failed:
                         amcs_failed += 1
                         _outcome(amc_name, 'failed', _summarise_causes(failure_causes), target, written_this_amc)
+                        cause = min(set(failure_causes), key=lambda c: (-failure_causes.count(c), c)) if failure_causes else 'parse_or_code_error'
+                        report(amc_name, cause)
                     elif waiting:
                         amcs_waiting += 1
                         _outcome(amc_name, 'waiting', 'target_month_not_published_yet', target, 0)
@@ -1777,10 +1831,18 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     _alert(amc_name, 'error', f'cause={cause} {type(exc).__name__}: {exc}'[:300])
                     amcs_failed += 1
                     _outcome(amc_name, 'failed', cause, target, 0)
+                    report(amc_name, cause)
     finally:
         _RUN_TODAY.reset(token)
+    if _RAW_ARCHIVE_DISABLED:
+        degraded.record_degraded('AMC holdings', 'storage_failed', 'All fund houses', 'The original files could not be kept')
+    else:
+        db.execute(delete(DegradedPart).where(DegradedPart.feature == 'AMC holdings',
+            DegradedPart.kind == 'storage_failed', DegradedPart.scope_key == 'All fund houses'))
+        degraded._last_written.pop(('AMC holdings', 'storage_failed', 'All fund houses'), None)
+    await commit_off_loop(db)
     return PortfolioDisclosureRefreshResult(
-        success=True, amcs_processed=amcs_processed, amcs_failed=amcs_failed,
+        success=not (amcs_failed and not (amcs_processed or amcs_waiting)), amcs_processed=amcs_processed, amcs_failed=amcs_failed,
         amcs_not_onboarded=amcs_not_onboarded, schemes_written=schemes_written,
-        seconds=round(time.perf_counter() - started, 1), amcs_waiting=amcs_waiting,
+        seconds=round(time.perf_counter() - started, 1), amcs_waiting=amcs_waiting, by_hand=by_hand,
     )

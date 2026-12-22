@@ -13,6 +13,84 @@ import httpx
 import openpyxl
 import pytest
 
+from app.services.analytics import house_alerts
+from app.services.admin import degraded
+
+
+@pytest.mark.parametrize('scenario,kind', [('failed', 'refused'), ('exception', 'could_not_read'), ('unknown', 'could_not_read'), ('manual', 'due_by_hand'), ('good', None), ('prior', 'no_file_found')])
+def test_r2_named_house_outcomes(db_session, monkeypatch, mock_http, scenario, kind):
+    from unittest.mock import Mock
+    calls = []
+    closed = []
+    users = Mock(return_value={'Example Mutual Fund': 12})
+    monkeypatch.setattr(house_alerts, 'held_by_users', users)
+    monkeypatch.setattr(degraded, 'record_degraded', lambda *a: calls.append(a))
+    monkeypatch.setattr(house_alerts, 'close_house', lambda db, k, amc: closed.append(amc))
+    entry = static_entry()
+    if scenario == 'manual':
+        entry = Entry(kind=Kind.MANUAL, file_shape=Shape.SINGLE_WORKBOOK_MULTI_SHEET)
+        scheme = seed(db_session)[0]
+        db_session.add(DisclosureBatch(scheme_id=scheme.id, amc_name='Example Mutual Fund', as_of_date=date(2026, 11, 30), status=DisclosureBatchStatus.AWAITING_MANUAL_UPLOAD))
+        db_session.commit()
+    elif scenario != 'unknown':
+        seed(db_session)
+    async def located(*args):
+        if scenario == 'exception':
+            raise ValueError('broken')
+        if scenario == 'failed':
+            for cause in ['download_failed', 'http_403', 'http_403']:
+                yield client.LocatedFile(None, 'https://example.test/file.xlsx', date(2026, 11, 30), failure=cause)
+        elif scenario == 'good':
+            yield client.LocatedFile(workbook(), 'https://example.test/file.xlsx', date(2026, 11, 30))
+        elif scenario == 'prior':
+            args[5].append('https://example.test/old.xlsx')
+    monkeypatch.setattr(client, '_iter_located_files', located)
+    monkeypatch.setattr(client, 'save_raw_disclosure', lambda *a: True)
+    result, _ = run_refresh(db_session, monkeypatch, mock_http, {}, entry=entry, today=date(2026, 12, 12))
+    users.assert_called_once_with(db_session)
+    if kind:
+        assert len(calls) == 1
+        assert calls[0][:3] == ('AMC holdings', kind, 'Example Mutual Fund')
+        assert 'held by 12 of our users' in calls[0][3]
+        assert closed == []
+    else:
+        assert closed == ['Example Mutual Fund']
+    if scenario == 'manual':
+        assert result.by_hand == 1
+
+
+def test_by_hand_house_with_its_month_is_not_named_for_closed_funds(db_session, monkeypatch, mock_http):
+    calls = []
+    monkeypatch.setattr(degraded, 'record_degraded', lambda *a: calls.append(a))
+    entry = Entry(kind=Kind.MANUAL, file_shape=Shape.SINGLE_WORKBOOK_MULTI_SHEET)
+    loaded = seed(db_session)[0]
+    closed = seed(db_session, base='Closed Fund')[0]
+    for scheme, status in ((loaded, DisclosureBatchStatus.WRITTEN), (closed, DisclosureBatchStatus.AWAITING_MANUAL_UPLOAD)):
+        db_session.add(DisclosureBatch(scheme_id=scheme.id, amc_name='Example Mutual Fund', as_of_date=date(2026, 11, 30), status=status))
+    db_session.commit()
+    result, _ = run_refresh(db_session, monkeypatch, mock_http, {}, entry=entry, today=date(2026, 12, 12))
+    assert result.by_hand == 0
+    assert not [c for c in calls if c[1] == 'due_by_hand']
+
+
+def test_no_house_processed_is_not_success(db_session, monkeypatch, mock_http):
+    monkeypatch.setattr(degraded, 'record_degraded', lambda *a: None)
+    result, _ = run_refresh(db_session, monkeypatch, mock_http, {}, today=date(2026, 12, 12))
+    assert result.success is False
+
+
+def test_storage_switch_off_is_reported(db_session, monkeypatch, mock_http):
+    calls = []
+    monkeypatch.setattr(degraded, 'record_degraded', lambda *a: calls.append(a))
+    seed(db_session)
+    async def located(*args):
+        client._RAW_ARCHIVE_DISABLED = True
+        if False:
+            yield
+    monkeypatch.setattr(client, '_iter_located_files', located)
+    run_refresh(db_session, monkeypatch, mock_http, {}, today=date(2026, 12, 3))
+    assert ('AMC holdings', 'storage_failed', 'All fund houses', 'The original files could not be kept') in calls
+
 from app.models.enums import DisclosureBatchStatus
 from app.models.reference import DisclosureBatch, Scheme, SchemeHolding
 from app.services.analytics import portfolio_disclosure_client as client
@@ -1784,6 +1862,7 @@ def test_run4b_samco_relative_preferred_and_404_variant_fallback(db_session,monk
 
 
 def test_run4b_union_missing_slugs_quiet_but_whole_amc_missing_gated(db_session,monkeypatch,mock_http,caplog):
+    monkeypatch.setattr(degraded, 'record_degraded', lambda *a: None)
     amc='Union Mutual Fund'
     seed(db_session,amc=amc,base='Union Flexi Cap Fund')
     seed(db_session,amc=amc,base='Union Fixed Maturity Plan')
