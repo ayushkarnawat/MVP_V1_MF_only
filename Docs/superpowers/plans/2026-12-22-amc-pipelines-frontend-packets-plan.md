@@ -6,7 +6,7 @@
 
 **Architecture:** One panel in `frontend/src/admin/features/pipelines/panel/`, drawn from `PanelState` (Task R3-6), with no fetching of its own. The Admin page puts it at the right of the month table; the extension shows it alone. The Admin page adds two tabs, History and Collector.
 
-**Tech Stack:** React, TypeScript, plain CSS with live Admin design tokens, Vitest and Testing Library, the fidelity harness in `frontend/fidelity/`, `Docs/orchestration/wave-fe-check.sh amc-ui <mode>` in WSL.
+**Tech Stack:** React, TypeScript, plain CSS with live Admin design tokens, Vitest and Testing Library, the fidelity harness in `frontend/fidelity/`, `Docs/orchestration/wave-fe-check.sh ag-amc-<1, 2 or 3> <mode>` in WSL.
 
 **Spec:** `Docs/orchestration/2026-11-27-amc-data-pipelines-plan.html` (v15), sections 7.4, 7.7, 8, 12; mockups `A2C` (6 states) and `ADM` (4 states).
 
@@ -29,34 +29,35 @@
 2. Zero and one: "1 file last month", "1 needs a look", an empty due list, a house with no last month (U1).
 3. Nothing sample-shaped is left: no "HSBC", "December 2026", "300" or "Kotak" in any component file (every packet).
 4. The panel is closed or the server is lost during an upload: the state shown after reopening is the true one (U4).
-5. Remove cannot be pressed without a reason, and a double click sends one request (U5).
+5. Remove cannot be pressed without a reason, and a double click sends one request (U5a).
 
 ## How a packet is made and checked
 
-- [ ] **Step 1: Tests first.** Claude writes the packet's failing component tests from the lists below, using the frozen fixtures, on `batch/amc-r3-ui`. Run in WSL: `wave-fe-check.sh amc-ui test src/admin/features/pipelines/panel`; expect FAIL because the component does not exist.
+- [ ] **Step 1: Tests first.** Claude writes the packet's failing component tests from the lists below, using the frozen fixtures, on the packet's lane branch. Run in WSL: `wave-fe-check.sh ag-amc-<n> test src/admin/features/pipelines/panel`; expect FAIL because the component does not exist.
 - [ ] **Step 2: Delta.** Claude writes `<packet>.delta.md` (25 lines): files, copy table, states, test ids, acceptance.
 - [ ] **Step 3: Generate.** `python Docs/orchestration/amc-packets/make_packet_amc.py <packet>`. It holds the mockup's HTML word for word, light and dark pictures, the element table with pixel values, the token table, the delta and the test path. The script fails if a visible string or a colour is missing.
-- [ ] **Step 4: Copy the packet** and the pictures into `C:\Users\Dell\ag-amc-ui`, commit, `ls` it, then give the owner the prompt: worker Antigravity, folder `C:\Users\Dell\ag-amc-ui`, branch `batch/amc-r3-ui`, reused, packet path.
+- [ ] **Step 4: Copy the packet** and the pictures into the lane folder `C:\Users\Dell\ag-amc-<n>`, commit, `ls` it, then give the owner the prompt: worker Antigravity, folder and branch of the lane, new or reused, packet path.
 - [ ] **Step 5: Checks.** `test`, `types`, `lint` for the packet's paths.
 - [ ] **Step 6: Fidelity.** Add the packet's cases to `frontend/fidelity/cases/pipelines.tsx`, capture light and dark at 1440 × 810 (panel cases also at 440 and 360 wide), compare with the mockup trees through `compare_gre.py --summary`. **Pass:** every mockup string present; each element within 2 px in position and size; same font size, weight, colour token, padding and corner radius. Then Claude looks at the two pictures side by side once.
 - [ ] **Step 7:** Differences go back as one correction packet that lists only the differences. At most two; then Claude fixes the rest directly.
 - [ ] **Step 8:** Merge, log one line in `delegation-log.md`.
 
-Order: U1, then U2, U3 and U4 in one Antigravity sitting (they share U1's shell), then U5 and U6.
+Order, up to three lanes at once: **wave 2** U1, U5a, U6; **wave 3** U2, U3, U4 (all on U1's frame); **wave 4** U5b, which puts the page together and switches it on.
 
 ## Files
 
 | File in `features/pipelines/` | Packet | Responsibility |
 |---|---|---|
 | `panel/PanelShell.tsx`, `panel/panel.css`, `panel/PanelButton.tsx`, `panel/ResultLine.tsx` | U1 | Header, sections, the button, the line with an icon, title and note |
-| `panel/panelCopy.ts` | U1, extended by each packet | Every string, as functions of data |
+| `panel/copy/<packet>.ts` | each packet its own | Its strings, as functions of data, so parallel packets never edit one file |
 | `panel/HouseList.tsx`, `panel/NextHouse.tsx` | U1 | List and the "Now" card |
 | `panel/FileChecklist.tsx`, `panel/CollectView.tsx`, `panel/StartCollecting.tsx` | U2 | Many files; Admin's Collect tab |
 | `panel/CheckResultView.tsx`, `panel/SheetsTable.tsx`, `panel/SavedView.tsx` | U3 | Check, every sheet, saved |
 | `panel/FileProblem.tsx`, `panel/PanelNotice.tsx`, `panel/PanelSettings.tsx` | U4 | The problem cases, the states without a mockup, the extension's settings |
-| `PipelinesPage.tsx` (rewritten), `MonthTable.tsx`, `HousePanel.tsx`, `DropZone.tsx`, `IntakeHistory.tsx`, `RemoveDialog.tsx` | U5 | The Admin page |
+| `MonthTable.tsx`, `IntakeHistory.tsx`, `RemoveDialog.tsx` | U5a | The month table, History and Remove, as parts |
+| `PipelinesPage.tsx` (rewritten), `HousePanel.tsx`, `DropZone.tsx` | U5b | The Admin page, put together |
 | `CollectorDevices.tsx`, `connectCollector.ts` | U6 | The Collector tab |
-| Deleted in U6: `IntakePage.tsx`, `DryRunPanel.tsx`, `DueList.tsx`, `pipelinesApi.ts`, `pipelinesCopy.ts`, old `fixtures.ts`, and their tests | U6 | Replaced |
+| Deleted in U5b: `IntakePage.tsx`, `DryRunPanel.tsx`, `DueList.tsx`, `pipelinesApi.ts`, `pipelinesCopy.ts`, old `fixtures.ts`, and their tests | U5b | Replaced |
 
 `panel/` files import nothing from outside `panel/` except types and design tokens, because the extension builds them too.
 
@@ -166,7 +167,9 @@ Right-side words and tones: `to do` grey, `late` amber (**approve**), `failed` r
 
 **Test ids:** `amc-problem`, `amc-problem-todo`, `amc-save-good`, `amc-notice`, `amc-notice-action`, `amc-settings`.
 
-## Packet U5: The Admin page
+## Packets U5a and U5b: The Admin page
+
+**U5a (wave 2)** builds `MonthTable`, `IntakeHistory` and `RemoveDialog` with their rows of the copy table, against fixtures. **U5b (wave 4)** builds `PipelinesPage`, `HousePanel` and `DropZone` around them and U1 to U4 and U6, and switches the page on. Behaviour and tests below belong to the packet that owns the part.
 
 **Mockups:** `adm-1` and `adm-2` (whole page), `adm-3` (frame), `adm-4`. **Fixtures:** `due_list.json`, `intake_collecting_hsbc.json`, `history.json`.
 
@@ -198,11 +201,13 @@ Right-side words and tones: `to do` grey, `late` amber (**approve**), `failed` r
 
 **Behaviour:** the table has 430 px free at its right only while a panel is open; without one it uses the full width. The chosen row has the light green background. For a factsheet the remove text says "managers and ratios" (to approve). The history time shows the date as well when it is not today.
 
-**Tests:** the row, tab and month live in the address and survive a reload; Back closes the panel; the table is a real table with buttons in the first cell; more than one file, a ZIP and a 61 MB file (refused with the approved words) in the drop zone; Remove needs a reason, sends one request on a double click, and refreshes the list (Review Focus 5); a person without `pipelines.run` does not see the page.
+**Tests:** the row, tab and month live in the address and survive a reload; Back closes the panel; the table is a real table with buttons in the first cell; more than one file, a ZIP and a 61 MB file (refused with the approved words) in the drop zone; Remove needs a reason, sends one request on a double click, and refreshes the list (Review Focus 5); a person without `pipelines.run` does not see the page, and one with it sees Data pipelines in the menu.
+
+**Switching on (U5b only):** remove `"pipelines"` from `UNBUILT_MODULES` in `lib/adminNav.ts`, replace the route in `AdminApp.tsx:97`, remove the now unused `UnbuiltModulePage`, update `lib/adminNav.test.ts`, delete the old files listed above. **Merged last**, after the back end (Task R3-5) is in the integration branch, so the page is never visible without a server.
 
 **Test ids:** `amc-page`, `amc-tab-month`, `amc-tab-history`, `amc-tab-collector`, `amc-month`, `amc-table-row`, `amc-house-panel`, `amc-tab-collect`, `amc-tab-drop`, `amc-drop`, `amc-history-row`, `amc-remove`, `amc-remove-confirm`.
 
-## Packet U6: The Collector tab, and switching the page on
+## Packet U6: The Collector tab
 
 **Mockup:** `a2c-1`. **Fixture:** `collectors.json`.
 
@@ -219,9 +224,7 @@ Right-side words and tones: `to do` grey, `late` amber (**approve**), `failed` r
 | Work laptop · Unifolio data profile / 5 Feb / Today 10:42 / 62 files / Revoke | from the row |
 | –, Revoked 1 Feb | never used; revoked |
 
-**Also in this packet:** remove `"pipelines"` from `UNBUILT_MODULES` in `lib/adminNav.ts`, replace the route in `AdminApp.tsx:97`, remove the now unused `UnbuiltModulePage`, update `lib/adminNav.test.ts`, delete the old files listed above. **Merged last**, after the back end (Task R3-5) is in the integration branch, so the page is never visible without a server.
-
-**Tests:** the four states of "This browser" (not installed, installed, connected, connected key expired); the key is never rendered, stored or logged by the page; Revoke asks once; the nav shows Data pipelines for a person with the permission.
+**Tests:** the four states of "This browser" (not installed, installed, connected, connected key expired); the key is never rendered, stored or logged by the page; Revoke asks once.
 
 **Test ids:** `amc-connect`, `amc-connect-state`, `amc-device-row`, `amc-revoke`.
 
@@ -260,6 +263,6 @@ None of these are in a mockup. Claude shows this table to the owner **before U1 
 ## Done means
 
 - [ ] All ten mockups pass the fidelity check, light and dark, and the panel at 440 and 360 px.
-- [ ] `wave-fe-check.sh amc-ui test`, `types`, `lint` and `build` pass, and the extension builds from the same panel files.
+- [ ] `wave-fe-check.sh amc-int test`, `types`, `lint` and `build` pass, and the extension builds from the same panel files.
 - [ ] A screen reader reads the check result in order, and the whole flow works by keyboard.
 - [ ] The owner has seen the ten built screens next to the ten mockups in one contact sheet and said yes, before the merge to `leapswitch-redesign`.

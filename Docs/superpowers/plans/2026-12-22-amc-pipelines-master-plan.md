@@ -44,23 +44,35 @@
 | Undo for factsheets | Managers and ratios are stored per month and can be removed; benchmark names are stored once per fund and overwritten | Remove takes back managers and ratios. Benchmark names stay, and the result says so |
 | "Not out yet" comes back in two days; "A fund was closed" | No table or address for either | Kept in the browser that pressed it. No server change |
 
-## Lanes, branches, folders
+## Waves and lanes
 
-Base for every branch: the tip of `origin/leapswitch-redesign` on the day the lane starts. Folder root `C:\Users\Dell\lanes\` (back end), `C:\Users\Dell\` (Antigravity).
+Capacity is seven lanes at a time: three Codex, four Antigravity (owner, 22 Dec). The work fills three Codex lanes in every wave but the last, and three Antigravity lanes. A fourth Antigravity lane would only split a packet in two and cost one more packet, review and merge, so it stays free for correction packets.
 
-| Lane | Worker | Branch | Folder | Tasks | Starts after |
-|---|---|---|---|---|---|
-| A1 | Codex | `batch/amc-r1-be` | `lanes\unifolio-amc-r1` | R1-1 to R1-4 | owner's go |
-| A2 | Codex | `batch/amc-r1-rem` | `lanes\unifolio-amc-rem` | R1-5 | owner's go (parallel with A1) |
-| B1 | Codex | `batch/amc-r2-be` | `lanes\unifolio-amc-r2` | R2-1 to R2-4 | R1 merged |
-| B2 | Codex | `batch/amc-r2-other` | `lanes\unifolio-amc-other` | R2-5 to R2-8 | R1 merged (parallel with B1) |
-| B3 | Codex | `batch/amc-r2-browser` | `lanes\unifolio-amc-sb` | R2-9 | B1 merged and the VM check result in |
-| C1 | Codex | `batch/amc-r3-be` | `lanes\unifolio-amc-r3` | R3-1 to R3-5 | R2 merged |
-| C2 | Codex | `batch/amc-r3-ext` | `lanes\unifolio-amc-ext` | R3-6, R3-7 | R3-0 result, M-2 |
-| C3 | Antigravity | `batch/amc-r3-ui` | `ag-amc-ui` | packets U1 to U6 | M-1, M-2, M-3 |
-| int | Claude | `batch/amc-r<n>-int` | `lanes\unifolio-amc-int` | merges and gates | per release |
+| Wave | When | Codex 1 | Codex 2 | Codex 3 | Antigravity 1 | Antigravity 2 | Antigravity 3 |
+|---|---|---|---|---|---|---|---|
+| 1 | go to 29 Dec | R1-1 with R1-4, then R1-2, R1-3 | R1-5, then R2-4 | R2-5, R2-6, R2-7 | | | |
+| 2 | 29 Dec to 10 Jan | R2-1, then R2-3, then R2-9 | R2-2, then R3-1 | R3-6 | U1 | U5a | U6 |
+| 3 | 11 to 27 Jan | R3-2, then R3-4, then R3-5 | R3-3 | R3-7 | U2 | U3 | U4 |
+| 4 | 28 Jan to 9 Feb | corrections only | | | U5b | | |
 
-Shared files, to avoid clashes: only A1 and B1 (then B3) touch `portfolio_disclosure_client.py`; only C3 touches `frontend/src/admin/features/pipelines/`; `job_catalog.py` and `crontab.leapswitch` are touched by A1, B1 and B2, always as one-line edits, merged by Claude.
+**Runs:** Codex 19 (8, 6, 5, 0), Antigravity 7 (0, 3, 3, 1): 26, plus corrections (two at most each). R2-8 is Claude's own. One run is one handoff or packet.
+
+**What must be finished before a run starts** (beyond the order inside its lane):
+- R2-1 and R2-2: Release 1 merged. R2-3: R2-1 and R2-2. R2-9: R2-3, and the manager's VM result; if that is late, R2-9 moves to wave 3 behind R3-2, and nothing else waits.
+- R3-1: M-2. R3-3: R3-1. R3-2: R3-1 and R2-3. R3-4: R2-9 merged or put off, because both change the importers.
+- R3-6 and every packet: R3-0 done, M-1 to M-3 done, wording approved. U2, U3, U4: U1 merged. U5b: U2, U3, U4, U5a, U6 merged, and R3-5 in the integration branch.
+
+**Branches and folders.** Base: the tip of `origin/leapswitch-redesign` when the run's wave starts, or the lane's previous branch. A new branch per release, so that work finished early is never deployed with an earlier release.
+
+| Lane | Folder | Branches |
+|---|---|---|
+| Codex 1 | `C:\Users\Dell\lanes\unifolio-amc-c1` | `batch/amc-r1-c1`, `batch/amc-r2-c1`, `batch/amc-r3-c1` |
+| Codex 2 | `C:\Users\Dell\lanes\unifolio-amc-c2` | `batch/amc-r1-c2`, `batch/amc-r2-c2`, `batch/amc-r3-c2` |
+| Codex 3 | `C:\Users\Dell\lanes\unifolio-amc-c3` | `batch/amc-r2-c3`, `batch/amc-r3-c3` |
+| Antigravity 1 to 3 | `C:\Users\Dell\ag-amc-1` to `ag-amc-3` | `batch/amc-r3-ui1` to `ui3` |
+| Integration, Claude | `C:\Users\Dell\lanes\unifolio-amc-int` | `batch/amc-r1-int`, `batch/amc-r2-int`, `batch/amc-r3-int` |
+
+**Shared files.** `portfolio_disclosure_client.py` is changed by Codex 1 only. `degraded.py` by R2-4, then R2-3, which starts from it. `amfi_factsheet_client.py` by R2-2, then R2-3, R2-9 and R3-4. `job_catalog.py` and `crontab.leapswitch` get one-line edits from several lanes; Claude merges them. Each packet owns its own files and its own copy file.
 
 ## Timeline
 
@@ -68,9 +80,9 @@ Shared files, to avoid clashes: only A1 and B1 (then B3) touch `portfolio_disclo
 |---|---|
 | Tue 29 Dec (31 Dec latest) | R1 on staging, and the holdings job run by hand once, so SBI and LIC load November automatically |
 | 29 Dec to 14 Jan | Catch-up N1 to N9 (owner and manager; "Catch-up" below) |
-| Thu 7 Jan | R2 part 1 on staging: B1 (dates, factsheet window, alerts). The new factsheet window opens on 8 Jan |
-| Sun 10 Jan | R2 part 2: B3 server browser, only the houses that passed on the VM |
-| Wed 20 Jan | R2 part 3: B2. The score hold must be live before the score run on 22 Jan |
+| Thu 7 Jan | R2 part 1 on staging: R2-1 to R2-8 (dates, factsheet window, alerts, expense ratios, gold rate, score hold). The new factsheet window opens on 8 Jan |
+| Sun 10 Jan | R2 part 2: R2-9 server browser, only the houses that passed on the VM |
+| Wed 20 Jan | Last day for anything left over from R2. The score hold (R2-7) must be live before the score run on 22 Jan |
 | Before 10 Feb | R3 on staging; first Collector round is the January files |
 
 If R1 slips past 31 Dec, nothing is lost for good: SBI and LIC November files are loaded by hand until 14 January.
@@ -148,10 +160,10 @@ Fixtures, in `backend/tests/fixtures/pipelines/` and imported by the front-end t
 ### Task M-0: Start of each release
 
 - [ ] **Step 1:** `git fetch`; read `session.md` and the newest `decisions.md` entries only; confirm the Alembic head (`cd backend && python -m alembic heads`, expect `0100…` before R1).
-- [ ] **Step 2:** Create the lane worktrees from the table with `git worktree add <folder> -b <branch> origin/leapswitch-redesign`. Record folder, branch and base sha in `Docs/orchestration/delegation-log.md`.
+- [ ] **Step 2:** Create the wave's worktrees with `git worktree add <folder> -b <branch> origin/leapswitch-redesign`. Record folder, branch and base sha in `Docs/orchestration/delegation-log.md`.
 - [ ] **Step 3:** For each Codex task write `Docs/orchestration/amc-<task>-handoff.md` (rule 2 above), copy it into the lane folder, commit it there, and `ls` it before giving the owner the prompt. Each prompt names worker, folder to open, branch, and new or reused.
 
-### Task M-1: Mockup reference set (needed by C3 only)
+### Task M-1: Mockup reference set (needed by the packets only)
 
 **Files:** Create `Docs/orchestration/amc-mockups/extract_amc.py`, `test_extract_amc.py`, `token-map.md`, `manifest.json`, and the output files. Reuse `gre-mockups/render_gre.py`, `compare_gre.py` and `packet_ref_gre.py` by import; do not copy them.
 
@@ -177,7 +189,7 @@ The mockups are drawn by script inside `.desk[data-k="A2C"]` (6 states) and `.de
 
 - [ ] **Step 1:** Write the Python test: each fixture parses with its model, `model_dump(mode="json")` equals the file, and unknown fields are refused (`extra="forbid"`). Write the TypeScript test: each fixture is assigned to its type with `satisfies`, and `Object.keys` of the first item equals the key list in the contract.
 - [ ] **Step 2:** Run both, expect FAIL. Write models, types and fixtures. Run both, expect PASS.
-- [ ] **Step 3:** Commit `amc: freeze pipeline contracts`, and merge into C1, C2 and C3 before any of them starts.
+- [ ] **Step 3:** Commit `amc: freeze pipeline contracts`, and merge into every Release 3 lane before it starts.
 
 ### Task M-3: Packet generator
 
@@ -194,7 +206,7 @@ The mockups are drawn by script inside `.desk[data-k="A2C"]` (6 states) and `.de
 ### Task M-5: Integration per release
 
 - [ ] **Step 1:** Merge lanes into `batch/amc-r<n>-int` in table order; renumber migrations if needed; check one head.
-- [ ] **Step 2:** Run the API tests Codex could not, then the whole back-end suite once: `cd backend && python -m pytest tests -q -x --ignore=tests/functional_postgres | tail -n 15`. For R3 also `wave-fe-check.sh amc-ui test`, `types`, `lint`, `build`.
+- [ ] **Step 2:** Run the API tests Codex could not, then the whole back-end suite once: `cd backend && python -m pytest tests -q -x --ignore=tests/functional_postgres | tail -n 15`. For R3 also `wave-fe-check.sh amc-int test`, `types`, `lint`, `build` (add the line `amc-int) SRC="$WT/unifolio-amc-int/frontend" ;;` to the script).
 - [ ] **Step 3:** Merge to `leapswitch-redesign` (R1 and R2 as small direct merges; R3 as one PR, because it adds an Admin page). Update `session.md`, `backend.md`, `database.md`, `log.md`, `DEFERRED_FEATURES.md`.
 - [ ] **Step 4:** Tell the owner what is ready. Write the staging guide only when asked. It must include the release's rows from "What the guide must cover".
 

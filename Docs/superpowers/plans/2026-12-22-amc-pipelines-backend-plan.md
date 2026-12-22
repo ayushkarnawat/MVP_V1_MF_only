@@ -127,6 +127,8 @@ def test_f9_good_fund_stores_nothing(db_session):
 
 ### Task R1-4: Holdings job runs to day 25 (F8)
 
+Sent in the same handoff as R1-1; its own commit.
+
 **Files:** Modify `deploy/leapswitch/crontab.leapswitch:62`, `app/services/admin/job_catalog.py:102`. Test: the existing `tests/services/admin/test_job_catalog.py::test_catalogue_matches_every_recorded_crontab_line`.
 
 - [ ] **Step 1:** Change the crontab line to `45 5 1-25 * *`; run the test, expect FAIL. Change the catalogue; expect PASS.
