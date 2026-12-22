@@ -34,6 +34,8 @@ Every `ui-s*` handoff tagged **[Antigravity]** points here. Plan: `Docs/orchestr
 Three frontend tests fail only when the whole suite runs under load and pass alone. Backend failures are not your concern.
 
 ## Report (keep it short, one block)
+Put the whole report inside one fenced code block (three backticks), so that the owner can copy it with one click. Nothing before or after the block.
+
 Failing-test counts before; final counts with the exact commands; `git status --short`; decisions the handoff did not cover; every file edited outside the Files list and why; anything you could not check (visual); Open questions. No narrative about things that did not change.
 
 ## Paste-ready prompt (the orchestrator fills the angle brackets)
