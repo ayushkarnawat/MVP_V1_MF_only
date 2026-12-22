@@ -351,7 +351,7 @@ it("remembers the first start across back and remount, and cancel forgets its se
   expect(wasSent(input, open.period, open.id)).toBe(true);
   await act(async () => next.result.current[1].cancel());
   expect(wasSent(input, open.period, open.id)).toBe(false);
-  expect(JSON.parse(localStorage.getItem("amc-started") ?? "{} ")).toEqual({});
+  expect(Object.values(JSON.parse(localStorage.getItem("amc-started") ?? "{}"))).toEqual([Date.now()]); // later downloads only
 });
 
 it("scans legacy sent rows and another intake's files again", async () => {
@@ -398,7 +398,7 @@ it("preserves another tab's start times when starting and cancelling", async () 
   expect(Object.keys(rows)).toHaveLength(2);
   localStorage.setItem("amc-started", JSON.stringify({ ...rows, "2026-12-31:holdings:Another": 2 }));
   await act(async () => result.current[1].cancel());
-  expect(JSON.parse(localStorage.getItem("amc-started") ?? "{}")).toEqual({
+  expect(JSON.parse(localStorage.getItem("amc-started") ?? "{}")).toMatchObject({
     "2026-12-31:holdings:Other": 1, "2026-12-31:holdings:Another": 2,
   });
 });
@@ -708,7 +708,7 @@ it("reads the due list again when a queued save has ended, and forgets this hous
   get.mockResolvedValue({ ...intakeReady, status: "saved" });
   await act(async () => vi.advanceTimersByTimeAsync(2000));
   expect(due).toHaveBeenCalledTimes(before + 1);
-  expect(localStorage.getItem("amc-started")).toBe("{}");
+  expect(Object.values(JSON.parse(localStorage.getItem("amc-started") ?? "{}"))).toEqual([Date.now()]);
 });
 
 it("shows a refused action, reads the server's state and lets the button be pressed again", async () => {
@@ -752,4 +752,45 @@ it("keeps dropped files that were not sent when the panel is built anew", async 
   await flush();
   await act(async () => result.current[1].openHouse(item));
   expect(result.current[0].notes).toContainEqual({ kind: "send_failed", name: "kept.xlsx" });
+});
+
+it.each(["save", "cancel"] as const)("a house left open does not take the files of one collected after it that ended with %s", async way => {
+  const sent: [number, string][] = [];
+  const files: File[] = [];
+  const folder: FolderAccess = { state: async () => "ready", choose: async () => undefined, clear: async () => 0,
+    list: async () => files.map(file => ({ name: file.name, getFile: async () => file }) as unknown as FileSystemFileHandle) };
+  const other = { ...item, amc_name: "Other Fund", short_name: "Other" };
+  const ready = { ...intakeReady, id: 43, amc_name: other.amc_name };
+  const api = apiFake({
+    get: async id => id === 43 ? ready : { ...open, id },
+    start: async (_kind, amc) => amc === other.amc_name ? { ...open, id: 43, amc_name: amc } : { ...open, id: 42, amc_name: amc },
+    upload: async (id, file) => { sent.push([id, file.name]); return { duplicate: false, file: intakeCollecting.files[0], intake: id === 43 ? ready : open }; },
+    save: async () => ({ ...ready, status: "saved" }),
+  });
+  const { result } = renderHook(() => usePanelState(api, folder, options));
+  await flush();
+  await act(async () => result.current[1].start(item));
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+  await act(async () => result.current[1].start(other));
+  files.push(new File(["x"], "other.xlsx", { lastModified: Date.now() + 500 }));
+  await act(async () => vi.advanceTimersByTimeAsync(6000));
+  await flush();
+  expect(sent).toEqual([[43, "other.xlsx"]]);
+  await act(async () => way === "save" ? result.current[1].saveNow() : result.current[1].cancel());
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+  await act(async () => result.current[1].start(item));
+  await act(async () => vi.advanceTimersByTimeAsync(8000));
+  await flush();
+  expect(sent).toEqual([[43, "other.xlsx"]]);
+});
+
+it("takes the error line away when Start works the second time", async () => {
+  const start = vi.fn().mockRejectedValueOnce(new PanelApiError(500, null)).mockResolvedValue(open);
+  const api = apiFake({ start });
+  const { result } = renderHook(() => usePanelState(api, null, options));
+  await flush();
+  await act(async () => result.current[1].start(item));
+  expect(result.current[0].error || result.current[0].offline).toBe(true);
+  await act(async () => result.current[1].start(item));
+  expect(result.current[0]).toMatchObject({ error: false, offline: false, collecting: true });
 });

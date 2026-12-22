@@ -210,14 +210,19 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
     if (justEnded) void refreshDue(); // the save itself ends later than its answer
     if (intake.status === "saved") {
       // A later start of this house takes new downloads only, not the files of this save (they may be the wrong ones).
-      starts = readLater("amc-started", starts);
-      delete starts[`${intake.period}:${houseKey(intake)}`];
-      storeStarts();
+      endStart(`${intake.period}:${houseKey(intake)}`);
     }
     if (intake.status === "saved" && selected) {
       lastSavedSub = options().subfolder(selected);
       void countFolder();
     }
+  }
+  /** Moved to now, not deleted: in the shared folder another house must still see that this one was collected later. */
+  function endStart(key: string) {
+    starts = readLater("amc-started", starts);
+    if (!(key in starts)) return;
+    starts[key] = Date.now();
+    storeStarts();
   }
   function addNote(note: LocalNote) {
     const notes = [...state.notes.filter(row => row.kind !== note.kind || row.name !== note.name), note];
@@ -432,6 +437,7 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
     },
     async start(item) {
       const requestedAt = Date.now();
+      update({ error: false });
       if (!selected || houseKey(selected) !== houseKey(item)) {
         const opening = actions.openHouse(item);
         const token = generation;
@@ -486,9 +492,8 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
     async cancel() {
       const token = generation;
       if (!state.intake) {
-        starts = readLater("amc-started", starts);
         forgetUnsent();
-        if (selected && state.due) { delete starts[`${state.due.period}:${houseKey(selected)}`]; storeStarts(); }
+        if (selected && state.due) endStart(`${state.due.period}:${houseKey(selected)}`);
         actions.back();
         return;
       }
@@ -500,9 +505,7 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
         await api.cancel(intake.id);
         cancellingQueue?.dispose(true);
         forgetSent(intake.id);
-        starts = readLater("amc-started", starts);
-        delete starts[`${intake.period}:${houseKey(intake)}`];
-        storeStarts();
+        endStart(`${intake.period}:${houseKey(intake)}`);
         if (valid(token)) { forgetUnsent(); update({ offline: false }); actions.back(); }
         else void refreshDue();
       } catch (error) {

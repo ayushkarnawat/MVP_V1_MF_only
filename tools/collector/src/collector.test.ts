@@ -130,3 +130,10 @@ it("remembers a file from an unconfirmed address, also as Chrome's second copy, 
   expect(isQuarantined("x.xlsx", "Other Mutual Fund", rows, [])).toBe(false);
   expect(isQuarantined("y.xlsx", active.amc_name, rows, [])).toBe(false);
 });
+
+it("a good file of the same name from the house's own site ends the block", async () => {
+  const session = storage({ active });
+  const local = storage({ quarantined: [{ name: "x.xlsx", house: active.amc_name, host: "cdn.example" }, { name: "x.xlsx", house: "Other", host: "cdn.example" }] });
+  await determineFilename({ url: "https://kotak.com/x.xlsx", finalUrl: "https://kotak.com/x.xlsx", referrer: "https://kotak.com/page", filename: "x.xlsx" }, vi.fn(), { session, local });
+  expect(local.data.quarantined).toEqual([{ name: "x.xlsx", house: "Other", host: "cdn.example" }]);
+});

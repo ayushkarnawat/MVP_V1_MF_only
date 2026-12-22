@@ -7,7 +7,7 @@ export type DueStatus = "due" | "late" | "auto_failed" | "needs_look" | "saved";
 export type FileResult = "received" | "ok" | "wrong_month" | "wrong_house" | "no_table" | "unreadable";
 export type IntakeStatus = "open" | "checking" | "ready" | "needs_look" | "saved" | "removed" | "cancelled";
 export type DateFrom = "sheet" | "file_name";
-export type Blocker = "wrong_house" | "wrong_month" | "date_from_file_name" | "unreadable" | "few_matched" | "weight_failure";
+export type Blocker = "wrong_house" | "wrong_month" | "date_from_file_name" | "unreadable" | "few_matched" | "weight_failure" | "replaces_other_source";
 
 export interface DueItem {
   kind: Kind;
