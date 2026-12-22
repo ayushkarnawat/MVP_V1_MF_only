@@ -41,7 +41,9 @@ shift
 # Taken before recording, so a skipped run leaves no half-open execution row.
 take_job_lock "$job_name" || exit 0
 exec_id=$(record_start "$job_name") || exec_id=""
-output=$(docker compose run --rm -T backend python "$@" 2>&1)
+minutes=$(awk -v job="$job_name" '$1 == job { print $2; exit }' ./scripts/job-minutes.txt)
+minutes=${minutes:-90}
+output=$(docker compose run --rm -T backend timeout --kill-after=60 "${minutes}m" python "$@" 2>&1)
 status=$?
 printf '%s\n' "$output"
 

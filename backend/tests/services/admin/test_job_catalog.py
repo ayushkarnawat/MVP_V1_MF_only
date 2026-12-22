@@ -122,3 +122,18 @@ def test_close_stuck_requests_applies_only_for_real_run():
     spec = catalogue_job("close-stuck-cams-requests")
     assert command(spec, {}, False) == ["scripts/close_stuck_cams_requests.py", "--apply"]
     assert command(spec, {}, True) == ["scripts/close_stuck_cams_requests.py"]
+
+
+def test_job_minutes_matches_catalogue_for_every_run_job_line():
+    path = CRONTAB.parent / "scripts/job-minutes.txt"
+    assert path.exists(), "Missing scripts/job-minutes.txt; expected e.g. notification-outbox 3"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    actual = dict(line.split() for line in lines)
+    assert len(actual) == len(lines), "Duplicate job-minutes.txt line"
+    # Include the commented worker so re-enabling its cron line gets the same limit.
+    names = set(re.findall(r"\$RUN\s+([\w-]+)\s", CRONTAB.read_text(encoding="utf-8")))
+    for spec in CATALOG:
+        if spec.name in names:
+            expected = f"{spec.name} {spec.expected_minutes * 3}"
+            assert actual.get(spec.name) == str(spec.expected_minutes * 3), f"Expected line: {expected}"
+    assert set(actual) == names

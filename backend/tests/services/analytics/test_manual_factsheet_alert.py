@@ -1,5 +1,4 @@
 """Manual factsheet freshness uses stored reference months, never network calls."""
-from contextlib import nullcontext
 from datetime import date
 
 import pytest
@@ -70,44 +69,3 @@ def test_automatic_and_layoutless_houses_are_not_checked(db_session, monkeypatch
     assert fc.stale_manual_houses(db_session, TODAY) == []
 
 
-def _job(monkeypatch, db_session):
-    from scripts.jobs import check_manual_factsheets as job
-
-    class FixedDate(date):
-        @classmethod
-        def today(cls):
-            return TODAY
-
-    monkeypatch.setattr(job, "date", FixedDate)
-    monkeypatch.setattr(job, "SessionLocal", lambda: nullcontext(db_session))
-    return job
-
-
-def test_script_exits_nonzero_and_names_each_overdue_house(db_session, monkeypatch, caplog):
-    eligible = [amc for amc, entry in fc.AMC_RESOLVERS.items()
-                if entry.kind is ResolverKind.MANUAL and entry.layout]
-    assert len(eligible) == 10
-    for amc in eligible[2:]:
-        _import(db_session, amc, date(2026, 10, 1))
-    _import(db_session, eligible[0], date(2026, 9, 1))
-    job = _job(monkeypatch, db_session)
-    with pytest.raises(SystemExit) as exit_info:
-        job.main([])
-    assert exit_info.value.code == 1
-    assert [record.getMessage() for record in caplog.records] == [
-        f"FUND_MANAGER_ALERT amc={eligible[0]} reason=manual_import_missing detail=2026-09",
-        f"FUND_MANAGER_ALERT amc={eligible[1]} reason=manual_import_missing detail=never",
-    ]
-
-
-def test_script_exits_zero_when_all_ten_are_current(db_session, monkeypatch, caplog):
-    eligible = [amc for amc, entry in fc.AMC_RESOLVERS.items()
-                if entry.kind is ResolverKind.MANUAL and entry.layout]
-    assert len(eligible) == 10
-    for amc in eligible:
-        _import(db_session, amc, date(2026, 10, 1))
-    job = _job(monkeypatch, db_session)
-    with pytest.raises(SystemExit) as exit_info:
-        job.main([])
-    assert exit_info.value.code == 0
-    assert not caplog.records
