@@ -588,3 +588,49 @@ def test_f2_an_older_file_never_stands_in_for_a_failed_one(db_session, monkeypat
                   workbook([("Example Equity Fund", 100, 100), ("Example Liquid Fund", 100, 100)]))
     found = {row.scheme_id: (row.status.name, row.source_url == older) for row in db_session.query(DisclosureBatch).all()}
     assert sorted(found.values()) == [("FAILED", False), ("WRITTEN", True)]
+
+
+_EQUITY_BAD = "https://example.test/portfolio-equity-30-Nov-26.xlsx"
+_EQUITY_FIXED = "https://example.test/portfolio-equity-corrected-30-Nov-26.xlsx"
+
+
+def _f2_next_day(db, mock_http, url, body, day):
+    first = "https://example.test/portfolio-30-Nov-26.xlsx"
+    mock_http({
+        "https://example.test/list": httpx.Response(200, text=f'<a href="{first}">Debt</a><a href="{url}">Equity</a>'),
+        first: httpx.Response(200, content=workbook()), url: httpx.Response(200, content=body)})
+    result = asyncio.run(client.refresh_portfolio_disclosures(db, today=date(2026, 12, day)))
+    return result, {(r.status.name, r.source_url) for r in db.query(DisclosureBatch).all()}
+
+
+def test_f2_a_fund_that_failed_in_the_second_file_recovers_from_a_corrected_one(db_session, monkeypatch, mock_http):
+    bad = workbook([("Example Liquid Fund", 50, 50)])
+    _f2_two_files(db_session, monkeypatch, mock_http, _EQUITY_BAD, workbook(), bad)
+    result, rows = _f2_next_day(db_session, mock_http, _EQUITY_BAD, bad, 13)
+    assert ("FAILED", _EQUITY_BAD) in rows and result.amcs_failed == 1  # still told every day, never silent
+    result, rows = _f2_next_day(db_session, mock_http, _EQUITY_FIXED, workbook([("Example Liquid Fund", 100, 100)]), 14)
+    assert ("WRITTEN", _EQUITY_FIXED) in rows and result.amcs_failed == 0
+    assert not any(status == "FAILED" for status, _ in rows)
+
+
+def test_f2_a_failed_by_hand_load_does_not_block_the_houses_own_file(db_session, monkeypatch, mock_http):
+    _f2_two_files(db_session, monkeypatch, mock_http, _EQUITY_BAD, workbook(), workbook([("Example Liquid Fund", 50, 50)]))
+    db_session.query(DisclosureBatch).filter_by(status=DisclosureBatchStatus.FAILED).update({"source_url": "manual:equity.xlsx"})
+    db_session.commit()
+    _, rows = _f2_next_day(db_session, mock_http, _EQUITY_FIXED, workbook([("Example Liquid Fund", 100, 100)]), 13)
+    assert ("WRITTEN", _EQUITY_FIXED) in rows
+
+
+def test_f3_half_a_month_loaded_by_hand_still_reports_the_missing_file(db_session, monkeypatch, mock_http, caplog):
+    _f2_two_files(db_session, monkeypatch, mock_http, _EQUITY_BAD, workbook(), workbook([("Unknown Fund", 100, 100)]))
+    db_session.query(DisclosureBatch).filter_by(status=DisclosureBatchStatus.WRITTEN).update({"source_url": "manual:debt.xlsx"})
+    db_session.commit()
+    mock_http({"https://example.test/list": httpx.Response(200, text="<p>Nothing here</p>")})
+    with caplog.at_level(logging.WARNING):
+        result = asyncio.run(client.refresh_portfolio_disclosures(db_session, today=date(2026, 12, 20)))
+    assert result.amcs_failed == 1 and "no_file_found" in caplog.text
+
+
+@pytest.mark.parametrize("name", ["Monthly-Portfolio-Nov-26-20261205101112.xlsx", "Portfolio-November-26-2026120512.xlsx"])
+def test_a_two_digit_year_before_an_upload_time_stays_a_month(name):
+    assert client._filename_as_of_date("https://example.test/" + name) == date(2026, 11, 30)
