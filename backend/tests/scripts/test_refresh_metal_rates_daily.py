@@ -210,8 +210,8 @@ def test_unfilled_gap_records_degraded_and_target_continues(db_session, monkeypa
     from app.services.admin import degraded
     alert = Mock()
     monkeypatch.setattr(degraded, 'record_degraded', alert)
-    def unfilled(db, *, start, end):
-        assert start == end == date(2026, 12, 8)
+    def unfilled(db, *, start, end, alert):
+        assert start == end == date(2026, 12, 8) and alert is False
         if fails:
             saved_rate(db, start)
             raise ValueError('failed look-back')
@@ -270,3 +270,16 @@ def test_explicit_inputs_skip_automatic_lookback(db_session, monkeypatch, tmp_pa
     assert job.main([flag, value], on=ON, downloader=lambda: text) == 0
     discovery.assert_not_called()
     assert len(db_session.scalars(select(MetalRate)).all()) == 4
+
+
+def test_lookback_never_logs_the_line_that_sends_an_email(db_session, monkeypatch, caplog):
+    # One clean ETF only: the filled day is low confidence, which e-mails when it is today's rate.
+    ids = seed(db_session)
+    tuesday = ON - timedelta(days=1)
+    db_session.execute(delete(NavHistory).where(NavHistory.date == tuesday, NavHistory.scheme_id != ids[0]))
+    text = snapshot(db_session, ids)
+    monkeypatch.setattr(job, 'SessionLocal', lambda: db_session)
+    with caplog.at_level('WARNING'):
+        assert job.main([], on=ON, downloader=lambda: text) == 0
+    assert db_session.get(MetalRate, (tuesday, 'gold', '24k', 'etf_nav_derived')).inputs_count == 1
+    assert 'METAL_RATE_LOW_CONFIDENCE' not in caplog.text

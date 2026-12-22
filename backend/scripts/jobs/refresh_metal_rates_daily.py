@@ -138,7 +138,7 @@ def main(argv=None, *, on=None, downloader=None) -> int:
                     gaps = []
                 for day in gaps:
                     try:
-                        backfill(db, start=day, end=day)
+                        backfill(db, start=day, end=day, alert=False)
                         db.commit()
                         if db.get(MetalRate, (day, 'gold', '24k', 'etf_nav_derived')) is None:
                             degraded.record_degraded('Gold rate', 'gap_not_filled', day.isoformat())
