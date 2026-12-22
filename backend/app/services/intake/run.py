@@ -175,8 +175,9 @@ def run_check(intake_id: int) -> None:
     result.can_auto_save = not result.blockers
     with SessionLocal() as db:
         intake = _lock(db, db.get(PipelineIntake, intake_id))
-        if result.can_auto_save and _replaces_others(db, intake, {sheet.scheme for sheet in imported.sheets if sheet.scheme}):
+        if _replaces_others(db, intake, {sheet.scheme for sheet in imported.sheets if sheet.scheme}):
             result.can_auto_save = False
+            result.blockers = [*result.blockers, 'replaces_other_source']  # never "All green"
         if intake.status in {'saved', 'removed', 'cancelled'}:
             return
         files = []
@@ -294,14 +295,23 @@ def _remove_factsheet(db: Session, intake: PipelineIntake) -> RemoveResult:
             owner = db.get(JobExecution, other.execution_id) if other.execution_id else None
             for key in (owner.counts if owner else {}).get('intake_writes', {}).get(label, {}):
                 owned.pop(key, None)
-        count = 0
+        count, month_end_schemes = 0, set()
         from uuid import UUID
         for key, snapshot in owned.items():
             row = db.get(model, UUID(key))
             if row is not None and _row_values(row) == snapshot:
+                if label == 'ratios' and row.reference_period == intake.period:
+                    month_end_schemes.add(row.scheme_id)
                 db.delete(row)
                 count += 1
         counts.append(count)
+        # The factsheet's debt numbers took the place of those worked out from the month's holdings: work them out again.
+        if month_end_schemes:
+            from app.services.analytics.portfolio_disclosure_writer import _write_computed_metrics
+            db.flush()
+            for batch in db.scalars(select(DisclosureBatch).where(DisclosureBatch.scheme_id.in_(month_end_schemes),
+                    DisclosureBatch.as_of_date == intake.period, DisclosureBatch.status == Status.WRITTEN)):
+                _write_computed_metrics(db, batch.scheme_id, batch, intake.period, batch.source_url or '')
     return RemoveResult(manager_rows=counts[0], ratio_rows=counts[1])
 
 

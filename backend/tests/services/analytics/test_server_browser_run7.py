@@ -189,8 +189,9 @@ def test_redirect_hops_are_guarded_on_loopback(monkeypatch, kind, refusal):
             thread.join()
 
 
-@pytest.mark.parametrize('outcome,expected', [('refused', 'refused'), ('changed', 'no_file_found'), ('not_out_yet', None), ('files', 'could_not_read')])
-def test_holdings_browser_alert_outcomes(db_session, monkeypatch, outcome, expected):
+@pytest.mark.parametrize('outcome,day,expected', [('refused', 22, 'refused'), ('changed', 22, 'no_file_found'), ('not_out_yet', 10, None),
+                                                  ('not_out_yet', 11, 'due_by_hand'), ('files', 22, 'could_not_read')])
+def test_holdings_browser_alert_outcomes(db_session, monkeypatch, outcome, day, expected):
     from app.services.analytics import portfolio_disclosure_client as pc, portfolio_disclosure_manual as manual, house_alerts
     from app.services.analytics.portfolio_disclosure_resolvers import DisclosureResolverEntry, DisclosureResolverKind
     clock(monkeypatch)
@@ -202,7 +203,7 @@ def test_holdings_browser_alert_outcomes(db_session, monkeypatch, outcome, expec
     monkeypatch.setattr(manual, 'import_manual_files', unreadable)
     alerts = []
     monkeypatch.setattr(house_alerts, 'report_house', lambda kind, amc, reason, detail, **kw: alerts.append(reason))
-    asyncio.run(pc.refresh_portfolio_disclosures(db_session, date(2026, 12, 22)))
+    asyncio.run(pc.refresh_portfolio_disclosures(db_session, date(2026, 12, day)))
     assert alerts == ([expected] if expected else [])
 
 
@@ -374,8 +375,9 @@ def test_bandhan_missing_debt_is_visited_after_equity_upload(db_session, monkeyp
     assert db_session.query(DisclosureBatch).filter_by(scheme_id=equity.id).one().source_url == 'manual:i123:equity.xlsx'
 
 
-@pytest.mark.parametrize('outcome,expected', [('refused', 'refused'), ('changed', 'no_file_found'), ('not_out_yet', None), ('files', 'could_not_read')])
-def test_factsheet_browser_alert_outcomes(db_session, monkeypatch, outcome, expected):
+@pytest.mark.parametrize('outcome,day,expected', [('refused', 22, 'refused'), ('changed', 22, 'no_file_found'), ('not_out_yet', 10, None),
+                                                  ('not_out_yet', 11, 'due_by_hand'), ('files', 22, 'could_not_read')])
+def test_factsheet_browser_alert_outcomes(db_session, monkeypatch, outcome, day, expected):
     from app.services.analytics import amfi_factsheet_client as fc, house_alerts
     from app.services.analytics.fund_manager_resolvers import ResolverEntry, ResolverKind
     clock(monkeypatch)
@@ -386,7 +388,7 @@ def test_factsheet_browser_alert_outcomes(db_session, monkeypatch, outcome, expe
     reports, closes = [], []
     monkeypatch.setattr(house_alerts, 'report_house', lambda kind, amc, cause, detail, **kw: reports.append(cause))
     monkeypatch.setattr(house_alerts, 'close_house', lambda *a: closes.append(a))
-    asyncio.run(fc.refresh_fund_managers(db_session, date(2026, 12, 22)))
+    asyncio.run(fc.refresh_fund_managers(db_session, date(2026, 12, day)))
     assert reports == ([expected] if expected else []) and closes == []
 
 
@@ -482,3 +484,43 @@ def test_job_still_reports_bandhan_when_only_its_debt_file_is_in(db_session, mon
     db_session.commit()
     monkeypatch.setattr(pc, 'AMC_DISCLOSURE_RESOLVERS', {house: AMC_DISCLOSURE_RESOLVERS[house]})
     assert asyncio.run(pc.refresh_portfolio_disclosures(db_session, date(2026, 12, 22))).by_hand == by_hand
+
+
+def test_debt_funds_an_upload_left_out_are_reported_while_the_browser_file_is_dropped(db_session, monkeypatch):
+    from decimal import Decimal
+    from app.models.enums import DisclosureBatchStatus
+    from app.models.reference import DisclosureBatch, NavHistory
+    from app.services.analytics import house_alerts, portfolio_disclosure_client as pc
+    from app.services.analytics.portfolio_disclosure_resolvers import AMC_DISCLOSURE_RESOLVERS
+    from tests.services.analytics.test_portfolio_disclosure_client import seed
+    clock(monkeypatch)
+    house = 'Bandhan Mutual Fund'
+    loaded, missing = (seed(db_session, amc=house, base=f'Bandhan {name} Fund')[0] for name in ('Liquid', 'Gilt'))
+    for fund in (loaded, missing):
+        fund.sebi_category = 'Debt Scheme - Liquid Fund'
+        db_session.add(NavHistory(scheme_id=fund.id, date=TARGET, nav=Decimal('10')))
+    db_session.add(DisclosureBatch(scheme_id=loaded.id, amc_name=house, as_of_date=TARGET,
+        source_url='manual:i9/debt.xlsx', status=DisclosureBatchStatus.WRITTEN))
+    db_session.commit()
+    monkeypatch.setattr(pc, 'AMC_DISCLOSURE_RESOLVERS', {house: AMC_DISCLOSURE_RESOLVERS[house]})
+    monkeypatch.setattr(sb, 'fetch_with_browser', lambda *a: sb.BrowserResult(sb.BrowserOutcome.FILES, [('x.xlsx', b'x')], ''))
+    reports = []
+    monkeypatch.setattr(house_alerts, 'report_house', lambda kind, amc, cause, detail, **kw: reports.append(cause))
+    result = asyncio.run(pc.refresh_portfolio_disclosures(db_session, date(2026, 12, 22)))
+    assert (reports, result.by_hand, result.amcs_processed) == (['due_by_hand'], 1, 0)
+
+
+@pytest.mark.parametrize('by_hand,by_job,last,done', [(1, 0, 4, False), (2, 0, 4, True), (1, 1, 6, True), (1, 0, 0, True), (0, 0, 4, False)])
+def test_a_few_funds_loaded_by_hand_do_not_end_an_automatic_houses_month(db_session, by_hand, by_job, last, done):
+    from app.models.reference import Scheme, SchemeFundManager
+    from app.services.analytics import amfi_factsheet_client as fc
+    funds = [Scheme(name=f'Fund {n}', base_name=f'Fund {n}', amc_name='House', sebi_category='Equity') for n in range(6)]
+    db_session.add_all(funds)
+    db_session.flush()
+    def add(rows, month, method):
+        db_session.add_all([SchemeFundManager(scheme_id=f.id, manager_name='A', reference_period=month, match_method=method) for f in rows])
+    add(funds[:last], date(2026, 11, 1), 'EXACT')
+    add(funds[:by_hand], date(2026, 12, 1), 'MANUAL')
+    add(funds[by_hand:by_hand + by_job], date(2026, 12, 1), 'EXACT')
+    db_session.commit()
+    assert fc.automatic_house_done(db_session, 'House', date(2026, 12, 1)) is done

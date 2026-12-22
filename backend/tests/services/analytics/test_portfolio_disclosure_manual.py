@@ -355,3 +355,13 @@ def test_f11_storage_failure_alerts_and_still_loads(db_session, monkeypatch, buc
     result = manual.import_manual_files(db_session, 'ITI Mutual Fund', [('portfolio.xlsx', workbook())], date(2026, 11, 30), date(2026, 12, 29))
     assert result['schemes_written'] == 1 and db_session.query(SchemeHolding).count() == 1
     assert calls == ([('AMC holdings', 'storage_failed', 'ITI Mutual Fund')] if bucket else [])
+
+
+def test_queue_rows_are_committed_house_by_house_under_the_house_lock(db_session, monkeypatch):
+    from app.services.analytics import house_lock
+    events = []
+    monkeypatch.setattr(house_lock, 'lock_house', lambda db, name: events.append('lock'))
+    real = db_session.commit
+    monkeypatch.setattr(db_session, 'commit', lambda: (events.append('commit'), real())[1])
+    manual.ensure_manual_queue_rows(db_session, date(2026, 10, 3))
+    assert len(events) > 2 and events == ['lock', 'commit'] * (len(events) // 2)

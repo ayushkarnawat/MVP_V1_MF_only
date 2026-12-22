@@ -457,6 +457,7 @@ def test_replacing_another_source_is_never_saved_by_itself(intake_ctx, monkeypat
     run.run_check(row.id)
     db.expire_all()
     assert row.result['can_auto_save'] is auto
+    assert row.result['blockers'] == ([] if auto else ['replaces_other_source'])
 
 
 def test_status_read_never_reopens_a_save_that_just_ended(intake_ctx, monkeypatch):
@@ -505,3 +506,34 @@ def test_uploaded_files_wait_in_their_own_queue(monkeypatch):
     for number, job in enumerate(('pipeline-intake', 'gold-rate-daily'), 1):
         worker.run_job(worker.WorkerJobRequest(job=job, execution_id=number), 'synthetic')
     assert used == ['_intake_pool', '_pool']
+
+
+def test_remove_factsheet_brings_back_debt_numbers_worked_out_from_holdings(intake_ctx, monkeypatch):
+    from decimal import Decimal
+    from app.models.enums import DisclosureBatchStatus as Status
+    from app.models.reference import DisclosureBatch, Scheme, SchemeReportedValuation as Ratio
+    from app.schemas.pipelines import SheetRow
+    from app.services.analytics import portfolio_disclosure_writer as writer
+    from app.services.analytics.portfolio_disclosure_manual import ManualImportResult
+    run, db, admin, row = intake_ctx
+    monkeypatch.setattr(manual.client, 'save_scheme_document', lambda *a: True)
+    monkeypatch.setattr(writer, 'computed_debt_numbers', lambda *a: {'average_maturity': Decimal('2.5')})
+    row.kind, row.status, row.result = 'factsheet', 'ready', dict(matched=1)
+    row.files = [{**f, 'result': 'ok'} for f in row.files]
+    fund = db.query(Scheme).one()
+    db.add(DisclosureBatch(scheme_id=fund.id, amc_name=row.amc_name, as_of_date=PERIOD, status=Status.WRITTEN,
+                           source_url='https://example.test/auto.xlsx'))
+    db.add(Ratio(scheme_id=fund.id, reference_period=PERIOD, metric='average_maturity', value=Decimal('2.5'),
+                 basis='not_stated', method='computed', source_file='auto.xlsx', page=0))
+    db.commit()
+    def importing(session, intake, files):
+        writer.upsert_debt_metric(session, fund.id, PERIOD, 'average_maturity', Decimal('9'), 'factsheet', 'portfolio.xlsx', 1)
+        session.flush()
+        return ManualImportResult(matched=1, sheets=[SheetRow(file='portfolio.xlsx', sheet='1', scheme=fund.name, rows=1, our_total=None)])
+    monkeypatch.setattr(run, '_import', importing)
+    run.run_save(row.id)
+    assert db.query(Ratio).one().method == 'factsheet'
+    assert run.remove(db, admin, row.id, 'Wrong file').ratio_rows == 1
+    db.expire_all()
+    restored = db.query(Ratio).one()
+    assert (restored.method, restored.value) == ('computed', Decimal('2.5'))

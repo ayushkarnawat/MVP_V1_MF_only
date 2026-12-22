@@ -44,7 +44,7 @@ from app.services.analytics.portfolio_disclosure_matching import (
     disclosure_families, live_scheme_ids, match_scheme_name,
 )
 from app.services.analytics.portfolio_disclosure_parsing import (
-    extract_zip_members, parse_workbook, sniff_workbook_format, read_index_sheet,
+    check_unpacked_size, parse_workbook, sniff_workbook_format, read_index_sheet,
 )
 from app.services.analytics.portfolio_disclosure_resolvers import (
     AMC_DISCLOSURE_RESOLVERS, DisclosureFileShape, DisclosureResolverEntry, DisclosureResolverKind,
@@ -1551,6 +1551,7 @@ def _zip_members(data: bytes, amc_name: str):
 
 def _parse_file(file: LocatedFile, amc_name: str):
     """Yield member name and parsed sheets; an invalid ZIP member cannot stop peers."""
+    check_unpacked_size(file.data)
     try:
         sniff_workbook_format(file.data)
     except ValueError:
@@ -1562,6 +1563,7 @@ def _parse_file(file: LocatedFile, amc_name: str):
                 yield name, [], {'__parse_error__': 'unreadable ZIP member'}
                 continue
             try:
+                check_unpacked_size(data)
                 sheets = parse_workbook(data)
                 index_map = read_index_sheet(data)
             except Exception as exc:
@@ -1641,7 +1643,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     # house is late only while nothing of the month is saved: the same rule as the due list.
                     has_month = db.query(DisclosureBatch.id).filter_by(amc_name=amc_name, as_of_date=target,
                         status=DisclosureBatchStatus.WRITTEN).first() is not None
-                    part = False
+                    part = by_person = False
                     if entry.server_browser and has_month:
                         files = dict(db.query(DisclosureBatch.as_of_date, func.count(func.distinct(DisclosureBatch.source_url)))
                                      .filter(DisclosureBatch.amc_name == amc_name, DisclosureBatch.status == DisclosureBatchStatus.WRITTEN,
@@ -1651,7 +1653,11 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     if settings.server_browser_enabled and entry.server_browser and browser_month_missing(amc_name, has_month):
                         from app.services.analytics.server_browser import BrowserOutcome, visit_house
                         visit = await visit_house(db, amc_name, 'holdings', entry.server_browser, target, effective_today)
-                        if visit is not None:
+                        # Not listed long after the month end usually means the house renamed its file: a person looks.
+                        overdue = (visit is not None and visit.outcome is BrowserOutcome.NOT_OUT_YET
+                                   and (effective_today - target).days > house_alerts.BROWSER_WAIT_DAYS)
+                        by_person = overdue
+                        if visit is not None and not overdue:
                             try:
                                 if visit.outcome is BrowserOutcome.FILES:
                                     written = 0
@@ -1666,19 +1672,21 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                         protected_debt = any((batch.source_url or '').startswith('manual:i') and
                                             (db.get(Scheme, batch.scheme_id).sebi_category or '').startswith('Debt Scheme')
                                             for batch in saved)
-                                        if protected_debt:
-                                            await commit_off_loop(db)
-                                            continue
-                                        imported = import_manual_files(db, amc_name, visit.files, as_of=target, today=effective_today)
+                                        # Funds the upload left out are for a person: reported below.
+                                        by_person = protected_debt
+                                        has_month = bool(saved)
+                                        imported = (None if protected_debt else
+                                            import_manual_files(db, amc_name, visit.files, as_of=target, today=effective_today))
                                         if imported is not None:
                                             written = imported['schemes_written']
                                             if not written:
                                                 raise ValueError('No funds loaded')
                                     await commit_off_loop(db)
-                                    schemes_written += written
-                                    close(amc_name)
-                                    await commit_off_loop(db)
-                                    amcs_processed += 1
+                                    if not by_person:
+                                        schemes_written += written
+                                        close(amc_name)
+                                        await commit_off_loop(db)
+                                        amcs_processed += 1
                                 elif visit.outcome is BrowserOutcome.REFUSED:
                                     amcs_failed += 1
                                     report(amc_name, 'http_403')
@@ -1691,8 +1699,10 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                 db.rollback()
                                 amcs_failed += 1
                                 report(amc_name, 'unreadable_file')
-                            continue
-                    if part or (waiting and not has_month):
+                                continue
+                            if not by_person:
+                                continue
+                    if part or by_person or (waiting and not has_month):
                         by_hand += 1
                         report(amc_name, 'manual_upload_pending')
                     else:
@@ -1840,6 +1850,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                             # Nothing in the file could be used; without this the log says "nothing new".
                             failed = True
                             failure_causes.append('failed_sum_check')
+                        # Per file: keeps the link to a failed file, and frees the house while the next file downloads.
+                        await commit_off_loop(db)
                         written_this_amc += written_this_file
                         del file
                     if unmatched_names:
