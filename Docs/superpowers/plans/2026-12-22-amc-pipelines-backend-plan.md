@@ -67,7 +67,7 @@ def test_f2_later_file_only_fills_gaps(...):              # fund A in both files
 - [ ] **Step 3:** Run, expect FAIL. Then implement:
   - F1: only when day, month and a `20\d{2}` year are all present, accept any characters after the year. The two-digit-year branch keeps today's `(?!\d)`.
   - F1 report: `_fetch_dated_records` counts records it drops for having no date. If a house listed files and every one was dropped, the cause is `date_not_readable`, not `no_file_found_after_deadline`.
-  - F2: `SINGLE_WORKBOOK_MULTI_SHEET` means "one file holds many schemes". The first listed file of the month behaves as today. A later one is opened only while the house still has a live fund without a WRITTEN batch for that month, and it writes only such funds: 19 houses have this shape, and a page may list a corrected file above the older version, which must never win. Do it with an optional `needs_more: Callable[[], bool] | None = None` argument on `_iter_located_files` (None keeps today's break) and `LocatedFile.fill_gaps_only: bool = False`, set on every file after the first listed, also when the first was skipped as already written. `_locate_axis` passes `keep_all=False` on purpose: keep that.
+  - F2: `SINGLE_WORKBOOK_MULTI_SHEET` means "one file holds many schemes". The first listed file of the month behaves as today. A later one is opened only while the house still has a live fund without a WRITTEN batch for that month, and it writes only such funds, only for the exact month-end being collected, and never a fund whose first file failed its check: 19 houses have this shape, and a page may list a corrected file above the older version, which must never win. Do it with an optional `needs_more: Callable[[], bool] | None = None` argument on `_iter_located_files` (None keeps today's break) and `LocatedFile.fill_gaps_only: bool = False`, set on every file after the first listed, also when the first was skipped as already written. `_locate_axis` passes `keep_all=False` on purpose: keep that.
 - [ ] **Step 4:** Run both new groups and `TA/test_portfolio_disclosure_client.py`, expect PASS. Commit `disclosures: read SBI's date, open every file of the month (F1, F2)`.
 
 ### Task R1-2: Any house can be loaded by hand; Bandhan's page; keep the files (F3, F10, F11)
@@ -188,7 +188,7 @@ def test_f6_28_february_2027(): ...                          # also a Sunday; 26
 
 **Files:** Modify `A/amfi_factsheet_client.py` (`looks_like_current_factsheet` 590, `refresh_fund_managers` 1120), `scripts/jobs/refresh_fund_managers_monthly.py`, `deploy/leapswitch/crontab.leapswitch`, `job_catalog.py:99`. Test `TA/test_amfi_factsheet_client.py`.
 
-**Produces:** `looks_like_current_factsheet(..., required_month: date | None = None)`: when given (a month end), the "as on" date must fall in that month, else `(False, "stale_month")`. `refresh_fund_managers(db, today: date | None = None)`. `factsheet_reference_period(period: date) -> date` (first day of the next month). `house_has_factsheet(db, amc_name, reference_period) -> bool`.
+**Produces:** `looks_like_current_factsheet(..., required_month: date | None = None)`: when given (a month end), the newest "as on" date must be in that month's last week or later, else `(False, "stale_month")`. The first day of the month is not enough: the real November files of ICICI and JM carry dates up to 10 December (checked 22 Dec). `refresh_fund_managers(db, today: date | None = None)`. `factsheet_reference_period(period: date) -> date` (first day of the next month). `house_has_factsheet(db, amc_name, reference_period) -> bool`.
 
 - [ ] **Step 1: Failing tests**
 
@@ -270,7 +270,7 @@ async def test_changed_page_count_starts_again(): assert calls == [1, 2, 3, 4, 5
 async def test_partial_run_never_clears_a_ratio(): assert ter_of(unseen_scheme) == Decimal("0.52")
 def test_alert_after_three_incomplete_days(): assert degraded_calls == [("Expense ratios", "incomplete", "01-2027")]
 ```
-- [ ] **Step 2:** FAIL, implement, PASS. One page at a time, one second apart. On 429 wait `Retry-After` (default 60, cap 300 seconds), at most 20 minutes of waiting a run, then stop and keep what came. `pages_failed` counts every page still missing. Another error on one page is counted and the next page is asked. Stored pages older than three days are ignored. A partial run saves matched funds and skips `_mark_checked_no_match`.
+- [ ] **Step 2:** FAIL, implement, PASS. One page at a time, one second apart. On 429 wait `Retry-After` (default 60, cap 300 seconds), at most 20 minutes of waiting a run, then stop and keep what came. `pages_failed` counts every page still missing. Another error on one page is counted and the next page is asked. Stored pages older than three days, or left by an earlier complete run, are ignored. A partial run saves matched funds; a partial or resumed run skips `_mark_checked_no_match`.
 - [ ] **Step 3:** Commit `ter: one page at a time, honour 429, continue the next day`.
 
 ### Task R2-6: Gold rate fills its own gaps (section 13) — by 20 January
@@ -303,7 +303,7 @@ def test_alert_after_three_incomplete_days(): assert degraded_calls == [("Expens
 
 ### Task R2-9: Server browser (section 8A) — Opus review — by 10 January
 
-**Precondition:** the manager's `server_browser_check.py` result from the VM. Only rows marked WORKS are built. From the laptop these worked: Angel One, Bajaj, JM holdings, JM factsheet, HDFC factsheet, Mahindra, Bandhan's debt workbook. If a house does not work on the VM, it stays on the Collector list.
+**Scope, from the manager's check on the VM (22 Dec 2026, 16:14 IST):** build three only: HDFC factsheets (2 files), Mahindra Manulife holdings (1), Bandhan's debt workbook (1 of Bandhan's 77: it goes through the gap-filling path, and the house stays on the due list for the other 76). JM holdings and factsheet, Angel One, Bajaj and Trust refused the server (403 or 406): no `ServerBrowserSpec` for them. ICICI, Axis and Bandhan's 76 files only opened, and HSBC timed out: later.
 
 **Files:** Create `A/server_browser.py`, `tests/services/analytics/test_server_browser.py`, `tests/fixtures/server_browser/<house>.html`. Modify `A/portfolio_disclosure_resolvers.py`, `A/fund_manager_resolvers.py`, both refresh clients, `app/config.py`, `Docs/adr/ADR-023-Reference-Data-Sourcing-Policy.md` (dated amendment, same change).
 
@@ -343,7 +343,7 @@ def test_bandhan_key_is_never_in_logs_or_result(caplog): ...
 def test_browser_name_is_not_changed(): assert launch_kwargs.get("user_agent") is None
 def test_files_go_through_import_manual_files(): ...
 ```
-- [ ] **Step 2:** FAIL, implement, PASS. Take the working click steps per house from `scripts/audit_pipelines/server_browser_check.py`; one fresh browser per house, one house at a time. `robots.txt` is read first and a disallowed page is `REFUSED`. Mahindra: `Agree("I AM NOT A US PERSON/RESIDENT OF CANADA")`, exact text only; it stays blocked until the manager has confirmed the statement is true for the company. Visits are counted from the job's own records in `degraded_parts` and `disclosure_batches`; no new table.
+- [ ] **Step 2:** FAIL, implement, PASS. Take the working click steps per house from `scripts/audit_pipelines/server_browser_check.py`; one fresh browser per house, one house at a time. `robots.txt` is read first and a disallowed page is `REFUSED`. Mahindra: `Agree("I AM NOT A US PERSON/RESIDENT OF CANADA")`, exact text only. The manager confirmed on 22 Dec 2026 that the statement is true for the company. Visits are counted from the job's own records in `degraded_parts` and `disclosure_batches`; no new table.
 - [ ] **Step 3:** `REFUSED` and `CHANGED` report through `report_house` (`refused`, `could_not_read`) and leave the house on the due list.
 - [ ] **Step 4:** Commit `disclosures: server browser for houses that need a real page, off by default (8A)`. Opus reviews the refusal paths only.
 
@@ -363,9 +363,10 @@ def add_file(db, intake: PipelineIntake, *, name: str, stream: BinaryIO, page_ur
 def read_file(intake: PipelineIntake, sha256: str) -> bytes
 def remove_file(db, intake: PipelineIntake, sha256: str) -> None
 def file_label(name: str) -> str            # "Monthly_Portfolio_HSBC Small Cap Fund_31Dec2026.xlsx" -> "HSBC Small Cap Fund"
-def hint_for(kind: Kind, amc_name: str) -> HouseHint     # page_url, allowed_hosts, pick, avoid
+def hint_for(kind: Kind, amc_name: str, period: date) -> HouseHint     # short_name, page_url, allowed_hosts, pick, avoid
+def host_allowed(url: str, hosts: list[str]) -> bool
 ```
-- [ ] **Step 1: Failing tests.** 60 MB accepted, one byte more refused `file_too_large`; `.exe` renamed to `.xlsx` refused by content, not name; the same bytes under another name are `duplicate=True` and stored once; a second upload while a check runs is accepted; storage failure raises `storage_unavailable` and leaves no file entry; `file_label` gives equal labels for one house's November and December names, for all 116 names of the November files; every house in either registry that is by-hand has a hint with an `https` page and at least one host.
+- [ ] **Step 1: Failing tests.** 60 MB accepted, one byte more refused `file_too_large`; `.exe` renamed to `.xlsx` refused by content, not name; the same bytes under another name are `duplicate=True` and stored once; a second upload while a check runs is accepted; storage failure raises `storage_unavailable` and leaves no file entry; `file_label` gives equal labels for one house's November and December names, for all names in `tests/fixtures/intake/november_2026_names.tsv`; every house in either registry that is by-hand has a hint with an `https` page and at least one host.
 - [ ] **Step 2:** FAIL, implement, PASS. Read the upload in chunks; never hold two copies in memory. Key `intake/<id>/<sha256>-<safe name>`. A new file sets `open` again and makes an earlier result out of date.
 - [ ] **Step 3:** Commit `intake: tables, stored files, house hints (0102)`.
 
