@@ -2,6 +2,8 @@
 
 - **Scope:** only the task named in your handoff. No refactor, no new flag, no extra feature. `frontend/**` is off limits unless the handoff says otherwise.
 - **Shell and git:** no git of any kind and no shell that changes anything; Claude commits. Run unit and service tests from `backend/` with `-q`. Do not run API (TestClient) or Postgres tests: list them under "For Claude to run".
+- **Own temp folder, always:** add `--basetemp=C:/tmp/<your lane folder name>` to every pytest command (for example `python -m pytest <file> -q -p no:cacheprovider --basetemp=C:/tmp/unifolio-amc-c1`). Without it, lanes delete each other's test files and pass or fail at random.
+- **Slow files:** `test_portfolio_disclosure_client.py` takes about 3 minutes and `tests/test_migrations.py` about 7. While working, run only your own tests in them with `-k`; run the first one whole once, at the end; leave the second whole run to Claude.
 - **Tests first:** write the named tests, show that each fails for the stated reason, then implement. Test names in the task are exact. A test never calls a real website; files and pages are saved fixtures or built in the test.
 - **Never loosen or delete an existing test** unless the task names it. If one breaks, stop and report which and why.
 - **Migrations:** the base head is `0100`. Create only the one your task names, with a working downgrade.

@@ -14,5 +14,5 @@
 - The job runs at 02:20 India time, which is still the day before in UTC; `date.today()` in the container is therefore a day behind. Pass the India date to `run_due_reminders` only. The audit check stays as it is.
 - Follow `alembic/versions/0098_admin_reminders.py` for the table shape. `earliest_date` is the date in the key.
 
-**Neighbouring tests to run:** `tests/core/test_admin_reminders.py`, `tests/test_migrations.py`, `tests/services/admin/test_degraded.py`, `tests/scripts` files that name `verify_admin_audit`.
+**Neighbouring tests to run:** `tests/core/test_admin_reminders.py`, your own tests in `tests/test_migrations.py` (Claude runs the whole file), `tests/services/admin/test_degraded.py`, `tests/scripts` files that name `verify_admin_audit`.
 **Most important to get right:** each reminder goes out once, on its India date, and a failed send never marks it as sent.
