@@ -60,10 +60,10 @@ def test_invalid_pdf_is_not_archived(monkeypatch, body, limit):
     save.assert_not_called()
 
 
-def test_refresh_resets_archive_failure_flag(monkeypatch):
+def test_refresh_resets_archive_failure_flag(db_session, monkeypatch):
     monkeypatch.setattr(storage, "_RAW_ARCHIVE_DISABLED", True)
     monkeypatch.setattr(client, "_fetch_amfi_directory", AsyncMock(return_value={}))
-    asyncio.run(client.refresh_fund_managers(None))
+    asyncio.run(client.refresh_fund_managers(db_session))
     assert storage._RAW_ARCHIVE_DISABLED is False
 
 

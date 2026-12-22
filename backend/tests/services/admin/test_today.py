@@ -99,7 +99,7 @@ def test_jobs_grouping_next_time_and_red_lane_shapes(db):
     assert nav.job == "nav-daily" and nav.schedule_text == "06:00, 10:30, 14:00"
     assert nav.status == "failed" and nav.next_at.isoformat() == "2026-12-03T00:30:00+00:00"
     monthly = next(row for row in result.rows if row.job == "fund-managers-monthly")
-    assert monthly.next_at.isoformat() == "2026-12-10T00:30:00+00:00"
+    assert monthly.next_at.isoformat() == "2026-12-08T00:30:00+00:00"
     assert result.summary.runs_today == 3 and result.summary.failed == 1 and result.summary.warnings == 1
     assert set(nav.model_dump()) == {"job", "group", "display_name", "schedule_text", "last_run_at", "took_seconds", "status", "warnings", "next_at", "can_run_now", "has_dry_run"}
     assert not next(row for row in today.jobs_snapshot(db, NOW, can_run=False).rows if row.job == "nav-daily").can_run_now
