@@ -17,5 +17,13 @@
 - `--month` keeps working and uses that month's own stored pages.
 - If the endpoint sends no `meta`, keep today's page-by-page path.
 
-**Neighbouring tests to run:** `tests/services/analytics/test_amfi_ter_client.py`, `tests/scripts/test_refresh_ter_daily_exit.py`, `tests/core/test_inputs_ter_fallback.py`, `tests/services/admin/test_job_catalog.py`, `tests/test_deployment_config.py`.
+**Decided by Claude after your first report**
+- Yes: `test_failed_page_exits_nonzero` now expects `0.38`. The matched fund came on a page that loaded, so it is saved. A fund that was on no loaded page keeps its old ratio (`test_partial_run_never_clears_a_ratio`).
+- **After a 429 that lasts the whole 20 minutes, stop:** do not ask for the later pages that day. `pages_failed` is every page still missing at the end, asked for or not; `pages_total` is AMFI's page count.
+- **Any other error on one page** (500, timeout, unreadable answer): count it as missing, do not retry, go on to the next page. If page 1 fails, the run ends as today with 1 of 1.
+- So in `test_refresh_ter_daily_exit.py`, where failed pages answer 429, these change: page 5 failing gives 2 of 6 missing; pages 3 and 5 give 4 of 6, and the alert line reads `ALERT ter-daily: 4 of 6 pages failed`. The case without `meta` stays 1 of 5. Its fixture must also replace the waiting function, so nothing really waits.
+- `test_fetch_ter_rows_fetches_pages_beyond_the_first_concurrently` keeps its assertions; change its name and note to "one at a time, in order".
+- The comment in `refresh_ter_daily.py` about 06:20 becomes wrong with the new time; rewrite it.
+
+**Neighbouring tests to run:** `tests/scripts/test_background_jobs.py`, `tests/services/analytics/test_ter.py`, `tests/services/source_watch/test_hooks.py`, `tests/services/analytics/test_amfi_ter_client.py`, `tests/scripts/test_refresh_ter_daily_exit.py`, `tests/core/test_inputs_ter_fallback.py`, `tests/services/admin/test_job_catalog.py`, `tests/test_deployment_config.py`.
 **Most important to get right:** a partial day never clears or blanks an expense ratio that was there before.

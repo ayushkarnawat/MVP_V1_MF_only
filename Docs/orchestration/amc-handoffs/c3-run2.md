@@ -11,5 +11,7 @@
 - The limit is "fewer than half", so exactly 50% writes. No universe at all (zero ranked funds) keeps today's behaviour.
 - `--dry-run` prints `ter_share` in its report and never holds.
 
+- The sample funds in `tests/scripts/test_scorer_v2_monthly.py` and `tests/functional_postgres/test_scorer_v2_monthly.py` may have no expense ratio, so the new hold would stop them. Give the shared sample a fresh ratio for each ranked fund; keep every assertion.
+
 **Neighbouring tests to run:** `tests/scripts/test_scorer_v2_monthly.py`, `tests/core/test_inputs_ter_fallback.py`. For Claude to run: `tests/functional_postgres/test_scorer_v2_monthly.py`.
 **Most important to get right:** on a hold nothing at all is written and last month's scores stay published.

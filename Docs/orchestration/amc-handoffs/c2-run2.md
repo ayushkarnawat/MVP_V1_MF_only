@@ -12,5 +12,8 @@
 - The script is POSIX `sh`, not bash. Keep `status=$?` directly after the command.
 - `send_digest` uses `owner_emails(db)`; replace it with `",".join(alert_recipients(db))`. `alert_recipients` calls `owner_emails`, so import inside the function if a circular import appears.
 
+- `sh` works in your sandbox: write the shell tests like those in `test_run_job_attention_pattern.py`.
+- `test_degraded.py` runs without `OPS_ALERT_EMAIL`, so its owners-only expectations stay as they are.
+
 **Neighbouring tests to run:** the three named files and `tests/test_deployment_config.py`.
 **Most important to get right:** a job that finishes in time behaves exactly as today, with the same output, recording and exit code.
