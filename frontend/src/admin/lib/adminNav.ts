@@ -22,9 +22,7 @@ export const ADMIN_NAV: readonly { id: string; label: string; route: string; ico
   { id: "scorer-review", label: "Scorer review", route: "/admin/scorer-review", icon: "Gauge", permission: "scorer.review" },
   { id: "audit", label: "Admins & audit", route: "/admin/audit", icon: "ScrollText", permission: "audit.view" },
 ];
-// fix/admin-rc7: Data pipelines is not built in this release (its route only says so), so it is not
-// offered in the menu or the search. Remove it from this set once the page exists.
-export const UNBUILT_MODULES: ReadonlySet<string> = new Set(["pipelines"]);
+export const UNBUILT_MODULES: ReadonlySet<string> = new Set();
 
 export function visibleNav(me: AdminMe): typeof ADMIN_NAV[number][] {
   return ADMIN_NAV.filter(entry => {

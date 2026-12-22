@@ -70,7 +70,7 @@ describe("CollectorDevices", () => {
 
 describe("connectCollector", () => {
   afterEach(() => vi.unstubAllGlobals());
-  const payload = { base: "https://admin.example.test", key: "k".repeat(43), name: "Work laptop" };
+  const payload = { base: "https://admin.example.test", id: "device-test", key: "k".repeat(43), name: "Work laptop" };
 
   it("hands the key to the extension and keeps nothing", async () => {
     const sendMessage = vi.fn((_id: string, _message: unknown, reply: (answer: unknown) => void) => reply({ ok: true }));

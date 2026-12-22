@@ -1,8 +1,11 @@
 export interface ConnectCollectorPayload {
   base: string;
+  id: string;
   key: string;
   name: string;
 }
+
+export const COLLECTOR_ID = "dfdemhcacobmhonmobdhhbjageibgfkd";
 
 interface ChromeRuntimeLike {
   lastError?: { message?: string };
@@ -13,35 +16,39 @@ interface ChromeRuntimeLike {
   ) => void;
 }
 
-export function connectCollector(
-  extensionId: string,
-  payload: ConnectCollectorPayload,
-): Promise<"connected" | "not_installed"> {
+function message(extensionId: string, payload: unknown): Promise<unknown> {
   const runtime = (
     globalThis as { chrome?: { runtime?: ChromeRuntimeLike } }
   ).chrome?.runtime;
 
   if (!runtime || typeof runtime.sendMessage !== "function") {
-    return Promise.resolve("not_installed");
+    return Promise.resolve(null);
   }
 
   return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 1000);
     try {
       runtime.sendMessage?.(extensionId, payload, (response?: unknown) => {
-        if (
-          runtime.lastError ||
-          !response ||
-          typeof response !== "object" ||
-          !("ok" in response) ||
-          !(response as { ok?: unknown }).ok
-        ) {
-          resolve("not_installed");
-          return;
-        }
-        resolve("connected");
+        clearTimeout(timer);
+        resolve(runtime.lastError ? null : response);
       });
     } catch {
-      resolve("not_installed");
+      clearTimeout(timer);
+      resolve(null);
     }
   });
+}
+
+function confirmed(response: unknown): response is { ok: true; id?: unknown } {
+  return typeof response === "object" && response !== null && "ok" in response && response.ok === true;
+}
+
+export async function collectorStatus(id: string): Promise<{ installed: boolean; deviceId: string | null }> {
+  const response = await message(id, { ask: "status", base: location.origin });
+  if (!confirmed(response)) return { installed: false, deviceId: null };
+  return { installed: true, deviceId: typeof response.id === "string" ? response.id : null };
+}
+
+export async function connectCollector(extensionId: string, payload: ConnectCollectorPayload): Promise<"connected" | "not_installed"> {
+  return confirmed(await message(extensionId, payload)) ? "connected" : "not_installed";
 }
