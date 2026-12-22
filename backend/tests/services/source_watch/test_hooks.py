@@ -57,7 +57,7 @@ CONSTRUCTORS = [
 
 
 @pytest.mark.parametrize("module_name,factory,args,kwargs,source", CONSTRUCTORS)
-def test_each_of_the_14_clients_is_built_with_the_hook(monkeypatch, caplog, module_name, factory, args, kwargs, source):
+def test_each_of_the_14_clients_is_built_with_the_hook(monkeypatch, caplog, db_session, module_name, factory, args, kwargs, source):
     module = importlib.import_module(module_name if module_name.startswith("scripts.") else f"app.services.{module_name}")
     captured = []
 
@@ -78,6 +78,8 @@ def test_each_of_the_14_clients_is_built_with_the_hook(monkeypatch, caplog, modu
     if factory == "discover":
         monkeypatch.setattr(module.asyncio, "run", _advance)
 
+    if factory in {"refresh_fund_managers", "refresh_portfolio_disclosures"}:
+        args = (db_session,)  # both read the saved months before the first request
     monkeypatch.setattr(httpx, "AsyncClient", constructor)
     if factory == "_fetch_nav_all_text":
         call = object.__new__(module.SchemeUniverseClient)._fetch_nav_all_text

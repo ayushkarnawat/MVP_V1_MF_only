@@ -220,6 +220,8 @@ def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes
         families = disclosure_families(families, live_scheme_ids(db, families, newest))
     matched = unmatched = written = 0
     archive_files = []
+    from app.services.analytics.house_lock import lock_house
+    lock_house(db, amc_name)
     with db.begin_nested():
         for filename, data, disclosed, members in prepared:
             file_written = 0

@@ -1579,6 +1579,8 @@ def _parse_file(file: LocatedFile, amc_name: str):
 
 
 async def refresh_portfolio_disclosures(db: Session, today: date | None = None) -> PortfolioDisclosureRefreshResult:
+    from app.config import settings
+    from app.services.analytics.house_lock import lock_house
     from app.services.analytics import house_alerts
     from app.services.admin import degraded
     from app.models.degraded import DegradedPart
@@ -1611,11 +1613,23 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
 
     def close(amc_name: str) -> None:
         try:
+            lock_house(db, amc_name)
             with db.begin_nested():
                 house_alerts.close_house(db, 'holdings', amc_name)
         except Exception:
             logger.exception('close_house failed')
             degraded.record_degraded('AMC holdings', 'alert_helper_failed', amc_name, 'Could not clear the fund house alert')
+
+    def browser_month_missing(amc_name: str, has_month: bool) -> bool:
+        if amc_name != 'Bandhan Mutual Fund':
+            return not has_month
+        schemes = db.query(Scheme).filter_by(amc_name=amc_name, is_active=True).all()
+        families = build_families(schemes)
+        live_ids = live_scheme_ids(db, families, target)
+        written = {sid for (sid,) in db.query(DisclosureBatch.scheme_id).filter_by(
+            amc_name=amc_name, as_of_date=target, status=DisclosureBatchStatus.WRITTEN)}
+        return any(any(s.id in live_ids and (s.sebi_category or '').startswith('Debt Scheme') for s in f.schemes)
+                   and not any(s.id in written for s in f.schemes) for f in families)
 
     try:
         async with httpx.AsyncClient(event_hooks=client_hooks("portfolio_disclosures"), timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as http_client:
@@ -1627,6 +1641,50 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     # house is late only while nothing of the month is saved: the same rule as the due list.
                     has_month = db.query(DisclosureBatch.id).filter_by(amc_name=amc_name, as_of_date=target,
                         status=DisclosureBatchStatus.WRITTEN).first() is not None
+                    if settings.server_browser_enabled and entry.server_browser and browser_month_missing(amc_name, has_month):
+                        from app.services.analytics.server_browser import BrowserOutcome, visit_house
+                        visit = await visit_house(db, amc_name, 'holdings', entry.server_browser, target, effective_today)
+                        if visit is not None:
+                            try:
+                                if visit.outcome is BrowserOutcome.FILES:
+                                    written = 0
+                                    from app.services.analytics.portfolio_disclosure_manual import import_manual_files
+                                    lock_house(db, amc_name)
+                                    db.expire_all()
+                                    saved = db.query(DisclosureBatch).filter_by(amc_name=amc_name, as_of_date=target,
+                                        status=DisclosureBatchStatus.WRITTEN).all()
+                                    if browser_month_missing(amc_name, bool(saved)):
+                                        # The Bandhan file may fill debt gaps beside an equity upload;
+                                        # an upload of debt while the browser ran keeps priority.
+                                        protected_debt = any((batch.source_url or '').startswith('manual:i') and
+                                            (db.get(Scheme, batch.scheme_id).sebi_category or '').startswith('Debt Scheme')
+                                            for batch in saved)
+                                        if protected_debt:
+                                            await commit_off_loop(db)
+                                            continue
+                                        imported = import_manual_files(db, amc_name, visit.files, as_of=target, today=effective_today)
+                                        if imported is not None:
+                                            written = imported['schemes_written']
+                                            if not written:
+                                                raise ValueError('No funds loaded')
+                                    await commit_off_loop(db)
+                                    schemes_written += written
+                                    close(amc_name)
+                                    await commit_off_loop(db)
+                                    amcs_processed += 1
+                                elif visit.outcome is BrowserOutcome.REFUSED:
+                                    amcs_failed += 1
+                                    report(amc_name, 'http_403')
+                                elif visit.outcome is BrowserOutcome.CHANGED:
+                                    amcs_failed += 1
+                                    report(amc_name, 'no_file_found')
+                                else:
+                                    amcs_waiting += 1
+                            except Exception:
+                                db.rollback()
+                                amcs_failed += 1
+                                report(amc_name, 'unreadable_file')
+                            continue
                     if waiting and not has_month:
                         by_hand += 1
                         report(amc_name, 'manual_upload_pending')
@@ -1701,6 +1759,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                         failed_batches = []
                         good_batches = 0
                         written_this_file = 0
+                        lock_house(db, amc_name)
+                        db.expire_all()
                         by_hand_ids = _by_hand_scheme_ids(db, amc_name, file.as_of_date)
                         sheet_date_alerted = False
                         try:

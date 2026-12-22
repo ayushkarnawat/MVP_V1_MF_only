@@ -169,6 +169,8 @@ def run(db, amc_name: str, pdfs: list[Path], today: date,
     all_pages = FactsheetPages(all_pages, [words for pages in pages_per_file for words in pages.words],
                                source_files=[source for pages in pages_per_file for source in pages.source_files],
                                page_numbers=[number for pages in pages_per_file for number in pages.page_numbers])
+    from app.services.analytics.house_lock import lock_house
+    lock_house(db, amc_name)
     matched, unmatched = import_pages(db, amc_name, all_pages, reader, today.replace(day=1), manual=True)
     readings = read_valuation(entry.layout, all_pages, all_pages.words)
     readings += read_debt_numbers(entry.layout, all_pages, all_pages.words)

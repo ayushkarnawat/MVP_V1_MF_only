@@ -22,5 +22,15 @@ The product needs data that commercial vendors sell (NAV and holdings feeds, IBJ
 ## Consequences
 Recurring manual work (monthly hand imports); fragility to site changes (mitigated by alerts); legal exposure on terms of use is accepted and documented, not eliminated. Commercial launch needs counsel and, for NHB data, written permission.
 
+## Amendment, 22 Dec 2026: limited server browser, off by default
+
+The owner permits unchanged Chromium, launched like PDF export, to use the public page's own controls for HDFC's two factsheets, Mahindra Manulife's monthly holdings file, and Bandhan's debt workbook only. These registry entries remain MANUAL. `SERVER_BROWSER_ENABLED` defaults to false; `SERVER_BROWSER_BLOCKED_HOUSES` is a comma-separated list of houses that must not be visited. No user agent override, site key extraction, login, captcha solving or alternate request after a refusal is permitted.
+
+An enabled visit must first read robots.txt and stop at a disallow, HTTP 401/403/406/429, a human check, a sign-in page, or changed Mahindra declaration wording. Only the exact declaration `I AM NOT A US PERSON/RESIDENT OF CANADA` is approved (confirmed true for the company on 22 Dec). Visits use a fresh browser, close it on every exit, run one house at a time, last at most two minutes and accept files of at most 60 MB whose names match the target month. Older listed files are never selected.
+
+Visits are limited to one per house per India day, before 07:00, and stop after refusals on three distinct days for the target month. The visit is recorded in `degraded_parts` before it starts (no record, no visit); these rows are excluded from failure email and Admin Today.
+
+**Correction, 23 Dec 2026.** Mahindra Manulife's robots.txt disallows `/downloads`; the 22 Dec check missed it because Python's reader takes the first matching line, not the longest (RFC 9309). No job visits that page; its file is loaded by hand until the fund house agrees in writing. HDFC's files are on a separate host that answers 403 for a robots.txt it does not have: any 4xx there means "no rules", as RFC 9309 says, while a 401, 403, 406 or 429 for the file itself still stops the visit.
+
 ## Evidence
 `decisions.md` 6 Oct, 8 Oct, 10 Oct, 12 Oct, 13 Oct, 23 Oct, 3 Nov, 23 Nov, 1 Dec, 10 Dec 2026; `Docs/analytics/investigations/`; `Docs/gold-real-estate/PROGRAM-SCOPE.md`; `backend/app/services/analytics/portfolio_disclosure_*.py`, `backend/app/services/source_watch/`; `backend/scripts/jobs/`.

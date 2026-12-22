@@ -28,6 +28,8 @@ OPEN_WINDOW = timedelta(days=3)   # a part not seen for this long is treated as 
 REMIND_AFTER = timedelta(hours=24)  # still failing: remind once a day
 BURST_COUNT = 20                  # this many new failures since the last email ...
 BURST_AFTER = timedelta(hours=1)  # ... and at least this long since it: email now, once an hour at most
+BOOKKEEPING_FEATURE = "Server browser"
+_FAILURES = DegradedPart.feature != BOOKKEEPING_FEATURE
 
 
 def _utc(value: datetime) -> datetime:
@@ -90,7 +92,7 @@ class DegradedGroup:
 
 
 def open_groups(db: Session, now: datetime) -> list[DegradedGroup]:
-    rows = db.scalars(select(DegradedPart).where(DegradedPart.last_seen >= now - OPEN_WINDOW)
+    rows = db.scalars(select(DegradedPart).where(_FAILURES, DegradedPart.last_seen >= now - OPEN_WINDOW)
                       .order_by(DegradedPart.feature, DegradedPart.kind, DegradedPart.scope_key)).all()
     return _group(rows)
 
@@ -115,7 +117,7 @@ def _group(rows: list[DegradedPart]) -> list[DegradedGroup]:
 def due_for_email(db: Session, now: datetime) -> list[DegradedPart]:
     """Rows to put in this run's single email: new, still failing after a day, or in a burst."""
     due = []
-    for row in db.scalars(select(DegradedPart).where(DegradedPart.last_seen >= now - OPEN_WINDOW)):
+    for row in db.scalars(select(DegradedPart).where(_FAILURES, DegradedPart.last_seen >= now - OPEN_WINDOW)):
         if row.last_emailed_at is None:
             due.append(row)
             continue
