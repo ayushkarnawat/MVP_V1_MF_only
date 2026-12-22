@@ -1,0 +1,72 @@
+{
+ "id": 41,
+ "kind": "holdings",
+ "amc_name": "Edelweiss Mutual Fund",
+ "short_name": "Edelweiss",
+ "period": "2026-12-31",
+ "source": "extension",
+ "status": "ready",
+ "waiting": false,
+ "error": null,
+ "files": [
+  {
+   "name": "Monthly_Portfolio_December_2026.xlsx",
+   "sha256": "4a809729f177b95142ec94c825dff71951836d5239df6ea3775f2746eb9679d6",
+   "size": 1887437,
+   "page_url": "https://www.edelweissmf.com/statutory/portfolio-of-schemes",
+   "received_at": "2027-02-08T05:12:00Z",
+   "device_id": "11111111-1111-4111-8111-111111111111",
+   "label": "Monthly Portfolio",
+   "date_found": "2026-12-31",
+   "date_from": "sheet",
+   "result": "ok",
+   "reason": null,
+   "other_house": null
+  }
+ ],
+ "expected_labels": [
+  "Monthly Portfolio"
+ ],
+ "missing_labels": [],
+ "result": {
+  "checked_at": "2027-02-08T05:13:00Z",
+  "matched": 300,
+  "last_month_matched": 300,
+  "date_found": "2026-12-31",
+  "date_from": "sheet",
+  "weight_failures": [],
+  "sheets": [
+   {
+    "file": "Monthly_Portfolio_December_2026.xlsx",
+    "sheet": "EDFLEX",
+    "scheme": "Edelweiss Flexi Cap Fund",
+    "rows": 71,
+    "our_total": "99.9"
+   },
+   {
+    "file": "Monthly_Portfolio_December_2026.xlsx",
+    "sheet": "EDMID",
+    "scheme": "Edelweiss Mid Cap Fund",
+    "rows": 78,
+    "our_total": "100.0"
+   },
+   {
+    "file": "Monthly_Portfolio_December_2026.xlsx",
+    "sheet": "EDLIQ",
+    "scheme": "Edelweiss Liquid Fund",
+    "rows": 64,
+    "our_total": "100.1"
+   }
+  ],
+  "unmatched": [],
+  "can_auto_save": true,
+  "blockers": []
+ },
+ "created_by_name": "Data operator",
+ "created_at": "2027-02-08T05:10:00Z",
+ "saved_at": null,
+ "saved_by_name": null,
+ "saved_count": null,
+ "removed_at": null,
+ "removed_reason": null
+}
