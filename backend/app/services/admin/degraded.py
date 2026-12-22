@@ -1,7 +1,7 @@
 """Know when a part of the app is quietly broken.
 
 A guard that skips a failing tile keeps the page working for the user, but hides the problem from us. Every such
-guard also calls `record_degraded`. A job turns the rows into one email to the owner admins, and Admin Today shows
+guard also calls `record_degraded`. A job turns the rows into one email to the alert recipients, and Admin Today shows
 them. Nothing here may ever break the request that called it, and no personal data is stored."""
 from __future__ import annotations
 
@@ -148,7 +148,8 @@ def send_digest(db: Session, now: datetime) -> int:
     due = due_for_email(db, now)
     if not due:
         return 0
-    recipient = owner_emails(db)
+    from app.services.admin.recipients import alert_recipients
+    recipient = ",".join(alert_recipients(db))
     if not recipient:
         return 0
     from app.services.auth.email_provider import get_email_provider

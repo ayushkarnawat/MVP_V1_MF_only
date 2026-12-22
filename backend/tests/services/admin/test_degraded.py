@@ -123,3 +123,20 @@ def test_a_long_standing_part_is_reminded_daily_and_never_bursts(factory):
         _row(db, first_seen=NOW - timedelta(days=2), last_emailed_at=NOW - timedelta(hours=2),
              count_at_email=1, count=1 + degraded.BURST_COUNT, last_seen=NOW)
         assert degraded.due_for_email(db, NOW) == []  # not new any more: only the daily reminder applies
+
+
+@pytest.mark.parametrize("setting,expected", [
+    ("first@example.test, second@example.test,third@example.test",
+     "first@example.test,second@example.test,third@example.test"),
+    ("", "owner@example.test"),
+])
+def test_digest_uses_all_alert_recipients_or_owners(factory, monkeypatch, setting, expected):
+    monkeypatch.setenv("OPS_ALERT_EMAIL", setting)
+    with factory() as db:
+        _row(db)
+        with patch("app.services.auth.email_provider.get_email_provider") as provider:
+            assert degraded.send_digest(db, NOW) == 1
+            provider.return_value.send_email.assert_called_once_with(
+                to=expected, subject="Unifolio: PDF export is quietly failing",
+                body=degraded.build_email(degraded.open_groups(db, NOW), NOW)[1],
+            )

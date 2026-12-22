@@ -2,6 +2,7 @@
 ATTENTION_PATTERN. These tests run the real pattern from the script (through `sh` and `grep -E`, exactly as cron
 does) against the lines the jobs print, so a renamed token cannot silently start or stop the e-mails."""
 import subprocess
+import os
 from pathlib import Path
 
 import pytest
@@ -70,3 +71,46 @@ def test_degraded_stock_fundamentals_lines_email(line):
 
 def test_a_single_stock_line_still_does_not_email():
     assert not matches_attention("STOCK_FUNDAMENTALS_ALERT index_failed index=nifty_50 reason=HTTPError")
+
+
+@pytest.mark.parametrize("job,minutes,status", [
+    ("unknown-job", 90, 0), ("notification-outbox", 3, 0),
+    ("notification-outbox", 3, 124), ("notification-outbox", 3, 7),
+])
+def test_job_timeout_preserves_output_recording_and_exit_code(tmp_path, job, minutes, status):
+    calls = tmp_path / "calls"
+    recorded = tmp_path / "recorded"
+    alerted = tmp_path / "alerted"
+    script = '''
+docker() {
+    printf '%s\\n' "$*" >> "$DOCKER_CALLS"
+    case "$*" in
+        *'scripts/record_job.py start '*) printf '42\\n' ;;
+        *'scripts/record_job.py end '*) cat > "$RECORDED_OUTPUT" ;;
+        *'scripts/send_job_failure_alert.py '*) cat > "$ALERTED_OUTPUT" ;;
+        *) printf 'job output\\n'; printf 'job error\\n' >&2; return "$JOB_STATUS" ;;
+    esac
+}
+. "$0"
+'''
+    result = subprocess.run(
+        ["sh", "-c", script, RUN_JOB.as_posix(), job, "scripts/example.py", "two words"],
+        capture_output=True, text=True,
+        env={**os.environ, "DOCKER_CALLS": calls.as_posix(), "RECORDED_OUTPUT": recorded.as_posix(),
+             "ALERTED_OUTPUT": alerted.as_posix(), "JOB_STATUS": str(status),
+             "UNIFOLIO_LOCK_DIR": (tmp_path / "no-lock-dir").as_posix()},
+    )
+    assert result.returncode == status, result.stderr
+    assert result.stdout == "job output\njob error\n"
+    assert recorded.read_text() == "job output\njob error"
+    expected = [
+        f"compose run --rm -T backend python scripts/record_job.py start {job} --triggered-by cron",
+        f"compose run --rm -T backend timeout --kill-after=60 {minutes}m python scripts/example.py two words",
+        f"compose run --rm -T backend python scripts/record_job.py end 42 --exit-code {status}",
+    ]
+    if status:
+        expected.append(f"compose run --rm -T backend python scripts/send_job_failure_alert.py {job} {status}")
+        assert alerted.read_text() == "job output\njob error"
+    else:
+        assert not alerted.exists()
+    assert calls.read_text().splitlines() == expected
