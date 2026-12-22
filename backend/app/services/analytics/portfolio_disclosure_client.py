@@ -33,7 +33,7 @@ import httpx
 from app.services.source_watch.hooks import client_hooks
 import openpyxl
 import xlrd
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.db.session import commit_off_loop
@@ -1641,6 +1641,13 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     # house is late only while nothing of the month is saved: the same rule as the due list.
                     has_month = db.query(DisclosureBatch.id).filter_by(amc_name=amc_name, as_of_date=target,
                         status=DisclosureBatchStatus.WRITTEN).first() is not None
+                    part = False
+                    if entry.server_browser and has_month:
+                        files = dict(db.query(DisclosureBatch.as_of_date, func.count(func.distinct(DisclosureBatch.source_url)))
+                                     .filter(DisclosureBatch.amc_name == amc_name, DisclosureBatch.status == DisclosureBatchStatus.WRITTEN,
+                                             DisclosureBatch.as_of_date.in_([target, target.replace(day=1) - timedelta(days=1)]))
+                                     .group_by(DisclosureBatch.as_of_date).all())
+                        part = house_alerts.only_part_loaded(files.get(target, 0), files.get(target.replace(day=1) - timedelta(days=1), 0))
                     if settings.server_browser_enabled and entry.server_browser and browser_month_missing(amc_name, has_month):
                         from app.services.analytics.server_browser import BrowserOutcome, visit_house
                         visit = await visit_house(db, amc_name, 'holdings', entry.server_browser, target, effective_today)
@@ -1685,7 +1692,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                 amcs_failed += 1
                                 report(amc_name, 'unreadable_file')
                             continue
-                    if waiting and not has_month:
+                    if part or (waiting and not has_month):
                         by_hand += 1
                         report(amc_name, 'manual_upload_pending')
                     else:

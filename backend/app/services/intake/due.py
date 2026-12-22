@@ -21,7 +21,7 @@ from app.services.admin.degraded import OPEN_WINDOW, _utc
 from app.services.analytics import fund_manager_resolvers as fr
 from app.services.analytics import portfolio_disclosure_resolvers as hr
 from app.services.analytics.amfi_factsheet_client import factsheet_reference_period
-from app.services.analytics.house_alerts import FEATURES, held_by_users
+from app.services.analytics.house_alerts import FEATURES, held_by_users, only_part_loaded
 from app.services.intake.files import _public, file_label
 from app.services.intake.hints import hint_for
 
@@ -81,6 +81,7 @@ def due_list(db: Session, period: date, today: date) -> DueList:
     intakes = list(db.scalars(select(PipelineIntake).where(PipelineIntake.period <= period)))
     batches = db.execute(select(
         DisclosureBatch.amc_name, DisclosureBatch.as_of_date, DisclosureBatch.status, func.count(),
+        func.count(func.distinct(DisclosureBatch.source_url)),
         func.max(DisclosureBatch.written_at)).where(
         DisclosureBatch.as_of_date <= period,
         DisclosureBatch.status.in_([DisclosureBatchStatus.WRITTEN, DisclosureBatchStatus.FAILED]),
@@ -103,10 +104,12 @@ def due_list(db: Session, period: date, today: date) -> DueList:
     written: dict[_Key, datetime | None] = {}
     failed: dict[_Key, int] = {}
     periods: dict[tuple[str, str], set[date]] = defaultdict(set)
-    for house, as_of, batch_status, count, written_at in batches:
+    file_counts: dict[_Key, int] = {}
+    for house, as_of, batch_status, count, file_count, written_at in batches:
         key = ('holdings', house, as_of)
         if batch_status == DisclosureBatchStatus.WRITTEN:
             written[key] = written_at
+            file_counts[key] = file_count
             periods['holdings', house].add(as_of)
         else:
             failed[key] = count
@@ -131,6 +134,8 @@ def due_list(db: Session, period: date, today: date) -> DueList:
             available = periods[kind, house]
             newest = max(available, default=None)
             has_month = period in available
+            part = (kind == 'holdings' and entry.server_browser is not None
+                    and only_part_loaded(file_counts.get(key, 0), file_counts.get((kind, house, previous), 0)))
             problems = 0
             if current and current.status == 'needs_look':
                 status = 'needs_look'
@@ -138,7 +143,7 @@ def due_list(db: Session, period: date, today: date) -> DueList:
                 problems += len((current.result or {}).get('weight_failures', []))
             elif has_month and not current and failed.get(key):
                 status, problems = 'needs_look', failed[key]
-            elif has_month:
+            elif has_month and not part:
                 status = 'saved'
             elif not by_hand and failure:
                 status = 'auto_failed'

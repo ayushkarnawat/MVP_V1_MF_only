@@ -463,3 +463,22 @@ def test_failed_holdings_commit_does_not_count_rolled_back_files(db_session, mon
     monkeypatch.setattr(db_session, 'commit', commit)
     result = asyncio.run(pc.refresh_portfolio_disclosures(db_session, date(2026, 12, 22)))
     assert result.amcs_failed == 1 and result.schemes_written == 0
+
+
+@pytest.mark.parametrize('files_now,by_hand', [(1, 1), (4, 0)])
+def test_job_still_reports_bandhan_when_only_its_debt_file_is_in(db_session, monkeypatch, files_now, by_hand):
+    from app.models.enums import DisclosureBatchStatus
+    from app.models.reference import DisclosureBatch
+    from app.services.analytics import portfolio_disclosure_client as pc
+    from app.services.analytics.portfolio_disclosure_resolvers import AMC_DISCLOSURE_RESOLVERS
+    from tests.services.analytics.test_portfolio_disclosure_client import seed
+    monkeypatch.setattr(settings, 'server_browser_enabled', False)
+    house = 'Bandhan Mutual Fund'
+    funds = [seed(db_session, amc=house, base=f'Bandhan Fund {n}')[0] for n in range(5)]
+    for month, count in ((date(2026, 10, 31), 5), (TARGET, files_now)):
+        for n, fund in enumerate(funds[:count]):
+            db_session.add(DisclosureBatch(scheme_id=fund.id, amc_name=house, as_of_date=month,
+                source_url=f'manual:{n}.xlsx', status=DisclosureBatchStatus.WRITTEN))
+    db_session.commit()
+    monkeypatch.setattr(pc, 'AMC_DISCLOSURE_RESOLVERS', {house: AMC_DISCLOSURE_RESOLVERS[house]})
+    assert asyncio.run(pc.refresh_portfolio_disclosures(db_session, date(2026, 12, 22))).by_hand == by_hand

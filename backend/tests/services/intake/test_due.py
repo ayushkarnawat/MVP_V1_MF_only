@@ -21,6 +21,7 @@ PREVIOUS = date(2026, 11, 30)
 TODAY = date(2027, 1, 10)
 STAMP = datetime(2027, 1, 10, 8, tzinfo=timezone.utc)
 HSBC, BANDHAN, ITI, SBI = [f'{name} Mutual Fund' for name in ('HSBC', 'Bandhan', 'ITI', 'SBI')]
+REAL_BANDHAN = hr.AMC_DISCLOSURE_RESOLVERS[BANDHAN]
 
 
 def service():
@@ -291,3 +292,16 @@ def test_statement_count(ctx, monkeypatch):
         assert counts[1][0] <= 7 and counts[1][1] <= 4
     finally:
         event.remove(engine, 'before_cursor_execute', record)
+
+
+@pytest.mark.parametrize('files_now,want', [(1, 'late'), (4, 'saved')])
+def test_bandhan_is_not_done_with_only_its_automatic_debt_file(ctx, files_now, want):
+    house = 'Bandhan Mutual Fund'
+    hr.AMC_DISCLOSURE_RESOLVERS[house] = REAL_BANDHAN  # the fixture's own copy of the list
+    funds = [scheme(ctx, house) for _ in range(5)]
+    for number, fund in enumerate(funds):
+        batch(ctx, fund, period=date(2026, 11, 30), source_url=f'manual:nov-{number}.xlsx')
+    for number, fund in enumerate(funds[:files_now]):
+        batch(ctx, fund, source_url=f'manual:dec-{number}.xlsx')
+    item = next(i for i in listing(ctx).items if i.amc_name == house and i.kind == 'holdings')
+    assert item.status == want

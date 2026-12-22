@@ -49,6 +49,14 @@ def report_house(kind: str, amc_name: str, reason: AlertKind, detail: str, *, to
         degraded.record_degraded(FEATURES[kind], reason, amc_name, detail)
 
 
+def only_part_loaded(files_now: int, files_last_month: int) -> bool:
+    """For a house where the server browser fetches some files and a person the rest (Bandhan: 1 of about 78).
+
+    Its one automatic file must not make the month look finished. Half, because funds close and files are renamed.
+    """
+    return files_now * 2 < files_last_month
+
+
 def close_house(db: Session, kind: str, amc_name: str) -> None:
     feature = FEATURES[kind]
     db.execute(delete(DegradedPart).where(DegradedPart.feature == feature, DegradedPart.scope_key == amc_name))
