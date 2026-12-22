@@ -1053,3 +1053,8 @@ Wave 0 done. Base dc50108f on gold-dispersion-rc7. Handoffs c1-run1..c3-run2 and
 - For U5b: after a failed save the page must mount `ProblemsView` and `CheckResultView` again, because their Save button works once per check.
 - Seen in passing, not changed: the "Resolve" choice on the Admin Quality page (`QualityPage.tsx:212`) uses plain radio buttons under the same global rule, so its circles are probably invisible too.
 - Five of the seven Antigravity packets are done. U2 waits for the Chrome test (R3-0), U5b for U2 and R3-5.
+- 22 Dec, R3-0 (owner's real Chrome 159): the side panel reads xlsx and zip in `Downloads/Unifolio`. The PDF opened in Chrome's viewer and was saved from there, so it landed in Downloads: the one-time setting "Download PDFs" of artifact 7.2 was missing from the test steps. Still open: that setting with one PDF, the read after a restart, and the same page without the extension. None of them holds up R3-3, R3-6 or U2.
+- 22 Dec, c2-run4 (R3-1): Codex left `hint_for` out because the handoff put `short_name`, `page_url` and `allowed_hosts` into the frozen `HouseHint`. Claude's mistake; Claude built it (`HouseInfo` holds them, `HouseHint` stays frozen). Also fixed: a removed file stays removed when storage fails; a key per upload; a backslash in an address is refused.
+- 22 Dec, c3-run3 (R2-6): sound. Fixed after review: refilling an old day no longer logs the line that sends an e-mail. A market holiday on a weekday still sends one e-mail at 10:30, as today.
+- For the Release 2 merge: `gold-rate-daily-retry` into `job-minutes.txt`; `tests/services/metals/test_postgres.py` on Postgres.
+- Next: c2-run5 (R3-3, Opus review), c3-run4 (R3-6, on `batch/amc-r3-c3`), U2 (`ag/amc-u2`, in `ag-amc-1`).
