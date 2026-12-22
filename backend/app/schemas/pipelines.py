@@ -18,7 +18,8 @@ FileResult = Literal["received", "ok", "wrong_month", "wrong_house", "no_table",
 IntakeStatus = Literal["open", "checking", "ready", "needs_look", "saved", "removed", "cancelled"]
 DateFrom = Literal["sheet", "file_name"]
 # Why a house is not saved by the rules alone (Q19). The browser never shows these codes.
-Blocker = Literal["wrong_house", "wrong_month", "date_from_file_name", "unreadable", "few_matched", "weight_failure"]
+Blocker = Literal["wrong_house", "wrong_month", "date_from_file_name", "unreadable", "few_matched", "weight_failure",
+                  "replaces_other_source"]
 Percent = Annotated[str, StringConstraints(pattern=r"^\d{1,4}\.\d$")]  # one decimal, never a float
 Sha256 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 

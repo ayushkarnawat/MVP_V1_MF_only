@@ -1141,11 +1141,26 @@ def house_has_factsheet(db: Session, amc_name: str, reference_period: date) -> b
     ).first() is not None
 
 
+def automatic_house_done(db: Session, amc_name: str, reference_period: date) -> bool:
+    """Done for the daily job. A few funds loaded by hand must not end the house's month."""
+    if not house_has_factsheet(db, amc_name, reference_period):
+        return False
+    by_job = db.query(SchemeFundManager.id).join(Scheme, Scheme.id == SchemeFundManager.scheme_id).filter(
+        Scheme.amc_name == amc_name, SchemeFundManager.reference_period == reference_period,
+        SchemeFundManager.match_method != MATCH_METHOD_MANUAL).first()
+    if by_job is not None:
+        return True
+    now = db.query(func.count(func.distinct(Scheme.base_name))).join(
+        SchemeFundManager, SchemeFundManager.scheme_id == Scheme.id).filter(
+        Scheme.amc_name == amc_name, SchemeFundManager.reference_period == reference_period).scalar() or 0
+    return now >= _families_matched_last_month(db, amc_name, reference_period) / 2
+
+
 async def refresh_fund_managers(db: Session, today: date | None = None) -> FundManagerRefreshResult:
     from app.config import settings
     from app.services.analytics.house_lock import lock_house
     from app.services.analytics import portfolio_disclosure_client
-    from app.services.analytics.house_alerts import alert_kind, close_house, held_by_users, house_detail, new_or_renamed_houses, report_house
+    from app.services.analytics.house_alerts import BROWSER_WAIT_DAYS, alert_kind, close_house, held_by_users, house_detail, new_or_renamed_houses, report_house
     portfolio_disclosure_client._RAW_ARCHIVE_DISABLED = False
     started = time.perf_counter()
     today = today or date.today()
@@ -1219,11 +1234,12 @@ async def refresh_fund_managers(db: Session, today: date | None = None) -> FundM
                 amcs_failed += 1
                 report_house('factsheet', amc_name, alert_kind(cause), house_detail(cause, users.get(amc_name, 0)), today=today)
             # A browser outcome replaces the ordinary by-hand reminder for this run.
-            if cause or visit.outcome is BrowserOutcome.NOT_OUT_YET:
+            # Not listed long after the month end usually means a renamed file, so a person is told.
+            if cause or (visit.outcome is BrowserOutcome.NOT_OUT_YET and (today - required_month).days <= BROWSER_WAIT_DAYS):
                 stale.discard(amc_name)
     pending = {amc: entry for amc, entry in AMC_RESOLVERS.items()
                if entry.kind is not ResolverKind.MANUAL and entry.layout is not None
-               and not house_has_factsheet(db, amc, reference_period)}
+               and not automatic_house_done(db, amc, reference_period)}
     for amc, entry in AMC_RESOLVERS.items():
         if entry.layout and amc not in pending and amc not in stale:
             if settings.server_browser_enabled and entry.server_browser and not house_has_factsheet(db, amc, reference_period):
@@ -1294,7 +1310,7 @@ async def refresh_fund_managers(db: Session, today: date | None = None) -> FundM
                     continue
                 lock_house(db, amc_name)
                 db.expire_all()
-                if house_has_factsheet(db, amc_name, reference_period):
+                if automatic_house_done(db, amc_name, reference_period):
                     close_house(db, 'factsheet', amc_name)
                     await commit_off_loop(db)
                     amcs_processed += 1

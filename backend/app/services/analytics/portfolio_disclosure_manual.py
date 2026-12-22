@@ -24,7 +24,7 @@ from app.services.analytics.amfi_factsheet_client import build_families
 from app.services.analytics.portfolio_disclosure_client import _alert, _filename_as_of_date, _latest_month_end, _plan_matches, LocatedFile
 from app.services.analytics.debt_file_alerts import debt_house_alerts
 from app.services.analytics.portfolio_disclosure_matching import disclosure_families, live_scheme_ids
-from app.services.analytics.portfolio_disclosure_parsing import ParsedSheet, extract_zip_members, parse_workbook, read_index_sheet, sniff_workbook_format
+from app.services.analytics.portfolio_disclosure_parsing import ParsedSheet, check_unpacked_size, extract_zip_members, parse_workbook, read_index_sheet, sniff_workbook_format
 from app.services.analytics.portfolio_disclosure_resolvers import AMC_DISCLOSURE_RESOLVERS, DisclosureResolverKind
 from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch, declared_total_reconciles
 from app.schemas.pipelines import FileResult, SheetRow, UnmatchedSheet, WeightFailure
@@ -139,17 +139,20 @@ def import_manual_files_detailed(db: Session, amc_name: str, files: list[tuple[s
 
 
 def ensure_manual_queue_rows(db: Session, today: date) -> int:
+    from app.services.analytics.house_lock import lock_house
     as_of = _latest_month_end(today)
     count = 0
     for amc, entry in AMC_DISCLOSURE_RESOLVERS.items():
         if entry.kind is not DisclosureResolverKind.MANUAL:
             continue
+        # One house at a time and committed: a save of the same new month may be writing the same rows.
+        lock_house(db, amc)
         for scheme in db.query(Scheme).filter_by(amc_name=amc, is_active=True).all():
             if db.query(DisclosureBatch).filter_by(scheme_id=scheme.id, as_of_date=as_of).first() is None:
                 db.add(DisclosureBatch(scheme_id=scheme.id, as_of_date=as_of, amc_name=amc,
                                       status=Status.AWAITING_MANUAL_UPLOAD))
                 count += 1
-    db.flush()
+        db.commit()
     return count
 
 
@@ -188,6 +191,7 @@ def import_manual_files(db: Session, amc_name: str, files: list[tuple[str, bytes
         if not filename.lower().endswith(('.xls', '.xlsx', '.zip')):
             raise ValueError(f'{filename}: expected .xls/.xlsx/.zip')
         named = as_of or _filename_as_of_date('https://manual.invalid/'+filename)
+        check_unpacked_size(data)
         try:
             sniff_workbook_format(data)
         except ValueError:

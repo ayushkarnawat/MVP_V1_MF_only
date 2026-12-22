@@ -31,6 +31,10 @@ PLAIN = {"refused": "the site refused our server", "no_file_found": "no file fou
 NOT_EXPECTED: frozenset[str] = frozenset()
 
 
+# After this many days past the month end, "not listed yet" on a page the server browser visits needs a person.
+BROWSER_WAIT_DAYS = 10
+
+
 def alert_kind(cause: str) -> AlertKind | None:
     return MAP.get(cause, "could_not_read")
 
