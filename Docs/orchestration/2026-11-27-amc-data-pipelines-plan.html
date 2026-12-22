@@ -289,10 +289,10 @@ table.opt td{font-size:13px}
 </head><body>
 <main>
 <header style="display:flex;flex-direction:column;gap:10px">
-  <span class="pill g" style="width:fit-content">Planning only · nothing built from this version yet</span> <span class="pill b" style="width:fit-content">v13 · 22 Dec 2026 · server browser tested and added, November and December catch-up, January checks</span>
+  <span class="pill g" style="width:fit-content">Planning only · nothing built from this version yet</span> <span class="pill b" style="width:fit-content">v14 · 22 Dec 2026 · all questions answered, server browser also for Bandhan and Mahindra</span>
   <h1>AMC data pipelines: the Collector, the fixes and the automatic jobs</h1>
   <p class="sub">How we stop the monthly chaos with factsheets and portfolio disclosures. You download the files; the Collector does everything after that. It runs in two places: a panel on the right side of Chrome, and the Admin site. Drag and drop (A1) sits beside it in the Admin site as the fallback. The automatic jobs get a short list of fixes and alerts that name the fund house.</p>
-  <p class="small">Checked against <code>leapswitch-redesign</code> at <code>87c7323e</code> (database version 0100) on 22 Dec. Staging still runs <code>nov-amc-rc1</code> in our records. Earlier versions are in git: v9 at <code>d30ff037</code>, v10 at <code>165d87aa</code>, v11 at <code>2610b9be</code>, v12 at <code>e2468c3f</code>. Phone views are out of scope.</p>
+  <p class="small">Checked against <code>leapswitch-redesign</code> at <code>87c7323e</code> (database version 0100) on 22 Dec. Staging still runs <code>nov-amc-rc1</code> in our records. Earlier versions are in git: v9 at <code>d30ff037</code>, v10 at <code>165d87aa</code>, v11 at <code>2610b9be</code>, v12 at <code>e2468c3f</code>, v13 at <code>093edab1</code>. Phone views are out of scope.</p>
   <nav class="toc" aria-label="Contents"><a href="#bottom">1 Bottom line</a><a href="#now">2 Where we stand</a><a href="#today">3 How it works today</a><a href="#fix">4 Fixes</a><a href="#auto">5 Automatic jobs</a><a href="#ways">6 Getting the files</a><a href="#a2">7 Collector in depth (A2)</a><a href="#page">8 Admin page (A2 and A1)</a><a href="#srv">8A Server browser</a><a href="#hand">9 House by house</a><a href="#db">10 Database</a><a href="#be">11 Backend</a><a href="#fe">12 Front end</a><a href="#others">13 Other pipelines</a><a href="#duni">V Data uniformity</a><a href="#cut">14 What stays out</a><a href="#order">15 Execution</a><a href="#catch">15A Catch-up</a><a href="#qa1">15B January checks</a><a href="#risk">16 Risks</a><a href="#answers">17 Why these answers</a><a href="#questions">18 Open questions</a><a href="#history">History</a></nav>
 </header>
 
@@ -311,7 +311,7 @@ table.opt td{font-size:13px}
 <li><b>Make failures name the house.</b> An alert when a house is late, blocked or unreadable, through the Admin alerts that already exist. Section 5.</li>
 <li><b>Build the Collector (A2)</b> and the server part behind it: receive, check, save, undo. Section 7.</li>
 <li><b>Finish the Admin "Data pipelines" page with both ways in it:</b> the Collector (A2) and drag and drop (A1). A first version of its screens already exists. Section 8.</li>
-<li><b>Let our server's own browser collect what it can.</b> Tested on 22 Dec: from a laptop it fetched files for five of the 21 by-hand items, and five more pages opened. One check on the VM decides which of them it can really take over. Section 8A.</li>
+<li><b>Let our server's own browser collect what it can.</b> Tested on 22 Dec: from a laptop it fetched the November file for six of the 21 by-hand items, and six more pages opened. One check on the VM decides which of them it can really take over. Section 8A.</li>
 <li><b>Bring November fully up to date, then December,</b> using the fixed code on the data we already loaded as well. Section 15A.</li>
 <li><b>Check it in January</b> with seven dated reminders by email. Section 15B.</li>
 <li><b>Fix two other pipelines that lose data today:</b> expense ratios and the gold rate. Section 13.</li>
@@ -379,7 +379,7 @@ table.opt td{font-size:13px}
 <tr><td><b>Alerts</b> (section 5)</td><td>Every gap is named the same day, with a reason</td><td>none (uses <code>degraded_parts</code>)</td><td>Both jobs, <code>run-job.sh</code></td><td>none (uses Admin Today and Jobs)</td></tr>
 <tr><td><b>Collector</b> (A2)</td><td>You only download</td><td>2 small tables, shared with A1</td><td>Intake service, Collector routes</td><td>Chrome extension</td></tr>
 <tr><td><b>Admin page</b> (A2 and A1)</td><td>The Collector without an extension, drag and drop, history and undo</td><td>none beyond A2</td><td>The same service, Admin routes</td><td>Finish the hidden page</td></tr>
-<tr><td><b>Server browser</b> (8A)</td><td>Up to 10 of 21 by-hand items collected with no person</td><td>none</td><td>One small module used by both jobs</td><td>none</td></tr>
+<tr><td><b>Server browser</b> (8A)</td><td>Up to 12 of 21 by-hand items collected with no person</td><td>none</td><td>One small module used by both jobs</td><td>none</td></tr>
 <tr><td><b>January checks</b> (15B)</td><td>An email on each check date with what to look at</td><td>7 rows in a table that exists</td><td>Two small changes to the reminder sender</td><td>none</td></tr>
 <tr><td><b>Other pipelines</b></td><td>Expense ratios and gold rate stop losing data</td><td>none</td><td>Two jobs, one job limit</td><td>none</td></tr>
 </tbody></table></div>
@@ -569,7 +569,7 @@ table.opt td{font-size:13px}
 <p>Four houses make up 190 of the 193 holdings files. The panel helps with counting, not with clicking: it shows last month's file names as a checklist, ticks each one off as it arrives, and says which are missing ("31 of 44, still missing: Medium to Long Term…"). It accepts a ZIP when the site offers one, which the hint will say.</p>
 <ul>
 <li><b>HSBC (44):</b> its page opened in our test browser, but the newer portfolio files were not listed there (8A.1). It stays on the list until that page is found.</li>
-<li><b>Bandhan (77), Invesco (52), JM (17):</b> their file lists are locked to our server's simple requests. JM may leave this list through the server browser (8A). A "download all on this page" button would save about 146 clicks, but it means the extension clicks for you on sites that refuse automation. <b>Decided (Q40): no.</b> A person clicks each file. We look at it again after the first round, with the real time it took.</li>
+<li><b>Bandhan (77), Invesco (52), JM (17):</b> their file lists are locked to our server's simple requests. JM and Bandhan may leave this list through the server browser (8A). <b>Tip for Bandhan:</b> choose the tab "Monthly and Half Yearly" first. The page opens on Fortnightly, and 34 of the 50 Bandhan files saved on 21 Dec are from other dates because of that. The panel will say so. A "download all on this page" button would save about 146 clicks, but it means the extension clicks for you on sites that refuse automation. <b>Decided (Q40): no.</b> A person clicks each file. We look at it again after the first round, with the real time it took.</li>
 </ul>
 
 <h3>7.7 Mockups</h3>
@@ -634,11 +634,12 @@ table.opt td{font-size:13px}
 <tr><td>HSBC holdings</td><td><span class="pill w">page opens</span></td><td>Other files download, but the scheme portfolios listed there stop at August 2026. The page with the newer ones still has to be found. After several visits the site stopped answering, so I left it alone.</td></tr>
 <tr><td>Kotak factsheet</td><td><span class="pill r">refused</span></td><td>Human check (captcha). We never solve these.</td></tr>
 <tr><td>WhiteOak</td><td><span class="pill r">refused</span></td><td>403 even for the browser.</td></tr>
-<tr><td>Mahindra Manulife holdings</td><td><span class="pill r">not used</span></td><td>The page opens with a legal declaration for US persons and residents of Canada. A person should answer that, not a program.</td></tr>
+<tr><td>Mahindra Manulife holdings</td><td><span class="pill g">works</span></td><td>It clicked "I am not a US person/resident of Canada", as you decided, chose Monthly, 2026 and November, and downloaded the workbook.</td></tr>
 <tr><td>Edelweiss, Invesco, ITI</td><td><span class="pill r">not tried</span></td><td>They refused, or showed a human check to, a server browser or script in earlier tests.</td></tr>
-<tr><td>Bandhan</td><td><span class="pill r">not tried</span></td><td>Its list needs a key. The 10 October rule says we do not use it. The letter asks for access.</td></tr>
+<tr><td>Bandhan holdings</td><td><span class="pill w">page opens</span></td><td>The debt workbook downloaded. The other 76 files are on a second page that shows one fund at a time, under the tab "Monthly and Half Yearly". Choosing each fund is not built yet.</td></tr>
+<tr><td>Bandhan factsheet</td><td><span class="pill r">not tried</span></td><td>Same site; tried when the holdings work.</td></tr>
 </tbody></table></div>
-<div class="callout"><p><b>What is still open.</b> These houses refused our <em>server</em>, not your laptop. A site can refuse the server's address whatever browser it uses. One read-only check on the VM answers this. The script and its steps are in the letters folder, for your manager. Houses that say no there stay with the Collector.</p></div>
+<div class="callout"><p><b>What is still open.</b> These houses refused our <em>server</em>, not your laptop. A site can refuse the server's address whatever browser it uses. One read-only check on the VM answers this. Your manager runs it: <code>backend/scripts/audit_pipelines/server_browser_check.py</code>. Houses that say no there stay with the Collector.</p></div>
 <h3>8A.2 Where it fits</h3>
 <ol>
 <li>Each morning the automatic job tries, using the server browser for the houses marked for it.</li>
@@ -652,29 +653,34 @@ table.opt td{font-size:13px}
 <div class="kv"><b>House list<br><span class="pill">S</span></b><div>A new kind, <code>SERVER_BROWSER</code>, in the two lists we have. Each entry holds the page, the choices ("Monthly Portfolio", the year, the month), the file pattern, and how many files to expect. No code per house unless a site needs it.</div></div>
 <div class="kv"><b>After the download</b><div>The same path as every automatic file: store, read, check the date, match, check weights, save. No second importer.</div></div>
 <div class="kv"><b>Limits</b><div>One site at a time in a fresh browser, one visit per house per day, 60 MB per file, two minutes per house. In the test one heavy page crashed a browser that had several pages open and was fine alone. It runs before 07:00, away from PDF exports, and closes the browser when done.</div></div>
-<div class="kv"><b>Stops at a refusal</b><div>401, 403, 406, 429, a human check, a login or a declaration ends the visit. The house is marked "refused" (section 5) and goes on the Collector's list. After three refused days it is not tried again until the next month.</div></div>
+<div class="kv"><b>Stops at a refusal</b><div>401, 403, 406, 429, a human check, a login or a new declaration ends the visit. The one exception is Mahindra's declaration (8A.4). The house is marked "refused" (section 5) and goes on the Collector's list. After three refused days it is not tried again until the next month. A "no" to our letter turns it off for that house.</div></div>
 <div class="kv"><b>Switch</b><div><code>SERVER_BROWSER_ENABLED</code>, off until the VM check passes, then on for the houses that passed.</div></div>
 <div class="kv"><b>Tests</b><div>Saved copies of the pages for each house: right month found; month not out yet; wrong month offered; refusal; human check; layout changed. No test visits a real site.</div></div>
 <h3>8A.4 A rule this changes</h3>
 <p>ADR-023 says "no headless browser in the disclosure engine" (12 October), because only one house needed it then. You decided on 22 Dec to build it. The ADR gets a dated amendment in the same change. The other rule stays: <b>no working around a refusal</b>. The browser keeps its own name, does not pretend to be a person, and does not change its address.</p>
+<p>Two more decisions of yours, both of 22 Dec:</p>
+<ul>
+<li><b>Bandhan:</b> our browser may open its public page and press Download, as any visitor does. The page uses its own key while it loads. Our code never reads, stores or sends that key. This replaces the 10 October ruling for the browser only. With 76 funds, it goes slowly, one at a time, and stops at the first refusal.</li>
+<li><b>Mahindra Manulife:</b> our browser clicks "I am not a US person/resident of Canada". The text says the fund house relies on this being true, so your manager confirms once that it is true for Keystone Wealthtech LLP. If the wording ever changes, the browser stops and the house goes on the Collector's list.</li>
+</ul>
 </section>
 
 <section id="hand">
 <h2>9 · House by house: who takes each file off our hands</h2>
 <p>21 items a month from 15 fund houses, once F3 is in. This is the Collector's starting list.</p>
 <div class="tablewrap"><table><thead><tr><th>House</th><th>What</th><th class="n">Files</th><th class="n">Series</th><th class="n">Share of money</th><th>Why our server cannot</th><th>Collector</th><th>Our server's browser</th></tr></thead><tbody>
-<tr><td>Bandhan</td><td>Holdings</td><td class="n">77</td><td class="n">435</td><td class="n">2.50%</td><td>File list needs a key</td><td>yes</td><td>no</td></tr>
+<tr><td>Bandhan</td><td>Holdings</td><td class="n">77</td><td class="n">435</td><td class="n">2.50%</td><td>File list needs a key</td><td>yes</td><td>1 file works; 76 need one more step</td></tr>
 <tr><td>Edelweiss</td><td>Holdings</td><td class="n">1</td><td class="n">313</td><td class="n">2.05%</td><td>Protection refuses servers</td><td>yes</td><td>no</td></tr>
 <tr><td>Invesco</td><td>Holdings</td><td class="n">52</td><td class="n">254</td><td class="n">1.89%</td><td>Refuses even a server browser</td><td>yes</td><td>no</td></tr>
 <tr><td>HSBC</td><td>Holdings</td><td class="n">44</td><td class="n">282</td><td class="n">1.80%</td><td>Page needs a real browser</td><td>yes</td><td>page opens; needs one more step</td></tr>
 <tr><td>WhiteOak</td><td>Holdings</td><td class="n">new</td><td class="n">82</td><td class="n">0.51%</td><td>Refuses (403)</td><td>yes</td><td>no</td></tr>
-<tr><td>Mahindra Manulife</td><td>Holdings</td><td class="n">1</td><td class="n">122</td><td class="n">0.44%</td><td>Protected list, legal declaration</td><td>yes</td><td>no</td></tr>
+<tr><td>Mahindra Manulife</td><td>Holdings</td><td class="n">1</td><td class="n">122</td><td class="n">0.44%</td><td>Protected list, legal declaration</td><td>yes</td><td><b>yes</b>, if the VM check passes</td></tr>
 <tr><td>Bajaj</td><td>Holdings</td><td class="n">new</td><td class="n">108</td><td class="n">0.43%</td><td>Refuses (403)</td><td>yes</td><td><b>yes</b>, if the VM check passes</td></tr>
 <tr><td>JM Financial</td><td>Holdings</td><td class="n">17</td><td class="n">178</td><td class="n">0.15%</td><td>Refuses simple requests</td><td>yes</td><td><b>yes</b>, if the VM check passes</td></tr>
 <tr><td>ITI</td><td>Holdings</td><td class="n">1</td><td class="n">114</td><td class="n">0.14%</td><td>Human check</td><td>yes</td><td>no</td></tr>
 <tr><td>Trust</td><td>Holdings</td><td class="n">new</td><td class="n">48</td><td class="n">0.09%</td><td>Refuses (406)</td><td>yes</td><td>page opens; needs one more step</td></tr>
 <tr><td>Angel One</td><td>Holdings</td><td class="n">new</td><td class="n">16</td><td class="n">0.01%</td><td>Refuses (403)</td><td>yes</td><td><b>yes</b>, if the VM check passes</td></tr>
-<tr><td>ICICI, HDFC, Axis, Bandhan, Invesco, WhiteOak, ITI, JM, Trust</td><td>Factsheets</td><td class="n">10</td><td class="n">4,601</td><td class="n">&ndash;</td><td>Protection or a key</td><td>yes</td><td>HDFC, JM: <b>yes</b>, if the VM check passes. ICICI, Axis, Trust: page opens; needs one more step. Others: no</td></tr>
+<tr><td>ICICI, HDFC, Axis, Bandhan, Invesco, WhiteOak, ITI, JM, Trust</td><td>Factsheets</td><td class="n">10</td><td class="n">4,601</td><td class="n">&ndash;</td><td>Protection or a key</td><td>yes</td><td>HDFC, JM: <b>yes</b>, if the VM check passes. ICICI, Axis, Trust: page opens; needs one more step. Bandhan: not tried. Others: no</td></tr>
 <tr><td>Kotak</td><td>Factsheet</td><td class="n">1</td><td class="n">951</td><td class="n">&ndash;</td><td>Human check (captcha)</td><td>yes</td><td>no</td></tr>
 </tbody></table></div>
 <p class="small">Files are from the 21 Dec round. "Series" are live plan and option series and "share of money" is by fund size; both are from the 27 Nov check. HDFC publishes two factsheets, active and passive.</p>
@@ -688,7 +694,7 @@ table.opt td{font-size:13px}
 <tr><td>Today</td><td>17 of 21</td><td>0</td><td>8</td><td>Everything, and four houses not at all</td></tr>
 <tr><td>Drag and drop alone (A1)</td><td>21 of 21</td><td>0</td><td>3: open, download, drop</td><td>Finding, downloading, dropping</td></tr>
 <tr><td><b>Collector (A2), in Chrome or the Admin site</b></td><td><b>21 of 21</b></td><td>0</td><td><b>2: open, download</b></td><td>The two clicks</td></tr>
-<tr><td>Collector + our server's browser</td><td>21 of 21</td><td>5 if the VM check passes; up to 10 with the houses that need one more step</td><td>2 for the rest</td><td>Houses that refuse servers</td></tr>
+<tr><td>Collector + our server's browser</td><td>21 of 21</td><td>6 if the VM check passes; up to 12 with the houses that need one more step</td><td>2 for the rest</td><td>Houses that refuse servers</td></tr>
 <tr><td>+ letters (Q14, started)</td><td>21 of 21</td><td>one more per house that agrees</td><td>0 for those</td><td>Houses that never answer</td></tr>
 </tbody></table></div>
 </section>
@@ -805,13 +811,15 @@ table.opt td{font-size:13px}
 <div class="kv"><b>Gold rate<br><span class="pill">S</span></b><div><p style="margin:0 0 6px"><b>Today:</b> <code>refresh_metal_rates_daily.py</code> runs once at 07:00 for the previous day only. A miss is not filled by itself. The backfill on 17 Dec added 47 dates; 25 were still listed as missing.</p><p style="margin:0 0 6px"><b>Change:</b> compare the 25 dates with market holidays first. Then look back ten days on every run and fill what is missing, and run a second time at about 10:30.</p><p style="margin:0"><b>Tests:</b> a missed day is filled the next day; a holiday is not reported as a gap.</p></div></div>
 <div class="kv"><b>Every scheduled job<br><span class="pill">S</span></b><div>The time limit from section 5.</div></div>
 <div class="kv"><b>Backups<br><span class="pill">S</span></b><div>Restore one backup into an empty throw-away database, once, count the main tables, and write the steps down. No code. Never into staging.</div></div>
+<div class="kv"><b>Server-down alert<br><span class="pill">S</span></b><div><p style="margin:0 0 6px"><b>Today:</b> every alert is sent by the server itself, so nothing tells us when the whole server is down.</p><p style="margin:0 0 6px"><b>Change:</b> one cron line. Every ten minutes the server checks that the app answers, then opens a private Healthchecks.io link. If the link is not opened for 30 minutes, Healthchecks.io emails the three people. It sees only the time and our server's address.</p><p style="margin:0"><b>Cost:</b> none. The free plan has 20 checks and we need one. The code is open source (BSD). We use their hosted version, because a copy on our own server would go down with it. The manager creates the account, and the link is kept in the server settings, not in git.</p></div></div>
+<div class="kv"><b>Fund scores without expense ratios<br><span class="pill">S</span></b><div>Before publishing, the monthly score job counts funds with no current expense ratio. If more than half are missing, it keeps last month's scores and records an alert. Fewer gaps are handled as today.</div></div>
 <div class="kv"><b>PDF and tax report export</b><div>Fixed in the code: the page waited for a section that never reported ready (<code>9ccc110c</code>), and the tax tiles are corrected (<code>05379a97</code>). Nothing more is planned. A real export on staging, Part F of the <code>qa3-rc1</code> deploy guide, is the check that closes it.</div></div>
 <div class="kv"><b>Pipelines that read AMC files</b><div>Debt pages (yield, maturity, ratings), gold ETF backing, Explore, Scorer V2, Home allocation and fund facts all use the holdings files. They need no change here and gain from every fix above.</div></div>
 <h3>All 24 items from version 9</h3>
 <div class="tablewrap"><table><thead><tr><th>ID</th><th>Item</th><th>Decision</th><th>Why</th></tr></thead><tbody>
 <tr><td>OP-1</td><td>Limits for every job: time, memory, how many at once</td><td><span class="pill w">partly</span></td><td>The time limit only (section 5). Memory limits when a job is shown to use too much.</td></tr>
 <tr><td>OP-2</td><td>Clean up jobs stuck in "running"</td><td><span class="pill r">out</span></td><td>The time limit ends them.</td></tr>
-<tr><td>OP-3</td><td>A signal to an outside service</td><td><span class="pill w">your call</span></td><td>Q36. Today nothing tells us if the whole VM is down.</td></tr>
+<tr><td>OP-3</td><td>A signal to an outside service</td><td><span class="pill g">keep</span></td><td>Q36, yes: Healthchecks.io, free. Section 13.</td></tr>
 <tr><td>OP-4</td><td>A test that every alert word is emailed; fewer repeats</td><td><span class="pill r">out</span></td><td>New alerts use <code>record_degraded</code>, which needs no word list and already groups repeats.</td></tr>
 <tr><td>OP-5</td><td>Counts and honest exits for every small job</td><td><span class="pill w">partly</span></td><td>The two AMC jobs and expense ratios now. Others when we touch them.</td></tr>
 <tr><td>OP-6</td><td>Start jobs after each other, not by the clock</td><td><span class="pill r">out</span></td><td>No wrong result has been traced to it. Moving expense ratios out of the 06:00 rush helps.</td></tr>
@@ -828,7 +836,7 @@ table.opt td{font-size:13px}
 <tr><td>OP-17</td><td>Email: timeouts and quota check</td><td><span class="pill r">out</span></td><td>No failure recorded.</td></tr>
 <tr><td>OP-18</td><td>Vault: alerts and inbox worker</td><td><span class="pill r">out</span></td><td>Belongs to the Vault inbox when it is switched on.</td></tr>
 <tr><td>OP-19</td><td>Backups: restore test, second place</td><td><span class="pill w">partly</span></td><td>One restore test now. A second place with AWS.</td></tr>
-<tr><td>OP-20</td><td>Data checks before publishing</td><td><span class="pill w">your call</span></td><td>Q38 for Scorer V2. The scheme list already refuses to load when it is too short.</td></tr>
+<tr><td>OP-20</td><td>Data checks before publishing</td><td><span class="pill g">keep</span></td><td>Q38, yes: hold scores only when most expense ratios are missing. The scheme list already refuses to load when it is too short.</td></tr>
 <tr><td>OP-21</td><td>Database connection limits</td><td><span class="pill b">elsewhere</span></td><td>Stays with the load-times plan.</td></tr>
 <tr><td>OP-22</td><td>Watch memory during the Explore run</td><td><span class="pill r">out</span></td><td>It takes minutes since the 15 Dec fix, not over an hour.</td></tr>
 <tr><td>OP-23</td><td>List the jobs missing from the catalogue</td><td><span class="pill r">out</span></td><td>They alert by email already.</td></tr>
@@ -893,7 +901,7 @@ table.opt td{font-size:13px}
 <tr><td><b>Catch-up</b></td><td>N1–N9</td><td>You, manager</td><td>Section 15A, right after R1 is on staging</td><td>The November column in 15A.4</td></tr>
 <tr><td rowspan="4"><b>R2</b> Dates, alerts, others<br><span class="small">F4, F7 and alerts by 7 Jan, server browser by 10 Jan, the rest by 31 Jan</span></td><td>R2-a</td><td>Codex</td><td>F4, F6, F7</td><td>F7 is proven with last month's factsheet on the 8th</td></tr>
 <tr><td>R2-b</td><td>Codex</td><td>All of section 5</td><td>A house made to fail on purpose appears by name on Admin Today and in the email</td></tr>
-<tr><td>R2-c</td><td>Codex, Antigravity</td><td>Expense ratios, gold rate, restore test; DU-1, DU-2, DU-5</td><td>December expense ratios load in full</td></tr>
+<tr><td>R2-c</td><td>Codex, Antigravity</td><td>Expense ratios, gold rate, restore test, server-down alert, score hold; DU-1, DU-2, DU-5</td><td>December expense ratios load in full. The server-down alert arrives when the signal is paused on purpose</td></tr>
 <tr><td>R2-d</td><td>Codex</td><td>Server browser (8A), only for houses that passed the VM check</td><td>One real run on the VM: same scheme counts as a by-hand load; Opus checks that every refusal stops it</td></tr>
 <tr><td rowspan="5"><b>R3</b> Collector and Admin page<br><span class="small">before 10 Feb</span></td><td>R3-0 test</td><td>Claude with you, in real Chrome</td><td>The three browser behaviours in 7.1. Can be done now; needs nothing from R1 or R2</td><td>Works, or fallback chosen, before R3-b starts</td></tr>
 <tr><td>R3-a</td><td>Codex</td><td>Migration, <code>services/intake</code>, worker job, both sets of addresses</td><td>Opus review: undo, the origin exception, the browser key</td></tr>
@@ -920,7 +928,7 @@ table.opt td{font-size:13px}
 <p>The fixes help new files by themselves. Data we already loaded does not change until we load it again with the fixed code. This is the order that does that, without risking what is good today.</p>
 <h3>15A.1 November (files dated 30 November, loaded in December)</h3>
 <div class="tablewrap"><table><thead><tr><th>Step</th><th>What</th><th>When</th><th>Who</th><th>Done when</th></tr></thead><tbody>
-<tr><td>N1</td><td><b>Measure.</b> Run <code>status.py</code> for 30 November and keep the output as the "before" picture. Collect the 193 holdings files of 21 Dec in one place; without them N5 means downloading again.</td><td>Now</td><td>Manager's Claude</td><td>Numbers per house are saved</td></tr>
+<tr><td>N1</td><td><b>Measure.</b> Run <code>status.py</code> for 30 November and keep the output as the "before" picture. Collect the 193 holdings files of 21 Dec in one place. Checked: two ZIPs in your Downloads hold every November file for Edelweiss, HSBC, ITI, Invesco, JM and Mahindra (116 files). <b>For Bandhan only 16 of 77 are there.</b> Ask the manager whether the rest are on their laptop.</td><td>Now</td><td>Manager's Claude</td><td>Numbers per house are saved</td></tr>
 <tr><td>N2</td><td><b>Put release R1 on staging.</b> Backup first, as in every deploy.</td><td>By 29 Dec, 31 Dec at the latest</td><td>Manager's Claude</td><td>Checks in the guide pass</td></tr>
 <tr><td>N3</td><td><b>Run the holdings job</b> from Admin "Run now". It still looks for November until 31 Dec. Loads SBI and LIC's second file, and tries Groww and Zerodha again.</td><td>Same day as N2</td><td>You or the manager</td><td>SBI at 30 November; LIC has two files</td></tr>
 <tr><td>N4</td><td><b>Load the houses that had no way in</b> (F3): Bajaj, Angel One, Trust, WhiteOak; also Groww, Zerodha and AlphaGrep if N3 did not. The Bajaj and Angel One files are on their sites, and our reader already reads them.</td><td>By 14 Jan (45-day limit)</td><td>You download, manager loads</td><td>Each has November holdings</td></tr>
@@ -1029,14 +1037,20 @@ table.opt td{font-size:13px}
 <tr><td>Q16 Data vendors</td><td>b (yours)</td><td>Not now.</td></tr>
 <tr><td><b>Q30 Collector and the Admin panel</b></td><td><b>d</b> (yours)</td><td>"The full A2" means the Chrome panel and the Admin panel. The Admin site exists, so there is nothing to wait for.</td></tr>
 <tr><td>Q40 Download-all button</td><td>No (yours)</td><td>A person clicks each file; look again after the first round.</td></tr>
+<tr><td>Q36 Outside alert service</td><td>Yes (yours), if free</td><td>Healthchecks.io. Free for 20 checks, and open source. Section 13.</td></tr>
+<tr><td>Q38 Hold fund scores</td><td>Yes (yours)</td><td>Only when expense ratios are missing for most funds.</td></tr>
+<tr><td>Name our automatic jobs use</td><td>No change (yours)</td><td>They keep the browser name they send today. The server browser uses its own name.</td></tr>
+<tr><td>November fund scores</td><td>Not recalculated (yours)</td><td>The 22 January run uses December data.</td></tr>
+<tr><td>Letters</td><td>Manager signs (yours)</td><td>Files go to one shared address.</td></tr>
+<tr><td>Start of building</td><td>Not yet (yours)</td><td>Implementation plans are written first, on your word.</td></tr>
 </tbody></table></div>
 <p class="small">Your 28 Nov answers stay. Two are delivered differently: Q2's first release is smaller, and Q7's daily digest becomes the hourly grouped alert (section 5).</p>
 </section>
 
 <section id="questions">
 <h2>18 · Open questions</h2>
-<p class="sub">Pick an option and add a note if you like. Your choices stay in this browser. Use "Copy my answers" at the end and paste them back to me. <span class="badge" style="margin-left:0">Recommended</span> marks the original pick. <span class="badge ans">Answered</span> and <span class="badge ch">Chosen</span> mark your answers (Q2–Q4 and Q6–Q8 on 28 Nov; Q14, Q16, Q30 and Q40 on 22 Dec) and mine of 22 Dec (the rest). If you had already picked something in this browser, your pick stays selected. Answers are not a go: nothing is built until you say so.</p>
-<div class="callout"><p><b>Two are left for you,</b> both in the <a href="#q31">table at the end</a>: Q36, an outside service that warns us when the whole server is down, and Q38, holding back fund scores when expense ratios are missing.</p></div>
+<p class="sub">Pick an option and add a note if you like. Your choices stay in this browser. Use "Copy my answers" at the end and paste them back to me. <span class="badge" style="margin-left:0">Recommended</span> marks the original pick. <span class="badge ans">Answered</span> and <span class="badge ch">Chosen</span> mark your answers (Q2–Q4 and Q6–Q8 on 28 Nov; Q14, Q16, Q30, Q36, Q38 and Q40 on 22 Dec) and mine of 22 Dec (the rest). If you had already picked something in this browser, your pick stays selected. Answers are not a go: nothing is built until you say so.</p>
+<div class="callout ok"><p><b>Nothing is left open here.</b> Q36 and Q38 were answered on 22 Dec, in the <a href="#q31">table at the end</a>. Implementation plans come next, when you say so.</p></div>
 <div id="qs"></div>
 <h3 id="q31">Questions Q31 to Q40</h3><p class="sub">Not in the answer widget above. Reply in chat with the numbers; <b>recommended</b> first. Section numbers and item names in older questions refer to version 9.</p>
 <div class="tablewrap"><table><thead><tr><th>#</th><th>Question</th><th>Options</th></tr></thead><tbody>
@@ -1045,12 +1059,12 @@ table.opt td{font-size:13px}
 <tr><td>Q33 <span class="badge ans">Answered</span></td><td>Is the 1 Jan target for R1 still firm, given nothing in H1 to H10 is built?</td><td><b>Shrink R1 to R1-small</b> <span class="badge ch">Chosen</span> / keep the full R1 and move the date to 15 Jan / keep both</td></tr>
 <tr><td>Q34 <span class="badge ans">Answered</span></td><td>Intake files: object store of migration 0058, or the disclosure archive bucket?</td><td><b>Decide with the Admin lane</b> / archive bucket <span class="badge ch">Chosen</span> / 0058 store (this is Q17, narrowed)</td></tr>
 <tr><td>Q35 <span class="badge ans">Answered</span></td><td>Export rendering: harden in place now and move it out later (OP-11 then OP-12), or move it out first?</td><td><b>Harden now, move before AWS</b> <span class="badge ch">Chosen</span> / move first</td></tr>
-<tr><td>Q36</td><td>An external heartbeat service (OP-3) receives only job names and times, no user data. Allowed?</td><td><b>Yes, one named service</b> / no, self-hosted only</td></tr>
+<tr><td>Q36 <span class="badge ans">Answered</span></td><td>An external heartbeat service (OP-3) receives only job names and times, no user data. Allowed?</td><td><b>Yes, one named service</b> <span class="badge ch">Chosen</span> / no, self-hosted only</td></tr>
 <tr><td>Q37 <span class="badge ans">Answered</span></td><td>Who runs <code>status.py</code> on the VM for November (step S8)?</td><td><b>The manager&rsquo;s Claude, after 25 Dec</b> <span class="badge ch">Chosen</span> / the intern</td></tr>
-<tr><td>Q38</td><td>Should Scorer V2 refuse to publish when disclosure or TER inputs have holes (U4 #10)?</td><td><b>Yes, hold and alert</b> / publish with a flag</td></tr>
+<tr><td>Q38 <span class="badge ans">Answered</span></td><td>Should Scorer V2 refuse to publish when disclosure or TER inputs have holes (U4 #10)?</td><td><b>Yes, hold and alert</b> <span class="badge ch">Chosen</span> / publish with a flag</td></tr>
 <tr><td>Q39 <span class="badge ans">Answered</span></td><td>Do you want the production scheduler (OP-7) built from the job catalogue now or only when AWS production starts?</td><td><b>When AWS starts, but add the drift check now</b> <span class="badge ch">Chosen</span> / now</td></tr>
 <tr><td>Q40 <span class="badge ans">Answered</span></td><td>For Bandhan, Invesco and JM (146 files): may the Collector have a &ldquo;download all on this page&rdquo; button? It saves the clicks, but the extension then clicks for you on sites that refuse automation, which stretches the Run 7 rule.</td><td><b>No, a person clicks each file; look again after the first round</b> <span class="badge ch">Chosen</span> / yes, one press per page while you watch</td></tr>
-</tbody></table></div><p class="small">Q35: the export is fixed in <code>qa3-rc1</code>. Q37: before R1, so by 31 Dec if possible. Q39: the difference check is already on the Admin Jobs page. My advice on two of the open ones: <b>Q36</b> yes, because nothing tells us today if the whole VM is down; it is one line in <code>run-job.sh</code>. <b>Q38</b> yes, but hold only when expense ratios are missing for most funds; a few gaps are already handled.</p>
+</tbody></table></div><p class="small">Q35: the export is fixed in <code>qa3-rc1</code>. Q37: before R1, so by 31 Dec if possible. Q39: the difference check is already on the Admin Jobs page. Q36: Healthchecks.io, because it is free and open source (section 13). Q38: hold only when expense ratios are missing for most funds.</p>
 <div style="border-top:1px solid var(--line);padding-top:16px;margin-top:8px">
  <h3 style="margin-top:0">Your answers</h3>
  <textarea id="out" rows="8" readonly aria-label="Your answers as text"></textarea>

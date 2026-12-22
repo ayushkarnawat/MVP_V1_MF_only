@@ -1226,3 +1226,10 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Tested 22 Dec from a laptop only:** files fetched for Angel One, Bajaj, JM (holdings and factsheet) and HDFC factsheets. Pages opened for Trust, ICICI, Axis, HSBC. Refused: Kotak (captcha), WhiteOak (403). **Not proven from the VM's address;** one read-only VM check comes before any code.
 - **Orchestrator (can be overturned):** F9 and F11 move into R1, so the 21 Dec files are loaded again only once, after F5. January reminders use the existing `admin_reminders` table (migration 0101; the Collector's tables become 0102), no new Admin screen. November fund scores are not recalculated.
 - **Left for the owner:** Q36, Q38.
+
+## 2026-12-22 (night): owner answers after AMC plan v13 (plan v14)
+- **Owner, no building yet:** implementation plans are written first with the superpowers skills, and only when the owner says so.
+- **Owner, server browser:** it may open public pages of houses that refuse our plain script, under its own name, stopping at any refusal. **Bandhan** may be opened too: this replaces the 10 Oct ruling for the browser only; our code never reads, stores or sends the site's key. **Mahindra Manulife:** the browser clicks "I am not a US person/resident of Canada". The manager confirms once that this is true for Keystone Wealthtech LLP; if the wording changes, the browser stops.
+- **Owner:** Q36 yes, if free or open source (orchestrator's pick: Healthchecks.io hosted free plan, one signal). Q38 yes, hold fund scores only when expense ratios are missing for most funds. Automatic jobs keep the browser name they send today. November scores are not recalculated. The manager signs the letters; files go to one shared address.
+- **Tested from a laptop:** Mahindra's November workbook and Bandhan's debt workbook download. Bandhan's other 76 files need one choice per fund. The VM check is `backend/scripts/audit_pipelines/server_browser_check.py`, run by the manager.
+- **21 Dec files:** the owner's two ZIPs hold all 116 November files of six houses, but 16 of Bandhan's 77.
