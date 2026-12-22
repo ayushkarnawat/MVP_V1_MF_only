@@ -67,7 +67,7 @@ def test_f2_later_file_only_fills_gaps(...):              # fund A in both files
 - [ ] **Step 3:** Run, expect FAIL. Then implement:
   - F1: only when day, month and a `20\d{2}` year are all present, accept any characters after the year. The two-digit-year branch keeps today's `(?!\d)`.
   - F1 report: `_fetch_dated_records` counts records it drops for having no date. If a house listed files and every one was dropped, the cause is `date_not_readable`, not `no_file_found_after_deadline`.
-  - F2: `SINGLE_WORKBOOK_MULTI_SHEET` means "one file holds many schemes". The first listed file of the month behaves as today. A later one is opened only while the house still has a live fund without a WRITTEN batch for that month, and it writes only such funds: 19 houses have this shape, and a page may list a corrected file above the older version, which must never win. Do it with an optional `needs_more: Callable[[], bool] | None = None` argument on `_iter_located_files` (None keeps today's break) and `LocatedFile.fill_gaps_only: bool = False`, set on every file after the first listed, also when the first was skipped as already written. `_locate_axis` passes `keep_all=False` on purpose: keep that.
+  - F2: `SINGLE_WORKBOOK_MULTI_SHEET` means "one file holds many schemes". The first listed file of the month behaves as today. A later one is opened only while the house still has a live fund without a WRITTEN batch for that month, and it writes only such funds, only for the exact month-end being collected, and never a fund whose first file failed its check: 19 houses have this shape, and a page may list a corrected file above the older version, which must never win. Do it with an optional `needs_more: Callable[[], bool] | None = None` argument on `_iter_located_files` (None keeps today's break) and `LocatedFile.fill_gaps_only: bool = False`, set on every file after the first listed, also when the first was skipped as already written. `_locate_axis` passes `keep_all=False` on purpose: keep that.
 - [ ] **Step 4:** Run both new groups and `TA/test_portfolio_disclosure_client.py`, expect PASS. Commit `disclosures: read SBI's date, open every file of the month (F1, F2)`.
 
 ### Task R1-2: Any house can be loaded by hand; Bandhan's page; keep the files (F3, F10, F11)
@@ -188,7 +188,7 @@ def test_f6_28_february_2027(): ...                          # also a Sunday; 26
 
 **Files:** Modify `A/amfi_factsheet_client.py` (`looks_like_current_factsheet` 590, `refresh_fund_managers` 1120), `scripts/jobs/refresh_fund_managers_monthly.py`, `deploy/leapswitch/crontab.leapswitch`, `job_catalog.py:99`. Test `TA/test_amfi_factsheet_client.py`.
 
-**Produces:** `looks_like_current_factsheet(..., required_month: date | None = None)`: when given (a month end), the "as on" date must fall in that month, else `(False, "stale_month")`. `refresh_fund_managers(db, today: date | None = None)`. `factsheet_reference_period(period: date) -> date` (first day of the next month). `house_has_factsheet(db, amc_name, reference_period) -> bool`.
+**Produces:** `looks_like_current_factsheet(..., required_month: date | None = None)`: when given (a month end), an "as on" date before that month gives `(False, "stale_month")`; a later date passes, because some houses print a riskometer or NAV date of the new month in the right file. `refresh_fund_managers(db, today: date | None = None)`. `factsheet_reference_period(period: date) -> date` (first day of the next month). `house_has_factsheet(db, amc_name, reference_period) -> bool`.
 
 - [ ] **Step 1: Failing tests**
 
@@ -270,7 +270,7 @@ async def test_changed_page_count_starts_again(): assert calls == [1, 2, 3, 4, 5
 async def test_partial_run_never_clears_a_ratio(): assert ter_of(unseen_scheme) == Decimal("0.52")
 def test_alert_after_three_incomplete_days(): assert degraded_calls == [("Expense ratios", "incomplete", "01-2027")]
 ```
-- [ ] **Step 2:** FAIL, implement, PASS. One page at a time, one second apart. On 429 wait `Retry-After` (default 60, cap 300 seconds), at most 20 minutes of waiting a run, then stop and keep what came. `pages_failed` counts every page still missing. Another error on one page is counted and the next page is asked. Stored pages older than three days are ignored. A partial run saves matched funds and skips `_mark_checked_no_match`.
+- [ ] **Step 2:** FAIL, implement, PASS. One page at a time, one second apart. On 429 wait `Retry-After` (default 60, cap 300 seconds), at most 20 minutes of waiting a run, then stop and keep what came. `pages_failed` counts every page still missing. Another error on one page is counted and the next page is asked. Stored pages older than three days, or left by an earlier complete run, are ignored. A partial run saves matched funds; a partial or resumed run skips `_mark_checked_no_match`.
 - [ ] **Step 3:** Commit `ter: one page at a time, honour 429, continue the next day`.
 
 ### Task R2-6: Gold rate fills its own gaps (section 13) — by 20 January
