@@ -21,6 +21,7 @@ BODY = {'kind': 'holdings', 'amc_name': 'HDFC Mutual Fund', 'period': '2026-11-3
 ADDRESSES = [('GET', '/due'), ('POST', '/intakes'), ('GET', '/intakes'),
              ('GET', '/intakes/1'), ('POST', '/intakes/1/files'),
              ('DELETE', '/intakes/1/files/' + 'a' * 64), ('POST', '/intakes/1/cancel'),
+             ('POST', '/intakes/1/check'), ('POST', '/intakes/1/save'), ('POST', '/intakes/1/remove'),
              ('GET', '/collectors'), ('POST', '/collectors'), ('DELETE', '/collectors/00000000-0000-0000-0000-000000000000')]
 
 
@@ -159,3 +160,81 @@ def test_admin_source_and_missing_intake_errors(api):
     assert api.client.post(BASE + '/intakes', json={**BODY, 'source': 'extension'}).status_code == 422
     response = api.client.get(BASE + '/intakes/999')
     assert (response.status_code, response.json()) == (404, {'detail': 'intake_not_found'})
+
+
+@pytest.mark.parametrize('body', [{}, {'reason': ''}, {'reason': '  '}, {'reason': 'x' * 501},
+                                {'reason': None}, {'reason': 123}, {'reason': []}])
+def test_remove_validates_reason_before_service(api, monkeypatch, body):
+    from app.services.intake import run
+    def unexpected(*a, **kw):
+        pytest.fail('Invalid reason reached remove service')
+    monkeypatch.setattr(run, 'remove', unexpected)
+    assert api.client.post(BASE + '/intakes/1/remove', json=body).status_code == 422
+
+
+@pytest.mark.parametrize('prefix', [BASE, COLLECTOR])
+def test_check_save_full_path_and_admin_remove(api, monkeypatch, prefix):
+    from sqlalchemy.orm import sessionmaker
+    from app.services.intake import run
+    from app.services.analytics import portfolio_disclosure_manual as manual
+    from tests.services.analytics.test_portfolio_disclosure_manual import seed, _dated_workbook
+    from tests.services.intake.test_actions import direct_worker
+    seed(api.db, amc='HDFC Mutual Fund')
+    monkeypatch.setattr(settings, 'intake_auto_save', False)
+    monkeypatch.setattr(run, 'SessionLocal', sessionmaker(bind=api.db.get_bind()))
+    monkeypatch.setattr(manual.client, 'save_raw_disclosure', lambda *a: True)
+    monkeypatch.setattr(run.run_now, 'dispatch', direct_worker)
+    if prefix == COLLECTOR:
+        api.client.cookies.clear()
+        api.client.headers['Authorization'] = f'Collector {api.key}'
+    body = BODY
+    started = api.client.post(prefix + '/intakes', json=body)
+    assert started.status_code == 201
+    id = Intake.model_validate(started.json()).id
+    path = prefix + f'/intakes/{id}'
+    for number in (1, 2):
+        data = _dated_workbook('30 November 2026') + bytes([number])
+        response = api.client.post(path + '/files', files={'file': (f'portfolio{number}.xlsx', data)})
+        assert response.status_code == 200
+        assert len(UploadResult.model_validate(response.json()).intake.files) == number
+    checked = api.client.post(path + '/check')
+    assert checked.status_code == 202 and Intake.model_validate(checked.json()).status == 'ready'
+    assert Intake.model_validate(api.client.get(path).json()).result.matched == 2
+    saved = api.client.post(path + '/save')
+    assert saved.status_code == 202
+    assert Intake.model_validate(saved.json()).saved_by_name == api.admin.name
+    closed = api.client.post(path + '/save')
+    assert (closed.status_code, closed.json()) == (409, {'detail': 'intake_closed'})
+    api.client.headers.pop('Authorization', None)
+    if prefix == COLLECTOR:
+        now = datetime.now(timezone.utc)
+        session, _ = start_pending(api.db, api.admin, ip='192.0.2.7', user_agent='Test', now=now)
+        api.client.cookies.set(ADMIN_COOKIE, promote(api.db, session, 'active', now=now))
+        api.db.commit()
+    assert [i['status'] for i in api.client.get(BASE + '/intakes?period=2026-11-30').json()] == ['saved']
+    removed = api.client.post(BASE + f'/intakes/{id}/remove', json={'reason': '  Wrong upload  '})
+    assert removed.status_code == 200
+    shape = Intake.model_validate(removed.json())
+    assert (shape.status, shape.removed_reason) == ('removed', 'Wrong upload')
+    assert [i['status'] for i in api.client.get(BASE + '/intakes?period=2026-11-30').json()] == ['removed']
+
+
+@pytest.mark.parametrize('prefix', [BASE, COLLECTOR])
+def test_action_conflict_and_unavailable_http_errors(api, monkeypatch, prefix):
+    from app.services.intake import run
+    from app.models.pipelines import PipelineIntake
+    if prefix == COLLECTOR:
+        api.client.cookies.clear()
+        api.client.headers['Authorization'] = f'Collector {api.key}'
+    started = api.client.post(prefix + '/intakes', json=BODY).json()
+    path = prefix + f'/intakes/{started["id"]}'
+    def unavailable(*a):
+        raise run.run_now.DispatchError('unavailable')
+    monkeypatch.setattr(run.run_now, 'dispatch', unavailable)
+    response = api.client.post(path + '/check')
+    assert (response.status_code, response.json()) == (503, {'detail': 'worker_unavailable'})
+    assert api.db.get(PipelineIntake, started['id']).status == 'open'
+    monkeypatch.setattr(run.run_now, 'dispatch', lambda *a: None)
+    assert api.client.post(path + '/check').status_code == 202
+    response = api.client.post(path + '/save')
+    assert (response.status_code, response.json()) == (409, {'detail': 'check_out_of_date'})

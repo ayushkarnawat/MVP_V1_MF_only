@@ -94,6 +94,16 @@ def test_by_hand_houses_are_always_listed(ctx, monkeypatch):
         (HSBC, 'holdings'), (HSBC, 'factsheet'), (ITI, 'holdings')]
 
 
+def test_due_status_is_unchanged_when_stopped_check_is_opened(ctx):
+    scheme(ctx)
+    row = intake(ctx, status='checking')
+    before = listing(ctx).items[0]
+    opened = service().to_contract(ctx[0], row)
+    assert (opened.status, opened.error) == ('open', 'check_stopped')
+    after = listing(ctx).items[0]
+    assert (before.status, before.intake_id) == (after.status, after.intake_id) == ('late', row.id)
+
+
 def test_automatic_house_appears_only_when_late_or_failed(ctx):
     scheme(ctx, SBI)
     assert listing(ctx).items == []

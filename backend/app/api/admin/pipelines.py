@@ -4,21 +4,22 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, UploadFile
 from fastapi.routing import APIRoute
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from app.api.admin.deps import require_admin
 from app.db.session import get_db
 from app.models.admin import AdminUser
 from app.schemas.pipelines import CollectorDevice, DueList, Intake, Kind, Sha256, Source, UploadResult
-from app.services.intake import devices, due, files, intakes
+from app.services.intake import devices, due, files, intakes, run
 
 
 def intake_http_error(error: files.IntakeError) -> HTTPException:
     status = {'invalid_intake': 422, 'intake_not_found': 404, 'file_too_large': 413,
               'file_type_not_allowed': 415, 'intake_closed': 409, 'check_out_of_date': 409,
-              'storage_unavailable': 503, 'worker_unavailable': 503}[error.code]
-    return HTTPException(status_code=status, detail=error.code)
+              'storage_unavailable': 503, 'worker_unavailable': 503,
+              'permission_denied': 403, 'reason_required': 422, 'invalid_action': 422}.get(error.code, 500)
+    return HTTPException(status_code=status, detail='intake_error' if status == 500 else error.code)
 
 
 class IntakeRoute(APIRoute):
@@ -58,6 +59,10 @@ class CollectorStartIntake(BaseModel):
     amc_name: str
     period: date
     source: Source = 'extension'
+
+
+class RemoveIntake(BaseModel):
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500, strict=True)]
 
 
 class ConnectCollector(BaseModel):
@@ -121,6 +126,24 @@ def cancel_intake(id: int, db: Database, admin: Admin) -> Intake:
     row = intakes.get(db, id)
     intakes.cancel(db, admin, row)
     return due.to_contract(db, row)
+
+
+@router.post('/intakes/{id}/check', response_model=Intake, status_code=202)
+def check_intake(id: int, db: Database, admin: Admin) -> Intake:
+    run.queue_action(db, admin, id, 'check')
+    return due.to_contract(db, intakes.get(db, id))
+
+
+@router.post('/intakes/{id}/save', response_model=Intake, status_code=202)
+def save_intake(id: int, db: Database, admin: Admin) -> Intake:
+    run.queue_action(db, admin, id, 'save')
+    return due.to_contract(db, intakes.get(db, id))
+
+
+@router.post('/intakes/{id}/remove', response_model=Intake, status_code=200)
+def remove_intake(id: int, body: RemoveIntake, db: Database, admin: Admin) -> Intake:
+    run.remove(db, admin, id, body.reason)
+    return due.to_contract(db, intakes.get(db, id))
 
 
 @router.get('/collectors', response_model=list[CollectorDevice])
