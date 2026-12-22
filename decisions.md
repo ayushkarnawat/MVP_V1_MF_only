@@ -1219,3 +1219,10 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Owner:** Q14 a (write to the blocked houses; owner and manager do the mailing while A1 and A2 are built). Q16 b (no vendor quotes now). Q30: the Admin panel holds A2 as well as A1. Q40: no "download all" button, a person clicks each file; look again after the first round.
 - **Orchestrator (how Q30 is met, can be overturned):** the Chrome side panel stays, and the Admin page gets the same panel with two tabs, Collect (A2, reads new files from `Downloads/Unifolio`, no extension) and Drop files (A1). A web page cannot see which site a file came from, so there the checks rely on the house, date and schemes inside the file. Folder reading in the Admin page joins the real-Chrome test (R3-0).
 - **Left for the owner:** Q36, Q38.
+
+## 2026-12-22 (evening): server browser, November catch-up, January checks (AMC plan v13)
+- **Owner:** build the server's own browser now if it can work, as a fallback beside A1; A2 stays the main route. Bring November and December fully up to date with the fixed code, including files already loaded. Add dated January QA reminders.
+- **Changes a documented rule, not applied yet:** ADR-023 point 2 says "no headless browser in the disclosure engine (12 Oct)". It gets a dated amendment in the same change as release R2-d. The rule against working around a refusal stays: the browser keeps its own name, and stops at 401, 403, 406, 429, a human check, a login or a declaration.
+- **Tested 22 Dec from a laptop only:** files fetched for Angel One, Bajaj, JM (holdings and factsheet) and HDFC factsheets. Pages opened for Trust, ICICI, Axis, HSBC. Refused: Kotak (captcha), WhiteOak (403). **Not proven from the VM's address;** one read-only VM check comes before any code.
+- **Orchestrator (can be overturned):** F9 and F11 move into R1, so the 21 Dec files are loaded again only once, after F5. January reminders use the existing `admin_reminders` table (migration 0101; the Collector's tables become 0102), no new Admin screen. November fund scores are not recalculated.
+- **Left for the owner:** Q36, Q38.
