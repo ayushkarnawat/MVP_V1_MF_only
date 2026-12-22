@@ -16,6 +16,17 @@ from app.services.auth.device_info import get_client_ip
 ANY_ADMIN = "any"
 
 
+def check_admin_ip(request: Request) -> None:
+    if settings.admin_ip_allowlist:
+        try:
+            address = ip_address(get_client_ip(request))
+            allowed = any(address in ip_network(network.strip()) for network in settings.admin_ip_allowlist.split(","))
+        except (ValueError, TypeError):
+            allowed = False
+        if not allowed:
+            raise HTTPException(status_code=403, detail="ip_not_allowed")
+
+
 def require_admin(permission: str, *, touch: bool = True) -> Callable[..., AdminUser]:
     def dependency(request: Request, db: Session = Depends(get_db)) -> AdminUser:
         token = request.cookies.get(session.ADMIN_COOKIE)
@@ -25,14 +36,7 @@ def require_admin(permission: str, *, touch: bool = True) -> Callable[..., Admin
         row = session.resolve(db, token, now=now, touch=False)
         if row is None or row.stage != "active":
             raise HTTPException(status_code=401, detail="unauthorized")
-        if settings.admin_ip_allowlist:
-            try:
-                address = ip_address(get_client_ip(request))
-                allowed = any(address in ip_network(network.strip()) for network in settings.admin_ip_allowlist.split(","))
-            except (ValueError, TypeError):
-                allowed = False
-            if not allowed:
-                raise HTTPException(status_code=403, detail="ip_not_allowed")
+        check_admin_ip(request)
         admin = db.get(AdminUser, row.admin_id, populate_existing=True)
         if admin is None or admin.status != "active":
             raise HTTPException(status_code=401, detail="unauthorized")

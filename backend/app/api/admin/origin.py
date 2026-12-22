@@ -28,6 +28,18 @@ class AdminOriginMiddleware:
             if len(hosts) != 1 or hosts[0].lower() != urlsplit(settings.admin_origin).netloc.lower():
                 await JSONResponse({"detail": "Not Found"}, status_code=404)(scope, receive, private_send)
                 return
+        if scope["path"].startswith("/admin/api/collector/"):
+            expected = settings.collector_extension_origin
+            if (not expected or b"%" in scope.get("raw_path", b"")
+                    or ".." in scope["path"] or "//" in scope["path"]):
+                await JSONResponse({"detail": "Not Found"}, status_code=404)(scope, receive, private_send)
+                return
+            origins = headers.getlist("origin")
+            if ((scope["method"] in {"POST", "PUT", "PATCH", "DELETE"} or origins)
+                    and origins != [expected]):
+                await JSONResponse({"detail": "origin_denied"}, status_code=403)(scope, receive, private_send)
+                return
+        elif settings.admin_origin:
             # Browsers send Origin without a trailing slash; the start-up check accepts
             # ADMIN_ORIGIN with one, so compare without it.
             expected = settings.admin_origin[:-1] if settings.admin_origin.endswith("/") else settings.admin_origin

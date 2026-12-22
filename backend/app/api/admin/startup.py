@@ -1,10 +1,15 @@
 from ipaddress import ip_network
+import re
 from urllib.parse import urlsplit
 
 from app.config import Settings
 
 
 def assert_admin_config(settings: Settings) -> None:
+    if settings.collector_extension_origin and re.fullmatch(
+        r"chrome-extension://[a-p]{32}", settings.collector_extension_origin
+    ) is None:
+        raise RuntimeError("Refusing to start: COLLECTOR_EXTENSION_ORIGIN must be a Chrome extension origin.")
     if settings.environment == "development":
         return
     origin = settings.admin_origin

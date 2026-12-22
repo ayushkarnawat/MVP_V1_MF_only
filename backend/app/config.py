@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     auth_guard_window_minutes: int = 10
 
     admin_origin: str = ""
+    collector_extension_origin: str = ""
     admin_hash_pepper: str = ""
     admin_worker_token: str = ""
     admin_ip_allowlist: str = ""
