@@ -48,7 +48,7 @@ from app.services.analytics.portfolio_disclosure_parsing import (
 from app.services.analytics.portfolio_disclosure_resolvers import (
     AMC_DISCLOSURE_RESOLVERS, DisclosureFileShape, DisclosureResolverEntry, DisclosureResolverKind,
 )
-from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch
+from app.services.analytics.portfolio_disclosure_writer import batch_failed, write_disclosure_batch
 from app.services.analytics.debt_file_alerts import debt_house_alerts
 from app.services.analytics.portfolio_disclosure_retention import archive_failed_file
 from app.services.import_.file_storage import build_s3_client
@@ -1650,10 +1650,10 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                             DisclosureBatch.scheme_id.in_([scheme.id for scheme in family.schemes]),
                                             DisclosureBatch.as_of_date == file.as_of_date).all()
                                         for batch in batches:
-                                            if batch.status is DisclosureBatchStatus.FAILED:
+                                            if batch_failed(batch):
                                                 file_failed = True
                                                 failed_batches.append(batch)
-                                        if any(batch.status is DisclosureBatchStatus.FAILED for batch in batches):
+                                        if any(batch_failed(batch) for batch in batches):
                                             _alert(amc_name, 'failed_sum_check', f'file={file.source_url} sheet={sheet.sheet_name}')
                         except Exception as exc:
                             file_failed = True
@@ -1667,6 +1667,10 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                 urllib.parse.unquote(urllib.parse.urlsplit(file.source_url).path.rsplit('/', 1)[-1]))
                             for batch in failed_batches:
                                 batch.raw_file_reference = location
+                        if failed_batches and not written_this_file:
+                            # Nothing in the file could be used; without this the log says "nothing new".
+                            failed = True
+                            failure_causes.append('failed_sum_check')
                         written_this_amc += written_this_file
                         del file
                     if unmatched_names:
