@@ -65,6 +65,51 @@ def test_september_factsheet_keeps_footer_priority_in_october(db_session):
 from scripts.jobs import import_manual_fund_managers as cli
 
 
+def test_detailed_factsheets_bad_file_does_not_stop_good_file(db_session, monkeypatch):
+    from app.models.reference import SchemeFundManager, Scheme
+    from app.services.analytics.fund_manager_layouts import SchemePage
+    scheme = Scheme(name='HDFC Synthetic Fund - Direct Growth', base_name='HDFC Synthetic Fund',
+                    amc_name='HDFC Mutual Fund', sebi_category='Equity')
+    db_session.add(scheme)
+    db_session.commit()
+    def extract(data):
+        if data == b'bad':
+            raise ValueError('private error')
+        return ['As on November 30, 2026\nHDFC Synthetic Fund']
+    monkeypatch.setattr(cli, 'extract_page_text', extract)
+    monkeypatch.setattr(cli, 'extract_page_words', lambda data: [[]])
+    monkeypatch.setitem(cli.LAYOUTS, 'hdfc', lambda page: SchemePage('HDFC Synthetic Fund', [{'name': 'Invented Manager'}]))
+    result = cli.import_factsheets(db_session, 'HDFC Mutual Fund', [('bad.pdf', b'bad'), ('good.pdf', b'%PDF')],
+        period=date(2026, 11, 30), today=date(2027, 2, 1), quiet=True)
+    assert [o.result for o in result.outcomes] == ['unreadable', 'ok']
+    assert result.outcomes[0].reason == 'unreadable'
+    assert result.matched == 1
+    assert db_session.query(SchemeFundManager).one().reference_period == date(2026, 12, 1)
+    db_session.rollback()
+    assert db_session.query(SchemeFundManager).count() == 0
+
+
+def test_detailed_quiet_does_not_send_missing_valuation_alert(db_session, monkeypatch):
+    from app.models.reference import Scheme, SchemeReportedValuation
+    from app.services.analytics import amfi_factsheet_client as client
+    from app.services.analytics.fund_manager_layouts import SchemePage
+    from decimal import Decimal
+    scheme = Scheme(name='HDFC Synthetic Fund', base_name='HDFC Synthetic Fund', amc_name='HDFC Mutual Fund', sebi_category='Equity')
+    db_session.add(scheme)
+    db_session.flush()
+    db_session.add(SchemeReportedValuation(scheme_id=scheme.id, reference_period=date(2026, 11, 1),
+        metric='pe', value=Decimal('20'), basis='not_stated', method='factsheet', source_file='old.pdf', page=1))
+    db_session.commit()
+    monkeypatch.setattr(cli, 'extract_page_text', lambda data: ['As on November 30, 2026'])
+    monkeypatch.setattr(cli, 'extract_page_words', lambda data: [[]])
+    monkeypatch.setitem(cli.LAYOUTS, 'hdfc', lambda page: SchemePage('HDFC Synthetic Fund', [{'name': 'Invented Manager'}]))
+    alerts = []
+    monkeypatch.setattr(client, '_alert', lambda *a: alerts.append(a))
+    cli.import_factsheets(db_session, 'HDFC Mutual Fund', [('good.pdf', b'%PDF')],
+        period=date(2026, 11, 30), today=date(2026, 12, 3), quiet=True)
+    assert alerts == []
+
+
 def test_without_the_flag_an_automatic_house_is_still_refused():
     with pytest.raises(SystemExit):
         cli.run(db=None, amc_name="Nippon India Mutual Fund", pdfs=[], today=date(2026, 10, 12))

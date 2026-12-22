@@ -117,7 +117,7 @@ _job_submissions: set[int] = set()
 
 
 def _catalogue_command(body: WorkerJobRequest) -> list[str]:
-    spec = run_now.catalogue_job(body.job)
+    spec = run_now.catalogue_job(body.job, internal=True)
     values = run_now.decode_params(spec, body.params)
     argv = run_now.command(spec, values, body.dry_run)
     with SessionLocal() as db:
@@ -141,7 +141,7 @@ def _run_catalogue_job(body: WorkerJobRequest) -> None:
             argv = _catalogue_command(body)
         except (ValueError, run_now.RunDenied, run_now.RunConflict):
             return
-        spec = run_now.catalogue_job(body.job)
+        spec = run_now.catalogue_job(body.job, internal=True)
         try:
             result = subprocess.run(argv, capture_output=True, text=True, timeout=spec.expected_minutes * 3 * 60,
                                     env={**os.environ, "JOB_EXECUTION_ID": str(body.execution_id)})
