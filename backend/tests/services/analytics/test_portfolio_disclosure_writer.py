@@ -192,7 +192,7 @@ def test_allowlisted_real_source_totals_still_fail_the_writer_band(db_session, c
     assert db_session.query(SchemeHolding).filter_by(batch_id=batch.id).count() == len(sheet.holdings)
 
 
-def test_fix_l3_failed_reparse_replaces_written_rows_and_updates_amc(db_session):
+def test_f5_failed_reparse_keeps_written_rows(db_session):
     from dataclasses import replace
     family = _family(db_session, n_plans=1)
     args = (db_session, family, date(2026, 9, 30))
@@ -206,9 +206,106 @@ def test_fix_l3_failed_reparse_replaces_written_rows_and_updates_amc(db_session)
     db_session.commit()
     batch = db_session.query(DisclosureBatch).one()
     assert batch.id == batch_id
-    assert batch.amc_name == "Correct AMC"
+    assert batch.amc_name == "Old AMC"
+    assert batch.status is DisclosureBatchStatus.WRITTEN
+    assert batch.source_url == "https://example.test/old.xls"
+    assert db_session.query(SchemeHolding).filter_by(batch_id=batch.id).count() == len(_HOLDINGS)
+    from app.services.analytics.portfolio_disclosure_writer import batch_failed
+    assert batch_failed(batch)
+
+
+@pytest.mark.parametrize("failure", ["weights", "sheet", "empty"])
+def test_f5_good_then_bad_keeps_the_good_rows(db_session, failure):
+    from dataclasses import replace
+    from app.models.reference import SchemeReportedValuation
+    family = _debt_write(db_session)
+    db_session.commit()
+    batches = db_session.query(DisclosureBatch).all()
+    before = [(b.id, b.amc_name, b.source_url, b.written_at, b.match_method,
+               b.match_confidence, b.raw_file_reference) for b in batches]
+    holding_ids = {h.id for h in db_session.query(SchemeHolding)}
+    valuations = {(v.id, v.value, v.method, v.source_file, v.parsed_at)
+                  for v in db_session.query(SchemeReportedValuation)}
+    prior_errors = [{"kept_previous": True, "failed_source_url": "https://example.test/prior.xls"}]
+    for batch in batches:
+        batch.parse_errors = prior_errors
+    errors = [{"error": "sheet"}] if failure == "sheet" else None
+    holdings = ([] if failure == "empty" else
+                [replace(_HOLDINGS[0], pct_to_nav=Decimal(40))] if failure == "weights" else _HOLDINGS)
+    written = write_disclosure_batch(db_session, family, date(2026, 9, 30), "Changed AMC",
+        "https://example.test/bad.xls", holdings, "FUZZY", Decimal("0.8"), parse_errors=errors)
+    db_session.commit()
+    assert written == 0
+    assert all(b.status is DisclosureBatchStatus.WRITTEN for b in batches)
+    assert [(b.id, b.amc_name, b.source_url, b.written_at, b.match_method,
+             b.match_confidence, b.raw_file_reference) for b in batches] == before
+    assert {h.id for h in db_session.query(SchemeHolding)} == holding_ids
+    assert {(v.id, v.value, v.method, v.source_file, v.parsed_at)
+            for v in db_session.query(SchemeReportedValuation)} == valuations
+    expected = list(errors or [])
+    if failure != "sheet":
+        expected.append({"error": "weights", "our_total": "40" if failure == "weights" else "0",
+                         "file_total": None, "rule": "90-101"})
+    expected.append({"kept_previous": True, "failed_source_url": "https://example.test/bad.xls"})
+    from app.services.analytics.portfolio_disclosure_writer import batch_failed
+    assert all(b.parse_errors == expected and batch_failed(b) for b in batches)
+    assert prior_errors == [{"kept_previous": True, "failed_source_url": "https://example.test/prior.xls"}]
+    assert errors == ([{"error": "sheet"}] if failure == "sheet" else None)
+
+
+def test_f5_bad_then_good_saves_the_good_rows(db_session):
+    family = _family(db_session, n_plans=1)
+    args = (db_session, family, date(2026, 9, 30), family.amc_name)
+    write_disclosure_batch(*args, "https://example.test/bad.xls", [], "EXACT", Decimal(1))
+    batch = db_session.query(DisclosureBatch).one()
+    batch_id = batch.id
     assert batch.status is DisclosureBatchStatus.FAILED
-    assert db_session.query(SchemeHolding).filter_by(batch_id=batch.id).count() == 1
+    write_disclosure_batch(*args, "https://example.test/good.xls", _HOLDINGS, "EXACT", Decimal(1))
+    assert batch.id == batch_id and batch.status is DisclosureBatchStatus.WRITTEN
+    assert batch.parse_errors is None
+    assert db_session.query(SchemeHolding).filter_by(batch_id=batch.id).count() == len(_HOLDINGS)
+
+
+def test_f5_good_then_better_replaces(db_session):
+    from dataclasses import replace
+    family = _family(db_session, n_plans=1)
+    args = (db_session, family, date(2026, 9, 30), family.amc_name)
+    write_disclosure_batch(*args, "https://example.test/good.xls", _HOLDINGS, "EXACT", Decimal(1))
+    better = [replace(_HOLDINGS[0], pct_to_nav=Decimal(100))]
+    assert write_disclosure_batch(*args, "https://example.test/better.xls", better, "EXACT", Decimal(1)) == 1
+    batch = db_session.query(DisclosureBatch).one()
+    assert batch.source_url == "https://example.test/better.xls"
+    assert batch.parse_errors is None
+    assert db_session.query(SchemeHolding).filter_by(batch_id=batch.id).one().pct_to_nav == Decimal(100)
+    from app.services.analytics.portfolio_disclosure_writer import batch_failed
+    assert not batch_failed(batch)
+
+
+@pytest.mark.parametrize("declared,rule", [(Decimal("100.0"), "declared±1.5"), (None, "90-101")])
+def test_f9_failed_fund_stores_both_totals(db_session, declared, rule):
+    from dataclasses import replace
+    family = _family(db_session, n_plans=1)
+    errors = [{"error": "sheet"}]
+    write_disclosure_batch(db_session, family, date(2026, 9, 30), family.amc_name,
+        "https://example.test/bad.xls", [replace(_HOLDINGS[0], pct_to_nav=Decimal("88.4"))],
+        "EXACT", Decimal(1), parse_errors=errors, declared_total=declared)
+    batch = db_session.query(DisclosureBatch).one()
+    assert batch.status is DisclosureBatchStatus.FAILED
+    assert batch.parse_errors == [{"error": "sheet"}, {"error": "weights", "our_total": "88.4",
+        "file_total": "100.0" if declared is not None else None, "rule": rule}]
+    assert errors == [{"error": "sheet"}]
+    from app.services.analytics.portfolio_disclosure_writer import batch_failed
+    assert batch_failed(batch)
+
+
+def test_f9_good_fund_stores_nothing(db_session):
+    family = _family(db_session, n_plans=1)
+    write_disclosure_batch(db_session, family, date(2026, 9, 30), family.amc_name,
+        "https://example.test/good.xls", _HOLDINGS, "EXACT", Decimal(1))
+    batch = db_session.query(DisclosureBatch).one()
+    assert batch.parse_errors is None
+    from app.services.analytics.portfolio_disclosure_writer import batch_failed
+    assert not batch_failed(batch)
 
 
 def _debt_write(db, *, footer=None, period=date(2026, 9, 30), family=None):
