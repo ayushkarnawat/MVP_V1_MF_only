@@ -270,7 +270,7 @@ async def test_changed_page_count_starts_again(): assert calls == [1, 2, 3, 4, 5
 async def test_partial_run_never_clears_a_ratio(): assert ter_of(unseen_scheme) == Decimal("0.52")
 def test_alert_after_three_incomplete_days(): assert degraded_calls == [("Expense ratios", "incomplete", "01-2027")]
 ```
-- [ ] **Step 2:** FAIL, implement, PASS. One page at a time, one second apart. On 429 wait `Retry-After` (default 60, cap 300 seconds), at most 20 minutes of waiting a run, then stop and keep what came. Stored pages older than three days are ignored. A partial run saves matched funds and skips `_mark_checked_no_match`.
+- [ ] **Step 2:** FAIL, implement, PASS. One page at a time, one second apart. On 429 wait `Retry-After` (default 60, cap 300 seconds), at most 20 minutes of waiting a run, then stop and keep what came. `pages_failed` counts every page still missing. Another error on one page is counted and the next page is asked. Stored pages older than three days are ignored. A partial run saves matched funds and skips `_mark_checked_no_match`.
 - [ ] **Step 3:** Commit `ter: one page at a time, honour 429, continue the next day`.
 
 ### Task R2-6: Gold rate fills its own gaps (section 13) — by 20 January
