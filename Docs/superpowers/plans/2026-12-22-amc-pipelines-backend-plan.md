@@ -303,7 +303,7 @@ def test_alert_after_three_incomplete_days(): assert degraded_calls == [("Expens
 
 ### Task R2-9: Server browser (section 8A) — Opus review — by 10 January
 
-**Precondition:** the manager's `server_browser_check.py` result from the VM. Only rows marked WORKS are built. From the laptop these worked: Angel One, Bajaj, JM holdings, JM factsheet, HDFC factsheet, Mahindra, Bandhan's debt workbook. If a house does not work on the VM, it stays on the Collector list.
+**Scope, from the manager's check on the VM (22 Dec 2026, 16:14 IST):** build three only: HDFC factsheets (2 files), Mahindra Manulife holdings (1), Bandhan's debt workbook (1 of Bandhan's 77: it goes through the gap-filling path, and the house stays on the due list for the other 76). JM holdings and factsheet, Angel One, Bajaj and Trust refused the server (403 or 406): no `ServerBrowserSpec` for them. ICICI, Axis and Bandhan's 76 files only opened, and HSBC timed out: later.
 
 **Files:** Create `A/server_browser.py`, `tests/services/analytics/test_server_browser.py`, `tests/fixtures/server_browser/<house>.html`. Modify `A/portfolio_disclosure_resolvers.py`, `A/fund_manager_resolvers.py`, both refresh clients, `app/config.py`, `Docs/adr/ADR-023-Reference-Data-Sourcing-Policy.md` (dated amendment, same change).
 
@@ -343,7 +343,7 @@ def test_bandhan_key_is_never_in_logs_or_result(caplog): ...
 def test_browser_name_is_not_changed(): assert launch_kwargs.get("user_agent") is None
 def test_files_go_through_import_manual_files(): ...
 ```
-- [ ] **Step 2:** FAIL, implement, PASS. Take the working click steps per house from `scripts/audit_pipelines/server_browser_check.py`; one fresh browser per house, one house at a time. `robots.txt` is read first and a disallowed page is `REFUSED`. Mahindra: `Agree("I AM NOT A US PERSON/RESIDENT OF CANADA")`, exact text only; it stays blocked until the manager has confirmed the statement is true for the company. Visits are counted from the job's own records in `degraded_parts` and `disclosure_batches`; no new table.
+- [ ] **Step 2:** FAIL, implement, PASS. Take the working click steps per house from `scripts/audit_pipelines/server_browser_check.py`; one fresh browser per house, one house at a time. `robots.txt` is read first and a disallowed page is `REFUSED`. Mahindra: `Agree("I AM NOT A US PERSON/RESIDENT OF CANADA")`, exact text only. The manager confirmed on 22 Dec 2026 that the statement is true for the company. Visits are counted from the job's own records in `degraded_parts` and `disclosure_batches`; no new table.
 - [ ] **Step 3:** `REFUSED` and `CHANGED` report through `report_house` (`refused`, `could_not_read`) and leave the house on the due list.
 - [ ] **Step 4:** Commit `disclosures: server browser for houses that need a real page, off by default (8A)`. Opus reviews the refusal paths only.
 

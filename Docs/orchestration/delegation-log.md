@@ -1040,3 +1040,5 @@ Wave 0 done. Base dc50108f on gold-dispersion-rc7. Handoffs c1-run1..c3-run2 and
 - c2 R2-4: no findings. Open: compare `expected_minutes` with 30 days of real durations before Release 2.
 - c3 R2-5: Claude and the review found stored pages of a complete run could be reused; fixed with tests. Accepted Low: in a partial run an older dated row can stand until the next complete run.
 - Next: c1-run2 (R1-2), c2-run3 (R2-2, started early), c3-run2 (R2-7).
+- 22 Dec, U1, U5a, U6 (Antigravity): 60 tests, types, lint and guards passed on the first run. The comparison with the drawings found what tests cannot see: grey table text drawn black, button rows 8 px short, one badge colour in dark, the dialog's edge and shadow, and the focused Reason box without a border (a global style in `index.css`). Fixed by Claude; light and dark now match. Accepted: buttons in table rows are centred, the drawing has them 4 px higher. Merged on `batch/amc-r3-red`.
+- Next Antigravity packets: U3 and U4. The lessons above are now in the packet tool's house rules.

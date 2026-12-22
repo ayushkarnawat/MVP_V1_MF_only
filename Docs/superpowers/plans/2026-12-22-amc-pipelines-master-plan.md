@@ -58,9 +58,9 @@ Capacity is seven lanes at a time: three Codex, four Antigravity (owner, 22 Dec)
 **Runs:** Codex 19 (8, 6, 5, 0), Antigravity 7 (0, 3, 3, 1): 26, plus corrections (two at most each). R2-8 is Claude's own. One run is one handoff or packet.
 
 **What must be finished before a run starts** (beyond the order inside its lane):
-- R2-1: Release 1 merged. R2-2 only needs R2-4 (it touches no file of Release 1 except one catalogue and crontab line), so it starts on 22 Dec. R2-3: R2-1 and R2-2. R2-9: R2-3, and the manager's VM result; if that is late, R2-9 moves to wave 3 behind R3-2, and nothing else waits.
+- R2-1: Release 1 merged. R2-2 only needs R2-4 (it touches no file of Release 1 except one catalogue and crontab line), so it starts on 22 Dec. R2-3: R2-1 and R2-2. R2-9: R2-3 (the manager's VM result came on 22 Dec: three items work).
 - R3-1: M-2. R3-3: R3-1. R3-2: R3-1 and R2-3. R3-4: R2-9 merged or put off, because both change the importers.
-- R3-6, U2, U3, U4, U5b: R3-0 done. U1, U5a, U6 only need M-1 to M-3 and the approved wording: no result in the R3-0 table changes these three screens, so they start on 22 Dec, during wave 1. U2, U3, U4: U1 merged. U5b: U2, U3, U4, U5a, U6 merged, and R3-5 in the integration branch.
+- R3-6, U2, U5b: R3-0 done. U3 and U4 start on 22 Dec: at worst one line or one notice in them stays unused. U1, U5a, U6 only need M-1 to M-3 and the approved wording: no result in the R3-0 table changes these three screens, so they start on 22 Dec, during wave 1. U2, U3, U4: U1 merged. U5b: U2, U3, U4, U5a, U6 merged, and R3-5 in the integration branch.
 
 **Branches and folders.** Base: the tip of `origin/leapswitch-redesign` when the run's wave starts, or the lane's previous branch. A new branch per release, so that work finished early is never deployed with an earlier release.
 
