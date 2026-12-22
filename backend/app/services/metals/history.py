@@ -44,7 +44,7 @@ def load_annual_statistics(db: Session, path: Path = ANNUAL_CSV) -> int:
     return len(parsed)
 
 
-def backfill(db: Session, *, start: date = date(2007,1,1), end: date) -> dict:
+def backfill(db: Session, *, start: date = date(2007,1,1), end: date, alert: bool = True) -> dict:
     if start > end or start < date(2007,1,1):
         raise ValueError('Backfill starts in 2007 or later and requires start <= end')
     ids = eligible_etf_scheme_ids(db)
@@ -119,12 +119,12 @@ def backfill(db: Session, *, start: date = date(2007,1,1), end: date) -> dict:
                 NavHistory.date > last, NavHistory.date >= start, NavHistory.date <= end)
                 .distinct().order_by(NavHistory.date)):
             try:
-                quote = daily_rate(db, day)
+                quote = daily_rate(db, day, alert=alert)
             except RateUnavailable:
                 continue
             if quote.as_of == day:
                 for purity in ('22k','18k','14k'):
-                    daily_rate(db, day, purity)
+                    daily_rate(db, day, purity, alert=alert)
                 dates.append(day)
     db.flush()
     counts = Counter(row.anchor_date.year for row in db.scalars(select(MetalRateAnchor).where(

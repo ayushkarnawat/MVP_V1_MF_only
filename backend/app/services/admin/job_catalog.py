@@ -61,7 +61,8 @@ def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 1
 
 CATALOG: tuple[JobSpec, ...] = (
     # The owning lanes enable recording and run-now with their scripts and cron lines.
-    _job("gold-rate-daily", "0 7 * * *", "scripts/jobs/refresh_metal_rates_daily.py"),
+    _job("gold-rate-daily", "0 7 * * *", "scripts/jobs/refresh_metal_rates_daily.py", "--early"),
+    _job("gold-rate-daily-retry", "30 10 * * *", "scripts/jobs/refresh_metal_rates_daily.py"),
     _job("sgb-notices-weekly", "0 7 * * 1", "scripts/jobs/load_sgb_notices.py"),
     replace(_job("price-index-quarterly", "0 7 1 1,4,7,10 *", "scripts/jobs/load_price_index.py"), recorded=False, run_now=False),
     replace(_job("pin-directory-monthly", "0 7 1 * *", "scripts/jobs/refresh_pin_directory_monthly.py"), run_now=False),
@@ -95,7 +96,7 @@ CATALOG: tuple[JobSpec, ...] = (
     _job("explore-freshness", "30 8 * * *", "scripts/jobs/explore_freshness_check.py", expected=60),
     _job("valuation-monthly", "15 7 21 * *", "scripts/jobs/valuation_monthly.py", expected=60),
     _job("benchmark-daily", "0 6 * * *", "scripts/jobs/refresh_benchmark_daily.py"),
-    _job("ter-daily", "20 6 * * *", "scripts/jobs/refresh_ter_daily.py"),
+    _job("ter-daily", "0 9 * * *", "scripts/jobs/refresh_ter_daily.py"),
     _job("fund-managers-monthly", "0 6 8-25 * *", "scripts/jobs/refresh_fund_managers_monthly.py"),
     _job("scheme-facts-extract", "0 3 * * 0", "scripts/jobs/scheme_facts_extract.py"),
     _job("portfolio-disclosures-daily", "45 5 1-25 * *", "scripts/jobs/refresh_portfolio_disclosures_daily.py"),

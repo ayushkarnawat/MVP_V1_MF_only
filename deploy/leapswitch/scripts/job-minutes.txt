@@ -16,6 +16,7 @@ explore-nav-topup 90
 filings-book-value 60
 fund-managers-monthly 90
 gold-rate-daily 90
+gold-rate-daily-retry 90
 journal-nightly 90
 market-cap-half-yearly 90
 monthly-reminders 30

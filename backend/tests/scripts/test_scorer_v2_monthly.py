@@ -8,6 +8,7 @@ import pytest
 
 from app.services.admin.job_catalog import CATALOG
 from app.services.analytics.scorer_v2.persist import WriteSummary
+from app.services.analytics.scorer_v2.inputs import TerValue
 from app.services.analytics.scorer_v2.pipeline import FundResult
 from app.services.analytics.scorer_v2.universe import PeerGroup, SchemeRef
 from scripts.jobs import scorer_v2_monthly as job
@@ -30,6 +31,9 @@ def setup(monkeypatch):
     writer = Mock(return_value=WriteSummary(MONTH, 2, 2, 0, {}, [], []))
     monkeypatch.setattr(job, 'write_month', writer)
     monkeypatch.setattr(job, 'renamed_short_history', lambda *_: [])
+    monkeypatch.setattr(job, '_latest_ters', lambda db, ids, as_of: {
+        sid: TerValue(D('0.70'), MONTH, False) for sid in ids
+    }, raising=False)
     return db, groups, rows, writer
 
 
@@ -140,11 +144,12 @@ def test_dry_run_real_persistence_issues_only_selects(monkeypatch):
     from sqlalchemy import create_engine, event
     from sqlalchemy.orm import Session
     from app.models.enums import SchemePlanType
-    from app.models.reference import FundScoreV2, NavHistory, Scheme
+    from app.models.reference import FundScoreV2, NavHistory, Scheme, SchemeTer
     engine = create_engine('sqlite://')
     Scheme.__table__.create(engine)
     FundScoreV2.__table__.create(engine)
     NavHistory.__table__.create(engine)
+    SchemeTer.__table__.create(engine)
     ref = SchemeRef(UUID(int=1), '100001', 'DIRECT', 85)
     group = PeerGroup('Equity Scheme - Large Cap Fund', 'DIRECT', [ref], [], 'none', {})
     row = FundResult(ref.scheme_id, 'FULL', {}, {}, D(70), 'Good', 1, 24, [], {}, None)
@@ -161,4 +166,55 @@ def test_dry_run_real_persistence_issues_only_selects(monkeypatch):
         assert job.run(db, MONTH, dry_run=True) == 0
         assert all(sql.lstrip().split()[0] in {'SELECT', 'SAVEPOINT', 'RELEASE'} for sql in statements)
         assert db.get(FundScoreV2, (ref.scheme_id, MONTH)) is None
+    engine.dispose()
+
+
+@pytest.mark.parametrize('fresh,dry_run', [(49, False), (50, False), (49, True)])
+def test_ter_coverage_hold_boundary_and_dry_run(fresh, dry_run, monkeypatch, caplog, capsys):
+    from sqlalchemy import create_engine, event, select
+    from sqlalchemy.orm import Session
+    from app.models.enums import SchemePlanType
+    from app.models.reference import FundScoreV2, NavHistory, Scheme, SchemeTer
+    from app.services.analytics.scorer_v2.persist import write_month
+
+    engine = create_engine('sqlite://')
+    for model in (Scheme, FundScoreV2, NavHistory, SchemeTer):
+        model.__table__.create(engine)
+    refs = [SchemeRef(UUID(int=i), str(100000+i), 'DIRECT', 85) for i in range(1, 101)]
+    group = PeerGroup('Equity Scheme - Large Cap Fund', 'DIRECT', refs, [], 'none', {})
+    rows = [FundResult(r.scheme_id, 'FULL', {}, {}, D(70), 'Good', 100, 24, [], {}, None)
+            for r in refs]
+    with Session(engine) as db:
+        db.add_all([Scheme(id=r.scheme_id, amfi_code=r.amfi_code, name='Cedar Growth',
+                           amc_name='Cedar', sebi_category=group.category_key,
+                           plan_type=SchemePlanType.DIRECT) for r in refs])
+        db.add_all([SchemeTer(scheme_id=r.scheme_id,
+                             reference_period=MONTH if i < fresh else date(2026, 10, 1),
+                             ter_value=D('0.70')) for i, r in enumerate(refs)])
+        db.flush()
+        write_month(db, date(2026, 10, 31), rows)
+        db.commit()
+        monkeypatch.setattr(job, 'build_universe', lambda *_: [group])
+        monkeypatch.setattr(job, 'load_inputs', lambda *_: object())
+        monkeypatch.setattr(job, 'score_group', lambda *_: rows)
+        monkeypatch.setattr(job, 'renamed_short_history', lambda *_: [])
+        statements = []
+        event.listen(engine, 'before_cursor_execute',
+                     lambda conn, cursor, sql, *args: statements.append(sql))
+        assert job.run(db, MONTH, dry_run=dry_run) == (1 if fresh == 49 and not dry_run else 0)
+        output = capsys.readouterr().out
+        if dry_run:
+            assert '"ter_share": "0.49"' in output
+            assert 'ter_missing' not in caplog.text
+        elif fresh == 49:
+            assert 'SCORER_V2_ALERT ter_missing share=0.49' in caplog.text
+        saved = list(db.scalars(select(FundScoreV2)))
+        previous = [r for r in saved if r.as_of == date(2026, 10, 31)]
+        assert len(previous) == 100
+        assert all(r.status == 'PUBLISHED' and r.score == D(70) for r in previous)
+        current = [r for r in saved if r.as_of == MONTH]
+        assert len(current) == (100 if fresh == 50 and not dry_run else 0)
+        if fresh == 49:
+            assert all(sql.lstrip().split()[0] in {'SELECT', 'SAVEPOINT', 'RELEASE'}
+                       for sql in statements)
     engine.dispose()

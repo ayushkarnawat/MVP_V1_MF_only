@@ -16,8 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 async def main_async(db: Session, month: str | None = None) -> TerRefreshResult:
-    # Daily at 06:20 IST (decided 7 Oct): after the 06:15 fund-list job, so new
-    # funds get a TER the same morning, and before the 06:30 Analytics run.
+    # Daily at 09:00 IST, fetching sequentially and resuming stored pages.
     # --month MM-YYYY processes that month instead (the deploy rebuilds last
     # month first, whose feed is complete; 8 Oct).
     result = await refresh_ter(db, month=month)

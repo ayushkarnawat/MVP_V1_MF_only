@@ -108,7 +108,8 @@ def _alert_low(db: Session, fitted: MetalRateCalibration | None, on: date,
     logger.warning('METAL_RATE_LOW_CONFIDENCE date=%s inputs=%s spread=%s', on, count, spread)
 
 
-def daily_rate(db: Session, on: date, purity: str = '24k') -> RateQuote:
+def daily_rate(db: Session, on: date, purity: str = '24k', *, alert: bool = True) -> RateQuote:
+    """`alert=False` is for refilling an old day: its warning line would make run-job.sh e-mail about the past."""
     cfg = MetalsConfig.from_settings(lambda key, default: get_setting(db, key, default, on=on))
     factor = cfg.purity_factor(purity)
     fitted = db.scalars(select(MetalRateCalibration).where(MetalRateCalibration.as_of <= on)
@@ -128,7 +129,8 @@ def daily_rate(db: Session, on: date, purity: str = '24k') -> RateQuote:
             .order_by(MetalRateAnchor.anchor_date.desc()).limit(1))
         age = (on - newest).days if newest else cfg.anchor_stop_days
         blocked = stale > cfg.stale_business_days or age >= cfg.anchor_stop_days or _tracking_blocked(fitted)
-        _alert_low(db, fitted, on, stored.inputs_count, stored.spread_pct)
+        if alert:
+            _alert_low(db, fitted, on, stored.inputs_count, stored.spread_pct)
         return RateQuote(stored.price_per_g.quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP),
             stored.rate_date, stored.method, 'Indicative gold price', True, stale,
             age >= cfg.anchor_warn_days, blocked, stored.inputs_count, stored.spread_pct)
@@ -143,7 +145,8 @@ def daily_rate(db: Session, on: date, purity: str = '24k') -> RateQuote:
     blocked = age >= cfg.anchor_stop_days or _tracking_blocked(fitted)
     low = len(clean) < cfg.min_clean_etfs or spread > cfg.spread_alert_pct or age >= cfg.anchor_low_confidence_days or blocked
     if low:
-        _alert_low(db, fitted, on, len(clean), spread)
+        if alert:
+            _alert_low(db, fitted, on, len(clean), spread)
     elif warn:
         logger.warning('METAL_ANCHOR_OLD date=%s age=%s', on, age)
     label = 'Indicative gold price' if low or blocked else 'Unifolio gold rate · ' + purity.upper() + ' · derived from gold ETF NAVs'
