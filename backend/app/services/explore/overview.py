@@ -24,6 +24,8 @@ class Facts(BaseModel):
     nav: Decimal | None = None
     nav_date: date | None = None
     size: Decimal | None = None
+    # Additive (22 Dec 2026): the period end the fund size belongs to; sizes are published once a quarter.
+    size_date: date | None = None
     cost: Decimal | None = None
     return_3y_pct: Decimal | None = None
     low_52_week: Decimal | None = None
@@ -90,7 +92,8 @@ def overview(db: Session, user_id: UUID, scheme_id: UUID, *, now: datetime | Non
         numbers_with_context=numbers,
         facts=Facts(
             nav=latest.nav if latest else None, nav_date=latest.date if latest else None,
-            size=aaum.aaum_value if aaum else None, cost=ter[0] if ter else None,
+            size=aaum.aaum_value if aaum else None,
+            size_date=aaum.reference_period if aaum else None, cost=ter[0] if ter else None,
             return_3y_pct=return_3y, low_52_week=min(recent) if recent else None,
             high_52_week=max(recent) if recent else None, first_price_date=first.date if first else None,
         ),

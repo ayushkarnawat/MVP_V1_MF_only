@@ -200,6 +200,11 @@ describe("olderDataMarker", () => {
 });
 
 
+it("dates the fund size by its month", () => {
+  expect(formatDataDate("fundSize", "2026-09-30")).toBe("Fund size as on September 2026");
+  expect(formatDataDateTail("fundSize", null)).toBe("");
+});
+
 it("supports goldRate, propertyValue and priceIndex without changing existing kinds", () => {
   for (const [kind, label] of [["goldRate", "Prices"], ["propertyValue", "Value"], ["priceIndex", "Index"]] as const) {
     const expected = kind === "priceIndex" ? "September 2026" : "30 Sep 2026";

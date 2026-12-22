@@ -1,4 +1,5 @@
 import { formatNav } from "@/features/individual-fund/fundFormat";
+import { formatDataDateTail } from "@/lib/dataDates";
 import { formatPercent } from "@/lib/format";
 import { exploreCompareCopy, exploreCopy as copy, exploreGlanceCopy, explorePerformanceCopy } from "../exploreCopy";
 import { formatDate, formatPoints, formatRupees, lakhToCrore } from "../exploreFormat";
@@ -119,7 +120,7 @@ export function FundFactsBand({ facts, asOf, glance }: FundFactsBandProps) {
   const maybeRankTile = glance ? rankTile(glance.category_rank) : null;
   const tiles: FactTile[] = [
     { key: "nav", label: copy.fund.nav, value: navValue, sub: navDate },
-    { key: "size", label: copy.fund.size, value: sizeValue, sub: "" },
+    { key: "size", label: copy.fund.size, value: sizeValue, sub: facts.size != null ? formatDataDateTail("fundSize", facts.size_date) : "" },
     { key: "cost", label: copy.fund.cost, value: costValue, sub: "" },
     ...(maybeRankTile ? [maybeRankTile] : []),
     {
@@ -206,7 +207,8 @@ export function FundFactsBand({ facts, asOf, glance }: FundFactsBandProps) {
             color: "var(--ui-text-muted)",
           }}
         >
-          {formatDate(asOf)}
+          {/* The day of the newest price, not the day of the visit (owner, 22 Dec 2026). */}
+          {facts.nav_date ? formatDate(facts.nav_date) : null}
         </span>
       </div>
 
