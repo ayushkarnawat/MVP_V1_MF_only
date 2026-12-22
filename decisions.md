@@ -1214,3 +1214,8 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Owner:** the Collector extension (A2) is the main way in: the person only downloads, the extension does the rest. The Admin page (A1) is the fallback. This replaces "no browser extension" in the entry above, which was a misreading. The plan keeps the detail level of v9.
 - **Orchestrator (can be overturned):** Q10 a, Q11 a, Q19 a (press Save for the first month, then automatic when all rules pass), Q30 a. The Collector gets its own 90-day browser key in a new small table, because Admin sign-ins end after 8 hours and refuse other origins. Downloads go into `Downloads/Unifolio`, because Chrome's source lists the Downloads folder itself as blocked; to be proven first in a real Chrome.
 - **Left for the owner:** Q14, Q16, Q36, Q38 and new Q40 (may the extension press many download buttons at once on sites that refuse automation).
+
+## 2026-12-22 (later still): owner answers Q14, Q16, Q30, Q40 (AMC plan v12)
+- **Owner:** Q14 a (write to the blocked houses; owner and manager do the mailing while A1 and A2 are built). Q16 b (no vendor quotes now). Q30: the Admin panel holds A2 as well as A1. Q40: no "download all" button, a person clicks each file; look again after the first round.
+- **Orchestrator (how Q30 is met, can be overturned):** the Chrome side panel stays, and the Admin page gets the same panel with two tabs, Collect (A2, reads new files from `Downloads/Unifolio`, no extension) and Drop files (A1). A web page cannot see which site a file came from, so there the checks rely on the house, date and schemes inside the file. Folder reading in the Admin page joins the real-Chrome test (R3-0).
+- **Left for the owner:** Q36, Q38.

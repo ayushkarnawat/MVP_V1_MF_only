@@ -289,16 +289,16 @@ table.opt td{font-size:13px}
 </head><body>
 <main>
 <header style="display:flex;flex-direction:column;gap:10px">
-  <span class="pill g" style="width:fit-content">Planning only · nothing built from this version yet</span> <span class="pill b" style="width:fit-content">v11 · 22 Dec 2026 · Collector is the main route, Admin page is the fallback, full detail restored</span>
+  <span class="pill g" style="width:fit-content">Planning only · nothing built from this version yet</span> <span class="pill b" style="width:fit-content">v12 · 22 Dec 2026 · A2 in the Chrome side panel and in the Admin page, A1 beside it, your answers added</span>
   <h1>AMC data pipelines: the Collector, the fixes and the automatic jobs</h1>
-  <p class="sub">How we stop the monthly chaos with factsheets and portfolio disclosures. You download the files in Chrome; the Collector extension does everything after that. An Admin page does the same job by drag and drop when the extension cannot be used. The automatic jobs get a short list of fixes and alerts that name the fund house.</p>
-  <p class="small">Checked against <code>leapswitch-redesign</code> at <code>87c7323e</code> (database version 0100) on 22 Dec. Staging still runs <code>nov-amc-rc1</code> in our records. Earlier versions are in git: v9 at <code>d30ff037</code>, v10 at <code>165d87aa</code>. Phone views are out of scope.</p>
-  <nav class="toc" aria-label="Contents"><a href="#bottom">1 Bottom line</a><a href="#now">2 Where we stand</a><a href="#today">3 How it works today</a><a href="#fix">4 Fixes</a><a href="#auto">5 Automatic jobs</a><a href="#ways">6 Getting the files</a><a href="#a2">7 Collector in depth (A2)</a><a href="#page">8 Admin page (A1, fallback)</a><a href="#hand">9 House by house</a><a href="#db">10 Database</a><a href="#be">11 Backend</a><a href="#fe">12 Front end</a><a href="#others">13 Other pipelines</a><a href="#duni">V Data uniformity</a><a href="#cut">14 What stays out</a><a href="#order">15 Execution</a><a href="#risk">16 Risks</a><a href="#answers">17 Why these answers</a><a href="#questions">18 Open questions</a><a href="#history">History</a></nav>
+  <p class="sub">How we stop the monthly chaos with factsheets and portfolio disclosures. You download the files; the Collector does everything after that. It runs in two places: a panel on the right side of Chrome, and the Admin site. Drag and drop (A1) sits beside it in the Admin site as the fallback. The automatic jobs get a short list of fixes and alerts that name the fund house.</p>
+  <p class="small">Checked against <code>leapswitch-redesign</code> at <code>87c7323e</code> (database version 0100) on 22 Dec. Staging still runs <code>nov-amc-rc1</code> in our records. Earlier versions are in git: v9 at <code>d30ff037</code>, v10 at <code>165d87aa</code>, v11 at <code>2610b9be</code>. Phone views are out of scope.</p>
+  <nav class="toc" aria-label="Contents"><a href="#bottom">1 Bottom line</a><a href="#now">2 Where we stand</a><a href="#today">3 How it works today</a><a href="#fix">4 Fixes</a><a href="#auto">5 Automatic jobs</a><a href="#ways">6 Getting the files</a><a href="#a2">7 Collector in depth (A2)</a><a href="#page">8 Admin page (A2 and A1)</a><a href="#hand">9 House by house</a><a href="#db">10 Database</a><a href="#be">11 Backend</a><a href="#fe">12 Front end</a><a href="#others">13 Other pipelines</a><a href="#duni">V Data uniformity</a><a href="#cut">14 What stays out</a><a href="#order">15 Execution</a><a href="#risk">16 Risks</a><a href="#answers">17 Why these answers</a><a href="#questions">18 Open questions</a><a href="#history">History</a></nav>
 </header>
 
 <section id="bottom">
 <h2>1 · Bottom line</h2>
-<div class="callout ok"><p><b>You download. The Collector does the rest.</b> It is a small Chrome extension that opens as a panel on the right of the browser. It shows which files are due, opens the fund house's page, picks up each file you download, sends it to our server, checks it against last month and saves it. No renaming, no terminal, no commands. If the extension is not available, the same panel in the Admin site takes the files by drag and drop.</p></div>
+<div class="callout ok"><p><b>You download. The Collector does the rest.</b> It is a small Chrome extension that opens as a panel on the right of the browser. It shows which files are due, opens the fund house's page, picks up each file you download, sends it to our server, checks it against last month and saves it. No renaming, no terminal, no commands. The same Collector also runs inside the Admin site without the extension, and there you can always drop files by hand instead.</p></div>
 <div class="kpi-row">
 <div class="kp"><span class="kl">Houses with November holdings</span><span class="kv">44 of 52</span><span class="ks">2 on October, 6 on September</span></div>
 <div class="kp"><span class="kl">Files loaded by hand on 21 Dec</span><span class="kv">193 + 11</span><span class="ks">holdings files from 7 houses, factsheets from 10</span></div>
@@ -310,12 +310,12 @@ table.opt td{font-size:13px}
 <li><b>Fix the files we lose today.</b> SBI's November file is on its site, but our code cannot read the date in the file name. LIC publishes two files and we load only one. Bajaj, WhiteOak, Trust and Angel One refuse our server, and our by-hand importer refuses them too, so they have no way in at all. Section 4.</li>
 <li><b>Make failures name the house.</b> An alert when a house is late, blocked or unreadable, through the Admin alerts that already exist. Section 5.</li>
 <li><b>Build the Collector (A2)</b> and the server part behind it: receive, check, save, undo. Section 7.</li>
-<li><b>Finish the Admin "Data pipelines" page (A1) as the fallback,</b> on the same server part. A first version of its screens already exists. Section 8.</li>
+<li><b>Finish the Admin "Data pipelines" page with both ways in it:</b> the Collector (A2) and drag and drop (A1). A first version of its screens already exists. Section 8.</li>
 <li><b>Fix two other pipelines that lose data today:</b> expense ratios and the gold rate. Section 13.</li>
-<li><b>Shrink the by-hand list over time:</b> letters to the houses that block us (Q14) and vendor quotes (Q16).</li>
+<li><b>Shrink the by-hand list over time:</b> you and your manager write to the houses that block us, while we build (Q14). Vendor quotes are not planned now (Q16).</li>
 </ol>
 <div class="callout"><p><b>One date matters now.</b> The holdings job stopped for the month on 20 Dec, and from 1 Jan it looks for December files. To load November automatically for SBI and LIC, their fixes must be on staging and the job started from Admin "Run now" <b>by 31 Dec</b>. After that, November for these two has to be loaded by hand, and only until about 14 Jan, because the importer refuses files more than 45 days old.</p></div>
-<div class="callout info"><p><b>What "zero issues" can mean.</b> We can make sure that no file we receive is lost, no bad file replaces good data, and every gap is reported by name. We cannot make a site accept our server. Those houses need your download each month until they agree or we buy the data.</p></div>
+<div class="callout info"><p><b>What "zero issues" can mean.</b> We can make sure that no file we receive is lost, no bad file replaces good data, and every gap is reported by name. We cannot make a site accept our server. Those houses need your download each month until they agree.</p></div>
 </section>
 <section id="now">
 <h2>2 · Where we stand on 22 Dec</h2>
@@ -375,7 +375,7 @@ table.opt td{font-size:13px}
 <tr><td><b>Fixes</b> F1–F11</td><td>SBI, LIC and four blocked houses get data; a bad file can no longer do damage</td><td>none</td><td>Date reader, file loop, by-hand importer, writer, two schedules</td><td>none</td></tr>
 <tr><td><b>Alerts</b> (section 5)</td><td>Every gap is named the same day, with a reason</td><td>none (uses <code>degraded_parts</code>)</td><td>Both jobs, <code>run-job.sh</code></td><td>none (uses Admin Today and Jobs)</td></tr>
 <tr><td><b>Collector</b> (A2)</td><td>You only download</td><td>2 small tables, shared with A1</td><td>Intake service, Collector routes</td><td>Chrome extension</td></tr>
-<tr><td><b>Admin page</b> (A1)</td><td>The same by drag and drop, plus history and undo</td><td>none beyond A2</td><td>The same service, Admin routes</td><td>Finish the hidden page</td></tr>
+<tr><td><b>Admin page</b> (A2 and A1)</td><td>The Collector without an extension, drag and drop, history and undo</td><td>none beyond A2</td><td>The same service, Admin routes</td><td>Finish the hidden page</td></tr>
 <tr><td><b>Other pipelines</b></td><td>Expense ratios and gold rate stop losing data</td><td>none</td><td>Two jobs, one job limit</td><td>none</td></tr>
 </tbody></table></div>
 </section>
@@ -453,20 +453,22 @@ table.opt td{font-size:13px}
 <p>The November round took 193 holdings files and 11 factsheets. Each one goes through about eight steps: find the page and month, download, rename, copy to the VM, type the import command with the exact house name, read the counts, decide whether they look right, report in chat. Only the first two are downloading. The other six cause the chaos, and the Collector takes over all six.</p>
 <h3>6.2 Every way to get the files, compared</h3>
 <div class="tablewrap"><table><thead><tr><th>Option</th><th>How it works</th><th>What is left for you</th><th>Within our rules?</th><th>Decision</th></tr></thead><tbody>
-<tr><td><b>A2 Collector</b></td><td>Chrome extension with a right-side panel. You click the site's own Download button; it does everything after that.</td><td>Open page, download</td><td><span class="pill g">yes</span> a person browses normally</td><td><span class="pill g">main route</span></td></tr>
-<tr><td><b>A1 Admin page</b></td><td>The same panel inside the Admin site, with drag and drop.</td><td>Open page, download, drop</td><td><span class="pill g">yes</span></td><td><span class="pill g">fallback</span></td></tr>
+<tr><td><b>A2 Collector, in Chrome</b></td><td>Extension with a right-side panel next to the fund house's page. You click the site's own Download button; it does everything after that.</td><td>Open page, download</td><td><span class="pill g">yes</span> a person browses normally</td><td><span class="pill g">main route</span></td></tr>
+<tr><td><b>A2 Collector, in the Admin site</b></td><td>The same panel on the Admin page. It watches the <code>Downloads/Unifolio</code> folder and takes each new file. No extension needed.</td><td>Open page, download</td><td><span class="pill g">yes</span></td><td><span class="pill g">main route</span> on a browser without the extension</td></tr>
+<tr><td><b>A1 Drag and drop</b></td><td>In the same Admin panel, one click away.</td><td>Open page, download, drop</td><td><span class="pill g">yes</span></td><td><span class="pill g">fallback</span></td></tr>
 <tr><td><b>Our server's own browser</b></td><td>The Chromium we already run for PDF exports opens pages that need a real browser.</td><td>Nothing</td><td><span class="pill g">yes</span> only sites that accept us</td><td><span class="pill w">later</span> HSBC holdings and Kotak factsheet, if one test works</td></tr>
 <tr><td>A3 Supervised agent</td><td>Claude drives your browser while you approve each download.</td><td>Approvals</td><td><span class="pill w">grey</span></td><td><span class="pill r">out</span> Q12; design kept in History</td></tr>
 <tr><td>A4 Unattended agent</td><td>The same on an office machine with nobody watching.</td><td>Nothing</td><td><span class="pill r">no</span> works around a refusal</td><td><span class="pill r">never</span></td></tr>
 <tr><td>A5 Email inbox</td><td>An inbox that receives mailings from fund houses.</td><td>Nothing, for houses that mail</td><td><span class="pill g">yes</span></td><td><span class="pill r">out</span> No sign that any house mails these files</td></tr>
-<tr><td>A6 Letters</td><td>Ask blocked houses to allow our server's address.</td><td>Nothing, once they agree</td><td><span class="pill g">yes</span></td><td><span class="pill w">your call</span> Q14</td></tr>
-<tr><td>A7 Data vendor</td><td>Buy holdings and fund-manager data.</td><td>Nothing</td><td><span class="pill g">yes</span></td><td><span class="pill w">your call</span> Q16</td></tr>
+<tr><td>A6 Letters</td><td>Ask blocked houses to allow our server's address.</td><td>Nothing, once they agree</td><td><span class="pill g">yes</span></td><td><span class="pill g">yes</span> Q14: you and your manager, while we build</td></tr>
+<tr><td>A7 Data vendor</td><td>Buy holdings and fund-manager data.</td><td>Nothing</td><td><span class="pill g">yes</span></td><td><span class="pill r">not now</span> Q16</td></tr>
 </tbody></table></div>
-<h3>6.3 One way in on the server, two panels in front of it</h3>
+<h3>6.3 One way in on the server, three ways to hand over a file</h3>
 <div class="flow">
  <div class="lane"><div class="lane-t">In front</div><div class="steps">
-  <div class="st">Collector (main)<small>picks up your download in Chrome</small></div>
-  <div class="st">Admin page (fallback)<small>you drop the files</small></div>
+  <div class="st">A2 · Chrome side panel<small>picks up your download beside the site</small></div>
+  <div class="st">A2 · Admin page<small>picks up your download from the folder</small></div>
+  <div class="st">A1 · Admin page<small>you drop the files (fallback)</small></div>
  </div></div>
  <div class="lane"><div class="lane-t">On our server, the same for both</div><div class="steps">
   <div class="st">Receive<small>one file at a time, same file never stored twice</small></div><i>→</i>
@@ -486,18 +488,18 @@ table.opt td{font-size:13px}
 <h3>6.5 What the monthly round becomes</h3>
 <div class="grid2">
 <div><p><b>Today</b></p><ol><li>Work out from memory which houses are due</li><li>Open each site, find the month, download</li><li>Rename every file</li><li>Copy them to the VM from WSL</li><li>Type one long command per house</li><li>Read the counts and judge them</li><li>Report in chat</li></ol></div>
-<div><p><b>With the Collector</b></p><ol><li>Open the panel: it shows what is due, houses our users hold first</li><li>Click "Open page", then the site's Download buttons</li><li>Glance at the result; press Save if it asks</li></ol><p class="small">The files with many parts stay the slow bit: Bandhan 77, Invesco 52, HSBC 44, JM 17. See 7.6 and Q40.</p></div>
+<div><p><b>With the Collector</b></p><ol><li>Open the panel: it shows what is due, houses our users hold first</li><li>Click "Open page", then the site's Download buttons</li><li>Glance at the result; press Save if it asks</li></ol><p class="small">The files with many parts stay the slow bit: Bandhan 77, Invesco 52, HSBC 44, JM 17. See 7.6.</p></div>
 </div>
 </section>
 
 <section id="a2">
-<h2 class="part">7 · The Collector extension in depth (A2, the main route)</h2>
-<p class="sub">What it is, what we build, how each step works, what it may and may not see, and how it looks. Updated from the 28 Nov design to today's Admin site.</p>
+<h2 class="part">7 · The Collector in depth (A2, the main route)</h2>
+<p class="sub">What it is, what we build, how each step works, what it may and may not see, and how it looks. Updated from the 28 Nov design to today's Admin site. This section describes the Chrome side panel; section 8 shows the same Collector inside the Admin site.</p>
 <div class="callout ok"><p><b>In one paragraph.</b> The Collector is a small Chrome extension that only Unifolio staff install, never app users. It opens as a panel on the right of the browser and stays open while you browse. It lists the files due this month. You click <b>Open page</b>, the fund house's own site opens, and you click that site's own Download button. From then on the Collector works alone: it picks up the finished download, checks that it came from the right fund house, sends it to our server, shows what the file contains next to last month, and saves it. Then it moves to the next house.</p></div>
 
 <h3>7.1 What we build</h3>
 <div class="tablewrap"><table><thead><tr><th>Piece</th><th>Where</th><th>What it is</th><th>Size</th></tr></thead><tbody>
-<tr><td><b>Test first</b></td><td>a throw-away branch</td><td>Prove two browser behaviours in a real Chrome before anything else: sending downloads into a subfolder, and reading them from there in the side panel (7.3, step 5). If either fails we use the fallback in 7.3 and the rest of the design stands.</td><td>S</td></tr>
+<tr><td><b>Test first</b></td><td>a throw-away branch</td><td>Prove three browser behaviours in a real Chrome before anything else: sending downloads into a subfolder, reading them from there in the side panel, and reading them from there in the Admin page (7.3 step 5, 8.2). If either fails we use the fallback in 7.3 and the rest of the design stands.</td><td>S</td></tr>
 <tr><td><b>Server part</b></td><td><code>backend/app/services/intake/</code></td><td>Receive, read, check, save, undo. Used by the Collector and the Admin page (section 11).</td><td>M</td></tr>
 <tr><td><b>The extension</b></td><td><code>tools/collector/</code> (React, Vite, TypeScript, Chrome Manifest V3)</td><td>A side panel, and a small background part that notices finished downloads.</td><td>M</td></tr>
 <tr><td><b>The panel itself</b></td><td><code>frontend/src/admin/features/pipelines/panel/</code></td><td>One set of screens used in both places: the extension and the Admin page. Built once, looks the same.</td><td>M</td></tr>
@@ -562,7 +564,7 @@ table.opt td{font-size:13px}
 <p>Four houses make up 190 of the 193 holdings files. The panel helps with counting, not with clicking: it shows last month's file names as a checklist, ticks each one off as it arrives, and says which are missing ("31 of 44, still missing: Medium to Long Term…"). It accepts a ZIP when the site offers one, which the hint will say.</p>
 <ul>
 <li><b>HSBC (44):</b> its site is thought to accept our server but needs a real browser. If one test works, our server's browser can fetch it and it leaves the list.</li>
-<li><b>Bandhan (77), Invesco (52), JM (17):</b> their file lists are locked to our server. A "download all on this page" button would save about 146 clicks, but it means the extension clicks for you on sites that refuse automation. That is <b>your decision, Q40</b>. The plan does not include it.</li>
+<li><b>Bandhan (77), Invesco (52), JM (17):</b> their file lists are locked to our server. A "download all on this page" button would save about 146 clicks, but it means the extension clicks for you on sites that refuse automation. <b>Decided (Q40): no.</b> A person clicks each file. We look at it again after the first round, with the real time it took.</li>
 </ul>
 
 <h3>7.7 Mockups</h3>
@@ -571,16 +573,37 @@ table.opt td{font-size:13px}
 </section>
 
 <section id="page">
-<h2 class="part">8 · The Admin page "Data pipelines" (A1, the fallback)</h2>
-<p>For the days the extension cannot be used: another laptop, a Chrome problem, a colleague standing in. It is also where history, undo and connected browsers live. It is one page in the Admin site we already have, for the Owner and Ops roles. App users never see it.</p>
+<h2 class="part">8 · The Admin page "Data pipelines" (A2 and A1 in one place)</h2>
+<p class="sub">Your question on Q30: can the Admin panel have A2 as well as A1? <b>Yes.</b> The Admin site gets both, and the Chrome side panel stays.</p>
+<h3>8.1 What the page holds</h3>
 <ul>
-<li><b>Left:</b> the due list, the same as in the Collector.</li>
-<li><b>Right-side panel:</b> click a house and the same panel opens. The only difference is step 2: you drop the files, or a ZIP, instead of the extension picking them up.</li>
-<li><b>History:</b> every file from both routes, who sent it, what it saved, with Remove.</li>
-<li><b>Collector:</b> connect and revoke browsers.</li>
+<li><b>This month:</b> the due list. Click a house and the panel opens on the right, with two tabs: <b>Collect</b> (A2) and <b>Drop files</b> (A1).</li>
+<li><b>History:</b> every file from every route, who sent it, what it saved, with Remove.</li>
+<li><b>Collector:</b> connect and revoke browsers that use the extension.</li>
 </ul>
+<p>It is one page in the Admin site we already have, for the Owner and Ops roles. App users never see it.</p>
+<h3>8.2 How A2 works inside the Admin page</h3>
+<ol>
+<li>Once per browser, in the "Unifolio data" Chrome profile: set the download location to <code>Downloads/Unifolio</code>, and choose that folder when the page asks.</li>
+<li>Click a house, then <b>Start collecting</b>. The fund house's page opens in a new tab.</li>
+<li>Click the site's own Download buttons.</li>
+<li>The Admin page looks in the folder every two seconds, takes each finished file that arrived after you pressed Start, and sends it. A download still in progress is left until it is complete.</li>
+<li>Check and Save are the same as in the side panel.</li>
+</ol>
+<h3>8.3 The two places compared</h3>
+<div class="tablewrap"><table><thead><tr><th></th><th>Chrome side panel</th><th>Admin page</th></tr></thead><tbody>
+<tr><td>Needs an extension</td><td>Yes</td><td>No</td></tr>
+<tr><td>Beside the fund house's page</td><td>Yes</td><td>No. It is another tab; put two windows side by side if you like</td></tr>
+<tr><td>Knows which site a file came from</td><td>Yes, and ignores other sites</td><td>No. A web page cannot see that. It relies on the house, date and schemes inside the file</td></tr>
+<tr><td>Must stay open</td><td>The panel</td><td>The Admin tab. Chrome slows hidden tabs, so files may arrive a little later or when you return to it</td></tr>
+<tr><td>Sign-in</td><td>Its own 90-day key</td><td>The normal Admin sign-in</td></tr>
+<tr><td>Drag and drop</td><td>Last resort</td><td>Yes, the second tab</td></tr>
+</tbody></table></div>
+<p><b>Which to use:</b> the side panel on the laptop that does the round every month, because it shows the hint next to the site and checks where each file came from. The Admin page on any other laptop, or if the extension has a problem. Both show the same list and progress, so you can switch in the middle of a house.</p>
+<p><b>Extra work is small.</b> Both places use the same panel, and it already has to read files from this folder. What is added is the Start button and looking for new files. It also means that the Admin page can be ready before the extension.</p>
+<h3>8.4 Mockups</h3>
 <div class="desk" data-k="ADM"></div>
-<h3>What exists and what has to be built</h3>
+<h3>8.5 What exists and what has to be built</h3>
 <div class="tablewrap"><table><thead><tr><th>Part</th><th>State today</th><th>Work</th></tr></thead><tbody>
 <tr><td>Screens</td><td>A first version was built on 2 Dec in <code>frontend/src/admin/features/pipelines/</code>: <code>PipelinesPage</code>, <code>DueList</code>, <code>IntakePage</code>, <code>DryRunPanel</code>, with tests. It is hidden (<code>UNBUILT_MODULES</code> in <code>lib/adminNav.ts</code>; <code>AdminApp.tsx:97</code> shows "not built").</td><td>Section 12 lists every change.</td></tr>
 <tr><td>Server calls</td><td>None. The screens call <code>/admin/api/pipelines/*</code>, which does not exist.</td><td>Section 11.</td></tr>
@@ -610,16 +633,16 @@ table.opt td{font-size:13px}
 <p class="small">Files are from the 21 Dec round. "Series" are live plan and option series and "share of money" is by fund size; both are from the 27 Nov check. HDFC publishes two factsheets, active and passive.</p>
 <ul>
 <li><b>Groww</b> (217 series, 0.08%) joins the list in any month it refuses our server.</li>
-<li><b>No factsheet we can read:</b> AlphaGrep, Bajaj, IL&amp;FS, Lakshya and Monarch. Their funds show no manager until a vendor covers them (Q16).</li>
+<li><b>No factsheet we can read:</b> AlphaGrep, Bajaj, IL&amp;FS, Lakshya and Monarch. Their funds show no manager. Only a data vendor could change that, and quotes are not planned now (Q16).</li>
 <li><b>What the round is worth:</b> in October, before any by-hand load, holdings covered 82% of fund money; with these eleven houses it would have been 92%. In November the seven were loaded, and the four new ones above are about 1% more.</li>
 </ul>
 <h3>Coverage by option</h3>
 <div class="tablewrap"><table><thead><tr><th>Option</th><th>Items it handles</th><th>Fully hands-off</th><th>Your steps per file</th><th>What is left</th></tr></thead><tbody>
 <tr><td>Today</td><td>17 of 21</td><td>0</td><td>8</td><td>Everything, and four houses not at all</td></tr>
-<tr><td>Admin page alone (A1)</td><td>21 of 21</td><td>0</td><td>3: open, download, drop</td><td>Finding, downloading, dropping</td></tr>
-<tr><td><b>Collector (A2)</b></td><td><b>21 of 21</b></td><td>0</td><td><b>2: open, download</b></td><td>The two clicks</td></tr>
+<tr><td>Drag and drop alone (A1)</td><td>21 of 21</td><td>0</td><td>3: open, download, drop</td><td>Finding, downloading, dropping</td></tr>
+<tr><td><b>Collector (A2), in Chrome or the Admin site</b></td><td><b>21 of 21</b></td><td>0</td><td><b>2: open, download</b></td><td>The two clicks</td></tr>
 <tr><td>Collector + our server's browser</td><td>21 of 21</td><td>2, if both tests work</td><td>2 for the other 19</td><td>Houses that refuse servers</td></tr>
-<tr><td>+ letters or a vendor</td><td>21 of 21</td><td>one more per house that agrees</td><td>0 for those</td><td>Houses that never answer</td></tr>
+<tr><td>+ letters (Q14, started)</td><td>21 of 21</td><td>one more per house that agrees</td><td>0 for those</td><td>Houses that never answer</td></tr>
 </tbody></table></div>
 </section>
 <section id="db">
@@ -632,7 +655,7 @@ table.opt td{font-size:13px}
   kind           text   'holdings' | 'factsheet'
   amc_name       text                -- our name for the house
   period         date                -- month end for holdings, first of month for factsheets
-  source         text   'collector' | 'admin'
+  source         text   'extension' | 'admin_collect' | 'admin_drop'
   status         text   'open' | 'checking' | 'ready' | 'needs_look' | 'saved' | 'removed' | 'cancelled'
   files          json                -- per file: name, sha256, size, stored key, page it came from,
                                      --           date found, result, reason
@@ -709,7 +732,8 @@ table.opt td{font-size:13px}
 <tr><td>This month (list)</td><td>Collector panel; left side of the Admin page</td><td><code>DueList</code> (exists, changed), <code>DueRow</code></td></tr>
 <tr><td>House panel: get, files, check, save</td><td>Collector panel; right side of the Admin page</td><td><code>HousePanel</code> (new), <code>FileChecklist</code> (new), <code>CheckResult</code> (from <code>DryRunPanel</code>)</td></tr>
 <tr><td>Problems</td><td>both</td><td><code>FileProblem</code> (new), one line per case in 7.4</td></tr>
-<tr><td>Drop files</td><td>Admin page; Collector as last resort</td><td><code>DropZone</code> (from <code>IntakePage</code>)</td></tr>
+<tr><td>Collect: start, watch the folder, pick up</td><td>both; the extension also checks the site</td><td><code>FolderPickup</code> (new, shared), <code>StartCollecting</code> (new, Admin)</td></tr>
+<tr><td>Drop files</td><td>Admin page, second tab of the panel; extension as last resort</td><td><code>DropZone</code> (from <code>IntakePage</code>)</td></tr>
 <tr><td>History and Remove</td><td>Admin page, tab</td><td><code>IntakeHistory</code> (new), the existing reason dialog</td></tr>
 <tr><td>Collector</td><td>Admin page, tab</td><td><code>CollectorDevices</code> (new)</td></tr>
 <tr><td>Settings</td><td>Collector panel</td><td>Staging or production, folder, sign out</td></tr>
@@ -721,7 +745,7 @@ table.opt td{font-size:13px}
 <tr><td>25 MB limit and message</td><td>60 MB</td></tr>
 <tr><td>A separate upload screen</td><td>The right-side panel</td></tr>
 <tr><td>Tabs "Due list, Intake, Job runs, Coverage board"</td><td>"This month, History, Collector". Job runs are on the Jobs page</td></tr>
-<tr><td>Button "Open the Collector"</td><td>Opens the Collector tab when it is not connected, otherwise says "Connected"</td></tr>
+<tr><td>Button "Open the Collector"</td><td>Becomes "Start collecting" inside each house's panel</td></tr>
 <tr><td>Undo closes after 30 days</td><td>No limit; it asks for a reason</td></tr>
 <tr><td>Hidden through <code>UNBUILT_MODULES</code></td><td>Shown once the server part is live</td></tr>
 </tbody></table></div>
@@ -821,15 +845,16 @@ table.opt td{font-size:13px}
 <tr><td rowspan="3"><b>R2</b> Dates, alerts, others<br><span class="small">F4, F7 and alerts by 7 Jan, the rest by 31 Jan</span></td><td>R2-a</td><td>Codex</td><td>F4, F6, F7, F9, F11</td><td>F7 is proven with last month's factsheet on the 8th</td></tr>
 <tr><td>R2-b</td><td>Codex</td><td>All of section 5</td><td>A house made to fail on purpose appears by name on Admin Today and in the email</td></tr>
 <tr><td>R2-c</td><td>Codex, Antigravity</td><td>Expense ratios, gold rate, restore test; DU-1, DU-2, DU-5</td><td>December expense ratios load in full</td></tr>
-<tr><td rowspan="5"><b>R3</b> Collector and Admin page<br><span class="small">before 10 Feb</span></td><td>R3-0 test</td><td>Claude with you, in real Chrome</td><td>The two browser behaviours in 7.3, step 5. Can be done now; needs nothing from R1 or R2</td><td>Works, or fallback chosen, before R3-c starts</td></tr>
+<tr><td rowspan="5"><b>R3</b> Collector and Admin page<br><span class="small">before 10 Feb</span></td><td>R3-0 test</td><td>Claude with you, in real Chrome</td><td>The three browser behaviours in 7.1. Can be done now; needs nothing from R1 or R2</td><td>Works, or fallback chosen, before R3-b starts</td></tr>
 <tr><td>R3-a</td><td>Codex</td><td>Migration, <code>services/intake</code>, worker job, both sets of addresses</td><td>Opus review: undo, the origin exception, the browser key</td></tr>
-<tr><td>R3-b</td><td>Antigravity</td><td>The shared panel and the Admin page</td><td>Compared with the mockups here, light and dark</td></tr>
+<tr><td>R3-b</td><td>Antigravity</td><td>The shared panel and the Admin page, with Collect (A2) and Drop files (A1)</td><td>Compared with the mockups here, light and dark</td></tr>
 <tr><td>R3-c</td><td>Antigravity, Codex</td><td>The extension: pick up, read, send, connect</td><td>A real download from three houses: one workbook, many workbooks, one PDF</td></tr>
 <tr><td>R3-d</td><td>You, with Claude</td><td>One full house through the Collector, then removed and loaded again</td><td>The same scheme count as the terminal route gave</td></tr>
 <tr><td><b>Later</b></td><td>Test</td><td>Codex</td><td>HSBC and Kotak with our server's browser</td><td>One read-only try each; stop if the site refuses</td></tr>
 </tbody></table></div>
 <h3>Dates</h3>
 <ul>
+<li><b>Alongside, from now:</b> you and your manager write to the fund houses that refuse our server (Q14). Ask them to allow our staging address now and the production one later, or to send a monthly file. Each house that agrees leaves the list.</li>
 <li><b>31 Dec:</b> last day to load November automatically for SBI and LIC. If missed, F3 still allows loading by hand until about 14 Jan.</li>
 <li><b>8 Jan:</b> first day of the new factsheet window.</li>
 <li><b>About 10 Jan:</b> the January round (December files) still uses the terminal guide.</li>
@@ -843,7 +868,7 @@ table.opt td{font-size:13px}
 <section id="risk">
 <h2>16 · Risks and how the plan handles them</h2>
 <div class="tablewrap"><table><thead><tr><th>Risk</th><th>What we do</th></tr></thead><tbody>
-<tr><td>Chrome does not let the panel read the folder</td><td>Tested first (R3-0). Two fallbacks in 7.3, and the Admin page works without it.</td></tr>
+<tr><td>Chrome does not let the panel read the folder</td><td>Tested first (R3-0). If it fails, 7.3 has a fallback for the extension, and drag and drop always works.</td></tr>
 <tr><td>The browser key is stolen</td><td>It can only read the due list and send files, which are still checked. It ends after 90 days, on revoke, or when the person is deactivated.</td></tr>
 <tr><td>The exception to the Admin address rule opens a door</td><td>Only for the Collector's addresses, which ignore the Admin cookie. Opus reviews it, with tests that every other address still refuses.</td></tr>
 <tr><td>The wrong month or house is saved</td><td>The date inside the file, the site it came from, and last month's counts must agree. A person saves in the first month. Undo exists.</td></tr>
@@ -854,18 +879,18 @@ table.opt td{font-size:13px}
 <tr><td>A new by-hand house does not read the first time</td><td>Expected for Bajaj, WhiteOak, Trust and Angel One. One real file from each is tried in R1.</td></tr>
 <tr><td>Too many alert emails</td><td>One alert per house and reason, grouped, from day 10.</td></tr>
 <tr><td>More houses refuse our server</td><td>They move to the Collector's list. We never work around a refusal.</td></tr>
+<tr><td>The Admin page picks up a file that has nothing to do with the round</td><td>It takes only files that arrive after Start, in a Chrome profile used for nothing else. The house, date and schemes inside the file must match.</td></tr>
 <tr><td>Only one person knows the routine</td><td>The panel holds the list and hints, so a colleague can take over with the Admin page alone.</td></tr>
-<tr><td>A vendor's licence forbids showing holdings to users</td><td>Read it before signing (Q16).</td></tr>
 </tbody></table></div>
 </section>
 
 <section id="answers">
 <h2>17 · Why these answers</h2>
-<p>You asked me to answer as many open questions as I could. Q10, Q11, Q19 and Q30 were changed after you confirmed that the Collector is the main route. Change any of them in section 18.</p>
+<p>You asked me to answer as many open questions as I could. Q10, Q11 and Q19 were changed after you confirmed that the Collector is the main route. Change any of them in section 18.</p>
 <div class="tablewrap"><table><thead><tr><th>Question</th><th>Answer</th><th>Reason</th></tr></thead><tbody>
 <tr><td>Q1 Order</td><td>a</td><td>Same order: look, alerts, fixes, Collector. Section 15.</td></tr>
 <tr><td>Q5 Where results live</td><td>c</td><td>No new table. Admin Jobs and the alert table did not exist when this was asked.</td></tr>
-<tr><td>Q9, Q26 Where the console lives</td><td>b, c</td><td>The separate Admin site both options describe is already built. It holds the fallback page.</td></tr>
+<tr><td>Q9, Q26 Where the console lives</td><td>b, c</td><td>The separate Admin site both options describe is already built. It holds both A2 and A1.</td></tr>
 <tr><td><b>Q10 Collector extension</b></td><td><b>a</b></td><td>Yes. It is the main route.</td></tr>
 <tr><td><b>Q11 Browser</b></td><td><b>a</b></td><td>Chrome, and Edge with the same build.</td></tr>
 <tr><td>Q12, Q23 Agent downloads</td><td>a, a</td><td>Keeps the rule that we never work around a site's refusal.</td></tr>
@@ -881,15 +906,18 @@ table.opt td{font-size:13px}
 <tr><td>Q27 October by hand</td><td>c</td><td>Overtaken: November was loaded on 21 Dec.</td></tr>
 <tr><td>Q28 Groww</td><td>a</td><td>It is still on October, so it is on the Collector's list whenever it refuses.</td></tr>
 <tr><td>Q29 Repeat the status check</td><td>a</td><td>Needed before R1.</td></tr>
-<tr><td><b>Q30 Collector without a console</b></td><td><b>a</b></td><td>The Collector with the server part does not wait for the Admin page. Only its Connect screen lives there.</td></tr>
+<tr><td>Q14 Letters</td><td>a (yours)</td><td>You and your manager do the mailing while we build.</td></tr>
+<tr><td>Q16 Data vendors</td><td>b (yours)</td><td>Not now.</td></tr>
+<tr><td><b>Q30 Collector and the Admin panel</b></td><td><b>d</b> (yours)</td><td>"The full A2" means the Chrome panel and the Admin panel. The Admin site exists, so there is nothing to wait for.</td></tr>
+<tr><td>Q40 Download-all button</td><td>No (yours)</td><td>A person clicks each file; look again after the first round.</td></tr>
 </tbody></table></div>
 <p class="small">Your 28 Nov answers stay. Two are delivered differently: Q2's first release is smaller, and Q7's daily digest becomes the hourly grouped alert (section 5).</p>
 </section>
 
 <section id="questions">
 <h2>18 · Open questions</h2>
-<p class="sub">Pick an option and add a note if you like. Your choices stay in this browser. Use "Copy my answers" at the end and paste them back to me. <span class="badge" style="margin-left:0">Recommended</span> marks the original pick. <span class="badge ans">Answered</span> and <span class="badge ch">Chosen</span> mark your answers of 28 Nov (Q2–Q4, Q6–Q8) and mine of 22 Dec (the rest). If you had already picked something in this browser, your pick stays selected. Answers are not a go: nothing is built until you say so.</p>
-<div class="callout"><p><b>Five are left for you:</b> <a href="#Q14-a">Q14</a> who writes to the blocked fund houses, <a href="#Q16-a">Q16</a> whether to ask data vendors for prices, and <a href="#q31">Q36, Q38 and Q40</a> in the table at the end.</p></div>
+<p class="sub">Pick an option and add a note if you like. Your choices stay in this browser. Use "Copy my answers" at the end and paste them back to me. <span class="badge" style="margin-left:0">Recommended</span> marks the original pick. <span class="badge ans">Answered</span> and <span class="badge ch">Chosen</span> mark your answers (Q2–Q4 and Q6–Q8 on 28 Nov; Q14, Q16, Q30 and Q40 on 22 Dec) and mine of 22 Dec (the rest). If you had already picked something in this browser, your pick stays selected. Answers are not a go: nothing is built until you say so.</p>
+<div class="callout"><p><b>Two are left for you,</b> both in the <a href="#q31">table at the end</a>: Q36, an outside service that warns us when the whole server is down, and Q38, holding back fund scores when expense ratios are missing.</p></div>
 <div id="qs"></div>
 <h3 id="q31">Questions Q31 to Q40</h3><p class="sub">Not in the answer widget above. Reply in chat with the numbers; <b>recommended</b> first. Section numbers and item names in older questions refer to version 9.</p>
 <div class="tablewrap"><table><thead><tr><th>#</th><th>Question</th><th>Options</th></tr></thead><tbody>
@@ -902,7 +930,7 @@ table.opt td{font-size:13px}
 <tr><td>Q37 <span class="badge ans">Answered</span></td><td>Who runs <code>status.py</code> on the VM for November (step S8)?</td><td><b>The manager&rsquo;s Claude, after 25 Dec</b> <span class="badge ch">Chosen</span> / the intern</td></tr>
 <tr><td>Q38</td><td>Should Scorer V2 refuse to publish when disclosure or TER inputs have holes (U4 #10)?</td><td><b>Yes, hold and alert</b> / publish with a flag</td></tr>
 <tr><td>Q39 <span class="badge ans">Answered</span></td><td>Do you want the production scheduler (OP-7) built from the job catalogue now or only when AWS production starts?</td><td><b>When AWS starts, but add the drift check now</b> <span class="badge ch">Chosen</span> / now</td></tr>
-<tr><td>Q40</td><td>For Bandhan, Invesco and JM (146 files): may the Collector have a &ldquo;download all on this page&rdquo; button? It saves the clicks, but the extension then clicks for you on sites that refuse automation, which stretches the Run 7 rule.</td><td><b>No, a person clicks each file; look again after the first round</b> / yes, one press per page while you watch</td></tr>
+<tr><td>Q40 <span class="badge ans">Answered</span></td><td>For Bandhan, Invesco and JM (146 files): may the Collector have a &ldquo;download all on this page&rdquo; button? It saves the clicks, but the extension then clicks for you on sites that refuse automation, which stretches the Run 7 rule.</td><td><b>No, a person clicks each file; look again after the first round</b> <span class="badge ch">Chosen</span> / yes, one press per page while you watch</td></tr>
 </tbody></table></div><p class="small">Q35: the export is fixed in <code>qa3-rc1</code>. Q37: before R1, so by 31 Dec if possible. Q39: the difference check is already on the Admin Jobs page. My advice on two of the open ones: <b>Q36</b> yes, because nothing tells us today if the whole VM is down; it is one line in <code>run-job.sh</code>. <b>Q38</b> yes, but hold only when expense ratios are missing for most funds; a few gaps are already handled.</p>
 <div style="border-top:1px solid var(--line);padding-top:16px;margin-top:8px">
  <h3 style="margin-top:0">Your answers</h3>
@@ -1383,11 +1411,11 @@ var G=[
  {k:"a",rec:1,l:"You and the intern (say the addresses in the note)",d:""},
  {k:"b",l:"Also the manager",d:""}]}]],
 ["Automation",[
-{id:"Q9",done:{c:"b",n:"The Admin site already exists; it holds the fallback page."},t:"The foundation: how should by-hand files get in?",why:"The chaos is the steps after the download: names, flags, scp, ssh, no dry run, no undo.",o:[
+{id:"Q9",done:{c:"b",n:"The Admin site already exists; it holds both A2 and A1."},t:"The foundation: how should by-hand files get in?",why:"The chaos is the steps after the download: names, flags, scp, ssh, no dry run, no undo.",o:[
  {k:"a",rec:1,l:"Ops console inside the app at /ops (upload, detection, dry run, commit, undo, due list, coverage)",d:"About 11 days with the backend."},
  {k:"b",l:"A separate small admin app",d:"Second build and deploy to look after."},
  {k:"c",l:"Only improve the CLI (auto-detect, --dry-run, undo)",d:"About 4 days; still needs the VM and WSL."}]},
-{id:"Q10",done:{c:"a",n:"Yes: the main route. The Admin page is the fallback."},t:"Build the Collector browser extension?",why:"A person still opens each page in their own browser; the extension tags and uploads each download.",o:[
+{id:"Q10",done:{c:"a",n:"Yes: the main route, beside the same Collector in the Admin page."},t:"Build the Collector browser extension?",why:"A person still opens each page in their own browser; the extension tags and uploads each download.",o:[
  {k:"a",rec:1,l:"Yes, after the Ops console (R2)",d:"About 3 days. Installed unlisted for 2–3 people."},
  {k:"b",l:"No; drag and drop into the console is enough",d:""}]},
 {id:"Q11",done:{c:"a"},t:"Which browser for the Collector?",why:"One browser keeps it small.",o:[
@@ -1400,14 +1428,14 @@ var G=[
 {id:"Q13",done:{c:"b"},t:"Email intake trial",why:"SES can receive mail in Mumbai. We do not know which AMCs mail portfolios or factsheets to subscribers.",o:[
  {k:"a",rec:1,l:"Yes: create the inbox, subscribe it to every AMC's mailings now, build the reader in R2, judge after two cycles",d:"Subscriptions cost nothing and start the evidence early."},
  {k:"b",l:"No",d:""}]},
-{id:"Q14",t:"Write to the blocked AMCs?",why:"Allow-listing our fixed address, or a monthly feed, is the only durable fix within our rules.",o:[
+{id:"Q14",done:{c:"a",n:"Yes: we build A1 and A2 as planned; my manager and I do the mailing meanwhile."},t:"Write to the blocked AMCs?",why:"Allow-listing our fixed address, or a monthly feed, is the only durable fix within our rules.",o:[
  {k:"a",rec:1,l:"Yes: one letter to the 15 blocked or manual houses; I draft it, you or the manager send",d:"With a tracker in Docs/orchestration."},
  {k:"b",l:"Only the five largest (ICICI, Kotak, HDFC, Axis, Bandhan)",d:""},
  {k:"c",l:"Not now",d:""}]},
 {id:"Q15",done:{c:"a",n:"Staging address now, the AWS one when it exists."},t:"Which address do we ask them to allow?",why:"Staging runs on the CloudPe VM; production will run on AWS.",o:[
  {k:"a",rec:1,l:"Both: the CloudPe VM's public IP and the production AWS NAT Elastic IP",d:"Production's address must exist first (confirm)."},
  {k:"b",l:"Production only",d:"Staging stays by hand."}]},
-{id:"Q16",t:"Data vendor quotes",why:"The only option that also covers the 5 houses with no factsheet. Price and licence unknown.",o:[
+{id:"Q16",done:{c:"b"},t:"Data vendor quotes",why:"The only option that also covers the 5 houses with no factsheet. Price and licence unknown.",o:[
  {k:"a",rec:1,l:"Ask 2–3 vendors (Accord Fintech ACE MF, CMOTS, ICRA Analytics/Morningstar) for holdings + fund managers; decide on price",d:"I draft the request."},
  {k:"b",l:"Not now",d:""}]}]],
 ["Intake details",[
@@ -1459,7 +1487,7 @@ var G=[
  {k:"a",rec:1,l:"Yes, same guide with --target-month-end 2026-11-30, after 20 Dec",d:"20 minutes on the manager's laptop."},
  {k:"b",l:"No, wait for the Coverage board in R1",d:""}]}]],
 ["A2 before the admin panel",[
-{id:"Q30",done:{c:"a",n:"Collector and server part first; the Admin page is the fallback."},t:"How should A2 run until the Ops console (admin panel) exists?",why:"There is no admin panel today and none is planned yet. Both options need no screen in the app (A2.7).",o:[
+{id:"Q30",done:{c:"d",n:"The Admin panel exists now: A2 in the Chrome side panel and in the Admin panel, with A1 beside it."},t:"How should A2 run until the Ops console (admin panel) exists?",why:"There is no admin panel today and none is planned yet. Both options need no screen in the app (A2.7).",o:[
  {k:"a",rec:1,l:"Option 1: panel-only, with the server intake (dry run and undo in the side panel)",d:"About 8–9 days. The console can be added later on the same routes."},
  {k:"b",l:"Option 2: Collector + laptop script running today's importers",d:"About 2 days, no server change, no dry run or undo."},
  {k:"c",l:"Option 2 now, then Option 1",d:"Relief for the next round first, then the safer version."},
@@ -1682,15 +1710,20 @@ function aConnect(){var r=[['Work laptop · Unifolio data profile','5 Feb','Toda
  return adm('Collector',page('Collector','The Chrome extension that sends the files you download. It never reads anything else.','<div class="cd" style="display:flex;align-items:center;gap:16px;margin-bottom:16px"><span style="color:var(--pos)">'+ic('check',22)+'</span><div style="flex:1"><div class="h3">This browser</div><div class="sm mu" style="margin-top:2px">The Collector is installed. It is not connected yet.</div></div><span class="btn s">'+ic('link',15)+'Connect this browser</span></div><div class="ban b-i" style="margin-bottom:16px">'+ic('shield',18)+'<div><b>What connecting does.</b> Gives this browser its own key. The key can read the due list and send files. It cannot see users, portfolios or other Admin pages. It ends after 90 days, or when you revoke it here.</div></div><div class="cd" style="padding:0"><table><thead><tr><th style="padding-left:20px">Browser</th><th>Connected</th><th>Last used</th><th class="r">Files this month</th><th></th></tr></thead><tbody>'+r.map(function(x){return '<tr><td style="padding-left:20px" class="b6">'+x[0]+'</td><td class="sm mu">'+x[1]+'</td><td class="sm mu">'+x[2]+'</td><td class="r">'+x[3]+'</td><td class="r">'+(x[4]==='Revoke'?'<span class="btn o s">Revoke</span>':'<span class="sm mu">'+x[4]+'</span>')+'</td></tr>';}).join('')+'</tbody></table></div>'));}
 function dueTable(sel){var r=[['Edelweiss','Holdings','1','Nov 2026','ok','Saved'],['HSBC','Holdings','44','Nov 2026','w','Due'],['Bandhan','Holdings','77','Nov 2026','w','Due'],['Kotak','Factsheet','1','Nov 2026','n','Late'],['SBI','Holdings','automatic','Nov 2026','n','Automatic run failed'],['JM Financial','Holdings','17','Nov 2026','w','1 needs a look'],['Mahindra Manulife','Holdings','1','Dec 2026','ok','Saved']];
  return '<div style="padding-right:430px"><div class="cd" style="padding:0"><table><thead><tr><th style="padding-left:20px">Fund house</th><th>What</th><th class="r">Files last month</th><th>Newest</th><th>Status</th></tr></thead><tbody>'+r.map(function(x){return '<tr'+(x[0]===sel?' style="background:var(--posbg)"':'')+'><td style="padding-left:20px" class="b6">'+x[0]+'</td><td class="sm">'+x[1]+'</td><td class="r">'+x[2]+'</td><td class="sm mu">'+(x[0]==='Edelweiss'?'Dec 2026':x[3])+'</td><td>'+oc(x[4],x[5])+'</td></tr>';}).join('')+'</tbody></table></div><div class="sm mu" style="margin-top:12px">Automatic houses appear only when they are late or failed.</div></div>';}
-function aPage(){return adm('This month',page('Data pipelines','9 of 21 done for December 2026. Click a house to load its files.',dueTable('HSBC')),cpanel(hd('HSBC · holdings','December 2026 · 44 files last month')
+function ptabs(on){return sec('<div style="display:flex;gap:6px">'+['Collect','Drop files'].map(function(x){return '<span class="pb'+(x===on?' p':'')+'">'+x+'</span>';}).join('')+'</div>');}
+function aCollect(){return adm('This month',page('Data pipelines','9 of 21 done for December 2026. Click a house to load its files.',dueTable('HSBC')),cpanel(hd('HSBC · holdings','December 2026 · 44 files last month')+ptabs('Collect')
+ +sec('<div style="display:flex;justify-content:space-between"><b>Collecting · 31 of 44 files</b><span class="mu2">Downloads/Unifolio</span></div><div class="prog"><i style="width:70%"></i></div><div class="mu2" style="margin-top:6px">HSBC\'s page is open in the next tab. Keep this tab open.</div>')
+ +sec(er('HSBC Midcap Fund','31 Dec 2026','received',GR)+er('HSBC Small Cap Fund','31 Dec 2026','received',GR)+er('HSBC Liquid Fund','sending…','62%')+er('HSBC Medium to Long Term Fund','','missing',AM)+er('HSBC Corporate Bond Fund','','missing',AM)+'<div class="mu2" style="padding:10px 16px">+ 11 more missing · 28 more received</div>','padding:0')
+ +sec('<div class="hint" style="margin-top:0"><b>What to pick</b><br>The monthly portfolios for 31 December, one per fund.</div>'+btns(pbtn('Open HSBC\'s page',1)+pbtn('Check what I have')+pbtn('Stop'))),{env:'December 2026'}).replace('Unifolio Collector','Load files'));}
+function aPage(){return adm('This month',page('Data pipelines','9 of 21 done for December 2026. Click a house to load its files.',dueTable('HSBC')),cpanel(hd('HSBC · holdings','December 2026 · 44 files last month')+ptabs('Drop files')
  +sec('<div class="mu2" style="font-weight:700">1 · GET THE FILES</div><div style="margin-top:4px">Choose the monthly portfolios for 31 December.</div>'+btns(pbtn('Open HSBC\'s page',1)))
  +sec('<div class="mu2" style="font-weight:700">2 · DROP THEM HERE</div><div style="margin-top:8px;border:1.5px dashed #BDBDBD;border-radius:12px;padding:26px;text-align:center;font-weight:700">Drop files or a ZIP<div class="mu2" style="font-weight:400;margin-top:4px">xlsx, xls, zip or pdf · up to 60 MB each · or choose files</div></div>')
  +sec('<div class="mu2" style="font-weight:700">3 · CHECK</div><div class="mu2" style="margin-top:4px">Starts when the files are in. Nothing is saved before you press Save.</div>'),{env:'December 2026'}).replace('Unifolio Collector','Load files'));}
 function aCheck(){return adm('This month',page('Data pipelines','9 of 21 done for December 2026. Click a house to load its files.',dueTable('HSBC')),cpanel(hd('HSBC · holdings','44 files · checked just now')
  +sec(ck('Date inside the files','31 December 2026 in all 44')+ck('Schemes matched','228 · last month 228')+ck('Weights do not add up','HSBC Global Fund of Funds totals 88.4%; the file says 100.0%','w')+ck('Sheets that did not match','None'))
  +sec('<div class="hint" style="margin-top:0;background:#FDF1DE;border-color:#F3D9A8"><b>One fund needs a look</b><br>It keeps last month\'s holdings if you save the others.</div>'+btns(pbtn('Save the others',1)+pbtn('See every sheet')+pbtn('Cancel'))),{env:'December 2026'}).replace('Unifolio Collector','Load files'));}
-function aHist(){var r=[['10:44','Edelweiss · holdings','1 file','Collector','ok','Saved · 300 schemes','Remove'],['10:41','Kotak · factsheet','1 file','Collector','ok','Saved · 118 funds','Remove'],['10:36','HSBC · holdings','44 files','Admin page','ok','Saved · 228 schemes','Remove'],['10:12','JM Financial · holdings','15 of 17 files','Collector','w','2 files waiting','Open'],['09:58','ITI · holdings','1 file','Collector','m','Removed: wrong month','Open']];
- return adm('History',page('History','Every file from both routes, who sent it and what it saved.','<div class="cd" style="padding:0"><table><thead><tr><th style="padding-left:20px">Time</th><th>House</th><th>Files</th><th>Came through</th><th>Result</th><th></th></tr></thead><tbody>'+r.map(function(x){return '<tr><td style="padding-left:20px" class="sm mu">'+x[0]+'</td><td class="b6">'+x[1]+'</td><td class="sm">'+x[2]+'</td><td class="sm">'+x[3]+'</td><td>'+oc(x[4],x[5])+'</td><td class="r"><span class="btn o s">'+x[6]+'</span></td></tr>';}).join('')+'</tbody></table></div>'),
+function aHist(){var r=[['10:44','Edelweiss · holdings','1 file','Collector · Chrome','ok','Saved · 300 schemes','Remove'],['10:41','Kotak · factsheet','1 file','Collector · Chrome','ok','Saved · 118 funds','Remove'],['10:36','HSBC · holdings','44 files','Collector · Admin','ok','Saved · 228 schemes','Remove'],['10:12','JM Financial · holdings','15 of 17 files','Collector · Chrome','w','2 files waiting','Open'],['09:58','ITI · holdings','1 file','Dropped','m','Removed: wrong month','Open']];
+ return adm('History',page('History','Every file from every route, who sent it and what it saved.','<div class="cd" style="padding:0"><table><thead><tr><th style="padding-left:20px">Time</th><th>House</th><th>Files</th><th>Came through</th><th>Result</th><th></th></tr></thead><tbody>'+r.map(function(x){return '<tr><td style="padding-left:20px" class="sm mu">'+x[0]+'</td><td class="b6">'+x[1]+'</td><td class="sm">'+x[2]+'</td><td class="sm">'+x[3]+'</td><td>'+oc(x[4],x[5])+'</td><td class="r"><span class="btn o s">'+x[6]+'</span></td></tr>';}).join('')+'</tbody></table></div>'),
  ov(dhead('Remove this month?','Edelweiss · holdings · 31 December 2026')+'<div class="sm bd">Members see the November holdings of these funds again after the next morning run. The files stay stored, so you can check and save them again.</div>'+fld('Reason','Wrong file picked')+'<div class="f" style="justify-content:flex-end"><span class="btn o">Cancel</span><span class="btn" style="background:var(--nt);border-color:var(--nt)">Remove</span></div>'));}
 var A2C=[
  {s:'Connect this browser',c:'Once per browser, in the Admin site. The page hands the extension its own limited key. Revoking works like signing out a device.',h:aConnect(),u:'admin.unifolio.in › Data pipelines › Collector'},
@@ -1701,9 +1734,10 @@ var A2C=[
  {s:'Saved, next house',c:'What was saved this session, and the next house on the list.',h:siteP(pSaved(),{rows:SITE}),u:'fund-house-website › portfolio disclosure'}
 ];
 var ADM=[
- {s:'Due list and right-side panel',c:'The fallback. The same list and the same panel, but you drop the files instead of the extension picking them up.',h:aPage(),u:'admin.unifolio.in › Data pipelines'},
+ {s:'Collect (A2) in the Admin page',c:'No extension needed. The fund house\'s page is in another tab, and this page picks up each download from the Unifolio folder.',h:aCollect(),u:'admin.unifolio.in › Data pipelines'},
+ {s:'Drop files (A1)',c:'The fallback, one tab away in the same panel.',h:aPage(),u:'admin.unifolio.in › Data pipelines'},
  {s:'Check before saving',c:'The result of a real import that was cancelled. One fund does not add up, so it is kept out and named.',h:aCheck(),u:'admin.unifolio.in › Data pipelines'},
- {s:'History and Remove',c:'Files from both routes in one list. Remove asks for a reason and goes into the audit log.',h:aHist(),u:'admin.unifolio.in › Data pipelines › History'}
+ {s:'History and Remove',c:'Files from every route in one list. Remove asks for a reason and goes into the audit log.',h:aHist(),u:'admin.unifolio.in › Data pipelines › History'}
 ];
 
 var A3C=[
@@ -1712,7 +1746,7 @@ var A3C=[
  {s:'Stops at a security check',c:'When a site shows a security check, Claude stops and hands over. The person completes it like any visitor, or skips the house. Getting past checks is never automated.',h:agentStop(),u:'fund-house-website › security check'},
  {s:'End of the run',c:'The due list after a pilot run: what Claude collected, where it stopped, what the dry run rejected. The pilot compares this with plain A2 months before deciding anything.',h:agentEnd(),u:'/ops/due'}
 ];
-SETS.A2C=['Collector (A2), the main route',A2C];SETS.ADM=['Admin page (A1), the fallback',ADM];URL.ADM='';SETS.A3C=['Supervised Claude agent (A3)',A3C];URL.A2C='/ops';URL.A3C='/ops';
+SETS.A2C=['Collector (A2) in the Chrome side panel',A2C];SETS.ADM=['Admin page: A2 and A1',ADM];URL.ADM='';SETS.A3C=['Supervised Claude agent (A3)',A3C];URL.A2C='/ops';URL.A3C='/ops';
 
 var DARK=false;try{DARK=localStorage.getItem('amc-desk-dark')==='1';}catch(e){}
 function frame(k,i){var st=SETS[k][1][i];return '<div class="chrome"><i></i><i></i><i></i><span>'+(st.u&&st.u.charAt(0)!=='/'?st.u:'unifolio · '+(st.u||URL[k]))+'</span></div>'+st.h.replace('<div class="app">','<div class="app'+(DARK?' dk':'')+'">');}
