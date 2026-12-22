@@ -1,0 +1,24 @@
+# Handoff c2-run5: Collector keys and the one origin exception
+
+**Worker:** Codex (back end only). **Folder:** `C:\Users\Dell\lanes\unifolio-amc-c2`. **Branch:** `batch/amc-r3-c2` (reused). **Base:** c2-run4, checked, finished and committed by Claude.
+**Rules, in this order:** `Docs/orchestration/ui-common-rules-codex.md`, `Docs/orchestration/wave-common-rules.md` (wins where they differ), `Docs/orchestration/2026-12-22-amc-common-rules-codex.md` (wins over both).
+**Task text:** `Docs/superpowers/plans/2026-12-22-amc-pipelines-backend-plan.md`, only `### Task R3-3`. Do not read the rest of the plan or the artifact. Skip the commit step.
+**Already there:** the table `collector_devices` (`app/models/pipelines.py`), the shape `CollectorDevice` (`app/schemas/pipelines.py`, frozen), sample data `tests/fixtures/pipelines/collectors.json`. The migration is done: add none.
+**Security task:** an independent review follows. Keep it small and plain.
+
+**Decided by Claude, so you need not ask**
+- **No route in this task.** The real addresses come in R3-5. Your API tests build a small `FastAPI()` with `AdminOriginMiddleware` and test routes, as `tests/api/admin/test_deps.py` does.
+- **Two classes are called `CollectorDevice`:** the table and the shape. `create_device` and `require_collector` return the table row; `list_devices(db) -> list[CollectorDevice]` returns the shape, newest first, revoked ones included. `connected_at` is `created_at`. `files_this_month` counts the entries in `pipeline_intakes.files` with this `device_id` and a `received_at` in the current calendar month, India time.
+- **Key:** `secrets.token_urlsafe(32)`; stored as the hex SHA-256 in `token_hash`; valid 90 days from creation. It is returned once by `create_device` and appears in no log, audit row, error or `repr`.
+- **`revoke`:** sets `revoked_at` once; a second call changes nothing and writes no second audit row. An unknown id raises `LookupError`.
+- **Audit:** `audit(db, admin, "pipelines.collector_connected" | "pipelines.collector_revoked", str(device.id), after={"name": name}, reason="Collector connected" | "Collector revoked")` from `app/services/admin/audit.py`, in the same transaction, then one commit.
+- **`require_collector`:** in this order: header exactly `Authorization: Collector <key>`, once, otherwise 401 `collector_key_invalid`; the row by hash, not revoked, not expired; the admin exists, is `active` and has `pipelines.run`, read fresh from the database at every request (`populate_existing=True`); each failure is the same 401 `collector_key_invalid`, so the answer does not tell which. Then the IP list: 403 `ip_not_allowed`. Then `last_used_at`, written at most once a minute. Move the IP check of `require_admin` into one helper in `deps.py` and use it in both; the behaviour of `require_admin` does not change.
+- **Middleware:** a path is a Collector path when `scope["path"].startswith("/admin/api/collector/")`. The Host check stays the same for every admin path and comes first. On a Collector path: `collector_extension_origin` empty gives 404 `Not Found` for every method. If `scope["raw_path"]` contains `%`, or the path contains `..` or `//`, 404. POST, PUT, PATCH and DELETE need the `Origin` header to be exactly the setting, once, otherwise 403 `origin_denied`; the admin origin is refused there too. GET and HEAD without `Origin` pass (the key decides); with an `Origin` it must be the setting. These Collector rules also hold when `admin_origin` is empty (development).
+- **Every other admin path** keeps today's rule word for word: the extension's origin is refused there. A path such as `/admin/api/collector` without the last slash, or `/admin/api/collectors`, is **not** a Collector path.
+- **No CORS headers.** The extension has host permission, so Chrome does not ask for them.
+- **Start-up (`assert_admin_config`):** the setting is empty or matches `^chrome-extension://[a-p]{32}$` in full (use `fullmatch`; a trailing newline or slash is refused). The message names `COLLECTOR_EXTENSION_ORIGIN`.
+- **`.env.example`** in `deploy/leapswitch`: one line `COLLECTOR_EXTENSION_ORIGIN=` with a short comment: empty means the Collector's addresses are closed.
+
+**Your sandbox:** API tests with `TestClient` stall there. Write them, do not run them, and list them under "For Claude to run". Test as much as you can without it: the services with a database session, and the middleware by calling it with a hand-made `scope`, `receive` and `send`.
+**Neighbouring tests to run:** `tests/services/intake/`, `tests/services/admin/test_audit_chain.py`, `tests/test_deployment_config.py`. For Claude to run: `tests/api/admin/test_collector_origin.py`, `test_deps.py`, `test_startup.py`, `test_app_wiring.py`.
+**Most important to get right:** a Collector key opens nothing outside `/admin/api/collector/`, and an admin cookie opens nothing inside it.

@@ -1245,3 +1245,12 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **AMC contracts frozen (22 Dec):** data shapes, ten sample files and the ten mockups in live tokens are on `batch/amc-r3-int`. The mockups' one-off shades become the nearest live token (list: `amc-mockups/token-map.md`).
 - **Admin font (owner, 22 Dec):** the new Data pipelines page and the Collector use the font the Admin site already has. No other Admin page changes. The mockup pictures were redrawn in it.
 - **Codex reports (22 Dec):** Codex may correct an existing test that states a rule its task changes, value only and listed in its report; Claude checks each. Tests use a temp folder inside the lane, because Codex's sandbox refuses `C:/tmp`.
+- **Server browser scope (22 Dec):** the manager's check from the staging server decides: HDFC factsheets, Mahindra Manulife holdings and Bandhan's debt workbook are built; JM, Angel One, Bajaj and Trust refused the server and stay with the Collector; Bandhan's 76 files, ICICI, Axis and HSBC are later. The manager confirmed that Mahindra's "not a US person/resident of Canada" statement is true for the company.
+- **Bandhan November (22 Dec):** all 77 files are on the manager's laptop (76 scheme workbooks and the debt workbook), so nothing has to be downloaded again.
+- **Worker reports (owner, 22 Dec):** every Codex and Antigravity report comes in one fenced code block, ready to copy.
+- **By-hand load wins (22 Dec):** a month a person loaded is never replaced by the daily holdings job, whatever file the house lists. To go back to the automatic file, the load is removed first (Release 3).
+- **Factsheet month check (22 Dec):** the newest date in the file must reach the last week of the month asked for. Real November files carry December dates up to the 10th.
+- **Gold rate second run (22 Dec):** 07:00 waits quietly when no gold ETF price is out; 10:30 asks again and alerts. A holiday gives one e-mail, as today.
+
+- **22 Dec 2026, Collector, Chrome test part 1:** a chosen `Downloads/Unifolio` folder can be read from the side panel in real Chrome (xlsx, zip). PDFs need Chrome's one-time setting "Download PDFs"; without it the viewer saves them outside the folder. The design stays as planned; the setting, the read after a restart and the page without the extension are still to be confirmed.
+- **22 Dec 2026, gold rate:** refilling a missed day never e-mails; a day that cannot be filled goes into the daily digest.

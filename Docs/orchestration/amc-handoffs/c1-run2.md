@@ -13,5 +13,11 @@
 - `ensure_manual_queue_rows` makes the four houses "awaiting upload" by itself once their kind is MANUAL.
 
 **Step 3 of the task (real files) is Claude's.** Do not look for real files.
+**Existing tests that state the old rule (Claude tried the change; exactly these break)**
+- `test_portfolio_disclosure_manual.py::test_non_manual_rejected`: an automatic house is now accepted. Use an unknown name, for example `"Unknown Mutual Fund"`, with `match="known fund house"`, and rename it `test_unknown_house_rejected`. `test_f3_unknown_house_refused` is then the same test: keep one.
+- `test_portfolio_disclosure_resolvers.py::test_captured_chains_and_payloads_are_deferred_with_evidence_notes` and `::test_run3_scoped_locators_are_implemented_and_have_captured_requests`: for the four houses expect `DisclosureResolverKind.MANUAL`; keep every other assertion, and test the captured request on `dataclasses.replace(entry, kind=<the old kind>)`.
+
+**Slow test:** `test_portfolio_disclosure_manual.py` takes over a minute, because one test reads a real workbook with 300 schemes. That is normal. While you work, run it with `-k "not end_to_end"`; run it whole once at the end with a time limit of at least 5 minutes.
+
 **Neighbouring tests to run:** `tests/services/analytics/test_portfolio_disclosure_manual.py`, `test_portfolio_disclosure_resolvers.py`, `test_lookthrough.py`, `test_portfolio_disclosure_backfill.py`, `test_raw_disclosure.py`, `tests/scripts/test_audit_pipelines_status.py`.
 **Most important to get right:** a house loaded by hand once stays automatic, and a storage problem never loses the load.
