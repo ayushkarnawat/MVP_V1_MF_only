@@ -7,6 +7,7 @@ import {
   checkHeadTitle,
   checkSaveLabel,
   checkSummaryBox,
+  replacesBox,
   seeSheetsLabel,
 } from "./copy/U3";
 import type { Intake } from "./types";
@@ -82,7 +83,7 @@ export function CheckResultView({
   }
 
   const lines = buildCheckLines(intake, result, allowedHosts);
-  const summary = checkSummaryBox(result, autoSaveOn);
+  const boxes = [replacesBox(result), checkSummaryBox(result, autoSaveOn)].filter((box) => box !== null);
   // One save per check: a new check of the same house may be saved again.
   const checkKey = `${intake.id}:${result.checked_at}`;
   const saveDisabled = intake.waiting || submitted === checkKey;
@@ -119,19 +120,19 @@ export function CheckResultView({
       </div>
 
       <div className="amc-sec">
-        {summary ? (
-          <div className={summary.tone === "warn" ? "amc-hint amc-hint-flush amc-hint-warn" : "amc-hint amc-hint-flush"}>
-            <b className="amc-hint-title">{summary.title}</b>
-            {summary.body ? (
+        {boxes.map((box) => (
+          <div key={box.title} className={box.tone === "warn" ? "amc-hint amc-hint-flush amc-hint-warn" : "amc-hint amc-hint-flush"}>
+            <b className="amc-hint-title">{box.title}</b>
+            {box.body ? (
               <>
                 <br />
-                {summary.body}
+                {box.body}
               </>
             ) : null}
           </div>
-        ) : null}
+        ))}
 
-        <div className={summary ? "amc-next-actions" : "amc-next-actions amc-actions-solo"}>
+        <div className={boxes.length ? "amc-next-actions" : "amc-next-actions amc-actions-solo"}>
           <PanelButton
             primary
             testId="amc-save"

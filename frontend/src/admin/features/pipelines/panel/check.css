@@ -72,3 +72,7 @@
   font-weight: 600;
   color: var(--ui-text);
 }
+
+.amc-hint + .amc-hint {
+  margin-top: 8px;
+}
