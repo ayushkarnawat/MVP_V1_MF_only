@@ -1049,3 +1049,7 @@ Wave 0 done. Base dc50108f on gold-dispersion-rc7. Handoffs c1-run1..c3-run2 and
 - At the merge of c3-run3: add `gold-rate-daily-retry` to `job-minutes.txt` (that file is on lane 2).
 - To check by hand before R3-5: the factsheet pages of ITI and WhiteOak; their hints point to the home page.
 - Next: c1-run3 (R1-3), c2-run4 (R3-1, on `batch/amc-r3-c2`), c3-run3 (R2-6).
+- 22 Dec, U3, U4 (Antigravity): the tests passed on the first run (84). The four drawings (a2c-3, adm-3, a2c-6, a2c-5) match in light and dark; no sideways scroll at 360 and 400 px. Fixed by Claude: the Staging / Production radio buttons in Settings were invisible, because `index.css` strips the native look of every input; Save stayed off after a new check of the same house; the line style both packets had copied is now once in `panel.css`. Merged on `batch/amc-r3-red`.
+- For U5b: after a failed save the page must mount `ProblemsView` and `CheckResultView` again, because their Save button works once per check.
+- Seen in passing, not changed: the "Resolve" choice on the Admin Quality page (`QualityPage.tsx:212`) uses plain radio buttons under the same global rule, so its circles are probably invisible too.
+- Five of the seven Antigravity packets are done. U2 waits for the Chrome test (R3-0), U5b for U2 and R3-5.
