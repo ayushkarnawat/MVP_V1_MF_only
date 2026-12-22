@@ -67,7 +67,7 @@ Order, up to three lanes at once: **wave 2** U1, U5a, U6; **wave 3** U2, U3, U4 
 
 **Mockup:** `a2c-2`. **Fixture:** `due_list.json`, `due_list_empty.json`.
 
-**Produces:** `PanelShell({ title, badge, children })`; `PanelButton({ primary, onClick, disabled, children })`; `ResultLine({ tone: "ok" | "bad" | "warn" | "muted", title, note })`; `HouseList({ due, onOpen })`; `NextHouse({ item, onOpenPage, onNotOutYet })`.
+**Produces:** `PanelShell({ title, badge, children })`; `PanelButton({ primary, onClick, disabled, children })`; `ResultLine({ tone: "ok" | "bad" | "warn" | "muted", title, note })`; `HouseList({ due, onOpen, onOpenPage, onNotOutYet })`, which draws the month's counts, then `NextHouse({ item, onOpenPage, onNotOutYet })` for the first item that is `due`, `late` or `auto_failed`, then every other item in the given order.
 
 **Copy**
 
@@ -80,11 +80,11 @@ Order, up to three lanes at once: **wave 2** U1, U5a, U6; **wave 3** U2, U3, U4 
 | 1 file last month · saved 21 Dec | `{n} file(s) last month · saved {d Mon}`; the second part only if saved before |
 | What to pick / "…". Not the fortnightly debt file. | `What to pick`, `hint.pick`, then `hint.avoid` |
 | Open page, Not out yet | same |
-| Holdings · 44 files last month — to do | `{Kind} · {n} files last month`; right side by status |
+| Holdings · 44 files last month; Factsheet · 1 file; Holdings · 17 files | `{Kind} · {n} file(s)`; "last month" is added only for a house still to do with more than one file |
 | Holdings · automatic run failed — failed | `auto_failed` |
 | saved; 1 needs a look | `saved`; `{problem_count} needs a look` |
 
-Right-side words and tones: `to do` grey, `late` amber (**approve**), `failed` red, `needs a look` amber, `saved` green.
+Right-side words and tones: `to do` grey, `late` amber, `failed` red, `needs a look` amber, `saved` green.
 
 **Tests:** the ten strings above from the fixture; order is the server's order; the bar's `aria-valuenow` is 43; `Open page` calls `onOpenPage(item)` once; one file reads "1 file last month"; no last month reads only the kind; an empty list shows the approved empty text; a scan of `panel/*.tsx` finds no sample word (Review Focus 3).
 
@@ -147,7 +147,7 @@ Right-side words and tones: `to do` grey, `late` amber (**approve**), `failed` r
 | Saved the wrong thing? Open History in the Admin page and press Remove. | same |
 | Next: Bandhan, Open History, Clear this month's folder | `Next: {short_name}` |
 
-**Behaviour:** `See every sheet` opens a plain table in the panel (File, Sheet, Scheme, Holdings, Total) with `Back`; the column names are to approve. `Save` is disabled while waiting and after the first press.
+**Behaviour:** `See every sheet` opens a plain table in the panel (File, Sheet, Scheme, Holdings, Total) with `Back`. `Save` is disabled while waiting and after the first press.
 
 **Tests:** both fixtures give the exact lines; dropped files show no site line and no folder line; one or two failures use singular or plural; date taken from the file name shows the approved sentence; saving twice sends one request; `Clear this month's folder` asks once first.
 
@@ -161,7 +161,7 @@ Right-side words and tones: `to do` grey, `late` amber (**approve**), `failed` r
 
 **Copy from the mockup** (names and dates from data): title line `What the Collector stopped, so nothing wrong is saved`; `Another month` / `{name} says {date}. We need {date}.`; `Same file again` / `{name} is identical to the file above. Skipped.`; `Not from JM's site` / `{name} came from another website. Not read, not sent.`; `No holdings table` / `{name} looks like a notice.`; `New layout we cannot read yet` / `{name} is kept on our server and we are alerted. No need to download it again.`; `What to do` / `Open the page again and choose {Month YYYY} in the month list.`; buttons `Open page again`, `Save the {n} good files`.
 
-**States without a drawing.** They use the same frame, the tinted note box of `a2c-5` and the same buttons; no new layout. Their words are in "Wording to approve".
+**States without a drawing.** They use the same frame, the tinted note box of `a2c-5` and the same buttons; no new layout. Their words are in "Approved wording".
 
 **Tests:** each `FileResult` and each `LocalNote` gives its line and tone; `wrong_house` names both houses; "Save the 15 good files" is hidden when no file is good; every notice has exactly one main button; reopening after a lost connection shows the server's state, not the old one (Review Focus 4).
 
@@ -197,9 +197,9 @@ Right-side words and tones: `to do` grey, `late` amber (**approve**), `failed` r
 | Remove, Open | Remove only for saved rows |
 | Remove this month? / Edelweiss · holdings · 31 December 2026 | from the row |
 | Members see the November holdings of these funds again after the next morning run. The files stay stored, so you can check and save them again. | month before the period |
-| Reason, Cancel, Remove | existing `ReasonField` |
+| Reason, Cancel, Remove | same; a one-line input as drawn, not the live `ReasonField`, which adds words |
 
-**Behaviour:** the table has 430 px free at its right only while a panel is open; without one it uses the full width. The chosen row has the light green background. For a factsheet the remove text says "managers and ratios" (to approve). The history time shows the date as well when it is not today.
+**Behaviour:** the table has 430 px free at its right only while a panel is open; without one it uses the full width. The chosen row has the light green background. For a factsheet the remove text says "managers and ratios". The history time shows the date as well when it is not today.
 
 **Tests:** the row, tab and month live in the address and survive a reload; Back closes the panel; the table is a real table with buttons in the first cell; more than one file, a ZIP and a 61 MB file (refused with the approved words) in the drop zone; Remove needs a reason, sends one request on a double click, and refreshes the list (Review Focus 5); a person without `pipelines.run` does not see the page, and one with it sees Data pipelines in the menu.
 
@@ -230,9 +230,9 @@ Right-side words and tones: `to do` grey, `late` amber (**approve**), `failed` r
 
 ---
 
-## Wording to approve
+## Approved wording (states without a mockup)
 
-None of these are in a mockup. Claude shows this table to the owner **before U1 starts**; the approved words go into the deltas. Nothing here is built without a yes.
+**All approved by the owner on 22 Dec 2026, as written.** None of these are in a mockup. The words go into the deltas; anything new needs a new yes.
 
 | Where | Proposed words |
 |---|---|

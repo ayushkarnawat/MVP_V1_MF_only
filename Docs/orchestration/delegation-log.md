@@ -1031,3 +1031,5 @@ Wave 0 done. Base dc50108f on gold-dispersion-rc7. Handoffs c1-run1..c3-run2 and
 - c1-run1 | R1-1 (F1, F2) and R1-4 (F8) | worker=codex, prompt run by the owner | folder unifolio-amc-c1, branch batch/amc-r1-c1 | sent
 - c2-run1 | R1-5 January reminders (0101) | worker=codex | folder unifolio-amc-c2, branch batch/amc-r1-c2 | sent
 - c3-run1 | R2-5 expense ratios | worker=codex | folder unifolio-amc-c3, branch batch/amc-r2-c3, not in Release 1 | sent
+- 22 Dec, wave 2 preparation (worker=orchestrator): contracts, ten sample files, mockup set in live tokens and packet tool on `batch/amc-r3-int`; failing tests for U1, U5a, U6 on `batch/amc-r3-red`. Packets U1, U5a, U6 generated, not sent: they wait for the Chrome test (R3-0) and the Admin font answer.
+- 22 Dec, wave 1 reports: c2 R1-5 done, Sonnet review no must-fix. c1 blocked by the temp folder in our rules (sandbox refuses `C:/tmp`; fixed, checked with `codex.exe sandbox` in all three lanes). c3 blocked by tests that state the old rule (answered in c3-run1). Both resent; c2-run2 (R2-4) sent.
