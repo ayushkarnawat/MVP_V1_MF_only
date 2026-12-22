@@ -1026,3 +1026,8 @@ fix" rule.
 
 ## 16 Dec 2026: QA fixes program (7 lanes)
 Wave 0 done. Base dc50108f on gold-dispersion-rc7. Handoffs c1-run1..c3-run2 and packets a1-run1..a4-run2 in Docs/orchestration/qa-fixes-handoffs and qa-fixes-packets. Dispatch log appended below per run.
+
+## 22 Dec 2026: AMC pipelines, wave 1 (3 Codex lanes)
+- c1-run1 | R1-1 (F1, F2) and R1-4 (F8) | worker=codex, prompt run by the owner | folder unifolio-amc-c1, branch batch/amc-r1-c1 | sent
+- c2-run1 | R1-5 January reminders (0101) | worker=codex | folder unifolio-amc-c2, branch batch/amc-r1-c2 | sent
+- c3-run1 | R2-5 expense ratios | worker=codex | folder unifolio-amc-c3, branch batch/amc-r2-c3, not in Release 1 | sent

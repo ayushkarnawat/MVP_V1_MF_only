@@ -214,8 +214,8 @@ The mockups are drawn by script inside `.desk[data-k="A2C"]` (6 states) and `.de
 
 | Release | Rows |
 |---|---|
-| R1 | Install the new crontab. Migration 0101. Check the India date in the reminder job. Run the holdings job by hand once, before 1 January. Then `status.py` again |
-| R2 | `OPS_ALERT_EMAIL` set to the three addresses. New crontab. `SERVER_BROWSER_ENABLED=true` only after the switch-off run looked right. One backup restored into a throw-away database on the VM, never into staging, then dropped |
+| R1 | `OPS_ALERT_EMAIL` set to the three addresses, separated by commas (the reminders use it). Install the new crontab. Migration 0101. Check the India date in the reminder job. Run the holdings job by hand once, before 1 January. Then `status.py` again |
+| R2 | New crontab. `SERVER_BROWSER_ENABLED=true` only after the switch-off run looked right. One backup restored into a throw-away database on the VM, never into staging, then dropped |
 | R3 | Migration 0102. `COLLECTOR_EXTENSION_ORIGIN`. The 64 MB limit in the Caddyfile. `INTAKE_AUTO_SAVE=false`. Postgres-only tests |
 
 ## Owner and manager steps

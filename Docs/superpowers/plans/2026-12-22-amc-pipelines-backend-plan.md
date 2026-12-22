@@ -59,11 +59,15 @@ def test_f2_second_day_opens_only_the_missing_one(...):   # DEBT_URL already WRI
     assert opened == [EQUITY_URL]
 def test_f2_house_with_one_file_opens_one(...):
     assert opened == [ONLY_URL]
+def test_f2_stops_after_the_first_file_when_no_live_fund_is_missing(...):   # corrected file listed above the older one
+    assert opened == [CORRECTED_URL]
+def test_f2_later_file_only_fills_gaps(...):              # fund A in both files, fund B only in the second
+    assert source_of("A") == FIRST_URL and source_of("B") == SECOND_URL
 ```
 - [ ] **Step 3:** Run, expect FAIL. Then implement:
   - F1: only when day, month and a `20\d{2}` year are all present, accept any characters after the year. The two-digit-year branch keeps today's `(?!\d)`.
   - F1 report: `_fetch_dated_records` counts records it drops for having no date. If a house listed files and every one was dropped, the cause is `date_not_readable`, not `no_file_found_after_deadline`.
-  - F2: `SINGLE_WORKBOOK_MULTI_SHEET` means "one file holds many schemes". Remove the three breaks; open every file dated in the target month whose URL is not in the skip set. `_locate_axis` passes `keep_all=False` on purpose: keep that.
+  - F2: `SINGLE_WORKBOOK_MULTI_SHEET` means "one file holds many schemes". The first listed file of the month behaves as today. A later one is opened only while the house still has a live fund without a WRITTEN batch for that month, and it writes only such funds: 19 houses have this shape, and a page may list a corrected file above the older version, which must never win. Do it with an optional `needs_more: Callable[[], bool] | None = None` argument on `_iter_located_files` (None keeps today's break) and `LocatedFile.fill_gaps_only: bool = False`, set on every file after the first listed, also when the first was skipped as already written. `_locate_axis` passes `keep_all=False` on purpose: keep that.
 - [ ] **Step 4:** Run both new groups and `TA/test_portfolio_disclosure_client.py`, expect PASS. Commit `disclosures: read SBI's date, open every file of the month (F1, F2)`.
 
 ### Task R1-2: Any house can be loaded by hand; Bandhan's page; keep the files (F3, F10, F11)
