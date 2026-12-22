@@ -79,7 +79,7 @@ export function FileProblem({ file, note, house, period, onRetry }: FileProblemP
 
   return (
     <div className="amc-ck" data-testid="amc-problem">
-      <span className={`amc-ck-icon amc-tone-${copy.tone}`}>
+      <span className={`amc-ck-ico amc-tone-${copy.tone}`}>
         <ProblemIcon tone={copy.tone} />
       </span>
       <div className="amc-ck-body">

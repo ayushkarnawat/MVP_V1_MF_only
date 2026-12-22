@@ -146,3 +146,7 @@ it("U4 components hold no sample word", () => {
     for (const word of ["JM", "Flexicap", "December 2026", "statement.pdf"]) expect(source).not.toContain(word);
   }
 });
+
+it("U4 radio buttons keep their native look", () => {
+  expect(readFileSync(resolve(__dirname, "problems.css"), "utf-8")).toMatch(/input\[type="radio"\] \{[^}]*appearance: auto/);
+});

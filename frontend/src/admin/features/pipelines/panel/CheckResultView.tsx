@@ -64,7 +64,7 @@ export function CheckResultView({
   onCancel,
   onSeeSheets,
 }: CheckResultViewProps) {
-  const [submittedId, setSubmittedId] = useState<number | null>(null);
+  const [submitted, setSubmitted] = useState<string | null>(null);
   const result = intake.result;
 
   if (!result) {
@@ -80,11 +80,13 @@ export function CheckResultView({
 
   const lines = buildCheckLines(intake, result);
   const summary = checkSummaryBox(result, autoSaveOn);
-  const saveDisabled = intake.waiting || submittedId === intake.id;
+  // One save per check: a new check of the same house may be saved again.
+  const checkKey = `${intake.id}:${result.checked_at}`;
+  const saveDisabled = intake.waiting || submitted === checkKey;
 
   const handleSave = () => {
     if (saveDisabled) return;
-    setSubmittedId(intake.id);
+    setSubmitted(checkKey);
     onSave();
   };
 
@@ -115,7 +117,7 @@ export function CheckResultView({
 
       <div className="amc-sec">
         {summary ? (
-          <div className={summary.tone === "warn" ? "amc-hint amc-hint-top amc-hint-warn" : "amc-hint amc-hint-top"}>
+          <div className={summary.tone === "warn" ? "amc-hint amc-hint-flush amc-hint-warn" : "amc-hint amc-hint-flush"}>
             <b className="amc-hint-title">{summary.title}</b>
             {summary.body ? (
               <>

@@ -62,6 +62,17 @@ describe("U3 check result", () => {
     expect(text(container)).not.toContain("null");
   });
 
+  it("can be saved again after a new check of the same house", () => {
+    const onSave = vi.fn();
+    const view = (intake: Intake) => <CheckResultView intake={intake} autoSaveOn={false} onSave={onSave} onCancel={noop} onSeeSheets={noop} />;
+    const { rerender } = render(view(intakeReady));
+    fireEvent.click(screen.getByTestId("amc-save"));
+    expect(screen.getByTestId("amc-save")).toBeDisabled();
+    rerender(view(withResult(intakeReady, { checked_at: "2027-01-12T06:00:00+05:30" })));
+    fireEvent.click(screen.getByTestId("amc-save"));
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
   it("says when the date came from the file name", () => {
     const { container } = check(withResult(intakeReady, { date_from: "file_name", blockers: ["date_from_file_name"] }, { status: "needs_look" }));
     expect(text(container)).toContain("No date inside the file. Taken from its name: 31 December 2026.");
