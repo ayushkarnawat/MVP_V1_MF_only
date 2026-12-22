@@ -59,7 +59,7 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 0  6  8-25 * *             $RUN fund-managers-monthly         scripts/jobs/refresh_fund_managers_monthly.py
 0  3  *  *  0              $RUN scheme-facts-extract          scripts/jobs/scheme_facts_extract.py
 0  6  15 *  *              $RUN manual-factsheets-check       scripts/jobs/check_manual_factsheets.py
-45 5  1-20 * *             $RUN portfolio-disclosures-daily   scripts/jobs/refresh_portfolio_disclosures_daily.py
+45 5  1-25 * *             $RUN portfolio-disclosures-daily   scripts/jobs/refresh_portfolio_disclosures_daily.py
 55 5  *  *  *              $RUN stock-fundamentals-daily      scripts/jobs/refresh_stock_fundamentals_daily.py
 45 5  1-15 1,7 *           $RUN market-cap-half-yearly        scripts/jobs/refresh_market_cap_half_yearly.py
 0  6  1  1,4,7,10 *        $RUN aaum-quarterly                scripts/jobs/refresh_aaum_quarterly.py

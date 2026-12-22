@@ -1,7 +1,7 @@
 """Selection of the largest equity-oriented funds in a member scope."""
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
@@ -157,9 +157,10 @@ def _sector_table(
     return out.SectorTable(months=months, rows=rows), trends
 
 
-def _unavailable_reason(amc_name: str) -> str:
+def _unavailable_reason(amc_name: str, published_amcs: Collection[str] = ()) -> str:
     entry = AMC_DISCLOSURE_RESOLVERS.get(amc_name)
-    if entry is None or entry.kind == DisclosureResolverKind.MANUAL:
+    # A by-hand house whose other funds are stored does publish a file we can read (same rule as lookthrough).
+    if entry is None or (entry.kind == DisclosureResolverKind.MANUAL and amc_name not in published_amcs):
         return f"{amc_name} does not publish its holdings in a file we can read yet."
     return f"No stored holdings are available from {amc_name} yet."
 
@@ -221,8 +222,11 @@ async def build_fund_xray(
             for b in (history if scheme_id in selected_ids else history[:1])}
     holdings = _load_holdings(db, list(used))
     master = _load_master(db, [r for rows in holdings.values() for r in rows])
+    without = {s.amc_name for s in selection.funds if not batches[s.scheme_id]}
+    published = {name for (name,) in db.query(DisclosureBatch.amc_name).filter(
+        DisclosureBatch.status == DisclosureBatchStatus.WRITTEN, DisclosureBatch.amc_name.in_(without)).distinct()} if without else set()
     return _assemble_response(schemes, batches, holdings, master, thresholds, actions,
-                              member_ids=member_ids, member_name=member_name, now=now)
+                              member_ids=member_ids, member_name=member_name, now=now, published_amcs=published)
 
 
 def _assemble_response(
@@ -230,6 +234,7 @@ def _assemble_response(
     holdings: dict[uuid.UUID, list[SchemeHolding]], master: dict[str, MasterEntry],
     thresholds: out.XrayThresholds, actions: Sequence[CorporateAction], *,
     member_ids: Sequence[uuid.UUID], member_name: str | None, now: datetime,
+    published_amcs: Collection[str] = (),
 ) -> out.FundXrayResponse:
     selection = pick_top_three(schemes)
     limits = Thresholds(thresholds.change_pct, thresholds.highlight_pct, thresholds.highlight_sector_pct)
@@ -245,7 +250,7 @@ def _assemble_response(
             share_pct=scheme.value / selection.scope_total * _HUNDRED, state="holdings_not_available")
         funds.append(fund)
         if not history:
-            fund.reason = _unavailable_reason(scheme.amc_name)
+            fund.reason = _unavailable_reason(scheme.amc_name, published_amcs)
             continue
         newest = history[0]
         dates.append(newest.as_of_date)

@@ -1468,6 +1468,38 @@ def test_run4_single_fallback_alert_and_failed_archive(db_session,monkeypatch,mo
     assert len(archived)==1
     batch=db_session.query(DisclosureBatch).one()
     assert batch.status is DisclosureBatchStatus.FAILED and batch.raw_file_reference=='s3://test/failed.xls'
+
+
+def test_f5_job_still_alerts_when_good_rows_are_kept(db_session, monkeypatch, mock_http, caplog):
+    from app.services.analytics.amfi_factsheet_client import build_families
+    from app.services.analytics.portfolio_disclosure_parsing import parse_workbook
+    from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch
+    family = build_families(seed(db_session))[0]
+    old = 'https://example.test/portfolio-old-30-Sep-26.xlsx'
+    new = 'https://example.test/portfolio-new-30-Sep-26.xlsx'
+    write_disclosure_batch(db_session, family, date(2026, 9, 30), family.amc_name, old,
+                           parse_workbook(workbook())[0].holdings, 'EXACT', Decimal(1))
+    db_session.commit()
+    batch = db_session.query(DisclosureBatch).one()
+    holding_ids = {h.id for h in db_session.query(SchemeHolding)}
+    written_at = batch.written_at
+    archives = []
+    content = workbook([('Example Equity Fund', 40, 100)])
+    monkeypatch.setattr(client, 'archive_failed_file',
+                        lambda *args: archives.append(args) or 's3://test/failed.xlsx')
+    result, _ = run_refresh(db_session, monkeypatch, mock_http, {
+        'https://example.test/list': httpx.Response(200, text=f'<a href="{new}">new</a>'),
+        new: httpx.Response(200, content=content),
+    }, today=date(2026, 10, 10))
+    assert 'reason=failed_sum_check' in caplog.text
+    assert result.schemes_written == 0
+    assert batch.status is DisclosureBatchStatus.WRITTEN and batch.source_url == old
+    assert batch.written_at == written_at
+    assert {h.id for h in db_session.query(SchemeHolding)} == holding_ids
+    assert batch.raw_file_reference == 's3://test/failed.xlsx'
+    assert archives == [(content, family.amc_name, date(2026, 9, 30), 'portfolio-new-30-Sep-26.xlsx')]
+    assert result.amcs_failed == 1
+
 @pytest.mark.parametrize('day,due',[(3,False),(10,True),(20,True)])
 def test_prior_month_already_written_is_not_redownloaded_or_alerted_daily(db_session,monkeypatch,mock_http,caplog,day,due):
     seed(db_session)

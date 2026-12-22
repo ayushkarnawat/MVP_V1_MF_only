@@ -22,7 +22,7 @@ import uuid
 import asyncio
 import calendar
 from contextvars import ContextVar
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import PureWindowsPath
@@ -33,6 +33,7 @@ import httpx
 from app.services.source_watch.hooks import client_hooks
 import openpyxl
 import xlrd
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.db.session import commit_off_loop
@@ -48,7 +49,7 @@ from app.services.analytics.portfolio_disclosure_parsing import (
 from app.services.analytics.portfolio_disclosure_resolvers import (
     AMC_DISCLOSURE_RESOLVERS, DisclosureFileShape, DisclosureResolverEntry, DisclosureResolverKind,
 )
-from app.services.analytics.portfolio_disclosure_writer import write_disclosure_batch
+from app.services.analytics.portfolio_disclosure_writer import batch_failed, write_disclosure_batch
 from app.services.analytics.debt_file_alerts import debt_house_alerts
 from app.services.analytics.portfolio_disclosure_retention import archive_failed_file
 from app.services.import_.file_storage import build_s3_client
@@ -57,6 +58,7 @@ logger = logging.getLogger(__name__)
 _HTTP_TIMEOUT = 90.0
 _DISCOVERY_ONLY = ContextVar('portfolio_disclosure_discovery_only', default=False)
 _RUN_TODAY = ContextVar('portfolio_disclosure_run_today', default=None)
+_UNDATED_LISTING = ContextVar('portfolio_disclosure_undated_listing', default=False)
 _RAW_ARCHIVE_DISABLED = False
 _ALERT_DAYS = (10, 20)
 _HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"}
@@ -66,9 +68,9 @@ _BARE_LINK_RE = re.compile(r'["\']([^"\'<>\r\n]+\.(?:xlsx?|zip)(?:[?#][^"\'<>\r\
 _MONTH_PATTERN = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
 _MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
 _SEPARATOR = r"[\s_.–-]+"
-_DAY_DATE_RE = re.compile(rf"(?<!\d)(\d{{1,2}})(?:st|nd|rd|th)?{_SEPARATOR}({_MONTH_PATTERN}|\d{{2}}){_SEPARATOR}(\d{{4}}|\d{{2}})(?!\d)", re.I)
+_DAY_DATE_RE = re.compile(rf"(?<!\d)(\d{{1,2}})(?:st|nd|rd|th)?{_SEPARATOR}({_MONTH_PATTERN}|\d{{2}}){_SEPARATOR}(20\d{{2}}|\d{{4}}(?!\d)|\d{{2}}(?!\d))", re.I)
 _COMPACT_DATE_RE = re.compile(r"(?<!\d)(\d{2})(\d{2})(\d{4})(?!\d)")
-_MONTH_YEAR_RE = re.compile(rf"(?<![A-Za-z])({_MONTH_PATTERN})[\s_.–-]*(\d{{4}}|\d{{2}})(?!\d)", re.I)
+_MONTH_YEAR_RE = re.compile(rf"(?<![A-Za-z])({_MONTH_PATTERN})[\s_.–-]*(20\d{{2}}|\d{{2}})(?!\d)", re.I)
 
 
 @dataclass(frozen=True)
@@ -79,6 +81,8 @@ class LocatedFile:
     scheme_hint: str | None = None
     alternatives: tuple[str, ...] = ()
     failure: str | None = None  # _plain_cause of a failed download (data is None)
+    fill_gaps_only: bool = False
+    listed_urls: frozenset[str] = frozenset()  # every address listed this run; set with fill_gaps_only
 
 
 @dataclass(frozen=True)
@@ -370,6 +374,8 @@ async def _download_workbook(client: httpx.AsyncClient, url: str) -> bytes | Non
 
 
 async def _fetch_candidates(client: httpx.AsyncClient, candidates: list[tuple[str, str]], *, keep_all: bool) -> list[LocatedFile]:
+    if candidates and all(_filename_as_of_date(url) is None for url, _ in candidates):
+        _UNDATED_LISTING.set(True)
     dated = sorted(((url, label, as_of) for url, label in candidates
                     if (as_of := _filename_as_of_date(url)) is not None and _date_allowed(as_of)),
                    key=lambda item: item[2], reverse=True)
@@ -569,6 +575,10 @@ def _month_end_disclosure(disclosed: date | None, as_of: date) -> date | None:
 
 async def _fetch_dated_records(client, records, as_of, *, keep_all=True):
     """Source metadata can date opaque URLs; an undated source never gets a default."""
+    records = list(records)
+    undated = sum(disclosed is None for _, disclosed, _ in records)
+    if records and undated == len(records):
+        _UNDATED_LISTING.set(True)
     results, seen = [], set()
     for url, disclosed, hint in records:
         disclosed = _month_end_disclosure(disclosed, as_of)
@@ -1332,6 +1342,14 @@ def _written_source_urls(db: Session, amc_name: str, as_of: date) -> set[str]:
         amc_name=amc_name, as_of_date=as_of, status=DisclosureBatchStatus.WRITTEN) if url}
 
 
+def _by_hand_scheme_ids(db: Session, amc_name: str, as_of: date) -> set:
+    """Schemes whose saved month came from a person (`manual:` source). The daily job never replaces those:
+    the load is often the correction of the very file the house still lists."""
+    return {sid for (sid,) in db.query(DisclosureBatch.scheme_id).filter(
+        DisclosureBatch.amc_name == amc_name, DisclosureBatch.as_of_date == as_of,
+        DisclosureBatch.status == DisclosureBatchStatus.WRITTEN, DisclosureBatch.source_url.like('manual:%'))}
+
+
 def _written_prior_months(db: Session, amc_name: str, target: date) -> set[tuple[str, date]]:
     """(url, as_of) of WRITTEN batches from months before the target month.
 
@@ -1379,7 +1397,8 @@ def _newest_group_first(references: list[LocatedFile]) -> list[LocatedFile]:
     return sorted(references, key=lambda ref: ref.as_of_date, reverse=True)
 
 
-async def _iter_located_files(client, entry, scheme_rows, skip_urls: set[str], skip_prior=None, prior_hits=None) -> AsyncIterator[LocatedFile]:
+async def _iter_located_files(client, entry, scheme_rows, skip_urls: set[str], skip_prior=None, prior_hits=None,
+                              needs_more: Callable[[date], bool] | None = None) -> AsyncIterator[LocatedFile]:
     """Discover metadata first, then hold one downloaded body until the caller finishes.
 
     Failure references (data=None) let the caller record failures without hiding peers.
@@ -1406,6 +1425,7 @@ async def _iter_located_files(client, entry, scheme_rows, skip_urls: set[str], s
     # dates for every scheme. Take the newest as-of group; fall back to an older group only
     # when the newest produced no file (the caller raises the stale-fallback alert).
     references = _newest_group_first([ref for ref in references if _date_allowed(ref.as_of_date)])
+    listed_urls = frozenset(u for ref in references for u in (ref.source_url, *ref.alternatives))
     seen = set()
     yielded_month = None
     for reference in references:
@@ -1414,19 +1434,21 @@ async def _iter_located_files(client, entry, scheme_rows, skip_urls: set[str], s
         seen.add(reference.source_url)
         if yielded_month is not None and (reference.as_of_date.year, reference.as_of_date.month) != yielded_month:
             continue  # an older month is only a fallback while the newest produced nothing
+        if single and yielded_month is not None:
+            # One file normally holds every scheme. A further file of the month is opened only while a live
+            # fund is still missing, and then only fills gaps: it may be an older version of the first.
+            if needs_more is None or not needs_more(reference.as_of_date):
+                break
+            reference = replace(reference, fill_gaps_only=True, listed_urls=listed_urls)
         if skip_prior and any((u, reference.as_of_date) in skip_prior for u in (reference.source_url, *reference.alternatives)):
             # Already written for that exact month: nothing to do, and an older month
             # must not be tried while the newest listed file is this one.
             yielded_month = (reference.as_of_date.year, reference.as_of_date.month)
             if prior_hits is not None:
                 prior_hits.append(reference.source_url)
-            if single:
-                break
             continue
         if skip_urls.intersection((reference.source_url, *reference.alternatives)):
             yielded_month = (reference.as_of_date.year, reference.as_of_date.month)
-            if single:
-                break
             continue
         error = error_exc = None
         data = None
@@ -1465,11 +1487,10 @@ async def _iter_located_files(client, entry, scheme_rows, skip_urls: set[str], s
             # Retain the bytes for Parse/archive and continue to later files.
             _alert(scheme_rows[0].amc_name, 'parse_error', f'file={reference.source_url} title: {exc}')
             hint = reference.scheme_hint
-        yield LocatedFile(data, url, reference.as_of_date, hint)
+        yield LocatedFile(data, url, reference.as_of_date, hint, fill_gaps_only=reference.fill_gaps_only,
+                          listed_urls=reference.listed_urls)
         yielded_month = (reference.as_of_date.year, reference.as_of_date.month)
         del data
-        if single:
-            break
 
 
 def _zip_members(data: bytes, amc_name: str):
@@ -1548,7 +1569,21 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                         _outcome(amc_name, 'failed', 'name_not_in_scheme_master', target, 0)
                         continue
                     families = build_families(scheme_rows)
-                    families = disclosure_families(families, live_scheme_ids(db, families, target))
+                    live_ids = live_scheme_ids(db, families, target)
+                    families = disclosure_families(families, live_ids)
+                    def needs_more(listed_for: date) -> bool:
+                        # Only for the month-end being collected. Last month's list would answer "yes" every day
+                        # until the new month is out, and a mid-month file would be saved as a second portfolio.
+                        if listed_for != target:
+                            return False
+                        written_ids = {sid for (sid,) in db.query(DisclosureBatch.scheme_id).filter_by(
+                            amc_name=amc_name, as_of_date=target, status=DisclosureBatchStatus.WRITTEN)}
+                        return any(any(s.id in live_ids for s in f.schemes)
+                                   and not any(s.id in written_ids for s in f.schemes) for f in families)
+                    if _by_hand_scheme_ids(db, amc_name, target) and not needs_more(target):
+                        amcs_processed += 1  # a person loaded the whole month: no request to the house
+                        _outcome(amc_name, 'up_to_date', 'nothing_new', target, 0)
+                        continue
                     skip_urls = _written_source_urls(db, amc_name, target)
                     files_seen = written_this_amc = 0
                     failed = False
@@ -1558,7 +1593,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     skip_prior = _written_prior_months(db, amc_name, target)
                     prior_hits: list[str] = []
                     failure_causes: list[str] = []
-                    async for file in _iter_located_files(http_client, entry, scheme_rows, skip_urls, skip_prior, prior_hits):
+                    _UNDATED_LISTING.set(False)
+                    async for file in _iter_located_files(http_client, entry, scheme_rows, skip_urls, skip_prior, prior_hits, needs_more):
                         files_seen += 1
                         newest = max(newest or file.as_of_date, file.as_of_date)
                         if file.data is None:
@@ -1578,7 +1614,9 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                             _alert(amc_name, 'stale_fallback', f'target={target} used={file.as_of_date}')
                         file_failed = False
                         failed_batches = []
+                        good_batches = 0
                         written_this_file = 0
+                        by_hand = _by_hand_scheme_ids(db, amc_name, file.as_of_date)
                         try:
                             match_plan = _plan_matches(file, amc_name, families, _parse_file(file, amc_name), file_shape=entry.file_shape)
                             with db.begin_nested():
@@ -1600,6 +1638,19 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                                 unmatched_names.append(match_key)
                                             continue
                                         family, method, confidence = match
+                                        if any(s.id in by_hand for s in family.schemes):
+                                            continue
+                                        # FAILED too, while the file that failed is still listed: an older version must not
+                                        # stand in for it. This same file, a replaced one or a by-hand load does not block,
+                                        # or a fund that failed once could never recover this month.
+                                        if file.fill_gaps_only and (
+                                                not any(s.id in live_ids for s in family.schemes) or db.query(DisclosureBatch).filter(
+                                                DisclosureBatch.scheme_id.in_([s.id for s in family.schemes]),
+                                                DisclosureBatch.as_of_date == file.as_of_date,
+                                                or_(DisclosureBatch.status == DisclosureBatchStatus.WRITTEN, and_(
+                                                    DisclosureBatch.status == DisclosureBatchStatus.FAILED,
+                                                    DisclosureBatch.source_url.in_(file.listed_urls - {file.source_url})))).first()):
+                                            continue
                                         written_this_file += write_disclosure_batch(db, family, file.as_of_date,
                                             amc_name, file.source_url, sheet.holdings, method, confidence,
                                             parse_errors=parse_errors, declared_total=sheet.declared_total,
@@ -1608,10 +1659,12 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                             DisclosureBatch.scheme_id.in_([scheme.id for scheme in family.schemes]),
                                             DisclosureBatch.as_of_date == file.as_of_date).all()
                                         for batch in batches:
-                                            if batch.status is DisclosureBatchStatus.FAILED:
+                                            if batch_failed(batch):
                                                 file_failed = True
                                                 failed_batches.append(batch)
-                                        if any(batch.status is DisclosureBatchStatus.FAILED for batch in batches):
+                                            else:
+                                                good_batches += 1
+                                        if any(batch_failed(batch) for batch in batches):
                                             _alert(amc_name, 'failed_sum_check', f'file={file.source_url} sheet={sheet.sheet_name}')
                         except Exception as exc:
                             file_failed = True
@@ -1625,12 +1678,17 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                 urllib.parse.unquote(urllib.parse.urlsplit(file.source_url).path.rsplit('/', 1)[-1]))
                             for batch in failed_batches:
                                 batch.raw_file_reference = location
+                        if failed_batches and not good_batches:
+                            # Nothing in the file could be used; without this the log says "nothing new".
+                            failed = True
+                            failure_causes.append('failed_sum_check')
                         written_this_amc += written_this_file
                         del file
                     if unmatched_names:
                         _alert(amc_name, 'unmatched_scheme', ' | '.join(unmatched_names))
                     waiting = False
-                    if not files_seen and not skip_urls:
+                    # A by-hand load of part of the month must not hide that the house's own file is missing.
+                    if not files_seen and all(url.startswith('manual:') for url in skip_urls):
                         if prior_hits:
                             # Last month's file is already stored and the new month is not out yet:
                             # a quiet no-op, with the late-file alert only on days 10 and 20.
@@ -1643,7 +1701,10 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                             waiting = True
                         else:
                             failed = True
-                            failure_causes.append('no_file_found_after_deadline')
+                            cause = 'date_not_readable' if _UNDATED_LISTING.get() else 'no_file_found_after_deadline'
+                            failure_causes.append(cause)
+                            if cause == 'date_not_readable':
+                                _alert(amc_name, 'error', 'cause=date_not_readable')
                             if _alert_due(effective_today):
                                 _alert(amc_name, 'no_file_found',
                                        f"{entry.landing_url or entry.url_template or ''} {_MISSING_OR_REFUSED_NOTE}")
