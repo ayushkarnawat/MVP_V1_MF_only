@@ -16,12 +16,12 @@
 | `POST /intakes/{id}/files` | `UploadResult` |
 | `DELETE /intakes/{id}/files/{sha}` | `Intake` |
 | `POST /intakes/{id}/cancel` | `Intake` |
-| `GET /collectors`, `POST /collectors` `{name}`, `DELETE /collectors/{id}` | list; the device and its key once; 204 |
+| `GET /collectors`, `POST /collectors` `{name}`, `DELETE /collectors/{id}` | `list[CollectorDevice]`; `{"device": CollectorDevice, "key": "<shown once>"}`, 201; 204 |
 
 Under `/admin/api/collector`: `due`, `intakes` (POST), `intakes/{id}`, `intakes/{id}/files` (POST and DELETE), `intakes/{id}/cancel`. No history, no devices, no remove.
 
 **Decided by Claude, so you need not ask**
-1. **The callers exist:** `frontend/src/admin/features/pipelines/panel/panelApi.ts` and `CollectorDevices.tsx` with its test. Read them for the exact request (how the file, its name and `page_url` are sent) and answer shapes, and match them. If the two disagree with the table, the front end wins; say so in the report.
+1. **The callers exist:** `frontend/src/admin/features/pipelines/panel/panelApi.ts` calls everything except history and the devices, whose callers come later. Read it and `panel/types.ts` for the exact request (how the file, its name and `page_url` are sent) and answer shapes, and match them. If the two disagree with the table, the front end wins; say so in the report.
 2. **Rights:** the page's addresses use `require_admin("pipelines.run")`; the Collector's use `require_collector` and give its `device_id` to `add_file`. The source from the Collector is always `extension`; the page may send `admin_collect` or `admin_drop` only.
 3. **`intakes.py`:** `start(db, admin, *, kind, amc_name, period, source) -> tuple[PipelineIntake, bool]`, `get(db, id)`, `cancel(db, admin, intake)`. Start returns the active intake of that house, kind and month if there is one, also when two requests arrive together (the unique index refuses the second: roll back and read). It refuses a house that is not in the registry of that kind or has no reader, a period that is not a month end, one in the future, and one more than 13 months old: 422 `invalid_intake`. Cancel works for an active intake that is not `checking`, removes its stored files, and writes an audit entry like the other admin actions; a second cancel gives the same answer.
 4. **Errors** are `{"detail": "<code>"}`: `file_too_large` 413, `file_type_not_allowed` 415, `intake_closed` 409, `check_out_of_date` 409, `storage_unavailable` 503, `worker_unavailable` 503, not found 404 `intake_not_found`. One small function turns `IntakeError` into these for both files.
