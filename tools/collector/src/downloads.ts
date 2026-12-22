@@ -78,6 +78,14 @@ export async function determineFilename(item: Download, suggest: Suggest, stores
       await stores.local.set({ quarantined: [...((quarantined ?? []) as Quarantined[]).filter(row => row.name !== name || row.house !== active.amc_name || row.host !== fileUrl.hostname),
         { name, house: active.amc_name, host: fileUrl.hostname }].slice(-200) });
     }
+    else {
+      // A good file of this name has come: an earlier one from an unconfirmed address no longer blocks it.
+      const { quarantined } = await stores.local.get("quarantined");
+      const rows = (quarantined ?? []) as Quarantined[];
+      const name = plainName(placedPath.split("/").at(-1) ?? "");
+      const left = rows.filter(row => row.house !== active.amc_name || plainName(row.name) !== name);
+      if (left.length !== rows.length) await stores.local.set({ quarantined: left });
+    }
     await stores.session.set({ placed: [...placed, { path: placedPath, pageUrl: cleanPage(item.referrer), host: fileUrl.hostname }].slice(-200), confirmations });
     result = { filename: placedPath, conflictAction: "uniquify" };
   } catch { /* Chrome keeps the original filename if storage is unavailable. */ }
